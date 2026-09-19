@@ -1,0 +1,474 @@
+{
+ "started": "2026-09-19T20:28:48.667Z",
+ "text": "The kettle is on the counter and the window is open, so the room smells like rain and coffee.",
+ "n_per_arm": 10,
+ "lead_s": 0.3,
+ "tts": {
+  "url": "http://192.168.200.2:8013",
+  "model": "tts-1",
+  "voice": "ref_voice",
+  "keyed": true,
+  "sample_rate": 24000,
+  "format": "pcm s16le mono"
+ },
+ "rtf_convention": "produce_wall_s / audio_seconds; BELOW 1 = faster than real time",
+ "source": "this bench client's own records (no gateway, so no tts_trace row)",
+ "rows": [
+  {
+   "utc_send": "2026-09-19T20:28:48.672Z",
+   "utc_end": "2026-09-19T20:28:53.395Z",
+   "local_port": 48272,
+   "ttfb_ms": 1678.2,
+   "produce_wall_s": 4.723,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 0.7978,
+   "err": null,
+   "k": 0,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "utc_send": "2026-09-19T20:28:53.705Z",
+   "utc_end": "2026-09-19T20:28:59.774Z",
+   "local_port": 48282,
+   "ttfb_ms": 3028.7,
+   "produce_wall_s": 6.0686,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 1.0251,
+   "err": null,
+   "k": 0,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:28:53.403Z",
+    "utc_end": "2026-09-19T20:28:55.011Z",
+    "call_ms": 1607.6,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  },
+  {
+   "err": "RemoteDisconnected: Remote end closed connection without response",
+   "utc_send": "2026-09-19T20:28:59.781Z",
+   "utc_end": "2026-09-19T20:28:59.781Z",
+   "k": 1,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "utc_send": "2026-09-19T20:29:00.088Z",
+   "utc_end": "2026-09-19T20:29:10.113Z",
+   "local_port": 48282,
+   "ttfb_ms": 3527.8,
+   "produce_wall_s": 10.0247,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 1.6934,
+   "err": null,
+   "k": 1,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:28:59.788Z",
+    "utc_end": "2026-09-19T20:29:01.238Z",
+    "call_ms": 1449.7,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  },
+  {
+   "utc_send": "2026-09-19T20:29:10.121Z",
+   "utc_end": "2026-09-19T20:29:15.883Z",
+   "local_port": 34848,
+   "ttfb_ms": 2701.3,
+   "produce_wall_s": 5.7617,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 0.9733,
+   "err": null,
+   "k": 2,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "err": "RemoteDisconnected: Remote end closed connection without response",
+   "utc_send": "2026-09-19T20:29:16.195Z",
+   "utc_end": "2026-09-19T20:29:16.196Z",
+   "k": 2,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:29:15.895Z",
+    "utc_end": "2026-09-19T20:29:17.232Z",
+    "call_ms": 1337.4,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  },
+  {
+   "utc_send": "2026-09-19T20:29:17.239Z",
+   "utc_end": "2026-09-19T20:29:21.987Z",
+   "local_port": 34848,
+   "ttfb_ms": 1723.9,
+   "produce_wall_s": 4.7481,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 0.8021,
+   "err": null,
+   "k": 3,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "utc_send": "2026-09-19T20:29:22.301Z",
+   "utc_end": "2026-09-19T20:29:29.296Z",
+   "local_port": 59382,
+   "ttfb_ms": 3929.0,
+   "produce_wall_s": 6.9952,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 1.1816,
+   "err": null,
+   "k": 3,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:29:21.999Z",
+    "utc_end": "2026-09-19T20:29:24.521Z",
+    "call_ms": 2522.3,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  },
+  {
+   "err": "RemoteDisconnected: Remote end closed connection without response",
+   "utc_send": "2026-09-19T20:29:29.300Z",
+   "utc_end": "2026-09-19T20:29:29.301Z",
+   "k": 4,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "utc_send": "2026-09-19T20:29:29.606Z",
+   "utc_end": "2026-09-19T20:29:35.615Z",
+   "local_port": 59382,
+   "ttfb_ms": 2949.8,
+   "produce_wall_s": 6.0088,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 1.015,
+   "err": null,
+   "k": 4,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:29:29.306Z",
+    "utc_end": "2026-09-19T20:29:30.848Z",
+    "call_ms": 1542.5,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  },
+  {
+   "utc_send": "2026-09-19T20:29:35.622Z",
+   "utc_end": "2026-09-19T20:29:44.609Z",
+   "local_port": 57266,
+   "ttfb_ms": 2855.9,
+   "produce_wall_s": 8.9871,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 1.5181,
+   "err": null,
+   "k": 5,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "err": "RemoteDisconnected: Remote end closed connection without response",
+   "utc_send": "2026-09-19T20:29:44.920Z",
+   "utc_end": "2026-09-19T20:29:44.921Z",
+   "k": 5,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:29:44.620Z",
+    "utc_end": "2026-09-19T20:29:45.696Z",
+    "call_ms": 1076.3,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  },
+  {
+   "utc_send": "2026-09-19T20:29:45.706Z",
+   "utc_end": "2026-09-19T20:29:50.464Z",
+   "local_port": 57266,
+   "ttfb_ms": 1703.9,
+   "produce_wall_s": 4.7589,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 0.8039,
+   "err": null,
+   "k": 6,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "utc_send": "2026-09-19T20:29:50.775Z",
+   "utc_end": "2026-09-19T20:29:56.468Z",
+   "local_port": 32938,
+   "ttfb_ms": 2633.2,
+   "produce_wall_s": 5.693,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 0.9616,
+   "err": null,
+   "k": 6,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:29:50.474Z",
+    "utc_end": "2026-09-19T20:29:51.664Z",
+    "call_ms": 1189.8,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  },
+  {
+   "err": "RemoteDisconnected: Remote end closed connection without response",
+   "utc_send": "2026-09-19T20:29:56.472Z",
+   "utc_end": "2026-09-19T20:29:56.472Z",
+   "k": 7,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "utc_send": "2026-09-19T20:29:56.776Z",
+   "utc_end": "2026-09-19T20:30:02.479Z",
+   "local_port": 32938,
+   "ttfb_ms": 2609.5,
+   "produce_wall_s": 5.7026,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 0.9633,
+   "err": null,
+   "k": 7,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:29:56.476Z",
+    "utc_end": "2026-09-19T20:29:57.658Z",
+    "call_ms": 1182.0,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  },
+  {
+   "utc_send": "2026-09-19T20:30:02.484Z",
+   "utc_end": "2026-09-19T20:30:12.924Z",
+   "local_port": 40000,
+   "ttfb_ms": 5797.5,
+   "produce_wall_s": 10.439,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 1.7633,
+   "err": null,
+   "k": 8,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "err": "RemoteDisconnected: Remote end closed connection without response",
+   "utc_send": "2026-09-19T20:30:13.234Z",
+   "utc_end": "2026-09-19T20:30:13.234Z",
+   "k": 8,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:30:12.933Z",
+    "utc_end": "2026-09-19T20:30:14.301Z",
+    "call_ms": 1367.9,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  },
+  {
+   "utc_send": "2026-09-19T20:30:14.310Z",
+   "utc_end": "2026-09-19T20:30:19.068Z",
+   "local_port": 40000,
+   "ttfb_ms": 1701.9,
+   "produce_wall_s": 4.7583,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 0.8038,
+   "err": null,
+   "k": 9,
+   "arm": "clear",
+   "tier_b": {}
+  },
+  {
+   "utc_send": "2026-09-19T20:30:19.375Z",
+   "utc_end": "2026-09-19T20:30:25.291Z",
+   "local_port": 56040,
+   "ttfb_ms": 2853.8,
+   "produce_wall_s": 5.9157,
+   "bytes": 284160,
+   "audio_seconds": 5.92,
+   "rtf_produce_over_audio": 0.9993,
+   "err": null,
+   "k": 9,
+   "arm": "tierb",
+   "tier_b": {
+    "utc_send": "2026-09-19T20:30:19.073Z",
+    "utc_end": "2026-09-19T20:30:20.521Z",
+    "call_ms": 1447.3,
+    "prompt_tokens": 2296,
+    "err": null
+   }
+  }
+ ],
+ "connections": [
+  {
+   "arm": "clear",
+   "local_port": 48272,
+   "local_addr": "192.168.200.1",
+   "opened_utc": "2026-09-19T20:28:48.672Z",
+   "first_request_utc": "2026-09-19T20:28:48.672Z"
+  },
+  {
+   "arm": "clear",
+   "local_port": 34848,
+   "local_addr": "192.168.200.1",
+   "opened_utc": "2026-09-19T20:29:10.121Z",
+   "first_request_utc": "2026-09-19T20:29:10.121Z"
+  },
+  {
+   "arm": "clear",
+   "local_port": 57266,
+   "local_addr": "192.168.200.1",
+   "opened_utc": "2026-09-19T20:29:35.622Z",
+   "first_request_utc": "2026-09-19T20:29:35.622Z"
+  },
+  {
+   "arm": "clear",
+   "local_port": 40000,
+   "local_addr": "192.168.200.1",
+   "opened_utc": "2026-09-19T20:30:02.484Z",
+   "first_request_utc": "2026-09-19T20:30:02.484Z"
+  },
+  {
+   "arm": "tierb",
+   "local_port": 48282,
+   "local_addr": "192.168.200.1",
+   "opened_utc": "2026-09-19T20:28:53.705Z",
+   "first_request_utc": "2026-09-19T20:28:53.705Z"
+  },
+  {
+   "arm": "tierb",
+   "local_port": 59382,
+   "local_addr": "192.168.200.1",
+   "opened_utc": "2026-09-19T20:29:22.301Z",
+   "first_request_utc": "2026-09-19T20:29:22.301Z"
+  },
+  {
+   "arm": "tierb",
+   "local_port": 32938,
+   "local_addr": "192.168.200.1",
+   "opened_utc": "2026-09-19T20:29:50.775Z",
+   "first_request_utc": "2026-09-19T20:29:50.775Z"
+  },
+  {
+   "arm": "tierb",
+   "local_port": 56040,
+   "local_addr": "192.168.200.1",
+   "opened_utc": "2026-09-19T20:30:19.375Z",
+   "first_request_utc": "2026-09-19T20:30:19.375Z"
+  }
+ ],
+ "tier_b_windows": [
+  {
+   "utc_send": "2026-09-19T20:28:53.403Z",
+   "utc_end": "2026-09-19T20:28:55.011Z",
+   "call_ms": 1607.6,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 0,
+   "arm": "tts-tierb"
+  },
+  {
+   "utc_send": "2026-09-19T20:28:59.788Z",
+   "utc_end": "2026-09-19T20:29:01.238Z",
+   "call_ms": 1449.7,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 1,
+   "arm": "tts-tierb"
+  },
+  {
+   "utc_send": "2026-09-19T20:29:15.895Z",
+   "utc_end": "2026-09-19T20:29:17.232Z",
+   "call_ms": 1337.4,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 2,
+   "arm": "tts-tierb"
+  },
+  {
+   "utc_send": "2026-09-19T20:29:21.999Z",
+   "utc_end": "2026-09-19T20:29:24.521Z",
+   "call_ms": 2522.3,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 3,
+   "arm": "tts-tierb"
+  },
+  {
+   "utc_send": "2026-09-19T20:29:29.306Z",
+   "utc_end": "2026-09-19T20:29:30.848Z",
+   "call_ms": 1542.5,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 4,
+   "arm": "tts-tierb"
+  },
+  {
+   "utc_send": "2026-09-19T20:29:44.620Z",
+   "utc_end": "2026-09-19T20:29:45.696Z",
+   "call_ms": 1076.3,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 5,
+   "arm": "tts-tierb"
+  },
+  {
+   "utc_send": "2026-09-19T20:29:50.474Z",
+   "utc_end": "2026-09-19T20:29:51.664Z",
+   "call_ms": 1189.8,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 6,
+   "arm": "tts-tierb"
+  },
+  {
+   "utc_send": "2026-09-19T20:29:56.476Z",
+   "utc_end": "2026-09-19T20:29:57.658Z",
+   "call_ms": 1182.0,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 7,
+   "arm": "tts-tierb"
+  },
+  {
+   "utc_send": "2026-09-19T20:30:12.933Z",
+   "utc_end": "2026-09-19T20:30:14.301Z",
+   "call_ms": 1367.9,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 8,
+   "arm": "tts-tierb"
+  },
+  {
+   "utc_send": "2026-09-19T20:30:19.073Z",
+   "utc_end": "2026-09-19T20:30:20.521Z",
+   "call_ms": 1447.3,
+   "prompt_tokens": 2296,
+   "err": null,
+   "k": 9,
+   "arm": "tts-tierb"
+  }
+ ],
+ "stopped": null,
+ "finished": "2026-09-19T20:30:25.293Z"
+}

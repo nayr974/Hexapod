@@ -423,146 +423,277 @@ a restart), or taking the clip off this engine for the duration of a turn.
 
 ---
 
-# Part D — Tier B costs Ryan's voice: the risk is NOT retired
+# Part D — the clip on Tier B, and what a turn pays
 
-Bench **20:25:26Z–20:32:56Z**, gx10-1. **Gate held the whole time** — zero `turns`
-and zero `runs` rows from 20:24:00Z, so no arm was stopped and nothing of his was
-disturbed. Raw and all 51 window stamps: `bench/50/gx10-1/partD/`.
+**Box:** gx10-1. **Raw:** `bench/50/gx10-1/partD/`. **Run** 2026-09-19 20:25–21:31Z
+(this box's `date -u`). **Nothing was changed by this part.** Ryan was served
+throughout; every arm ran behind a gate on the store, and the one arm a turn
+interrupted was stopped where it stood and is reported as such.
 
-**Tier B, from config** (`gist.py:467-470`): `http://192.168.200.2:8004`, model
-`tier-b`, keyed. **Flagged, not assumed**: `deploy/gx10-2/tier-b-vllm.service:183`
-names `Qwen/Qwen3.5-4B`, but the endpoint billed a clip at **exactly 2,296 prompt
-tokens — Tier A's own count for this shape.** **Which weights are loaded is not
-knowable from gx10-1 inside the boundary; gx10-2's session should confirm.**
+## Tier B, from the brain's own config
 
-## (2) first, because it is the good news: the turn's cost is zero
+`gist.py:467-470` reads `PERCEPTION_GIST_URL/KEY/MODEL`, falling back to
+`BRAIN_TIER_B_*`. Live values: **`http://192.168.200.2:8004`, model `tier-b`,
+keyed** (grepped for presence; the key was never read aloud).
+`deploy/gx10-2/tier-b-vllm.service:183` serves `Qwen/Qwen3.5-4B` under that
+alias — **but the endpoint answered a `video_url` clip at exactly 2,296 prompt
+tokens, Tier A's own count for this shape.** Which weights are actually loaded
+is not knowable from gx10-1 inside the boundary. **Flagged, not assumed.**
+
+## (1) Ten clips, 960×540, 8 frames — the two tiers side by side
+
+Production `sev.build_clip`, SEV's own transport and prompt, sequential, one
+clip at a time. Span 20:25:26–20:26:25Z.
+
+| | n | p50 | worst | prompt tokens |
+|---|---|---|---|---|
+| **Tier B** send→first delta — *no admission is observable off-box; this is the nearest equivalent* | 10 | **618 ms** | 700 ms | **2,296** (span 0) |
+| **Tier B `call_ms`** | 10 | **1,844 ms** | **2,585 ms** | — |
+| **Tier A admission**, Part B/C keep rule, **7/10 kept** | 7 | **1,625 ms** | 1,754 ms | **2,296** (span 0) |
+| **Tier A `call_ms`** kept / all ten | 7 / 10 | 3,149 / 3,437 ms | 4,480 / **5,306 ms** | — |
+
+**The texts are not equivalent.** Tier B is terser and **loses person detail**
+("A man with headphones sits at a desk" against Tier A's "sitting shirtless at
+a desk, using a computer mouse"). **It invented "laptop" in 2 of 10** — Part B's
+forbidden-noun failure, at a size Part B called safe. On the one EVENT window
+both fired and **disagreed**: Tier A "turns head to look directly at the camera"
+SIG 0.3; Tier B "camera pans away from the man" SIG 0.5. Tier B also scored a
+camera pan 0.5 against Tier A's 0.1. **SEV's salience thresholds do not travel
+to Tier B** — the same shape as the rule that detection floors do not travel
+between boxes. Full texts: `partD/p1_clips.json`.
+
+## (2) What a concurrent turn pays on Tier A — zero, shown rather than asserted
+
+Probe is task 46 arm 1's shape, priority 0, send → first delta, Tier A idle
+verified before each, arms interleaved.
 
 | arm | n | p50 | worst |
 |---|---|---|---|
 | clear air | 10 | **0.552 s** | 1.350 s |
-| **Tier B clip in flight** | 8 | **0.547 s** | **0.779 s** |
+| a clip in flight **on Tier B** | 8 kept | **0.547 s** | 0.779 s |
 
-**p50 delta −0.005 s, and the loaded arm's worst is below clear air's.** **Shown
-rather than assumed**, which was the point of the arm.
+Two dropped: one with two engine TTFTs (contention, not the arm) and one with
+no content delta. **p50 delta −0.005 s, and the loaded arm's worst is below
+clear air's. The cost is zero, by construction and by measurement.**
 
-## (1) The clip itself is faster on Tier B, and worse
+## (5) The TTS — clips do move it, by at least 2.51×
 
-| | n | p50 | worst | tokens |
-|---|---|---|---|---|
-| Tier B, send→first delta | 10 | 618 ms | 700 ms | 2,296 |
-| Tier B `call_ms` | 10 | **1,844 ms** | 2,585 ms | — |
-| Tier A admission | 7 | 1,625 ms | 1,754 ms | 2,296 |
-| Tier A `call_ms` | 7 | 3,149 ms | 4,480 ms | — |
+One fixed sentence, `POST /v1/audio/speech` pcm, **5.92 s of audio on every call
+(span 0)**. **RTF = `produce_wall_s / audio_seconds`; BELOW 1 IS FASTER THAN
+REAL TIME.** Source: **this bench client's own records** — the gateway is not in
+this path, so no `tts_trace` row exists for any of these calls.
 
-**But the descriptions degrade.** Tier B is terser and **loses person detail**
-("A man with headphones sits at a desk" against Tier A's "sitting shirtless at a
-desk, using a computer mouse"); **it invented "laptop" in 2 of 10** — Part B's
-forbidden-noun failure, the same one that disqualified 640×360; and on the single
-EVENT window **the two boxes disagreed**: Tier A *"turns head to look directly at
-the camera"* SIG 0.3, Tier B *"camera pans away from the man"* SIG 0.5.
+| arm | n | RTF k2–k9 min / p50 / max | TTFB k2–k9 p50 |
+|---|---|---|---|
+| **clear** (20:55Z) | 8 | **0.7380 / 0.7391 / 0.7429** | 1,548.8 ms |
+| **clips in flight** (21:05Z) | 8 | **1.7727 / 1.8523 / 1.8827** | 4,948.9 ms |
 
-> **SEV's salience thresholds do not travel to Tier B.** It scored a camera pan
-> **0.5** against Tier A's **0.1** — so every number in results 42's Part D,
-> including the emit threshold Ryan is being asked to choose, would have to be
-> re-derived.
+**2.506× on RTF and on wall, 3.20× on TTFB. The bands are disjoint**, and across
+all twenty rows the **worst clear (1.1387) is below the best loaded (1.7727)** —
+two populations, no row of either inside the other's range. Coverage held:
+**4–6 clips in flight per request, 99.9–100 % of every request's wall time**, 51
+clip calls, zero errors, every one `prompt_tokens` 2296.
 
-## (5) The TTS — **THIS TABLE IS WITHDRAWN AS A COMPARISON. See the note below it.**
+**The decision rule was fixed in writing before this arm ran, and the arm
+falsified the expectation it was written against.**
 
-One fixed sentence, **5.92 s of audio every call**, fresh connection per request,
-**no pooling, never shared with the robot's traffic** (the service sends
-`Connection: close`; the first keep-alive attempt failed 6 of 20 and was kept as
-a failed artefact rather than discarded). First request per arm: clear
-**20:30:54.737Z port 40816**, loaded **20:30:59.785Z port 44424**.
+**Why a null was expected, and what was wrong with the reasoning.** Two pieces
+of evidence pointed at "no effect": clear air had already produced excursions as
+large as the withdrawn arm's, and gx10-2 could not distinguish
+synthesis-with-clips from synthesis-alone. **The second was a ceiling, not an
+agreement.** Its GPU gauge saturates at synthesis alone — util median 96 %,
+100 % of samples above 50, 35.0 W against an 11.4 W floor — against 35.8–37.0 W
+with clips. **It had no headroom left to register them, and silence from a
+saturated instrument was read as sameness.**
 
-**RTF = `produce_wall_s / audio_seconds`; below 1 is faster than real time.**
-Source: **this bench's own client records — no gateway, so no `tts_trace` row.**
+**2.51× is a FLOOR on the cold penalty, not the penalty.** That arm's clips were
+partly cache-served too.
 
-| arm | n | TTFB p50 / worst | produce p50 / worst | **RTF p50** | **RTF worst** | over 1 |
-|---|---|---|---|---|---|---|
-| clear | 10 | 1,677 / 3,014 ms | 4.743 / 6.067 s | **0.801** | 1.025 | **1/10** |
-| **Tier B in flight** | 10 | 2,908 / 4,304 ms | 5.958 / **10.810 s** | **1.006** | **1.826** | **6/10** |
+## The withdrawn comparison, and what happened to it
 
-> **Synthesis falls from 25 % faster than real time to exactly real time at p50,
-> and at worst takes 10.81 s to produce 5.92 s of audio — a 4.89 s deficit.**
-> **TTFB alone rises +1.23 s at p50.**
+An earlier version of this section carried a TTS table headed clear-air against
+load. **It was withdrawn and is not restored.** It alternated the two arms
+inside one two-minute window, so both sat inside the same Tier B run on gx10-2.
+Computing the overlap of every clear-arm request against every Tier B call from
+the stamps gives **zero seconds on all ten** — the clear requests fell in the
+3–8 s gaps between clips, because the loaded arm joined its clip thread before
+the next clear request began. **The two arms shared a window but never an
+in-flight clip, so the headings did not describe the arms.** Its "loaded" worst
+of 1.826 lands inside the real loaded band, which is **right place, wrong
+reason** and rescues nothing. The arms were re-run separated in time, on
+announced minutes, and those are the rows above.
 
-**Results 33 A.3.6's warning is confirmed, on purpose rather than off Ryan's
-cadence.**
+## (6) The 0.30 s abort — MOOT, and why that is worth recording
 
-## What this means for the design
+At a 0.30 s lead the aborts landed where there was nothing to cut. gx10-2 put
+the whole clip on the wire within **~80 ms** and had the engine already
+responding at **−0.083 to −0.264 s** relative to the abort. Prefix hit rate ran
+36.5–38.9 % and MM 8.2–9.1 across the arm, having climbed through the load arm —
+**the same ten clips were reused all evening and were largely cache-served by
+then.** Its +1.73 % residual measured almost nothing.
 
-**The candidate that met Ryan's bound by construction breaks the thing the bound
-exists to protect.** Moving clips to Tier B costs a voice turn **nothing on Tier
-A** — and costs **the robot's speech**, which is what "voice response is the
-priority" was about.
+**Arm (6) supports exactly one thing: the abort was DELIVERED** — status 200,
+the read raising 0.2–0.5 ms after the shutdown, the clip demonstrably incomplete
+against a 2,369 ms natural call. **Delivery is not honouring.**
 
-**So the trade is not "clips off Tier A for free". It is: a turn's first token
-stops waiting on a clip, and the robot's voice starts arriving late.** That is
-Ryan's to judge, and **the 4.89 s worst-case deficit is the number he reads.**
+**Its socket evidence is withdrawn.** `bytes_before_abort` read 0 on every row
+beside `IncompleteRead(2085 bytes read)`: bytes consumed by a read that *raises*
+ride on `IncompleteRead.partial`, and the loop counted only reads that returned.
+**So the convenient `bytes after abort = 0` comes out with it.**
+
+## (7) Mid-decode, on cache-cold clips — the abort IS honoured
+
+Lead **1.0 s**, chosen against **arm 1's cold figures** — the first-ever send of
+those clips, `call_ms` p50 1,843.5 ms, min 1,496.3, first-delta p50 617 ms — and
+**not** against the load arm's 2,368.9 ms p50, which is cache-warmed and whose
+chain does not even warm monotonically (2,494 / 2,404 / 2,638 ms). So the abort
+lands ~54 % through a cold call, ~380 ms into decode, and below the fastest cold
+call observed.
+
+Ten **byte-novel** clips at golden-sequence offsets 2–74 s, disjoint from the
+0–72 s set every earlier arm reused, one per request, never repeated.
+**The novelty check was exercised against a clip that IS in the sent set and
+watched it refuse** — a check that has only ever passed over a list it never
+matched is not a check.
+
+**In-flight gate: 8 of 8 of k2–k9 qualified, so the arm is conclusive.** Every
+clip ended *at* the abort (elapsed 1,000.5–1,001.2 ms against a 1,000.2–1,000.8 ms
+send-to-abort); none finished early. Fewer than six would have made it
+inconclusive.
+
+**k2–k9, in-flight rows only, n=8: TTFB 613.4 / 624.0 / 635.6 ms;
+RTF 0.7498 / 0.7518 / 1.1927** — the max is one streaming excursion at a normal
+625.2 ms first byte; the other seven span 0.7498–0.7562. Against the three
+reference bands: **arm (6)'s 0.7501–0.7545 — it lands here**; clear
+0.7380–0.7429 — just above, not overlapping; loaded 1.7727–1.8827 — nowhere
+near. **Residual +77 ms of first byte against its own leading baseline.**
+
+**Coldness is attested per clip by gx10-2, not by this box** — clip send to
+first response byte at 5 Hz, under ~300 ms meaning served rather than computed,
+against ~617 ms as the cold figure from arm 1. **Suggestive from here and no
+more:** all ten raised `IncompleteRead` at 1,000 ms holding **3,450–3,466 bytes
+and still incomplete**, where arm (6)'s *complete* responses were 886–2,276
+bytes — consistent with real generation and inconsistent with the arm (6)
+pattern, **but description length varies, so it is an indication, not a
+certificate.**
+
+## The design question, framed the way it actually arises
+
+**In production the abort happens once, at the first token — not before every
+synthesis request, as the bench does.** So the voice's exposure is the clip's
+last ~200 ms of decode, which is gx10-2's own sampling floor and cannot separate
+"stopped at the abort" from "stopped 150 ms after it", plus whatever the GPU
+carries beyond that.
+
+**The question for Ryan's one-second bound is what a SINGLE aborted cold clip
+costs the FIRST CLAUSE's synthesis.** The honest current answer is **+74.9 ms of
+produce and +77 ms of first byte**, both measured against the right baselines.
+**What is still unmeasured:** the server-side stop time is bounded only to
+within 200 ms; the one-clip **unaborted** control has not been run, so this arm
+cannot separate "the abort was honoured" from "one clip is lighter than four";
+and the production path aborts at first token, which this bench never did.
+**That is not the same as safe, and it is not rounded to safe here.**
 
 ## What must not be quoted from Part D
 
-* **"Tier B is faster."** Its `call_ms` is lower and its **descriptions are
-  worse** — lost detail, invented nouns, and salience that does not transfer.
-* **"The turn's cost is zero, so move the clips."** True and insufficient: the
-  cost moved to the TTS.
-* **The RTF figures as the gateway's.** They are this bench's client records;
-  the gateway's own `tts_trace` was not in the path.
-* **`tier-b` as Qwen3.5-4B here.** The token count says otherwise and it is
-  unresolved from this box.
+* **"1.075 s as the cost of an aborted cold clip."** **It is our own pacing.**
+  The bench waits 1.0 s between starting each clip and sending its synthesis, so
+  the lead sits inside the inter-request spacing by construction. Arm (7)
+  inter-send **5.4630 s** = produce **4.4506 s** + the **1.000 s lead** = 5.4506,
+  reconciling to **12 ms**; the clear arm's inter-send **4.3840 s** = produce
+  **4.3757 s**, no lead. **The instrument accounts for 1.0790 s of the 1.075 s.**
+  The real residual is **produce 4.4506 s against 4.3757 s = +74.9 ms, +1.71 %**,
+  the same order as the +77 ms first-byte residual and consistent with the RTF
+  landing in arm (6)'s band. **Nothing in arm (7) shows a cold aborted clip
+  costing a second.** This is the **third** time tonight an inter-arrival or a
+  gauge has been read as a cost when it was a property of the bench — the
+  saturated GPU gauge, the ledger counting survivors, and now this.
+  *(A smaller correction inside the same figure: +69 ms was arm (7)'s k2–k9
+  produce against the clear arm's ALL-TEN produce. Matched on k2–k9 both sides
+  it is +74.9 ms. Every conclusion here names which statistic it rests on.)*
+* **"The hit rate confirms coldness."** **That condition was struck before it
+  was ever applied, and it must not reappear.** Those counters are cumulative
+  over a nine-day engine lifetime, so ten requests move them by fractions of a
+  point, and **they rose during the load arm even on the first-ever send of that
+  set**, because one video is many MM items. **A rising rate is not warmth and a
+  flat rate is not coldness. A test whose pass and fail conditions are both
+  unreachable validates nothing**, and leaving it in would have implied coldness
+  was confirmed when nothing confirmed it.
+* **"0.62 s of abort latency."** **There is none to report.** 0.62 s is the
+  **floor** of the instrument and is just the synthesis's own first-byte time.
+  The finding is **no delay is detectable**. The 4,096-byte read buffer lowered
+  the floor from arm (6)'s 2.576 s, which was itself pinned to the arrival of
+  chunk #2 in all ten rows. The `recovery_at_floor` flag read `False` on nine
+  rows only because its tolerance was one microsecond against a 0.2–0.8 ms
+  difference; **all ten sit at the floor.**
+* **"3,466 bytes arrived after the abort."** The **count** is recovered; the
+  **before/after split is not**, because the bytes arrive as one buffered blob
+  with no per-byte arrival time. With cold first-delta ~617 ms and an abort at
+  1,000 ms, **3.45 kB is entirely consistent with all of it being pre-abort.**
+* **"Tier B stopped working."** **Not established from this box.** A client-side
+  close is not evidence the server stopped. **And this box could have helped and
+  did not:** `first_byte_s` is `None` on all ten clips because the socket never
+  stamped a first byte on arrival and the count was reconstructed at the end.
+  **That is a limitation of our instrument, not of the boundary** — next time
+  the clip socket stamps on arrival.
+* **"TTFB improved by a second."** **It drifted.** The TTS's own first-byte time
+  fell from ~1.55 s to ~0.54 s between 21:15Z and 21:30Z with no clip involved.
+  **RTF is comparable across the evening; TTFB is not.** Arm (7)'s first byte is
+  read only against its own leading baseline. Audited: no TTFB figure written
+  above crosses the break — 20:55Z 1,548.8 ms, 21:15Z 1,625.7 ms, 21:30Z 624.0 ms,
+  so the ~1.55 s regime held across the clear/load/arm-(6) comparisons, **with
+  arm (6)'s own near-clear rows as the witness that it still held at 21:15Z.**
+* **"The clear band is clear air."** It is a **repeated-input baseline** — ten
+  repetitions of one fixed sentence have their own warm state, which is very
+  likely why k2–k9 sat inside a 0.005 band. It remains the right comparator for
+  the loaded arm, which repeated the same sentence too, but it is not a clean
+  cold-path number.
+* **"A clear-air worst case of 1.7158."** That row is an **unexplained tail** —
+  k5 of 9, mid-run, from an already-warm client, with the arm back to 0.796
+  immediately after. Ryan's turn row is 9.7 s later and the p50 onset-to-PENDING
+  of 2.6 s puts his first voiced frame after the row closed, so the medians do
+  not explain it; **the STT also lives on gx10-2 and neither box can see it.**
+  **Not a clip effect and not Ryan.** Recorded without asserting cause: it sits
+  at the **floor of the loaded band** rather than near the clear band — the
+  second thing tonight that pointed at load this box could not see.
+* **"This is the production collision."** It is not. A saturated chain 4–6 clips
+  deep for the whole of every request, against a real turn that collides with
+  **one** describe. **2.51× is the ceiling for continuous clip load.** Part E's
+  measured collision figure — colliding first calls p50 2,159 ms against 583 ms —
+  stays the production number and this does not replace it.
 
-## WITHDRAWAL — Part D's TTS comparison is not what it says
+## Stated limitations
 
-**Recorded 2026-09-19 20:4xZ, from gx10-2's own session, which held the record
-this box could not.**
+* **Idle asymmetry**: 23 minutes idle before the clear arm against ~12 before
+  the load arm. Neither of us could remove it tonight, and it is the second
+  independent reason every comparison is **k2–k9** and not all-ten — the first
+  being the cold-start transient, visible on two independent instruments (my
+  k0/k1 at 6.04 and 6.75 s, gx10-2's first two inter-completion gaps at 6.04 and
+  6.75 s against a 4.386 s steady state).
+* **Arm (7) alone carries a LEADING baseline**, and the asymmetry with (5) and
+  (6) is deliberate. A trailing baseline would be contaminated by exactly the
+  phenomenon under test: if the abort were not honoured, the server would still
+  be decoding the aborted clips while the "clear-air" rows ran, and the cadence
+  floor would come out wrong **in the direction that flatters the abort. An
+  instrument whose calibration depends on the answer cannot calibrate the
+  measurement.**
+* **Pairing to gx10-2 goes against SENDS with ±12 ms tolerance.** Its access-log
+  line is stamped at request arrival; the completion reading would need two
+  different clock offsets (−6.041 s and −4.398 s inside 44 s), so arrival is the
+  only stable key. Established from the clear arm, whose first completion on
+  their side was **5 ms** from my stamp.
 
-**The two TTS arms were not clear air against load. Both were under load.**
+## Nothing was chosen
 
-Tier B's receive counter on gx10-2 shows **the same ten clips (byte-identical
-sizes) sent four times**, in runs at **20:25:27–20:26:21, 20:27:29–20:28:02,
-20:28:53–20:30:19 and 20:31:00–20:32:50.**
-
-**The "clear air" arm's first request at 20:30:54.730Z was genuinely clear — and
-its other nine ran inside run 4, which began 5.3 s later.** So the two arms were
-**both under load, offset by about five seconds and interleaved request for
-request.**
-
-**So the table above does not measure what its column headings claim**, and
-**"the risk is confirmed" was published on that basis and is withdrawn with it.**
-
-**The direction may well survive** — **even the mislabelled arm read RTF 0.801
-while under load**, which is hard to explain if load did nothing — **but the
-numbers are not what they say, and a result that is right by luck is not a
-result.**
-
-**Also on their record, and ours to explain**: runs 3 and 4 **pinned that GPU at
-96 % utilisation for their whole duration** (37 W), where runs 1 and 2 barely
-moved it (36 % and 44 % of samples above 50 %) — **the same payloads.** The
-four-run accounting (arm 1's sends, the probe arm's load, the discarded
-keep-alive attempt, the real TTS arm) **is owed and is not yet given.**
-
-**The true quiet window on their record is 20:22:34–20:25:26**, and it is clear
-again **from 20:32:56.**
-
-**What survives Part D unchanged**: **(2), the turn's cost on Tier A is zero** —
-that arm was probe-against-probe on this box with its own idle verification, and
-gx10-2's record does not bear on it. **And (1)'s description quality** — the lost
-person detail, the invented "laptop" in 2 of 10, the disagreeing EVENT, and the
-salience that does not travel — **is a content finding, not a timing one.**
-
-**The re-run is separated in time rather than interleaved**: ten TTS requests
-with **no clip within a minute either side**, then ten **with clips in flight**,
-fresh unpooled connection per arm, first request of each stamped to the
-millisecond for gx10-2's join, same gating and stop-on-turn.
-
-## The rule this earned
-
-**Two arms that share a window are one arm.** The bench verified *its own*
-idleness on *this* box and had no way to see the load it had itself left running
-on the other. **An instrument cannot establish the quiet of a machine it cannot
-observe** — which is the two-box form of a rule this project already carries, and
-the reason gx10-2's 1 Hz record was worth asking for **before** the numbers were
-used rather than after.
+No source was edited, nothing was restarted, no commit was made, no turn went to
+`reachy`/`reachy-iv`, `/robot` was never driven, and the Pi was not contacted.
+gx10-2 was reached **only** through its inference and TTS endpoints; no ssh, no
+config, no argv, no process state, no metrics scrape. The store was read
+read-only. **One arm was stopped mid-run by the gate** — attempt 1 of the
+separated TTS re-run, halted at its ninth request on Ryan's turn at
+20:43:24.997Z, with the load arm never started and zero Tier B calls; its rows
+are preserved at `partD/p5_tts_separated_attempt1_STOPPED_BY_TURN.json` and are
+**not** pooled with the announced-minute arms.
 
 ---
 

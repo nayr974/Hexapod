@@ -1,0 +1,102 @@
+[
+ {
+  "k": 0,
+  "clip_port": 39642,
+  "clip_send_utc": "2026-09-19T21:15:01.602Z",
+  "abort_utc": "2026-09-19T21:15:01.903Z",
+  "clip_elapsed_ms": 300.6,
+  "tts_port": 34566,
+  "tts_send_utc": "2026-09-19T21:15:01.903Z",
+  "tts_end_utc": "2026-09-19T21:15:07.773Z"
+ },
+ {
+  "k": 1,
+  "clip_port": 39662,
+  "clip_send_utc": "2026-09-19T21:15:07.783Z",
+  "abort_utc": "2026-09-19T21:15:08.083Z",
+  "clip_elapsed_ms": 300.7,
+  "tts_port": 37840,
+  "tts_send_utc": "2026-09-19T21:15:08.085Z",
+  "tts_end_utc": "2026-09-19T21:15:15.029Z"
+ },
+ {
+  "k": 2,
+  "clip_port": 36640,
+  "clip_send_utc": "2026-09-19T21:15:15.041Z",
+  "abort_utc": "2026-09-19T21:15:15.341Z",
+  "clip_elapsed_ms": 300.5,
+  "tts_port": 37850,
+  "tts_send_utc": "2026-09-19T21:15:15.342Z",
+  "tts_end_utc": "2026-09-19T21:15:19.800Z"
+ },
+ {
+  "k": 3,
+  "clip_port": 55248,
+  "clip_send_utc": "2026-09-19T21:15:19.812Z",
+  "abort_utc": "2026-09-19T21:15:20.112Z",
+  "clip_elapsed_ms": 300.7,
+  "tts_port": 54396,
+  "tts_send_utc": "2026-09-19T21:15:20.114Z",
+  "tts_end_utc": "2026-09-19T21:15:24.562Z"
+ },
+ {
+  "k": 4,
+  "clip_port": 55262,
+  "clip_send_utc": "2026-09-19T21:15:24.573Z",
+  "abort_utc": "2026-09-19T21:15:24.873Z",
+  "clip_elapsed_ms": 300.7,
+  "tts_port": 54402,
+  "tts_send_utc": "2026-09-19T21:15:24.874Z",
+  "tts_end_utc": "2026-09-19T21:15:29.341Z"
+ },
+ {
+  "k": 5,
+  "clip_port": 58534,
+  "clip_send_utc": "2026-09-19T21:15:29.347Z",
+  "abort_utc": "2026-09-19T21:15:29.647Z",
+  "clip_elapsed_ms": 300.9,
+  "tts_port": 59532,
+  "tts_send_utc": "2026-09-19T21:15:29.648Z",
+  "tts_end_utc": "2026-09-19T21:15:34.091Z"
+ },
+ {
+  "k": 6,
+  "clip_port": 58536,
+  "clip_send_utc": "2026-09-19T21:15:34.101Z",
+  "abort_utc": "2026-09-19T21:15:34.401Z",
+  "clip_elapsed_ms": 300.5,
+  "tts_port": 59540,
+  "tts_send_utc": "2026-09-19T21:15:34.402Z",
+  "tts_end_utc": "2026-09-19T21:15:38.843Z"
+ },
+ {
+  "k": 7,
+  "clip_port": 57780,
+  "clip_send_utc": "2026-09-19T21:15:38.855Z",
+  "abort_utc": "2026-09-19T21:15:39.155Z",
+  "clip_elapsed_ms": 300.6,
+  "tts_port": 41710,
+  "tts_send_utc": "2026-09-19T21:15:39.157Z",
+  "tts_end_utc": "2026-09-19T21:15:43.611Z"
+ },
+ {
+  "k": 8,
+  "clip_port": 57784,
+  "clip_send_utc": "2026-09-19T21:15:43.624Z",
+  "abort_utc": "2026-09-19T21:15:43.925Z",
+  "clip_elapsed_ms": 301.0,
+  "tts_port": 41724,
+  "tts_send_utc": "2026-09-19T21:15:43.926Z",
+  "tts_end_utc": "2026-09-19T21:15:48.387Z"
+ },
+ {
+  "k": 9,
+  "clip_port": 58948,
+  "clip_send_utc": "2026-09-19T21:15:48.395Z",
+  "abort_utc": "2026-09-19T21:15:48.696Z",
+  "clip_elapsed_ms": 300.7,
+  "tts_port": 40842,
+  "tts_send_utc": "2026-09-19T21:15:48.697Z",
+  "tts_end_utc": "2026-09-19T21:15:53.146Z"
+ }
+]
