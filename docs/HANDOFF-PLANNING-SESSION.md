@@ -6,6 +6,44 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:44Z: two boundary crossings self-reported by gx10-1's agent (a `docker exec` on the live engine before the throwaway pattern was in its brief; a 16 GB `docker cp` of dist-packages onto /tmp on the engine's NVMe, deleted); no restart resulted (RestartCount still 1); the page-cache eviction from the write is a confound on the post-restart cold-cost read and is ordered read; R3 narrowed to outcome 3 (cannot tell from the artefacts: gx10-1 did not retain its render's payload) and one fresh front-end render approved at the quiet gate with the payload kept; gx10-2's hasher and decoder read in results 50 at 3c3c49c
+
+The exec: refused in gx10-1's session all night, and the refusal did
+not live in the agent's instructions until later; gx10-1 surfaced it
+rather than bury it and now writes the refusal into every docker
+brief. Rule added to CLAUDE.md. The write: gx10-1 read it as "disk,
+not tmpfs, so no page-cache eviction", which is wrong on this box by
+the rule's own mechanism (dirty pages through the cache; the
+2026-09-18 seven GiB in 43 s); corrected in the same message, with
+Buffers and Cached against the 23:12Z before-reading (1.82 + 10.23
+GB) and the loader's ms/op ordered, and (2) recorded as reload plus a
+16 GB eviction, never the restart alone. `df` 598 GB used, 271 GB
+free after the delete.
+
+R3's anatomy: gx10-1's blob_sha256 covers the whole base64
+kwargs_data (pixels, timestamps, grid, msgpack framing), so it cannot
+speak to the pixels; f8 is 8,160 × 1,536 = 12,533,760 elements =
+25,067,520 B of bfloat16 against a blob of 25,067,785 B, a 265-byte
+non-pixel remainder; mm_placeholders came back EQUAL at length 2,072,
+fixing the grid at (4,34,60) on both sides, so the +150 B cannot be in
+the tensor and sits where timestamps sit; but equal length is not
+equal bytes, and R3 compared in memory and discarded the body. The
+one render (bodies/scene-1-f8.json, payload to /dev/shm, pixel tensor
+byte-compared alone, the 265-byte remainder diffed field by field) is
+approved at the quiet gate, announced; last cost 3.923 s cold at 87 s
+after the restart, about 1.70 s warm by the front-end model. mm_hashes
+is closed from both sides: gx10-1's --model is
+/hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid
+against gx10-2's /model, no --mm-hasher-algorithm passed on either
+(blake3 default), decoders identical (opencv_python_headless
+5.0.0.93, torchvision 0.28.0+cu130, torchcodec 0.16.0+cu130, no PyAV,
+no decord). Design constraint for any split front end, stated in the
+design section not the diagnosis: both servers start with the same
+--model string or the multimodal cache never hits across them.
+gx10-2's paragraph (3c3c49c, 110 insertions, zero deletions) keeps
+the two mismatches apart; raw at
+bench/50/gx10-2/render-run/hasher-and-decoder-read.txt.
+
 ## 2026-09-19 23:42Z: R3's mm_hashes divergence explained without a decoder: mm_hash covers model_id (the command-line --model string, "/model" on gx10-2), the media, and the processor kwargs (inputs.py:56-60, 69-73; context.py:321-322), and for video the media half is the raw mp4 bytes (hasher.py:92-96, decoded frames used only when smaller than the original, never at 544x960); blob_sha256 is the open question, decided by hashing the pixel tensor alone on both sides; the payloads differ by 150 bytes at identical grids (4,34,60), a clue pointing at metadata such as timestamps
 
 gx10-2's read by docker cp from its own running container (nothing

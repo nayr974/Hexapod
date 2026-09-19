@@ -147,6 +147,21 @@ other worker's box; a brief names the box it is for.
   41, 2026-09-18 00:47Z: the n-gram mmap loader is upstream's file in a clone we
   have never committed to).
 
+- A constraint a session holds is not inherited by an agent it
+  launches; it is written into the agent's brief, every time, or it
+  does not exist for that agent. On 2026-09-19 a session that had
+  refused `docker exec` on the live engine all night, and had said
+  that routing it to a peer would be laundering, launched an agent
+  whose brief did not carry the refusal, and the agent ran `docker
+  exec` on the live container and self-reported it; the same agent
+  copied 16 GB of dist-packages onto `/tmp` on the engine's NVMe,
+  which is the bulk write the page-cache rule above forbids while the
+  engine serves (task 50 Part H, 23:42Z; no restart resulted, the
+  copy deleted, the evicted pages not thereby restored). Every brief
+  that could touch docker, the live engine, the Pi, the other box or
+  that device carries the refusals and the hazards in its own text,
+  and an agent's self-report of a crossing is recorded as a crossing,
+  never absorbed into a result.
 - Stop processes by PID, never by pattern. `pkill -f` on this box has
   twice killed something else: the calling shell (task 02) and the installed
   brain unit under a dev copy (task 10). Read the PID from the unit or the
