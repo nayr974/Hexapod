@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 19:35Z: task 50 Part B: a smaller clip cuts tokens exactly with pixels (4,664 at 720p, 2,814 at 540p, 1,364 at 360p) and admission less than proportionally (2,904, 1,945, 1,002 ms; about 370 ms fixed plus 2,536 proportional, inferred); 540p tracked 720p on all five windows of a labelled substitute set, 360p invented a detail ("a mouse on a laptop") and disagreed at two of five, so 540p is put to Ryan and 360p held; clips are never kept (build_clip unlinks in a finally), so no past event can be re-described
+
+Visual tokens are 5 temporal groups times (W/32) times
+(smart_resize(H)/32) plus 264 text, predicting all three counts to the
+token. The two costs reported separately: 540p is −39.7 percent
+tokens and −959 ms admission; 360p −70.8 percent and −1,902 ms; what a
+concurrent turn pays is not measured (scaling Part D's 2.40 s gives
+about 1.6 and 0.84 s, arithmetic, inferred). The quality set is a
+labelled substitute (five windows of real head-camera frames from
+bench-archive/31, one with a person-event), because SEV never persists
+a clip and only one mid frame survives per event; with n=5 and
+temperature 0.2 the arm can say 540p looks safe and cannot license
+360p. To Ryan: CLIP_MAX_EDGE 1280 to 960, perception only, one
+announced restart. Its own small finding, an item: keep emitted
+events' clips for a bounded time (the keyframes keep 1,800 s) so a
+past event can be re-described when a quality question comes up.
+
 ## 2026-09-19 19:13Z: task 50 Part A: the vision encoder runs in the engine core (qwen3_vl.py:2279 from gpu_model_runner.py:3959 in the GPU worker), so only demux, decode and the processor's geometry can move; decode is not the cost (eight-way pool, our cv2 decode 11.7 ms against a 3,011 ms admission); the single-worker step is mm_processor.apply (resize, normalise, patchify; max_workers=1 hardcoded per vLLM #38418, no knob); a frame list is worse on both axes (5,634 ms, 9,042 tokens); pre-resizing to the target changes nothing at 720p; so moving decode to perception does not help; the align.py fix's first run reads queue mean 0.652 ms, the engine's queue ruled out; a smaller-clip arm ordered as the lever perception owns
 
 A correction to how results 42 A.1's 3.9x has been quoted: it
