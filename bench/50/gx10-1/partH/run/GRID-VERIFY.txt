@@ -1,0 +1,12 @@
+scene-1-f8  blob 25067785 B decoded  fields seen in prefix: ['pixel_values_videos', 'timestamps', 'video_grid_thw']
+   video_grid_thw found at byte 85 -> (4, 34, 60)
+   4 x 34 x 60 = 8160 patches / merge 4 = 2040 embedding ROWS
+   placeholder offset=4 length=2072   ->  gap = 2072 - 2040 = 32 = 8 x 4
+   is_embed present in the placeholder dict? False   (keys: ['length', 'offset'])
+
+scene-1-f5  blob 18800896 B decoded  fields seen in prefix: ['pixel_values_videos', 'timestamps', 'video_grid_thw']
+   video_grid_thw found at byte 76 -> (3, 34, 60)
+   3 x 34 x 60 = 6120 patches / merge 4 = 1530 embedding ROWS
+   placeholder offset=4 length=1554   ->  gap = 1554 - 1530 = 24 = 8 x 3
+   is_embed present in the placeholder dict? False   (keys: ['length', 'offset'])
+

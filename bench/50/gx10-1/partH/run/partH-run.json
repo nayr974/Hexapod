@@ -1,0 +1,676 @@
+{
+ "started": "2026-09-19T23:21:00.258Z",
+ "argv": [
+  "partH.py",
+  "--payloads",
+  "/dev/shm/t50h",
+  "--out",
+  "run/partH-run.json",
+  "--n0",
+  "12",
+  "--reps",
+  "1",
+  "--r3-request",
+  "/dev/shm/t50h/scene-1-f8.request.json",
+  "--r3-payload",
+  "/dev/shm/t50h/scene-1-f8.payload.json"
+ ],
+ "dry": false,
+ "meminfo_before": {
+  "MemFree": 2339828,
+  "MemAvailable": 14071628,
+  "Buffers": 1907072,
+  "Cached": 10928716,
+  "SwapCached": 0,
+  "Shmem": 881792,
+  "buff_cache_kB": 12835788,
+  "t": "2026-09-19T23:21:00.258Z"
+ },
+ "probe": "task 49 Part D probe, verbatim shape",
+ "keep_rule": "K1 gate / K2 idle_before / K3 mm_hits_d==0 / K4 engine_ttft_n_d==requests_this_row / K5 all 200 + usage",
+ "generate_mutations": [
+  "request_id: fresh per POST (reposting one request_id would collide)",
+  "stream: true  (a non-streaming reply makes first-byte == generation-done, which would measure nothing)",
+  "stream_options: {include_usage, continuous_usage_stats}",
+  "priority: 1   (production clip priority; task 50 arms (7)/(8) used 1)"
+ ],
+ "prefix_cache_caveat": "identical token_ids hit the prefix cache; a repeat's TTFT is NOT the production number, only the decode cost is",
+ "rows": [
+  {
+   "arm": "R0",
+   "i": 0,
+   "t": "2026-09-19T23:21:02.480Z",
+   "gate": {
+    "t": "2026-09-19T23:21:02.473Z",
+    "label": "R0#0",
+    "window_min": 5,
+    "cutoff": "2026-09-19T23:16:02Z",
+    "turns": 0
+   },
+   "gate_clear": true,
+   "idle_before": true,
+   "metrics_before": {
+    "run": 0.0,
+    "wait": 0.0,
+    "pfq": 51922001.0,
+    "pfh": 31252000.0,
+    "mmq": 5686.0,
+    "mmh": 152.0,
+    "ttft_n": 7440.0
+   },
+   "probe_offset_ms": null,
+   "payload": null,
+   "first_post_of_payload": false,
+   "generate": null,
+   "probe": {
+    "path": "/v1/chat/completions",
+    "req_bytes": 78691,
+    "req_sha256": "ba523b97c947b9f2bd2f7023efa0e04caa8826802057019325a90ce15737b7de",
+    "chunks": [
+     [
+      0,
+      168,
+      0.05487
+     ],
+     [
+      168,
+      766,
+      2.234376
+     ]
+    ],
+    "ttft_s": 2.234376110951416,
+    "usage": {
+     "prompt_tokens": 19770,
+     "total_tokens": 19771,
+     "completion_tokens": 1,
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     }
+    },
+    "status": 200,
+    "error": null,
+    "sse_events": 2,
+    "local_port": 37296,
+    "send_begin_off": 0.00027640198823064566,
+    "utc_send_begin": "2026-09-19T23:21:02.480Z",
+    "send_end_off": 0.0003030740190297365,
+    "utc_send_end": "2026-09-19T23:21:02.480Z",
+    "send_s": 2.6672030799090862e-05,
+    "first_byte_off": 0.055145906982943416,
+    "utc_first_byte": "2026-09-19T23:21:02.535Z",
+    "send_first_byte_s": 0.05486950499471277,
+    "resp_headers": {
+     "date": "Sat, 19 Sep 2026 23:21:02 GMT",
+     "server": "uvicorn",
+     "content-type": "text/event-stream; charset=utf-8",
+     "connection": "close",
+     "transfer-encoding": "chunked"
+    },
+    "resp_id": "chatcmpl-9bae495a9c67c009",
+    "ttft_off": 2.234652512939647,
+    "utc_ttft": "2026-09-19T23:21:04.714Z",
+    "utc_end": "2026-09-19T23:21:04.715Z",
+    "end_off": 2.234832130954601,
+    "total_s": 2.2345558729721233,
+    "resp_bytes": 934,
+    "n_chunks": 2,
+    "prompt_tokens": 19770,
+    "completion_tokens": 1
+   },
+   "metrics_after": {
+    "run": 2.0,
+    "wait": 0.0,
+    "pfq": 51944585.0,
+    "pfh": 31271200.0,
+    "mmq": 5687.0,
+    "mmh": 152.0,
+    "ttft_n": 7442.0
+   },
+   "mm_hits_d": 0.0,
+   "mm_queries_d": 1.0,
+   "prefix_hits_d": 19200.0,
+   "prefix_queries_d": 22584.0,
+   "engine_ttft_n_d": 2.0,
+   "keep": false,
+   "keep_fails": [
+    "K4 engine_ttft_n_d=2.0 want 1"
+   ]
+  },
+  {
+   "arm": "R1",
+   "i": 0,
+   "t": "2026-09-19T23:21:06.014Z",
+   "gate": {
+    "t": "2026-09-19T23:21:05.228Z",
+    "label": "R1#0",
+    "window_min": 5,
+    "cutoff": "2026-09-19T23:16:05Z",
+    "turns": 0
+   },
+   "gate_clear": true,
+   "idle_before": true,
+   "metrics_before": {
+    "run": 0.0,
+    "wait": 0.0,
+    "pfq": 51944585.0,
+    "pfh": 31271200.0,
+    "mmq": 5687.0,
+    "mmh": 152.0,
+    "ttft_n": 7442.0
+   },
+   "probe_offset_ms": 0,
+   "payload": "scene-1-f8.payload.json",
+   "first_post_of_payload": true,
+   "payload_meta": {
+    "file": "scene-1-f8.payload.json",
+    "bytes": 33439908,
+    "frames": 8,
+    "manifest_sha256": "51ae06ccf951c74550505e17f53750e30b5a879d49df558bbd9cc6a866e84059",
+    "sha256": "51ae06ccf951c74550505e17f53750e30b5a879d49df558bbd9cc6a866e84059",
+    "token_ids_n": 2296,
+    "token_ids_sha256": "b198c6ef7f52aecec3860e2ee82812708e5175f354170e56ad186460d7e4345d",
+    "blob_sha256": "44f11a0d722f095f54bf3d58b59675472bb600e9a51fd87968a64ed8080bcdce",
+    "kwargs_data": "present",
+    "blob_b64_chars": 33423716,
+    "manifest_ok": true
+   },
+   "generate_body_bytes": 33440048,
+   "generate_request_id": "partH-scene-1-f8-0-61936933",
+   "generate_mutations": [
+    "request_id: fresh per POST (reposting one request_id would collide)",
+    "stream: true  (a non-streaming reply makes first-byte == generation-done, which would measure nothing)",
+    "stream_options: {include_usage, continuous_usage_stats}",
+    "priority: 1   (production clip priority; task 50 arms (7)/(8) used 1)"
+   ],
+   "generate_suffix": ",\"request_id\":\"partH-scene-1-f8-0-61936933\",\"stream\":true,\"stream_options\":{\"include_usage\":true,\"continuous_usage_stats\":true},\"priority\":1}",
+   "generate_suffix_note": "wire body == served_payload_bytes[:-1] + suffix (last-wins duplicate keys)",
+   "generate": {
+    "path": "/inference/v1/generate",
+    "req_bytes": 33440048,
+    "req_sha256": "11bfabcb926ee3c9f37beeb4134d810b7d78e9389bcb70c1dfac50fe7bec8664",
+    "chunks": [
+     [
+      0,
+      168,
+      0.065875
+     ],
+     [
+      168,
+      199,
+      0.888748
+     ]
+    ],
+    "ttft_s": null,
+    "usage": null,
+    "status": 200,
+    "error": null,
+    "sse_events": 1,
+    "local_port": 37356,
+    "send_begin_off": 0.07709025603253394,
+    "utc_send_begin": "2026-09-19T23:21:06.091Z",
+    "send_end_off": 0.09117488993797451,
+    "utc_send_end": "2026-09-19T23:21:06.106Z",
+    "send_s": 0.014084633905440569,
+    "first_byte_off": 0.14296562294475734,
+    "utc_first_byte": "2026-09-19T23:21:06.157Z",
+    "send_first_byte_s": 0.0658753669122234,
+    "resp_headers": {
+     "date": "Sat, 19 Sep 2026 23:21:05 GMT",
+     "server": "uvicorn",
+     "content-type": "text/event-stream; charset=utf-8",
+     "connection": "close",
+     "transfer-encoding": "chunked"
+    },
+    "utc_end": "2026-09-19T23:21:06.980Z",
+    "end_off": 0.9659543519373983,
+    "total_s": 0.8888647200074047,
+    "resp_bytes": 367,
+    "n_chunks": 2,
+    "prompt_tokens": null,
+    "completion_tokens": null
+   },
+   "probe": {
+    "path": "/v1/chat/completions",
+    "req_bytes": 78689,
+    "req_sha256": "92e72234cb7960af4ec32e9c8d359fa60cb9811251c1048d688b0e7bb4ae513a",
+    "chunks": [
+     [
+      0,
+      168,
+      0.081851
+     ],
+     [
+      168,
+      199,
+      0.902696
+     ]
+    ],
+    "ttft_s": null,
+    "usage": null,
+    "status": 200,
+    "error": null,
+    "sse_events": 1,
+    "local_port": 37348,
+    "send_begin_off": 0.06349677604157478,
+    "utc_send_begin": "2026-09-19T23:21:06.078Z",
+    "send_end_off": 0.06354570493567735,
+    "utc_send_end": "2026-09-19T23:21:06.078Z",
+    "send_s": 4.8928894102573395e-05,
+    "first_byte_off": 0.14534811803605407,
+    "utc_first_byte": "2026-09-19T23:21:06.160Z",
+    "send_first_byte_s": 0.0818513419944793,
+    "resp_headers": {
+     "date": "Sat, 19 Sep 2026 23:21:05 GMT",
+     "server": "uvicorn",
+     "content-type": "text/event-stream; charset=utf-8",
+     "connection": "close",
+     "transfer-encoding": "chunked"
+    },
+    "utc_end": "2026-09-19T23:21:06.981Z",
+    "end_off": 0.9662412819452584,
+    "total_s": 0.9027446499094367,
+    "resp_bytes": 367,
+    "n_chunks": 2,
+    "prompt_tokens": null,
+    "completion_tokens": null
+   },
+   "generate_resp_id": null,
+   "request_id_echo_ok": false,
+   "probe_fired_at_ms_after_ref": 63.33051901310682,
+   "probe_minus_post_begin_ms": -13.593,
+   "metrics_after": {
+    "run": 0.0,
+    "wait": 0.0,
+    "pfq": 51944585.0,
+    "pfh": 31271200.0,
+    "mmq": 5687.0,
+    "mmh": 152.0,
+    "ttft_n": 7442.0
+   },
+   "mm_hits_d": 0.0,
+   "mm_queries_d": 0.0,
+   "prefix_hits_d": 0.0,
+   "prefix_queries_d": 0.0,
+   "engine_ttft_n_d": 0.0,
+   "keep": false,
+   "keep_fails": [
+    "K4 engine_ttft_n_d=0.0 want 2",
+    "K5 probe status=200 err=None usage=False",
+    "K5 generate status=200 err=None usage=False"
+   ],
+   "prompt_tokens_expected": 2296,
+   "prompt_tokens_equality": false,
+   "f8_prompt_tokens_equality": false,
+   "generate_cached_tokens": null
+  }
+ ],
+ "r3": null,
+ "buckets": {
+  "f8": [
+   "scene-1-f8.payload.json",
+   "scene-2-f8.payload.json",
+   "scene-3-f8.payload.json",
+   "scene-4-f8.payload.json",
+   "scene-5-f8.payload.json",
+   "scene-6-f8.payload.json"
+  ],
+  "f5": [
+   "scene-1-f5.payload.json",
+   "scene-2-f5.payload.json",
+   "scene-3-f5.payload.json",
+   "scene-4-f5.payload.json",
+   "scene-5-f5.payload.json",
+   "scene-6-f5.payload.json"
+  ],
+  "other": []
+ },
+ "manifest_file": "/dev/shm/t50h/PAYLOAD-MANIFEST.sha256",
+ "manifest_entries": 12,
+ "plan": [
+  {
+   "arm": "R0",
+   "i": 0,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 0,
+   "payload": "scene-1-f8.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R2",
+   "i": 0,
+   "payload": "scene-1-f5.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R1",
+   "i": 1,
+   "payload": "scene-1-f8.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R2",
+   "i": 1,
+   "payload": "scene-1-f5.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R0",
+   "i": 1,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 2,
+   "payload": "scene-1-f8.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R2",
+   "i": 2,
+   "payload": "scene-1-f5.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R0",
+   "i": 2,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 3,
+   "payload": "scene-2-f8.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R2",
+   "i": 3,
+   "payload": "scene-2-f5.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R1",
+   "i": 4,
+   "payload": "scene-2-f8.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R2",
+   "i": 4,
+   "payload": "scene-2-f5.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R0",
+   "i": 3,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 5,
+   "payload": "scene-2-f8.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R2",
+   "i": 5,
+   "payload": "scene-2-f5.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R0",
+   "i": 4,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 6,
+   "payload": "scene-3-f8.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R2",
+   "i": 6,
+   "payload": "scene-3-f5.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R1",
+   "i": 7,
+   "payload": "scene-3-f8.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R2",
+   "i": 7,
+   "payload": "scene-3-f5.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R0",
+   "i": 5,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 8,
+   "payload": "scene-3-f8.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R2",
+   "i": 8,
+   "payload": "scene-3-f5.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R0",
+   "i": 6,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 9,
+   "payload": "scene-4-f8.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R2",
+   "i": 9,
+   "payload": "scene-4-f5.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R1",
+   "i": 10,
+   "payload": "scene-4-f8.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R2",
+   "i": 10,
+   "payload": "scene-4-f5.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R0",
+   "i": 7,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 11,
+   "payload": "scene-4-f8.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R2",
+   "i": 11,
+   "payload": "scene-4-f5.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R0",
+   "i": 8,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 12,
+   "payload": "scene-5-f8.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R2",
+   "i": 12,
+   "payload": "scene-5-f5.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R1",
+   "i": 13,
+   "payload": "scene-5-f8.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R2",
+   "i": 13,
+   "payload": "scene-5-f5.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R0",
+   "i": 9,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 14,
+   "payload": "scene-5-f8.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R2",
+   "i": 14,
+   "payload": "scene-5-f5.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R0",
+   "i": 10,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 15,
+   "payload": "scene-6-f8.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R2",
+   "i": 15,
+   "payload": "scene-6-f5.payload.json",
+   "offset_ms": 50
+  },
+  {
+   "arm": "R1",
+   "i": 16,
+   "payload": "scene-6-f8.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R2",
+   "i": 16,
+   "payload": "scene-6-f5.payload.json",
+   "offset_ms": 0
+  },
+  {
+   "arm": "R0",
+   "i": 11,
+   "payload": null,
+   "offset_ms": null
+  },
+  {
+   "arm": "R1",
+   "i": 17,
+   "payload": "scene-6-f8.payload.json",
+   "offset_ms": 20
+  },
+  {
+   "arm": "R2",
+   "i": 17,
+   "payload": "scene-6-f5.payload.json",
+   "offset_ms": 20
+  }
+ ],
+ "warmup_discarded": {
+  "path": "/v1/chat/completions",
+  "req_bytes": 78677,
+  "req_sha256": "b3db78032366261abf5d57102667657865e2e91ae41c0a5a00f0d32a3e182eac",
+  "ttft_s": 0.5723351859487593,
+  "usage": {
+   "prompt_tokens": 19759,
+   "total_tokens": 19760,
+   "completion_tokens": 1,
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   }
+  },
+  "status": 200,
+  "error": null,
+  "sse_events": 2,
+  "local_port": 37278,
+  "send_begin_off": 0.00012169696856290102,
+  "utc_send_begin": "2026-09-19T23:21:00.898Z",
+  "send_end_off": 0.00015513692051172256,
+  "utc_send_end": "2026-09-19T23:21:00.898Z",
+  "send_s": 3.3439951948821545e-05,
+  "first_byte_off": 0.04615760897286236,
+  "utc_first_byte": "2026-09-19T23:21:00.944Z",
+  "send_first_byte_s": 0.04603591200429946,
+  "resp_headers": {
+   "date": "Sat, 19 Sep 2026 23:21:00 GMT",
+   "server": "uvicorn",
+   "content-type": "text/event-stream; charset=utf-8",
+   "connection": "close",
+   "transfer-encoding": "chunked"
+  },
+  "resp_id": "chatcmpl-a19d80433e72ab9b",
+  "ttft_off": 0.5724568829173222,
+  "utc_ttft": "2026-09-19T23:21:01.471Z",
+  "utc_end": "2026-09-19T23:21:01.471Z",
+  "end_off": 0.572669347980991,
+  "total_s": 0.5725477789528668,
+  "resp_bytes": 934,
+  "n_chunks": 2,
+  "prompt_tokens": 19759,
+  "completion_tokens": 1
+ },
+ "meminfo_after": {
+  "MemFree": 2183192,
+  "MemAvailable": 13896576,
+  "Buffers": 1907072,
+  "Cached": 10928916,
+  "SwapCached": 0,
+  "Shmem": 881792,
+  "buff_cache_kB": 12835988,
+  "t": "2026-09-19T23:21:07.640Z"
+ },
+ "ended": "2026-09-19T23:21:07.640Z",
+ "buff_cache_delta_kB": 200,
+ "shmem_delta_kB": 0,
+ "file_cache_delta_kB": 200
+}

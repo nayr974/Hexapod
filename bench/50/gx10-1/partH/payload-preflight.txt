@@ -1,0 +1,30 @@
+TASK 50 PART H -- PAYLOAD PRE-FLIGHT.  Read-only: NOTHING is sent to the engine.
+clock (date -u in the calling shell, same call): see the line above this block
+source /dev/shm/t50h   manifest entries 12
+
+file                          bytes    f tok_ids    blob_b64 man     blob_sha256[:16]
+scene-1-f5.payload.json    25080452    5    1778    25067864 OK      79f04b8abdab05aa
+scene-1-f8.payload.json    33439908    8    2296    33423716 OK      44f11a0d722f095f
+scene-2-f5.payload.json    25080452    5    1778    25067864 OK      e457ca221ebe0412
+scene-2-f8.payload.json    33439908    8    2296    33423716 OK      78bd459c522dd734
+scene-3-f5.payload.json    25080452    5    1778    25067864 OK      4af582a7d7075e60
+scene-3-f8.payload.json    33439908    8    2296    33423716 OK      a5cbf59f57075976
+scene-4-f5.payload.json    25080452    5    1778    25067864 OK      2a56a7ede51a02aa
+scene-4-f8.payload.json    33439908    8    2296    33423716 OK      41be10d0732ffd19
+scene-5-f5.payload.json    25080452    5    1778    25067864 OK      26effe7d71fa9671
+scene-5-f8.payload.json    33439908    8    2296    33423716 OK      025093e2f65c69ed
+scene-6-f5.payload.json    25080452    5    1778    25067864 OK      57212e20c0499ea7
+scene-6-f8.payload.json    33439908    8    2296    33423716 OK      f10838eee22dd902
+
+f5  token_ids counts across the six payloads: [1778]
+f8  token_ids counts across the six payloads: [2296]
+
+EXPECTED (coordinator, from gx10-2's render side):  f8 = 2296   f5 = 1778
+f8 equality: PASS
+f5 equality: PASS
+
+size formula 2084 + 8359456*ceil(N/2):  f5 -> 25080452   f8 -> 33439908
+
+NOTE: these are COUNTS and per-file blob digests.  They are NOT the
+cross-box id equality -- that is R3's job, and R3 needs one live render
+on this box to have anything to compare against.

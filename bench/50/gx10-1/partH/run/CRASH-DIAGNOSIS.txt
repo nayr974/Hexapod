@@ -1,0 +1,28 @@
+TASK 50 PART H -- WHY THE ENGINE DIED AT 23:21:06Z.  Read-only analysis.
+
+scene-1-f8: token_ids n=2296
+   video  placeholder offset=4     length=2072   keys=['length', 'offset']
+   mm_hashes {'video': 1}
+scene-1-f5: token_ids n=1778
+   video  placeholder offset=4     length=1554   keys=['length', 'offset']
+   mm_hashes {'video': 1}
+
+THE PROTOCOL SAYS SO ITSELF.  vllm/entrypoints/scale_out/token_in_token_out/
+protocol.py, class PlaceholderRangeInfo:
+    offset: int
+    length: int
+    # TODO: add ``is_embed: list[bool] | None`` once the /generate side
+    #   consumes features -- some models (e.g. Qwen-VL) use sparse
+    #   placeholder masks that cannot be recomputed from offset+length alone.
+
+and serving.py:167-176 rebuilds the range with offset+length ONLY:
+    PlaceholderRange(offset=p.offset, length=p.length)
+
+ENGINE FATAL, 23:21:06Z, EngineCore pid 280:
+  vllm/model_executor/models/utils.py:657 _merge_multimodal_embeddings
+    inputs_embeds[is_multimodal] = mm_embeds_flat.to(dtype=input_dtype)
+  RuntimeError: shape mismatch: value tensor of shape [444, 2560] cannot be
+               broadcast to indexing result of shape [476, 2560]
+  -> 476 positions marked multimodal, 444 embedding rows supplied.
+     476 - 444 = 32 positions inside the placeholder span that are NOT
+     embeddings.  That is exactly what the dropped is_embed mask encodes.

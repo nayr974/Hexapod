@@ -2255,3 +2255,462 @@ apparent hit at delta 1191, a coincidental near-size and not a match.
 
 **So the claim is corroborated for arm 7 and not for arm 8, and this section
 says arm 7.**
+
+---
+
+## Step 3 — the arms, run on gx10-1: **the design is refuted, not delayed**
+
+**Box:** gx10-1. **Raw:** `bench/50/gx10-1/partH/` (`dry/`, `run/`).
+**Window** opened 2026-09-19T23:21:00Z on this box's own `date -u`, at verified
+idle (`num_requests_running 0.0`, `num_requests_waiting 0.0`) with the quiet
+gate clear. **It closed 6 seconds later, because the first payload killed the
+engine.**
+
+**`/inference/v1/generate` cannot carry Qwen3-VL *video* features in this
+build. The wire protocol drops the sparse placeholder mask, the engine then
+indexes more positions than it has embedding rows, and the result is a fatal
+error in `EngineCore` — not a slow request, not a degraded one. The render
+server on gx10-2 therefore does not move the collision off gx10-1; the route
+that was supposed to receive its output is unusable for this model, and
+exercising it takes the live engine down.** That is a result, not a postponement:
+2 rows of 48 ran, and the design is answered by the second one.
+
+### The artefact says it before the traceback does
+
+The payloads were read on both boxes, and the failure is visible in them without
+running anything. `features` carries exactly three keys — `mm_hashes`,
+`mm_placeholders`, `kwargs_data`. For each clip `mm_placeholders.video` is a
+single dict with **exactly two keys**, `offset` and `length`:
+
+| clip | placeholder | `video_grid_thw` | embedding rows | gap |
+|---|---|---|---|---|
+| f8 | `offset 4, length 2072` | **(4, 34, 60)** = 8,160 patches | ÷ merge 4 = **2,040** | **32 = 8 × 4** |
+| f5 | `offset 4, length 1554` | **(3, 34, 60)** = 6,120 patches | ÷ merge 4 = **1,530** | **24 = 8 × 3** |
+
+**`is_embed` is ABSENT — not null, absent.** The key does not exist in the dict;
+its keys are `['length', 'offset']` and nothing else.
+
+**The deficit is not a constant. It is eight per temporal group.** Those eight
+are the timestamp text Qwen3-VL interleaves per temporal group, which the
+processor places *inside* the placeholder range — exactly the sparse mask
+`is_embed` exists to carry. **Any `is_embed` fix must reproduce that per-group
+structure. A constant-offset fix would pass at one frame count and fail at the
+other** — it would look correct in a test at eight frames and break silently at
+five, which is worse than the crash this section reports.
+
+**Two unrelated fields of the same artefact agree.** `T = 4` and `T = 3` match
+the `ceil(N/2)` implied by the payload *byte sizes* — every f8 is exactly
+33,439,908 B and every f5 exactly 25,080,452 B, following
+`2,084 + 8,359,456 × ceil(N/2)`. The grid and the file length are produced by
+different code paths and say the same thing, which is stronger than either alone.
+
+**Stated limit, carried from gx10-2 and true of this box's read as well:** the
+grid was read from the msgpack prefix; **the tensor's first dimension was never
+decoded.** So 2,040 and 1,530 are *computed from the grid*, not *counted from
+the tensor*. Read here on gx10-1 at 23:30:28Z from the decoded blobs
+(f8 25,067,785 B, f5 18,800,896 B) — `bench/50/gx10-1/partH/run/GRID-VERIFY.txt`.
+
+### The traceback
+
+`EngineCore pid=280`, 2026-09-19T23:21:06Z:
+
+```
+ERROR [core.py:1348] EngineCore encountered a fatal error.
+  File ".../vllm/model_executor/models/utils.py", line 657,
+       in _merge_multimodal_embeddings
+    inputs_embeds[is_multimodal] = mm_embeds_flat.to(dtype=input_dtype)
+RuntimeError: shape mismatch: value tensor of shape [444, 2560] cannot be
+              broadcast to indexing result of shape [476, 2560]
+```
+
+### The build documents its own gap
+
+`vllm/entrypoints/scale_out/token_in_token_out/protocol.py:32-42`, quoted
+verbatim from the running container:
+
+```python
+class PlaceholderRangeInfo(BaseModel):
+    """Serializable placeholder location for a single multi-modal item."""
+
+    offset: int
+    """Start index of the placeholder tokens in the prompt."""
+
+    length: int
+    """Number of placeholder tokens."""
+
+    # TODO: add ``is_embed: list[bool] | None`` once the /generate side
+    # consumes features — some models (e.g. Qwen-VL) use sparse
+    # placeholder masks that cannot be recomputed from offset+length alone.
+```
+
+**The comment names the model family, the mechanism and the consequence, and
+the field it asks for is the one that is missing.** The consuming side then
+rebuilds the range from those two numbers and nothing else —
+`serving.py:169-174`, the load-bearing line at **171**:
+
+```python
+mm_placeholders: dict[str, list[PlaceholderRange]] = {
+    modality: [
+        PlaceholderRange(offset=p.offset, length=p.length) for p in ranges
+    ]
+    for modality, ranges in features.mm_placeholders.items()
+}
+```
+
+**So the arithmetic completes:** 2,072 positions are marked multimodal, 2,040
+embedding rows are supplied, and the 32-row deficit falls inside a single
+chunked-prefill step. The scheduler dump shows that step scheduling **696**
+tokens for the generate request at `num_computed_tokens=1600` — 1,600 + 696 =
+2,296, the last chunk — and within it the model indexed **476** positions
+against **444** rows. Same 32.
+
+### It killed the voice probe in the same engine step
+
+This is not inference from timing; the engine dumped the step. `dump_input.py:79`
+at 23:21:06Z lists both requests together:
+
+* `chatcmpl-a886eaaf8228518b`, `prompt_token_ids_len=19769`, `mm_features=[]`,
+  `thinking_token_budget=21`, `max_tokens=512` — **the voice probe**, task 49
+  Part D's shape, at `num_computed_tokens=19200` of 19,769. It had 569 tokens
+  of prefill left.
+* `generate-tokens-partH-scene-1-f8-0-61936933-…` — the clip.
+
+`SchedulerStats(num_running_reqs=2, ...)`. Both died. On the wire each socket
+received a **199-byte terminal chunk** and **no usage block** — the generate at
+**+888.7 ms**, the probe at **+902.7 ms** after their own sends.
+
+**A caller cannot tell this from a short answer by status code.** Both clients
+recorded **HTTP 200**, because a streaming route commits its `200 OK` and
+`text/event-stream` headers before it knows anything; the engine's own access
+log records the same two requests as **`500 Internal Server Error`**. The status
+the client sees and the status the server logs disagree, and only the server's
+is right.
+
+### The engine restarted itself, and that took ten minutes
+
+`docker inspect` — `RestartPolicy=unless-stopped`, `RestartCount=1`,
+`StartedAt=2026-09-19T23:21:11.125852178Z`. The container had been `Up 40 hours`.
+Nothing external restarted it and nothing was restarted by hand; Docker's own
+policy did, 4 seconds after the fatal. Recovery is a full model reload — **206
+safetensors shards at ≈2.3 s each**, then compile and cudagraph warmup before
+the first token.
+
+**Measured outage: 23:21:07Z to 23:31:05Z, 9 minutes 58 seconds**, from the API
+server's own `Application shutdown complete` to `/metrics` answering 200 again
+with `num_requests_running 0.0`. **Any request arriving in that window gets
+nothing** — this is not a degraded mode, it is an absent engine, and on this box
+the engine is the voice path.
+
+**No voice turn was lost, and here is the query rather than the claim:**
+
+```sql
+SELECT max(ts) FROM turns WHERE session_id='reachy';
+  -> 2026-09-19T22:13:17.858Z
+SELECT COUNT(*) FROM turns WHERE session_id='reachy' AND ts >= '2026-09-19T23:20:00Z';
+  -> 0
+```
+
+The last turn was **67 minutes 43 seconds before the crash**, and there are
+**zero** at or after the window opened. Ryan was not speaking to the robot. **That
+is luck about the hour, not a property of the route** — the route kills whatever
+shares its engine step, and the dump above shows it doing so.
+
+### The one number the run produced before it died
+
+n = 1, on a request that never completed, so it is a lower bound on the inline
+decode and nothing more.
+
+| | f8, 33,439,908 B | dry, 1,050,108 B |
+|---|---|---|
+| body send (loopback) | 14.1 ms | 0.2 ms |
+| **send → first byte** | **65.9 ms** | 5–7 ms (n=3) |
+| outcome | engine fatal at +0.889 s | 328 tokens, clean |
+
+The event-loop cost this bench was built to find is therefore **unmeasured**.
+It was a real risk, `serving.py:177-183` still decodes base64 + msgpack inline
+with no `make_async`, and 65.9 ms against 5–7 ms is consistent with it being
+real — but the request died before the number could be taken, and a correctness
+bug upstream of it is what this section reports.
+
+### Why the dry run did not catch it
+
+**The dry payload exercised the same *route* with a different *modality*.** A
+32×32 PNG's placeholder span is **dense** — `offset 4, length 64`, 64 positions
+against 64 rows — and **cannot fail in the way a video's sparse span does**; it
+POSTed cleanly and generated 328 tokens. Only a video span carries the
+interleaved timestamp text that `is_embed` encodes. **The dry run was approved
+with an image because an image was cheap to render, and that choice is what let
+the first video payload be the one to reach a live engine.** A dry-run payload
+must exercise the same modality as the real one, not merely the same route.
+
+### What was proven before the window, and still holds
+
+* **All twelve payloads verified against `PAYLOAD-MANIFEST.sha256` by the
+  harness at load, before any byte went to the engine.** 12 OK, 0 failed. f8
+  carry **2,296** `token_ids` six of six, f5 **1,778** six of six — the count
+  half of R3, confirming from a second build the 2,296 that arms 7 and 8
+  measured on the direct path and the 1,778 measured on Tier A at five frames.
+* **R3's input is provably the served request.** The clip was re-muxed on gx10-1
+  to sha `b827cc97…`, matching both `render-xfer-MANIFEST.sha256` and
+  `cold_clips.json` offset 2.0; the request body reproduced
+  `bodies/scene-1-f8.json` byte-for-byte at sha `4e94a988…`. **R3 ran after the
+  engine recovered — its result is below.**
+* **The equality check was made to fail on purpose before it was trusted.** One
+  altered base64 character → FAIL on `blob_sha256`; one altered `token_id` →
+  FAIL on `token_ids_sha256`. **In both failures `token_ids_len` was still
+  equal**, which is why the check compares ids and blob digests and never
+  lengths or file digests. (File digests are unusable here for a second reason:
+  `request_id` is a fresh uuid per render, so two renders of identical input
+  give different file shas and identical `blob_sha256`.) Kept side by side in
+  `partH/dry/`.
+
+### R3 — the equality check: **the prompt matches, the features do not**
+
+Run at 23:32:32Z, after recovery, at verified idle with the quiet gate clear.
+One front-end render on gx10-1 of `bodies/scene-1-f8.json` — the same request,
+byte-for-byte, that gx10-2 rendered — compared against gx10-2's payload for the
+same clip.
+
+| check | result |
+|---|---|
+| `token_ids_len` | **equal**, 2,296 |
+| `token_ids_sha256` | **equal** |
+| `mm_placeholders` | **equal**, `offset 4, length 2072` |
+| `mm_hashes` | **DIFFER** — ours `1c31f5fa…`, theirs `80e654dc…` |
+| `blob_sha256` | **DIFFER** — ours `74493c89…`, theirs `44f11a0d…` |
+
+**The prompt is identical and the features are not.** That is the single most
+useful thing R3 could have said. The token sequence agrees across two boxes and
+two builds — gx10-2 rendered on the **unpatched** base build, gx10-1's engine
+runs the **patched** one — so the chat template, the tool rendering and the
+placeholder arithmetic are the same on both. **But the multimodal feature blob
+and its content hash are not the same**, and `mm_hashes` is the engine's cache
+key for that item.
+
+**A hash over metadata differing is not the same finding as a tensor
+differing**, and neither of the two hashes that differ is a hash of the pixels.
+Both were characterised from the code and the artefacts before any conclusion
+was drawn.
+
+**`blob_sha256` is this bench's own, and it is the blunter of the two.** It
+covers the *entire* base64 `kwargs_data` string per item — `pixel_values_videos`,
+`timestamps`, `video_grid_thw` and the msgpack framing together
+(`partH/lib50h.py`, `blob_sha256`). **A difference in it therefore proves
+nothing about the pixels**, and saying otherwise would be this instrument
+overclaiming.
+
+**`mm_hashes` is vLLM's, and its inputs are not what one might assume.** From
+`multimodal/processing/processor.py:1573-1576` and
+`multimodal/processing/inputs.py:26-78`, the hash is
+
+```python
+hasher.hash_kwargs(hash_algorithm,
+                   model_id=model_id,          # processor.py:1574
+                   **{modality: item},
+                   **hf_processor_mm_kwargs)
+```
+
+with `model_id` being **`ctx.model_config.model`** — the model *path the server
+was launched with* (`multimodal/processing/context.py:321-322`) — and the video
+`item` resolving, through `parse.py:413-419` and `hasher.py:92-96`, to the
+**raw mp4 bytes**, not the decoded frames (the `MediaWithBytes` branch returns
+`original_bytes` whenever the decoded array is larger, which a 336 KB mp4
+decoding to ≈12.4 MB of frames always satisfies).
+
+**That is sufficient on its own to explain the divergence, with no pixel
+difference required.** gx10-1's engine runs `model_id =
+/hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/…-fp8hybrid`;
+gx10-2's render server was launched on `/model`. **Different strings, hashed,
+therefore different `mm_hashes` — necessarily, for identical video.** It is not
+random and not non-deterministic; it is *deployment-dependent*, which for a
+two-box split is the same practical problem. **It also refutes the decoder
+hypothesis for this hash specifically**: the hash never sees a decoded frame, so
+a decoder difference could not reach it.
+
+**And the decoders are in fact identical to read.** Our derived image
+(`qwen38-flash-dgx`, read at 23:39Z from a **throwaway container** —
+`docker create` / `docker cp` / `docker rm`, never the live container) carries
+`opencv_python_headless 5.0.0.93`, `torchvision 0.28.0+cu130`,
+`torchcodec 0.16.0+cu130`, `transformers 5.15.1`, `numpy 2.2.6`,
+`pillow 12.3.0`, and **no `av`/PyAV, no `decord`, no bundled ffmpeg at all**.
+`partH/run/DECODER-STACK.txt`.
+
+### The shape, beside the hash
+
+A bare hash mismatch cannot distinguish a differing shape from a differing value
+at the same shape, so the blob was dissected rather than hashed alone
+(`partH/run/BLOB-ANATOMY.txt`, gx10-2's payloads, no engine):
+
+| | f8 | f5 |
+|---|---|---|
+| `video_grid_thw` | (4, 34, 60) = 8,160 patches | (3, 34, 60) = 6,120 patches |
+| `pixel_values_videos` elements | 8,160 × 1,536 = **12,533,760** | 6,120 × 1,536 = **9,400,320** |
+| at bfloat16 | 25,067,520 B | 18,800,640 B |
+| whole blob | 25,067,785 B | 18,800,896 B |
+| **everything that is not pixel data** | **265 B** | **256 B** |
+
+**More than 99.998 % of the blob is the pixel tensor, and the metadata region is
+about a quarter of a kilobyte.** Our render's payload was **+150 B** against
+theirs — and **our grid must be (4, 34, 60) too, because `mm_placeholders` came
+back equal** at `length 2072`, which is 2,040 rows plus the 32-gap and fixes the
+patch count. **Same grid ⇒ same element count ⇒ a pixel tensor of exactly the
+same byte length.** A +150 B difference therefore *cannot* live in the tensor;
+it lives in the ~265 B metadata region, which is where a variable-length field
+such as `timestamps` sits.
+
+**So: the shapes agree, and the length difference is metadata. What is still not
+established is whether the pixel *values* are bit-identical** — and that cannot
+be settled from the artefacts on this box, because **R3 did not retain its own
+render's payload**; it compared in memory and discarded the body. Settling it
+costs **one front-end render with the payload captured**, and it has not been
+spent.
+
+**Pending that, the honest statement of R3 is:** the prompt is identical; the
+shapes are identical; the two hashes that differ are each explained by something
+other than the pixels, `mm_hashes` completely so; **and "the same work" is
+neither licensed nor refused — it is untested at the only level that decides
+it.**
+
+**Our render's wall time is not comparable to gx10-2's and is not offered as a
+comparison.** It measured **3.923 s** send-to-last-byte, against the
+`835 + 108 × frames` front-end model's ≈1.70 s at eight frames — but the engine
+had restarted 87 seconds earlier, so every cache was cold, and the figure
+includes shipping 33 MB back over loopback. It is reported because it was
+measured, not because it means anything yet.
+
+### The `mm_cache` counter was never read — one note for Parts B, C, D and G
+
+**This is the single note. Parts B, C, D and G are corrected by reference to it
+and not by four copies**, because a note that drifts between copies is worse
+than no note.
+
+**The fault.** `vllm`'s metrics endpoint emits two series per counter:
+
+```
+vllm:mm_cache_hits_total{engine="0",model_name="qwen3.8-flash-next"}   152.0
+vllm:mm_cache_hits_created{engine="0",model_name="qwen3.8-flash-next"} 1.789717386667992e+09
+```
+
+`_created` is the **process start time** — a constant for the life of the
+container — and it is emitted **second**. `partC/framesC.py` and
+`partC/abortC5.py` select with `l.startswith('vllm:mm_cache_hits')`, which is a
+prefix of **both**. The last assignment wins, so the sampled value was the
+constant `1.7897173866679e9` in **every** sample and its delta was **identically
+`0.0`**. The same holds for `mm_cache_queries`.
+
+**The consequence.** The **"`mm_cache_hits` delta == 0" clause of Parts B, C, D
+and G's keep rule never rejected a single row.**
+
+**What does NOT change — said first, because "a keep-rule clause was broken"
+reads as "the numbers may move", and here they do not:**
+
+* **No kept-count and no pooled statistic changes, and there is nothing to
+  recompute.** The clause rejected nothing, so every `n kept` and every pooled
+  figure in those parts already *is* the figure with the clause absent. **The
+  filter was weaker than written, not wrongly applied.**
+
+**The four references, each to what it actually affects:**
+
+1. **Part B — "(1) The cost arm"** (its keep rule, and the sentence at
+   `50-clip-path.md` in that section reading *"every call used a distinct clip
+   (51 clips, two seed bases), so no mm-cache hit can flatter any arm"*).
+   **That claim survives, on other evidence.** The protection against a cache
+   hit flattering an arm is **the design — distinct clips and interleaved arms —
+   not the filter**, and it stands alone. What is unwarranted is only the
+   impression that rows were *additionally* screened at read time.
+2. **Part C — the bench in "(3) The bench"**, whose `framesC.py` and
+   `abortC5.py` contain the parser. Its keep rule should be read as *idle
+   before the send* plus *exactly one engine TTFT*, with the mm-cache clause
+   inert.
+3. **Part D** — same parser, same inert clause, via `partD/lib50d.py`'s
+   descendants; its `mm_q_d = 0.0` rows are this fault, not a quiet cache.
+4. **Part G — "(4) Part C's abort claim is narrowed, and one counter is
+   struck."** **That strike was right and now has its cause.** It struck
+   `mm_cache_queries` because its delta read `0.0` on every row of every arm
+   **including the hold arm, where the clip demonstrably ran** — the correct
+   call on the evidence available. **The strike stays; the cause goes beside
+   it.** A counter struck for *reading zero when the thing happened* is better
+   recorded as **a counter that was never read at all**. Part G's
+   "What must not be quoted" entry stands unchanged and is now explained rather
+   than merely observed.
+
+**Part H matches the metric names exactly, up to the `{`**, with this note
+written at the parser in `partH/lib50h.py` so the next person to copy it reads
+the reason before the code.
+
+### Three faults tonight, one signature
+
+This is the third instance in one night of the same shape, and it is worth
+naming as a family rather than three separate corrections:
+
+| what was read | what it returned | what it should have returned |
+|---|---|---|
+| a 64 KB response buffer | a "first byte" one second late | first byte |
+| `datetime('now','-5 minutes')` against an ISO-8601 `T` column | **288** — every row today | 0 rows, or an error |
+| `startswith('vllm:mm_cache_hits')` | **0.0** on every row | the hit delta |
+
+**None of the three announced itself, and all three returned a plausible
+CONSTANT.** Not an exception, not a `None`, not an obviously wrong magnitude — a
+steady, quotable number that agreed with what we expected and was therefore
+never questioned. **A constant is a fault until shown otherwise**, and we read
+it as agreement three times in one night.
+
+`CLAUDE.md`'s existing rule covers it — *"Agreement among instruments that share
+an input is not corroboration; independence has to be in the input, not the
+readout… A 'never' read is checked against a case built to succeed before it is
+reported."* **This is that rule's clearest instance to date**: in all three
+cases the "case built to succeed" was cheap and none of them was built. Part H
+built one for its equality check — the deliberately corrupted payloads in
+`partH/dry/` — and that check is the only one of the four instruments here that
+has ever been shown to fail.
+
+### The exposure this turned up
+
+`docker inspect qwen38-flash` → `:8000/tcp` published on **`0.0.0.0:18300` *and*
+`[::]:18300`**. The engine is reachable from the house LAN, and
+**`/inference/v1/generate` needs no key.** One POST of a 33 MB body from
+anywhere on the LAN takes the engine down for ten minutes.
+
+**And the access log cannot tell who called.** Every entry is the docker-proxy
+gateway: **98,363 of 98,363 access lines are `172.17.0.1`**, across the
+container's whole 40-hour life. **Loopback-only use cannot be established from
+that log and it must not be cited as if it could.**
+
+### The tripwire
+
+`partH.py` now refuses, at payload-load time and before any request, any
+`features` payload whose placeholder ranges carry no `is_embed`, printing the
+offset, the length and the consequence, and exiting non-zero with nothing sent.
+Verified by pointing it at the real payloads: it fires on the first file. It is
+keyed on **the absence of the mask**, not on a filename or a version, so a build
+that carries `is_embed` on the wire passes it with nothing to edit.
+
+### What would have to change
+
+`is_embed` has to reach the engine. That is a **render-side** change (emit the
+mask) and a **consuming-side** change (`serving.py:171` must pass it to
+`PlaceholderRange`), in a build both boxes run. **The payloads are not at fault
+and do not need re-rendering** — the mask is missing from the wire format, not
+from the render. Until then the render-server design is not deployable for video
+on this model, and the 0.162–0.335 s render figure from gx10-2, however good, is
+the cost of work whose output this engine cannot consume.
+
+**And R3 adds a second item that is independent of the first, though it is
+smaller than it first looked.** Even with `is_embed` carried, the two boxes do
+not produce the same `mm_hashes` — **but that is now explained and is not
+evidence of different work.** `model_id` is part of the hash and the two servers
+mount the model at different paths, so the divergence is *required* for
+identical video. **It is a real deployment defect and a silent one**: because
+`mm_hashes` is the multimodal cache key, nothing raises, the cache simply never
+hits across the two renderers. Closing it means giving both servers the same
+`model_id` — a mount-path decision, not a code change.
+
+**What remains genuinely open is narrower: whether the pixel tensors are
+bit-identical.** The shapes agree and the length difference is metadata; the
+values are untested. **One captured render settles it, and until it is spent
+nobody should say "the same work" or "different work" about this design.**
+
+**Neither precondition is a reason to discard the payloads or the gx10-2
+container.** The payloads are internally consistent and manifest-verified, the
+render server demonstrably works, and both open questions are testable against
+exactly these bytes.

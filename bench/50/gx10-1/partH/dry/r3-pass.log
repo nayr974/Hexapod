@@ -1,0 +1,3 @@
+R3: PASS -- payloads equal  (token_ids n=82)
+# buff+cache  before=12940116 kB  after=12940116 kB  delta=+0 kB  (of which Shmem +0 kB -> file pages +0 kB)
+# wrote dry/r3-pass.json (0 rows, 0 kept)

@@ -1,0 +1,12 @@
+cv2 5.0.0  (interpreter /home/ryan/venvs/perception-faces/bin/python)
+scene 1 = window start 2.0 s, 8 frames, max_edge 960, 2.0 fps (lib50d.clip_at)
+clip  336551 B  960x540  first_frame_t=2.000163
+clip  sha256 b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a
+manif sha256 b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a   -> MATCH
+partD/cold_clips.json offset 2.0 sha256 b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a -> MATCH   (arms (7)/(8) sent this clip)
+
+body serialisation indent1+nl     449888 B  sha256 4e94a988029d739de6f51dc53f44e7badc9b9dd0b24b41930649d35fcd1aa74c  MATCH -- this is the served body
+
+wrote /dev/shm/t50h/scene-1-f8.request.json
+  byte-identical to bodies/scene-1-f8.json served to gx10-2, so R3
+  renders THE SAME REQUEST on this box that gx10-2 rendered on that one.

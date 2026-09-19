@@ -1,0 +1,24 @@
+TASK 50 PART H -- GATE PROOF.  The gate is in lib50h.gate_count().
+clock (date -u, read in this same call): 2026-09-19T23:05:38Z
+
+turns.ts is ISO-8601 WITH a 'T' separator and a trailing 'Z':
+2026-09-19T22:13:17.858Z
+2026-09-19T22:12:59.265Z
+2026-09-19T22:09:40.211Z
+
+CORRECT form -- strftime('%Y-%m-%dT%H:%M:%SZ','now','-N minutes'):
+  -5   min  cutoff=2026-09-19T23:00:38Z  count=0
+  -60  min  cutoff=2026-09-19T22:05:38Z  count=12
+
+  -5 min  == 0  -> the gate is CLEAR right now, so the bench may send.
+  -60 min != 0  -> the gate CAN see rows; a zero at -5 min is a real
+                   zero and not a query that matches nothing.
+
+WRONG form -- datetime('now','-N minutes').  'T' (0x54) sorts ABOVE ' ' (0x20),
+so every ISO row of today compares >= a space-separated cutoff.  It does not gate:
+  -5   min  cutoff=2026-09-19 23:00:38  count=288   <-- MATCHES EVERYTHING
+  -60  min  cutoff=2026-09-19 22:05:38  count=288   <-- MATCHES EVERYTHING
+
+total reachy rows in the table, for scale: 5502
+
+The database is opened READ-ONLY in every path: sqlite3.connect('file:...?mode=ro', uri=True).

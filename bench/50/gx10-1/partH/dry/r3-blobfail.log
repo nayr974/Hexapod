@@ -1,0 +1,3 @@
+R3: FAIL -- blob_sha256  (token_ids n=82)
+# buff+cache  before=12964428 kB  after=12964432 kB  delta=+4 kB  (of which Shmem +0 kB -> file pages +4 kB)
+# wrote dry/r3-blobfail.json (0 rows, 0 kept)

@@ -1,0 +1,11 @@
+png 2088 B   request /dev/shm/t50h-dry/aux/dry32-f1.request.json (3071 B)
+gate: {"t": "2026-09-19T23:11:23.564Z", "label": "mkdry-render", "window_min": 5, "cutoff": "2026-09-19T23:06:23Z", "turns": 0}
+render status=200 wall=0.016 s resp=1050257 B chunks=257
+token_ids n=82   modalities=['image']   kwargs_data=present   blob_sha256=2143467e758d7c50995e587c7d2febd98eb80e25dd9ae9fe44458a0e37554255
+   image: 1 item(s), base64 lengths [1048812]
+payload /dev/shm/t50h-dry/dry32-f1.payload.json (1050108 B)
+blobfail /dev/shm/t50h-dry/aux/dry32-f1.blobfail.json  (modality=image item=0 char 524406: '9' -> 'B'; blob_sha256=ee3ac05fec91bc9f630423d19ac9ae1aba8c042903fb7c6f17dfdfd260db298a)
+tokfail  /dev/shm/t50h-dry/aux/dry32-f1.tokfail.json  (token_ids[41]: 248056 -> 248055)
+sha256 payload=d46e1fcb90dcaed1ffd12e4bf61555612c65aa2c4543f79392c26d48f8265516
+sha256 dry32-f1.blobfail.json                         111c0112d0e4ba6fd56cad7f91fd5ccf5e02dad55f6955a7a9ac9b95a02c73e7
+sha256 dry32-f1.tokfail.json                          969b9e052808f07a0b15f47682dcd32069efdcee63e5b39de41ea4bc0440e631

@@ -1,0 +1,24 @@
+scene-1-f8: decoded blob 25067785 B   placeholder length 2072
+    timestamps           at byte 2          span to next/EOF = 83 B
+    video_grid_thw       at byte 85         span to next/EOF = 86 B
+    pixel_values_videos  at byte 171        span to next/EOF = 25067614 B
+    video_grid_thw = (4, 34, 60) -> 8160 patches
+    pixel_values_videos expected elements = 8160 x 1536 = 12533760
+    at bfloat16 (2 B/elem) that is 25067520 B
+    blob is 25067785 B -> everything that is NOT pixel data = 265 B
+    embedding rows = 8160 patches / merge 4 = 2040 ; placeholder 2072 ; gap 32
+    sha256(whole blob)          = 1240072793dfb063d092495872f021f4086fbffdb70649c7330f63f3597f06b6
+    sha256(bytes from pixel_values_videos marker to EOF) = c9daf52ce28d53344ab83435a792617ff93ffbcfb6b26fa77fada4edfb203798
+
+scene-1-f5: decoded blob 18800896 B   placeholder length 1554
+    timestamps           at byte 2          span to next/EOF = 74 B
+    video_grid_thw       at byte 76         span to next/EOF = 86 B
+    pixel_values_videos  at byte 162        span to next/EOF = 18800734 B
+    video_grid_thw = (3, 34, 60) -> 6120 patches
+    pixel_values_videos expected elements = 6120 x 1536 = 9400320
+    at bfloat16 (2 B/elem) that is 18800640 B
+    blob is 18800896 B -> everything that is NOT pixel data = 256 B
+    embedding rows = 6120 patches / merge 4 = 1530 ; placeholder 1554 ; gap 24
+    sha256(whole blob)          = e9cbf80f9674c02d2e9c48cee43c6af2333e17a9ebc3f1f3f3240eef135743df
+    sha256(bytes from pixel_values_videos marker to EOF) = f9d935ff69c783d1b2cf1060b6557f259c4dc8c2b0b47c53007e56554774beb5
+

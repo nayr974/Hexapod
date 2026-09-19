@@ -1,0 +1,25 @@
+TASK 50 PART H -- VIDEO DECODE STACK IN OUR DERIVED IMAGE.
+Image: qwen38-flash-dgx (Config.Image of the live qwen38-flash container).
+Read at 23:39Z from a THROWAWAY container (docker create / docker cp / docker rm),
+NOT from the live container and NOT via docker exec.
+
+Present:
+  blake3-1.0.9
+  numpy-2.2.6
+  opencv_python_headless-5.0.0.93
+  pillow-12.3.0
+  torch-2.13.0+cu130
+  torchaudio-2.11.0+cu130
+  torchcodec-0.16.0+cu130
+  torchvision-0.28.0+cu130
+  transformers-5.15.1
+
+ABSENT (searched all *.dist-info):
+  av  -- not installed
+  PyAV  -- not installed
+  decord  -- not installed
+  ffmpeg  -- not installed
+  imageio  -- not installed
+
+av.libs / bundled ffmpeg shared objects: none (no av.libs directory)
+  no top-level 'av' or 'decord' package directory

@@ -1,0 +1,31 @@
+# payload scene-1-f8.payload.json     33439908 B  f8  token_ids=2296   blob_b64=33423716   manifest=OK
+# payload scene-2-f8.payload.json     33439908 B  f8  token_ids=2296   blob_b64=33423716   manifest=OK
+# payload scene-3-f8.payload.json     33439908 B  f8  token_ids=2296   blob_b64=33423716   manifest=OK
+# payload scene-4-f8.payload.json     33439908 B  f8  token_ids=2296   blob_b64=33423716   manifest=OK
+# payload scene-5-f8.payload.json     33439908 B  f8  token_ids=2296   blob_b64=33423716   manifest=OK
+# payload scene-6-f8.payload.json     33439908 B  f8  token_ids=2296   blob_b64=33423716   manifest=OK
+# payload scene-1-f5.payload.json     25080452 B  f5  token_ids=1778   blob_b64=25067864   manifest=OK
+# payload scene-2-f5.payload.json     25080452 B  f5  token_ids=1778   blob_b64=25067864   manifest=OK
+# payload scene-3-f5.payload.json     25080452 B  f5  token_ids=1778   blob_b64=25067864   manifest=OK
+# payload scene-4-f5.payload.json     25080452 B  f5  token_ids=1778   blob_b64=25067864   manifest=OK
+# payload scene-5-f5.payload.json     25080452 B  f5  token_ids=1778   blob_b64=25067864   manifest=OK
+# payload scene-6-f5.payload.json     25080452 B  f5  token_ids=1778   blob_b64=25067864   manifest=OK
+# plan: 48 rows  (R0=12  R1=18  R2=18), interleaved, one window
+# probe-prefix warm-up (DISCARDED) ttft=0.572 prompt=19759
+  R0  #0   -                          off=None probe fb=0.055    ttft=2.234    | gen fb=None     tok=None   chunks=None | keep=False K4 engine_ttft_n_d=2.0 want 1
+  R1  #0   scene-1-f8.payload.json    off=0    probe fb=0.082    ttft=None     | gen fb=0.066    tok=None   chunks=2    | keep=False K4 engine_ttft_n_d=0.0 want 2,K5 probe status=200 err=None usage=False,K5 generate status=200 err=None usage=False
+# buff+cache  before=12835788 kB  after=12835988 kB  delta=+200 kB  (of which Shmem +0 kB -> file pages +200 kB)
+# wrote run/partH-run.json (2 rows, 0 kept)
+Traceback (most recent call last):
+  File "/home/ryan/Repos/Hexapod/bench/50/gx10-1/partH/partH.py", line 646, in <module>
+    main()
+  File "/home/ryan/Repos/Hexapod/bench/50/gx10-1/partH/partH.py", line 609, in main
+    out['rows'].append(run_row(arm, i, tail, p, o, cache, first, frames=fr))
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/Repos/Hexapod/bench/50/gx10-1/partH/partH.py", line 355, in run_row
+    m1 = L.metrics()
+         ^^^^^^^^^^^
+  File "/home/ryan/Repos/Hexapod/bench/50/gx10-1/partH/lib50h.py", line 306, in metrics
+    c = s.recv(65536)
+        ^^^^^^^^^^^^^
+ConnectionResetError: [Errno 104] Connection reset by peer

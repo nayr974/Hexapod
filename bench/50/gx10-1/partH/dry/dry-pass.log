@@ -1,0 +1,15 @@
+# payload dry32-f1.payload.json        1050108 B  f1  token_ids=82     blob_b64=1048812    manifest=absent
+# plan: 6 rows  (R0=3  R1=3  R2=0), interleaved, one window
+# probe-prefix warm-up (DISCARDED) ttft=0.553 prompt=19759
+  R0  #0   -                          off=None probe fb=0.031    ttft=0.585    | gen fb=None     tok=None   chunks=None | keep=True 
+  *** prompt_tokens EQUALITY fired (EXPECTED in the dry run -- the dry payload is a 32x32 PNG, not a clip; this proves the assert is not dead code): got 82, expected 2296 (R1) ***
+  R1  #0   dry32-f1.payload.json      off=0    probe fb=0.045    ttft=0.687    | gen fb=0.005    tok=82     chunks=329  | keep=False K4 engine_ttft_n_d=4.0 want 2
+  R0  #1   -                          off=None probe fb=0.031    ttft=0.570    | gen fb=None     tok=None   chunks=None | keep=True 
+  *** prompt_tokens EQUALITY fired (EXPECTED in the dry run -- the dry payload is a 32x32 PNG, not a clip; this proves the assert is not dead code): got 82, expected 2296 (R1) ***
+  R1  #1   dry32-f1.payload.json      off=20   probe fb=0.065    ttft=0.680    | gen fb=0.006    tok=82     chunks=316  | keep=False K4 engine_ttft_n_d=3.0 want 2
+  R0  #2   -                          off=None probe fb=0.031    ttft=0.562    | gen fb=None     tok=None   chunks=None | keep=True 
+  *** prompt_tokens EQUALITY fired (EXPECTED in the dry run -- the dry payload is a 32x32 PNG, not a clip; this proves the assert is not dead code): got 82, expected 2296 (R1) ***
+  R1  #2   dry32-f1.payload.json      off=50   probe fb=0.062    ttft=0.671    | gen fb=0.006    tok=82     chunks=334  | keep=False K4 engine_ttft_n_d=5.0 want 2
+R3: PASS -- payloads equal  (token_ids n=82)
+# buff+cache  before=12949272 kB  after=12949228 kB  delta=-44 kB  (of which Shmem +0 kB -> file pages -44 kB)
+# wrote dry/dry-pass.json (6 rows, 3 kept)

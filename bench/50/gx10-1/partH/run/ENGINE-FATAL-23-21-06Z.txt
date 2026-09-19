@@ -1,0 +1,53 @@
+TASK 50 PART H -- ENGINE FATAL, captured from 'docker logs qwen38-flash'.
+Container was 'Up 40 hours' before this; it restarted itself at 23:21:07Z.
+
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348] EngineCore encountered a fatal error.
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348] Traceback (most recent call last):
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/utils.py", line 657, in _merge_multimodal_embeddings
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     inputs_embeds[is_multimodal] = mm_embeds_flat.to(dtype=input_dtype)
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     ~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348] RuntimeError: shape mismatch: value tensor of shape [444, 2560] cannot be broadcast to indexing result of shape [476, 2560]
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348] 
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348] The above exception was the direct cause of the following exception:
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348] 
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348] Traceback (most recent call last):
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/core.py", line 1339, in run_engine_core
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     engine_core.run_busy_loop()
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/fault_tolerance/engine_core_sentinel.py", line 179, in run_with_fault_tolerance
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     busy_loop_func(self)
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/core.py", line 1383, in run_busy_loop
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     self._process_engine_step()
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/core.py", line 1436, in _process_engine_step
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     outputs, model_executed = self.step_fn()
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]                               ^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/core.py", line 654, in step_with_batch_queue
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     exec_future = self.model_executor.execute_model(
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/executor/uniproc_executor.py", line 131, in execute_model
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     output.result()
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/lib/python3.12/concurrent/futures/_base.py", line 449, in result
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     return self.__get_result()
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]            ^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     raise self._exception
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/executor/uniproc_executor.py", line 109, in collective_rpc
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     result = run_method(self.driver_worker, method, args, kwargs)
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/serial_utils.py", line 510, in run_method
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     return func(*args, **kwargs)
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/worker_base.py", line 355, in execute_model
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     return self.worker.execute_model(scheduler_output)
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     return func(*args, **kwargs)
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu_worker.py", line 1228, in execute_model
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     output = self.model_runner.execute_model(
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     return func(*args, **kwargs)
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]            ^^^^^^^^^^^^^^^^^^^^^
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu/model_runner.py", line 1632, in execute_model
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]     inputs_embeds = self.model_state.get_mm_embeddings(
+(EngineCore pid=280) ERROR 09-19 23:21:06 [core.py:1348]                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
