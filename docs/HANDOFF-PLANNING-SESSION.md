@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:32Z: the engine is serving again (200 at 23:30:58.993Z; outage 23:21:06Z to 23:30:58Z, 9 min 53 s; docker unless-stopped, RestartCount 1, nobody restarted it); it came back still mounting /inference/v1/generate on a port published to 0.0.0.0; brain rode the outage (MainPID 3111318 unchanged since 21:34), first warm ok 23:31:17.852Z; orphan check clean; 62 sev_dropped and 6 sev_silent between fatal and return; R3 approved at the quiet gate, announced
+
+The start line lists the five scale-out routes (render, completions
+render, both derender, generate) and "Application startup complete";
+nothing about a restart closes the fatal route, and nothing will until
+the publish is narrowed or the build carries is_embed. The runs table
+has no row whose newest state is PENDING or STREAMING, so the killed
+request left no orphan and the quiet-gate queries stay honest. Pending
+from gx10-1: (2) the post-restart cold cost as results 41 read it
+against Buffers 1.82 + Cached 10.23 GB, MemAvailable 13.56 GB at
+23:12Z; (3) Part H step 3 with gx10-2's artefact-side confirmation
+beside the traceback; R3; the ss sampling with its limitation; (6) the
+mm_cache note. Memory written: render-route-fatal.
+
 ## 2026-09-19 23:30Z: the outage's cost in the ledger: 54 sev_dropped, 6 sev_silent, 9 gist_call since 23:21:00Z (the detector kept firing with no engine to send to); a correction of this record: the 22:46Z entry's "SEV keeps describing through Tier B throughout" was wrong, production SEV posts to Tier A at 127.0.0.1:18300 (PERCEPTION_SEV_URL, set 05:34Z) and Tier B was task 50's measured alternative, so the crash blinded the robot to described events for the whole outage; a tripwire in gx10-1's harness refuses any features payload without is_embed, seen to fire on scene-1-f8; engine at 174 of 206 shards at 23:28:56Z, restart docker's own (unless-stopped, RestartCount 1, StartedAt 23:21:11Z)
 
 gx10-1's words for the outage paragraph: no turn was lost because
