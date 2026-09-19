@@ -6,6 +6,62 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 18:02Z: Ryan back at 16:20Z; the task 48 route ran for the first time on seven voice turns and did nothing, correctly (every gap 13 to 283 s, outside the 12 s window; no continuation and no barge occurred, so the reported mechanism is untested, not fixed); the instruments live (commit_to_admit 49 to 278 ms, n_present 1, turn_cut with run_id on 7 of 7, 7 of 30 toward task 47's replay); his first calls median 690 ms (n=8, reachy only) with two outliers, 2,740 ms after seven hours of silence and 4,903 ms at 16:22:02Z unexplained; the SEV motion side woke with him (762 motion fires, 49 events); the 4,903 ms row's read ordered
+
+Two readings the worker checked rather than sent: route=None on all
+ten admitted rows because the key is via, not route; and a 260 ms
+"missed continuation" at 16:21:55 that was two sessions (reachy
+turn_seq 5443 by voice, reachy-iv turn_seq 133 by iv_proposal); ten
+admitted rows are seven voice, two iv_proposal, one presence. Task 46
+by class: under 2 min n=5 median 729 ms; 2 to 10 min n=2 median 529.
+Ordered: the 4,903 ms row read the way Part R read the 3,963 (tokens,
+reseals, the iv session's rows beside it, the SEV clips in flight as
+the motion side woke, any warm, the engine's metrics), into results
+46 beside Part R, clock 19:00Z. SEV since 16:00Z: described +778,
+events +49, emitted +44, zero failures, zero drops after 3,012 clips;
+the empty-room pattern was the room being empty. The presence gate
+still unpublished, awaiting Ryan's word.
+
+## 2026-09-19 14:12Z: the low-fire presence gate prepared, tested and committed, not restarted (8c0a30d), waiting on Ryan's word; my premise corrected: neither the sleeping watcher nor the arrival wake reads presence, and the gate uses people.Occupancy.n_present the way the gist stage already does, failing open
+
+The correction: rest_watch.py has no presence read (wakefulness
+decays on the wall clock) and the arrival wake reads
+identity_last_seen against REGREET_AFTER_SECONDS, a re-greet clock;
+the signal used is people.Occupancy.n_present, which room.RoomStage
+publishes, turn/gates.py re-derives and mind_loop/residents.py gates
+on, and gist._room_active (gist.py:786-791) already reads it the same
+way and fails open (persons None returns True, with an except
+beneath). The gate: a refusal requires presence read and the room
+empty for a whole interval; None, no accessor, a raise or a null fire
+as today; absence is a duration; the gate never latches; the motion
+branch stays ungated, so a person walking in fires it while n_present
+still reads 0 (presence lags an entry by about 8 mint frames). An
+interaction designed around: SILENT_AFTER_S (3x the interval) assumed
+the low-fire fires regardless, so an empty room would have written
+sev_silent every 60 s; a deliberate skip resets the silence clock and
+a dead tick still faults, tested both ways. PERCEPTION_SEV_LOWFIRE_
+PRESENCE default on, =0 restores the old app's behaviour with a
+comment. Counters per refused fire on health. Saving if the 11Z to
+12Z pattern recurs: 144 to 0 calls an hour, about 544,000 tokens,
+17.4 percent to about 0 (inferred). Tests: 5 failed before (gate off
+is the old path), 33 after; the whole tree 5,694 under the unit's cv2
+overlay (a plain run reports 5,660 and skips test_perception_sev.py
+itself, so the plain number is not this change's number). One
+announced perception restart when Ryan says yes. Still no turn since
+09:10:09Z. At 16:00Z (recorded 16:01Z): still no turn, approaching
+seven hours; the task 48 route has never run. Task 47's replay gate is
+not met despite 78 turn_cut rows (69 with a partial): only 16 carry a
+run_id, all written before the 09:29:31Z fix, and those 16 are the
+mid-reply re-commit rows with empty partials, so the joinable
+population is effectively zero and the replay needs new speech. The
+SEV stage since 13:06:31Z: 414 describes, all low-motion fires, all
+filtered, zero events; fires_motion unchanged at 1,414 since 10:59Z;
+the last real event 09:55:54Z; about 1.56 million more prompt tokens
+and 17.4 percent of the engine in three hours; the empty-room pattern
+is the stage's steady state, and the prepared gate would have taken
+those 414 calls to zero without touching a motion fire. The gate stays
+unpublished until Ryan's word.
+
 ## 2026-09-19 13:09Z: the detector's night read for Ryan (results 42 Part D, 4b4714c): 1,812 describes, 291 events, 234 emitted, zero failures or drops, 29.3 percent duty (inferred); the last event 09:55:54Z and no motion fire since 10:59Z, yet the 11Z and 12Z hours each made exactly 144 low-motion clips, one every 25 s, all filtered: 144 VLM calls and about 544,000 prompt tokens an hour for nothing in an empty room; the three choices laid out with numbers; a presence gate on the low-fire ordered prepared, not published
 
 Findings for Ryan: the salience median over 291 rows is 0.390, so
