@@ -665,9 +665,9 @@ lesson: 558 ms was once published as a floor on a probe whose uncached count was
 
 Over a probe-free window (07:10:40–07:14:14Z, 214 s) the engine ran ≥1 request on
 **65 of 799 samples = 8.1 %**, and the four `sev_event` rows there sum to 17.0 s
-= 7.9 % — **so filtered describes were near-absent during the measurement, and the
-lifetime 40.5 % did not hold across it.** Arm B was not scarce: all ten arm-B
-calls fitted in 81 s.
+= 7.9 % — **so filtered describes were near-absent *in that window*.** Arm B was
+not scarce: all ten arm-B calls fitted in 81 s. **See the addendum: "near-absent"
+is true of that window and false of the night.**
 
 **So the describe rate is strongly activity-dependent** — it was high while Ryan
 was up and moving, low once he settled. **The +70 ms is the effect's size; the
@@ -688,3 +688,43 @@ and no env revert was made tonight.**
 * **"Speech never queues behind a describe" as proven.** It holds *by batching*,
   at `--max-num-seqs 8`. A batch that is full would not behave this way, and that
   case was not measured.
+
+### Addendum — the occupancy, confirmed by an instrument that never touches the stage
+
+**The headline is unchanged: +70 ms.** What changes is the sentence above about
+filtered describes being near-absent — **true of that one window, false of the
+night.**
+
+**Engine counters, 07:14:45–07:18:45Z (240 s), `/metrics` scrapes only:** 20
+requests completed, summed e2e latency **77.5 s = 32.3 % occupancy**, ~300
+requests/hour. Decomposed against the records: 7 `sev_event` rows summing 31.9 s,
+plus 2 brain prefix warms ≈ 0.5 s each — **9 requests, 32.9 s. That leaves 11
+requests and ~44.6 s unaccounted: describes that wrote no row.**
+
+**Filtered : rowed = 11 : 7 in that window, against 326 : 158 over the night.**
+Prompt tokens corroborate from a second direction: 119,418 total, less the warms,
+leaves **~4,232 per request across 18 — clip-shaped, not turn-shaped.**
+
+**The 8.1 % was a quiet window, not a gauge failure.** Over 07:10:40–07:14:14 the
+gauge measured 17.4 s busy and the four rows there summed 17.0 s — **agreement
+too close to be a 4× under-read.** The describe rate is **bursty**: 4 describes in
+214 s, then 18 in 240 s. **Occupancy tonight swings roughly 8 %–32 %.**
+
+**Why arm B is safe, and why arm A holds.** The gauge is live to sub-second
+precision: two arm-B probes sat inside inter-clip gaps of **5.05 s and 2.16 s**,
+clearing the preceding clip by 1.69 s and 0.59 s — a stale gauge would have
+dropped them inside a clip, and none landed there. And the foreign-prefill
+detector **demonstrably catches unrowed describes**: arm B's excluded call fell in
+a **156-second stretch during which the stage wrote no row at all**, and it was
+caught anyway.
+
+**That is the whole reason the result survives.** **Seven of the ten arm-A probes
+overlapped describes that wrote no row.** A row-based "is a clip in flight" check
+would have labelled those seven idle and moved them into arm B — **flattening the
+difference to near zero and publishing "a clip costs a turn nothing."**
+
+## What must not be quoted from the addendum
+
+* **32.3 % as the occupancy.** It is one 240 s window; the night swings 8–32 %.
+* **"The stage is busier than the rows say" as a surprise.** It is the same
+  correction as the 40.5 %, confirmed a second way.

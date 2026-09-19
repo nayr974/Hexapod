@@ -1,0 +1,12 @@
+{
+ "dt_s": 240.0104660987854,
+ "delta": {
+  "vllm:time_to_first_token_seconds_count": 21.0,
+  "vllm:e2e_request_latency_seconds_count": 20.0,
+  "vllm:e2e_request_latency_seconds_sum": 77.48857879638672,
+  "vllm:prompt_tokens_total": 119418.0,
+  "vllm:generation_tokens_total": 561.0
+ },
+ "from": "2026-09-19T07:14:45.080952+00:00",
+ "to": "2026-09-19T07:18:45.091422+00:00"
+}

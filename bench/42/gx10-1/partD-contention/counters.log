@@ -1,0 +1,5 @@
+window 07:14:45Z -> 07:18:45Z  (240s)
+  requests completed      20   -> 300/hour
+  summed e2e latency      77.5 s -> 32.3% engine occupancy
+  prompt tokens billed    119418
+  generation tokens       561
