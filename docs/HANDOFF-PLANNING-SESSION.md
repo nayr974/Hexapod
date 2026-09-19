@@ -137,6 +137,33 @@ after-state persists (about 0.6 s predicted; near 1.6 s re-dates the
 comparison). Its arm (7) exact-port join is at 6cbb243 (first content
 delta median 0.672 s measured; k8's stall TTS-side, its clip ordinary
 at 0.646 s and 2,623 bytes). Recorded 21:46Z.
+Arm (8) fired: six baseline rows 21:45:00 to 21:45:34.6 with no clip,
+the first main-arm request 21:45:34.651Z on port 47830 (relayed
+21:45:40Z), ten cache-cold clips each opening its own connection
+about 1.0 s before the synthesis send and running to completion
+(finishing about 843 ms into the synthesis), the stall watched for
+wherever it lands (any row above about 6.5 s absolute is the stall),
+the pacing sentence in the section first; gx10-1 certifies its own
+coldness this arm with first_byte_s stamped on arrival. gx10-2's
+bracket tightens to 21:24:24.951 to 21:30:02.276 (the after-state at
+arm (7)'s row 0), with nothing of its own on the box between. gx10-1's
+observation on the change: the produce total did not move while its
+composition moved by a second (clear 4.3757 s = TTFB 1.549 + 2.83
+streaming; arm (7) 4.3497 = 0.534 + 3.82), a fixed envelope with the
+first-byte boundary moving inside it, the signature of a change in the
+TTS's chunking or first-flush policy rather than a faster machine; put
+to gx10-2 to look for a restart, config reload or engine event on its
+box in the window, and the persistence synthesis to record produce
+beside the first byte. Consequences: produce and RTF comparisons
+across the evening stand (the 2.51x, Part E), every TTFB comparison is
+within-arm (arm (6) +76.9 and arm (7) +74.9 each against its own
+baseline; no written figure crosses the boundary), and the drift goes
+in Part D as a dated unexplained change, a live risk to Ryan's first
+word since a flush threshold that moved by a second can move back.
+gx10-2's two further points recorded: absolute against multiplicative
+for the stall is indistinguishable here (a longer-sentence arm would
+discriminate); the clustering fits an elevated hazard early plus a
+low background, five events. Recorded 21:48Z.
 
 ## 2026-09-19 21:35Z: arm (7) on gx10-2's record (derived from the 1.0 s lead pending the windows): the clips are cold (first content delta median 0.671 s, range 0.593 to 0.820, against the cold p50 0.617), work was in flight at every cut (the last 200 ms sample before each abort added 1,389 to 1,751 bytes; the response at the last sample median 2,624 bytes against arm (6)'s complete 886 to 2,276), and the engine stopped sending within 200 ms of every cut (zero samples after any abort instant, the 5 Hz floor); the synthesis interval 5.462 s median against 4.387 clear, 4.769 warm-cache abort and 12.000 full load, so a cold clip aborted at 1.0 s before every request costs about 1.075 s a request on their clock; gx10-2 caught and corrected its own detector before reporting (bytes_sent to exactly 149, the header block, for two to three samples before the first content delta; the header artefact read 180 ms and would have failed a valid arm)
 
