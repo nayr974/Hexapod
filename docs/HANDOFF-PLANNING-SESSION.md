@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 05:16Z: the cut instrument published (c02acd1, announced 04:58Z; 5,626 passed, 12 skipped, 1 xfailed, 0 failed on the whole tree with a real summary line); Ryan took a number of turns after it and said, verbatim: "I didn't notice any issues with the conversation, no slow turns and no cut sentances"; the reads on those turns ordered against 05:30Z
+
+Published: CutTap on vad.on_frame inside SileroVad.feed, a sibling
+turn_cut row per turn (last partial text and word count, per-frame VAD
+probability and PCM RMS across 1.024 s before to 0.512 s after the
+commit, the STT's word-end stamp), 29 constants under a linted
+surface, source gateway so recall.py's LEDGER_SOURCES excludes it and
+a retained partial never reaches the model; short windows flagged
+never padded. Ordered on his turns: (1) the turn_cut rows (complete,
+post_have_s on the drive=0 mic, the cut counted from the last partial
+against the final, the VAD probability across the commit, the post-
+commit RMS as the first real rows on shell against Silero); (2) task
+46 on the same turns (first-call TTFT by silence class off the
+per-call rows, uncached where present, the warm rows, whether a fold
+occurred with the turn after it and the turns between folds); (3)
+embeds continuing clean. His words quoted beside the numbers in both
+results; a cut the rows count that he did not notice is still a cut.
+
 ## 2026-09-19 04:55Z: task 47's instrument built (208 tests, the perturbation measured at +3.95 µs a frame, 0.012 percent of a 32 ms frame, n=1000 per arm against the real model); a trap found in the build: on the deployed drive=0 mic `_finish_turn` runs a few hundred ms after the commit, so a window taken there would have carried about 0.1 s of post-commit audio on every turn and read as evidence that nothing follows the commit; full-tree run in progress, publish at the gate after
 
 The tap sits inside SileroVad.feed's window loop on a frame the ONNX
