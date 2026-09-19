@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:51Z: the twelve-turn reads (gx10-1, 23:49Z): task 48 is not exercised by the 22:07 to 22:13Z turns (five gaps 23.9 to 202.8 s, none inside the 12.0 s window, zero aborts against 11 and 40 at 19:56 on the same query form), and its live confirmation is the 19:56 chains (eight turn_merged rows in 33 s, every pair inside the window merged, chain C's reply answering both halves, no merge that should not have happened); Ryan's complaint does not reproduce in rows (queue_depth 0 on all four speech_dropped; none of the eight superseded runs produced an assistant row); the cutter fix confirmed with a sign flip (head to TTS the same millisecond the tool began, chunk 0 to the Pi 472 ms BEFORE the tool returned, against +1,347 to +2,349 ms after it on the five pre-fix tool turns); next-slice item 26: an empty voice final can buy a run
+
+Chat figures for results 48 and 51, ordered written after the render.
+Cutter: first_audio from the first delta on the six turns 1,613.6 /
+1,295.4 / 2,804.3 / 1,098.4 / 1,393.5 / 1,098.9 ms against the
+pre-fix comparator 7,987.9 ms on the same field; clause 0 "One
+moment, looking that up." (28 chars, under the 37-char floor,
+emit_reason head_end) where pre-fix the head was welded to the
+post-tool text under the floor; the other tool turn correctly
+head_end false (46-char clause 0 already out by boundary 2,485 ms
+before the tool), the docstring's no-op seen live. Limits stated as
+limits: the console fix cannot be confirmed from the store (twelve
+groups count 1, control 20 duplicates on 2026-09-06; a turns row is
+not a rendered bubble and both fixed sources were console-side; the
+quickjs contract test or a browser count settles it); the non-tool
+sample is 4 turns / 16 clauses against the fixture's 10 / 30,
+consistent with it, not replacing it; align.py writes no row and is
+unconfirmable from turns. Item 26 (flagged, not chased): at
+19:56:15.577Z a voice final with text '' and speaker null was admitted
+on the ordinary NEW path (the previous run barge-aborted 176 ms
+earlier, so nothing was in flight) and bought a full run and a spoken
+reply; `turn_route.route_final` refuses an empty final only on the
+collision path.
+
 ## 2026-09-19 23:45Z: the 16 GB write's eviction measured on gx10-1 (Buffers 1.82 → 0.18 GB, Cached 10.23 → 17.90 GB, MemAvailable 13.56 → 21.91 GB rising while the table was thrown away; PLE mmap loader 25.07 → 31.85 ms/op and gather 1.10 → 4.97 ms/op in the 23:40:17Z interval, falling back after), the confound on (2) stated; EngineCore RSS 2.92 GB after the restart against 9.75 GB before, so the engine's speed now depends on exactly the pages evicted; the R3 render being taken at the quiet gate
 
 Chat figures, gx10-1's, for its results file. The loader logs every
