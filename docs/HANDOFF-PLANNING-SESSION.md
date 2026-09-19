@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:42Z: R3's mm_hashes divergence explained without a decoder: mm_hash covers model_id (the command-line --model string, "/model" on gx10-2), the media, and the processor kwargs (inputs.py:56-60, 69-73; context.py:321-322), and for video the media half is the raw mp4 bytes (hasher.py:92-96, decoded frames used only when smaller than the original, never at 544x960); blob_sha256 is the open question, decided by hashing the pixel tensor alone on both sides; the payloads differ by 150 bytes at identical grids (4,34,60), a clue pointing at metadata such as timestamps
+
+gx10-2's read by docker cp from its own running container (nothing
+executed inside it): the hash algorithm is configurable (blake3
+default, `mm_hasher_algorithm`, hasher.py:38-45), a second trivial
+cause; the image branch folds io_config into the hash and the video
+branch does not. Decode path: `Qwen3VLVideoBackend` (video.py:1265-
+1269), backend default "opencv" (video.py:1026-1035); opencv-python
+5.0.0.93 with bundled libavcodec 62.28.101; torchcodec 0.16.0+cu130,
+torchvision 0.28.0+cu130, torch 2.13.0+cu130; PyAV and decord absent
+(docker cp not-found); /usr/bin/ffmpeg is Lavc 60.31.102 and is not
+the library cv2 decodes with. gx10-1's Dockerfile adds no decoder
+layer (26 layers of COPY, sed and python patches to vLLM's own
+sources: PLE mmap, FLA shmem constants, mamba utils and block size,
+QSA exact top-k, FP8 hybrid modelopt, QSA FP8 KV, a checksum-pinned
+kernel-determinism fetch), so the decoders should match and the
+version read turns "should" into "is". Three outcomes gx10-1 holds
+apart: tensors equal and metadata differs (the same work; the
+mm_hashes divergence a cache-key fact, and the cost claim licensed
+with that caveat, the design still refuted by the fatal route);
+tensors differ at the same shape (numerics or decode); shapes differ
+(upstream). No front-end render is spent for the comparison; both
+payloads are on disk. The consequence for any cross-box render
+design, whatever the tensor says: the engine and the render server
+must be started with the same --model string and hasher algorithm or
+the multimodal cache never hits across them. The twelve-turn reads
+(task 48 Part D, console duplicates, cutter) are with a second agent.
+
 ## 2026-09-19 23:36Z: CORRECTION: Ryan did speak after the 21:34 publish, twelve turns 22:07:17 to 22:13:17Z (gx10-1's "not since 20:43:32.682Z" was a 21:56Z query quoted stale four times; this record repeated it); the cutter fix is confirmed on a live tool turn (run rae32c07b673c, web_search at 22:08:09Z, head_end true, "One moment, looking that up." spoken before the search); R3 ran and is decisive against the design (token_ids match across boxes and builds, mm_hashes and blob_sha256 differ; full report awaited); outage 9 min 58 s (23:21:07 to 23:31:05Z), log 98,363 lines
 
 The six exchanges: 22:07:17 "Why are there spiders?", 22:07:41 "There
