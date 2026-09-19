@@ -6,6 +6,52 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 05:33Z: Ryan: "yes, turn it on": his word on ~/.config/hexapod/perception.env, the thing results 42 recorded activation as waiting on; task 42 Part D ordered
+
+Asked "what config line?", told the line (PERCEPTION_SEV_URL=http://
+127.0.0.1:18300, or the brain's BRAIN_TIER_A_URL copied across, per
+deploy/perception.env.example:266-283), why it waited on his word
+(the file carries a Tier B secret; the edit switches on a new
+consumer of his engine; the Pi delegation was about the Pi), the cost
+(about 3,600 prompt tokens and 3.5 s of engine time per clip at
+ambient priority, a low-rate clip every 25 s) and what he gets (the
+old app's temporal events with novelty into the room block and the
+activity-novelty faculty). Ordered: the one line added with the
+edit's time, nothing else in the file touched or quoted; perception
+restarted at the quiet gate as its own announced restart; the stage's
+tick_started row attached with the URL resolved; health's describe
+and emit rates; the first clip's cost and any overlapping turn's
+TTFT; then Part D's evening and night read as briefed, the
+EGOMOTION_PX re-derivation, the ten highest-salience events against
+what Ryan says he did, results 42 Part D with queries. Clock 06:15Z
+for the stage attached.
+
+## 2026-09-19 05:20Z: Part T (2f28ec0) and results 47's turn section on Ryan's 21 turns: the cut instrument complete on 21 of 21, the cut counts zero on 20 of 20 (finalisation is clean), two turns carry voiced frames above threshold after the commit (the mic still delivering speech the detector called silence: evidence against the shell); the first fold under 16 fired at 05:11:31Z after about sixteen turns and the call after it read 523 ms against 2,118 before; median first call 523 ms over 21; the sealed-tail warm reaches 17 at rest after all; embeds 59 rows 0 errors; Ryan: no slow turns, no cut sentences, and the rows agree
+
+The zero is bounded in the file: the last partial and the final are
+both produced by the STT from the same committed audio, so
+partial-minus-final measures whether finalisation is clean and cannot
+see audio truncated before the engine heard it; the column that can
+is the post-commit VAD probability and RMS, which fired on 05:08:54
+(RMS 0.0155, 11 frames above 0.5) and 05:12:24 (0.0282, 12 frames)
+against a median 0.0018, both finals complete so the early commit cost
+no word there. A join error nearly published the opposite: the
+turn_cut row carries run_id None, the first pass joined on it, read
+every final as empty and produced "median cut 6 words, above 0 on 20
+of 21"; caught because it contradicted Ryan rather than because
+twenty empty finals are impossible on their face; the null run_id is
+the next small item (the id from the same constant the turn's row
+uses, a join test seen to fail), riding the next restart or its own
+before the thirty-row replay, whose denominator depends on the join.
+The fold: blocks 16 to summary, prefix 27,200 to 16,000, the first
+under the new budget, n=1: (2)'s first verdict row, on the right side.
+The worker's correction of its correction: the sealed-tail warm read
+uncached 17 (21,617 against 21,600, clean) once history was sealed;
+the 653 two minutes after a restart was an unrepresentative moment
+generalised into a rule, the shape of Part Q's coincidence; the
+series otherwise shows 817 = 800 + 17, the reseal-cold class where it
+belongs. 21 rows, not 30; the replay is not run short.
+
 ## 2026-09-19 05:16Z: the cut instrument published (c02acd1, announced 04:58Z; 5,626 passed, 12 skipped, 1 xfailed, 0 failed on the whole tree with a real summary line); Ryan took a number of turns after it and said, verbatim: "I didn't notice any issues with the conversation, no slow turns and no cut sentances"; the reads on those turns ordered against 05:30Z
 
 Published: CutTap on vad.on_frame inside SileroVad.feed, a sibling
