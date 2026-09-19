@@ -274,3 +274,142 @@ the prediction fails **for a reason that is not the route's logic**. Part A must
 read what same-speaker meant in `turn_route.py` against what the label means
 here, and **OVERHEAR and SUPERSEDE are lifted only where the label decides them
 and recorded untested where it does not.**
+
+---
+
+# Part A.2 — the old app's route, and the veto tested against the rows
+
+Read 2026-09-19 08:44–08:52Z. `~/Repos/RRRobot` read-only and unmodified; store
+`mode=ro`; nothing changed.
+
+## The four cases, and the thing to notice in them
+
+`turn_route.py:67-91`:
+
+```python
+    if i.phase_idle:
+        return Route.NEW
+    same_speaker = bool(i.speaker) and bool(i.inflight_speaker) and i.speaker == i.inflight_speaker
+    if (same_speaker
+            and i.speaker_epoch == i.inflight_epoch      # never merge across a diarizer reconnect
+            and i.inflight_age_s < MERGE_WINDOW_S
+            and len(i.inflight_text) + len(i.text) < MERGE_MAX_CHARS):
+        return Route.MERGE
+    ...
+    return Route.SUPERSEDE
+```
+
+**`same_speaker` requires both labels truthy AND equal — a positive-identity
+test.** So in the old app **an absent label falls through to SUPERSEDE**, which
+means **RRRobot's route would have failed the mid-sentence pause case too**
+whenever the diarizer went quiet or renumbered.
+
+**The veto ruled for this build is therefore an improvement on the old app, not a
+port of it.** That is worth saying plainly: we are lifting its structure and
+**correcting its test**.
+
+## The constants are unsourced — both of them
+
+**`MERGE_WINDOW_S = 12.0`: no derivation exists anywhere searched.** The
+implementation plan states *"`_MERGE_WINDOW_S = 12` (staleness)"* with no number
+behind it; the commit does not mention it. **`MERGE_MAX_CHARS = 800`** mirrors
+`_SUPERSEDED_MAX_CHARS`, whose comment is a **rationale** ("can't grow without
+bound"), not a measurement — and this repo's `QUEUE_COALESCE_MAX_CHARS = 800`
+cites *that* circularly.
+
+**Both are carried as the old app's values, unsourced.** Part A §5's coverage
+table is the only sizing evidence that exists, and it is what Ryan reads.
+
+## MERGE's order of operations, which lifts verbatim
+
+`supersedes_run_id` is **captured before the cancel clears it**; the cutoff
+directive is rendered only if the reply was audible; the text is joined; the
+cancel bumps the generation, records the dropped run, spawns `chat.abort`, **and
+calls `interrupt()` only when the reply was audible**; `play_chirp=False`; the
+speaker/epoch/timestamp are **re-stamped, so the window re-extends per fragment**;
+and batched finals park until the ack so the supersede chain cannot break.
+
+## Same speaker then, versus the label now
+
+**Then**: a **transcript-level** speaker (`speaker_0..3`) plus a per-connection
+`speaker_epoch`; a reconnect renumbers from `speaker_0` with a fresh epoch —
+hence the epoch guard. **A per-connection cluster label, not an identity.**
+
+**Now**: the STT tags **words**, not turns; there is no transcript-level speaker
+and no change signal, and the gateway reduces by majority. Its own docstring is
+the honest statement: within one transcription the ids are *"a stable identity
+handle"*; **"Across an utterance boundary they cannot be relied on, and that is
+the strongest true statement available."**
+
+**Same family of signal, weaker instrument — but with one signal RRRobot never
+had: `speaker_bindings`, keyed `<epoch>:<turn_seq>:<speaker_N>`, face-bound to a
+name and never inherited by a later turn.**
+
+## The veto against the rows
+
+**The eight fragments (08:10:53.996–08:11:11.091Z, n=8):** **all eight
+`speaker_1`, `split=false`, `majority_fraction=1.0`, one socket.** Four of the
+five committed turns are **face-bound to `Ryan`** (0.939–0.983).
+
+> **7 of 7 boundaries permitted. Zero refusals, and none on a confirmed
+> difference. Part C.0's assumption holds on the worst observed case.**
+
+**The 35 plausibly-one-utterance pairs (arrival ≤12 s, of 143 adjacent):**
+
+| outcome | n |
+|---|---|
+| permit — both labelled, same | 19 |
+| permit — label absent or refused on one side | **12** |
+| permit — cluster differs but **the bound name is the same (`Ryan`)** | **2** |
+| refuse — cluster differs, neither side name-bound | 2 |
+
+**Zero pairs refuse on a name difference.** And the two in the third row are the
+decisive ones: at 08:16:01Z the cluster label **flipped mid-conversation while
+the person did not**, and the binding says `Ryan` at 0.916. **A merge gated on
+cluster equality would have wrongly refused both.**
+
+Of the two refusals, one has a plausible second witness (a track entered with no
+leave) and the other had only `id:Ryan` present — **so the second witness clears
+it and the merge is permitted.**
+
+> **At most 1 of 35 pairs refuses, and that one rests on an inferred presence
+> count. 12 of 35 have no usable label at all and are carried by the window.**
+
+**So the label cannot carry the merge, and does not need to.** The rule falls to
+**the window plus the room's presence count**, and **the label is recorded
+UNTESTED as a veto**: it never fired on a name, and fired on a cluster difference
+twice where the name proved it wrong.
+
+**An instrument gap the build must close**: `n_present` is **not recorded per
+turn** — 16 rows exist in the whole store, none after 01:57Z — and it is computed
+live from `state.room_now` (`brain/turn/gates.py:512-524`). **The veto's second
+witness is therefore unauditable today**, and every presence claim above is
+INFERRED from `person.enter`/`leave` transitions.
+
+## Which of the four can be lifted today
+
+**MERGE needs a label only to veto; OVERHEAR and SUPERSEDE need one to decide.
+That is the line.**
+
+* **NEW** — liftable, needs no label.
+* **MERGE** — **liftable today**, with the veto **inverted** from RRRobot's
+  positive test. Veto sources ranked: **bound name differs** (authoritative) >
+  **cluster differs AND `n_present` > 1** (second witness — *and `n_present` must
+  be recorded on the row or the veto is unauditable*). Absent or refused label →
+  **merge**.
+* **OVERHEAR** — **guesswork today; record UNTESTED.** It must positively
+  identify a *different known* speaker in order to decline to cancel a reply, and
+  the cluster label cannot supply that: it flipped on the same person twice in 35
+  pairs and was absent on 12. The destination exists (`turns.source='overheard'`)
+  and the wake-names exist; **only the identity half is missing.** It becomes
+  implementable when **both** sides are name-bound — true for 2 of 35 pairs.
+* **SUPERSEDE** — **liftable as the fallback** (it is "everything else" and needs
+  no label), **but its speaker-discriminating sense is UNTESTED**: "a different
+  speaker with the name" cannot be told from a wobbling cluster today.
+
+## What must not be quoted from Part A.2
+
+* **"We ported the old app's route."** We lifted its structure and **corrected its
+  speaker test**; the original would have failed this case too.
+* **12.0 s or 800 chars as validated.** Both unsourced.
+* **Any presence count as recorded.** `n_present` is not on the rows.
