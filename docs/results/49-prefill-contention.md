@@ -370,3 +370,95 @@ re-run with a fresh seed, the bad file renamed rather than deleted.
   and the step is at the chunk boundary.
 * **Load uncached counts as measured.** They are **DERIVED** from a prefix-cache
   delta minus the probe's idle-measured shape.
+
+---
+
+# Part C — after receipt, past the renderer, before the scheduler
+
+Read 2026-09-19 18:25–18:34Z. Read-only; no engine calls.
+
+## The histogram was there, and our own code threw it away
+
+**`/metrics` was scraped six times inside the window** — including **16:21:56.075
+and 16:22:01.819, which bracket the iv warm's entire TTFT.** But
+**`align.py:177-178` matches exactly two counter names and discards the body**:
+**the TTFT histogram was fetched twice across the stall and thrown away.** No
+sum, no count.
+
+**The data existed and we discarded it at the point of reading.** That is the
+cheapest fix in this whole task.
+
+## The instrument Part A filtered out
+
+Part A's window log kept only `Engine 000` and PLE lines. **The container log also
+carries uvicorn access lines**, written at `http.response.start`
+(`httptools_impl.py:470-485`), which starlette sends **before** iterating the body
+— and vLLM awaits `render_chat_request`, the template render and tokenize,
+**before** returning the stream. **So for a streaming call that stamp is
+post-render, pre-first-token.**
+
+Checked both modes across 9 rows: non-streaming lines land within **2 ms** of the
+row's end. **And 16:21:55.2061 is the SEV describe — confirming Part B's
+reconstructed 16:21:55.207 to one millisecond, from a log line rather than a
+counter delta.** Part B's clip timing now has two independent instruments.
+
+## Gateway send → engine response-start, n=4 streaming
+
+| row | prompt | send | access line | Δ |
+|---|---|---|---|---|
+| turn | 17,992 | 16:21:55.716 | 16:21:55.7759 | **60 ms** |
+| warm | 15,217 | 16:21:56.078 | 16:21:56.1137 | **36 ms** |
+| turn | 18,011 | 16:22:02.887 | 16:22:02.9297 | **43 ms** |
+| warm | 18,417 | 16:22:13.353 | 16:22:13.3807 | **28 ms** |
+
+> **Brain, loopback, receipt, template render and tokenization together cost
+> 28–60 ms for 15k–18.4k-token prompts.**
+
+## Two readings die here, and one of them is mine
+
+**Before-receipt is bounded above by 60 ms — the brain's own process and the
+loopback hop are dead.**
+
+**And so is Part A's reading**, which I wrote: *"one API-server process rendering
+chat templates and tokenizing 15,000–18,000-token prompts on a single asyncio
+loop."* **That pool's work is inside those 60 ms, measured.** The magnitude
+objection planning raised against it was right, and the number now says so
+directly.
+
+## Where the five seconds actually are
+
+**Between response-start and first token: 4,843 ms (turn), 4,883 ms (warm)** —
+**past the renderer**, and with `Running 0 / Waiting 0` at 16:21:58 **not yet in
+the scheduler.** What remains in that gap is `generate()`'s first `__anext__` →
+`add_request` → **the PID 1 ↔ PID 280 hop.**
+
+The `/tokenize` storms are ruled out by size: 9 POSTs costing 283 ms at
+16:21:55.774 and 9 more costing 204 ms at 16:22:05.197 (`app.py:136`'s reseal).
+**Hundreds of milliseconds, not seconds.**
+
+## One lead, flagged and not decomposed — and it qualifies Part B
+
+`prefix_cache_queries`/`hits` are exact token counts: on **12 of 14** warm rows
+between 16:15 and 16:30 they equal `prompt_tokens`/`cached_tokens` precisely.
+
+**The stall row alone reads `q 51,922 / h 36,000`, `uncached_clean: false` —
+36,705 excess queries and 15,105 excess to-be-computed tokens in 5.744 s**, while
+the `Avg prompt throughput` lines account for **at most 6,703 tokens** over that
+span.
+
+> **Two first-party engine instruments disagree by ~15,000 tokens across exactly
+> the stall — and Part B's "the accounting closes to zero" rests on the one
+> showing less.**
+
+**Not decomposed.** It is recorded here because it is the only quantity that
+changes character precisely at the stall, and because **a conclusion of Part B's
+now has a qualifier it did not have when it was written.**
+
+## What must not be quoted from Part C
+
+* **"The renderer is fast, so the front end is exonerated."** Part D measures the
+  front end blocking a turn **2.4 s** on a clip. The **renderer** is fast; the
+  **multimodal executor** is not, and they are different pools.
+* **The 28–60 ms as covering admission.** It covers receipt through render only.
+* **Part B's zero residual, unqualified.** See the 15,105-token disagreement
+  above.
