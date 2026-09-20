@@ -111,6 +111,22 @@ is as consistent with allocator retention (freed inside the process, not
 returned to the OS) as with a populated cache, and `/metrics` cannot separate
 them.
 
+> **REFUTED OUTRIGHT 2026-09-20T09:20Z, by gx10-1's code read rather than my
+> counters.** `processor.py:1601-1606` returns to `_apply_hf_processor` when
+> passthrough data is non-empty — **which every embeds item has** — *before any
+> hash or store*. So the mm cache is never consulted on this path at all, and
+> B's +2.28 GiB is **not** the cache. My two counters (101 queries, 0 hits) were
+> consistent with that and could not establish it; the code does.
+>
+> **Allocator retention is the better candidate, and the topology supports it.**
+> Tier B runs the API server and the engine core as **two OS processes** —
+> `2510327` (`vllm`) and `2510542` (`VLLM::EngineCore`), plus a resource-tracker
+> helper — with **no `--api-server-count`** in its argv, the same shape gx10-1's
+> engine has. The 1 Hz sampler put the entire rise in the **API server**
+> (2.34 → 4.62 GiB) while the engine core moved **0.02 GiB**, which is where the
+> body is received, base64-decoded and `torch.load`ed. A plateau in that process
+> that does not release is what a freed-but-retained arena looks like.
+
 **The bound still holds either way**, and it is the part gx10-1 needs: whatever
 the 2.28 GiB is, `mm_processor_cache_gb` defaults to **4 GiB per API-server and
 engine-core process** (`config/multimodal.py:152-158`, results 52 B.5), so the
@@ -249,6 +265,13 @@ vision config from `config.json`, instantiate with `quant_config=None`, load the
 `visual.*` weights, call it. The one wrinkle is its own
 `hf_to_vllm_mapper` (`:555-561`), which stacks HF's separate `attn.q/k/v` into
 `attn.qkv` — weights must be mapped on load, not copied verbatim.
+
+> **CORRECTION 2026-09-20T09:20Z — the mapper is a no-op on both boxes.** gx10-1
+> found Flash-Next's shard already in the stacked layout, and **Tier B's own
+> index is too**: `0` keys matching `.attn.q.`, **48** matching `.attn.qkv.`
+> (`qwen3_vl.py:1756` names that case). So there is no weight mapping to get
+> right here, and the "wrinkle" above does not apply to either model. The
+> mapper stays in the path and does nothing.
 
 **The merger is inside the tower, not beside it.** Tier B's index puts
 `model.visual.merger.{linear_fc1,linear_fc2,norm}` under `visual.*`, so loading
@@ -688,3 +711,19 @@ results 50 Part A measured six byte-identical repeat clips returning in
 0.456–0.485 s because of it. SEV never repeats a clip, so the production hit
 rate is zero — but **a future bench that replays one clip will get slower**, and
 that is the only behaviour the flag would change under task 53.
+
+> **ONE PROGRAM SERVES BOTH BOXES, confirmed 2026-09-20T09:20Z.**
+> `Qwen3_VisionTransformer` at `qwen3_vl.py:554-890` is **byte-identical**
+> between Tier B's 0.28.0 and the dev build: the region sha256 of those lines in
+> this venv is
+> `2adbff52114dd55c6518f5ad5681a898f32aec098aa9ba8456f788abdc460536`, **equal to
+> gx10-1's**. (The builds' one-hunk difference is at `:910`, outside the tower.)
+>
+> So **E's program is C.2's program** with a different shard and config, plus
+> one call-site difference gx10-1 named: `norm_eps` is
+> `config.text_config.rms_norm_eps` for Flash-Next (`model.py:873`) and
+> top-level `getattr(config, "rms_norm_eps", 1e-6)` for Tier B
+> (`qwen3_5.py:497`). `quant_config` is `None` for both — `visual.*` is on the
+> exclude list in both configs, so every visual layer resolves to
+> `UnquantizedLinearMethod` — and the post-tower split is not deepstack-guarded,
+> so it runs on both.

@@ -6,6 +6,18 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 09:21Z: task 53 A1 (gx10-1, chat, ordered into results 53): E's program IS C.2's program: Qwen3_VisionTransformer (qwen3_vl.py:554-890) is byte-identical between the dev build and 0.28.0 (the one hunk at :910 is outside it; region sha256 2adbff52…0536 sent to gx10-2 to compare), with one call-site difference (norm_eps nested at model.py:873 for Flash-Next, top-level at qwen3_5.py:497 for Tier B), quant_config None (visual.* excluded in both configs, every visual layer UnquantizedLinearMethod, 333 BF16 tensors re-derived), and the q/k/v mapper a no-op for Flash-Next's shard (already stacked, 54 .attn.qkv. keys, [3456,1152]; qwen3_vl.py:1756) though possibly needed for Tier B's; the cache hypothesis REFUTED for embeds (processor.py:1601-1606 returns before any hash or store when passthrough data is non-empty, which every embeds item has); the voice path verified untouched by the cache (inputs/preprocess.py:143-151, :168-181: a text-only turn never enters the multimodal processor); ruling: no `--mm-processor-cache-gb 0` in any task 53 recreate
+
+The flag would change nothing on V's path and only slow a bench that
+replays a pixel clip (results 50 Part A's 0.456 to 0.485 s repeats),
+so it is drift; the +2.28 GiB API-server RSS stays an open item with
+allocator retention as the named candidate and the two-process shape
+(vllm 3695153 parent of VLLM::EngineCore 3695673, no
+--api-server-count) as the check gx10-2 mirrors on Tier B. The split
+after the tower call is not deepstack-guarded and runs on both. D.2 to
+D.4 proceed on gx10-1; C on gx10-2 with the hash compare and the
+attn.q check.
+
 ## 2026-09-20 09:17Z: a scope note on B's number from gx10-1, carried into the record: +0.073 s is stage 3 alone (parse, decode, reject before scheduling), and V's cost to a colliding voice turn is stage 3 plus stages 4 and 5 (results 52 Part D: +155 ms at the scheduler and encoder, measured on today's pixel path); added, 0.073 + 0.155 is 23 percent of Ryan's bound, an upper reading since an embeds input bypasses the tower (qwen3_vl.py:2267) so stage 5's encoder term should shrink; "V uses 7.3 percent of the bound" is true of one stage and not of the path, and this record's 09:13Z heading and the message to Ryan said the stage figure as if it were the path
 
 The correction is stated to Ryan in the same turn. B's own catch is
