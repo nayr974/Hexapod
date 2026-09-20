@@ -93,6 +93,14 @@ other worker's box; a brief names the box it is for.
   prints the assembled argv (ed8896c, task 50 Part H, 23:05Z). The
   committed file is the one that runs; a local patch on the executing
   box is a deviation, recorded if ever taken, never the default.
+  Two shell faults found by reading on 2026-09-20 belong beside it:
+  `cmd | grep -q` under `set -o pipefail` returns 141 on a SUCCESSFUL
+  match (grep exits at its first hit and SIGPIPEs the writer), so a
+  boot watch built on it is blind to its own success line; and a
+  backtick-quoted fragment inside a double-quoted `git commit -m`
+  runs as a command and eats the clause (task 55, 21:40Z). A wait or
+  a watch is driven once against the line it is meant to see before
+  it is trusted, like any other check.
 - A dry run exercises the same modality as the real payload, not
   merely the same endpoint, and a route on the live engine is
   exercised first with the exact shape production would send, never
