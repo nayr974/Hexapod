@@ -127,3 +127,46 @@ Single file, no rotation, 09-07 00:30 .. now.  Log clock is local (UTC-07).
   second /30: 192.168.201.2/30 on enP2p1s0f0np0; LAN 10.0.0.45 / 10.0.0.46; :3389 wide
   bound to the link today: :8004 TierB, :8013 TTS, :18801 STT -- all address-scoped
   after the swap: the engine, in place of those three
+
+== B.5 encoder-only tower, read 2026-09-20T06:48-06:51Z ==
+  METHOD: three throwaway containers from fc120ece0a38, each created and NEVER started
+  (state=created pid=0), nine NAMED files copied and size-checked, each docker rm'd.
+  containers 2 / unique images 8 before and after every one.  All copies went to
+  /dev/shm (tmpfs), NOT the NVMe, because of C.2's bulk-write hazard.  Nothing started.
+
+  config/multimodal.py:173-178  mm_encoder_only: bool = False -- 'skips the language
+                                component of the model... disaggregated Encoder process'
+  arg_utils.py:1325, :1773      flag exposed and passed through
+  config/model.py:385,517,780   carried
+  interfaces.py:285-295         no_init_weights(... StageMissingLayer('language_model'))
+                                when mm_encoder_only -- layers NEVER INITIALISED
+  config/vllm.py:544-551        is_encoder_only = is_ec_producer_only or mm_encoder_only
+
+  KV CACHE: not disabled by a flag.  RE-DERIVED: is_encoder_only appears in only ONE of
+  the nine copied files (its own definition) and NOT in v1/engine/core.py,
+  v1/worker/gpu_worker.py or v1/worker/gpu_model_runner.py (grep sanity-checked).
+  gpu_model_runner.py:8141-8148 get_kv_cache_spec parses 'each Attention module in the
+  static forward context'; with the language model never initialised there are none to
+  parse, so the spec is empty and no blocks are allocated.  :8149-8150 additionally
+  returns {} outright for an EC producer.
+  gpu_worker.py:590-601 determine_available_memory still caps the process by
+  gpu_memory_utilization; it simply has no KV blocks to fill.
+
+  ESTIMATE (an estimate, not a measurement -- nothing was started):
+    tower weights            0.836 GiB  (gx10-1: 333 tensors, 897,862,112 B, BF16)
+    mm processor cache       8.000 GiB  (multimodal.py:152-158 default 4 GiB,
+                                        duplicated per api server AND engine core)
+    KV cache                 0.000 GiB
+    process/runtime floor   ~2.5-2.7 GiB (Part H render RSS 2.49-2.68; that server was
+                                        CPU-only with no CUDA context, so FLOOR not match)
+    at defaults            ~11.3-11.5 GiB ; with --mm-processor-cache-gb 0  ~3.3-3.5 GiB
+    against C.1 engine-alone margin +37.63 -> leaves ~26.2 at defaults, ~34.2 with cache off
+
+  CONFIG DIR: /var/tmp/t50-render/config is 22,918,682 B, NO model.safetensors.index.json,
+  ZERO .safetensors -- it cannot load weights.  From gx10-1's index read: all 333
+  model.visual.* are in ONE shard model-bf16-00001.safetensors 1,147,969,496 B (1.069 GiB),
+  which also holds 64 non-visual tensors discarded into StageMissingLayer; with the 34 MB
+  index and 54.56 MB of config/tokenizer a standalone tower copy is ~1.13 GiB against
+  123.20 GiB for all 206 shards (0.9%).  gx10-1's cautions carried: 123.20 GiB is the
+  shard sum not what the engine holds (84 GiB), and -fp8hybrid carries .bf16.bak files
+  outside the shard set.

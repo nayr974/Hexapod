@@ -236,6 +236,99 @@ twin from the image serving the same weights at the same
 the image is already on disk (`.Size` 9,702,911,168 B = 9.04 GiB) and the
 weights are the same files the live unit already serves. **Nothing was started.**
 
+## B.5 — An encoder-only tower on this box: what it would hold
+
+**Method.** Three throwaway containers from image `fc120ece0a38`, each
+**created and never started** (`state=created`, `pid=0`), nine **named** files
+copied and **size-checked**, each `docker rm`'d; containers 2 and unique images
+8 before and after every one. **Everything was copied into `/dev/shm`
+(tmpfs), not the NVMe** — C.2's bulk-write hazard is the reason, and it costs
+nothing to avoid. Nothing was started.
+
+### What `--mm-encoder-only` is, and what it is not
+
+It is a **`MultiModalConfig` field**, `mm_encoder_only: bool = False`
+(`config/multimodal.py:173-178`), documented as *"skips the language component
+of the model. This is usually only valid in disaggregated Encoder process."*
+`arg_utils.py` exposes it at `:1325` and passes it through at `:1773`, and
+`config/model.py` carries it at `:385`, `:517`, `:780`.
+
+The mechanism is at **load time**: `interfaces.py:285-295` wraps weight loading
+in `no_init_weights(... StageMissingLayer("language_model", ...))` when
+`mm_config.mm_encoder_only`. The language model's layers are **never
+initialised** — not loaded and discarded, never built.
+
+`config/vllm.py:544-551` then derives
+`is_encoder_only = is_ec_producer_only or mm_encoder_only`.
+
+### KV cache is NOT disabled by a flag — it falls out empty
+
+**Re-derived**, because it is a decisive negative: `is_encoder_only` appears in
+**only one** of the nine files copied — its own definition — and **not** in
+`v1/engine/core.py`, `v1/worker/gpu_worker.py` or
+`v1/worker/gpu_model_runner.py` (grep sanity-checked against a term that must be
+present). So nothing consults it on the KV path.
+
+What happens instead is structural. `get_kv_cache_spec`
+(`gpu_model_runner.py:8141-8148`) *"generates the KVCacheSpec by parsing the kv
+cache format from **each Attention module in the static forward context**"* —
+and with the language model never initialised there are **no language attention
+modules to parse**, so the spec comes back empty and no KV blocks are
+allocated. (Separately and explicitly, `:8149-8150` returns `{}` outright when
+the process is an **EC producer**.)
+
+**`--gpu-memory-utilization` keeps its meaning**: `determine_available_memory`
+(`gpu_worker.py:590-601`) profiles peak usage and computes what may be used for
+KV cache, *"limit the usage of GPU memory by adjusting the
+`gpu_memory_utilization` parameter"*. It still caps the process. It simply has
+**no KV blocks to fill**, so the fraction is not consumed the way it is on Tier
+B, where 0.20 became 21.52 GiB.
+
+### The estimate, and the term that dominates it
+
+| | GiB | rests on |
+|---|---|---|
+| tower weights | **0.836** | gx10-1: 333 tensors, 897,862,112 B = 856.27 MiB, all BF16 |
+| **mm processor cache, at its default** | **8.000** | `multimodal.py:152-158`: default **4 GiB**, and *"duplicated for each API process and engine core process"* → `4 × (api_server_count + data_parallel_size)` = 4 × 2 |
+| KV cache | **0.000** | empty spec, above |
+| process / runtime floor | **~2.5–2.7** | Part H's render server RSS, 2.49→2.68 GiB — the closest measured analogue, but it ran `VLLM_TARGET_DEVICE=cpu` with no CUDA context, so this is a **floor, not a match** |
+| **estimate at defaults** | **~11.3–11.5** | |
+| **estimate with `--mm-processor-cache-gb 0`** | **~3.3–3.5** | |
+
+**The cache default is nearly ten times the weights.** A tower whose whole point
+is 856 MiB of vision weights would, unconfigured, hold **8 GiB of processor
+cache** — and Part H already established that the render endpoint asks for a
+**cache-skipping** render (`skip_mm_cache=True`), which is why that server was
+started with `--mm-processor-cache-gb 0`. Whether an encoder-only tower's cache
+is useful is a question for whoever writes its argv; the number is the point.
+
+**Against C.1's engine-alone margin of +37.63 GiB**: the tower leaves **~26.2
+GiB at defaults**, **~34.2 GiB with the cache off**. It fits either way, and it
+is not the thing that decides the layout.
+
+### Can it start from the ten-file config directory? No.
+
+Re-derived from what this box actually holds: `/var/tmp/t50-render/config` is
+**22,918,682 B** of config and tokenizer — **no `model.safetensors.index.json`
+and zero `.safetensors` files**. It configures a processor; it cannot load
+weights.
+
+**From gx10-1's index read** (carried as its account): all 333 `model.visual.*`
+tensors sit in **one shard, `model-bf16-00001.safetensors`, 1,147,969,496 B
+(1.069 GiB)**, which also holds 64 non-visual tensors (`hyper_connection_mixer`
+and layer-0 `attn_hyper_connection`) — those are loaded into
+`StageMissingLayer` and discarded under the flag. With the 34 MB index (a
+loader reads it whole) and the 54.56 MB of config and tokenizer files, **a
+standalone tower copy is ~1.13 GiB against 123.20 GiB for all 206 shards —
+0.9 %.**
+
+**gx10-1's two cautions, carried unchanged:** 123.20 GiB is the shard files'
+sum, **not** what the engine holds (results 50's 84 GiB); and the `-fp8hybrid`
+snapshot carries `.bf16.bak` files outside the shard set.
+
+**So: the ten-file directory is not enough, and the full 206-shard snapshot is
+not needed** — one shard, the index and the config files are.
+
 ---
 
 # Part C, VARIANT A — the engine BESIDE speech on gx10-2 (the superseded reading)
