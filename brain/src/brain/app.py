@@ -109,6 +109,7 @@ from .gateway_voice.ingest import INGEST
 from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.vadratio import VAD_TURNS
+from .speech_onset import writer as onset_writer
 from .integrations import (
     DEFAULT_INTEGRATIONS_ENV,
     FIRST_PROBE_S,
@@ -1850,6 +1851,19 @@ class Brain:
             return
         from .gateway_voice import NemoSpeechWsEngine, Qwen3TtsEngine, mount_voice
 
+        # TASK 54 PART B.1. THE ONLY `start()` IN THE PROCESS, and it is here
+        # because this is the line that knows it is a real gateway and not a
+        # fixture: building the writer touches no file, so importing
+        # `turn/engine.py` or constructing a `VoiceSession` in a test cannot
+        # publish a state. It publishes the opening NOT-BUSY object, so a
+        # fresh gateway with no turn yet reads not busy from a row that says
+        # `writer_start` rather than from a missing file -- "the writer is up
+        # and quiet" and "there is no writer" are two readings.
+        #
+        # With `BRAIN_SPEECH_ONSET=0` this REMOVES the file instead, which is
+        # what restores today's behaviour exactly: perception then reads
+        # `no_state`, which is not busy, on every clip.
+        onset_writer().start()
         voice.debug_frames = voice.debug_frames or self.config.debug_frames
         self.stt = NemoSpeechWsEngine(
             url=voice.stt_url,
@@ -4052,6 +4066,14 @@ class Brain:
                     if (self.config.voice and self.config.voice.enabled)
                     else None
                 ),
+                # TASK 54 PART B.5: THE ONSET WRITER'S LAST STAMP. The brain's
+                # half of the channel, so "is the publisher alive and what did
+                # it last say" is answerable without reading a file on tmpfs
+                # and without asking perception. `gap_ms` is the wall distance
+                # between the first voiced frame and the VAD open on the LAST
+                # onset -- the quantity results 54 A.1 records as never having
+                # been instrumented, and whose 96 ms floor is arithmetic.
+                "speech_onset": onset_writer().snapshot(),
             },
         }
 

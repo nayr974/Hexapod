@@ -19,12 +19,33 @@ from __future__ import annotations
 import datetime
 import os
 import pathlib
+import tempfile
 
 import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_REPLAY_ROOT = pathlib.Path.home() / "corpora" / "rrrobot"
 LIVE_ROOT = REPO_ROOT / "bench" / "08" / "live"
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """TASK 54 PART B: keep the suite off the LIVE speech-onset state file.
+
+    `brain.speech_onset` publishes
+    `$XDG_RUNTIME_DIR/hexapod/speech-onset.json` and perception's SEV stage
+    reads it to decide whether Ryan is speaking. A suite run on gx10-1 beside
+    the live robot that wrote that file would hold or abort the robot's real
+    describes for up to the ceiling -- "the robot's live session is Ryan's
+    conversation, not a bench", and a file is as much a publish as a turn.
+
+    So both ends are pointed at this run's own directory before any module is
+    imported, because the writer is a process singleton built on first use.
+    A test that wants the real default path sets it back itself.
+    """
+    if not os.environ.get("HEXAPOD_TEST_ONSET_LIVE_PATH"):
+        root = pathlib.Path(tempfile.mkdtemp(prefix="hexapod-onset-"))
+        os.environ["BRAIN_SPEECH_ONSET_PATH"] = str(root / "speech-onset.json")
+        os.environ["PERCEPTION_SEV_ONSET_PATH"] = str(root / "speech-onset.json")
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

@@ -1,0 +1,17 @@
+box       : gx10-1
+utc       : 2026-09-20T20:08:21Z
+python    : 3.12.14
+path      : /run/user/1000/hexapod-bench54B/speech-onset.json
+filesystem: tmpfs
+
+object size: idle 198 B, busy 241 B
+n per arm  : 2000 reads, 200 writes
+
+arm                          p50 us   p95 us   max us
+read, not busy                  6.6      6.9     22.9
+read, busy                      7.5      7.7     29.3
+read, busy + stale (pid)        7.9      8.1     20.0
+read, no file                   3.5      4.1      8.0
+write (note_onset)             18.9     20.4     38.4
+
+for comparison, the channel NOT chosen: gist.SpeechProbe's two store-socket queries are 0.05 ms = 50 us per check (results 52 Part D stage 1), and they are a round trip on a socket that sev._queue_row already documents as unlocked and strictly paired.

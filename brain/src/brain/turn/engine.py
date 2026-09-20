@@ -88,6 +88,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
+from .. import speech_onset
 from ..body import frames
 from ..context.assembly import apply_system_context
 from ..context.emotion_tags import parse_reply, spoken_len
@@ -4554,7 +4555,21 @@ class RunEngine:
         Task 08 Part D.4: "every `runs` row records `prompt_tokens` and
         `cached_tokens` from the gateway's `usage`, so the uncached count per
         turn is a queryable number."
+
+        TASK 54 PART B.1'S TAP, AND IT IS ONE LINE BECAUSE THIS IS THE
+        CHOKEPOINT. Every run state transition passes here -- PENDING from
+        `_drive`'s first statement, STREAMING at the first token, and the
+        terminal from `_finalize` -- so the onset writer learns a run's birth
+        and its death from one call site rather than three.
+
+        It binds on PENDING and clears on the terminal, and the binding is
+        what keeps a run that was ALREADY streaming when Ryan opened his mouth
+        from clearing the busy state in the middle of his sentence.
+        `speech_onset` carries that argument in full.
         """
+        speech_onset.writer().note_run_state(
+            run_id=run.run_id, session_id=run.session_id,
+            trigger=run.turn.trigger, state=state)
         self.store.append(
             "runs",
             {

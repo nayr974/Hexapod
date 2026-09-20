@@ -49,6 +49,27 @@ from collections.abc import Mapping
 from typing import Any, NamedTuple
 
 __all__ = [
+    "ONSET_BUSY",
+    "ONSET_DEADLINE_WALL",
+    "ONSET_FILENAME",
+    "ONSET_FIRST_VOICED_WALL",
+    "ONSET_KEYS",
+    "ONSET_OPEN_WALL",
+    "ONSET_PID",
+    "ONSET_REASON",
+    "ONSET_REASON_CEILING",
+    "ONSET_REASON_FIRST_DELTA",
+    "ONSET_REASON_RUN_TERMINAL",
+    "ONSET_REASON_SPEECH",
+    "ONSET_REASON_START",
+    "ONSET_RUN_ID",
+    "ONSET_SCHEMA",
+    "ONSET_SEQ",
+    "ONSET_SESSION_ID",
+    "ONSET_VERSION",
+    "ONSET_WRITTEN_WALL",
+    "SEV_ABORTED",
+    "SEV_HELD",
     "ADMITTED_TS",
     "BARGE_RUN_ID",
     "CANCEL_NOTIFIED",
@@ -374,6 +395,20 @@ SEV_DROPPED = "sev_dropped"
 SEV_SILENT = "sev_silent"
 SEV_RECOVERED = "sev_recovered"
 
+#: TASK 54 PART B. Two more SEV ledger events, and both are DROPS rather than
+#: failures. `sev_held` is a clip that was never sent because Ryan had already
+#: begun to speak; `sev_aborted` is a describe that WAS in flight and had its
+#: socket shut down for the same reason. Results 54 A.3 is why they are named
+#: apart from `sev_dropped`: an aborted `complete()` raises into the same
+#: `except` as a real engine failure, so without a branch there every abort
+#: would count `calls_failed` and reach the `tick_summary` fault surface as a
+#: broken engine. An abort never counts `calls_failed` and never sets
+#: `last_error`. Neither row is ever re-sent: Ryan's rule is that event loss
+#: is acceptable, and a stale clip described a minute later is a worse row
+#: than no row at all.
+SEV_HELD = "sev_held"
+SEV_ABORTED = "sev_aborted"
+
 PERCEPTION_EVENTS: frozenset[str] = frozenset({
     TICK_STARTED, TICK_SUMMARY, TICK_STOPPED,
     CAMERA_FAULT, CAMERA_RECOVERED,
@@ -382,6 +417,153 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
     OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, SCENE_LIGHTING_CHANGE,
     SEV_EVENT, SEV_DROPPED, SEV_SILENT, SEV_RECOVERED,
+    SEV_HELD, SEV_ABORTED,
+})
+
+
+# =====================================================================
+# TASK 54 PART B.1 -- the speech-onset channel
+# =====================================================================
+
+#: THE CHANNEL. The brain's voice gateway writes this one file; perception's
+#: SEV stage reads it. A small JSON object on tmpfs under
+#: `$XDG_RUNTIME_DIR/hexapod/`, rewritten whole by `write temp + os.replace`,
+#: so a reader never sees a half-written object, never blocks on a writer,
+#: and never needs the writer to be alive.
+#:
+#: WHY IT EXISTS AT ALL. Results 54 A.1: no onset stamp of any kind exists
+#: anywhere on this box. Every `speech_start` landmark in the gateway is on
+#: the VAD's AUDIO clock (`vad.py:262`), which means nothing off-process, and
+#: `marks.MARK_NAMES` begins at `speech_end`, so the turn chain was never
+#: given an onset. This file is the first wall-clock onset the system has
+#: had, and both of its stamps are taken at the moment rather than
+#: reconstructed.
+#:
+#: WHY A FILE AND NOT THE STORE SOCKET. The read has to be zero round trip:
+#: it happens on SEV's worker thread immediately before a POST, where a
+#: request/reply to `store.sock` would put a second consumer on a socket
+#: `sev._queue_row` already documents as "one socket with no lock and a
+#: strict request/reply pairing". An `open`/`read`/`close` of ~400 bytes of
+#: tmpfs takes no lock the brain holds and cannot be queued behind another
+#: client. The measured cost is in results 54 Part B.
+#:
+#: WHY THE KEYS ARE HERE. The writer is `brain` and the reader is
+#: `perception`, which may not import each other, so this block is written
+#: twice and `tests/rules/test_row_keys.py` holds the two copies equal --
+#: CLAUDE.md's rule that a reader and a writer share the key as one constant,
+#: never as two strings. Task 54's rules name it again in its own words.
+ONSET_FILENAME = "speech-onset.json"
+
+#: The object's schema. A reader that does not recognise the number reads NOT
+#: BUSY, for the reason under `ONSET_BUSY`.
+ONSET_VERSION = "version"
+ONSET_SCHEMA = 1
+
+#: True from the first voiced frame that opened the VAD until the run that
+#: turn produced reaches a terminal state (`RunState.FINAL`, `states.py:26`,
+#: in `TERMINAL` at `states.py:47`), or until `ONSET_DEADLINE_WALL` passes,
+#: whichever comes first.
+#:
+#: THE ASYMMETRY, AND IT IS THE WHOLE SAFETY ARGUMENT. Busy is a claim; not
+#: busy is the absence of one. A missing file, an unreadable one, an
+#: unparseable one, an unknown schema, a deadline already past, or a stale
+#: file whose writer PID is gone ALL READ NOT BUSY. Nothing anywhere
+#: manufactures busy out of ignorance. The two failures are not the same
+#: size: failing open costs one describe landing inside one of Ryan's
+#: sentences -- the symptom this task exists to make rarer, and one the
+#: existing `gist.SpeechProbe` gate still catches for any turn older than
+#: ~2.6 s (results 52 Part D stage 1) -- while failing closed would park SEV
+#: silent for ever, which is `sev-detector.md` 15.9's silent death, the one
+#: that "was found by a person noticing an empty block".
+#:
+#: This is the OPPOSITE direction to `gist.SpeechProbe`'s "unknown is not
+#: quiet" (`gist.py:273-279`) and the difference is deliberate: that probe's
+#: unknown is a store socket that will not answer, which usually means the
+#: brain is not running at all; this one's unknown is a file that is simply
+#: not there, which is the NORMAL state of a box where the behaviour is
+#: switched off or the gateway has not yet heard a first turn.
+ONSET_BUSY = "busy"
+
+#: The wall clock at the FIRST VOICED FRAME of the run that opened the VAD --
+#: the stamp `vad.py:274` discards today. There is a 96 ms floor between this
+#: and `ONSET_OPEN_WALL`, and results 54 A.1 is explicit that the floor is
+#: ARITHMETIC and not a measurement: `min_speech_samples` is 1,600
+#: (`vad.py:208`) and `_speech_run` advances 512 at a time (`vad.py:276-277`),
+#: so only the fourth consecutive voiced window can open the VAD. Part D
+#: measures the wall gap for the first time, which is the reason both stamps
+#: are real wall clock taken at the moment.
+#:
+#: WHAT IT STOPS ON. The instant the VAD SCORED that window, not the instant
+#: the frame arrived off the socket: results 54 A.1 records that PCM reaches
+#: the gateway at `session.py:1244` and the VAD is not fed until
+#: `session.py:1291`, with `await self.stt.push(data)` in between. Both stamps
+#: are taken at the same point of the same loop, so the GAP is consistent and
+#: the ingest latency cancels out of it; the socket-to-VAD span itself is not
+#: in either stamp and has never been measured.
+ONSET_FIRST_VOICED_WALL = "first_voiced_wall"
+
+#: The wall clock at `vad.py:278`, where `_triggered` is set. Results 54 A.1
+#: establishes that line as the onset's true birthplace: the same synchronous
+#: call stack as `turn_end.py:381` with no await between them, microseconds
+#: earlier, so the later tap buys nothing and loses the distinction.
+ONSET_OPEN_WALL = "open_wall"
+
+#: When this object was written, and by which process. Together they are the
+#: staleness test, and it is asymmetric like everything else here: a file
+#: older than the reader's stale window whose PID is gone reads NOT BUSY,
+#: never busy.
+ONSET_WRITTEN_WALL = "written_wall"
+ONSET_PID = "pid"
+
+#: THE MANDATORY CEILING, as a wall-clock instant rather than a duration, so
+#: that it is enforced entirely on the READ side and needs no timer and no
+#: live writer. Past this instant the state reads not busy whatever `busy`
+#: says.
+#:
+#: It is mandatory because the mic session never learns its turn's `run_id`
+#: (results 54 A.2: `run_id` is NULL on all 2,897 mic-socket `turn_marks`
+#: rows) and because a turn can end with NO RUN AT ALL -- `turn_null_run`,
+#: `marks.py:318-321`. Without the ceiling that case parks the state busy for
+#: ever and silences SEV for ever, which is the fail-closed direction this
+#: whole module refuses.
+ONSET_DEADLINE_WALL = "deadline_wall"
+
+#: One per onset, monotonic within a writer process, so a `sev_held` or
+#: `sev_aborted` row can be joined to the onset that caused it and two rows
+#: from one onset can be told from two onsets.
+ONSET_SEQ = "seq"
+
+#: The voice session that heard the onset, and the run bound to it. The run
+#: is null until that turn's first `runs` row lands, and null for ever on a
+#: turn that ends with no run -- which is the ceiling's case.
+ONSET_SESSION_ID = "session_id"
+ONSET_RUN_ID = "run_id"
+
+#: Why the state last changed. Exactly one of the four below.
+ONSET_REASON = "reason"
+#: The VAD opened: `busy` went true.
+ONSET_REASON_SPEECH = "speech"
+#: The bound run reached a terminal state: `busy` went false.
+ONSET_REASON_RUN_TERMINAL = "run_terminal"
+#: The ceiling passed with no terminal run: `busy` went false.
+ONSET_REASON_CEILING = "ceiling"
+
+#: The turn's first token: the run's STREAMING row, which `engine.py` appends
+#: the moment `ttft_ms` is set. It is `first_delta` by another name, and it is
+#: the END POINT B.6 makes configurable -- see `ONSET_REASON_RUN_TERMINAL`.
+ONSET_REASON_FIRST_DELTA = "first_delta"
+#: The writer wrote its opening not-busy object. A fresh gateway process with
+#: no turn yet reads not busy through this row rather than through a missing
+#: file, so "the writer is up and quiet" and "there is no writer" are two
+#: readings and not one.
+ONSET_REASON_START = "writer_start"
+
+#: Every key of the object, for the round-trip test and for a reader that
+#: wants to check it has them all.
+ONSET_KEYS: frozenset[str] = frozenset({
+    ONSET_VERSION, ONSET_BUSY, ONSET_FIRST_VOICED_WALL, ONSET_OPEN_WALL,
+    ONSET_WRITTEN_WALL, ONSET_PID, ONSET_DEADLINE_WALL, ONSET_SEQ,
+    ONSET_SESSION_ID, ONSET_RUN_ID, ONSET_REASON,
 })
 
 ROOM_STATE_KEY = "room_now"

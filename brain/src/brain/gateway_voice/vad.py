@@ -50,6 +50,7 @@ import math
 import os
 import pathlib
 import sys
+import time
 from collections.abc import Callable
 from typing import Protocol, runtime_checkable
 
@@ -124,6 +125,21 @@ class ScriptedVad:
         #: root-mean-square of the bytes fed, so the column that settles the
         #: shell question is never a value the double invented.
         self.on_frame: Callable[[float, float, float], None] | None = None
+        #: TASK 54's half of the same double. `SileroVad` fires
+        #: `on_onset(first_voiced_wall, open_wall)` once per VAD open; this
+        #: fires it on every `speech_start` the test queued, so
+        #: `session.__init__`'s real wiring can be driven without onnxruntime,
+        #: a model file or synthesised speech.
+        #:
+        #: THE STAMPS HERE ARE NOT A MEASUREMENT. There is no audio and no
+        #: model, so the double cannot know when a first voiced frame arrived:
+        #: both stamps are `time.time()` unless a test sets `onset_walls`, and
+        #: the 96 ms floor is therefore NOT exercised by this class. A test
+        #: that asserts anything about the gap between the two stamps must use
+        #: the real `SileroVad` -- the rule CLAUDE.md states as "a rule that
+        #: cannot be exercised yet is recorded as untested".
+        self.on_onset: Callable[[float, float], None] | None = None
+        self.onset_walls: tuple[float, float] | None = None
         self.prob = 0.0
         self._samples = 0
         self._pcm = bytearray()
@@ -140,6 +156,9 @@ class ScriptedVad:
         out = [dataclasses.replace(e, at_s=self._t) for e in out]
         for event in out:
             self._speaking = event.kind == "speech_start"
+            if event.kind == "speech_start" and self.on_onset is not None:
+                first, opened = self.onset_walls or (time.time(), time.time())
+                self.on_onset(first, opened)
         return out
 
     def _tap(self, pcm16: bytes) -> None:
@@ -189,6 +208,7 @@ class SileroVad:
         max_turn_s: float = 12.0,
         num_threads: int = 1,
         on_frame: Callable[[float, float, float], None] | None = None,
+        on_onset: Callable[[float, float], None] | None = None,
     ) -> None:
         import numpy as np
         import onnxruntime as ort
@@ -219,6 +239,28 @@ class SileroVad:
         #: only here, and the RMS must be the SAME 512 samples the
         #: probability was computed from or the two series are not aligned).
         self.on_frame = on_frame
+        #: TASK 54 PART B.1'S TAP, AND IT IS THE ONLY THING THIS MODULE GAINED
+        #: FOR IT. `on_onset(first_voiced_wall, open_wall)` fires exactly once
+        #: per VAD open, on the line that sets `_triggered`, with two WALL
+        #: CLOCK stamps taken at the moment.
+        #:
+        #: WHY HERE AND NOT AT `turn_end._on_vad`. Results 54 A.1: this line
+        #: is the onset's birthplace and `_on_vad` is the same synchronous
+        #: call stack microseconds later -- `feed` returns a list,
+        #: `session.py:1292` iterates it, `_on_vad` is a plain callback, no
+        #: await between them. The later tap buys nothing and loses the
+        #: distinction the task rests on.
+        #:
+        #: WHY TWO STAMPS. Everything downstream of here is on the AUDIO
+        #: clock (`now = self._t / self.sample_rate`, line 262), which means
+        #: nothing off-process; results 54 A.1's headline is that NEITHER
+        #: wall stamp exists today, and that the 96 ms between them is
+        #: ARITHMETIC from `min_speech_samples = 1600` against a 512-sample
+        #: window, not a measurement. Part D measures the wall gap for the
+        #: first time, so the first-voiced-frame stamp is captured when the
+        #: run begins and carried here; it is never reconstructed by
+        #: subtracting the arithmetic floor.
+        self.on_onset = on_onset
         self.reset()
 
     def reset(self) -> None:
@@ -235,6 +277,11 @@ class SileroVad:
         self._weak_run = 0
         self._speech_run = 0
         self._trigger_run = 0
+        #: TASK 54 B.1: wall clock at the first voiced frame of the CURRENT
+        #: consecutive run. Stamped when a run begins (`_speech_run` is 0 and
+        #: this frame cleared the threshold) and read once, at the open. It is
+        #: the stamp line 274 has always discarded.
+        self._run_started_wall = 0.0
         self.last_prob = 0.0
 
     @property
@@ -273,10 +320,39 @@ class SileroVad:
                 tap(now, prob, float(np.sqrt(np.mean(window * window))))
             if prob >= self.threshold:
                 self._silence_run = 0
+                if self._speech_run == 0:
+                    # TASK 54 B.1. The first voiced frame of this run. The run
+                    # that opens the VAD must be CONSECUTIVE -- the `else`
+                    # branch below zeroes `_speech_run` on any sub-threshold
+                    # frame -- so the run that is standing when the fourth
+                    # window clears 1,600 samples is the one that began here.
+                    #
+                    # WHAT THIS STOPWATCH STOPS ON, because a stopwatch is
+                    # named by what it stops on: it is the wall clock at the
+                    # moment the VAD SCORED this window, not the moment the
+                    # frame arrived off the socket. Results 54 A.1: PCM
+                    # reaches the gateway at `session.py:1244` and the VAD is
+                    # not fed until `session.py:1291`, with `await
+                    # self.stt.push(data)` and a network await in between. The
+                    # OPEN stamp is taken at the same point of the same loop,
+                    # so the GAP between the two is measured consistently and
+                    # the ingest latency cancels out of it; what neither stamp
+                    # contains is that socket-to-VAD latency itself, which is
+                    # a span nothing on this box has ever measured.
+                    self._run_started_wall = time.time()
                 self._speech_run += WINDOW
                 if not self._triggered and self._speech_run >= self.min_speech_samples:
                     self._triggered = True
                     self._weak_run = 0
+                    # TASK 54 B.1: the onset, published before `speech_start`
+                    # is even queued. `brain.speech_onset.OnsetWriter` swallows
+                    # its own failures, so this cannot raise into the VAD; the
+                    # measured cost of the write is 22.6 us p50 on tmpfs
+                    # (`bench/54/gx10-1/B/read-cost.txt`), against a 96 ms
+                    # floor it sits inside.
+                    onset = self.on_onset
+                    if onset is not None:
+                        onset(self._run_started_wall, time.time())
                     events.append(VadEvent("speech_start", now))
             else:
                 self._speech_run = 0

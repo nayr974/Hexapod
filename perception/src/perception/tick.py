@@ -1009,6 +1009,23 @@ def _env_on(name: str, default: bool = True) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _env_float(name: str, default: float) -> float:
+    """TASK 54 B.6. A setting that cannot be read is the DEFAULT, never a
+    crash and never a zero: a typo in `perception.env` must not turn the
+    onset watcher into a spin loop, and a stage that will not build is a
+    camera that goes blind for a config line."""
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = float(raw.strip())
+    except ValueError:
+        log.warning("perception: %s=%r is not a number; using %s",
+                    name, raw, default)
+        return default
+    return value if value > 0.0 else default
+
+
 def consolidate_hook(ledger_store: Any, ledger: Any, faces: Any, *,
                      persist: bool = True) -> Callable[[float], None]:
     """What `AnonLedger` calls on its 60 s pass: save the bank, re-read the names.
@@ -1093,6 +1110,9 @@ def build_stages(
     from .sev import (
         LOWFIRE_NEEDS_PRESENCE,
         LOWFIRE_PRESENCE_ENV,
+        ONSET_ENV,
+        ONSET_WATCH_ENV,
+        ONSET_WATCH_S,
         SevStage,
         TierAClient,
     )
@@ -1238,10 +1258,21 @@ def build_stages(
             # (`sev.LOWFIRE_NEEDS_PRESENCE` True): an absent variable is the
             # gate running, and `=0` is the A/B cell that restores RRRobot's
             # "every 25 s regardless of presence".
+            # TASK 54 PART B.6: the two settings the build takes. The
+            # behaviour DEFAULTS ON -- an absent variable is the hold and the
+            # abort running -- and `PERCEPTION_SEV_ONSET=0` is the cell that
+            # restores today's path exactly: no reader, no watcher thread,
+            # neither read point taken, and `gist.SpeechProbe`'s gate at
+            # assembly left as the only one. The watch period is the abort's
+            # latency and is a knob for the same reason the low-fire gate
+            # became one: changing it should not be a code edit and a restart.
             sev = SevStage(faces, client=sev_client, pose=pose, persons=persons,
                            store=sink, clock=clock, wall=wall,
                            lowfire_needs_presence=_env_on(
-                               LOWFIRE_PRESENCE_ENV, LOWFIRE_NEEDS_PRESENCE))
+                               LOWFIRE_PRESENCE_ENV, LOWFIRE_NEEDS_PRESENCE),
+                           onset_enabled=_env_on(ONSET_ENV, True),
+                           onset_watch_s=_env_float(ONSET_WATCH_ENV,
+                                                    ONSET_WATCH_S))
             sev_record = {"attached": True, **sev.describe()}
         else:
             sev_record = {"attached": False,

@@ -63,6 +63,7 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from .. import speech_onset
 from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
 from ..turn import rows as turn_rows
@@ -356,6 +357,7 @@ class VoiceSession:
         eou: EouVote | None = None,
         hallucination_filter: HallucinationFilter | None = None,
         trace: bool | None = None,
+        onset: Any = None,
     ) -> None:
         self.config = config
         self._send_json = send_json
@@ -426,6 +428,23 @@ class VoiceSession:
         self.cut = CutTap(threshold=VAD_THRESHOLD)
         if vad is not None and hasattr(vad, "on_frame"):
             vad.on_frame = self.cut.note
+        #: TASK 54 PART B.1: THE SPEECH-ONSET PUBLISHER, wired exactly as the
+        #: cut tap above and for the same reason -- the VAD is the only object
+        #: that knows the instant, and off this line it is knowable nowhere
+        #: else in the process, let alone in another one.
+        #:
+        #: The writer is the PROCESS's, not the socket's: `speech_onset` is
+        #: one state for one brain, set here and cleared by the run engine.
+        #: A build with no VAD leaves it unwired and the file simply never
+        #: goes busy, which reads as today's behaviour.
+        #:
+        #: NO SESSION IS EXEMPT, and that is `gist.SpeechProbe`'s own rule
+        #: carried over: a bench socket pushing audio sets the state like any
+        #: other, and the state says which session it was. Results 33 A.3.6
+        #: run 8 is what an exemption cost the last time one was written.
+        self._onset = onset if onset is not None else speech_onset.writer()
+        if vad is not None and hasattr(vad, "on_onset"):
+            vad.on_onset = self._note_onset
 
         # -- TTS state (contract 4.2, 4.3, 5.4-5.6)
         self._queue: asyncio.Queue[_TtsItem | None] = asyncio.Queue()
@@ -2464,6 +2483,18 @@ class VoiceSession:
             since_last_barge_s=(None if self._last_barge_at is None
                                 else now - self._last_barge_at),
         )
+
+    def _note_onset(self, first_voiced_wall: float, open_wall: float) -> None:
+        """`SileroVad`'s `on_onset`, straight on to the process's one writer.
+
+        Two stamps, both wall clock, both taken inside `SileroVad.feed`
+        microseconds before `speech_start` is queued. `OnsetWriter` swallows
+        its own failures, so nothing here can raise into the VAD's window
+        loop.
+        """
+        self._onset.note_onset(first_voiced_wall=first_voiced_wall,
+                               open_wall=open_wall,
+                               session_id=self.session_id)
 
     def _arm_barge(self) -> None:
         """Silero called speech onset. **The onset arms the barge; the gates

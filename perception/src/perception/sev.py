@@ -74,6 +74,7 @@ import math
 import os
 import re
 import secrets
+import socket as socketlib
 import threading
 import time
 from collections import deque
@@ -84,12 +85,20 @@ from typing import Any
 from .gist import SpeechProbe, _env
 from .ingest_head import FrameSlot, _iso, _split_url
 from .row_keys import (
+    SEV_ABORTED,
     SEV_DROPPED,
     SEV_EVENT,
+    SEV_HELD,
     SEV_LOWFIRE_FAILOPEN,
     SEV_RECOVERED,
     SEV_SILENT,
     SEV_SKIPPED_LOWMOTION_ABSENT,
+)
+from .speech_onset import (
+    NOT_BUSY_SCHEMA,
+    NOT_BUSY_UNPARSEABLE,
+    OnsetReader,
+    OnsetState,
 )
 
 log = logging.getLogger(__name__)
@@ -417,7 +426,94 @@ DROP_SHORT = "too_few_frames"
 DROP_EGOMOTION = "egomotion"
 DROP_NO_CV = "no_cv2"
 DROP_MUX = "mux_failed"
-DROP_REASONS = (DROP_SHORT, DROP_EGOMOTION, DROP_NO_CV, DROP_MUX)
+#: TASK 54 PART B. Two more, and they are here rather than in a set of their
+#: own so that `dropped_speech_held` and `dropped_speech_abort` appear on the
+#: `tick_summary` counters beside `dropped_egomotion` with no second
+#: mechanism. Both are drops: a held clip and an aborted describe are equally
+#: gone, and neither is ever re-sent.
+DROP_HELD = "speech_held"
+DROP_ABORTED = "speech_abort"
+DROP_REASONS = (DROP_SHORT, DROP_EGOMOTION, DROP_NO_CV, DROP_MUX,
+                DROP_HELD, DROP_ABORTED)
+
+
+# =====================================================================
+# TASK 54 PART B.2/B.3: the hold and the abort
+# =====================================================================
+
+#: The whole behaviour, switchable off. `PERCEPTION_SEV_ONSET=0` restores
+#: today's path exactly: no reader is built, no watcher thread is started, the
+#: two read points are not taken, `complete()` publishes no socket, and the
+#: only gate left is `gist.SpeechProbe`'s at clip assembly. The brain has its
+#: own switch; either one off is off, and off on the brain's side alone still
+#: leaves this side reading `no_state`, which is not busy.
+ONSET_ENV = "PERCEPTION_SEV_ONSET"
+ONSET_PATH_ENV = "PERCEPTION_SEV_ONSET_PATH"
+ONSET_WATCH_ENV = "PERCEPTION_SEV_ONSET_WATCH_S"
+
+#: How often the watcher re-reads the state WHILE A DESCRIBE IS IN FLIGHT, and
+#: it is the abort's latency: an onset is seen at worst one period plus one
+#: read after it is published, which is 50 ms + ~9 us measured
+#: (`bench/54/gx10-1/B/read-cost.txt`).
+#:
+#: WHY NOT THE TICK THREAD. The tick runs at `PERCEPTION_PULL_HZ` = 15 Hz, so
+#: driving the watch from it would put the abort's latency at 66.7 ms plus the
+#: tick's own jitter -- and the tick has an `overruns` counter precisely
+#: because that jitter is real, since the same thread pulls the camera,
+#: decodes, scores motion and runs every other stage. 50 ms of a dedicated
+#: thread is both tighter and independent of what the tick is doing, and the
+#: cost is one tmpfs read per 50 ms ONLY while a describe is in flight: the
+#: watcher waits on an Event and reads nothing at all when SEV is idle.
+ONSET_WATCH_S = 0.05
+
+#: How many per-event latencies are kept in memory for the median on health.
+#: A bound and not a list, because this process runs for days.
+ONSET_LATENCY_MAX = 256
+
+#: Where an abort landed, on every `sev_aborted` row, because results 54 A.4
+#: establishes three regimes and they do not cost the same thing:
+#:
+#:  1. `pre_send`      -- the abort fired before the body finished going out.
+#:                        The request never becomes a model request: costs
+#:                        NOTHING.
+#:  2. `admission`     -- inside the admission window. `with_cancellation` is
+#:                        not armed until the body is parsed (results 52 A.4),
+#:                        so the abort is DEFERRED, not lost.
+#:  3. `post_admission`-- after admission. Costs ONE SCHEDULER STEP, because
+#:                        the dispatched forward pass finishes.
+#:
+#: The elapsed time on the row is measured against SEND COMPLETION and not
+#: send start, which is what makes regimes 1 and 2 distinguishable at all.
+ABORT_REGIME_PRE_SEND = "pre_send"
+ABORT_REGIME_ADMISSION = "admission"
+ABORT_REGIME_POST_ADMISSION = "post_admission"
+
+#: The admission window, and it is a LABEL on a row rather than a decision the
+#: code takes -- nothing branches on it, so an imprecise boundary costs
+#: nothing and Part D can reclassify from `elapsed_since_send_ms`, which is on
+#: the same row.
+#:
+#: 0.09 s is the task brief's figure (`docs/tasks/54-no-describe-in-flight.md`
+#: line 70 -- results 54 A.4 cites it at line 145, which is a different
+#: sentence; the brief has 167 lines and the admission clause is at 70).
+#: Results 53 is the measurement behind it and agrees for THIS path: "admission
+#: is 91 ms on the robot's engine (C.4 on gx10-1)" at `53:2986`, and the single
+#: pixel clip at `53:2593` reads 104.3 ms by C.4's own definition. Both are the
+#: PIXEL front end, which is what SEV sends.
+ADMISSION_S = 0.09
+
+#: Which of the two read points held a clip. Both are `sev_held` rows; the
+#: field tells them apart, because they cost different things -- one is a clip
+#: never encoded, the other is a clip encoded and thrown away.
+HOLD_AT_ASSEMBLE = "assemble"
+HOLD_AT_SEND = "pre_send"
+
+#: Which read verdicts are the CHANNEL being broken rather than the room being
+#: quiet. A missing file is not an error -- it is what a box with the writer
+#: switched off looks like, and counting it as one would put a switched-off
+#: feature on the fault surface. A file that is there and cannot be understood
+#: is an error.
+ONSET_ERROR_REASONS = (NOT_BUSY_UNPARSEABLE, NOT_BUSY_SCHEMA)
 
 
 # =====================================================================
@@ -1229,6 +1325,19 @@ def clip_messages(mp4: bytes) -> list[dict[str, Any]]:
     ]}]
 
 
+class DescribeAborted(Exception):
+    """TASK 54 PART B.3: this describe's socket was shut down on purpose.
+
+    IT IS NOT A FAILURE AND MUST NEVER BE COUNTED AS ONE. Results 54 A.3:
+    `self.client.complete(...)` raises into the same `except Exception` as a
+    real engine failure, and that handler sets `last_error`, increments
+    `calls_failed` and drops with `"call_failed"` -- and `calls_failed` is on
+    the `tick_summary` fault surface. Without this type, every abort would
+    read as a broken engine, and the more successfully the feature worked the
+    more broken the engine would look.
+    """
+
+
 class TierAClient:
     """One `POST /v1/chat/completions` with a video part. Stdlib only.
 
@@ -1248,8 +1357,86 @@ class TierAClient:
         self.model = model or _env("PERCEPTION_SEV_MODEL", "BRAIN_TIER_A_MODEL",
                                    default="tier-a")
         self.timeout_s = float(timeout_s)
+        # -- TASK 54 PART B.3: THE CANCEL SEAM ---------------------------
+        #: `conn` was a method local and nothing outside `complete()` could
+        #: reach it (results 54 A.3: `grep -nE 'self\.conn|def abort|shutdown|
+        #: SHUT_'` over this file returned nothing at all, and `close()` joins
+        #: the worker for 2.0 s against a 25.0 s deadline, so a call in flight
+        #: outlived it by up to 23 s). It is published here, under this lock,
+        #: and cleared in the same `finally` that closes it.
+        self._abort_lock = threading.Lock()
+        self._conn: Any = None
+        #: Identity of the call whose socket is currently published, and of
+        #: the call an `abort()` was aimed at. Comparing the two is what makes
+        #: "I shut this socket down" different from "the engine died", which
+        #: is the single most important distinction in this file: without it
+        #: every abort raises into the same `except` as a real failure, counts
+        #: `calls_failed`, and trips the fault surface at `describe()`.
+        self._token: object | None = None
+        self._aborted_token: object | None = None
+        #: Aborts attempted, and aborts that found no socket to shut down.
+        self.aborts = 0
+        self.aborts_missed = 0
 
-    def complete(self, messages: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+    def abort(self) -> bool:
+        """Shut the in-flight POST's socket down. Returns whether it hit one.
+
+        `shutdown(SHUT_RDWR)` and not `close()`, because this runs on a
+        different thread from the one inside `getresponse()`: `close()` would
+        drop the file descriptor under the reader and the next `open` could
+        hand the number back out, while `shutdown` leaves the descriptor alive
+        and makes the read return. It is exactly the primitive
+        `bench/50/gx10-1/partC/abortC5.py:174-183` used, so it is already
+        proven on this box.
+
+        The engine's side, results 54 A.4: TCP disconnect ->
+        `with_cancellation` -> `AsyncLLM.abort` -> `finish_requests(
+        FINISHED_ABORTED)` at the scheduler's STEP BOUNDARY. The forward pass
+        already dispatched finishes, so a describe whose first chunk is
+        executing still costs that step; only the second chunk and the decode
+        are saved. And the engine records nothing: `log_requests` is off with
+        no flag in the container's argv, and
+        `vllm:request_success_total{finished_reason="abort"}` is never
+        incremented because `AsyncLLM.abort` pops the output processor's state
+        before telling the core. SEV's own row is the only record there is.
+        """
+        with self._abort_lock:
+            conn = self._conn
+            token = self._token
+            if conn is None or token is None:
+                self.aborts_missed += 1
+                return False
+            sock = getattr(conn, "sock", None)
+            if sock is None:
+                # The connection object exists but has not dialled yet. Mark
+                # the call aborted anyway: `complete()` checks the token on
+                # every failure, so a raise from the dial is attributed
+                # correctly, and a call that goes on to succeed simply never
+                # looks at it again.
+                self._aborted_token = token
+                self.aborts += 1
+                return False
+            self._aborted_token = token
+            self.aborts += 1
+        try:
+            sock.shutdown(socketlib.SHUT_RDWR)
+        except OSError:
+            # Already closed, already reset, or the peer got there first --
+            # all of which mean the same thing to the caller.
+            return False
+        return True
+
+    def complete(self, messages: list[dict[str, Any]],
+                 *, on_sent: Callable[[], None] | None = None
+                 ) -> tuple[str, dict[str, Any]]:
+        """One POST. `on_sent` fires the instant the body is out.
+
+        `on_sent` is SEND COMPLETION and it exists because results 54 A.4's
+        three abort regimes are only distinguishable against it: an abort
+        before the upload finishes costs nothing, one inside the admission
+        window is deferred rather than lost, and one after admission costs a
+        step. Timed from the POST's start those first two are the same number.
+        """
         import http.client
 
         host, port, _ = _split_url(self.url)
@@ -1265,14 +1452,34 @@ class TierAClient:
         if self.key:
             headers["Authorization"] = f"Bearer {self.key}"
         conn = http.client.HTTPConnection(host, port, timeout=self.timeout_s)
+        token = object()
+        with self._abort_lock:
+            self._conn, self._token, self._aborted_token = conn, token, None
         try:
             conn.request("POST", "/v1/chat/completions", body=body, headers=headers)
+            if on_sent is not None:
+                on_sent()
             response = conn.getresponse()
             payload = response.read()
             if response.status != 200:
                 raise RuntimeError(f"tier {TIER} returned HTTP {response.status}: "
                                    f"{payload[:200].decode('utf-8', 'replace')}")
+        except Exception as exc:
+            # THE BRANCH THE WHOLE ABORT PATH RESTS ON. An aborted
+            # `complete()` raises an ordinary socket error, indistinguishable
+            # by type from a dead engine; without this every abort would reach
+            # `_do`'s `except`, count `calls_failed` and trip the fault
+            # surface. The token says which call the abort was aimed at, so a
+            # late abort cannot be charged to the next describe.
+            with self._abort_lock:
+                aborted = self._aborted_token is token
+            if aborted:
+                raise DescribeAborted(f"{type(exc).__name__}: {exc}") from exc
+            raise
         finally:
+            with self._abort_lock:
+                if self._token is token:
+                    self._conn, self._token = None, None
             conn.close()
         data = json.loads(payload)
         message = data["choices"][0]["message"]
@@ -1288,7 +1495,11 @@ class TierAClient:
     def describe(self) -> dict[str, Any]:
         return {"url": self.url, "model": self.model, "keyed": bool(self.key),
                 "tier": TIER, "priority": PRIORITY, "max_tokens": MAX_TOKENS,
-                "temperature": TEMPERATURE, "timeout_s": self.timeout_s}
+                "temperature": TEMPERATURE, "timeout_s": self.timeout_s,
+                # TASK 54 B.3: the cancel seam, on the surface, so "SEV can be
+                # aborted" is a readable fact and not a claim in a docstring.
+                "abortable": True, "aborts": self.aborts,
+                "aborts_missed": self.aborts_missed}
 
 
 # =====================================================================
@@ -1349,6 +1560,18 @@ def write_keyframe(frames: list[tuple[float, bytes]], *, event_id: str,
 # =====================================================================
 
 
+def _p50(xs: Any) -> float:
+    """TASK 54 B.5. The median of a counter list, as a NUMBER, because the
+    scalars-only dict at `describe()` drops anything else. Empty reads 0.0,
+    which is the same convention `rates()` uses for a window with nothing in
+    it -- and the count beside it (`onset_busy`) is what says whether the 0.0
+    is a measurement or an absence."""
+    ordered = sorted(xs)
+    if not ordered:
+        return 0.0
+    return round(ordered[(len(ordered) - 1) // 2], 3)
+
+
 @dataclass
 class SevCounters:
     ticks: int = 0
@@ -1378,6 +1601,38 @@ class SevCounters:
     silences: int = 0
     rows_written: int = 0
     rows_lost: int = 0
+    # -- TASK 54 PART B ------------------------------------------------
+    #: Clips not sent because Ryan had begun to speak, split by which of the
+    #: two read points caught them. `held_assemble` is a clip never encoded;
+    #: `held_send` is one encoded and thrown away. The sum is `sev_held`.
+    held_assemble: int = 0
+    held_send: int = 0
+    #: Describes whose socket was shut down mid-flight, and the aborts that
+    #: found nothing to shut down (the call had already returned).
+    aborted: int = 0
+    aborts_missed: int = 0
+    #: An abort that raised something other than `DescribeAborted` anyway --
+    #: the race where the socket error arrives before the token is set. It is
+    #: counted so that "the branch never fires" is a number and not a belief.
+    aborts_unattributed: int = 0
+    #: The onset channel's own health, read-side. `onset_reads` counts every
+    #: read at either point; `onset_busy` is how many said he was speaking.
+    onset_reads: int = 0
+    onset_busy: int = 0
+    onset_errors: int = 0
+    #: The watcher's reads, counted apart from the two gate reads. It polls at
+    #: 20 Hz while a describe is in flight and at no rate at all otherwise, so
+    #: pooling them would make `onset_busy / onset_reads` a function of how
+    #: long describes take rather than of how often he speaks -- the
+    #: group-by-identity rule, inside one counter.
+    onset_watch_reads: int = 0
+    #: PER EVENT, and per event is the brief's word: one entry per `sev_held`
+    #: or `sev_aborted` row, never one per read, because the watcher takes
+    #: hundreds of reads per turn and a median over those would be a median of
+    #: the poll interval. Wall milliseconds from the FIRST VOICED FRAME to the
+    #: read that acted. Bounded, like every other in-memory series here.
+    onset_to_read_ms: deque[float] = field(
+        default_factory=lambda: deque(maxlen=ONSET_LATENCY_MAX))
     by_drop: dict[str, int] = field(default_factory=lambda: dict.fromkeys(DROP_REASONS, 0))
     by_filter: dict[str, int] = field(default_factory=lambda: dict.fromkeys(FILTERS, 0))
     call_ms: list[float] = field(default_factory=list)
@@ -1431,6 +1686,8 @@ class SevStage:
                  keyframe_dir: str | None = None,
                  silent_after_s: float = SILENT_AFTER_S,
                  speech: Any = None, yield_to_speech: bool = True,
+                 onset: Any = None, onset_enabled: bool = True,
+                 onset_watch_s: float = ONSET_WATCH_S,
                  start: bool = True) -> None:
         self.faces = faces
         self.pose = pose
@@ -1505,6 +1762,26 @@ class SevStage:
                 self.speech = None
                 self._yield_off_why = ("the ledger sink has no `query` leg "
                                        "(no store socket)")
+        # -- TASK 54 PART B: the speech-onset reader ---------------------
+        #: A SECOND reader and not a second call to `SpeechProbe`, and the
+        #: reasons are in `speech_onset`'s header. The short one: it asks a
+        #: different question (has he BEGUN to speak, not is a run live) over
+        #: a different channel (one tmpfs file, no round trip) from THREE
+        #: threads, where `SpeechProbe` is tick-thread-only and mutates its
+        #: counters with no lock. The old gate is not replaced; it still runs
+        #: at assembly, because it catches the case this one cannot -- a turn
+        #: already under way when SEV started.
+        #: Floored, because a zero here is a spin loop on a thread that runs
+        #: while the engine is busy. `tick._env_float` refuses a
+        #: non-positive setting too; this is the constructor's own guard.
+        self.onset_watch_s = max(0.005, float(onset_watch_s))
+        self._onset_lock = threading.Lock()
+        if onset is not None:
+            self.onset: Any = onset
+        elif onset_enabled:
+            self.onset = OnsetReader(os.environ.get(ONSET_PATH_ENV) or None)
+        else:
+            self.onset = OnsetReader(enabled=False)
         self._lock = threading.Lock()
         self._pending: dict[str, Any] | None = None
         self._in_flight = False
@@ -1513,10 +1790,25 @@ class SevStage:
         self._event = threading.Event()
         self._stopping = False
         self._thread: threading.Thread | None = None
+        #: TASK 54 PART B.3. THE THIRD THREAD, and it is a new one: until now
+        #: this stage had exactly two, the tick's and the worker's. It watches
+        #: the onset channel ONLY while a describe is in flight -- idle, it
+        #: blocks on an Event and reads nothing -- so its cost is one ~9 us
+        #: tmpfs read per `onset_watch_s` for the two or three seconds a
+        #: describe lasts, and nothing at all the rest of the time.
+        self._flight: dict[str, Any] | None = None
+        self._flight_lock = threading.Lock()
+        self._watch_wake = threading.Event()
+        self._watcher: threading.Thread | None = None
         if start:
             self._thread = threading.Thread(target=self._run, name="perception-sev",
                                             daemon=True)
             self._thread.start()
+            if getattr(self.onset, "enabled", True):
+                self._watcher = threading.Thread(target=self._watch,
+                                                 name="perception-sev-onset",
+                                                 daemon=True)
+                self._watcher.start()
 
     # ---- the tick ------------------------------------------------------
 
@@ -1796,6 +2088,19 @@ class SevStage:
                 c.skipped_speech += 1
                 self.last_drop = {"reason": f"speech:{reason}", "detail": detail}
                 return
+        # TASK 54 PART B.2, READ POINT ONE. The brief's reason for a gate here
+        # as well as before the POST: a clip assembled during a turn is not
+        # encoded at all, and the encode is the expensive half of this thread.
+        # It is a separate question from the gate above -- that one asks
+        # whether a RUN is live, which results 52 Part D stage 1 measured
+        # 2,638 ms p50 behind the first voiced frame; this one asks whether he
+        # has begun to speak, at the instant the VAD opened.
+        state = self._onset_read()
+        if state.busy:
+            c.held_assemble += 1
+            self._hold(HOLD_AT_ASSEMBLE, state, fire_at=fire_at, trigger=trigger,
+                       at=now, score=gate)
+            return
         with self._lock:
             if self._pending is not None or self._in_flight:
                 c.skipped_inflight += 1
@@ -1820,6 +2125,188 @@ class SevStage:
         if reason == "store_unreadable":
             c.yield_errors += 1
         return busy, reason, detail
+
+    # ---- TASK 54 PART B: the onset read, the hold and the abort ---------
+
+    def _onset_read(self, *, watch: bool = False) -> OnsetState:
+        """One read of the gateway's voice-busy state, from any thread.
+
+        It never raises: `OnsetReader.read` resolves every unknown to NOT
+        BUSY, and the reasons it can give are on the row. See
+        `speech_onset`'s header for why that direction and not the other.
+
+        THE COUNTERS ARE TAKEN UNDER A LOCK. Three threads reach this -- the
+        tick at clip assembly, the worker before the POST, and the watcher at
+        20 Hz while a describe is in flight -- and `c.onset_reads += 1` is a
+        read-modify-write that loses increments when two of them interleave.
+        An instrument that silently under-counts is worse than no instrument.
+        """
+        c = self.counters
+        state = self.onset.read()
+        with self._onset_lock:
+            if watch:
+                c.onset_watch_reads += 1
+            else:
+                c.onset_reads += 1
+            if state.busy:
+                c.onset_busy += 1
+            elif state.reason in ONSET_ERROR_REASONS:
+                c.onset_errors += 1
+        return state
+
+    def _hold(self, where: str, state: OnsetState, *, fire_at: float,
+              trigger: str, at: float, score: MotionScore,
+              clip: Clip | None = None, frames: int | None = None) -> None:
+        """A clip not sent because he had begun to speak. ONE ROW, NO QUEUE.
+
+        Ryan's rule is that event loss is acceptable, so the clip is dropped
+        rather than held for later: a scene described a minute after it
+        happened is a worse row than no row, and a queue of them would fire
+        into the very silence after his turn that the describe is competing
+        for.
+
+        The row carries the onset stamp AND the clip's own stamp, so the
+        record can answer "how far into his sentence was this clip" without a
+        join, and `onset_to_read_ms` so Part D has the channel's latency per
+        event rather than as an average.
+
+        `_queue_row` AND NOT `_append_row`, and this is not a style
+        preference: `StoreSocketLedger` is one socket with no lock and a
+        strict request/reply pairing, so a second thread writing to it
+        interleaves two JSON lines and hands each caller the other's reply
+        (`_queue_row`'s own docstring, results 54 A.3). The assembly hold is
+        on the tick thread and the pre-send hold is on the worker's; both go
+        through the deque, which is capped at ROWS_MAX with overflow counted
+        as `rows_lost`.
+        """
+        c = self.counters
+        if state.onset_to_read_ms is not None:
+            c.onset_to_read_ms.append(state.onset_to_read_ms)
+        if where == HOLD_AT_SEND:
+            # A clip that was encoded and thrown away is a DROP; one never
+            # encoded is a skip, like `skipped_speech` beside it.
+            c.clips_dropped += 1
+            c.by_drop[DROP_HELD] = c.by_drop.get(DROP_HELD, 0) + 1
+        row = {
+            "event": SEV_HELD,
+            "at": _iso(self._wall()),
+            "where": where,
+            "trigger": trigger,
+            "fire_at": round(fire_at, 3),
+            "clip_at": _iso(at),
+            "frames": frames,
+            "motion": round(score.motion, 3),
+            "clip": None if clip is None else clip.as_dict(),
+            "onset": state.as_row(),
+        }
+        self.last_drop = row
+        self._queue_row(row)
+
+    def _aborted(self, state: OnsetState, job: dict[str, Any], clip: Clip,
+                 score: MotionScore, *, started: float, posted: float,
+                 sent_at: float | None, error: str) -> None:
+        """A describe whose socket was shut down mid-flight. Counted as a drop.
+
+        ELAPSED IS MEASURED AGAINST SEND COMPLETION, not send start, and the
+        regime is named on every row. Results 54 A.4: an abort before the
+        upload finishes costs nothing (the request never becomes a model
+        request), one inside the admission window is deferred rather than lost
+        (`with_cancellation` arms only after the body is parsed), and one after
+        admission costs a scheduler step (the dispatched forward pass
+        finishes). Timed from the POST's start the first two are the same
+        number, which is why `sent_at` exists.
+
+        THE RESIDUAL, STATED ON THE ROW AND NOT ONLY IN THE BRIEF: a describe
+        whose first chunk is already executing still costs that step. Only the
+        second chunk and the decode are saved.
+        """
+        c = self.counters
+        if state.onset_to_read_ms is not None:
+            c.onset_to_read_ms.append(state.onset_to_read_ms)
+        c.aborted += 1
+        c.clips_dropped += 1
+        c.by_drop[DROP_ABORTED] = c.by_drop.get(DROP_ABORTED, 0) + 1
+        now = time.perf_counter()
+        if sent_at is None:
+            regime, since_send = ABORT_REGIME_PRE_SEND, None
+        else:
+            since_send = (now - sent_at) * 1000.0
+            regime = (ABORT_REGIME_ADMISSION if since_send <= ADMISSION_S * 1000.0
+                      else ABORT_REGIME_POST_ADMISSION)
+        row = {
+            "event": SEV_ABORTED,
+            "at": _iso(self._wall()),
+            "regime": regime,
+            "regime_rule": ("elapsed is against SEND COMPLETION; pre_send "
+                            "costs nothing, admission is deferred not lost, "
+                            "post_admission costs one scheduler step "
+                            f"(admission_s={ADMISSION_S}, results 53:2986)"),
+            "trigger": job.get("trigger"),
+            "fire_at": round(float(job.get("fire_at") or 0.0), 3),
+            "posted_at": _iso(posted),
+            "elapsed_since_send_ms": (None if since_send is None
+                                      else round(since_send, 3)),
+            "elapsed_since_post_ms": round((now - started) * 1000.0, 3),
+            "frames": len(clip.frames),
+            "motion": round(score.motion, 3),
+            "clip": clip.as_dict(),
+            "onset": state.as_row(),
+            "error": error,
+        }
+        self.last_drop = row
+        self._queue_row(row)
+
+    def _watch(self) -> None:
+        """THE WATCHER. A third thread, and it reads nothing while SEV is idle.
+
+        MECHANISM AND LATENCY: a second reader on the same channel, polled at
+        `onset_watch_s` (default 50 ms) for as long as a describe is in
+        flight. An onset published by the gateway is therefore acted on within
+        one period plus one read -- 50 ms + ~9 us measured
+        (`bench/54/gx10-1/B/read-cost.txt`) -- and never later, since the file
+        is rewritten atomically and the reader takes no lock.
+
+        Not the file's mtime: the mtime would say the state CHANGED, and a
+        rewrite that clears the state changes it too. The object's own `busy`
+        is the fact, and reading it costs the same syscall as stat-ing it.
+
+        Not the tick thread: 15 Hz is 66.7 ms of period before any of the
+        tick's own jitter, and the tick already counts `overruns`.
+        """
+        while not self._stopping:
+            self._watch_wake.wait(timeout=1.0)
+            self._watch_wake.clear()
+            while not self._stopping:
+                with self._flight_lock:
+                    flight = self._flight
+                if flight is None:
+                    break
+                state = self._onset_read(watch=True)
+                if state.busy:
+                    # He started speaking while this describe was in flight.
+                    #
+                    # THE ABORT IS TAKEN UNDER `_flight_lock`, and the flight
+                    # is re-checked for identity first. Without that there is
+                    # a window -- the worker finishing this call, clearing the
+                    # flight, and starting the NEXT describe between this
+                    # thread's read and its `abort()` -- in which the shutdown
+                    # would land on an innocent call. It is a window of
+                    # microseconds against a worker that must mux an mp4 to
+                    # reach it, so it would never be seen; it would simply be
+                    # wrong. The worker's own `finally` takes this lock to
+                    # clear the flight, so holding it here means the call
+                    # cannot be swapped underneath. The client's token is the
+                    # second belt: an abort aimed at a call that has already
+                    # returned finds no socket and counts `aborts_missed`.
+                    flight["onset"] = state
+                    with self._flight_lock:
+                        current = self._flight is flight
+                        hit = self.client.abort() if current else False
+                    if not hit:
+                        with self._onset_lock:
+                            self.counters.aborts_missed += 1
+                    break
+                time.sleep(self.onset_watch_s)
 
     # ---- section 15.9: the silent detector ------------------------------
 
@@ -1976,18 +2463,67 @@ class SevStage:
             self._drop(DROP_MUX, job, frames=len(clip.frames), score=clip_score)
             return
 
+        # TASK 54 PART B.2, READ POINT TWO, AND IT DID NOT EXIST IN ANY FORM:
+        # results 54 A.3 records that there was nothing at all between the
+        # worker taking the job and the POST leaving. The body is built first
+        # so the read sits as close to the send as it can -- `clip_messages`
+        # base64s the whole mp4, and a gate read before that is a gate read
+        # several milliseconds early.
+        messages = clip_messages(clip.mp4)
+        state = self._onset_read()
+        if state.busy:
+            c.held_send += 1
+            self._hold(HOLD_AT_SEND, state, fire_at=fire_at, trigger=trigger,
+                       at=self._wall(), score=clip_score, clip=clip,
+                       frames=len(clip.frames))
+            return
+
         started = self._wall()
         t0 = time.perf_counter()
         usage: dict[str, Any] = {}
         text = ""
         error: str | None = None
+        #: Set by `complete()` the instant the body is out. Every abort regime
+        #: is measured against it and not against `t0`.
+        sent: list[float] = []
+        flight = {"t0": t0, "onset": None}
+        with self._flight_lock:
+            self._flight = flight
+        self._watch_wake.set()
         try:
-            text, usage = self.client.complete(clip_messages(clip.mp4))
+            text, usage = self.client.complete(
+                messages, on_sent=lambda: sent.append(time.perf_counter()))
+        except DescribeAborted as exc:
+            # THE BRANCH THE TRAP NEEDS. An abort is not a failure: it does
+            # not touch `calls_failed`, it does not set `last_error`, and it
+            # does not reach the `"call_failed"` drop -- all three of which
+            # would put a working feature on the fault surface at
+            # `describe()`. It is its own row and its own counter.
+            with self._flight_lock:
+                self._flight = None
+            # NOT appended to `c.call_ms`: that series is what a DESCRIBE
+            # costs, and an aborted call is a different population. The
+            # abort's own elapsed is on its own row, twice -- against send
+            # completion and against the POST.
+            onset = flight["onset"] or self._onset_read()
+            self._aborted(onset, job, clip, clip_score, started=t0,
+                          posted=started, sent_at=(sent[0] if sent else None),
+                          error=f"{type(exc).__name__}: {exc}")
+            return
         except Exception as exc:  # noqa: BLE001 -- a blind detector is a fact
             error = f"{type(exc).__name__}: {exc}"
+            if flight["onset"] is not None:
+                # The watcher fired but the raise was not attributed to it --
+                # the socket error beat the token. Counted rather than
+                # reasoned about, because "the branch never fires" is only
+                # worth saying as a number.
+                c.aborts_unattributed += 1
             self.last_error = error
             c.calls_failed += 1
             log.warning("perception.sev: describe failed: %s", error)
+        finally:
+            with self._flight_lock:
+                self._flight = None
         call_ms = (time.perf_counter() - t0) * 1000.0
         c.call_ms.append(call_ms)
         if error is not None:
@@ -2275,7 +2811,24 @@ class SevStage:
                           "retention": "time, never a count (section 12)"},
             "ledger": {"writer": SEV_WRITER,
                        "events": [SEV_EVENT, SEV_DROPPED, SEV_SILENT,
-                                  SEV_RECOVERED]},
+                                  SEV_RECOVERED, SEV_HELD, SEV_ABORTED]},
+            # TASK 54 PART B.5: the busy state and the channel, on perception's
+            # health. `describe()` carries the whole reader; the scalars below
+            # carry the numbers, because `tick.stage_counters` takes only the
+            # dict literally named `counters` and drops anything that is not a
+            # number.
+            "onset": {**self.onset_describe(),
+                      "watch_s": self.onset_watch_s,
+                      "watcher": self._watcher is not None,
+                      "admission_s": ADMISSION_S,
+                      "ceiling": ("the writer's, on the brain's /health under "
+                                  "`voice.speech_onset`; this side only "
+                                  "enforces the deadline it is handed"),
+                      "residual": ("an abort lands at the scheduler's step "
+                                   "boundary, so a describe whose first chunk "
+                                   "is already executing still costs that "
+                                   "step; only the second chunk and the decode "
+                                   "are saved")},
             "last_event": self.last_event,
             "last_drop": self.last_drop,
             "last_error": self.last_error,
@@ -2300,6 +2853,32 @@ class SevStage:
                 "yield_checks": c.yield_checks, "yield_errors": c.yield_errors,
                 "filtered": c.filtered, "silences": c.silences,
                 "rows_written": c.rows_written, "rows_lost": c.rows_lost,
+                # TASK 54 PART B.5, AND EVERY ONE OF THESE IS LISTED BY HAND
+                # BECAUSE THIS DICT IS SCALARS ONLY: `tick.stage_counters`
+                # drops anything that is not a number, so a counter added to
+                # `SevCounters` and not added here is a counter nobody can
+                # ever query.
+                SEV_HELD: c.held_assemble + c.held_send,
+                SEV_ABORTED: c.aborted,
+                "held_assemble": c.held_assemble,
+                "held_send": c.held_send,
+                "aborts_missed": c.aborts_missed,
+                "aborts_unattributed": c.aborts_unattributed,
+                "onset_reads": c.onset_reads,
+                "onset_busy": c.onset_busy,
+                "onset_errors": c.onset_errors,
+                "onset_watch_reads": c.onset_watch_reads,
+                # The busy state itself, as a number, from the LAST read this
+                # stage took -- not a fresh read, because `describe()` is
+                # called from the tick and a health call must not be able to
+                # change what the next clip sees.
+                "onset_busy_now": int(bool(
+                    getattr(getattr(self.onset, "last", None), "busy", False))),
+                "onset_read_us_max": round(
+                    float(getattr(self.onset, "read_us_max", 0.0)), 1),
+                "onset_to_read_ms_p50": _p50(c.onset_to_read_ms),
+                "onset_to_read_ms_max": (round(max(c.onset_to_read_ms), 3)
+                                         if c.onset_to_read_ms else 0.0),
                 "describe_per_min": self.rates()["describe_per_min"],
                 "emit_per_min": self.rates()["emit_per_min"],
                 "since_describe_s": self.rates()["since_describe_s"],
@@ -2309,6 +2888,16 @@ class SevStage:
                    for name in FILTERS},
             },
         }
+
+    def onset_describe(self) -> dict[str, Any]:
+        """The reader's own surface, or why there is none. Shaped like
+        `yield_describe` and for the same reason: a stage built with a stand-in
+        probe must still answer `/health` rather than raise inside it."""
+        describe = getattr(self.onset, "describe", None)
+        if callable(describe):
+            return dict(describe())
+        return {"enabled": bool(getattr(self.onset, "enabled", False)),
+                "why": "a reader with no describe()"}
 
     def yield_describe(self) -> dict[str, Any]:
         if self.speech is None:
@@ -2321,9 +2910,18 @@ class SevStage:
     def close(self) -> None:
         self._stopping = True
         self._event.set()
+        # TASK 54 B.3: the watcher is woken so it does not sit out its 1.0 s
+        # idle wait before noticing. It is a daemon thread and its join is
+        # short for the same reason the worker's is: `close()` is not allowed
+        # to outlive the tick's own shutdown budget, and a describe in flight
+        # can outlive both (DEADLINE_S is 25.0 s).
+        self._watch_wake.set()
         thread = self._thread
         if thread is not None and thread.is_alive():
             thread.join(timeout=2.0)
+        watcher = self._watcher
+        if watcher is not None and watcher.is_alive():
+            watcher.join(timeout=1.0)
         self._drain_rows()
 
 
@@ -2331,6 +2929,7 @@ __all__ = [
     "BUFFER_S", "CLIP_JPEG_Q", "CLIP_MAX_EDGE", "COMPOSE", "COOLDOWN_S",
     "CONFIRM_JACCARD", "CONFIRM_TTL_S", "CONFIRM_WINDOW_S", "DEADLINE_S",
     "DEDUP_JACCARD", "DROP_EGOMOTION", "DROP_MUX", "DROP_NO_CV",
+    "DROP_ABORTED", "DROP_HELD",
     "DROP_REASONS", "DROP_SHORT", "EGOMOTION_MIN_CONF", "EGOMOTION_PX",
     "EMIT_THRESHOLD", "FILTERS", "FILTER_CAMERA", "FILTER_EGO",
     "FILTER_NON_EVENT", "FILTER_STATIC_ONSET", "GRAY_H", "GRAY_W",
@@ -2340,11 +2939,16 @@ __all__ = [
     "MIN_BILLED_FRAMES", "MIN_CLIP_FRAMES", "MOTION_METRIC", "MOTION_REF",
     "MOTION_THRESH", "MOTION_WINDOW", "NOVELTY_FLOOR", "POSTROLL_S",
     "PREROLL_S", "PRIORITY", "PROMPT", "RING_DECAY_S", "RING_SIZE",
+    "ABORT_REGIME_ADMISSION", "ABORT_REGIME_POST_ADMISSION",
+    "ABORT_REGIME_PRE_SEND", "ADMISSION_S", "HOLD_AT_ASSEMBLE",
+    "HOLD_AT_SEND", "ONSET_ENV", "ONSET_ERROR_REASONS", "ONSET_PATH_ENV",
+    "ONSET_WATCH_ENV", "ONSET_WATCH_S",
     "ROWS_MAX", "SAMPLE_HZ", "SEV_WRITER", "SILENT_AFTER_S",
     "SILENT_REPORT_EVERY_S", "TEMPERATURE", "TIER", "TRIGGER_LOWMOTION",
     "TRIGGER_MOTION", "W_MOTION", "W_NOVELTY", "W_VL",
     "Clip", "ClipBuffer", "Confirmation", "Confirmer", "MotionScore",
     "NoveltyRing", "NoveltyResult", "Reply", "SevCounters", "SevStage",
+    "DescribeAborted",
     "TierAClient", "build_clip", "clip_messages", "default_keyframe_dir",
     "default_scratch_dir", "filter_event", "jaccard", "motion_and_shift",
     "parse_reply", "salience", "score_sequence", "tokens", "write_keyframe",
