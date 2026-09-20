@@ -22,8 +22,12 @@ other files in this directory are not listed here.
 - **`qwen38-flash-video-embeds-chat-utils.patch`** +
   **`qwen38-flash-video-embeds-qwen2-vl.patch`** +
   **`qwen38-flash-video-embeds.Dockerfile`** — task 53 D.2: the `video_embeds`
-  chat content part (129 inserted lines across ten sites in vLLM's
-  `entrypoints/chat_utils.py`; 114 of code, 15 of call-site comment) and the one `embedding_fields["video"]` key
+  chat content part (331 inserted lines in vLLM's `entrypoints/chat_utils.py`:
+  ten sites, plus an API-server validator and a `_get_video_embeds_data` that
+  **builds** the engine-side shape instead of letting `_detect_field` guess it —
+  a wrong guess reaches EngineCore and kills the engine, which cost gx10-2 137 s
+  on 2026-09-20. The part is dict-only: `video_embeds` + `video_grid_thw` +
+  `timestamps`, no bare-base64 form) and the one `embedding_fields["video"]` key
   (`"timestamps": "metadata"`, `model_executor/models/qwen2_vl.py`) without
   which an embeds request dies with a `KeyError` inside prompt-update rather
   than being rejected at the boundary. Unlike the two patches above, these
@@ -31,6 +35,13 @@ other files in this directory are not listed here.
   the image — so the BASE blocks pin the **image** (`sha256:92f31d96618b…`,
   vLLM `0.1.dev20073+g8e685d198`) rather than upstream `bd60fcb`. The
   Dockerfile is COPY-only and guards **both** sha256s before applying either.
-  **Written, verified on /dev/shm copies, and NOT built**: D.3 builds and
-  recreates at an announced quiet gate. gx10-2 writes the 0.28.0 twin of the
-  same two patches as task 53 C.1; the two are not interchangeable.
+  **Written, verified on /dev/shm copies, and NOT built**: the amended pair
+  needs a rebuild and a second announced recreate. The 0.28.0 twin is gx10-2's
+  `deploy/tier-b-0.28.0-video-embeds-*.patch`, proven end to end there; the two
+  are not interchangeable, and the eleven behavioural divergences between them —
+  re-diffed against their newest pair at `8056ce8`, each marked STILL STANDS /
+  FIXED THERE / PARTLY FIXED — are listed in this patch's header under WHERE
+  THIS DIVERGES FROM gx10-2's DIFF. The accepted embeds width is
+  `out_hidden_size × (1 + len(deepstack_visual_indexes))`, the same expression on
+  both boxes. `bench/53/gx10-1/D2-parser-controlflow-test.py` drives both
+  parsers off-engine against eight input types and is seen to fail on a mutant.

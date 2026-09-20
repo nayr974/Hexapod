@@ -1,14 +1,19 @@
-Subject: [PATCH] chat_utils: a `video_embeds` content part, modelled on `image_embeds`
+Subject: [PATCH] chat_utils: a `video_embeds` content part, validated at the API server
 
 Hexapod task 53 D.2 (docs/tasks/53-clip-as-embeddings.md, Part D item 2).
 Written 2026-09-20 on gx10-1. Owned by the Hexapod repo, NOT by the image.
+AMENDED 2026-09-20 after gx10-2 proved the pair end to end on 0.28.0 (results
+53, "C.1 resolved") -- see THE AMENDMENT below. Re-diffed against their NEWEST
+pair, `8056ce8`, not the `0a851f8` this was first ported from.
 
-Twin of gx10-2's Part C.1 patch, which is the same change against vLLM 0.28.0
-for Tier B's venv. THIS one is the dev-build twin: it applies to the vLLM
-installed inside the live engine image `qwen38-flash-dgx:latest`, whose vLLM is
-the pinned commit `0.1.dev20073+g8e685d198`. The two builds' files are NOT
-identical, so the two patches are not interchangeable; each carries its own
-sha256 guard.
+Twin of gx10-2's `deploy/tier-b-0.28.0-video-embeds-chat-utils.patch`, which is
+the same change against vLLM 0.28.0 for Tier B's venv. THIS one is the dev-build
+twin: it applies to the vLLM installed inside the live engine image
+`qwen38-flash-dgx:latest`, whose vLLM is the pinned commit
+`0.1.dev20073+g8e685d198`. The two builds' files are NOT identical, the two
+patches are not interchangeable, and each carries its own sha256 guard. Where
+the two implementations differ, and why, is listed under WHERE THIS DIVERGES
+FROM gx10-2's DIFF.
 
 WHY IT LIVES HERE
     ~/Repos/qwen3.8-Flash-DGX is a read-only third-party clone: every commit in
@@ -26,10 +31,7 @@ WHAT IT DOES
     Adds the `video_embeds` chat content part, so a caller can POST a video's
     pre-computed vision-tower embeddings instead of an mp4. Image embeds and
     audio embeds already exist; video did not (results 52 A.1, re-derived on
-    this image below). Pure addition: 129 inserted lines, 0 deleted, 0 changed.
-    The CODE was 114 of those, inside A.5.1's 90-120 estimate; the other 15 are
-    the two call-site comments planning asked for after the first review, so the
-    reader meets the tenth-site reasoning where the decision is visible.
+    this image). Pure addition: 331 inserted lines, 0 deleted, 0 changed.
 
     `--enable-mm-embeds` already covers video -- the gate is modality-agnostic
     (`_validate_add`, :653-660, keys on `original_modality.endswith("_embeds")`)
@@ -42,103 +44,392 @@ WHAT IT DOES
     Part C measured at 835 + 108 x frames ms, and results 49 Part D measured at
     +2.40 s on a concurrent voice turn.
 
+================================================================================
+THE AMENDMENT -- what the first three revisions of this patch got wrong
+================================================================================
+
+THE SHAPE IS NOW BUILT, NOT DETECTED, AND THAT IS THE WHOLE FIX
+    gx10-2 applied the 0.28.0 twin of revision 1 and a malformed request **took
+    EngineCore down for 137 s** (results 53 C.1, 09:45:57 -> 09:48:14Z;
+    `Restart=on-failure` did not treat it as a failure, so it needed a manual
+    `reset-failed`). The fault was NOT which branch of `is_embeddings` the data
+    took. It was that the shape was *detected*:
+
+        _get_embeds_data  ->  _merge_embeds  ->  _detect_field
+
+    `_detect_field` (:430-458 of the unpatched file) GUESSES the field from the
+    tensors. For a single 2-D video embedding the `ndim == 3` test at :437-442
+    fails and the all-same-shape test at :450 passes, so the guess is
+    `MultiModalBatchedField`, whose reduce **stacks the tensor to rank 3**.
+    `_merge_embeds` then corrects the guess from the model's own field config --
+    inside a `try/except Exception` at :483-507 that **logs and falls back**.
+    When the correction throws, the rank-3 tensor goes to the engine and dies in
+    `utils/tensor_schema.py`, which is an engine death, not a 400.
+
+    So this revision routes video around `_get_embeds_data` entirely.
+    `_get_video_embeds_data` BUILDS the one known shape -- `cat` along dim 0, an
+    (N, 3) grid, one timestamp sequence per item -- with no detection and no
+    except clause. **A future reader who meets `_detect_field` should know it
+    was deliberately routed around, and why: a fallback that reports success
+    while producing the wrong shape is worse than one that raises.**
+
+    `_get_embeds_data` itself is LEFT UNTOUCHED. Its bare-tensor unwrap
+    (:523-526, `dict_items = [{embeds_key: item} ...]` then unwrap by key) is
+    still reached by image and audio bare-string parts -- `parse_image_embeds`
+    :1013 and :1198, `parse_audio_embeds` :1040 and :1235, all four of which
+    keep the single-base64 form -- so removing it would break two modalities
+    that are not ours. Checked by reading, not assumed.
+
+THE LIST-WRAP RULING IS WITHDRAWN. THERE IS NO WRAP.
+    An earlier ruling was to hand the item a one-element LIST of 2-D tensors so
+    `parse.py:628-629`'s list branch is taken. Planning has withdrawn it, and
+    two independent reads agree on why: **a Qwen VL model never reaches
+    `is_embeddings` at all.** `Qwen2VLMultiModalDataParser._parse_video_data`
+    tests `isinstance(data, dict)` FIRST and returns `DictEmbeddingItems`
+    (qwen2_vl.py:825+), and Qwen3-VL needs the dict because it needs
+    `video_grid_thw` and `timestamps`. `flat_from_sizes` then slices to 2-D per
+    item, which is exactly what the `("nf", "hs")` schema wants. gx10-2 kept a
+    list branch for bare tensors and grid-free models; **this patch has no list
+    branch, because with the bare-string form removed (below) nothing can
+    construct one on our path.**
+
+THE BARE STRING FORM IS REMOVED, NOT GUARDED
+    Ruled by planning after both boxes' reads: `video_embeds` is **dict-only**
+    -- `video_embeds` + `video_grid_thw` + `timestamps`. The single-base64
+    string form that `image_embeds` and `audio_embeds` accept is not part of
+    this grammar, and **the branch that decoded one is gone from both parsers**
+    rather than kept behind a check. The reasoning, worth carrying: it is the
+    shape a careless sender would send, and today it mis-parses a 2-D tensor as
+    pixel frames (`parse.py:626-627` is a rank test; a 2-D tensor falls through
+    to the raw-video path and dies at `video.numpy()` on BF16) and kills the
+    engine on a 3-D one. **Fewer paths beats a guarded path.**
+
+    To be precise about what "removed" means here, because a later reader will
+    otherwise think it was kept: there is no decode-a-bare-tensor path. What is
+    left is a boundary rejection -- a non-dict value raises
+    `VLLMValidationError` at the parser, before the connector is called and
+    before anything is added to the tracker. That rejection is reachable (a
+    caller sending `"video_embeds": "<base64>"` takes it), so it is a check that
+    can fail, not decoration.
+
+    Nothing was deleted from `_get_embeds_data` for this. See above: its unwrap
+    is shared machinery that image and audio still reach.
+
+THE VALIDATOR, AT THE API SERVER
+    `_validate_video_embeds_item` runs in the API-server process, before the
+    request is admitted, and every failure is a `VLLMValidationError` -> HTTP
+    400 with `param: video_embeds`. It exists because **a malformed embeds
+    request is otherwise not a rejected request but an engine outage**, and on
+    this box that is Ryan's voice turn, caused by a sender across a link with
+    nothing validating in between.
+
+    gx10-2 saw EIGHT conditions each fail once as a 400, and the ninth arm pass
+    (200 in 0.40 s, `prompt_tokens` 43 against 17 text-only,
+    `multimodal_tokens {'video': 24}`) -- `bench/53/gx10-2/C1-validator-arms.jsonl`.
+    **Seven of the eight survive on our path. Which, and why the eighth does
+    not:**
+
+      1  ndim == 2                              KEPT
+      2  hidden size                            KEPT
+      3  dtype in (bfloat16, float16)           KEPT
+      4  `video_grid_thw` present               KEPT
+      5  rows == prod(grid) // merge_size**2    KEPT
+      6  `timestamps` present                   KEPT
+      7  len(timestamps) == grid T              KEPT
+      8  a BARE base64 tensor is refused        **DROPPED -- unreachable.**
+         With the string form removed, a bare tensor cannot be constructed
+         through this content part at all: the only value the connector is ever
+         called on is a dict's, and the item handed to the validator is always a
+         dict. A check that cannot fail is worse than no check, because it reads
+         as coverage. The protection it gave is now structural.
+
+    Two of the kept conditions are checked against sources that cannot drift:
+      * hidden width is `out_hidden_size * (1 + len(deepstack_visual_indexes))`,
+        read off `model_config.hf_config.vision_config` in the code path. **SEE
+        D11 for why this and NOT `get_inputs_embeds_size()`** -- in short,
+        because this amendment removes `_detect_field` from the video path, so
+        an accessor chosen to agree with `_detect_field` has lost its anchor,
+        while the product is correct by construction from the model's own
+        code.
+      * rows uses `prod(grid) // spatial_merge_size**2`, which is the expression
+        `_create_qwen2vl_field_factory` slices the flat field by
+        (qwen2_vl.py:771-775). `spatial_merge_size` is taken off the SAME
+        `vision_config` the width uses, so one absent vision config gives one
+        400 rather than two different failures.
+      * the timestamps length is `grid_thw[0]` because `qwen3_vl.py:1507-1511`
+        asserts exactly that -- re-read on this image, not recalled.
+
+    Three structural checks sit beside the seven, and each is reachable:
+      * the decoded item lacks a `video_embeds` key -- the caller chooses those
+        keys, so this is a caller error, not an internal one;
+      * the decoded value is not a tensor, and the grid is not a tensor -- the
+        STOCK `ImageEmbeddingMediaIO` returns a tensor or raises
+        (media/image.py:134-151), so with the stock connector these cannot trip;
+        they are reachable because `MediaConnector` is registry-pluggable
+        (`MEDIA_CONNECTOR_REGISTRY.load(envs.VLLM_MEDIA_CONNECTOR, ...)`,
+        :960-965), which is the same property that justifies reusing
+        `fetch_image_embedding` under THE TENTH SITE. Stated rather than
+        claimed as "seen to fail".
+      * `_get_video_embeds_data`'s final raise -- reachable when one content
+        part is uuid-only and another carries data.
+
+    One kept check is unreachable FOR THIS ENGINE'S MODEL and kept anyway: the
+    `spatial_merge_size is None` refusal. Results 53 A1 read this checkpoint's
+    `vision_config.spatial_merge_size` as **2**, so it is never None here. But
+    `chat_utils.py` is model-generic code and `merge_size` is needed to compute
+    condition 5; without it there is no honest answer but to refuse. Recorded as
+    what it is rather than counted among the seven.
+
+================================================================================
+WHERE THIS DIVERGES FROM gx10-2's DIFF -- read this before assuming they match
+================================================================================
+
+Compared against their **NEWEST** pair, `deploy/tier-b-0.28.0-video-embeds-
+chat-utils.patch` at **`8056ce8`** ("the bare base64 string form ... is removed
+from the grammar"), which supersedes the `0a851f8` this was first ported from --
+`1d640c5` and `8056ce8` landed in between and fixed three of the ten below.
+**Every site was located in OUR image's file by CONTENT, never by their line
+numbers.** Each entry carries its status against `8056ce8`: STILL STANDS, FIXED
+THERE, or PARTLY FIXED. The STILL STANDS entries are the ones worth sending back
+to gx10-2. Their hunk headers against ours, both read from the two diff files:
+
+    site                        0.28.0      dev build   drift
+    TypedDict insert point       :162        :178        +16
+    content-part union           :323        :324         +1
+    ModalityStr literal          :414        :415         +1
+    after `_merge_embeds`        :509        :509          0
+    mixing guard                 :755        :755          0
+    mm_data / mm_uuids           :772        :786        +14
+    abstract parser              :910        :934        +24
+    sync parser                 :1019       :1045        +26
+    async parser                :1201       :1238        +37
+    `_VideoEmbedsParser`        :1474       :1475         +1
+    `MM_PARSER_MAP`             :1500       :1501         +1
+    uuid / missing-type path    :1592       :1599         +7
+    content-part branch         :1770       :1774         +4
+
+    (Their base-file hunk numbers are unchanged between `0a851f8` and `8056ce8`,
+    so the drift column holds for both. Separately: the parser line numbers the
+    D.2 brief quoted -- tracker `:763`, sync parser `:1181`/`:1204`, async
+    `:1365`/`:1388` -- match NOTHING in our base file; at those lines we have a
+    bare `)`, a `partial(...)` argument, `def parse_audio_embeds(`, an
+    `except OSError` and a blank line. Ours are: tracker assignment **:548**,
+    sync class **:945** with its `model_config` property **:967-969**, async
+    class **:1100** with its property **:1122-1124**. The brief's substance was
+    right and is what this patch already did -- no new parameter is needed,
+    `self.model_config` is on both parsers and `parse_video_embeds` uses it one
+    line earlier for the `--enable-mm-embeds` check.)
+
+BEHAVIOURAL divergences, which matter more than the drift:
+
+ D1 **STILL STANDS at 8056ce8.** THEIR ABSTRACT HUNK EMITS A DOUBLED
+    `@abstractmethod`. Their `@@ -910` hunk
+    inserts `+    @abstractmethod` directly after the context line
+    `    @abstractmethod` that belonged to `parse_image_pil`, so their
+    `parse_video_embeds` carries the decorator twice. It is idempotent, so their
+    build is correct -- but it is not what the file should say. Ours adds
+    exactly one, at a different site (after `parse_audio_embeds`, before
+    `parse_prompt_embeds`).
+
+ D2 **FIXED THERE at 8056ce8** -- they now have `if None / elif dict / else
+    raise`, the same shape as ours. As it stood at `0a851f8`: THEIR SYNC PARSER
+    HAD NO `else`. It is three bare `if`s in the image twin's
+    style, so a `video_embeds` value that is neither dict, str nor None leaves
+    `placeholder` unbound -- `UnboundLocalError`, an HTTP 500. With the string
+    form removed that hole would be strictly larger. Ours is `if None / elif
+    dict / else raise`, so every value has an answer and the answer is a 400.
+
+ D3 **STILL STANDS, narrowed to timing.** At `8056ce8` their coroutine does
+    raise on a non-dict, so the silent-uuid-only hole is gone and both boxes
+    return a 400. But theirs raises at MATERIALISATION, inside
+    `_video_embeds_with_uuid_async`; ours raises EAGERLY in `parse_video_embeds`,
+    before the tracker add, so the request fails while it is still being parsed.
+    Ours therefore has no second check inside the coroutine -- it would be
+    unreachable, since the only caller has already narrowed the type.
+
+ D4 **FIXED THERE at 8056ce8** -- the branch is gone. As it stood at
+    `0a851f8`: THEIR `_get_video_embeds_data` KEPT A LIST-OF-TENSORS BRANCH for bare
+    tensors and grid-free models. Ours has none: with the bare-string form gone
+    from the grammar, every non-None item on our path is a dict, so that branch
+    could not be entered. Dropped rather than left as unreachable code.
+
+ D5 **STILL STANDS at 8056ce8** (verified: the signature still reads
+    `data_items, mm_processor` and the call site still passes it). THEIR
+    `_get_video_embeds_data` TAKES `mm_processor` AND NEVER USES IT --
+    once detection is gone there is nothing to pass a processor to. Ours drops
+    the parameter, so the call site passes one argument.
+
+ D6 **PARTLY FIXED at 8056ce8.** Their validator body is now dict-only -- it
+    opens `if not isinstance(item, dict): raise` -- but its SIGNATURE still
+    annotates `item: "torch.Tensor | dict[str, torch.Tensor]"`, which no longer
+    describes what it accepts. Ours annotates `dict[str, "torch.Tensor"]`.
+
+ D7 **STILL STANDS at 8056ce8** (verified present). THEIR GRID CHECK IS
+    `grid_2d.ndim != 2 or grid_2d.shape != (1, 3)`. The
+    first disjunct can never decide the branch: `torch.Size` is a tuple
+    subclass, so any tensor whose ndim is not 2 already has a shape that is not
+    `(1, 3)`. Ours checks the shape only.
+
+ D8 **PARTLY FIXED at 8056ce8, and the surviving half is the one that
+    misleads.** They narrowed all five annotations to `dict[str, str] | None`
+    (TypedDict, abstract, sync, async, coroutine) -- but the TypedDict's
+    DOCSTRING is unchanged and still reads "It can be either: - A single base64
+    string." So their declared type now refuses what their own documentation
+    offers. Ours declares `dict[str, str] | None` and documents the three
+    required keys, saying the bare string is not accepted. (Their docstring also
+    still carries a stray "post-merger rows x hidden,." -- noted, not copied.)
+
+ D9 **STILL STANDS at 8056ce8**, cosmetic and listed for completeness: they place the TypedDict,
+    the union entry, the `ModalityStr` entry, the `_VideoEmbedsParser` alias,
+    the `MM_PARSER_MAP` entry, the uuid branch and the sync parser BEFORE their
+    audio twins; we place all of ours AFTER, so the reading order is image,
+    audio, video throughout.
+
+D10 **STILL STANDS at 8056ce8.** `media/connector.py` line citation: they cite
+    `:589-598` for
+    `fetch_image_embedding`; in this image it is `:589-598` for the sync method
+    and `:600-612` for the async twin. Their comment cites only the sync range.
+
+D11 THE HIDDEN WIDTH -- NOW THE SAME EXPRESSION ON BOTH BOXES. **CONVERGED;
+    this is no longer a divergence but the note that explains the number.**
+
+    Revisions 4 and 5 of this patch used `model_config.get_inputs_embeds_size()`,
+    on the argument that it is the accessor `_detect_field` calls (:435), so the
+    validator and the detection it guards could not drift apart. **Planning
+    overruled that, and the reason is the argument turned around: this amendment
+    REMOVES `_detect_field` from the video path, so the anchor it was tied to is
+    gone.** What defines a valid width is the model's own arithmetic:
+
+        width = vision_config.out_hidden_size * (1 + len(deepstack_visual_indexes))
+
+    Read from THIS image's qwen3_vl.py (our line numbers; the spec's citations
+    are a few lines off, noted so nobody re-derives them from the wrong place):
+      * the tower returns `torch.cat([hidden_states] + deepstack_feature_lists,
+        dim=1)` at **:880-884**, whose own comment reads
+        `# [seq_len, hidden_size * (1 + depth_of_deepstack)]` (:883);
+      * the tower sets `self.out_hidden_size = vision_config.out_hidden_size *
+        (1 + len(self.deepstack_visual_indexes))` at **:594-596**;
+      * the receiver splits the embeddings it is given by
+        `[self.visual_dim, self.multiscale_dim]` at **:2872-2879**, where
+        `visual_dim = vision_config.out_hidden_size` and
+        `multiscale_dim = visual_dim * deepstack_num_level` (**:1820-1821**).
+      The accepted width is the sum of that split, which is the product above.
+      (The spec cited `:883-886` and `:2873-2879`; in this image the cat is
+      :880-884 and the split statement begins at :2872.)
+    So the product is correct BY CONSTRUCTION, and the accessor would reject
+    every valid request on any model with deepstack levels. Both boxes now carry
+    the same expression, so C.3 and F test one validator rather than two cousins.
+
+    ON THIS CHECKPOINT THE TWO AGREE, and the values are read in the code path
+    rather than carried as constants. Derived from the config the LIVE CONTAINER
+    is pointed at -- the path taken from `docker inspect qwen38-flash` (argv[0]
+    plus the `/var/tmp/hf-qwen28 -> /hf` mount), not from A1 and not from
+    gx10-2's 2560:
+
+        .../models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/
+            7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid/config.json
+
+        architectures                          ['Qwen4ExpForConditionalGeneration']
+        vision_config.out_hidden_size          2560
+        vision_config.deepstack_visual_indexes []        (len 0)
+        vision_config.spatial_merge_size       2
+        text_config.hidden_size                2560
+        projection_dim / projection_size       absent at both levels
+
+      product   2560 * (1 + 0)                                   = **2560**
+      accessor  no `projection_dim`/`projection_size` on `hf_text_config`
+                (config/model.py:1447-1450, both verified absent), so it falls
+                through to `get_hidden_size()` = text hidden size = **2560**
+
+    They agree here because `deepstack_visual_indexes` is EMPTY -- the empty list
+    is what makes `1 + len(...)` equal 1 -- and because this checkpoint's text
+    hidden size happens to equal `out_hidden_size` with no projection width in
+    the way. A model with a non-empty list makes them disagree, and the code now
+    takes the side that stays right when it does.
+
+    Where the empty list comes from, since it touches the vendor-package blind
+    spot below: the config read above is the primary source; results 53 A1 is the
+    corroboration. Both spellings of `use_deepstack` in play -- `hasattr` at
+    qwen3_5.py:487 and `bool()` in the vendor `model.py:878-881` -- yield
+    `deepstack_num_level == 0` for an empty list, so the width is 2560 under
+    either.
+
+    One small divergence remains inside this converged check: gx10-2 fetches
+    `spatial_merge_size` with its own nested `getattr(getattr(hf_config,
+    "vision_config", None), ...)`; we bind `vision_config` once for both the
+    width and the merge size, so a model with no vision config produces one 400
+    rather than two different failures.
+
 THE TEN SITES, each verified against THIS image's own chat_utils.py
     Results 52 A.5.1 scoped this at NINE sites and ~90-120 lines, stated as an
-    estimate. Nine was right, and the line estimate was right for the code: 114
-    at first writing, inside the range (the file now diffs at 129, the extra 15
-    being comment added afterwards, not sites A.5.1 missed). Every line
-    number below was re-read from the image's file, not carried from A.5.1; the
-    three that differ are flagged. Line numbers are the ORIGINAL file's.
+    estimate. Nine was right, and the line estimate was right for the code as
+    first written (114, inside the range). The file now diffs at 317 because of
+    the validator and the built shape, neither of which A.5.1 could have scoped
+    -- both came from gx10-2's runtime evidence, not from sites A.5.1 missed.
+    Every line number below was re-read from the image's file; the three that
+    differ from A.5.1 are flagged. Line numbers are the ORIGINAL file's.
 
      1  :149-162  the `…ImageEmbedsParam` TypedDict twin. A.5.1 exact.
-                  New `ChatCompletionContentPartVideoEmbedsParam` goes after the
-                  audio twin (:165-178), before the prompt-embeds one.
-     2  :317-333  the `ChatCompletionContentPartParam` union. NOT in A.5.1's
-                  list by line, but implied by site 1; counted with it.
+     2  :317-333  the `ChatCompletionContentPartParam` union.
      3  :412-420  the `ModalityStr` literal. A.5.1 exact.
-     4  :748-752  the mixing guard. A.5.1 exact. Raw video + video embeds in one
-                  request is now refused the way raw image + image embeds is.
-     5  :767-774  `mm_data["video"]` + `mm_uuids["video"]` via
-                  `_get_embeds_data`. A.5.1 exact. The new block goes BEFORE
-                  `if "video" in items_by_modality:` (:789), mirroring the
-                  image and audio ordering.
-     6  :905      `parse_video_embeds` on the ABSTRACT parser. A.5.1 exact
-                  (:905 is `parse_image_embeds`; the audio twin is :929-934,
-                  and the new abstract method goes after it).
-     7  :994-1020 the SYNC parser. A.5.1 exact. Written in the audio twin's
-                  if/elif/else shape (:1022-1046), not the image twin's three
-                  bare `if`s.
+     4  :748-752  the mixing guard. A.5.1 exact.
+     5  :767-774  `mm_data["video"]` + `mm_uuids["video"]`. A.5.1 exact. Now
+                  routed to `_get_video_embeds_data`, not `_get_embeds_data`.
+     6  :905      `parse_video_embeds` on the ABSTRACT parser. A.5.1 exact.
+     7  :994-1020 the SYNC parser. A.5.1 exact.
      8  :1167-1190 the ASYNC parser -- A.5.1 flags this as THE SITE THAT GETS
-                  MISSED, because it has a different shape: a `parse_*` that
-                  only registers `partial(self._*_embeds_with_uuid_async, ...)`
-                  plus a separate `async def _*_embeds_with_uuid_async` that
-                  does the fetching under `asyncio.gather`. Both halves are
-                  written here.
+                  MISSED, and it was right: it has a different shape, a
+                  `parse_*` registering a `partial` plus a separate `async def`.
                   **A.5.1's range is short**: `_image_embeds_with_uuid_async`
                   runs to :1202, not :1190. Using the image's.
      9  :1492-1502 `MM_PARSER_MAP` plus a `_VideoEmbedsParser`.
-                  **A.5.1's range is off**: the map itself is :1492-1513 and its
-                  `audio_embeds` entry is :1503, but the `_VideoEmbedsParser`
-                  caster alias belongs at :1477, beside `_AudioEmbedsParser`,
-                  which is outside 1492-1502. Two edits, not one. Using the
-                  image's.
-    10  :1588-1594 the uuid / missing-`type` path (`_parse_chat_message_content_
-                  mm_part`). A.5.1 exact.
-    11  :1712, :1769  the `_parse_chat_message_content_part` branch. A.5.1
-                  exact: :1712 is the function, :1769 the `image_embeds` arm.
-                  The new arm goes after the `audio_embeds` arm (:1773-1776).
+                  **A.5.1's range is off**: the map is :1492-1513 and its
+                  `audio_embeds` entry is :1503, but the caster alias belongs at
+                  :1477, outside 1492-1502. Two edits, not one.
+    10  :1588-1594 the uuid / missing-`type` path. A.5.1 exact.
+    11  :1712, :1769  the `_parse_chat_message_content_part` branch. A.5.1 exact.
 
-    So A.5.1's nine sites are all real and all still at (or within a few lines
-    of) the numbers it gave, on a file it had not read.
+    Plus two sites the amendment adds, which are not A.5.1's and not sites in
+    its sense -- new module-level code rather than an existing list to extend:
+    the validator and `_get_video_embeds_data`, both inserted at :509-511,
+    between `_merge_embeds` and `_get_embeds_data`.
 
-VERIFIED AS NEEDING NO CHANGE (A.5.1 said so for the first two; the rest is ours)
-    `_get_embeds_data` (:512-531) is modality-generic: it builds the key as
-        `f"{modality}_embeds"` and hands the dict to `_merge_embeds`.
-    `_merge_embeds` (:461-509) is key-driven and never names a modality.
-    `MODALITY_PLACEHOLDERS_MAP` (:97-102) has NO `image_embeds`/`audio_embeds`
-        key and needs no `video_embeds` one: every `parse_*_embeds` calls
-        `self._add_placeholder("<base modality>", ...)`, not the `_embeds`
-        string (:1020, :1046, :1183, :1220).
-    `BaseMultiModalItemTracker._validate_add` (:629-664) strips `_embeds`
-        (:634) and keys the `--enable-mm-embeds` limit bypass on
-        `original_modality.endswith("_embeds")` (:657).
+VERIFIED AS NEEDING NO CHANGE
+    `_get_embeds_data` (:512-531) and `_merge_embeds` (:461-509) are modality-
+        generic, and are now bypassed by video rather than changed. Untouched
+        byte for byte -- checked after patching, not assumed.
+    `MODALITY_PLACEHOLDERS_MAP` (:97-102) has NO `*_embeds` key and needs no
+        `video_embeds` one: every `parse_*_embeds` calls `_add_placeholder` with
+        the BASE modality (:1020, :1046, :1183, :1220).
+    `BaseMultiModalItemTracker._validate_add` (:629-664) strips `_embeds` (:634)
+        and keys the `--enable-mm-embeds` bypass on `endswith("_embeds")`
+        (:657).
     `Qwen3VLForConditionalGeneration.get_placeholder_str`
-        (qwen3_vl.py:1772-1778) tests `modality.startswith("video")`, so
-        `"video_embeds"` already returns the video placeholder.
+        (qwen3_vl.py:1772-1778) tests `modality.startswith("video")`.
     `PART_TYPES_TO_SKIP_NONE_CONTENT` (:1646-1649) is only ("text","refusal"),
-        so a uuid-only `video_embeds` part with `content is None` is NOT
-        silently skipped -- it reaches the parser, as image embeds does.
+        so a uuid-only part is not silently skipped.
     `_create_qwen2vl_field_factory` (qwen2_vl.py:758-795) already emits a
         `timestamps` field config (:792), which is what makes the companion
-        patch's new required field satisfiable
-        (parse.py:311-316 rejects a declared field with no field config).
+        patch's new required field satisfiable (parse.py:311-316).
 
 THE TENTH SITE, which A.5.1 did not name, in a THIRD file
-    `MediaConnector` has `fetch_image_embedding` / `_async` (media/connector.py
-    :589-612) and `fetch_audio_embedding` / `_async` (:614-637) and **no video
-    twin**. A.5.1's nine-site scope counted two files; a literal transcription
-    of the image path needs three.
+    `MediaConnector` has `fetch_image_embedding` / `_async`
+    (media/connector.py:589-612) and `fetch_audio_embedding` / `_async`
+    (:614-637) and **no video twin**. A literal transcription needs three files.
 
-    THIS PATCH DOES NOT ADD A THIRD FILE. The sync and async implementations
-    call `self._connector.fetch_image_embedding[_async]`, with a comment at
-    each call site saying why. The justification, read from the image:
-
-      * `fetch_image_embedding(data: str) -> torch.Tensor` is
-        `ImageEmbeddingMediaIO().load_base64("", data)` and nothing else. Its
-        docstring ("Load image embedding from a URL") is already wrong about
-        the URL; it is a base64 -> tensor decoder with no image semantics.
-      * `ImageEmbeddingMediaIO` (media/image.py:123-153) accepts either a
-        `torch.save` payload (`torch.load(..., weights_only=True)`, then
-        `.to_dense()`) or a raw `.npy` (MAGIC_NUMPY_PREFIX). That is a strict
-        SUPERSET of `AudioEmbeddingMediaIO` (media/audio.py:316-340), which is
-        torch-only. Either would work; the image one accepts more.
-      * `MediaConnector` is registry-loaded and pluggable
-        (`MEDIA_CONNECTOR_REGISTRY.load(envs.VLLM_MEDIA_CONNECTOR, ...)`,
-        :960-965). A method we add to the stock class is not guaranteed on a
-        replacement connector; `fetch_image_embedding` is on the base.
-      * Adding it would mean a third patched file, a third sha256 guard in the
-        Dockerfile, and a third file to re-verify on every image rebuild, for
-        eight lines that call a function that already exists.
+    THIS PATCH DOES NOT ADD A THIRD FILE, and planning ruled for that, on the
+    ground that the third guard is the cost that decides it and a smaller patch
+    is easier to keep true across rebuilds. Both implementations call
+    `fetch_image_embedding[_async]`, with the reasoning at each call site:
+      * it is `ImageEmbeddingMediaIO().load_base64("", data)` and nothing else
+        -- a base64 -> tensor decoder with no image semantics (its own docstring
+        is already wrong about the "URL");
+      * that IO takes a `torch.save` payload or a raw `.npy`
+        (media/image.py:134-151), a strict SUPERSET of `AudioEmbeddingMediaIO`
+        (media/audio.py:316-340), which is torch-only;
+      * it lives on the BASE `MediaConnector`, which is registry-loaded and
+        pluggable, so a replacement connector still carries it where a method we
+        added to the stock class would not.
 
     THIS IS A LOCAL ECONOMY, NOT A CLAIM ABOUT UPSTREAM. The guard cost that
     decides it is an artefact of patching a prebuilt image we do not control.
@@ -147,21 +438,44 @@ THE TENTH SITE, which A.5.1 did not name, in a THIRD file
     audio twins, where there is no sha256 guard to pay for, and rewrite these
     two call sites onto it.
 
-    RECORDED AS A DEVIATION, not hidden: if the main session prefers the
-    literal shape, the third file is media/connector.py, sha256
-    b368a50c80d8fe01cf150cea02f39477d9c0ff76bfaea1a2b72883d8081a7326, 637
-    lines, and the addition is `fetch_video_embedding` / `_async` copied from
-    :589-612 with `ImageEmbeddingMediaIO` unchanged.
+    If the main session ever prefers the literal shape here, the third file is
+    media/connector.py, sha256
+    b368a50c80d8fe01cf150cea02f39477d9c0ff76bfaea1a2b72883d8081a7326, 637 lines,
+    and the addition is `fetch_video_embedding` / `_async` copied from :589-612
+    with `ImageEmbeddingMediaIO` unchanged.
 
-WHAT THE CALLER MUST SEND (not enforced by this patch; C.3 and F.3's business)
-    `{"type": "video_embeds", "video_embeds": {"video_embeds": <b64>,
-      "video_grid_thw": <b64>, "timestamps": <b64>}}` -- the dict form, because
-    Qwen-VL needs all three keys. The single-string form is accepted by the
-    grammar and will be rejected downstream by
-    `DictEmbeddingItems` (parse.py:299-309) for the two missing fields, which
-    is the clean boundary rejection the companion patch exists to produce.
-    Each value is a base64'd `torch.save` tensor. The tower does not produce
-    `timestamps` (results 53 A2): the caller carries them.
+TWO THINGS RECORDED HERE RATHER THAN BUILT
+    (a) THE UPSTREAM-CORRECT CHOKEPOINT IS NOT THIS FILE. `DictEmbeddingItems.
+        __init__` (parse.py:263-318) with `expected_hidden_size` threaded in is
+        where a validator belongs upstream: it is the one place every embeds
+        input passes, for every modality and every model. This patch validates
+        in `chat_utils` at the API boundary instead -- where gx10-2 built it and
+        proved it -- because that keeps the change at two files and two guards.
+        A pull request should do the former; `deploy/` does the latter, on
+        purpose.
+    (b) THE VENDOR PACKAGE IS A KNOWN BLIND SPOT, WITH NO THIRD GUARD. This
+        engine's model class is NOT under `model_executor/models/`:
+        `registry.py:609-612` maps `Qwen4ExpForConditionalGeneration` to
+        `vllm/models/qwen3_8_flash_next/nvidia/model.py:820`, a top-level
+        `vllm/models/` package, which inherits `qwen3_5.py:460` ->
+        `qwen3_vl.py:1734` (results 53 A1). **Neither sha256 guard looks at that
+        package**, so an image whose vendor package moved would still build.
+        Nothing in this patch reads that package: the validator's two model-
+        dependent lookups are `model_config.get_inputs_embeds_size()`
+        (config/model.py) and `model_config.hf_config.vision_config.
+        spatial_merge_size` (the checkpoint's own config.json, A1: 2), and the
+        data parser it feeds is `Qwen2VLMultiModalDataParser` in
+        `model_executor/models/qwen2_vl.py`, which IS guarded. Stated so a
+        reader can check the dependency rather than take the absence on trust.
+
+WHAT THE CALLER MUST SEND
+    {"type": "video_embeds",
+     "video_embeds": {"video_embeds": <b64>,      # (rows, hidden), 2-D, bf16
+                      "video_grid_thw": <b64>,    # (1, 3)
+                      "timestamps": <b64>}}       # length grid T
+    Each value a base64'd `torch.save` tensor. One content part per video. The
+    tower does not produce `timestamps` (results 53 A2): the caller carries
+    them. A bare base64 string in place of that object is refused with a 400.
 
 BASE -- this patch applies to exactly this file and no other
     image       qwen38-flash-dgx:latest
@@ -174,7 +488,7 @@ BASE -- this patch applies to exactly this file and no other
     read        2026-09-20 on gx10-1, by the file-named, size-checked /dev/shm
                 pattern (docker create / docker cp of THE NAMED FILE / docker
                 rm; never a directory, never docker exec, never a path on the
-                engine's NVMe).
+                engine's NVMe). Re-read for this amendment and unchanged.
 
     The image is LOCAL: `docker image inspect` gives RepoDigests [] -- it has
     never been pulled from or pushed to a registry -- and RepoTags
@@ -193,33 +507,66 @@ HOW TO APPLY
     root that contains `vllm/`. The PLE precedent uses -p2 only because its
     diff paths start `src/`.)
 
-    `git` is absent from the image and `patch` is present -- the same probe the
-    PLE overlay recorded; unchanged in this image.
-
 VERIFIED BY
-    Applied to a COPY on /dev/shm (never the image, never a clone):
-    `patch -p1` clean, `diff` against the intended file empty, and
-    `python3 -c "import ast; ast.parse(...)"` passing. Diffstat: 129 insertions,
-    0 deletions. NOT built, NOT run, NOT loaded into any engine: D.2 writes
-    files only; D.3 builds and recreates at an announced gate. The base was
-    re-read from the image for this revision and still hashes to the BASE block
-    above.
+    Applied to a COPY on /dev/shm (never the image, never a clone): `patch -p1`
+    dry-run and real both clean, no .orig and no .rej, `diff` against the
+    intended file empty, and `python3 -c "import ast; ast.parse(...)"` passing.
+    Diffstat: 331 insertions, 0 deletions. `_get_embeds_data`, `_merge_embeds`
+    and `_detect_field` confirmed byte-identical after patching, compared BY
+    CONTENT rather than by line range (a fixed-offset comparison across this
+    file reports a false difference, because the patch shifts everything below
+    :509 by 26 lines and more).
+
+    CONTROL FLOW OF BOTH PARSERS, DRIVEN OFF-ENGINE. The two
+    `parse_video_embeds` bodies and `_video_embeds_with_uuid_async` were
+    extracted from the patched file with `ast` and executed against stubs -- no
+    torch, no vllm, no engine -- together with the REAL
+    `_validate_video_embeds_item`, under a stub `torch` whose `Tensor` type
+    nothing matches. Eight inputs each: None, a well-formed dict, a `str` (the
+    removed bare form), `int`, `list`, `bytes`, `{}`, and a dict missing
+    `video_embeds`. **Both parsers behave identically: only None and a real dict
+    reach the tracker; every other type raises `VLLMValidationError` with
+    `param='video_embeds'`; no unbound name and no 500.** The `str` case takes
+    the message naming the object form, which is the condition planning attached
+    to dropping the eighth check.
+    The harness was SEEN TO FAIL before it was trusted: with our sync `else:
+    raise` deleted -- which is exactly gx10-2's `0a851f8` shape, D2 -- it reports
+    `*** UNBOUND NAME ***` for `str`, `int`, `list` and `bytes` and exits 1,
+    against exit 0 for the real file. (Two harness faults were found and fixed
+    the same way: an unbound coroutine attribute, and passing `self` twice to an
+    already-bound method. Both were the instrument, not the code.) The Dockerfile's two sha256 guards were
+    exercised outside docker, by extracting the RUN body from the Dockerfile
+    itself and joining it the way docker joins continuations: both bases
+    matching applies and parses, and each of the three drift cases refuses with
+    exit 1.
+
+    WHAT IS NOT VERIFIED: nothing here has been imported by a Python that has
+    torch. `ast.parse` is a syntax check, not a behaviour one. The seven
+    conditions were seen to fail AS 400s on gx10-2's 0.28.0 build, not on this
+    one, and this file's validator is a port, not that code. NOT built, NOT run,
+    NOT loaded into any engine: D.2 writes files only; D.3 builds and recreates
+    at an announced gate.
 
 --- a/vllm/entrypoints/chat_utils.py
 +++ b/vllm/entrypoints/chat_utils.py
-@@ -178,6 +178,25 @@
+@@ -178,6 +178,30 @@
      """
  
  
 +class ChatCompletionContentPartVideoEmbedsParam(TypedDict, total=False):
-+    video_embeds: str | dict[str, str] | None
++    video_embeds: dict[str, str] | None
 +    """
-+    The video embeddings. It can be either:
-+    - A single base64 string representing a serialized torch tensor.
-+    - A dictionary where each value is a base64 string. Qwen-VL requires
-+      `video_embeds`, `video_grid_thw` and `timestamps` together; see
-+      `Qwen2VLMultiModalDataParser.embedding_fields`, which this patch's
-+      companion (qwen2_vl.py) extends with `timestamps`.
++    The video embeddings, as an OBJECT of base64 strings. Three keys, all
++    required, each a base64'd serialized torch tensor:
++    - `video_embeds`    -- (num_embeds, hidden_size), 2-D, bf16 or fp16
++    - `video_grid_thw`  -- (1, 3); one content part per video
++    - `timestamps`      -- length grid T
++
++    A single bare base64 string is NOT accepted here, unlike `image_embeds`
++    and `audio_embeds`. See the patch header, "THE BARE STRING FORM IS
++    REMOVED, NOT GUARDED". Qwen-VL needs all three: see
++    `Qwen2VLMultiModalDataParser.embedding_fields`, which this patch's
++    companion (qwen2_vl.py) extends with `timestamps`.
 +    """
 +    type: Required[Literal["video_embeds"]]
 +    """The type of the content part."""
@@ -233,7 +580,7 @@ VERIFIED BY
  class ChatCompletionContentPartPromptEmbedsParam(TypedDict, total=False):
      data: Required[str]
      """
-@@ -324,6 +343,7 @@
+@@ -324,6 +348,7 @@
      | CustomChatCompletionContentSimpleImageParam
      | ChatCompletionContentPartImageEmbedsParam
      | ChatCompletionContentPartAudioEmbedsParam
@@ -241,7 +588,7 @@ VERIFIED BY
      | ChatCompletionContentPartPromptEmbedsParam
      | CustomChatCompletionContentSimpleAudioParam
      | CustomChatCompletionContentSimpleVideoParam
-@@ -415,6 +435,7 @@
+@@ -415,6 +440,7 @@
      "video",
      "image_embeds",
      "audio_embeds",
@@ -249,7 +596,214 @@ VERIFIED BY
      "vision_chunk",
      "prompt_embeds",
  ]
-@@ -755,6 +776,11 @@
+@@ -509,6 +535,206 @@
+     return data_merged
+ 
+ 
++_VIDEO_EMBED_DTYPES = ("torch.bfloat16", "torch.float16")
++
++
++def _validate_video_embeds_item(
++    item: dict[str, "torch.Tensor"],
++    model_config: ModelConfig,
++) -> None:
++    """Validate one decoded `video_embeds` part, in the API server process.
++
++    Every condition here is one that, left to the engine, surfaces as a crash
++    inside `utils/tensor_schema.py` or deeper in prompt-update rather than as an
++    answer to the caller -- and an EngineCore that raises takes the engine down
++    with it, which is not a thing a request should be able to do. gx10-2 paid
++    137 s of unplanned outage on 2026-09-20 proving that (results 53 C.1), and
++    then saw each condition below fail as a 400. So each is checked before the
++    request is admitted, as a `VLLMValidationError` (HTTP 400) naming the
++    condition and the values that broke it.
++    """
++    embeds = item.get("video_embeds")
++    if embeds is None:
++        raise VLLMValidationError(
++            "`video_embeds` must contain a 'video_embeds' tensor; got keys "
++            f"{sorted(item.keys())}",
++            parameter="video_embeds",
++        )
++    grid = item.get("video_grid_thw")
++    timestamps = item.get("timestamps")
++
++    # The stock ImageEmbeddingMediaIO returns a tensor or raises, but
++    # MediaConnector is registry-pluggable (MEDIA_CONNECTOR_REGISTRY.load), so a
++    # replacement can return anything. This is the one check here that the stock
++    # decoder cannot trip.
++    if not isinstance(embeds, torch.Tensor):
++        raise VLLMValidationError(
++            f"`video_embeds` must decode to a tensor, got {type(embeds).__name__}",
++            parameter="video_embeds",
++        )
++
++    # 1. ndim. The per-item schema is ("nf", "hs") -- Qwen2_5_VLVideoEmbeddingInputs
++    #    in qwen2_5_vl.py -- so 2-D, always, per content part. A rank-3 tensor is
++    #    the exact payload that killed gx10-2's engine.
++    if embeds.ndim != 2:
++        raise VLLMValidationError(
++            f"`video_embeds` must be 2-D (num_embeds, hidden_size), got "
++            f"{embeds.ndim}-D with shape {tuple(embeds.shape)}. Pass one content "
++            "part per video rather than a batched tensor.",
++            parameter="video_embeds",
++        )
++
++    # 2. hidden width -- and it is NOT always the text hidden size. The tower
++    #    returns cat([merger output] + deepstack features, dim=1), whose own
++    #    comment reads "[seq_len, hidden_size * (1 + depth_of_deepstack)]"
++    #    (qwen3_vl.py:880-884), and the receiver splits what it is given by
++    #    [visual_dim, multiscale_dim] along the last dim (:2872-2879; the two
++    #    dims at :1820-1821). The accepted width is the sum of that split:
++    #    out_hidden_size * (1 + len(deepstack_visual_indexes)). With no
++    #    deepstack levels it collapses to the plain hidden size; with them,
++    #    checking the plain hidden size would reject every valid request.
++    #    Read from the model's own config here, never carried as a constant.
++    vision_config = getattr(model_config.hf_config, "vision_config", None)
++    visual_dim = getattr(vision_config, "out_hidden_size", None)
++    if visual_dim is None:
++        visual_dim = model_config.get_inputs_embeds_size()
++    deepstack_levels = len(
++        getattr(vision_config, "deepstack_visual_indexes", None) or ()
++    )
++    hidden_size = visual_dim * (1 + deepstack_levels)
++    if embeds.shape[1] != hidden_size:
++        detail = (
++            f"{visual_dim} x (1 + {deepstack_levels} deepstack levels)"
++            if deepstack_levels
++            else str(hidden_size)
++        )
++        raise VLLMValidationError(
++            f"`video_embeds` hidden size is {embeds.shape[1]}, but this model "
++            f"expects {detail}.",
++            parameter="video_embeds",
++        )
++
++    # 3. dtype. numpy has no bfloat16, so a tensor that misses the embeds path
++    #    dies at video.numpy(); and float32 is silently 2x the wire.
++    if str(embeds.dtype) not in _VIDEO_EMBED_DTYPES:
++        raise VLLMValidationError(
++            f"`video_embeds` dtype is {embeds.dtype}, expected one of "
++            f"{_VIDEO_EMBED_DTYPES}.",
++            parameter="video_embeds",
++        )
++
++    # 4. video_grid_thw present. Without it the field factory sizes the flat
++    #    field from an empty tensor and the placeholder range is wrong.
++    if grid is None:
++        raise VLLMValidationError(
++            "`video_embeds` requires 'video_grid_thw' alongside the embeddings; "
++            f"got keys {sorted(item.keys())}",
++            parameter="video_embeds",
++        )
++    if not isinstance(grid, torch.Tensor):
++        raise VLLMValidationError(
++            f"'video_grid_thw' must be a tensor, got {type(grid).__name__}",
++            parameter="video_embeds",
++        )
++    grid_2d = grid.reshape(1, -1) if grid.ndim == 1 else grid
++    if grid_2d.shape != (1, 3):
++        raise VLLMValidationError(
++            f"'video_grid_thw' must be (1, 3) for one video content part, got "
++            f"{tuple(grid.shape)}. Pass one content part per video.",
++            parameter="video_embeds",
++        )
++
++    # 5. rows. prod(grid) // merge_size**2 is exactly the expression
++    #    _create_qwen2vl_field_factory slices the flat field by (qwen2_vl.py
++    #    :773-775). A mismatch is a wrong-length placeholder range, which is a
++    #    wrong prompt rather than an error.
++    merge_size = getattr(vision_config, "spatial_merge_size", None)
++    if merge_size is None:
++        raise VLLMValidationError(
++            "Cannot validate `video_embeds`: this model's vision config has no "
++            "spatial_merge_size.",
++            parameter="video_embeds",
++        )
++    expected_rows = int(grid_2d.prod(-1).item()) // (merge_size * merge_size)
++    if embeds.shape[0] != expected_rows:
++        raise VLLMValidationError(
++            f"`video_embeds` has {embeds.shape[0]} rows, but video_grid_thw "
++            f"{grid_2d.tolist()} with spatial_merge_size {merge_size} implies "
++            f"{expected_rows} (prod(grid) // merge_size**2).",
++            parameter="video_embeds",
++        )
++
++    # 6. timestamps present, and 7. of length grid T. Qwen3-VL's prompt update
++    #    indexes these unconditionally and asserts the length itself
++    #    (qwen3_vl.py:1507-1511) -- inside the engine.
++    if timestamps is None:
++        raise VLLMValidationError(
++            "`video_embeds` requires 'timestamps' alongside the embeddings; "
++            f"got keys {sorted(item.keys())}",
++            parameter="video_embeds",
++        )
++    n_t = int(grid_2d[0][0].item())
++    try:
++        n_timestamps = len(timestamps)
++    except TypeError:
++        raise VLLMValidationError(
++            f"'timestamps' must be a sequence of length {n_t}, got "
++            f"{type(timestamps).__name__}",
++            parameter="video_embeds",
++        ) from None
++    if n_timestamps != n_t:
++        raise VLLMValidationError(
++            f"'timestamps' has length {n_timestamps}, but video_grid_thw "
++            f"{grid_2d.tolist()} has T = {n_t}; they must match.",
++            parameter="video_embeds",
++        )
++
++
++def _get_video_embeds_data(data_items: list[Any]):
++    """Build the engine-side shape for `video_embeds`, rather than detect it.
++
++    `_get_embeds_data` reaches `_merge_embeds`, which GUESSES the field with
++    `_detect_field` and then corrects the guess from the model's field config
++    inside a `try/except` that logs and falls back. For a single 2-D video
++    embedding the guess is `MultiModalBatchedField` (`_detect_field` :437-451 of
++    the unpatched file: the ndim==3 test fails, the all-same-shape test passes),
++    whose reduce STACKS it to rank 3; when the correction throws, the rank-3
++    tensor goes to the engine and dies in `tensor_schema`. That is how gx10-2's
++    Tier B was killed on 2026-09-20 -- a fallback that reports success while
++    producing the wrong shape.
++
++    Video embeddings have one known shape, so this builds it: `cat` along dim 0,
++    an (N, 3) grid, one timestamp sequence per item for the batched field. No
++    detection and no except clause. `_get_embeds_data` is left untouched for
++    image and audio, whose bare-tensor form still uses it.
++    """
++    if len(data_items) == 0:
++        return data_items
++
++    if all(item is None for item in data_items):
++        return data_items
++
++    if is_list_of(data_items, dict):
++        return {
++            "video_embeds": torch.cat(
++                [item["video_embeds"] for item in data_items], dim=0
++            ),
++            "video_grid_thw": torch.cat(
++                [item["video_grid_thw"].reshape(1, -1) for item in data_items], dim=0
++            ),
++            # batched("video"): one entry per video item, each a flat sequence of
++            # length grid T -- the validator has already enforced that.
++            "timestamps": [item["timestamps"] for item in data_items],
++        }
++
++    # Reachable: one uuid-only part (None) beside one carrying data.
++    raise VLLMValidationError(
++        "Every `video_embeds` part in one request must carry its embeddings; "
++        "mixing uuid-only parts with data-carrying parts is not supported.",
++        parameter="video_embeds",
++    )
++
++
+ def _get_embeds_data(
+     modality: str,
+     data_items: list[Any],
+@@ -755,6 +981,11 @@
              "Mixing raw audio and embedding inputs is not allowed",
              parameter="audio_embeds",
          )
@@ -261,28 +815,28 @@ VERIFIED BY
      # `prompt_embeds` bypasses HF MM processors. Every other modality requires one.
      processor_modalities = items_by_modality.keys() - {"prompt_embeds"}
      if processor_modalities and mm_processor is None:
-@@ -786,6 +812,14 @@
+@@ -786,6 +1017,14 @@
      if "audio" in items_by_modality:
          mm_data["audio"] = [data for data, uuid in items_by_modality["audio"]]
          mm_uuids["audio"] = [uuid for data, uuid in items_by_modality["audio"]]
 +    if "video_embeds" in items_by_modality:
 +        assert mm_processor is not None
-+        mm_data["video"] = _get_embeds_data(
-+            "video",
++        # NOT _get_embeds_data: the shape is built, not detected. See
++        # _get_video_embeds_data's docstring.
++        mm_data["video"] = _get_video_embeds_data(
 +            [data for data, uuid in items_by_modality["video_embeds"]],
-+            mm_processor,
 +        )
 +        mm_uuids["video"] = [uuid for data, uuid in items_by_modality["video_embeds"]]
      if "video" in items_by_modality:
          mm_data["video"] = [data for data, uuid in items_by_modality["video"]]
          mm_uuids["video"] = [uuid for data, uuid in items_by_modality["video"]]
-@@ -934,6 +968,14 @@
+@@ -934,6 +1173,14 @@
          raise NotImplementedError
  
      @abstractmethod
 +    def parse_video_embeds(
 +        self,
-+        video_embeds: str | dict[str, str] | None,
++        video_embeds: dict[str, str] | None,
 +        uuid: str | None = None,
 +    ) -> None:
 +        raise NotImplementedError
@@ -291,13 +845,13 @@ VERIFIED BY
      def parse_prompt_embeds(self, data: str) -> None:
          raise NotImplementedError
  
-@@ -1045,6 +1087,44 @@
+@@ -1045,6 +1292,52 @@
  
          self._add_placeholder("audio", placeholder)
  
 +    def parse_video_embeds(
 +        self,
-+        video_embeds: str | dict[str, str] | None,
++        video_embeds: dict[str, str] | None,
 +        uuid: str | None = None,
 +    ) -> None:
 +        mm_config = self.model_config.get_multimodal_config()
@@ -307,48 +861,68 @@ VERIFIED BY
 +                parameter="video_embeds",
 +            )
 +
-+        # `MediaConnector` has no `fetch_video_embedding`. The *image* fetcher
-+        # is reused here DELIBERATELY rather than a video twin being added --
-+        # patch header, "THE TENTH SITE" -- for three reasons:
-+        #   * it is `ImageEmbeddingMediaIO().load_base64("", data)` and nothing
-+        #     else: a base64 -> tensor decoder with no image semantics (its own
-+        #     docstring is already wrong about the "URL");
-+        #   * that IO accepts a `torch.save` payload or a raw `.npy`, so it is a
-+        #     superset of the audio fetcher, which is torch-only;
-+        #   * it lives on the BASE `MediaConnector`, so a pluggable replacement
-+        #     connector (`MEDIA_CONNECTOR_REGISTRY.load`, :960-965 of the
-+        #     unpatched file) still carries it. A method we added to the stock
-+        #     class would not survive that substitution.
-+        if isinstance(video_embeds, dict):
++        if video_embeds is None:
++            placeholder = self._tracker.add("video_embeds", (None, uuid))
++        elif isinstance(video_embeds, dict):
++            # `MediaConnector` has no `fetch_video_embedding`. The *image*
++            # fetcher is reused here DELIBERATELY rather than a video twin being
++            # added -- patch header, "THE TENTH SITE" -- for three reasons:
++            #   * it is `ImageEmbeddingMediaIO().load_base64("", data)` and
++            #     nothing else: a base64 -> tensor decoder with no image
++            #     semantics (its own docstring is already wrong about the "URL");
++            #   * that IO accepts a `torch.save` payload or a raw `.npy`, so it
++            #     is a superset of the audio fetcher, which is torch-only;
++            #   * it lives on the BASE `MediaConnector`, so a pluggable
++            #     replacement connector (`MEDIA_CONNECTOR_REGISTRY.load`,
++            #     :960-965 of the unpatched file) still carries it. A method we
++            #     added to the stock class would not survive that substitution.
 +            embeds = {
 +                k: self._connector.fetch_image_embedding(v)
 +                for k, v in video_embeds.items()
 +            }
++            _validate_video_embeds_item(embeds, self.model_config)
 +            placeholder = self._tracker.add("video_embeds", (embeds, uuid))
-+        elif isinstance(video_embeds, str):
-+            embedding = self._connector.fetch_image_embedding(video_embeds)
-+            placeholder = self._tracker.add("video_embeds", (embedding, uuid))
 +        else:
-+            placeholder = self._tracker.add("video_embeds", (None, uuid))
++            # There is NO bare-string branch to fall into: the single-base64
++            # form is not part of this grammar. Patch header, "THE BARE STRING
++            # FORM IS REMOVED, NOT GUARDED".
++            raise VLLMValidationError(
++                "`video_embeds` must be an object carrying 'video_embeds', "
++                "'video_grid_thw' and 'timestamps'; a single base64 tensor is "
++                "not accepted for video.",
++                parameter="video_embeds",
++            )
 +
 +        self._add_placeholder("video", placeholder)
 +
      def parse_image_pil(
          self, image_pil: Image.Image | None, uuid: str | None = None
      ) -> None:
-@@ -1238,6 +1318,51 @@
+@@ -1238,6 +1531,62 @@
              embeds = None
          return embeds, uuid
  
 +    def parse_video_embeds(
 +        self,
-+        video_embeds: str | dict[str, str] | None,
++        video_embeds: dict[str, str] | None,
 +        uuid: str | None = None,
 +    ) -> None:
 +        mm_config = self.model_config.get_multimodal_config()
 +        if not mm_config.enable_mm_embeds:
 +            raise VLLMValidationError(
 +                "You must set `--enable-mm-embeds` to input `video_embeds`",
++                parameter="video_embeds",
++            )
++
++        # Refused here rather than inside the coroutine, so a malformed part
++        # fails while the request is still being parsed. There is NO bare-string
++        # branch to fall into: patch header, "THE BARE STRING FORM IS REMOVED,
++        # NOT GUARDED".
++        if video_embeds is not None and not isinstance(video_embeds, dict):
++            raise VLLMValidationError(
++                "`video_embeds` must be an object carrying 'video_embeds', "
++                "'video_grid_thw' and 'timestamps'; a single base64 tensor is "
++                "not accepted for video.",
 +                parameter="video_embeds",
 +            )
 +
@@ -360,7 +934,7 @@ VERIFIED BY
 +
 +    async def _video_embeds_with_uuid_async(
 +        self,
-+        video_embeds: str | dict[str, str] | None,
++        video_embeds: dict[str, str] | None,
 +        uuid: str | None,
 +    ):
 +        # The *image* fetcher, deliberately, as in the sync twin above, and for
@@ -371,24 +945,23 @@ VERIFIED BY
 +        # and it lives on the BASE `MediaConnector`, so a pluggable replacement
 +        # connector still carries it where a method we added would not.
 +        # `MediaConnector` has no video twin -- patch header, "THE TENTH SITE".
-+        if isinstance(video_embeds, dict):
-+            tensors = await asyncio.gather(
-+                *(
-+                    self._connector.fetch_image_embedding_async(v)
-+                    for v in video_embeds.values()
-+                )
++        if video_embeds is None:
++            return None, uuid
++
++        tensors = await asyncio.gather(
++            *(
++                self._connector.fetch_image_embedding_async(v)
++                for v in video_embeds.values()
 +            )
-+            embeds = dict(zip(video_embeds, tensors))
-+        elif isinstance(video_embeds, str):
-+            embeds = await self._connector.fetch_image_embedding_async(video_embeds)
-+        else:
-+            embeds = None
++        )
++        embeds = dict(zip(video_embeds, tensors))
++        _validate_video_embeds_item(embeds, self.model_config)
 +        return embeds, uuid
 +
      def parse_image_pil(
          self,
          image_pil: Image.Image | None,
-@@ -1475,6 +1600,7 @@
+@@ -1475,6 +1824,7 @@
  _TextParser = partial(cast, ChatCompletionContentPartTextParam)
  _ImageEmbedsParser = partial(cast, ChatCompletionContentPartImageEmbedsParam)
  _AudioEmbedsParser = partial(cast, ChatCompletionContentPartAudioEmbedsParam)
@@ -396,7 +969,7 @@ VERIFIED BY
  _PromptEmbedsParser = partial(cast, ChatCompletionContentPartPromptEmbedsParam)
  _InputAudioParser = partial(cast, ChatCompletionContentPartInputAudioParam)
  _RefusalParser = partial(cast, ChatCompletionContentPartRefusalParam)
-@@ -1501,6 +1627,7 @@
+@@ -1501,6 +1851,7 @@
      "image_url": lambda part: _ImageParser(part).get("image_url", {}).get("url", None),
      "image_embeds": lambda part: _ImageEmbedsParser(part).get("image_embeds", None),
      "audio_embeds": lambda part: _AudioEmbedsParser(part).get("audio_embeds", None),
@@ -404,7 +977,7 @@ VERIFIED BY
      "prompt_embeds": lambda part: _PromptEmbedsParser(part).get("data", None),
      "image_pil": lambda part: _PILImageParser(part).get("image_pil", None),
      "audio_url": lambda part: _AudioParser(part).get("audio_url", {}).get("url", None),
-@@ -1599,6 +1726,13 @@
+@@ -1599,6 +1950,13 @@
              )
              audio_embeds = audio_params.get("audio_embeds", None)
              return "audio_embeds", audio_embeds
@@ -418,12 +991,12 @@ VERIFIED BY
          if "prompt_embeds" in part:
              prompt_embeds_params = cast(  # type: ignore[assignment]
                  ChatCompletionContentPartPromptEmbedsParam, part
-@@ -1774,6 +1908,10 @@
+@@ -1774,6 +2132,10 @@
          content = cast(str | dict[str, str], content) if content is not None else None
          mm_parser.parse_audio_embeds(content, uuid)
          modality = "audio"
 +    elif part_type == "video_embeds":
-+        content = cast(str | dict[str, str], content) if content is not None else None
++        content = cast(dict[str, str], content) if content is not None else None
 +        mm_parser.parse_video_embeds(content, uuid)
 +        modality = "video"
      elif part_type == "prompt_embeds":
