@@ -1,0 +1,47 @@
+# The first run is kept as the invalid one. It exited 0 and reported 41 OK
+# lines for a 37-line manifest plus one malformed line, because the manifest
+# was edited (a header rewrite, commit dd3240b) WHILE sha256sum -c was
+# streaming it. The checkpoint was never in doubt; the measurement was.
+model-00001-of-00022.safetensors: OK
+model-00002-of-00022.safetensors: OK
+model-00003-of-00022.safetensors: OK
+model-00004-of-00022.safetensors: OK
+model-00005-of-00022.safetensors: OK
+model-00006-of-00022.safetensors: OK
+model-00007-of-00022.safetensors: OK
+model-00008-of-00022.safetensors: OK
+model-00009-of-00022.safetensors: OK
+model-00010-of-00022.safetensors: OK
+model-00011-of-00022.safetensors: OK
+model-00012-of-00022.safetensors: OK
+model-00013-of-00022.safetensors: OK
+model-00014-of-00022.safetensors: OK
+model-00015-of-00022.safetensors: OK
+model-00016-of-00022.safetensors: OK
+model-00017-of-00022.safetensors: OK
+model-00018-of-00022.safetensors: OK
+model-00019-of-00022.safetensors: OK
+model-00020-of-00022.safetensors: OK
+model-00021-of-00022.safetensors: OK
+model-00022-of-00022.safetensors: OK
+model.safetensors.index.json: OK
+quantize_config.json: OK
+tokenizer.json: OK
+LICENSE: OK
+README.md: OK
+chat_template.jinja: OK
+config.json: OK
+generation_config.json: OK
+merges.txt: OK
+preprocessor_config.json: OK
+tokenizer_config.json: OK
+video_preprocessor_config.json: OK
+vocab.json: OK
+.gitattributes: OK
+release-manifest.json: OK
+video_preprocessor_config.json: OK
+vocab.json: OK
+.gitattributes: OK
+release-manifest.json: OK
+sha256sum: WARNING: 1 line is improperly formatted
+EXIT=0

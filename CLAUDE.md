@@ -200,7 +200,14 @@ other worker's box; a brief names the box it is for.
   only after `/proc/pressure/memory` and `MemAvailable` are read in the
   same call, since `free` falling while `buff/cache` rises is health
   (task 41, 2026-09-18 04:28Z). Losing a download costs a retry; losing the engine
-  costs Ryan his robot.
+  costs Ryan his robot. And no watcher is the thing doing the work: a
+  hash, a download or a reload runs detached, and the waiter that
+  polls it is a separate process whose death costs a notification and
+  never a result; on 2026-09-20 the harness killed two watchers on
+  each box (gx10-1's readiness waiters during the 09:41Z reload at
+  MemAvailable 23 GB rising; gx10-2's during a 167 GiB hash at
+  MemAvailable 76.61 GiB and pressure under 4 percent) and no work was
+  lost because none of it lived in a watcher (tasks 53 and 55).
   A bulk download's disk need is the final size PLUS its working set
   (workers × the largest file: `hf` with `--max-workers 8` holds about
   60 GiB of partials for a 7.6 GiB-shard checkpoint), and a stopped

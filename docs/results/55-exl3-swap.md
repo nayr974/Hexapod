@@ -342,3 +342,44 @@ pushed; gx10-1 checked `origin/main`, found the old 32-hash version and no TSV a
 all, and said so. Its dry run parses the file, not the sentence about the file.
 Pushed at `dd3240b`.
 
+### The verification, and the first one that did not count
+
+**`sha256sum -c` against the frozen manifest: `EXIT=0`, 37 `OK` lines, 37
+distinct files, nothing not-OK.** `bench/55/gx10-2/A3-verify-sha256sum-c.txt`.
+With the size check, the checkpoint on this box matches the source on every file
+by both length and content, within the limits of the chain above.
+
+**The first run exited 0 and was thrown away.** It reported **41 `OK` lines for a
+37-line manifest** and `WARNING: 1 line is improperly formatted` — 37 distinct
+filenames with four counted twice. The cause was not the checkpoint: **the
+manifest was edited while `sha256sum -c` was reading it**, a header rewrite
+committed at `dd3240b` landing mid-stream, so the reader took part of the old
+file and part of the new.
+
+It is kept at `A3-verify-INVALID-manifest-edited-mid-run.txt` because the failure
+is worth more than the file. **The exit code said pass. The count said
+otherwise**, and only the count was load-bearing: a check whose own input moved
+under it measures nothing, however green it exits. The re-run used a frozen copy
+taken after confirming the committed file matched origin (self-hash
+`25b80856…c2cb`), so the bytes verified against are provably the bytes gx10-1
+will pull.
+
+### A "low memory" kill that was not one
+
+Mid-verification the harness killed two watcher tasks *"because the system is
+running low on memory"*. Read as CLAUDE.md:191-194 requires — pressure and
+`MemAvailable` in the same call:
+
+```
+MemTotal 121.63 GiB   MemFree 12.55 GiB   MemAvailable 76.61 GiB
+Cached    64.23 GiB   pressure some/full avg10 3.79 %, avg300 0.74 %
+```
+
+`sha256sum` streaming 167 GiB fills the page cache and `MemFree` falls. **That is
+the health signature.** The rule exists because of task 41's identical
+misreading on 2026-09-18, and this is its second payment.
+
+**Nothing was lost, and the reason is structural:** the hashing was `nohup`'d
+independently of the watchers, so the kill took only the watchers. Detaching the
+work from the thing that watches it is what makes a spurious kill harmless.
+
