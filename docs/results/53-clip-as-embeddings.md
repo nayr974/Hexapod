@@ -727,3 +727,68 @@ that is the only behaviour the flag would change under task 53.
 > exclude list in both configs, so every visual layer resolves to
 > `UnquantizedLinearMethod` — and the post-tower split is not deepstack-guarded,
 > so it runs on both.
+
+## C.1 — the 0.28.0 patch pair, applied; and a shape error that kills the engine
+
+**Patches** `deploy/tier-b-0.28.0-video-embeds-{chat-utils,qwen2-vl}.patch`,
+committed at `84d0796` before being applied. Twelve hunks and one, the same
+shape as gx10-1's dev-build pair: the content part reusing
+`MediaConnector.fetch_image_embedding` (`media/connector.py:589-598` here)
+rather than a twin in a third file, plus the `timestamps: "metadata"` line.
+**Every site was located by content in 0.28.0, not by gx10-1's line numbers** —
+drift up to **71 lines** (async parser `:1167` here against its `:1238`).
+
+Applied to Tier B's venv 09:40:38Z after a clean `--dry-run` and a hashed backup
+of both originals. **Announced outage 09:40:38.601 → 09:42:33.760Z, 115.2 s**,
+argv unchanged from B.1's state.
+
+### The grammar works. The path past it has four gates, and I found them by walking into each.
+
+| attempt | result | what it proved |
+|---|---|---|
+| 2-D BF16, bare | `Got unsupported ScalarType BFloat16` | **not a dtype limit** — see below |
+| 2-D fp16 / fp32 | `Video metadata is required but not found` | same wrong branch, different dtype |
+| **3-D** BF16, bare | `Modality 'video' not found` | rank, not dtype, was the gate |
+| 3-D + grid `(1,3)` + timestamps | `size_per_item should be a 1-D tensor, but found shape: [1, 1]` | the grid is **batched**, so it must go in 1-D |
+| 3-D + grid `(3,)` + timestamps | **EngineCore died** | see below |
+
+**The BF16 error was a symptom of the wrong rank, not a dtype limitation**, and
+that correction matters because it would otherwise have gone into the matrix as
+"V cannot carry BF16, cast to fp16 or pay 2× in fp32". `is_embeddings`
+(`parse.py:626-627`) is a **rank test** — `data.ndim == 3` for a bare tensor —
+so a 2-D tensor never takes the embeds branch at all. It falls through to the
+raw-video path, which calls `video.numpy()` at `parse.py:662`, and *numpy* is
+what rejects BF16. Passing fp16 only moved the failure one line.
+
+### The contradiction that kills it, and it is not in my patch
+
+    parse.py:626-627                  a bare tensor is embeddings iff ndim == 3
+    qwen2_5_vl.py:262+                video_embeds must be TensorShape("nf","hs") — ndim == 2
+
+**A bare tensor cannot satisfy both.** Rank 3 passes the parser and dies in the
+schema; rank 2 never reaches it. The way through is the *other* branch of
+`is_embeddings` (`:628-629`): **a list of 2-D tensors**, which the base64
+transport has no way to express as a single tensor. That is a finding about the
+transport, not about my patch — the patch delivers the part correctly and the
+disagreement is upstream of it, between the parser's gate and the model's
+schema.
+
+### THE PART THAT MATTERS FOR THE DESIGN: it took the engine down
+
+The rank-3 request did not return a 400. It reached **EngineCore**, raised
+`ValueError: video_embeds has rank 3 but expected 2` inside
+`utils/tensor_schema.py`, and the engine **died** — `EngineDeadError`, unit
+`inactive`, `MainPID 0`, `/health` refusing connections.
+
+**Unplanned outage 09:45:57 → 09:48:14Z, 137 s**, on top of the announced one.
+`Restart=on-failure` did not bring it back (`NRestarts=0`); it needed a manual
+`reset-failed` and `start`.
+
+**So a malformed embeds request is not a rejected request — it is an engine
+outage.** On Tier B that cost a fallback and the gist heartbeat. On the robot's
+engine the same shape error would be a voice outage of the same ~2 minutes, and
+it would be caused by the *sender*, across a link, with no validation between
+them. **Part F's fail-safe has to assume the transport can kill the receiver**,
+and whatever validates embeds shape must do it before the request is sent, or on
+the engine's boundary ahead of the schema.
+
