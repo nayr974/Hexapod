@@ -1931,3 +1931,386 @@ tensor correctly and then killed their engine on a rank check downstream, and
 until that shape question is settled in a D.2 amendment, the only claim D.3
 supports is that **the patched image serves the old path exactly as the
 unpatched one did**.
+
+## F.0 — the first `video_embeds` request this engine has ever received
+
+**Sent 2026-09-20T11:03:47.457Z**, one request, engine-direct on
+`127.0.0.1:18300`. Raw: `bench/53/gx10-1/F0/`. Everything but the content part is
+C.4's request unchanged — same model, priority, `chat_template_kwargs`,
+`max_tokens`, temperature, stream options and SEV's own `PROMPT` imported from
+the same module — so the two transports are comparable. The clip is
+`scene-1-f8`, the same clip C.4 measured through the pixel front end.
+
+**It returned HTTP 200.**
+
+| | |
+|---|---|
+| wall, POST to last byte | **2.502 s** |
+| TTFT | **1,468.5 ms** |
+| `prompt_tokens` | **2,296** |
+| `multimodal_tokens.video` | **2,072** |
+| `cached_tokens` | **0** |
+| `completion_tokens` | 25 |
+| request body | 13,933,901 B |
+| admission, C.4's definition | 104.3 ms |
+| `mm_cache_queries` delta | **0** |
+
+The text is
+
+    DOING: Using a computer mouse while wearing headphones.
+    EVENT: NONE
+    SIGNIFICANCE: 0.1
+
+and it is **character-identical** to what C.4's pixel arm got from the same clip
+(`C4-raw.json`, `A_cold_distinct/0`, `text_head`) — compared as strings, not read
+side by side. The engine is unharmed: container `qwen38-flash`, **PID 3856876**,
+**`StartedAt` 2026-09-20T10:27:25Z**, **`RestartCount` 0**, still `running` on
+`qwen38-flash-dgx:video-embeds-2` — one start, before C.4, holding through F.3.
+The `/v1/models` listing is identical before and after.
+
+### The checks ran under a Python with torch, which is the part that is new
+
+D.2's parser check was an `ast` parse of control flow. **F.0's eight conditions
+were executed** — `bench/53/gx10-1/F0/checks.py` decodes the three base64 values
+with the same decoder the API server uses (`torch.load(weights_only=True)` over
+`pybase64.b64decode(..., validate=True)`) and asserts each condition the patched
+`_validate_video_embeds_item` enforces. They are recorded as nine PASS rows in
+`B-checks.json`; the extra row is the decode itself, logged as check 0.
+
+| condition | saw |
+|---|---|
+| `ndim == 2` | 2-D **(2040, 2560)** |
+| hidden width | **2560**, against `out_hidden_size 2560 × (1 + 0 deepstack)` |
+| rows against the grid | **2040** = `prod([[4,34,60]]) // 2²` |
+| dtype | `torch.bfloat16` |
+| `video_grid_thw` | Tensor **(1, 3)**, int64 |
+| timestamps | present, `[0.25, 1.25, 2.25, 3.25]` |
+| `len(timestamps)` == grid T | **4** against 4 |
+| the content part | a dict of exactly `timestamps`, `video_embeds`, `video_grid_thw` |
+
+**The width and merge size came from the engine's own checkpoint config** — the
+snapshot named in the running container's argv,
+`.../7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid/config.json` — never from
+the tower's `/health` and never as a constant. That is what makes check 2 a test
+rather than a restatement.
+
+### The tensor is the big model's tower output, and the hash says so
+
+The sha256 recomputed inside the check,
+`6910f67cc15ac713b20769f0a3f5ad73f476f87f1ea45c1f57970b06d736b511`, **reproduces
+Part E's recorded hash for this clip and is not C.2's Tier-B tower hash**
+(`matches_partE_big_model_record: true`, `is_tier_b_tower_tensor: false`). It is
+10,444,800 raw bytes, finite, non-constant, mean 0.0019, std 0.0449. So the rows
+the engine consumed are the ones Part E's program produced from the big model's
+own visual weights, not the 4B tower's.
+
+**A 200 proves the grammar, not V.** This section establishes that the patched
+content part parses, validates, reaches the model and produces the same words as
+the pixel path. It says nothing about whether V is worth doing; that is F.2 and
+F.3.
+
+## F.2 — how much of Tier A's prefill is the vision encode
+
+**Window 2026-09-20T11:17:55 → 11:18:29Z**, twelve requests, six clips through
+both transports in strict P,E alternation with clips 1,3,5 pixels-first and
+2,4,6 embeds-first. Raw: `bench/53/gx10-1/F2/`. `prefill` is the delta of
+`vllm:request_prefill_time_seconds_sum`, read directly rather than inferred;
+`decode` is inference minus prefill.
+
+| median, kept rows | pixels (n=5) | embeds (n=6) | delta |
+|---|---|---|---|
+| **prefill** | **1,547.2 ms** | **1,347.3 ms** | **+199.9 ms** |
+| decode | 1,360.6 | 1,102.7 | +257.9 |
+| inference | 2,893.9 | 2,450.9 | +443.0 |
+| TTFT | 1,703.7 | 1,408.3 | +295.4 |
+| admission | 146.7 | 57.7 | +89.0 |
+| client total | 3,015.6 | 2,511.0 | +504.5 |
+| completion tokens | 32.0 | 26.5 | +5.5 |
+
+**Paired by clip the prefill delta is 201.8 ms, range 161.1–208.8 (n=5 pairs)** —
+a figure that does not depend on the median at all.
+
+**And it is corroborated off the engine entirely.** The Tier A tower — Part E's
+program, on gx10-2's GPU — encoded these same six clips serially while they were
+being built: **median 194.6 ms, range 194.0–195.7**. Against the paired
+201.8 ms that is an **agreement of 7.1 ms, 3.6 %**, from a Prometheus histogram
+inside the engine and a `time.monotonic()` around a `torch` forward in another
+process on another box.
+
+Beside Tier B's own prefill delta of **126.8 ms** (C.6, recomputed here from
+`C5-prefill-cold.jsonl`: 436.1 − 309.3) and its **128.0 ms** tower forward (C.2),
+**Tier A's saving is 1.58× Tier B's, against a tower-forward ratio of 1.52×.**
+Bigger tower, proportionally bigger saving.
+
+### The decode column is the point of the section
+
+The decode medians differ by **257.9 ms**, which read alone would look like a
+second saving. **Per token it is 42.00 ms against 41.51 ms — a difference of
+1.2 %.** The pixels arm simply emitted more tokens: a median of 32 against 26.5,
+under SEV's production shape (`max_tokens` 256, temperature 0.2), where
+completion length varies with what is in the clip. Sorting the rows by
+`completion_tokens` shows the two arms interleaved at every count.
+
+**So the inference delta of 443.0 ms is 2.2× the real saving**, and the inference
+delta is what the older harness reports. C.5 attributed its whole inference delta
+to the tower on the argument that decode must be equal; on Tier B at `max_tokens`
+16 and temperature 0 that argument happened to be right. On this box, at SEV's
+own shape, it would have been wrong by 2.2×.
+
+### One row dropped, on three independent grounds
+
+Row 4 (pixels, `f2-5-f8`) failed every detector at once: **admission −900.9 ms**,
+**`_count` deltas 2.0** on queue, inference and prefill, and
+**`prompt_tokens_cached` +14,400 against that request's own usage of 0**. Three
+signatures of the same event — somebody else's request finished inside the
+window. Its partner is excluded from the paired figure, which is why the pairs
+are n=5.
+
+### Two instrument faults caught before they were results
+
+**A nearest-to-target frame rule builds correct-shaped clips from the wrong
+frames, and nothing downstream catches it.** Selecting, for each of 8 slots, the
+archive frame nearest `offset + k × 0.5 s` produces eight frames at 960×540 that
+encode to a valid 8-frame clip at grid `[[4,34,60]]` and 2,296 prompt tokens —
+indistinguishable from a correct clip in every field the harness records. It is
+not the production rule. `selection-rule-control.py` runs three candidate rules
+against C.4's six committed digests:
+
+    nearest-to-target    0/6
+    walk-from-offset     6/6
+    push_jpeg-from-0     2/6
+
+**Only the forward-walk decimation — `ClipBuffer.push_jpeg`'s
+`ts - last < sample_iv` rule, `perception/src/perception/sev.py:617` — reproduces
+all six byte for byte**, and that control ran before any clip was built for F.2.
+
+**The `_sum` counters only move when a request finishes.** Reading `/metrics`
+immediately after a response returns the previous request's totals. Every row
+therefore polls until the queue, inference and prefill `_count` deltas have all
+reached 1 before subtracting, and a parser self-test asserts each series name
+matched exactly once and that no `_sum` read is secretly a `_created` value.
+
+### V's whole worth, on an uncollided describe
+
+**About 295 ms of the clip's TTFT** — measured **295.4 ms**, made of
+**199.9 ms** of prefill and **89.0 ms** of admission. Those two sum to 288.9 ms,
+6.5 ms short of the measured TTFT delta; the residue is not accounted for here
+and is smaller than the paired prefill delta's own spread.
+
+## F.3 — the collision arm: what a voice turn arriving mid-prefill pays
+
+**Window 2026-09-20T11:31:55Z onward**, six clips, twelve collision trials plus
+six clear-air baselines. Raw: `bench/53/gx10-1/F3/`. The load is SEV's production
+describe at priority 1; the probe is **task 49 Part D's probe verbatim in shape**
+— task 46 arm 1's 17,608-token stable prefix, a random tag before a rotating
+tail, the nine real tool specs, **priority 0**, thinking off — and the delay
+measured is the probe's send to its first content delta, which is the voice
+turn's first token and the quantity Ryan's bound is on.
+
+| | pixels | embeds | P − E |
+|---|---|---|---|
+| **worst probe delay** | **2,539.8 ms** | **1,849.9 ms** | **+689.9** |
+| median | 1,767.0 | 1,466.2 | +300.8 |
+| best | 1,677.6 | 1,444.1 | +233.5 |
+| n kept | 6 | 6 | |
+
+Clear air, the probe alone: **median 511.5 ms**, n=5 after one drop.
+
+### Against the one-second bound, both arms fail
+
+**Pixels' worst is 1,539.8 ms over. Embeds' worst is 849.9 ms over. Six of six
+rows in each arm exceed 1,000 ms, and embeds' best row is still 444 ms over.**
+V narrows the miss; it does not close it.
+
+### The prediction was registered before the arm ran
+
+`collide.py`'s own docstring, written before the run: **the worst-case probe
+delay should be larger in the PIXEL arm, by of the order of 200 ms**, with a
+worst case landing in the embeds arm named in advance as evidence against the
+mechanism and `renderers/base.py:90`'s single-worker thread pool named as the
+first place to look. (Planning had stated the direction the other way round and
+was corrected here before the arm was built.)
+
+**It held in direction and was exceeded 3.45× in magnitude** — +689.9 ms against
+a registered ~200 ms. The reason is the mechanism below: a colliding turn
+inherits the **front end as well as the tower**, and F.2 measured those as
+89.0 ms and 199.9 ms respectively on the uncollided describe.
+
+### The mechanism, which is the finding to keep
+
+**The probe's first token lands in the same output batch as the describe's first
+token on 11 of 12 rows, within 0.3 ms.** Row 6 is the exception at +365.4 ms, one
+extra scheduler step.
+
+    0 pixels  probe 2.8408 s   describe 2.8410 s    -0.2 ms
+    1 embeds  probe 1.7800 s   describe 1.7802 s    -0.2 ms
+    ...
+    6 pixels  probe 2.5181 s   describe 2.1527 s  +365.4 ms
+    ...
+   11 embeds  probe 1.7510 s   describe 1.7512 s    -0.2 ms
+
+**The priority-0 turn is not co-scheduled with the describe's prefill.** It waits
+for that prefill to end and is prefilled in the step that emits the describe's
+first token. So `probe_delay = describe_TTFT − 0.30 s` identically, and the two
+arms differ by exactly the amount their describe TTFTs differ. That is why the
+arm's median gap, **300.8 ms**, and F.2's uncollided TTFT delta, **295.4 ms**,
+agree to **5.4 ms** — two independent routes to the same number.
+
+### Why the probe fires at a fixed lead rather than on a gauge
+
+Results 49's probe was gated reactively on `num_requests_running >= 1`. **That
+gauge is now known to fire only after prefill ends** (C.4's dual-instrument run:
+it lands 174–190 ms *before* the load's first token, i.e. after the prefill it
+was supposed to mark). Gating on it would have put the probe in the describe's
+**decode** and re-measured 49's mid-decode arm under a new name. A fixed
+**0.30 s** lead also makes the probe's arrival identical in the two arms — sends
+landed at 0.301–0.302 s on all twelve rows — and two witnesses are recorded per
+trial: the probe's send preceded the load's own first token, and preceded the
+poller's first `running >= 1` sample. **All twelve rows pass both.**
+
+Clear air reproduces 49's probe: prompt tokens **19,767–19,771** against 49's
+19,766–19,771, cached **19,200** on every row, and a p50 of **511.5 ms** against
+49's **521 ms** — **9.5 ms apart**.
+
+### Row 0 is kept and unexplained
+
+The pixel arm's worst row, 2,539.8 ms, is **the first collision trial of the
+run**. The arm's other five sit at 1,678–2,217. Every detector reads clean on it:
+`_count` deltas exactly 2 on queue, inference, prefill and TTFT;
+`prompt_tokens_cached` equal to the probe's own usage with zero excess;
+`mm_cache_queries` 1 and hits 0 on the pixel row; the load's own `cached_tokens`
+0; no intruding turn. There is no ground to drop it, so it is kept.
+
+**The sensitivity, recorded so the verdict does not rest on it:** dropping each
+arm's first trial gives **2,217.2 vs 1,849.9, gap +367.3 ms** — **same direction,
+same verdict**, and still both arms over the bound.
+
+And the limit of the detectors, plainly: **they only catch requests that *finish*
+inside the window.** A background request that starts before the row and ends
+after it moves no `_count` and leaves no excess in `prompt_tokens_cached`. Row 0
+is consistent with that and with nothing else this harness can see.
+
+**Zero collision rows dropped, zero witness failures.** One baseline row dropped
+on the background-traffic signature: `_count` deltas 2.0 and
+`prompt_tokens_cached` 33,600 against its own usage's 19,200.
+
+Payloads, for the record: the pixel load's body is a median **436,276 B**, the
+embeds load's **13,933,901 B** — **31.9×** — and that 31.9× still comes out
+ahead on this arm.
+
+## The frame arithmetic — what fewer frames would buy, by counting tokens only
+
+**This section contains no measurement.** It is arithmetic over two committed
+reads, and the caveat at the end is the whole of it.
+
+Results 50's token formula, `ceil(F/2) × (W/32 × smart_resize(H)/32 + 8) + 224`,
+at production 960×540 reduces to **224 + 518 × ceil(frames/2)**:
+
+| temporal groups | frames | prompt tokens | **first chunk** |
+|---:|---:|---:|---:|
+| 1 | 1–2 | 742 | **742** |
+| 2 | 3–4 | 1,260 | **800** |
+| 3 | 5–6 | 1,778 | **1,600** |
+| 4 | 7–8 | 2,296 | **1,600** |
+
+The first-chunk column is the scheduler's, not arithmetic on the token count. The
+prefill is split by `_mamba_block_aligned_split` at
+`last_cache_position = N − N % block_size` with **block size 800**, so a
+2,296-token clip prefills as **1,600 + 696**, and the step a voice turn waits
+behind carries the first chunk **plus the clip's entire vision encode**, which is
+scheduled whole and never split (`F3-chunk/READ-chunk-bound.md`, sections 3–4).
+The encode scales with frames; the chunk does not, in the same way.
+
+**So 4 frames halves the token count of the step Ryan waits behind — 800 against
+1,600 — and 5 through 8 frames do not differ at all.**
+
+**The caveat, in its own sentence: tokens are not milliseconds.** Nothing here
+prices the halving. The measurement that would is **a 4-frame pixel collision arm
+in F.3's shape** — same probe, same fixed lead, same witnesses — read against
+F.3's 8-frame pixel rows.
+
+### The 800 was checked by a second reader who went looking for how it could be false
+
+`READ-chunk-bound.md` inferred 800 through three steps and left the runtime
+`kv_cache_groups` unenumerated, flagging that an LCM of 3,200 would make the clip
+a single 2,296-token chunk and change the table above.
+**`F3-chunk/VERIFY-block-size-800.md` closes that, and the enumeration turned out
+to be unnecessary — which is the better outcome.**
+
+* **The group count is irrelevant.** `Qwen3_8FlashNextDecoderLayer` builds exactly
+  three kinds of cache owner: QSA → `FullAttentionSpec(cache_config.block_size)`,
+  and GDN and PLE **both** through `MambaBase.get_kv_cache_spec` →
+  `MambaSpec(mamba_block_size)`. Align mode sets
+  `mamba_block_size = block_size`. One group gives 800; many give
+  `lcm(800, …) = 800`. The two alternate dispatch paths need spec types this
+  model never constructs.
+* **The specific falsifier was found and closed.**
+  `unify_kv_cache_spec_page_size` multiplies an attention layer's block size by a
+  ratio, and **ratio 4 is exactly 3,200**. It returns early when all page sizes
+  are equal — and they are: the attention page is 800 × 2048 = **1,638,400 B**,
+  and every `MambaSpec` carries `page_size_padded` set to that same value, which
+  is what the logged *"Padding mamba page size by 0.25 %"* line records
+  happening.
+* **An independent numeric check pins it.** From the HF config the GDN mamba page
+  is **1,634,304 B**, and that one number reproduces **both** logged figures:
+  `16 × cdiv(1,634,304 / 32,768) = 800`, and
+  `100 × 4,096 / 1,634,304 = 0.2506 %` — the logged 0.25 %. A block size of 3,200
+  would need four times the state and would print a different percentage.
+* **The live log does not settle it, and that is worth a sentence**: 4,965
+  startup lines contain no group enumeration at all. Two *absences* carry the
+  weight instead — no hidden-state-cache block-size line, no padding-layers line,
+  both unconditional on paths that would change a block size. The log was the
+  obvious route and it was the one that could not answer.
+* **One figure is reported rather than bent.** The logged
+  *"GPU KV cache size: 331,847 tokens, Maximum concurrency 2.53x"* does not
+  reconcile with a derived 2.71×, and the read records it unreconciled. **It
+  discriminates nothing here** — 3,200 fails to reproduce it just as badly — and
+  it bears on memory accounting, not on chunk length. Open item.
+
+### The alternatives, with their costs, and no recommendation
+
+* **`--max-num-batched-tokens 800`** is the budget-side equivalent of the frame
+  cut: at today's 8,192 the budget is not what chooses 1,600, and any value
+  between 1,600 and 8,192 changes nothing. Two hazards from the read. The budget
+  is a **compile-cache hash factor** (`config/scheduler.py:207-216`), and the
+  live log pins `compile_ranges_endpoints: [8192]` with *"Compiling a graph for
+  compile range (1, 8192) takes 16.60 s"* — so **changing it forces a
+  recompile**. And below the mamba block size the alignment logic changes
+  behaviour rather than merely shortening the chunk: `scheduler.py:615-619` names
+  *"Insufficient budget for a block-aligned chunk in hybrid models with mamba
+  cache mode align"* as a reason **a request gets zero tokens in a step**. 800 is
+  the boundary value, not below it.
+* **Aborting the describe at the step boundary saves chunk 2 and never chunk 1.**
+  The turn is already waiting on the step in flight; only the 696-token tail is
+  still recoverable.
+* **A describe not in flight when he speaks** — stage 1's onset signal plus an
+  abort — is **the only thing on this list that removes the wait entirely**.
+* **The two-model layout is the only measured arrangement that meets the bound
+  today.** F.3 measures both transports on one engine and both miss.
+
+## Two facts about the room these numbers were taken in
+
+**The background traffic is confirmed from its own rows.** The brain's prefix
+warm fires every **120 s** while a voice session is open
+(`brain/src/brain/context/warm_loop.py:109`, `PREFIX_WARM_PERIOD_S = 120.0`) as a
+Tier A `stream_turn`. In `brain.log` it reads `prompt 21617 / cached 21600` up to
+10:59:43Z, then `prompt 14417 / cached 14400` from 11:00:03Z, when the 04:00
+boundary re-sealed the prefix (`prefix_rewarm ... triggered by boundary_0400`,
+3,298 ms for that one warm, 413–527 ms before and 281–455 ms after), with 4–8
+completion tokens a call. **It is text-only, so it cannot touch the multimodal
+cache** — and our own counters say so rather than the code alone:
+`vllm:mm_cache_queries_total` read **24.0** at F.0's gate (11:03:47Z) and **24.0**
+again at F.2's (11:17:55Z), across seven of these warms.
+
+**gx10-2 measured theirs and found it multimodal** — `mm_cache_queries_total` +2
+over 120 s idle, which C.6 attributes to perception's own 60 s gist stage. **Tier
+B's floor is dirtier than ours.** The caller on this box that *can* evict is
+**SEV**, and a bench row with a describe inside its window is the one to
+distrust.
+
+**SEV fired zero times between 10:27Z and the end of F.3.** The last `sev_event`
+in `perception.log` is at **10:23:37Z**, two minutes before the engine's
+`StartedAt`, and there is none through 11:40Z. Every row in F.2 and F.3 was taken
+in an unusually quiet room. **That is luck, not method** — the room had gone dark
+and SEV's gate simply did not fire. Nothing in the harness arranged it, and a
+re-run at a normal hour should not expect it.
