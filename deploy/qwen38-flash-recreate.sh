@@ -144,11 +144,26 @@ set -euo pipefail
 NAME=qwen38-flash
 
 # --- image.  Source: docker inspect -> Config.Image / .Image -------------
-IMAGE=qwen38-flash-dgx
-# The exact build the live container is running.  The preflight refuses if
-# the tag has moved, because a recreate onto a different build is a
-# different change than the one authorised.
-IMAGE_ID_EXPECTED=sha256:92f31d96618b1f2ba9f81ca3ad98b4de88fe28ee43b26fffb5e61c4ae6849377
+# The defaults are the build the engine was running when this file was
+# written.  The preflight refuses if the tag has moved, because a recreate
+# onto a different build is a different change than the one authorised.
+#
+# BOTH are overridable, and BOTH must be given together -- an override of
+# the tag alone would be checked against the old id and refuse.  Passing
+# them is a deliberate act with the new id read out of `docker images
+# --no-trunc` and quoted in the announcement, which is exactly the care the
+# guard exists to force.  Task 53 D.3 recreates onto the video_embeds
+# overlay this way:
+#
+#   IMAGE=qwen38-flash-dgx:video-embeds \
+#   IMAGE_ID_EXPECTED=sha256:<id of that tag> \
+#   deploy/qwen38-flash-recreate.sh
+#
+# The overlay adds three layers (172,532 bytes) on top of this image's 58
+# and changes no argv, so everything else in this file still describes what
+# runs.
+IMAGE="${IMAGE:-qwen38-flash-dgx}"
+IMAGE_ID_EXPECTED="${IMAGE_ID_EXPECTED:-sha256:92f31d96618b1f2ba9f81ca3ad98b4de88fe28ee43b26fffb5e61c4ae6849377}"
 
 # --- the published port.  THE ONE INTENDED CHANGE. -----------------------
 # Live: PortBindings {"8000/tcp":[{"HostIp":"","HostPort":"18300"}]}
@@ -329,8 +344,15 @@ print("    LIVE  " + json.dumps(json.loads(__import__("subprocess").check_output
 print("    NEW   -p " + run[run.index("-p")+1])
 '
     echo
-    echo "  Expected differences: exactly the -p host address, and"
-    echo "  --enable-mm-embeds as NEW ONLY.  Anything else is drift -- stop."
+    echo "  EXPECTED DIFFERENCES DEPEND ON WHAT IS ALREADY RUNNING:"
+    echo "   * against the PRE-LOOPBACK container (the first run of this"
+    echo "     script, 2026-09-20): exactly the -p host address, and"
+    echo "     --enable-mm-embeds as NEW ONLY."
+    echo "   * against a container this script already made: ALL THREE"
+    echo "     IDENTICAL.  That is the right answer for an image-only"
+    echo "     recreate such as task 53 D.3 -- the tag moves and the argv"
+    echo "     does not, and this check cannot see the tag."
+    echo "  Anything else is drift -- stop."
   else
     echo "(live container not present; skipping the diff self-check)"
   fi
