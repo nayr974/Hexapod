@@ -670,6 +670,68 @@ features branch that decodes the payload.
 **No measurement was taken.** The bench that would size this belongs on the test
 bed Part B names, never on `:18300`.
 
+## A.5 (addendum) — the grammar change buys the latency, and what the implementer would have tripped over
+
+Read by a second agent against the live image by the throwaway pattern; recorded
+as its work and not re-derived here.
+
+**A `video_embeds` input does NOT run the front-end video processing.**
+`DictEmbeddingItems.get_processor_data()` returns `{}` (`parse.py:331-332`), so
+`qwen3_vl.py:1295`'s `if videos := mm_data.pop("videos", []):` skips the entire
+per-frame block where the video processor is called. **So the grammar change
+buys the latency, not merely the metadata** — it is not a serialisation
+convenience, it removes the `mm_processor.apply()` front end that results 50
+Part C measured at 835 + 108 × frames ms.
+
+**The trap that would have bitten the implementer.** `qwen3_vl.py:1507-1511`
+**indexes `timestamps` unconditionally** and asserts its length against
+`grid_thw[0]`. For an embeds input the caller must supply them, and
+**`timestamps` is not in `embedding_fields`** — so the failure is a `KeyError`
+deep inside prompt-update rather than a clean rejection at the boundary. The fix
+is one line at `qwen2_vl.py:800-803`.
+
+**The "8" is now derived from code, not inferred.** `get_video_repl`
+(`:1608-1619`) builds `timestamp_tokens + vision_start + video_token × N +
+vision_end`, so the non-embed count per temporal group is `timestamp tokens + 2`;
+`"<0.0 seconds>"` tokenises to 6, giving **8**. That independently explains
+4 × (510 + 8) = **2,072**, the figure results 50 Part H carried as an
+observation.
+
+**Grammar scope: nine sites, about 90–120 lines across two files, stated as an
+estimate.** `--enable-mm-embeds` **already covers video** — the check is
+modality-agnostic and the docstring says `"type": "*_embeds"`. **The site that
+will be missed:** there are **three** `parse_image_embeds` implementations, and
+the async one has a different shape.
+
+**Size: 13.93 MB against the pixel payload's 33.42 MB — 41.7%, two fifths, not
+"a third".** The cross-check re-derives results 50's "33 MB" from first
+principles rather than carrying it forward. **And the conclusion, which is the
+part that matters for Part D:** this is **the same situation, smaller — and it
+stays the same situation at any ratio.** Shrinking an un-yielding block creates
+no yield point, no preemption point and no abort. **It addresses the cost stage,
+not the stop stage.**
+
+**The vision tower can be loaded standalone.** `--mm-encoder-only` is
+documented, and this model class marks both stages. The tower is **333 tensors,
+856.27 MiB, all BF16** — a **third independent derivation of the deepstack
+negative**, this time from the weight manifest.
+
+### The shard read (this box), which settles gx10-2's B.5
+
+`model.visual.*` lives in **exactly one shard**: `model-bf16-00001.safetensors`,
+**1,147,969,496 B = 1.07 GiB**, of a **206-shard** snapshot totalling
+**132,286,252,413 B = 123.20 GiB** — **0.9%**.
+
+**Three things must travel with that number.**
+
+1. **The shard is not pure.** It holds **397 tensors: 333 visual and 64
+   non-visual language-model pieces.** That is why **856.27 MiB is what the
+   tower weighs and 1.07 GiB is what must be copied** — the file is the unit of
+   transfer, not the tensor set.
+2. **The index plus config and tokenizer add 54.56 MB**, giving **≈1.13 GiB**
+   total.
+3. **Both cautions.** The 123.20 GiB shard sum is **not** what the engine holds.
+   And the `-fp8hybrid` `.bf16.bak` files sit **outside** the shard set.
 ---
 
 # Part D (gx10-1): the fast pause or abort, stage by stage
@@ -1064,6 +1126,606 @@ published VAD-onset signal would let stage 1 hold the bound is **inference** fro
 measured first-voiced-frame → `note_event`, and Silero's own frame latency is in
 no results file on this box. **The first slice to publish that signal is the
 first to exercise this.**
+
+**No recommendation is written in this part.** The brief is explicit: *"No
+recommendation is written by a worker; Ryan chooses."*
+
+---
+
+# Part E (gx10-1): speech beside the brain and perception on this box, surveyed
+
+**Box:** gx10-1. **Read** 2026-09-20 06:40–07:00Z, this box's own `date -u`.
+**Kernel** 6.17.0-1032-nvidia, **driver** 580.173.02, **CUDA** 13.0.
+**MemTotal** 127,535,208 kB = **121.63 GiB**, 20 cores.
+**Engine untouched:** container `b1f5e602e627` (`qwen38-flash-dgx`,
+`sha256:92f31d96…`, created 2026-09-10), `StartedAt=2026-09-19T23:21:11Z`,
+`RestartPolicy=unless-stopped` — read by `docker inspect`, `/proc/<pid>/`,
+`nvidia-smi` and the store only. **No request was sent to `:18300` or `:8004`.**
+No unit or container was touched, started or restarted; `docker exec` was not
+used, proposed or routed. The store was opened `mode=ro`; every cutoff is an ISO
+string built with `strftime('%Y-%m-%dT%H:%M:%SZ', …)`, never `datetime('now',
+…)`, and every count carries its query and a control window. **No
+recommendation is written here.**
+
+## Three corrections first, because each touches a figure already in circulation
+
+### 1. The engine's claim is 93.95 GiB, not "about 84 GiB"
+
+The accounting fact that governs everything below: **on GB10's unified pool a
+CUDA allocation is counted in `free`'s *used* but appears in no process's RSS.**
+Sum of all 593 processes' RSS = 16,011,188 kB = **15.27 GiB**, while `used` =
+109,873,772 kB = **104.77 GiB**. The 89.5 GiB gap is `nvidia-smi` compute-apps
+87,303 MiB = 85.26 GiB, plus `Slab` 2,375,652 kB = 2.27 GiB and `PageTables`
+180,860 kB = 0.17 GiB. **85.26 + 15.27 + 2.27 + 0.17 = 102.97 GiB against 104.77
+used**; the ~1.8 GiB residual is `VmallocUsed` (618,040 kB), kernel stacks and
+percpu, net of RSS's double-count of shared pages.
+
+So the engine holds **GPU 86,100 MiB = 84.08 GiB, plus `VLLM::EngineCore` RSS
+7,708,912 kB = 7.35 GiB, plus the `vllm` API server's RSS 2,644,348 kB = 2.52
+GiB** = **93.95 GiB**. CLAUDE.md's "about 84 GiB" is the **GPU allocation
+alone** — argv carries `--gpu-memory-utilization 0.70`, and 0.70 × 121.63 GiB =
+85.1 GiB ≈ the 86,100 MiB observed. **The two host processes add 9.87 GiB that
+the 84 GiB figure omits**, and it is the 93.95 GiB that the swap releases.
+
+### 2. The n-gram table reads ≤0.31% resident, against "about 6 percent"
+
+The table is `model-plefp8-*.safetensors`, **10 files, 51,200,267,901 B = 47.68
+GiB exactly** (`ls -lL … | awk '{s+=$5}'`), under
+`/var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b71922…-fp8hybrid`
+— the host side of the container's only bind (`docker inspect`: `bind
+/var/tmp/hf-qwen28 -> /hf rw=true`), on `/dev/nvme0n1p2`, ext4, 916 G with 271 G
+free. The argv confirms it is mmap'd: `-cc.splitting_ops=[…,"vllm::ple_mmap_lookup"]`.
+
+Measured by `mincore` over a `MAP_PRIVATE|PROT_READ` mapping: **0.15 GiB of
+47.68 GiB = 0.31%**, each of the ten files at 0.3%, **reproduced in two separate
+runs**. CLAUDE.md and results 41 say "about 6 percent" (≈2.86 GiB).
+
+**The harness was validated before that number is quoted, and the validation is
+what makes it quotable.** Control on a 16 MiB file in the scratchpad, one call:
+
+| step | resident |
+|---|---|
+| after write + `fsync` | **100.0%** (4096/4096 pages) |
+| after `posix_fadvise(DONTNEED)` | **0.0%** (0/4096) |
+| after reading the first 1 MiB | **7.0%** (288 pages = 1.125 MiB — the read plus readahead) |
+
+The control file was unlinked. A harness that reads 100 / 0 / 7.0 is measuring
+page-cache residency and nothing else.
+
+**But one cross-check fails, and it is left open.** The same harness reports
+three `model-bf16-*` files in that directory at 100.0% — 7.920 + 3.018 + 1.069 =
+**12.01 GiB** — while box-wide `Cached` read **8,919,436 kB = 8.51 GiB** in the
+same call (`Shmem` 0.39 GiB, `Buffers` 0.58 GiB). **That is arithmetically
+impossible.** The files are **not sparse** (`du -hL` apparent = allocated), **not
+hardlinks** (distinct inodes, `nlink=1`), **not symlink-aliased** (the bf16
+entries are regular files; the ple entries are HF symlinks into `blobs/`), and
+the filesystem is plain ext4 (`findmnt`). **Both branches, neither attributed:**
+
+* either `mincore` over-reports on this kernel, in which case **0.31% is an
+  upper bound**;
+* or `Cached` under-reports large folios, in which case **0.31% is exact**.
+
+**Both branches reach the same conclusion: the n-gram table is essentially not
+resident today.** So "the page-cache table gone" releases **≈0.15 GiB of actual
+cache now, not ≈2.9 GiB** — what it really removes is a 47.68 GiB working set
+the cache has to keep re-warming. Whole snapshot on disk: 148,352,358,545 B =
+138.16 GiB.
+
+**The contradiction does not close from this box and is recorded as open.**
+
+### 3. The 0.42 ms fabric RTT does not reproduce
+
+| path | min | avg | max | n |
+|---|---|---|---|---|
+| loopback `127.0.0.1` | 0.018 ms | **0.051 ms** | 0.094 ms | 100 |
+| loopback, 2nd and 3rd derivations | 0.027 / 0.031 ms | 0.049 / 0.060 ms | 0.131 / 0.104 ms | 20, 30 |
+| fabric `192.168.200.2` (`enp1s0f0np0`) | 0.155 ms | **0.727 ms** | 1.319 ms | 100 |
+| fabric, 2nd derivation | 0.175 ms | 0.656 ms | 1.204 ms | 30 |
+| second fabric `192.168.201.2` | 0.295 ms | 0.744 ms | 0.923 ms | 20 |
+| head link to the Pi `192.168.88.2` | 1.003 ms | 1.634 ms | 2.102 ms | 20 |
+
+**Two independent runs put the fabric mean at 0.656–0.727 ms and the floor at
+0.155–0.175 ms**, against results 50 Part H's 0.42 ms. So moving a call from
+loopback to the link costs **+0.10 ms at the floor and +0.60 to +0.68 ms at the
+mean**, not the +0.37 ms the 0.42 ms figure implies. These are ICMP on a live
+box (perception at 14 Hz); **a TCP-level number is not in hand.**
+
+## E.1 — Memory after the engine
+
+### What the 121 GiB pool holds today, by process
+
+GPU side (`nvidia-smi --query-compute-apps=pid,process_name,used_memory`, plus
+the graphics rows):
+
+| process | PID | GPU |
+|---|---|---|
+| `VLLM::EngineCore` | 3203244 | 86,100 MiB = **84.08 GiB** |
+| `perception-tick` | 2947691 | 754 MiB = 0.74 GiB |
+| `gnome-remote-desktop-daemon` | 399108 | 449 MiB = 0.44 GiB |
+| `Xorg` / `gnome-shell` | 2730 / 2817 | 18 MiB / 6 MiB |
+| **total compute-apps** | | **87,303 MiB = 85.26 GiB** |
+
+Host side (`/proc/<pid>/status` `VmRSS`):
+
+| process | PID | RSS |
+|---|---|---|
+| `VLLM::EngineCore` | 3203244 | 7,708,912 kB = **7.35 GiB** (`RssAnon` 6.95 GiB) |
+| `vllm` API server | 3202896 | 2,644,348 kB = **2.52 GiB** |
+| `gnome-shell` | 398760 | 1,349,584 kB = 1.29 GiB |
+| `claude` (this session) | 399767 | 1,162,472 kB = 1.11 GiB |
+| `brain` | 3111324 | 452,564 kB = 0.43 GiB (Pss 0.42) |
+| `perception-tick` | 2947691 | 398,632 kB = 0.38 GiB (Pss 0.36) |
+
+`free -k`: total 127,535,208 / used 109,873,772 / free 8,782,908 / buff+cache
+10,247,640 (9.77 GiB) / available 17,661,436 (16.85 GiB).
+`/proc/pressure/memory` read in the same call as `MemAvailable`, per the rule:
+`some avg10=0.00 avg60=0.00 avg300=0.00`.
+
+### What the pool would hold after the swap
+
+Removing the engine frees **93.95 GiB** (GPU 84.08 + host 9.87) plus the ≈0.15
+GiB of its resident table pages. What remains, by today's readings:
+
+| stays | GPU | RSS |
+|---|---|---|
+| `perception-tick` | 0.74 GiB | 0.38 GiB |
+| `brain` | — | 0.43 GiB |
+| **robot-essential subtotal** | **0.74 GiB** | **0.81 GiB** → **1.55 GiB** |
+| desktop (gnome-shell, remote-desktop, Xorg) | 0.47 GiB | ≈1.4 GiB |
+| kernel `Slab` + `PageTables` | — | 2.44 GiB |
+
+With the engine gone and this Claude session gone, used ≈ 104.77 − 93.95 − 1.11
+≈ **9.7 GiB**, leaving **≈112 GiB of the 121.63 GiB pool** before speech
+arrives.
+
+### STT and TTS: the slot is C.3's and is left empty
+
+**Their footprints are C.3's on gx10-2 and are not invented here.** Nothing on
+gx10-1 measures them: both units exist on this box
+(`/home/ryan/.config/systemd/user/stt-nemo-speech.service` and
+`tts-qwen3-vc.service`, dated 2026-09-16) but **neither is in
+`default.target.wants/`** and both are `inactive/dead`, so there is no local
+process to read.
+
+### The margin for the body perception to come: no numbers exist
+
+**Checked rather than asserted.** Across `docs/results/` (n = 55 files) and
+`bench/`, the only file with OAK / DepthAI / ROS 2 content is
+`docs/results/16-depthai-arm64-build-check.md`, whose own title is **"no
+camera"**: line 1 no camera attached, line 15 *"The GPU was deliberately not
+attached"*, line 460 every device enumeration returned `[]`. Its "Footprint"
+section (`:462-484`) is **disk only** — `base/ros2_ws` 2.4 GB, the image 896 MB,
+two venvs 286 MB, ≈3.6 GB. **There is no RSS, no GPU MiB and no CPU figure for
+OAK depth, lidar or ROS 2 anywhere in this repo.** Control: 32 of the 55 results
+files mention perception, so the search is not silently empty.
+
+**The margin therefore has a supply side (≈112 GiB less speech) and no demand
+side. It cannot be stated as a number until body perception is measured.**
+
+## E.2 — The GPU today, and Ryan's hypothesis
+
+### What head perception holds at 14 Hz
+
+**754 MiB resident.** Three **FP32** TensorRT 11.3.0.99 plans, all prebuilt,
+named in the live `tick_started` ledger row (`stages.faces.detector.runtime`,
+`.embedder.runtime`, `objects.detector.runtime`):
+
+| plan | bytes | role |
+|---|---|---|
+| `scrfd_10g_960x544.plan` | 19,474,108 B = 18.57 MiB | face detect; `PERCEPTION_DETECT_SIZE=540p`, input 544×960 from a decoded 1920×1080 |
+| `adaface_ir101_ms1mv2_b2.plan` | 261,242,188 B = 249.14 MiB | face embed |
+| `yolo_world_v2s_640.plan` | 61,536,588 B = 58.69 MiB | objects |
+| **on disk** | **342,252,884 B = 326.4 MiB** | the 754 MiB resident is these plus activations, the nvJPEG decoder and the CUDA context |
+
+JPEG decode is on the GPU too: `{"name":"nvimgcodec","device":"gpu",
+"version":"0.9.0","detail":"nvJPEG; decoded buffer stays on the device
+(STRIDED_DEVICE)"}`. `PERCEPTION_STAGES=full`, `PERCEPTION_PULL_HZ=14`.
+
+**Its duty, derived twice and agreeing.** From the live `tick_summary` row at
+2026-09-20T06:42:33.972Z (`writer='perception.tick'`, `window_s` 60.01, `ticks`
+836, `in_hz` 13.931, `fresh_hz` 10.632): `total` `mean_ms` 30.668 over n = 836 →
+836 × 30.668 / 60,010 = **42.7% of one core**. Independently, from
+`/proc/2947691/stat` utime+stime over a 10 s window with `CLK_TCK=100`:
+**43.0%** of one core of 20. (`ps pcpu` said 41.8%, but that is a **lifetime
+average** over 37,959 s and is not the instantaneous figure.) Per-tick p50
+33.295 ms / p95 54.23 ms / max 87.318 ms against a 71.4 ms period;
+`faults.overruns` 4 in that window, 9 in the previous one.
+
+GPU-bearing stages in that window: decode 3.293 ms mean (n=638), detect 4.743
+(n=836), identify 5.484 (n=836), objects 1.268 (n=836) → 11,710 ms of 60,010 ms
+= **19.5% of wall**, which includes each stage's CPU pre/post-processing.
+
+### What each process actually holds on the SM
+
+`nvidia-smi pmon -c 30 -s u`, **n = 30 samples each**:
+
+| process | SM% min | mean | max |
+|---|---|---|---|
+| `perception-tick` (2947691) | 7 | **8.5** | 9 |
+| `VLLM::EngineCore` (3203244) | 4 | **26.9** | 39 |
+
+Whole-GPU `utilization.gpu`, n = 30 at 1 s: **bimodal**, min 0 / median 84 /
+mean 53.4 / max 96 — it is a **time-occupancy** metric ("a kernel was
+resident"), not occupancy of the SM array, so the pmon split is the one to read.
+The engine does continuous background work despite only **2.0% CPU** (same 10 s
+`/proc/stat` window; brain 8.0%): SEV describes at `describe_per_min` 4.5244,
+gist at 1/min, the warm loop one every 120 s.
+
+### What STT and TTS would share the GPU with after the swap
+
+After the engine leaves, **the only GPU resident on gx10-1 is head perception at
+754 MiB and ~8.5% SM mean (7–9%, n=30)**, plus 473 MiB of desktop
+(`gnome-remote-desktop` 449, Xorg 18, gnome-shell 6). Speech would arrive into a
+GPU where ~86 GiB and ~27% mean SM have just been vacated.
+
+### What today's numbers say about Ryan's hypothesis
+
+His words, verbatim from the brief's reading section: *"the text interface is
+more intensive than the speech interface if the GPU needs to be shared with
+other activities, and the GX10-1 is the busier box. This may not be true, in
+fact, and might deserve measuring."*
+
+**The split, exactly as found:**
+
+* **Memory — for him, decisively.** The engine holds 93.95 GiB against
+  perception's 1.12 GiB. **84×.**
+* **SM share — for him.** 26.9% mean against 8.5%, **~3.2×**, with the engine
+  peaking at 39% and perception's ceiling at 9%.
+* **CPU — the reverse.** Perception holds **43% of a core continuously** while
+  the engine holds **2.0%**. gx10-1's *sustained* load is a CPU-side 14 Hz loop,
+  not a GPU-side one. gx10-1 also carries every non-GPU consumer — brain,
+  gateway, SEV's own HTTP client, the head link, and the desktop's 473 MiB.
+
+**What today's numbers cannot settle, and why.** None of these is a contention
+measurement. Perception's 8.5% and the engine's 26.9% are means over a box where
+the two already coexist, and neither says what a *third* GPU tenant's tail looks
+like when perception's 14 Hz bursts land on top of it. **Crucially, there is no
+speech process on gx10-1 to measure** — STT and TTS are `inactive/dead` here, so
+their footprint and their latency beside perception are both unmeasured on this
+box. **The hypothesis is about a tail, and means do not answer tails.**
+
+### The window that would settle it — designed, not run
+
+**Claim under test:** speech's first-byte and final-transcript latency beside
+head perception under load on gx10-1 is no worse than the same speech beside
+nothing on gx10-2.
+
+* **Three arms, same build, same weights, same clips.** **A:** STT + TTS on
+  gx10-1 with `perception.service` running at `PERCEPTION_PULL_HZ=14`,
+  `PERCEPTION_STAGES=full`. **B:** the same two services on gx10-2 with nothing
+  else on that GPU. **A′** as the control that separates the box from the
+  tenant: STT + TTS on gx10-1 with perception **stopped**, isolating GPU
+  contention from anything else about this box.
+* **Measured at the gateway, not at the engine**, because that is where Ryan's
+  bound lives. TTS **first-byte** = `tts.py:1319`'s `stream("POST", …)` to the
+  first chunk out of `aiter_bytes()` at `tts.py:1328`. STT **final** =
+  `{"type":"input_audio_buffer.commit"}` at `stt.py:599` to the
+  `…input_audio_transcription.completed` event at `stt.py:466`. Both already
+  have single call sites, so the instrumentation is two timestamps, not a
+  harness.
+* **Report p50/p95/p99 and max, never the mean** — the hypothesis is a tail
+  claim. **n ≥ 200 utterances per arm**, from a fixed recorded corpus replayed
+  into the gateway, spanning clause lengths (TTS is one HTTP request per clause,
+  `tts.py:19-23`, strictly sequential).
+* **The load axis is perception's tick, and it must be swept, not merely
+  present.** Sweep `PERCEPTION_PULL_HZ` at **7 / 14 / 15** (15 being the
+  `ingest_head.py:151` ceiling), recording `tick_summary.stages.total` p95 and
+  `faults.overruns` for each arm so the two sides are **correlated, not merely
+  co-present**. **If speech latency is flat across that sweep, GPU sharing is
+  not the mechanism and the hypothesis is answered negative regardless of how
+  the arms compare.**
+* **Confounds to hold fixed or subtract.** Arm A removes two cross-box hops
+  (E.3) worth **+0.10 ms at the floor and +0.60–0.68 ms at the mean** per round
+  trip — that is a **gain** for Arm A and must be subtracted before the arms are
+  compared, or it flatters gx10-1. The Pi↔gx10-1 hop (1.634 ms avg, n=20) is in
+  both arms and cancels. The desktop's 449 MiB `gnome-remote-desktop` is an
+  Arm-A-only tenant; record whether a session is attached.
+* **The rules that bind this window:** it speaks through the Pi, so it runs only
+  in a window Ryan has given, behind a gate that starts a run only when the
+  session is quiet, on bench sessions the Pi does not speak. And Arm A requires
+  **starting two units on gx10-1** — an act outside this task entirely.
+
+## E.3 — What STT and TTS need here, and the audio hops the swap removes
+
+**Docker is present and already serving** (the engine runs in it;
+`DockerRootDir=/var/lib/docker`, same `/dev/nvme0n1p2`). Both services are
+already provisioned here and merely not enabled:
+
+* **STT** is `nemo-speech serve`, **a plain process, not a container**. The
+  installed unit `/home/ryan/.config/systemd/user/stt-nemo-speech.service:405-406`
+  binds `--host 127.0.0.1 --port 18801`; the gx10-2 overlay
+  `deploy/gx10-2/stt-nemo-speech.service:388,390` binds `${HEXAPOD_BIND_ADDR}` =
+  `192.168.200.2` and **does not bind loopback there**. Paths
+  `ws://HOST:18801/v1/realtime` (alias `/v1/audio/transcriptions/realtime`),
+  `GET /health`.
+* **TTS** is the `qwen3-tts-vc` container, listening on 8000 internally
+  (`deploy/gx10-2/tts-qwen3-vc.service:395`), published to 8013. The installed
+  gx10-1 unit publishes **loopback only**, `-p 127.0.0.1:8013:8000`
+  (`/home/ryan/.config/systemd/user/tts-qwen3-vc.service:383`); gx10-2's overlay
+  publishes both `127.0.0.1:8013` and `192.168.200.2:8013` (`:382-383`). Routes
+  `POST /v1/audio/speech`, `GET /health`, plus `/v1/models`,
+  `/v1/audio/voices`, `/speakers`, `POST /voice-seed`.
+* Neither is in `/home/ryan/.config/systemd/user/default.target.wants/` — that
+  holds only `brain.service`, `perception.service` and a snapd unit. **Installed
+  and not enabled** is exactly the `remote` arm of `speech-arm.sh:51-59`.
+* **Model files and on-disk sizes are C.3's**; nothing on gx10-1 can produce
+  them.
+
+### The hops today, each transport read from the code
+
+The Pi runs the **new shell** (`body/src/body/shell/`), which holds **one duplex
+WebSocket** to the gateway (`body/src/body/shell/audio.py:1679-1681`), not the
+old two-socket topology some gateway docstrings still describe
+(`brain/src/brain/gateway_voice/session.py:2655-2657` — stale prose). **The
+gateway is not a separate process:** `mount_voice` adds `/v1/realtime` to the
+same FastAPI app that serves `/robot`
+(`brain/src/brain/gateway_voice/config.py:5-8`, `brain/src/brain/app.py:1838-1839,1875`),
+so gateway↔brain is a function call.
+
+**Inbound**
+
+| hop | transport | payload | `file:line` |
+|---|---|---|---|
+| A1 mic → Pi process | PortAudio callback, local | int16 ×2ch, ch0 taken (**not** averaged); 512 samples @16 kHz = 32 ms = 1024 B mono; bounded deque 64 blocks ≈2.0 s with counted drops | `audio.py:700,722-724,137,144,151,158,1559-1567` |
+| A2 Pi → gateway (gx10-1) | **WebSocket, binary frames**, one held open across turns; hand-rolled client, `TCP_NODELAY` | raw **PCM16LE mono 16 kHz**, no base64/WAV/JSON envelope; **rate undeclared on the wire**; one frame per 1024 B block | send `audio.py:1528` (sole site, AST-enforced `:1498-1502`), `:1576`, `:1679-1721`; handshake `wsclient.py:235-291,262`; server `gateway_voice/server.py:129,178,192`; rate note `gateway_voice/protocol.py:64-66` |
+| **A3 gateway → STT (gx10-2)** | **WebSocket**, `max_size=None`, one socket per gateway session carrying many turns | Pi's bytes relayed **verbatim, never transcoded**; JSON `session.update` before first audio; `input_audio_buffer.commit` ends the turn; 512 MiB cap per socket | `stt.py:722-731`, `:583-591`, `:757,664-696`, `:599`; odd trailing byte dropped `session.py:1267-1271`; cap `stt.py:88-92` |
+| A4 transcript return | same socket, JSON text only; binary ignored | `…transcription.delta` is **sub-word**, accumulated locally; `…completed` carries final + speaker tags | `stt.py:443-456,445-446,459-465,571-577,466-479,594-604` |
+| A5 gateway → Pi `partial`/`final`/`turn_end` | same duplex socket, JSON text | — | `session.py:1481,2594,2653-2654`; `protocol.py:71-73,88-120`; Pi `audio.py:2401-2406` |
+| A6 Pi → brain `/robot` `chat.send` | **a second WebSocket**, JSON text, persistent | **the Pi submits the turn, not the gateway** (`drive=0`) | `audio.py:2446,2474,2479-2487`; `shell/app.py:549`; `shell/link.py:163,178,259`; dormant gateway path `session.py:2697-2759,2641-2645,2676-2680`, `config.py:53-58` |
+
+**Outbound**
+
+| hop | transport | payload | `file:line` |
+|---|---|---|---|
+| B0 reply text → clause cutter | **in-process**, off the brain's run hub | one driven request per reply, **no text in it** | `driven.py:5-16,337,442-448`; `app.py:1875-1881`; Pi `audio.py:2504-2518` |
+| **B1 gateway → TTS (gx10-2)** | **HTTP POST, chunked streaming response** (`httpx.AsyncClient.stream`), **one request per clause**, strictly sequential, pooled client | `POST /v1/audio/speech`, JSON `{model,input,voice,response_format:"pcm",instruct}`; response is continuous **PCM16LE mono 24 kHz**, no WAV header, **no framing** — odd trailing byte carried across reads | `tts.py:1319-1321,1320,1291-1300,1328,1339-1342,1269-1280,1237-1240`; queue `tts.py:19-23`, `session.py:2118-2128,2155-2168`; server `chunk_size: 8` `deploy/tts-qwen3-vc/voices.json:6` |
+| B2 gateway → Pi PCM | same duplex WebSocket, binary | PCM16LE 24 kHz relayed byte-for-byte; **fixed 20 ms = 960 B frames**; one `audio.start` per reply, N binary, one `audio.end`/`audio.cancelled`; 200 ms zero-frame pause after a sentence-ending clause | `session.py:2312-2327,2322,2318,2235-2252,2308,2174-2175`; `server.py:152`; `protocol.py:55-62,139-146`; `tts.py:96-98` |
+| B3 Pi → speaker | local | **resample 24 kHz → 16 kHz happens on the Pi**; 80 ms prefill, 3.0 s high-water | `audio.py:2524-2536,2553-2565,2421,181,170,165,161-164` |
+
+### Which hops the swap removes
+
+**The swap removes no hop and changes no transport. It changes two destination
+addresses from the fabric to loopback.** Re-derived three ways before stating
+it:
+
+1. **There is no in-process engine path in the code.** The only two real engine
+   classes are network clients — `NemoSpeechWsEngine` always dials a URL
+   (`stt.py:619,722-731`), `Qwen3TtsEngine` always issues HTTP
+   (`tts.py:1234,1319`). The only other implementations are `StubSttEngine`
+   (`stt.py:852`) and `StubTtsEngine` (`tts.py:1354`), test doubles that say so.
+2. **The configuration surface admits nothing but a URL.** `config.py:74,120`
+   are `str`; `config.py:148,174` read `BRAIN_VOICE_STT_URL` /
+   `BRAIN_VOICE_TTS_URL` and nothing else. No mode flag, no `inproc` branch, no
+   NeMo or Qwen runtime imported anywhere in `brain/`. `stt.py:621-625` says it
+   positively: *"Nothing is loaded, warmed or held here."*
+3. **The repo already has the switch**, and it is three env lines plus unit
+   starts, not a code path (`deploy/speech-arm.sh:28-35`).
+
+| hop | today | after | `file:line` |
+|---|---|---|---|
+| A3 gateway → STT | WS to `192.168.200.2:18801` over the fabric | WS to `127.0.0.1:18801` | `stt.py:722-731`; URL `brain.env:91`; default `stt.py:100` |
+| A4 transcript return | same socket, cross-box | same socket, loopback | `stt.py:443-456,594-604` |
+| B1 gateway → TTS | HTTP chunked to `192.168.200.2:8013` | HTTP chunked to `127.0.0.1:8013` | `tts.py:1319-1321`; URL `brain.env:92`; default `tts.py:1246` |
+
+**Unchanged:** A1, **A2 (Pi↔gx10-1, stays regardless)**, A5, A6, B0 (already
+in-process), **B2 (stays regardless)**, B3.
+
+**Two ordering facts that follow, stated as facts.** (i) With the committed
+shared units both engines bind `127.0.0.1` only
+(`deploy/stt-nemo-speech.service:405`, `deploy/tts-qwen3-vc.service:383`), so
+nothing on gx10-2 could reach them — and in the corrected layout nothing there
+needs to. (ii) The TTS unit's start barrier waits on **Tier B at
+`${HEXAPOD_BIND_ADDR}:8004`** and carries `Requires=tier-b-vllm.service`
+(`deploy/gx10-2/tts-qwen3-vc.service:292`, `speech-arm.sh:57-59`), and the STT
+unit waits on TTS at `:8013` (`deploy/gx10-2/stt-nemo-speech.service:335`). The
+documented chain is tier-a → tier-b → tts → stt → brain
+(`stt-nemo-speech.service:228`). **Moving STT and TTS here without Tier B leaves
+that ordering pointing at a box that no longer has the engine it names**; the
+existing escape hatch is `HEXAPOD_TIER_B_WAIT=0` (`deploy/gx10-2/box.env:41-50`).
+
+## E.4 — The `:18300` consumers on this box, and the 60 s heartbeat to `:8004`
+
+### The 60 s heartbeat to gx10-2's `:8004` is perception's gist stage
+
+**It is not the brain and not a timer.** It is `perception.service`'s tick
+process, **PID 2947691**, child of `MainPID=2947674`.
+
+* **Issued at** `perception/src/perception/gist.py:489` — `conn.request("POST",
+  "/v1/chat/completions", …)`, connection opened at `:487`
+  (`http.client.HTTPConnection`, **non-persistent**). Called from `gist.py:822`
+  inside `GistStage._do`.
+* **The 60 s constant** is `perception/src/perception/gist.py:130` —
+  `GIST_EVERY_S = 60.0`, threaded through `:514` → `:523` → the slot scheduler
+  at `:614` and `:654-655`.
+* **The URL** is read at `gist.py:467` — `_env("PERCEPTION_GIST_URL",
+  "BRAIN_TIER_B_URL")`. `PERCEPTION_GIST_URL` is unset, so it falls through to
+  `/home/ryan/.config/hexapod/perception.env:302` →
+  `BRAIN_TIER_B_URL=http://192.168.200.2:8004`.
+* **Unit:** `/home/ryan/.config/systemd/user/perception.service`
+  (`ExecStart=… uv run … perception-tick`,
+  `EnvironmentFile=-/home/ryan/.config/hexapod/perception.env`).
+
+Live witness, **by PID and never by pattern** — `ss -tnpa state all` sampled
+every 3 s for 140 s showed two fresh connections **57 s apart**, each
+ESTAB→TIME-WAIT in ~6 s:
+
+```
+ESTAB 192.168.200.1:51184  192.168.200.2:8004  users:(("perception-tick",pid=2947691,fd=34))
+ESTAB 192.168.200.1:42622  192.168.200.2:8004  users:(("perception-tick",pid=2947691,fd=33))
+```
+
+**The 60 s constant re-derived from the ledger** (`file:…hexapod.db?mode=ro`,
+window `ts >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-24 hours')`):
+`event='gist_call'` **n = 1,389**, 2026-09-19T06:43:16Z → 2026-09-20T06:41:41Z.
+Inter-arrival over the last 6 h (**n = 354**): min 53.70 s, median 60.07 s, mean
+60.74 s, max 180.57 s. `SELECT DISTINCT json_extract(json,'$.every_s')` over the
+same window returns exactly one value, **`60.0`**. **Zero-control:** the same
+query with `'+1 hours'` returns 0 while `'-1 hours'` returns 2,190 rows, so the
+window arithmetic is live, not silently empty.
+
+**The residual, left open.** gist is the 60 s client but not the only one. The
+brain also dials `:8004` — live: `ESTAB 192.168.200.1:52736 →
+192.168.200.2:8004 users:(("brain",pid=3111324,fd=21))`. Ledger
+`source='model_gateway'`, tier `b`, 24 h: `mind.predict` 135, `mind.intent` 79,
+`mind.preoccupation` 48, untagged `complete` 13, `mind.loom` 4, `mind.reverie`
+3 — **282**. **1,389 + 282 = 1,671, which is 119 short of gx10-2's ~1,790.** No
+counter on gx10-1 closes that gap; **that residual does not exist in anything
+readable here and is not attributed.**
+
+### Every `:18300` consumer on this box
+
+`:18300` is **not a unit** — it is a docker port map on container
+`b1f5e602e627`, `0.0.0.0:18300->8000/tcp, [::]:18300->8000/tcp`. All four engine
+units (`tier-a-vllm`, `tier-b-vllm`, `tts-qwen3-vc`, `stt-nemo-speech`) are
+`inactive/dead`.
+
+| # | Consumer | URL read at | Request issued at | Unit |
+|---|---|---|---|---|
+| 1 | Brain model gateway | `brain/src/brain/app.py:972` (default `app.py:196`); env `brain.env:64` `BRAIN_TIER_A_URL=http://127.0.0.1:18300`, confirmed in `/proc/3111324/environ` | `brain/src/brain/gateway/gateway.py:769` (stream), `:988` (post); health `gateway.py:555` | `brain.service:324` |
+| 2 | Warm loop | `brain/src/brain/context/warm_loop.py:431` | via the gateway; period `warm_loop.py:109` `PREFIX_WARM_PERIOD_S = 120.0` — **not** 60 s, and Tier A not Tier B | in-process, `brain.service` |
+| 3 | Perception SEV | `perception/src/perception/sev.py:1246`; env `perception.env:313` `PERCEPTION_SEV_URL=http://127.0.0.1:18300` | `perception/src/perception/sev.py:1267` — its **own `http.client`, not through the gateway** | `perception.service` |
+| 4 | Brain startup / align probes | `app.py:574` (`/v1/models`), `app.py:1414` → `context/align.py:154,248-261` (`/metrics`), `app.py:2338` (prefix-cache), `app.py:2664` + `context/prelude.py:461-462` → `context/tokenizer.py:95,138-139` (`/tokenize`) | same | `brain.service` |
+| 5 | Console — **not** a consumer | `brain/src/brain/console/health.py:83` hard-codes `http://127.0.0.1:8000/health`, no env read | — | **probes a closed port and names a dead unit** |
+| 6 | `deploy/wait-engine.sh:125-126` | would resolve `BRAIN_TIER_A_URL` → `http://127.0.0.1:18300/health` | **never invoked with `tier-a`**: `brain.service:280,290` call it only for `tts` and `stt` | — |
+| 7 | Bench scripts, not running | `bench/49/gx10-1/bench/contend.py:27` | — | no unit, no timer |
+
+**Volume**, ledger `source='model_gateway'`, tier `a`, 24 h, **n = 1,164**:
+`warm/stream_turn` 779, `turn/stream_turn` 212, `appraiser/complete_json` 158,
+`history_summary/stream_turn` 9, six singletons. Perception SEV over the same
+window: `sev_event` 941, `sev_dropped` 62, `sev_silent` 41, `sev_recovered` 15.
+
+**Nothing else.** `systemctl --user list-timers --all` lists 2 timers, neither
+Hexapod's; `crontab -l` → no crontab for ryan.
+
+### Loopback today against the link, as a number
+
+From the table in correction 3: **loopback avg 0.051 ms (n=100), fabric avg
+0.727 ms (n=100), fabric floor 0.155 ms.** Each `:18300` consumer above becomes
+a cross-box call in the one-model layout, at **+0.10 ms at the floor and +0.60
+to +0.68 ms at the mean** per round trip. At the observed tier-`a` rate of 1,164
+gateway calls plus 941 SEV events in 24 h, that is **about 2,100 round trips a
+day** acquiring that adder — stated as a number, with no verdict attached.
+
+## E.5 — What stays
+
+**Nothing in this part proposes moving any of these.**
+
+* **The head link.** `enP7s7 UP 192.168.88.1/24` is gx10-1's side; the Pi is
+  `192.168.88.2` on that /24 and `10.0.0.43` on Wi-Fi —
+  `deploy/brain.env.example:610-611` is explicit that these are the same
+  endpoint on two networks, and `:625` uses the Wi-Fi address while the live
+  `brain.env:129` and `perception.env:34` both use the head link. Camera
+  `http://192.168.88.2:8765/camera/latest.jpg`; daemon base
+  `http://192.168.88.2:8000` (`perception.env:161`). RTT 1.003 / 1.634 / 2.102
+  ms, n=20. **Both Pi↔gx10-1 sockets (A2 and A6) terminate here.**
+* **The brain's unit.** `brain.service`, `ActiveState=active`, PID 3111324
+  (`MainPID=3111318`), `ExecStart=/home/ryan/.local/bin/uv run brain` from the
+  working tree, `EnvironmentFile=-/home/ryan/.config/hexapod/brain.env`. Listens
+  `BRAIN_PORT=18792` on `BRAIN_HOST=127.0.0.1,10.0.0.44,192.168.88.1`; **the
+  voice gateway is the same process** on `BRAIN_VOICE_PORT=18800`. RSS 0.43 GiB,
+  8.0% of one core.
+* **Head perception.** `perception.service`, `ActiveState=active`, PID 2947691,
+  14 Hz, 754 MiB GPU + 0.38 GiB RSS, 43% of one core, three FP32 TensorRT plans.
+  Also, per E.4, **the source of the 60 s `:8004` heartbeat and of the `:18300`
+  SEV traffic** — both of which become cross-box calls under the reversal.
+
+**Other interfaces present, for the record:** a second point-to-point
+`enP2p1s0f0np0 192.168.201.1/30` (peer reachable, 0.295/0.744/0.923 ms, n=20),
+`enp1s0f1np1` and `enP2p1s0f1np1` DOWN, `wlP9s9 10.0.0.44/24`, `docker0
+172.17.0.1/16`.
+
+## `deploy/speech-arm.sh:40` and `:217` — the premise the reversal breaks
+
+Both lines encode one premise, stated sharply at `:30-31`: *"remote: stops
+stt-nemo-speech, tts-qwen3-vc, tier-b-vllm … so this box's GPU holds Tier A
+alone."*
+
+**Line 40** — `# BRAIN_TIER_A_URL IS NEVER TOUCHED: Tier A stays on this box in
+both arms` — is the **exclusion clause that closes the script's contract**. The
+"WHAT IT EDITS" block at `:28-33` declares exactly three writable keys
+(`BRAIN_VOICE_STT_URL`, `BRAIN_VOICE_TTS_URL`, `BRAIN_TIER_B_URL`), and line 40
+is what makes that list closed. There is **no `set_key BRAIN_TIER_A_URL`
+anywhere in the file and no `--tier-a-host` argument**.
+
+**What breaks.** Under the corrected layout **Tier A is the only thing that
+moves and speech is the thing that stays** — the exact inverse. So (a) "Tier A
+stays on this box in both arms" is **false**; (b) the closed three-key list is
+**wrong**, because `BRAIN_TIER_A_URL` becomes the one key that *must* be
+rewritten and is the one key this script is documented never to write. **The
+script cannot perform the corrected swap at all**: running either arm leaves
+`brain.env:64` at `http://127.0.0.1:18300` pointing at a box that no longer
+serves Tier A, and `app.py:972` → `app.py:1353` → `gateway.py:769`/`:988` keeps
+dialling a dead local port. The clause at `:44-46` ("the brain's unit reads the
+same three keys through `deploy/wait-engine.sh`, so the readiness barriers
+follow the edit") inherits the breakage: **no barrier follows Tier A across the
+swap**, and `brain.service` has no `wait-engine.sh tier-a` line (`:280`, `:290`
+are `tts` and `stt` only) to correct even if it did.
+
+**Line 217** — `say "  (BRAIN_TIER_A_URL untouched: Tier A stays on this box)"`
+— is the **runtime half**. It sits **unconditionally** above the `if [ "$arm" =
+remote ]` branch at `:222`, after the three `set_key` calls at `:214-216`. It is
+a claim about the machine's post-state, not a comment: it is the line the
+operator reads to conclude the edit was complete.
+
+**What breaks.**
+
+* **It prints a false statement, in both arms.** After the swap Tier A is on
+  gx10-2, not "this box".
+* **It is the point where a missing `set_key` becomes invisible.** Lines
+  `:214-216` write three keys and each is echoed by `set_key`; `:217` explains
+  the absence of a fourth. With Tier A now mobile that absence is a **defect**,
+  but `:217` phrases it as a **deliberate safety property**, so an operator
+  following the script's own output has no signal that `brain.env:64` is stale.
+* **The swap inverts which stanza does the work.** `:216` writes
+  `BRAIN_TIER_B_URL "http://${host}:8004"` — the key that drives E.4's 60 s gist
+  heartbeat — while the script never touches `perception.env`, which holds its
+  own copy of that value at `:302`. Under the corrected layout speech comes
+  *back* to `127.0.0.1` while Tier A leaves, so `remote` and `local` no longer
+  partition the boxes the way `:214-217` assume.
+* **The `remote` arm's stop list at `:224` mis-fires.** It stops
+  `stt-nemo-speech tts-qwen3-vc tier-b-vllm` "so this box's GPU holds Tier A
+  alone" — after the swap those three are precisely the services that should be
+  **running** here, and Tier A is the one that should not be.
+
+**Current state on this box, as a reading and not a recommendation:** the
+`remote` arm has evidently been run — `brain.env:65,91,92` all name
+`192.168.200.2`, and `tier-b-vllm`, `tts-qwen3-vc` and `stt-nemo-speech` are all
+`inactive/dead` locally. `BRAIN_TIER_A_URL` is indeed untouched at
+`127.0.0.1:18300`, which today is **correct**, because Tier A is the local
+`qwen38-flash` container. **That is the exact state line 217's premise describes,
+and the exact state the corrected layout inverts.**
+
+## Engine argv, recorded because the window design and Part A depend on it
+
+```
+vllm serve /hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b71922…-fp8hybrid
+  --served-model-name qwen3.8-flash-next --host 0.0.0.0 --port 8000
+  --load-format safetensors --max-model-len 131072 --max-num-seqs 8
+  --gpu-memory-utilization 0.70 --enable-prefix-caching --enable-chunked-prefill
+  --max-num-batched-tokens 8192 -cc.cudagraph_mode=PIECEWISE
+  -cc.splitting_ops=[…,"vllm::ple_mmap_lookup"] --no-enable-flashinfer-autotune
+  --kv-cache-dtype auto --scheduling-policy priority --enable-prompt-tokens-details
+  --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3
+```
+
+**`--enable-mm-embeds` is not in argv** (confirming results 50) and
+**`--api-server-count` is not either**. `ShmSize=17179869184`.
+
+## What this part leaves open, and one thing noticed in passing
+
+**Two things that do not close from this box, neither attributed:**
+
+1. **The 119-request residual** between gx10-1's countable `:8004` callers
+   (1,389 gist + 282 brain = 1,671) and gx10-2's ~1,790.
+2. **The `Cached` contradiction** in the mincore cross-check — 12.01 GiB of
+   claimed residency against 8.51 GiB of `Cached`, with the harness itself
+   validated at 100 / 0 / 7.0 on a control. Both branches are given in
+   correction 2; neither is chosen here.
+
+**Noticed in passing, unrelated to this task and not touched:** a stale
+`pytest tests/body/test_shell_audio.py` has been alive as **PID 1435739** for
+**139,484 s ≈ 1.6 days**, 85,444 kB RSS. Stopping a process is by PID from its
+unit or its own log line, never by pattern — recorded here rather than acted on.
 
 **No recommendation is written in this part.** The brief is explicit: *"No
 recommendation is written by a worker; Ryan chooses."*
