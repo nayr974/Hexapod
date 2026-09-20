@@ -315,3 +315,542 @@ gx10-1's to produce.**
 Nothing in Part C proposes moving the head link (the Pi at 10.0.0.43 to gx10-1)
 or the brain's unit. Both stay where they are, and nothing was read or changed
 about either.
+
+---
+
+# Parts A and D — gx10-1
+
+**Box:** gx10-1. **Raw:** `bench/52/gx10-1/`. **Read** 2026-09-20 06:26–06:45Z,
+this box's own `date -u`. **Engine:** container `b1f5e602e627`
+(`qwen38-flash-dgx`), pid 3202896, `Up 7 hours` at 06:34Z, **untouched** —
+`docker inspect` and `/proc/<pid>/cmdline` only.
+
+**Rules observed.** No engine, unit or container was touched, started or
+restarted. **No request was sent to `:18300` or `:8004`.** The store was opened
+`mode=ro`; every cutoff is an ISO string built with
+`strftime('%Y-%m-%dT%H:%M:%SZ', …)`, never `datetime('now', …)`, and every count
+carries its query and a control window. `docker exec` was not used, proposed or
+routed. **No recommendation is written here; the numbers are Ryan's to decide
+on.**
+
+## A crossing, self-reported, recorded as a crossing
+
+The first throwaway image read of this part crossed the page-cache rule.
+`docker cp <cid>:/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/scale_out`
+**resolved a symlink and pulled the whole 714 MB `vllm` package onto `/tmp`,
+which `df` shows is `/dev/nvme0n1p2` — the engine's device**, while the engine
+served. That is the bulk write CLAUDE.md forbids.
+
+Detected and dropped within about two minutes: `posix_fadvise(DONTNEED)` over
+4,906 files / 702.4 MiB, then `rm -rf`. Read in the same call: `Cached`
+8,607,212 → 8,476,860 kB, `MemAvailable` 17,679,844 → 17,694,980 kB,
+`/proc/pressure/memory` `some avg10=0.00` throughout. Subsequent reads named
+exact files (488 K total) and were removed. **What it evicted from the n-gram
+table cannot be known** — the quantity that would show it is the loader's
+`ms/op`, and no measurement against a live engine is permitted in this task, so
+it is left unmeasured rather than guessed at.
+
+This is the crossing that produced the rule now at `CLAUDE.md:129-133`
+(`b27d406`): an image read names the exact file, checks its size in the image
+first, and lands on `/dev/shm`, and **a `docker cp` of a directory is refused**.
+Nothing after that point in this part needed an image read.
+
+One unrelated artefact noticed and **not** removed, because it was not created
+here: a container `t52a-probe`, status `Created`, never started, from another
+session's work. It is named so its owner can clear it.
+
+---
+
+# Part A (gx10-1): what this build lets the big model accept, and what the patch is
+
+## A.1 — The embeds branch, and the grammar is the only thing in the way
+
+**The model ACCEPTS video embeds.** `qwen3_vl.py:2231-2237` returns
+`Qwen2_5_VLVideoEmbeddingInputs(video_embeds, video_grid_thw, timestamps)`,
+consumed at `:2267-2268`, **bypassing the tower**. And `chat_utils.py` has
+**zero `video_embeds` hits**.
+
+> So the framing results 50 left behind — "there is no video embeds input" — is
+> the wrong half. **The model can; the chat grammar is the only thing in the
+> way.**
+
+And the difference matters beyond the token count: **the video branch preserves
+`video_grid_thw` and `timestamps`, which the N-image workaround destroys.**
+
+**`deepstack_visual_indexes` is `[]` for this checkpoint**, re-derived twice:
+`config.json:180`, and `grep -c deepstack model.safetensors.index.json` → **0**.
+**So there is no quality finding of the kind A.1 anticipated** — nothing is
+being silently dropped by an embeds path, because there is nothing to drop.
+Said plainly rather than left as a hedge.
+
+**The trap is carried anyway, because it is one line from being real:** the live
+class tests the indexes with `bool()` (False on an empty list) while the parent
+classes use `hasattr` (True on an empty list). **The subclass is safe only
+because it calls `nn.Module.__init__` directly.** A checkpoint with a non-empty
+list, or a refactor that restores the normal parent `__init__`, changes the
+answer.
+
+## A.2 — Encoder-cache transfer: present, and it moves the wrong thing
+
+**EC transfer IS present in this build** — two connectors, doing real
+cross-instance movement. Results 50 named it once and read nothing; it is read
+now.
+
+**But the receiving engine still runs `apply()`**: `input_processor.py` has
+**zero EC hits**. So what EC transfer moves is **the encode** — not the
+`835 + 108 × frames` ms front end that is the whole cost. **It does not put a
+decode on the event loop**, which is the one thing it has over the Part H
+render-server route.
+
+**A recreate is required** on the receiving side.
+
+**Name the trap loudly:** `--ec-transfer-config` and `--ec-manager-config` are
+**two different flags**, and reaching for the wrong one is the kind of mistake
+that reads as "EC transfer does not work in this build".
+
+**Two items are left unsettled, and stay unsettled:**
+
+* **The `mm_hash` reconciliation is missing.** `ec_items` has **one producer and
+  no in-tree consumer**. Until that is closed, nothing here establishes that a
+  transferred encode is found again by the receiver.
+* **The f8 figure of 2,072 is carried from results 50, not re-measured here.**
+
+## A.3 — The `is_embed` patch, scoped as a diff plan and not written
+
+**The patch touches FOUR files, not three.** `derender/serving.py:357` is a
+**near-duplicate** of the rebuild in `token_in_token_out/serving.py:167-176`,
+and a patch that fixes one and not the other leaves the fault live on the other
+route.
+
+**`is_embed` is the only dropped field.** Everything else `PlaceholderRange`
+carries survives the wire.
+
+**The one real trap is a type mismatch, not a size:** `is_embed` is a
+`torch.Tensor` in memory and must be a list on the wire.
+
+**The sizes argue for the plain bool list.** Serialised, it is **10,393 B
+against a 33 MB payload — 0.03 %**. A run-length encoding would save a fraction
+of that and **add a convention about whether run 0 is embed or non-embed**,
+which is exactly the sort of unstated convention that produced the original bug.
+
+**Estimate, stated as an estimate: 35–45 lines across four files**, in the
+existing `deploy/` patch shape against the pinned commit
+(`0.1.dev20073+g8e685d198`). **One note on that shape:** the existing `deploy/`
+patch precedent guards **one** sha256; this one needs **four**.
+
+## A.4 — The event-loop decode, from the code
+
+**FastAPI reads and `json.loads` the whole body on the loop, before the handler
+is entered.** For a 33 MB payload that is upload, parse and object construction
+with nothing else able to run on that loop.
+
+**There is no `await` between `serving.py:167` and `:194`.** The two awaits a
+grep finds in that function belong to the **other** branches, not to the
+features branch that decodes the payload.
+
+**`with_cancellation` cannot help**, because it listens for a disconnect only
+**after** the body is parsed.
+
+**`--api-server-count` converts a certainty into a lottery.** It races
+**connections**, not requests, and is not content-aware; and it is a **recreate**.
+
+**No measurement was taken.** The bench that would size this belongs on the test
+bed Part B names, never on `:18300`.
+
+---
+
+# Part D (gx10-1): the fast pause or abort, stage by stage
+
+**Ryan's concern, which this part answers stage by stage:** *"I foresee that
+interfering with the speech interface instead of the text interface, it might be
+a narrower scope but I suspect we'll run in to the same timing issues if we
+can't have control over a fast pause or abort."* **His bound is a voice turn
+delayed under one second, worst case.**
+
+## Two paths, because three of the five stages do not exist on the same one
+
+* **TODAY** — SEV POSTs an mp4 `video_url` to `/v1/chat/completions` on
+  `http://127.0.0.1:18300` (`/home/ryan/.config/hexapod/*.env`:
+  `PERCEPTION_SEV_URL=http://127.0.0.1:18300`, grepped for that one key), **the
+  same engine and the same API-server process that serves Ryan's voice turn.**
+* **AFTER PART H** — SEV renders through a separate GPU-less render process and
+  POSTs a 25–33 MB payload to `/inference/v1/generate`.
+
+**Stages 2 and 3 exist only on the second path. Stage 1 is the same on both.**
+Any statement that "the clip path can be aborted fast" is a statement about
+stages 4 and 5 only.
+
+## One ambiguity in the bound, named and set aside
+
+Ryan's words are *"a second or longer delay"*, which reads as **added** delay.
+Results 49's clear-air probe is **521 ms p50**, so the two readings (added
+< 1 s, or absolute < 1 s) differ by about 479 ms. **No verdict in the table
+below changes between them**, so the ambiguity is recorded and not carried
+further.
+
+## The table
+
+| # | Stage | Who can stop it | By what call | How long the stop takes | What a voice turn arriving at that instant waits for | < 1 s **today** | **with a patch** | **on any layout** |
+|---|---|---|---|---|---|---|---|---|
+| **1** | SEV's decision to submit | SEV itself, in `_assemble` | `SpeechProbe.busy()` — two store queries over the unix socket `/run/user/1000/hexapod/store.sock` | Transport ~0.05 ms; **the signal is 2,638 ms p50 behind the first voiced frame** | Nothing **if it fires** (drops 58/566 = 10.2 % of clips). It cannot fire for any turn whose onset is younger than ~2.6 s; that turn waits for stages 2–5 | **No** — late by construction | **Yes** — the onset exists in the brain at `turn_end.py:381` and is published nowhere; a new writer plus a reader | Fixable on any layout. But it only stops clips **not yet started**, never one in flight |
+| **2** | The render in flight *(not on today's path)* | Nobody stops the render; SEV stops the **result** | No call — SEV simply does not POST the returned payload. The render route carries **no `@with_cancellation`** | Instantaneous, and free | **Zero**, provided the render process is off the voice box/cores. The render runs to completion: 0.162–0.335 s wall, 118.11 % of one core | n/a | **Yes**, by construction | Holds on any layout that puts the render off the voice path. Measured only beside TTS (+31 ms produce, < 1 %), **never beside an 84 GiB engine's front end** |
+| **3** | Payload upload + event-loop decode at the receiving engine *(not on today's path)* | **Nobody** | **None exists.** `with_cancellation` is not armed until after the body is parsed, and the decode is a synchronous block on the single event-loop thread | **Un-abortable.** Bounded only by frame count: `2,084 + 8,359,456 × ceil(N/2)` bytes | The whole of it — it is on the same event loop that must accept the voice turn's own request. **Magnitude is A.4's, and A.4 took no measurement** | n/a | An **engine** patch (stream the body, move the decode off the loop) would change it — a vLLM code change, not a layout | **No.** The only layout lever is frame count, in steps of two: 8 → 6 saves one group, **6 → 5 saves nothing.** This is the constraint |
+| **4** | The scheduler | The engine, on client disconnect. **No HTTP abort route is mounted** | TCP disconnect → `with_cancellation` → `AsyncLLM.abort` → `finish_requests(FINISHED_ABORTED)`. **Production SEV has no abort at all** — `conn` is a method local | **One scheduler step.** The forward pass already dispatched finishes; the abort lands at the step boundary | **+155 ms** (676 vs 521 ms p50). Priority orders admission and the preemption victim; it does **not** order the prefill chunk schedule | **Yes** | Not needed for the bound. A patch is needed to make SEV *able* to abort at all | Holds |
+| **5** | Vision encoder + prefill | Same route as stage 4 — they share it | Same disconnect. `finish_requests` frees the encoder cache; `_preempt_request` frees it too | One scheduler step | Part of the same +155 ms. The abort removes **344 ms at median / 271 ms at worst — a fifth to a quarter** of a 1.2–2.5 s cost on Tier A | **Yes** | Not needed for the bound | Holds |
+
+## What the table concludes
+
+**The stages that have been optimised — 4 and 5, the scheduler and the
+encoder — were already inside Ryan's bound today, at +155 ms.**
+
+**The one stage that busts it today is the one absent from the list, because
+Part H is what removes it:** the API server's own `mm_processor.apply()`,
+measured at **+2.40 s on a priority-0 voice turn while the engine's own gauge
+read idle throughout**.
+
+**The Part H design deletes exactly that stage** — stage 2 replaces it, at zero
+cost to the voice turn — **and installs a new un-abortable stage 3 in its
+place.** So the bound now turns on one number nobody has measured: what a 33 MB
+upload-and-decode costs the receiving API server's event loop.
+
+**Stage 1 is independently broken and independently fixable**, and fixing it
+helps only the clips that have not started.
+
+**And the layout question sharpens to one sentence, stated as an observation
+and not as advice:** stage 3 lands on the voice turn **only when the clip's
+engine is also the voice turn's engine**. On today's layout those are the same
+engine on gx10-1, which is why results 49 could measure +2.40 s at all. A
+one-model reversal on gx10-2 preserves that sharing; it does not create it, and
+it does not remove it. A two-model layout does not share the loop at all.
+
+## The evidence, cell by cell
+
+### Stage 1 — SEV's decision to submit
+
+**The gate, and that it runs once per clip.**
+`perception/src/perception/sev.py:1793-1798` calls `_speech_busy()` (wrapper
+`sev.py:1812-1823`) inside `SevStage._assemble` (`sev.py:1777`). The comment at
+`sev.py:1789-1792` says it verbatim: *"the probe runs once per clip, not once
+per tick. A call already in flight is not cancelled."* The only other call site
+is `gist.py:624`, guarded behind a 60 s cadence. **Which is precisely not the
+moment an in-flight clip needs killing.**
+
+**What it reads.** `SpeechProbe.busy()` at
+`perception/src/perception/gist.py:293-332`: `query("runs", where ts ≥ now−900 s,
+order id desc, limit 400)`, first row per `run_id` (the table is append-only,
+one row per transition — `brain/src/brain/store/schema.sql:73-91`), busy on
+`RUN_LIVE = {PENDING, STREAMING}` (`ingest_head.py:1096-1098`); then
+`query("turns", role=assistant, ts ≥ now−120 s)`, busy on a null
+`speech_outcome`. A raise answers **busy** (`gist.py:301-306`) — unknown is not
+quiet. Constants: `RUN_LOOKBACK_S = 900.0` (`ingest_head.py:1112`),
+`RUN_ROWS_LIMIT = 400` (`:1119`), `UNSPOKEN_GRACE_S = 120.0` (`gist.py:180`).
+
+**It is a round trip, but that is not the cost.** The injected `query` is
+`StoreSocketLedger.query` (`perception/src/perception/tick.py:445-453`) over
+`/run/user/1000/hexapod/store.sock` into the brain's `StoreServer` event loop —
+**the same loop serving the voice turn.** Nearest measured neighbours: a
+store-socket `get` at **p50 0.050 ms, p95 0.058 ms, max 0.112 ms, n=500**
+(`perception/src/perception/body_pose.py:248-253`, bench
+`bench/38/gx10-1/partE/store_get_probe.py`); a live-brain `set` at 25.4 ms
+(`faces_feed.py:86-88`).
+
+**The cost is semantic.** The first `runs` row is
+`_append_run_row(run, PENDING)` at `brain/src/brain/turn/engine.py:2240`,
+statement one of `_drive`, reached only after the VAD's `speech_end`, the
+endpointer's grace and commit, and **the STT engine's final**. Measured end to
+end on this box: first voiced frame → `PENDING`, **n=29, p50 2,638 ms, min
+1,123, p95 7,148** (results 50 Part C, `docs/results/50-clip-path.md:318-323`).
+Live gate rate: **58 of 566 assembled clips = 10.2 %** (`50-clip-path.md:325-328`).
+
+**The four named candidates, each answered, with "none" where none exists.**
+
+1. **The `runs` table** — exists, `brain/src/brain/store/schema.sql:75-91`; the
+   only in-flight marker is `state` (CHECK at `:80-81`). Writers:
+   `engine.py:2240` (PENDING), `:3153-3154` and `:3750-3751` (STREAMING),
+   `:4006` (terminal), `:1163-1174` (queued drop), `:596-614` (boot reconcile).
+   SEV could open the WAL db read-only itself (precedent
+   `perception/src/perception/gaze_roundtrip.py:486`) and drop the socket hop —
+   **that changes the transport, not the 2.6 s.**
+2. **A health field** — the brain's `GET /health` (`brain/src/brain/app.py:3756`)
+   exposes `voice.vad_per_turn` (`app.py:4050-4053`), whose **`pending`** field
+   is *"events in the turn that is open right now"* (`vadratio.py:153-157`).
+   **It is the only field on this box that moves during an utterance.** But it
+   is an event count, not a boolean; it lives on a process-wide singleton
+   (`vadratio.py:164`); it is readable only by HTTP GET, per request, never
+   pushed; and it resets at `note_turn` — turn **end**, `turn_end.py:511` — not
+   at turn start, so `turn_timeout` events in a quiet room could hold it above
+   zero with no turn ever closing. `RunEngine.active_run_id` (`engine.py:4578`)
+   and `queued_run_id` (`:4585`) exist and are **not** on `/health`. Perception
+   serves **no HTTP at all** (`faces_feed.py:88-90`).
+3. **The `gate.rest` state** — `gate.rest` is a **knob** (`off|shadow|enforce`),
+   `brain/src/brain/console/knobs.py:96-102`, applier `:277`, field
+   `gates.py:350`: configuration, not state. The wakefulness scalar `W` is
+   in-process on `GateStack.rest` (`gates.py:1241`) and mirrored to the store
+   row `state.rest` (`REST_STATE_KEY`, `gates.py:235`; sole writer
+   `RestScalar.save`, `gates.py:817-824`), written by the rest watcher every
+   **20 s** (`rest_watch.py:201-204`, `WATCH_PERIOD_S = 20.0` at `:76`) and on a
+   wake at `gates.py:1386-1391` — inside `_gate_decision`, milliseconds before
+   the PENDING row and entirely after the STT final. **Strictly worse than
+   `runs`, and it carries no per-turn identity.**
+4. **The mic gateway's VAD** — Silero v5 on CPU onnxruntime,
+   `brain/src/brain/gateway_voice/vad.py:1-15`, emitting
+   `speech_start | speech_end | turn_timeout` (`vad.py:79`, onset at `:280`),
+   fed per binary frame at `session.py:1291-1312`. On `speech_start` it arms the
+   barge (`session.py:1305-1311`) and sets `_speech_start_at`
+   (`turn_end.py:384`); a `turn_in_progress` property exists at
+   `turn_end.py:277-299` and is read at exactly one place, `session.py:1325`.
+   **Process-external publication of "a voiced frame just arrived": none.** No
+   file, no socket, no store row, no metric is written on `speech_start`.
+   Everything the gateway persists — `turn_marks`, diarization,
+   `speech_dropped` (`marks.py:308-330`), `mic_ingest` (`ingest.py:547-578`,
+   *"written when the socket closes"*) — is written at or after turn end.
+
+> **The answer to the question the brief said matters most: none.** There is no
+> zero-round-trip turn-in-flight or VAD signal on gx10-1 today. The signal is
+> born at `turn_end.py:381`, the first statement of `_on_vad`, and dies inside
+> the brain's process; the earliest thing that leaves that process is the `runs`
+> PENDING row, 2.6 s later.
+
+### Stage 2 — the render in flight
+
+`cli/launch.py:53` `class RenderSubcommand`, `name = "render"`, documented *"a
+GPU-less rendering server for preprocessing and postprocessing only"*; route
+`scale_out/render/api_router.py:27` `/v1/chat/completions/render`; registered
+unconditionally at `factories.py:61-72` (results 50 Part G (6), re-read here).
+
+**The decisive read, and it is by contrast.**
+`/v1/chat/completions/render` (`scale_out/render/api_router.py:26-49`) carries
+**no decorators at all** — no `@with_cancellation`, no `@load_aware_call` —
+while `/v1/chat/completions` carries both
+(`openai/chat_completion/api_router.py:51-52`) and so does
+`/inference/v1/generate` (`token_in_token_out/api_router.py:56-57`). **So a
+client disconnect does not cancel a render**; the render always runs to
+completion, and the stop is genuinely only "do not use the result". Because the
+render is a separate process on separate cores, that costs the voice turn
+nothing.
+
+Cost of the render itself, from results 50 Part H (gx10-2): twelve renders, wall
+**0.162–0.335 s**, median ≈0.22 s; container CPU **118.11 %** under sustained
+load; RSS 2.49 → 2.68 GiB with no trend. Beside TTS: first byte 0.5751 → 0.5610 s
+(14 ms *faster*, noise), produce 3.2933 → 3.3243 s (**+31 ms, under 1 %**) — and
+that comparison is **continuous** renders against idle, not one render against
+idle. **Never measured beside an 84 GiB engine's front end**, which is the case
+the reversal would create.
+
+### Stage 3 — the payload upload and event-loop decode
+
+**Two independent reasons the stop does not exist.**
+
+(a) `with_cancellation`'s own docstring,
+`entrypoints/serve/utils/api_utils.py:61-63`: *"A core assumption of this method
+is that the body of the request has already been read."* The handler task and
+the disconnect listener are both created at `:80-81`, **after** FastAPI has
+parsed the body into the pydantic model. The race is
+`asyncio.wait(..., FIRST_COMPLETED)` at `:83-85`, cancel at `:87`; the listener
+is `listen_for_disconnect` at `:36-48`, waiting on `http.disconnect`. **For a
+33 MB body the entire upload and parse complete before any abort machinery
+exists.**
+
+(b) A.4's read: **there is no `await` between `serving.py:167` and `:194`** —
+the two awaits a grep finds belong to the other branches. A disconnect cannot be
+delivered until the block yields, because `asyncio.wait` cannot run.
+
+**The bound, re-derived rather than quoted.**
+`payload = 2,084 + 8,359,456 × ceil(N/2)` bytes (results 50 Part H, resting on
+`temporal_patch_size: 2` read from the payload's own
+`video_preprocessor_config.json`). Checked here: f5 → 2,084 + 8,359,456×3 =
+**25,080,452**; f8 → 2,084 + 8,359,456×4 = **33,439,908** — both exactly the
+measured payload sizes. **8 → 6 saves one temporal group = 8,359,456 B; 6 → 5
+saves 0.**
+
+**What SEV actually sends, so the bound has a population.** Query and result
+together, run 2026-09-20 06:33:55Z against
+`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`:
+
+```sql
+WITH c AS (SELECT json_extract(json,'$.clip.frames') f FROM ledger
+  WHERE writer='perception.sev'
+    AND ts >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-24 hours')
+    AND json_extract(json,'$.clip.frames') IS NOT NULL)
+SELECT f, count(*), round(100.0*count(*)/(SELECT count(*) FROM c),1),
+       2084 + 8359456*((f+1)/2) FROM c GROUP BY f ORDER BY 2 DESC;
+```
+
+| frames | n | % | payload after Part H |
+|---|---|---|---|
+| 8 | 793 | 78.8 % | 33,439,908 |
+| 9 | 115 | 11.4 % | 41,799,364 |
+| 7 | 98 | 9.7 % | 33,439,908 |
+
+**n = 1,006** clips in 24 h. **Controls, run in the same call:** 5 minutes → 4
+rows (small, non-zero); 60 s → 2 rows; 7 days → 1,167 rows. SEV is live — the
+newest row at read time was `sev_7d95f1776522` at `2026-09-20T06:31:20.660Z`.
+Note **7 and 8 frames cost the identical payload** (both `ceil(N/2) = 4`), and 9
+frames costs a whole extra group.
+
+**The magnitude of the decode is not derived here.** That read is A.4's and was
+not duplicated; **A.4 took no measurement either.** The stage's stop story above
+is complete without it; **the verdict on whether stage 3 holds the bound is
+not**, and that is the single number the design now hangs on.
+
+### Stage 4 — the scheduler
+
+**The live argv, re-derived by two routes in one call** — `docker inspect
+b1f5e602e627 --format '{{json .Args}}'` and `tr '\0' '\n' <
+/proc/3202896/cmdline`, which agree: **`--scheduling-policy priority` is present
+and in force**; `--max-num-seqs 8`; `--max-num-batched-tokens 8192`;
+`--enable-prefix-caching`; `--enable-chunked-prefill`; `--max-model-len 131072`.
+(The engine default, not in force here, is `policy: SchedulerPolicy = "fcfs"`,
+image path `vllm/config/scheduler.py:99`.) **`--api-server-count` is not passed
+at all**, confirming results 50 Part G (3).
+
+**Priorities today, re-derived from the files in one call.** Voice / interactive
+turn: **0** — `RunEngine.__init__(priority: int = 0)` at
+`brain/src/brain/turn/engine.py:472`, stored `:505`, and the only construction
+site `brain/src/brain/app.py:1582` passes no `priority=`. Wired through
+`_wire_priority` (`engine.py:3425-3436`) into `_request_for` / `_burst_request`
+(`:3474`, `:3447`) and onto the wire at
+`brain/src/brain/gateway/gateway.py:1076` (`"priority": req.priority`, marked
+"Invariant 2"). SEV clip: **1** — `PRIORITY = 1` at
+`perception/src/perception/sev.py:340`, sent at `sev.py:1259`, a direct stdlib
+`http.client` POST to `/v1/chat/completions`, not through the gateway. Warm
+loop: **1** (`app.py:238`). Inner-voice proposer: **1** (`deliver.py:653`,
+`gateway.py:73`). Console: **none** — it never reaches an engine
+(`console/api.py:20`).
+
+> **So the clip is already the preemption victim the policy exists to produce.**
+
+**What priority orders, verified against the code; results 49's conclusion
+holds.**
+
+* **(a) Admission — yes.** `create_request_queue(self.policy)` at
+  `scheduler.py:188` (and `skipped_waiting` at `:190`) → `PriorityRequestQueue`
+  (`request_queue.py:131`), a heap ordered by `Request.__lt__` =
+  `(priority, arrival_time, request_id)` at `request.py:337-345`. Head taken at
+  `scheduler.py:760-763`, admitted `:1094`, appended `:1127`. The queue chooser
+  compares heads by priority at `:2165-2175`.
+* **(b) Preemption victim — yes.** `scheduler.py:642-648`:
+  `if self.policy == SchedulingPolicy.PRIORITY: preempted_req = max(...,
+  key=lambda r: (r.priority, r.arrival_time))` — worst priority, oldest-arrival
+  tiebreak; the FCFS fallback is `self.running.pop()` at `:678`.
+  `_preempt_request` sets `PREEMPTED` (`:1368`) and frees the encoder cache
+  (`:1366`). **This fires out of KV-block exhaustion inside the running pass**
+  (`:523-690`), not on arrival — a priority-0 turn preempts **indirectly**, by
+  being admitted and consuming blocks.
+* **(c) The prefill chunk schedule — no.** Chunk sizing at
+  `scheduler.py:558-608` (running prefills) and `:927-962` (newly admitted)
+  never reads `r.priority`; the clamps are `long_prefill_token_threshold`, the
+  token/input budget, Mamba block alignment (`:580`) and MTP lookahead (`:604`).
+  The running pass walks `self.running` in **admission order** (`:525-526`),
+  whose sole append is `:1127`, and there is no `.sort(` or `sorted(` in the
+  file.
+
+**The abort route.** **No HTTP abort endpoint is mounted on the live engine.**
+Two exist in the image and neither is reachable: `serve/dev/rlhf/api_router.py:94`,
+attached only from `register_vllm_dev_api_routers` (`serve/__init__.py:53-55`)
+under `if envs.VLLM_SERVER_DEV_MODE:` (`openai/api_server.py:225-228`) — and
+`docker inspect`'s env shows no `VLLM_SERVER_DEV_MODE`; and
+`scale_out/token_in_token_out/api_router.py:79`, registered only under
+`if getattr(app.state.args, "tokens_only", False)` at `:77`.
+(`/v1/responses/{id}/cancel`, `openai/responses/api_router.py:110`, is the
+Responses API only.) **The only working mechanism is client disconnect:**
+`api_utils.py:51-91` → `async_llm.py:619-623`
+`except (asyncio.CancelledError, GeneratorExit): await self.abort(q.request_id,
+internal=True)` → `core.py:484-490` `finish_requests(..., FINISHED_ABORTED)` →
+`scheduler.py:2338`, whose own docstring says *"the API server can abort a
+request when the client disconnects"*: removed from `self.running` (`:2380`) and
+from both waiting queues (`:2382-2383`), `_free_request` (`:2401`) drops it from
+`_inflight_prefills` (`:2405`), frees the **encoder cache** (`:2418`) and the KV
+blocks. **So it is not "just stop decode"** — a half-done chunked prefill is
+abandoned mid-prompt. **Granularity: one scheduler step** — the forward pass
+already dispatched finishes.
+
+**And production SEV cannot use it.** `TierAClient.complete`
+(`perception/src/perception/sev.py:1252-1286`) creates `conn` as a **method
+local** and closes it in `finally`; nothing stores it on `self`. A grep across
+`sev.py` and `gist.py` for `self\.conn|def abort|shutdown|SHUT_` returns
+**nothing**, run in the same call as this sentence. The 0.30 s abort in results
+50 was the **bench** reaching into its own socket:
+`bench/50/gx10-1/partC/abortC5.py:174-183`, `s.shutdown(socket.SHUT_RDWR)`,
+documented at `:135` as *"exactly what a client [disconnect does]"*. **Today the
+abort route is real in the engine and absent in the caller.**
+
+**The number.** Results 49 Part D, engine-direct, probe identical in all six
+arms (19,766–19,771 prompt tokens, cached 19,200, uncached 566–570, verified
+clean from `prefix_cache_queries/hits`): clear air **521 ms p50 (n=8)**; **clip
+mid-prefill 676 ms p50 (n=7) — +155 ms**; clip pre-admission **2,924 ms p50
+(n=8) — +2.40 s**, with `num_requests_running` and `num_requests_waiting` both
+reading 0.0 on every 15 ms sample from send until 2.90 s. The curve against
+prefill size is flat: N=800 → +74 ms, N=4,000 → +69 ms, **N=10,000 → +476 ms,
+and 10,000 is the first N that cannot fit one 8,192-token batched step.** SEV's
+live clips carry **2,296–4,664 prompt tokens** (the 24 h query above) — **every
+one fits one step**, squarely in the flat region.
+
+### Stage 5 — the vision encoder and prefill
+
+The encoder runs in the **GPU worker**, not the API server:
+`model_executor/models/qwen3_vl.py:2279` `self.visual(pixel_values_videos, …)`,
+reached from `gpu_model_runner.py:3959` `_execute_mm_encoder` inside
+`execute_model` (results 50 Part A). It is therefore reachable by the stage-4
+abort and freed by it (`scheduler.py:2418` on abort, `:1366` on preemption).
+
+**What the abort buys on Tier A: 344 ms at the median, 271 ms at the worst — a
+fifth to a quarter of a 1.2–2.5 s cost.** Source
+`bench/50/gx10-1/partC/abortC5.py`, 5 frames at 960×540, abort by socket
+shutdown at a 0.30 s lead, arms interleaved: voice alone 0.576 / 0.646 s (n=10
+of 12, keep rule applied); clip held 1.771 / 3.059 s (n=12); clip aborted
+**1.427 / 2.788 s** (n=12).
+
+**Why it is a fifth here where Tier B gets seven-eighths** (Tier B: +699.6 ms
+unaborted → +65.1 ms aborted): on Tier B the residual is engine-side decode the
+server abandons; **on Tier A the residual is the API-server process's own
+`apply()` on a hardcoded single worker** — `renderers/base.py:90`,
+`max_workers=1`, commented *"must stay single-worker per #38418"*, and
+`concurrent.futures.Future.cancel()` returns False once RUNNING. The abort drops
+what has not started and nothing else. **That residual alone busts the bound:** a
+five-frame `apply()` is ~1.37 s, and today's live clips are 7–9 frames at
+~1.70 s.
+
+**Two cautions carried forward rather than re-asserted.**
+
+* ***"The abort keeps the clip out of the engine" is not established*** —
+  pooled over both abort files, **8 of 24** abort rows show a second engine TTFT
+  and **13 of 24** show two requests running, against **2 of 24** in the base arm
+  (results 50 Part G (4)).
+* **`mm_cache_queries` is struck** as an instrument for this question: its delta
+  is 0.0 on every row of every arm, including the hold arm where the clip
+  demonstrably ran.
+
+## A correction to the brief, and the limits of this part
+
+**The brief's attribution is off by one part.** It credits the "fifth to a
+quarter" Tier A abort measurement to results 50 **Part F**. Part F is the 30 s
+**hold** (`docs/results/50-clip-path.md:1196`). **The abort measurement is Part
+G (1)**, `50-clip-path.md:1886-1900`. The seven-eighths Tier B figure is
+correctly Part D (8), `:610`.
+
+**Not derivable from code or rows here, and it is the load-bearing gap:** what
+the 33 MB upload plus event-loop decode costs the receiving API server. **It
+cannot be measured in this task** — no request to `:18300` or `:8004` is
+permitted, and nothing here proposes one. **The measurement that would settle
+it** is a patched stand-in engine on the test bed Part B names, on another port,
+sent a real f8 payload, with a priority-0 probe issued at a **reactive** gate
+(the 25–60 Hz `num_requests_running` poller results 49 Part D used, because a
+clip's admission varies 2.7–4.0 s and no fixed delay can hit it), recording
+per-request stamps, the chunk list and the box's own CPU. **Never against the
+robot's engine** — that route's failure mode is the engine's death (task 50 Part
+H, 23:21:06Z).
+
+**Also not derivable:** what a render process costs beside an 84 GiB engine's
+front end. The only render-contention measurement is against TTS on gx10-2
+(+31 ms produce, under 1 %), with continuous renders rather than one.
+
+**One rule recorded as untested, not as implemented:** the claim that a
+published VAD-onset signal would let stage 1 hold the bound is **inference** from
+`turn_end.py:381` firing as the first statement of `_on_vad`. Nothing has
+measured first-voiced-frame → `note_event`, and Silero's own frame latency is in
+no results file on this box. **The first slice to publish that signal is the
+first to exercise this.**
+
+**No recommendation is written in this part.** The brief is explicit: *"No
+recommendation is written by a worker; Ryan chooses."*
