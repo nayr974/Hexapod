@@ -1093,6 +1093,28 @@ this user can read and have it decoded — a file-reading oracle rather than a c
 encoder. It is still unauthenticated and still must not outlive the task; narrow
 is the least it can be while it exists.
 
+### PARKED — stopped 2026-09-20T18:58:45Z
+
+Ryan parked V and is pursuing the no-describe-in-flight approach on gx10-1, so
+`video-tower-e.service` was **stopped at 2026-09-20T18:58:45.221Z** (was
+`MainPID 2702965`). Removal read rather than assumed: unit `inactive`,
+`Result=success`, **0** `video_tower_server.py` processes, `192.168.200.2:8011`
+refusing and not listening, and the GPU process set back to what it was before
+this part — `nemo-speech`, `VLLM::EngineCore` and the TTS `python3`, plus
+`gnome-remote-desktop-daemon`, which is not a Hexapod service and has been up
+245 h, far longer than any of this work.
+
+**Stopped via the unit, not by signalling the PID.** The overlay gained
+`Restart=always` earlier in this task (C.1, after an EngineCore death left it
+inactive with `NRestarts=0`), and the same flag applies here: `kill` on the
+MainPID would have been followed by a restart five seconds later. The fix that
+made Tier B recover on its own is also what makes "stop it by its PID" the wrong
+instruction for a unit that has it.
+
+The unit file and `/var/tmp/t53-tower` are left on disk as parked artefacts. The
+directory is under `/var/tmp` and will not survive a reboot; the unit was never
+enabled, so nothing will try to start it against a missing model.
+
 ### WHAT THIS DOES NOT SHOW
 
 **E's output has not been checked against the big engine, and cannot be until
