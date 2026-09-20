@@ -1319,6 +1319,57 @@ not be left lying around after the reason for it expires.
 **AS OF THIS WRITING THEY ARE STILL PRESENT.** If this line is still here and
 the voice turn has happened, the deletion was missed.
 
+### The sweep for other copies, and what it turned up
+
+Every file under `~/.config/hexapod` and `~/repos` holding a high-entropy value
+assigned to a key-shaped name, reported by fingerprint only.
+
+**Deleted — one, attributable and closed.**
+`~/.config/hexapod/speech-box.env.pending`, mode 600, 2026-09-07, 960 B. It was
+**task 22's staging file**: `bench/22/key-transfer.md` describes it as holding
+the live values while the unit-read file kept its shape with everything
+commented out, and `bench/22/partD/cutover.log` step 0 copies it into place. The
+cutover completed on 2026-09-07 and results 22 is committed. It held
+`51211847` (Tier B, **live**), `762cca99` (TTS, **live**) and `d01fb8d4` (STT,
+**retired**) — so as a rollback it was already worse than useless: restoring it
+would have broken STT. Nothing loads it; no unit names it. Shredded.
+
+**Kept — live, or ruled to stay.** `speech-box.env`, `stt-api-key.yaml`, the two
+`.pre-rotate` copies, and `hf.env` (mode 600, one `HF_TOKEN`, fingerprint
+`c61556dc`, live).
+
+**Named and NOT touched — and it is worse than anything this sweep was aimed at.**
+
+`~/repos/RRRobot/robot/.env.cleanup-bak` — **mode 0664, world-readable**,
+2026-09-06, 15,984 B, holding four genuine third-party credentials:
+
+| name | fingerprint | length |
+|---|---|---|
+| `ELEVENLABS_API_KEY` | `bd9041e9` | 51 |
+| `CORTEX_AUTH_TOKEN` | `e07dfb94` | 43 |
+| `FACE_WIDE_SERVICE_TOKEN` | `b20e0f06` | 48 |
+| `VOICE_ID_SERVICE_TOKEN` | `b20e0f06` | 48 |
+
+**It is tracked by git and present in HEAD** of `github.com/nayr974/RRRobot`.
+There is no live `robot/.env` beside it, so it is not a stale duplicate of
+something current — it is the only copy. The same repo's history also shows
+`brain/deploy/reachyd.env` committed at `7215701` and `3e9fa9a` and then
+*untracked* at `c6dcbca` ("untrack reachyd.env (secrets) + ignore *.env") —
+**untracking does not remove a file from history.**
+
+Not deleted, deliberately, on three grounds: `CLAUDE.md:196` makes third-party
+clones under `~/Repos` read-only; it predates every Hexapod task (2026-09-06,
+the day the box was set up); and it is attributable to no task of ours, which is
+exactly the case the sweep's rule says to name rather than remove. Deleting the
+working-tree copy would also achieve nothing — the credentials are in the
+repository.
+
+**This needs Ryan, and it needs rotation rather than deletion.** A committed
+credential is disclosed from the moment it is pushed; removing the file changes
+what a future reader sees and not what a past one already has. Repository
+visibility could not be determined from this box (`gh` unavailable here), which
+decides only how urgent it is, not whether it matters.
+
 ### One thing kept from the withdrawn attempt
 
 The **quoting** is not part of the rotation and was re-applied on its own. All
