@@ -55,8 +55,16 @@ vLLM process or ours. "None exists" is a finding.
 ## Part B (gx10-2): the stage 3 number, on Tier B, never the robot's engine
 
 B.1 Tier B's unit restarted with `--enable-mm-embeds` added to its
-argv (its unit file in the repo; `make units-install`; argv verified
-flag for flag after; the gist stage's 60 s calls fail during the
+argv (correction 2026-09-20 07:27Z: NOT `make units-install`, which copies
+`deploy/*.service` and would replace the installed symlink to
+`deploy/gx10-2/tier-b-vllm.service` with the generic unit bound to
+127.0.0.1, cutting off every caller on gx10-1; the edit goes into the
+overlay file the symlink points at, then `daemon-reload` before the
+restart; the unit's 600 s ExecStartPre wait on Tier A at
+127.0.0.1:8000 is read from its last start's journal and removed or
+replaced in the same edit, since Tier A is on the other box and will
+be loopback-only after the bind change; argv verified flag for flag
+after; the gist stage's 60 s calls fail during the
 restart and are counted as such, `gist_call` rows read after). This is
 an outage of a fallback engine and the gist stage; announced, reported.
 B.2 The measurement, one window, keep rule written before the run and

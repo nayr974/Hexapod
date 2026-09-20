@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 07:27Z: task 53 A2 pushed (gx10-2 908d28d, finding awaited in one line); B.1 blocked by gx10-2 on a brief error of mine: "make units-install" would have replaced the installed symlink to deploy/gx10-2/tier-b-vllm.service (which binds ${HEXAPOD_BIND_ADDR} = 192.168.200.2 from deploy/gx10-2/box.env) with the generic deploy/tier-b-vllm.service bound to 127.0.0.1 (:194), leaving Tier B healthy and unreachable by every caller (100 percent from gx10-1 since 09-10); gx10-2's proposal approved: edit the overlay, daemon-reload, restart; and the unit's 600 s ExecStartPre wait on Tier A at 127.0.0.1:8000, which cannot pass on that box and will never pass after the loopback bind, is read from the last start's journal and fixed in the same edit
+
+The brief is annotated beside the original line, not rewritten. Also
+ordered from gx10-2: whether anything on its box reaches gx10-1's
+:18300 over the link (deploy/gx10-2 units and env by name, live argv
+and Env, ss -tn over a minute), so the loopback bind closes nothing
+unnamed. gx10-2 owes one correction to results 52 B.5: `mm_encoder_only`
+appears at gpu_model_runner.py:5984, 6361 and 6533 as dummy-run,
+dummy-sampler and dummy-pooler short-circuits, so "nothing consults
+encoder-only on the KV path" was narrower than it sounded; the
+conclusion (the KV cache falls out empty structurally) stands. The
+daemon-reload-before-restart order carries task 28's lesson (a
+skipped reload ran the cached unit and cost a second restart and 27.7
+s of deafness). gx10-1 holds its recreate until the flag verdict and
+the pasted argv are in hand, gate or no gate.
+
 ## 2026-09-20 07:19Z: Ryan: "I keep telling you I don't care about the robot's uptime while we build it out, so #1. Yes. 2. Yes, V is the candidate. 3. I don't really care, whatever is less work if this isn't the final implimentation."; the loopback-bind recreate is go at the gate (with --enable-mm-embeds folded in if verified); SEV stays on Tier A (item 3 is do nothing); task 53 written: V built with the stage 3 number measured first on Tier B (embeds-shaped 13.93 MB and P-shaped 33.44 MB bodies against a probe), the way out of an encoder-only server read on both builds, V end to end on Tier B before the robot's engine meets it, the two source patches as deploy/ files for both builds with a derived image, the big model's tower on gx10-2 from the one shard, the detector's second transport with the drop fail-safe, the publish and the live read; memory proceed-without-waiting updated with his words
 
 Order in the brief: A1 and A2 (the tower's HTTP route, both builds) in
