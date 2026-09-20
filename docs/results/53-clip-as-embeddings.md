@@ -379,6 +379,93 @@ and whatever validates embeds shape must do it before the request is sent, or on
 the engine's boundary ahead of the schema.
 
 
+
+### C.1 resolved — the shape is built rather than detected, and the gate moved to the API server
+
+Planning's ruling: hand the mm item a one-element **list** of 2-D tensors so
+`parse.py:628-629`'s list branch is taken, and validate at the API server before
+anything reaches EngineCore. Both are in, at `cb494bb`. What the ruling did not
+know, and what the code says, changes one detail — recorded here because the same
+detail is D.2's on gx10-1.
+
+**The list branch is not the branch this model takes, and it does not need to be.**
+`Qwen2VLMultiModalDataParser._parse_video_data` (`qwen2_vl.py:837`) checks
+`isinstance(data, dict)` *first* and returns `DictEmbeddingItems`; `is_embeddings`
+is never called on a dict. Qwen3.5 needs the dict — it needs `video_grid_thw` and
+`timestamps` — so the dict is the live path, and `flat_from_sizes` already slices
+it to 2-D per item, which is exactly what `("nf","hs")` wants. The list branch is
+still implemented, for the bare-tensor form and for models with no grid, and it is
+one 2-D element per content part as ruled.
+
+**The real fault was that the shape was *detected*.** `_get_embeds_data` reaches
+`_merge_embeds`, which guesses the field with `_detect_field` and then corrects the
+guess from the model's field config **inside a `try/except` that logs and falls
+back**. For a single 2-D video embedding the guess is `MultiModalBatchedField`,
+whose reduce **stacks it to rank 3**. When the correction throws, the rank-3 tensor
+goes to the engine. That is the crash at 09:45:57Z, and it is a fallback that
+*reports* success while producing the wrong shape — the same pattern as everything
+else in this task. `_get_video_embeds_data` builds the known shape instead: `cat`
+along dim 0 for the embeddings, `(N, 3)` for the grids, one timestamp sequence per
+item for the batched field. No detection, no except clause.
+
+**Eight conditions, each seen to fail once** — `bench/53/gx10-2/C1-validator-arms.jsonl`,
+all nine arms, run 10:01–10:03Z:
+
+| arm | status | server's reason |
+|---|---|---|
+| `pass` | **200** | — |
+| `ndim` | 400 | `must be 2-D …, got 3-D with shape (1, 8, 2560)` |
+| `hidden_size` | 400 | `hidden size is 1024, but this model expects 2560` |
+| `rows_vs_grid` | 400 | `has 999 rows, but video_grid_thw [[2, 4, 4]] … implies 8` |
+| `dtype` | 400 | `dtype is torch.float32, expected one of ('torch.bfloat16', 'torch.float16')` |
+| `timestamps_missing` | 400 | `requires 'timestamps' alongside the embeddings` |
+| `timestamps_length` | 400 | `'timestamps' has length 3, but … has T = 2` |
+| `grid_missing` | 400 | `requires 'video_grid_thw' alongside the embeddings` |
+| `bare_tensor` | 400 | `This model requires 'video_grid_thw' and 'timestamps'` |
+
+Every 400 carries `param=video_embeds`; the mapping is
+`serve/exception_handling/error_response.py:39`, `VLLMValidationError` →
+`HTTPStatus.BAD_REQUEST`. **The engine never moved**: `MainPID 2640473` and
+`NRestarts=0` before the first arm and after the ninth. The rank-3 arm is the exact
+payload that killed it an hour earlier; it now costs 0.01 s and a message.
+
+The ninth arm is the one that matters, because a validator that rejects everything
+looks identical to one that works. **`pass` returned 200 in 0.40 s** with
+
+```
+prompt_tokens 43   multimodal_tokens {'video': 24}   (text-only baseline: 17)
+reasoning: "The user has provided a video or a"
+```
+
+So a `video_embeds` part reaches the model as video, sizes its own placeholder
+range, and the engine survives it. That is the grammar working end to end on
+0.28.0 — the first time in this task.
+
+**Two conditions the ruling named are checked against sources that cannot drift.**
+`shape[1]` uses `model_config.get_inputs_embeds_size()`, the same accessor
+`_detect_field` uses. `shape[0]` uses `prod(grid) // spatial_merge_size**2`, which
+is the expression `_create_qwen2vl_field_factory` slices the flat field by. And the
+timestamps length is `grid_thw[0]` because `qwen3_vl.py:1507-1509` asserts exactly
+that — re-read, not recalled.
+
+**One condition the ruling did not name, added anyway.** A bare base64 tensor
+passes ndim, hidden size and dtype, carries neither grid nor timestamps, and dies
+during prompt update. It is refused when the model's vision config has a
+`spatial_merge_size`.
+
+**A fix the brief did not ask for.** The unit now has `Restart=always` with
+`RestartSec=5s`. `on-failure` did not treat the EngineCore death as a failure —
+inactive, `MainPID 0`, `NRestarts=0`, manual `reset-failed` to recover. The reason
+is in the commit.
+
+**Outage:** announced restart 09:58:24.080 → `/health` 200 at 10:00:14.022Z,
+**109.9 s**, one of B's two counted Tier B restarts. No unplanned outage since.
+
+**For D.2 on gx10-1:** take the validator and `_get_video_embeds_data` as they
+stand, but do not expect the list branch to be the one exercised — for any
+Qwen2/2.5/3/3.5-VL model the dict path is live and `is_embeddings` is never
+reached. The hidden size there is the shard's, not 2560.
+
 # gx10-1
 
 **Box:** gx10-1. Clocks are this box's `date -u`.
