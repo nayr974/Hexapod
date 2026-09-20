@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 07:00Z: a planning-session fault: the brief's "RTT 0.42 ms, results 50 Part H" (task 52 lines 167 and 207) cited a figure that was never in results 50; it was gx10-2's two-packet ping of 2026-09-19 22:48Z, reported in chat and quoted by this session into the brief with a results citation it did not have; gx10-2 re-derived before writing the ordered correction, found nothing to correct in results 50, and fixed its own C.4 sections at the true source (9fd791b); the brief is annotated, not silently rewritten
+
+The rule broken is the planning session's own: never quote a number
+for this box that is not in docs/results, and a brief's expectation
+cites the results file it comes from. gx10-2's sentence stands as the
+lesson: a figure whose source cannot be checked is worse than one that
+is merely imprecise, because the imprecision is visible to a reader
+and a false citation is not. The same figure may have reached gx10-1's
+Part E from the brief; gx10-1 is told to cite the ping, not results
+50, wherever it appears. The correction is written beside the
+original in the brief so a reader meeting 0.42 there meets its true
+source in the same sentence.
+
 ## 2026-09-20 06:58Z: gx10-2's four corrections pushed (b89d75e), each beside the original: on 93.95 GiB the superseded variant A (engine beside speech on gx10-2) never fit at all (121.62 of 121.63 GiB, +0.01, −0.14 with the table's share), so the +9.95 it recorded rested entirely on 84 being the whole engine; engine alone +27.68 (+27.53 after the table's revised 0.148 GiB); engine alone with Tier B kept −3.30, does not fit; the tower leaves 16.1 GiB at defaults or 24.1 with the cache off; the 0.42 ms RTT was a two-packet ping quoted as both floor and mean, corrected in task 52 C.4 and ordered corrected in gx10-2's own results 50 Part H section
 
 The additivity held from gx10-2's own local derivation (Tier B's

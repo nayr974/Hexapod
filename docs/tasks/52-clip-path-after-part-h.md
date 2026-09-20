@@ -164,7 +164,11 @@ the manifest gx10-1 would need to receive them; nothing is copied.
 C.4 The hop: every consumer of :18300 on gx10-1 today (brain, SEV, the
 warm loop, the console, anything else in the units and env files;
 gx10-1 lists them in E.4) becomes a cross-box call over the 200 Gb/s
-link (RTT 0.42 ms, results 50 Part H). State the link's address on this
+link (RTT 0.42 ms, results 50 Part H [correction 2026-09-20 07:00Z: that
+figure was never in results 50; it was gx10-2's two-packet ping of
+2026-09-19 22:48Z quoted from chat by the planning session; task 52
+C.4 and E.4 measure min 0.155 to 0.175 ms, mean 0.66 to 0.73 ms]).
+State the link's address on this
 side and what would bind to it.
 
 C.5 The clip path on this layout: the render server, if used, would run
@@ -204,7 +208,8 @@ each hop's transport from the code (`gateway_voice`, the TTS client in
 E.4 The :18300 consumers on this box, listed with file:line or unit
 line: the brain's `BRAIN_TIER_A_URL`, SEV's `PERCEPTION_SEV_URL`, the
 warm loop, the console, anything else; each becomes a cross-box call in
-the one-model layout. Loopback today against a 0.42 ms link: state it
+the one-model layout. Loopback today against the link (the brief's
+0.42 ms carried a false citation, corrected above): state it
 as a number, not a concern.
 
 E.5 What stays: the head link (Pi at 10.0.0.43 to this box), the
