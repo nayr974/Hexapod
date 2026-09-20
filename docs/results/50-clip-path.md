@@ -2887,3 +2887,55 @@ docker cp t50-render:/usr/bin/ffmpeg ./ffmpeg && strings ./ffmpeg | grep Lavc
 ```
 
 Raw: `bench/50/gx10-2/render-run/hasher-and-decoder-read.txt`.
+
+## Closing — R3's verdict, and the teardown read against the baseline
+
+### The render server did the same work as the live front end
+
+gx10-1's **R3** resolved both mismatches, and neither was a decoder difference.
+
+**`pixel_values_videos` is byte-equal across the two boxes and the two builds** —
+sha256 `be35482b…d402f` on both, **25,067,520 bytes**, grid **(4, 34, 60)** — and
+`timestamps` and the grid are equal too. So the unpatched base build rendering
+here produced **the same tensor** as the patched build in front of the live
+engine.
+
+**The `blob_sha256` divergence was msgpack key order**: this box serialises
+`timestamps`, `video_grid_thw`, `pixel_values_videos`; gx10-1's is the reverse.
+Hashing the serialised container compared an ordering, not a result. *(That
+ordering is visible in the prefix hexdump recorded above — the read that
+established the placeholder gap also carried the evidence for this, unread at the
+time.)*
+
+**And the `mm_hashes` divergence was the `--model` string**, exactly as the
+hasher read predicted: `model_id` is `model_config.model`, `/model` here against
+gx10-1's own path.
+
+**The design consequence, stated separately from the diagnosis:** two renderers
+must be started with the **same `--model` string** to share a cache key, and a
+wire format must fix its **key order**, or two servers doing identical work will
+keep disagreeing about whether they did. Neither is a code defect; both are
+deployment constraints on any split-render design.
+
+### Teardown, read against the 22:48Z baseline
+
+Payload server stopped **by PID** (never by pattern), container removed
+23:59:43Z. Every count back to baseline:
+
+| | baseline 22:48Z | after teardown 23:59:55Z |
+|---|---|---|
+| containers | 2 | **2** (`t50-render` gone) |
+| unique images | 8 | **8**, same ids, no dangling |
+| `docker system df` | 8/2 images 133.7 GB, 44.63 GB reclaimable; 2 containers 385.5 MB; cache 18/12.73 GB | **identical** |
+| ports 18310 / 18806 | free | **free** |
+| units | three active | **three active, same pids** |
+| GPU process set | `439 / 5953 / 22038 / 1333` MiB | **unchanged** |
+| leftover processes | — | **0** |
+
+**`/var/tmp/t50-render` is kept on disk** (366 MB: `config`, `clips`, `bodies`,
+`payloads`, `MANIFEST.sha256`) — it is the input to any `is_embed` fix, and
+re-obtaining it would cost a gated render on gx10-1.
+
+**The live speech path was never disturbed**: across the whole of Part H the
+three engines held the same pids and the GPU process set never moved, and the
+render server never appeared in it at all.
