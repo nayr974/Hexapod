@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:24Z: Ryan: "Let's start on the investigation towards the suggestions you have. I'd strongly prefer a one-model approach on the secondary machine, but the two model approach could work in the end. However, I foresee that interfering with the speech interface instead of the text interface, it might be a narrower scope but I suspect we'll run in to the same timing issues if we can't have control over a fast pause or abort."; task 52 written (read-only, both boxes, no engine touched): the embeds branch and deepstack for this model, EC transfer in this build, the is_embed patch scoped as a diff plan, Tier B as the test bed, the box reversal surveyed with numbers, and the fast pause or abort inventoried stage by stage; upstream vLLM main still lacks is_embed (read 2026-09-20 06:24Z)
+
+The reading of his preference is stated in the brief so he can
+correct it: the big model on gx10-2 beside speech doing voice and
+clips, Tier B dropped, the brain and perception staying on gx10-1;
+Tier B describing as the fallback; his concern that a clip's work on
+gx10-2 collides with STT and TTS instead of the text engine unless
+every stage can be paused or aborted fast. The planning session's own
+read: `vllm/entrypoints/scale_out/token_in_token_out/protocol.py` on
+upstream main carries the same `PlaceholderRangeInfo` (offset, length)
+and the same TODO, so the patch is ours. Earlier in the night Ryan
+asked whether we could decode the clip ourselves; answered from
+results 50: decode is 12 ms and the cost is `apply()`, which runs on
+whatever is sent, so only handing the engine a later stage (pixels via
+the patched route, embeddings via `--enable-mm-embeds` at 1.94× tokens
+as images, or EC transfer) moves it, and upstream gating of the
+submission is the one control that is entirely ours.
+
 ## 2026-09-20 00:05Z: PAUSE STATE. Task 50 closed (gx10-1 9f42cb5, Part H at results 50:2091 with a four-line summary, R3's verdict with both corrections as corrections, the three options cited and none chosen, the mm_cache note with four cross-references, two ss samples with their windows); both workers stood down, trees clean, nothing of theirs running; the engine serving since 23:31:05Z, the brain on MainPID 3111318 since 21:34 with the cutter, align.py and console fixes; three things open and none a worker's tonight
 
 gx10-1's one line for Ryan: the render server does the same work at a
