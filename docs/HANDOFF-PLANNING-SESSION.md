@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 07:42Z: the engine is back and every verification passes (outage 07:29:05.656Z to 07:40:49Z, 11 min 43 s; container downtime 11 s; the reload took 71.67 GiB and 542.6 s with /proc/pressure/memory full avg10 2.40 during it, gx10-1's own watcher killed for low memory, pressure 0.72 a minute after serving): :18300 listens on 127.0.0.1 only, wifi and link refuse, the fatal route still mounted and unreachable off-box, enable_mm_embeds True in the engine's args; the robot woke and answered 1.6 s after startup (run r98e826f14be5 PENDING 07:40:50.594 → FINAL 07:41:12.014); brain (3111318) and perception (2947674) rode the outage; history_reseed 07:40:51; Tier B on gx10-2 restarted with the flag (4e70926; 116.3 s outage 07:33:18 to 07:35:15Z; argv differs by one line; three gist slots missed)
+
+Two things for D.3's announcement and the record: a recreate is eleven
+seconds of downtime plus eleven minutes of a box under real memory
+pressure while 206 shards load, not a quiet reload; and the orphan
+check must be read twice when a run may be in flight, since the first
+read returned 1 (the live wake turn between PENDING and FINAL) and the
+second 0 ten seconds later: a count taken during a transition is a
+snapshot of the transition, not of the state. Tier B's restarted route
+table mounts /inference/v1/generate (a generate model), bound to
+192.168.200.2 only, reachable from gx10-1 alone; the Part H render
+server did not mount it (no generate task), confirming A2's reading
+from the other direction. gx10-2's B keep rule is committed before the
+window (bench/53/gx10-2/B-keep-rule.txt: worst against worst, every
+request kept including rejections since the parse is the cost, three
+invalidation conditions fixed in advance, the bound stated as Tier B's
+0.28.0 at hidden 2560 and not the robot's engine). Still to come from
+gx10-1: the after-side loader and residency figures as a test of the
+"restart is neutral" prediction, SEV's next describe on 127.0.0.1, then
+A1 and D.2 to D.4. Memory render-route-fatal updated (port closed).
+
 ## 2026-09-20 07:29Z: gx10-1's loopback-bind recreate taken 07:27:59Z (gate 0 against control 6, no run in flight, artefacts at f6196ed: deploy/qwen38-flash-serve-loopback.patch, deploy/qwen38-flash-recreate.sh, README; --enable-mm-embeds verified safe and folded in: arg_utils.py:1303, refusals at request time, an InitVar outside get_hash_factors so the compile cache key does not move; the dry-run argv differed from the live container in exactly the two changes); gx10-2: nothing on its box reaches Tier A (config, argv, environ, 118 ss samples over 60 s, only inbound connections from gx10-1's brain to STT); its second blocker withdrawn (the 600 s Tier A barrier lives in the generic unit, not the symlinked overlay, whose comments describe a barrier it does not implement); A2's answer: NO HTTP route returns a video's encoder output from an encoder-only server in 0.28.0
 
 A2's detail: the pooling routes are gated on runner_type and
