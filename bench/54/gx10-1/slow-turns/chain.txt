@@ -1,0 +1,49 @@
+=== TONIGHT 2026-09-20 19:21:28Z-20:55Z (since brain restart)  (turns with eos: 9) ===
+leg                               n       p50       p95       max
+eos_to_final                      9     417.5     492.7     527.6
+final_to_first_token              9    1094.7    5188.9    5342.4
+first_token_to_first_clause       9     666.0    2218.3    2991.5
+first_clause_to_first_audio       9     598.7     954.0    1183.5
+eos_to_first_heard                8    2811.9    6466.6    7072.3
+
+=== YESTERDAY 2026-09-19 19:21:28Z-20:55Z (same wall hours)  (turns with eos: 21) ===
+leg                               n       p50       p95       max
+eos_to_final                     21     416.7     480.0     481.8
+final_to_first_token             19    3186.0   14373.7   16327.2
+first_token_to_first_clause      17     644.3    2297.0    7416.7
+first_clause_to_first_audio      17     591.5     597.9     597.9
+eos_to_first_heard               11    3293.0   10300.4   10845.0
+
+--- TONIGHT per-turn ---
+2026-09-20T20:45:59.173Z w=1 eos>final=397 fin>first=4959 fir>first=116 fir>first=595
+2026-09-20T20:46:10.334Z w=1 eos>final=440 fin>first=746 fir>first=567 fir>first=599 eos>first=2434
+2026-09-20T20:46:11.011Z w=0 eos>final=423 fin>first=86 fir>first=567 fir>first=599 eos>first=1757
+2026-09-20T20:46:23.814Z w=2 eos>final=418 fin>first=2147 fir>first=1059 fir>first=610 eos>first=4315
+2026-09-20T20:46:52.035Z w=3 eos>final=400 fin>first=5342 fir>first=666 fir>first=603 eos>first=7072
+2026-09-20T20:47:16.616Z w=4 eos>final=399 fin>first=1095 fir>first=606 fir>first=591 eos>first=2775
+2026-09-20T20:47:32.673Z w=3 eos>final=528 fin>first=565 fir>first=2991 fir>first=1184 eos>first=5342
+2026-09-20T20:48:31.935Z w=7 eos>final=417 fin>first=1113 fir>first=687 fir>first=567 eos>first=2849
+2026-09-20T20:49:02.208Z w=6 eos>final=395 fin>first=588 fir>first=824 fir>first=582 eos>first=2461
+
+--- YESTERDAY per-turn ---
+2026-09-19T19:44:05.954Z w=10 eos>final=394 fin>first=1765 fir>first=455 fir>first=575 eos>first=3293
+2026-09-19T19:46:05.950Z w=4 eos>final=410 fin>first=851 fir>first=1017 fir>first=593 eos>first=2974
+2026-09-19T19:46:45.054Z w=3 eos>final=400 fin>first=757 fir>first=684 fir>first=598 eos>first=2525
+2026-09-19T19:48:10.877Z w=5 eos>final=398 fin>first=928 fir>first=704 fir>first=574 eos>first=2717
+2026-09-19T19:56:03.576Z w=12 eos>final=398 fin>first=10563
+2026-09-19T19:56:06.771Z w=4 eos>final=430 fin>first=7336
+2026-09-19T19:56:15.155Z w=0 eos>final=416 fin>first=16327 fir>first=644 fir>first=598
+2026-09-19T19:56:17.273Z w=3 eos>final=468 fin>first=14157 fir>first=644 fir>first=598
+2026-09-19T19:56:18.483Z w=2 eos>final=465 fin>first=12950 fir>first=644 fir>first=598
+2026-09-19T19:56:20.211Z w=3 eos>final=461 fin>first=11226 fir>first=644 fir>first=598
+2026-09-19T19:56:21.234Z w=1 eos>final=417 fin>first=10247 fir>first=644 fir>first=598
+2026-09-19T19:56:28.337Z w=8 eos>final=395 fin>first=3166 fir>first=644 fir>first=598
+2026-09-19T19:56:33.907Z w=14 eos>final=482 fin>first=8220 fir>first=418 fir>first=571 eos>first=9756
+2026-09-19T19:56:36.977Z w=6 eos>final=480 fin>first=5152 fir>first=418 fir>first=571 eos>first=6686
+2026-09-19T19:56:38.962Z w=4 eos>final=461 fin>first=3186 fir>first=418 fir>first=571 eos>first=4701
+2026-09-19T19:56:40.499Z w=1 eos>final=458 fin>first=1652 fir>first=418 fir>first=571 eos>first=3164
+2026-09-19T20:11:31.935Z w=6 eos>final=394 fin>first=2254 fir>first=910 fir>first=589 eos>first=4254
+2026-09-19T20:11:54.464Z w=7 eos>final=393 fin>first=809 fir>first=963 fir>first=591 eos>first=2845
+2026-09-19T20:13:13.634Z w=7 eos>final=395 fin>first=2351 fir>first=7417 fir>first=571 eos>first=10845
+2026-09-19T20:43:24.561Z w=0 eos>final=432
+2026-09-19T20:43:29.425Z w=4 eos>final=478
