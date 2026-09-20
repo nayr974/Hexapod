@@ -342,6 +342,12 @@ not needed** — one shard, the index and the config files are.
 
 # Part C, VARIANT A — the engine BESIDE speech on gx10-2 (the superseded reading)
 
+*Superseded, and it never fit: on the corrected engine figure of 93.95 GiB this
+layout is 121.62 GiB of 121.63 — +0.01 GiB, and −0.14 once the n-gram table's
+resident share is counted. Every margin below rests on the withdrawn 84 GiB. For
+the layout under survey see **Part C — the big model ALONE on gx10-2** below, and
+the **closing matrix** at the end of this document.*
+
 **Retained deliberately.** This was surveyed under the brief's original reading
 (engine and speech together on gx10-2, Tier B dropped). Ryan corrected that
 reading on 2026-09-20 06:36Z — the layout he means is the engine **alone** here
