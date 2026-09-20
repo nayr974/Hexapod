@@ -2764,3 +2764,104 @@ in `perception.log` is at **10:23:37Z**, two minutes before the engine's
 in an unusually quiet room. **That is luck, not method** — the room had gone dark
 and SEV's gate simply did not fire. Nothing in the harness arranged it, and a
 re-run at a normal hour should not expect it.
+
+
+# Closing — planning session, 2026-09-20 12:00Z
+
+Written from the sections above only; every sentence names the section
+it rests on. No worker wrote a recommendation and none is written
+here.
+
+## What task 53 established
+
+- **The grammar.** A `video_embeds` content part (dict form only:
+  `video_embeds`, `video_grid_thw`, `timestamps`) parses, is validated
+  at the API server's boundary, and is served identically to the mp4
+  path by both engines: Tier B (C.1, C.3: prompt_tokens 2094 both
+  ways, the same 96 tokens character for character, the trap a 400 in
+  0.04 s) and the robot's engine (F.0: prompt_tokens 2296, video 2072,
+  the text character-identical to the pixel arm). The shape is built,
+  never detected (C.1's finding); the bare-string form is removed
+  (D.2); the validator's conditions were each seen to fail as a 400 on
+  Tier B and executed under torch on gx10-1 (F.0). The patches live
+  under `deploy/` for both builds (C.1, D.2) with sha256 guards; the
+  robot's engine runs them (D.3, image `video-embeds-2`).
+- **The tower.** `tools/video_tower_server.py` runs both models'
+  vision encoders as a program of ours on vLLM's own byte-identical
+  class (A1, A2, C.2, E): Tier B's in 9.2 s, the big model's from one
+  1.07 GiB shard in 12.1 s, deterministic, 1.14 GiB GPU peak plus 1.6
+  GiB RSS for one f8 clip (E), and no HTTP route in either vLLM build
+  returns encoder output (A1, A2), which is why it is a program.
+- **What V saves.** The vision encode, and only that: about 200 ms of
+  the robot's engine's clip prefill (F.2: 199.9 ms median, corroborated
+  by the tower's own 194.6 ms forward on the same clips) and 127 ms on
+  Tier B (C.6, three routes within 0.9 percent); admission is 91 ms on
+  the robot's engine (C.4 on gx10-1) and about 87 ms on Tier B (C.6),
+  and embeds cost a few milliseconds more there, not less. The
+  13.93 MB payload's parse is 73 ms worst on an idle API server (B).
+- **What V does not buy: Ryan's bound.** A voice turn arriving 0.30 s
+  into a describe waits, worst case, 2,539.8 ms in the pixel arm and
+  1,849.9 ms in the embeds arm against 511.5 ms clear air (F.3); six of
+  six rows in each arm exceed one second; embeds' best row is 444 ms
+  over. The registered prediction (larger delay in the pixel arm) held
+  and was exceeded because the colliding turn inherits the front end
+  as well as the tower.
+- **The mechanism.** The colliding turn's first token lands in the
+  describe's first output batch on 11 of 12 rows (F.3): the priority-0
+  turn is not co-scheduled with the describe's prefill; it is prefilled
+  in the step that emits the describe's first token, so whatever
+  shortens the describe's TTFT shortens the wait by exactly that and
+  nothing else does. Results 50's "835 + 108 × frames ms front end" was
+  a prefill/TTFT fit mislabelled as admission (C.4 on gx10-1; corrected
+  in results 50 Part C and 49 Part D), and results 49's "+2.40 s while
+  the gauge read 0.0" was the same artefact.
+- **The bound on the wait is the scheduler's chunk, and the chunk is
+  set by the mamba block, not the token budget.** A 2,296-token clip
+  prefill runs as 1,600 + 696 under the 800-block alignment, the whole
+  encode in the first step; `--max-num-batched-tokens` between 1,600
+  and 8,192 changes nothing (F3-chunk, VERIFY-block-size-800). By
+  frame count the first step is 742, 800, 1,600, 1,600 tokens at 2, 4,
+  6, 8 frames: four frames halve the token count of the step waited
+  behind, five to eight do not differ; tokens are not milliseconds and
+  a four-frame collision arm would price it (the frame arithmetic).
+
+## What it did not establish, and what stays open
+
+The malformed-request arms against the robot's engine (step 4) were
+deferred: nothing sends that route a request while V is not adopted,
+and each arm is a possible engine death if the dev-build validator has
+a hole the torch run of F.0 did not exercise. The 13.93 MB payload was
+never carried over the fabric link, only loopback. E's tower output was
+checked against the robot's engine only by F.0's identical text, not by
+a C.3-style controlled equality. Open items in the file: the 331,847
+tokens / 2.53× figure unreconciled; F.3's pixel row 0; F.2's 6.5 ms
+TTFT residue; the +2.28 GiB API-server RSS rise of B with allocator
+retention the named candidate. The room was quiet throughout F.2 and
+F.3 (SEV fired zero times), which is luck, recorded as such.
+
+## The levers that are not V, for Ryan's choice
+
+1. No describe in flight when he speaks: the onset signal (results 52
+   Part D stage 1: a writer in the brain at speech start and a reader
+   in SEV, existing nowhere today) plus an abort of any describe already
+   running (which saves the second chunk and never the first). The only
+   lever that removes the wait rather than shortening it.
+2. Four-frame clips: the first chunk 800 tokens instead of 1,600, plus
+   half the encode; unpriced in milliseconds; the same effect as
+   `--max-num-batched-tokens 800` without a recompile or the zero-token
+   hazard the budget flag carries (F3-chunk).
+3. The two-model layout, describes on Tier B: the only arrangement
+   measured this weekend that meets the bound today (results 50 Parts A
+   to G), at the 4B model's description quality; under Ryan's one-model
+   layout it needs a home on gx10-1.
+
+## Standing state at the close
+
+The robot's engine runs `qwen38-flash-dgx:video-embeds-2` on
+127.0.0.1:18300 with `--enable-mm-embeds`; SEV's transport is
+unchanged (pixels); no production path sends `video_embeds`. Tier B
+runs the 0.28.0 patch pair with `Restart=always`. `video-tower-e.service`
+is up on 192.168.200.2:8011 behind the link, not enabled at boot, no
+authentication, to be stopped when Ryan decides V's fate. Both workers
+stood down with clean trees. Ryan's decisions: shelve V or keep it; the
+onset-signal brief; which lever to measure first.
