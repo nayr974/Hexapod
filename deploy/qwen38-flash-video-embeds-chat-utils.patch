@@ -31,7 +31,7 @@ WHAT IT DOES
     Adds the `video_embeds` chat content part, so a caller can POST a video's
     pre-computed vision-tower embeddings instead of an mp4. Image embeds and
     audio embeds already exist; video did not (results 52 A.1, re-derived on
-    this image). Pure addition: 331 inserted lines, 0 deleted, 0 changed.
+    this image). Pure addition: 362 inserted lines, 0 deleted, 0 changed.
 
     `--enable-mm-embeds` already covers video -- the gate is modality-agnostic
     (`_validate_add`, :653-660, keys on `original_modality.endswith("_embeds")`)
@@ -511,7 +511,7 @@ VERIFIED BY
     Applied to a COPY on /dev/shm (never the image, never a clone): `patch -p1`
     dry-run and real both clean, no .orig and no .rej, `diff` against the
     intended file empty, and `python3 -c "import ast; ast.parse(...)"` passing.
-    Diffstat: 331 insertions, 0 deletions. `_get_embeds_data`, `_merge_embeds`
+    Diffstat: 362 insertions, 0 deletions (`git apply --numstat`, 13 hunks). `_get_embeds_data`, `_merge_embeds`
     and `_detect_field` confirmed byte-identical after patching, compared BY
     CONTENT rather than by line range (a fixed-offset comparison across this
     file reports a false difference, because the patch shifts everything below

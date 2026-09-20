@@ -1591,6 +1591,331 @@ that is the only behaviour the flag would change under task 53.
 > so it runs on both.
 
 
+## D.2 — the two patches
+
+**Written 2026-09-20T09:33–10:26Z**, on gx10-1, committed at `77a652e` (the
+pair), `45e80ba` (the tenth-site reasoning moved to the call sites) and
+`44b8230` (the amendment). **D.2 writes files only**: nothing was built, nothing
+was started, and no request was sent to `:18300`. The build and the recreate are
+D.3.
+
+What is committed is three files in `deploy/` —
+`qwen38-flash-video-embeds-chat-utils.patch`,
+`qwen38-flash-video-embeds-qwen2-vl.patch`,
+`qwen38-flash-video-embeds.Dockerfile` — plus the `deploy/README.md` entry.
+**Those files carry the derivations, site by site, and are the thing to read;
+this section records the rulings and the measurements and points at them.**
+
+### The shape: two files, two sha256 guards, a COPY-only overlay
+
+| | `chat_utils.py` | `qwen2_vl.py` |
+|---|---|---|
+| path under `${SP}` | `vllm/entrypoints/` | `vllm/model_executor/models/` |
+| bytes | **74,945** | **61,853** |
+| sha256 | `e77285d290ec…` | `a69fc5b564f3…` |
+| lines | 2,057 | 1,758 |
+| change | the `video_embeds` content part | one dict key |
+
+Both files live only inside the image — `~/Repos/qwen3.8-Flash-DGX` carries no
+vLLM sources at all, vLLM arrives prebuilt at
+`/usr/local/lib/python3.12/dist-packages` — so the change lives in this repo as
+a patch applied at image build, which is also what keeps the read-only clone
+read-only.
+
+**Both guards are re-checked in the same `RUN`, both before either patch is
+applied, and either mismatch fails the build.** That ordering is the point: a
+build that applied one patch to a matching file and the other to a moved one
+would produce an image that imports and mis-serves. The `RUN` is
+`sha256sum` twice, then `patch -p1` twice, then an in-build `ast.parse` of both
+files; the Dockerfile is otherwise COPY-only, with no apt, no pip and no
+network. `-p1` and not the PLE overlay's `-p2`, because these diffs' paths start
+`vllm/` and `${SP}` is the directory that contains it.
+
+The second patch is one key — `"timestamps": "metadata"` in
+`Qwen2VLMultiModalDataParser.embedding_fields["video"]`, twelve inserted lines
+and one deleted — and it is a hard requirement rather than a nicety:
+`qwen3_vl.py:1507-1511` indexes `timestamps` unconditionally and asserts its
+length against `grid_thw[0]`, and for an embeds input the block that would have
+computed them is skipped. Without the key the request dies with a `KeyError`
+deep inside prompt-update; with it, `embedding_field_sets` makes the field
+required and `DictEmbeddingItems.__init__` refuses the body at the boundary.
+It goes in the qwen2 file for a qwen3 model because
+`Qwen3VLProcessingInfo.get_data_parser` returns `Qwen2VLMultiModalDataParser`.
+
+**One count in the committed prose is stale and the diff body is the
+authority.** The chat_utils patch's header, `44b8230`'s message and the
+`deploy/README.md` entry all say **331 insertions**; `git apply --numstat` on
+the committed file reads **362 insertions, 0 deletions** across thirteen hunks,
+and the hunk headers agree (old 78 lines, new 440). The earlier figures — 114 at
+`77a652e`, 129 at `45e80ba`, 331 at `44b8230` — are each a revision behind their
+own diff. Nothing else in the header depends on the number.
+
+### The tenth site, and the ruling that it is not taken
+
+`MediaConnector` has `fetch_image_embedding` / `_async` and
+`fetch_audio_embedding` / `_async` and **no video twin**
+(`media/connector.py:589-637`), so a literal transcription of the existing
+shape needs a **third file**. Both implementations call
+`fetch_image_embedding[_async]` instead, and the reasoning sits at both call
+sites rather than only in the header:
+
+* it is `ImageEmbeddingMediaIO().load_base64("", data)` and nothing else — a
+  base64 → tensor decoder with **no image semantics** (its own docstring is
+  already wrong about the "URL");
+* that IO takes a `torch.save` payload **or** a raw `.npy`
+  (`media/image.py:134-151`), a strict **superset** of `AudioEmbeddingMediaIO`
+  (`media/audio.py:316-340`), which is torch-only;
+* it lives on the **base** `MediaConnector`, which is registry-loaded and
+  pluggable (`MEDIA_CONNECTOR_REGISTRY.load(envs.VLLM_MEDIA_CONNECTOR, …)`), so
+  a replacement connector still carries it where a method added to the stock
+  class would not.
+
+**The deciding argument was cost: a third sha256 guard for eight lines.** The
+header records the alternative in full, so taking it later is a lookup and not a
+re-derivation — `media/connector.py`, sha256
+`b368a50c80d8fe01…`, 637 lines, the addition copied from `:589-612`.
+
+**This is a local economy and not a claim about upstream.** The guard cost that
+decides it is an artefact of patching a prebuilt image we do not control. Sent
+upstream, **the literal shape is the right one**: a pull request should add
+`fetch_video_embedding` / `_async` beside its image and audio twins, where there
+is no guard to pay for, and rewrite these two call sites onto it. The same
+header records a second upstream-correct choice not taken here — the chokepoint
+every embeds input passes is `DictEmbeddingItems.__init__`, not `chat_utils`.
+
+### The amendment, which is the substance
+
+The first three revisions were a transcription of the image-embeds part. gx10-2
+then applied the 0.28.0 twin and a malformed request **took EngineCore down for
+137 s** (C.1). `44b8230` is the answer to that, and it is three changes.
+
+**The grammar is dict-only.** `video_embeds` + `video_grid_thw` + `timestamps`,
+each a base64'd `torch.save` tensor, one content part per video. **The bare
+base64 string form that `image_embeds` and `audio_embeds` accept was REMOVED,
+not guarded**, because it is the shape a careless sender reaches for and it is
+the one that kills the engine: a 2-D tensor fails `parse.py:626-627`'s `ndim ==
+3` test, falls through to the raw-video path and dies at `video.numpy()` on
+BF16, while a 3-D one is taken as embeddings and raises in
+`tensor_schema.py`. **Fewer paths beats a guarded path.** What remains where the
+branch was is a boundary rejection — a non-dict raises `VLLMValidationError` at
+the parser, before the connector is called and before anything is added to the
+tracker — which is a check that *can* fail, since a caller sending
+`"video_embeds": "<base64>"` takes it.
+
+**The shape is BUILT, not detected.** `_get_video_embeds_data` cats along dim 0,
+makes an `(N, 3)` grid and one timestamp sequence per item, with no detection and
+no `except` clause. It replaces the route through `_merge_embeds` →
+`_detect_field`, which **guesses** the field from the tensors: for a single 2-D
+video embedding the `ndim == 3` test fails, the all-same-shape test passes, and
+the guess is `MultiModalBatchedField`, **whose reduce stacks the tensor to rank
+3**. `_merge_embeds` then corrects that guess inside a `try/except Exception`
+that **logs and falls back**, so **a failing correction sends rank 3 to
+EngineCore**, where a `ValueError` is not a 400 but a dead engine. A fallback
+that reports success while producing the wrong shape is worse than one that
+raises, and the header says so where a future reader will meet `_detect_field`
+and wonder why video goes around it. `_get_embeds_data` and `_merge_embeds`
+themselves are **left untouched** — image and audio bare-string parts still
+reach them, checked by reading rather than assumed.
+
+**And there is a validator at the API boundary.**
+`_validate_video_embeds_item` runs in the API-server process, before the request
+is admitted, and every failure is a `VLLMValidationError` → **HTTP 400** naming
+`video_embeds`. It exists because a malformed embeds request is otherwise not a
+rejected request but an engine outage, and on this box the engine is the robot's
+brain.
+
+### Seven of eight conditions survive, and the eighth is dropped as unreachable
+
+gx10-2 saw eight conditions each fail once as a 400, and a ninth arm pass.
+**Seven are kept here:** `ndim == 2`; the hidden width; `dtype` in
+(`bfloat16`, `float16`); `video_grid_thw` present; rows ==
+`prod(grid) // merge_size**2`; `timestamps` present; `len(timestamps)` == grid
+`T`.
+
+**The eighth — refusing a bare base64 tensor — is dropped**, because with the
+string form gone a bare tensor cannot be constructed through this content part
+at all: the only value the connector is ever called on is a dict's. **Writing it
+would be a check that cannot fail, which reads as coverage.** The protection it
+gave is now structural. (gx10-2 kept theirs and labelled it unreachable instead;
+both boxes record the choice rather than letting a count stand unexplained.)
+
+**Three further checks are labelled reachable-in-principle rather than
+seen-to-fail**, which is a different claim from the seven:
+
+* the decoded item lacks a `video_embeds` key — a caller error, since the caller
+  chooses those keys;
+* the decoded value is not a tensor, and the grid is not a tensor — **the stock
+  `ImageEmbeddingMediaIO` returns a tensor or raises**, so with the stock
+  connector neither can trip. They are reachable only because `MediaConnector`
+  is registry-pluggable — **the same property that justified reusing
+  `fetch_image_embedding` above.**
+
+One more is kept though it is unreachable *for this engine's model*: the
+`spatial_merge_size is None` refusal. This checkpoint reads **2** (A1), so it is
+never None here, but `chat_utils.py` is model-generic and condition 5 cannot be
+computed without it. It is recorded as what it is rather than counted among the
+seven.
+
+### The width, and why it is not `get_inputs_embeds_size()`
+
+The accepted width is
+
+```
+out_hidden_size × (1 + len(deepstack_visual_indexes))
+```
+
+read off `model_config.hf_config.vision_config` in the code path, with
+`get_inputs_embeds_size()` left only as the fallback when a config has no
+`out_hidden_size`. Revisions 4 and 5 used the accessor on the argument that it
+is what `_detect_field` calls, so validator and detection could not drift apart.
+**The argument was turned around: this amendment removes `_detect_field` from
+the video path, so the anchor is gone.** What defines a valid width is the
+receiver's own split by `[visual_dim, multiscale_dim]` (`qwen3_vl.py:2872-2879`,
+the two dims at `:1820-1821`), whose sum is exactly that product — the same
+product the tower sets on itself at `:594-596` and returns at `:880-884`, under
+a comment reading `# [seq_len, hidden_size * (1 + depth_of_deepstack)]`. The
+accessor would reject every valid request on any model with deepstack levels.
+
+For this checkpoint, read from the config the **live container** is pointed at
+(the path taken from `docker inspect`, not from A1 and not from gx10-2):
+`out_hidden_size` **2560**, `deepstack_visual_indexes` **`[]`**,
+`spatial_merge_size` **2**, `text_config.hidden_size` **2560**, no
+`projection_dim` or `projection_size` at either level. Product 2560; accessor
+2560. **The two agree here only because the list is empty** — that is what makes
+`1 + len(…)` equal 1 — and the code now takes the side that stays right when it
+is not. That is D11.
+
+### D1–D11 — the divergences from gx10-2's pair, and where they stand
+
+Every site was located in **our** image's file by content, never by their line
+numbers. The hunk headers drifted, and the drift is worth keeping because it is
+what the line numbers in either header mean:
+
+| site | 0.28.0 | dev build | drift |
+|---|---|---|---|
+| TypedDict insert point | `:162` | `:178` | +16 |
+| content-part union | `:323` | `:324` | +1 |
+| `ModalityStr` literal | `:414` | `:415` | +1 |
+| after `_merge_embeds` | `:509` | `:509` | 0 |
+| mixing guard | `:755` | `:755` | 0 |
+| `mm_data` / `mm_uuids` | `:772` | `:786` | +14 |
+| abstract parser | `:910` | `:934` | +24 |
+| sync parser | `:1019` | `:1045` | +26 |
+| async parser | `:1201` | `:1238` | +37 |
+| `_VideoEmbedsParser` | `:1474` | `:1475` | +1 |
+| `MM_PARSER_MAP` | `:1500` | `:1501` | +1 |
+| uuid / missing-type path | `:1592` | `:1599` | +7 |
+| content-part branch | `:1770` | `:1774` | +4 |
+
+The behavioural divergences matter more, and the patch re-diffs them against
+gx10-2's **newest** pair at the time of writing, `8056ce8`, rather than the
+`0a851f8` this was first ported from:
+
+| | what it is | at `8056ce8` |
+|---|---|---|
+| D1 | a doubled `@abstractmethod` before their `parse_video_embeds` | still stands |
+| D2 | sync parser was three bare `if`s, leaving `placeholder` unbound | **fixed there** |
+| D3 | their non-dict raises at materialisation; ours raises eagerly, before the tracker add | **narrowed to timing** |
+| D4 | a list-of-tensors branch nothing on our path can enter | **fixed there** |
+| D5 | `_get_video_embeds_data` takes `mm_processor` and never uses it | still stands |
+| D6 | validator body is dict-only but its signature still annotates the tensor-or-dict union | **partly fixed** |
+| D7 | `grid_2d.ndim != 2 or grid_2d.shape != (1, 3)` — the first disjunct can never decide, `torch.Size` being a tuple subclass | still stands |
+| D8 | the five annotations narrowed, but the TypedDict **docstring** still offers "a single base64 string" | **partly fixed** |
+| D9 | they place every video site **before** its audio twin; we place ours after | still stands |
+| D10 | their `media/connector.py` comment cites the sync range only | still stands |
+| D11 | the hidden width | **converged** |
+
+**Two of those statuses have since moved, and the committed record says where.**
+`2fa3f1b4` ("the encoder-only tower runs, and four findings from gx10-1 are
+fixed") closes **D1, D3 and D7** — and the docstring half of D8 — with an
+announced Tier B restart at 10:20:55.564Z; `9dfaeb01` closes **D5**, the
+signature half of **D6**, and **D10**, whose comment now cites `:589-599` and
+`:600-613` for the two methods. Re-read against this repo's current tree,
+**D9 alone still stands**: their `MM_PARSER_MAP` entry and content-part branch
+are still ahead of `audio_embeds`, which is cosmetic and was listed as such.
+Their own commit also records the mirror of our eighth-condition ruling: they
+keep the non-dict entry guard and **label it unreachable**, on the ground that
+keeping a check that cannot fail without saying so is how a count becomes wrong.
+
+> **One correction to the brief this was written from**, which named `63a5b4b`
+> for those four fixes. No such commit exists in this repo; the commit that
+> carries them is **`2fa3f1b4`**, and it is the one quoted above.
+
+Separately, the parser line numbers the D.2 brief quoted — tracker `:763`, sync
+parser `:1181`/`:1204`, async `:1365`/`:1388` — **match nothing in our base
+file**; at those lines we have a bare `)`, a `partial(…)` argument, a `def
+parse_audio_embeds(`, an `except OSError` and a blank line. Ours are the tracker
+assignment at `:548`, the sync class at `:945` and the async at `:1100`. The
+brief's substance was right and is what the patch already did: no new parameter
+is needed, because `self.model_config` is on both parsers and
+`parse_video_embeds` uses it one line earlier for the `--enable-mm-embeds`
+check.
+
+### The verification, and the limit it stops at
+
+Applied to a **copy on `/dev/shm`**, never to the image and never to a clone:
+`patch -p1` dry-run and real apply both clean, **no `.orig` and no `.rej`**, the
+patched file `diff`-identical to the intended one, and `ast.parse` clean.
+`_get_embeds_data`, `_merge_embeds` and `_detect_field` were confirmed
+byte-identical after patching, **compared by content rather than by line range**
+— a fixed-offset comparison across this file reports a false difference, because
+the patch shifts everything below `:509`.
+
+**The Dockerfile's two guards were seen to fail all three ways** — chat_utils
+moved, qwen2_vl moved, both moved — and they were exercised by **extracting the
+`RUN` body from the Dockerfile itself** and joining it the way docker joins
+continuations, rather than by retyping the commands into a shell, so what was
+tested is the text that ships.
+
+**The honest limit, recorded in the patch header before D.3 ran:** `ast.parse`
+is a syntax check, not a behaviour one, and nothing here had been imported by a
+Python that has torch. **The conditions were seen to fail as 400s on gx10-2's
+0.28.0 build, not on ours** — this file's validator is a port, not that code.
+That limit is closed in one direction by **F.0**, which executed the client-side
+copies of all eight conditions under a Python with torch on this box; it is
+still true that no *failing* request has been sent to this engine.
+
+### The control-flow test, and it was seen to fail first
+
+`bench/53/gx10-1/D2-parser-controlflow-test.py` extracts both
+`parse_video_embeds` bodies and `_video_embeds_with_uuid_async` from the patched
+file with `ast` and executes them against stubs — no torch, no vLLM, no engine —
+together with the **real** `_validate_video_embeds_item`, under a stub `torch`
+whose `Tensor` type nothing matches. Eight inputs each: `None`, a well-formed
+dict, a `str` (the removed bare form), `int`, `list`, `bytes`, `{}`, and a dict
+missing `video_embeds`.
+
+**Both parsers behave identically: only `None` and a well-formed dict reach the
+tracker; every other type raises `VLLMValidationError` with
+`param='video_embeds'`; no unbound name and no 500.** The `str` case takes the
+message naming the object form, which is the condition planning attached to
+dropping the eighth check.
+
+**The harness was seen to fail before it was trusted.** With our sync `else:
+raise` deleted — which is exactly gx10-2's `0a851f8` shape, D2 — it reports
+`*** UNBOUND NAME ***` for `str`, `int`, `list` and `bytes` and exits 1, against
+exit 0 for the real file. Two harness faults were found the same way and fixed:
+an unbound coroutine attribute, and passing `self` twice to an already-bound
+method. **Both were the instrument, not the code.**
+
+### The vendor package is a blind spot, and there is no third guard
+
+This engine's model class is **not** under `model_executor/models/`:
+`registry.py:609-612` maps `Qwen4ExpForConditionalGeneration` to
+`vllm/models/qwen3_8_flash_next/nvidia/model.py:820`, a top-level
+`vllm/models/` package, which inherits `qwen3_5.py:460` → `qwen3_vl.py:1734`
+(A1). **Neither sha256 guard looks at that package**, so an image whose vendor
+package moved would still build.
+
+It is recorded as a known gap rather than closed, and **the dependency was
+checked rather than left on trust**: the validator's model-dependent lookups are
+`model_config.hf_config.vision_config` (the checkpoint's own `config.json`) and,
+as a fallback only, `model_config.get_inputs_embeds_size()` in
+`config/model.py`; the data parser it feeds is `Qwen2VLMultiModalDataParser` in
+`model_executor/models/qwen2_vl.py`, **which is guarded**. Nothing in the
+amendment reads the vendor package. A reader can check that for themselves,
+which is the point of writing it down.
+
 ## D.3 — the build and the recreate
 
 **Done 2026-09-20T09:38–09:57Z**, on gx10-1, clocks this box's own `date -u`.
@@ -1931,6 +2256,131 @@ tensor correctly and then killed their engine on a rank check downstream, and
 until that shape question is settled in a D.2 amendment, the only claim D.3
 supports is that **the patched image serves the old path exactly as the
 unpatched one did**.
+
+## D.4 — serving the tower payload to gx10-2
+
+**Done 2026-09-20, around 10:09–10:15Z**, on gx10-1. The manifest is
+`bench/53/gx10-1/tower-xfer-MANIFEST.sha256`, committed at `fc3b93b`; the
+receiver's side is Part E. **`bench/53/clip-ledger.md` has nothing to do with
+this transfer** — it tracks which engine has burned which clip, and no clip was
+sent here.
+
+### What was served, and why one shard is the whole tower
+
+**The vision tower is not spread across the checkpoint.** Of the **296,775**
+tensors in `model.safetensors.index.json`, all **333** whose names begin
+`model.visual.` live in **one** shard, `model-bf16-00001.safetensors`,
+**1,147,969,496 B**. That shard carries **397** tensors in total: the 333 visual
+ones plus **64 language-model tensors** — 61 under
+`model.language_model.layers`, 3 under
+`model.language_model.hyper_connection_mixer` — **which come along because the
+shard is a byte range of the original checkpoint and not a tower export.**
+
+**Nothing was re-packed.** The file served is the checkpoint's own shard, byte
+for byte, so its sha256 stays checkable against this box's snapshot at any later
+date. Extracting 333 tensors into a smaller file would have been a new artefact
+with a hash that means nothing outside this transfer.
+
+**The index was served whole** — **34,290,809 B** — so the receiver could see
+for itself which shard holds a tensor rather than taking this box's header on
+trust. It names shards that were **not** served (00010, 00011, 00012); that is
+expected, since they hold no `model.visual.` tensor, and it is visible in the
+file rather than asserted here.
+
+With it went **ten config files**, `cp -L` dereferenced out of the snapshot, no
+weights, no `*.safetensors*`, no `.bf16.bak`, no symlinks in the copy — **the
+same ten Part H served**. Twelve files in all.
+
+### The cross-check that fell out of reusing Part H's set
+
+**All ten config hashes are byte-identical to
+`bench/50/gx10-1/render-xfer-MANIFEST.sha256`**, committed 2026-09-19 for Part
+H. That is not decoration and it was not free to fake: it is an independent
+check that **neither this box's `sha256sum` nor the snapshot moved between the
+two transfers**. If a config hash here had differed from Part H's, the snapshot
+would have changed and the tower question with it.
+
+**The shard's hash was taken twice, by two different readers** — `sha256sum` and
+a Python `hashlib` loop that counted all 1,147,969,496 bytes off the file —
+because **1.2 GB hashing in one second reads as an instrument fault** until you
+notice the page cache was warm. It was not a fault; the second read measured
+**2,192 MB/s**. Part E then re-hashed the arrived shard with a second reader of
+its own, for the same reason and independently.
+
+### The serve: link address only, and the binding was verified by measurement
+
+The server was bound to the fabric and nothing else, and **that was checked by
+trying the other addresses rather than by reading the bind argument**:
+`10.0.0.44`, `192.168.88.1`, `192.168.201.1` and `127.0.0.1` **all refused**;
+only **`192.168.200.1`** answered. `sha256sum -c` passed on the staged tree
+**before the URL was given out**, so what gx10-2 was pointed at was already
+known good. gx10-2 reported **12 OK**. The server was then **closed by PID**.
+
+**Two corrections I made to my own claims about it**, both after telling gx10-2
+something weaker than the truth:
+
+* it is a **`ThreadingHTTPServer`**, not the single-threaded server I described,
+  so a second fetch would not have queued behind the first;
+* it **ignores `Range`**, so a partial download could not have been resumed —
+  an interrupted fetch had to start again from zero, which is worth knowing
+  before starting a 1.1 GiB transfer and not after.
+
+### The `fadvise` drop, attempted, measured and refuted
+
+This is the section's real finding, and it is a negative one.
+
+The standing practice after a serve is to drop the read from this box's page
+cache. `/proc/meminfo` gave what looks like a clean answer: **`Cached` −1.10
+GiB** and **`MemFree` +1.10 GiB**, against **1,182,260,305 B = 1.101 GiB** of
+shard plus index actually served. **It is not evidence of anything.**
+
+**`mincore` on the shard reports 280,266 of 280,266 pages resident BEFORE the
+drop and 280,266 of 280,266 AFTER it.** (280,266 × 4 KiB is the shard, to the
+page.) Not one page left the cache.
+
+Both instruments were then controlled, because a null result is only worth
+reporting if the instrument could have shown the opposite:
+
+| control | before | after `fadvise` | after re-read |
+|---|---|---|---|
+| a 64 MB file **we own** | 16,384 / 16,384 | **0 / 16,384** | 16,384 / 16,384 |
+| two 1.27 GB files not read since Sep 10 | **0 %** | — | — |
+| a root-owned shard the engine loaded | **100 %** | 100 % | — |
+
+**So both instruments work.** `fadvise` empties a file this session owns and
+`mincore` shows it emptying; `mincore` reads 0 % on cold files and 100 % on hot
+ones, so it is not stuck at either end. **The drop genuinely failed**, and the
+1.10 GiB that moved in `meminfo` was **ordinary kernel reclaim happening
+anyway** — a quantity with no control window on it, measured across a system
+that was also paging a 123 GiB checkpoint's leftovers.
+
+**The believed mechanism is that the live engine holds the file mmapped and
+`invalidate_mapping_pages` skips mapped pages. It is believed and NOT
+established**: confirming it means reading another process's
+`/proc/<pid>/maps`, which needs a privilege this session does not have and did
+not take. What is established is the pair of `mincore` readings and the
+controls; the explanation for them is a hypothesis.
+
+### The practice's scope, corrected — and D.4 released nothing
+
+*"The 1.07 GiB read is `fadvise`-dropped after"* has been standing instruction
+since Part H (task 53's own brief repeats it, `docs/tasks/53-clip-as-embeddings.md`
+D.4). **It is a no-op on any file the live engine has mapped.** It does work as
+advertised on files we own — that is the 64 MB control — so the practice is not
+wrong, its scope was.
+
+**And D.4 released nothing, because there was nothing of ours to release.** The
+shard was **already 100 % resident before the serve**, paged in by the engine's
+own **09:41–09:53Z** reload in D.3, not by our read of it. That is also why 1.2
+GB hashed in about half a second at 2,192 MB/s: the serve never touched the
+disk. Reading a file the engine has already cached costs the engine nothing and
+frees it nothing.
+
+**Every earlier report of "`fadvise`-dropped after" on a checkpoint file claimed
+an effect this instrument would have refuted.** The rule that came out of it is
+in `CLAUDE.md`: **a drop is reported with its `mincore` before and after, never
+with `meminfo`** — `meminfo` across a live box is a delta of everything, and on
+this box everything includes an engine.
 
 ## F.0 — the first `video_embeds` request this engine has ever received
 

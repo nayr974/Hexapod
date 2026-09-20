@@ -22,7 +22,7 @@ other files in this directory are not listed here.
 - **`qwen38-flash-video-embeds-chat-utils.patch`** +
   **`qwen38-flash-video-embeds-qwen2-vl.patch`** +
   **`qwen38-flash-video-embeds.Dockerfile`** — task 53 D.2: the `video_embeds`
-  chat content part (331 inserted lines in vLLM's `entrypoints/chat_utils.py`:
+  chat content part (362 inserted lines in vLLM's `entrypoints/chat_utils.py`:
   ten sites, plus an API-server validator and a `_get_video_embeds_data` that
   **builds** the engine-side shape instead of letting `_detect_field` guess it —
   a wrong guess reaches EngineCore and kills the engine, which cost gx10-2 137 s
