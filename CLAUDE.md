@@ -640,6 +640,16 @@ other worker's box; a brief names the box it is for.
 - Briefs are self-contained: paths, versions, expected values with their
   source, and what "done" means.
 - Review results by reading the files, then write the next brief.
+- Nothing operational is held for Ryan's word: a restart, a recreate, a
+  rebuild, an outage of any service, a config edit on his boxes'
+  gitignored env files, a secret moved out of an argv. He has said it
+  four times (2026-09-11, 09-15, 09-20 07:16Z, 09-20 19:0xZ: "as I have
+  consistently insisted, do not hold anything for my word, downtime is
+  never a concern"). What he is asked is a design choice or a judgement
+  only he can make, and a message to him never ends with an offer that
+  needs his yes. The quiet gate and the announced step line stay
+  because they keep measurements clean and the record honest, not to
+  protect uptime.
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one
