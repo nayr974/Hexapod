@@ -62,6 +62,24 @@ COUNTERS = (
 
 
 def read_metrics(base, key):
+    """Sums AND counts. The counts are the contaminated-row detector.
+
+    Two faults make a bare `_sum` delta untrustworthy, both found by gx10-1 on
+    Tier A and both applicable here:
+
+    * The `_sum` counters only move when a request FINISHES. Reading them
+      immediately after the HTTP response can catch the engine before it has
+      recorded the request, so the delta lands partly or wholly in the next
+      row's window. So each row polls until the `_count` deltas arrive.
+    * If anything else is in flight, the delta captures that request too. A
+      `_count` delta of 2 means the row measured two requests; a negative
+      admission is the visible symptom. Tier A carries ~2 requests/minute of
+      background traffic its quiet gate cannot see, and it corrupted 1 row in
+      12 there. Whether Tier B does is checked rather than assumed -- that is
+      what `count_*` in the output is for.
+
+    A row is kept only when every `_count` delta is exactly 1.
+    """
     r = requests.get(f"{base}/metrics", headers={"Authorization": f"Bearer {key}"},
                      timeout=30)
     r.raise_for_status()
@@ -72,10 +90,26 @@ def read_metrics(base, key):
         for m in SUMS:
             if line.startswith(m + "_sum"):
                 out[m] = float(line.rsplit(" ", 1)[1])
+            elif line.startswith(m + "_count"):
+                out[m + "__count"] = float(line.rsplit(" ", 1)[1])
         for c in COUNTERS:
             if line.startswith(c + "{") or line.startswith(c + " "):
                 out[c] = out.get(c, 0.0) + float(line.rsplit(" ", 1)[1])
     return out
+
+
+def read_metrics_settled(base, key, before, timeout=30.0):
+    """Poll until every SUMS `_count` has advanced, so the sums are complete."""
+    deadline = time.monotonic() + timeout
+    while True:
+        after = read_metrics(base, key)
+        counts = [after.get(m + "__count", 0) - before.get(m + "__count", 0)
+                  for m in SUMS]
+        if all(c >= 1 for c in counts):
+            return after, counts
+        if time.monotonic() > deadline:
+            return after, counts
+        time.sleep(0.05)
 
 
 def b64(t):
@@ -140,7 +174,7 @@ def main():
             r = requests.post(f"{args.tier_b}/v1/chat/completions",
                               headers=headers, json=body(part), timeout=600)
             total = time.monotonic() - t0
-            after = read_metrics(args.tier_b, key)
+            after, counts = read_metrics_settled(args.tier_b, key, before)
             if not r.ok:
                 print(f"  {name} {i} FAILED {r.status_code}: {r.text[:160]}")
                 continue
@@ -158,21 +192,36 @@ def main():
                 "mm_cache_queries": int(d["vllm:mm_cache_queries_total"]),
                 "prompt_tokens_cached": int(d["vllm:prompt_tokens_cached_total"]),
                 "prompt_tokens": r.json()["usage"]["prompt_tokens"],
+                # gx10-1's Tier A inference delta was 443 ms against a real
+                # 200 ms of prefill, because the pixel arm simply emitted more
+                # tokens. Any inference-level comparison is meaningless without
+                # this column.
+                "completion_tokens": r.json()["usage"]["completion_tokens"],
+                "count_queue": int(counts[0]),
+                "count_inference": int(counts[1]),
+                "count_prefill": int(counts[2]),
+                "clean": all(c == 1 for c in counts),
                 "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
             records.append(rec)
-            print(f"  {i}  admission {rec['admission']:6.3f}  prefill "
+            print(f"  {i}  adm {rec['admission']:6.3f}  prefill "
                   f"{rec['prefill_time']:6.3f}  decode {rec['decode_time']:6.3f}"
-                  f"  mm_hits {rec['mm_cache_hits']}/{rec['mm_cache_queries']}"
-                  f"  prefix_cached {rec['prompt_tokens_cached']:5d}")
+                  f"  ctok {rec['completion_tokens']:3d}"
+                  f"  mm {rec['mm_cache_hits']}/{rec['mm_cache_queries']}"
+                  f"  prefix {rec['prompt_tokens_cached']:5d}"
+                  f"  counts {rec['count_queue']}/{rec['count_inference']}/"
+                  f"{rec['count_prefill']}{'' if rec['clean'] else '  <-- DROP'}")
 
     with open(args.out, "w") as fh:
         for rec in records:
             fh.write(json.dumps(rec) + "\n")
 
-    print("\n  === medians (all six) and cold-only (mm_cache_hits == 0) ===")
+    print("\n  === medians over CLEAN rows (every _count delta exactly 1) ===")
     for name, _ in arms:
-        rs = [r for r in records if r["arm"] == name]
+        rs = [r for r in records if r["arm"] == name and r["clean"]]
+        dropped = sum(1 for r in records if r["arm"] == name and not r["clean"])
+        if dropped:
+            print(f"  {name:16s} DROPPED {dropped} contaminated row(s)")
         cold = [r for r in rs if r["mm_cache_hits"] == 0]
         a = [r["admission"] for r in rs]
         pf = [r["prefill_time"] for r in rs]
