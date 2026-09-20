@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 07:29Z: gx10-1's loopback-bind recreate taken 07:27:59Z (gate 0 against control 6, no run in flight, artefacts at f6196ed: deploy/qwen38-flash-serve-loopback.patch, deploy/qwen38-flash-recreate.sh, README; --enable-mm-embeds verified safe and folded in: arg_utils.py:1303, refusals at request time, an InitVar outside get_hash_factors so the compile cache key does not move; the dry-run argv differed from the live container in exactly the two changes); gx10-2: nothing on its box reaches Tier A (config, argv, environ, 118 ss samples over 60 s, only inbound connections from gx10-1's brain to STT); its second blocker withdrawn (the 600 s Tier A barrier lives in the generic unit, not the symlinked overlay, whose comments describe a barrier it does not implement); A2's answer: NO HTTP route returns a video's encoder output from an encoder-only server in 0.28.0
+
+A2's detail: the pooling routes are gated on runner_type and
+mm_encoder_only does not change it; the render route returns
+preprocessed patches, not tower output; no video_embeds content part
+exists in the grammar; the model accepts video_embeds (qwen3_vl.py:
+2267), so the gap is the grammar on the way in and the absence of any
+route on the way out. If A1 finds the same in the dev build, the tower
+is not a vLLM process but a small program of ours around the model's
+encoder class (the brief's "which class, which call, which inputs"),
+and Parts C.2 and E change shape accordingly; awaiting A1 before
+amending. serve.sh's defaults would have changed six things had the
+recreate been rebuilt from them (the HF bind, --max-model-len 131072
+against 262144, --gpu-memory-utilization 0.70 against 0.80, the
+-fp8hybrid snapshot and its two env vars, an MTP=2 speculative
+config, two EXTRA flags); all read from docker inspect instead. gx10-2
+proceeds with the overlay edit and Tier B's restart, announced.
+
 ## 2026-09-20 07:27Z: task 53 A2 pushed (gx10-2 908d28d, finding awaited in one line); B.1 blocked by gx10-2 on a brief error of mine: "make units-install" would have replaced the installed symlink to deploy/gx10-2/tier-b-vllm.service (which binds ${HEXAPOD_BIND_ADDR} = 192.168.200.2 from deploy/gx10-2/box.env) with the generic deploy/tier-b-vllm.service bound to 127.0.0.1 (:194), leaving Tier B healthy and unreachable by every caller (100 percent from gx10-1 since 09-10); gx10-2's proposal approved: edit the overlay, daemon-reload, restart; and the unit's 600 s ExecStartPre wait on Tier A at 127.0.0.1:8000, which cannot pass on that box and will never pass after the loopback bind, is read from the last start's journal and fixed in the same edit
 
 The brief is annotated beside the original line, not rewritten. Also
