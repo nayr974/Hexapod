@@ -77,6 +77,47 @@ returns to zero. With a real `torch.save`'d tensor the request gets past
 a semantic check **downstream of the parse**, which is the "rejected after
 parsing, still the measurement" case the brief describes.
 
+### The RSS rise is NOT shown to be the multimodal processor cache
+
+Read 2026-09-20T09:14Z from Tier B's own `/metrics`, names matched exactly
+rather than guessed.
+
+**This build emits no size gauge for the mm cache.** It emits exactly four
+series — `vllm:mm_cache_queries_total`, `vllm:mm_cache_hits_total` and their
+`_created` pairs — described as *"in terms of number of queried/cached items"*.
+There is **no** bytes, usage, entries or size metric for it anywhere in the 619
+lines; the only `*_usage_perc` is `vllm:kv_cache_usage_perc`, which is the KV
+cache. **So the 2.3 GiB cannot be attributed to the mm cache from `/metrics`,
+and this section does not attribute it.**
+
+**And what the two series do say points away from the cache:**
+
+    vllm:mm_cache_queries_total   101.0
+    vllm:mm_cache_hits_total        0.0
+
+**101 lookups, zero hits.** Every arm sent the *same* payload dozens of times,
+and `mm_hash` folds in the media item, so a populated cache should have hit on
+the second request of each arm. Zero hits across 101 queries is what you would
+see if **nothing was ever stored** — consistent with the requests being rejected
+at the `--limit-mm-per-prompt` check *before* the store, which is exactly where
+B's posts died (400, downstream of the parse). **If nothing was stored, the
+cache is not what is holding 2.3 GiB.** That is an inference from two counters,
+labelled as one.
+
+**What is measured:** API-server RSS was **4.64 GiB** at 09:14Z and again at
++5 s and +10 s — it has **plateaued, not fallen**, four minutes after the window
+closed and against a window maximum of 4.62 GiB. A plateau that does not release
+is as consistent with allocator retention (freed inside the process, not
+returned to the OS) as with a populated cache, and `/metrics` cannot separate
+them.
+
+**The bound still holds either way**, and it is the part gx10-1 needs: whatever
+the 2.28 GiB is, `mm_processor_cache_gb` defaults to **4 GiB per API-server and
+engine-core process** (`config/multimodal.py:152-158`, results 52 B.5), so the
+ceiling on this term is 4 GiB in the API server — and `--mm-processor-cache-gb 0`
+removes it, as Part H's render server ran it. **Tier B's flags were not changed
+for this read.**
+
 ### What this number does not claim
 
 It bounds V's stage-3 cost **on Tier B**: vLLM 0.28.0, Qwen3.5-4B, hidden 2560,
