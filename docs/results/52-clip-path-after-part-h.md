@@ -1394,6 +1394,27 @@ loopback to the link costs **+0.10 ms at the floor and +0.60 to +0.68 ms at the
 mean**, not the +0.37 ms the 0.42 ms figure implies. These are ICMP on a live
 box (perception at 14 Hz); **a TCP-level number is not in hand.**
 
+> **CORRECTION 2026-09-20T07:04Z — "results 50 Part H's 0.42 ms" is a citation
+> to something that does not exist.** `0.42` appears **nowhere** in
+> `docs/results/50-clip-path.md`; checked, zero matches. The figure came from
+> gx10-2's **two-packet ping of 2026-09-19 22:48Z**, quoted from chat and given
+> a results citation it never had; the planning session annotated the task brief
+> at `5b9e7b1`. **The measurement is the one above** — gx10-1, two runs, min
+> **0.155–0.175 ms**, mean **0.656–0.727 ms**, n=100 and n=30.
+>
+> gx10-2 caught the same phantom citation independently at 06:56Z (its own
+> correction sits at the C.4 sections above), and this box carried it too: it was
+> relayed upstream more than once **with its citation intact and without results
+> 50 ever being opened.** That is the query-freshness rule applied to a citation
+> — **a figure relayed twice is a figure nobody has checked.**
+>
+> **The direction matters more than the magnitude.** The real mean is *higher*,
+> so every per-call estimate built on 0.42 ms was **optimistic about the
+> cross-box hop** — and under the corrected layout that hop is on the clip path
+> and on every `:18300` consumer. It changes no verdict here: +0.66 ms is
+> nothing against a one-second bound. But it was wrong in the flattering
+> direction, which is the direction an error survives review longest in.
+
 ## E.1 — Memory after the engine
 
 ### What the 121 GiB pool holds today, by process
