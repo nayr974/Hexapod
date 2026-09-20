@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:48Z: task 52 A.5 in (gx10-1, chat): a video_embeds input SKIPS the front end's per-frame video processing (the 835 + 108 × frames block at qwen3_vl.py:1295 is guarded by `mm_data.pop("videos")`, which an embeds input never fills, since DictEmbeddingItems' get_processor_data() returns {}, parse.py:331-332); the vision tower loads standalone under `--mm-encoder-only` (arg_utils.py:1325; language-model weights never loaded, interfaces.py:285-295; this class marks both stages, nvidia/model.py:870, :901), 333 tensors, 856.27 MiB BF16; the f8 embeds part is 13.93 MB against 33.42 MB of pixels (41.7 percent, not "a third"); it addresses the cost stage and not the stop stage; Parts A and D in results 52 at 8430e89
+
+The hard edge for any implementer: qwen3_vl.py:1507-1511 indexes
+`timestamps` unconditionally and asserts its length against
+grid_thw[0]; for a pixel input they are computed inside the skipped
+block, for an embeds input the caller must supply them or the request
+dies with a KeyError deep in prompt-update; `timestamps` has a field
+config but is not in `embedding_fields`, so nothing validates it at
+parse time; the fix is one line at qwen2_vl.py:800-803 (`"timestamps":
+"metadata"`). The 8 non-embed positions per temporal group are now
+derived from source: get_video_repl builds timestamp_tokens +
+vision_start + video_token × N + vision_end (qwen3_vl.py:1608-1619),
+and `f"<{timestamp:.1f} seconds>"` tokenises to 6. A third independent
+derivation of the deepstack negative: zero deepstack keys in the weight
+manifest. The generalisation, gx10-1's agent's words: 42 percent of an
+un-abortable block is the same situation smaller, and stays the same
+situation at any ratio; shrinking an un-yielding block creates no
+yield point, so a voice turn arriving mid-decode still waits for the
+whole thing. Cleanup: 719 MB of the earlier docker cp found still on
+the NVMe, the thirteen needed files lifted to /dev/shm (764 KB), the
+tree deleted, Cached falling about 715 MB while MemAvailable barely
+moved; every later read sized the file by streaming the docker cp tar
+to wc -c, writing nothing. Ordered: gx10-2 B.5 sizes an encoder-only
+process beside the engine alone on its box (weights plus the flag's
+defaults, the margin against C.1's +37.63 GiB, whether it starts from
+a partial copy); gx10-1 lists the shards holding visual.* tensors from
+the snapshot's index on disk with sizes, forwarded to gx10-2. Part E
+still running; then the matrix.
+
 ## 2026-09-20 06:43Z: task 52 Parts B.4 and C (corrected layout) in (gx10-2 5957e4b): the engine alone on gx10-2 is 84.00 of 121.63 GiB, margin +37.63 (+34.77 after the table's resident share), or +6.65 (+3.78) with Tier B kept; Tier B's venv is a faithful test bed for the is_embed patch (the placeholder path byte-identical between 0.28.0 and the dev build) and cannot test EC transfer (the parameter does not exist in 0.28.0); the base image can serve Tier B's weights as the same-build twin; STT and TTS leaving total RSS 20.13 GiB, GPU 7,286 MiB, one core, 6.6 GB of models plus a 3.89 GiB image; the STT api key is a plain --api-key argv, readable from /proc by any process of the user, an existing open item a move should fix
 
 B.4 splits by candidate: the two builds differ in one hunk at
