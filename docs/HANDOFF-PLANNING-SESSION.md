@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 11:08Z: step (1) done: the robot's engine has served its first video_embeds request, 200 in 2.502 s, TTFT 1,468.5 ms, prompt_tokens 2,296 and multimodal_tokens video 2,072 (the pixel path's accounting for the same clip), the text character-identical to C.4's pixel arm for scene-1 ("DOING: Using a computer mouse while wearing headphones. / EVENT: NONE / SIGNIFICANCE: 0.1"), the engine's PID, StartedAt and restart count unchanged; the eight checks executed for the first time under a Python with torch (width 2560 read off the running container's own checkpoint config); the tensor identified by sha256 as Part E's big-model tower output (6910f67c…b511), not Tier B's (8fbe7c33…c17e); mm_cache_queries 0 on the embeds row against 1 on the pixel row, the bypass now visible in a counter; the SEV verification gap closed from the other direction (C.4's 27 pixel video_url requests at 10:45 to 10:50Z were served by video-embeds-2, the route SEV uses); go given on steps (2) and (3) as redesigned, (4) last
+
+What (1) proves and does not, gx10-1's words kept: it proves the
+grammar (the dict-form part parses, the validator admits a valid
+tensor, _get_video_embeds_data hands the engine a shape it survives,
+the placeholder arithmetic lands on 2,072 tokens); it does not prove V;
+its 104.3 ms admission is n=1 against a pixel outlier and worse than
+the kept 91.3 ms median; the identical text is agreement (no pixels
+were sent) but not a controlled equality like C.3. Step (2)'s
+redesign: six clips the engine has never seen at identical shape (a
+recreate would move more than one variable), cold keyed on both
+mm_cache_hits and prompt_tokens_cached (hits 0 is not cold evidence on
+an embeds row since queries are 0 too), prefill and decode as separate
+measured columns from request_prefill_time_seconds. The timestamps
+travel as a float32 torch.save tensor (gx10-2's base64_of_timestamps)
+because the parser calls the connector on every value of the object.
+Next-slice item 27: a TemplateError "No user query found in messages"
+on a brain /tokenize call at 11:00:00Z, pre-existing and unrelated,
+flagged not chased. Results 50 and 49 correction notes in gx10-1's
+tree, to be committed when written.
+
 ## 2026-09-20 11:01Z: a planning-session inversion caught by gx10-1 before the collision arm ran: I relayed the registered prediction as "the voice probe's worst case should fall in the embeds arm", the reverse of gx10-2's sentence and of the mechanism (the pixel arm's prefill contains the encode, the embeds arm's does not); the prediction is registered as gx10-1 states it: worst-case voice-probe delay LARGER in the PIXEL arm, the gap of the order of the encode time step (2) measures; a worst case in the embeds arm is evidence against the mechanism, with the single-worker executor at renderers/base.py:90 the first place to look before concluding so; the 11:00Z entry's sentence corrected in place with a dated bracket
 
 A prediction registered backwards turns a confirming result into a
