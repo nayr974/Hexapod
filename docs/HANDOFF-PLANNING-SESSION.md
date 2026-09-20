@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 11:24Z: step (2) in (gx10-1, bench/53/gx10-1/F2/): the vision encode is about 200 ms of Tier A's clip prefill (request_prefill_time_seconds delta pixels − embeds median 199.9 ms, paired by clip 201.8, paired range 161.1 to 208.8 over five pairs), corroborated by the tower's warm forward on the same six clips at 194.6 ms (3.6 percent); Tier A's saving is 1.56× Tier B's 128.5 ms and the tower-forward ratio 1.52×, so a bigger tower saves more by both instruments at one ratio; V's whole worth is about 295 ms of the clip's TTFT (200 prefill + 89 admission), not 1.7 s, on loopback with the 13.93 MB not yet on a link; the separate decode column earned its place on the first run (decode medians differ 257.9 ms but per token 42.00 against 41.51 ms, the pixel arm emitting more tokens at temperature 0.2, so the inference delta of 443 ms is 2.2× the real saving); one row of twelve dropped as contaminated by background traffic; go given on (3) with the registered prediction; the prefill chunk named as the lever and a read of --max-num-batched-tokens ordered; gx10-2 asked to rerun C.5 with prefill and completion-token columns so 129 and 200 ms become one measurement; rule added to CLAUDE.md: the quiet gate is a quiet-session gate, not a quiet-engine gate
+
+Cold on every kept row by both detectors (pixels queries 1 hits 0,
+the positive control; embeds 0/0, the empty test; prompt_tokens_cached
+0 on all twelve by usage and counter); multimodal_tokens video 2,072
+on every row; source sha256 checked per request; encodes serial at
+0.194 to 0.196 s. Two instrument faults caught first: a nearest-to-
+target frame selection builds clips of the correct shape from
+different frames and nothing downstream would catch it, and only
+forward-walk decimation (sev.py:617) reproduces all six C.4 digests
+byte for byte; the _sum counters move only when a request finishes,
+so every row polls until queue, inference and prefill _count deltas
+all reach 1, with a parser self-test that _sum was not confused with
+_created. The design implication, put to gx10-1 as a read before (4):
+the voice turn's wait behind a clip is the clip's prefill step, so the
+bound on the wait is the scheduler's chunk (--max-num-batched-tokens,
+chunked prefill on or off), not the front end; how many chunks a
+2,296-token prefill takes today and the longest single step a
+priority-0 voice turn can be scheduled behind; what a smaller chunk
+costs decode throughput. That is a recreate flag, not a design, and it
+is the lever the weekend has been circling.
+
 ## 2026-09-20 11:08Z: step (1) done: the robot's engine has served its first video_embeds request, 200 in 2.502 s, TTFT 1,468.5 ms, prompt_tokens 2,296 and multimodal_tokens video 2,072 (the pixel path's accounting for the same clip), the text character-identical to C.4's pixel arm for scene-1 ("DOING: Using a computer mouse while wearing headphones. / EVENT: NONE / SIGNIFICANCE: 0.1"), the engine's PID, StartedAt and restart count unchanged; the eight checks executed for the first time under a Python with torch (width 2560 read off the running container's own checkpoint config); the tensor identified by sha256 as Part E's big-model tower output (6910f67c…b511), not Tier B's (8fbe7c33…c17e); mm_cache_queries 0 on the embeds row against 1 on the pixel row, the bypass now visible in a counter; the SEV verification gap closed from the other direction (C.4's 27 pixel video_url requests at 10:45 to 10:50Z were served by video-embeds-2, the route SEV uses); go given on steps (2) and (3) as redesigned, (4) last
 
 What (1) proves and does not, gx10-1's words kept: it proves the

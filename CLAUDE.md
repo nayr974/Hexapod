@@ -525,6 +525,20 @@ other worker's box; a brief names the box it is for.
   reply it can never finish (task 39 F.1, 19:59Z), so the run field is
   read after every restart and an orphan is cleared or the app
   restarted, never assumed.
+- The quiet gate is a quiet-session gate, not a quiet-engine gate.
+  The engine on gx10-1 serves about two requests a minute of
+  background traffic the brain's `runs` and `turns` tables cannot see
+  (perception's gist stage, SEV, the warm loop, the appraiser, the
+  inner voice), so a bench "at the gate" is exposed to it: on
+  2026-09-20 one row in twelve of a prefill measurement was hit by a
+  request finishing inside its window and announced itself three
+  ways (admission −900.9 ms, `_count` deltas of 2, `prompt_tokens_cached`
+  moving by 14,400 while the request's own usage read 0) and was
+  dropped as contaminated, not anomalous (task 53 F2, 11:12Z). Every
+  engine-side row carries the per-request deltas of the engine's own
+  `_count` counters (queue, prefill, inference) and is kept only when
+  each is exactly 1; a row without those detectors absorbs the
+  background silently.
 - A timestamp compared against a differently formatted literal is a
   filter that silently does not filter. The store's `ts` is ISO with a
   `T`; SQLite's `datetime('now', ...)` returns a space; the comparison
