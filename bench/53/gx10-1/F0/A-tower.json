@@ -1,0 +1,70 @@
+{
+ "step": "53 F.0 step 1 part A: tower fetch",
+ "tower": "http://192.168.200.2:8011",
+ "clip": "/var/tmp/t50-render/clips/scene-1-f8.mp4",
+ "health_status": 200,
+ "health": {
+  "status": "ok",
+  "memory": {
+   "cuda_allocated_MiB": 899.75,
+   "cuda_max_allocated_MiB": 1140.87,
+   "cuda_reserved_MiB": 1298.0,
+   "rss_peak_MiB": 1906.8,
+   "rss_MiB": 1613.25
+  },
+  "pid": 2656268,
+  "hidden_size": 2560,
+  "out_hidden_size": 2560,
+  "deepstack_levels": 0,
+  "spatial_merge_size": 2,
+  "temporal_patch_size": 2,
+  "dtype": "torch.bfloat16"
+ },
+ "health_seconds": 0.007,
+ "encode_sent_utc": "2026-09-20T11:01:07.223Z",
+ "encode_status": 200,
+ "encode_seconds": 0.602,
+ "encode_bytes": 13931018,
+ "meta": {
+  "shape": [
+   2040,
+   2560
+  ],
+  "dtype": "torch.bfloat16",
+  "sha256": "6910f67cc15ac713b20769f0a3f5ad73f476f87f1ea45c1f57970b06d736b511",
+  "bytes_raw": 10444800,
+  "deepstack_levels": 0,
+  "grid_thw": [
+   [
+    4,
+    34,
+    60
+   ]
+  ],
+  "frames_sampled": 8,
+  "source_fps": 2.0,
+  "encode_seconds": 0.4204,
+  "video_backend": "opencv",
+  "total_num_frames": 8,
+  "frames_indices": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ]
+ },
+ "timestamps": [
+  0.25,
+  1.25,
+  2.25,
+  3.25
+ ],
+ "b64_lens": {
+  "video_embeds": 13928504,
+  "video_grid_thw": 2104
+ }
+}

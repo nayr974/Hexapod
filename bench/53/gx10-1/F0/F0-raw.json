@@ -1,0 +1,215 @@
+{
+ "step": "53 F.0 step 1: the first video_embeds request to Tier A",
+ "endpoint": "http://127.0.0.1:18300/v1/chat/completions",
+ "model": "qwen3.8-flash-next",
+ "transport": "video_embeds dict form (video_embeds/video_grid_thw/timestamps), b64 torch.save",
+ "request_shape_from": "bench/53/gx10-1/C4 measure.py send(), unchanged but for the content part",
+ "prompt_sha256_head": "42b22e951f45e27d",
+ "gate_before": {
+  "now_iso": "2026-09-20T11:03:47Z",
+  "cut900_iso": "2026-09-20T10:48:47Z",
+  "cut6h_iso": "2026-09-20T05:03:47Z",
+  "CONTROL_A_newest_per_run_FINAL_family_6h": [
+   [
+    "r26fa609bcf8d",
+    "ERROR",
+    "2026-09-20T07:33:50.720Z"
+   ],
+   [
+    "r2e9d26ee8971",
+    "FINAL",
+    "2026-09-20T07:59:32.244Z"
+   ],
+   [
+    "r31c1ff30af53",
+    "ERROR",
+    "2026-09-20T07:29:09.477Z"
+   ],
+   [
+    "r6452c2d9d711",
+    "FINAL",
+    "2026-09-20T07:14:57.212Z"
+   ],
+   [
+    "r928cfdb7e568",
+    "FINAL",
+    "2026-09-20T07:45:13.412Z"
+   ],
+   [
+    "r98e826f14be5",
+    "FINAL",
+    "2026-09-20T07:41:12.014Z"
+   ],
+   [
+    "raf0c1714c960",
+    "FINAL",
+    "2026-09-20T08:16:23.101Z"
+   ],
+   [
+    "rd8a6fa671368",
+    "FINAL",
+    "2026-09-20T05:19:14.035Z"
+   ],
+   [
+    "rf84546ac78b9",
+    "FINAL",
+    "2026-09-20T06:44:24.685Z"
+   ]
+  ],
+  "CONTROL_B_raw_PENDING_STREAMING_rows_24h": 126,
+  "CONTROL_C_runs_rows_24h": 190,
+  "GATE_live_newest_per_run_PENDING_STREAMING_900s": [],
+  "runs_rows_in_last_900s": 0,
+  "marks": {
+   "max_run_id": 10497,
+   "max_turn_id": 6862,
+   "last_run": [
+    "2026-09-20T08:16:23.101Z",
+    "raf0c1714c960",
+    "FINAL"
+   ],
+   "last_turn": "2026-09-20T08:16:23.101Z"
+  }
+ },
+ "idle_before": true,
+ "metrics_before": {
+  "run": 0.0,
+  "wait": 0.0,
+  "mmq": 24.0,
+  "mmh": 6.0,
+  "ttft_n": 40.0,
+  "q_cnt": 40.0,
+  "q_sum": 0.0006725292187184095,
+  "i_cnt": 40.0,
+  "i_sum": 84.68252560007386
+ },
+ "request_bytes": 13933901,
+ "sent": true,
+ "utc_send": "2026-09-20T11:03:47.457Z",
+ "response": {
+  "ttft_s": 1.4685101580107585,
+  "usage": {
+   "prompt_tokens": 2296,
+   "total_tokens": 2321,
+   "completion_tokens": 25,
+   "prompt_tokens_details": {
+    "cached_tokens": 0,
+    "created_cache_tokens": 0,
+    "multimodal_tokens": {
+     "video": 2072
+    }
+   },
+   "completion_tokens_details": {
+    "reasoning_tokens": 0
+   }
+  },
+  "text": "DOING: Using a computer mouse while wearing headphones.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+  "err": null,
+  "status": 200,
+  "error_body": null,
+  "client_total_s": 2.5021812230115756
+ },
+ "metrics_m0": {
+  "run": 0.0,
+  "wait": 0.0,
+  "mmq": 24.0,
+  "mmh": 6.0,
+  "ttft_n": 40.0,
+  "q_cnt": 40.0,
+  "q_sum": 0.0006725292187184095,
+  "i_cnt": 40.0,
+  "i_sum": 84.68252560007386
+ },
+ "metrics_m1": {
+  "run": 0.0,
+  "wait": 0.0,
+  "mmq": 24.0,
+  "mmh": 6.0,
+  "ttft_n": 41.0,
+  "q_cnt": 41.0,
+  "q_sum": 0.0006991531699895859,
+  "i_cnt": 41.0,
+  "i_sum": 87.0803743340075
+ },
+ "settle_wait_s": 0.005,
+ "deltas": {
+  "queue_count": 1.0,
+  "inference_count": 1.0,
+  "queue_ms": 0.026624,
+  "inference_ms": 2397.849,
+  "mm_cache_queries": 0.0,
+  "mm_cache_hits": 0.0,
+  "ttft_count": 1.0,
+  "admission_ms_same_definition_as_C4": 104.306
+ },
+ "intruding_turn": null,
+ "gate_after": {
+  "now_iso": "2026-09-20T11:03:49Z",
+  "cut900_iso": "2026-09-20T10:48:49Z",
+  "cut6h_iso": "2026-09-20T05:03:49Z",
+  "CONTROL_A_newest_per_run_FINAL_family_6h": [
+   [
+    "r26fa609bcf8d",
+    "ERROR",
+    "2026-09-20T07:33:50.720Z"
+   ],
+   [
+    "r2e9d26ee8971",
+    "FINAL",
+    "2026-09-20T07:59:32.244Z"
+   ],
+   [
+    "r31c1ff30af53",
+    "ERROR",
+    "2026-09-20T07:29:09.477Z"
+   ],
+   [
+    "r6452c2d9d711",
+    "FINAL",
+    "2026-09-20T07:14:57.212Z"
+   ],
+   [
+    "r928cfdb7e568",
+    "FINAL",
+    "2026-09-20T07:45:13.412Z"
+   ],
+   [
+    "r98e826f14be5",
+    "FINAL",
+    "2026-09-20T07:41:12.014Z"
+   ],
+   [
+    "raf0c1714c960",
+    "FINAL",
+    "2026-09-20T08:16:23.101Z"
+   ],
+   [
+    "rd8a6fa671368",
+    "FINAL",
+    "2026-09-20T05:19:14.035Z"
+   ],
+   [
+    "rf84546ac78b9",
+    "FINAL",
+    "2026-09-20T06:44:24.685Z"
+   ]
+  ],
+  "CONTROL_B_raw_PENDING_STREAMING_rows_24h": 126,
+  "CONTROL_C_runs_rows_24h": 190,
+  "GATE_live_newest_per_run_PENDING_STREAMING_900s": [],
+  "runs_rows_in_last_900s": 0,
+  "marks": {
+   "max_run_id": 10497,
+   "max_turn_id": 6862,
+   "last_run": [
+    "2026-09-20T08:16:23.101Z",
+    "raf0c1714c960",
+    "FINAL"
+   ],
+   "last_turn": "2026-09-20T08:16:23.101Z"
+  }
+ },
+ "client_total_ms": 2502.181,
+ "ttft_ms": 1468.51,
+ "finished": "2026-09-20T11:03:49.975Z"
+}
