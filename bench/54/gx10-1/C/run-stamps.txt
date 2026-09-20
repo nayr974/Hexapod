@@ -42,3 +42,5 @@ light  2026-09-20T21:01:14Z  ... appendix complete
 light  2026-09-20T21:02:14Z  final green check, two files + overlay (~1 s)
 light  2026-09-20T21:02:20Z  final green check complete: 44 passed (overlay), 34 passed 10 skipped (bare venv); live state file ABSENT
 stop   2026-09-20T21:02:20Z  Part C done; NO further runs from this session until the planning session opens the gate
+start  2026-09-20T21:12:04Z  uv run pytest tests  (WHOLE TREE, Part D pre-publish)
+end    2026-09-20T21:15:51Z  whole tree complete (Part D pre-publish)
