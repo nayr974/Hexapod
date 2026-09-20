@@ -73,9 +73,24 @@ class EncodeRequest(BaseModel):
     parameter is a BaseModel and quietly treats it as a query field -- the route
     then answers every POST with `{'loc': ['query', 'req'], 'msg': 'Field
     required'}` and never reads the body. Observed, not anticipated.
+
+    EXACTLY ONE OF `path` OR `video_b64`.
+
+    `video_b64` exists because `path` is a path on THIS box's filesystem, which
+    makes the route useless to any caller whose clips live somewhere else -- the
+    case gx10-1 hit on its first attempt to use this tower for Part F. Sending
+    the bytes removes a transfer, a shared directory and a whole class of "which
+    file did it actually open" question.
+
+    `path` is kept for local use and is CONFINED to --allow-path-prefix. This
+    service has no authentication, so without that confinement any caller on the
+    overlay could name any file this user can read and get it decoded. The
+    confinement is not hypothetical politeness: it is the difference between a
+    clip encoder and a file-reading oracle.
     """
 
-    path: str
+    path: str | None = None
+    video_b64: str | None = None
     num_frames: int = 8
 
 
@@ -222,7 +237,7 @@ class TimestampInfo:
     _get_video_second_idx = Qwen3VLProcessingInfo._get_video_second_idx
 
 
-def read_video(path: str, num_frames: int):
+def read_video(data: bytes, num_frames: int):
     """Decode a clip with vLLM's OWN loader, the one the engine uses.
 
     Not cv2 directly and not PyAV: `VideoMediaIO` is the class the engine calls
@@ -236,22 +251,19 @@ def read_video(path: str, num_frames: int):
     from vllm.multimodal.media.image import ImageMediaIO
     from vllm.multimodal.media.video import VideoMediaIO
 
-    with open(path, "rb") as fh:
-        data = fh.read()
-
     loaded = VideoMediaIO(ImageMediaIO(), num_frames=num_frames).load_bytes(data)
     frames, metadata = loaded.media
 
     indices = metadata["frames_indices"]
     fps = float(metadata["fps"])
     if not len(frames):
-        raise ValueError(f"{path} decoded to zero frames")
+        raise ValueError("clip decoded to zero frames")
 
     return frames, fps, indices, metadata
 
 
-def encode(tower, info, video_processor, path, num_frames, device, dtype):
-    frames, fps, indices, raw_metadata = read_video(path, num_frames)
+def encode(tower, info, video_processor, data, num_frames, device, dtype):
+    frames, fps, indices, raw_metadata = read_video(data, num_frames)
 
     # The HF video processor does the resize, the normalisation and the patch
     # layout, and it is the *same* processor class the engine loads
@@ -319,7 +331,8 @@ def tensor_sha256(t: torch.Tensor) -> str:
 # --------------------------------------------------------------------------
 # service
 # --------------------------------------------------------------------------
-def build_app(tower, hf_config, info, video_processor, device, dtype):
+def build_app(tower, hf_config, info, video_processor, device, dtype,
+              allow_prefix):
     from fastapi import FastAPI, HTTPException
 
     vc = hf_config.vision_config
@@ -366,15 +379,44 @@ def build_app(tower, hf_config, info, video_processor, device, dtype):
 
     @app.post("/encode")
     def encode_route(req: EncodeRequest):
-        if not os.path.isfile(req.path):
-            raise HTTPException(status_code=400, detail=f"not a file: {req.path}")
+        if (req.path is None) == (req.video_b64 is None):
+            raise HTTPException(
+                status_code=400,
+                detail="send exactly one of 'path' (a file on the server, under "
+                       f"{allow_prefix}) or 'video_b64' (the clip's bytes).",
+            )
+
+        if req.video_b64 is not None:
+            try:
+                data = base64.b64decode(req.video_b64, validate=True)
+            except Exception as exc:  # noqa: BLE001
+                raise HTTPException(status_code=400,
+                                    detail=f"video_b64 is not valid base64: {exc}")
+            source = f"<{len(data)} bytes posted>"
+        else:
+            # realpath BEFORE the prefix test, so "..", a symlink out of the
+            # directory, or any other way of spelling a path outside it is
+            # resolved first rather than compared as text.
+            real = os.path.realpath(req.path)
+            if not real.startswith(allow_prefix):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"path must be under {allow_prefix}; use 'video_b64' "
+                           "to send a clip that does not live on this box.",
+                )
+            if not os.path.isfile(real):
+                raise HTTPException(status_code=400, detail=f"not a file: {req.path}")
+            with open(real, "rb") as fh:
+                data = fh.read()
+            source = real
+
         try:
             embeds, grid, ts, fps, n, seconds, metadata = encode(
-                tower, info, video_processor, req.path, req.num_frames,
+                tower, info, video_processor, data, req.num_frames,
                 device, dtype,
             )
         except Exception as exc:  # noqa: BLE001
-            logger.exception("encode failed for %s", req.path)
+            logger.exception("encode failed for %s", source)
             raise HTTPException(status_code=400, detail=f"{type(exc).__name__}: {exc}")
 
         # Shaped exactly as the receiver's `video_embeds` content part expects,
@@ -393,6 +435,8 @@ def build_app(tower, hf_config, info, video_processor, device, dtype):
                 "frames_sampled": n,
                 "source_fps": fps,
                 "encode_seconds": round(seconds, 4),
+                "source": source,
+                "source_sha256": hashlib.sha256(data).hexdigest(),
                 "video_backend": metadata.get("video_backend"),
                 "total_num_frames": metadata.get("total_num_frames"),
                 "frames_indices": metadata.get("frames_indices"),
@@ -409,6 +453,9 @@ def main():
     ap.add_argument("--port", type=int, default=8010)
     ap.add_argument("--device", default="cuda:0")
     ap.add_argument("--dtype", default="bfloat16")
+    ap.add_argument("--allow-path-prefix", default="/var/tmp/t50-render/clips",
+                    help="the only directory `path` may name; anything else is a "
+                         "403. Callers elsewhere should send `video_b64`.")
     args = ap.parse_args()
 
     logging.basicConfig(
@@ -430,7 +477,8 @@ def main():
         import uvicorn
 
         uvicorn.run(
-            build_app(tower, hf_config, info, video_processor, args.device, dtype),
+            build_app(tower, hf_config, info, video_processor, args.device, dtype,
+                      os.path.realpath(args.allow_path_prefix)),
             host=args.host,
             port=args.port,
             log_level="info",
