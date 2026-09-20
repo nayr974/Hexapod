@@ -1302,6 +1302,23 @@ Announced restart **19:19:26.073 → `/health` 200 at 19:19:30.800Z, 4.7 s**.
 longer authenticates anything — which is the whole point, and the reason the
 first attempt was not good enough.
 
+#### The rollback copies, and when they go
+
+`stt-api-key.yaml.pre-rotate` and `speech-box.env.pre-rotate` are kept at mode
+600. **They hold the retired key**, and they are the only place it exists on this
+box outside a session transcript. They are the way back if the new key turns out
+to break something no check here covered.
+
+**They are deleted once Ryan's first real voice turn succeeds on the new key** —
+read from the rows on gx10-1 and relayed — and that deletion is noted here when
+it happens. Until then the retired value is deliberately still on disk, at mode
+600, on a box where the thing it protected is already refusing it. That is a
+small live exposure accepted on purpose against a rollback path, and it should
+not be left lying around after the reason for it expires.
+
+**AS OF THIS WRITING THEY ARE STILL PRESENT.** If this line is still here and
+the voice turn has happened, the deletion was missed.
+
 ### One thing kept from the withdrawn attempt
 
 The **quoting** is not part of the rotation and was re-applied on its own. All
