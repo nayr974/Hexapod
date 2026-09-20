@@ -287,3 +287,404 @@ present in the same venv) is a `PreTrainedModel` loadable straight from the
 visual subtree, with no weight mapping to get right — but it is a different
 implementation, and whether it is numerically identical is exactly the thing
 C.3 would be testing. **Which to build is not decided here.**
+
+---
+
+# gx10-1
+
+**Box:** gx10-1. Clocks are this box's `date -u`.
+
+## A1 — how the live image's Qwen4Exp class builds its visual module
+
+**Read 2026-09-20T09:01–09:17Z, read-only**, from the live image
+`qwen38-flash-dgx:latest` by the file-named, size-checked `/dev/shm` pattern.
+**No engine, unit or container started; nothing sent to `:18300`; no
+`docker exec`; no `docker cp` of a directory.** Live engine `qwen38-flash` read
+`Up 2 hours` before and after. Two throwaway containers created and both
+`docker rm -f`'d; every `/dev/shm` copy removed (400 K at the high-water mark);
+nothing written to the scratchpad or to the engine's NVMe.
+
+Image vLLM version, re-derived rather than carried:
+`/usr/local/lib/python3.12/dist-packages/vllm/_version.py` →
+`__version__ = '0.1.dev20073+g8e685d198'`.
+
+### The verdict: E's program IS C.2's program
+
+**The tower code is not equivalent between the two builds — it is byte-identical.**
+
+`Qwen3_VisionTransformer` spans **`qwen3_vl.py:554–890`** in the dev build (the
+next top-level class, `Qwen3VLProcessingInfo`, begins at `:891`). Results 52
+B.4 established that the whole file differs between the dev build and Tier B's
+0.28.0 by **one hunk at `qwen3_vl.py:910`** — which is **outside that span**,
+and is a one-for-one line swap that shifts no line number below it. So the
+class, its constructor, its weight mapper, its forward and the split after it
+are the same bytes in both builds.
+
+The dev build's full-file sha256 is
+`e041cc630f3a68ad2e058291799da81cb9355ff31a542abad326d77494f1f4e4`, which
+**re-derives results 52 B.4's `e041cc630f3a68ad…` independently this pass.** For
+gx10-2 to compare rather than take the span claim on trust, the sha256 of
+`sed -n '554,890p' qwen3_vl.py` in this image is:
+
+```
+2adbff52114dd55c6518f5ad5681a898f32aec098aa9ba8456f788abdc460536
+```
+
+**So one program serves both boxes.** What differs is its inputs.
+
+| input | C.2 (Qwen3.5-4B, gx10-2) | E (Flash-Next, gx10-1) | call site |
+|---|---|---|---|
+| `vision_config` | Tier B's `config.json` | `depth 27`, `hidden_size 1152`, `num_heads 16`, `num_position_embeddings 2304`, `patch_size 16`, `spatial_merge_size 2`, `temporal_patch_size 2`, `intermediate_size 4304`, `in_channels 3`, `hidden_act "gelu_pytorch_tanh"`, `out_hidden_size 2560`, `deepstack_visual_indexes []` | `qwen3_5.py:496` / `model.py:872` |
+| **`norm_eps`** | `getattr(config, "rms_norm_eps", 1e-6)` — **top-level** | `config.text_config.rms_norm_eps` = **1e-06** — **nested** | **`qwen3_5.py:497` vs `model.py:873`** |
+| `quant_config` | Tier B's | **`None`** (see below) | `model.py:874` |
+| `prefix` | `maybe_prefix(prefix, "visual")` | same | `model.py:875` |
+| weights | Tier B shard 00002, 297 tensors, 636.13 MiB | **`model-bf16-00001.safetensors`, 333 tensors, 856.27 MiB** | — |
+
+**`norm_eps` is the one genuine call-site difference**, and it is a lookup, not
+a value: this checkpoint nests `rms_norm_eps` under `text_config` and Tier B's
+does not. Everything else the tower reads it reads by attribute name off
+`vision_config`, so the two configs are duck-compatible.
+
+### 1. Which class is instantiated for `visual`
+
+**`Qwen3_VisionTransformer` itself — not a subclass, not a Flash-Next variant.**
+
+* `registry.py:609`: `"Qwen4ExpForConditionalGeneration": ("vllm.models.qwen3_8_flash_next", "Qwen3_8FlashNextForConditionalGeneration")`
+* **A path correction for the brief and for results 50:24**: the module is
+  **`vllm/models/qwen3_8_flash_next/nvidia/model.py`** — a *top-level*
+  `vllm/models/` package, **not** under `vllm/model_executor/models/`. The
+  package `__init__.py` dispatches nvidia vs amd on `current_platform`.
+* `model.py:820` defines
+  `Qwen3_8FlashNextForConditionalGeneration(Qwen3_5ForConditionalGeneration, HasInnerState, Qwen3_8FlashNextMixtureOfExperts)`;
+  `model.py:49-50` imports `Qwen3_VisionTransformer` from
+  `vllm.model_executor.models.qwen3_vl`.
+* `model.py:870-876`:
+
+```python
+with self._mark_tower_model(vllm_config, {"image", "video"}):
+    self.visual = Qwen3_VisionTransformer(
+        config.vision_config,
+        norm_eps=config.text_config.rms_norm_eps,
+        quant_config=quant_config,
+        prefix=maybe_prefix(prefix, "visual"),
+    )
+```
+
+* `nn.Module.__init__(self)` at `model.py:844`, as results 52 A.1 recorded —
+  confirmed, and it does **not** reach the tower. It matters only to the
+  wrapper's `use_deepstack`, which this class spells with `bool()`
+  (`model.py:878-881`) where `qwen3_5.py:487` spells it with `hasattr`. **The
+  tower is insensitive to that difference**: `qwen3_vl.py:579-581` uses
+  `hasattr` and then `len(...)`, and `len([]) == 0`, so `deepstack_merger_list`
+  is empty and `out_hidden_size = 2560 * (1 + 0)` (`qwen3_vl.py:592-594`) under
+  either spelling.
+* The only other assignment to `self.visual` is
+  `StageMissingLayer("vision_tower")` at `model.py:863`, and that is the
+  `language_model_only` branch — the opposite of what E wants.
+
+### 2. The constructor signature — the same four arguments
+
+`qwen3_vl.py:563-569`:
+
+```python
+def __init__(self, vision_config: Qwen3VLVisionConfig, norm_eps: float = 1e-6,
+             quant_config: QuantizationConfig | None = None, prefix: str = "") -> None:
+```
+
+A plain `nn.Module` (`super().__init__()` at `:570`): no `VllmConfig`, no
+engine, no loader — as A2 read in 0.28.0, and here the same bytes.
+
+**The forward, which A2 did not record**: `qwen3_vl.py:843-849` →
+`forward(self, x, grid_thw, *, encoder_metadata=None)`. With
+`encoder_metadata=None` the tower computes it itself (`:853-858` →
+`prepare_encoder_metadata`, `:747`), so the standalone call is exactly
+`tower(pixel_values_videos, grid_thw=grid_thw)` as at `:2279`. `dtype` and
+`device` are read off `patch_embed.proj.weight` (`qwen3_vl.py:667-673`), so
+loading BF16 weights is what makes the tower BF16.
+
+### 3. Quantization does not apply to `visual.*` — traced, and the weights re-derived
+
+**(a) The config excludes it.** Both plain files under
+`/var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid/`
+carry the same 13-entry list, and **`model.visual.*` is entry 11 in both**:
+
+* `hf_quant_config.json` → `quantization.exclude_modules[10] = "model.visual.*"`,
+  `quant_algo "NVFP4"`, `group_size 16`, producer modelopt 0.46.0
+* `config.json` → `quantization_config.ignore[10] = "model.visual.*"`,
+  `quant_method "modelopt"`
+
+**(b) The code honours it, traced through the rewrite rather than assumed.**
+
+* `model_loader/utils.py:274-281` `configure_quant_config` calls
+  `quant_config.apply_vllm_mapper(hf_to_vllm_mapper.get_unstacked_mapper())` —
+  the `not issubclass(model_class, SupportsQuant)` branch. **`SupportsQuant`
+  appears in none of `model.py`, `qwen3_5.py`, `qwen3_vl.py`** (grep, zero
+  hits), so this is the branch taken.
+* `modelopt.py:228-236`: `model.visual.*` ends in `*` preceded by `.`, so the
+  split-in-two workaround does **not** fire; the pattern passes through
+  `apply_list` unchanged in shape.
+* The mapper is `Qwen3VLForConditionalGeneration.hf_to_vllm_mapper`
+  (`qwen3_vl.py:1763-1769`), `orig_to_new_prefix = {"model.visual.": "visual.", …}`
+  → the pattern becomes **`visual.*`**.
+* `initialize_model` passes `prefix=""` (`model_loader/utils.py:37-41, 58`), so
+  `maybe_prefix("", "visual")` is `"visual"` and every tower layer's prefix is
+  `visual.…`.
+* `modelopt.py:170-172`, `fnmatch(prefix, "visual.*")` → **True for all six
+  layer types**: `visual.merger.linear_fc1`, `visual.merger.linear_fc2`,
+  `visual.blocks.N.attn.qkv`, `visual.blocks.N.attn.proj`,
+  `visual.blocks.N.mlp.linear_fc{1,2}`, `visual.patch_embed.proj`. No other
+  pattern in the mapped list matches any of them.
+* `modelopt.py:181-185`: an excluded `LinearBase` gets
+  **`UnquantizedLinearMethod()`**.
+
+**(c) The weights are BF16, re-derived from the shard header rather than
+inherited from results 52 A.5.4.** `model-bf16-00001.safetensors`
+(1,147,969,496 B), header 45,816 B, 397 tensors:
+
+| | |
+|---|---|
+| `model.visual.*` tensors in the shard | **333**, dtype `Counter({'BF16': 333})` |
+| their size | **897,862,112 B = 856.27 MiB** |
+| the other 64 tensors in that shard | `BF16 39 / F32 12 / F8_E4M3 12 / I64 1` |
+
+**The fp8-hybrid conversion touched no visual tensor**: `fp8_convert.log` records
+300 tensors across 4 shards, 12 of them in shard 00001 — and the 12 `F8_E4M3`
+tensors in the header are all non-visual. `model.safetensors.index.json` holds
+296,775 tensors, **333 visual, all in shard 00001**, and
+`grep deepstack` over it returns **0 keys** — a third independent derivation of
+the empty deepstack, after results 52 A.1's two.
+
+So **E's program instantiates with `quant_config=None` and is faithful to what
+the engine does**, because the engine reaches `UnquantizedLinearMethod` for
+every one of those layers anyway.
+
+### 4. The weight mapper is the same — and for this shard it is a no-op
+
+**This is a correction to A2's scoping, not a confirmation of it.**
+
+The mapper is `Qwen3_VisionTransformer.hf_to_vllm_mapper` at
+**`qwen3_vl.py:555-561`**, `orig_to_new_stacked={"attn.q.": ("attn.qkv.","q"), "attn.k.": …, "attn.v.": …}`,
+applied in the tower's own `load_weights` at `qwen3_vl.py:886-888`. Identical
+text to 0.28.0's, being inside the byte-identical span. The *outer* mapper that
+delivers the subtree is `qwen3_vl.py:1763-1769`, `"model.visual." → "visual."`,
+with no stacking; the Flash-Next class defines no `hf_to_vllm_mapper` of its
+own for this path (`model.py` defines them only at `:389` and `:604`, for the
+Model and the CausalLM), so it inherits that one.
+
+**But this checkpoint is already in vLLM's stacked layout, so the mapper never
+fires.** Re-derived from the index:
+
+* **0** keys matching `.attn.q.` / `.attn.k.` / `.attn.v.`
+* **54** keys matching `.attn.qkv.` — weight and bias across 27 blocks
+* header shape `model.visual.blocks.0.attn.qkv.weight BF16 [3456, 1152]`,
+  i.e. **3 × 1152**
+
+and `qwen3_vl.py:1756` names the case in its own comment:
+`"qkv": ["qkv"],  # For vision tower's already-packed QKV`. The attention module
+is `Qwen2_5_VisionAttention`, constructed at `qwen3_vl.py:463-469` with
+`prefix=f"{prefix}.attn"`, so `attn.qkv.weight` lands by name.
+
+> **A2's "one wrinkle" — "weights must be mapped on load, not copied verbatim" —
+> does not apply to E's shard.** It may still apply to C.2's; **gx10-2 should
+> check its own index for `.attn.q.` keys** rather than inherit either answer.
+> **The same code handles both cases**, which is why this is a shard difference
+> and not a program difference.
+
+Full tower key census, 333 = 27 × 12 + 6 + 3: per block
+`attn.{proj,qkv}.{weight,bias}`, `mlp.linear_fc{1,2}.{weight,bias}`,
+`norm{1,2}.{weight,bias}`; plus `merger.{linear_fc1,linear_fc2,norm}.{weight,bias}`,
+`patch_embed.proj.{weight,bias}` and `pos_embed.weight`.
+
+**The merger's shapes settle the output width** (from the header):
+`merger.linear_fc1 [4608, 4608]` → `linear_fc2 [2560, 4608]`. Four merged
+patches × 1152 = 4608 → 2560, the LM hidden size. A2 read 4096 → 2560 for Tier
+B's 1024-wide tower: **the widths differ, the structure does not.**
+
+### 5. The split after the tower call is the same, and it is not deepstack-guarded
+
+`qwen3_vl.py:2261-2284`, inherited unmodified — neither `model.py` nor
+`qwen3_5.py` overrides `_process_video_input`:
+
+```python
+if video_input["type"] == "video_embeds":
+    video_embeds = video_input["video_embeds"].type(self.visual.dtype)      # :2267-2268
+else:
+    pixel_values_videos = video_input["pixel_values_videos"].type(self.visual.dtype)
+    if self.use_data_parallel: ...                                          # :2273-2277
+    else:
+        video_embeds = self.visual(pixel_values_videos, grid_thw=grid_thw)  # :2279
+# Split concatenated embeddings for each video item.
+merge_size = self.visual.spatial_merge_size                                 # :2282
+sizes = (grid_thw.prod(-1) // merge_size // merge_size).tolist()            # :2283
+return video_embeds.split(sizes)                                           # :2284
+```
+
+**Same lines as 0.28.0's `:2282-2284`, and the empty deepstack does not remove
+the split.** The brief allowed that there might be no split at all; there is.
+Where deepstack *would* have shown is inside the tower, at
+`qwen3_vl.py:880-882`, `torch.cat([hidden_states] + deepstack_feature_lists, dim=1)`
+— with `deepstack_visual_indexes == []` that list is empty and **the cat is an
+identity**. So the tower returns `[rows, 2560]` and the split runs exactly as on
+any other checkpoint.
+
+The `use_data_parallel` branch at `:2273` is not taken: `mm_encoder_tp_mode`
+defaults to `"weights"` (`config/multimodal.py:180`) and `model.py:866` sets
+`use_data_parallel = (mm_encoder_tp_mode == "data")`.
+
+**Arithmetic on this box's own config**: f8 grid `(4,34,60)` → `prod = 8160`,
+`// 2 // 2 = 2040` rows × `out_hidden_size 2560` × 2 B = **10,444,800 B →
+base64 13,926,400 B = 13.93 MB**, reproducing results 52 A.5's figure from
+gx10-1's own `config.json` and matching A2's independent reproduction from Tier
+B's.
+
+### What this read does not settle
+
+* **`get_fp8_padded_hidden_size`** (`qwen3_vl.py:156, 612, 838`). The tower
+  region is byte-identical, but the helper lives in another module which was
+  not hashed against 0.28.0. It is fed `(num_heads, head_dim)` and used only in
+  `prepare_encoder_metadata`; on a BF16 unquantized tower it should be inert.
+  **What would settle it**: gx10-2 hashing its own source of that symbol
+  against the dev build's.
+* **Tier B's own `rms_norm_eps` value**, which decides whether the `norm_eps`
+  call-site difference is cosmetic or real. **gx10-2 reads its own
+  `config.json`.**
+
+## A1 addendum — the mm processor cache, and why `--mm-processor-cache-gb 0` is NOT going into D.3
+
+Read in the same pass, same container discipline, same image.
+
+> **The ruling (planning, 2026-09-20):** `--mm-processor-cache-gb 0` does **not**
+> go into D.3 or any recreate under task 53. **Embeds never reach the cache**, so
+> the flag cannot touch V's cost, and it cannot explain gx10-2's +2.28 GiB
+> either. The only thing it would change is a bench replaying a pixel clip.
+> **A change with no effect on the path being built is drift.**
+
+### An embeds input is not cached at all — the bypass is before the lookup
+
+`multimodal/processing/processor.py:1601-1606`:
+
+```python
+cache = self.cache
+_, passthrough_data = self._get_hf_mm_data(inputs.mm_data_items)
+if cache is None or passthrough_data:
+    return self._apply_hf_processor(inputs, timing_ctx)
+```
+
+`_get_hf_mm_data` (`processor.py:1231-1243`) unions `get_passthrough_data()`
+over the items, and the asymmetry is total:
+
+| item class | `get_processor_data()` | `get_passthrough_data()` |
+|---|---|---|
+| `ProcessorBatchItems` (pixels, `parse.py:132-136`) | `{f"{modality}s": …}` | **`{}`** |
+| `EmbeddingItems` (`parse.py:240-244`) | `{}` | **`{f"{modality}_embeds": self.data}`** |
+| `DictEmbeddingItems` (`parse.py:331-335`) | `{}` | **`self.data`** |
+
+So **any** embeds item makes `passthrough_data` truthy and the method returns at
+`:1606` — **before `get_mm_hashes` (`:1609`), before `_get_cache_missing_items`
+(`:1614`), and before `_merge_mm_kwargs` (`:1651`), which is the only writer.**
+No hash is taken, no size is accounted, nothing is stored. Results 52 A.5.2's
+`get_processor_data() == {}` is one half of this; **the non-empty passthrough is
+the half that does the bypassing**, and it puts the cache on the far side of the
+work embeds skip.
+
+### The size accounting, and which side of the sender/receiver split this is
+
+Two different P0 caches exist, differing on exactly this point:
+
+* **`MultiModalProcessorOnlyCache`** (`cache.py:356-406`) stores
+  `MultiModalProcessorCacheItem` (`cache.py:65-82`) — **the tensors**;
+  `get_leaf_size` recurses to `leaf.nbytes` (`cache.py:124-136`).
+* **`MultiModalProcessorSenderCache`** (`cache.py:409-471`) stores
+  `MultiModalProcessorCacheItemMetadata` (`cache.py:85-107`) — **an
+  `int item_size` and the prompt updates, no tensor**; `get_leaf_size` returns
+  `leaf.item_size` (`cache.py:126-127`). Its docstring: *"By only storing the
+  metadata, we avoid keeping the data itself in memory inside P0."*
+
+**Both charge the full tensor bytes against the 4 GiB budget; only the first
+retains the bytes.** Which one runs is decided at `multimodal/registry.py:288-296`:
+
+```python
+is_ipc_supported = parallel_config._api_process_count == 1 and (
+    parallel_config.data_parallel_size == 1 or parallel_config.data_parallel_external_lb)
+if not is_ipc_supported:
+    return "processor_only"
+return mm_config.mm_processor_cache_type          # default "lru"
+```
+
+`_api_process_count` defaults to **1** (`config/parallel.py:382`),
+`mm_processor_cache_type` to **`"lru"`** (`config/multimodal.py:163`) →
+**`MultiModalProcessorSenderCache`, metadata only on the API server**, with the
+tensors in the engine-core process's `MultiModalReceiverCache`
+(`registry.py:333-337`, `cache.py:676-726`). The default cap is
+`mm_processor_cache_gb = 4` (`config/multimodal.py:152`), per process
+(`:156-158`).
+
+### The hypothesis could have survived two ways; the coordinator checked both on this box and neither holds
+
+1. **`--api-server-count > 1`** (or DP > 1 without external LB) would flip the
+   type to `"processor_only"` and put full tensors on P0. **`--api-server-count`
+   is not passed.**
+2. **API server and engine core in one OS process** would put the receiver
+   cache's tensors inside the measured RSS. **`ps` shows `vllm` 3695153 as
+   parent of `VLLM::EngineCore` 3695673 — two processes.**
+
+**So a metadata-only LRU cannot produce +2.28 GiB, and the processor-cache
+hypothesis is refuted for gx10-2's API server.** The named candidate that
+remains is **allocator retention**: `apply()` runs on the API server
+(results 50 Part A, `renderers/base.py:763`), so the decoded frames, the
+processed `pixel_values_videos` and the request bodies all pass through that
+process transiently, and CPython does not return freed arenas to the OS.
+
+> **This is an OPEN ITEM for a later brief, not a solved one.** What would
+> distinguish it: `sum(nbytes)` over the 36 distinct `mm_hash`es — the same
+> quantity `MultiModalCache.get_item_size` computes — against 2.28 GiB; whether
+> RSS plateaus near an accounted 4 GiB or climbs past it with more distinct
+> payloads; and `make_stats` (`cache.py:463-465`), which reports the LRU's own
+> size and beats any inference from RSS.
+
+### What `--mm-processor-cache-gb 0` would actually disable
+
+**All of it, both sides, no lookup and no allocation.** `registry.py:284-286`
+returns `None` when `mm_processor_cache_gb <= 0`, and that `None` propagates
+through all three factories — `processor_cache_from_config` (`:306-308`),
+`processor_only_cache_from_config` (`:320-323`), `engine_receiver_cache_from_config`
+(`:333-335`). The processor then holds `self.cache = None` (`processor.py:1138`)
+and `_cached_apply_hf_processor` short-circuits at `:1605-1606`. No cache
+object, no LRU, no shm buffer — the `mm_processor_cache_gb * GiB_bytes` data
+buffer at `cache.py:492` / `:749` belongs to `mm_processor_cache_type == "shm"`,
+not the default, and is unreachable once the type resolves to `None`.
+
+It also **does not enter the computation-graph hash**: `mm_processor_cache_gb`
+is absent from `MultiModalConfig.compute_hash`'s factors
+(`config/multimodal.py:475-483`, which lists only `mm_encoder_attn_backend`,
+`mm_encoder_tp_mode`, `mm_encoder_attn_dtype`, `mm_encoder_fp8_scale_path`,
+`mm_device_do_normalize`) — the same property that cleared `--enable-mm-embeds`
+for the 07:40Z recreate. Its only other readers in the tree are the five cache
+constructors named above.
+
+### The voice path, verified rather than reasoned
+
+**A text-only turn never reaches the cache, because it never reaches the
+multimodal processor at all.** `inputs/preprocess.py:143-151` (tokens) and
+`:168-181` (text) both read:
+
+```python
+if multi_modal_data := parsed_content.get("multi_modal_data"):
+    inputs = self._process_multimodal(...)
+else:
+    inputs = tokens_input(prompt_token_ids)
+```
+
+`_process_multimodal` (`preprocess.py:90-107`) is the only route into
+`BaseMultiModalProcessor.apply()` (`processor.py:1827`), which is the only
+caller of `_cached_apply_hf_processor` (`:1848`). A turn with no
+`multi_modal_data` takes the `else` and the cache is not touched, hit or miss.
+**So the flag would cost a text turn nothing — that is read from the branch, not
+inferred from the absence of multimodal items.**
+
+**The caveat that keeps it out of D.3 anyway**: safe for voice is not free on
+the clip path today. The pixel `video_url` path *does* hit that cache, and
+results 50 Part A measured six byte-identical repeat clips returning in
+0.456–0.485 s because of it. SEV never repeats a clip, so the production hit
+rate is zero — but **a future bench that replays one clip will get slower**, and
+that is the only behaviour the flag would change under task 53.
