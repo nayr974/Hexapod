@@ -81,53 +81,73 @@
 # what landed describes THE TRANSFER, not THE MODEL.
 #
 # BUT THE MANIFEST IS NOT ONE THING, AND THIS FILE REFUSES TO PRETEND IT
-# IS.  Read it: it has three populations, and they are not equally
-# strong.  This script tiers every file and says the tier out loud on
-# every line it prints.
+# IS.  It has three populations and they are NOT equally strong.  This
+# script tiers every file and says the tier out loud on every line.
 #
-#   TIER 1 -- 25 files, "source" -- THE STRONG ONES.
+# *** THE CHAIN, STATED AS IT IS.  IT IS NOT "37 OF 37 VERIFIED AGAINST
+#     THE SOURCE", AND THAT IS THE SENTENCE IT WILL BE SUMMARISED INTO
+#     IF NOBODY WRITES THE TRUE ONE DOWN. ***
+#
+#   TIER 1 -- 25 files, "hub" -- THE STRONG ONES.
 #     sha256 is the hub's own `lfs.oid` from the HF tree API, computed
-#     before any byte of ours moved, plus the hub's own size.  A fault
-#     anywhere in the chain (the hub -> gx10-2 -> the link -> here) is
-#     caught.  22 shards + model.safetensors.index.json +
-#     quantize_config.json + tokenizer.json.  179,516,995,539 B of the
-#     179,523,744,869 B the manifest accounts for.
+#     before any byte of ours moved.  A fault anywhere in the chain
+#     (hub -> gx10-2 -> the link -> here) is caught.  22 shards +
+#     model.safetensors.index.json + quantize_config.json +
+#     tokenizer.json.  179,516,995,539 B of the 179,527,123,742 B total.
 #
-#   TIER 2 -- 7 files, "gx10-2" -- WEAKER, AND SAID SO ON EVERY LINE.
-#     .gitattributes, LICENSE, README.md, chat_template.jinja,
-#     config.json, generation_config.json, merges.txt.  The hub stores
-#     these as git blobs with a SHA-1 oid, so there is no source sha256
-#     to have; the manifest hashed gx10-2's copy and MARKED THEM.  They
-#     verify the gx10-2 -> here hop and NOT the hub -> gx10-2 hop.  They
-#     are the one part that could inherit a transfer fault and still
-#     pass.  The manifest carries NO SIZE for these seven, so the size
-#     check cannot run on them either.  Output says "weaker" on each.
-#
-#   TIER 3 -- 5 files, "UNHASHED" -- *** NOT VERIFIABLE AT ALL. ***
-#     preprocessor_config.json, release-manifest.json,
+#   TIER 2 -- 10 files, "release-manifest" -- BETTER THAN A TRANSFER
+#     CHECK, WEAKER THAN THE 25, AND SAID SO ON EVERY LINE.
+#     LICENSE, README.md, chat_template.jinja, config.json,
+#     generation_config.json, merges.txt, preprocessor_config.json,
 #     tokenizer_config.json, video_preprocessor_config.json, vocab.json.
-#     6,749,330 B between them.  The manifest carries them as comments:
-#     "MISSING LOCALLY, cannot hash" -- they were not in gx10-2's copy
-#     when the manifest was written, so there is a SIZE and NO HASH.
+#     The hub stores these as git blobs with a SHA-1 oid, so there is no
+#     hub sha256 to have.  Their hashes come from the checkpoint's OWN
+#     release-manifest.json (schema qflashrt.exl3-release.v1), which
+#     agrees with the hub on all 25 files where both carry a sha256 --
+#     zero disagreements, no size conflicts.  That corroboration is real.
 #
-#     *** THIS IS A DEVIATION FROM THE BRIEF THIS FILE WAS WRITTEN TO,
-#         AND IT IS REPORTED RATHER THAN PAPERED OVER. ***  The brief
-#     says "12 small non-LFS files are hashed from gx10-2's copy".  The
-#     manifest's own header says twelve too.  ITS BODY HAS SEVEN.  25
-#     source + 7 local = 32 hash lines for 37 files.  Counted, not
-#     assumed:
-#         grep -c '^[0-9a-f]\{64\}  ' bench/55/gx10-2/A3-checkpoint-MANIFEST.sha256
-#         -> 32
-#     So five files would arrive with nothing to check them against,
-#     and gx10-2 deletes its only copy on our word.
+#     *** BUT THESE TEN ARE VERIFIED AGAINST A SOURCE WE RECEIVED, AND
+#         THE FILE VOUCHING FOR THEM IS ONE OF THE TWO THAT CAN ONLY BE
+#         TRANSFER-CHECKED. ***  release-manifest.json's own integrity
+#     rests on tier 3, and a file whose integrity rests on a transfer
+#     check cannot confer more than that on the hashes it carries.
 #
-#     THEREFORE: by default this script REFUSES THE HANDSHAKE SENTENCE
-#     while any file is unhashed, and exits 23.  The remedy is cheap and
-#     is the right one: those five total 6.7 MB, they exist on gx10-2
-#     now (the download finished after the manifest was written), and
-#     gx10-2 amends the committed manifest with their sha256 before the
-#     window.  ACCEPT_UNHASHED=1 overrides, and then the sentence
-#     carries the caveat in its own text, because the sentence is what
+#   TIER 3 -- 2 files, "transfer-only" -- .gitattributes and
+#     release-manifest.json itself.  Hashed on gx10-2 from the completed
+#     copy and MARKED AS SUCH.  They verify the gx10-2 -> here hop and
+#     NOT the hub -> gx10-2 hop.  They are the part that could inherit a
+#     transfer fault and still pass.
+#
+#   So: 25 source, 10 corroborated-but-derived, 2 transfer-only.
+#   NOT 37 verified against the source.  A good position -- far better
+#   than the five unhashed files this file was first written against --
+#   and not the same claim.
+#
+#   THE UNHASHED TIER IS NOW EMPTY, AND ITS REFUSAL STAYS ANYWAY.
+#     When this file was written the committed manifest carried five
+#     files as comments -- "MISSING LOCALLY, cannot hash" -- with a size
+#     and no hash, and this script refused the handshake sentence on
+#     them (exit 23).  gx10-2 amended the manifest (dd3240b0 / 93ae9cfe)
+#     and those five now carry tier-2 hashes; the count is read from the
+#     manifest at run time, so the refusal simply does not fire.
+#     *** IT IS KEPT DELIBERATELY.  A FUTURE MANIFEST COULD REGRESS. ***
+#     A guard removed because the condition cleared is a guard that will
+#     not be there the second time.  The output says, on every clean
+#     run, that it did not fire and why -- a silent guard and an absent
+#     one look identical, which is the whole of CLAUDE.md's
+#     reader-with-no-writer family of faults.
+#
+# *** SIZES NOW COME FROM bench/55/gx10-2/A3-checkpoint-SIZES.tsv. ***
+#   All 37 files carry a size there, so "compare sizes as well as
+#   hashes" finally runs on EVERY FILE rather than on 30 of 37.  The
+#   manifest's own header also lists 37 sizes now; the two are
+#   CROSS-CHECKED at run time and a disagreement REFUSES (exit 3),
+#   because an amendment that touched one file and not the other is
+#   exactly the drift the cross-check is for.  Totals:
+#     179,527,123,742 B = 167.20 GiB, which is 3,378,873 B MORE than the
+#     179,523,744,869 the old manifest implied -- the five previously
+#     unhashed files are now counted properly.
+#
 #     destroys the other copy.
 #
 # =====================================================================
@@ -262,13 +282,15 @@
 # alike; the script re-reads this at run time rather than trusting the
 # sentence.
 #
-# RECEIPT ONE needs 179,523,744,869 B = 167.19 GiB, which is the sum of
-# the manifest's own per-file sizes (25 tier-1 + 5 tier-3), NOT a figure
-# typed in from prose.  It rounds to A.3's 167.20 GiB.  The 7 tier-2
-# files carry no size in the manifest; UNSIZED_ALLOWANCE (64 MiB,
-# generous -- merges.txt is the largest of them) covers them.
-#     167.19 GiB + 0.06 + 10 GiB reserve = 177.3 GiB needed
-#     348.4 free -> 171.1 GiB of margin.  It fits comfortably.
+# RECEIPT ONE needs 179,527,123,742 B = 167.20 GiB, summed at run time
+# from A3-checkpoint-SIZES.tsv's 37 rows -- NOT a figure typed in from
+# prose, and no longer a figure covering only 30 of 37 files.  That is
+# 3,378,873 B MORE than the 179,523,744,869 the first manifest implied;
+# the five files it could not hash were not in its size table either.
+# UNSIZED_ALLOWANCE is NOT USED while every file is sized, and the
+# arithmetic prints a 0 for it rather than quietly padding.
+#     167.20 GiB + 10 GiB reserve = 177.20 GiB needed
+#     348.4 free -> about 171 GiB of margin.  It fits comfortably.
 #
 # RECEIPT TWO, AND *** THE PLACE THIS FILE DISAGREES WITH ITS BRIEF ***:
 #
@@ -321,10 +343,19 @@
 # overridden HF_CACHE).  NO CHECKPOINT BYTE WAS WRITTEN and the real
 # target directory was empty before and after.  The harness was removed.
 #
-#   DRY_RUN=1 ... checkpoint, against the REAL empty target
-#       -> 37 MISSING, each with its tier; "0 verified, 0 size-only,
-#          37 missing, 0 wrong size, 0 wrong hash of 37"; the handshake
-#          NOT printed; *** exit 20 ***.  This is the run Ryan repeats.
+#   DRY_RUN=1 ... checkpoint, against the REAL empty target, AFTER the
+#   manifest was amended (dd3240b0 / 93ae9cfe)
+#       -> 37 hashed files with 37 sizes, tiered 25 hub / 10 relman /
+#          2 transfer-only, NO unhashed tier; 37 MISSING and nothing
+#          else; "0 size+sha256 ok, 0 size-only, 37 missing, 0 wrong
+#          size, 0 wrong hash of 37"; the handshake NOT printed;
+#          *** exit 20 ***.  This is the run Ryan repeats.
+#
+#   The runs below were against the FIRST manifest, the one with five
+#   unhashed files, and they are kept because they are the only time
+#   the exit-23 refusal has been seen to fire -- it cannot fire against
+#   the manifest as it now stands, and a guard whose firing is only
+#   asserted is the fault this project keeps finding.
 #   DRY_RUN=1 ... image, with and without TAR_SHA256
 #       -> both precheck arithmetics printed; the missing-sha refusal
 #          reported; exit 24 (a preflight would refuse: the engine is up
@@ -337,12 +368,14 @@
 #          "28 verified, 5 size-only, 1 missing, 1 wrong size, 2 wrong
 #          hash of 37"; exit 20.
 #   the harness, repaired      -> "32 verified, 5 size-only"; the
-#          handshake REFUSED for the five unhashed; exit 23.
+#          handshake REFUSED for the five unhashed; *** exit 23 ***.
 #   the harness, ACCEPT_UNHASHED=1 -> the sentence printed, WITH the
 #          five named inside it; exit 0.
 #   SRC_BASE on the house LAN / the Pi / an unknown host -> exit 4, each.
 #   no subcommand, a bogus one, and `both` outside a dry run -> exit 2.
 #   a manifest that does not describe 37 files -> exit 3.
+#   the manifest/TSV cross-checks (a name in one and not the other,
+#          both directions; a size the two disagree on) -> exit 3 each.
 #   a symlink planted in the target -> the A.3 refusal fired.
 #   RESERVE_BYTES set absurdly high -> the free-space refusal fired.
 #
@@ -393,16 +426,29 @@ BENCH_DIR="${BENCH_DIR:-$REPO_DIR/bench/55/gx10-1}"
 # THE MANIFEST.  The committed source manifest, read at run time.
 # ---------------------------------------------------------------------
 MANIFEST="${MANIFEST:-$REPO_DIR/bench/55/gx10-2/A3-checkpoint-MANIFEST.sha256}"
-EXPECT_FILES=37          # A.3: "37 files".  The manifest must describe 37.
-EXPECT_TIER1=25          # source sha256 from the hub's LFS oid
-EXPECT_TIER2=7           # hashed from gx10-2's copy, MARKED in the manifest
-EXPECT_TIER3=5           # "MISSING LOCALLY, cannot hash" -- size only
+# *** SIZES COME FROM THE TSV, NOT FROM THE MANIFEST'S HEADER. ***  All
+# 37 carry one there, so the size check runs on every file.  The
+# manifest's header also lists 37 sizes; the two are cross-checked and a
+# disagreement refuses (exit 3).
+SIZES_TSV="${SIZES_TSV:-$REPO_DIR/bench/55/gx10-2/A3-checkpoint-SIZES.tsv}"
+EXPECT_FILES=37          # A.3: "37 files".  Both files must describe 37.
+EXPECT_HUB=25            # sha256 from the hub's LFS oid          -- tier 1
+EXPECT_REL=10            # sha256 from the checkpoint's own release-manifest.json
+                         #   (hub-corroborated on all 25 shared)  -- tier 2
+EXPECT_XFER=2            # hashed on gx10-2, transfer check only  -- tier 3
+                         #   .gitattributes and release-manifest.json itself
+EXPECT_NOHASH=0          # *** NOW ZERO.  The refusal below STAYS anyway. ***
 
 # ---------------------------------------------------------------------
 # THE LINK.  Address from our notes; port NOT established -- see header.
 # ---------------------------------------------------------------------
 SRC_HOST_REQUIRED=192.168.200.2                  # results 19; serve-payloads.sh
-SRC_PORT="${SRC_PORT:-8055}"                     # *** A GUESS.  CONFIRM. ***
+# *** STILL UNCONFIRMED. ***  gx10-2 says it is bound on
+# 192.168.200.2:8055 only -- but that reached us through a relay, and a
+# port is not marked confirmed on a relay.  THE FIRST FETCH CONFIRMS IT
+# OR FAILS CLEANLY ON THE FIRST FILE, which is the failure shape it was
+# chosen for: a wrong port costs one curl error, not 94 % of 167 GiB.
+SRC_PORT="${SRC_PORT:-8055}"                     # *** UNCONFIRMED. ***
 SRC_BASE="${SRC_BASE:-http://${SRC_HOST_REQUIRED}:${SRC_PORT}/}"
 
 # ---------------------------------------------------------------------
@@ -431,7 +477,9 @@ IMAGE_ID_EXPECTED="${IMAGE_ID_EXPECTED:-sha256:34f4e457cc505d7ed622b5d4f2ad8bdd7
 ENGINE_NAME="${ENGINE_NAME:-qwen38-flash}"
 ENGINE_MUST_BE_DOWN="${ENGINE_MUST_BE_DOWN:-1}"  # CLAUDE.md's page-cache rule
 RESERVE_BYTES="${RESERVE_BYTES:-10737418240}"    # 10 GiB, never planned into
-UNSIZED_ALLOWANCE="${UNSIZED_ALLOWANCE:-67108864}"  # 64 MiB for the 7 unsized
+# Used ONLY if some file has no size.  With the TSV that is none, and
+# the arithmetic says so; it is kept for a manifest that regresses.
+UNSIZED_ALLOWANCE="${UNSIZED_ALLOWANCE:-67108864}"  # 64 MiB, per-run, if needed
 ACCEPT_UNHASHED="${ACCEPT_UNHASHED:-0}"          # tier 3 -- see the header
 CURL_OPTS_BASE=( --fail --show-error --silent --location
                  --connect-timeout 10 --max-time 0 --retry 0 )
@@ -469,43 +517,63 @@ dir_bytes() { du -sb "$1" 2>/dev/null | cut -f1 || echo 0; }
 # three-argument match, no interval quantifiers.  The tier is decided by
 # WHICH SIDE OF THE MANIFEST'S OWN MARKER a hash line falls on, so the
 # manifest keeps ownership of that distinction too.
-declare -A MAN_HASH MAN_TIER MAN_SIZE
-MAN_NAMES=()
-N_T1=0; N_T2=0; N_T3=0
+declare -A MAN_HASH MAN_TIER MAN_SIZE MAN_HSIZE
+MAN_NAMES=(); TSV_NAMES=()
+N_HUB=0; N_REL=0; N_XFER=0; N_NOHASH=0; N_UNMARKED=0
 
 parse_manifest() {
-  [ -r "$MANIFEST" ] || die 3 "manifest not readable: $MANIFEST"
+  [ -r "$MANIFEST" ]  || die 3 "manifest not readable: $MANIFEST"
+  [ -r "$SIZES_TSV" ] || die 3 "sizes TSV not readable: $SIZES_TSV
+   Sizes come from this file, not from the manifest's header -- all 37
+   carry one there, so the size check runs on every file."
+
+  # -- pass 1: the hash lines, tiered by the manifest's own markers ------
   local kind name a b
   while read -r kind name a b; do
     case "$kind" in
-      SIZE)   MAN_SIZE["$name"]="$a" ;;
-      HASH)   MAN_HASH["$name"]="$a"; MAN_TIER["$name"]="$b" ;;
-      NOHASH) MAN_SIZE["$name"]="$a"; MAN_TIER["$name"]="UNHASHED" ;;
+      HASH) MAN_HASH["$name"]="$a"; MAN_TIER["$name"]="$b" ;;
     esac
   done < <(awk '
-    /^#[ \t]*---[ \t]*NOT source-verified/ { tier="gx10-2"; next }
-    /^#[ \t]*---[ \t]*source sha256/       { tier="source"; next }
-    /^# MISSING LOCALLY, cannot hash:/ {
-      n=$6; s=$7; sub(/\(/,"",s); print "NOHASH", n, s; next
-    }
-    ($1 == "#" && $3 == "B" && NF == 4 && $2 ~ /^[0-9]+$/) {
-      print "SIZE", $4, $2; next
-    }
+    /^#[ \t]*---[ \t]*sha256 from the hub/                              { tier="hub";      next }
+    /^#[ \t]*---[ \t]*source sha256/                                    { tier="hub";      next }
+    /^#[ \t]*---[ \t]*sha256 from the checkpoint.s own release-manifest/ { tier="relman";   next }
+    /^#[ \t]*---[ \t]*NOT source-verified/                              { tier="transfer"; next }
     (NF == 2 && length($1) == 64 && $1 ~ /^[0-9a-f]+$/) {
-      print "HASH", $2, $1, (tier == "" ? "source" : tier); next
+      print "HASH", $2, $1, (tier == "" ? "UNMARKED" : tier); next
     }
   ' "$MANIFEST")
 
+  # -- the manifest header sizes, kept ONLY to cross-check the TSV -------
+  # Accepts both shapes this manifest has used: "#  <n>  <name>" and the
+  # older "#  <n> B  <name>".  A line is taken only if <name> already has
+  # a hash, so no prose line can be mistaken for a size.
+  while read -r name a; do
+    [ -n "${MAN_HASH[$name]:-}" ] && MAN_HSIZE["$name"]="$a"
+  done < <(awk '
+    ($1 == "#" && NF == 3 && $2 ~ /^[0-9]+$/)                { print $3, $2; next }
+    ($1 == "#" && NF == 4 && $3 == "B" && $2 ~ /^[0-9]+$/)   { print $4, $2; next }
+  ' "$MANIFEST")
+
+  # -- the TSV: THE AUTHORITY for size --------------------------------
+  local sz pth
+  while IFS=$'\t' read -r sz pth; do
+    case "$sz" in \#*|"") continue ;; esac
+    [ -n "$pth" ] || continue
+    MAN_SIZE["$pth"]="$sz"
+    TSV_NAMES+=("$pth")
+  done < "$SIZES_TSV"
+
   local n
   for n in "${!MAN_TIER[@]}"; do MAN_NAMES+=("$n"); done
-  # stable order: shards and the rest, alphabetical, so two runs read alike
   IFS=$'\n' MAN_NAMES=($(printf '%s\n' "${MAN_NAMES[@]}" | sort)); unset IFS
 
   for n in "${MAN_NAMES[@]}"; do
     case "${MAN_TIER[$n]}" in
-      source)   N_T1=$((N_T1+1)) ;;
-      gx10-2)   N_T2=$((N_T2+1)) ;;
-      UNHASHED) N_T3=$((N_T3+1)) ;;
+      hub)      N_HUB=$((N_HUB+1)) ;;
+      relman)   N_REL=$((N_REL+1)) ;;
+      transfer) N_XFER=$((N_XFER+1)) ;;
+      UNHASHED) N_NOHASH=$((N_NOHASH+1)) ;;
+      UNMARKED) N_UNMARKED=$((N_UNMARKED+1)) ;;
     esac
   done
 }
@@ -513,21 +581,60 @@ parse_manifest() {
 # The manifest is an input, so it is checked like one.  A manifest that
 # has drifted is caught HERE, before 167 GiB moves against it.
 assert_manifest() {
-  local n="${#MAN_NAMES[@]}"
+  local n="${#MAN_NAMES[@]}" t="${#TSV_NAMES[@]}"
+
+  [ "$N_UNMARKED" -eq 0 ] || die 3 \
+    "$N_UNMARKED hash line(s) in the manifest fall BEFORE any tier marker.
+   $MANIFEST
+   This parser tiers by the manifest's own '# --- ... ---' markers, so an
+   unmarked hash has no tier and this file will not guess one.  Either
+   the markers changed wording again or a hash was appended past them."
+
   [ "$n" -eq "$EXPECT_FILES" ] || die 3 \
-    "manifest describes $n files, expected $EXPECT_FILES (A.3: '37 files').
+    "the manifest carries $n hashed files, expected $EXPECT_FILES (A.3: '37 files').
    $MANIFEST
    Either the manifest changed or this parser did.  Do not transfer
    167 GiB against a file list nobody agrees on."
-  if [ "$N_T1" -ne "$EXPECT_TIER1" ] || [ "$N_T2" -ne "$EXPECT_TIER2" ] \
-     || [ "$N_T3" -ne "$EXPECT_TIER3" ]; then
+
+  [ "$t" -eq "$EXPECT_FILES" ] || die 3 \
+    "the sizes TSV carries $t rows, expected $EXPECT_FILES.
+   $SIZES_TSV"
+
+  # -- the two files must describe THE SAME 37, both directions --------
+  local miss_tsv="" miss_man="" x
+  for x in "${MAN_NAMES[@]}"; do
+    [ -n "${MAN_SIZE[$x]:-}" ] || miss_tsv="$miss_tsv $x"
+  done
+  for x in "${TSV_NAMES[@]}"; do
+    [ -n "${MAN_HASH[$x]:-}" ] || miss_man="$miss_man $x"
+  done
+  [ -z "$miss_tsv" ] || die 3 "hashed in the manifest but ABSENT from the sizes TSV:$miss_tsv"
+  [ -z "$miss_man" ] || die 3 "sized in the TSV but NOT HASHED in the manifest:$miss_man"
+
+  # -- and they must AGREE on every size the manifest also states ------
+  # An amendment that touched one file and not the other is exactly the
+  # drift this catches, and it costs one pass over 37 numbers.
+  local bad="" hs
+  for x in "${MAN_NAMES[@]}"; do
+    hs="${MAN_HSIZE[$x]:-}"
+    [ -n "$hs" ] || continue
+    [ "$hs" = "${MAN_SIZE[$x]}" ] || bad="$bad $x(manifest=$hs tsv=${MAN_SIZE[$x]})"
+  done
+  [ -z "$bad" ] || die 3 \
+    "the manifest header and the sizes TSV DISAGREE on:$bad
+   One of the two was amended and the other was not.  The TSV is the
+   authority for the size check, but a disagreement means nobody knows
+   which figure is the checkpoint's."
+
+  if [ "$N_HUB" -ne "$EXPECT_HUB" ] || [ "$N_REL" -ne "$EXPECT_REL" ] \
+     || [ "$N_XFER" -ne "$EXPECT_XFER" ] || [ "$N_NOHASH" -ne "$EXPECT_NOHASH" ]; then
     say "** the manifest's tier counts have MOVED since this file was written:"
-    say "     tier 1 source-hashed : $N_T1  (expected $EXPECT_TIER1)"
-    say "     tier 2 gx10-2-hashed : $N_T2  (expected $EXPECT_TIER2)"
-    say "     tier 3 UNHASHED      : $N_T3  (expected $EXPECT_TIER3)"
-    say "   If gx10-2 amended the manifest (which is the remedy this file"
-    say "   asks for), that is GOOD -- update EXPECT_TIER* here and say so."
-    say "   The run continues; the tiers printed below are the manifest's."
+    say "     tier 1 hub               : $N_HUB     (expected $EXPECT_HUB)"
+    say "     tier 2 release-manifest  : $N_REL     (expected $EXPECT_REL)"
+    say "     tier 3 transfer-only     : $N_XFER     (expected $EXPECT_XFER)"
+    say "     UNHASHED                 : $N_NOHASH     (expected $EXPECT_NOHASH)"
+    say "   The tiers printed below are the manifest's, not this file's."
+    say "   If gx10-2 amended it, update EXPECT_* here and say so."
     say ""
   fi
 }
@@ -569,13 +676,18 @@ print_space_math_checkpoint() {
   total="$(manifest_total_bytes)"
   have="$(dir_bytes "$SNAP_HOST")"
   avail="$(avail_bytes "$SNAP_HOST")"
-  need=$(( total + UNSIZED_ALLOWANCE - have + RESERVE_BYTES ))
+  local nunsized=0 allow=0 x
+  for x in "${MAN_NAMES[@]}"; do [ -n "${MAN_SIZE[$x]:-}" ] || nunsized=$((nunsized+1)); done
+  [ "$nunsized" -gt 0 ] && allow="$UNSIZED_ALLOWANCE"
+  need=$(( total + allow - have + RESERVE_BYTES ))
   [ "$need" -lt 0 ] && need=0
   dev_t="$(dev_of "$SNAP_HOST")"; dev_d="$(dev_of /var/lib/docker)"
   say "---- FREE-SPACE PRECHECK, RECEIPT ONE (before the first byte) ----"
   say "   target                 $SNAP_HOST"
-  say "   manifest sized bytes   $total  ($(gib "$total"))  [25 tier-1 + 5 tier-3]"
-  say "   unsized allowance      $UNSIZED_ALLOWANCE  ($(gib "$UNSIZED_ALLOWANCE"))  [the 7 tier-2 carry no size]"
+  say "   sizes from             $SIZES_TSV"
+  say "   summed over            ${#TSV_NAMES[@]} of ${#MAN_NAMES[@]} files -- $nunsized unsized"
+  say "   TOTAL                  $total  ($(gib "$total"))"
+  say "   unsized allowance      $allow  ($(gib "$allow"))  [$([ "$nunsized" -gt 0 ] && echo "for the $nunsized files with no size" || echo 'not needed: every file is sized')]"
   say "   already in target      $have  ($(gib "$have"))   <- resumable at the FILE level"
   say "   reserve, never planned $RESERVE_BYTES  ($(gib "$RESERVE_BYTES"))"
   say "   REQUIRED               $need  ($(gib "$need"))"
@@ -652,10 +764,15 @@ preflight_common() {
 
   # -- the manifest -------------------------------------------------------
   pf_ok "manifest $MANIFEST"
-  pf_ok "  ${#MAN_NAMES[@]} files: $N_T1 tier-1 source, $N_T2 tier-2 gx10-2 (weaker), $N_T3 tier-3 UNHASHED"
+  pf_ok "  ${#MAN_NAMES[@]} hashed files: $N_HUB hub, $N_REL release-manifest, $N_XFER transfer-only, $N_NOHASH unhashed"
+  pf_ok "sizes  $SIZES_TSV   (${#TSV_NAMES[@]} rows; every file sized, so the size check runs on all of them)"
 
   # -- the link -----------------------------------------------------------
-  pf_ok "source base $SRC_BASE   (host pinned to $SRC_HOST_REQUIRED; PORT IS A GUESS)"
+  pf_ok "source base $SRC_BASE"
+  pf_ok "  host $SRC_HOST_REQUIRED pinned and enforced; *** PORT $SRC_PORT UNCONFIRMED ***"
+  pf_ok "  gx10-2 says it is bound there, but that reached us through a relay"
+  pf_ok "  and a port is not marked confirmed on a relay.  The first GET"
+  pf_ok "  confirms it or fails cleanly on the first file."
 
   # -- bench dir ----------------------------------------------------------
   pf_ok "bench dir $BENCH_DIR"
@@ -735,10 +852,11 @@ verify_one() {  # <name> ; echoes a verdict word, prints its own line
   local n="$1" f="$SNAP_HOST/$n" tier="${MAN_TIER[$n]:-?}"
   local want_h="${MAN_HASH[$n]:-}" want_s="${MAN_SIZE[$n]:-}"
   local tag; case "$tier" in
-    source)   tag="tier1 source" ;;
-    gx10-2)   tag="tier2 gx10-2 WEAKER" ;;
-    UNHASHED) tag="tier3 UNHASHED" ;;
-    *)        tag="tier? $tier" ;;
+    hub)      tag="t1 hub" ;;
+    relman)   tag="t2 relman DERIVED" ;;
+    transfer) tag="t3 XFER-ONLY" ;;
+    UNHASHED) tag="-- UNHASHED" ;;
+    *)        tag="?? $tier" ;;
   esac
   if [ ! -f "$f" ]; then
     printf '  MISSING   %-44s  [%s]\n' "$n" "$tag"; VERIFY_MISSING+=("$n"); return 1
@@ -771,15 +889,28 @@ verify_one() {  # <name> ; echoes a verdict word, prints its own line
 verify_all() {
   VERIFY_MISSING=(); VERIFY_SIZEBAD=(); VERIFY_HASHBAD=(); VERIFY_OK=(); VERIFY_UNHASHED_OK=()
   say "---- VERIFY AGAINST THE COMMITTED SOURCE MANIFEST ----"
-  say "     $MANIFEST"
+  say "     hashes  $MANIFEST"
+  say "     sizes   $SIZES_TSV"
   say "     NOT a manifest generated here.  NOT anything gx10-2 sent with"
   say "     the files.  'a truncated file verifies perfectly against a"
   say "     hash of itself' -- the manifest's own header."
   say ""
+  say "     THE CHAIN, NOT 'ALL ${#MAN_NAMES[@]} VERIFIED AGAINST THE SOURCE':"
+  say "       t1 hub          $N_HUB  the hub's own LFS oid, independent of us"
+  say "       t2 relman       $N_REL  from the checkpoint's OWN release-manifest.json,"
+  say "                          which agrees with the hub on all 25 files where"
+  say "                          both carry a sha256 -- but that file is ITSELF"
+  say "                          one of the two we can only transfer-check, so"
+  say "                          these ten rest on a source WE RECEIVED"
+  say "       t3 XFER-ONLY    $N_XFER  .gitattributes and release-manifest.json:"
+  say "                          hashed on gx10-2, the gx10-2->here hop only"
+  say "     Sizes: ${#TSV_NAMES[@]} of ${#MAN_NAMES[@]} files carry one, so the size check runs on"
+  say "     EVERY file -- it used to run on 30 of 37."
+  say ""
   local n
   for n in "${MAN_NAMES[@]}"; do verify_one "$n" || true; done
   say ""
-  say "  summary: ${#VERIFY_OK[@]} verified, ${#VERIFY_UNHASHED_OK[@]} size-only (UNVERIFIED content),"
+  say "  summary: ${#VERIFY_OK[@]} size+sha256 ok, ${#VERIFY_UNHASHED_OK[@]} size-only (UNVERIFIED content),"
   say "           ${#VERIFY_MISSING[@]} missing, ${#VERIFY_SIZEBAD[@]} wrong size, ${#VERIFY_HASHBAD[@]} wrong hash"
   say "           of ${#MAN_NAMES[@]} files in the manifest."
   [ "${#VERIFY_MISSING[@]}" -eq 0 ] && [ "${#VERIFY_SIZEBAD[@]}" -eq 0 ] \
@@ -792,7 +923,10 @@ verify_all() {
 print_handshake() {
   local caveat=""
   if [ "${#VERIFY_UNHASHED_OK[@]}" -gt 0 ]; then
-    caveat=" -- EXCEPT ${#VERIFY_UNHASHED_OK[@]} files (${VERIFY_UNHASHED_OK[*]}) which the committed manifest carries with a size and NO HASH, so their CONTENT IS UNVERIFIED and this box's copy is now the only one"
+    caveat="
+  *** AND ${#VERIFY_UNHASHED_OK[@]} FILES (${VERIFY_UNHASHED_OK[*]}) WHICH THE
+  COMMITTED MANIFEST CARRIES WITH A SIZE AND NO HASH: their CONTENT IS
+  UNVERIFIED and after the delete this box's copy is the only one. ***"
   fi
   cat <<EOT
 
@@ -806,14 +940,19 @@ THE SENTENCE TO SEND PLANNING.  READ THE LINE ABOVE IT FIRST.
     The script prints it only on a clean pass; that is not the same as
     a person having read the pass.  Read it.
 
-  checkpoint verified on gx10-1: all ${#MAN_NAMES[@]} files of
+  checkpoint received on gx10-1: all ${#MAN_NAMES[@]} files of
   wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1 at revision
   ${MODEL_REV} are in place at
   ${SNAP_HOST},
-  sizes and sha256 checked per file against the committed source
-  manifest ${MANIFEST#$REPO_DIR/} (${N_T1} against the
-  hub's own LFS oid; ${N_T2} against gx10-2's copy, which is the weaker
-  check)${caveat}.
+  and every one of the ${#MAN_NAMES[@]} matches BOTH its size in
+  ${SIZES_TSV#$REPO_DIR/} AND its sha256 in
+  ${MANIFEST#$REPO_DIR/}.
+  The chain, stated rather than rounded up to "${#MAN_NAMES[@]} verified against the
+  source": ${N_HUB} hashes come from the hub; ${N_REL} come from the checkpoint's own
+  release-manifest.json, which agrees with the hub on all ${N_HUB} files where
+  both carry one -- but that file is itself one of the ${N_XFER} we can only
+  transfer-check (.gitattributes and release-manifest.json), so those ${N_REL}
+  rest on a source we RECEIVED; ${N_XFER} are transfer checks alone.${caveat}
   gx10-2 may delete its copy and run the docker save.
 
 =====================================================================
@@ -862,8 +1001,12 @@ receipt_one() {
 
   say "---- EVERY URL AND EVERY PATH ----"
   say "   every file below lands in   $SNAP_HOST/<name>"
-  say "   tier1 = the hub's own sha256 + size.  tier2 = hashed from gx10-2's"
-  say "   copy, WEAKER, and no size in the manifest.  tier3 = NO HASH AT ALL."
+  say "   hub      = the hub's own LFS oid, independent of us"
+  say "   relman   = the checkpoint's own release-manifest.json, hub-corroborated"
+  say "              on all $N_HUB files where both carry one -- but that file is"
+  say "              itself transfer-only, so these rest on a source WE RECEIVED"
+  say "   transfer = hashed on gx10-2; the gx10-2->here hop only"
+  say "   every size below is A3-checkpoint-SIZES.tsv's, and all ${#MAN_NAMES[@]} have one"
   local n
   for n in "${MAN_NAMES[@]}"; do
     printf '  %-9s %18s B  %s\n' "${MAN_TIER[$n]:-?}" "${MAN_SIZE[$n]:--}" "$(url_for "$n")"
@@ -958,6 +1101,21 @@ receipt_one() {
     say "   ACCEPT_UNHASHED=1 overrides.  It is a judgement about risk, not a"
     say "   formality, and the sentence then carries the caveat in its text."
     exit 23
+  fi
+
+  # A SILENT GUARD AND AN ABSENT GUARD LOOK IDENTICAL.  Say which this is.
+  if [ "${#VERIFY_UNHASHED_OK[@]}" -eq 0 ]; then
+    say "---- THE UNHASHED REFUSAL (exit 23) DID NOT FIRE, AND WHY ----"
+    say "   0 of ${#MAN_NAMES[@]} files are unhashed, so there was nothing for it to"
+    say "   refuse.  It is NOT gone and it was NOT removed: when this file"
+    say "   was written the committed manifest carried five files as"
+    say "   'MISSING LOCALLY, cannot hash' and this run would have exited 23."
+    say "   gx10-2 amended the manifest and those five now carry tier-2"
+    say "   hashes.  The count is read from the manifest at run time, so a"
+    say "   manifest that regresses brings the refusal straight back."
+    say "   It was driven against a manifest that needed it before this"
+    say "   file was published -- see WHAT WAS EXERCISED in the header."
+    say ""
   fi
 
   print_handshake
