@@ -496,6 +496,126 @@ unplanned outage since 09:48:14Z.
 validator. `is_embeddings` is never reached on a Qwen VL model, and the hidden
 size there is the shard's own, computed from its deepstack level count, not 2560.
 
+
+## C.2 — the encoder-only tower, as a program of ours
+
+`tools/video_tower_server.py`, on `127.0.0.1:8010`, its own process, no engine.
+It instantiates **vLLM's own `Qwen3_VisionTransformer`** with the same four
+arguments `qwen3_5.py:495-500` passes it, `quant_config=None`, loads only the
+**297 `model.visual.*` tensors** (all in shard 2 of 2), and serves `/encode`.
+Ready in **9.2 s**; `FLASH_ATTN` for ViT attention; bf16.
+
+On `scene-1-f8.mp4` at 8 frames:
+
+```
+shape [2040, 2560]  bfloat16   grid_thw [[4, 34, 60]]   timestamps 4
+frames 8 of 8, opencv, source fps 2.0     encode 0.64 s cold / 0.128 s warm
+```
+
+Those three agree with each other — `4·34·60 // 2² = 2040`, `len(timestamps) ==
+grid T`, width `== out_hidden_size·(1+0)` — which is to say **the tower's own
+output passes the C.1 validator**. That is the cheapest possible check that the
+two halves of this task were built to the same spec, and it is the reason the
+validator was written first.
+
+### Two things the tower had to be told, both caught by a disagreement
+
+**The HF processor must be called the way the engine calls it.** Passing
+`videos=[list(frames)]` and nothing else is not the same program.
+`qwen3_vl.py:1345-1360` passes `videos=[[array]]`, `video_metadata=[[VideoMetadata]]`
+and `do_sample_frames` taken from the loader. Without the metadata transformers
+says so in a warning, **assumes fps=24**, and re-samples the 8 frames the loader
+already chose down to 4: the grid comes back `[[2, 34, 60]]` and **1020 rows**,
+and the tower silently encodes half the clip. Nothing looks wrong — 1020 is
+exactly `2·34·60 // 4`, internally consistent, and it would have passed a rows
+check. It was caught because the timestamps came out length 4 against a grid T
+of 2, i.e. because **two independently computed things disagreed**.
+
+**Timestamps are not recomputed here.**
+`Qwen3VLProcessingInfo._get_video_second_idx` and `_calculate_timestamps` are
+bound to a two-line shim exposing `get_video_processor()` — the only thing they
+touch on `self` — so the engine's own code runs verbatim. The first version of
+this file reimplemented the four lines of arithmetic, and it **agreed with the
+engine about the wrong frame count**: a copy that is faithful to the formula and
+blind to the input is worth less than no copy at all.
+
+Decoding is vLLM's `VideoMediaIO`, the class the engine itself calls, so the
+sampled indices and fps come from the same loader on both sides of C.3.
+
+### The one stale-process trap, recorded because it nearly published a wrong number
+
+The first corrected run still returned `T=2`. The old tower process had not
+died, still held `:8010`, the new one logged `address already in use` and
+exited — and **`/health` returned 200 the whole time**, answered by the stale
+server. The readiness check did not gate on the thing it was supposed to prove.
+The launch now records the PID of the python process itself and then checks that
+*that* PID is the one holding the port, rather than that something is listening.
+
+## C.3 — the same clip both ways: identical accounting, byte-identical text
+
+`bench/53/gx10-2/C3-both-ways.jsonl`. One clip, `scene-1-f8.mp4`, same prompt,
+`temperature 0`, `seed 0`, `max_tokens 96`. Way A sends the mp4 and the engine
+runs its own tower; way B sends our tower's tensor. Both see all 8 frames,
+because the clip has 8 and vLLM's loader returns them all either way.
+
+| | way A — pixels | way B — embeddings |
+|---|---|---|
+| status | 200 | 200 |
+| `prompt_tokens` | **2094** | **2094** |
+| `multimodal_tokens` | **{'video': 2072}** | **{'video': 2072}** |
+| completion | 96 | 96 |
+| answer | — | **byte-identical to A** |
+| request on the wire | 449,002 B | **13,933,011 B** |
+| receiver latency | 5.189 s | 4.991 s |
+| sender tower | — | 0.254 s |
+
+**The two answers are the same 96 tokens, character for character.** Token
+accounting is identical on both paths. Whatever V ends up sending, the receiver
+cannot tell the difference — which is the thing Part F needed to know and the
+thing that could not be asserted from reading.
+
+### That the texts match is only evidence if the tensor is actually read
+
+A model that ignored the embeddings entirely would also produce two identical
+answers. So the same tensor was sent twice more, perturbed:
+
+* **all zeros** → the answer changes (it describes "a close-up of a person's
+  face" instead of the man at the desk);
+* **rows shuffled** (seeded permutation, same values) → the answer changes.
+
+Both still return 200. So the engine consumes the tensor we send, and the
+agreement in the table is agreement, not indifference.
+
+### The timestamps trap, on the real clip, through the validator
+
+The third request is the tower's own tensor — correct shape, correct width,
+correct grid — with **one timestamp removed**. It returns
+
+```
+400  'timestamps' has length 3, but video_grid_thw [[4, 34, 60]] has T = 4;
+     they must match.  (parameter=video_embeds)
+```
+
+in **0.04 s**, from the API server. It did not reach the engine.
+`MainPID 2649654`, `NRestarts=0`, unchanged across all of C.3. Before C.1 this
+same request shape was a two-minute outage.
+
+### THE TRADE, MEASURED — and it is not free
+
+The receiver saves **0.198 s, 3.8 %**, by not running the tower. It pays
+**31.0× the bytes**: 13.93 MB instead of 449 KB, **+13.48 MB per clip**. The
+saving is roughly the tower time (0.128–0.254 s here) less the extra parse cost
+B measured (+0.073 s at this size).
+
+So V's premise holds — the sender *can* do the tower work and the receiver
+cannot tell — but **the reason to do it is not receiver latency on one clip**.
+At 8 frames the whole round trip fits inside Ryan's one-second bound either way
+(B's number: 7.3 % of it), and the embeds path moves 13.5 MB per clip across the
+link to save two tenths of a second on the far side. If V is worth doing it is
+because the sender has the tower anyway, or because the receiver's GPU is the
+scarce one — not because this is faster end to end. End to end it is **slower**:
+5.245 s against 5.189 s.
+
 # gx10-1
 
 **Box:** gx10-1. Clocks are this box's `date -u`.
