@@ -1,0 +1,54 @@
+# Task 53 D.4 -- the vision tower payload served to gx10-2, sha256 of EVERY
+# served file.  Built on gx10-1, 2026-09-20.  Paths are relative to the served
+# root.  Verify on gx10-2 with:   sha256sum -c tower-xfer-MANIFEST.sha256
+#
+# WHY THESE FILES.  Part E builds the tower on gx10-2.  The tower's weights are
+# NOT spread across the checkpoint: of the 296,775 tensors in
+# model.safetensors.index.json, all 333 whose names begin `model.visual.` live
+# in ONE shard, model-bf16-00001.safetensors.  That shard carries 397 tensors in
+# total -- the 333 visual ones plus 64 language-model tensors (61 under
+# `model.language_model.layers`, 3 under
+# `model.language_model.hyper_connection_mixer`), which come along because the
+# shard is a byte range of the original checkpoint and not a tower export.
+# NOTHING WAS RE-PACKED: the file served is the checkpoint's own shard, byte for
+# byte, so its sha256 is checkable against gx10-1's snapshot at any later date.
+#
+# model-bf16-00001.safetensors   1,147,969,496 B.  The shard, above.
+# model.safetensors.index.json      34,290,809 B.  The full weight map, so the
+#                                   receiver can see for itself which shard a
+#                                   tensor is in rather than taking this header
+#                                   on trust.  It names shards NOT served
+#                                   (00010, 00011, 00012); that is expected --
+#                                   they hold no `model.visual.` tensor.
+# config/                        the SAME ten model config files as task 50
+#                                   Part H, `cp -L` dereferenced from
+#   /var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/
+#   snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid/
+#                                   NO weights, no *.safetensors*, no
+#                                   .bf16.bak, no symlinks in the copy.
+#
+# ALL TEN CONFIG HASHES BELOW ARE BYTE-IDENTICAL TO
+# bench/50/gx10-1/render-xfer-MANIFEST.sha256 lines 45-54, committed
+# 2026-09-19 for Part H.  That is not decoration: it is an independent check
+# that this box's sha256sum, and this snapshot, have not moved between the two
+# transfers.  If a config hash here ever differs from Part H's, the snapshot
+# changed and the tower question changes with it.
+#
+# The shard's hash was taken twice by two different readers -- `sha256sum` and a
+# python `hashlib` loop that counted 1,147,969,496 bytes off the file -- because
+# 1.2 GB hashing in one second looks like an instrument fault until you notice
+# the engine had just paged the whole checkpoint in and the page cache was warm
+# (measured 2,192 MB/s on the second read).
+#
+737f3a022f42dca24c3179eb444e570963ccf6d20fb34d4bce2dc6d640eaeb05  model-bf16-00001.safetensors
+1c8b8da8ea5c789e23ca58639f18bbb2431ca340b1d62d77f45d974aa8870ecc  model.safetensors.index.json
+c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041  config/chat_template.jinja
+e765305daba0951974308f4d32c075b52a6a45974730d273f2216718a994d624  config/config.json
+e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e  config/generation_config.json
+7e69ef4b94302ae5b6f453b913621f698d5631a1d023d8b3e9e3b829721b98e8  config/hf_quant_config.json
+a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d  config/merges.txt
+27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516  config/preprocessor_config.json
+b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27  config/tokenizer_config.json
+0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3  config/tokenizer.json
+7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13  config/video_preprocessor_config.json
+ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003  config/vocab.json
