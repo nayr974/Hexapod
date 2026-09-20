@@ -1,0 +1,63 @@
+Task 54: brain.env.bak-* rollback copies, recorded then deleted 2026-09-20.
+Ruled by the planning session: rollbacks for tasks 26-30, closed nine days ago,
+not Ryan's own data; the live brain.env is intact and brain.env.pre-rotate is a
+current-era copy. Values are identified by sha256[:8] only -- no value is recorded.
+BRAIN_MAX_TOKENS matches the secret-shaped name filter and is not a secret; it is
+listed for completeness rather than removed, so the filter is visible.
+
+brain.env.bak-t29B-both-20260911T175142Z
+  mtime 2026-09-11T17:00:43Z   size 6938 B   mode 600
+    BRAIN_TOKEN              sha256[:8] 0ceec63a
+    BRAIN_MAX_TOKENS         sha256[:8] 94f86079
+    BRAIN_VOICE_TOKEN        sha256[:8] e07dfb94
+    CONSOLE_TOKEN            sha256[:8] 6c63bd9f
+    BRAIN_TIER_B_KEY         sha256[:8] 51211847
+    BRAIN_VOICE_TTS_KEY      sha256[:8] 762cca99
+    BRAIN_VOICE_STT_KEY      sha256[:8] d01fb8d4
+
+brain.env.bak-t29B-engineonly-20260911T181652Z
+  mtime 2026-09-11T17:51:42Z   size 7357 B   mode 600
+    BRAIN_TOKEN              sha256[:8] 0ceec63a
+    BRAIN_MAX_TOKENS         sha256[:8] 94f86079
+    BRAIN_VOICE_TOKEN        sha256[:8] e07dfb94
+    CONSOLE_TOKEN            sha256[:8] 6c63bd9f
+    BRAIN_TIER_B_KEY         sha256[:8] 51211847
+    BRAIN_VOICE_TTS_KEY      sha256[:8] 762cca99
+    BRAIN_VOICE_STT_KEY      sha256[:8] d01fb8d4
+
+brain.env.bak-task26-20260910T193025Z
+  mtime 2026-09-08T01:51:27Z   size 5895 B   mode 600
+    BRAIN_TOKEN              sha256[:8] 0ceec63a
+    BRAIN_MAX_TOKENS         sha256[:8] 94f86079
+    BRAIN_VOICE_TOKEN        sha256[:8] e07dfb94
+    CONSOLE_TOKEN            sha256[:8] 6c63bd9f
+    BRAIN_TIER_B_KEY         sha256[:8] 51211847
+    BRAIN_VOICE_TTS_KEY      sha256[:8] 762cca99
+    BRAIN_VOICE_STT_KEY      sha256[:8] d01fb8d4
+
+brain.env.bak-task28-20260911T024507Z
+  mtime 2026-09-10T19:30:25Z   size 6532 B   mode 600
+    BRAIN_TOKEN              sha256[:8] 0ceec63a
+    BRAIN_MAX_TOKENS         sha256[:8] 94f86079
+    BRAIN_VOICE_TOKEN        sha256[:8] e07dfb94
+    CONSOLE_TOKEN            sha256[:8] 6c63bd9f
+    BRAIN_VOICE_TTS_KEY      sha256[:8] 762cca99
+    BRAIN_VOICE_STT_KEY      sha256[:8] d01fb8d4
+
+brain.env.bak-task2930-20260911T170043Z
+  mtime 2026-09-11T02:45:07Z   size 6485 B   mode 600
+    BRAIN_TOKEN              sha256[:8] 0ceec63a
+    BRAIN_MAX_TOKENS         sha256[:8] 94f86079
+    BRAIN_VOICE_TOKEN        sha256[:8] e07dfb94
+    CONSOLE_TOKEN            sha256[:8] 6c63bd9f
+    BRAIN_TIER_B_KEY         sha256[:8] 51211847
+    BRAIN_VOICE_TTS_KEY      sha256[:8] 762cca99
+    BRAIN_VOICE_STT_KEY      sha256[:8] d01fb8d4
+
+STT value in every one of the five: d01fb8d4 -- the key retired tonight and
+verified refused with HTTP 401 at the websocket, so those copies are already dead.
+The other secret-shaped values are NOT rotated tonight: nothing about them leaked.
+They become next-slice item 30, a secrets inventory -- each value, where it lives,
+how many copies, which process reads it, whether it appears in any argv -- before
+any rotation. These fingerprints are that inventory's starting point, and they are
+recorded HERE because after the unlink below the files cannot be fingerprinted again.
