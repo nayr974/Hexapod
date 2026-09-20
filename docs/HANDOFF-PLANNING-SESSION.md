@@ -6,6 +6,45 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 09:58Z: D.3 done on gx10-1: the engine runs the patched image (recreate 09:41:23.253Z, startup complete 09:53:16Z, 11 min 53 s, the container down seconds; Args 34, Env 37 and Binds identical, only Config.Image moved; bind held at 127.0.0.1:18300; enable_mm_embeds True; encoder cache budget 16384 unchanged); the old path verified end to end (the brain's first warm through the patched image 09:55:14.584Z, 14,934 ms after six fast TierUnavailable refusals during the reload; SEV recovered 09:53:22Z and described a real clip at 09:53:50Z, actor Ryan 0.8078; orphans 0 against a control of 24; runs written during the window 0, no turn lost; cost 60 sev_dropped and 11 sev_silent); the new grammar NOT exercised and D.3 claims nothing about it; no video_embeds request has gone to :18300
+
+Two instrument notes kept: ledger.json for source model_gateway is
+double-JSON-encoded, so json_extract(json,'$.tier') returns NULL on
+every row and reads as "no rows matched" (the working form is
+json_extract(json_extract(json,'$'),'$'), the control a two-hour
+window before the recreate returning a 115, b 29, embed 9), the same
+family as startswith matching _created; and HostConfig.SecurityOpt
+came back ["label=disable"] without being passed, predicted by the
+script and marked not confirmed, now confirmed (the daemon derives it
+from the GPU device request). The build's own line: auto-prefetch off
+because 123.20 GiB exceeds 90 percent of available RAM. Ryan is at the
+desk (the 09:53:50Z clip); the gate closed behind the recreate. gx10-1
+reads this build's parse.py rank test, the video_embeds TensorShape,
+and which process the rank check runs in, out of the :video-embeds
+image; D.4 (the shard serve) follows.
+
+## 2026-09-20 09:51Z: D.2 amended and the patched image built and verified (gx10-1 45e80ba, 1c06503: 172,532 bytes in three layers, 0.43 s, the patches reversed out of the image onto the base hashes; the patch binary re-probed; the recreate taken 09:47Z at an open gate, image-only, the eleven-minute window named); gx10-2's C.1 (6db2e9e) found that a video_embeds request with the wrong tensor rank KILLS THE ENGINE (passes the API server, raises in utils/tensor_schema.py in EngineCore, EngineDeadError, Tier B inactive 137 s unplanned at 09:45:57Z, Restart=on-failure not firing, NRestarts 0, manual reset-failed); gx10-1 told to send no embeds request to :18300; the shape ruled: the grammar hands the decoded tensor as a one-element list of 2-D tensors (parse.py:628-629's branch) and validates rank, width, row count against the grid, dtype and metadata at the API server as a 400 before EngineCore; Tier B's overlay gets Restart=always; rule added to CLAUDE.md
+
+The contradiction gx10-2 found: parse.py:626-627 calls a bare tensor
+embeddings iff ndim == 3 while the model's schema (qwen2_5_vl.py:262+)
+wants ("nf","hs"), ndim 2, so a bare tensor cannot satisfy both and
+the list branch is the only way through; a single base64 string
+cannot express a list, so the wrap is the grammar's job. A correction
+gx10-2 caught before it reached the matrix: "Got unsupported
+ScalarType BFloat16" is not a dtype limit, it is the raw-video path
+rejecting BF16 at video.numpy() (parse.py:662) after a 2-D tensor fell
+through is_embeddings' rank test; BF16 carries once the rank is right.
+The patch itself works: the part is parsed, decoded and torch.loaded,
+and the four failures past it are upstream shape gates. Tier B's
+announced patched restart was 115.2 s (09:40:38 to 09:42:33Z). Ordered:
+gx10-1 reads the dev build's parse.py rank test and the Qwen4Exp
+schema, holds D.3's verification to the old path, and receives the
+amended shape as a D.2 amendment once C.3 proves it; gx10-2 rebuilds
+C.1 with the list wrap and the boundary validator (each condition
+seen to fail as a 400), fixes the unit's Restart, restarts, then C.2
+and C.3 with the timestamps trap seen through the validator rather
+than the engine.
+
 ## 2026-09-20 09:35Z: task 53 A1 written (a4e50c8; the tower's byte-identity confirmed by gx10-2 computing the same region sha256 separately at 09:20Z) and D.2 pushed (77a652e: the chat_utils.py patch, 114 insertions in 12 hunks; the qwen2_vl.py patch, 12 insertions 1 deletion; a COPY-only Dockerfile with two sha256 guards, FROM proven local by empty RepoDigests, the guard seen to fail in all three ways); a tenth site found and ruled: the video embeds part reuses MediaConnector.fetch_image_embedding (a base64-to-tensor decoder with no image semantics, on the base connector) rather than adding a video twin in a third file, two files and two guards, the reason in a comment at the call site and the upstream twin noted; gx10-2's 0.28.0 pair told to match the shape
 
 D.2's other findings: three of A.5.1's nine ranges were imprecise

@@ -1,0 +1,207 @@
+--- a/vllm/entrypoints/chat_utils.py
++++ b/vllm/entrypoints/chat_utils.py
+@@ -162,6 +162,22 @@
+     """
+ 
+ 
++class ChatCompletionContentPartVideoEmbedsParam(TypedDict, total=False):
++    video_embeds: str | dict[str, str] | None
++    """
++    The video embeddings, post-merger rows x hidden,. It can be either:
++    - A single base64 string.
++    - A dictionary where each value is a base64 string.
++    """
++    type: Required[Literal["video_embeds"]]
++    """The type of the content part."""
++    uuid: str | None
++    """
++    User-provided UUID of a media. User must guarantee that it is properly
++    generated and unique for different medias.
++    """
++
++
+ class ChatCompletionContentPartAudioEmbedsParam(TypedDict, total=False):
+     audio_embeds: str | dict[str, str] | None
+     """
+@@ -323,6 +339,7 @@
+     | CustomChatCompletionContentPILImageParam
+     | CustomChatCompletionContentSimpleImageParam
+     | ChatCompletionContentPartImageEmbedsParam
++    | ChatCompletionContentPartVideoEmbedsParam
+     | ChatCompletionContentPartAudioEmbedsParam
+     | ChatCompletionContentPartPromptEmbedsParam
+     | CustomChatCompletionContentSimpleAudioParam
+@@ -414,6 +431,7 @@
+     "audio",
+     "video",
+     "image_embeds",
++    "video_embeds",
+     "audio_embeds",
+     "vision_chunk",
+     "prompt_embeds",
+@@ -755,6 +773,11 @@
+             "Mixing raw audio and embedding inputs is not allowed",
+             parameter="audio_embeds",
+         )
++    if "video" in items_by_modality and "video_embeds" in items_by_modality:
++        raise VLLMValidationError(
++            "Mixing raw video and embedding inputs is not allowed",
++            parameter="video_embeds",
++        )
+     # `prompt_embeds` bypasses HF MM processors. Every other modality requires one.
+     processor_modalities = items_by_modality.keys() - {"prompt_embeds"}
+     if processor_modalities and mm_processor is None:
+@@ -772,6 +795,14 @@
+             mm_processor,
+         )
+         mm_uuids["image"] = [uuid for data, uuid in items_by_modality["image_embeds"]]
++    if "video_embeds" in items_by_modality:
++        assert mm_processor is not None
++        mm_data["video"] = _get_embeds_data(
++            "video",
++            [data for data, uuid in items_by_modality["video_embeds"]],
++            mm_processor,
++        )
++        mm_uuids["video"] = [uuid for data, uuid in items_by_modality["video_embeds"]]
+     if "image" in items_by_modality:
+         mm_data["image"] = [data for data, uuid in items_by_modality["image"]]
+         mm_uuids["image"] = [uuid for data, uuid in items_by_modality["image"]]
+@@ -910,6 +941,15 @@
+         raise NotImplementedError
+ 
+     @abstractmethod
++    @abstractmethod
++    def parse_video_embeds(
++        self,
++        video_embeds: str | dict[str, str] | None,
++        uuid: str | None = None,
++    ) -> None:
++        raise NotImplementedError
++
++    @abstractmethod
+     def parse_image_pil(
+         self, image_pil: Image.Image | None, uuid: str | None = None
+     ) -> None:
+@@ -1019,6 +1059,37 @@
+ 
+         self._add_placeholder("image", placeholder)
+ 
++    def parse_video_embeds(
++        self,
++        video_embeds: str | dict[str, str] | None,
++        uuid: str | None = None,
++    ) -> None:
++        # Reuses MediaConnector.fetch_image_embedding: it is a base64 -> tensor
++        # decoder with no image semantics (media/connector.py:589-598), so a
++        # fetch_video_embedding twin would be a third file for no behaviour.
++        mm_config = self.model_config.get_multimodal_config()
++        if not mm_config.enable_mm_embeds:
++            raise VLLMValidationError(
++                "You must set `--enable-mm-embeds` to input `video_embeds`",
++                parameter="video_embeds",
++            )
++
++        if isinstance(video_embeds, dict):
++            embeds = {
++                k: self._connector.fetch_image_embedding(v)
++                for k, v in video_embeds.items()
++            }
++            placeholder = self._tracker.add("video_embeds", (embeds, uuid))
++
++        if isinstance(video_embeds, str):
++            embedding = self._connector.fetch_image_embedding(video_embeds)
++            placeholder = self._tracker.add("video_embeds", (embedding, uuid))
++
++        if video_embeds is None:
++            placeholder = self._tracker.add("video_embeds", (None, uuid))
++
++        self._add_placeholder("video", placeholder)
++
+     def parse_audio_embeds(
+         self,
+         audio_embeds: str | dict[str, str] | None,
+@@ -1201,6 +1272,43 @@
+             embeds = None
+         return embeds, uuid
+ 
++    def parse_video_embeds(
++        self,
++        video_embeds: str | dict[str, str] | None,
++        uuid: str | None = None,
++    ) -> None:
++        mm_config = self.model_config.get_multimodal_config()
++        if not mm_config.enable_mm_embeds:
++            raise VLLMValidationError(
++                "You must set `--enable-mm-embeds` to input `video_embeds`",
++                parameter="video_embeds",
++            )
++
++        placeholder = self._tracker.add(
++            "video_embeds",
++            partial(self._video_embeds_with_uuid_async, video_embeds, uuid),
++        )
++        self._add_placeholder("video", placeholder)
++
++    async def _video_embeds_with_uuid_async(
++        self,
++        video_embeds: str | dict[str, str] | None,
++        uuid: str | None,
++    ):
++        if isinstance(video_embeds, dict):
++            tensors = await asyncio.gather(
++                *(
++                    self._connector.fetch_image_embedding_async(v)
++                    for v in video_embeds.values()
++                )
++            )
++            embeds = dict(zip(video_embeds, tensors))
++        elif isinstance(video_embeds, str):
++            embeds = await self._connector.fetch_image_embedding_async(video_embeds)
++        else:
++            embeds = None
++        return embeds, uuid
++
+     def parse_audio_embeds(
+         self,
+         audio_embeds: str | dict[str, str] | None,
+@@ -1474,6 +1582,7 @@
+ # No need to validate using Pydantic again
+ _TextParser = partial(cast, ChatCompletionContentPartTextParam)
+ _ImageEmbedsParser = partial(cast, ChatCompletionContentPartImageEmbedsParam)
++_VideoEmbedsParser = partial(cast, ChatCompletionContentPartVideoEmbedsParam)
+ _AudioEmbedsParser = partial(cast, ChatCompletionContentPartAudioEmbedsParam)
+ _PromptEmbedsParser = partial(cast, ChatCompletionContentPartPromptEmbedsParam)
+ _InputAudioParser = partial(cast, ChatCompletionContentPartInputAudioParam)
+@@ -1500,6 +1609,7 @@
+     "input_image": lambda part: _ResponsesInputImageParser(part).get("image_url", None),
+     "image_url": lambda part: _ImageParser(part).get("image_url", {}).get("url", None),
+     "image_embeds": lambda part: _ImageEmbedsParser(part).get("image_embeds", None),
++    "video_embeds": lambda part: _VideoEmbedsParser(part).get("video_embeds", None),
+     "audio_embeds": lambda part: _AudioEmbedsParser(part).get("audio_embeds", None),
+     "prompt_embeds": lambda part: _PromptEmbedsParser(part).get("data", None),
+     "image_pil": lambda part: _PILImageParser(part).get("image_pil", None),
+@@ -1592,6 +1702,13 @@
+             )
+             image_embeds = image_params.get("image_embeds", None)
+             return "image_embeds", image_embeds
++        if "video_embeds" in part:
++            # "video_embeds" could be None if UUID is provided.
++            video_params = cast(  # type: ignore
++                ChatCompletionContentPartVideoEmbedsParam, part
++            )
++            video_embeds = video_params.get("video_embeds", None)
++            return "video_embeds", video_embeds
+         if "audio_embeds" in part:
+             # "audio_embeds" could be None if UUID is provided.
+             audio_params = cast(  # type: ignore[assignment]
+@@ -1770,6 +1887,10 @@
+         content = cast(str | dict[str, str], content) if content is not None else None
+         mm_parser.parse_image_embeds(content, uuid)
+         modality = "image"
++    elif part_type == "video_embeds":
++        content = cast(str | dict[str, str], content) if content is not None else None
++        mm_parser.parse_video_embeds(content, uuid)
++        modality = "video"
+     elif part_type == "audio_embeds":
+         content = cast(str | dict[str, str], content) if content is not None else None
+         mm_parser.parse_audio_embeds(content, uuid)
