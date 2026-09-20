@@ -940,6 +940,33 @@ buffers, which is what one expects of a fixed working set rather than a leak. Th
 number Part F should budget is **not** the weights but the **peak: 1.14 GiB of
 GPU plus 1.6 GiB of RSS**, additive, for one f8 clip at a time.
 
+#### "One f8 clip at a time" is load-bearing, and the service does not enforce it
+
+`/encode` is a sync `def`, so FastAPI runs it in a threadpool and **concurrent
+requests are served concurrently** through one `nn.Module` on one GPU. Tested
+with four clips at once against the same four run serially:
+
+| | serial | 4 concurrent |
+|---|---|---|
+| embeddings sha256 | reference | **all four identical to serial** |
+| `encode_seconds` | 0.193 – 0.198 s | **0.548 – 0.689 s** |
+| CUDA peak | 1140.87 MiB | **1913.37 MiB** (+772 MiB, 1.68×) |
+
+**Correctness is safe** — four concurrent encodes return byte-identical tensors
+to the serial run, so nothing is shared through the forward pass and a caller may
+parallelise without corrupting results. **The two figures published above are
+not.** `encode_seconds` times the GPU work from inside the request, so under
+concurrency it measures contention and not the clip: the 0.193 s warm figure is a
+*serial* figure and means nothing about a parallel caller. And the 1.14 GiB peak
+is **per concurrent encode**, not per tower — four at once cost 1.91 GiB.
+
+So the budget sentence for Part F needs its qualifier: **1.14 GiB of GPU plus
+1.6 GiB of RSS holds only if the sender serialises its encodes.** If F wants
+parallel encoding it must either bound the concurrency and re-measure the peak at
+that bound, or the service needs a semaphore it currently does not have. Recorded
+rather than fixed, because which of those is right is F's decision and not
+mine.
+
 ### The interface defect a second box found immediately
 
 E's tower served `/encode` with one input: **a path on this box's filesystem**.
