@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:08Z: gx10-1's parse.py read of the dev build converges with gx10-2's C.1 and the 09:49Z list-wrap ruling is WITHDRAWN: the dict form (video_embeds, video_grid_thw, timestamps) branches at the patched qwen2_vl.py:840 to DictEmbeddingItems before is_embeddings is ever called, and a 2-D tensor satisfies TensorShape("nf","hs") at qwen3_vl.py:2234 through flat_from_sizes; the exposed path is the patch's own bare base64 string form (chat_utils.py:1120-1122, unwrapped at :544-547), which reaches parse.py:628's rank test where 2-D is mis-parsed as pixel frames and 3-D reaches EngineCore with no grid and dies; the rank error runs in EngineCore (tensor_schema.py:165-171 from TensorSchema.__init__, via qwen3_vl.py:2232 ← :2577 ← :2834 ← gpu_model_runner.py:3321/3352, core.py:1344-1350 sending engine-dead; PID 3844199 VLLM::EngineCore, the API server's single-worker executor a thread in PID 3843775); the consolidated D.2 spec: dict-only with the string form removed, the shape built by gx10-2's _get_video_embeds_data, the eight-condition validator in chat_utils as gx10-2 proved it, two files and two guards; gx10-1's DictEmbeddingItems.__init__ home (parse.py:259-269 takes no expected_hidden_size though context.py:354-367 computes it and qwen3_vl.py:908-914 passes it; silently dropped for every dict-form request) recorded as the upstream-correct chokepoint; a vendor-package blind spot recorded
+
+The engine's model class is not in model_executor/models: config.json's
+Qwen4ExpForConditionalGeneration maps (registry.py:609-612) to the
+vendor package vllm.models.qwen3_8_flash_next (nvidia/model.py:820 →
+qwen3_5.py:460 → qwen3_vl.py:1734), which neither sha256 guard covers;
+no third guard, by the same cost argument as the tenth site; a known
+gap. Unread and stated: which error fires first on the string path,
+whether a malformed dict can be coerced into the list branch, the
+async twin at :1321-1361 (grepped, not read). gx10-2 told to remove the
+bare-string form from its 0.28.0 pair too, re-run that arm as a 400,
+and name where its validator obtains hidden size and
+spatial_merge_size at the API server for gx10-1's port; gx10-1 amends
+D.2, rebuilds, and takes D.3 again at the gate; D.4 (the shard serve)
+started.
+
 ## 2026-09-20 10:06Z: task 53 C.1 PROVEN on Tier B (gx10-2 0a851f8): the video_embeds grammar works end to end on 0.28.0 (200 in 0.40 s, prompt_tokens 43 against 17 text-only, multimodal_tokens video 24, the model's reply says it was given a video) and the engine survived all nine arms including the byte-identical rank-3 request that killed it at 09:45:57Z, now a 400 in 0.01 s; the fault was never which parser branch but that the shape was DETECTED (_merge_embeds guesses the field with _detect_field, stacking a single 2-D embedding to rank 3, then corrects inside a try/except that logs and falls back, so a failed correction sends rank 3 to the engine): replaced by _get_video_embeds_data building the known shape; an eight-condition validator at the API server, each seen to fail as a 400; Tier B's unit now Restart=always RestartSec 5 (f451846); the amendment relayed to gx10-1 as D.2's spec, with a rebuild and a second D.3 recreate at the gate
 
 The eight conditions: ndim, hidden size, rows against
