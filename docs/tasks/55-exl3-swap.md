@@ -14,9 +14,17 @@ full docket for today, after that stand down."
 A vLLM serving recipe for Qwen 3.8 Flash-Next on RTX PRO 6000 and DGX
 Spark GB10, Apache-2.0, three profiles: `exl3`
 (`wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1` @73a050c27b8c488c65acd6d1c74e45ff02be5fab,
-BF16 PLE, about 95 GiB, the default), `exl3-ple8` (…-PLE-FP8-v1
-@888306bd, about 48 GiB), `nvfp4` (`nvidia/Qwen3.8-Flash-Next-NVFP4`
-@2061e0b0, about 48 GiB). Its Dockerfile builds FROM
+BF16 PLE table, the default), `exl3-ple8` (…-PLE-FP8-v1
+@888306bd), `nvfp4` (`nvidia/Qwen3.8-Flash-Next-NVFP4` @2061e0b0).
+[Correction 2026-09-20 21:31Z: the "about 95 / 48 / 48 GiB" this brief first
+carried were the README's PLE TABLE sizes ("95/48 GiB are table sizes,
+not whole-server memory", README:111), not download sizes; the
+repositories are exl3 167.20 GiB (37 files, 22 shards), exl3-ple8
+119.52 GiB, nvfp4 123.62 GiB, read from the HF API per revision by
+gx10-2, and 167.20 − 119.52 = 47.68 GiB is the README's own "save
+about 47.7 GiB" for ple8. The same class of fault as "admission": a
+figure right about what it measured, wrong about what it was taken to
+mean. Disk arithmetic in Parts A and B follows the corrected sizes.] Its Dockerfile builds FROM
 `vllm/vllm-openai@sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8`,
 our own base (results 50 Part H), with an EXL3 layer from
 `ghcr.io/tpurtell/glm-5.3-flash-exl3-4bpw-2x-rtx`, the B12x kernel
@@ -51,7 +59,7 @@ until measured here.
 A.1 Free space on the NVMe. A.2 `docker pull` of the Spark release
 image by digest; if it needs registry authentication it fails cleanly
 and the failure is the finding (Ryan's item; no credentials tried);
-its id, size and RepoDigests. A.3 The exl3 checkpoint downloaded at its
+its id, size and RepoDigests. A.3 The exl3 checkpoint (167.20 GiB) downloaded at its
 pinned revision into a directory that can be served over the link, as
 a detached container, the step line written after the first bytes
 land, the byte count polled from the file system, sha256 of every
@@ -66,7 +74,7 @@ committed, closed on hash confirmation.
 ## Part B (gx10-1): the swap, as one announced outage
 
 After task 54 Part D's reads are in and on the planning session's go.
-B.1 Disk: 95 GiB plus the image against the free space, stated. B.2
+B.1 Disk: 167 GiB plus the image tar and its loaded layers against the free space, stated (gx10-1 reads 276 GiB free). B.2
 The sequence, every step line after the thing exists: stop the engine
 container (the outage begins; SEV drops are counted); receive the
 checkpoint and the image over the link (the bulk write on this NVMe
