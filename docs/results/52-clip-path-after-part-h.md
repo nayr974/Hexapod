@@ -455,8 +455,9 @@ run queue against 20 — because a single-core-bound victim on a 20-core box at
 
 ## C.4 — The hop
 
-**The link** is measured: `192.168.200.1` ↔ `192.168.200.2`, RTT **0.42 ms**,
-0 % loss (results 50 Part H), against loopback today.
+**The link**: `192.168.200.1` ↔ `192.168.200.2`, RTT **0.42 ms**, 0 % loss
+from a **two-packet `ping` on gx10-2, 2026-09-19T22:48Z** — **superseded; see
+the correction under the amended C.4**. Against loopback today.
 
 **Four engine URLs are gated at boot** by `deploy/wait-engine.sh:125-133`, each
 with a loopback default from the brain's own code:
@@ -626,15 +627,28 @@ aarch64 CUDA binary tree and needs no venv.
 
 The fabric address on gx10-2 is **`192.168.200.2/30` on `enp1s0f0np0`** — a
 two-address point-to-point to gx10-1 at `192.168.200.1`, RTT **0.42 ms**, 0 %
-loss (results 50 Part H).
+loss from a **two-packet `ping` on gx10-2, 2026-09-19T22:48Z** — **superseded,
+see below**.
 
 > **CORRECTION 2026-09-20T06:56Z — 0.42 ms is not reproduced.** gx10-1 measures
 > the same link at **min 0.155–0.175 ms, mean 0.66–0.73 ms**. My 0.42 ms came
-> from a **two-packet `ping`** in results 50 Part H — `rtt min/avg/max` over
+> from a **two-packet `ping` on gx10-2, 2026-09-19T22:48Z** — `rtt min/avg/max` over
 > n=2, which is neither a floor nor a mean and should not have been quoted as
 > either. **Use gx10-1's range**: the floor is *lower* than I reported and the
 > mean is *higher*, so a per-call estimate built on 0.42 ms is optimistic about
 > the typical case and pessimistic about the best one.
+>
+> **APPENDED 2026-09-20T06:58Z — the citation was wrong, which is the worse
+> half.** Both C.4 sections attributed 0.42 ms to *"results 50 Part H"*. **It is
+> not there.** `0.42` appears nowhere in `docs/results/50-clip-path.md`, and
+> neither does any RTT, ping or round-trip figure — checked across all 3,098
+> lines. The number came from a **two-packet `ping` run on gx10-2 at
+> 2026-09-19T22:48Z** while preparing Part H, reported in messages and **never
+> written into that document**; it reached the task 52 brief the same way and
+> was then cited back to a source that never carried it. **So there is nothing
+> to correct in results 50 — the error is here, and it is an attribution
+> error.** A figure whose citation cannot be checked is worse than one that is
+> merely imprecise, because the imprecision is invisible to the reader.
  A second /30 exists on `enP2p1s0f0np0`
 (`192.168.201.2/30`). The house LAN addresses are `10.0.0.45` (wired) and
 `10.0.0.46` (wifi), and `:3389` RDP listens wide.

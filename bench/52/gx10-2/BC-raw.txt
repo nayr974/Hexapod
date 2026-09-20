@@ -188,3 +188,16 @@ Single file, no rotation, 09-07 00:30 .. now.  Log clock is local (UTC-07).
   RTT: results 50 Part H's 0.42 ms NOT reproduced.  gx10-1 measures min 0.155-0.175 ms,
   mean 0.66-0.73 ms.  My 0.42 came from a TWO-PACKET ping -- rtt min/avg/max over n=2,
   neither a floor nor a mean, and should not have been quoted as either.
+
+== ATTRIBUTION CORRECTION 2026-09-20T06:58Z ==
+  Asked to append a correction to results 50 Part H for the 0.42 ms RTT.
+  RE-DERIVED FIRST: the figure is NOT in results 50.  '0.42' appears nowhere in
+  docs/results/50-clip-path.md, and neither does any RTT / ping / round-trip figure,
+  checked across all 3,098 lines.  So there is nothing to correct there.
+  The number came from a TWO-PACKET ping run on gx10-2 at 2026-09-19T22:48Z while
+  preparing Part H.  It was reported in messages and never written into that
+  document; it reached the task 52 brief the same way (brief lines 167 and 207) and
+  both my C.4 sections then cited it back to a source that never carried it.
+  FIXED HERE: both C.4 sections now attribute it to the two-packet ping with its
+  date, both marked superseded by gx10-1's min 0.155-0.175 ms / mean 0.66-0.73 ms,
+  and the 06:56Z correction block no longer repeats the bad citation.
