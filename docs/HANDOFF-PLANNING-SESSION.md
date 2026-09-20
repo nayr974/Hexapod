@@ -6,6 +6,17 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:04Z: two figures in the 09:58Z entry corrected by gx10-1 (8d8ed08, D.3 written, 341 lines): "Application startup complete" is at 09:53:02.682Z by docker's own -t stamp, not 09:53:16Z (that was the next line, a Triton JIT warning fourteen seconds later), so the window is 11 min 39 s and sev_recovered is 19.9 s after startup, not six; the cause is the clock rule in a new costume: `grep -m1` exits when the NEXT line breaks the pipe, so a `date -u` printed when the pipeline unblocked stamped the following line's arrival; the 16384 encoder-cache budget is "unchanged against this box's own earlier records" (bench/03 and bench/05 logs) rather than against the replaced container, whose logs left with it
+
+A clock read in the same tool call is still not the event's clock
+when the tool that unblocks the call is not the event; docker's own
+line stamp is the event's clock. gx10-1 moved gx10-2's C.1 (appended
+while the file ended inside the gx10-1 heading) under the gx10-2
+heading byte-identically in the merge; gx10-2 told. C.1's sentence
+for Part F, gx10-1's reading: the fail-safe has protected against an
+unreachable renderer and must now assume a reachable renderer can
+kill the receiver.
+
 ## 2026-09-20 09:58Z: D.3 done on gx10-1: the engine runs the patched image (recreate 09:41:23.253Z, startup complete 09:53:16Z, 11 min 53 s, the container down seconds; Args 34, Env 37 and Binds identical, only Config.Image moved; bind held at 127.0.0.1:18300; enable_mm_embeds True; encoder cache budget 16384 unchanged); the old path verified end to end (the brain's first warm through the patched image 09:55:14.584Z, 14,934 ms after six fast TierUnavailable refusals during the reload; SEV recovered 09:53:22Z and described a real clip at 09:53:50Z, actor Ryan 0.8078; orphans 0 against a control of 24; runs written during the window 0, no turn lost; cost 60 sev_dropped and 11 sev_silent); the new grammar NOT exercised and D.3 claims nothing about it; no video_embeds request has gone to :18300
 
 Two instrument notes kept: ledger.json for source model_gateway is
