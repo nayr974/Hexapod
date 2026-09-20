@@ -652,7 +652,15 @@ not pay".
 | admission, min | 0.018 s | 0.071 s |
 | client total, median | 0.921 s | 0.982 s |
 
-### THE RESULT IS NEGATIVE, AND IT IS THE POINT OF THE MEASUREMENT
+> **C.4 IS SUPERSEDED BY C.5 BELOW. ITS PIXELS ARM WAS MEASURING A CACHE HIT.**
+> C.4 sent the same clip six times to each arm. The multimodal processor cache
+> is on by default and caches a *pixel* input while an embeds input bypasses the
+> lookup entirely, so repeats 2–6 of the pixels arm skipped the HF processor and
+> the vision tower. The comparison below is a warm cache against no cache. The
+> figures are left in place because the mistake is the point; the conclusion
+> drawn from them is withdrawn in C.5.
+
+### THE RESULT IS NEGATIVE, AND IT IS THE POINT OF THE MEASUREMENT — *and it was an artefact*
 
 **On Tier B the embeds path costs +0.058 s MORE admission than sending the mp4,
 not less.** Dropping each arm's first iteration as warm-up changes it to
@@ -685,6 +693,78 @@ runs.** The tensor cost grows with patches and so does the pixel front end, so
 which one wins at a larger frame is an open question, not an extrapolation from
 here.
 
+
+
+## C.5 — C.4's pixels arm was a cache hit, and the corrected answer reverses it
+
+C.4 concluded that V's front-end premise fails on Tier B. **That conclusion is
+withdrawn.** The measurement had a bias I had already documented myself and then
+failed to apply to my own harness.
+
+**The bias.** C.4 sent **the same clip six times to each arm**.
+`mm_processor_cache_gb` defaults to **4** (`config/multimodal.py:152`) and Tier B
+passes no flag, so the multimodal processor cache is on. A **pixel** input is
+keyed by `mm_hash` and cached; an **embeds** input is not cached at all, because
+the bypass happens before the lookup — that is this document's own A1 addendum.
+So C.4 compared a **warm cache against no cache** and reported the difference as
+a property of the input format.
+
+It is not an inference. `vllm:mm_cache_hits_total`, read as a per-request delta:
+the repeat arm hits **6 of 6**, the distinct-clip arm **0 of 6**.
+
+### The corrected comparison
+
+`bench/53/gx10-2/c5_cache_bias.py`, `bench/53/gx10-2/C5-cache-bias.jsonl`. Three
+arms: six *different* f8 clips through pixels, the same clip six times through
+pixels (reproducing C.4), and six different clips through embeds. Rows counted
+are **cold only** — no mm cache hit and no prefix cache hit — n=5 each.
+
+| | admission | inference (prefill + decode) | client total |
+|---|---|---|---|
+| `pixels-distinct` | 0.087 s | **1.168 s** | 1.254 s |
+| `embeds-distinct` | 0.080 s | **1.039 s** | 1.116 s |
+| **embeds saves** | **+7 ms** | **+129 ms** | **+138 ms** |
+| `pixels-repeat` (C.4's arm) | *0.018 s* | *0.817 s* | — |
+
+**Admission was never where the saving lives.** 7 ms is noise. C.4's 0.018 s and
+0.817 s were both cache artefacts, and the 4.8× swing between 0.087 s cold and
+0.018 s cached came entirely from repeating one clip.
+
+### THE 129 ms IS THE VISION TOWER, AND TWO INDEPENDENT ROUTES AGREE ON IT
+
+C.2 measured this box's standalone tower forward on the same clip, warm, at
+**0.128 s**. C.5 measures the engine's `request_inference_time` falling by
+**0.129 s** when the tower is skipped. Those are different processes, different
+clocks and different definitions, and they agree to **1 ms**. That is exactly the
+work V moves off the receiver.
+
+So the correct statement of the result, replacing C.4's:
+
+**V's saving on Tier B is 129 ms of prefill per f8 clip, 138 ms end to end.** It
+is not an admission saving, and looking for it in admission is what produced two
+wrong answers in a row — first results 50's `835 + 108 × frames` fit, which was
+a prefill/TTFT curve mislabelled as admission, and then C.4, which looked in the
+same wrong place with a cache-biased harness.
+
+### What this cost, and the shape of it
+
+This is the third figure withdrawn in this task. The other two were single
+samples reported as numbers. This one was worse: **a methodology that produced a
+clean, repeatable, internally consistent, wrong answer** — six samples per arm,
+non-overlapping ranges, a stable sign, and a plausible mechanism I wrote out in
+full. Nothing inside the measurement could have caught it.
+
+What caught it came from outside, as it always does here: gx10-1's re-read saying
+results 50's figure was a *prefill* fit, which raised the question of why C.4's
+two arms had **identical `inference_time`** when one of them should have been
+running a vision tower and the other not. The `inference_time` column was in
+C.4's own output, sitting there equal in both arms, and I had not asked why.
+
+**For anyone reusing this harness:** `c5_cache_bias.py` reads
+`vllm:mm_cache_hits_total` and `vllm:prompt_tokens_cached_total` per request and
+prints hits/n beside every row, so this specific mistake cannot be made silently
+with it. Any admission or prefill figure from a multimodal engine should carry
+its cache-hit count, or it is not a figure.
 
 
 ## E — the big model's tower, running on this box
