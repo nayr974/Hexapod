@@ -1,6 +1,6 @@
 # Task 52: the clip path after Part H, read-only: where the big model can take a clip without a voice turn waiting, and where the fast pause or abort lives at every stage
 
-**Boxes:** gx10-1 (Parts A and D) and gx10-2 (Parts B and C); each part
+**Boxes:** gx10-1 (Parts A, D and E) and gx10-2 (Parts B and C); each part
 names its box. **Depends on:** results 50 Part H (9f42cb5, 2026-09-20
 00:03Z). **Results:** `docs/results/52-clip-path-after-part-h.md`, one
 file, each box writing only its own parts under its own heading; raw
@@ -47,19 +47,24 @@ does, and every agent brief written under it carries it verbatim.
 - :18300 is published on 0.0.0.0 and [::]; the loopback bind is
   Ryan's call, asked and open.
 
-## The reading of Ryan's preference, stated so it can be corrected
+## The reading of Ryan's preference (corrected 2026-09-20 06:36Z)
 
-"One-model approach on the secondary machine" is read as: the big
-model (Qwen3.8-Flash-Next) runs on gx10-2 beside speech, does both
-voice turns and clip descriptions, and Tier B is dropped; the brain,
-head perception and later the body perception stay on gx10-1 (item 25,
-the box reversal). "The two model approach could work in the end" is
-read as: Tier B describing clips remains the fallback. His concern is
-read as: on gx10-2 the clip's work would collide with STT and TTS
-instead of with the text engine, and no layout helps unless every
-stage of a clip can be paused or aborted fast when a voice turn
-arrives. Part D answers that concern stage by stage; Part C gives the
-reversal its numbers.
+Ryan, 2026-09-20: "When I say 'one model approach', I mean the big
+model runs on GX10-2 and speech is moved to GX10-1. My intuition is
+that the text interface is more intensive than the speech interface if
+the GPU needs to be shared with other activities, and the GX10-1 is
+the busier box. This may not be true, in fact, and might deserve
+measuring." So the layout under survey is: **gx10-2 runs the big model
+(Qwen3.8-Flash-Next) alone**, voice turns and clip descriptions both,
+Tier B dropped; **gx10-1 runs the brain, head perception, STT and TTS**,
+and later the body perception. The head link and the brain's unit stay
+on gx10-1. "The two model approach could work in the end" is read as:
+Tier B describing clips remains the fallback if the one-model layout
+cannot hold the bound. His timing concern stands as before: no layout
+helps unless every stage of a clip can be paused or aborted fast when a
+voice turn arrives; Part D answers that stage by stage. His intuition
+about GPU sharing is a hypothesis this task gives numbers to and a later
+window measures; Parts C and E state what is known and what is not.
 
 ## Part A (gx10-1): what this build lets the big model accept, and what the patch is
 
@@ -134,37 +139,76 @@ patched Tier B instance started beside the live one on another port
 57.6 GB, the GPU process set), so a patch can be A/B'd without
 stopping the live Tier B. Numbers with the commands; no start.
 
-## Part C (gx10-2): the box reversal, surveyed (item 25)
+## Part C (gx10-2): the big model alone on this box, surveyed (item 25)
 
-Read-only numbers for the layout Ryan prefers: the big model on gx10-2
-beside STT and TTS, Tier B dropped.
+Read-only numbers for gx10-2 as the engine's box with nothing else on
+it.
 
 C.1 Memory: the engine holds about 84 GiB on gx10-1 (CLAUDE.md;
-results 41) and its n-gram table lives in page cache; against gx10-2's
-121 GiB with STT, TTS and Tier B's current footprints from `/proc` and
-the GPU process set, with and without Tier B. State the margin and
-what would have to move.
+results 41) and its n-gram table (47.68 GiB, about 6 percent resident,
+results 41) lives in page cache; against gx10-2's 121 GiB with STT, TTS
+and Tier B gone. State the margin, and the margin if Tier B stayed as
+the fallback (its footprint from `/proc` and the GPU process set today).
 
-C.2 The NVMe and page cache on gx10-2: device, free space, whether the
-same bulk-write hazard applies (it does on any box that serves the
-table from cache; say what writes gx10-2 does routinely: TTS voice
-files, STT models, docker).
+C.2 The NVMe and page cache on gx10-2: device, free space, what
+routinely writes to it (docker, logs), and the bulk-write hazard
+restated for this box, since the table would be served from its cache.
 
-C.3 Shared compute with speech: TTS is single-core-bound (results 50
-Part D gx10-2 section); which cores and GPU MiB STT and TTS hold now;
-what the engine's API server and its front-end worker would compete
-with. State what was measured tonight (the render server beside TTS:
-first byte 0.575 → 0.561 s, produce +31 ms, results 50 Part H) and what
-was not (an 84 GiB engine's front end beside TTS).
+C.3 What leaves: STT (nemotron, :18801) and TTS (the qwen3-tts-vc
+container, :8013) as they are installed here: units, images or venvs,
+model files and their sizes on disk, env files (names only, never
+contents), GPU MiB and RSS today (the process set of results 50 Part
+H), CPU cores TTS holds (single-core-bound, results 50 Part D). This is
+the manifest gx10-1 would need to receive them; nothing is copied.
 
-C.4 The hop: the brain on gx10-1 calling an engine on gx10-2 over the
-200 Gb/s link (RTT 0.42 ms measured, results 50 Part H) against
-loopback today; the warm loop and every other :18300 consumer on
-gx10-1 listed (brain, SEV, warm loop, console, anything else in the
-units and env files), since each becomes a cross-box call.
+C.4 The hop: every consumer of :18300 on gx10-1 today (brain, SEV, the
+warm loop, the console, anything else in the units and env files;
+gx10-1 lists them in E.4) becomes a cross-box call over the 200 Gb/s
+link (RTT 0.42 ms, results 50 Part H). State the link's address on this
+side and what would bind to it.
 
-C.5 What stays: the head link (Pi at 10.0.0.43 to gx10-1) and the
-brain's unit; nothing in this part proposes moving them.
+C.5 The clip path on this layout: the render server, if used, would run
+on the same box as the engine (it needs the same `--model` string,
+Part H), so the render-side work competes with the engine's own API
+server for CPU and memory here rather than with speech; state the
+cores and memory it took in Part H (2.49 to 2.68 GiB, 118 percent CPU)
+against this box's 20 cores with nothing else on them.
+
+## Part E (gx10-1): speech beside the brain and perception on this box, surveyed
+
+Read-only numbers for gx10-1 after the engine leaves and STT and TTS
+arrive.
+
+E.1 Memory after the engine: what the 121 GiB pool holds today by
+process (`/proc`, the GPU process set) and what it would hold with the
+engine's 84 GiB and its page-cache table gone and STT and TTS's
+footprints (from C.3) added; the margin for the body perception to
+come (OAK depth, lidar, ROS 2; no numbers exist for them yet, say so).
+
+E.2 The GPU today: what head perception holds at 14 Hz (its TensorRT
+engines, MiB, and its duty from the ledger or its own health), what the
+engine holds, and therefore what STT and TTS would share the GPU with
+after the swap. Ryan's intuition, verbatim in the brief's reading
+section, is the hypothesis: state what today's numbers say about it
+and what only a window can settle (speech first-byte and STT final
+latency beside perception under load on this box, against the same
+beside nothing on gx10-2; a design for that window, not the window).
+
+E.3 What STT and TTS need here: docker on this box (present, the
+engine runs in it), a venv or image for nemotron, the audio path. The
+audio hops today: the Pi's mic to the gateway on gx10-1 to STT on
+gx10-2 and back; TTS bytes from gx10-2 to the gateway to the Pi. State
+each hop's transport from the code (`gateway_voice`, the TTS client in
+`tts.py`, the STT client) and which hops the swap removes.
+
+E.4 The :18300 consumers on this box, listed with file:line or unit
+line: the brain's `BRAIN_TIER_A_URL`, SEV's `PERCEPTION_SEV_URL`, the
+warm loop, the console, anything else; each becomes a cross-box call in
+the one-model layout. Loopback today against a 0.42 ms link: state it
+as a number, not a concern.
+
+E.5 What stays: the head link (Pi at 10.0.0.43 to this box), the
+brain's unit, perception; nothing in this part proposes moving them.
 
 ## Part D (gx10-1): the fast pause or abort, stage by stage
 
@@ -189,7 +233,7 @@ today, which can with a patch, and which cannot on any layout.
 
 ## Deliverable
 
-`docs/results/52-clip-path-after-part-h.md`: Parts A and D by gx10-1,
+`docs/results/52-clip-path-after-part-h.md`: Parts A, D and E by gx10-1,
 B and C by gx10-2, each under its own heading, each claim with file:
 line or the command, every count with its query, versions and clock as
 CLAUDE.md requires; a closing matrix by the planning session after

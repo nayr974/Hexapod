@@ -6,6 +6,15 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:36Z: Ryan corrects the reading: "When I say 'one model approach', I mean the big model runs on GX10-2 and speech is moved to GX10-1. My intuition is that the text interface is more intensive than the speech interface if the GPU needs to be shared with other activities, and the GX10-1 is the busier box. This may not be true, in fact, and might deserve measuring."; task 52 amended: Part C is now the big model alone on gx10-2 (memory margin, the NVMe, the manifest of what STT and TTS are so they can move, the hop, the render server beside the engine), new Part E on gx10-1 (memory and GPU after the engine leaves, what speech would share the GPU with, the audio hops the swap removes, the :18300 consumers), and his intuition recorded as the hypothesis with a window design, not a window
+
+Under this layout the clip's front-end collision stays with the text
+engine on gx10-2 and never touches speech; the question moving to
+gx10-1 is whether STT and TTS beside head perception (and later body
+perception) on the GPU cost speech anything, which is his hypothesis
+inverted and is measurable. Both workers told; Part D unchanged as the
+load-bearing part.
+
 ## 2026-09-20 06:24Z: Ryan: "Let's start on the investigation towards the suggestions you have. I'd strongly prefer a one-model approach on the secondary machine, but the two model approach could work in the end. However, I foresee that interfering with the speech interface instead of the text interface, it might be a narrower scope but I suspect we'll run in to the same timing issues if we can't have control over a fast pause or abort."; task 52 written (read-only, both boxes, no engine touched): the embeds branch and deepstack for this model, EC transfer in this build, the is_embed patch scoped as a diff plan, Tier B as the test bed, the box reversal surveyed with numbers, and the fast pause or abort inventoried stage by stage; upstream vLLM main still lacks is_embed (read 2026-09-20 06:24Z)
 
 The reading of his preference is stated in the brief so he can
