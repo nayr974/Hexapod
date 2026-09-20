@@ -1,0 +1,95 @@
+# Task 55 pre-window reclaim -- recorded BEFORE removal, 2026-09-20
+
+Ruled by the planning session to make the swap's worst case comfortable:
+167.20 GiB checkpoint + ~37 GiB tar + up to ~37 GiB of new layers against
+276.0 GiB free leaves 34.8 GiB (91.1% of the partition used). gx10-2 stopped
+its own download at 94% to protect its speech units; 91.1% is one point below
+that. Reclaiming BEFORE the engine goes down turns it into roughly 96 GiB free.
+Every item below is re-pullable or regenerable. Recorded first, because after
+an unlink a digest cannot be read back.
+
+## Every container on this box, running and exited
+9af9fd321cfa  qwen38-flash-dgx:video-embeds-2  Up 11 hours  qwen38-flash  (created 2026-09-20 10:27:25 +0000 UTC)
+9c0c814f3216  ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b  Exited (0) 10 days ago  hexapod26-vllm-dspark-1  (created 2026-09-10 19:11:50 +0000 UTC)
+7d62cf4b9b47  ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b  Exited (0) 10 days ago  hexapod25-vllm-dspark-1  (created 2026-09-10 16:41:01 +0000 UTC)
+8ef929c16ad9  ros  Exited (137) 13 days ago  hexa16v3  (created 2026-09-07 00:38:28 +0000 UTC)
+76aa2f78e983  ros  Exited (137) 13 days ago  hexa16c  (created 2026-09-07 00:33:49 +0000 UTC)
+bb7880cc5899  ros  Exited (137) 13 days ago  hexa16  (created 2026-09-07 00:30:32 +0000 UTC)
+
+## The images proposed for removal, with their digests
+qwen38-flash-dgx:video-embeds sha256:e7849da200dea415c5acc67e7b10f0db02377335a95a9ae0ac34a45b2269e377
+qwen38-flash-dgx:video-embeds   RepoTags     ["qwen38-flash-dgx:video-embeds"]
+qwen38-flash-dgx:video-embeds   RepoDigests  []
+qwen38-flash-dgx:video-embeds   Size         20695696570
+qwen38-flash-dgx:video-embeds   Created      2026-09-20T09:38:54.820561529Z
+
+nvcr.io/nvidia/vllm:26.08-py3 sha256:20b5b6d2f4709f6a72aa954b87bf46f806462314c81df095f9d20252683158b4
+nvcr.io/nvidia/vllm:26.08-py3   RepoTags     ["nvcr.io/nvidia/vllm:26.08-py3"]
+nvcr.io/nvidia/vllm:26.08-py3   RepoDigests  ["nvcr.io/nvidia/vllm@sha256:4b16878dc624fc3dcef3d9cf13564c148b602698219c846f275012d49cdb3b56"]
+nvcr.io/nvidia/vllm:26.08-py3   Size         25538756362
+nvcr.io/nvidia/vllm:26.08-py3   Created      2026-08-24T10:01:09.804645399Z
+
+ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b sha256:349dd1c5fd24c5c127df94f3fa2331600ba1001a70a820614ec88332b455a162
+ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b   RepoTags     ["ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b"]
+ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b   RepoDigests  ["ghcr.io/tonyd2wild/vllm-dspark-runtime@sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440"]
+ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b   Size         22747872568
+ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b   Created      2026-06-30T05:27:39.564181498Z
+
+faster-qwen3-tts-dgx-spark:local sha256:a3bb090c7d54828a67c8d470123838a4ff73b27048a3acd64372397072d11456
+faster-qwen3-tts-dgx-spark:local   RepoTags     ["faster-qwen3-tts-dgx-spark:local"]
+faster-qwen3-tts-dgx-spark:local   RepoDigests  []
+faster-qwen3-tts-dgx-spark:local   Size         8433016129
+faster-qwen3-tts-dgx-spark:local   Created      2026-09-05T21:56:55.28235783Z
+
+faster-qwen3-tts-dgx-spark:local-u026 sha256:55acc9bebf7e09b2e60f5893ae324a6937686408e3cdc397dda8ff22a47a44eb
+faster-qwen3-tts-dgx-spark:local-u026   RepoTags     ["faster-qwen3-tts-dgx-spark:local-u026"]
+faster-qwen3-tts-dgx-spark:local-u026   RepoDigests  []
+faster-qwen3-tts-dgx-spark:local-u026   Size         8325377311
+faster-qwen3-tts-dgx-spark:local-u026   Created      2026-09-05T22:11:06.276553875Z
+
+martinb78/faster-qwen3-tts-dgx-spark:latest-streaming sha256:ceb486ed63165dac7d7557344a6e5cc839586d2aafcd19ea12e8fdaf2e747c66
+martinb78/faster-qwen3-tts-dgx-spark:latest-streaming   RepoTags     ["martinb78/faster-qwen3-tts-dgx-spark:latest-streaming"]
+martinb78/faster-qwen3-tts-dgx-spark:latest-streaming   RepoDigests  ["martinb78/faster-qwen3-tts-dgx-spark@sha256:0438723a00ff1968c045446ac371b8de8285291c0f2baed659c56b2b3a1316ed"]
+martinb78/faster-qwen3-tts-dgx-spark:latest-streaming   Size         7680026985
+martinb78/faster-qwen3-tts-dgx-spark:latest-streaming   Created      2026-06-26T11:18:05.155466133+02:00
+
+## The images that STAY
+sha256:92f31d96618b1f2ba9f81ca3ad98b4de88fe28ee43b26fffb5e61c4ae6849377 ["qwen38-flash-dgx:latest"] 20695524038
+sha256:064c6c1eab08198f2a6009830ccef51a409a912774b82780d4522c456611bf52 ["qwen38-flash-dgx:video-embeds-2"] 20695738855
+
+## Build cache and stopped containers, as docker reports them
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          13        3         92.27GB   45.88GB (49%)
+Containers      6         1         5.515GB   5.153GB (93%)
+Local Volumes   0         0         0B        0B
+Build Cache     133       0         14.87GB   613.6kB
+
+## AFTER -- removed 2026-09-20T21:3xZ, in the order the references required
+Containers first (two exited ones referenced the dspark image), then images, then cache.
+  containers removed: 9c0c814f3216, 7d62cf4b9b47 (vllm-dspark-runtime, exit 0, 10 days)
+                      8ef929c16ad9, 76aa2f78e983, bb7880cc5899 (ros, exit 137, 13 days)
+  images removed:     qwen38-flash-dgx:video-embeds, nvcr.io/nvidia/vllm:26.08-py3,
+                      ghcr.io/tonyd2wild/vllm-dspark-runtime:...p2b,
+                      faster-qwen3-tts-dgx-spark:local, :local-u026,
+                      martinb78/faster-qwen3-tts-dgx-spark:latest-streaming
+  build cache pruned: 14.81 GB
+  each image checked refs=0 against every container's resolved .Image before removal,
+  so a tag rename could not have hidden a reference.
+
+  KEPT: qwen38-flash-dgx:latest (92f31d9, the base) and :video-embeds-2 (064c6c1e,
+  live and the way back); ros, cuda-base, alpine untouched.
+
+  The TTS images went because the live TTS service runs on gx10-2, not here:
+  docker ps -a on this box showed only the engine and five exited containers,
+  none of them from a TTS image, confirmed by resolving image ids rather than tags.
+
+/dev/nvme0n1p2  916G  521G  349G  60% /
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          7         1         21.6GB    20.7GB (95%)
+Containers      1         1         362.2MB   0B (0%)
+Local Volumes   0         0         0B        0B
+Build Cache     89        0         66.68MB   0B
+
+  free now: 348.4 GiB  (was 276.0)
+  worst  (tar kept, every layer new)     peak  241.2 GiB ->  107.2 GiB free, 83.2% used
+  realistic (base present, ~14.4 new)    peak  218.6 GiB ->  129.8 GiB free, 80.7% used
