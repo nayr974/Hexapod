@@ -1,0 +1,33 @@
+# Task 54 A.3/A.4 raw reads -- gx10-1, 2026-09-20
+# tree: 97655a93  image: qwen38-flash-dgx:video-embeds-2 (064c6c1eab08)
+
+## A.3 sev.py (perception/src/perception/sev.py, 2351 lines)
+1252:    def complete(self, messages: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+1267:        conn = http.client.HTTPConnection(host, port, timeout=self.timeout_s)
+1269:            conn.request("POST", "/v1/chat/completions", body=body, headers=headers)
+1270:            response = conn.getresponse()
+1276:            conn.close()
+1360:    calls_failed: int = 0
+1439:        self.client = client if client is not None else TierAClient()
+1777:    def _assemble(self, now: float) -> None:
+1794:            busy, reason, detail = self._speech_busy()
+1812:    def _speech_busy(self) -> tuple[bool, str, dict[str, Any]]:
+1935:    def _run(self) -> None:
+1953:    def _do(self, job: dict[str, Any]) -> None:
+1985:            text, usage = self.client.complete(clip_messages(clip.mp4))
+1989:            c.calls_failed += 1
+2120:    def _drop(self, reason: str, job: dict[str, Any], *, frames: int,
+2175:    def _queue_row(self, row: dict[str, Any]) -> None:
+2188:    def _append_row(self, row: dict[str, Any]) -> None:
+2290:                "events": c.events, "calls_failed": c.calls_failed,
+2321:    def close(self) -> None:
+
+## A.3 no abort seam (grep -nE 'self\.conn|def abort|shutdown|SHUT_' sev.py gist.py):
+(no matches)
+
+## A.4 engine argv (docker inspect qwen38-flash .Config.Cmd) -- no --enable-log-requests:
+(no --enable-log-requests in argv)
+
+## A.4 engine log scan, 9 h uptime, 7942 lines:
+  grep -ci 'abort'        -> 0
+  grep -ci 'Added request'-> 0
