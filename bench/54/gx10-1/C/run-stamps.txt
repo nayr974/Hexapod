@@ -1,0 +1,44 @@
+# task 54 Part C: every run that loads this box, stamped.
+#
+# WHY. Another agent is measuring Ryan's turn latency while this runs, and
+# this session's CPU is part of what it sees. Without start/end stamps,
+# "slower because the brain restarted" and "slower because a suite was
+# running" are indistinguishable in its table; with them it is a join.
+# Every stamp is this box's own `date -u`, taken in the same call as the
+# command it brackets.
+#
+# RECONSTRUCTED lines are marked as such. They are NOT a record: the stamps
+# below them were read from an artefact the run itself wrote (the sweep's own
+# header line, the bench file's header), not taken at the time, and the
+# baseline tree run's start was never stamped at all. Recorded this way
+# rather than back-filled to look like the others.
+#
+# format: STATE  UTC                   what
+RECON  start  unknown               uv run pytest (whole tree, BASELINE) -- start never stamped
+RECON  end    unknown               ... ran 218.00 s, rc=0, '5715 passed, 12 skipped, 1 xfailed'
+RECON  start  2026-09-20T20:28:59Z  bench/54/gx10-1/C/run-mutants.sh (sweep 1, superseded)
+RECON  start  2026-09-20T20:32:32Z  regimes.py (first run, not kept)
+RECON  start  2026-09-20T20:32:39Z  regimes.py -> bench/54/gx10-1/C/regimes.txt
+RECON  start  2026-09-20T20:32:46Z  run-mutants.sh (sweep 2, superseded: test files edited mid-run)
+RECON  start  2026-09-20T20:38:27Z  run-mutants.sh (sweep 3, superseded: -qq ate the summary lines)
+RECON  start  2026-09-20T20:45:45Z  run-mutants.sh (sweep 4, superseded: a test was added mid-run)
+RECON  end    2026-09-20T20:49:5xZ  ... sweep 4 control read '44 passed in 1.53s'
+start  2026-09-20T20:51:04Z  run-mutants.sh (sweep 5, THE ONE KEPT: 18 mutants + control)
+end    2026-09-20T20:54:12Z  run-mutants.sh sweep 5 complete; control '44 passed in 1.39s'
+start  2026-09-20T20:54:12Z  uv run python tools/row_keys_lint.py && uv run pytest  (WHOLE TREE, after Part C)
+end    2026-09-20T20:57:55Z  whole tree complete
+
+# NOTHING HEAVY OF THIS SESSION'S RAN AFTER THE LINE ABOVE. The whole-tree
+# summary line read at that end stamp was:
+#   5749 passed, 22 skipped, 1 xfailed, 182 warnings in 221.93s (0:03:41), rc=0
+# against 5715 passed, 12 skipped, 1 xfailed at HEAD f7c56956 before Part C.
+# Everything after it is single-file or single-test, sub-second, and each is
+# stamped below with what it was.
+quiet-from  2026-09-20T20:58:31Z  this session stops heavy runs; the gate is the planning session's
+light  2026-09-20T20:58:51Z  pytest tests/rules/test_sev_speech_onset.py (one file, ~1 s) after the M11 fix
+light  2026-09-20T20:59:01Z  mutant M11 against -k switch_off (3 tests, sub-second)
+light  2026-09-20T21:00:01Z  mutants M19-M25 + M11 re-run + control, two files only (~90 s)
+light  2026-09-20T21:01:14Z  ... appendix complete
+light  2026-09-20T21:02:14Z  final green check, two files + overlay (~1 s)
+light  2026-09-20T21:02:20Z  final green check complete: 44 passed (overlay), 34 passed 10 skipped (bare venv); live state file ABSENT
+stop   2026-09-20T21:02:20Z  Part C done; NO further runs from this session until the planning session opens the gate

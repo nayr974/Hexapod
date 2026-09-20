@@ -1,0 +1,292 @@
+task 54 Part C: every assertion seen to fail
+box: gx10-1   tree: f7c56956   2026-09-20T20:51:04Z
+overlay: opencv-python-headless==5.0.0.93 (perception's, for build_clip)
+
+=== M1
+MUTANT M1: the staleness conjunction broken to a disjunction: the writer's PID always reads GONE, so age alone clears the state
+FAILED tests/rules/test_speech_onset.py::test_a_busy_state_past_its_deadline_reads_not_busy
+FAILED tests/rules/test_speech_onset.py::test_an_old_file_whose_writer_is_still_alive_reads_busy
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:594: AssertionError: the control: inside the ceiling it is busy
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:690: AssertionError: an old file with a LIVE writer is still busy
+2 failed, 42 passed in 1.38s
+rc=1
+
+=== M2
+MUTANT M2: the PID check inverted: a dead writer reads alive and a live one reads gone
+FAILED tests/rules/test_speech_onset.py::test_a_busy_state_past_its_deadline_reads_not_busy
+FAILED tests/rules/test_speech_onset.py::test_a_stale_state_file_from_a_dead_pid_reads_not_busy
+FAILED tests/rules/test_speech_onset.py::test_an_old_file_whose_writer_is_still_alive_reads_busy
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:594: AssertionError: the control: inside the ceiling it is busy
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:670: AssertionError: assert True is False
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:690: AssertionError: an old file with a LIVE writer is still busy
+3 failed, 41 passed in 1.35s
+rc=1
+
+=== M3
+MUTANT M3: the age term removed from the staleness rule: the PID is consulted at any age
+FAILED tests/rules/test_speech_onset.py::test_a_fresh_file_from_a_dead_pid_reads_busy
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:704: AssertionError: a fresh file is busy whatever the PID says
+1 failed, 43 passed in 1.55s
+rc=1
+
+=== M4
+MUTANT M4: the abort's attribution removed: `abort()` shuts the socket down but never marks the call, so the raise is an ordinary failure
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_in_flight_aborts_the_describe_and_writes_the_row
+FAILED tests/rules/test_sev_speech_onset.py::test_the_abort_never_counts_a_failure_and_never_sets_last_error
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.0-admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.36-post_admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_an_abort_mid_flight_raises_describe_aborted_and_not_a_socket_error
+FAILED tests/rules/test_sev_speech_onset.py::test_an_abort_before_the_body_is_out_never_fires_on_sent
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:270: AssertionError: timed out waiting for the abort
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:270: AssertionError: timed out waiting for the abort
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:270: AssertionError: timed out waiting for the abort
+6 failed, 38 passed in 41.52s
+rc=1
+
+=== M5
+MUTANT M5: `sev_held` and `sev_aborted` routed through `_append_row` instead of `_queue_row`
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_holds_the_clip_at_assembly_and_it_is_never_encoded
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_holds_the_clip_before_the_post_and_the_engine_never_hears
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:373: AssertionError: `sev_held` must go through `_queue_row`, not `_append_row`: the store socket has no lock and a second thread writing to it interleaves two JSON lines
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:434: AssertionError: `sev_held` must go through `_queue_row`
+2 failed, 42 passed in 1.31s
+rc=1
+
+=== M6
+MUTANT M6: the onset read neutered: every read at either point answers QUIET
+FAILED tests/rules/test_sev_speech_onset.py::test_the_stages_reader_answers_from_the_gateways_file
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_holds_the_clip_at_assembly_and_it_is_never_encoded
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_holds_the_clip_before_the_post_and_the_engine_never_hears
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_in_flight_aborts_the_describe_and_writes_the_row
+FAILED tests/rules/test_sev_speech_onset.py::test_the_abort_never_counts_a_failure_and_never_sets_last_error
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.0-admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.36-post_admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_an_unattributable_raise_is_counted_rather_than_reasoned_about
+FAILED tests/rules/test_sev_speech_onset.py::test_a_clip_after_the_state_clears_is_sent
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_builds_no_watcher_and_reads_nothing
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:343: AssertionError: assert False is True
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:366: AssertionError: a held clip must not reach the worker
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:425: AssertionError: the engine was paid for a held clip
+10 failed, 34 passed in 51.41s
+rc=1
+
+=== M7
+MUTANT M7: the end point forced to `first_delta`: the state clears at the STREAMING row instead of the terminal
+FAILED tests/rules/test_speech_onset.py::test_the_state_clears_at_the_runs_terminal_and_not_before
+FAILED tests/rules/test_speech_onset.py::test_an_unrecognised_end_point_is_the_default_and_not_a_crash
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:418: AssertionError: the default end point
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:810: AssertionError: assert 'first_delta' == 'final'
+2 failed, 42 passed in 1.35s
+rc=1
+
+=== M8
+MUTANT M8: the binding removed: ANY terminal run clears the state, whatever its trigger, session or birth order
+FAILED tests/rules/test_speech_onset.py::test_the_state_clears_at_the_runs_terminal_and_not_before
+FAILED tests/rules/test_speech_onset.py::test_the_first_delta_end_point_clears_at_streaming_instead
+FAILED tests/rules/test_speech_onset.py::test_a_run_already_streaming_when_he_speaks_does_not_clear_the_state
+FAILED tests/rules/test_speech_onset.py::test_a_non_voice_trigger_does_not_bind_and_does_not_clear
+FAILED tests/rules/test_speech_onset.py::test_a_run_in_another_session_does_not_bind
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:432: AssertionError: the onset bound to the run it heard
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:478: AssertionError: end_point=first_delta must clear at the STREAMING row
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:521: AssertionError: the old run's terminal cleared the state mid-sentence
+5 failed, 39 passed in 1.34s
+rc=1
+
+=== M9
+MUTANT M9: the ceiling made unreachable: every deadline is a billion seconds out
+FAILED tests/rules/test_speech_onset.py::test_an_onset_with_no_run_row_yet_reads_busy
+FAILED tests/rules/test_speech_onset.py::test_a_busy_state_past_its_deadline_reads_not_busy
+FAILED tests/rules/test_speech_onset.py::test_expire_rewrites_the_file_once_the_ceiling_has_passed
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:334: assert 2789937568.6396027 == 1789937598.6396027 ± 1.8e+03
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:598: AssertionError: assert True is False
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:619: assert False is True
+FAILED tests/rules/test_speech_onset.py::test_expire_rewrites_the_file_once_the_ceiling_has_passed
+3 failed, 41 passed in 1.35s
+rc=1
+
+=== M10
+MUTANT M10: the switch ignored on the brain's side: a disabled writer writes anyway
+FAILED tests/rules/test_speech_onset.py::test_the_switch_off_writes_nothing_and_removes_a_state_left_behind
+FAILED tests/rules/test_speech_onset.py::test_the_switch_off_snapshot_still_answers_health
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:762: AssertionError: the switch off must REMOVE a state a reader would still honour
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:800: assert True is False
+2 failed, 42 passed in 1.35s
+rc=1
+
+=== M11
+MUTANT M11: the switch ignored on perception's side: a disabled reader reads anyway
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_builds_no_watcher_and_reads_nothing
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_leaves_the_old_speech_probe_gate_in_place
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:862: AssertionError: the watcher thread is still running
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:901: AssertionError: the onset held a clip with the switch off
+2 failed, 42 passed in 1.35s
+rc=1
+
+=== M12
+MUTANT M12: the gateway's tap cut: `VoiceSession._note_onset` does nothing
+FAILED tests/rules/test_speech_onset.py::test_an_onset_with_no_run_row_yet_reads_busy
+FAILED tests/rules/test_speech_onset.py::test_the_old_speech_probe_reads_not_busy_at_that_same_instant
+FAILED tests/rules/test_speech_onset.py::test_the_state_clears_at_the_runs_terminal_and_not_before
+FAILED tests/rules/test_speech_onset.py::test_the_first_delta_end_point_clears_at_streaming_instead
+FAILED tests/rules/test_speech_onset.py::test_a_run_already_streaming_when_he_speaks_does_not_clear_the_state
+FAILED tests/rules/test_speech_onset.py::test_a_non_voice_trigger_does_not_bind_and_does_not_clear
+FAILED tests/rules/test_speech_onset.py::test_a_run_in_another_session_does_not_bind
+FAILED tests/rules/test_speech_onset.py::test_a_state_file_that_cannot_be_written_never_costs_the_robot_hearing
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:307: AssertionError: the onset did not reach the reader
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:364: AssertionError: the new channel must answer where the old one cannot
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:423: AssertionError: assert False is True
+8 failed, 36 passed in 1.23s
+rc=1
+
+=== M13
+MUTANT M13: `on_sent` dropped: the abort's elapsed is measured from the POST's start, so every regime reads `pre_send`
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.0-admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.36-post_admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_the_client_returns_a_describe_when_nothing_aborts_it
+FAILED tests/rules/test_sev_speech_onset.py::test_an_abort_mid_flight_raises_describe_aborted_and_not_a_socket_error
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:586: AssertionError: the body went out, so this is not pre_send
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:586: AssertionError: the body went out, so this is not pre_send
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:699: assert 0 == 1
+FAILED tests/rules/test_sev_speech_onset.py::test_an_abort_mid_flight_raises_describe_aborted_and_not_a_socket_error
+4 failed, 40 passed in 6.38s
+rc=1
+
+=== M14
+MUTANT M14: the old `SpeechProbe` gate removed at assembly
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_leaves_the_old_speech_probe_gate_in_place
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:900: AssertionError: the old gate was not consulted
+1 failed, 43 passed in 1.35s
+rc=1
+
+=== M15
+MUTANT M15: the busy flag reversed: the writer publishes `busy: false` on every onset
+FAILED tests/rules/test_speech_onset.py::test_an_onset_with_no_run_row_yet_reads_busy
+FAILED tests/rules/test_speech_onset.py::test_the_old_speech_probe_reads_not_busy_at_that_same_instant
+FAILED tests/rules/test_speech_onset.py::test_the_state_clears_at_the_runs_terminal_and_not_before
+FAILED tests/rules/test_speech_onset.py::test_the_first_delta_end_point_clears_at_streaming_instead
+FAILED tests/rules/test_speech_onset.py::test_a_run_already_streaming_when_he_speaks_does_not_clear_the_state
+FAILED tests/rules/test_speech_onset.py::test_a_non_voice_trigger_does_not_bind_and_does_not_clear
+FAILED tests/rules/test_speech_onset.py::test_a_run_in_another_session_does_not_bind
+FAILED tests/rules/test_speech_onset.py::test_a_busy_state_past_its_deadline_reads_not_busy
+FAILED tests/rules/test_speech_onset.py::test_a_busy_object_with_no_deadline_is_malformed_and_reads_not_busy
+FAILED tests/rules/test_speech_onset.py::test_a_stale_state_file_from_a_dead_pid_reads_not_busy
+FAILED tests/rules/test_speech_onset.py::test_an_old_file_whose_writer_is_still_alive_reads_busy
+FAILED tests/rules/test_speech_onset.py::test_a_fresh_file_from_a_dead_pid_reads_busy
+FAILED tests/rules/test_speech_onset.py::test_the_switch_off_writes_nothing_and_removes_a_state_left_behind
+FAILED tests/rules/test_sev_speech_onset.py::test_the_stages_reader_answers_from_the_gateways_file
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_holds_the_clip_at_assembly_and_it_is_never_encoded
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_holds_the_clip_before_the_post_and_the_engine_never_hears
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_in_flight_aborts_the_describe_and_writes_the_row
+FAILED tests/rules/test_sev_speech_onset.py::test_the_abort_never_counts_a_failure_and_never_sets_last_error
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.0-admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.36-post_admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_an_unattributable_raise_is_counted_rather_than_reasoned_about
+FAILED tests/rules/test_sev_speech_onset.py::test_a_clip_after_the_state_clears_is_sent
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_builds_no_watcher_and_reads_nothing
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:307: AssertionError: the onset did not reach the reader
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:364: AssertionError: the new channel must answer where the old one cannot
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:423: AssertionError: assert False is True
+23 failed, 21 passed in 51.37s
+rc=1
+
+=== M16
+MUTANT M16: the watcher's reads pooled with the tick's, so `onset_watch_reads` can never say which thread saw the onset
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_in_flight_aborts_the_describe_and_writes_the_row
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:514: AssertionError: the watcher is what saw the onset; a tick-thread read would be a different mechanism with a different latency
+1 failed, 43 passed in 1.38s
+rc=1
+
+=== M17  a decoy live state file exists (XDG_RUNTIME_DIR redirected)
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:973: AssertionError: the suite published the LIVE speech-onset state at /tmp/tmp.fvvUaQNmF6/hexapod/speech-onset.json
+FAILED tests/rules/test_sev_speech_onset.py::test_nothing_here_ever_touched_the_live_state_file
+1 failed, 22 deselected in 0.20s
+
+=== M18  the conftest redirect switched off (the one guard test only)
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:222: AssertionError: BRAIN_SPEECH_ONSET_PATH is unset: the suite would write the live state
+FAILED tests/rules/test_speech_onset.py::test_the_conftest_redirect_is_in_force_and_is_not_the_runtime_path
+1 failed, 20 deselected in 0.19s
+
+--- control: no mutant
+44 passed in 1.39s
+
+############################################################
+# APPENDIX, run separately from sweep 5 and after it: the mutants added
+# for the twelve assertions sweep 5 left untouched, plus M11 re-run
+# against the switch-off tests sweep 5 found could not fail.
+# 2026-09-20T21:00:01Z   tree fbe1037f
+############################################################
+=== M19
+MUTANT M19: `OnsetWriter.start()` made a no-op, so a fresh gateway reads `no_state` instead of `quiet` and the two readings collapse
+FAILED tests/rules/test_speech_onset.py::test_a_fresh_gateway_process_with_no_turn_yet_reads_not_busy
+FAILED tests/rules/test_speech_onset.py::test_a_mounted_gateway_with_a_live_session_is_still_quiet
+FAILED tests/rules/test_speech_onset.py::test_the_switch_off_writes_nothing_and_removes_a_state_left_behind
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:252: AssertionError: a started writer must read `quiet`, not `no_state`
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:280: AssertionError: assert (False is False and 'no_state' == 'quiet'
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:762: AssertionError: the switch off must REMOVE a state a reader would still honour
+3 failed, 41 passed in 1.33s
+
+=== M20
+MUTANT M20: a MISSING state file counted as a channel error, which would put a switched-off feature on perception's fault surface
+FAILED tests/rules/test_speech_onset.py::test_a_fresh_gateway_process_with_no_turn_yet_reads_not_busy
+FAILED tests/rules/test_speech_onset.py::test_every_unknown_reads_not_busy_and_only_a_broken_file_is_an_error
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:261: assert (0 == 1)
+/home/ryan/Repos/Hexapod/tests/rules/test_speech_onset.py:734: AssertionError: a missing file is not a channel error
+2 failed, 42 passed in 1.49s
+
+=== M21
+MUTANT M21: the watch period's floor removed, so a zero setting is a spin loop on a thread that runs while the engine is busy
+FAILED tests/rules/test_sev_speech_onset.py::test_the_watch_period_is_the_aborts_latency_and_cannot_be_zero
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:969: assert 0.0 == 0.005
+1 failed, 43 passed in 1.52s
+
+=== M22
+MUTANT M22: `OnsetState.as_row` drops the verdict, so a row cannot say why it was not busy
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_state_off_carries_a_reason_a_row_can_print
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:979: KeyError: 'reason'
+1 failed, 43 passed in 1.35s
+
+=== M23
+MUTANT M23: the gate that can only HOLD: every read answers busy, which is `sev-detector.md` 15.9's silent death
+FAILED tests/rules/test_sev_speech_onset.py::test_the_stages_reader_answers_from_the_gateways_file
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_holds_the_clip_at_assembly_and_it_is_never_encoded
+FAILED tests/rules/test_sev_speech_onset.py::test_a_quiet_channel_lets_the_same_clip_through_assembly
+FAILED tests/rules/test_sev_speech_onset.py::test_the_same_clip_reaches_the_engine_with_the_channel_quiet
+FAILED tests/rules/test_sev_speech_onset.py::test_an_onset_in_flight_aborts_the_describe_and_writes_the_row
+FAILED tests/rules/test_sev_speech_onset.py::test_the_abort_never_counts_a_failure_and_never_sets_last_error
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.0-admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_the_row_names_the_regime_against_send_completion[0.36-post_admission]
+FAILED tests/rules/test_sev_speech_onset.py::test_an_unattributable_raise_is_counted_rather_than_reasoned_about
+FAILED tests/rules/test_sev_speech_onset.py::test_a_real_engine_failure_is_still_a_failure
+FAILED tests/rules/test_sev_speech_onset.py::test_a_clip_after_the_state_clears_is_sent
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_builds_no_watcher_and_reads_nothing
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_leaves_the_old_speech_probe_gate_in_place
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_sends_the_clip_a_busy_state_would_have_held
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:341: AssertionError: assert True is False
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:387: AssertionError: assert None == 'reachy'
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:404: AssertionError: a quiet channel must not hold a clip
+14 failed, 30 passed in 50.96s
+
+=== M24
+MUTANT M24: `aborts_missed` never counted, so a watcher that lost the race reports nothing
+FAILED tests/rules/test_sev_speech_onset.py::test_an_abort_with_nothing_in_flight_is_counted_and_not_a_crash
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:736: assert (0 == 1)
+1 failed, 43 passed in 1.33s
+
+=== M25
+MUTANT M25: every raise attributed as an abort, the mirror of M4: a dead engine reads as a successful cancellation
+FAILED tests/rules/test_sev_speech_onset.py::test_an_unattributable_raise_is_counted_rather_than_reasoned_about
+FAILED tests/rules/test_sev_speech_onset.py::test_a_real_engine_failure_is_still_a_failure
+FAILED tests/rules/test_sev_speech_onset.py::test_a_socket_error_with_no_abort_is_not_a_describe_aborted
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:270: AssertionError: timed out waiting for the unattributed raise
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:674: AssertionError: assert 0 == 1
+/home/ryan/Repos/Hexapod/tests/rules/test_sev_speech_onset.py:791: AssertionError: assert not True
+3 failed, 41 passed in 11.39s
+
+=== M11 re-run, the three switch-off tests, after the fix
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_builds_no_watcher_and_reads_nothing
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_leaves_the_old_speech_probe_gate_in_place
+FAILED tests/rules/test_sev_speech_onset.py::test_the_switch_off_sends_the_clip_a_busy_state_would_have_held
+3 failed, 20 deselected in 0.27s
+
+--- control after the appendix: no mutant
+44 passed in 1.42s

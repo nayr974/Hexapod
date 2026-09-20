@@ -1,0 +1,5 @@
+# task 54 Part C, the abort regimes -- 2026-09-20T20:32:39Z (this box's date -u)
+# ADMISSION_S = 0.09 s = 90.0 ms
+# watch period = 0.005 s (the arm's), default ONSET_WATCH_S = 0.05 s
+{"aborts_unattributed": 0, "arm_wait_s": 0.0, "calls_failed": 0, "client_aborts": 1, "elapsed_since_post_ms": 18.006, "elapsed_since_send_ms": 15.949, "onset_to_read_ms": 6.291, "onset_watch_reads": 4, "read_us": 65.2, "regime": "admission"}
+{"aborts_unattributed": 0, "arm_wait_s": 0.36, "calls_failed": 0, "client_aborts": 1, "elapsed_since_post_ms": 367.405, "elapsed_since_send_ms": 366.409, "onset_to_read_ms": 2.283, "onset_watch_reads": 71, "read_us": 107.3, "regime": "post_admission"}
