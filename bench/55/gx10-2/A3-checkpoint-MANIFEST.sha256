@@ -1,47 +1,72 @@
-# Task 55 A.3 -- EXL3 K4.25 checkpoint manifest, gx10-2.
+# Task 55 A.3 -- EXL3 K4.25 checkpoint manifest, gx10-2 -> gx10-1.
 # wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1
 # revision 73a050c27b8c488c65acd6d1c74e45ff02be5fab
+# 37 files, 179527123742 bytes.
 #
-# THE HASHES BELOW COME FROM THE SOURCE, NOT FROM THIS BOX'S COPY, and that
-# distinction is the whole point of the file. This download was interrupted at
-# 94 % of the disk and resumed, and a manifest generated from what landed would
-# describe the TRANSFER rather than the MODEL: a truncated file verifies
-# perfectly against a hash of itself. So the 25 LFS entries carry the sha256 the
-# hub computed (`lfs.oid` from the /api/models/.../tree/<rev>?expand=true
-# endpoint), and only the 12 small non-LFS files -- which the hub stores as git
-# blobs with a sha1 oid, not a sha256 -- are hashed from this box's copy and are
-# MARKED AS SUCH below. Verify with:  sha256sum -c A3-checkpoint-MANIFEST.sha256
+# EVERY HASH BUT TWO COMES FROM A SOURCE, NOT FROM THIS BOX'S COPY. The
+# download was stopped and restarted four times for disk safety, and a manifest
+# built from what landed would describe the TRANSFER rather than the MODEL: a
+# truncated file verifies perfectly against a hash of itself.
 #
-# Sizes are the source's, for a second independent check that a file is whole:
-# a hash catches corruption, a size catches truncation before you spend the hash.
+# Two independent sources, and they were checked against each other first:
+#   25  the hub's LFS oid  (/api/models/.../tree/<rev>?expand=true)
+#   10  the checkpoint's OWN release-manifest.json, schema qflashrt.exl3-release.v1
+#    2  hashed here from the completed copy -- marked, and a transfer check only
 #
-#     8013268456 B  model-00001-of-00022.safetensors
-#     8000040040 B  model-00002-of-00022.safetensors
-#     8000040040 B  model-00003-of-00022.safetensors
-#     8000040040 B  model-00004-of-00022.safetensors
-#     8000040032 B  model-00005-of-00022.safetensors
-#     8000040032 B  model-00006-of-00022.safetensors
-#     8000040032 B  model-00007-of-00022.safetensors
-#     8000040032 B  model-00008-of-00022.safetensors
-#     8000040032 B  model-00009-of-00022.safetensors
-#     8000040032 B  model-00010-of-00022.safetensors
-#     8000040032 B  model-00011-of-00022.safetensors
-#     8000040032 B  model-00012-of-00022.safetensors
-#     8000040032 B  model-00013-of-00022.safetensors
-#     8573473184 B  model-00014-of-00022.safetensors
-#     8594199088 B  model-00015-of-00022.safetensors
-#     8594452588 B  model-00016-of-00022.safetensors
-#     8593885304 B  model-00017-of-00022.safetensors
-#     8594207876 B  model-00018-of-00022.safetensors
-#     8594481976 B  model-00019-of-00022.safetensors
-#     8594097792 B  model-00020-of-00022.safetensors
-#     8594262328 B  model-00021-of-00022.safetensors
-#     6659901432 B  model-00022-of-00022.safetensors
-#       31334689 B  model.safetensors.index.json
-#       66141098 B  quantize_config.json
-#       12809320 B  tokenizer.json
+# THE CHAIN, STATED AS IT IS RATHER THAN AS "37 VERIFIED AGAINST THE SOURCE":
 #
-# --- source sha256 (from the hub's LFS oid) ---
+#   25 hashes come from the hub, an independent source.
+#   10 come from release-manifest.json -- which is ITSELF one of the two files
+#      this manifest can only transfer-check. It agrees with the hub on all 25
+#      files where both carry a sha256, zero disagreements and no size
+#      conflicts, and that corroboration is real; but a file whose own integrity
+#      rests on a transfer check cannot confer more than that on the hashes it
+#      carries. These 10 are better than transfer checks and weaker than the 25.
+#    2 rest on a transfer check alone: .gitattributes and release-manifest.json.
+#
+# So: 25 source, 10 corroborated-but-derived, 2 transfer-only. Not 37 verified.
+# release-manifest.json run_identity d8413370b3e143a6925d73f5ff441eee9d832506ba1ff66f360b0362219f7bae
+#
+# SIZES for every file -- a size catches truncation before a hash is spent:
+#             1692  .gitattributes
+#             3235  LICENSE
+#             3300  README.md
+#             8952  chat_template.jinja
+#             8233  config.json
+#              202  generation_config.json
+#          3353259  merges.txt
+#       8013268456  model-00001-of-00022.safetensors
+#       8000040040  model-00002-of-00022.safetensors
+#       8000040040  model-00003-of-00022.safetensors
+#       8000040040  model-00004-of-00022.safetensors
+#       8000040032  model-00005-of-00022.safetensors
+#       8000040032  model-00006-of-00022.safetensors
+#       8000040032  model-00007-of-00022.safetensors
+#       8000040032  model-00008-of-00022.safetensors
+#       8000040032  model-00009-of-00022.safetensors
+#       8000040032  model-00010-of-00022.safetensors
+#       8000040032  model-00011-of-00022.safetensors
+#       8000040032  model-00012-of-00022.safetensors
+#       8000040032  model-00013-of-00022.safetensors
+#       8573473184  model-00014-of-00022.safetensors
+#       8594199088  model-00015-of-00022.safetensors
+#       8594452588  model-00016-of-00022.safetensors
+#       8593885304  model-00017-of-00022.safetensors
+#       8594207876  model-00018-of-00022.safetensors
+#       8594481976  model-00019-of-00022.safetensors
+#       8594097792  model-00020-of-00022.safetensors
+#       8594262328  model-00021-of-00022.safetensors
+#       6659901432  model-00022-of-00022.safetensors
+#         31334689  model.safetensors.index.json
+#              390  preprocessor_config.json
+#         66141098  quantize_config.json
+#             7868  release-manifest.json
+#         12809320  tokenizer.json
+#            17928  tokenizer_config.json
+#              385  video_preprocessor_config.json
+#          6722759  vocab.json
+#
+# --- sha256 from the hub (LFS oid) ---
 130102dc87ea013d3daba20a99f32b42eb6d98cbc23605b81f82b5c23ea4fc63  model-00001-of-00022.safetensors
 283129d98afabbe949e5ef33e72b0d04f775c0da329dece5129ecfbadc2c00d4  model-00002-of-00022.safetensors
 3f72bddbf623ccac45cf389de9470e85c21f59ac16ebb2dd2e885b55a079afc9  model-00003-of-00022.safetensors
@@ -68,16 +93,18 @@ d59582fc6003cb8317aa98df7f3c955673f2443122e024e698da8434f4c3abd0  model-00015-of
 b07ffac83e5b8abac109ab4833f8ba30c534c19596c2e4ef720490e4ab04c871  quantize_config.json
 0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3  tokenizer.json
 #
-# --- NOT source-verified: hashed from this box's copy (non-LFS git blobs) ---
-cbd8ff8b87966445aafdab28a9ccbc7006411f42fdc32606e94aca71b9d1de02  .gitattributes
+# --- sha256 from the checkpoint's own release-manifest.json (hub-corroborated) ---
 a0dc422560841fd68e06d974907f8b4c709bca44a67daad2b528437bdf676c08  LICENSE
 aae2b052e7064e032f60244de7f04d51089ce8c7a5794db9d64479fea9d55b84  README.md
 c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041  chat_template.jinja
 aadcae9a25ec40d72234b8d82f5914ba22cc543f0d57679e839f10af694bb88e  config.json
 e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e  generation_config.json
 a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d  merges.txt
-# MISSING LOCALLY, cannot hash: preprocessor_config.json (390 B)
-# MISSING LOCALLY, cannot hash: release-manifest.json (7868 B)
-# MISSING LOCALLY, cannot hash: tokenizer_config.json (17928 B)
-# MISSING LOCALLY, cannot hash: video_preprocessor_config.json (385 B)
-# MISSING LOCALLY, cannot hash: vocab.json (6722759 B)
+27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516  preprocessor_config.json
+b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27  tokenizer_config.json
+7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13  video_preprocessor_config.json
+ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003  vocab.json
+#
+# --- NOT source-verified: hashed on gx10-2, transfer check only ---
+cbd8ff8b87966445aafdab28a9ccbc7006411f42fdc32606e94aca71b9d1de02  .gitattributes
+ecad0ae1a55c834b513acf46ccd46943656251d80f2ddedc48282bbc6f270e8e  release-manifest.json
