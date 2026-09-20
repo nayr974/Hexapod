@@ -1,0 +1,46 @@
+TASK 53 PART B -- KEEP RULE, WRITTEN BEFORE THE WINDOW OPENS.
+Written 2026-09-20T07:32Z on gx10-2, before Tier B is restarted and before any
+arm is run.  It applies unchanged to R0, R1, R2 and R3.
+
+WHAT IS MEASURED
+  The probe's added latency while a large body is being parsed by Tier B.
+  The verdict figure is the probe's ABSOLUTE WORST added latency during R1 and
+  R2 measured against R0's ABSOLUTE WORST -- worst against worst, not median
+  against median, because Ryan's bound is "under one second added, worst case".
+
+WHAT IS KEPT
+  Every request of every arm is kept, including failures.  Nothing is dropped
+  for being slow, fast, an error, or an outlier.  A rejected R1/R2 POST is still
+  a measurement: the parse happened before the rejection, which is the cost
+  being measured.
+  Per probe row: send_utc, send->first_byte_s, TTFT_s, status, the chunk list.
+  Per POST row: send_utc, send->first_byte_s, status, request bytes, response
+  bytes.
+  Tier B CPU and memory at 1 Hz across the whole window, from /proc, started
+  before R0 and stopped after R3.
+
+WHAT WOULD MAKE AN ARM INVALID (decided now, not after seeing the numbers)
+  1. Fewer than n=12 probe rows completed in an arm.
+  2. Any foreign traffic to :8004 inside the window -- gx10-1's 60 s gist
+     heartbeat is expected and is NOT foreign; anything else is.  The access log
+     is read after and every request in the window is accounted to an arm or to
+     the heartbeat.  If a request cannot be accounted, the arm is reported with
+     that fact, not silently.
+  3. Tier B restarting mid-window (MainPID change), or its argv differing from
+     the verified post-restart argv.
+  If an arm is invalid it is re-run, and BOTH runs are reported.
+
+WHAT IS NOT CLAIMED
+  This measures parse cost on TIER B, vLLM 0.28.0, Qwen3.5-4B, hidden 2560.
+  It is not a measurement of the robot's engine, which is a different model on a
+  different build on a different box.  The number bounds V's stage-3 cost on
+  this hardware and no more.
+
+BASELINE ARITHMETIC, fixed now
+  R1 body: 2,040 rows x 2,560 hidden x 2 B (bf16) = 10,444,800 B raw
+           -> base64 13,926,400 B = 13.93 MB   (independently reproduces
+              gx10-1's A.5 figure of 13.93 MB for an f8 embeds part)
+  R2 body: 33,439,908 B = 33.44 MB (P's f8 payload, results 50 Part H)
+  Probe offsets: +0, +20, +50 ms after the POST begins; n=12 per offset per arm.
+  R3: a 20 Hz probe stream across one R1 and one R2 body, so a stall is seen as
+      a gap in the stream rather than inferred from a mean.
