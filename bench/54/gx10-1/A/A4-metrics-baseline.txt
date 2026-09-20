@@ -1,0 +1,32 @@
+scrape at 2026-09-20T19:09:51Z
+--- the abort series, and every finished_reason beside it ---
+vllm:request_success_total{engine="0",finished_reason="stop",model_name="qwen3.8-flash-next"} 473.0
+vllm:request_success_total{engine="0",finished_reason="length",model_name="qwen3.8-flash-next"} 131.0
+vllm:request_success_total{engine="0",finished_reason="abort",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_success_total{engine="0",finished_reason="error",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_success_total{engine="0",finished_reason="repetition",model_name="qwen3.8-flash-next"} 0.0
+--- controls: counters that ARE moving ---
+--- is an abort series registered at all? ---
+finished_reason label lines: 10
+
+WHAT THIS SCRAPE DOES AND DOES NOT SETTLE
+-----------------------------------------
+Settles: the `abort` series IS registered and exported (it is one of five
+finished_reason series), and the family is live -- stop=473.0 and
+length=131.0 are non-zero on the same metric, so a zero on `abort` is not
+an artefact of the metric being absent or of the exporter being broken.
+
+Does NOT settle: whether an abort would increment it. This container
+started 2026-09-20T10:27:25Z and nothing has aborted a request on it since
+-- so 0.0 is equally consistent with "nothing increments it" (the code read:
+AsyncLLM.abort pops the output processor's state at async_llm.py:757 before
+the engine core is told at :758, so process_outputs skips the request at
+output_processor.py:630-633 and IterationStats never sees it) and with "no
+abort has occurred". A zero that cannot distinguish those two is a check
+that cannot fail.
+
+The test that settles it, in Part D's abort arm: this baseline, then a
+known abort with its own stamp, then a second scrape. If `abort` is still
+0.0 with stop/length moved, the code read is confirmed by measurement. If
+it reads 1.0, the code read is wrong and Part D has an engine-side counter
+after all.
