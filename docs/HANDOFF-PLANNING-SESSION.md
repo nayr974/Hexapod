@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 00:01Z: gx10-2 torn down and stood down (42f1793): container removed and payload server stopped by PID, containers back to the baseline two, eight unique images, docker system df byte-identical to 22:48, 18310 and 18806 free, three units and the GPU process set unchanged throughout Part H, /var/tmp/t50-render kept (366 MB); its closing paragraph keeps the design consequence apart from the diagnosis
+
+gx10-2's own observation, kept in its words: the msgpack key order
+that caused the blob_sha256 divergence was sitting in the prefix
+hexdump it recorded an hour earlier for the placeholder read
+(timestamps, video_grid_thw, pixel_values_videos, printed and
+committed); it had the evidence for R3's answer before R3 asked and
+did not see it, because it read the dump for one field and not for
+its shape. The fix is not more data; it is looking at what a read
+already contains before asking for another. Its two design
+consequences, neither a code defect: two renderers share a cache key
+only when started with the same --model string, and a wire format
+must fix its key order or two servers doing identical work keep
+disagreeing about whether they did. gx10-1's Part H close (R3, the
+design paragraph, the ss sample, the mm_cache note, the summary) is
+the last push of the task; then both workers are down for the night.
+
 ## 2026-09-20 00:00Z: R3 OUTCOME 1: the pixel tensors are byte-equal across the two boxes and builds (pixel_values_videos sha256 be35482b51f90aa91eadd1583512511f3ddadd1c37f679056b882d86095d402f on both, 25,067,520 B, grid (4,34,60), timestamps [0.25, 1.25, 2.25, 3.25] and grid and header byte-equal); the whole blob_sha256 divergence was msgpack key order (gx10-1 pixels, grid, timestamps; gx10-2 the reverse), mm_hashes the --model string; "the same work at a floor of a fifth of the cost" is licensed; the render sent 23:55:32.240Z under a gate re-read 13 ms before the send (turns 0, control180 14), 4.490 s, the last engine work of the task; gx10-2 released to remove its container and server; Part H's close ordered
 
 Two corrections in the read, gx10-1's: the "+150 B" never existed in
