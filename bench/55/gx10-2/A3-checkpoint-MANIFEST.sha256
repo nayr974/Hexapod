@@ -1,0 +1,83 @@
+# Task 55 A.3 -- EXL3 K4.25 checkpoint manifest, gx10-2.
+# wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1
+# revision 73a050c27b8c488c65acd6d1c74e45ff02be5fab
+#
+# THE HASHES BELOW COME FROM THE SOURCE, NOT FROM THIS BOX'S COPY, and that
+# distinction is the whole point of the file. This download was interrupted at
+# 94 % of the disk and resumed, and a manifest generated from what landed would
+# describe the TRANSFER rather than the MODEL: a truncated file verifies
+# perfectly against a hash of itself. So the 25 LFS entries carry the sha256 the
+# hub computed (`lfs.oid` from the /api/models/.../tree/<rev>?expand=true
+# endpoint), and only the 12 small non-LFS files -- which the hub stores as git
+# blobs with a sha1 oid, not a sha256 -- are hashed from this box's copy and are
+# MARKED AS SUCH below. Verify with:  sha256sum -c A3-checkpoint-MANIFEST.sha256
+#
+# Sizes are the source's, for a second independent check that a file is whole:
+# a hash catches corruption, a size catches truncation before you spend the hash.
+#
+#     8013268456 B  model-00001-of-00022.safetensors
+#     8000040040 B  model-00002-of-00022.safetensors
+#     8000040040 B  model-00003-of-00022.safetensors
+#     8000040040 B  model-00004-of-00022.safetensors
+#     8000040032 B  model-00005-of-00022.safetensors
+#     8000040032 B  model-00006-of-00022.safetensors
+#     8000040032 B  model-00007-of-00022.safetensors
+#     8000040032 B  model-00008-of-00022.safetensors
+#     8000040032 B  model-00009-of-00022.safetensors
+#     8000040032 B  model-00010-of-00022.safetensors
+#     8000040032 B  model-00011-of-00022.safetensors
+#     8000040032 B  model-00012-of-00022.safetensors
+#     8000040032 B  model-00013-of-00022.safetensors
+#     8573473184 B  model-00014-of-00022.safetensors
+#     8594199088 B  model-00015-of-00022.safetensors
+#     8594452588 B  model-00016-of-00022.safetensors
+#     8593885304 B  model-00017-of-00022.safetensors
+#     8594207876 B  model-00018-of-00022.safetensors
+#     8594481976 B  model-00019-of-00022.safetensors
+#     8594097792 B  model-00020-of-00022.safetensors
+#     8594262328 B  model-00021-of-00022.safetensors
+#     6659901432 B  model-00022-of-00022.safetensors
+#       31334689 B  model.safetensors.index.json
+#       66141098 B  quantize_config.json
+#       12809320 B  tokenizer.json
+#
+# --- source sha256 (from the hub's LFS oid) ---
+130102dc87ea013d3daba20a99f32b42eb6d98cbc23605b81f82b5c23ea4fc63  model-00001-of-00022.safetensors
+283129d98afabbe949e5ef33e72b0d04f775c0da329dece5129ecfbadc2c00d4  model-00002-of-00022.safetensors
+3f72bddbf623ccac45cf389de9470e85c21f59ac16ebb2dd2e885b55a079afc9  model-00003-of-00022.safetensors
+254043b3db3a52d8bd9b1af6d84d486f1cc3fa71f9f971aca7f4998855daf563  model-00004-of-00022.safetensors
+f5f5d4030915fddecb69016b6f76476e56a6829931bcbaf9620589aa048f0e61  model-00005-of-00022.safetensors
+0846c29346a44439316e8f33e96b53d9f1961a91059c026cf1cc0eb38ff9cc8a  model-00006-of-00022.safetensors
+2dbcb2635c72f1273f3a2c19862564f2271d1df5a1bcbece4ff7b593f9c28514  model-00007-of-00022.safetensors
+02feba793cdf24db66f977edaca302eb7d0c01f5fa5023107d7d0c9f369a2a52  model-00008-of-00022.safetensors
+cf05a49e69920284745f6f3eb681226e6ae562147d481d482fc793a3b3960385  model-00009-of-00022.safetensors
+768fd6a835c146ccddf5106e2317923f77605ceddd5d8042100c2aaeff055615  model-00010-of-00022.safetensors
+99dc19e0f29f73a8682d9d527b89a677f21692e671ddb15a8bcaaa02917bc8e2  model-00011-of-00022.safetensors
+c48d1539c35c364f985e01e60c7465f424009e231ca058f75d406b62a6e9719c  model-00012-of-00022.safetensors
+cdf782a2444b8475185e2822b3d46cbf8fc5187b803d6692a223ecb87f38ea30  model-00013-of-00022.safetensors
+e235b5ed49d5d817ed51f70e2e2c5fd319e0f9c4baddd98de86cdb0caf8ed6b1  model-00014-of-00022.safetensors
+d59582fc6003cb8317aa98df7f3c955673f2443122e024e698da8434f4c3abd0  model-00015-of-00022.safetensors
+91f5b22728fdfe1b90a22a1faba2fc858e84f98ffef631c3d599bc954fcfb2c6  model-00016-of-00022.safetensors
+72e5076af5117e4c5974e78705b43432fc51dc0ac8c9ffb068c179f4515205db  model-00017-of-00022.safetensors
+2ac4852891025cebd5e912c3ded965bf25517414190ecc59bc9025372012d5e2  model-00018-of-00022.safetensors
+64db96ef9410180fd6a91bb3543410569517089c998784dcb0780a912391c2d2  model-00019-of-00022.safetensors
+618dea2daa9cd7f3dc513095b65e502e4e0a083ff01264e441c6af894a092006  model-00020-of-00022.safetensors
+488a74ab139de724bdca81e353aceb12d570d43dd349dd8d640f801ef41b72e1  model-00021-of-00022.safetensors
+33972d955d842b54de4449786f064a6fd4dc452c12c61b9d438d220e997c6e32  model-00022-of-00022.safetensors
+4be63d793de784e4e89b1a1aba3809109b3c88c87f58f0b79b88251000c5c148  model.safetensors.index.json
+b07ffac83e5b8abac109ab4833f8ba30c534c19596c2e4ef720490e4ab04c871  quantize_config.json
+0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3  tokenizer.json
+#
+# --- NOT source-verified: hashed from this box's copy (non-LFS git blobs) ---
+cbd8ff8b87966445aafdab28a9ccbc7006411f42fdc32606e94aca71b9d1de02  .gitattributes
+a0dc422560841fd68e06d974907f8b4c709bca44a67daad2b528437bdf676c08  LICENSE
+aae2b052e7064e032f60244de7f04d51089ce8c7a5794db9d64479fea9d55b84  README.md
+c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041  chat_template.jinja
+aadcae9a25ec40d72234b8d82f5914ba22cc543f0d57679e839f10af694bb88e  config.json
+e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e  generation_config.json
+a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d  merges.txt
+# MISSING LOCALLY, cannot hash: preprocessor_config.json (390 B)
+# MISSING LOCALLY, cannot hash: release-manifest.json (7868 B)
+# MISSING LOCALLY, cannot hash: tokenizer_config.json (17928 B)
+# MISSING LOCALLY, cannot hash: video_preprocessor_config.json (385 B)
+# MISSING LOCALLY, cannot hash: vocab.json (6722759 B)

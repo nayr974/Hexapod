@@ -1,0 +1,39 @@
+# Images deleted on gx10-2 for task 55 A.3 headroom, 2026-09-20
+# Recorded BEFORE deletion so each can be re-pulled. All three were verified
+# re-pullable anonymously (GHCR manifest 200) at the time of deletion.
+
+Images space usage:
+
+REPOSITORY                            TAG                                              IMAGE ID       CREATED         SIZE      SHARED SIZE   UNIQUE SIZE   CONTAINERS
+faster-qwen3-tts-dgx-spark            local-u026                                       85d459f30d60   13 days ago     12.7GB    0B            12.73GB       1
+ghcr.io/tonyd2wild/vllm-glm53-flash   sm121-v11-dflash2                                4def0ef644cb   3 weeks ago     45.9GB    426.9MB       45.47GB       0
+vllm/vllm-openai                      qwen38-flash-next                                fc120ece0a38   3 weeks ago     30.6GB    426.9MB       30.19GB       1
+vllm-dspark-runtime                   mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b   c2560d5a7a5f   2 months ago    36.4GB    23.2GB        13.23GB       1
+alpine                                latest                                           28bd5fe8b56d   3 months ago    13.6MB    0B            13.58MB       0
+hexapod/vllm-spark-textlane           task17-bjk110-d8492e76                           d8492e7677cf   3 months ago    36.4GB    23.2GB        13.23GB       0
+busybox                               latest                                           dc2d74b28e4c   4 months ago    6.22MB    0B            6.224MB       0
+nvcr.io/nvidia/cuda                   13.0.1-base-ubuntu24.04                          f8ef28f579ea   12 months ago   560MB     426.9MB       133.1MB       0
+
+Containers space usage:
+
+## image 4def0ef644cb
+RepoTags:    ["ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2"]
+RepoDigests: ["ghcr.io/tonyd2wild/vllm-glm53-flash@sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6"]
+Size:        14204578186
+Created:     2026-08-28T02:10:48.831199213Z
+Architecture:arm64/linux
+
+## image c2560d5a7a5f
+RepoTags:    ["vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b","ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-pr1-nvfp4-probe-c-keys-concurrency-p2b"]
+RepoDigests: ["vllm-dspark-runtime@sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440","ghcr.io/tonyd2wild/vllm-dspark-runtime@sha256:c2560d5a7a5f66209689e1de33feef292e1349f6b51e411b6f2bc96414e15440"]
+Size:        13226812244
+Created:     2026-06-30T05:27:39.564181498Z
+Architecture:arm64/linux
+
+## image d8492e7677cf
+RepoTags:    ["hexapod/vllm-spark-textlane:task17-bjk110-d8492e76","ghcr.io/bjk110/vllm-spark@sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be"]
+RepoDigests: ["hexapod/vllm-spark-textlane@sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be","ghcr.io/bjk110/vllm-spark@sha256:d8492e7677cf1b9aaa3344e0e6865efc468454013eee5ebabac85be90af027be"]
+Size:        13225925139
+Created:     2026-05-31T07:21:57.599492931Z
+Architecture:arm64/linux
+

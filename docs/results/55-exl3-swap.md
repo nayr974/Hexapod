@@ -182,3 +182,125 @@ the *host's* ports, not a container's.
 `start.sh:8-16` exits 2 if it appears in `"$@"`, and validates
 `GPU_MEMORY_UTILIZATION` is `> 0 and <= 0.7`. It is set by environment only.
 
+
+## A.3 correction — the checkpoint is 167.20 GiB, not "about 95"
+
+**The brief's figure was the README's PLE table size, not a download size.** The
+recipe's profile table is headed *"PLE table format"*, and its line 111 says so
+outright: *"95/48 GiB are **table sizes**, not whole-server memory."* Actual
+repository sizes, read from the HF API per pinned revision:
+
+| profile | the README's column | **actual repository** |
+|---|---|---|
+| `exl3` (default, the one Ryan is testing) | "BF16, about 95 GiB" | **167.20 GiB**, 37 files, 22 shards |
+| `exl3-ple8` | "FP8…, about 48 GiB" | **119.52 GiB**, 40 files |
+| `nvfp4` | "FP8…, about 48 GiB" | **123.62 GiB**, 25 files |
+
+The README is internally consistent and was read wrong:
+`167.20 − 119.52 = 47.68 GiB`, which is exactly its own *"choose `exl3-ple8` to
+save about 47.7 GiB of checkpoint payload"*. **The table column was never a
+download size.** A figure correct about what it measured and wrong about what it
+was taken to mean — the same shape as results 50's `835 + 108 × frames` carrying
+the word "admission".
+
+Found at 94 % of the disk, with the download in flight. It was **stopped rather
+than finished**: completing needed ~65 GiB against 58 free, and this partition
+also carries Tier B, STT and TTS. Stopping costs a resume; filling the disk
+costs Ryan his robot.
+
+## A.3 headroom — three images deleted, and a figure wrong three times
+
+`bench/55/gx10-2/A3-images-deleted.txt` records each image's RepoTags,
+RepoDigests, Size, Created and Architecture **before** removal, and each was
+verified **re-pullable anonymously** (GHCR manifest 200) first — "recorded so it
+can be re-pulled" is only true if it can be.
+
+| image | digest | unique |
+|---|---|---|
+| `ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` (task 24) | `sha256:4def0ef6…` | 45.47 GB |
+| `ghcr.io/tonyd2wild/vllm-dspark-runtime:mia-raf-…-p2b` | `sha256:c2560d5a…` | 13.23 GB |
+| `ghcr.io/bjk110/vllm-spark` = `hexapod/vllm-spark-textlane:task17-…` | `sha256:d8492e76…` | 13.23 GB |
+
+**Four figures for "how much will this free", three of them wrong:**
+
+| source | figure | verdict |
+|---|---|---|
+| `docker images` SIZE column | 118.7 GB | wrong — double-counts shared layers |
+| `docker inspect .Size` | 40.7 GB | wrong — the other direction |
+| `docker system df -v` UNIQUE SIZE (+ the 23.2 GB the two share with each other) | 95.13 GB | best model, still high |
+| **`df` before and after** | **65 GB** | the only one that measured |
+
+Layers still referenced by the running `vllm/vllm-openai` image account for the
+remainder. **The figure to trust is the one taken after the fact.**
+
+## A.3 — 37.87 GB of dead cache, found by content-hash match
+
+At 96 % the download was stopped again, and the cache held **15 `.incomplete`
+files for 7 missing shards**. The obvious reading — "my own stop/resume cycles
+orphaned them" — was **drafted and then refuted by counting**: only 3.78 GiB was
+a duplicate attempt.
+
+The real waste was larger and had a different cause. **Six partials, 31.48 GiB,
+belonged to shards that were already complete in the final directory**: `hf`
+moves a finished file into place and **leaves its `.incomplete` behind**. Nothing
+in the directory listing distinguishes a live partial from a dead one — they are
+the same shape, the same age, and named by a content hash rather than by the file
+they belong to.
+
+**What distinguished them was the source manifest**, used for something it was
+not built for: every partial's embedded content hash was matched against the
+manifest's expected sha256 per file, and any partial whose file was already
+complete is dead. 8 files, **37,866,251,505 B**, removed — through **a container
+with the directory bind-mounted, not `sudo`**, because the files are root-owned
+by the container that created them and that is the precedent results 41 records
+for this exact case.
+
+## A.6 — the image built locally, because the release image is private
+
+`build.sh` as shipped from the read-only clone at HEAD `847f45b`. It sources
+`platform-config.sh`, detects `aarch64` itself, and needed no argument from this
+box. The clone is the build **context** only; it was clean before and after.
+
+```
+Id            sha256:34f4e457cc505d7ed622b5d4f2ad8bdd713a1114d5d110dd049d5a6f4671bbe5
+RepoTags      ["spark-exl3-qwen3.8-flash-next:local"]
+RepoDigests   ["spark-exl3-qwen3.8-flash-next@sha256:34f4e457…"]
+Architecture  arm64/linux        Created 2026-09-20T14:32:57-07:00
+layers        base 32 -> built 57   (+25 over the base)
+size          docker images 30.8 GB | inspect .Size 9.08 GiB | df -v UNIQUE 9.888 GB
+```
+
+Environment baked into the image, confirming the Spark branch was taken:
+`CUTE_DSL_ARCH=sm_121a`, `QWEN38_B12X_VOCAB=1`, `VLLM_PLE_MMAP=1`,
+`VLLM_EXL3_TRELLIS_MIN_M=1`, `VLLM_EXL3_PREFILL_CAPACITY=2048`.
+
+Labels, which name what went in: `io.tpurtell.b12x.commit=c76a40ee684cb…3a1e`,
+`io.tpurtell.ple-mmap.pr=54129` with `.commit=50a061f792f36…7f65e`,
+`io.tpurtell.structured-output.termination-fix=vllm-pr-52805`.
+
+**The one network fetch, hashed as built.** `Dockerfile:10-19` retrieves
+`github.com/tpurtell/sparkinfer-glmrt/archive/c76a40ee684cb…3a1e.tar.gz`:
+**4,418,205 B, sha256
+`b176aa9992ecc3908d1deda08daef603a118c00c31a715c493684e879e349e81`**, from a
+fresh fetch of the same URL and commit, because the Dockerfile deletes the
+tarball after extracting it.
+
+### RepoDigests is populated, and it is NOT provenance
+
+A locally built image gets a RepoDigest here —
+`spark-exl3-qwen3.8-flash-next@sha256:34f4e457…`, identical to the image Id.
+**No registry holds it and nothing can pull it.** A reader who sees a RepoDigest
+and infers "this came from somewhere" would be wrong. Recorded because that is
+the same shape as `ai.vllm.build.commit=unknown`, which this image also carries,
+inherited from the base.
+
+### What this image is not
+
+It is **not** the artefact whose Spark figures the recipe's README quotes. Those
+were measured on
+`ghcr.io/tpurtell/spark-exl3-qwen3.8-flash-next@sha256:67f7b104…`, which this
+box cannot pull. Built from the same recipe at the same commit with the same
+pinned inputs, it should behave the same — but "should" is not "did", and if the
+point of the test is the recipe's own numbers, the release image is the honest
+artefact and this one is the fallback that does not wait on registry access.
+
