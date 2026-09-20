@@ -140,6 +140,24 @@ other worker's box; a brief names the box it is for.
   volume and the device are. tmpfs gives its pages back when the file
   is removed (measured: 343 MB dropped, Shmem fell by the same, no
   file-page collateral); a file on the NVMe takes someone else's.
+- The session's scratchpad on gx10-1 sits on the engine's NVMe, so a
+  session's total there is a quantity somebody reads, not a place
+  files accumulate: on 2026-09-20 the scratchpad held 4.8 GB (an
+  extracted image tree, a copied shard set, six database copies, a 115
+  MB log tail) put there across a dozen agent tasks with nobody
+  watching the sum, the same fault as the two `docker cp` incidents in
+  a slower form (task 53, 07:42Z; dropped with fadvise and removed).
+  An agent's brief on gx10-1 names where its files go (`/dev/shm` for
+  anything read from an image, the scratchpad only for small text) and
+  the session reads `du` on the scratchpad at each task's close.
+- A deploy that changes an engine's argv sweeps `docs/results/` for
+  claims about that argv in the same push, with a dated correction
+  beside each: on 2026-09-20 07:40Z `--enable-mm-embeds` went live and
+  three results lines (50:78, 52:39, 52:1902) went on saying it was
+  not in the argv, one of them the reason results 50 had recorded an
+  option as blocked; caught by a bench agent finishing an unrelated
+  read (task 53, 07:42Z). A results file is a claim about a live
+  system and the system changed under it.
 - The Claude Code harness kills a supervised background task when it
   judges the box low on memory, and on this box healthy page-cache
   growth is enough to trip it: on 2026-09-18 it killed a download at

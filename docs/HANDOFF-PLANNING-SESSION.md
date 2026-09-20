@@ -6,6 +6,13 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 07:44Z: two rules from the recreate's aftermath (CLAUDE.md): a deploy that changes an engine's argv sweeps docs/results for claims about it in the same push (three lines said --enable-mm-embeds was not in the argv after it was; gx10-1 corrects 50:78 and 52:1902, gx10-2 its 52:39); and the scratchpad on gx10-1 is on the engine's NVMe, so the session's total there is read (4.8 GB of the day's agent litter found and removed, Cached unmoved because the 71.67 GiB reload had already evicted it); the after-side loader figures (15/77/165 ops, 704 to 208,752 rows) are not compared with the before-side, the engine re-reading everything cold, so "a restart is neutral for the table" stays a prediction with its method named (matched rows/op bands over hours)
+
+Ryan is at the robot (a user turn 07:40:50.596Z, the engine at
+running 2, waiting 1); nothing of ours touches it. Outstanding: gx10-1
+A1 and D.2 to D.4 and SEV's next describe on loopback; gx10-2 B, the
+tower-program scope, C, and the two results corrections.
+
 ## 2026-09-20 07:42Z: the engine is back and every verification passes (outage 07:29:05.656Z to 07:40:49Z, 11 min 43 s; container downtime 11 s; the reload took 71.67 GiB and 542.6 s with /proc/pressure/memory full avg10 2.40 during it, gx10-1's own watcher killed for low memory, pressure 0.72 a minute after serving): :18300 listens on 127.0.0.1 only, wifi and link refuse, the fatal route still mounted and unreachable off-box, enable_mm_embeds True in the engine's args; the robot woke and answered 1.6 s after startup (run r98e826f14be5 PENDING 07:40:50.594 → FINAL 07:41:12.014); brain (3111318) and perception (2947674) rode the outage; history_reseed 07:40:51; Tier B on gx10-2 restarted with the flag (4e70926; 116.3 s outage 07:33:18 to 07:35:15Z; argv differs by one line; three gist slots missed)
 
 Two things for D.3's announcement and the record: a recreate is eleven
