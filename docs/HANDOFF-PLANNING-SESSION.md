@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 07:16Z: the slowness read (gx10-1, chat, for results 52): Ryan is NOT slower since the crash (his own turns, consumer turn × session reachy, runs spawned by role user, source voice, speaker_1 bound by face at 0.91 to 0.99: before n=230 p50 534.3 ms p95 1,762.9; after n=8 p50 510.6 p95 985.7; first call per run before n=121 p50 555.3, after n=4 p50 493.3; all eight post-restart calls under the before p95; n=4 stated as not a trend but enough to refute a cold-table regression, which would be hundreds of ms on every call); a restart would NOT re-warm the table (VLLM_PLE_MMAP_PREWARM=0 in the live Env; vllm_ple_mmap.py:566-568 prewarms only when non-zero; the 23:21 log shows no prewarm line; page cache is file-backed so a restart evicts nothing either): a restart is neutral for the table both ways; the port outage goes to Ryan on its own merits; this record's "if slower, the recreate is the fix" (07:13Z entry and the message to Ryan) is withdrawn
+
+Three corrections in the read: `ledger.json` is double-JSON-encoded,
+so `json_extract(json,'$.x')` silently returns NULL on every row
+(unwrap with `json_extract(json,'$')` first; the tell was one group of
+2,753 NULLs), the fifth instrument tonight returning a plausible value
+instead of failing; results 41's 88 to 121 / 670 to 750 us a token
+were a single-stream decode bench and cannot be reproduced against
+live traffic (zero decode-shaped windows with rows/op ≤ 24 in 1,909
+before and 507 after; live minimum 45.0 rows/op, p50 133.2; control:
+results 41's archived bench file reproduces its own row through the
+same script); and last night's "25 against 59 ms/op" was wrong twice,
+the ops count ignored and the wrong column read (`op_ms` wraps a
+synchronising D2H copy, `ple_stats_rate.py:12-20`; only `gather_ms`
+is comparable). In matched rows/op bands the loader is flat or
+marginally faster after the crash (25 to 60: 15.56 → 10.89 us/row; 61
+to 100: 5.32 → 4.28; 101 to 160: 3.51 → 3.30; 161 to 300: 3.04 →
+2.92), hourly medians 3.0 to 4.2 us/row across the 24 h before and
+the 7.6 h after with no step at 23:31Z. The 16 GB write landed 39
+minutes before his first post-restart turn and his next four first
+words were 441.0, 493.3, 510.6 and 985.7 ms against a 555.3 before
+p50: the table at 0.3 percent resident is not reaching his turns.
+Residency grows event-driven at about 47 MiB/h net, "about 6 percent"
+53 hours away.
+
 ## 2026-09-20 07:13Z: Ryan's answers: "3. The port does nothing. 4. Will test at a later time. 5. You can stop. 2. Let's hold that until we settle #1. #1. What would render the best overall result? V -> P -> T?"; ordered on gx10-1: :18300 bound to 127.0.0.1 in scripts/serve.sh and the engine recreated at the quiet gate as an announced outage (verification from the wire, every E.4 consumer re-checked, the loader's residency before and after as the second half of the slowness read); the stale pytest PID 1435739 killed by PID after its cmdline is confirmed; the barge judgement deferred by Ryan; the onset signal (item 2) held until the candidate is settled; the planning session's answer to #1 given as a ranking with its conditions (below, in the message to Ryan)
 
 The ranking given: V first (same model, nothing dropped, the smallest
