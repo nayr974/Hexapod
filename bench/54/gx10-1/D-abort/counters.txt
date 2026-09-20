@@ -1,0 +1,60 @@
+Task 54 Part D -- the abort-counter test, gx10-1, container qwen38-flash
+baseline scrape 2026-09-20T21:25:36.242Z -> KNOWN ABORT 2026-09-20T21:25:38.318Z -> second scrape 2026-09-20T21:25:46.326Z
+clip off054-f8.mp4 sha 8ef87ab9..., 960x540 f8, video_url base64 mp4 (PIXELS), no video_embeds
+abort = socket.shutdown(SHUT_RDWR); fired 2.073 s after send completion, 0.099 s after the first content delta, with 3 content deltas in hand; HTTP 200, prompt_tokens 2296, completion_tokens 3
+
+THE ANSWER
+  request_success_total{finished_reason="stop"      }   1439.0 -> 1441.0  
+  request_success_total{finished_reason="length"    }    162.0 -> 162.0   
+  request_success_total{finished_reason="abort"     }      0.0 -> 0.0     
+  request_success_total{finished_reason="error"     }      0.0 -> 0.0     
+  request_success_total{finished_reason="repetition"}      0.0 -> 0.0     
+
+NOTE: one SEV gist_call (perception, 21:25:36.031Z) and one later call shared the window.
+Three requests reached first token; the arithmetic below separates them exactly.
+
+counter                                                    before        after    delta   reading
+vllm:prompt_tokens_total                                8713571.0    8720459.0   6888.0   ITERATION-level. 6888 = 3 x 2296 -- ALL THREE prefilled, mine included
+vllm:request_prompt_tokens_sum                          8520704.0    8525296.0   4592.0   FINISHED-level. 4592 = 2 x 2296 -- only TWO accounted. Mine is absent
+vllm:request_prompt_tokens_count                           1601.0       1603.0      2.0   FINISHED-level: +2
+vllm:generation_tokens_total                              41208.0      41282.0     74.0   ITERATION-level: +74
+vllm:request_generation_tokens_sum                        40921.0      40992.0     71.0   FINISHED-level: +71.  74-71 = 3 = exactly my aborted request's 3 tokens
+vllm:time_to_first_token_seconds_count                     1613.0       1616.0      3.0   ITERATION-level: +3 -- my abort DID leave a TTFT observation
+vllm:request_queue_time_seconds_count                      1601.0       1603.0      2.0   FINISHED-level: +2
+vllm:request_inference_time_seconds_count                  1601.0       1603.0      2.0   FINISHED-level: +2
+vllm:request_prefill_time_seconds_count                    1601.0       1603.0      2.0   FINISHED-level: +2
+vllm:request_decode_time_seconds_count                     1601.0       1603.0      2.0   FINISHED-level: +2
+vllm:request_success_total                                 1439.0       1441.0      2.0   FINISHED-level: +2 (the two that really finished)
+vllm:mm_cache_queries_total                                1213.0       1216.0      3.0   +3 -- the clip reached multimodal preprocessing
+
+DID NOT MOVE AT ALL across the abort:
+  vllm:request_success_total{finished_reason="abort"}   0.0 -> 0.0   (and 0.0 again at 21:27:3xZ)
+  vllm:num_preemptions_total                            0.0 -> 0.0
+  vllm:mm_cache_hits_total                              unchanged
+
+THE RESIDUE, measured with the engine IDLE (running=0, waiting=0) at all three scrapes:
+  ttft_count - finished_count :  1613-1601 = 12   (before)
+                                 1616-1603 = 13   (after  -- my abort, +1, permanent)
+                                 1634-1621 = 13   (21:27:3xZ, after 18 further requests)
+  The gap is NOT an in-flight artefact.  It is the count of requests that produced a
+  first token and then never reached the finished-request accounting.  It stood at 12
+  BEFORE this test -- 12 earlier post-first-token disconnects on this container since
+  2026-09-20T10:27:25Z -- with the abort series reading 0.0 throughout.
+
+ENGINE LOGS: `log_requests` is off, confirmed with a control over the container's whole
+  11,549-line log: "Added request" 0, "Aborted request" 0, case-insensitive "abort" 0.
+  The uvicorn access line for the aborted connection (172.17.0.1:59908) reads
+  `POST /v1/chat/completions HTTP/1.1" 200 OK` at 21:25:39.776Z -- 1.46 s AFTER the
+  abort, and indistinguishable from a completed request.
+
+ENGINE AFTER: status=running, RestartCount=0, StartedAt 2026-09-20T10:27:25Z (unchanged),
+  OOMKilled=false, GET /v1/models 200.  The abort did not harm it.
+
+OCCUPANCY (off_s, running, waiting) -- the engine dropped my request 114 ms after the shutdown:
+    [0.009, 0.0, 0.0]
+    [0.231, 1.0, 0.0]
+    [1.212, 2.0, 0.0]
+    [2.19, 1.0, 0.0]
+    [3.604, 0.0, 0.0]
+    [6.215, 1.0, 0.0]
+    [7.742, 0.0, 0.0]
