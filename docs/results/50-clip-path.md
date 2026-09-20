@@ -2260,6 +2260,22 @@ says arm 7.**
 
 ## Step 3 — the arms, run on gx10-1: **the design is refuted, not delayed**
 
+### What Part H found
+
+1. **The consuming route is fatal.** One 33 MB payload to
+   `/inference/v1/generate` killed the live engine and took it down for
+   **9 min 58 s** — the wire protocol drops Qwen-VL's `is_embed` mask, 8
+   non-embed positions per temporal group, fatal shape mismatch in the model.
+2. **The render server does the same work.** `pixel_values_videos` is
+   **byte-equal** across the two boxes, all 25,067,520 bytes; the only
+   difference anywhere in the payload is the order three msgpack keys are
+   written in.
+3. **So `is_embed` is the *sole* barrier** between here and a working split —
+   a render-side, protocol and `serving.py` change, **to be tested on an engine
+   that is not the robot's.**
+4. **Separately, and Ryan's call:** `:18300` is published on `0.0.0.0` and
+   `[::]`, and the route proved fatal above **needs no key**.
+
 **Box:** gx10-1. **Raw:** `bench/50/gx10-1/partH/` (`dry/`, `run/`).
 **Window** opened 2026-09-19T23:21:00Z on this box's own `date -u`, at verified
 idle (`num_requests_running 0.0`, `num_requests_waiting 0.0`) with the quiet
@@ -2550,33 +2566,98 @@ at the same shape, so the blob was dissected rather than hashed alone
 | **everything that is not pixel data** | **265 B** | **256 B** |
 
 **More than 99.998 % of the blob is the pixel tensor, and the metadata region is
-about a quarter of a kilobyte.** Our render's payload was **+150 B** against
-theirs — and **our grid must be (4, 34, 60) too, because `mm_placeholders` came
-back equal** at `length 2072`, which is 2,040 rows plus the 32-gap and fixes the
-patch count. **Same grid ⇒ same element count ⇒ a pixel tensor of exactly the
-same byte length.** A +150 B difference therefore *cannot* live in the tensor;
-it lives in the ~265 B metadata region, which is where a variable-length field
-such as `timestamps` sits.
+about a quarter of a kilobyte.**
 
-**So: the shapes agree, and the length difference is metadata. What is still not
-established is whether the pixel *values* are bit-identical** — and that cannot
-be settled from the artefacts on this box, because **R3 did not retain its own
-render's payload**; it compared in memory and discarded the body. Settling it
-costs **one front-end render with the payload captured**, and it has not been
-spent.
+R3 had compared in memory and discarded its body, so the tensors themselves were
+untested. **One further front-end render was taken to settle it** — announced,
+gated in the sending process (two `turns=0` reads at 23:55:32.227Z and
+23:55:32.240Z against a **control180 = 14**, engine `run=0.0 wait=0.0`, 13 ms
+between the final gate read and the send), **sent 2026-09-19T23:55:32.240Z**,
+returned 23:55:36.865Z in 4.490 s, payload retained.
 
-**Pending that, the honest statement of R3 is:** the prompt is identical; the
-shapes are identical; the two hashes that differ are each explained by something
-other than the pixels, `mm_hashes` completely so; **and "the same work" is
-neither licensed nor refused — it is untested at the only level that decides
-it.**
+### The tensors are byte-equal
+
+```
+pixel_values_videos  sha256 be35482b51f90aa91eadd1583512511f3ddadd1c37f679056b882d86095d402f  OURS
+pixel_values_videos  sha256 be35482b51f90aa91eadd1583512511f3ddadd1c37f679056b882d86095d402f  gx10-2
+```
+
+**All 25,067,520 bytes identical. Same shape *and* same values** — (4, 34, 60),
+8,160 patches, 12,533,760 elements on both sides. And every field of the
+remainder is byte-equal too, compared group by group rather than as a digest of
+the whole:
+
+| field | ours | theirs | byte-equal |
+|---|---|---|---|
+| `timestamps` | 83 B | 83 B | **yes** — `[0.25, 1.25, 2.25, 3.25]` on both |
+| `video_grid_thw` | 86 B | 86 B | **yes** |
+| `pixel_values_videos` header | 90 B | 90 B | **yes** |
+
+Payload sizes identical (33,439,908 B), blob sizes identical (25,067,785 B),
+`token_ids` identical, placeholder identical.
+
+**The entire divergence is msgpack key ORDER.** Ours emits
+`pixel_values_videos, video_grid_thw, timestamps`; gx10-2's emits
+`timestamps, video_grid_thw, pixel_values_videos`. **Neither of the two hashes
+that differed is the work:** `blob_sha256` differed because this bench's hash
+covers the serialisation and the serialisation permutes its keys; `mm_hashes`
+differed because `model_id` is in the hash and the two servers mount the model
+at different paths.
+
+**So "the same work at a fifth of the cost" is licensed — and the caveat belongs
+in the same breath:** gx10-2's 0.162–0.335 s is send-to-last-byte **including
+serialising and shipping 25–33 MB back**, which our front-end admission figure
+does not contain at all. **The ratio is a floor on the advantage, not an
+estimate of it.** `partH/run/TENSOR-COMPARE.txt`, `partH/run/r3-capture.json`.
+
+### Two self-corrections, and the second is the more useful
+
+**(1) The "+150 B" was never in the payload.** R3 reported our render as
+33,440,058 B; that was `resp_bytes` — **raw socket bytes, including
+chunked-transfer-encoding framing.** Both decoded bodies are exactly
+33,439,908 B. **There was never a length difference**, and the inference built
+on it — *"therefore it must live in the ~265 B metadata region"* — reached the
+right neighbourhood for the wrong reason. The figure was also repeated upstream
+three times before it was checked.
+
+**(2) The first tensor comparison was structurally wrong, and uncorrected it
+would have reported the decisive negative.** It sliced from the
+`pixel_values_videos` marker to EOF — which is the tensor **only if that key is
+last**. It is last in gx10-2's blob and **first** in ours. The two slices
+therefore had different lengths (25,067,783 B against 25,067,614 B) and
+different digests, and the line it printed was
+
+```
+*** pixel_values_videos BYTE-EQUAL: False ***
+```
+
+**That is the opposite of the truth, and it was produced by a comparison that
+looked entirely reasonable.** The tensor is now located by its own
+25,067,520-byte msgpack length header instead of by its key's position.
+
+**This is the fourth fault of the night with the same signature — and the only
+one caught before it was stated.** The 64 KB read, `datetime('now')`'s 288 and
+`startswith`'s 0.0 were all reported first and corrected afterwards; this one
+was caught by re-checking a result that would have been very easy to believe,
+because it was the dramatic answer and it arrived with a clean digest beside it.
+**A result that confirms the interesting hypothesis deserves the same second
+look as one that refutes it, and this is the only instance tonight where it got
+one in time.**
 
 **Our render's wall time is not comparable to gx10-2's and is not offered as a
-comparison.** It measured **3.923 s** send-to-last-byte, against the
-`835 + 108 × frames` front-end model's ≈1.70 s at eight frames — but the engine
-had restarted 87 seconds earlier, so every cache was cold, and the figure
-includes shipping 33 MB back over loopback. It is reported because it was
-measured, not because it means anything yet.
+comparison.** Two renders of the same request were taken, n = 2:
+
+| | wall, send → last byte | engine state |
+|---|---|---|
+| R3, 23:32:32Z | **3.923 s** | restarted 87 s earlier, every cache cold |
+| capture, 23:55:32Z | **4.490 s** | up 34 min, warm |
+
+Both are far above the `835 + 108 × frames` front-end model's ≈1.70 s at eight
+frames, and **the warmer one was the slower one**, so cold cache does not
+explain the gap. Both figures also include serialising and shipping 33 MB back
+over loopback, which the front-end admission model does not contain. **They are
+reported because they were measured; at n = 2, on a shared engine, they do not
+support a comparison with gx10-2's 0.162–0.335 s and none is made.**
 
 ### The `mm_cache` counter was never read — one note for Parts B, C, D and G
 
@@ -2638,31 +2719,36 @@ reads as "the numbers may move", and here they do not:**
 written at the parser in `partH/lib50h.py` so the next person to copy it reads
 the reason before the code.
 
-### Three faults tonight, one signature
+### Four faults tonight, one signature — and only the last caught in time
 
-This is the third instance in one night of the same shape, and it is worth
-naming as a family rather than three separate corrections:
+| what was read | what it returned | what it should have returned | caught |
+|---|---|---|---|
+| a 64 KB response buffer | a "first byte" one second late | first byte | after it was reported |
+| `datetime('now','-5 minutes')` against an ISO-8601 `T` column | **288** — every row today | 0 rows, or an error | after it was reported |
+| `startswith('vllm:mm_cache_hits')` | **0.0** on every row | the hit delta | after four parts shipped |
+| marker-to-EOF slice of a msgpack blob | **"tensors differ"** | tensors are identical | **before it was stated** |
 
-| what was read | what it returned | what it should have returned |
-|---|---|---|
-| a 64 KB response buffer | a "first byte" one second late | first byte |
-| `datetime('now','-5 minutes')` against an ISO-8601 `T` column | **288** — every row today | 0 rows, or an error |
-| `startswith('vllm:mm_cache_hits')` | **0.0** on every row | the hit delta |
+**None of the four announced itself, and all four returned a plausible, quotable
+answer** — not an exception, not a `None`, not an obviously wrong magnitude.
+Three of them returned a steady **constant** that agreed with what we expected.
+**The fourth returned the dramatic answer instead**, and that is the more
+dangerous variant: a number that agrees with a hypothesis is questioned even
+less than a number that agrees with a routine.
 
-**None of the three announced itself, and all three returned a plausible
-CONSTANT.** Not an exception, not a `None`, not an obviously wrong magnitude — a
-steady, quotable number that agreed with what we expected and was therefore
-never questioned. **A constant is a fault until shown otherwise**, and we read
-it as agreement three times in one night.
+**A constant is a fault until shown otherwise; so is a decisive negative that
+arrives on the first attempt.**
 
-`CLAUDE.md`'s existing rule covers it — *"Agreement among instruments that share
-an input is not corroboration; independence has to be in the input, not the
-readout… A 'never' read is checked against a case built to succeed before it is
-reported."* **This is that rule's clearest instance to date**: in all three
-cases the "case built to succeed" was cheap and none of them was built. Part H
-built one for its equality check — the deliberately corrupted payloads in
-`partH/dry/` — and that check is the only one of the four instruments here that
-has ever been shown to fail.
+`CLAUDE.md`'s existing rule covers the first three — *"Agreement among
+instruments that share an input is not corroboration; independence has to be in
+the input, not the readout… A 'never' read is checked against a case built to
+succeed before it is reported."* **This is that rule's clearest instance to
+date**: in every case the "case built to succeed" was cheap and only one was
+built. Part H built one for its equality check — the deliberately corrupted
+payloads in `partH/dry/`, where one altered base64 character and one altered
+`token_id` each produced the failure they should — and that check is the only
+instrument in this file that has ever been shown to fail on demand. **The fourth
+row above is what it costs to skip that step, measured on the one occasion the
+skip was caught.**
 
 ### The exposure this turned up
 
@@ -2675,6 +2761,27 @@ anywhere on the LAN takes the engine down for ten minutes.
 gateway: **98,363 of 98,363 access lines are `172.17.0.1`**, across the
 container's whole 40-hour life. **Loopback-only use cannot be established from
 that log and it must not be cited as if it could.**
+
+**Live sockets were sampled instead, twice, and both samples are honest about
+their reach.** Twelve `ss -tn` reads over 60 s (00:00:00Z–00:01:00Z) and six
+more over 30 s (00:02:22Z–00:02:47Z, taken independently for this section) found
+**every established peer on `127.0.0.1` and none from any other address**. The
+listener itself is confirmed wide in the same read:
+
+```
+LISTEN 0 4096   0.0.0.0:18300   0.0.0.0:*
+LISTEN 0 4096      [::]:18300      [::]:*
+```
+
+**But ninety seconds of samples on a quiet night establish nothing about an hour
+ago**, and the access log cannot fill the gap for the reason above — every entry
+is the gateway. **The port is open to the LAN; what has actually used it is not
+knowable from this box. Only Ryan knows.**
+
+**The fix is one line and a recreate** — `-p 127.0.0.1:18300:8000` in
+`serve.sh` — **and it needs asking rather than doing**, because he may have his
+own tooling aimed at it from another machine. It is recorded here as a question
+for him, not as a pending action.
 
 ### The tripwire
 
@@ -2705,15 +2812,65 @@ identical video. **It is a real deployment defect and a silent one**: because
 hits across the two renderers. Closing it means giving both servers the same
 `model_id` — a mount-path decision, not a code change.
 
-**What remains genuinely open is narrower: whether the pixel tensors are
-bit-identical.** The shapes agree and the length difference is metadata; the
-values are untested. **One captured render settles it, and until it is spent
-nobody should say "the same work" or "different work" about this design.**
+**And the question that was open is now closed: the pixel tensors ARE
+bit-identical**, all 25,067,520 bytes, same shape and same values. **gx10-2's
+render server does the same work as this box's front end**, and the only thing
+that differs in its output is the order three msgpack keys are written in.
+**That is the finding this design needed**, and it means the `is_embed` gap is
+the *sole* barrier between here and a working split — not one of two.
 
 **Neither precondition is a reason to discard the payloads or the gx10-2
 container.** The payloads are internally consistent and manifest-verified, the
 render server demonstrably works, and both open questions are testable against
 exactly these bytes.
+
+### The design choice, for Ryan — three options, and this file chooses none
+
+The quality trade is his, and none of the three is free.
+
+**Option 1 — the render server on gx10-2.** It does **the same work** (Part H
+step 3, R3: `pixel_values_videos` byte-equal, all 25,067,520 bytes) at **a floor
+of a fifth of the front-end cost** (gx10-2's **0.162–0.335 s** send-to-last-byte
+against this file's `835 + 108 × frames` ms front-end model — a floor, because
+their figure includes shipping 25–33 MB back and ours does not), **GPU-less**
+(gx10-2's `nvidia-smi` process set unchanged throughout), with **speech beside
+it unaffected** (gx10-2's TTS first byte **0.575 s** idle against **0.561 s**
+under continuous renders). **But the route that would consume its output is
+fatal for this model in this build** — `is_embed` dropped, 8 non-embed positions
+per temporal group — **so it is not deployable as shipped.** It needs a patch to
+the render side, the protocol and `serving.py:171`, **and that patch must be
+tested on an engine that is not the robot's: we already crashed his engine once
+proving this, for 9 min 58 s.**
+
+Three things travel with Option 1 if it is ever built:
+
+* **The cache-key constraint.** Both servers must be started with the **same
+  `--model` string**, or the multimodal cache can never hit across them and
+  **nothing warns** — `model_id` is an input to `mm_hashes`
+  (`processing/inputs.py:26-78`), so different mount paths silently guarantee a
+  permanent miss.
+* **The frame-count lever.** Payload size is `2,084 + 8,359,456 × ceil(N/2)`, so
+  **8 → 6 frames saves one whole temporal group** and **6 → 5 saves nothing at
+  all.** If frames are traded for latency, 6 is the number, not 5.
+* **The fail-safe, as ruled.** An unreachable render server or link ⇒ **the
+  describe is dropped and counted, never routed through the engine's own front
+  end.** That fallback would reintroduce the exact collision the design exists
+  to remove, and it would do so precisely when something is already wrong. **The
+  stage's health must show the render path's state**, so an outage is visible
+  rather than silent.
+
+**Option 2 — stay on Tier B** (Parts A–G). No new code, and the collision is
+already measured. **The cost is description quality**: the invented noun in
+**2 of 10**, the salience that does not travel, and results 42's thresholds
+needing re-derivation.
+
+**Option 3 — forceful abort on Tier A's front end** (Part G). No new code.
+**Removes a fifth to a quarter** — **344 ms** at the median, **271 ms** at the
+worst — **and does not get him under a second**: the residual `mm_processor.apply`
+alone is **≈1.37 s at five frames**.
+
+**Option 1 is the only one that reaches the bound, and it is the only one that
+does not exist yet.**
 
 ## The payload read, 2026-09-19T23:26–23:28Z — why gx10-1's engine died, from the artefact
 

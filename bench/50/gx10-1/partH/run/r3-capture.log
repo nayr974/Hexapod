@@ -1,0 +1,11 @@
+GATE  {"t": "2026-09-19T23:55:32.227Z", "label": "r3-capture", "window_min": 5, "cutoff": "2026-09-19T23:50:32Z", "turns": 0}
+CTRL  turns in last 180 min = 14  (non-zero => the zero above is real)
+ENGINE run=0.0 wait=0.0
+REQUEST /dev/shm/t50h/scene-1-f8.request.json  449888 B  sha256=4e94a988029d739de6f51dc53f44e7badc9b9dd0b24b41930649d35fcd1aa74c
+GATE-FINAL {"t": "2026-09-19T23:55:32.240Z", "label": "r3-capture-final", "window_min": 5, "cutoff": "2026-09-19T23:50:32Z", "turns": 0}
+*** SENDING AT 2026-09-19T23:55:32.240Z ***
+*** RETURNED AT 2026-09-19T23:55:36.865Z  status=200 wall=4.490 s  33439908 B ***
+send_begin=2026-09-19T23:55:32.240Z send_end=2026-09-19T23:55:32.241Z first_byte=2026-09-19T23:55:32.401Z end=2026-09-19T23:55:36.731Z
+send_s=0.0001  send_first_byte_s=0.1603  chunks=8165
+RETAINED /dev/shm/t50h-ours/scene-1-f8.ours.payload.json (33439908 B)
+wrote run/r3-capture.json

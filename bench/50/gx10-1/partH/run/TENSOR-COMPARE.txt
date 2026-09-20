@@ -1,0 +1,53 @@
+BLOB AND PAYLOAD SIZES
+  payload ours 33439908 B   theirs 33439908 B   equal=True
+  blob    ours 25067785 B   theirs 25067785 B   equal=True
+
+*** TWO CORRECTIONS TO MY OWN EARLIER CLAIMS ***
+  (1) The '+150 B' was MY INSTRUMENT, not the payload.  R3 reported our
+      render as 33,440,058 B; that was resp_bytes, RAW SOCKET bytes,
+      which include chunked-transfer framing.  The decoded bodies are
+      both exactly 33,439,908 B.  There was never a length difference,
+      and the 'it must be in the ~265 B metadata' reasoning was built
+      on a number that did not mean what I said it meant.
+  (2) msgpack KEY ORDER DIFFERS between the two renders:
+      ours   ['pixel_values_videos', 'video_grid_thw', 'timestamps']
+      theirs ['timestamps', 'video_grid_thw', 'pixel_values_videos']
+      So a marker-to-EOF slice is not the tensor.  Located by length.
+
+SHAPE
+  ours    video_grid_thw=(4, 34, 60)  patches=8160  elements=12533760  bf16 bytes=25067520
+  theirs  video_grid_thw=(4, 34, 60)  patches=8160  elements=12533760  bf16 bytes=25067520
+  SHAPES EQUAL: True   ELEMENT COUNTS EQUAL: True
+
+PIXEL TENSOR, ISOLATED BY ITS 25067520-BYTE LENGTH HEADER
+  ours   header b'\xc9' at blob offset 50, data 25067520 B
+  theirs header b'\xc9' at blob offset 219, data 25067520 B
+  ours   sha256 = be35482b51f90aa91eadd1583512511f3ddadd1c37f679056b882d86095d402f
+  theirs sha256 = be35482b51f90aa91eadd1583512511f3ddadd1c37f679056b882d86095d402f
+
+  ***  pixel_values_videos BYTE-EQUAL: True  ***
+
+NON-PIXEL FIELDS
+  ours    259 B: b'\x83\xb3pixel_values_videos\x82\xa4data\x93\xa8bfloat16\x92\xcd\x1f\xe0\xcd\x06\x00\xa5field\x92\xa4flat\x83\xabkeep_on_cpu\xc2\xa6slices\x91\x91\x93\x00\xcd\x1f\xe0\xc0\xa3dim\x00\xaevideo_grid_thw\x82\xa4data\x93\xa5int64\x91\x03\xc7\x18\x03\x04\x00\x00\x00\x00\x00\x00\x00"\x00\x00\x00\x00\x00\x00\x00<\x00\x00\x00\x00\x00\x00\x00\xa5field\x92\xa7batched\x81\xabkeep_on_cpu\xc3\xaatimestamps\x82\xa4data\x94\xcb?\xd0\x00\x00\x00\x00\x00\x00\xcb?\xf4\x00\x00\x00\x00\x00\x00\xcb@\x02\x00\x00\x00\x00\x00\x00\xcb@\n\x00\x00\x00\x00\x00\x00\xa5field\x92\xa7batched\x81\xabkeep_on_cpu\xc3'
+  theirs  259 B: b'\x83\xaatimestamps\x82\xa4data\x94\xcb?\xd0\x00\x00\x00\x00\x00\x00\xcb?\xf4\x00\x00\x00\x00\x00\x00\xcb@\x02\x00\x00\x00\x00\x00\x00\xcb@\n\x00\x00\x00\x00\x00\x00\xa5field\x92\xa7batched\x81\xabkeep_on_cpu\xc3\xaevideo_grid_thw\x82\xa4data\x93\xa5int64\x91\x03\xc7\x18\x03\x04\x00\x00\x00\x00\x00\x00\x00"\x00\x00\x00\x00\x00\x00\x00<\x00\x00\x00\x00\x00\x00\x00\xa5field\x92\xa7batched\x81\xabkeep_on_cpu\xc3\xb3pixel_values_videos\x82\xa4data\x93\xa8bfloat16\x92\xcd\x1f\xe0\xcd\x06\x00\xa5field\x92\xa4flat\x83\xabkeep_on_cpu\xc2\xa6slices\x91\x91\x93\x00\xcd\x1f\xe0\xc0\xa3dim\x00'
+  non-pixel bytes EQUAL (ignoring order): True
+
+EVERYTHING ELSE
+  token_ids equal   : True (n=2296)
+  placeholder equal : True  {'offset': 4, 'length': 2072}
+  mm_hash ours      : 1c31f5fa42bc578f554c876b86181069169c1b798c316391c4277450b46c072b
+  mm_hash theirs    : 80e654dc6bf86f687fe9ee7049340c91978dc72e5cd1ec99feb152bdf031f5b6
+
+=== THE REMAINDER, SPLIT INTO ITS THREE KEY-VALUE GROUPS ===
+  key order ours  : ['pixel_values_videos', 'video_grid_thw', 'timestamps']
+  key order theirs: ['timestamps', 'video_grid_thw', 'pixel_values_videos']
+
+  timestamps           ours  83 B  theirs  83 B  BYTE-EQUAL: True
+  video_grid_thw       ours  86 B  theirs  86 B  BYTE-EQUAL: True
+  pixel_values_videos  ours  90 B  theirs  90 B  BYTE-EQUAL: True
+
+  EVERY FIELD BYTE-EQUAL: True
+  => the ONLY difference in the whole blob is the ORDER the three
+     msgpack keys are emitted in.  Nothing about the content differs.
+
+  timestamps decoded (both sides identical): [0.25, 1.25, 2.25, 3.25]

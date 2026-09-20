@@ -1,0 +1,14 @@
+TASK 50 PART H -- buff/cache across the removal of /dev/shm/t50h.
+tmpfs pages are counted in /proc/meminfo Cached AND Shmem, so a drop of
+tmpfs content should show as a fall in BOTH, of about the payload bytes.
+
+about to remove /dev/shm/t50h  (15 files, 351573416 B = 335.3 MiB)
+BEFORE  Buffers=198612  Cached=19263640  buff+cache=19462252  Shmem=688516  MemAvailable=20612264 (kB)
+AFTER   Buffers=198620  Cached=18920252  buff+cache=19118872  Shmem=345132  MemAvailable=20961600 (kB)
+
+DELTA   buff+cache -343380 kB   Shmem -343384 kB   MemAvailable +349336 kB
+        payload bytes removed = -343334 kB (expected fall)
+
+/dev/shm now:
+   t50h-dry             1050108 B
+   t50h-ours            33439908 B
