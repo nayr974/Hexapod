@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Task 53 C.4: the ADMISSION cost of an embeds request against a pixel request.
 
+SUPERSEDED BY C.5. THIS HARNESS PRODUCED A WRONG ANSWER. It sends the same clip
+repeatedly, and Tier B's multimodal processor cache serves a repeated PIXEL
+input while an embeds input bypasses the cache entirely -- so it compared a warm
+cache against no cache and reported the difference as a property of the input
+format. Use c5_cache_bias.py, which uses distinct clips. This file is kept
+because the mistake is part of the record, and it now prints the cache counters
+on every row so it cannot make the same mistake silently.
+
 C.3 measured the clip's own end-to-end and found the embeds path 0.198 s faster
 at the receiver. That is the wrong number for Part F. What V exists to remove is
 not the describe request's latency -- it is the time the API server spends
@@ -42,7 +50,19 @@ import requests
 import torch
 
 PROMPT = "Describe what happens in this video in one sentence."
-METRICS = ("vllm:request_queue_time_seconds", "vllm:request_inference_time_seconds")
+METRICS = (
+    "vllm:request_queue_time_seconds",
+    "vllm:request_inference_time_seconds",
+    # Added after the fact. This harness produced a wrong answer because it sent
+    # one clip repeatedly and the pixels arm was served from the multimodal
+    # cache while the embeds arm bypasses it. These two counters are what make
+    # that visible, and they are here so this file cannot reproduce the fault it
+    # was superseded for. If a row shows hits > 0, the row is warm and does not
+    # belong in a cold comparison.
+    "vllm:mm_cache_hits_total",
+    "vllm:mm_cache_queries_total",
+    "vllm:prompt_tokens_cached_total",
+)
 
 
 def read_sums(base, key):
@@ -51,11 +71,18 @@ def read_sums(base, key):
     r.raise_for_status()
     out = {}
     for line in r.text.splitlines():
+        if line.startswith("#"):
+            continue
         for m in METRICS:
-            if line.startswith(m + "_sum"):
+            if m.endswith("_seconds") and line.startswith(m + "_sum"):
                 out[m] = float(line.rsplit(" ", 1)[1])
-    if len(out) != len(METRICS):
-        raise RuntimeError(f"metrics missing: wanted {METRICS}, got {sorted(out)}")
+            elif m.endswith("_total") and (
+                line.startswith(m + "{") or line.startswith(m + " ")
+            ):
+                out[m] = out.get(m, 0.0) + float(line.rsplit(" ", 1)[1])
+    missing = [m for m in METRICS if m not in out]
+    if missing:
+        raise RuntimeError(f"metrics missing: {missing}")
     return out
 
 
@@ -122,13 +149,18 @@ def main():
                 "queue_time": round(queue, 4),
                 "inference_time": round(infer, 4),
                 "admission": round(total - queue - infer, 4),
+                "mm_cache_hits": int(after[METRICS[2]] - before[METRICS[2]]),
+                "mm_cache_queries": int(after[METRICS[3]] - before[METRICS[3]]),
+                "prompt_tokens_cached": int(after[METRICS[4]] - before[METRICS[4]]),
                 "prompt_tokens": r.json()["usage"]["prompt_tokens"],
                 "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
             records.append(rec)
             print(f"  {name:7s} {i}  total {rec['client_total']:6.3f}  "
                   f"queue {rec['queue_time']:6.3f}  infer {rec['inference_time']:6.3f}"
-                  f"  -> admission {rec['admission']:6.3f}")
+                  f"  -> admission {rec['admission']:6.3f}"
+                  f"  [mm_hits {rec['mm_cache_hits']}/{rec['mm_cache_queries']}"
+                  f" prefix {rec['prompt_tokens_cached']}]")
 
     with open(args.out, "w") as fh:
         for rec in records:

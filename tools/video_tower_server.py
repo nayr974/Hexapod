@@ -53,6 +53,7 @@ import io
 import logging
 import os
 import socket
+import threading
 import time
 
 import torch
@@ -62,6 +63,22 @@ from transformers.video_utils import VideoMetadata
 from vllm.model_executor.models.qwen3_vl import Qwen3VLProcessingInfo
 
 logger = logging.getLogger("video-tower")
+
+#: How many /encode calls are inside the tower at this moment. `/encode` is a
+#: sync def, so FastAPI serves it from a threadpool and concurrent callers really
+#: do run concurrently through one nn.Module on one GPU. Correctness is
+#: unaffected -- four concurrent encodes return byte-identical tensors to the
+#: same four run serially (results 53 E) -- but `encode_seconds` times the GPU
+#: work from inside the request, so under contention it measures the contention
+#: and not the clip: 0.193 s serial became 0.689 s at four-way.
+#:
+#: So the count is REPORTED BESIDE THE TIMING rather than documented as a
+#: caveat. A caveat in prose is what "for one f8 clip at a time" was, and it was
+#: read as a description of how the number happened to be taken rather than as
+#: the condition under which it is true. A reader of one response can now see
+#: whether that response's timing is trustworthy without knowing this file.
+_inflight = 0
+_inflight_lock = threading.Lock()
 
 
 class EncodeRequest(BaseModel):
@@ -322,6 +339,14 @@ def tensor_sha256(t: torch.Tensor) -> str:
     nothing useful, so hashing the serialisation would identify the encoder
     rather than the embedding. This hashes the contiguous buffer, so two runs
     agreeing means the numbers agree.
+
+    DO NOT REMOVE THIS FIELD WITHOUT READING WHAT IT WITNESSES. It is the only
+    thing that distinguishes two towers' output for the same clip: results 53 E
+    found Qwen3.5-4B and Flash-Next both return [2040, 2560] bfloat16 of
+    identical byte length for the same input, so shape, dtype, grid, timestamp
+    count and every one of the C.1 validator's conditions pass on either. A
+    receiver cannot tell from the tensor which model produced it. This hash is
+    how.
     """
     return hashlib.sha256(
         t.detach().cpu().contiguous().view(torch.uint8).numpy().tobytes()
@@ -410,6 +435,10 @@ def build_app(tower, hf_config, info, video_processor, device, dtype,
                 data = fh.read()
             source = real
 
+        global _inflight
+        with _inflight_lock:
+            _inflight += 1
+            peak_inflight = _inflight
         try:
             embeds, grid, ts, fps, n, seconds, metadata = encode(
                 tower, info, video_processor, data, req.num_frames,
@@ -418,6 +447,10 @@ def build_app(tower, hf_config, info, video_processor, device, dtype,
         except Exception as exc:  # noqa: BLE001
             logger.exception("encode failed for %s", source)
             raise HTTPException(status_code=400, detail=f"{type(exc).__name__}: {exc}")
+        finally:
+            with _inflight_lock:
+                peak_inflight = max(peak_inflight, _inflight)
+                _inflight -= 1
 
         # Shaped exactly as the receiver's `video_embeds` content part expects,
         # so the caller forwards these three values and adds nothing.
@@ -435,7 +468,19 @@ def build_app(tower, hf_config, info, video_processor, device, dtype,
                 "frames_sampled": n,
                 "source_fps": fps,
                 "encode_seconds": round(seconds, 4),
+                # encode_seconds is only a per-clip cost when this is 1. Above
+                # that it includes contention with the other encodes in flight.
+                "concurrent_encodes": peak_inflight,
                 "source": source,
+                # THE SOLE WITNESS TO A CLIP SWAP. Every f8 clip in this project
+                # has the same shape -- 960x540, 8 frames, grid [[4,34,60]],
+                # 2072 video tokens -- so sending clip B while believing it is
+                # clip A passes every dimension check, every grid check, the
+                # token count and all eight validator conditions, and produces a
+                # normal-looking row that attributes one clip's cost to another.
+                # Nothing else in this response can catch that. A caller
+                # comparing per-clip numbers must check this field per request,
+                # not once. (gx10-1, task 53 Part F, 2026-09-20.)
                 "source_sha256": hashlib.sha256(data).hexdigest(),
                 "video_backend": metadata.get("video_backend"),
                 "total_num_frames": metadata.get("total_num_frames"),
