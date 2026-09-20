@@ -409,7 +409,7 @@ along dim 0 for the embeddings, `(N, 3)` for the grids, one timestamp sequence p
 item for the batched field. No detection, no except clause.
 
 **Eight conditions, each seen to fail once** — `bench/53/gx10-2/C1-validator-arms.jsonl`,
-all nine arms, run 10:01–10:03Z:
+all nine arms, re-run 10:11Z against the amended dict-only grammar:
 
 | arm | status | server's reason |
 |---|---|---|
@@ -421,7 +421,7 @@ all nine arms, run 10:01–10:03Z:
 | `timestamps_missing` | 400 | `requires 'timestamps' alongside the embeddings` |
 | `timestamps_length` | 400 | `'timestamps' has length 3, but … has T = 2` |
 | `grid_missing` | 400 | `requires 'video_grid_thw' alongside the embeddings` |
-| `bare_tensor` | 400 | `This model requires 'video_grid_thw' and 'timestamps'` |
+| `bare_string` | 400 | `must be an object with the keys … the bare base64 string form is not accepted` |
 
 Every 400 carries `param=video_embeds`; the mapping is
 `serve/exception_handling/error_response.py:39`, `VLLMValidationError` →
@@ -448,23 +448,53 @@ is the expression `_create_qwen2vl_field_factory` slices the flat field by. And 
 timestamps length is `grid_thw[0]` because `qwen3_vl.py:1507-1509` asserts exactly
 that — re-read, not recalled.
 
-**One condition the ruling did not name, added anyway.** A bare base64 tensor
+**The bare base64 string form is removed from the grammar, not guarded.** It
 passes ndim, hidden size and dtype, carries neither grid nor timestamps, and dies
-during prompt update. It is refused when the model's vision config has a
-`spatial_merge_size`.
+during prompt update; it is also the shape a careless sender reaches for first, and
+unguarded it is the one that kills the engine — a 2-D tensor fails
+`parse.py:626-627`'s `ndim == 3`, falls through to the raw-video path and dies at
+`video.numpy()`, while a 3-D one is taken as embeddings and raises in
+`tensor_schema.py`. So both parsers now take a dict or `None` and nothing else, the
+five TypedDict annotations are narrowed to `dict[str, str] | None`, and
+`_get_video_embeds_data` is dict-only. A removed path needs no guard.
+
+**Where the validator gets its two constants** — the question gx10-1 could not
+find a home for without threading a new parameter. It needs none: both parsers
+already hold the `ModelConfig`. `MultiModalContentParser` (`chat_utils.py:1181`)
+and `AsyncMultiModalContentParser` (`chat_utils.py:1365`) each expose a
+`model_config` property (`chat_utils.py:1204`, `chat_utils.py:1388`) returning the
+config the tracker was built with (`chat_utils.py:763`), and `parse_video_embeds`
+already uses it one line earlier for the `--enable-mm-embeds` check
+(`chat_utils.py:1266` sync, `chat_utils.py:1474` async). So the call sites at
+`chat_utils.py:1280` and `chat_utils.py:1503` add no plumbing.
+
+* `spatial_merge_size` — `model_config.hf_config.vision_config.spatial_merge_size`,
+  read at `chat_utils.py:624-627` through `getattr`, so a non-vision model gets a
+  clean 400 rather than an `AttributeError`.
+* hidden size — **not** `get_inputs_embeds_size()`. `chat_utils.py:595-602`
+  computes `out_hidden_size * (1 + len(deepstack_visual_indexes))`, because the
+  tower returns `cat([merger output] + deepstack features, dim=1)`
+  (`qwen3_vl.py:883-886`) and the receiver splits what it is handed by
+  `[visual_dim, multiscale_dim]` along the last dim (`qwen3_vl.py:2873-2879`).
+  Qwen3.5-4B's `deepstack_visual_indexes` is `[]`, so here the width is 2560 and
+  equals the text hidden size and nothing changes. **On a shard with deepstack
+  levels the plain-hidden-size check would have rejected every valid request** —
+  which is gx10-1's case to check, not mine to assume.
 
 **A fix the brief did not ask for.** The unit now has `Restart=always` with
 `RestartSec=5s`. `on-failure` did not treat the EngineCore death as a failure —
 inactive, `MainPID 0`, `NRestarts=0`, manual `reset-failed` to recover. The reason
 is in the commit.
 
-**Outage:** announced restart 09:58:24.080 → `/health` 200 at 10:00:14.022Z,
-**109.9 s**, one of B's two counted Tier B restarts. No unplanned outage since.
+**Outages:** two announced restarts, both planned, both counted — 09:58:24.080 →
+`/health` 200 at 10:00:14.022Z (**109.9 s**) for the first patch, and
+10:08:44.611 → 10:10:34.639Z (**110.0 s**) for the dict-only amendment. No
+unplanned outage since 09:48:14Z.
 
-**For D.2 on gx10-1:** take the validator and `_get_video_embeds_data` as they
-stand, but do not expect the list branch to be the one exercised — for any
-Qwen2/2.5/3/3.5-VL model the dict path is live and `is_embeddings` is never
-reached. The hidden size there is the shard's, not 2560.
+**For D.2 on gx10-1:** the consolidated spec is dict-only — `video_embeds` plus
+`video_grid_thw` plus `timestamps`, the built shape, and the eight-condition
+validator. `is_embeddings` is never reached on a Qwen VL model, and the hidden
+size there is the shard's own, computed from its deepstack level count, not 2560.
 
 # gx10-1
 

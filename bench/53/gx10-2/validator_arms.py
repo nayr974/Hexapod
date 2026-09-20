@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise every condition of the task 53 C.1 video_embeds validator, once each.
+"""Exercise every condition of the task 53 C.1 video_embeds grammar, once each.
 
 Each arm sends one chat completion carrying a `video_embeds` content part that
 breaks exactly one condition, and records the HTTP status and the server's
@@ -76,7 +76,7 @@ ARMS = [
                           part(timestamps=[0.0, 1.0, 2.0])),
     ("grid_missing",      "no video_grid_thw key",
                           part(drop=("video_grid_thw",))),
-    ("bare_tensor",       "a bare base64 tensor: valid shape, but no grid and no timestamps",
+    ("bare_string",       "the bare base64 string form, which the grammar no longer admits at all",
                           part(bare=True)),
 ]
 

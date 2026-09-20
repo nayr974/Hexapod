@@ -5,7 +5,7 @@
  
  
 +class ChatCompletionContentPartVideoEmbedsParam(TypedDict, total=False):
-+    video_embeds: str | dict[str, str] | None
++    video_embeds: dict[str, str] | None
 +    """
 +    The video embeddings, post-merger rows x hidden,. It can be either:
 +    - A single base64 string.
@@ -39,11 +39,23 @@
      "audio_embeds",
      "vision_chunk",
      "prompt_embeds",
-@@ -509,6 +527,214 @@
+@@ -509,6 +527,203 @@
      return data_merged
  
  
 +_VIDEO_EMBED_DTYPES = ("torch.bfloat16", "torch.float16")
++
++# The bare base64 string form of `video_embeds` is not accepted at all. It is the
++# shape a careless sender reaches for first, it carries neither video_grid_thw nor
++# timestamps, and unguarded it is the one that kills the engine: a 2-D tensor
++# fails parse.py:626-627's ndim == 3 test, falls through to the raw-video path and
++# dies at video.numpy(), while a 3-D one is taken as embeddings and raises in
++# utils/tensor_schema.py. A removed path needs no guard, so the path is removed.
++_VIDEO_EMBEDS_NOT_AN_OBJECT = (
++    "`video_embeds` must be an object with the keys 'video_embeds', "
++    "'video_grid_thw' and 'timestamps'. The bare base64 string form is not "
++    "accepted: it carries neither the grid nor the timestamps this model needs."
++)
 +
 +
 +def _validate_video_embeds_item(
@@ -60,18 +72,18 @@
 +    is a ``VLLMValidationError`` (HTTP 400) naming the condition and the values
 +    that broke it.
 +    """
-+    if isinstance(item, dict):
-+        embeds = item.get("video_embeds")
-+        if embeds is None:
-+            raise VLLMValidationError(
-+                "`video_embeds` dict must contain a 'video_embeds' tensor; "
-+                f"got keys {sorted(item.keys())}",
-+                parameter="video_embeds",
-+            )
-+        grid = item.get("video_grid_thw")
-+        timestamps = item.get("timestamps")
-+    else:
-+        embeds, grid, timestamps = item, None, None
++    if not isinstance(item, dict):
++        raise VLLMValidationError(_VIDEO_EMBEDS_NOT_AN_OBJECT, parameter="video_embeds")
++
++    embeds = item.get("video_embeds")
++    if embeds is None:
++        raise VLLMValidationError(
++            "`video_embeds` object must contain a 'video_embeds' tensor; "
++            f"got keys {sorted(item.keys())}",
++            parameter="video_embeds",
++        )
++    grid = item.get("video_grid_thw")
++    timestamps = item.get("timestamps")
 +
 +    if not isinstance(embeds, torch.Tensor):
 +        raise VLLMValidationError(
@@ -130,19 +142,6 @@
 +        "spatial_merge_size",
 +        None,
 +    )
-+
-+    if not isinstance(item, dict):
-+        if merge_size is not None:
-+            # A bare tensor carries no video_grid_thw and no timestamps, and a
-+            # Qwen-family model indexes both during prompt update. It would pass
-+            # every check above and die in the engine, so it is refused here.
-+            raise VLLMValidationError(
-+                "This model requires 'video_grid_thw' and 'timestamps' with "
-+                "video embeddings. Pass `video_embeds` as an object with those "
-+                "keys rather than as a bare base64 tensor.",
-+                parameter="video_embeds",
-+            )
-+        return
 +
 +    # 6. video_grid_thw present. Without it the field factory sizes the flat
 +    #    field from an empty tensor and the placeholder range is wrong.
@@ -225,12 +224,6 @@
 +    if len(data_items) == 0 or all(item is None for item in data_items):
 +        return data_items
 +
-+    if is_list_of(data_items, torch.Tensor):
-+        # One content part is one list element; the per-item schema is
-+        # ("nf", "hs"), which is what parse.py's is_embeddings list branch
-+        # (data[0].ndim == 2) accepts.
-+        return list(data_items)
-+
 +    if is_list_of(data_items, dict):
 +        return {
 +            "video_embeds": torch.cat(
@@ -244,17 +237,13 @@
 +            "timestamps": [item["timestamps"] for item in data_items],
 +        }
 +
-+    raise VLLMValidationError(
-+        "All `video_embeds` parts in one request must be the same form: either "
-+        "all bare embedding tensors or all dicts.",
-+        parameter="video_embeds",
-+    )
++    raise VLLMValidationError(_VIDEO_EMBEDS_NOT_AN_OBJECT, parameter="video_embeds")
 +
 +
  def _get_embeds_data(
      modality: str,
      data_items: list[Any],
-@@ -755,6 +981,11 @@
+@@ -755,6 +970,11 @@
              "Mixing raw audio and embedding inputs is not allowed",
              parameter="audio_embeds",
          )
@@ -266,7 +255,7 @@
      # `prompt_embeds` bypasses HF MM processors. Every other modality requires one.
      processor_modalities = items_by_modality.keys() - {"prompt_embeds"}
      if processor_modalities and mm_processor is None:
-@@ -772,6 +1003,13 @@
+@@ -772,6 +992,13 @@
              mm_processor,
          )
          mm_uuids["image"] = [uuid for data, uuid in items_by_modality["image_embeds"]]
@@ -280,14 +269,14 @@
      if "image" in items_by_modality:
          mm_data["image"] = [data for data, uuid in items_by_modality["image"]]
          mm_uuids["image"] = [uuid for data, uuid in items_by_modality["image"]]
-@@ -910,6 +1148,15 @@
+@@ -910,6 +1137,15 @@
          raise NotImplementedError
  
      @abstractmethod
 +    @abstractmethod
 +    def parse_video_embeds(
 +        self,
-+        video_embeds: str | dict[str, str] | None,
++        video_embeds: dict[str, str] | None,
 +        uuid: str | None = None,
 +    ) -> None:
 +        raise NotImplementedError
@@ -296,13 +285,13 @@
      def parse_image_pil(
          self, image_pil: Image.Image | None, uuid: str | None = None
      ) -> None:
-@@ -1019,6 +1266,39 @@
+@@ -1019,6 +1255,35 @@
  
          self._add_placeholder("image", placeholder)
  
 +    def parse_video_embeds(
 +        self,
-+        video_embeds: str | dict[str, str] | None,
++        video_embeds: dict[str, str] | None,
 +        uuid: str | None = None,
 +    ) -> None:
 +        # Reuses MediaConnector.fetch_image_embedding: it is a base64 -> tensor
@@ -315,34 +304,30 @@
 +                parameter="video_embeds",
 +            )
 +
-+        if isinstance(video_embeds, dict):
++        if video_embeds is None:
++            placeholder = self._tracker.add("video_embeds", (None, uuid))
++        elif isinstance(video_embeds, dict):
 +            embeds = {
 +                k: self._connector.fetch_image_embedding(v)
 +                for k, v in video_embeds.items()
 +            }
 +            _validate_video_embeds_item(embeds, self.model_config)
 +            placeholder = self._tracker.add("video_embeds", (embeds, uuid))
-+
-+        if isinstance(video_embeds, str):
-+            embedding = self._connector.fetch_image_embedding(video_embeds)
-+            _validate_video_embeds_item(embedding, self.model_config)
-+            placeholder = self._tracker.add("video_embeds", (embedding, uuid))
-+
-+        if video_embeds is None:
-+            placeholder = self._tracker.add("video_embeds", (None, uuid))
++        else:
++            raise VLLMValidationError(_VIDEO_EMBEDS_NOT_AN_OBJECT, parameter="video_embeds")
 +
 +        self._add_placeholder("video", placeholder)
 +
      def parse_audio_embeds(
          self,
          audio_embeds: str | dict[str, str] | None,
-@@ -1201,6 +1481,45 @@
+@@ -1201,6 +1466,43 @@
              embeds = None
          return embeds, uuid
  
 +    def parse_video_embeds(
 +        self,
-+        video_embeds: str | dict[str, str] | None,
++        video_embeds: dict[str, str] | None,
 +        uuid: str | None = None,
 +    ) -> None:
 +        mm_config = self.model_config.get_multimodal_config()
@@ -360,29 +345,27 @@
 +
 +    async def _video_embeds_with_uuid_async(
 +        self,
-+        video_embeds: str | dict[str, str] | None,
++        video_embeds: dict[str, str] | None,
 +        uuid: str | None,
 +    ):
-+        if isinstance(video_embeds, dict):
-+            tensors = await asyncio.gather(
-+                *(
-+                    self._connector.fetch_image_embedding_async(v)
-+                    for v in video_embeds.values()
-+                )
++        if video_embeds is None:
++            return None, uuid
++        if not isinstance(video_embeds, dict):
++            raise VLLMValidationError(_VIDEO_EMBEDS_NOT_AN_OBJECT, parameter="video_embeds")
++        tensors = await asyncio.gather(
++            *(
++                self._connector.fetch_image_embedding_async(v)
++                for v in video_embeds.values()
 +            )
-+            embeds = dict(zip(video_embeds, tensors))
-+        elif isinstance(video_embeds, str):
-+            embeds = await self._connector.fetch_image_embedding_async(video_embeds)
-+        else:
-+            embeds = None
-+        if embeds is not None:
-+            _validate_video_embeds_item(embeds, self.model_config)
++        )
++        embeds = dict(zip(video_embeds, tensors))
++        _validate_video_embeds_item(embeds, self.model_config)
 +        return embeds, uuid
 +
      def parse_audio_embeds(
          self,
          audio_embeds: str | dict[str, str] | None,
-@@ -1474,6 +1793,7 @@
+@@ -1474,6 +1776,7 @@
  # No need to validate using Pydantic again
  _TextParser = partial(cast, ChatCompletionContentPartTextParam)
  _ImageEmbedsParser = partial(cast, ChatCompletionContentPartImageEmbedsParam)
@@ -390,7 +373,7 @@
  _AudioEmbedsParser = partial(cast, ChatCompletionContentPartAudioEmbedsParam)
  _PromptEmbedsParser = partial(cast, ChatCompletionContentPartPromptEmbedsParam)
  _InputAudioParser = partial(cast, ChatCompletionContentPartInputAudioParam)
-@@ -1500,6 +1820,7 @@
+@@ -1500,6 +1803,7 @@
      "input_image": lambda part: _ResponsesInputImageParser(part).get("image_url", None),
      "image_url": lambda part: _ImageParser(part).get("image_url", {}).get("url", None),
      "image_embeds": lambda part: _ImageEmbedsParser(part).get("image_embeds", None),
@@ -398,7 +381,7 @@
      "audio_embeds": lambda part: _AudioEmbedsParser(part).get("audio_embeds", None),
      "prompt_embeds": lambda part: _PromptEmbedsParser(part).get("data", None),
      "image_pil": lambda part: _PILImageParser(part).get("image_pil", None),
-@@ -1592,6 +1913,13 @@
+@@ -1592,6 +1896,13 @@
              )
              image_embeds = image_params.get("image_embeds", None)
              return "image_embeds", image_embeds
@@ -412,7 +395,7 @@
          if "audio_embeds" in part:
              # "audio_embeds" could be None if UUID is provided.
              audio_params = cast(  # type: ignore[assignment]
-@@ -1770,6 +2098,10 @@
+@@ -1770,6 +2081,10 @@
          content = cast(str | dict[str, str], content) if content is not None else None
          mm_parser.parse_image_embeds(content, uuid)
          modality = "image"
