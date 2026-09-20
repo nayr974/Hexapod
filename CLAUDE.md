@@ -126,6 +126,20 @@ other worker's box; a brief names the box it is for.
   when done. The quantity that sees the harm is `buff/cache` falling
   and the loader's `ms/op` rising, never `MemAvailable`, which counts
   reclaimable cache as available.
+- A read out of a container image on gx10-1 (`docker create`, `docker
+  cp`, `docker rm`; never `docker exec`) names the exact file, checks
+  its size in the image first, and lands on tmpfs (`/dev/shm`), never
+  on `/tmp` or any path on the engine's NVMe; a `docker cp` of a
+  directory is refused, because a symlink inside it resolves to the
+  whole package. Twice in seven hours on 2026-09-19/20 an agent's
+  `docker cp` wrote to the engine's device: 16 GB of dist-packages, and
+  714 MB when `entrypoints/scale_out` resolved a symlink to all of
+  `vllm`, each evicting page cache the n-gram table lives in, each
+  under a brief that named the pattern and not the volume (task 50
+  Part H 23:42Z; task 52 06:36Z). The pattern is not the hazard; the
+  volume and the device are. tmpfs gives its pages back when the file
+  is removed (measured: 343 MB dropped, Shmem fell by the same, no
+  file-page collateral); a file on the NVMe takes someone else's.
 - The Claude Code harness kills a supervised background task when it
   judges the box low on memory, and on this box healthy page-cache
   growth is enough to trip it: on 2026-09-18 it killed a download at

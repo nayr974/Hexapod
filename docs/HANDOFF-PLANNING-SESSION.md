@@ -6,6 +6,56 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:38Z: task 52 Parts B, C (old reading) and D in (gx10-2 4c85c52; gx10-1 Part D pushed); a second bulk write to gx10-1's NVMe self-reported (714 MB, a `docker cp` of entrypoints/scale_out resolving a symlink to all of vllm, onto /tmp; fadvise-dropped and removed in about two minutes; the table's loss unmeasurable in a read-only task); rule added: image reads name the file, check the size, land on /dev/shm, never copy a directory
+
+Part D's headline (gx10-1, chat, for results 52): the scheduler and
+encoder stages were already inside Ryan's bound today (+155 ms, 676
+against a 521 ms clear-air probe, results 49 Part D); the stage that
+breaks it is the API server's `apply()` (+2.40 s on a priority-0 voice
+turn while `num_requests_running` read 0.0 on every 15 ms sample), the
+stage Part H's design deletes, installing the un-abortable upload and
+event-loop decode in its place, so the bound turns on one unmeasured
+number that cannot be measured in this task. Stage 1's answer is
+"none", precisely: no zero-round-trip turn-in-flight or VAD signal
+exists on gx10-1; the onset is born at `turn_end.py:381` and dies
+inside the brain's process (no file, socket, row or metric on
+speech_start); the runs table's first row is 2,638 ms p50 behind the
+first voiced frame (n=29); `/health`'s `voice.vad_per_turn.pending` is
+the only field that moves during an utterance and is pull-only, a
+count, reset at turn end; `gate.rest` is a knob; the VAD publishes
+nothing. Publishing the onset is a new writer and reader, small,
+existing nowhere. Stage 1 stops only clips not yet started. Two
+corrections: the brief's Tier A abort citation is Part G (1),
+`50-clip-path.md:1886-1900`, not Part F; and the abort does not keep
+the clip out of the engine (8 of 24 abort rows show a second engine
+TTFT, 13 of 24 two running, against 2 of 24 in the base arm). The
+loader's ms/op after the write (52 to 59 against 25 to 31 last night)
+is not compared: 55 to 71 ops on 8,000 to 20,000 rows against 8 ops on
+360, a different load.
+
+gx10-2's Parts B and C (written to the old reading; kept as the
+"engine beside speech" variant, the corrected Part C ordered): Tier B
+is a valid test bed on SHAPE (processor classes, temporal_patch_size,
+merge_size, patch_size, spatial_merge_size, empty deepstack_visual_
+indexes and both token ids identical to Flash-Next's;
+`Qwen3_5ForConditionalGeneration` inherits `Qwen3VLForConditional
+Generation` and builds the same sparse mask; the 8 per temporal group
+is timestamp tokens six plus vision_start and vision_end) and NOT on
+BUILD (its venv runs vLLM 0.28.0 against 0.1.dev20073+g8e685d198), so
+B.4 is added: the base image fc120ece0a38 serving Tier B's weights on a
+spare port as the same-build test bed, read for the model class. Its
+argv came from /proc/<MainPID>/cmdline (Tier B is a venv unit, not a
+container). A units correction: /proc/meminfo is KiB, the box is 121.63
+GiB, not "121.6 GB" as results 50 Part H wrote; under the OLD reading
+engine plus speech without Tier B was 111.67 GiB, margin 9.95 GiB, and
+with Tier B 142.66 does not fit, with the table's page cache in the
+same pool and vm.swappiness 0 so the table goes first. B.2: 1,790
+requests to :8004 in 24 h, 11,520 in 7 days, all from 192.168.200.1
+since 09-10, median gap exactly 60.0 s (1,007 of 1,651 gaps), a
+heartbeat whose process gx10-1 names in E.4. C.4: `deploy/speech-arm.sh:40`
+and `:217` state that BRAIN_TIER_A_URL is never touched because Tier A
+stays on gx10-1 in both arms, a premise the reversal invalidates.
+
 ## 2026-09-20 06:36Z: Ryan corrects the reading: "When I say 'one model approach', I mean the big model runs on GX10-2 and speech is moved to GX10-1. My intuition is that the text interface is more intensive than the speech interface if the GPU needs to be shared with other activities, and the GX10-1 is the busier box. This may not be true, in fact, and might deserve measuring."; task 52 amended: Part C is now the big model alone on gx10-2 (memory margin, the NVMe, the manifest of what STT and TTS are so they can move, the hop, the render server beside the engine), new Part E on gx10-1 (memory and GPU after the engine leaves, what speech would share the GPU with, the audio hops the swap removes, the :18300 consumers), and his intuition recorded as the hypothesis with a window design, not a window
 
 Under this layout the clip's front-end collision stays with the text
