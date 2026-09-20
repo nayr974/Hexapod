@@ -1,0 +1,97 @@
+# Task 55: swap the voice engine to the sm12x-exl3 recipe's EXL3 K4.25 profile for Ryan to test
+
+**Boxes:** gx10-2 (Part A, the fetches) and gx10-1 (Parts B and C, the
+swap and its verification). **Depends on:** task 54 Part D done (the
+onset publish and its reads). **Results:**
+`docs/results/55-exl3-swap.md`, raw under `bench/55/<box>/`. Written
+2026-09-20 21:12Z on Ryan's words: "I'd like an analysis on if we could use this
+recipe https://github.com/tpurtell/sm12x-exl3-qwen3.8-flash-next/"
+and "if yes, after 54 I'd like a swap done for me to test. That is the
+full docket for today, after that stand down."
+
+## What the recipe is (read by the planning session 2026-09-20 21:12Z)
+
+A vLLM serving recipe for Qwen 3.8 Flash-Next on RTX PRO 6000 and DGX
+Spark GB10, Apache-2.0, three profiles: `exl3`
+(`wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1` @73a050c27b8c488c65acd6d1c74e45ff02be5fab,
+BF16 PLE, about 95 GiB, the default), `exl3-ple8` (…-PLE-FP8-v1
+@888306bd, about 48 GiB), `nvfp4` (`nvidia/Qwen3.8-Flash-Next-NVFP4`
+@2061e0b0, about 48 GiB). Its Dockerfile builds FROM
+`vllm/vllm-openai@sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8`,
+our own base (results 50 Part H), with an EXL3 layer from
+`ghcr.io/tpurtell/glm-5.3-flash-exl3-4bpw-2x-rtx`, the B12x kernel
+from `tpurtell/sparkinfer-glmrt` @c76a40ee, eight patches (PLE mmap
+backport of vLLM PR #54129 at 50a061f7, MTP mapping, FP8 PLE storage,
+structured output, termination and reasoning-end guards). The Spark
+release image is
+`ghcr.io/tpurtell/spark-exl3-qwen3.8-flash-next@sha256:67f7b104711451878e5af188195c7ac675e79246aab65ff36bb9919bcdffeb33`
+(CUTE_DSL_ARCH sm_121a); Spark defaults MTP_TOKENS 2, B12X_VOCAB 1,
+GPU_MEMORY_UTILIZATION 0.7, PLE_MMAP 1, MAX_MODEL_LEN 262144, 16
+scheduler slots. Its README's Spark figures (exl3, thinking off): C1
+decode 27.13 tok/s, C16 101.00, prefill 1,719 tok/s at 2,048 tokens
+with TTFT 1.191 s, draft acceptance 52 to 64 percent, vision checks
+passing at 1, 4 and 16 images, structured output passing, and an
+"orchid repetition" exact-100-word check at 3 of 5. Its env names
+(HF_CACHE, MAX_MODEL_LEN, GPU_MEMORY_UTILIZATION, MTP_TOKENS,
+PLE_MMAP_*, QUANT) are our serve.sh's family; gx10-1's comparison
+(ordered 21:2xZ) says whether our clone descends from it. What is NOT
+in this brief: any of its numbers as ours; they are the recipe's own
+until measured here.
+
+## Part A (gx10-2): the fetches, off the engine's box
+
+A.1 Free space on the NVMe. A.2 `docker pull` of the Spark release
+image by digest; if it needs registry authentication it fails cleanly
+and the failure is the finding (Ryan's item; no credentials tried);
+its id, size and RepoDigests. A.3 The exl3 checkpoint downloaded at its
+pinned revision into a directory that can be served over the link, as
+a detached container, the step line written after the first bytes
+land, the byte count polled from the file system, sha256 of every
+file into a manifest. A.4 The recipe cloned read-only under ~/Repos
+and the exact Spark argv `start.sh` would assemble quoted line by line
+(model path, max-model-len, max-num-seqs, max-num-batched-tokens, MTP,
+B12x, PLE mmap settings, port, bind, served-model-name, the parsers).
+A.5 When gx10-1 opens the swap window: serve the checkpoint and, if
+pulled, `docker save` of the image, link address only, manifest
+committed, closed on hash confirmation.
+
+## Part B (gx10-1): the swap, as one announced outage
+
+After task 54 Part D's reads are in and on the planning session's go.
+B.1 Disk: 95 GiB plus the image against the free space, stated. B.2
+The sequence, every step line after the thing exists: stop the engine
+container (the outage begins; SEV drops are counted); receive the
+checkpoint and the image over the link (the bulk write on this NVMe
+happens only while the engine is down, CLAUDE.md); verify every hash;
+`docker load`; the recreate on the recipe's Spark argv from A.4 with
+exactly two changes, our loopback publish `-p 127.0.0.1:18300:8000`
+and the served-model-name the brain expects (`qwen3.8-flash-next`), MTP
+2 as shipped, dry-run argv printed and diffed against A.4 before the
+run; the engine's own start line; `/v1/models` 200; the brain's first
+warm; SEV's next pixel describe succeeding; the run field read for an
+orphan; the bind from the wire. B.3 The way back as one command kept
+beside it: the current image `qwen38-flash-dgx:video-embeds-2` and the
+RadixArk snapshot stay on disk, and `deploy/qwen38-flash-recreate.sh`
+restores them; stated and dry-run before the swap. B.4 What the swap
+changes for the robot, listed from the argv diff: the video_embeds
+grammar (parked, absent), --enable-log-requests (absent unless
+re-added), max-model-len, max-num-seqs, MTP on, the n-gram/PLE
+settings; the brain's `BRAIN_TIER_A_URL` unchanged.
+
+## Part C (gx10-1): the read for Ryan
+
+C.1 The first ten minutes: memory (the engine's GPU allocation, RSS,
+buff/cache, MemAvailable), the loader's lines, any warning chased. C.2
+On Ryan's turns: the results 46 chain per turn against the last hour
+on the old engine (eos→first heard, TTFT, tokens per second in decode,
+n, p50, p95), grouped by session; MTP's acceptance from the engine's
+own counters. C.3 Ryan's judgement, asked once in his words: does it
+answer well, and does it feel faster or slower. No recommendation.
+
+## Rules
+
+CLAUDE.md's, all: the bulk write only with the engine down; the
+scratchpad and /dev/shm rules; the argv from a dry run, never from a
+script's defaults; a step line after the thing exists; the quiet gate
+is a quiet-session gate; one line per push. After Part C's first read,
+both boxes stand down for the day.
