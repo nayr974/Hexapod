@@ -1,0 +1,56 @@
+CLEAR-AIR BASELINE (no clip, no onset)
+  run1     base[0]   501.4 ms  cnt=[1, 1, 1] mmq=0 ptc_exc=0  KEEP
+  run1     base[1]  1306.7 ms  cnt=[2, 2, 2] mmq=1 ptc_exc=0  DROP -- count deltas [2.0, 2.0, 2.0]; mm_cache_queries 1 (want 0)
+  run1     base[2]   509.6 ms  cnt=[1, 1, 1] mmq=1 ptc_exc=0  DROP -- mm_cache_queries 1 (want 0)
+  rerun    base[0]   518.6 ms  cnt=[1, 1, 1] mmq=0 ptc_exc=0  KEEP
+  rerun    base[1]   904.8 ms  cnt=[2, 2, 2] mmq=1 ptc_exc=0  DROP -- count deltas [2.0, 2.0, 2.0]; mm_cache_queries 1 (want 0)
+  rerun    base[2]   503.1 ms  cnt=[1, 1, 1] mmq=1 ptc_exc=0  DROP -- mm_cache_queries 1 (want 0)
+  rerun76  base[0]   495.9 ms  cnt=[1, 1, 1] mmq=0 ptc_exc=0  KEEP
+  rerun76  base[1]   501.8 ms  cnt=[1, 1, 1] mmq=0 ptc_exc=0  KEEP
+  rerun76  base[2]   510.3 ms  cnt=[2, 2, 2] mmq=1 ptc_exc=0  DROP -- count deltas [2.0, 2.0, 2.0]; mm_cache_queries 1 (want 0)
+  kept n=4  median 501.6  min 495.9  max 518.6   (F.3 clear air p50 511.5)
+
+TRIALS
+  run1      0 abort off004   1315.3 ms  post@0.0036 sent@0.005 onset@0.3058 call=303.5  abort=True held=False mm 0/1 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  run1      1 hold  off004    527.2 ms  post@None sent@None onset@0.0003 call=None  abort=False held=True mm 0/0 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  run1      2 abort off012   1102.6 ms  post@0.0034 sent@0.006 onset@0.3046 call=305.4  abort=True held=False mm 0/2 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  DROP -- mm_cache_queries 2 (want 1)
+  run1      3 hold  off012    509.3 ms  post@None sent@None onset@0.0009 call=None  abort=False held=True mm 0/0 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  run1      4 abort off020   1311.4 ms  post@0.003 sent@0.0039 onset@0.3059 call=353.3  abort=True held=False mm 0/1 ptc_exc=15200 cnt=[2, 2, 2] gap 13.0->13.0  DROP -- count deltas [2.0, 2.0, 2.0]; ptc_excess 15200
+  run1      5 hold  off020    514.0 ms  post@None sent@None onset@0.0003 call=None  abort=False held=True mm 0/0 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  run1      6 abort off028   1274.2 ms  post@0.0038 sent@0.0048 onset@0.3044 call=304.2  abort=True held=False mm 0/1 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  run1      7 hold  off028    514.2 ms  post@None sent@None onset@0.0005 call=None  abort=False held=True mm 0/0 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  run1      8 abort off036   1297.2 ms  post@0.0039 sent@0.0049 onset@0.3046 call=302.9  abort=True held=False mm 0/1 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  run1      9 hold  off036    493.5 ms  post@None sent@None onset@0.0005 call=None  abort=False held=True mm 0/1 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  DROP -- mm_cache_queries 1 (want 0)
+  run1     10 abort off044   1279.5 ms  post@0.005 sent@0.006 onset@0.3071 call=303.3  abort=True held=False mm 0/2 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  DROP -- mm_cache_queries 2 (want 1)
+  run1     11 hold  off044    508.5 ms  post@None sent@None onset@0.0007 call=None  abort=False held=True mm 0/0 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  rerun     0 abort off052   1328.4 ms  post@0.0027 sent@0.0038 onset@0.3048 call=304.0  abort=True held=False mm 0/1 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  rerun     1 hold  off052    509.4 ms  post@None sent@None onset@0.0003 call=None  abort=False held=True mm 0/0 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  rerun     2 abort off060   1321.7 ms  post@0.0036 sent@0.0057 onset@0.3039 call=303.5  abort=True held=False mm 0/1 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  rerun     3 hold  off060    517.2 ms  post@None sent@None onset@0.0008 call=None  abort=False held=True mm 0/0 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  rerun     4 abort off068    770.0 ms  post@0.0039 sent@0.0052 onset@0.305 call=303.3  abort=True held=False mm 0/2 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  DROP -- mm_cache_queries 2 (want 1)
+  rerun     5 hold  off068    495.3 ms  post@None sent@None onset@0.0008 call=None  abort=False held=True mm 0/0 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  rerun76   0 abort off076   1269.7 ms  post@0.0033 sent@0.0045 onset@0.3041 call=302.7  abort=True held=False mm 0/1 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+  rerun76   1 hold  off076    509.8 ms  post@None sent@None onset@0.0004 call=None  abort=False held=True mm 0/0 ptc_exc=0 cnt=[1, 1, 1] gap 13.0->13.0  KEEP
+
+abort  kept n=6  WORST 1328.4  median 1306.2  best 1269.7   clips off004,off028,off036,off052,off060,off076
+hold   kept n=9  WORST 527.2  median 509.8  best 495.3   clips off004,off012,off020,off028,off044,off052,off060,off068,off076
+       first six in run order: n=6 worst 527.2 median 511.7 best 508.5
+
+AGAINST F.3 AND THE BOUND
+  F.3 pixel worst 2539.8 -> abort worst 1328.4   saved 1211.4 ms
+  F.3 pixel p50   1767.0 -> abort p50   1306.2   saved 460.8 ms
+  bound 1000 ms: abort worst is +328.4 ms over; every abort row over? True
+  bound 1000 ms: hold worst 527.2 is +472.8 ms UNDER; every hold row under? True
+  hold arm vs clear air (this box, today, kept baselines): 509.8 vs 501.6 = +8.2 ms
+  hold arm vs F.3 clear air 511.5: -1.7 ms
+
+THE FIRST CHUNK, WHICH IS WHAT THIS ARM PRICES
+  probe_delay = (chunk-1 end) - 0.30 s + (the probe's own post-chunk cost)
+  lower bracket  T1 >= delay + 300 - clear_air   (probe pays its whole
+                 clear-air path after the chunk)
+  upper bracket  T1 <= delay + 300               (probe pays nothing after)
+    worst  delay  1328.4 -> T1 in [1127, 1628] ms
+    median delay  1306.2 -> T1 in [1105, 1606] ms
+    best   delay  1269.7 -> T1 in [1068, 1570] ms
+  F.2 total pixel prefill 1547.2 ms; chunk 1 is 1600 of 2296 tokens = 69.7 %%
+  1547.2 x 0.697 = 1078.4 ms of arithmetic, for comparison only

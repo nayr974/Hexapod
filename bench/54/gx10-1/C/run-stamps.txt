@@ -44,3 +44,8 @@ light  2026-09-20T21:02:20Z  final green check complete: 44 passed (overlay), 34
 stop   2026-09-20T21:02:20Z  Part C done; NO further runs from this session until the planning session opens the gate
 start  2026-09-20T21:12:04Z  uv run pytest tests  (WHOLE TREE, Part D pre-publish)
 end    2026-09-20T21:15:51Z  whole tree complete (Part D pre-publish)
+start  2026-09-20T21:43:34Z  bench/54/gx10-1/D3/collide54.py --preflight (one describe on an ALREADY-SPENT clip off054, aborted; no cold clip touched)
+start  2026-09-20T21:44:20Z  bench/54/gx10-1/D3/collide54.py (THE RUN: 12 trials, abort/hold, 6 cold clips spent)
+start  2026-09-20T21:47:33Z  bench/54/gx10-1/D3/collide54.py --rerun=52,60,68 (3 dropped abort trials re-run on reserve clips, amended ordering)
+start  2026-09-20T21:49:01Z  bench/54/gx10-1/D3/collide54.py --rerun=76 (one more abort trial: 5 clean of 6 after two drops on mm_cache_queries)
+end    2026-09-20T21:55:25Z  D.3 complete: 20 trials, 10 cold clips spent, abort worst 1328.4 ms / hold worst 527.2 ms; read in bench/54/gx10-1/D3/D3-READ.md

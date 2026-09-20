@@ -62,19 +62,19 @@ verified by `sha256sum -c`. They are **not** under `bench/`.
 
 | offset s | frames | sha256 | bytes | w x h | set | Tier A (gx10-1) | Tier B (gx10-2) | note |
 |---:|---:|---|---:|---|---|---|---|---|
-| 4 | 8 | `5459b8b11c51086571bc5106284d04ad5d8dd702de93197b9b9b3bbc496f1a98` | 335954 | 960x540 | gx10-2 set A | UNSPENT | UNSPENT |  |
-| 12 | 8 | `a1cd6141f20ec3ab34b745bcd1ca7356792cb9948709d8ef8fea8547b7e3bbbe` | 492876 | 960x540 | gx10-2 set A | UNSPENT | UNSPENT |  |
-| 20 | 8 | `6df61fece805122db0e5c1d190e9b6075537de8380960368ad7be1e642360e6a` | 418032 | 960x540 | gx10-2 set A | UNSPENT | UNSPENT |  |
-| 28 | 8 | `90fd00c1c8e91857010b0e8bd83fc49f788c8319c29752ce27c08208e2b5cdcd` | 465234 | 960x540 | gx10-2 set A | UNSPENT | UNSPENT |  |
-| 36 | 8 | `8b32aff2cf58a5b8c884ef4b3bb6d95c4f99d4713440cf46f99c3bed8fe647d1` | 251217 | 960x540 | gx10-2 set A | UNSPENT | UNSPENT |  |
-| 44 | 8 | `05c1dca95c49e6c5316bd821272d42e253bf6a9b85e9f874b30231065e2f0d12` | 209472 | 960x540 | gx10-2 set A | UNSPENT | UNSPENT |  |
-| 52 | 8 | `77076aa346f462947417e4d9eaaa3c0c6170878f5c1f3c6a5f19d6766d38b333` | 241047 | 960x540 | gx10-2 reserve | UNSPENT | UNSPENT |  |
-| 60 | 8 | `99cb0e273e2c3281787b809f7c26c246d375f1fdfce5072851cc2602e568c6d4` | 278026 | 960x540 | gx10-2 reserve | UNSPENT | UNSPENT |  |
-| 68 | 8 | `c93f07a700702579998c37cf0b751ea3fb4ac0ed0b8d0affece1c28979ac9b21` | 368461 | 960x540 | gx10-2 reserve | UNSPENT | UNSPENT |  |
-| 76 | 8 | `d5e22dabfdc6ee4d7c1388860b21d31f3fea288f16dde205113ec17ef6bfb98d` | 318869 | 960x540 | gx10-2 reserve | UNSPENT | UNSPENT |  |
+| 4 | 8 | `5459b8b11c51086571bc5106284d04ad5d8dd702de93197b9b9b3bbc496f1a98` | 335954 | 960x540 | gx10-2 set A | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:44:36.530Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
+| 12 | 8 | `a1cd6141f20ec3ab34b745bcd1ca7356792cb9948709d8ef8fea8547b7e3bbbe` | 492876 | 960x540 | gx10-2 set A | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:44:44.734Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
+| 20 | 8 | `6df61fece805122db0e5c1d190e9b6075537de8380960368ad7be1e642360e6a` | 418032 | 960x540 | gx10-2 set A | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:44:55.462Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
+| 28 | 8 | `90fd00c1c8e91857010b0e8bd83fc49f788c8319c29752ce27c08208e2b5cdcd` | 465234 | 960x540 | gx10-2 set A | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:45:05.242Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
+| 36 | 8 | `8b32aff2cf58a5b8c884ef4b3bb6d95c4f99d4713440cf46f99c3bed8fe647d1` | 251217 | 960x540 | gx10-2 set A | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:45:12.938Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
+| 44 | 8 | `05c1dca95c49e6c5316bd821272d42e253bf6a9b85e9f874b30231065e2f0d12` | 209472 | 960x540 | gx10-2 set A | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:45:22.260Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
+| 52 | 8 | `77076aa346f462947417e4d9eaaa3c0c6170878f5c1f3c6a5f19d6766d38b333` | 241047 | 960x540 | gx10-2 reserve | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:47:50.841Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
+| 60 | 8 | `99cb0e273e2c3281787b809f7c26c246d375f1fdfce5072851cc2602e568c6d4` | 278026 | 960x540 | gx10-2 reserve | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:48:02.600Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
+| 68 | 8 | `c93f07a700702579998c37cf0b751ea3fb4ac0ed0b8d0affece1c28979ac9b21` | 368461 | 960x540 | gx10-2 reserve | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:48:12.008Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
+| 76 | 8 | `d5e22dabfdc6ee4d7c1388860b21d31f3fea288f16dde205113ec17ef6bfb98d` | 318869 | 960x540 | gx10-2 reserve | **SPENT** | UNSPENT | **54 D.3 abort arm, 2026-09-20T21:49:18.652Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
 | 84 | 8 | `f49d969836721f124293b8fe5a74f3f295bcea4f9551db5196c70f7c9cc434eb` | 376803 | 960x540 | gx10-2 reserve | UNSPENT | UNSPENT |  |
 | 92 | 8 | `ee50692dc5b8a738f128596b222a810a6c4c6a99923855c36c298a2ad9767b8f` | 386415 | 960x540 | gx10-2 reserve | UNSPENT | UNSPENT |  |
-| 54 | 8 | `8ef87ab91f8da5657c0b78c6e0e53d2ad407f546c60cc7d3b8199b10d1e9a7a0` | 250092 | 960x540 | gx10-1 reserve | **SPENT** | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200; 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm; **54 Part D abort test, 2026-09-20T21:25:36.243Z sent / 21:25:38.318Z ABORTED mid-generation (3 tokens in), pixel front end once** (`bench/54/gx10-1/D-abort/abortD.py`) -- marked before the send, per the rule at the head of this file |
+| 54 | 8 | `8ef87ab91f8da5657c0b78c6e0e53d2ad407f546c60cc7d3b8199b10d1e9a7a0` | 250092 | 960x540 | gx10-1 reserve | **SPENT** | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200; 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm; **54 Part D abort test, 2026-09-20T21:25:36.243Z sent / 21:25:38.318Z ABORTED mid-generation (3 tokens in), pixel front end once** (`bench/54/gx10-1/D-abort/abortD.py`) -- marked before the send, per the rule at the head of this file **54 D.3 abort arm, 2026-09-20T21:43:47.339Z, pixel front end once, ABORTED mid-prefill by SEV's own watcher** (`bench/54/gx10-1/D3/collide54.py`) -- marked before the send |
 | 62 | 8 | `1cbe885064e6c4e6b75843f33cb7d20d7b5a0353dd2c13b7a981237f0b3a5468` | 269253 | 960x540 | gx10-1 reserve | **SPENT** | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200; 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm |
 | 70 | 8 | `44f2f400678588c8e8f972ca503d6101e85b4c6a94f8ed8429168deab2c6633b` | 346563 | 960x540 | gx10-1 reserve | **SPENT** | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200; 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm |
 | 78 | 8 | `0b753fb9a76a0110ed2b3d95a413bc4ba84d67c405fccb4caae9e96c996de88d` | 370643 | 960x540 | gx10-1 reserve | **SPENT** | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200; 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm |
@@ -99,6 +99,21 @@ embeds-first). **These rows were marked before the run, not after it.** The
 embeds send is recorded here for completeness; by the Tier A definition at the
 head of this file it is the pixel send that spends the clip. Raw:
 `bench/53/gx10-1/F3/F3-raw.json`.]**
+
+**[2026-09-20, task 54 D.3 (`bench/54/gx10-1/D3/`): TEN of the twelve above are
+now SPENT on Tier A.** Offsets **4, 12, 20, 28, 36, 44, 52, 60, 68 and 76** each
+went once to `127.0.0.1:18300` through the **pixel** front end as a `video_url`
+data-URI mp4, as SEV's own `TierAClient` sends it, and each was **aborted
+mid-prefill** by SEV's own watcher about 300 ms after send completion. **Every
+row was marked by the harness in the same motion as the send, before the bytes
+left** (`collide54.py::mark_spent`, which refuses a row that does not read
+UNSPENT). The abort does not un-spend a clip: the engine's own
+`mm_cache_queries` moved by 1 on every one of them, so the clip reached
+multimodal preprocessing. **Offsets 84 and 92 are the only two left cold on
+Tier A**, and all twelve remain UNSPENT on Tier B. The hold arm of the same run
+sent nothing and spent nothing: it re-used the clip its paired abort trial had
+already spent, and `mm_cache_queries` read 0 on every hold row, which is the
+witness. Raw: `bench/54/gx10-1/D3/D3-READ.md`.]**
 
 ## 2. Spent on Tier A -- the twelve
 
