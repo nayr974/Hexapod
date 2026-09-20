@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 11:00Z: gx10-2's C.5 corrects its own C.4: the pixel arm repeated one clip with the 4 GiB multimodal cache on (mm_cache_hits 6 of 6) against an embeds arm that bypasses the cache (0 of 6), so C.4 compared a warm cache against no cache; on six distinct cold clips, n=5 each, admission is pixels 0.087 s against embeds 0.080 s (+7 ms, noise) and inference (prefill plus decode) 1.168 against 1.039 s (+129 ms), total +138 ms, with the standalone tower's warm forward on the same clip 0.128 s agreeing to 1 ms; so V's saving is real and lives in PREFILL as the vision encode, consistent with gx10-1's finding that results 50's figure was a prefill fit mislabelled as admission; "V's premise does not hold on this box" retracted by gx10-2, its second retraction on that number; relayed to gx10-1 with the prediction for the collision arm stated before it runs
+
+The 10:35Z and 10:56Z entries' "V is refuted" sentences are therefore
+narrowed by this entry: what is refuted is the admission framing,
+which was mislabelled at the source; the design question is the
+encode's share of prefill on Tier A, gx10-1's steps (2) and (3), with
+mm_cache_hits as hits/n beside every row. On Tier A the tower is
+bigger than Tier B's, so the saving there should be larger than 129
+ms; if the encode inside prefill is what Ryan feels, the voice probe's
+worst case should fall in the embeds arm and not the pixel arm. C.5
+is bench/53/gx10-2/c5_cache_bias.py and C5-cache-bias.jsonl, reusable
+on Tier A; C.4 corrected in the results rather than left with a note;
+Tier B's own tower back on 8010 for the embeds arm, tower-e still up
+on 8011.
+
 ## 2026-09-20 10:56Z: V's PREMISE IS REFUTED ON TIER A TOO (gx10-1 223962f, raw under bench/53/gx10-1/C4/): pixel admission by gx10-2's definition is a median 91.3 ms, range 88.4 to 134.3, on the same clip, grid (4,34,60), 2,072 video tokens and 960×540 source as gx10-2's (their "449 KB" is the body, the mp4 328.7 KiB, ours 448,929 B); results 50's 835 + 108 × frames (1,699 ms at 8 frames) WAS NEVER THIS QUANTITY: Part C defined admission as POST → first /metrics sample with num_requests_running ≥ 1, and that gauge rises only at the engine core's first output batch, so both instruments on the same six requests read 128.2 against 1,507.1 ms and the fit is a prefill/TTFT fit mislabelled as admission, its 108 ms per frame GPU work; this session carried it into task 52's brief, task 53's brief and a dozen messages; results 49's "+2.40 s while the gauge read 0.0" is the same artefact: the voice turn waited on the clip's PREFILL, vision encode included; F stays stopped; one measurement remains, ordered: how much of that prefill is the vision encode
 
 Two instrument faults caught before they became the answer: n=6 on
