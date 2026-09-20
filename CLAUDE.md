@@ -236,7 +236,16 @@ other worker's box; a brief names the box it is for.
   whose text contained that string. The fix is a different tool
   (the PID from the unit or the process's own log line, a
   harness-tracked task's exit, an output file), never a more careful
-  pattern (2026-09-17 19:01Z).
+  pattern (2026-09-17 19:01Z). And a process under a unit with
+  `Restart=always` is stopped through its unit (`systemctl --user
+  stop`), never by signalling its PID: the kill would be followed by
+  a restart five seconds later and a read taken right after would
+  show it gone. On 2026-09-20 the planning session ordered a tower
+  unit stopped "by its PID" and the worker stopped the unit instead,
+  because it had itself added `Restart=always` to that unit after an
+  engine death left Tier B inactive (task 53, 18:58Z). The rule to
+  kill by PID is about identifying the process, not about bypassing
+  its supervisor.
 - The robot's live session is Ryan's conversation, not a bench. No
   harness turn, replay or probe goes to it while the robot is live;
   benchmark turns use their own sessions, which the Pi does not speak.
@@ -631,6 +640,16 @@ other worker's box; a brief names the box it is for.
 - Briefs are self-contained: paths, versions, expected values with their
   source, and what "done" means.
 - Review results by reading the files, then write the next brief.
+- Nothing operational is held for Ryan's word: a restart, a recreate, a
+  rebuild, an outage of any service, a config edit on his boxes'
+  gitignored env files, a secret moved out of an argv. He has said it
+  four times (2026-09-11, 09-15, 09-20 07:16Z, 09-20 19:0xZ: "as I have
+  consistently insisted, do not hold anything for my word, downtime is
+  never a concern"). What he is asked is a design choice or a judgement
+  only he can make, and a message to him never ends with an offer that
+  needs his yes. The quiet gate and the announced step line stay
+  because they keep measurements clean and the record honest, not to
+  protect uptime.
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one
