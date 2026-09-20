@@ -6,6 +6,16 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 09:16Z: B's +2.28 GiB API-server RSS rise: my cache hypothesis is not supported by gx10-2's read (1f99a2c: no mm-cache size gauge in this build, four item-count series only; Tier B's counters queries 101, hits 0 since 07:35Z although every arm repeated its payload, consistent with nothing ever stored because the posts died at --limit-mm-per-prompt before the store; RSS plateaued at 4.64 GiB and did not fall, as consistent with allocator retention as with a cache); the mechanism stays unexplained, `--mm-processor-cache-gb 0` rests only on an unused 4 GiB reservation, and gx10-1's code read of the embeds cache path decides whether it is a third change to a recreate; gx10-1 corrected its own headroom caution to Ryan's layout (the engine and its API server leave gx10-1; the cost lands there only until the reversal) and reads the cache path in the same agent pass as A1 to avoid a second image copy
+
+B's number carries to gx10-1 on bytes (Flash-Next's vision_config
+out_hidden_size 2560, the same hidden gx10-2 measured at, so the
+payload is the same size and the decode the same work), measured on an
+idle API server; F.4 reads it against a concurrent voice probe because
+gx10-1's API server serves Ryan's turns on the same loop (results 49's
+flat-then-cliff). The frame-count lever has one useful position (8 →
+6 saves a temporal group; 6 → 5 nothing).
+
 ## 2026-09-20 09:13Z: task 53 B's number is in (gx10-2 cf9d091, 2 h 49 min ahead of its clock): on Tier B's API server, worst against worst under the keep rule fixed before the window, R0 baseline 0.070 s (n=12), R1 the 13.93 MB f8 embeds body +0.073 s added (n=36), R2 the 33.44 MB body +0.120 s (n=36); V holds Ryan's bound at 8 frames using 7.3 percent of it, the cost sub-linear (2.4× the bytes, 1.6× the latency) and landing entirely on the API server (RSS 2.34 → 4.62 GiB, EngineCore +0.02); R3's 20 Hz health stream saw no gap above 3× median, with the limit that a stall shorter than its 50 ms period is not excluded; gx10-1 fully verified the recreate (SEV recovered at 07:41:09Z, twenty seconds after the engine; corrections at e6821cf); C started on gx10-2; the frame count stays 8
 
 Four invalid arms reported beside the valid ones because each gave a
