@@ -6,10 +6,86 @@
 
 **Box:** gx10-2. **Raw:** `bench/53/gx10-2/`. Clocks are this box's `date -u`.
 
-> **B's number leads this section once it exists.** A2 is below it because A2
+## B — the stage-3 number: what a large embeds body costs a concurrent voice turn
+
+**Window 2026-09-20T09:01:19Z → 09:10:20Z**, one window, on Tier B
+(vLLM **0.28.0**, Qwen3.5-4B, hidden **2560**) — **never the robot's engine**.
+Keep rule committed **before** the window at `bench/53/gx10-2/B-keep-rule.txt`.
+
+### THE NUMBER
+
+| arm | body | probe worst | probe median | n | **added, worst against worst** |
+|---|---|---|---|---|---|
+| **R0** baseline, probe alone | — | **0.070 s** | 0.058 | 12 | — |
+| **R1** f8 embeds size | **13.93 MB** | **0.143 s** | 0.062 | 36 | **+0.073 s** |
+| **R2** P's f8 payload size | **33.44 MB** | **0.190 s** | 0.075 | 36 | **+0.120 s** |
+
+**Ryan's bound is under 1.000 s added, worst case. At the f8 embeds size V uses
+0.073 s of it — 7.3 %.** At 2.4× the body it uses 12.0 %. **V holds the bound at
+8 frames, and does not need 6.**
+
+The cost is **sub-linear in body size**: 2.4× the bytes buys 1.6× the added
+latency, so the term that scales is not the one that dominates.
+
+**R3 found no stall.** A true 20.0 Hz `GET /health` stream across each body —
+82 and 83 pings, all 200 — shows **no inter-ping gap above 3× the median** (median
+0.050 s, worst 0.058 s), and the pings that fell inside the POST's own parse
+window returned in **0.9 ms**. *Its limit, stated: the parse window is only
+27–54 ms and the ping period is 50 ms, so at most 1–2 pings land inside it. R3
+rules out a stall of hundreds of milliseconds; it cannot rule out one shorter
+than its own period.*
+
+**The offsets do not rank the same way at the two sizes** — R1's worst is at
+**+50 ms**, R2's at **+0 ms**. A single-offset run would have found neither: at
++20 ms it would have reported 0.079 and 0.119, understating R1 by 45 % and R2 by
+37 %. This is why the brief asked for three.
+
+### Every request in the window is accounted for
+
+430 requests logged on `:8004` between 09:01:19Z and 09:10:00Z:
+**165** `/health` (R3's pings), **141** chat completions at 200, **77** at 400,
+**37** at 500 — all mine, across every arm including the failed ones — and
+**10** from `192.168.200.1`, which is gx10-1's 60 s gist heartbeat and is
+expected, not foreign. **Zero foreign requests**, so the keep rule's second
+invalidation condition is satisfied rather than assumed.
+
+Tier B through the window, sampled at 1 Hz (542 samples over 9.0 min): API
+server CPU median **1.0 %**, max **23.0 %**; EngineCore median **4.0 %**, max
+**24.0 %**. API-server RSS **2.34 → 4.62 GiB**, a **+2.28 GiB** excursion that is
+the body being buffered and parsed; EngineCore's RSS moved **0.02 GiB**, so the
+cost lands entirely on the front end — which is the process V exists to relieve.
+
+### Four arms were invalid and are reported, not discarded
+
+The keep rule says an invalid arm is re-run and **both** runs reported. All four
+failed in ways that produced *plausible numbers*, which is why they are here.
+
+| file | what it looked like | what was wrong |
+|---|---|---|
+| `R0-invalid-401.jsonl` | 12 clean rows | **all 401** — Tier B is keyed and the harness had no key |
+| `R0-a-no-ttft.jsonl` | 12 × 200, good first-byte numbers | **the TTFT column was empty**: deltas carry `reasoning`, and the only `content` in the stream is an empty string in the first chunk |
+| `R1-invalid-rawbytes.jsonl` | 36 probes, 36 posts, a tidy **+0.076 s** | **the body was base64'd zeros, not a tensor.** `image_embeds` runs `torch.load` on the decoded bytes; zeros fail the `weights_only` unpickler in ~38 ms, so the arm measured **the base64 decode alone** and stopped before the parse |
+| `R3-*-invalid-0.8hz.jsonl` | 4 pings, no gaps | **not 20 Hz.** The stream probe ran a full 24-token completion (~1.2 s each), so it was an 0.8 Hz stream that could not have shown a gap shorter than 1.2 s |
+
+**The raw-bytes run is the one worth dwelling on.** It returned 36/36 probes at
+200, 36 consistent posts, and a worst-case delta of +0.076 s — within 3 ms of
+the real answer. Nothing about the numbers said they were wrong. What said so
+was the **speed**: 35 ms is not long enough to deserialise a 10.4 MB tensor, and
+a figure that arrives too fast is the same shape of error as a counter that
+returns to zero. With a real `torch.save`'d tensor the request gets past
+`torch.load` and is rejected at 41 ms by `--limit-mm-per-prompt {"image":4}` —
+a semantic check **downstream of the parse**, which is the "rejected after
+parsing, still the measurement" case the brief describes.
+
+### What this number does not claim
+
+It bounds V's stage-3 cost **on Tier B**: vLLM 0.28.0, Qwen3.5-4B, hidden 2560,
+one API-server worker, on gx10-2. The robot's engine is a different model on a
+different build on a different box. **This is not a measurement of it.**
+
+> **B's number leads, above.** A2 is below it because A2
 > gates C.2 and E and was run first; B.1's restart is an announced outage of a
-> fallback engine and the gist stage, and has not been taken at the time of this
-> push.
+> fallback engine and the gist stage, and was taken at 07:33:18.934Z, 116.3 s.
 
 ## A2 — which route returns a video's encoder output, in Tier B's own build
 
