@@ -1,0 +1,117 @@
+TASK 53 C.4 -- gx10-1 -- TIER A'S PIXEL FRONT END, MEASURED 2026-09-20T10:45-10:50Z
+
+THE CLIP
+  bench/50/gx10-1 scene-1-f8: NOT stored as an .mp4 anywhere in the repo -- only
+  its sha256 is, in render-xfer-MANIFEST.sha256 (clips/scene-1-f8.mp4) and in
+  partD/cold_clips.json (offset 2.0 s).  It was rebuilt on gx10-1 from
+  ~/bench-archive/31/34-c3-enter-dwell-leave through the production
+  perception.sev.build_clip(fps=2.0, max_edge=960), 8 frames from offset 2.0 s,
+  and REPRODUCES THE RECORDED DIGEST EXACTLY:
+      sha256 b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a
+      336,551 B   960 x 540   8 frames   2.0 fps
+  The five other f8 scenes were rebuilt the same way and all five also reproduce
+  their manifest digests.
+  NOTE ON "449 KB": 449,888 B is the size of gx10-2's request BODY
+  (bodies/scene-1-f8.json, base64 already embedded).  The mp4 itself is
+  336,551 B = 328.7 KiB.  Our request body measured 448,929 B -- the same clip.
+
+  GRID AND RESOLUTION, FROM THE ENGINE'S OWN ACCOUNTING
+      prompt_tokens 2296 ; prompt_tokens_details.multimodal_tokens.video = 2072
+  2072 is exactly the placeholder length recorded for this clip in
+  bench/50/gx10-1/partH/run/GRID-VERIFY.txt for video_grid_thw (4, 34, 60):
+  4 x 34 x 60 = 8160 patches / merge 4 = 2040 embedding rows, + 32 timestamp
+  tokens = 2072.  OUR CLIP IS THE SAME SHAPE AS gx10-2's: 540x960 source,
+  8 frames, grid [[4, 34, 60]], 2040 merged patches.  No resolution or frame
+  count difference between the boxes.
+
+THE NUMBER  (admission = client_total - (queue_delta + inference_delta),
+             both subtrahends from vllm:request_{queue,inference}_time_seconds_sum)
+  KEPT n=6, cold, distinct, all 960x540 / 8 frames / grid [[4,34,60]]:
+      MEDIAN 91.3 ms      FULL RANGE 88.4 - 134.3 ms
+  Widening to every poller-free cold sample at this exact shape, n=9:
+      MEDIAN 107.9 ms     FULL RANGE 88.4 - 227.1 ms
+
+  PER SAMPLE (C4-raw.json, arm A)
+    clip         client_total  queue_delta  inference_delta   ADMISSION
+    scene-1-f8      3349.8 ms   0.014848 ms      3215.6 ms     134.26 ms
+    scene-2-f8      2653.1 ms   0.017552 ms      2562.4 ms      90.67 ms
+    scene-3-f8      3063.6 ms   0.016976 ms      2973.2 ms      90.35 ms
+    scene-4-f8      2722.2 ms   0.017632 ms      2630.2 ms      91.98 ms
+    scene-5-f8      3280.3 ms   0.015264 ms      3191.9 ms      88.43 ms
+    scene-6-f8      2440.6 ms   0.015856 ms      2307.6 ms     132.95 ms
+  Metric names read: vllm:request_queue_time_seconds_sum / _count,
+  vllm:request_inference_time_seconds_sum / _count, vllm:num_requests_running,
+  vllm:num_requests_waiting, vllm:mm_cache_queries_total, vllm:mm_cache_hits_total.
+
+  THE QUEUE DELTA IS NOT EXACTLY ZERO, AND IS REPORTED AS MEASURED.
+  Across all 27 requests it spans 0.0136 - 0.0292 ms, i.e. 14 - 29 MICROseconds.
+  gx10-2 saw exactly 0.000; at their printed precision ours is 0.000 too.  It is
+  at most 0.03% of admission, so the subtraction is honest.  Every sample had a
+  queue _count delta and an inference _count delta of exactly 1, and the engine
+  was verified running=0 / waiting=0 before each send: nothing else was ever in
+  flight.
+
+AGAINST THE TWO REFERENCE FIGURES
+  results 50's fit, 835 + 108 x frames, at 8 frames      = 1699 ms
+  gx10-2's Tier B (task 53 C.4), median                  =   ~20 ms (18-130)
+  THIS MEASUREMENT, Tier A pixel front end, median       =    91 ms (88-134)
+
+  Tier A's pixel front end is the SAME ORDER as Tier B's, about 4-5x its median
+  and inside its upper range -- not the ~1.7 s that results 50 appeared to give.
+
+WHY results 50 SAID 1699 ms: IT WAS NEVER THIS QUANTITY
+  results 50 Part C defined admission as the wall from the POST to the first
+  /metrics sample showing vllm:num_requests_running >= 1.  That is a different
+  instrument, so both were run ON THE SAME SIX REQUESTS (C4-dual.json):
+      this definition (subtraction)          median  128.2 ms
+      results 50 Part C's poller             median 1507.1 ms
+  The 12x gap is DEFINITIONAL, not a change of box or build: Part C's instrument
+  still reads ~1.5 s on today's engine, reproducing results 50.
+  What Part C's poller was actually timing: its reading lands 174-190 ms BEFORE
+  the first token reaches the client, on every one of the six samples, while the
+  poll gap is only ~15 ms (p50) so granularity cannot explain it.
+  vllm:num_requests_running does not rise until the engine core emits its first
+  output batch, i.e. until prefill finishes.  So `835 + 108 x frames` is a
+  PREFILL / TTFT fit -- vision tower plus prefill -- carrying the label
+  "admission".  Its 108 ms per frame is GPU work, not front-end work.
+
+THE PIXEL PART IS ISOLATED, AND IT SCALES WITH PATCHES
+  text-only, no pixels at all (HTTP + subtraction floor)   6.5 ms  (6.0 - 7.0)
+  max_edge 480, 8 frames,  512 video tokens, 1920 patches  40.7 ms (34.9 - 53.0)
+  max_edge 960, 8 frames, 2072 video tokens, 8160 patches 123.0 ms (107.9 - 227.1)
+  Subtracting the floor: 34.2 ms vs 116.5 ms of genuinely pixel work for a 4.25x
+  patch ratio -- a 3.40x cost ratio.  Roughly linear in PATCHES, which is
+  gx10-2's caveat confirmed on this box: resolution drives it, not frame count.
+  Working figure: about 0.057 ms per merged patch, plus a ~6.5 ms floor.
+
+THE TRAP THAT WOULD HAVE INVERTED THE VERDICT
+  Sending the mandated clip six times, exactly as "n=6 on scene-1-f8" reads,
+  gives median 18.49 ms, range 16.56 - 19.78 ms -- tight, confident, and all but
+  identical to gx10-2's Tier B ~20 ms.  It is an artefact of the multimodal
+  processor cache: vllm:mm_cache_hits rises by 1 on samples 2..6 and usage
+  reports cached_tokens=1600, so the pixel front end AND most of the prefix
+  prefill are skipped.  Only the first send of a clip measures anything.  The
+  kept n=6 therefore uses six DISTINCT f8 clips of identical shape, every one
+  with mm_cache_hits delta 0 and cached_tokens 0.
+
+GATE
+  Checked in the same call as the first request, with a non-zero control:
+    C1 newest-row-per-run_id machinery over a past active window -> 1 row
+    C2 the PENDING/STREAMING state filter against real rows      -> 2 rows
+    C3 the live gate, newest row per run_id, 900 s window        -> 0 rows
+  ISO-8601 cutoffs via strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-900 seconds').
+  Zero runs rows in the 900 s before, throughout, and after.  max(runs.id)=10497
+  and max(turns.id)=6862 were unchanged from before the first request to after
+  the last, so no live turn touched any sample.  Last real turn was 08:16:23Z,
+  two and a half hours before the window.
+  WORTH RECORDING: no run in the whole runs table has ever ENDED in PENDING or
+  STREAMING, so this gate can only ever fire on a turn that is in flight at the
+  instant it is read.  It is a liveness check, not a history check.
+
+ENGINE PROVENANCE
+  container qwen38-flash, image qwen38-flash-dgx:video-embeds-2, up 19 minutes
+  at the start of the window, 2 requests served before ours, mm cache empty
+  (vllm:mm_cache_queries_total = 0).  /version 0.1.dev20073+g8e685d198.
+  This is NOT the build results 50 measured -- but the dual-instrument run above
+  shows the 1699 vs 91 ms gap is the definition, not the build.
+  Nothing was sent but video_url + base64 mp4.  No *_embeds part was built.

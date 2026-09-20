@@ -1,0 +1,273 @@
+{
+ "started": "2026-09-20T10:49:47.200Z",
+ "rows": [
+  {
+   "arm": "text_only",
+   "label": "text_only/0",
+   "utc": "2026-09-20T10:49:49.175Z",
+   "req_bytes": 1128,
+   "client_total_ms": 1959.799,
+   "queue_delta_ms": 0.013616,
+   "inference_delta_ms": 1953.775,
+   "ADM_subtraction_ms": 6.01,
+   "ttft_ms": 903.498,
+   "q_cnt_delta": 1.0,
+   "i_cnt_delta": 1.0,
+   "mm_hits_delta": 0.0,
+   "mm_q_delta": 0.0,
+   "prompt_tokens": 255,
+   "multimodal_tokens": null,
+   "cached_tokens": 0,
+   "idle_before": true,
+   "err": null,
+   "intruder": null
+  },
+  {
+   "arm": "text_only",
+   "label": "text_only/1",
+   "utc": "2026-09-20T10:49:51.603Z",
+   "req_bytes": 1128,
+   "client_total_ms": 1412.273,
+   "queue_delta_ms": 0.014864,
+   "inference_delta_ms": 1405.246,
+   "ADM_subtraction_ms": 7.013,
+   "ttft_ms": 316.388,
+   "q_cnt_delta": 1.0,
+   "i_cnt_delta": 1.0,
+   "mm_hits_delta": 0.0,
+   "mm_q_delta": 0.0,
+   "prompt_tokens": 255,
+   "multimodal_tokens": null,
+   "cached_tokens": 0,
+   "idle_before": true,
+   "err": null,
+   "intruder": null
+  },
+  {
+   "arm": "text_only",
+   "label": "text_only/2",
+   "utc": "2026-09-20T10:49:54.060Z",
+   "req_bytes": 1128,
+   "client_total_ms": 1439.145,
+   "queue_delta_ms": 0.014496,
+   "inference_delta_ms": 1432.613,
+   "ADM_subtraction_ms": 6.517,
+   "ttft_ms": 304.299,
+   "q_cnt_delta": 1.0,
+   "i_cnt_delta": 1.0,
+   "mm_hits_delta": 0.0,
+   "mm_q_delta": 0.0,
+   "prompt_tokens": 255,
+   "multimodal_tokens": null,
+   "cached_tokens": 0,
+   "idle_before": true,
+   "err": null,
+   "intruder": null
+  },
+  {
+   "arm": "edge480",
+   "offset_s": 98.0,
+   "wh": [
+    480,
+    270
+   ],
+   "mp4_bytes": 75731,
+   "sha256": "de30f61aa80e27e8a04b5d6f6031f4c683f4c537d302d04b077baf11ae58d241",
+   "frames": 8,
+   "label": "edge480/0",
+   "utc": "2026-09-20T10:49:57.464Z",
+   "req_bytes": 102132,
+   "client_total_ms": 2170.253,
+   "queue_delta_ms": 0.015872,
+   "inference_delta_ms": 2129.507,
+   "ADM_subtraction_ms": 40.73,
+   "ttft_ms": 913.125,
+   "q_cnt_delta": 1.0,
+   "i_cnt_delta": 1.0,
+   "mm_hits_delta": 0.0,
+   "mm_q_delta": 1.0,
+   "prompt_tokens": 736,
+   "multimodal_tokens": {
+    "video": 512
+   },
+   "cached_tokens": 0,
+   "idle_before": true,
+   "err": null,
+   "intruder": null
+  },
+  {
+   "arm": "edge480",
+   "offset_s": 106.0,
+   "wh": [
+    480,
+    270
+   ],
+   "mp4_bytes": 84393,
+   "sha256": "41369b12b0d2ccb231d92b65eaae1a91fc8e828f3fbd0d146a093343edee56f3",
+   "frames": 8,
+   "label": "edge480/1",
+   "utc": "2026-09-20T10:50:00.643Z",
+   "req_bytes": 113680,
+   "client_total_ms": 2079.853,
+   "queue_delta_ms": 0.01808,
+   "inference_delta_ms": 2044.966,
+   "ADM_subtraction_ms": 34.87,
+   "ttft_ms": 598.513,
+   "q_cnt_delta": 1.0,
+   "i_cnt_delta": 1.0,
+   "mm_hits_delta": 0.0,
+   "mm_q_delta": 1.0,
+   "prompt_tokens": 736,
+   "multimodal_tokens": {
+    "video": 512
+   },
+   "cached_tokens": 0,
+   "idle_before": true,
+   "err": null,
+   "intruder": null
+  },
+  {
+   "arm": "edge480",
+   "offset_s": 114.0,
+   "wh": [
+    480,
+    270
+   ],
+   "mp4_bytes": 104576,
+   "sha256": "16f3268617173100aba61eeca5ec3c327b1eae8b1b9fa60bdbc3f1eed5886707",
+   "frames": 8,
+   "label": "edge480/2",
+   "utc": "2026-09-20T10:50:03.471Z",
+   "req_bytes": 140592,
+   "client_total_ms": 1727.823,
+   "queue_delta_ms": 0.018608,
+   "inference_delta_ms": 1674.848,
+   "ADM_subtraction_ms": 52.956,
+   "ttft_ms": 622.385,
+   "q_cnt_delta": 1.0,
+   "i_cnt_delta": 1.0,
+   "mm_hits_delta": 0.0,
+   "mm_q_delta": 1.0,
+   "prompt_tokens": 736,
+   "multimodal_tokens": {
+    "video": 512
+   },
+   "cached_tokens": 0,
+   "idle_before": true,
+   "err": null,
+   "intruder": null
+  },
+  {
+   "arm": "edge960",
+   "offset_s": 98.0,
+   "wh": [
+    960,
+    540
+   ],
+   "mp4_bytes": 243678,
+   "sha256": "ff95ac121420b8114e6ce9c533f563347d6ef6e8b3f2eb18b51bcdd2384e2864",
+   "frames": 8,
+   "label": "edge960/0",
+   "utc": "2026-09-20T10:50:07.615Z",
+   "req_bytes": 326060,
+   "client_total_ms": 3049.931,
+   "queue_delta_ms": 0.016384,
+   "inference_delta_ms": 2942.056,
+   "ADM_subtraction_ms": 107.858,
+   "ttft_ms": 1660.941,
+   "q_cnt_delta": 1.0,
+   "i_cnt_delta": 1.0,
+   "mm_hits_delta": 0.0,
+   "mm_q_delta": 1.0,
+   "prompt_tokens": 2296,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "cached_tokens": 0,
+   "idle_before": true,
+   "err": null,
+   "intruder": null
+  },
+  {
+   "arm": "edge960",
+   "offset_s": 106.0,
+   "wh": [
+    960,
+    540
+   ],
+   "mp4_bytes": 311808,
+   "sha256": "0e0f8f8d3d9cd2467dcd612e2a7733177cc22292f63d7ae87156cb95675001d7",
+   "frames": 8,
+   "label": "edge960/1",
+   "utc": "2026-09-20T10:50:11.782Z",
+   "req_bytes": 416900,
+   "client_total_ms": 3067.307,
+   "queue_delta_ms": 0.021168,
+   "inference_delta_ms": 2944.285,
+   "ADM_subtraction_ms": 123.001,
+   "ttft_ms": 1701.955,
+   "q_cnt_delta": 1.0,
+   "i_cnt_delta": 1.0,
+   "mm_hits_delta": 0.0,
+   "mm_q_delta": 1.0,
+   "prompt_tokens": 2296,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "cached_tokens": 0,
+   "idle_before": true,
+   "err": null,
+   "intruder": null
+  },
+  {
+   "arm": "edge960",
+   "offset_s": 114.0,
+   "wh": [
+    960,
+    540
+   ],
+   "mp4_bytes": 346370,
+   "sha256": "2ecc8b7a7dc1896329b6137f28a40b694c0098c3d7a71ba1114253ab679d8e5a",
+   "frames": 8,
+   "label": "edge960/2",
+   "utc": "2026-09-20T10:50:15.828Z",
+   "req_bytes": 462984,
+   "client_total_ms": 2978.978,
+   "queue_delta_ms": 0.01608,
+   "inference_delta_ms": 2751.869,
+   "ADM_subtraction_ms": 227.092,
+   "ttft_ms": 1800.691,
+   "q_cnt_delta": 1.0,
+   "i_cnt_delta": 1.0,
+   "mm_hits_delta": 0.0,
+   "mm_q_delta": 1.0,
+   "prompt_tokens": 2296,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "cached_tokens": 0,
+   "idle_before": true,
+   "err": null,
+   "intruder": null
+  }
+ ],
+ "summary_text_only": {
+  "n": 3,
+  "median": 6.52,
+  "min": 6.01,
+  "max": 7.013
+ },
+ "summary_edge480": {
+  "n": 3,
+  "median": 40.73,
+  "min": 34.87,
+  "max": 52.956
+ },
+ "summary_edge960": {
+  "n": 3,
+  "median": 123.0,
+  "min": 107.858,
+  "max": 227.092
+ },
+ "finished": "2026-09-20T10:50:16.829Z"
+}

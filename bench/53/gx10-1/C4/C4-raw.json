@@ -1,0 +1,673 @@
+{
+ "task": "53 C.4 gx10-1 Tier A pixel front end",
+ "started": "2026-09-20T10:45:03.639Z",
+ "definition": "admission = client_total - (request_queue_time_delta + request_inference_time_delta)",
+ "metric_names": {
+  "q_sum": "vllm:request_queue_time_seconds_sum",
+  "q_cnt": "vllm:request_queue_time_seconds_count",
+  "i_sum": "vllm:request_inference_time_seconds_sum",
+  "i_cnt": "vllm:request_inference_time_seconds_count",
+  "run": "vllm:num_requests_running",
+  "wait": "vllm:num_requests_waiting{",
+  "mmq": "vllm:mm_cache_queries_total",
+  "mmh": "vllm:mm_cache_hits_total",
+  "ttft_n": "vllm:time_to_first_token_seconds_count"
+ },
+ "endpoint": "http://127.0.0.1:18300/v1/chat/completions",
+ "transport": "video_url data:video/mp4;base64 (SEV shape); NO *_embeds part sent",
+ "gate_control": {
+  "now_iso": "2026-09-20T10:45:03Z",
+  "cut900_iso": "2026-09-20T10:30:03Z",
+  "C1_newest_per_run_FINAL_family_since_0816": 1,
+  "C2_raw_PENDING_STREAMING_rows_since_0816": 2,
+  "C3_live_newest_per_run_PENDING_STREAMING": [],
+  "runs_rows_in_last_900s": 0
+ },
+ "clips": {
+  "scene-1-f8": {
+   "offset_s": 2.0,
+   "first_frame_t": 2.000163,
+   "bytes": 336551,
+   "sha256": "b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a",
+   "path": "/dev/shm/t53c4/scene-1-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "scene-2-f8": {
+   "offset_s": 10.0,
+   "first_frame_t": 10.000067,
+   "bytes": 441491,
+   "sha256": "2a6e43aece0bb33bde84f47f42e5e8d9e437b3353ff8bbbcd114675c2f0dcc71",
+   "path": "/dev/shm/t53c4/scene-2-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "scene-3-f8": {
+   "offset_s": 18.0,
+   "first_frame_t": 18.000541,
+   "bytes": 375575,
+   "sha256": "38b6f97ad8f8c2c9be86c62fa6d615ab0eb2f9e33aa6e2bb5027843e8c14b7ad",
+   "path": "/dev/shm/t53c4/scene-3-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "scene-4-f8": {
+   "offset_s": 26.0,
+   "first_frame_t": 26.000179,
+   "bytes": 573826,
+   "sha256": "3ba61fd41bbd7dc1b0d5cc0cc038b60b3ae08e244c9d79d345ef1b23574e8fca",
+   "path": "/dev/shm/t53c4/scene-4-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "scene-5-f8": {
+   "offset_s": 34.0,
+   "first_frame_t": 34.000525,
+   "bytes": 369920,
+   "sha256": "f044704ca9440ad18c6048bde64abe75b9d10a9dab1905ca80ed65f4660c0148",
+   "path": "/dev/shm/t53c4/scene-5-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "scene-6-f8": {
+   "offset_s": 42.0,
+   "first_frame_t": 42.000531,
+   "bytes": 216579,
+   "sha256": "e125cd5a0624100c6c096f0ca8f3cf1d6932b3f4cd9c07e58cc0ced70a7d4ac8",
+   "path": "/dev/shm/t53c4/scene-6-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  }
+ },
+ "arms": {
+  "A_cold_distinct": {
+   "rows": [
+    {
+     "label": "A_cold_distinct/0",
+     "clip": "scene-1-f8",
+     "utc_send": "2026-09-20T10:45:03.654Z",
+     "clip_sha256": "b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a",
+     "clip_bytes": 336551,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 449892,
+     "client_total_ms": 3349.829,
+     "queue_delta_ms": 0.014848,
+     "inference_delta_ms": 3215.55,
+     "admission_ms": 134.264,
+     "ttft_ms": 2284.95,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 7.5,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 0.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2321,
+      "completion_tokens": 25,
+      "prompt_tokens_details": {
+       "cached_tokens": 0,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Using a computer mouse while wearing headphones.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "A_cold_distinct/1",
+     "clip": "scene-2-f8",
+     "utc_send": "2026-09-20T10:45:08.026Z",
+     "clip_sha256": "2a6e43aece0bb33bde84f47f42e5e8d9e437b3353ff8bbbcd114675c2f0dcc71",
+     "clip_bytes": 441491,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 589812,
+     "client_total_ms": 2653.096,
+     "queue_delta_ms": 0.017552,
+     "inference_delta_ms": 2562.41,
+     "admission_ms": 90.668,
+     "ttft_ms": 1655.567,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 8.0,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 0.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2320,
+      "completion_tokens": 24,
+      "prompt_tokens_details": {
+       "cached_tokens": 0,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Using a computer mouse while wearing headphones\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "A_cold_distinct/2",
+     "clip": "scene-3-f8",
+     "utc_send": "2026-09-20T10:45:11.705Z",
+     "clip_sha256": "38b6f97ad8f8c2c9be86c62fa6d615ab0eb2f9e33aa6e2bb5027843e8c14b7ad",
+     "clip_bytes": 375575,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 501924,
+     "client_total_ms": 3063.55,
+     "queue_delta_ms": 0.016976,
+     "inference_delta_ms": 2973.185,
+     "admission_ms": 90.348,
+     "ttft_ms": 1671.395,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 7.9,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 0.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2329,
+      "completion_tokens": 33,
+      "prompt_tokens_details": {
+       "cached_tokens": 0,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Sitting shirtless at a desk, wearing headphones, and using a computer mouse.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "A_cold_distinct/3",
+     "clip": "scene-4-f8",
+     "utc_send": "2026-09-20T10:45:15.795Z",
+     "clip_sha256": "3ba61fd41bbd7dc1b0d5cc0cc038b60b3ae08e244c9d79d345ef1b23574e8fca",
+     "clip_bytes": 573826,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 766260,
+     "client_total_ms": 2722.15,
+     "queue_delta_ms": 0.017632,
+     "inference_delta_ms": 2630.155,
+     "admission_ms": 91.978,
+     "ttft_ms": 1635.66,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 8.3,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 0.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2322,
+      "completion_tokens": 26,
+      "prompt_tokens_details": {
+       "cached_tokens": 0,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Sitting in a room with a record collection.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "A_cold_distinct/4",
+     "clip": "scene-5-f8",
+     "utc_send": "2026-09-20T10:45:19.546Z",
+     "clip_sha256": "f044704ca9440ad18c6048bde64abe75b9d10a9dab1905ca80ed65f4660c0148",
+     "clip_bytes": 369920,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 494384,
+     "client_total_ms": 3280.345,
+     "queue_delta_ms": 0.015264,
+     "inference_delta_ms": 3191.9,
+     "admission_ms": 88.43,
+     "ttft_ms": 1651.054,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 7.7,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 0.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2334,
+      "completion_tokens": 38,
+      "prompt_tokens_details": {
+       "cached_tokens": 0,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: The camera pans across a room with a fan, speakers, and an open door leading to a kitchen.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "A_cold_distinct/5",
+     "clip": "scene-6-f8",
+     "utc_send": "2026-09-20T10:45:23.852Z",
+     "clip_sha256": "e125cd5a0624100c6c096f0ca8f3cf1d6932b3f4cd9c07e58cc0ced70a7d4ac8",
+     "clip_bytes": 216579,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 289928,
+     "client_total_ms": 2440.597,
+     "queue_delta_ms": 0.015856,
+     "inference_delta_ms": 2307.629,
+     "admission_ms": 132.952,
+     "ttft_ms": 1707.281,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 7.6,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 0.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2314,
+      "completion_tokens": 18,
+      "prompt_tokens_details": {
+       "cached_tokens": 0,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    }
+   ],
+   "n_kept": 6,
+   "admission_ms_median": 91.32,
+   "admission_ms_min": 88.43,
+   "admission_ms_max": 134.26
+  },
+  "B_repeat_scene1": {
+   "rows": [
+    {
+     "label": "B_repeat_scene1/0",
+     "clip": "scene-1-f8",
+     "utc_send": "2026-09-20T10:45:27.316Z",
+     "clip_sha256": "b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a",
+     "clip_bytes": 336551,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 449892,
+     "client_total_ms": 1600.04,
+     "queue_delta_ms": 0.013984,
+     "inference_delta_ms": 1580.243,
+     "admission_ms": 19.783,
+     "ttft_ms": 565.237,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 7.8,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 1.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2321,
+      "completion_tokens": 25,
+      "prompt_tokens_details": {
+       "cached_tokens": 1600,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Using a computer mouse while wearing headphones.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "B_repeat_scene1/1",
+     "clip": "scene-1-f8",
+     "utc_send": "2026-09-20T10:45:29.941Z",
+     "clip_sha256": "b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a",
+     "clip_bytes": 336551,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 449892,
+     "client_total_ms": 1598.005,
+     "queue_delta_ms": 0.01688,
+     "inference_delta_ms": 1578.541,
+     "admission_ms": 19.447,
+     "ttft_ms": 568.568,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 8.1,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 1.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2321,
+      "completion_tokens": 25,
+      "prompt_tokens_details": {
+       "cached_tokens": 1600,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Using a computer mouse while wearing headphones.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "B_repeat_scene1/2",
+     "clip": "scene-1-f8",
+     "utc_send": "2026-09-20T10:45:32.566Z",
+     "clip_sha256": "b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a",
+     "clip_bytes": 336551,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 449892,
+     "client_total_ms": 1580.788,
+     "queue_delta_ms": 0.014992,
+     "inference_delta_ms": 1563.842,
+     "admission_ms": 16.931,
+     "ttft_ms": 540.882,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 7.8,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 1.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2321,
+      "completion_tokens": 25,
+      "prompt_tokens_details": {
+       "cached_tokens": 1600,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Using a computer mouse while wearing headphones.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "B_repeat_scene1/3",
+     "clip": "scene-1-f8",
+     "utc_send": "2026-09-20T10:45:35.172Z",
+     "clip_sha256": "b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a",
+     "clip_bytes": 336551,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 449892,
+     "client_total_ms": 1598.069,
+     "queue_delta_ms": 0.014672,
+     "inference_delta_ms": 1581.496,
+     "admission_ms": 16.557,
+     "ttft_ms": 566.015,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 7.9,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 1.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2321,
+      "completion_tokens": 25,
+      "prompt_tokens_details": {
+       "cached_tokens": 1600,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Using a computer mouse while wearing headphones.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "B_repeat_scene1/4",
+     "clip": "scene-1-f8",
+     "utc_send": "2026-09-20T10:45:37.795Z",
+     "clip_sha256": "b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a",
+     "clip_bytes": 336551,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 449892,
+     "client_total_ms": 1577.156,
+     "queue_delta_ms": 0.014528,
+     "inference_delta_ms": 1559.329,
+     "admission_ms": 17.812,
+     "ttft_ms": 555.218,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 7.5,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 1.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2321,
+      "completion_tokens": 25,
+      "prompt_tokens_details": {
+       "cached_tokens": 1600,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Using a computer mouse while wearing headphones.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    },
+    {
+     "label": "B_repeat_scene1/5",
+     "clip": "scene-1-f8",
+     "utc_send": "2026-09-20T10:45:40.397Z",
+     "clip_sha256": "b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a",
+     "clip_bytes": 336551,
+     "clip_wh": [
+      960,
+      540
+     ],
+     "clip_frames": 8,
+     "req_bytes": 449892,
+     "client_total_ms": 1577.636,
+     "queue_delta_ms": 0.014624,
+     "inference_delta_ms": 1558.455,
+     "admission_ms": 19.166,
+     "ttft_ms": 547.743,
+     "queue_count_delta": 1.0,
+     "inference_count_delta": 1.0,
+     "settle_wait_ms": 8.0,
+     "idle_before": true,
+     "running_before": 0.0,
+     "waiting_before": 0.0,
+     "mm_cache_queries_delta": 1.0,
+     "mm_cache_hits_delta": 1.0,
+     "ttft_count_delta": 1.0,
+     "usage": {
+      "prompt_tokens": 2296,
+      "total_tokens": 2321,
+      "completion_tokens": 25,
+      "prompt_tokens_details": {
+       "cached_tokens": 1600,
+       "created_cache_tokens": 0,
+       "multimodal_tokens": {
+        "video": 2072
+       }
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 0
+      }
+     },
+     "text_head": "DOING: Using a computer mouse while wearing headphones.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "err": null,
+     "intruding_turn": null,
+     "KEEP": true
+    }
+   ],
+   "n_kept": 6,
+   "admission_ms_median": 18.49,
+   "admission_ms_min": 16.56,
+   "admission_ms_max": 19.78
+  }
+ },
+ "finished": "2026-09-20T10:45:42.986Z",
+ "gate_control_after": {
+  "now_iso": "2026-09-20T10:45:42Z",
+  "cut900_iso": "2026-09-20T10:30:42Z",
+  "C1_newest_per_run_FINAL_family_since_0816": 1,
+  "C2_raw_PENDING_STREAMING_rows_since_0816": 2,
+  "C3_live_newest_per_run_PENDING_STREAMING": [],
+  "runs_rows_in_last_900s": 0
+ }
+}

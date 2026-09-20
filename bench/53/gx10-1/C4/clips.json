@@ -1,0 +1,68 @@
+{
+ "scene-1-f8": {
+  "offset_s": 2.0,
+  "first_frame_t": 2.000163,
+  "bytes": 336551,
+  "sha256": "b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a",
+  "path": "/dev/shm/t53c4/scene-1-f8.mp4",
+  "width": 960,
+  "height": 540,
+  "fps": 2.0,
+  "n_frames": 8
+ },
+ "scene-2-f8": {
+  "offset_s": 10.0,
+  "first_frame_t": 10.000067,
+  "bytes": 441491,
+  "sha256": "2a6e43aece0bb33bde84f47f42e5e8d9e437b3353ff8bbbcd114675c2f0dcc71",
+  "path": "/dev/shm/t53c4/scene-2-f8.mp4",
+  "width": 960,
+  "height": 540,
+  "fps": 2.0,
+  "n_frames": 8
+ },
+ "scene-3-f8": {
+  "offset_s": 18.0,
+  "first_frame_t": 18.000541,
+  "bytes": 375575,
+  "sha256": "38b6f97ad8f8c2c9be86c62fa6d615ab0eb2f9e33aa6e2bb5027843e8c14b7ad",
+  "path": "/dev/shm/t53c4/scene-3-f8.mp4",
+  "width": 960,
+  "height": 540,
+  "fps": 2.0,
+  "n_frames": 8
+ },
+ "scene-4-f8": {
+  "offset_s": 26.0,
+  "first_frame_t": 26.000179,
+  "bytes": 573826,
+  "sha256": "3ba61fd41bbd7dc1b0d5cc0cc038b60b3ae08e244c9d79d345ef1b23574e8fca",
+  "path": "/dev/shm/t53c4/scene-4-f8.mp4",
+  "width": 960,
+  "height": 540,
+  "fps": 2.0,
+  "n_frames": 8
+ },
+ "scene-5-f8": {
+  "offset_s": 34.0,
+  "first_frame_t": 34.000525,
+  "bytes": 369920,
+  "sha256": "f044704ca9440ad18c6048bde64abe75b9d10a9dab1905ca80ed65f4660c0148",
+  "path": "/dev/shm/t53c4/scene-5-f8.mp4",
+  "width": 960,
+  "height": 540,
+  "fps": 2.0,
+  "n_frames": 8
+ },
+ "scene-6-f8": {
+  "offset_s": 42.0,
+  "first_frame_t": 42.000531,
+  "bytes": 216579,
+  "sha256": "e125cd5a0624100c6c096f0ca8f3cf1d6932b3f4cd9c07e58cc0ced70a7d4ac8",
+  "path": "/dev/shm/t53c4/scene-6-f8.mp4",
+  "width": 960,
+  "height": 540,
+  "fps": 2.0,
+  "n_frames": 8
+ }
+}
