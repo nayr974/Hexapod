@@ -930,6 +930,18 @@ Tier B serves **~1 multimodal request per minute that this session did not send*
 **`mm_cache_queries_total` +2**. Every one of them carries media and queries the
 multimodal cache.
 
+**They are perception's gist stage**, and the attribution is gx10-1's (results 52
+E.4: `gist.py:489`, `GIST_EVERY_S 60.0`, 1,389 calls in 24 h). Re-derived here
+rather than taken on trust, and it matches on three counts independently:
+`GIST_EVERY_S = 60.0` at `perception/src/perception/gist.py:130` gives exactly
+the 1-per-minute cadence measured; the request body carries an
+`{"type": "image_url", ...}` part at `gist.py:452`, which is why
+`mm_cache_queries` moves and why ~306 prompt tokens is the right size for one
+room frame; and it posts to `BRAIN_TIER_B_URL` — this box's `:8004` —
+at `gist.py:467` and `:489`. So the neighbour is **production perception on
+gx10-1 describing the room every 60 s through this box's fallback**, which is
+also why B.2 saw the same cadence without naming it.
+
 They are invisible in the journal — no access lines, no established connections
 when looked for. The `_count` rule now drops any row one of them lands in, and
 none of the 18 rows above was dropped. But **an eviction by one of those requests
