@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:43Z: task 52 Parts B.4 and C (corrected layout) in (gx10-2 5957e4b): the engine alone on gx10-2 is 84.00 of 121.63 GiB, margin +37.63 (+34.77 after the table's resident share), or +6.65 (+3.78) with Tier B kept; Tier B's venv is a faithful test bed for the is_embed patch (the placeholder path byte-identical between 0.28.0 and the dev build) and cannot test EC transfer (the parameter does not exist in 0.28.0); the base image can serve Tier B's weights as the same-build twin; STT and TTS leaving total RSS 20.13 GiB, GPU 7,286 MiB, one core, 6.6 GB of models plus a 3.89 GiB image; the STT api key is a plain --api-key argv, readable from /proc by any process of the user, an existing open item a move should fix
+
+B.4 splits by candidate: the two builds differ in one hunk at
+`qwen3_vl.py:910` (`allow_missing_mm_embeddings` in 0.28.0 against
+`embeds_from_ec_connector` in the dev image, dated 2026-08-26 against
+2026-09-06, so the image's is the earlier spelling and upstream
+replaced it, which matters for any pull request); `qwen3_5.py` and
+`get_video_repl` are byte-identical; `registry.py:600` registers
+`Qwen3_5ForConditionalGeneration` in the base image. So two matrix
+rows, not one: the is_embed patch tests on Tier B's venv as it stands;
+EC transfer needs the same-build twin. C.1: moving speech off gx10-2
+buys about 27.7 GiB over the superseded variant; with Tier B kept the
+margin is smaller than the table and, with vm.swappiness 0, is itself
+the pressure that evicts the table first. C.3 manifest, nothing
+copied, env files named only: STT a self-contained aarch64 CUDA binary
+tree, 1.5 G of models, RSS 0.83 GiB, GPU 1,333 MiB; TTS container image
+85d459f30d60 (3.89 GiB), 4.3 G + 651 M of models, RSS 19.30 GiB, GPU
+5,953 MiB, single-core-bound, address-scoped to 127.0.0.1 and
+192.168.200.2. C.4: all three engines on gx10-2 bind the link, none
+0.0.0.0; the engine's port on gx10-1 is published on 0.0.0.0 and [::]
+today, so if it moves, its address is a decision, not an inheritance.
+The old survey stays in the file as "Part C, VARIANT A — the engine
+BESIDE speech (the superseded reading)" because Ryan called his
+intuition measurable. The key value is out of the document, the raw
+and every commit (staged diff scanned for a 64-hex string); it is
+noted here as an item, never as a value. gx10-2 is done with task 52
+pending the matrix; gx10-1's Part E and A.5 are the remaining reads.
+
 ## 2026-09-20 06:39Z: task 52 Part A in (gx10-1, chat, for results 52): the model accepts video embeds and only the chat grammar lacks the part; this checkpoint has no deepstack, so the embeds path drops nothing; EC transfer is present but the receiving engine still runs apply(); the is_embed patch touches four files (derender too), 35 to 45 lines estimated, a bool list; the event-loop decode has zero yields and --api-server-count is a lottery, not a control
 
 Findings with their citations as gx10-1 gave them. (1)
