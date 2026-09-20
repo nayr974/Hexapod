@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 12:01Z: PAUSE STATE. Task 53 closed (results 53 complete with D.2 and D.4 at their places, gx10-1's four last corrections in it: gx10-2's fix commit is 2fa3f1b4 not 63a5b4b, D9 alone stands against gx10-2's HEAD, the chat_utils patch is 362 insertions with the count proven safe by reversal from the live image, the width keeps get_inputs_embeds_size() as a fallback; the planning session's closing section at 79e5720); item 27 struck (the 11:00Z /tokenize 400 is the token counter's documented system-only calibration probe re-run by the prefix re-seal; the only residue is that vLLM logs an expected 400 at ERROR with a traceback); gx10-1 stood down with a clean tree at e457224e, the engine on video-embeds-2 with RestartCount 0 since 10:27:25Z, no transfer ports open, /dev/shm t53 scratch cleared (Shmem 628,404 → 433,892 kB, the instrument and the arithmetic agreeing this time), /var/tmp/t53-clips kept because the spend ledger cites them; gx10-2 asked to confirm :8010 down and stand down; tower-e up on 192.168.200.2:8011 until Ryan decides; a rule added to CLAUDE.md in gx10-1's words: a prose qualifier is not a check
+
+D.4's serve measurements (the refusals on the other addresses, the
+ThreadingHTTPServer correction, the close by PID) are written from
+gx10-1's messages, no serve script having been committed, and the
+section says so; the outcome is corroborated by E's twelve OK and
+gx10-2's re-hash. Two arithmetic checks now shown: 280,266 × 4 KiB is
+the shard to the page, and shard + index = 1,182,260,305 B = 1.101 GiB
+is exactly the meminfo delta that made the failed drop look
+successful.
+
+Open, in order of who closes it:
+- Ryan: shelve V or keep building it; yes or no to the onset-signal
+  brief (item 2, results 52 Part D stage 1); which lever to measure
+  first (a four-frame collision arm; the onset signal plus abort; the
+  two-model layout rehomed to gx10-1); whether tower-e stops; the barge
+  judgement (deferred by him); the STT key into the environment at any
+  speech move.
+- Next slice (planning): items 20 (second-session cold start), 21
+  (re-embed job), 22 (gaze glances), 23 (clip retention), 24 (beeps),
+  25 (the box reversal brief, now with results 52 Parts C and E's
+  numbers), 26 (the empty voice final that buys a run), 28 (331,847
+  tokens / 2.53× unreconciled), the quieter logging of the calibration
+  400, F.3's row 0, F.2's 6.5 ms residue, B's +2.28 GiB RSS mechanism,
+  the 13.93 MB payload never carried over the link, step (4) if V is
+  ever adopted, task 47's replay at 30 rows, task 46 (2)'s fold
+  verdict, the console fix's browser count.
+- Hourly cron check-ins continue (job 87d05e52).
+
 ## 2026-09-20 11:49Z: gx10-1's F.0 to F.3 and the frame arithmetic written into results 53 (1,933 → 2,316 lines) with three corrections against the committed evidence: Tier B's prefill delta 126.8 ms and the cross-box ratio 1.58× (the 128.0 was C.2's tower forward, a different quantity); F.2's TTFT reconciliation is a residue, 199.9 + 89.0 = 288.9 against 295.4 measured, 6.5 ms unaccounted, not the identity relayed; "eight checks" is nine rows with the decode as check 0; the spend ledger for F.2's offsets was stale ("in use" written as a promissory note and never revisited) and fixed citing F2-raw.json; two provenance notes (container identity across F.0 to F.3 read afterwards, not a before/after pair; the inverted-prediction exchange exists in no committed file and is kept as a parenthetical subordinate to collide.py:10); the warm loop grounded in counters (mm_cache_queries_total 24.0 at both gates across seven warms); a third frame-selection rule (push-from-zero) reproduces 2 of 6 digests, the worst kind of near-miss; open items carried in the file: 331,847 tokens / 2.53× unreconciled, F.3's row 0, the 6.5 ms residue; ordered from gx10-1 before it stands down: the missing D.2 and D.4 sections, the results 50 and 49 correction notes committed, item 27's pointer; gx10-2 asked to confirm :8010 down and stand down, tower-e on :8011 up until Ryan decides; the planning session's closing section follows gx10-1's push; memory index updated
 
 A git loose object on the Windows box (the handoff blob d77814a5)

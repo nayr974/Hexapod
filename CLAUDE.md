@@ -603,6 +603,17 @@ other worker's box; a brief names the box it is for.
   lists and the box's own load are recorded on every bench arm
   whether or not the brief asks, because the question they answer is
   usually asked once the window has closed (task 50).
+- A prose qualifier is not a check. On 2026-09-20 three load-bearing
+  numbers each carried a true, written condition that could not fail:
+  "835 + 108 × frames ms" carried the word "admission" and was a
+  prefill fit; a tower budget carried "for one f8 clip at a time"; a
+  cold filter carried "mm_cache_hits == 0 shows it cold" while embeds
+  rows never query the cache (task 53). The condition under which a
+  number holds goes into the data beside it (the counter deltas, the
+  grid, the hit count, the completion tokens on the same row), where a
+  reader of one row can see it without the source or the conversation,
+  and a figure whose qualifier lives only in prose is quoted with the
+  qualifier or not at all.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
