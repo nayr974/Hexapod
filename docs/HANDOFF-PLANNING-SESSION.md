@@ -6,6 +6,15 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 09:17Z: a scope note on B's number from gx10-1, carried into the record: +0.073 s is stage 3 alone (parse, decode, reject before scheduling), and V's cost to a colliding voice turn is stage 3 plus stages 4 and 5 (results 52 Part D: +155 ms at the scheduler and encoder, measured on today's pixel path); added, 0.073 + 0.155 is 23 percent of Ryan's bound, an upper reading since an embeds input bypasses the tower (qwen3_vl.py:2267) so stage 5's encoder term should shrink; "V uses 7.3 percent of the bound" is true of one stage and not of the path, and this record's 09:13Z heading and the message to Ryan said the stage figure as if it were the path
+
+The correction is stated to Ryan in the same turn. B's own catch is
+kept as the model for the day: a +0.076 s from base64'd zeros that
+failed the unpickler before the parse was recognised wrong from the
+plausibility of its speed (35 ms cannot deserialise 10.4 MB), not
+from any contradiction; a figure that arrives too fast is the same
+shape of error as a counter that returns to zero.
+
 ## 2026-09-20 09:16Z: B's +2.28 GiB API-server RSS rise: my cache hypothesis is not supported by gx10-2's read (1f99a2c: no mm-cache size gauge in this build, four item-count series only; Tier B's counters queries 101, hits 0 since 07:35Z although every arm repeated its payload, consistent with nothing ever stored because the posts died at --limit-mm-per-prompt before the store; RSS plateaued at 4.64 GiB and did not fall, as consistent with allocator retention as with a cache); the mechanism stays unexplained, `--mm-processor-cache-gb 0` rests only on an unused 4 GiB reservation, and gx10-1's code read of the embeds cache path decides whether it is a third change to a recreate; gx10-1 corrected its own headroom caution to Ryan's layout (the engine and its API server leave gx10-1; the cost lands there only until the reversal) and reads the cache path in the same agent pass as A1 to avoid a second image copy
 
 B's number carries to gx10-1 on bytes (Flash-Next's vision_config
