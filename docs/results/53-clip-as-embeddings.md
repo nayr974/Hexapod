@@ -727,3 +727,344 @@ that is the only behaviour the flag would change under task 53.
 > exclude list in both configs, so every visual layer resolves to
 > `UnquantizedLinearMethod` — and the post-tower split is not deepstack-guarded,
 > so it runs on both.
+
+## D.3 — the build and the recreate
+
+**Done 2026-09-20T09:38–09:57Z**, on gx10-1, clocks this box's own `date -u`.
+The image was built, verified by reversing it, and the live engine container
+`qwen38-flash` was recreated onto it. **Nothing was sent to `:18300` by this
+part**; every figure below comes from `docker image inspect`, `docker inspect`,
+`docker history`, `docker logs` and the ledger at
+`~/.local/share/hexapod/hexapod.db`.
+
+**What is verified here is that the patched image serves the OLD path exactly
+as the unpatched one did.** The new `video_embeds` grammar is **not** exercised
+on this box and D.3 does not claim it works; the reason is in the last
+subsection, and it is a good one.
+
+### The `patch` binary, re-probed before the build was trusted
+
+D.2's header cites the PLE overlay's probe from nine days ago. That is accurate
+about provenance, which is exactly why it needed re-checking against the image
+the build would actually use. Read today out of `qwen38-flash-dgx:latest` by a
+throwaway container that was **created and never started**, with the files
+listed **out of the `docker cp` tar stream** so nothing landed on disk at all,
+and the container removed:
+
+| | |
+|---|---|
+| `/usr/bin/patch` | present, **198,936 B**, dated 2024-04-08 |
+| `/bin/patch` | the same, an inode-sized twin |
+| `/usr/bin/sha256sum` | present, **67,896 B** |
+| `/usr/bin/python3` | a symlink to `/etc/alternatives/python3` |
+
+So the Dockerfile's three tools — `sha256sum` for the guards, `patch` for the
+hunks, `python3` for the `ast.parse` — are all in the base, and the build needed
+to install nothing.
+
+### The build
+
+```
+docker build --pull=false -f deploy/qwen38-flash-video-embeds.Dockerfile \
+             -t qwen38-flash-dgx:video-embeds deploy/
+```
+
+Started and finished **09:38:54Z**, wall time **0.431 s real**, build context
+transferred **29.14 kB**. Both sha256 guards passed against the live base; both
+patches applied (`patching file vllm/entrypoints/chat_utils.py`, `patching file
+vllm/model_executor/models/qwen2_vl.py`); the in-build `ast.parse` printed
+`video_embeds patch: both files parse OK`. The result is
+`sha256:e7849da200dea415c5acc67e7b10f0db02377335a95a9ae0ac34a45b2269e377`, and
+`docker image inspect --format '{{.Created}}'` re-reads **09:38:54.820Z**.
+
+### The measured layer size — the number planning asked for
+
+The new image has **61 layers to the base's 58**, and the **58-layer prefix is
+byte-identical**, compared by `RootFS.Layers` rather than by size:
+
+```python
+la == lb[:len(la)]   # True
+```
+
+The three added layers, from `docker history --no-trunc`:
+
+| layer | size |
+|---|---|
+| `COPY …-chat-utils.patch` | **22.5 kB** |
+| `COPY …-qwen2-vl.patch` | **6.5 kB** |
+| the `RUN` that guards, patches and parses | **144 kB** |
+
+`docker image inspect .Size`: base **20,695,524,038 B**, new
+**20,695,696,570 B**, **delta 172,532 B**.
+
+**`docker images` prints `20.7GB` for both, because it rounds**, and that is the
+figure a reader will see. It hides the whole point of the overlay shape: the
+23 GB of weights and runtime are one set of shared layers on disk, and this
+build added **168 KiB** on top of them.
+
+### The image was verified by REVERSING it, not by trusting the build log
+
+Both patched files were read back out of `qwen38-flash-dgx:video-embeds` by the
+same throwaway-container pattern onto `/dev/shm` — `chat_utils.py` **81,059 B**,
+`qwen2_vl.py` **62,475 B** — and `patch -R -p1` applied with the two committed
+patch files. They land **exactly** on the base hashes
+
+```
+e77285d290ec7ad0fd8aaff8bcccfa9be3e77ff7fd355a1fb4b77bae0e8686e1   chat_utils.py
+a69fc5b564f3670547f690ee3201465b053a8cf81313b2a87c6a6306237ba925   qwen2_vl.py
+```
+
+with **no `.orig` and no `.rej`** beside them. So the image contains exactly the
+committed patches applied to exactly the verified base — established from the
+artefact, not from the log line that claims it. `Shmem:` read **420,936 kB**
+before and **420,936 kB** after; the copies were removed.
+
+### The gate
+
+Read in the same tool call as the action, with a non-zero control beside it.
+**190 `runs` rows in 24 h** is the control; over the six hours to the recreate
+the newest row per `run_id` was:
+
+```sql
+WITH n AS (SELECT run_id, state, ts,
+                  ROW_NUMBER() OVER (PARTITION BY run_id ORDER BY ts DESC) rn
+           FROM runs
+           WHERE ts >= '2026-09-20T03:41:23Z' AND ts < '2026-09-20T09:41:23Z')
+SELECT state, count(*) FROM n WHERE rn = 1 GROUP BY state;
+-- FINAL|7   ERROR|2
+```
+
+**7 FINAL and 2 ERROR, no PENDING and no STREAMING.** The last turn of Ryan's
+was **08:16:23.101Z**, **85 minutes** before the recreate. The tree was clean at
+`1c06503` and pushed (`origin/main` reads the same commit).
+
+**The two ERROR rows are not new and are not ours to explain twice.** They are
+`07:29:09.477Z` and `07:33:50.720Z`, both
+`TierUnavailable: tier a dropped the connection: ReadError('')`, and both fall
+inside the **07:29:08Z loopback recreate's own reload** — that outage's cost,
+already recorded, not this one's.
+
+### The recreate, and why the dry run reading IDENTICAL is the correct answer
+
+`deploy/qwen38-flash-recreate.sh` was run with
+`IMAGE=qwen38-flash-dgx:video-embeds` and
+`IMAGE_ID_EXPECTED=sha256:e7849da200de…`. It began **09:41:23.253Z**, the
+container started **09:41:26.456Z**, and the script returned **09:41:34.736Z** —
+**11.5 s**, of which **8 s** is the script's own `sleep 8` before it checks the
+container is alive.
+
+**The dry run diffed to IDENTICAL**: engine args identical, run-supplied env
+identical, published port identical. That is right rather than alarming. The
+loopback recreate at 07:29Z had **already** moved the port to `127.0.0.1` and
+appended `--enable-mm-embeds`, so **this is an image-only recreate and the
+check cannot see the tag** — the tag is not in the argv. The script's closing
+expectation text had been written for the loopback recreate and would now have
+read as drift; it was rewritten at `1c06503` to name both cases before the
+script was run.
+
+### What `docker inspect` says after
+
+| field | reading |
+|---|---|
+| `Args` | **identical, 34 entries** |
+| `Config.Env` | **identical, 37 entries** |
+| `Binds` | identical, `/var/tmp/hf-qwen28:/hf` |
+| `Config.Image` | `qwen38-flash-dgx` → **`qwen38-flash-dgx:video-embeds`** |
+| `.Image` | `sha256:92f31d96618b…` → **`sha256:e7849da200de…`** |
+
+**Those last two are the only fields that moved.**
+
+**The loopback bind held through the recreate.** `PortBindings` reads
+`{"8000/tcp":[{"HostIp":"127.0.0.1","HostPort":"18300"}]}`, and `ss -ltn` shows
+exactly
+
+```
+LISTEN 0      4096       127.0.0.1:18300      0.0.0.0:*
+```
+
+with **no `0.0.0.0:18300` and no `[::]:18300`**.
+
+> **A stated uncertainty is retired.** `HostConfig.SecurityOpt` came back as
+> `["label=disable"]` **without the script passing it**. The script predicted
+> this and explicitly marked it NOT CONFIRMED BY EXPERIMENT; it is now confirmed
+> by experiment. The daemon re-derives the option from the GPU device request,
+> so a recreate that does not pass it still gets it, and the field is not drift.
+
+### The engine's own start line
+
+From `docker logs -t qwen38-flash`, this container's whole life beginning
+09:41:34.827Z:
+
+| | |
+|---|---|
+| version | **`0.1.dev20073+g8e685d198`** — the same build A1 read out of the base image |
+| `enable_mm_embeds` | **`True`**, present in the logged `non-default args` dict |
+| weights | 206 safetensors shards |
+| encoder cache | *"Encoder cache will be initialized with a budget of **16384** tokens"* at 09:51:00 |
+| init engine | *"(profile, create kv cache, warmup model) took **112.02 s** (compilation: 33.12 s)"* at 09:52:47 |
+| multimodal warmup | *"completed in **13.501 s**"* at 09:53:01, and a readonly warmup in 0.729 s at 09:53:02 |
+| ready | `Application startup complete.` at **09:53:02.682Z** |
+
+**The 16384 encoder-cache budget is the same figure this box logged before**, so
+the patch did not move it — with the caveat that a recreated container takes its
+predecessor's logs with it, so the comparison is against this box's **own
+earlier records** (`bench/03/logs/vllm-a-step8.log`,
+`bench/05/logs/vllm-a-step7-nospec-045.log`, both `16384`), not against the
+container that was replaced.
+
+> **A correction to the figure this section was briefed with.** The coordinator's
+> notes give `Application startup complete` as **09:53:16Z**; docker's own
+> timestamp on that line reads **09:53:02.682Z**. 09:53:16.835Z is the first
+> `jit_monitor.py:141` Triton JIT warning from EngineCore, a different line
+> fourteen seconds later. Every interval below is computed from 09:53:02.682Z.
+
+### The brain's first warm succeeded
+
+The gateway's Tier A `stream_turn` probe fires about every two minutes, and the
+ledger's `model_gateway` rows are **double-JSON-encoded** — a plain
+`json_extract(json,'$.tier')` returns NULL on every row and reads exactly like
+"no rows matched". The working decode, with a non-zero control beside it:
+
+```sql
+SELECT json_extract(json_extract(json,'$'),'$.tier') AS t, count(*)
+FROM ledger WHERE source='model_gateway'
+  AND ts >= '2026-09-20T07:41:23Z' AND ts < '2026-09-20T09:41:23Z'
+GROUP BY t;
+-- a|115   b|29   embed|9     (the two hours BEFORE the recreate: the control)
+```
+
+Over the recreate window that same decode gives:
+
+| ts | tier | total_ms | error |
+|---|---|---|---|
+| 09:42:58.118Z | a | 1.948 | `TierUnavailable` |
+| 09:44:58.159Z | a | 1.340 | `TierUnavailable` |
+| 09:46:58.235Z | a | 5.703 | `TierUnavailable` |
+| 09:48:58.280Z | a | 1.343 | `TierUnavailable` |
+| 09:50:59.535Z | a | 2.115 | `TierUnavailable` |
+| 09:52:59.564Z | a | 1.307 | `TierUnavailable` |
+| **09:55:14.584Z** | **a** | **14,934.237** | **none** |
+
+The six failures run **1.3–5.7 ms**, which is a connection refused at once, not
+a timeout — the shape you want while a container has no listener. **The first
+probe after startup, 09:55:14.584Z, came back with no error and total_ms
+14,934.237: a real generation through the patched image.** The next one,
+09:57:15.990Z, returned in 1,272.638 ms.
+
+### SEV's describe on the old pixel path still works
+
+During the reload SEV logged **60 `sev_dropped`**, every one with
+`reason: call_failed`, from 09:41:48.091Z to 09:52:57.658Z, and **11
+`sev_silent`** — the last at 09:52:33.739Z reporting **675.394 s** silent
+against a **75.0 s** threshold, `last_error`
+`ConnectionResetError: [Errno 104] Connection reset by peer`.
+
+Then `sev_recovered` at **09:53:22.604Z**, **19.9 s after startup complete**,
+with `silent_s 0.0`, `describes 3728`, `emits 753`.
+
+And at **09:53:50.065Z** a real `sev_event`, id `sev_fd8e80db1fdc`: a **3.99 s**
+motion-triggered clip (onset 09:53:42.168Z, end 09:53:46.158Z, 8 frames at
+2.0 fps, 282,642 B), text *"Lifts right hand to touch his glasses."*, `doing`
+*"Sitting shirtless at a desk, looking at a computer monitor."*, actor **Ryan**
+at confidence **0.8078** from `room_now`, `tier a`, `call_ms 3554.82`.
+
+**That is a multimodal describe going through the patched image and coming back
+with a correct description of the room.** It is the old `video_url` pixel path,
+which is precisely what D.3 set out to show unharmed.
+
+### Orphan check: 0
+
+```sql
+WITH n AS (SELECT run_id, state, ts,
+                  ROW_NUMBER() OVER (PARTITION BY run_id ORDER BY ts DESC) rn
+           FROM runs
+           WHERE ts >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-12 hours'))
+SELECT state, count(*) FROM n WHERE rn = 1 GROUP BY state;
+-- FINAL|21   ERROR|3
+```
+
+**Zero newest-per-`run_id` rows in `PENDING` or `STREAMING`**, against a
+**control of 24** such rows in the window — so the zero is an answer and not an
+empty filter. `runs` rows written since 09:41:23Z: **0**. No voice turn was
+attempted during the window, so **no turn was lost**; the cost was paid entirely
+in the 60 dropped describes.
+
+### The window to write down is the twelve minutes, not the eleven seconds
+
+**09:41:23.253Z to 09:53:02.682Z is 11 m 39 s.** The container itself was down
+for seconds. What the robot felt was the engine paging a **123.20 GiB**
+checkpoint across **206 shards** and re-warming, and the loader says so in its
+own words:
+
+> *Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized
+> network FS (NFS/Lustre) and the checkpoint size (123.20 GiB) exceeds 90% of
+> available RAM (35.25 GiB).*
+
+**No latency claim attaches to this recreate.** `VLLM_PLE_MMAP_PREWARM=0` and
+the n-gram table is file-backed, so a restart neither warms it nor evicts it;
+any speed-up or slow-down read after this window belongs to something else.
+
+### One note on the measurement environment
+
+Two background readiness-waiters armed for this window were **killed by the
+Claude Code harness for system memory pressure** while the checkpoint paged in
+(`MemAvailable` fell to about 23 GB, `Buffers` to 20,652 kB). This is the known
+harness behaviour on this box — page-cache growth reads to it as memory
+pressure. **The container was `running` with `OOMKilled=false` throughout**, and
+the kills were the harness's, not the engine's. A later reader should not read
+"killed" here as an engine event.
+
+### The new grammar has NOT been exercised on this box, deliberately
+
+**D.3 does not claim the `video_embeds` part works.** No request carrying
+`video_embeds` was sent to `:18300`, not even a malformed probe, and the reason
+is a measurement the other box made while this recreate was in flight.
+
+gx10-2 ran the equivalent patch on vLLM 0.28.0 (their `6db2e9e`) and sent one
+`video_embeds` request carrying a **bare 2-D tensor**. **The patch itself
+worked** — the part parsed, base64-decoded and `torch.load`ed. **Then the engine
+died**: a `ValueError` in `utils/tensor_schema.py`, *"video_embeds has rank 3 but
+expected 2"*, raised inside **EngineCore**, `EngineDeadError`, the unit
+inactive, a **137 s unplanned outage on Tier B at 09:45:57Z**, and
+`Restart=on-failure` did **not** recover it (`NRestarts` 0; a manual
+`reset-failed` was needed).
+
+Their diagnosis is a contradiction between two files: `parse.py:626-627` treats
+a bare tensor as embeddings **iff `ndim == 3`**, while the model's schema
+declares `video_embeds` as `TensorShape("nf","hs")`, **ndim 2**. A bare tensor
+cannot satisfy both, so only the list branch at `parse.py:628-629` — **a list of
+2-D tensors** — can get through.
+
+> **Planning's instruction, recorded here as the reason for the boundary:** hold
+> D.3's verification to the **old path only** — argv, bind, start line, brain
+> warm, SEV's pixel describe, orphan — and send no `video_embeds` request to
+> `:18300`.
+
+A separate read of **this** build's own `parse.py` rank test and schema is under
+way, and the shape fix will arrive as a **D.2 amendment**: wrap the decoded 2-D
+tensor in a one-element list at the grammar, and validate rank, hidden width,
+row count against the grid, and dtype **at the API server**, so a bad payload is
+a 400 and never an outage. **That fix is not done, and nothing in this section
+should be read as though it were.**
+
+### What D.3 established, and what it did not
+
+**Established:** the Dockerfile builds against the live base in 0.431 s and adds
+**172,532 bytes** in three layers over a byte-identical 58-layer prefix; the
+image reverses cleanly onto the two verified base hashes with no `.orig` and no
+`.rej`, so it contains exactly the committed patches on exactly that base; the
+live engine was recreated onto it at a clean gate with **`Args` and
+`Config.Env` identical to the byte**, the loopback bind intact, and
+`enable_mm_embeds: True` in its start line; `SecurityOpt` is re-derived by the
+daemon, which retires an uncertainty the script had marked untested; and the old
+pixel path came back whole — the brain's first Tier A warm generated, and SEV
+produced a correct multimodal description of the room thirty-three minutes
+before this was written. The cost was **11 m 39 s** of reload, **60 dropped
+describes**, and **zero turns**.
+
+**Not established:** that the `video_embeds` grammar works. It has not been
+sent a single request on this box. gx10-2's equivalent patch parsed a bare 2-D
+tensor correctly and then killed their engine on a rank check downstream, and
+until that shape question is settled in a D.2 amendment, the only claim D.3
+supports is that **the patched image serves the old path exactly as the
+unpatched one did**.
