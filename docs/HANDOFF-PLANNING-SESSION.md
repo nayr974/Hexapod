@@ -6,6 +6,47 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:39Z: task 52 Part A in (gx10-1, chat, for results 52): the model accepts video embeds and only the chat grammar lacks the part; this checkpoint has no deepstack, so the embeds path drops nothing; EC transfer is present but the receiving engine still runs apply(); the is_embed patch touches four files (derender too), 35 to 45 lines estimated, a bool list; the event-loop decode has zero yields and --api-server-count is a lottery, not a control
+
+Findings with their citations as gx10-1 gave them. (1)
+`qwen3_vl.py:2231-2237` `_parse_and_validate_video_input` returns
+`Qwen2_5_VLVideoEmbeddingInputs(video_embeds, video_grid_thw,
+timestamps)`, consumed at `:2267-2268` bypassing the tower;
+`chat_utils.py` has zero `video_embeds` hits (image and audio embeds
+parts exist). Results 50's "no video_embeds part" stands, but the gap
+is the front end's grammar, not the model's, and the video branch keeps
+grid and timestamps that the N-image workaround destroys; A.5 scopes
+the grammar change. (2) `config.json:180` `"deepstack_visual_indexes":
+[]` and zero `deepstack` tensors in the safetensors index (visual.merger
+and 27 blocks present), re-derived twice: no deepstack in this
+checkpoint, so the embeds path cannot drop it. Trap carried: the live
+class tests `bool(deepstack_visual_indexes)` (`nvidia/model.py:878-882`,
+False for []) while the parents test `hasattr` (`qwen3_vl.py:1812-1814`,
+`qwen3_5.py:486`, True for []); the subclass is safe only because it
+calls `nn.Module.__init__` directly; any port to Tier B or another
+build re-checks the predicate. (3) EC transfer present (encode/prefill/
+decode, two connectors, `--ec-transfer-config`, distinct from
+`--ec-manager-config` the local cache; `kv_transfer_config` has no
+encoder role); the receiving engine still runs the front end's
+`apply()` (`input_processor.py` has no EC symbol, no short-circuit), so
+what moves is the encode, not the 835 + 108 × frames; no event-loop
+decode (connector-side transport); recreate required; Qwen3-VL video
+declared supported by opt-in at `qwen3_vl.py:913`; unsettled: whether it
+works without an out-of-tree proxy (the consumer's mm_hash
+reconciliation is missing; `ec_items` has one producer and no in-tree
+consumer). (4) `derender/serving.py:357` drops `is_embed` the same way
+as render's, so the patch touches four files; `is_embed` is the only
+dropped field of `PlaceholderRange`; it is a `torch.Tensor` in memory
+(`.tolist()` one side, `torch.tensor(dtype=bool)` the other); JSON bool
+list 10,393 B against a 33 MB payload (0.03 percent), so the list wins
+over a bitmask (348 B) or run-length (25 B) and their conventions; 35
+to 45 lines across four files, `deploy/` shape with four sha256 guards
+instead of the precedent's one. (5) FastAPI reads the whole body and
+`json.loads` it on the loop before the handler (`routing.py:409, :422`,
+`requests.py:265`); `serving.py:167-194` has no await; `with_cancellation`
+listens only after the parse; `--api-server-count` is per connection,
+a keep-alive client pins to one process, a startup flag.
+
 ## 2026-09-20 06:38Z: task 52 Parts B, C (old reading) and D in (gx10-2 4c85c52; gx10-1 Part D pushed); a second bulk write to gx10-1's NVMe self-reported (714 MB, a `docker cp` of entrypoints/scale_out resolving a symlink to all of vllm, onto /tmp; fadvise-dropped and removed in about two minutes; the table's loss unmeasurable in a read-only task); rule added: image reads name the file, check the size, land on /dev/shm, never copy a directory
 
 Part D's headline (gx10-1, chat, for results 52): the scheduler and
