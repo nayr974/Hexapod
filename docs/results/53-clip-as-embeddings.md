@@ -635,6 +635,16 @@ hits both arms equally and neither owns the warm-up.
 Both arms return 200 and both report **`prompt_tokens` 2094** — the same clip,
 the same prompt, the same work asked of the model.
 
+**The clip, stated because the number is not portable without it.**
+`scene-1-f8.mp4` is **540×960, 8 frames, 449 KB**, and lands on grid
+`[[4, 34, 60]]` — **2040 merged patches**. results 50's `835 + 108 × frames` ms
+is linear in frame *count*, but the front end's real driver is patches, and
+patches scale with resolution as well. So a 20 ms front end *here* does not
+predict a 20 ms front end on a box measuring a different resolution, and the
+figures below should be compared to another box's only alongside its grid. The
+honest scope of this result is **"V does not pay at f8 on 540×960"**, not "V does
+not pay".
+
 | | pixels | embeds |
 |---|---|---|
 | admission, median | **0.020 s** | **0.080 s** |
@@ -667,7 +677,13 @@ loss: +0.058 s on the receiver and +13.5 MB on the link.
 all. Pointing it at Tier B — the fallback — would make the fallback slower than
 the thing it falls back from. If F wants one sentence: *the embeds path buys
 latency only where the pixel front end costs more than deserialising the tensor,
-which on this box it does not.*
+which at this resolution and frame count on this box it does not.*
+
+And the corollary, which this measurement cannot settle either way: **V may be
+refuted at f8 on 540×960 and still hold at the resolution the robot actually
+runs.** The tensor cost grows with patches and so does the pixel front end, so
+which one wins at a larger frame is an open question, not an extrapolation from
+here.
 
 
 
