@@ -78,6 +78,20 @@ never repeats a clip.**
   without `--enable-mm-embeds`**, which is not in the argv. **And there is no
   `video_embeds` part at all** — the absence is in the grammar (`ModalityStr`,
   `:408-416`). So a clip could only go as N image_embeds, at 1.94× tokens.
+
+  > **CORRECTION 2026-09-20T09:00Z — the flag IS in the argv now, so the
+  > "blocked" half of this bullet is out of date.** `--enable-mm-embeds` was
+  > added to the live engine at **07:40:49Z** in the same announced recreate
+  > that bound `:18300` to loopback (`fdfda2b`), after it was verified from the
+  > live image to load nothing, allocate nothing and enter no configuration
+  > hash. `'enable_mm_embeds': True` is in the engine's own non-default args.
+  > **What is NOT out of date is the rest**: there is still **no `video_embeds`
+  > part in the grammar**, so a clip still cannot go as a video embeds input
+  > without a change to `chat_utils.py` (scoped in results 52 A.5.1 at nine
+  > sites, ~90–120 lines, estimated), and the N-image route still costs 1.94×
+  > the tokens and still destroys `video_grid_thw` and `timestamps`.
+  > **The model itself was always willing** — `qwen3_vl.py:2231-2237` accepts a
+  > video embeds input (results 52 A.1).
 * **`--api-server-count`** — supported, default 1; each process gets its own
   renderer and its own 1-worker executor, but **distribution is SO_REUSEPORT
   kernel balancing, not content-aware.**

@@ -1920,6 +1920,21 @@ vllm serve /hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b71922�
 **`--enable-mm-embeds` is not in argv** (confirming results 50) and
 **`--api-server-count` is not either**. `ShmSize=17179869184`.
 
+> **CORRECTION 2026-09-20T09:00Z — `--enable-mm-embeds` IS in the argv now.**
+> It was added at **07:40:49Z** in the announced recreate that bound `:18300`
+> to loopback (`fdfda2b`), verified from the live image first to load nothing,
+> allocate nothing and enter no configuration hash — it is an `InitVar`, and
+> `get_hash_factors()` iterates `dataclasses.fields()`, which does not return
+> InitVars, so the torch-compile cache key did not move. `'enable_mm_embeds':
+> True` appears in the engine's own non-default args.
+> **`--api-server-count` is still not passed**, and the argv above is otherwise
+> unchanged: the recreate's dry run diffed itself against the live container
+> and printed exactly two differences, the flag and the `-p` host address.
+> The reading this correction does NOT change: results 52 A.5.2 established
+> that a `video_embeds` input skips the front-end video processing, but **the
+> grammar still has no `video_embeds` part**, so the flag alone does not open
+> that path.
+
 ## What this part leaves open, and one thing noticed in passing
 
 **Two things that do not close from this box, neither attributed:**
