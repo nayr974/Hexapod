@@ -1,0 +1,112 @@
+Subject: [PATCH] serve.sh: publish the engine on 127.0.0.1 only, not 0.0.0.0
+
+Hexapod task 50 Part H follow-up (docs/results/50-clip-path.md, "The exposure
+this turned up", line 2753). Written 2026-09-20 on gx10-1. Owned by the Hexapod
+repo, NOT by the clone.
+
+AUTHORISED BY RYAN, 2026-09-20 07:16Z, verbatim:
+    "I keep telling you I don't care about the robot's uptime while we build it
+     out, so #1. Yes."
+(#1 was binding :18300 to loopback.) It was recorded in results 50 as a question
+for him rather than a pending action, because he may have had tooling aimed at
+the port from another machine. He answered. This is that answer.
+
+WHY IT LIVES HERE
+    ~/Repos/qwen3.8-Flash-DGX is a read-only third-party clone: every commit in
+    it is upstream's and we have never committed to it (CLAUDE.md, "Third-party
+    clones under ~/Repos ... are read-only"). A change we need there lives in
+    this repo as a patch, so it is versioned with our work and survives an
+    upstream pull. Same shape as deploy/qwen38-flash-ple-mmap-nvfp4.patch.
+
+WHAT IT DOES
+    One line. `-p "${PORT}:8000"` becomes `-p "127.0.0.1:${PORT}:8000"`.
+    Nothing else in the file changes: not the argv, not the env, not the image,
+    not --gpus/--ipc/--shm-size, not the restart policy.
+
+WHY
+    `docker inspect qwen38-flash` -> PortBindings 8000/tcp HostIp "", which
+    docker publishes on **0.0.0.0:18300 AND [::]:18300**. Confirmed live in the
+    listener table (results 50, same section):
+
+        LISTEN 0 4096   0.0.0.0:18300   0.0.0.0:*
+        LISTEN 0 4096      [::]:18300      [::]:*
+
+    The engine is therefore reachable from the whole house LAN, and
+    **`/inference/v1/generate` needs no key**. A single unauthenticated POST on
+    that route kills the EngineCore process: task 50 Part H proved it by
+    accident and paid a **9m58s outage** for the proof. The engine's own log
+    carries the kill --
+
+        ValueError: Attempted to assign 444 = 444 multimodal tokens to
+        476 placeholders
+        vllm/model_executor/models/utils.py:665, _merge_multimodal_embeddings
+
+    -- reached from a request body, with no authentication in front of it.
+
+    The access log cannot bound the exposure: 98,363 of 98,363 access lines are
+    the docker-proxy gateway address 172.17.0.1, across the container's whole
+    life. Loopback-only use is NOT established by that log and must not be
+    cited as if it were. What has actually reached the port is not knowable
+    from this box.
+
+    Every consumer we own already speaks to it over loopback (SEV's engine
+    endpoint is `127.0.0.1:18300`, results 50 line 145), so loopback binding
+    costs those consumers nothing. Anything reaching it from another machine
+    would break, and that is exactly what Ryan was asked about and cleared.
+
+NO LATENCY CLAIM ATTACHES TO THIS
+    This is a reachability change and nothing else. The slowness read
+    established the engine is NOT slower since the crash, and that a restart is
+    **neutral** for the n-gram table: the container runs
+    VLLM_PLE_MMAP_PREWARM=0, and the page cache backing the mmapped table is
+    file-backed, so a restart neither warms nor evicts it. Do not read a
+    performance effect into this patch in either direction.
+
+BASE -- this patch applies to exactly this file and no other
+    upstream    https://github.com/blazux/qwen3.8-Flash-DGX.git
+    branch      main
+    HEAD        bd60fcb1b492ca920f74df7462f05da7b6d98f73   (2026-09-09T06:38:57-04:00)
+                "tools/vllm_watch.py: live per-session view of prompts,
+                 reasoning, outputs and stats (by @0x3dlux, issue #12);
+                 LOG_REQUESTS=1 knob"
+    file        scripts/serve.sh
+    blob        406d3c911814a13886bf060a55490694076d74a4
+    sha256      273fe54b9e45870dd917059f6ddebb585d47fb5fed66b879d7056154a10b7b6d
+    lines       176
+    target      line 141
+
+    The clone was read with `git -C ~/Repos/qwen3.8-Flash-DGX log --oneline -1`
+    and `git rev-parse`; it was NOT modified, and `git status --porcelain` on it
+    is empty.
+
+    Verify before applying:
+        sha256sum ~/Repos/qwen3.8-Flash-DGX/scripts/serve.sh
+        # must print 273fe54b9e45870dd917059f6ddebb585d47fb5fed66b879d7056154a10b7b6d
+
+HOW TO APPLY
+    Never inside the clone. Copy the file out first, or apply in a build
+    context:
+        install -D ~/Repos/qwen3.8-Flash-DGX/scripts/serve.sh /some/work/scripts/serve.sh
+        git apply -p1 --directory=/some/work deploy/qwen38-flash-serve-loopback.patch
+    or, with plain patch, from a directory holding scripts/serve.sh:
+        patch -p1 -i deploy/qwen38-flash-serve-loopback.patch
+
+    THE LIVE ENGINE DOES NOT USE serve.sh. The running container was not
+    started by it and its defaults differ from the live invocation on at least
+    six values. To recreate the live container with this binding applied and
+    nothing else changed, use deploy/qwen38-flash-recreate.sh, which reads
+    every value from `docker inspect qwen38-flash` rather than from serve.sh.
+    This patch exists so a later `serve.sh` run does not silently re-open the
+    port.
+
+--- a/scripts/serve.sh
++++ b/scripts/serve.sh
+@@ -138,7 +138,7 @@ PC_ARG=--no-enable-prefix-caching
+ trap 'rc=$?; [ $rc -ne 0 ] && docker rm -f "$NAME" >/dev/null 2>&1; exit $rc' EXIT
+ # shellcheck disable=SC2086
+ docker run -d --name "$NAME" --restart unless-stopped \
+-  --gpus all --ipc=host --shm-size 16g -p "${PORT}:8000" \
++  --gpus all --ipc=host --shm-size 16g -p "127.0.0.1:${PORT}:8000" \
+   -v "$HF_CACHE:/hf" -e HF_HOME=/hf -e HF_HUB_OFFLINE=1 \
+   -e VLLM_PLE_MMAP=1 -e VLLM_PLE_MMAP_WORKERS="${WORKERS:-32}" -e VLLM_PLE_MMAP_PREWARM="$PREWARM" \
+   -e VLLM_QSA_EXACT_TOPK="$EXACT_TOPK" "${DETENV[@]}" -e VLLM_FP8_PAD_M4="$PAD_M4" \
