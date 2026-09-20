@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:06Z: task 53 C.1 PROVEN on Tier B (gx10-2 0a851f8): the video_embeds grammar works end to end on 0.28.0 (200 in 0.40 s, prompt_tokens 43 against 17 text-only, multimodal_tokens video 24, the model's reply says it was given a video) and the engine survived all nine arms including the byte-identical rank-3 request that killed it at 09:45:57Z, now a 400 in 0.01 s; the fault was never which parser branch but that the shape was DETECTED (_merge_embeds guesses the field with _detect_field, stacking a single 2-D embedding to rank 3, then corrects inside a try/except that logs and falls back, so a failed correction sends rank 3 to the engine): replaced by _get_video_embeds_data building the known shape; an eight-condition validator at the API server, each seen to fail as a 400; Tier B's unit now Restart=always RestartSec 5 (f451846); the amendment relayed to gx10-1 as D.2's spec, with a rebuild and a second D.3 recreate at the gate
+
+The eight conditions: ndim, hidden size, rows against
+prod(grid)//merge², dtype, timestamps present, timestamps length
+against grid T, video_grid_thw present, and a bare base64 tensor with
+no grid and no timestamps (passes shape checks, dies in prompt
+update; refused for any model whose vision config has
+spatial_merge_size). The list branch ruled at 09:49Z is not the path a
+Qwen VL model walks (Qwen2VLMultiModalDataParser._parse_video_data
+takes a dict first and returns DictEmbeddingItems; flat_from_sizes
+slices to 2-D per item); it is implemented and live only for bare
+tensors and grid-free models. The organising finding of the weekend
+again, in gx10-2's words: a fallback that reports success while
+producing the wrong shape. Tier B's second counted restart 09:58:24 to
+10:00:14Z (109.9 s); no unplanned outage since. C.2 (the tower program
+on Qwen3_VisionTransformer, own unit, 127.0.0.1) started; on track for
+16:00Z. The STT key as a plain --api-key argv stays Ryan's item
+(deploy/gx10-2/box.env's STT_API_KEY_ARG is empty in both copies;
+nothing committed).
+
 ## 2026-09-20 10:04Z: two figures in the 09:58Z entry corrected by gx10-1 (8d8ed08, D.3 written, 341 lines): "Application startup complete" is at 09:53:02.682Z by docker's own -t stamp, not 09:53:16Z (that was the next line, a Triton JIT warning fourteen seconds later), so the window is 11 min 39 s and sev_recovered is 19.9 s after startup, not six; the cause is the clock rule in a new costume: `grep -m1` exits when the NEXT line breaks the pipe, so a `date -u` printed when the pipeline unblocked stamped the following line's arrival; the 16384 encoder-cache budget is "unchanged against this box's own earlier records" (bench/03 and bench/05 logs) rather than against the replaced container, whose logs left with it
 
 A clock read in the same tool call is still not the event's clock
