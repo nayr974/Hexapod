@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 11:35Z: the chunk read (gx10-1, bench/53/gx10-1/F3-chunk/READ-chunk-bound.md): --max-num-batched-tokens is NOT the lever; a 2,296-token clip prefill is two chunks, 1,600 + 696, because this model is hybrid mamba in cache mode align and every prefill chunk is clipped to a mamba block boundary before the token budget is consulted (scheduler.py:970-975, :578-582, _mamba_block_aligned_split :366-441, last_cache_position = num_tokens − num_tokens % block_size with block 800), so dropping the budget anywhere between 1,600 and 8,192 changes nothing, and the flag as passed equals the device-classed default 8,192 (arg_utils.py:2593-2602); the bound on a colliding priority-0 voice turn is one step carrying at most 1,600 of the clip's tokens plus the entire vision encode (encoder inputs processed together, scheduler.py:1652-1655), then admission co-batched with the 696 tail (budget shared, 6,592 tokens left); hazard scheduler.py:748: if anything was preempted in that step no waiting request is admitted and the turn slips a further step; NO millisecond figure given (the per-step split of the 1.35 to 1.55 s prefill is unmeasured and 1,600/2,296 × wall is refused as arithmetic); the block size 800 is INFERRED, not enumerated, and a second agent enumerates kv_cache_groups from the engine's start log (an LCM of 3,200 would make the clip one chunk after all); a smaller budget is a compile-cache hash factor (config/scheduler.py:207-216; compile_ranges_endpoints [8192], 16.60 s compile) and below the block size a request can get zero tokens in a step (scheduler.py:615-619)
+
+The encoder budget is mm_budget.encoder_compute_budget (16,384), not
+max_num_batched_tokens, another label that would have misled. Priority
+enters only at queue construction and victim selection; self.running
+is walked by index before the waiting queue. docker logs corroborate
+the background traffic (a consumer polling /metrics and POSTing
+/v1/chat/completions about every two minutes); attributed to gx10-1 as
+the brain's prefix warm loop (text-only, context/warm_loop.py, 120 s,
+task 46) to confirm from its own rows after (3), with SEV the
+event-driven multimodal caller that can evict. Step (3) running on the
+reserve six; (4) untouched.
+
 ## 2026-09-20 11:33Z: gx10-2's C.6 (b38a92a): Tier B's prefill delta measured directly is 126.8 ms (paired 127.2, range 126.0 to 128.8) with completion_tokens pinned at 16 and prompt_tokens 2,094 on every row, decode differing 2.3 ms, so C.5's 129 ms inference delta stands as a prefill saving and the cross-box ratio against Tier A's 200 ms is 1.58×; three routes to one number within 0.9 percent (the engine's histogram 126.8, a monotonic clock around the tower's forward 128.0, C.5's inference delta 129 on disjoint clips); one figure corrected the other way: embeds admission is 7.9 ms MORE, not 7 less (C.5's admission was read before the _sum counters settled), so the saving is the tower and only the tower; Tier B's floor of about one multimodal request a minute not sent by the bench is perception's gist stage posting a room frame every 60 s (results 52 E.4), attributed to gx10-2 for its section, with the caveat that an eviction by one of those looks like a cold row and no harness distinguishes it; Tier B's own tower on :8010 ordered down; tower-e stays on :8011 (c746043)
 
 gx10-2's own sentence, kept: a sound argument and a measurement are
