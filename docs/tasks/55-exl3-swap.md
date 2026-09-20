@@ -33,8 +33,16 @@ with TTFT 1.191 s, draft acceptance 52 to 64 percent, vision checks
 passing at 1, 4 and 16 images, structured output passing, and an
 "orchid repetition" exact-100-word check at 3 of 5. Its env names
 (HF_CACHE, MAX_MODEL_LEN, GPU_MEMORY_UTILIZATION, MTP_TOKENS,
-PLE_MMAP_*, QUANT) are our serve.sh's family; gx10-1's comparison
-(ordered 21:2xZ) says whether our clone descends from it. What is NOT
+PLE_MMAP_*, QUANT) resemble our serve.sh's; gx10-1's comparison
+(bench/54/gx10-1/upstream-compare/FINDINGS.md, 2026-09-20 21:18Z) found NO
+connection beyond the shared base digest: our clone
+(blazux/qwen3.8-Flash-DGX) credits "MiaAI-Lab's recipe (independent
+reimplementation)", cites no vLLM PR for its PLE mmap (motivated as
+"what llama.cpp does with GGUF mmap"), has no B12x (results 41: not
+installed) and stock structured output; our -fp8hybrid converts only
+dense side layers (no PLE, expert or vision tensor) and our PLE is
+already FP8 in the checkpoint at 47.68 GiB; --max-num-seqs 8 is
+serve.sh's own default, so the recipe's 16 is the outlier. What is NOT
 in this brief: any of its numbers as ours; they are the recipe's own
 until measured here.
 
@@ -67,7 +75,15 @@ happens only while the engine is down, CLAUDE.md); verify every hash;
 exactly two changes, our loopback publish `-p 127.0.0.1:18300:8000`
 and the served-model-name the brain expects (`qwen3.8-flash-next`), MTP
 2 as shipped, dry-run argv printed and diffed against A.4 before the
-run; the engine's own start line; `/v1/models` 200; the brain's first
+run; [added 2026-09-20 21:18Z: the first boot runs with `--restart no`, not
+`unless-stopped`, and is watched for a restart loop, because our own
+MTP=2 arm did not boot at these settings (4.05 GiB of KV needed and
+unavailable with the drafter resident) and then looped silently for
+twelve minutes under `unless-stopped` (results 28:1919-1930); a boot
+that fails by looping looks identical to a boot that is slow, so the
+watch is the container's RestartCount and the engine's own start line
+against a stated ceiling (twenty minutes), and on a loop the fallback
+is MTP off for a second boot, said as such, before the way back]; the engine's own start line; `/v1/models` 200; the brain's first
 warm; SEV's next pixel describe succeeding; the run field read for an
 orphan; the bind from the wire. B.3 The way back as one command kept
 beside it: the current image `qwen38-flash-dgx:video-embeds-2` and the
