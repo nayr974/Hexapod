@@ -134,6 +134,21 @@ def load_tower(model_path: str, device: str, dtype: torch.dtype):
     hf_config = AutoConfig.from_pretrained(model_path)
     vision_config = hf_config.vision_config
 
+    # norm_eps: the full model passes `getattr(config, "rms_norm_eps", 1e-6)`
+    # (qwen3_5.py:497), which works when the config is flat. Qwen4Exp's is not --
+    # it has no top-level rms_norm_eps at all and carries 1e-06 under
+    # text_config -- so the flat read would silently take the 1e-6 default. The
+    # two happen to be equal here; reading the real one anyway, because landing
+    # on the right number by luck is not the same as reading it.
+    norm_eps = getattr(hf_config, "rms_norm_eps", None)
+    if norm_eps is None:
+        norm_eps = getattr(
+            getattr(hf_config, "text_config", None), "rms_norm_eps", 1e-6
+        )
+    logger.info("norm_eps=%s  vision hidden=%s depth=%s deepstack=%d",
+                norm_eps, vision_config.hidden_size, vision_config.depth,
+                len(getattr(vision_config, "deepstack_visual_indexes", None) or ()))
+
     # The attention backend is chosen from the *default* dtype at construction
     # time (qwen3_vl.py:645-648), not from a parameter, so it has to be set
     # around the constructor rather than by a later .to().
@@ -142,7 +157,7 @@ def load_tower(model_path: str, device: str, dtype: torch.dtype):
     try:
         tower = Qwen3_VisionTransformer(
             vision_config,
-            norm_eps=getattr(hf_config, "rms_norm_eps", 1e-6),
+            norm_eps=norm_eps,
             quant_config=None,
             prefix="visual",
         )

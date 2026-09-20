@@ -1,0 +1,12 @@
+{"arm": "pixels", "i": 0, "status": 200, "client_total": 1.5491, "queue_time": 0.0, "inference_time": 1.4187, "admission": 0.1304, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:15Z"}
+{"arm": "embeds", "i": 0, "status": 200, "client_total": 1.2572, "queue_time": 0.0, "inference_time": 1.174, "admission": 0.0832, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:17Z"}
+{"arm": "pixels", "i": 1, "status": 200, "client_total": 0.9215, "queue_time": 0.0, "inference_time": 0.8997, "admission": 0.0217, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:18Z"}
+{"arm": "embeds", "i": 1, "status": 200, "client_total": 0.9766, "queue_time": 0.0, "inference_time": 0.9003, "admission": 0.0762, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:19Z"}
+{"arm": "pixels", "i": 2, "status": 200, "client_total": 0.9241, "queue_time": 0.0, "inference_time": 0.9001, "admission": 0.024, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:20Z"}
+{"arm": "embeds", "i": 2, "status": 200, "client_total": 0.9732, "queue_time": 0.0, "inference_time": 0.8986, "admission": 0.0747, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:21Z"}
+{"arm": "pixels", "i": 3, "status": 200, "client_total": 0.9208, "queue_time": 0.0, "inference_time": 0.9024, "admission": 0.0184, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:22Z"}
+{"arm": "embeds", "i": 3, "status": 200, "client_total": 0.9857, "queue_time": 0.0, "inference_time": 0.9007, "admission": 0.0849, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:23Z"}
+{"arm": "pixels", "i": 4, "status": 200, "client_total": 0.921, "queue_time": 0.0, "inference_time": 0.9032, "admission": 0.0178, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:23Z"}
+{"arm": "embeds", "i": 4, "status": 200, "client_total": 0.9774, "queue_time": 0.0, "inference_time": 0.9065, "admission": 0.0709, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:24Z"}
+{"arm": "pixels", "i": 5, "status": 200, "client_total": 0.9181, "queue_time": 0.0, "inference_time": 0.9005, "admission": 0.0176, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:25Z"}
+{"arm": "embeds", "i": 5, "status": 200, "client_total": 0.9983, "queue_time": 0.0, "inference_time": 0.9062, "admission": 0.0921, "prompt_tokens": 2094, "utc": "2026-09-20T10:31:26Z"}

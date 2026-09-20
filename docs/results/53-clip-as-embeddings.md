@@ -600,21 +600,75 @@ in **0.04 s**, from the API server. It did not reach the engine.
 `MainPID 2649654`, `NRestarts=0`, unchanged across all of C.3. Before C.1 this
 same request shape was a two-minute outage.
 
-### THE TRADE, MEASURED — and it is not free
+### THE TRADE — measured properly in C.4, and the n=1 figure here was wrong
 
-The receiver saves **0.198 s, 3.8 %**, by not running the tower. It pays
-**31.0× the bytes**: 13.93 MB instead of 449 KB, **+13.48 MB per clip**. The
-saving is roughly the tower time (0.128–0.254 s here) less the extra parse cost
-B measured (+0.073 s at this size).
+This section first reported that the receiver **saves 0.198 s, 3.8 %**, from the
+single pair above. **That number does not survive repetition and its sign is
+wrong.** C.4 runs the same two arms six times each, strictly alternating, and the
+embeds path is consistently the *more* expensive one. The 0.198 s was one sample
+of a difference smaller than the run-to-run spread at `max_tokens 96`. It is
+retracted here and replaced by C.4; what stands from this section is the
+equivalence — identical tokens, identical text — not the timing.
 
-So V's premise holds — the sender *can* do the tower work and the receiver
-cannot tell — but **the reason to do it is not receiver latency on one clip**.
-At 8 frames the whole round trip fits inside Ryan's one-second bound either way
-(B's number: 7.3 % of it), and the embeds path moves 13.5 MB per clip across the
-link to save two tenths of a second on the far side. If V is worth doing it is
-because the sender has the tower anyway, or because the receiver's GPU is the
-scarce one — not because this is faster end to end. End to end it is **slower**:
-5.245 s against 5.189 s.
+What is not in doubt is the wire cost: the embeds request is **31.0× the bytes**
+of the mp4, 13.93 MB against 449 KB, **+13.48 MB per clip**.
+
+## C.4 — the admission cost, which is the number Part F actually needs
+
+C.3 measured the clip's own end-to-end. That is the wrong quantity: a voice turn
+does not care how long a describe takes, it cares how long the API server's front
+end is busy and not serving it. So C.4 measures **admission** — and the
+definition was written down before the run:
+
+```
+admission = client_total - (request_queue_time + request_inference_time)
+```
+
+both engine terms read as a delta on Tier B's own Prometheus counters across one
+request with nothing else in flight. What is left is what the API server did on
+its own thread: for pixels, video decode plus the whole HF multimodal processor;
+for embeds, base64 decode plus `torch.load`; plus chat templating and response
+serialisation on both. `bench/53/gx10-2/c4_admission.py`,
+`bench/53/gx10-2/C4-admission.jsonl`, n=6 each, **strictly alternating** so drift
+hits both arms equally and neither owns the warm-up.
+
+Both arms return 200 and both report **`prompt_tokens` 2094** — the same clip,
+the same prompt, the same work asked of the model.
+
+| | pixels | embeds |
+|---|---|---|
+| admission, median | **0.020 s** | **0.080 s** |
+| admission, worst | 0.130 s | 0.092 s |
+| admission, min | 0.018 s | 0.071 s |
+| client total, median | 0.921 s | 0.982 s |
+
+### THE RESULT IS NEGATIVE, AND IT IS THE POINT OF THE MEASUREMENT
+
+**On Tier B the embeds path costs +0.058 s MORE admission than sending the mp4,
+not less.** Dropping each arm's first iteration as warm-up changes it to
++0.058 s; keeping all six gives +0.060 s. The sign does not depend on that
+choice, and the two arms' ranges do not overlap: every embeds sample (0.071 –
+0.092 s) is worse than every steady-state pixels sample (0.018 – 0.024 s).
+
+The reason is arithmetic, and B already measured half of it. Tier B's pixel front
+end for **8 frames of a 449 KB clip** is only about 20 ms. Decoding 13.9 MB of
+base64 and running `torch.load` on it is about 76 ms — B's R1 number, +0.073 s at
+13.93 MB, arrived at independently. The embeds path replaces 20 ms of vision
+preprocessing with 76 ms of deserialisation.
+
+**So V's premise does not hold on Tier B.** The 835 + 108 × frames ms front end
+that motivates V was measured on **Tier A** — a bigger tower over bigger frames —
+and nothing here contradicts that. What this shows is that the saving is a
+property of *the receiver's front end being expensive*, not of embeddings being
+cheap. Where the front end is 20 ms, moving the tower to the sender is a straight
+loss: +0.058 s on the receiver and +13.5 MB on the link.
+
+**For Part F:** V is worth doing against the big engine, if it is worth doing at
+all. Pointing it at Tier B — the fallback — would make the fallback slower than
+the thing it falls back from. If F wants one sentence: *the embeds path buys
+latency only where the pixel front end costs more than deserialising the tensor,
+which on this box it does not.*
+
 
 # gx10-1
 

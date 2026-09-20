@@ -49,7 +49,7 @@
      "audio_embeds",
      "vision_chunk",
      "prompt_embeds",
-@@ -509,6 +537,210 @@
+@@ -509,6 +537,207 @@
      return data_merged
  
  
@@ -69,7 +69,7 @@
 +
 +
 +def _validate_video_embeds_item(
-+    item: "torch.Tensor | dict[str, torch.Tensor]",
++    item: "dict[str, torch.Tensor]",
 +    model_config: ModelConfig,
 +) -> None:
 +    """Validate one ``video_embeds`` content part in the API server process.
@@ -224,10 +224,7 @@
 +        )
 +
 +
-+def _get_video_embeds_data(
-+    data_items: list[Any],
-+    mm_processor: BaseMultiModalProcessor,
-+):
++def _get_video_embeds_data(data_items: list[Any]):
 +    """Shape validated ``video_embeds`` parts for the engine, without detection.
 +
 +    _get_embeds_data reaches _merge_embeds, which *guesses* the field from the
@@ -260,7 +257,7 @@
  def _get_embeds_data(
      modality: str,
      data_items: list[Any],
-@@ -755,6 +987,11 @@
+@@ -755,6 +984,11 @@
              "Mixing raw audio and embedding inputs is not allowed",
              parameter="audio_embeds",
          )
@@ -272,21 +269,20 @@
      # `prompt_embeds` bypasses HF MM processors. Every other modality requires one.
      processor_modalities = items_by_modality.keys() - {"prompt_embeds"}
      if processor_modalities and mm_processor is None:
-@@ -772,6 +1009,13 @@
+@@ -772,6 +1006,12 @@
              mm_processor,
          )
          mm_uuids["image"] = [uuid for data, uuid in items_by_modality["image_embeds"]]
 +    if "video_embeds" in items_by_modality:
 +        assert mm_processor is not None
 +        mm_data["video"] = _get_video_embeds_data(
-+            [data for data, uuid in items_by_modality["video_embeds"]],
-+            mm_processor,
++            [data for data, uuid in items_by_modality["video_embeds"]]
 +        )
 +        mm_uuids["video"] = [uuid for data, uuid in items_by_modality["video_embeds"]]
      if "image" in items_by_modality:
          mm_data["image"] = [data for data, uuid in items_by_modality["image"]]
          mm_uuids["image"] = [uuid for data, uuid in items_by_modality["image"]]
-@@ -910,6 +1154,14 @@
+@@ -910,6 +1150,14 @@
          raise NotImplementedError
  
      @abstractmethod
@@ -301,7 +297,7 @@
      def parse_image_pil(
          self, image_pil: Image.Image | None, uuid: str | None = None
      ) -> None:
-@@ -1019,6 +1271,35 @@
+@@ -1019,6 +1267,36 @@
  
          self._add_placeholder("image", placeholder)
  
@@ -311,8 +307,9 @@
 +        uuid: str | None = None,
 +    ) -> None:
 +        # Reuses MediaConnector.fetch_image_embedding: it is a base64 -> tensor
-+        # decoder with no image semantics (media/connector.py:589-598), so a
-+        # fetch_video_embedding twin would be a third file for no behaviour.
++        # decoder with no image semantics (media/connector.py:589-599 for the
++        # sync method, :600-613 for the async twin used by the async parser), so
++        # a fetch_video_embedding twin would be a third file for no behaviour.
 +        mm_config = self.model_config.get_multimodal_config()
 +        if not mm_config.enable_mm_embeds:
 +            raise VLLMValidationError(
@@ -337,7 +334,7 @@
      def parse_audio_embeds(
          self,
          audio_embeds: str | dict[str, str] | None,
-@@ -1201,6 +1482,53 @@
+@@ -1201,6 +1479,55 @@
              embeds = None
          return embeds, uuid
  
@@ -374,10 +371,12 @@
 +        video_embeds: dict[str, str] | None,
 +        uuid: str | None,
 +    ):
++        # No type check here: parse_video_embeds has already narrowed this to a
++        # dict or None before the tracker add, so a check at materialisation
++        # would be unreachable -- and validating here rather than there was the
++        # hole that let a non-dict become a silent uuid-only part.
 +        if video_embeds is None:
 +            return None, uuid
-+        if not isinstance(video_embeds, dict):
-+            raise VLLMValidationError(_VIDEO_EMBEDS_NOT_AN_OBJECT, parameter="video_embeds")
 +        tensors = await asyncio.gather(
 +            *(
 +                self._connector.fetch_image_embedding_async(v)
@@ -391,7 +390,7 @@
      def parse_audio_embeds(
          self,
          audio_embeds: str | dict[str, str] | None,
-@@ -1474,6 +1802,7 @@
+@@ -1474,6 +1801,7 @@
  # No need to validate using Pydantic again
  _TextParser = partial(cast, ChatCompletionContentPartTextParam)
  _ImageEmbedsParser = partial(cast, ChatCompletionContentPartImageEmbedsParam)
@@ -399,7 +398,7 @@
  _AudioEmbedsParser = partial(cast, ChatCompletionContentPartAudioEmbedsParam)
  _PromptEmbedsParser = partial(cast, ChatCompletionContentPartPromptEmbedsParam)
  _InputAudioParser = partial(cast, ChatCompletionContentPartInputAudioParam)
-@@ -1500,6 +1829,7 @@
+@@ -1500,6 +1828,7 @@
      "input_image": lambda part: _ResponsesInputImageParser(part).get("image_url", None),
      "image_url": lambda part: _ImageParser(part).get("image_url", {}).get("url", None),
      "image_embeds": lambda part: _ImageEmbedsParser(part).get("image_embeds", None),
@@ -407,7 +406,7 @@
      "audio_embeds": lambda part: _AudioEmbedsParser(part).get("audio_embeds", None),
      "prompt_embeds": lambda part: _PromptEmbedsParser(part).get("data", None),
      "image_pil": lambda part: _PILImageParser(part).get("image_pil", None),
-@@ -1592,6 +1922,13 @@
+@@ -1592,6 +1921,13 @@
              )
              image_embeds = image_params.get("image_embeds", None)
              return "image_embeds", image_embeds
@@ -421,7 +420,7 @@
          if "audio_embeds" in part:
              # "audio_embeds" could be None if UUID is provided.
              audio_params = cast(  # type: ignore[assignment]
-@@ -1770,6 +2107,10 @@
+@@ -1770,6 +2106,10 @@
          content = cast(str | dict[str, str], content) if content is not None else None
          mm_parser.parse_image_embeds(content, uuid)
          modality = "image"
