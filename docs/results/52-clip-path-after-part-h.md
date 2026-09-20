@@ -1893,3 +1893,84 @@ unit or its own log line, never by pattern — recorded here rather than acted o
 
 **No recommendation is written in this part.** The brief is explicit: *"No
 recommendation is written by a worker; Ryan chooses."*
+
+
+# Closing matrix — planning session, 2026-09-20 07:03Z
+
+Written from the parts above only; every cell names the part it rests
+on. No worker wrote a recommendation and none is written here: the
+rows are what each candidate does to the five stages of Part D, what
+it costs to build, what it needs restarted, and what it does to
+description quality. Ryan chooses. **Navigation:** this file carries
+two Part C headings; the one at line 343 ("VARIANT A") is the
+superseded reading (the engine beside speech on gx10-2) and **never
+fit** on the corrected 93.95 GiB figure (its own correction block);
+the one at line 499 is Ryan's corrected layout, and Part E's
+references to C.3 point at it.
+
+## The constraint every row meets
+
+Part D: the stages that were optimised (4 the scheduler, 5 the
+encoder) were already inside the bound today at +155 ms (676 against
+521 ms p50, results 49 Part D). The stage that busts the bound is the
+receiving API server's `mm_processor.apply()` (+2.40 s on a priority-0
+voice turn, results 49 Part D), which runs on whatever is POSTed as
+pixels or an mp4. Every candidate that moves a clip's work off that
+server replaces it with **stage 3**, the upload and event-loop decode
+of the payload at the receiving engine: un-abortable (A.4: the body is
+read and `json.loads`'d on the loop before the handler, no `await`
+between `serving.py:167` and `:194`), bounded only by payload size,
+**and unmeasured**. Stage 3 lands on a voice turn only when the clip's
+engine is also the voice turn's engine (Part D, "What the table
+concludes"); a layout does not create or remove that sharing, the
+choice of engine does.
+
+## The candidates
+
+| Candidate | Removes `apply()` from the voice engine | Stage 3 on the voice engine | Stage 1 (submission gate) | Build | Restart or recreate | Test bed | Description quality | Fits the one-model layout |
+|---|---|---|---|---|---|---|---|---|
+| **T. Tier B as is** (two-model; results 50 A–G) | Yes: the clip never reaches the voice engine | None (different engine, different loop) | As today: `SpeechProbe.busy()` 2,638 ms late, drops 10.2 % (Part D stage 1) | None | None | Live today | A 4B model's (results 02; Ryan's word: too weak, memory `model-choice-not-now`) | **Not beside the engine on gx10-2** (C.1 corrected: −3.30 GiB). Fits on gx10-1 after the engine leaves (E.1: the engine releases 93.95 GiB; Tier B holds 21.52 GiB GPU at 0.20, B.3) |
+| **P. `is_embed` patch + render server** (pixels; results 50 Part H) | Yes: render is a separate GPU-less process (Part H R3: byte-identical tensor, 0.16–0.34 s wall) | **Yes, 25.08 MB (f5) or 33.44 MB (f8) per clip, unmeasured** (A.4) | Unchanged unless fixed separately | 35–45 lines across four files (A.3: render and derender `serving.py`, `protocol.py`, token-in `serving.py:167-176`), `deploy/` patch with four sha256 guards; a bool list on the wire | **Yes**: the engine's image carries the patch, so a recreate of the voice engine (an outage like 2026-09-19's, planned this time); render server started with the same `--model` string (Part H) | Tier B's venv as it stands: the placeholder path is byte-identical between 0.28.0 and the dev build (B.4) | The big model; same tensor as the front end produces (Part H R3) | Yes: render beside the engine on gx10-2 (C.5: 2.5–2.7 GiB, one core of 20) |
+| **V. `video_embeds` grammar patch + standalone tower** (A.5) | Yes: an embeds input never enters the per-frame block (`qwen3_vl.py:1295` guarded by a pop the embeds path never fills, A.5.1) | **Yes, 13.93 MB per f8 clip (41.7 % of P), unmeasured**; "the same situation, smaller" (A.5.4) | Unchanged unless fixed separately | The `video_embeds` content part in `chat_utils.py` (none today, A.1); one line at `qwen2_vl.py:800-803` making `timestamps` metadata (A.5.1, the trap); `--enable-mm-embeds` (results 50); the tower under `--mm-encoder-only` (A.5.3; `arg_utils.py:1325`); SEV's client to send embeds | **Yes**: `--enable-mm-embeds` and the grammar patch are the voice engine's (recreate); the tower is a new process: 856.27 MiB of weights, ~3.3–3.5 GiB with the processor cache at 0 or ~11.3–11.5 GiB at defaults (B.5); starts from one 1.07 GiB shard plus 54.56 MB of index and config (A.5 shard read) | Tier B's venv for the grammar and embeds path (`qwen3_5.py` byte-identical, B.4); the tower needs this model's shard, so its first start is on the engine's box | The big model; no deepstack in this checkpoint, re-derived three ways (A.1, A.5), so nothing is dropped. `video_grid_thw` and `timestamps` preserved (A.1) | Yes: the tower beside the engine alone leaves 16.1 GiB at defaults or 24.1 with the cache off (B.5 corrected). Or on gx10-1 beside perception and speech, the 14 MB crossing the link |
+| **E. Encoder-cache transfer** (A.2) | **No**: the receiving engine still runs `apply()` (`input_processor.py` has no EC symbol) | None new (connector-side transport) | Unchanged | Recreate with `--ec-transfer-config` (not `--ec-manager-config`); unsettled whether it works without an out-of-tree proxy (no in-tree consumer of `ec_items`) | Yes, recreate | Only the same-build twin (the parameter is absent in 0.28.0, B.4) | The big model | n/a: it does not remove the stage that busts the bound |
+| **F. Forceful abort on Tier A's front end** (results 50 Part G (1), `50-clip-path.md:1886-1900`) | No | n/a | Unchanged | SEV has no abort today (`conn` is a method local, Part D stage 4); a client change | None | Live engine only | The big model | Yes, but removes a fifth to a quarter of a 1.2–2.5 s cost; **does not reach the bound** |
+
+## Two items that apply to every row
+
+- **Stage 1, the submission gate.** No zero-round-trip turn-in-flight
+  or VAD signal exists on gx10-1 (Part D stage 1, all four candidates
+  ruled out individually); the onset is born at `turn_end.py:381` and
+  published nowhere. A new writer and a reader, small, existing
+  nowhere; it stops only clips not yet started, on any layout, and is
+  the only control that is entirely ours.
+- **Stage 3's number.** Unmeasured and un-measurable in this task.
+  The measurement Part D names: the Tier B test bed, a real f8 payload
+  (P) or a real embeds part (V), a reactive gate at 25–60 Hz because
+  admission varies 2.7–4.0 s, never against the robot's engine. An
+  engine-side fix (stream the body, decode off the loop) is a vLLM
+  change, not a layout.
+
+## The layout, from Parts C (corrected) and E
+
+| | One-model: the engine alone on gx10-2, speech on gx10-1 (Ryan's preference) | Two-model: as today, or Tier B rehomed |
+|---|---|---|
+| Memory on gx10-2 | 93.95 GiB engine, margin +27.68 (+27.53 after the table's 0.148 GiB resident share); the tower (V) leaves 16.1 / 24.1 GiB (C.1, B.5 corrected) | Tier B cannot stay beside the engine (−3.30 GiB) |
+| Memory on gx10-1 | The engine releases 93.95 GiB; STT + TTS arrive at RSS 20.13 GiB, GPU 7,286 MiB, one core, 6.6 GB of models plus a 3.89 GiB image (C.3); body perception has no numbers yet (E.1) | Tier B fits on gx10-1 after the engine leaves (21.52 GiB GPU) |
+| GPU sharing on gx10-1 | Speech beside head perception (1.12 GiB, 8.5 % SM, 43 % of one core at 14 Hz, E.2). Ryan's hypothesis splits: memory and SM favour it (engine 84× and 26.9 % against 8.5 %), CPU is the reverse (engine 2.0 %). No speech process exists on gx10-1 to measure; E.2's window: three arms, at the gateway, p50/p95/p99/max, load swept 7/14/15 Hz | Unchanged from today |
+| The hop | No hop removed or added; two URLs change from fabric to loopback (E.3) and the voice engine's callers on gx10-1 (brain `BRAIN_TIER_A_URL`, SEV `PERCEPTION_SEV_URL`, the warm loop, E.4) change from loopback to the link: min 0.155–0.175 ms, mean 0.66–0.73 ms (E.4; the brief's 0.42 was a two-packet ping, corrected) | Unchanged |
+| Consumers to repoint | Perception's gist stage hits Tier B every 60 s (`gist.py:489`, `GIST_EVERY_S` at `:130`, 1,389 calls in 24 h, E.4): dropping Tier B means repointing `PERCEPTION_GIST_URL` or gating the stage | None |
+| Things that break or must be decided | `deploy/speech-arm.sh:217` prints "BRAIN_TIER_A_URL untouched: Tier A stays on this box" unconditionally (E, its section); the engine's bind on gx10-2 is a decision, not an inheritance (C.4: every engine there binds the link, :18300 on gx10-1 binds 0.0.0.0 today); STT takes its api key as a plain argv (C.3), a move is the moment to put it in the environment | The :18300 bind decision stands regardless |
+| Stage 3 | Present whenever the clip's engine is the voice engine, which the one-model layout is by definition | Absent for T; present for P and V if the big model describes |
+
+## What is decided by this file and what is not
+
+Decided by the parts: E does not remove the stage that matters; F does
+not reach the bound; T meets the bound today at the 4B model's quality
+and cannot share gx10-2 with the engine; P and V both remove the
+busting stage and both install stage 3, V at 42 percent of P's bytes
+and with the tower as a second process on the GPU; the one-model
+layout fits with the engine alone and does not by itself change any
+stage's verdict. Not decided, and not decidable from reads: stage 3's
+cost (the next measurement, on the Tier B test bed); whether speech
+beside perception on gx10-1 costs a tail (E.2's window); and the
+choice between T's quality and P or V's build, which is Ryan's.
