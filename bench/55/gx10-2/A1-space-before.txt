@@ -1,0 +1,8 @@
+# A.1 space on gx10-2 NVMe, 2026-09-20T21:12Z, before the download
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/nvme0n1p2  917G  734G  136G  85% /
+
+NAME          SIZE FSTYPE   MOUNTPOINT
+nvme0n1     931.5G          
+├─nvme0n1p1   298M vfat     /boot/efi
+└─nvme0n1p2 931.2G ext4     /

@@ -1,0 +1,2 @@
+Error response from daemon: error from registry: unauthorized
+unauthorized
