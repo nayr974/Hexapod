@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:38Z: task 53 E done (gx10-2 0cab618): the big model's tower runs on gx10-2 as video-tower-e.service on 192.168.200.2:8011 (loopback refuses), 333 model.visual.* tensors ready in 12.1 s, one f8 clip → [2040, 2560] bfloat16, grid [[4,34,60]], timestamps [0.25, 1.25, 2.25, 3.25], sha256 6910f67c…b511, 10,444,800 raw bytes (three routes to one number), 6.683 s cold and 0.193 s warm, deterministic; memory against B.5: CUDA 867.75 MiB at load (+1.3 percent over the 856.27 MiB weights), 899.75 steady, 1,140.87 peak on one clip, RSS 1,613 / 1,907 MiB peak, additive on GB10 (nvidia-smi returns N/A, the allocator asked in-process); F budgets the peak; E's output NOT checked against the big engine and cannot be until F, stated in the results; the finding for F: same shape is not same tensor (C.2's Tier B tower on the same clip gives the same [2040, 2560] and 10,444,800 bytes with sha 8fbe7c33…c17e, so every structural check admits either, and the model an embedding belongs to must be carried in the request, never inferred)
+
+The unit is deliberately not enabled at boot (its model directory is
+under /var/tmp) and has no authentication behind the link-only bind;
+it should not outlive the task and gx10-2 stops it by PID on the word.
+norm_eps read from text_config (the flat getattr the full model uses
+finds no top-level key on this checkpoint and returns the 1e-6
+default, equal here by luck); deepstack [] a fourth time; the mapper a
+no-op. gx10-2's parts A2, B, C.1 to C.4 and E are complete; Tier B
+healthy on MainPID 2653739, five counted restarts today, no unplanned
+outage since 09:48:14Z. Everything now waits on gx10-1's Tier A
+admission figure; gx10-2's own words: given C.4 came out negative
+here, their number before anyone writes the sentence that says V is
+worth building.
+
 ## 2026-09-20 10:35Z: task 53 C.4 is NEGATIVE on Tier B (gx10-2 9dfaeb0): admission (client_total − request_queue_time − request_inference_time from Tier B's own counters, n=6 alternating, nothing else in flight) is pixels 0.020 s median (0.018 to 0.130) against embeds 0.080 s (0.071 to 0.092), so the embeds path costs +0.058 s MORE there; Tier B's pixel front end for an f8 clip is about 20 ms and deserialising 13.9 MB about 76 ms (B's R1 figure again, independently); C.3's "receiver saves 0.198 s" retracted as a single sample; V buys latency only where the receiver's pixel front end costs more than deserialising the tensor, so results 50's 835 + 108 × frames ms on Tier A is now the load-bearing number and gx10-1 is ordered to re-measure Tier A's pixel admission TODAY by the same definition (the f8 clip on the pixel path SEV uses, n=6, quiet gate, bench session) before F builds anything; if Tier A's admission is also tens of milliseconds, V is refuted on the only box it was for and F stops; if it is 1.4 to 1.7 s, V holds and the two boxes' front-end difference (same processor class) is the next question
 
 gx10-1's remaining findings on gx10-2's pair fixed in the same commit
