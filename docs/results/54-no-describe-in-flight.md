@@ -608,3 +608,987 @@ changes a verdict.
 | 14 | `model_gateway` double form 24,048 | **24,057** on re-run. The store is live and the query file warns of exactly this |
 | 15 | env overrides at `config.py:156-163` | **`config.py:155-164`**; `min_turn_s`'s override is at `:164` |
 | 16 | results 52's evidence at `:1242-1246` | **`:1241-1246`**; `:1241` opens with "**The number.**" |
+
+---
+
+## Part B — the build
+
+Part B is one commit, `619c15e8`, *"task 54 Part B: the onset publisher, SEV's
+hold, and SEV's abort"*, 2026-09-20T20:14:30Z: **15 files, 2,238 insertions, 6
+deletions** (`git show --stat 619c15e8`). Two new modules
+(`brain/src/brain/speech_onset.py`, 537 lines;
+`perception/src/perception/speech_onset.py`, 311 lines), 614 lines into
+`perception/src/perception/sev.py`, 182 lines into each of the two mirrored
+`row_keys.py`, and the wiring: 22 lines in `brain/src/brain/app.py`, 31 in
+`gateway_voice/session.py`, 76 in `gateway_voice/vad.py`, 15 in
+`turn/engine.py`, 33 in `perception/tick.py`, 21 in `tests/conftest.py`.
+
+---
+
+### B.1 — the tap is at the VAD's own `_triggered`, and both stamps are wall clock
+
+Part A's instruction was that `vad.py:278` — `self._triggered = True` — is the
+onset's birthplace and `turn_end.py:381` is microseconds later in the same
+synchronous call stack, so B.1 taps the former. **It does.** The tap is a
+callback attribute, `self.on_onset = on_onset` at
+`brain/src/brain/gateway_voice/vad.py:263`, set by the session at
+`gateway_voice/session.py:446-447` (`vad.on_onset = self._note_onset`), and
+fired at `vad.py:353-355` — `onset = self.on_onset`, then
+`onset(self._run_started_wall, time.time())` — on the line *before*
+`events.append(VadEvent("speech_start", now))` at `vad.py:356`. The onset is
+published before `speech_start` is even queued, let alone consumed.
+
+**The first-voiced-frame stamp is taken where Part A said nothing was taken.**
+`vad.py:342`, `self._run_started_wall = time.time()`, fires when a consecutive
+voiced run begins; `vad.py:284` zeroes it in `reset()` and the comment
+there calls it *"the stamp line 274 has always discarded"*. The second stamp is
+`time.time()` inline at `vad.py:355`. **Neither is reconstructed from the
+other**, which is asserted rather than asserted-in-prose: `tests/rules/
+test_speech_onset.py:333` requires `open_wall >= first_voiced_wall` off the
+file on disk, and `brain/src/brain/speech_onset.py:279-282` says why — the 96 ms
+is arithmetic and Part D measures the wall gap from these two numbers.
+
+**The socket-to-VAD span is in neither stamp and has never been measured.** The
+code says so itself, at `vad.py:330-341`: PCM arrives at `session.py:1244`,
+`await self.stt.push(data)` at `session.py:1276` runs ahead of the VAD, the VAD
+is not fed until `session.py:1291`, and *"what neither stamp contains is that
+socket-to-VAD latency itself, which is a span nothing on this box has ever
+measured."* Both stamps are taken at the same point of the same loop, so the
+ingest latency cancels out of the **gap** and remains entirely outside it.
+
+*A drift this part introduced into its own documentation.* Part B added 76
+lines to `vad.py` above the tap, so `self._triggered = True` now sits at
+**`vad.py:345`** and the onset call at `vad.py:353-355`. **Five docstrings
+still name the pre-Part-B line `vad.py:278`**: `brain/speech_onset.py:5`,
+`brain/speech_onset.py:274`, `perception/speech_onset.py:4`,
+`perception/row_keys.py:377` and `brain/row_keys.py:505`. Nothing behavioural
+turns on it; it is a one-line fix for whoever next touches those files, and it
+is recorded here because a results file that repeated `:278` would be repeating
+a number the build had already moved.
+
+---
+
+### B.2 — the channel is a file on tmpfs, and the store socket was rejected for a reason its own docstring names
+
+The object is a flat JSON dict of eleven keys, built at
+`brain/speech_onset.py:437-450` and written at `brain/speech_onset.py:452-485`:
+`json.dumps` with `separators=(",", ":")`, `tempfile.mkstemp` in the **same**
+directory, `os.replace`, which is atomic on one filesystem. The path is
+`$XDG_RUNTIME_DIR/hexapod/speech-onset.json` (`brain/speech_onset.py:179-189`),
+tmpfs, *"so the read is a page-cache hit and nothing survives a reboot that
+should not"*. The reader is one `open`/`read`/`close` plus `json.loads`
+(`perception/speech_onset.py:212-252`) and takes no lock the brain holds.
+
+**What it costs, measured on this box.** `bench/54/gx10-1/B/read-cost.txt`,
+2026-09-20T20:08:21Z, `/run/user/1000/hexapod-bench54B/speech-onset.json` on
+tmpfs, python 3.12.14, object 198 B idle and 241 B busy, **2,000 reads per read
+arm and 200 writes**:
+
+| arm | p50 µs | p95 µs | max µs |
+|---|---:|---:|---:|
+| read, not busy | **6.6** | 6.9 | 22.9 |
+| read, busy | **7.5** | 7.7 | 29.3 |
+| read, busy + stale (PID checked) | **7.9** | 8.1 | 20.0 |
+| read, no file | **3.5** | 4.1 | 8.0 |
+| write (`note_onset`) | **18.9** | 20.4 | 38.4 |
+
+The file's own comparison line: *"gist.SpeechProbe's two store-socket queries
+are 0.05 ms = 50 us per check (results 52 Part D stage 1), and they are a round
+trip on a socket that sev.\_queue\_row already documents as unlocked and
+strictly paired."* So the read is **six to seven times cheaper than the probe
+it sits beside**, and the write sits inside a 96 ms arithmetic floor.
+
+**The store socket was not rejected on cost.** It was rejected because a second
+consumer there is the interleaving fault `_queue_row`'s own docstring names,
+and `perception/speech_onset.py:20-26` gives the third reason as the one that
+would have bitten: *"IT IS READ FROM A SECOND THREAD. `SpeechProbe.busy()` is
+called only from SEV's tick thread and mutates `reads`/`read_errors` with no
+lock. The new read happens on the tick thread AND on the worker thread AND on
+the onset watcher … Adding the second and third caller to `SpeechProbe` instead
+would have raced its counters silently — the counts would simply have been
+wrong, which is the quietest kind of broken instrument."* The lock that answers
+it is `perception/speech_onset.py:201` on the reader and
+`perception/sev.py:2146` on the stage's counters.
+
+**The old gate is not replaced.** `perception/sev.py:2085-2090` still runs
+`self._speech_busy()` first and still increments `skipped_speech`; the new read
+is `perception/sev.py:2098`, immediately after it, and
+`perception/sev.py:2091-2097` states the distinction — one asks whether a *run*
+is live, which results 52 Part D stage 1 measured 2,638 ms p50 behind the first
+voiced frame, the other asks whether he has *begun to speak*.
+
+---
+
+### B.3 — everything fails open, and the staleness rule is a conjunction
+
+`perception/speech_onset.py:28-31`: *"Busy is a claim; not busy is the absence
+of one. Every unknown here resolves to NOT BUSY: no file, an unreadable file,
+an unparseable one, an unrecognised schema, a deadline already past, or a file
+older than `STALE_S` whose writer PID is gone. Nothing manufactures busy."*
+The seven verdicts are named constants at
+`perception/speech_onset.py:104-110`, and `_verdict`
+(`perception/speech_onset.py:254-289`) returns `OnsetState(True, …)` on exactly
+one path, its last line.
+
+**The staleness rule is a conjunction, at `perception/speech_onset.py:286-288`:**
+the file must be older than `STALE_S` **and** `_pid_alive(pid)` must be False.
+`perception/speech_onset.py:99` sets `STALE_S = 5.0`, and the reason for the
+conjunction is at `:88-94` — *"Age alone would be wrong — a healthy writer
+rewrites the file only when the state changes, so a busy file is expected to
+sit untouched for the whole of a turn. The PID alone would be enough in the
+fail-open direction, and the age term is here so that one `os.kill(pid, 0)` per
+read is not on the hot path."* The comment at `:284-285` states the property
+that matters: *"ASYMMETRIC BY CONSTRUCTION: old AND the writer gone reads not
+busy. It can only ever turn busy into not busy."*
+
+`_pid_alive` (`perception/speech_onset.py:166-183`) reads `PermissionError` as
+**alive**, and says why in the code rather than in a review: *"Reading EPERM as
+'gone' would fail OPEN, which is the safe direction here, but it would also be
+wrong, and a wrong reading that happens to be safe is how a check stops
+measuring anything."*
+
+**The reason for the direction is given as the code gives it, and it is a cost
+comparison, not a preference** (`perception/speech_onset.py:39-44`): *"Failing
+open here means one describe lands in one of Ryan's sentences — the symptom
+this task makes rarer, still caught by the old gate once the turn is 2.6 s old.
+Failing closed means SEV goes silent for ever, which is `sev-detector.md` 15.9's
+silent death: the ego guard 'dropped every head-tracking clip, the feed went
+silent and nothing alerted — it was found by a human noticing the Happening
+block was empty'."* It is the opposite of `gist.SpeechProbe`'s "unknown is not
+quiet" at `gist.py:273-279`, and `perception/speech_onset.py:33-37` states the
+inversion and its reason: that probe's unknown is a store socket that will not
+answer, which usually means the brain is down; this one's unknown is a file
+that is not there, which is what a box with the feature switched off looks like.
+
+The writer fails open too, from the other side: `_write_locked`
+(`brain/speech_onset.py:479-483`) catches every exception, counts
+`write_errors`, records `last_error`, and logs a warning — *"IT NEVER RAISES.
+This runs inside `SileroVad.feed`, between the frame and `speech_start`; an
+`ENOSPC` on tmpfs must cost a describe gate, not the robot's hearing"*
+(`brain/speech_onset.py:458-460`).
+
+---
+
+### B.4 — the ceiling is 30 s, and its second term is honest about what it is not
+
+`CEILING_S = 30.0` at `brain/speech_onset.py:133`, under 37 lines of comment
+(`:96-132`) that are the honesty. **30.0 = 12.0 + 18.0**, where 12.0 is
+`TURN_MAX_SPEECH_S` at `turn_end.py:92`, a real cap on the speech half, and the
+18.0 is stated in the negative first: *"18.0 is NOT the `final` -> FINAL span.
+It is the p95 of `total_ms` over the 889 FINAL `runs` rows since 2026-09-13
+(18,254 ms; p50 4,547, p99 39,159, max 76,679), which is a DIFFERENT quantity
+— whole-run duration, `submit` to FINAL — standing in for one nobody has
+measured."* The query is carried with it at `brain/speech_onset.py:118-121`,
+read-only against `~/.local/share/hexapod/hexapod.db` on 2026-09-20.
+
+**The case the ceiling guards has zero rows ever.** `brain/speech_onset.py:128`
+carries the count with its query: `SELECT COUNT(*) FROM ledger WHERE json LIKE
+'%turn_null_run%';` → **0**. So on this box the ceiling has never been the thing
+that cleared the state, and `brain/speech_onset.py:123-132` says what it costs
+in both directions: nothing at all on a turn that produces a run, because the
+terminal clears first; up to 30 s of describes only in the `turn_null_run` case;
+and on the one run in twenty that outlives it (p99 39 s) the state clears early
+and a describe may go out during a long answer's tail — *"which is the fail-open
+direction, and the direction every other decision in this file takes as well."*
+
+**The ceiling is enforced on the read side and nowhere else.**
+`ONSET_DEADLINE_WALL` goes into the object at `brain/speech_onset.py:447` and
+the reader compares it against its own clock at
+`perception/speech_onset.py:282-283`, where a *missing* deadline on a busy
+object is treated as malformed and not honoured. `OnsetWriter.expire()`
+(`brain/speech_onset.py:363-378`) carries the untested-rule sentence this repo
+asks for: *"NOTHING CALLS THIS TODAY and that is deliberate, recorded here
+rather than left to be discovered."*
+
+**The end point is a setting and not a tuning knob.**
+`brain/speech_onset.py:167-170` defines `END_FINAL = "final"` and
+`END_FIRST_DELTA`, `BRAIN_SPEECH_ONSET_END` selects between them, and
+`:143-166` restates A.2's position — the default rests on the cost of a
+describe landing in a turn's decode being **unmeasured**, `first_delta` would
+be better if that cost is small, and the knob exists so Part D can price the
+earlier end point without a code change. *"It is NOT a tuning knob to be turned
+because clips are being dropped."* An unrecognised value warns and falls back
+(`brain/speech_onset.py:222-226`).
+
+The binding that makes "the run's terminal" mean the *right* run is at
+`brain/speech_onset.py:298-361`: the state binds to the first **PENDING** row
+after the onset, in the same session, with a trigger in `VOICE_TRIGGERS =
+{"voice", "web"}` (`brain/speech_onset.py:176`), and only that run's terminal
+clears it. The reason PENDING makes "after the onset" free is at `:310-314` —
+`_append_run_row(run, PENDING)` is the first statement of `_drive`, and a run
+already in flight emits STREAMING and terminal rows, never a second PENDING.
+The tap is a single line, `speech_onset.writer().note_run_state(...)` at
+`brain/src/brain/turn/engine.py:4570-4572`, immediately above the `runs` append.
+
+---
+
+### B.5 — the abort: a socket published under a lock, a third thread, and a token that makes the raise attributable
+
+Part A named the minimal cancel seam. Part B built exactly that.
+`TierAClient.__init__` now publishes the connection:
+`perception/sev.py:1368-1370` hold `self._abort_lock`, `self._conn` and
+`self._token`; `complete()` assigns them at `perception/sev.py:1455-1457` and
+clears them in the `finally` at `:1478-1481`. `abort()`
+(`perception/sev.py:1381-1427`) reads `conn.sock` under the lock and calls
+`sock.shutdown(socketlib.SHUT_RDWR)` at `perception/sev.py:1422`. The docstring
+at `:1383-1387` gives the reason for `shutdown` over `close`: this runs on a
+different thread from the one inside `getresponse()`, and *"`close()` would drop
+the file descriptor under the reader and the next `open` could hand the number
+back out, while `shutdown` leaves the descriptor alive and makes the read
+return."* It is the primitive `bench/50/gx10-1/partC/abortC5.py:174-183` already
+used on this box.
+
+**The watcher is a new third thread.** `perception/sev.py:1806-1810` starts it
+as `perception-sev-onset`, daemon, only when the reader is enabled;
+`perception/sev.py:1793-1798` records that until now this stage had exactly two
+threads. `ONSET_WATCH_S = 0.05` at `perception/sev.py:467`, with a floor of
+0.005 s applied at `perception/sev.py:1777`. `_watch`
+(`perception/sev.py:2259-2309`) blocks on an Event when nothing is in flight and
+reads nothing at all while SEV is idle; `perception/sev.py:455-468` says why not
+the tick thread — 15 Hz is 66.7 ms of period before the tick's own jitter, and
+the tick already counts `overruns`. The abort's latency is therefore *"one
+period plus one read — 50 ms + ~9 us measured"*.
+
+**The token is what makes the raise attributable**, and it is the single most
+important line in the build. `complete()` stamps a fresh `token = object()` per
+call (`perception/sev.py:1454`); `abort()` copies it into `_aborted_token`;
+the `except` at `perception/sev.py:1473-1477` compares them and raises
+`DescribeAborted` (`perception/sev.py:1328`) only when they match. The comment
+at `:1468-1473` states what it prevents: *"an aborted `complete()` raises an
+ordinary socket error, indistinguishable by type from a dead engine; without
+this every abort would reach `_do`'s `except`, count `calls_failed` and trip the
+fault surface."* The worker's branch is `perception/sev.py:2496-2513`, which
+does not touch `calls_failed`, does not set `last_error`, does not reach the
+`"call_failed"` drop, and does not append to `c.call_ms` — *"that series is what
+a DESCRIBE costs, and an aborted call is a different population"*.
+
+**`aborts_unattributed` turns "the branch never fires" into a number.**
+`perception/sev.py:1616-1617` defines it and says so; it is incremented at
+`perception/sev.py:2520`, in the ordinary `except`, only when the watcher had
+already stored an onset on the flight — the race where the socket error beats
+the token.
+
+**The regimes are named against send completion.** `complete()` takes an
+`on_sent` callback fired the instant the body is out
+(`perception/sev.py:1445-1446`), and `perception/sev.py:1434-1438` gives the
+reason: *"Timed from the POST's start those first two are the same number."*
+`_aborted` (`perception/sev.py:2205-2256`) computes `elapsed_since_send_ms`
+against it, labels `pre_send` / `admission` / `post_admission`
+(`perception/sev.py:487-489`), and carries both the label and the raw elapsed
+**and** a `regime_rule` string on the row. `ADMISSION_S = 0.09` at
+`perception/sev.py:503` is *"a LABEL on a row rather than a decision the code
+takes — nothing branches on it"*, so Part D can reclassify from the same row.
+
+---
+
+### B.6 — both new row kinds go through `_queue_row`, never `_append_row`
+
+`SEV_HELD = "sev_held"` and `SEV_ABORTED = "sev_aborted"` at
+`perception/row_keys.py:278-279`. `_hold` writes through `self._queue_row(row)`
+at `perception/sev.py:2203` and `_aborted` at `perception/sev.py:2257`;
+`_queue_row` is `perception/sev.py:2711` and `_append_row` is
+`perception/sev.py:2724`. The docstring at `perception/sev.py:2172-2180` states
+that this is not a style preference and repeats A.3's reason verbatim: the
+store socket is one socket with no lock and a strict request/reply pairing, and
+the assembly hold runs on the tick thread while the pre-send hold runs on the
+worker's.
+
+The two hold points are distinguished on the row by `where`
+(`HOLD_AT_ASSEMBLE` / `HOLD_AT_SEND`, `perception/sev.py:508-509`) because they
+cost different things: `perception/sev.py:1607` — *"`held_assemble` is a clip
+never encoded; `held_send` is one encoded and thrown away."* Read point one is
+`perception/sev.py:2098`, immediately after the old gate; read point two is
+`perception/sev.py:2473`, **after** `clip_messages(clip.mp4)` at
+`perception/sev.py:2472`, and `perception/sev.py:2466-2471` says why it is
+there and not earlier — `clip_messages` base64s the whole mp4, *"and a gate read
+before that is a gate read several milliseconds early."*
+
+---
+
+### B.7 — the suite is kept off the live state file, and Part C runs the whole tree by design
+
+`tests/conftest.py:32-48` points both `BRAIN_SPEECH_ONSET_PATH` and
+`PERCEPTION_SEV_ONSET_PATH` at a fresh `tempfile.mkdtemp(prefix="hexapod-onset-")`
+for the run, unless `HEXAPOD_TEST_ONSET_LIVE_PATH` is set. **Without it a
+whole-tree run on this box would have written the robot's live state file**, and
+since perception's stage reads that file on every clip, a suite that published
+a busy object would have held or aborted the robot's real describes. Part C runs
+the whole tree by design, so the redirect is not a precaution against a
+hypothetical: it is the thing that made Part C safe to run at all. The same
+reasoning is in `brain/speech_onset.py:515-518` — *"'the live session is never a
+bench' applies to a file as much as to a turn."* Both guards are themselves
+tested, and both were seen to fail (C.1, mutants M17 and M18).
+
+---
+
+## Part C — the tests
+
+Sources: `tests/rules/test_speech_onset.py` (843 lines),
+`tests/rules/test_sev_speech_onset.py` (999 lines), and
+`bench/54/gx10-1/C/` — `seen-to-fail.md`, `mutants.txt` (292 lines),
+`mutants54.py`, `run-mutants.sh`, `regimes.txt`, `run-stamps.txt`.
+
+---
+
+### C.1 — 43 tests, 27 mutants, every one seen red
+
+The two files define **43 test functions**; one is parametrised over two abort
+regimes (`test_sev_speech_onset.py:561-564`), so pytest collects **44 items**,
+and every count in `mutants.txt` and `seen-to-fail.md` is against those 44.
+**25 code mutants (M1–M16, M19–M25) and 2 environment mutants (M17, M18)**, and
+**every one of them was seen to turn at least one assertion red** — the per-mutant
+failure lines are in `bench/54/gx10-1/C/mutants.txt` and the table is
+`bench/54/gx10-1/C/seen-to-fail.md`. The control, run after the appendix, reads
+**44 passed in 1.42s**.
+
+`seen-to-fail.md` states the assumption it exists to discharge: *"This project
+produced six checks that could not fail in one day. The assumption here was that
+Part C's were the seventh… **Both test files were green on their first run
+against fresh Part B code, which is itself a reason for suspicion and not a
+result.**"*
+
+**The mutants are applied by a pytest plugin that patches already-imported
+module objects** (`bench/54/gx10-1/C/mutants54.py`, 254 lines, driven from
+`pytest_configure`). It never edits a file, and `seen-to-fail.md` gives the
+reason as CLAUDE.md's: **the brain's unit runs `uv run brain` from this working
+tree, so a mutation sitting in `brain/` or `perception/` for the length of a run
+is a window in which a restart would publish it.** `git status --porcelain`
+stayed at three untracked paths throughout. The invocation is recorded:
+
+    PYTHONPATH=bench/54/gx10-1/C uv run --with opencv-python-headless==5.0.0.93 \
+        pytest -p mutants54 --mutant=M4 tests/rules/test_sev_speech_onset.py
+
+The tree did not move under the measurement: `f7c56956` for sweeps 1–5 and the
+whole-tree run, `fbe1037f` for the appendix, and `git diff --stat
+f7c56956..fbe1037f` is 14 files, all under `bench/54/gx10-1/slow-turns/*` and
+`docs/HANDOFF-PLANNING-SESSION.md` — **no `brain/`, no `perception/`, no
+`tests/`**.
+
+---
+
+### C.2 — the sequences hold earlier results as tests rather than as quotations
+
+**Sequence 2 holds results 52's 2,638 ms as a test.**
+`test_the_old_speech_probe_reads_not_busy_at_that_same_instant`
+(`tests/rules/test_speech_onset.py:344-366`) drives audio up the real
+`VoiceSession.on_binary`, then reads **both** channels off the **same store at
+the same instant**: a real `gist.SpeechProbe` answers `busy is False` with
+`probe.read_errors == 0` asserted as the premise, and the new reader answers
+`busy is True`. The docstring states it plainly: *"results 52 Part D stage 1's
+'cannot fire for any turn younger than ~2.6 s', held as a test rather than
+quoted. Both readings are taken from the same store at the same instant, so the
+difference is the channel and nothing else."* Its sibling at
+`tests/rules/test_speech_onset.py:290-341` asserts `store.query("runs") == []`
+as the premise — the channel answers busy with **no run row of any kind**.
+
+**Sequence 6 tests the conjunction in all three directions**, at
+`tests/rules/test_speech_onset.py:646-706`: a stale file from a dead PID reads
+not busy (`:662`), **an old file whose writer is still alive reads busy**
+(`:676`), and a fresh file from a dead PID reads busy (`:695`). M1 (conjunction
+broken to a disjunction) and M2 (PID check inverted) each redden the middle one
+with the message *"an old file with a LIVE writer is still busy"*; M3 (age term
+removed) reddens the third with *"a fresh file is busy whatever the PID says"*.
+
+Sequence 5's end point is covered in both directions —
+`test_the_state_clears_at_the_runs_terminal_and_not_before` and
+`test_the_first_delta_end_point_clears_at_streaming_instead` — and the binding
+is tested three ways (a run already streaming when he speaks, a non-voice
+trigger, a run in another session), all five of which M8 reddens at once.
+
+---
+
+### C.3 — the abort's absences are asserted, with a control that can fail
+
+`test_the_abort_never_counts_a_failure_and_never_sets_last_error`
+(`tests/rules/test_sev_speech_onset.py:533`) asserts **`calls_failed == 0`,
+`last_error is None` and `aborts_unattributed == 0`** on a real abort. An
+absence asserted alone is the check-that-cannot-fail shape, so the suite carries
+the control that makes each zero meaningful:
+
+* **A real HTTP 503 is still a failure.**
+  `test_a_real_engine_failure_is_still_a_failure`
+  (`tests/rules/test_sev_speech_onset.py:656`) drives a stand-in engine that
+  returns 503 and requires `calls_failed` to move and a `call_failed` row to be
+  written — so the zero above had somewhere to go.
+* **An unattributable raise is counted rather than reasoned about.**
+  `test_an_unattributable_raise_is_counted_rather_than_reasoned_about`
+  (`tests/rules/test_sev_speech_onset.py:596`) is the case `seen-to-fail.md`
+  found first with M4's patch, where the stage read `aborted=0 calls_failed=1
+  aborts_unattributed=1 last_error='RemoteDisconnected: Remote end closed
+  connection without response'` and wrote a `sev_dropped/call_failed` row. It is
+  now a test of its own rather than only a probe.
+* **A socket error with no abort is not a `DescribeAborted`**
+  (`tests/rules/test_sev_speech_onset.py:783`), which is M25's target — *"every
+  raise attributed as an abort … a dead engine reads as a successful
+  cancellation"*, 3 failed.
+
+**The regimes are labels over numbers, and the numbers are in
+`bench/54/gx10-1/C/regimes.txt`** (2026-09-20T20:32:39Z): the immediate arm
+aborted **15.949 ms** after send completion and the delayed arm **366.409 ms**,
+against `ADMISSION_S` = 90.0 ms — margins of 5.6× below and 4.1× above, with
+`calls_failed` 0, `aborts_unattributed` 0 and `client_aborts` 1 on both rows.
+`seen-to-fail.md` reports the pair across two runs as *"5.1 and 15.9 ms"* and
+*"367.6 and 366.4 ms"*, so the two arms are not a timing coin-flip. **Regime 1,
+`pre_send`, is reached only at the client level** — by a body larger than the
+socket buffers against a server that will not read
+(`test_an_abort_before_the_body_is_out_never_fires_on_sent`,
+`tests/rules/test_sev_speech_onset.py:746`) — and the stage-level harness cannot
+reach it with a real clip.
+
+---
+
+### C.4 — one assertion was found unable to fail, and it was the suite's own
+
+This is the section that earns the rest. **`test_the_switch_off_sends_the_clip_a_
+busy_state_would_have_held` passed under M11**, the mutant that forces
+perception's reader enabled. It should have gone red.
+
+The reason, from `seen-to-fail.md`: `SevStage(onset_enabled=False)` builds
+`OnsetReader(enabled=False)` **with no path** (`perception/sev.py:1784`), so the
+reader resolves `default_state_path()` — which under `tests/conftest.py` is the
+run's tmp redirect, **not the file the test had just written a busy state into**.
+That stage read not-busy whether the switch was on or off, so "the clip was sent
+with the switch off" was true for a reason that had nothing to do with the
+switch. `seen-to-fail.md` files it by family: *"It is the `pcm_sec`/`pcm_seconds`
+family with a path instead of a key."*
+
+The fix hands the stage `onset=OnsetReader(state_path, enabled=False)` with
+`assert stage.onset.path == state_path` above it, **so the premise is asserted
+rather than assumed**, and splits the constructor claim into its own test. After
+the fix, M11 reddens **all three** switch-off tests
+(`bench/54/gx10-1/C/mutants.txt`, "M11 re-run, the three switch-off tests, after
+the fix": `3 failed, 20 deselected`). The same weakness was in
+`test_the_switch_off_builds_no_watcher_and_reads_nothing` and was fixed the same
+way.
+
+**This is some evidence that the mutants were working. It is NOT evidence that
+Part B is right.** What the episode establishes is that the mutation sweep could
+find a dead assertion in the suite that ran it; what it says about the code under
+test is nothing at all. A suite that catches its own blind spot has demonstrated
+a property of the suite.
+
+---
+
+### C.5 — the whole tree, twice
+
+`bench/54/gx10-1/C/run-stamps.txt` exists because another agent was measuring
+Ryan's turn latency on this box while Part C ran, and its header says so: *"this
+session's CPU is part of what it sees. Without start/end stamps, 'slower because
+the brain restarted' and 'slower because a suite was running' are
+indistinguishable in its table; with them it is a join."* Lines it could not
+stamp at the time are marked `RECON` and the file states that a reconstruction
+is not a record.
+
+**Run one**, 2026-09-20T20:54:12Z → 20:57:55Z, immediately after Part C:
+`uv run python tools/row_keys_lint.py && uv run pytest`, summary line read at
+the end stamp —
+
+    5749 passed, 22 skipped, 1 xfailed, 182 warnings in 221.93s (0:03:41), rc=0
+
+against **5,715 passed, 12 skipped, 1 xfailed** at `f7c56956` before Part C.
+
+**Run two**, 2026-09-20T21:12:04Z → 21:15:51Z, the Part D pre-publish run, and
+it is **the second read of the same counts** rather than a quotation of the
+first. The handoff for the publish records it as `5,749 / 22 / 1`
+(`docs/HANDOFF-PLANNING-SESSION.md`, entry 2026-09-20 21:22Z).
+
+The file also records what it stopped doing: `quiet-from 2026-09-20T20:58:31Z`,
+after which every run is single-file and sub-second, each stamped, ending
+`stop 2026-09-20T21:02:20Z  Part C done; NO further runs from this session until
+the planning session opens the gate`. The final green check at 21:02:20Z reads
+**44 passed (overlay), 34 passed 10 skipped (bare venv); live state file ABSENT**.
+
+---
+
+### C.6 — what Part C found wrong in Part B, and none of it is behavioural
+
+**Three, from `seen-to-fail.md` and the code, plus two citation drifts this read
+adds.**
+
+**(1) The `ONSET_ENV` docstring is wrong in two clauses.**
+`perception/sev.py:444-449` says that with `PERCEPTION_SEV_ONSET=0` *"no reader
+is built … the two read points are not taken."* Both clauses are false.
+`perception/sev.py:1784` builds `OnsetReader(enabled=False)` — a reader **is**
+built — and `perception/sev.py:2098` and `:2473` call `_onset_read()`
+unconditionally, so **both read points are taken**. `_onset_read`
+(`perception/sev.py:2144-2147`) increments `onset_reads` before it looks at the
+verdict, and a disabled reader returns `OnsetState(False, NOT_BUSY_OFF)` at
+`perception/speech_onset.py:213-214`. **The consequence for a reader of the
+health surface: `onset_reads` is non-zero with the feature switched off, and is
+therefore not evidence that the channel is live.** The behaviour is correct —
+nothing can read busy with the switch off, which is what
+`test_the_switch_off_builds_no_watcher_and_reads_nothing` asserts after C.4's
+fix — but the docstring describes a different implementation from the one
+shipped.
+
+**(2) `aborts_missed` conflates a correctly attributed abort with a missed one.**
+`TierAClient.abort()` returns `False` on three different outcomes: no connection
+and no token at all (`perception/sev.py:1406-1408`, which is the genuine miss and
+counts `self.aborts_missed`); **a connection that exists but has not dialled,
+where the token IS set and the call WILL be attributed correctly**
+(`perception/sev.py:1410-1418`); and an `OSError` from `shutdown` on a socket the
+peer already closed (`perception/sev.py:1423-1426`). The watcher counts
+`self.counters.aborts_missed += 1` on any `False`
+(`perception/sev.py:2306-2307`), so the second case inflates a fault-shaped
+counter for an abort that worked. The number is 0 everywhere it has been read
+(Part C's `regimes.txt`, Part D.3's twenty trials, the robot's own
+`tick_summary`), so nothing has yet been miscounted; the definition is what is
+wrong.
+
+**(3) The two new row kinds have no `*_WRITES` surface.**
+`perception/row_keys.py:28-34` describes the contract — *"`*_WRITES`: every key
+the writer actually produces"*, held by `tests/rules/test_row_keys.py`, and
+`perception/row_keys.py:902-918` lists the six round-trip pairs. `SEV_HELD` and
+`SEV_ABORTED` (`perception/row_keys.py:278-279`) are in the event-name set at
+`:292` but **have no `SEV_HELD_WRITES` and no `SEV_ABORTED_WRITES`**, so they are
+in no pair. A field renamed on a `sev_held` row is therefore caught by the tests
+of Part C — which assert the row's keys directly at
+`tests/rules/test_sev_speech_onset.py:373` and `:434` — and **not** by the lint
+that Part D's ledger queries lean on. This is the gap the `*_WRITES` mechanism
+exists to close, left open for the two newest row kinds.
+
+**(4) `vad.py:350` quotes a write cost the bench does not measure.** The comment
+says *"the measured cost of the write is 22.6 us p50 on tmpfs
+(`bench/54/gx10-1/B/read-cost.txt`)"*; that file's line 15 reads **18.9 µs p50**,
+20.4 p95, 38.4 max. Both sit far inside the 96 ms floor the sentence is making
+its point about, so nothing turns on it, but the number in the comment is not
+the number in the artefact it cites.
+
+**(5) `perception/sev.py:480` cites the wrong results file.** It attributes
+*"`with_cancellation` is not armed until the body is parsed"* to **results 52
+A.4**; results 52 has no A.4. The finding is **results 54 A.4** (above), which
+itself cites `52-clip-path-after-part-h.md:960`. The same file gets it right ten
+lines up at `perception/sev.py:473` and again at `:497`, `:1392` and `:1434`.
+
+---
+
+## Part D — the publish and the reads
+
+---
+
+### D.1 — the publish
+
+**The gate and the tree were read in the same call as the restart**, which is
+this repo's rule for a publish taken while an agent may be writing: last turn
+**2026-09-20T21:01:39.952Z**, orphans **0 against a control of 124**, tree clean
+at **`351548d3`**. The pre-publish whole tree is C.5's second run, 21:12:04Z →
+21:15:51Z, **5,749 passed / 22 skipped / 1 xfailed**. (Source for this
+subsection: `docs/HANDOFF-PLANNING-SESSION.md`, entry **2026-09-20 21:22Z**;
+there is no separate `bench/54/gx10-1/D/` directory.)
+
+**`make units-install` was not a no-op, and the check that says so was a filter
+and not a reading.** `perception.service` differed from the installed unit by a
+**comment-only 2026-09-17 block — zero non-comment lines** — and was installed.
+The distinction matters because this repo's rule is that the unit file is part of
+the publish and that a diff is read rather than assumed either way; here the
+diff was non-empty and the *substance* was empty, and those were separated by
+filtering the diff rather than by a human eye over it.
+
+**The restart, measured.** Perception and brain restarted
+**21:20:30.706 → 21:20:33.274Z, 2.57 s**. The brain's `/health` answered **200 at
+21:20:34Z**. **The robot's socket closed with `close 1012 service restart` and
+reopened at 21:20:34.846Z — 3.8 s**; the whole outage was **3.5 s**, because
+nothing reloaded a checkpoint.
+
+**The state file now exists where it did not before.**
+`/run/user/1000/hexapod/speech-onset.json`, **200 B, mode 600, `busy` false,
+`seq` 0**. The brain's health carried `enabled: true`, `ceiling_s: 30.0`,
+`end_point: final`, `writes: 1`, `write_errors: 0`, `last_write_us: 96.7` — one
+write, no errors, and it is the `writer_start` object of
+`brain/speech_onset.py:251-270`, so **"the writer is up and quiet" and "there is
+no writer at all" are two readings and not one.**
+
+**The recorded PID is the brain's python child, 215897, and not `uv run`'s
+wrapper, 215888.** This is not bookkeeping: **the staleness rule keys on it**
+(`perception/speech_onset.py:287`, `_pid_alive(pid)`). Had the writer recorded
+the wrapper, a crashed python under a live `uv` would satisfy `os.kill(pid, 0)`
+for ever, the conjunction at `perception/speech_onset.py:286-288` could never
+complete, and a busy state left behind by the crash would be honoured until its
+30 s deadline on every read. The writer takes `os.getpid()` inside its own
+process at `brain/speech_onset.py:228`, which is why it is right.
+
+---
+
+### D.2 — the abort counter: an aborted request leaves no trace in the finished-request surface, and one free counter that does
+
+Raw: `bench/54/gx10-1/D-abort/` — `counters.txt`, `metrics-before.txt`,
+`metrics-after.txt`, `logs-window.txt`, `D-raw.json`, `abortD.py`. The shape is
+A.4's test exactly: **baseline scrape 21:25:36.242Z → a known abort at
+21:25:38.318Z → second scrape 21:25:46.326Z**, on container `qwen38-flash`,
+clip `off054-f8.mp4` as **pixels** (`video_url` base64 mp4, no `video_embeds`),
+HTTP 200, 2,296 prompt tokens, 3 completion tokens. The abort was
+`socket.shutdown(SHUT_RDWR)` fired **2.073 s after send completion and 0.099 s
+after the first content delta, with three content deltas in hand** — that is,
+unambiguously *after* a first token, which is the case the free counter below
+can see.
+
+**The answer:**
+
+    request_success_total{finished_reason="stop"      }   1439.0 -> 1441.0
+    request_success_total{finished_reason="length"    }    162.0 -> 162.0
+    request_success_total{finished_reason="abort"     }      0.0 -> 0.0
+    request_success_total{finished_reason="error"     }      0.0 -> 0.0
+    request_success_total{finished_reason="repetition"}      0.0 -> 0.0
+
+**`abort` stayed at 0.0 for an abort the engine demonstrably performed**, and
+the engine's own occupancy poll proves it performed it: `(off_s, running,
+waiting)` went `[1.212, 2.0, 0.0]` → `[2.19, 1.0, 0.0]`, so **the engine dropped
+the request 114 ms after the shutdown**. `stop` moved by 2 in the same window,
+so the metric was live. **A.4's code read is now confirmed by measurement, and
+the whole finished-request surface skips an aborted request** — not just the
+`abort` label:
+
+| counter | before | after | delta | level |
+|---|---:|---:|---:|---|
+| `vllm:prompt_tokens_total` | 8,713,571 | 8,720,459 | **+6,888 = 3 × 2,296** | iteration |
+| `vllm:request_prompt_tokens_sum` | 8,520,704 | 8,525,296 | **+4,592 = 2 × 2,296** | finished |
+| `vllm:generation_tokens_total` | 41,208 | 41,282 | **+74** | iteration |
+| `vllm:request_generation_tokens_sum` | 40,921 | 40,992 | **+71** | finished |
+| `vllm:request_success_total` (all) | 1,439 | 1,441 | +2 | finished |
+| `vllm:request_queue_time_seconds_count` | 1,601 | 1,603 | +2 | finished |
+| `vllm:request_prefill_time_seconds_count` | 1,601 | 1,603 | +2 | finished |
+| `vllm:mm_cache_queries_total` | 1,213 | 1,216 | +3 | — |
+
+**The iteration counters separate the aborted request from the two that finished,
+exactly.** Three requests prefilled 2,296 tokens each and only two were
+accounted; `generation_tokens_total − request_generation_tokens_sum = 74 − 71 =
+3`, which is precisely the aborted request's three tokens. Its clip reached
+multimodal preprocessing (`mm_cache_queries` +3) and its prefill was paid for.
+It simply never became a finished request.
+
+**Nothing was logged, with the control that makes the zero mean something.**
+Over the container's whole **11,549-line** log, `"Added request"` is **0**,
+`"Aborted request"` is 0, and case-insensitive `"abort"` is 0. `"Added request"`
+would appear once per request if `log_requests` were on, so its zero is what
+establishes that the feature is off rather than that nothing happened.
+
+**And the trap for anyone who tries to count aborts from the access log:** the
+uvicorn line for the aborted connection `172.17.0.1:59908` reads
+`POST /v1/chat/completions HTTP/1.1" 200 OK` at **21:25:39.776Z**
+(`bench/54/gx10-1/D-abort/logs-window.txt`) — **1.46 s after the abort, and
+indistinguishable from a completed request.**
+
+**The free counter, and its blind spot.**
+`time_to_first_token_seconds_count − request_queue_time_seconds_count` is a
+TTFT observation that never reached the finished-request accounting. Read with
+the engine **idle (`running=0, waiting=0`) at all three scrapes**, so it is not
+an in-flight artefact:
+
+    1613 - 1601 = 12   before
+    1616 - 1603 = 13   after   (this abort, +1, permanent)
+    1634 - 1621 = 13   at 21:27:3xZ, after 18 further requests
+
+**The gap moved by exactly one and then held through eighteen requests.** So it
+is a real counter of post-first-token aborts, it needs no argv change, and it
+says that **twelve such aborts had already happened on this container since
+2026-09-20T10:27:25Z and nobody recorded them**, with the `abort` series reading
+0.0 throughout. It is a **lower bound**, and it is **blind to every abort that
+lands before a first token** — which D.3 then demonstrates is the case the
+feature actually produces.
+
+The engine was unharmed: `status=running`, `RestartCount=0`, `StartedAt`
+unchanged, `OOMKilled=false`, `GET /v1/models` 200.
+
+---
+
+### D.3 — the collision arm, with the prediction registered before any request left
+
+Read `bench/54/gx10-1/D3/D3-READ.md` in full; it is fuller than this summary and
+carries the per-trial table, the provenance notes and the open item. Window
+**2026-09-20T21:43:34Z → 21:49:35Z** (three invocations of `collide54.py`),
+engine `qwen38-flash` at `127.0.0.1:18300`, container `StartedAt
+2026-09-20T10:27:25Z`, `RestartCount 0` before and after, brain and perception
+active throughout, and **no turn of Ryan's in the window** — `select count(*)
+from runs where ts >= '2026-09-20T21:40:00Z'` → 0, same for `turns` (read
+21:52:43Z).
+
+**The prediction was written into `collide54.py`'s `PREDICTION` constant and
+printed at the head of every run before any request left.** The hold arm was
+registered as "clear air (F.3's 511.5 ms)" and the abort arm's worst as "about
+the first chunk's time", unmeasured.
+
+| | ABORT | HOLD | F.3 pixels (2026-09-20 11:31Z) |
+|---|---:|---:|---:|
+| **worst probe delay** | **1,328.4 ms** | **527.2 ms** | **2,539.8 ms** |
+| median | 1,306.2 | **509.8** | 1,767.0 |
+| best | 1,269.7 | 495.3 | 1,677.6 |
+| n kept | 6 | 9 | 6 |
+
+Clear air on this box today, the probe alone: **median 501.6 ms, n=4 kept of 9**
+(495.9, 501.4, 501.8, 518.6), **9.9 ms from F.3's 511.5 ms** — which is what
+makes the two days' arms comparable at all.
+
+**THE HEADLINE OF THE WHOLE TASK IS IN THESE TWO LINES.**
+
+* **The hold arm clears Ryan's one-second bound on every row.** Worst 527.2 ms
+  is **472.8 ms under** it.
+* **The abort arm misses it on every row.** Best is **+269.7 ms over**, worst
+  **+328.4 ms over**. Six of six.
+
+Against F.3's pixel arm the abort saves **1,211.4 ms, 47.7 %** worst-against-worst
+and **460.8 ms, 26.1 %** median-against-median. **So the abort halves the damage
+and does not reach the bound**, and a describe already in its first chunk still
+costs the turn **804.6 ms over clear air** (1,306.2 − 501.6).
+
+**The first chunk is 1,086 ms by two routes that agree to 8 ms**, neither of
+them a stopwatch on the chunk itself: by difference of arms, F.3's 1,767.0 minus
+this arm's 1,306.2 = 460.8 ms for the second chunk, which against F.2's 1,547.2
+ms total pixel prefill leaves **1,086.4 ms**; by token share, the prefill splits
+1,600 + 696 at block size 800 and 696/2,296 × 1,547.2 = **469.1 ms** for the
+second chunk, 8.3 ms from the measured 460.8, leaving **1,078.4 ms**. **The
+confidence is split and stated as such**: *high* that the abort saves the second
+chunk and not the first (two routes agree, the six kept rows span 58.7 ms, every
+detector clean), *moderate* on 1,086 ms as an absolute duration (a difference of
+medians taken ten hours apart with two different harnesses), *low* on any finer
+decomposition.
+
+**The arithmetic that closes the arm.** `first_chunk + clear_air − lead =
+1086.4 + 501.6 − 300 = 1288.0 ms`, which sits **18.2 ms from the measured
+median and 40.4 ms from the measured worst**. So the worst case is **the first
+chunk plus the turn's own clear-air path**, not the chunk alone — the term the
+registration did not have.
+
+**The keep rule was registered before the run and five trials were dropped on a
+detector, none on its value.** Four abort trials and one hold trial went; three
+of the abort drops and the hold drop are the same event, **the live SEV sending
+a describe of its own inside the window** (`mm_cache_queries` 2 on an abort row,
+1 on a hold row), and the fourth (off020) failed three detectors at once — the
+`_count` deltas read `2,2,2` with `ptc_excess` 15,200, F.2's row-4 signature
+exactly. The dropped values were 1102.6, 1311.4, 1279.5, 770.0 and 493.5 and
+**they do not point one way**, which is what a contamination signature should
+look like.
+
+**The hold arm's witness is stronger than "the client did not raise":**
+`mm_cache_queries == 0` on every kept hold row means **the describe never
+reached multimodal preprocessing**. On every kept abort row `mm_cache_queries ==
+1`, `mm_cache_hits == 0` and `ptc_excess == 0`, so the clip was cold on Tier A by
+the ledger **and** by the engine's own counters.
+
+**The abort rows are SEV's own `_aborted()` output**, the live method bound into
+the bench: `regime post_admission` on 6 of 6 kept rows and on all 10 sent,
+`elapsed_since_send_ms` 301.860–305.4 with one at 352.293, `onset_to_read_ms`
+1.179–4.027 on five of six with **one at 50.924 ms — one watcher period, the
+worst case the design predicts**, and per trial `aborted 1`, `aborts_missed 0`,
+`calls_failed 0`, `aborts_unattributed 0`.
+
+**The free counter did not move, and that is the finding.**
+`time_to_first_token_seconds_count − request_queue_time_seconds_count` read
+**13 before and 13 after every one of the twenty trials**, and 13 either side of
+the preflight. **Ten aborts, zero of them visible to D.2's free counter** — every
+one landed in the first chunk, before any token existed. **So on the robot that
+counter will undercount exactly the aborts this feature produces**, and SEV's own
+`sev_aborted` row is the only record there is.
+
+**The behaviour fired on the robot for the first time.** The bench's onsets went
+into the live `/run/user/1000/hexapod/speech-onset.json`, so the **robot's** SEV
+read them too. Its ledger for the window carries **12 `sev_held`** (all
+`where=assemble`, `onset.busy` true, reason `speech`) and **4 `sev_aborted`**
+(3 `post_admission` at 503.2, 754.9 and 1361.0 ms since send; 1 `admission` at
+50.4 ms), and the newest `tick_summary` at 21:52:34.767Z reads `sev_held 12,
+sev_aborted 4, held_assemble 12, held_send 0, clips_dropped 4,
+dropped_speech_abort 4, calls_failed 0, aborts_missed 0, aborts_unattributed 0,
+onset_reads 602, onset_busy 16, onset_errors 0, onset_watch_reads 16300`.
+**Sixteen of the robot's own clips were dropped, none failed, none
+unattributed, and no turn of Ryan's was in the window.** Event loss is the
+accepted cost; a turn is not, and none was spent.
+
+*The one latency figure on that row that must not be read as the channel's:*
+`onset_to_read_ms_p50 768.1, max 3062.8` on the robot's `tick_summary` is
+measured from **the bench's** onset stamp, which stood in for wall stamps a real
+VAD would set milliseconds earlier. **The channel's own latency is the bench
+SEV's 1.2–4.0 ms above.**
+
+**One harness bug is stated rather than hidden.**
+`collide54.py --rerun=52,60,68` rebound `OUT` after the clear-air baseline
+block, so the re-run's baseline dumps truncated the first run's twelve rows in
+`D3-raw.json` at about 21:55Z. The bug is fixed in the committed harness with
+the incident in the comment; the overwritten file is kept under the name
+`D3-raw-OVERWRITTEN-see-FIRST-RUN-READBACK.json` so no reader mistakes it for
+the first run; **and `FIRST-RUN-READBACK.md` opens by saying it is a readback
+and not a record** — its lines were printed by a reader of the file while the
+file still held the first run and are quoted from the session transcript, not
+reconstructed. The surviving primary artefact is `D3-run.log`, the harness's own
+stdout, which carries every headline and every detector.
+
+**Ten cold clips were spent on Tier A** (offsets 4, 12, 20, 28, 36, 44, 52, 60,
+68, 76), each **marked SPENT in `bench/53/clip-ledger.md` before its POST left**,
+by the harness, in the same motion as the send. **Offsets 84 and 92 remain
+unspent.** The hold arm spent nothing: it re-used the clip its paired abort trial
+had already spent, so a defect in the hold path could not burn a cold one. The
+preflight ran the whole mechanism once on `off054`, already spent, before any
+cold clip was touched. The harness was amended once mid-arm at 21:52Z — `mget()`
+and `brain_turns()` moved to before the busy state is cleared — with the
+amendment in the docstring and **the twelve earlier rows kept as they were
+measured**.
+
+#### The reading that does not fit F.3's mechanism
+
+F.3 concluded that the priority-0 turn **waits** for the describe's prefill to
+end. On these rows **the probe is never queued**: its own `request_queue_time`
+delta is **0.005–0.030 ms**. What rises instead is the probe's own
+`request_prefill_time`, from **449–474 ms** on hold rows to **722–762 ms** on
+abort rows. Both are the probe's alone, which D.2 is what licenses: an aborted
+request contributes nothing to any finished-request counter, and the `_count`
+deltas of exactly 1 confirm it per row.
+
+**So of the 804.6 ms the colliding turn pays over clear air, about 280 ms
+appears inside the engine as the probe's own lengthened prefill, and the
+remaining ~525 ms is before the engine's queue stamp** — the API server's own
+path, which this arm does not decompose. It is an **open item**, and the first
+place to look is the one F.3 named: **`renderers/base.py:90`'s single-worker
+`ThreadPoolExecutor`**, which the clip's decode and preprocess run on.
+
+---
+
+### D.4 — what Part D does NOT establish
+
+This subsection is the reason the rest can be read as narrowly as it should be.
+
+**(a) The gateway's onset tap is unproven. Nothing in Part D has exercised
+`vad.py`.** Read live at **2026-09-20T22:06:14Z** off the brain's `/health`:
+
+    /voice/speech_onset  {"enabled": true, "busy": false, "seq": 0, "pid": 215897,
+                          "reason": "writer_start", "onsets": 0, "writes": 1,
+                          "write_errors": 0, "last_write_us": 96.7,
+                          "cleared_terminal": 0, "cleared_first_delta": 0,
+                          "cleared_ceiling": 0, "gap_ms": null,
+                          "ceiling_s": 30.0, "end_point": "final"}
+    /voice/vad_per_turn  {"events": 0, "turns": 0, "per_turn": null,
+                          "recent_turns": 0, "pending": 0, "kinds": {}, "reasons": {}}
+
+**`onsets: 0`, `seq: 0`, `reason: writer_start`, and the VAD has seen zero
+events since the restart.** The writer has written exactly once, and that write
+is `start()`'s opening object.
+
+**Ryan has not spoken since before the publish.** Read at
+2026-09-20T22:07:05Z against `~/.local/share/hexapod/hexapod.db` (read-only):
+`select ts,role,session_id from turns where ts>='2026-09-20T21:00:00Z' order by
+ts` returns eight rows, the last three of Ryan's being user/assistant pairs in
+session `reachy` ending **21:01:30.268Z**, his final user row at
+**21:01:25.570Z**, and the only later pair being the inner voice's,
+`reachy-iv` at 21:02:28.195 → 21:02:36.909Z. `runs` agrees: the last `reachy`
+FINAL is 21:01:30.330Z. **Every one of these precedes the publish at
+21:20:30.706Z.**
+
+**D.3's arm has the bench standing in for the writer.** It proves the reader,
+the hold, the abort, the state machine and the row shapes — on the bench's SEV
+and on the robot's. **It proves nothing whatever about `vad.py`'s tap**, because
+no audio reached a VAD in the window. **The first proof is Ryan's next real
+turn**, and until then `gap_ms` stays `None` — which is also the first and only
+measurement of A.1's wall gap, the quantity Part A established has never
+existed.
+
+*A second fact the live read adds, and it belongs here rather than in D.3:* the
+state file on disk at 22:06:04Z is **no longer the gateway's**. It reads
+`seq: 4, pid: 266036, reason: "run_terminal", session_id: "bench-54-d3"`, mtime
+21:49 — the bench's last object, left behind when D.3 finished. The object is
+`busy: false`, so it holds nothing off, and the gateway's writer will overwrite
+it whole at his next onset. But **the file and the writer's own snapshot now
+disagree on `seq` and `pid` (4/266036 on disk against 0/215897 in health)**, and
+a reader who takes the file as the gateway's record would be wrong until that
+next onset.
+
+**(b) The read on his turns has not happened.** The per-turn quantities the task
+asks for — the onset-to-read latency on real speech, the wall gap between the
+first voiced frame and the VAD's open, how many of his turns hold a clip, how
+many abort one — all need turns taken **with the feature live**, and there have
+been none.
+
+**(c) The engine-side log flag was not taken separately.**
+`--enable-log-requests` **rides task 55's engine swap** rather than a separate
+recreate, since the engine is being replaced anyway. Until then D.2's free
+counter is the only engine-side instrument, and D.3 shows it is blind to the
+aborts this feature produces.
+
+**(d) Three discrepancies between the artefacts and the reads above, none of
+which changes a verdict.** The publish's gate line records the last turn as
+**21:01:39.952Z**; that stamp is a **`gateway|turn_marks` row** (confirmed by a
+read-only ledger query at 22:07:18Z), written after Ryan's last turn's TTS, and
+not a `turns` row. `D3-READ.md` records the last turn as **21:02:36.909Z**; that
+is the **inner voice's** assistant row in session `reachy-iv`, not Ryan's. **His
+own last turn is 21:01:25.570Z.** All three readings precede the publish, so
+D.4(a) stands on any of them — but they are three different surfaces quoted as
+one quantity, which is the group-by-identity rule in miniature.
+
+---
+
+## What task 54 establishes, and what it does not
+
+**Establishes.**
+
+**The headline: not sending the clip reaches Ryan's one-second bound, and
+aborting one in flight halves the damage and does not.** The hold arm's worst
+row is 527.2 ms, **472.8 ms under** the bound, on 9 of 9 kept rows. The abort
+arm's best row is **+269.7 ms over** it and its worst **+328.4 ms over**, on 6
+of 6 — while still saving **1,211.4 ms, 47.7 %** against F.3's pixel worst case.
+The lever closes the bound only where the clip **has not yet been sent**; once a
+describe is in its first chunk, the turn pays about **800 ms over clear air**
+whatever SEV does.
+
+1. **The onset is published, at the VAD's own `_triggered`, with both stamps
+   wall clock** (`vad.py:342` and `:355`, fired at `:353-355` before
+   `speech_start` is queued). The socket-to-VAD span is in neither stamp and has
+   never been measured.
+2. **The channel is a file on tmpfs and it is six to seven times cheaper than
+   the probe beside it**: 6.6–7.9 µs p50 to read, 18.9 µs to write, against
+   `SpeechProbe`'s 50 µs round trip — and the store socket was rejected because
+   a second consumer there is the interleaving fault its own docstring names.
+3. **Everything fails open, and the staleness rule is a conjunction** — stale
+   **and** the PID gone — so it can only ever turn busy into not-busy. The
+   reason is a cost comparison stated in the code: failing closed is
+   `sev-detector.md` 15.9's silent death, failing open is one describe inside
+   one sentence.
+4. **The ceiling is 30 s and its second term is named as a stand-in**: 12 s of
+   `TURN_MAX_SPEECH_S` plus 18 s that is the p95 of whole-run `total_ms` over
+   889 FINAL rows, standing in for a `final`→FINAL span nobody has measured. The
+   case it guards, `turn_null_run`, has zero rows ever.
+5. **The abort is attributable, and it is measured.** A published socket, a
+   third thread at 50 ms, a per-call token, and `aborts_unattributed` to make
+   "the branch never fires" a number. Across Part C's regimes arm, D.3's twenty
+   trials and the robot's own stage, `calls_failed`, `aborts_missed` and
+   `aborts_unattributed` are all **0**.
+6. **43 tests and 27 mutants, every mutant seen red**, applied by a plugin that
+   patches imported module objects because an edit under `brain/` is a live
+   change on this box. Whole tree **5,749 / 22 / 1**, read twice.
+7. **An aborted request leaves no trace in the engine's finished-request surface
+   at all** — measured, not only read: `abort` 0.0 → 0.0 while iteration
+   counters account for the request exactly (+6,888 = 3 × 2,296 against +4,592 =
+   2 × 2,296; 74 − 71 = 3). Nothing is logged, with `"Added request"` 0 over
+   11,549 lines as the control, **and the access log says `200 OK` 1.46 s after
+   the abort.**
+8. **One free engine-side counter exists and its blind spot is known.**
+   `ttft_count − queue_time_count` moved 12 → 13 on a post-first-token abort and
+   held through eighteen requests, disclosing **twelve historical aborts nobody
+   recorded** — and it stayed at 13 across all ten of D.3's aborts, because every
+   one landed before a first token.
+9. **The behaviour fired on the robot**: 12 held, 4 aborted, 0 failed, 0
+   unattributed, sixteen of its own clips dropped, no turn of Ryan's in the
+   window.
+10. **The publish is verified as a publish**: 3.5 s of outage, `/health` 200 in
+    4 s, the socket back in 3.8 s, the state file present, and the recorded PID
+    the brain's python child rather than `uv run`'s wrapper — which is the value
+    the staleness rule keys on.
+
+**Does not establish.**
+
+1. **The gateway's tap is unproven.** `onsets: 0`, `seq: 0`,
+   `reason: writer_start`, `vad_per_turn {"events": 0, "turns": 0}` at
+   2026-09-20T22:06:14Z, and Ryan's last turn was 21:01:25.570Z, before the
+   publish. D.3's arm had the bench standing in for the writer. **The first
+   proof is his next real turn.**
+2. **A.1's wall gap is still unmeasured.** `gap_ms` is `None` and stays `None`
+   until that turn.
+3. **The read on his turns has not happened**, and every per-turn quantity the
+   task asks for waits on it.
+4. **The first chunk's 1,086 ms is derived, not stopwatched** — two routes 8 ms
+   apart, across two harnesses ten hours apart, anchored on a clear air that
+   agrees to 9.9 ms.
+5. **~525 ms of the colliding turn's 805 ms penalty is unexplained.** It is
+   before the engine's queue stamp, the probe is never queued, and
+   `renderers/base.py:90` is named as the first place to look.
+6. **Whether four frames halve the residual is untested.** The first chunk's
+   token count goes 1,600 → 800, but this arm prices the chunk, not the halving.
+7. **What a describe landing in a turn's *decode* costs is still unmeasured** —
+   the arm A.2 named, and the one the `first_delta` end point would need before
+   the knob at `BRAIN_SPEECH_ONSET_END` should be turned.
+8. **`--enable-log-requests` is not live**; it rides task 55's swap.
