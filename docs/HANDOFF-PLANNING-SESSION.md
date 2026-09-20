@@ -6,6 +6,38 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:56Z: V's PREMISE IS REFUTED ON TIER A TOO (gx10-1 223962f, raw under bench/53/gx10-1/C4/): pixel admission by gx10-2's definition is a median 91.3 ms, range 88.4 to 134.3, on the same clip, grid (4,34,60), 2,072 video tokens and 960×540 source as gx10-2's (their "449 KB" is the body, the mp4 328.7 KiB, ours 448,929 B); results 50's 835 + 108 × frames (1,699 ms at 8 frames) WAS NEVER THIS QUANTITY: Part C defined admission as POST → first /metrics sample with num_requests_running ≥ 1, and that gauge rises only at the engine core's first output batch, so both instruments on the same six requests read 128.2 against 1,507.1 ms and the fit is a prefill/TTFT fit mislabelled as admission, its 108 ms per frame GPU work; this session carried it into task 52's brief, task 53's brief and a dozen messages; results 49's "+2.40 s while the gauge read 0.0" is the same artefact: the voice turn waited on the clip's PREFILL, vision encode included; F stays stopped; one measurement remains, ordered: how much of that prefill is the vision encode
+
+Two instrument faults caught before they became the answer: n=6 on
+one clip literally gives 18.49 ms (16.56 to 19.78) because the
+multimodal cache hits on samples 2 to 6 (mm_cache_hits +1,
+cached_tokens 1,600), so the kept six are distinct scenes of identical
+shape with cache-hit delta 0; and the clip is not in the repo, only its
+sha256, so it was rebuilt through production perception.sev.build_clip
+and reproduces the recorded digest, as do the other five f8 scenes.
+Queue was 14 to 29 MICROseconds on all 27 requests, never zero and
+not rounded away. Cost scales with patches: 6.5 ms text-only, 40.7 ms
+at 1,920 patches, 123.0 ms at 8,160, about 0.057 ms per merged patch
+over the floor; untested above 2,040 merged patches (4 to 5× the
+patches to reach half a second). Limits: one clip shape, one box, one
+build, a 19-minute-old idle container. What one clip supports is "V is
+refuted for this clip"; the definitional finding is not clip-bound and
+removes the premise. Ordered on gx10-1, at the gate, bench session, in
+order and stopping at the first anomaly: (1) one f8 embeds tensor from
+E's tower, the eight checks client-side, sent as the dict-form request
+to :18300, the first request the dev-build grammar serves, text quoted
+beside the pixel arm's; (2) TTFT alternating n=6 each pixels against
+embeds, distinct scenes, cache-hit delta 0, queue recorded, the
+difference the encoder's share of prefill plus the 91 − 76 ms front-end
+difference; (3) the collision arm in results 49's shape, a voice probe
+during a pixel describe and during an embeds describe, n=6 each, worst
+against worst against the one-second bound; (4) LAST, the nine
+malformed arms from gx10-2's C.1 one at a time, each expected as a
+400, a kill an eleven-minute recreate under Ryan's standing word and
+reported as the finding. The correction notes go into results 50 Part
+C and results 49 Part D. SEV's describe on the amended image still
+untriggered. Memory render-route-fatal updated.
+
 ## 2026-09-20 10:41Z: the second D.3 recreate is done and the amended grammar is live on the robot's engine (qwen38-flash-dgx:video-embeds-2, 064c6c1e…; recreate 10:27:22.381Z → startup complete 10:38:21.796Z by docker's stamp, 10 min 59.4 s; Args 34, Env 37, Binds identical, only the image moved; bind held at 127.0.0.1:18300; enable_mm_embeds True; init 109.56 s with 32.67 s compilation; the brain's first warm through it 10:39:38.577Z, ttft 14,114.5 ms, no error; orphans 0 against a control of 17; runs since 10:27:22Z 0, no turn lost); one verification item did NOT run and is reported as such: no perception.sev row since the recreate (the last 10:23:37Z, four minutes before), while perception.tick and perception.gist wrote twelve rows each across the window, so perception is alive and SEV had no motion to describe (Ryan left the desk); the amended image has served a Tier A generation but not yet a multimodal describe, which settles on the next motion trigger; the Tier A admission re-read is under way before F.1
 
 gx10-1's brief for the re-read carries gx10-2's caveats: every kept
