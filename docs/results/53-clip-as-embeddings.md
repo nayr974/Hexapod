@@ -826,6 +826,29 @@ That is the same mistake as C.4 wearing different clothes — C.4 repeated a cli
 same way, by a counter that was printed because the previous mistake had made me
 print it.
 
+### The reserve, and why its coldness cannot be checked
+
+gx10-1's remedy for this is a **reserve set of clips held before it is needed**,
+and on that box it costs one build call because it owns the frame archive
+(`~/bench-archive/31/34-c3-enter-dwell-leave`). **This box cannot build clips at
+all** — the archive is not here, and the twelve task-50 mp4s were muxed on gx10-1
+and transferred. So gx10-2's reserve has to be asked for, not made, and it has
+been.
+
+What is already here and untouched: **the six `f5` clips**. Every request in B,
+C.1, C.3, C.4 and C.5 used `f8`, and task 50's renders went to the render
+container rather than to Tier B, so the `f5` six have never been through this
+engine. They are a different shape, so they are not comparable to any `f8`
+figure — but they are a valid cold set for a self-consistent `f5` comparison.
+
+**And that claim cannot be verified, only argued.** There is no per-clip cache
+query; the only way to find out whether a clip is cold is to send it, which makes
+it warm. **Checking coldness consumes it.** So the statement above rests on the
+record of what was sent, not on a measurement — which is the same shape as
+gx10-1's observation that *the counter proving a run was cold is proof about the
+run that made it warm*. The general form: **a cache-warmth check is destructive,
+so warmth has to be tracked forward from what you did, never probed backward.**
+
 
 ## E — the big model's tower, running on this box
 
