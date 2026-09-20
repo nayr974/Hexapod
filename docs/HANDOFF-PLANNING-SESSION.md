@@ -6,6 +6,18 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:58Z: gx10-2's four corrections pushed (b89d75e), each beside the original: on 93.95 GiB the superseded variant A (engine beside speech on gx10-2) never fit at all (121.62 of 121.63 GiB, +0.01, −0.14 with the table's share), so the +9.95 it recorded rested entirely on 84 being the whole engine; engine alone +27.68 (+27.53 after the table's revised 0.148 GiB); engine alone with Tier B kept −3.30, does not fit; the tower leaves 16.1 GiB at defaults or 24.1 with the cache off; the 0.42 ms RTT was a two-packet ping quoted as both floor and mean, corrected in task 52 C.4 and ordered corrected in gx10-2's own results 50 Part H section
+
+The additivity held from gx10-2's own local derivation (Tier B's
+EngineCore RSS 7.05 GiB against 21.52 GiB of GPU, which could not be
+if they overlapped); only the input was short. Direction of the RTT
+correction stated so nobody carries the old figure innocently: the
+floor is lower and the mean higher than 0.42, so anything built on it
+was optimistic about the typical case and pessimistic about the best.
+Outstanding: gx10-1's push of E and A.5 into results 52 and its
+slowness read; then the planning session's closing matrix appended to
+results 52.
+
 ## 2026-09-20 06:57Z: task 52 Part E in (gx10-1, chat, being written): the :8004 heartbeat is perception's gist stage (PID 2947691 perception-tick, gist.py:489, GIST_EVERY_S 60.0 at gist.py:130, URL PERCEPTION_GIST_URL → BRAIN_TIER_B_URL at perception.env:302; 1,389 gist_call rows in 24 h, median gap 60.07 s; with the brain's own 282 that is 1,671 against gx10-2's ~1,790, 119 unattributed); three standing figures corrected: the engine occupies 93.95 GiB (GPU 84.08 + EngineCore RSS 7.35 + API server 2.52), not "about 84"; the n-gram table is at most 0.31 percent resident today (0.15 of 47.68 GiB, mincore validated against a 16 MiB control), not results 41's 6 percent, apparently cold since the 23:21Z restart; the fabric RTT is min 0.155 to 0.175 ms and mean 0.66 to 0.73 ms, not Part H's 0.42; Ryan's hypothesis splits (memory 84× and SM share 26.9 against 8.5 percent for the engine; CPU the reverse, perception 43 percent of a core continuously against the engine's 2.0); no speech process exists on gx10-1 to measure, so E.2 is a three-arm window design at the gateway with p50/p95/p99/max and the load axis swept; speech-arm.sh:217 prints a false statement in both arms; the swap removes no hop, it changes two URLs from fabric to loopback (three env lines already in the repo)
 
 The accounting trap kept: on GB10's unified pool a CUDA allocation
