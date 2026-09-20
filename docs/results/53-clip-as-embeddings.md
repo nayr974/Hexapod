@@ -107,3 +107,66 @@ Tier B's `config.json` gives `text_config.hidden_size` **2560** and
 **2,040 × 2,560 × 2 B = 10,444,800 B** raw → **base64 13,926,400 B = 13.93 MB**,
 which **independently reproduces gx10-1's A.5 figure of 13.93 MB** for an f8
 embeds part, from this box's own model config.
+
+### A2 addendum — scoping the tower as a program of ours (read 07:30–07:31Z)
+
+A2's "no route" means **Tier B's tower cannot be an encoder-only vLLM process**,
+so C.2 needs a program of ours. What it would take, read only:
+
+**The class and the call.** `self.visual` is
+**`Qwen3_VisionTransformer`** (`qwen3_vl.py:1805`, defined at `:554`), and the
+call is `self.visual(pixel_values_videos, grid_thw=grid_thw)` followed by the
+split at `:2282-2284`. Output is **post-merger rows × 2560, BF16** — the path
+`qwen3_vl.py:2267` expects.
+
+**It can be instantiated standalone, and more cheaply than expected.** Its
+constructor is
+
+```python
+def __init__(self, vision_config: Qwen3VLVisionConfig, norm_eps: float = 1e-6,
+             quant_config: QuantizationConfig | None = None, prefix: str = "")
+```
+
+— a plain `nn.Module`. **No `VllmConfig`, no engine, no loader.** Build the
+vision config from `config.json`, instantiate with `quant_config=None`, load the
+`visual.*` weights, call it. The one wrinkle is its own
+`hf_to_vllm_mapper` (`:555-561`), which stacks HF's separate `attn.q/k/v` into
+`attn.qkv` — weights must be mapped on load, not copied verbatim.
+
+**The merger is inside the tower, not beside it.** Tier B's index puts
+`model.visual.merger.{linear_fc1,linear_fc2,norm}` under `visual.*`, so loading
+that subtree gets it. Its shapes settle the output width:
+`linear_fc1 [4096,4096]` → `linear_fc2 [2560,4096]`, i.e. 4 merged patches of
+1024 → 4096 → **2560, the LM hidden size**.
+
+**Timestamps do not come from the tower at all.** They are built in
+`get_video_repl` (`qwen3_vl.py:1608-1620`) from the decoded frame times, and the
+embeds schema requires them as a separate field. So the program must carry the
+processor's timestamps forward; nothing in the tower produces them.
+
+**Inputs** are `pixel_values_videos` and `video_grid_thw` from the HF video
+processor (`Qwen3VLVideoProcessor`), which therefore runs inside that program —
+fine there, since the point of V is to move it off the engine.
+
+**Tier B's visual weights, from its own index and the shard's header:**
+
+| | |
+|---|---|
+| visual tensors | **297**, all **BF16** |
+| their size | **667,028,480 B = 636.13 MiB** |
+| shard holding them | `model.safetensors-00002-of-00002.safetensors`, **3.72 GiB** |
+| non-visual riding along in that shard | 354 tensors, **3.10 GiB** |
+
+(Flash-Next's tower, for contrast, is 333 tensors and 856.27 MiB in *its* shard
+00001 — gx10-1's read.)
+
+**The two routes, with the property that distinguishes them, and no
+recommendation.** vLLM's `Qwen3_VisionTransformer` gives the *same kernels and
+the same weight layout the engine itself uses*, so its output should match what
+the `video_url` path produces internally — which is what C.3 compares.
+transformers' `Qwen3VLVisionModel`
+(`transformers/models/qwen3_vl/modeling_qwen3_vl.py:606`, transformers **2.4**
+present in the same venv) is a `PreTrainedModel` loadable straight from the
+visual subtree, with no weight mapping to get right — but it is a different
+implementation, and whether it is numerically identical is exactly the thing
+C.3 would be testing. **Which to build is not decided here.**
