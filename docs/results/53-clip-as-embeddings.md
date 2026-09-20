@@ -850,6 +850,93 @@ run that made it warm*. The general form: **a cache-warmth check is destructive,
 so warmth has to be tracked forward from what you did, never probed backward.**
 
 
+
+## C.6 — the prefill delta measured directly, on clips no engine had seen
+
+C.5's 129 ms was an **inference** delta — prefill plus decode. gx10-1's Tier A
+figure is a **prefill** delta. Those are not the same measurement, and the two
+boxes were about to publish a ratio between them. On Tier A the distinction was
+worth 2.2×: its inference delta was 443 ms against a real 200 ms of prefill,
+because at `temperature 0.2` the pixel arm simply emitted more tokens.
+
+So: six clips **no engine has ever processed** — gx10-1's build at offsets 4, 12,
+20, 28, 36, 44, the 4-mod-8 residue class, checked against 56 recorded digests
+and 123 reconstructed windows for byte novelty — through the harness with
+`request_prefill_time_seconds` read directly. `bench/53/gx10-2/C5-prefill-cold.jsonl`.
+
+**Every row is clean**: `_count` deltas exactly 1/1/1 on queue, inference and
+prefill; pixels `mm_cache_hits` **0 of 6** with `prompt_tokens_cached` 0; embeds
+`mm_cache_queries` 0 of 6; `completion_tokens` **16 on every row, both arms**;
+`prompt_tokens` **2094 on every row, both arms**.
+
+| median, n=6 | pixels | embeds | embeds saves |
+|---|---|---|---|
+| admission | 0.0871 s | 0.0950 s | **−7.9 ms** |
+| **prefill** | **0.4361 s** | **0.3093 s** | **+126.8 ms** |
+| decode | 0.7316 s | 0.7293 s | +2.3 ms |
+| inference | 1.1684 s | 1.0383 s | +130.1 ms |
+| client total | 1.2542 s | 1.1332 s | +121.0 ms |
+
+Paired by position the prefill delta is **127.2 ms, range 126.0 – 128.8** — a
+2.8 ms spread across six clips.
+
+### C.5's 129 ms stands, and now it can be shown rather than argued
+
+C.5 attributed its whole inference delta to the tower on the argument that decode
+*must* be equal. **That argument was right**: decode differs by **2.3 ms** with
+`completion_tokens` pinned at 16 on both arms, because `max_tokens 16` at
+temperature 0 leaves nothing for content to vary. But it was an argument, and
+gx10-1 was right to refuse it as evidence — on its box the same argument would
+have been wrong by 2.2×, because SEV's production shape is `max_tokens 256` at
+temperature 0.2 and completion length there varies with what is in the clip.
+
+**The two runs replicate on completely different clips**: pixels inference
+1.168 s in both, embeds 1.0383 against 1.039. One millisecond, six new clips, a
+different residue class.
+
+### The third independent route to the same number
+
+| | |
+|---|---|
+| C.6 prefill delta, engine counters | **126.8 ms** |
+| C.2 tower forward, our own process, warm | **128.0 ms** |
+| C.5 inference delta, different clips | 129 ms |
+
+**1.2 ms apart, 0.9 %**, from an engine's Prometheus histogram and from a
+`time.monotonic()` around a `torch` forward in a different process. And the ratio
+to gx10-1's box survives the correction: Tier A's prefill saving **199.9 ms**
+against this box's **126.8 ms** is **1.58×**, beside a tower-forward ratio of
+**1.52×**. Bigger tower, proportionally bigger saving, on four independent
+measurements across two boxes.
+
+### One figure this corrects in the other direction
+
+C.5 reported the embeds arm's **admission** as 7 ms *cheaper* than pixels. It is
+**7.9 ms more expensive** — 0.0950 against 0.0871 s. The earlier number was taken
+before the harness waited for the `_sum` counters to settle, and on this engine
+those only move when a request finishes, so a delta read immediately after the
+response can land partly in the next row's window. **The admission figures in C.5
+are superseded by these; its prefill conclusion is not.**
+
+That cuts against V rather than for it, which is why it is worth stating plainly:
+**the embeds path costs slightly more at the front end and saves 127 ms at
+prefill.** The saving is the tower and only the tower.
+
+### The floor under all of it, which neither box has cleared
+
+Tier B serves **~1 multimodal request per minute that this session did not send**
+— measured over 120 s idle: `request_inference_time_seconds_count` +2,
+`prompt_tokens_total` +612 (~306 a request), `generation_tokens_total` +168, and
+**`mm_cache_queries_total` +2**. Every one of them carries media and queries the
+multimodal cache.
+
+They are invisible in the journal — no access lines, no established connections
+when looked for. The `_count` rule now drops any row one of them lands in, and
+none of the 18 rows above was dropped. But **an eviction by one of those requests
+would look exactly like a cold row, and nothing in this harness can tell the
+difference.** Every figure taken on this box today, B's R0–R3 included, sat on
+that floor without knowing it.
+
 ## E — the big model's tower, running on this box
 
 `video-tower-e.service`, `192.168.200.2:8011`, the same
