@@ -1,0 +1,23 @@
+--- a/vllm/model_executor/models/qwen2_vl.py
++++ b/vllm/model_executor/models/qwen2_vl.py
+@@ -799,7 +799,19 @@
+     # The patch grid is what sizes the placeholder range.
+     embedding_fields = {
+         "image": {"image_embeds": "values", "image_grid_thw": "metadata"},
+-        "video": {"video_embeds": "values", "video_grid_thw": "metadata"},
++        "video": {
++            "video_embeds": "values",
++            "video_grid_thw": "metadata",
++            # Qwen3-VL's prompt update indexes `timestamps` unconditionally and
++            # asserts its length against grid_thw[0] (qwen3_vl.py:1507-1511 in
++            # this 0.28.0 tree, verified). For a pixel input those are computed
++            # in the block an embeds input skips, so without this line an embeds
++            # request dies with a KeyError deep inside prompt-update instead of
++            # being rejected at the boundary. "metadata" is the role that sizes
++            # the placeholder range -- placeholder_metadata_fields,
++            # parse.py:574-584 here -- which is exactly what the assert enforces.
++            "timestamps": "metadata",
++        },
+     }
+ 
+     def __init__(self, spatial_merge_size: int, *args, **kwargs):
