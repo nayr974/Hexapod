@@ -6,6 +6,18 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:13Z: D.4 done: the tower shard (1,147,969,496 B), the whole index (34,290,809 B) and the ten config files served from 192.168.200.1:18453 (manifest fc3b93b) and fetched to gx10-2's /var/tmp/t53-tower, 12 OK at 10:11:15Z (a second reader counted the shard's bytes; the sub-second transfer real at 2.49 GB/s), gx10-1 told to close by PID and drop the shard's pages resident since the D.3 reload; gx10-2's amended C.1 pushed: dict-only grammar (the bare string form gone from both parsers, TypedDicts narrowed, the unreachable guard deleted), nine arms clean on Tier B's third counted restart (10:08:44 to 10:10:34Z, 110.0 s), and the validator's two constants sourced with no new plumbing (both parsers hold model_config; spatial_merge_size from hf_config.vision_config via getattr; the width is out_hidden_size × (1 + len(deepstack_visual_indexes)), its 3ce129e, because the tower concatenates deepstack features and the receiver splits by [visual_dim, multiscale_dim])
+
+The config hashes served are byte-identical to Part H's (bench/50
+manifest lines 45-54), so the snapshot has not moved between the two
+transfers. C.2's tower program is written (tools/video_tower_server.py:
+vLLM's Qwen3_VisionTransformer, quant_config None, model.visual.* only,
+the HF Qwen3VLVideoProcessor in-process, timestamps by the engine's own
+rule) and starts on 127.0.0.1 against Tier B's snapshot; E's tower
+loads the fetched shard later. gx10-1 ports the amended pair against
+its image's file with a list of every difference from the 0.28.0
+diff, rebuilds, and takes the second D.3 at the gate.
+
 ## 2026-09-20 10:08Z: gx10-1's parse.py read of the dev build converges with gx10-2's C.1 and the 09:49Z list-wrap ruling is WITHDRAWN: the dict form (video_embeds, video_grid_thw, timestamps) branches at the patched qwen2_vl.py:840 to DictEmbeddingItems before is_embeddings is ever called, and a 2-D tensor satisfies TensorShape("nf","hs") at qwen3_vl.py:2234 through flat_from_sizes; the exposed path is the patch's own bare base64 string form (chat_utils.py:1120-1122, unwrapped at :544-547), which reaches parse.py:628's rank test where 2-D is mis-parsed as pixel frames and 3-D reaches EngineCore with no grid and dies; the rank error runs in EngineCore (tensor_schema.py:165-171 from TensorSchema.__init__, via qwen3_vl.py:2232 ← :2577 ← :2834 ← gpu_model_runner.py:3321/3352, core.py:1344-1350 sending engine-dead; PID 3844199 VLLM::EngineCore, the API server's single-worker executor a thread in PID 3843775); the consolidated D.2 spec: dict-only with the string form removed, the shape built by gx10-2's _get_video_embeds_data, the eight-condition validator in chat_utils as gx10-2 proved it, two files and two guards; gx10-1's DictEmbeddingItems.__init__ home (parse.py:259-269 takes no expected_hidden_size though context.py:354-367 computes it and qwen3_vl.py:908-914 passes it; silently dropped for every dict-form request) recorded as the upstream-correct chokepoint; a vendor-package blind spot recorded
 
 The engine's model class is not in model_executor/models: config.json's
