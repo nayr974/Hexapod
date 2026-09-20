@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 07:19Z: Ryan: "I keep telling you I don't care about the robot's uptime while we build it out, so #1. Yes. 2. Yes, V is the candidate. 3. I don't really care, whatever is less work if this isn't the final implimentation."; the loopback-bind recreate is go at the gate (with --enable-mm-embeds folded in if verified); SEV stays on Tier A (item 3 is do nothing); task 53 written: V built with the stage 3 number measured first on Tier B (embeds-shaped 13.93 MB and P-shaped 33.44 MB bodies against a probe), the way out of an encoder-only server read on both builds, V end to end on Tier B before the robot's engine meets it, the two source patches as deploy/ files for both builds with a derived image, the big model's tower on gx10-2 from the one shard, the detector's second transport with the drop fail-safe, the publish and the live read; memory proceed-without-waiting updated with his words
+
+Order in the brief: A1 and A2 (the tower's HTTP route, both builds) in
+parallel first; B (Tier B restarted with --enable-mm-embeds, the parse
+measurement) and D.1 in parallel; C (patches on Tier B's venv, Tier
+B's own tower, one clip both ways, the timestamps trap seen) after A2;
+D.2 to D.4 (patches and a derived image for the dev build, the rebuild
+folded into the recreate outage, the shard served) beside C; E (the
+tower on gx10-2) after D.4; F (SEV's transport, fail-safe, tests,
+publish, live read) after D.3 and E. Results 53 leads with B's number.
+The wrong claim withdrawn at 07:16Z stays withdrawn: the recreate is
+for the port, and carries no latency benefit.
+
 ## 2026-09-20 07:16Z: the slowness read (gx10-1, chat, for results 52): Ryan is NOT slower since the crash (his own turns, consumer turn × session reachy, runs spawned by role user, source voice, speaker_1 bound by face at 0.91 to 0.99: before n=230 p50 534.3 ms p95 1,762.9; after n=8 p50 510.6 p95 985.7; first call per run before n=121 p50 555.3, after n=4 p50 493.3; all eight post-restart calls under the before p95; n=4 stated as not a trend but enough to refute a cold-table regression, which would be hundreds of ms on every call); a restart would NOT re-warm the table (VLLM_PLE_MMAP_PREWARM=0 in the live Env; vllm_ple_mmap.py:566-568 prewarms only when non-zero; the 23:21 log shows no prewarm line; page cache is file-backed so a restart evicts nothing either): a restart is neutral for the table both ways; the port outage goes to Ryan on its own merits; this record's "if slower, the recreate is the fix" (07:13Z entry and the message to Ryan) is withdrawn
 
 Three corrections in the read: `ledger.json` is double-JSON-encoded,
