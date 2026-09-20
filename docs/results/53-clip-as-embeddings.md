@@ -496,6 +496,300 @@ unplanned outage since 09:48:14Z.
 validator. `is_embeddings` is never reached on a Qwen VL model, and the hidden
 size there is the shard's own, computed from its deepstack level count, not 2560.
 
+
+## C.2 — the encoder-only tower, as a program of ours
+
+`tools/video_tower_server.py`, on `127.0.0.1:8010`, its own process, no engine.
+It instantiates **vLLM's own `Qwen3_VisionTransformer`** with the same four
+arguments `qwen3_5.py:495-500` passes it, `quant_config=None`, loads only the
+**297 `model.visual.*` tensors** (all in shard 2 of 2), and serves `/encode`.
+Ready in **9.2 s**; `FLASH_ATTN` for ViT attention; bf16.
+
+On `scene-1-f8.mp4` at 8 frames:
+
+```
+shape [2040, 2560]  bfloat16   grid_thw [[4, 34, 60]]   timestamps 4
+frames 8 of 8, opencv, source fps 2.0     encode 0.64 s cold / 0.128 s warm
+```
+
+Those three agree with each other — `4·34·60 // 2² = 2040`, `len(timestamps) ==
+grid T`, width `== out_hidden_size·(1+0)` — which is to say **the tower's own
+output passes the C.1 validator**. That is the cheapest possible check that the
+two halves of this task were built to the same spec, and it is the reason the
+validator was written first.
+
+### Two things the tower had to be told, both caught by a disagreement
+
+**The HF processor must be called the way the engine calls it.** Passing
+`videos=[list(frames)]` and nothing else is not the same program.
+`qwen3_vl.py:1345-1360` passes `videos=[[array]]`, `video_metadata=[[VideoMetadata]]`
+and `do_sample_frames` taken from the loader. Without the metadata transformers
+says so in a warning, **assumes fps=24**, and re-samples the 8 frames the loader
+already chose down to 4: the grid comes back `[[2, 34, 60]]` and **1020 rows**,
+and the tower silently encodes half the clip. Nothing looks wrong — 1020 is
+exactly `2·34·60 // 4`, internally consistent, and it would have passed a rows
+check. It was caught because the timestamps came out length 4 against a grid T
+of 2, i.e. because **two independently computed things disagreed**.
+
+**Timestamps are not recomputed here.**
+`Qwen3VLProcessingInfo._get_video_second_idx` and `_calculate_timestamps` are
+bound to a two-line shim exposing `get_video_processor()` — the only thing they
+touch on `self` — so the engine's own code runs verbatim. The first version of
+this file reimplemented the four lines of arithmetic, and it **agreed with the
+engine about the wrong frame count**: a copy that is faithful to the formula and
+blind to the input is worth less than no copy at all.
+
+Decoding is vLLM's `VideoMediaIO`, the class the engine itself calls, so the
+sampled indices and fps come from the same loader on both sides of C.3.
+
+### The one stale-process trap, recorded because it nearly published a wrong number
+
+The first corrected run still returned `T=2`. The old tower process had not
+died, still held `:8010`, the new one logged `address already in use` and
+exited — and **`/health` returned 200 the whole time**, answered by the stale
+server. The readiness check did not gate on the thing it was supposed to prove.
+The launch now records the PID of the python process itself and then checks that
+*that* PID is the one holding the port, rather than that something is listening.
+
+## C.3 — the same clip both ways: identical accounting, byte-identical text
+
+`bench/53/gx10-2/C3-both-ways.jsonl`. One clip, `scene-1-f8.mp4`, same prompt,
+`temperature 0`, `seed 0`, `max_tokens 96`. Way A sends the mp4 and the engine
+runs its own tower; way B sends our tower's tensor. Both see all 8 frames,
+because the clip has 8 and vLLM's loader returns them all either way.
+
+| | way A — pixels | way B — embeddings |
+|---|---|---|
+| status | 200 | 200 |
+| `prompt_tokens` | **2094** | **2094** |
+| `multimodal_tokens` | **{'video': 2072}** | **{'video': 2072}** |
+| completion | 96 | 96 |
+| answer | — | **byte-identical to A** |
+| request on the wire | 449,002 B | **13,933,011 B** |
+| receiver latency | 5.189 s | 4.991 s |
+| sender tower | — | 0.254 s |
+
+**The two answers are the same 96 tokens, character for character.** Token
+accounting is identical on both paths. Whatever V ends up sending, the receiver
+cannot tell the difference — which is the thing Part F needed to know and the
+thing that could not be asserted from reading.
+
+### That the texts match is only evidence if the tensor is actually read
+
+A model that ignored the embeddings entirely would also produce two identical
+answers. So the same tensor was sent twice more, perturbed:
+
+* **all zeros** → the answer changes (it describes "a close-up of a person's
+  face" instead of the man at the desk);
+* **rows shuffled** (seeded permutation, same values) → the answer changes.
+
+Both still return 200. So the engine consumes the tensor we send, and the
+agreement in the table is agreement, not indifference.
+
+### The timestamps trap, on the real clip, through the validator
+
+The third request is the tower's own tensor — correct shape, correct width,
+correct grid — with **one timestamp removed**. It returns
+
+```
+400  'timestamps' has length 3, but video_grid_thw [[4, 34, 60]] has T = 4;
+     they must match.  (parameter=video_embeds)
+```
+
+in **0.04 s**, from the API server. It did not reach the engine.
+`MainPID 2649654`, `NRestarts=0`, unchanged across all of C.3. Before C.1 this
+same request shape was a two-minute outage.
+
+### THE TRADE — measured properly in C.4, and the n=1 figure here was wrong
+
+This section first reported that the receiver **saves 0.198 s, 3.8 %**, from the
+single pair above. **That number does not survive repetition and its sign is
+wrong.** C.4 runs the same two arms six times each, strictly alternating, and the
+embeds path is consistently the *more* expensive one. The 0.198 s was one sample
+of a difference smaller than the run-to-run spread at `max_tokens 96`. It is
+retracted here and replaced by C.4; what stands from this section is the
+equivalence — identical tokens, identical text — not the timing.
+
+What is not in doubt is the wire cost: the embeds request is **31.0× the bytes**
+of the mp4, 13.93 MB against 449 KB, **+13.48 MB per clip**.
+
+## C.4 — the admission cost, which is the number Part F actually needs
+
+C.3 measured the clip's own end-to-end. That is the wrong quantity: a voice turn
+does not care how long a describe takes, it cares how long the API server's front
+end is busy and not serving it. So C.4 measures **admission** — and the
+definition was written down before the run:
+
+```
+admission = client_total - (request_queue_time + request_inference_time)
+```
+
+both engine terms read as a delta on Tier B's own Prometheus counters across one
+request with nothing else in flight. What is left is what the API server did on
+its own thread: for pixels, video decode plus the whole HF multimodal processor;
+for embeds, base64 decode plus `torch.load`; plus chat templating and response
+serialisation on both. `bench/53/gx10-2/c4_admission.py`,
+`bench/53/gx10-2/C4-admission.jsonl`, n=6 each, **strictly alternating** so drift
+hits both arms equally and neither owns the warm-up.
+
+Both arms return 200 and both report **`prompt_tokens` 2094** — the same clip,
+the same prompt, the same work asked of the model.
+
+**The clip, stated because the number is not portable without it.**
+`scene-1-f8.mp4` is **540×960, 8 frames, 449 KB**, and lands on grid
+`[[4, 34, 60]]` — **2040 merged patches**. results 50's `835 + 108 × frames` ms
+is linear in frame *count*, but the front end's real driver is patches, and
+patches scale with resolution as well. So a 20 ms front end *here* does not
+predict a 20 ms front end on a box measuring a different resolution, and the
+figures below should be compared to another box's only alongside its grid. The
+honest scope of this result is **"V does not pay at f8 on 540×960"**, not "V does
+not pay".
+
+| | pixels | embeds |
+|---|---|---|
+| admission, median | **0.020 s** | **0.080 s** |
+| admission, worst | 0.130 s | 0.092 s |
+| admission, min | 0.018 s | 0.071 s |
+| client total, median | 0.921 s | 0.982 s |
+
+### THE RESULT IS NEGATIVE, AND IT IS THE POINT OF THE MEASUREMENT
+
+**On Tier B the embeds path costs +0.058 s MORE admission than sending the mp4,
+not less.** Dropping each arm's first iteration as warm-up changes it to
++0.058 s; keeping all six gives +0.060 s. The sign does not depend on that
+choice, and the two arms' ranges do not overlap: every embeds sample (0.071 –
+0.092 s) is worse than every steady-state pixels sample (0.018 – 0.024 s).
+
+The reason is arithmetic, and B already measured half of it. Tier B's pixel front
+end for **8 frames of a 449 KB clip** is only about 20 ms. Decoding 13.9 MB of
+base64 and running `torch.load` on it is about 76 ms — B's R1 number, +0.073 s at
+13.93 MB, arrived at independently. The embeds path replaces 20 ms of vision
+preprocessing with 76 ms of deserialisation.
+
+**So V's premise does not hold on Tier B.** The 835 + 108 × frames ms front end
+that motivates V was measured on **Tier A** — a bigger tower over bigger frames —
+and nothing here contradicts that. What this shows is that the saving is a
+property of *the receiver's front end being expensive*, not of embeddings being
+cheap. Where the front end is 20 ms, moving the tower to the sender is a straight
+loss: +0.058 s on the receiver and +13.5 MB on the link.
+
+**For Part F:** V is worth doing against the big engine, if it is worth doing at
+all. Pointing it at Tier B — the fallback — would make the fallback slower than
+the thing it falls back from. If F wants one sentence: *the embeds path buys
+latency only where the pixel front end costs more than deserialising the tensor,
+which at this resolution and frame count on this box it does not.*
+
+And the corollary, which this measurement cannot settle either way: **V may be
+refuted at f8 on 540×960 and still hold at the resolution the robot actually
+runs.** The tensor cost grows with patches and so does the pixel front end, so
+which one wins at a larger frame is an open question, not an extrapolation from
+here.
+
+
+
+## E — the big model's tower, running on this box
+
+`video-tower-e.service`, `192.168.200.2:8011`, the same
+`tools/video_tower_server.py` as C.2 pointed at gx10-1's transferred shard. It
+loads **333 `model.visual.*` tensors** from `model-bf16-00001.safetensors` and is
+ready in **12.1 s**. 333 is gx10-1's own count of the visual tensors in that
+shard, reached here by reading the shard rather than by being told.
+
+**The payload was verified before it was used.** Twelve files from gx10-1's D.4
+serve, `sha256sum -c` against `bench/53/gx10-1/tower-xfer-MANIFEST.sha256`, all
+OK; the 1,147,969,496-byte shard re-hashed by a second reader (a `hashlib` loop
+counting the bytes off the file) because the whole 1.18 GB arrived inside one
+second, which is the shape of an instrument fault. It was not one.
+
+### The one call-site difference, and it would have passed unnoticed
+
+`norm_eps`. The full model reads `getattr(config, "rms_norm_eps", 1e-6)`
+(`qwen3_5.py:497`) — a flat lookup. **This checkpoint has no top-level
+`rms_norm_eps` at all**; it carries `1e-06` under `text_config`. So the flat read
+returns the *default*, not the config's value. Here the two are equal, so nothing
+would have gone wrong and nothing would have shown — the program reads
+`text_config.rms_norm_eps` anyway, and logs it (`norm_eps=1e-06`), because
+landing on the right number by luck is not the same as reading it.
+
+Everything else is read by attribute name off `vision_config` and matched: hidden
+1152, depth 27, heads 16, `num_position_embeddings` 2304, patch 16, merge 2,
+temporal patch 2, `in_channels` 3, `out_hidden_size` 2560, and
+`deepstack_visual_indexes` **`[]`** — a fourth independent derivation of the
+empty deepstack. `quant_config=None`; the 54 `attn.qkv.*` tensors (27 × 2) are
+already stacked and there are **0** `attn.q.*`, so the weight mapper is a no-op
+on this shard as it is on Tier B's.
+
+### One f8 clip through it
+
+`bench/53/gx10-2/E-tower-encodes.jsonl`, `scene-1-f8.mp4`, 8 frames:
+
+```
+shape       [2040, 2560]        dtype torch.bfloat16
+grid_thw    [[4, 34, 60]]       timestamps [0.25, 1.25, 2.25, 3.25]
+sha256      6910f67cc15ac713b20769f0a3f5ad73f476f87f1ea45c1f57970b06d736b511
+raw bytes   10,444,800   ->  base64 13.93 MB
+encode      6.683 s cold   0.1937 / 0.1944 / 0.1931 s warm
+```
+
+The three internal checks agree: `4·34·60 // 2² = 2040`, `len(timestamps) ==
+grid T`, width `== out_hidden_size·(1+0)`. **The 10,444,800 raw bytes reproduce
+A2's independent 13.93 MB derivation** from this box's config arithmetic, and
+gx10-1's A.5 figure before it — three routes to one number.
+
+The three warm runs return **the identical sha256**, so the tower is
+deterministic run to run.
+
+### Same shape is not same tensor — which is why the hash is recorded
+
+C.2's tower (Tier B's Qwen3.5-4B weights) on the **same clip** returns
+
+```
+shape [2040, 2560]  torch.bfloat16  10,444,800 B
+sha256 8fbe7c338d5c57fd63d3ffad1c17db787db2a5b97f9caab93ba70ab30922c17e
+```
+
+**Identical shape, identical dtype, identical byte count, different numbers.**
+Both models happen to have `out_hidden_size` 2560 and the same patch grid, so
+every structural check a receiver can run passes on either tensor. **A receiver
+cannot tell from the shape which tower produced what it was given** — C.1's
+validator would admit both. If F needs that distinction it has to be carried, not
+inferred.
+
+### Memory, against B.5's estimate
+
+`nvidia-smi --query-gpu=memory.used` returns **N/A** on this box — GB10 is
+unified memory — so the allocator is asked from inside the process, and RSS is
+reported beside it because on GB10 the GPU allocation is **additive to RSS**, not
+counted inside it. Reading either one alone understates the tower.
+
+| | E (Flash-Next) | C.2 (Qwen3.5-4B) |
+|---|---|---|
+| weights in the shard (B.5) | 856.27 MiB | 636.13 MiB |
+| CUDA allocated, at load | **867.75 MiB** (+11.48, +1.3 %) | — |
+| CUDA allocated, after encodes | 899.75 MiB (+43.48, +5.1 %) | 668.63 MiB (+32.50, +5.1 %) |
+| CUDA peak during an f8 encode | **1140.87 MiB** (+284.60, +33.2 %) | 885.62 MiB |
+| CUDA reserved | 1298 MiB | 1052 MiB |
+| process RSS / peak | 1613.25 / 1906.8 MiB | 1312.64 / 1613.7 MiB |
+
+**B.5's estimate holds to 1.3 % at load.** The steady figure after encoding is
++5.1 % over the weights on *both* towers — the same ~32 MiB of persistent
+buffers, which is what one expects of a fixed working set rather than a leak. The
+number Part F should budget is **not** the weights but the **peak: 1.14 GiB of
+GPU plus 1.6 GiB of RSS**, additive, for one f8 clip at a time.
+
+### WHAT THIS DOES NOT SHOW
+
+**E's output has not been checked against the big engine, and cannot be until
+F.** The tower here is built from vLLM's `Qwen3_VisionTransformer` in this box's
+0.28.0 venv, driven with this checkpoint's weights; the engine that would consume
+the tensor runs on gx10-1 in the dev build. C.3 established that a tower of ours
+and the engine's own tower agree **for Tier B's model, on this box** — byte for
+byte. Nothing here extends that to Flash-Next. What E shows is that the program
+loads, runs, is deterministic, produces a tensor of the right shape and metadata,
+and costs what B.5 said it would. Whether those numbers are the numbers the big
+engine would have computed is F's question, and the sha256 above is recorded
+precisely so F can answer it rather than assume it.
+
 # gx10-1
 
 **Box:** gx10-1. Clocks are this box's `date -u`.

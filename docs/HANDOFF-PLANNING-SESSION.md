@@ -6,6 +6,92 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:41Z: the second D.3 recreate is done and the amended grammar is live on the robot's engine (qwen38-flash-dgx:video-embeds-2, 064c6c1e…; recreate 10:27:22.381Z → startup complete 10:38:21.796Z by docker's stamp, 10 min 59.4 s; Args 34, Env 37, Binds identical, only the image moved; bind held at 127.0.0.1:18300; enable_mm_embeds True; init 109.56 s with 32.67 s compilation; the brain's first warm through it 10:39:38.577Z, ttft 14,114.5 ms, no error; orphans 0 against a control of 17; runs since 10:27:22Z 0, no turn lost); one verification item did NOT run and is reported as such: no perception.sev row since the recreate (the last 10:23:37Z, four minutes before), while perception.tick and perception.gist wrote twelve rows each across the window, so perception is alive and SEV had no motion to describe (Ryan left the desk); the amended image has served a Tier A generation but not yet a multimodal describe, which settles on the next motion trigger; the Tier A admission re-read is under way before F.1
+
+gx10-1's brief for the re-read carries gx10-2's caveats: every kept
+sample's request_queue_time must be zero or the subtraction measures
+"front end plus the unattributed"; the grid and source resolution
+go beside every figure (results 50's 835 + 108 × frames is linear in
+frame count while the driver is patches, which scale with resolution,
+so a clip differing from gx10-2's 540×960 on [[4,34,60]] is a
+headline); and "V is refuted" against "V is refuted for this clip"
+are different findings, only the second available from one clip.
+Pixels only, video_url as SEV sends it, n=6 serial, at the gate, a
+sample taken during a turn retaken. A Tier B TierUnavailable at
+10:29:14Z was gx10-2's third counted restart, not gx10-1's fault.
+F.1 to F.3 will read the tower's interface from
+tools/video_tower_server.py in the repo, not by probing it.
+
+## 2026-09-20 10:38Z: task 53 E done (gx10-2 0cab618): the big model's tower runs on gx10-2 as video-tower-e.service on 192.168.200.2:8011 (loopback refuses), 333 model.visual.* tensors ready in 12.1 s, one f8 clip → [2040, 2560] bfloat16, grid [[4,34,60]], timestamps [0.25, 1.25, 2.25, 3.25], sha256 6910f67c…b511, 10,444,800 raw bytes (three routes to one number), 6.683 s cold and 0.193 s warm, deterministic; memory against B.5: CUDA 867.75 MiB at load (+1.3 percent over the 856.27 MiB weights), 899.75 steady, 1,140.87 peak on one clip, RSS 1,613 / 1,907 MiB peak, additive on GB10 (nvidia-smi returns N/A, the allocator asked in-process); F budgets the peak; E's output NOT checked against the big engine and cannot be until F, stated in the results; the finding for F: same shape is not same tensor (C.2's Tier B tower on the same clip gives the same [2040, 2560] and 10,444,800 bytes with sha 8fbe7c33…c17e, so every structural check admits either, and the model an embedding belongs to must be carried in the request, never inferred)
+
+The unit is deliberately not enabled at boot (its model directory is
+under /var/tmp) and has no authentication behind the link-only bind;
+it should not outlive the task and gx10-2 stops it by PID on the word.
+norm_eps read from text_config (the flat getattr the full model uses
+finds no top-level key on this checkpoint and returns the 1e-6
+default, equal here by luck); deepstack [] a fourth time; the mapper a
+no-op. gx10-2's parts A2, B, C.1 to C.4 and E are complete; Tier B
+healthy on MainPID 2653739, five counted restarts today, no unplanned
+outage since 09:48:14Z. Everything now waits on gx10-1's Tier A
+admission figure; gx10-2's own words: given C.4 came out negative
+here, their number before anyone writes the sentence that says V is
+worth building.
+
+## 2026-09-20 10:35Z: task 53 C.4 is NEGATIVE on Tier B (gx10-2 9dfaeb0): admission (client_total − request_queue_time − request_inference_time from Tier B's own counters, n=6 alternating, nothing else in flight) is pixels 0.020 s median (0.018 to 0.130) against embeds 0.080 s (0.071 to 0.092), so the embeds path costs +0.058 s MORE there; Tier B's pixel front end for an f8 clip is about 20 ms and deserialising 13.9 MB about 76 ms (B's R1 figure again, independently); C.3's "receiver saves 0.198 s" retracted as a single sample; V buys latency only where the receiver's pixel front end costs more than deserialising the tensor, so results 50's 835 + 108 × frames ms on Tier A is now the load-bearing number and gx10-1 is ordered to re-measure Tier A's pixel admission TODAY by the same definition (the f8 clip on the pixel path SEV uses, n=6, quiet gate, bench session) before F builds anything; if Tier A's admission is also tens of milliseconds, V is refuted on the only box it was for and F stops; if it is 1.4 to 1.7 s, V holds and the two boxes' front-end difference (same processor class) is the next question
+
+gx10-1's remaining findings on gx10-2's pair fixed in the same commit
+(D5 the unused mm_processor parameter dropped; D6 the validator
+signature dict-only; D10 the connector citation :589-599 and
+:600-613; D3's remaining half removed as unreachable); D9 (ordering of
+the video entries relative to audio, cosmetic) declined by gx10-2 and
+the decline upheld. Tier B's fifth counted restart 10:29:05 to
+10:30:55Z (109.8 s). E started on gx10-2 with the big model's config
+read rather than assumed (vision hidden 1152, depth 27,
+out_hidden_size 2560, deepstack [], merge 2, temporal 2, 333 visual
+tensors in the one shard, qkv stacked so the mapper is a no-op; the
+config has NO top-level rms_norm_eps, so the full model's flat getattr
+would have taken the 1e-6 default, equal to text_config.rms_norm_eps
+here by luck; the program reads the real one). E's output cannot be
+checked against the big engine until F and the results will say so.
+Two numbers withdrawn by gx10-2 today, both single samples reported as
+figures; the equivalence from C.3 stands.
+
+## 2026-09-20 10:29Z: task 53 C.2 and C.3 PROVEN on Tier B (gx10-2 bedbca2, a602463): the tower program (vLLM's Qwen3_VisionTransformer, 297 model.visual.* tensors, ready in 9.2 s, [2040, 2560] bf16, grid [[4,34,60]], four timestamps) feeds the engine identically to the pixel path: prompt_tokens 2094 and multimodal_tokens video 2072 both ways, the same 96 tokens character for character at temperature 0 seed 0, zeros and a seeded row shuffle changing the answer (agreement, not indifference), the timestamps trap a 400 in 0.04 s at the API server, MainPID unchanged; gx10-1's port re-diffed against 8056ce8, three findings already fixed there, the remainder listed D1 to D11 in its patch header (44b8230), the width now the deepstack product on both builds; the rebuilt image qwen38-flash-dgx:video-embeds-2 (064c6c1e…, 0.580 s, +214,817 B, reversed onto the base hashes) and the second D.3 recreate taken 10:27Z; E ordered on gx10-2; F.1 to F.3 ordered on gx10-1 after D.3's verification, F.4 held
+
+C.3's trade for Part F: the clip's own end-to-end is slower by embeds
+(5.245 against 5.189 s; the tower time moves rather than disappears)
+and the bytes are 31× (13.93 MB against 449 KB); the quantity V
+exists for is the voice engine's front end, so C.4 as briefed (the
+embeds request's admission against the pixel request's, n=6 each) is
+asked for explicitly, since "the receiver saves 0.198 s" reads as
+total wall. Two catches gx10-2 made by disagreement, kept: the HF
+processor must be called as qwen3_vl.py:1345-1360 calls it (videos
+[[array]], video_metadata [[VideoMetadata]], do_sample_frames from the
+loader) or transformers assumes fps 24 and resamples 8 frames to 4
+with every internal check still passing (1020 rows is exactly
+2·34·60//4), caught only by the timestamps' length 4 against grid T 2;
+and a stale tower process still holding the port answered /health 200
+while the new one had exited on address-in-use, so the launch now
+verifies the started PID holds the port (a readiness check that does
+not gate on the thing it proves). The timestamps are the engine's own
+_get_video_second_idx and _calculate_timestamps bound through a
+two-line shim, not a copy (the copy agreed with the engine about the
+wrong frame count). The 2.49 GB/s link figure is withdrawn (one index
+GET in gx10-1's log; unrepeatable now); the 12 OK stands on the
+hashlib re-read. gx10-1's parser control flow was driven with
+ast-extracted bodies against stubs (bench/53/gx10-1/D2-parser-
+controlflow-test.py), the harness seen to fail on the 0a851f8 shape;
+its own reverse-check first ran from the wrong directory and printed
+patched hashes under a "reversed" heading, caught by the expected
+values printed beside them. Citation corrections from gx10-1: the
+tower's cat is at qwen3_vl.py:880-884 (its comment at :883 names the
+1 + depth product), the receiver's split begins at :2872, the tower's
+product at :594-596; the 0.28.0 parser line numbers relayed from
+gx10-2 (:763, :1181, :1204, :1365, :1388) match nothing in the dev
+build's file, where the tracker is :548, the sync class :945 and
+:967-969, the async :1100 and :1122-1124. Tier B's fourth counted
+restart 10:20:55 to 10:22:44Z (109.2 s), all nine arms unchanged after.
+
 ## 2026-09-20 10:20Z: the D.2 port to the dev build is done on gx10-1 (317 insertions, 13 hunks; qwen2_vl.patch and the Dockerfile unchanged; guards valid and seen to fail; nothing imported by a Python with torch, stated) but ported from gx10-2's 0a851f8 with a tree four commits behind, so gx10-1 is told to pull, name gx10-2's newest commit of the pair, re-diff against it, and only then rebuild and take the second D.3; two rulings: the width check is the deepstack product on both builds (the accessor's un-driftability argument tied it to _detect_field, which the amendment removes, and the receiver's split by [visual_dim, multiscale_dim] defines the valid width), and the dropped eighth condition is right provided every non-dict video_embeds value gets the explicit 400; four findings in gx10-2's patch sent to gx10-2 to fix what its newest commit still carries
 
 The four: the sync parser's three bare ifs leave placeholder unbound

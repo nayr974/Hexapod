@@ -1,0 +1,42 @@
+{
+  "meta": {
+    "shape": [
+      2040,
+      2560
+    ],
+    "dtype": "torch.bfloat16",
+    "deepstack_levels": 0,
+    "grid_thw": [
+      [
+        4,
+        34,
+        60
+      ]
+    ],
+    "frames_sampled": 8,
+    "source_fps": 2.0,
+    "encode_seconds": 0.6378,
+    "video_backend": "opencv",
+    "total_num_frames": 8,
+    "frames_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "timestamps": [
+    0.25,
+    1.25,
+    2.25,
+    3.25
+  ],
+  "b64_chars": {
+    "video_embeds": 13928504,
+    "video_grid_thw": 2104
+  }
+}

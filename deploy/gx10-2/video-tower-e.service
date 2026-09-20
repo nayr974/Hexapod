@@ -1,0 +1,55 @@
+# Task 53 Part E: the Flash-Next vision tower as a standalone encoder, gx10-2.
+#
+# WHAT THIS IS. Part E asks what it costs to run the BIG model's vision tower on
+# this box as a program of ours -- the sender half of V. It is NOT a vLLM server:
+# there is no engine, no KV cache, no scheduler and no OpenAI API here, so flags
+# like --mm-processor-cache-gb have no meaning for it. It is
+# tools/video_tower_server.py, which instantiates vLLM's own
+# Qwen3_VisionTransformer, loads only the 333 `model.visual.*` tensors of the
+# shard gx10-1 transferred, and serves one route that returns a clip's encoder
+# output.
+#
+# NOT ENABLED AT BOOT, ON PURPOSE. This is an experiment with a model directory
+# under /var/tmp, which does not survive a reboot. `systemctl --user enable` on
+# it would produce a unit that fails on every boot until someone re-fetches
+# 1.1 GB from gx10-1. Start it by hand for the duration of the task.
+#
+# THE MODEL DIRECTORY is /var/tmp/t53-tower, fetched from gx10-1's D.4 serve on
+# 2026-09-20 and verified against bench/53/gx10-1/tower-xfer-MANIFEST.sha256 --
+# twelve files, all OK, the 1,147,969,496-byte shard re-hashed by a second
+# reader. The ten config files were copied up from config/ to sit beside the
+# shard so AutoConfig and AutoVideoProcessor find them; config/ itself is left
+# untouched so the manifest still verifies.
+#
+# BOUND TO THE LAN ADDRESS on a port of its own. Unlike C.2's tower, which was
+# 127.0.0.1 because C was a local experiment, E is reachable from gx10-1 for
+# Part F. There is NO AUTHENTICATION on this service -- it is a bare encoder
+# behind the overlay only. It must not outlive the task.
+
+[Unit]
+Description=Task 53 Part E: Flash-Next vision tower (encoder only), gx10-2
+Documentation=https://github.com/nayr974/Hexapod/blob/main/docs/results/53-clip-as-embeddings.md
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HOME=/home/ryan/.cache/huggingface
+Environment=PATH=/home/ryan/venvs/vllm/bin:/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=/home/ryan/repos/Hexapod
+ExecStart=/home/ryan/venvs/vllm/bin/python tools/video_tower_server.py \
+    --model /var/tmp/t53-tower \
+    --host ${HEXAPOD_BIND_ADDR} \
+    --port 8011 \
+    --device cuda:0 \
+    --dtype bfloat16
+
+# Restart=always for the same measured reason as tier-b-vllm's: an encoder that
+# dies on a bad request should come back without a person. RestartSec is 5 s
+# because the load is ~10 s and a longer wait buys nothing.
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=default.target
