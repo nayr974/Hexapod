@@ -22,8 +22,8 @@ other files in this directory are not listed here.
 - **`qwen38-flash-video-embeds-chat-utils.patch`** +
   **`qwen38-flash-video-embeds-qwen2-vl.patch`** +
   **`qwen38-flash-video-embeds.Dockerfile`** — task 53 D.2: the `video_embeds`
-  chat content part (114 inserted lines across ten sites in vLLM's
-  `entrypoints/chat_utils.py`) and the one `embedding_fields["video"]` key
+  chat content part (129 inserted lines across ten sites in vLLM's
+  `entrypoints/chat_utils.py`; 114 of code, 15 of call-site comment) and the one `embedding_fields["video"]` key
   (`"timestamps": "metadata"`, `model_executor/models/qwen2_vl.py`) without
   which an embeds request dies with a `KeyError` inside prompt-update rather
   than being rejected at the boundary. Unlike the two patches above, these

@@ -26,7 +26,10 @@ WHAT IT DOES
     Adds the `video_embeds` chat content part, so a caller can POST a video's
     pre-computed vision-tower embeddings instead of an mp4. Image embeds and
     audio embeds already exist; video did not (results 52 A.1, re-derived on
-    this image below). Pure addition: 114 inserted lines, 0 deleted, 0 changed.
+    this image below). Pure addition: 129 inserted lines, 0 deleted, 0 changed.
+    The CODE was 114 of those, inside A.5.1's 90-120 estimate; the other 15 are
+    the two call-site comments planning asked for after the first review, so the
+    reader meets the tenth-site reasoning where the decision is visible.
 
     `--enable-mm-embeds` already covers video -- the gate is modality-agnostic
     (`_validate_add`, :653-660, keys on `original_modality.endswith("_embeds")`)
@@ -41,7 +44,9 @@ WHAT IT DOES
 
 THE TEN SITES, each verified against THIS image's own chat_utils.py
     Results 52 A.5.1 scoped this at NINE sites and ~90-120 lines, stated as an
-    estimate. Nine was right and the line estimate was right (114). Every line
+    estimate. Nine was right, and the line estimate was right for the code: 114
+    at first writing, inside the range (the file now diffs at 129, the extra 15
+    being comment added afterwards, not sites A.5.1 missed). Every line
     number below was re-read from the image's file, not carried from A.5.1; the
     three that differ are flagged. Line numbers are the ORIGINAL file's.
 
@@ -135,6 +140,13 @@ THE TENTH SITE, which A.5.1 did not name, in a THIRD file
         Dockerfile, and a third file to re-verify on every image rebuild, for
         eight lines that call a function that already exists.
 
+    THIS IS A LOCAL ECONOMY, NOT A CLAIM ABOUT UPSTREAM. The guard cost that
+    decides it is an artefact of patching a prebuilt image we do not control.
+    Sent upstream, the literal shape is the right one: a pull request should add
+    `fetch_video_embedding` / `_async` to `MediaConnector` beside its image and
+    audio twins, where there is no sha256 guard to pay for, and rewrite these
+    two call sites onto it.
+
     RECORDED AS A DEVIATION, not hidden: if the main session prefers the
     literal shape, the third file is media/connector.py, sha256
     b368a50c80d8fe01cf150cea02f39477d9c0ff76bfaea1a2b72883d8081a7326, 637
@@ -187,9 +199,11 @@ HOW TO APPLY
 VERIFIED BY
     Applied to a COPY on /dev/shm (never the image, never a clone):
     `patch -p1` clean, `diff` against the intended file empty, and
-    `python3 -c "import ast; ast.parse(...)"` passing. Diffstat: 114 insertions,
+    `python3 -c "import ast; ast.parse(...)"` passing. Diffstat: 129 insertions,
     0 deletions. NOT built, NOT run, NOT loaded into any engine: D.2 writes
-    files only; D.3 builds and recreates at an announced gate.
+    files only; D.3 builds and recreates at an announced gate. The base was
+    re-read from the image for this revision and still hashes to the BASE block
+    above.
 
 --- a/vllm/entrypoints/chat_utils.py
 +++ b/vllm/entrypoints/chat_utils.py
@@ -277,7 +291,7 @@ VERIFIED BY
      def parse_prompt_embeds(self, data: str) -> None:
          raise NotImplementedError
  
-@@ -1045,6 +1087,36 @@
+@@ -1045,6 +1087,44 @@
  
          self._add_placeholder("audio", placeholder)
  
@@ -293,10 +307,18 @@ VERIFIED BY
 +                parameter="video_embeds",
 +            )
 +
-+        # `MediaConnector` has no `fetch_video_embedding`; see this patch's
-+        # header, "THE TENTH SITE". `fetch_image_embedding` carries no image
-+        # semantics -- it is `ImageEmbeddingMediaIO().load_base64("", data)`,
-+        # a base64 -> `torch.load(weights_only=True)` / `.npy` tensor decode.
++        # `MediaConnector` has no `fetch_video_embedding`. The *image* fetcher
++        # is reused here DELIBERATELY rather than a video twin being added --
++        # patch header, "THE TENTH SITE" -- for three reasons:
++        #   * it is `ImageEmbeddingMediaIO().load_base64("", data)` and nothing
++        #     else: a base64 -> tensor decoder with no image semantics (its own
++        #     docstring is already wrong about the "URL");
++        #   * that IO accepts a `torch.save` payload or a raw `.npy`, so it is a
++        #     superset of the audio fetcher, which is torch-only;
++        #   * it lives on the BASE `MediaConnector`, so a pluggable replacement
++        #     connector (`MEDIA_CONNECTOR_REGISTRY.load`, :960-965 of the
++        #     unpatched file) still carries it. A method we added to the stock
++        #     class would not survive that substitution.
 +        if isinstance(video_embeds, dict):
 +            embeds = {
 +                k: self._connector.fetch_image_embedding(v)
@@ -314,7 +336,7 @@ VERIFIED BY
      def parse_image_pil(
          self, image_pil: Image.Image | None, uuid: str | None = None
      ) -> None:
-@@ -1238,6 +1310,44 @@
+@@ -1238,6 +1318,51 @@
              embeds = None
          return embeds, uuid
  
@@ -341,7 +363,14 @@ VERIFIED BY
 +        video_embeds: str | dict[str, str] | None,
 +        uuid: str | None,
 +    ):
-+        # See the sync twin above for why this is the *image* embedding fetcher.
++        # The *image* fetcher, deliberately, as in the sync twin above, and for
++        # the same three reasons: `fetch_image_embedding_async` is
++        # `ImageEmbeddingMediaIO().load_base64("", data)` on a thread and
++        # nothing else, a base64 -> tensor decoder with no image semantics; that
++        # IO takes `torch.save` or a raw `.npy`, a superset of the audio one;
++        # and it lives on the BASE `MediaConnector`, so a pluggable replacement
++        # connector still carries it where a method we added would not.
++        # `MediaConnector` has no video twin -- patch header, "THE TENTH SITE".
 +        if isinstance(video_embeds, dict):
 +            tensors = await asyncio.gather(
 +                *(
@@ -359,7 +388,7 @@ VERIFIED BY
      def parse_image_pil(
          self,
          image_pil: Image.Image | None,
-@@ -1475,6 +1585,7 @@
+@@ -1475,6 +1600,7 @@
  _TextParser = partial(cast, ChatCompletionContentPartTextParam)
  _ImageEmbedsParser = partial(cast, ChatCompletionContentPartImageEmbedsParam)
  _AudioEmbedsParser = partial(cast, ChatCompletionContentPartAudioEmbedsParam)
@@ -367,7 +396,7 @@ VERIFIED BY
  _PromptEmbedsParser = partial(cast, ChatCompletionContentPartPromptEmbedsParam)
  _InputAudioParser = partial(cast, ChatCompletionContentPartInputAudioParam)
  _RefusalParser = partial(cast, ChatCompletionContentPartRefusalParam)
-@@ -1501,6 +1612,7 @@
+@@ -1501,6 +1627,7 @@
      "image_url": lambda part: _ImageParser(part).get("image_url", {}).get("url", None),
      "image_embeds": lambda part: _ImageEmbedsParser(part).get("image_embeds", None),
      "audio_embeds": lambda part: _AudioEmbedsParser(part).get("audio_embeds", None),
@@ -375,7 +404,7 @@ VERIFIED BY
      "prompt_embeds": lambda part: _PromptEmbedsParser(part).get("data", None),
      "image_pil": lambda part: _PILImageParser(part).get("image_pil", None),
      "audio_url": lambda part: _AudioParser(part).get("audio_url", {}).get("url", None),
-@@ -1599,6 +1711,13 @@
+@@ -1599,6 +1726,13 @@
              )
              audio_embeds = audio_params.get("audio_embeds", None)
              return "audio_embeds", audio_embeds
@@ -389,7 +418,7 @@ VERIFIED BY
          if "prompt_embeds" in part:
              prompt_embeds_params = cast(  # type: ignore[assignment]
                  ChatCompletionContentPartPromptEmbedsParam, part
-@@ -1774,6 +1893,10 @@
+@@ -1774,6 +1908,10 @@
          content = cast(str | dict[str, str], content) if content is not None else None
          mm_parser.parse_audio_embeds(content, uuid)
          modality = "audio"
