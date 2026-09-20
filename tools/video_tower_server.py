@@ -55,8 +55,27 @@ import socket
 import time
 
 import torch
+from pydantic import BaseModel
+from transformers.video_utils import VideoMetadata
+
+from vllm.model_executor.models.qwen3_vl import Qwen3VLProcessingInfo
 
 logger = logging.getLogger("video-tower")
+
+
+class EncodeRequest(BaseModel):
+    """Defined at module level ON PURPOSE.
+
+    `from __future__ import annotations` turns every annotation into a string,
+    and FastAPI resolves a route's annotations against the *module* globals. A
+    model defined inside build_app() is not there, so FastAPI cannot see that the
+    parameter is a BaseModel and quietly treats it as a query field -- the route
+    then answers every POST with `{'loc': ['query', 'req'], 'msg': 'Field
+    required'}` and never reads the body. Observed, not anticipated.
+    """
+
+    path: str
+    num_frames: int = 8
 
 
 # --------------------------------------------------------------------------
@@ -66,6 +85,21 @@ def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+def vllm_config_context():
+    """A current VllmConfig, which vLLM requires even with no engine running.
+
+    Two things inside the tower reach for it: initialize_model_parallel asks
+    get_current_vllm_config() (parallel_state.py:1786), and vLLM's CustomOp
+    layers resolve their implementation from it at construction. Neither needs a
+    *correct* engine config -- there is no engine here -- so this is the default
+    one, entered once and held for the life of the process.
+    """
+    from vllm.config import VllmConfig
+    from vllm.config.vllm import set_current_vllm_config
+
+    return set_current_vllm_config(VllmConfig())
 
 
 def init_distributed(device: str) -> None:
@@ -150,57 +184,92 @@ def load_tower(model_path: str, device: str, dtype: torch.dtype):
 # --------------------------------------------------------------------------
 # frames -> pixels -> embeddings
 # --------------------------------------------------------------------------
-def timestamps_for(indices, fps: float, temporal_patch_size: int) -> list[float]:
-    """The engine's own rule, qwen3_vl.py:1019-1032: index/fps, then pair-average.
+class TimestampInfo:
+    """Borrows the engine's own timestamp functions rather than copying them.
 
-    Reproduced rather than imported because the engine's copy is a method on
-    Qwen3VLProcessingInfo, which needs an InputProcessingContext and therefore a
-    model runner. The arithmetic is four lines and is checked against the engine
-    in C.3.
+    `_get_video_second_idx` and `_calculate_timestamps` are methods on
+    Qwen3VLProcessingInfo, which normally needs a full InputProcessingContext --
+    but between them they touch `self` for exactly one thing,
+    `get_video_processor()`. So they are bound to this two-line shim instead and
+    run verbatim. An earlier version of this file reimplemented the four lines of
+    arithmetic; that is the kind of lookalike this program exists to avoid, and
+    it would have hidden the frame-count bug below rather than exposing it.
     """
-    ts = [idx / fps for idx in indices]
-    return [
-        (ts[i] + ts[min(i + temporal_patch_size - 1, len(ts) - 1)]) / 2
-        for i in range(0, len(ts), temporal_patch_size)
-    ]
+
+    def __init__(self, video_processor):
+        self._video_processor = video_processor
+
+    def get_video_processor(self):
+        return self._video_processor
+
+    _calculate_timestamps = Qwen3VLProcessingInfo._calculate_timestamps
+    _get_video_second_idx = Qwen3VLProcessingInfo._get_video_second_idx
 
 
-def read_video(path: str, num_frames: int | None):
-    """Decode a clip to (frames uint8 THWC, fps, sampled indices)."""
-    import av
-    import numpy as np
+def read_video(path: str, num_frames: int):
+    """Decode a clip with vLLM's OWN loader, the one the engine uses.
 
-    with av.open(path) as container:
-        stream = container.streams.video[0]
-        fps = float(stream.average_rate)
-        frames = [f.to_ndarray(format="rgb24") for f in container.decode(video=0)]
+    Not cv2 directly and not PyAV: `VideoMediaIO` is the class the engine calls
+    for a video content part, and `VLLM_VIDEO_LOADER_BACKEND` (default "opencv")
+    picks the same backend in this process as in Tier B's. That matters because
+    C.3 compares this tower's output against the engine's on the same clip, and
+    a different frame-sampling rule would make the two disagree for a reason that
+    has nothing to do with the tower. The sampled indices and the source fps come
+    back in the loader's own metadata rather than being recomputed here.
+    """
+    from vllm.multimodal.media.image import ImageMediaIO
+    from vllm.multimodal.media.video import VideoMediaIO
 
-    total = len(frames)
-    if not total:
+    with open(path, "rb") as fh:
+        data = fh.read()
+
+    loaded = VideoMediaIO(ImageMediaIO(), num_frames=num_frames).load_bytes(data)
+    frames, metadata = loaded.media
+
+    indices = metadata["frames_indices"]
+    fps = float(metadata["fps"])
+    if not len(frames):
         raise ValueError(f"{path} decoded to zero frames")
 
-    if num_frames is None or num_frames >= total:
-        indices = list(range(total))
-    else:
-        step = total / num_frames
-        indices = [min(int(i * step), total - 1) for i in range(num_frames)]
-
-    return np.stack([frames[i] for i in indices]), fps, indices
+    return frames, fps, indices, metadata
 
 
-def encode(tower, hf_config, video_processor, path, num_frames, device, dtype):
-    frames, fps, indices = read_video(path, num_frames)
+def encode(tower, info, video_processor, path, num_frames, device, dtype):
+    frames, fps, indices, raw_metadata = read_video(path, num_frames)
 
     # The HF video processor does the resize, the normalisation and the patch
     # layout, and it is the *same* processor class the engine loads
-    # (video_preprocessor_config.json names Qwen3VLVideoProcessor). Doing this
-    # by hand is exactly the kind of lookalike this program is meant to avoid.
-    batch = video_processor(videos=[list(frames)], return_tensors="pt")
+    # (video_preprocessor_config.json names Qwen3VLVideoProcessor). But calling
+    # it is not enough -- it has to be called the way qwen3_vl.py:1345-1360 calls
+    # it, with the loader's metadata and the nesting it expects:
+    #
+    #   videos=[[array]]  video_metadata=[[VideoMetadata]]  do_sample_frames=...
+    #
+    # WITHOUT the metadata, transformers warns that it has none, assumes fps=24,
+    # and re-samples the 8 frames this loader already chose down to 4 -- the grid
+    # comes back T=2 instead of T=4 and the tower silently encodes half the clip.
+    # That happened here on the first run and is why the metadata is threaded
+    # through rather than dropped.
+    do_sample_frames = raw_metadata.get("do_sample_frames", False)
+    metadata = VideoMetadata(
+        **{k: raw_metadata[k] for k in raw_metadata if k != "do_sample_frames"}
+    )
+
+    batch = video_processor(
+        videos=[[frames]],
+        video_metadata=[[metadata]],
+        do_sample_frames=do_sample_frames,
+        return_tensors="pt",
+    )
     pixel_values = batch["pixel_values_videos"].to(device=device, dtype=dtype)
     grid_thw = batch["video_grid_thw"].to(device)
 
-    tps = hf_config.vision_config.temporal_patch_size
-    ts = timestamps_for(indices, fps, tps)
+    ts = info._get_video_second_idx(
+        metadata=metadata,
+        do_sample_frames=do_sample_frames,
+        sampled_fps=None,
+        sampled_num_frames=None,
+    )
 
     t0 = time.monotonic()
     with torch.inference_mode():
@@ -209,7 +278,7 @@ def encode(tower, hf_config, video_processor, path, num_frames, device, dtype):
         torch.cuda.synchronize()
     seconds = time.monotonic() - t0
 
-    return embeds, grid_thw, ts, fps, len(indices), seconds
+    return embeds, grid_thw, ts, fps, len(indices), seconds, raw_metadata
 
 
 def b64_tensor(t: torch.Tensor) -> str:
@@ -221,18 +290,13 @@ def b64_tensor(t: torch.Tensor) -> str:
 # --------------------------------------------------------------------------
 # service
 # --------------------------------------------------------------------------
-def build_app(tower, hf_config, video_processor, device, dtype):
+def build_app(tower, hf_config, info, video_processor, device, dtype):
     from fastapi import FastAPI, HTTPException
-    from pydantic import BaseModel
 
     vc = hf_config.vision_config
     levels = len(getattr(vc, "deepstack_visual_indexes", None) or ())
 
     app = FastAPI(title="Hexapod video tower (task 53 C.2)")
-
-    class EncodeRequest(BaseModel):
-        path: str
-        num_frames: int | None = 8
 
     @app.get("/health")
     def health():
@@ -251,8 +315,8 @@ def build_app(tower, hf_config, video_processor, device, dtype):
         if not os.path.isfile(req.path):
             raise HTTPException(status_code=400, detail=f"not a file: {req.path}")
         try:
-            embeds, grid, ts, fps, n, seconds = encode(
-                tower, hf_config, video_processor, req.path, req.num_frames,
+            embeds, grid, ts, fps, n, seconds, metadata = encode(
+                tower, info, video_processor, req.path, req.num_frames,
                 device, dtype,
             )
         except Exception as exc:  # noqa: BLE001
@@ -273,7 +337,9 @@ def build_app(tower, hf_config, video_processor, device, dtype):
                 "frames_sampled": n,
                 "source_fps": fps,
                 "encode_seconds": round(seconds, 4),
-                "bytes_b64": None,
+                "video_backend": metadata.get("video_backend"),
+                "total_num_frames": metadata.get("total_num_frames"),
+                "frames_indices": metadata.get("frames_indices"),
             },
         }
 
@@ -294,23 +360,25 @@ def main():
     )
     dtype = getattr(torch, args.dtype)
 
-    init_distributed(args.device)
-    t0 = time.monotonic()
-    tower, hf_config = load_tower(args.model, args.device, dtype)
-    logger.info("tower ready in %.1f s", time.monotonic() - t0)
+    with vllm_config_context():
+        init_distributed(args.device)
+        t0 = time.monotonic()
+        tower, hf_config = load_tower(args.model, args.device, dtype)
+        logger.info("tower ready in %.1f s", time.monotonic() - t0)
 
-    from transformers import AutoVideoProcessor
+        from transformers import AutoVideoProcessor
 
-    video_processor = AutoVideoProcessor.from_pretrained(args.model)
+        video_processor = AutoVideoProcessor.from_pretrained(args.model)
+        info = TimestampInfo(video_processor)
 
-    import uvicorn
+        import uvicorn
 
-    uvicorn.run(
-        build_app(tower, hf_config, video_processor, args.device, dtype),
-        host=args.host,
-        port=args.port,
-        log_level="info",
-    )
+        uvicorn.run(
+            build_app(tower, hf_config, info, video_processor, args.device, dtype),
+            host=args.host,
+            port=args.port,
+            log_level="info",
+        )
 
 
 if __name__ == "__main__":

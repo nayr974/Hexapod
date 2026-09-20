@@ -1,15 +1,25 @@
 --- a/vllm/entrypoints/chat_utils.py
 +++ b/vllm/entrypoints/chat_utils.py
-@@ -162,6 +162,22 @@
+@@ -162,6 +162,32 @@
      """
  
  
 +class ChatCompletionContentPartVideoEmbedsParam(TypedDict, total=False):
 +    video_embeds: dict[str, str] | None
 +    """
-+    The video embeddings, post-merger rows x hidden,. It can be either:
-+    - A single base64 string.
-+    - A dictionary where each value is a base64 string.
++    An object whose values are base64-encoded serialized torch tensors:
++
++    - `video_embeds`: the encoder output, post-merger rows x hidden size, 2-D,
++      bfloat16 or float16. The hidden size is
++      `out_hidden_size * (1 + len(deepstack_visual_indexes))`, not the text
++      hidden size, because the tower concatenates its deepstack features onto
++      the merger output and the model splits them apart again.
++    - `video_grid_thw`: `(1, 3)`, the `(T, H, W)` patch grid for this part.
++    - `timestamps`: one value per temporal patch, length `T`.
++
++    A bare base64 string is NOT accepted: it carries neither the grid nor the
++    timestamps, so it cannot be validated and would fail inside the engine.
++    Pass one content part per video.
 +    """
 +    type: Required[Literal["video_embeds"]]
 +    """The type of the content part."""
@@ -23,7 +33,7 @@
  class ChatCompletionContentPartAudioEmbedsParam(TypedDict, total=False):
      audio_embeds: str | dict[str, str] | None
      """
-@@ -323,6 +339,7 @@
+@@ -323,6 +349,7 @@
      | CustomChatCompletionContentPILImageParam
      | CustomChatCompletionContentSimpleImageParam
      | ChatCompletionContentPartImageEmbedsParam
@@ -31,7 +41,7 @@
      | ChatCompletionContentPartAudioEmbedsParam
      | ChatCompletionContentPartPromptEmbedsParam
      | CustomChatCompletionContentSimpleAudioParam
-@@ -414,6 +431,7 @@
+@@ -414,6 +441,7 @@
      "audio",
      "video",
      "image_embeds",
@@ -39,7 +49,7 @@
      "audio_embeds",
      "vision_chunk",
      "prompt_embeds",
-@@ -509,6 +527,203 @@
+@@ -509,6 +537,210 @@
      return data_merged
  
  
@@ -72,6 +82,11 @@
 +    is a ``VLLMValidationError`` (HTTP 400) naming the condition and the values
 +    that broke it.
 +    """
++    # A function-entry guard, NOT one of the conditions this validator is tested
++    # on: both parsers refuse a non-dict eagerly, so nothing reaches here with one
++    # and no request can make this line fire. It stays because it is the only
++    # thing standing between a future caller and the shape assumptions below --
++    # but it is not a check anyone should count as exercised.
 +    if not isinstance(item, dict):
 +        raise VLLMValidationError(_VIDEO_EMBEDS_NOT_AN_OBJECT, parameter="video_embeds")
 +
@@ -157,7 +172,9 @@
 +            parameter="video_embeds",
 +        )
 +    grid_2d = grid.reshape(1, -1) if grid.ndim == 1 else grid
-+    if grid_2d.ndim != 2 or grid_2d.shape != (1, 3):
++    # `torch.Size` is a tuple subclass, so this one comparison decides both the
++    # rank and the extents; an `ndim != 2` disjunct in front of it would be dead.
++    if grid_2d.shape != (1, 3):
 +        raise VLLMValidationError(
 +            f"'video_grid_thw' must be (1, 3) for one video content part, got "
 +            f"{tuple(grid.shape)}. Pass one content part per video.",
@@ -243,7 +260,7 @@
  def _get_embeds_data(
      modality: str,
      data_items: list[Any],
-@@ -755,6 +970,11 @@
+@@ -755,6 +987,11 @@
              "Mixing raw audio and embedding inputs is not allowed",
              parameter="audio_embeds",
          )
@@ -255,7 +272,7 @@
      # `prompt_embeds` bypasses HF MM processors. Every other modality requires one.
      processor_modalities = items_by_modality.keys() - {"prompt_embeds"}
      if processor_modalities and mm_processor is None:
-@@ -772,6 +992,13 @@
+@@ -772,6 +1009,13 @@
              mm_processor,
          )
          mm_uuids["image"] = [uuid for data, uuid in items_by_modality["image_embeds"]]
@@ -269,11 +286,10 @@
      if "image" in items_by_modality:
          mm_data["image"] = [data for data, uuid in items_by_modality["image"]]
          mm_uuids["image"] = [uuid for data, uuid in items_by_modality["image"]]
-@@ -910,6 +1137,15 @@
+@@ -910,6 +1154,14 @@
          raise NotImplementedError
  
      @abstractmethod
-+    @abstractmethod
 +    def parse_video_embeds(
 +        self,
 +        video_embeds: dict[str, str] | None,
@@ -285,7 +301,7 @@
      def parse_image_pil(
          self, image_pil: Image.Image | None, uuid: str | None = None
      ) -> None:
-@@ -1019,6 +1255,35 @@
+@@ -1019,6 +1271,35 @@
  
          self._add_placeholder("image", placeholder)
  
@@ -321,7 +337,7 @@
      def parse_audio_embeds(
          self,
          audio_embeds: str | dict[str, str] | None,
-@@ -1201,6 +1466,43 @@
+@@ -1201,6 +1482,53 @@
              embeds = None
          return embeds, uuid
  
@@ -335,6 +351,16 @@
 +            raise VLLMValidationError(
 +                "You must set `--enable-mm-embeds` to input `video_embeds`",
 +                parameter="video_embeds",
++            )
++
++        # Refuse the shape HERE, not inside the coroutine. The tracker stores a
++        # partial and awaits it later, so a value that is neither a dict nor None
++        # would reach `embeds = None` and become a silent uuid-only part -- a
++        # request that means something other than what was sent, with no error.
++        # The sync parser rejects eagerly; this one has to match it.
++        if video_embeds is not None and not isinstance(video_embeds, dict):
++            raise VLLMValidationError(
++                _VIDEO_EMBEDS_NOT_AN_OBJECT, parameter="video_embeds"
 +            )
 +
 +        placeholder = self._tracker.add(
@@ -365,7 +391,7 @@
      def parse_audio_embeds(
          self,
          audio_embeds: str | dict[str, str] | None,
-@@ -1474,6 +1776,7 @@
+@@ -1474,6 +1802,7 @@
  # No need to validate using Pydantic again
  _TextParser = partial(cast, ChatCompletionContentPartTextParam)
  _ImageEmbedsParser = partial(cast, ChatCompletionContentPartImageEmbedsParam)
@@ -373,7 +399,7 @@
  _AudioEmbedsParser = partial(cast, ChatCompletionContentPartAudioEmbedsParam)
  _PromptEmbedsParser = partial(cast, ChatCompletionContentPartPromptEmbedsParam)
  _InputAudioParser = partial(cast, ChatCompletionContentPartInputAudioParam)
-@@ -1500,6 +1803,7 @@
+@@ -1500,6 +1829,7 @@
      "input_image": lambda part: _ResponsesInputImageParser(part).get("image_url", None),
      "image_url": lambda part: _ImageParser(part).get("image_url", {}).get("url", None),
      "image_embeds": lambda part: _ImageEmbedsParser(part).get("image_embeds", None),
@@ -381,7 +407,7 @@
      "audio_embeds": lambda part: _AudioEmbedsParser(part).get("audio_embeds", None),
      "prompt_embeds": lambda part: _PromptEmbedsParser(part).get("data", None),
      "image_pil": lambda part: _PILImageParser(part).get("image_pil", None),
-@@ -1592,6 +1896,13 @@
+@@ -1592,6 +1922,13 @@
              )
              image_embeds = image_params.get("image_embeds", None)
              return "image_embeds", image_embeds
@@ -395,7 +421,7 @@
          if "audio_embeds" in part:
              # "audio_embeds" could be None if UUID is provided.
              audio_params = cast(  # type: ignore[assignment]
-@@ -1770,6 +2081,10 @@
+@@ -1770,6 +2107,10 @@
          content = cast(str | dict[str, str], content) if content is not None else None
          mm_parser.parse_image_embeds(content, uuid)
          modality = "image"
