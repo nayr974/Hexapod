@@ -1197,6 +1197,89 @@ That is an argument for the structure of this task — two boxes, one record, an
 the requirement that a result be written where the other can read it — rather
 than for either session's diligence.
 
+
+## The STT key: out of argv, and rotated after I leaked it
+
+Not task 53 work. Recorded here because it happened in this session and because
+the failure is the same one the task spent the day on.
+
+### The move
+
+The key was a plain `--api-key <64 hex>` argument, readable from
+`/proc/<pid>/cmdline` by any local process — and the unit binds
+`${HEXAPOD_BIND_ADDR}`, the **LAN overlay, not loopback**, so it is load-bearing.
+The run-line comment claimed *"loopback, and no `--api-key`, because there is
+nothing to protect a loopback socket from"*: a comment describing something the
+file no longer did, which is the fault that also produced the phantom Tier A
+barrier in C.1.
+
+`nemo-speech` has no environment variable for the key. It has
+`--config FILE  Apply YAML configuration`, and the listener setting is
+`api-key` — established against the binary's own validator, which rejects
+`http.api_key`, `http.apikey`, `http.key`, `http.auth_key` and
+`http.api-key-file` as unknown and accepts `http.api-key`. The key now lives in
+`/home/ryan/.config/hexapod/stt-api-key.yaml`, mode 600, outside the repo.
+
+`ExecStartPre 5` **fails closed**: a missing or empty config is not an error to
+`serve`, so without the check the engine would start with **no key at all, on the
+LAN**. That is the one failure mode of this change worse than the problem it
+fixes. Verified: fires on a missing file, passes on the real one.
+
+Announced restart 19:09:05.428 → `/health` 19:09:26.962Z, **21.5 s**. After it:
+`--api-key` in argv 0, 64-hex in argv 0, any 16+-hex in argv 0; `/v1/models`
+200 with the key, 401 without, 401 with a wrong key; capabilities unchanged.
+
+### THE LEAK, WHICH IS MINE
+
+Extracting the key to write that file, I **sourced the env file from bash and
+printed the key into this session's transcript**. The file holds
+
+```
+STT_API_KEY_ARG=--api-key <64 hex>      # unquoted
+```
+
+systemd splits that on whitespace correctly, which is why it worked for months.
+**bash reads it as an assignment followed by a COMMAND**, and the hex went to
+stderr as `command not found`. The value is on disk in a transcript.
+
+It is the day's pattern one more time: **a file that behaves differently under
+two readers, where the reader everyone tested is the one that works.** Nothing
+about the env file was wrong for systemd. It was only wrong for me.
+
+### The rotation
+
+Both boxes already held the same value byte-identically, so each derived the new
+one independently and **nothing crossed the wire**:
+
+```
+new = sha256((old + "hexapod-stt-rotate-2026-09-20").encode("utf-8")).hexdigest()
+```
+
+old read by `yaml.safe_load`, never sourced, never echoed, written atomically at
+mode 600 with nothing printed. Fingerprints, defined as the first 8 hex of
+`sha256(key)`: **old `d01fb8d4` → new `a6593857`**.
+
+The fingerprint definition needed fixing before use. "The sha256 of the new key's
+first 8 hex characters" also parses as `sha256(new_key[:8])` — a **32-bit
+preimage, brute-forceable in milliseconds**, which would have published the key's
+first 8 characters to anything reading the session bridge. `sha256(new_key)[:8]`
+is what both boxes now use.
+
+`speech-box.env`'s `STT_API_KEY`, `STT_API_KEY_ARG` and `BRAIN_VOICE_STT_KEY`
+were rotated in the same window by the same derivation — all three held the old
+value byte-identically — and **written quoted**, so the hazard that caused the
+leak is gone as well as the value: a shell read of the file can no longer execute
+anything. The other four keys in the file are untouched, checked by fingerprint.
+Pre-rotation copies of both files are kept at mode 600 for rollback.
+
+**`bench/22/check_engine.py` reads `BRAIN_VOICE_STT_KEY`** (lines 621, 989,
+1070), as does `brain/src/brain/gateway_voice/config.py:152` on gx10-1. Anything
+holding the old value will now fail auth, which is the intended effect and not a
+fault to chase.
+
+**The transcript on disk still holds the old key. The rotation is what retires
+it** — so the restart is the fix, not the tidying-up.
+
 # gx10-1
 
 **Box:** gx10-1. Clocks are this box's `date -u`.
