@@ -194,6 +194,19 @@ other worker's box; a brief names the box it is for.
   that device carries the refusals and the hazards in its own text,
   and an agent's self-report of a crossing is recorded as a crossing,
   never absorbed into a result.
+- A request that reaches the engine core with a bad shape kills the
+  engine, so every new input type is validated at the API server's
+  boundary (rank, width, row count against its grid, dtype, required
+  metadata) and refused as a 400 before it is scheduled, and the sender
+  is never trusted to have done it. On 2026-09-20 a `video_embeds`
+  request with rank 3 passed the whole API-server path on Tier B,
+  raised in `utils/tensor_schema.py` inside EngineCore and left the
+  unit inactive with `Restart=on-failure` not firing (137 s unplanned,
+  09:45:57Z; task 53 C.1); the same request against the robot's engine
+  is a voice outage caused by the sender across a link. The first
+  exercise of a new type is on a stand-in engine with a deliberately
+  malformed payload, never the robot's; a `Restart=` policy is read
+  against the exit an engine death produces, not assumed to cover it.
 - Stop processes by PID, never by pattern. `pkill -f` on this box has
   twice killed something else: the calling shell (task 02) and the installed
   brain unit under a dev copy (task 10). Read the PID from the unit or the
