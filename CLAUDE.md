@@ -111,6 +111,17 @@ other worker's box; a brief names the box it is for.
   not benched beside the robot's engine until a stand-in engine has
   taken the real shape first, or the outage is planned and announced
   as one.
+- An env file holding a secret is never `source`d in a shell and its
+  values are never echoed, grepped into output or passed on a command
+  line; they are read by a parser that does not execute (python, or
+  systemd loading the file itself) and moved by writing, not printing.
+  On 2026-09-20 a worker sourced `speech-box.env` to extract the STT
+  key and, because the line `STT_API_KEY_ARG=--api-key <hex>` is
+  unquoted, bash ran the hex as a command and printed it to stderr into
+  the session transcript; the key had to be rotated on both boxes
+  (task 54, 19:12Z). A secret that must move between the boxes is not
+  put in a peer message: both boxes derive it from a value they already
+  share, or Ryan places it.
 - Do not delete data, models, or caches you did not create in the task.
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified

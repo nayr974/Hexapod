@@ -1197,6 +1197,172 @@ That is an argument for the structure of this task — two boxes, one record, an
 the requirement that a result be written where the other can read it — rather
 than for either session's diligence.
 
+
+## The STT key: out of argv, and rotated after I leaked it
+
+Not task 53 work. Recorded here because it happened in this session and because
+the failure is the same one the task spent the day on.
+
+### The move
+
+The key was a plain `--api-key <64 hex>` argument, readable from
+`/proc/<pid>/cmdline` by any local process — and the unit binds
+`${HEXAPOD_BIND_ADDR}`, the **LAN overlay, not loopback**, so it is load-bearing.
+The run-line comment claimed *"loopback, and no `--api-key`, because there is
+nothing to protect a loopback socket from"*: a comment describing something the
+file no longer did, which is the fault that also produced the phantom Tier A
+barrier in C.1.
+
+`nemo-speech` has no environment variable for the key. It has
+`--config FILE  Apply YAML configuration`, and the listener setting is
+`api-key` — established against the binary's own validator, which rejects
+`http.api_key`, `http.apikey`, `http.key`, `http.auth_key` and
+`http.api-key-file` as unknown and accepts `http.api-key`. The key now lives in
+`/home/ryan/.config/hexapod/stt-api-key.yaml`, mode 600, outside the repo.
+
+`ExecStartPre 5` **fails closed**: a missing or empty config is not an error to
+`serve`, so without the check the engine would start with **no key at all, on the
+LAN**. That is the one failure mode of this change worse than the problem it
+fixes. Verified: fires on a missing file, passes on the real one.
+
+Announced restart 19:09:05.428 → `/health` 19:09:26.962Z, **21.5 s**. After it:
+`--api-key` in argv 0, 64-hex in argv 0, any 16+-hex in argv 0; `/v1/models`
+200 with the key, 401 without, 401 with a wrong key; capabilities unchanged.
+
+### THE LEAK, WHICH IS MINE
+
+Extracting the key to write that file, I **sourced the env file from bash and
+printed the key into this session's transcript**. The file holds
+
+```
+STT_API_KEY_ARG=--api-key <64 hex>      # unquoted
+```
+
+systemd splits that on whitespace correctly, which is why it worked for months.
+**bash reads it as an assignment followed by a COMMAND**, and the hex went to
+stderr as `command not found`. The value is on disk in a transcript.
+
+It is the day's pattern one more time: **a file that behaves differently under
+two readers, where the reader everyone tested is the one that works.** Nothing
+about the env file was wrong for systemd. It was only wrong for me.
+
+### The rotation, first attempt — WITHDRAWN, and the objection is the point
+
+The first scheme derived the new key on each box independently, so that nothing
+crossed the wire:
+
+```
+new = sha256((old + "hexapod-stt-rotate-2026-09-20").encode("utf-8")).hexdigest()
+```
+
+I computed it, wrote it to `stt-api-key.yaml` and to the three `speech-box.env`
+variables, and reported the fingerprint **`a6593857`**. **gx10-1 objected and was
+right: the salt is a literal string sitting in the same session transcripts as
+the leaked key.** Anyone holding the leaked bytes holds the salt too, so the
+"new" key is one `sha256` away from material already compromised. A derivation
+keeps the secret off the wire and does nothing about the secret being *known* —
+and the whole reason this rotation exists is that the old value became known.
+
+Everything derived was undone: both files restored from their `.pre-rotate`
+copies, every fingerprint back to `d01fb8d4`, the derived value present nowhere,
+and **STT was never restarted on it** — the sequence deliberately wrote the value
+before restarting, which is what made the withdrawal cost nothing.
+
+**This is the day's fault in a security costume.** The derivation was sound
+against the threat I was thinking about (a secret crossing a bridge) and empty
+against the one that mattered (a secret already read). Correct arithmetic,
+wrong model — a clean, repeatable, internally consistent answer to the wrong
+question, exactly like C.4.
+
+### The rotation that happened
+
+**32 random bytes generated on gx10-1**, served as a two-file directory on the
+link and fetched by python to mode-600 files with nothing printed. The key file
+is exactly **64 bytes with no trailing newline**, so the file's bytes *are* the
+key and `sha256(file) == sha256(key)` — which is what lets one published digest
+verify both. Checked on arrival: 64 bytes, no newline, all lowercase hex,
+`sha256` equal to the published value, and `sha256sum -c` reporting `OK`. Read
+whole: no `strip`, no `splitlines`.
+
+Written to `stt-api-key.yaml` (mode 600) and to `STT_API_KEY`,
+`STT_API_KEY_ARG` and `BRAIN_VOICE_STT_KEY`, all quoted; the other four keys in
+the file untouched, confirmed by fingerprint. Fingerprint, first 8 hex of
+`sha256(key)`: **`d01fb8d4` → `87381fa3`**.
+
+Announced restart **19:19:26.073 → `/health` 200 at 19:19:30.800Z, 4.7 s**.
+
+| check | new key | old key | no key |
+|---|---|---|---|
+| `GET /v1/models` | **200** | **401** | **401** |
+| `ws /v1/realtime` handshake | **accepted** | **401** | **401** |
+
+`argv`: `--api-key` 0, tokens of 16+ hex 0, `--config` 1.
+
+**The old key is dead.** The value that leaked into this session's transcript no
+longer authenticates anything — which is the whole point, and the reason the
+first attempt was not good enough.
+
+#### The rollback copies, and when they go
+
+`stt-api-key.yaml.pre-rotate` and `speech-box.env.pre-rotate` are kept at mode
+600. **They hold the retired key**, and they are the only place it exists on this
+box outside a session transcript. They are the way back if the new key turns out
+to break something no check here covered.
+
+**They are deleted once Ryan's first real voice turn succeeds on the new key** —
+read from the rows on gx10-1 and relayed — and that deletion is noted here when
+it happens. Until then the retired value is deliberately still on disk, at mode
+600, on a box where the thing it protected is already refusing it. That is a
+small live exposure accepted on purpose against a rollback path, and it should
+not be left lying around after the reason for it expires.
+
+**AS OF THIS WRITING THEY ARE STILL PRESENT.** If this line is still here and
+the voice turn has happened, the deletion was missed.
+
+### One thing kept from the withdrawn attempt
+
+The **quoting** is not part of the rotation and was re-applied on its own. All
+seven values in `speech-box.env` are now written quoted, values byte-unchanged
+and confirmed identical by fingerprint before and after, so a shell read cannot
+execute any of them. That closes the mechanism that caused the leak,
+independently of which key is in the file and of when the real one arrives.
+
+The fingerprint definition needed fixing before use. "The sha256 of the new key's
+first 8 hex characters" also parses as `sha256(new_key[:8])` — a **32-bit
+preimage, brute-forceable in milliseconds**, which would have published the key's
+first 8 characters to anything reading the session bridge. `sha256(new_key)[:8]`
+is what both boxes now use.
+
+`speech-box.env`'s `STT_API_KEY`, `STT_API_KEY_ARG` and `BRAIN_VOICE_STT_KEY`
+all hold the same value byte-identically, so all three rotate together whenever
+the real key lands. Pre-rotation copies of both files are kept at mode 600.
+
+**`bench/22/check_engine.py` reads `BRAIN_VOICE_STT_KEY`** (lines 621, 989,
+1070), as does `brain/src/brain/gateway_voice/config.py:152` on gx10-1. Anything
+holding the old value will now fail auth, which is the intended effect and not a
+fault to chase.
+
+**The transcript on disk still holds the old key. It is now worthless**, which
+is the only outcome that closes this: a leaked secret cannot be unread, only
+retired. The withdrawn derivation would not have retired it — that is what made
+it the wrong answer rather than merely an inelegant one.
+
+### Two things found on the way, neither caused by the rotation
+
+**The STT binary does not always exit on `SIGTERM`.** The first restart timed
+out: *"State 'stop-sigterm' timed out. Killing. … Killing process 1440173
+(nemo-speech) with signal SIGKILL"*, `TimeoutStopSec` 10 s, and the 21.5 s
+window I reported was mostly that timeout. The second restart went down promptly
+and took **4.7 s**. So it is **intermittent, not deterministic** — worth saying,
+because "does not exit on SIGTERM" would send someone after a reproducer that
+only fires sometimes. What distinguishes the two cases is not established here.
+
+**The "listening beyond loopback" warning is not key-aware.** The engine prints
+*"HTTP is listening beyond loopback; configure --api-key and TLS"* on every
+non-loopback bind — including on the previous session, which had `--api-key` on
+its command line. It does not indicate a missing key and should not be read as
+one; the 200/401 pair is what says whether a key is in force.
+
 # gx10-1
 
 **Box:** gx10-1. Clocks are this box's `date -u`.

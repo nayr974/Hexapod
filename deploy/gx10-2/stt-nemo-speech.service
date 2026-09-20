@@ -290,12 +290,32 @@ Wants=network.target
 [Service]
 Type=simple
 EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
-# Task 22. NeMo-Speech.cpp takes --api-key and has NO environment variable
-# for it, so the whole FLAG is carried in one variable rather than the key
-# alone: `$STT_API_KEY_ARG` unquoted, which systemd splits on whitespace and
-# which yields ZERO arguments when empty. box.env defines it empty; the key
-# file below overrides it. `${STT_API_KEY}` alone would leave a bare
-# `--api-key` with no value on a box with no key file.
+# THE API KEY. It is NOT on the command line. `--api-key KEY` puts a 64-hex
+# secret in argv, where any local process can read it out of
+# /proc/<pid>/cmdline -- and this unit binds ${HEXAPOD_BIND_ADDR}, the LAN
+# overlay, not loopback, so the key is load-bearing rather than decorative.
+# `nemo-speech serve --help` offers `--config FILE  Apply YAML configuration`
+# and `--http.* VALUE  Override any HTTP listener setting`, and the listener
+# setting is `api-key`: probed against the binary's own validator, which
+# rejects `http.api_key`, `http.apikey`, `http.key` and `http.api-key-file` as
+# unknown and accepts `http.api-key`. So the key lives in
+# /home/ryan/.config/hexapod/stt-api-key.yaml, mode 600, outside the repo, and
+# ExecStartPre 5 refuses to start without it.
+#
+# STT_API_KEY_ARG is left in the env file unused, for rollback. DO NOT `source`
+# that file from a shell: it holds `STT_API_KEY_ARG=--api-key <64 hex>`
+# unquoted, which systemd splits on whitespace correctly but which bash reads
+# as an assignment followed by a COMMAND, printing the key in a
+# "command not found" error. That happened on 2026-09-20 while making this very
+# change: the key was printed into a session transcript. Parse this file, do not
+# execute it.
+#
+# THAT KEY THEREFORE NEEDS ROTATING AND HAS NOT BEEN, because rotation is not a
+# one-box change: STT_API_KEY is byte-identical to BRAIN_VOICE_STT_KEY, which
+# gx10-1's voice gateway reads (brain/src/brain/gateway_voice/config.py:152), so
+# rotating here alone breaks the gateway's websocket until gx10-1's brain.env is
+# updated with the same new value. A peer message is not a channel for a secret.
+# Open for Ryan: rotate on both boxes together.
 EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
 
 # For a SYSTEM unit, uncomment these two. For a user unit, leave them out.
@@ -351,6 +371,15 @@ ExecStartPre=/bin/sh -c 'for i in $(seq 1 600); do curl -sf -m 2 http://${HEXAPO
 #    in 0.07 s (bench/09/partB/10-smoke-serve.txt).
 ExecStartPre=-/usr/bin/python3 /home/ryan/repos/Hexapod/deploy/drop-pagecache.py /home/ryan/.cache/huggingface/hub /home/ryan/build/nemo-speech/models
 
+# 5. THE KEY FILE MUST EXIST AND CARRY A KEY, and this one FAILS CLOSED. The
+#    key moved out of argv into --config (see THE API KEY, below). A missing or
+#    empty config would not be an error to `serve` -- it would start with NO
+#    key, on ${HEXAPOD_BIND_ADDR}, which is the LAN overlay and not loopback.
+#    That is the one failure mode of this change that is worse than the problem
+#    it fixes, so it is checked rather than hoped for. No `-` prefix: if this
+#    fails, the engine does not start.
+ExecStartPre=/bin/sh -c 'test -s /home/ryan/.config/hexapod/stt-api-key.yaml && grep -q "^[[:space:]]*api-key:[[:space:]]*\"..*\"" /home/ryan/.config/hexapod/stt-api-key.yaml || { echo "stt-api-key.yaml missing or carries no api-key; refusing to start an ASR engine on the LAN with no key" >&2; exit 1; }'
+
 # ===================== THE RUN LINE =============================
 #   serve                     the HTTP + WebSocket server. `--help` and
 #                             `doctor`'s feature list are quoted in the header.
@@ -386,7 +415,7 @@ ExecStartPre=-/usr/bin/python3 /home/ryan/repos/Hexapod/deploy/drop-pagecache.py
 # ================================================================
 ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech serve \
     --host ${HEXAPOD_BIND_ADDR} \
-    $STT_API_KEY_ARG \
+    --config /home/ryan/.config/hexapod/stt-api-key.yaml \
     --port 18801 \
     --no-ui \
     --asr-model /home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.q8_0.gguf \
