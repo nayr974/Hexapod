@@ -6,6 +6,88 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 00:01Z: gx10-2 torn down and stood down (42f1793): container removed and payload server stopped by PID, containers back to the baseline two, eight unique images, docker system df byte-identical to 22:48, 18310 and 18806 free, three units and the GPU process set unchanged throughout Part H, /var/tmp/t50-render kept (366 MB); its closing paragraph keeps the design consequence apart from the diagnosis
+
+gx10-2's own observation, kept in its words: the msgpack key order
+that caused the blob_sha256 divergence was sitting in the prefix
+hexdump it recorded an hour earlier for the placeholder read
+(timestamps, video_grid_thw, pixel_values_videos, printed and
+committed); it had the evidence for R3's answer before R3 asked and
+did not see it, because it read the dump for one field and not for
+its shape. The fix is not more data; it is looking at what a read
+already contains before asking for another. Its two design
+consequences, neither a code defect: two renderers share a cache key
+only when started with the same --model string, and a wire format
+must fix its key order or two servers doing identical work keep
+disagreeing about whether they did. gx10-1's Part H close (R3, the
+design paragraph, the ss sample, the mm_cache note, the summary) is
+the last push of the task; then both workers are down for the night.
+
+## 2026-09-20 00:00Z: R3 OUTCOME 1: the pixel tensors are byte-equal across the two boxes and builds (pixel_values_videos sha256 be35482b51f90aa91eadd1583512511f3ddadd1c37f679056b882d86095d402f on both, 25,067,520 B, grid (4,34,60), timestamps [0.25, 1.25, 2.25, 3.25] and grid and header byte-equal); the whole blob_sha256 divergence was msgpack key order (gx10-1 pixels, grid, timestamps; gx10-2 the reverse), mm_hashes the --model string; "the same work at a floor of a fifth of the cost" is licensed; the render sent 23:55:32.240Z under a gate re-read 13 ms before the send (turns 0, control180 14), 4.490 s, the last engine work of the task; gx10-2 released to remove its container and server; Part H's close ordered
+
+Two corrections in the read, gx10-1's: the "+150 B" never existed in
+the payload (33,440,058 was resp_bytes, raw socket bytes with chunked
+framing; both decoded bodies are exactly 33,439,908 B), so the
+inference built on it and relayed three times reached the right
+neighbourhood for the wrong reason; and the first tensor comparison
+sliced from the pixel key to EOF, which is the tensor only when that
+key is last (theirs), so uncorrected it would have read "tensors
+differ" on key order and refuted a design that works, the decisive
+negative on an artefact. It was caught on re-check before it was
+stated, the only one of the night's four constant-shaped faults (the
+64 KB read, datetime('now')'s 288, startswith's 0.0, this) caught
+before reaching a message. Housekeeping: /dev/shm/t50h dropped, buff
+plus cache −343,380 kB and Shmem −343,384 kB, entirely Shmem with no
+file-page collateral, the contrast that shows why the 16 GB NVMe
+write evicted and tmpfs did not; gx10-1's own render payload kept for
+any is_embed fix. Ordered from gx10-1, one push then stand down: R3
+into Part H with the corrections as corrections; the design paragraph
+for Ryan beside Tier B's (same work at a floor of a fifth of the
+cost, GPU-less, speech unaffected; not deployable as shipped because
+the consuming route drops is_embed, 8 per temporal group, so a deploy/
+patch to render side, protocol and serving.py tested on an engine that
+is not the robot's; same --model string on both servers or the cache
+never hits; 8 → 6 frames saves one temporal group, 6 → 5 nothing; the
+fail-safe as ruled; the :18300 exposure and its one-line fix as
+Ryan's call, separate from the design); the two no-code options beside
+it (Tier B, Parts A to G; forceful abort on Tier A's front end, Part
+F); the ss -tn sample with its limitation; the mm_cache note with four
+cross-references; a four-line summary at the top of Part H. gx10-2
+removes the container and payload server, reads the removal against
+the 22:48 baseline, keeps /var/tmp/t50-render, writes the closing
+paragraph, pushes, stands down. Memory render-route-fatal updated.
+
+Ryan's decision, once Part H's paragraph is in the file: the clip
+path (Tier B as is; the is_embed brief; forceful abort on Tier A), and
+separately the :18300 bind. Still his: whether anything of his reaches
+10.0.0.44:18300, and his judgement of the 22:07Z conversation.
+
+## 2026-09-19 23:57Z: results 48 Part E and results 51 Part C written and pushed with the Part H crash section (gx10-1 1db3b26); the gate opened 23:54:23Z and the one approved render is away with its payload retained; a merge conflict with gx10-2's Part H resolved by rebuilding both sections whole after a marker-deletion left a fence unterminated
+
+The twelve-turn read became results 48 Part E, not Part D, because
+Part D exists (`48-barge-and-queued-turns.md:567` covers the route on
+live speech with chain C's reply); Part E continues it and adds the
+second reason the twelve could not exercise the route: `_route_for`
+is reachable only while a run is in flight, and every prior run had
+hit FINAL with 18.9 to 199.1 s of slack. It leads with the empty set
+and both controls (0 against 11, 0 against 40), spells out the
+`strftime` form, and names `engine.py:3995` as the line that kept the
+superseded runs silent. Results 51 Part C leads with the sign flip in
+SQL (+1,668.9 / +1,916.8 / +2,348.9 / +1,347.3 / +2,280.3 ms before,
+−472.3 ms after, n=5 against n=1, t0 on the tool's dispatch
+millisecond), first audio from the first delta for all six against
+the 7,987.9 ms comparator with a paragraph on why the 8.0 s figure is
+not reused, the no-op given equal weight, three limits as limits; the
+non-tool sample moved 4/16 → 5/17 mid-write on Ryan's arrival turn
+("Hey again.", head_end 0, the gate holding), so the doc is stamped
+"store state as of 23:53:50Z" with a line telling the next reader to
+re-run rather than quote. The merge: both sessions had written the
+same `hasher.hash_kwargs` block, git matched the shared tail as
+context and interleaved the two sections; deleting the markers left
+a fence open; gx10-1 restored from the pre-merge copy and rebuilt
+mine-then-theirs with 26 fences balanced, checked. A conflict whose
+sides share a fragment is not resolved by removing markers.
+
 ## 2026-09-19 23:51Z: the twelve-turn reads (gx10-1, 23:49Z): task 48 is not exercised by the 22:07 to 22:13Z turns (five gaps 23.9 to 202.8 s, none inside the 12.0 s window, zero aborts against 11 and 40 at 19:56 on the same query form), and its live confirmation is the 19:56 chains (eight turn_merged rows in 33 s, every pair inside the window merged, chain C's reply answering both halves, no merge that should not have happened); Ryan's complaint does not reproduce in rows (queue_depth 0 on all four speech_dropped; none of the eight superseded runs produced an assistant row); the cutter fix confirmed with a sign flip (head to TTS the same millisecond the tool began, chunk 0 to the Pi 472 ms BEFORE the tool returned, against +1,347 to +2,349 ms after it on the five pre-fix tool turns); next-slice item 26: an empty voice final can buy a run
 
 Chat figures for results 48 and 51, ordered written after the render.
