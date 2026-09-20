@@ -1007,6 +1007,75 @@ and costs what B.5 said it would. Whether those numbers are the numbers the big
 engine would have computed is F's question, and the sha256 above is recorded
 precisely so F can answer it rather than assume it.
 
+
+## The one finding from this task that is not about video
+
+Six faults in this task were the same fault. Listing them together is the only
+way the shape is visible, because each looked like a different kind of mistake
+at the time:
+
+| | what was wrong | why nothing caught it |
+|---|---|---|
+| the fps=24 resample (C.2) | the tower encoded 4 frames believing 8 | `1020 == 2·34·60 // 4` — the wrong answer was **arithmetically consistent** |
+| the cache bias (C.4) | pixels arm served from the mm cache | six samples, non-overlapping ranges, a stable sign, a plausible mechanism |
+| the cross-run warmth (C.5) | all six clips warm from the previous run | the counter proving run 1 was cold is proof about the run that warmed them |
+| a clip swap (not hit; guarded) | one clip's cost attributed to another | every f8 clip has the same shape, so **every check passes** |
+| `835 + 108 × frames` (results 50) | a prefill/TTFT fit labelled "admission" | the arithmetic and provenance were checkable; **the noun was not** |
+| "for one f8 clip at a time" (E) | a budget that scales 1.68× with concurrency | true, load-bearing, and written as prose rather than enforced |
+
+Each produced a **clean, repeatable, internally consistent, wrong** result.
+Nothing *inside* any of the measurements could have caught it, because in every
+case the measurement was correctly computing something — just not the thing its
+label claimed. Every one was caught from **outside**: two independently derived
+quantities disagreeing, or the other box asking a question this box had not.
+
+### The repair, and it is not "be careful"
+
+The instinct after each was to add a check. That is the wrong lesson: five of the
+six had every available check passing. What actually works is narrower:
+
+> **Emit the measurement's validity condition as part of the measurement.**
+
+Not in a docstring, not in a results file, not in a brief — **in the row**. A
+prose qualifier is not a check, and it will be read as a description of how the
+number happened to be taken rather than as the condition under which it is true.
+That is exactly what happened to "for one f8 clip at a time": it was accurate,
+prominent and ignored, by a careful reader, for the reason that prose about a
+number does not travel with the number.
+
+What this looked like in practice, all of it done after the fault rather than
+before:
+
+* `c5_cache_bias.py` prints `mm_cache_hits/queries` and `prompt_tokens_cached`
+  on **every row**, so a warm row cannot be mistaken for a cold one.
+* `c4_admission.py` — **the harness that produced the wrong answer** — now prints
+  the same counters. It is kept rather than deleted because the mistake is part
+  of the record, and it now shows `[mm_hits 1/1]` on the pixels row beside
+  `[mm_hits 0/0]` on the embeds row: **the asymmetry that caused the error is
+  now visible in the output that causes it.**
+* `/encode` returns `concurrent_encodes` beside `encode_seconds`, so a timing is
+  self-describing: it is a per-clip cost only when that field reads 1.
+* `/encode` returns `source_sha256`, and the code now says **which failure it is
+  the sole witness to** — because a checksum nobody knows is load-bearing gets
+  dropped in the next refactor.
+
+### The second-order point, which is about two boxes and not about caches
+
+**Neither box caught its own.** gx10-2's cache bias was caught by gx10-1 saying
+results 50's figure was a prefill fit, which raised the question of why C.4's two
+arms had identical `inference_time` when one should have been running a vision
+tower — a column sitting in C.4's own output, unexamined. gx10-1's spend count
+was caught by an instruction to read `C4-dual.json` rather than to recall it,
+which found six more spent clips than were being held in mind. gx10-2's `f5`
+coldness claim was caught by writing down that it rested on memory rather than
+on the request log.
+
+None of those was a person being careful. Each was **a procedure that reads the
+artefact instead of the memory**, or **a second party with a different vantage**.
+That is an argument for the structure of this task — two boxes, one record, and
+the requirement that a result be written where the other can read it — rather
+than for either session's diligence.
+
 # gx10-1
 
 **Box:** gx10-1. Clocks are this box's `date -u`.
