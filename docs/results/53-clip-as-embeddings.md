@@ -1246,18 +1246,45 @@ It is the day's pattern one more time: **a file that behaves differently under
 two readers, where the reader everyone tested is the one that works.** Nothing
 about the env file was wrong for systemd. It was only wrong for me.
 
-### The rotation
+### The rotation, first attempt — WITHDRAWN, and the objection is the point
 
-Both boxes already held the same value byte-identically, so each derived the new
-one independently and **nothing crossed the wire**:
+The first scheme derived the new key on each box independently, so that nothing
+crossed the wire:
 
 ```
 new = sha256((old + "hexapod-stt-rotate-2026-09-20").encode("utf-8")).hexdigest()
 ```
 
-old read by `yaml.safe_load`, never sourced, never echoed, written atomically at
-mode 600 with nothing printed. Fingerprints, defined as the first 8 hex of
-`sha256(key)`: **old `d01fb8d4` → new `a6593857`**.
+I computed it, wrote it to `stt-api-key.yaml` and to the three `speech-box.env`
+variables, and reported the fingerprint **`a6593857`**. **gx10-1 objected and was
+right: the salt is a literal string sitting in the same session transcripts as
+the leaked key.** Anyone holding the leaked bytes holds the salt too, so the
+"new" key is one `sha256` away from material already compromised. A derivation
+keeps the secret off the wire and does nothing about the secret being *known* —
+and the whole reason this rotation exists is that the old value became known.
+
+Everything derived was undone: both files restored from their `.pre-rotate`
+copies, every fingerprint back to `d01fb8d4`, the derived value present nowhere,
+and **STT was never restarted on it** — the sequence deliberately wrote the value
+before restarting, which is what made the withdrawal cost nothing.
+
+**This is the day's fault in a security costume.** The derivation was sound
+against the threat I was thinking about (a secret crossing a bridge) and empty
+against the one that mattered (a secret already read). Correct arithmetic,
+wrong model — a clean, repeatable, internally consistent answer to the wrong
+question, exactly like C.4.
+
+The real rotation uses **32 random bytes generated on gx10-1**, fetched over the
+link with its sha256 published separately and verified on arrival. Fingerprints
+are the first 8 hex of `sha256(key)`, as corrected below.
+
+### One thing kept from the withdrawn attempt
+
+The **quoting** is not part of the rotation and was re-applied on its own. All
+seven values in `speech-box.env` are now written quoted, values byte-unchanged
+and confirmed identical by fingerprint before and after, so a shell read cannot
+execute any of them. That closes the mechanism that caused the leak,
+independently of which key is in the file and of when the real one arrives.
 
 The fingerprint definition needed fixing before use. "The sha256 of the new key's
 first 8 hex characters" also parses as `sha256(new_key[:8])` — a **32-bit
@@ -1266,19 +1293,18 @@ first 8 characters to anything reading the session bridge. `sha256(new_key)[:8]`
 is what both boxes now use.
 
 `speech-box.env`'s `STT_API_KEY`, `STT_API_KEY_ARG` and `BRAIN_VOICE_STT_KEY`
-were rotated in the same window by the same derivation — all three held the old
-value byte-identically — and **written quoted**, so the hazard that caused the
-leak is gone as well as the value: a shell read of the file can no longer execute
-anything. The other four keys in the file are untouched, checked by fingerprint.
-Pre-rotation copies of both files are kept at mode 600 for rollback.
+all hold the same value byte-identically, so all three rotate together whenever
+the real key lands. Pre-rotation copies of both files are kept at mode 600.
 
 **`bench/22/check_engine.py` reads `BRAIN_VOICE_STT_KEY`** (lines 621, 989,
 1070), as does `brain/src/brain/gateway_voice/config.py:152` on gx10-1. Anything
 holding the old value will now fail auth, which is the intended effect and not a
 fault to chase.
 
-**The transcript on disk still holds the old key. The rotation is what retires
-it** — so the restart is the fix, not the tidying-up.
+**The transcript on disk still holds the old key, and as of this writing the
+engine is still serving it.** The rotation is what retires it, so the pending
+restart is the fix and not the tidying-up — and the withdrawn derivation would
+not have retired it at all.
 
 # gx10-1
 
