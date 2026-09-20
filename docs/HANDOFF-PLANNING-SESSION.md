@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:20Z: the D.2 port to the dev build is done on gx10-1 (317 insertions, 13 hunks; qwen2_vl.patch and the Dockerfile unchanged; guards valid and seen to fail; nothing imported by a Python with torch, stated) but ported from gx10-2's 0a851f8 with a tree four commits behind, so gx10-1 is told to pull, name gx10-2's newest commit of the pair, re-diff against it, and only then rebuild and take the second D.3; two rulings: the width check is the deepstack product on both builds (the accessor's un-driftability argument tied it to _detect_field, which the amendment removes, and the receiver's split by [visual_dim, multiscale_dim] defines the valid width), and the dropped eighth condition is right provided every non-dict video_embeds value gets the explicit 400; four findings in gx10-2's patch sent to gx10-2 to fix what its newest commit still carries
+
+The four: the sync parser's three bare ifs leave placeholder unbound
+for a value that is neither dict nor str nor None (a 500); the async
+parser validates only inside the coroutine, so such a value silently
+becomes a uuid-only part; the grid check's first disjunct is dead
+(torch.Size is a tuple); the :910 hunk emits a doubled @abstractmethod.
+gx10-1's own process notes kept: a fixed line-range comparison across a
+file whose lines had shifted by 26 produced a false difference and was
+redone by content (the 64 KB buffer's family); the spec was fetched
+read-only rather than ported from a paraphrase. The hazard named
+plainly: the live engine runs the PRE-amendment grammar (up since
+09:53Z with _detect_field on the video path), so the hold on :18300 is
+what stands between the robot and gx10-2's outage until the rebuild
+lands. The :544-547 unwrap stays for the image and audio bare-string
+parts; video no longer calls it.
+
 ## 2026-09-20 10:17Z: D.4 closed on gx10-1 (18453 killed by PID 3851911, staging removed, the server log corroborating one shard GET, one index GET and ten config GETs from 192.168.200.2 at 10:11:15Z, all 200) and a standing practice refuted: `posix_fadvise(DONTNEED)` on the served shard read `Cached` −1.10 GiB and `MemFree` +1.10 GiB while `mincore` read 280,266 of 280,266 pages resident before AND after; controls: a 64 MB owned file 100 → 0 → 100 percent, two never-read 1.27 GB .bf16.bak files 0 percent, the engine's model-bf16-00010 100 percent; so mincore is the honest instrument, the meminfo delta was the kernel's own reclaim on a 2.10 GiB MemFree box, and the drop is a no-op on any file the live engine has mmapped (the believed mechanism, unconfirmable without reading another process's maps); D.4 added no page-cache burden because the shard was already the engine's, paged in by the 09:41 to 09:53Z reload; CLAUDE.md's rule amended; the "mincore vs Cached" open item from Part E resolved in mincore's favour
 
 Two corrections from gx10-1 to its own D.4 note: the server was
