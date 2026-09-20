@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 09:01Z: hourly check-in pinged both boxes (gx10-1 last push 07:27Z, last message 07:42Z; gx10-2 last push 07:44Z); gx10-2's honest status at 09:00Z: B.2 has NOT run and its harness is not built, its 07:44Z "building now" having stood while it wrote the two results 52 corrections; nothing uncommitted; the number or a real blocker by the 12:00Z clock; A2's addendum read from the file (results 53:100-172) and the C.2 ruling given: the tower program is built on vLLM's own Qwen3_VisionTransformer, transformers' Qwen3VLVisionModel the fallback only if the weight mapping will not load, recorded as a change of what C.3 tests
+
+The addendum's facts: `self.visual` is `Qwen3_VisionTransformer`
+(qwen3_vl.py:1805, defined :554), called as `self.visual(pixel_values_
+videos, grid_thw=grid_thw)` with the split at :2282-2284; a plain
+nn.Module (vision_config, norm_eps, quant_config, prefix), no
+VllmConfig, engine or loader; weights need its hf_to_vllm_mapper
+(:555-561, q/k/v stacked into qkv); the merger is inside the tower
+(linear_fc1 [4096,4096] → linear_fc2 [2560,4096] → 2560, the LM hidden
+size); timestamps are built in get_video_repl (:1608-1620) from frame
+times and must be carried by the program; inputs are the HF video
+processor's pixel_values_videos and video_grid_thw, so that processor
+runs in the program. Tier B's visual weights: 297 tensors, 636.13 MiB,
+all BF16, in model.safetensors-00002-of-00002 (3.72 GiB, 354 non-visual
+tensors riding along); Tier B's hidden 2560 reproduces the 13.93 MB f8
+embeds figure independently. A1 gains the read of how the Qwen4Exp
+class constructs its visual module in the live image (class,
+signature, quantization on visual.*, mapper, the post-tower split),
+which decides whether E's program is C.2's with a different shard.
+gx10-2's step line "building now" written before the thing existed is
+the CLAUDE.md fault by name; it corrected itself unprompted at the
+check-in, which is the right half.
+
 ## 2026-09-20 07:44Z: two rules from the recreate's aftermath (CLAUDE.md): a deploy that changes an engine's argv sweeps docs/results for claims about it in the same push (three lines said --enable-mm-embeds was not in the argv after it was; gx10-1 corrects 50:78 and 52:1902, gx10-2 its 52:39); and the scratchpad on gx10-1 is on the engine's NVMe, so the session's total there is read (4.8 GB of the day's agent litter found and removed, Cached unmoved because the 71.67 GiB reload had already evicted it); the after-side loader figures (15/77/165 ops, 704 to 208,752 rows) are not compared with the before-side, the engine re-reading everything cold, so "a restart is neutral for the table" stays a prediction with its method named (matched rows/op bands over hours)
 
 Ryan is at the robot (a user turn 07:40:50.596Z, the engine at
