@@ -1,0 +1,95 @@
+Item 31 -- the abort-behind-abort, evidence recorded 2026-09-20.
+Task 54's sibling: an aborted ambient generation leaves the NEXT call waiting
+about five seconds. Two occurrences tonight, both inside Part C's fourth sweep.
+
+ts                        method         tier  run_id          ttft_ms    total_ms   ptok     ctok     comp   err                   
+2026-09-20T20:45:59.612Z  stream_turn    a                                8005.7                              AmbientAborted        
+2026-09-20T20:45:59.624Z  embed          embe                             13.5       3                 1                            
+2026-09-20T20:46:04.641Z  stream_turn    a                     4912.2     5031.3     16312    16000    3                            
+2026-09-20T20:46:04.654Z  embed          embe                             9.1        4                 1                            
+2026-09-20T20:46:05.758Z  stream_turn    a                     707.3      873.2      16817    16000    5                            
+2026-09-20T20:46:10.799Z  embed          embe                             5.8        3                 1                            
+2026-09-20T20:46:12.143Z  stream_turn    a                     423.0      1350.1     17112             21     GeneratorExit         
+2026-09-20T20:46:13.341Z  stream_turn    a                     456.7      654.2      17133    16800    5                            
+2026-09-20T20:46:13.368Z  embed          embe                             23.6       27                1                            
+2026-09-20T20:46:17.953Z  stream_turn    a                     720.4      824.2      17617    16800    3                            
+2026-09-20T20:46:24.278Z  complete_json  a                                2547.7                              AmbientAborted        
+2026-09-20T20:46:24.289Z  embed          embe                             13.1       5                 1                            
+2026-09-20T20:46:27.478Z  stream_turn    a                     1790.6     3204.1     17912    17600    27                           
+2026-09-20T20:46:27.504Z  embed          embe                             22.9       28                1                            
+2026-09-20T20:46:29.337Z  stream_turn    a                     712.4      1653.0     18417    17600    3                            
+2026-09-20T20:46:45.108Z  complete_json  a                     3372.7     3372.7     4982     4800     43                           
+2026-09-20T20:46:45.158Z  embed          embe                             33.9       44                1                            
+2026-09-20T20:46:45.232Z  embed          embe                             107.9      44                1                            
+2026-09-20T20:46:52.478Z  stream_turn    a                                7246.9                              AmbientAborted        
+2026-09-20T20:46:52.497Z  stream_turn    a                                6924.4                              AmbientAborted        
+2026-09-20T20:46:52.498Z  embed          embe                             21.0       5                 1                            
+2026-09-20T20:46:57.367Z  stream_turn    a                     4391.2     4504.2     16017    14400    3                            
+2026-09-20T20:46:58.499Z  stream_turn    a                     4734.6     6022.9     18715             27     GeneratorExit         
+2026-09-20T20:47:00.714Z  stream_turn    a                     414.9      1666.2     18742    18400    27                           
+2026-09-20T20:47:00.767Z  embed          embe                             51.4       58                1                            
+2026-09-20T20:47:09.748Z  stream_turn    a                     751.1      955.2      19217    18400    5                            
+2026-09-20T20:47:13.425Z  complete_json  b                     1640.8     1640.8     107      0        31                           
+2026-09-20T20:47:16.448Z  complete_json  a                     4671.1     4671.1     4993     0        42                           
+2026-09-20T20:47:17.056Z  embed          embe                             7.6        8                 1                            
+2026-09-20T20:47:18.981Z  stream_turn    a                     454.3      1933.4     19518             32     GeneratorExit         
+2026-09-20T20:47:20.287Z  stream_turn    a                     457.8      979.4      19549    19200    13                           
+2026-09-20T20:47:20.320Z  embed          embe                             30.1       42                1                            
+2026-09-20T20:47:26.051Z  stream_turn    a                     779.2      1014.0     20017    19200    8                            
+2026-09-20T20:47:33.248Z  complete_json  a                                1469.2                              AmbientAborted        
+2026-09-20T20:47:33.254Z  embed          embe                             10.3       6                 1                            
+2026-09-20T20:47:33.681Z  complete_json  b                     1886.9     1886.9     110      0        35                           
+2026-09-20T20:47:36.749Z  stream_turn    a                     489.4      3507.1     20317    20000    61                           
+2026-09-20T20:47:39.414Z  complete       b                     2613.0     2613.1     312      0        22                           
+2026-09-20T20:47:42.076Z  stream_turn    a                     581.3      2631.6     20494    20000    45                           
+2026-09-20T20:47:42.125Z  embed          embe                             47.0       67                1                            
+2026-09-20T20:47:49.859Z  stream_turn    a                     732.4      1060.2     20817    20000    7                            
+2026-09-20T20:47:52.780Z  complete_json  b                     988.6      988.6      108      0        18                           
+2026-09-20T20:47:54.674Z  complete_json  a                     2890.2     2890.2     5030     4000     44                           
+
+Reading: each AmbientAborted stream_turn had been running 7-8 s when it was
+aborted; the very next call starts immediately and pays a TTFT far larger than
+its uncached token count can explain -- 312 uncached tokens is a sub-100 ms
+prefill, so the remainder is wait, not work. The ambient abort count is normal
+(6 tonight, 5 yesterday); what is large is the cost paid by the call behind one.
+Not separable tonight from the concurrent test sweep -- both candidates sit in
+the same four-minute window. That is why this is an item and not a finding.
+
+ON 'RECORD THE TWO RUNS' IDS': THEY DO NOT EXIST ON THESE ROWS.
+keys present on every model_gateway row in the window, with counts:
+  cached_tokens          43
+  completion_tokens      43
+  deadline_s             43
+  error                  43
+  error_message          43
+  finish_reason          43
+  method                 43
+  prefix_id              43
+  priority               43
+  prompt_tokens          43
+  reasoning_tokens       43
+  system_sha             43
+  tags                   43
+  tier                   43
+  total_ms               43
+  ts                     43
+  ttft_ms                43
+  periodic               9
+  sealed_tail            9
+  prefix_cache_hits      7
+  prefix_cache_queries   7
+  uncached               7
+  uncached_clean         7
+
+There is no run_id and no request id of any kind, so the two occurrences are
+identified by their timestamps -- 2026-09-20T20:45:59.612Z (AmbientAborted,
+total_ms 8005.7) followed at 20:46:04.641Z by ttft 4912.2 ms on 312 uncached
+tokens; and 20:46:52.478Z / .497Z (two AmbientAborted, 7246.9 and 6924.4 ms)
+followed at 20:46:57.367Z by ttft 4391.2 ms on 1,617 uncached tokens. Item 31
+needs a correlatable id before it can be chased properly, and adding one is
+part of the item rather than a precondition for recording it.
+
+A third signal in the same window, not asked for and not chased: five rows end
+in GeneratorExit rather than AmbientAborted (20:46:12.143, 20:46:58.499,
+20:47:18.981 and others), with a ttft recorded but no cached_tokens. Whether
+that is the same mechanism under another name is unknown.
