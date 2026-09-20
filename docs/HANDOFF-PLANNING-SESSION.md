@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 09:35Z: task 53 A1 written (a4e50c8; the tower's byte-identity confirmed by gx10-2 computing the same region sha256 separately at 09:20Z) and D.2 pushed (77a652e: the chat_utils.py patch, 114 insertions in 12 hunks; the qwen2_vl.py patch, 12 insertions 1 deletion; a COPY-only Dockerfile with two sha256 guards, FROM proven local by empty RepoDigests, the guard seen to fail in all three ways); a tenth site found and ruled: the video embeds part reuses MediaConnector.fetch_image_embedding (a base64-to-tensor decoder with no image semantics, on the base connector) rather than adding a video twin in a third file, two files and two guards, the reason in a comment at the call site and the upstream twin noted; gx10-2's 0.28.0 pair told to match the shape
+
+D.2's other findings: three of A.5.1's nine ranges were imprecise
+against the image's own file (the async parser runs to :1202 not
+:1190; MM_PARSER_MAP is :1492-1513 and the caster alias belongs at
+:1477 outside it, two edits not one), the third catch today from not
+inheriting a sibling read's line numbers; six further sites read as
+needing no change and said so (the placeholder map, _validate_add,
+get_placeholder_str, the skip-none list, the field factory, the data
+parser), so an absent edit is a reading rather than an oversight; each
+patch applied to a copy in /dev/shm with patch -p1 clean and ast.parse,
+the clone's git status empty after (bd60fcb); the honest limit kept:
+nothing imported by a Python with torch, a syntax-clean patch is not
+a working one, C.3 on gx10-2 is the first end-to-end exercise, and the
+two builds' patch pairs are not interchangeable. The image's patch
+binary presence is carried from the PLE overlay's probe and is D.3's
+to re-probe in the container before the build is trusted. D.3 (build
+and recreate at the gate, announced with the measured layer size and
+the eleven-minute pressure window) and D.4 (the shard serve) follow.
+
 ## 2026-09-20 09:21Z: task 53 A1 (gx10-1, chat, ordered into results 53): E's program IS C.2's program: Qwen3_VisionTransformer (qwen3_vl.py:554-890) is byte-identical between the dev build and 0.28.0 (the one hunk at :910 is outside it; region sha256 2adbff52…0536 sent to gx10-2 to compare), with one call-site difference (norm_eps nested at model.py:873 for Flash-Next, top-level at qwen3_5.py:497 for Tier B), quant_config None (visual.* excluded in both configs, every visual layer UnquantizedLinearMethod, 333 BF16 tensors re-derived), and the q/k/v mapper a no-op for Flash-Next's shard (already stacked, 54 .attn.qkv. keys, [3456,1152]; qwen3_vl.py:1756) though possibly needed for Tier B's; the cache hypothesis REFUTED for embeds (processor.py:1601-1606 returns before any hash or store when passthrough data is non-empty, which every embeds item has); the voice path verified untouched by the cache (inputs/preprocess.py:143-151, :168-181: a text-only turn never enters the multimodal processor); ruling: no `--mm-processor-cache-gb 0` in any task 53 recreate
 
 The flag would change nothing on V's path and only slow a bench that
