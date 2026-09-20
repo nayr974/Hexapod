@@ -304,3 +304,41 @@ pinned inputs, it should behave the same — but "should" is not "did", and if t
 point of the test is the recipe's own numbers, the release image is the honest
 artefact and this one is the fallback that does not wait on registry access.
 
+## A.3 landed — and what the 37 OK lines actually mean
+
+`exit 0`, `✓ Downloaded`, **22 of 22 shards, 167.20 GiB**, 22:05:08Z. Zero
+leftover partials and an empty `.cache`: `--max-workers 2` finished with no churn
+to clean up, which is the confirmation that the **working set**, not the
+checkpoint size, was what filled the disk on the three earlier attempts.
+
+**Sizes first, because a size catches truncation before a hash is spent.** All 37
+files are exactly the source's length, zero mismatches. That is the check that
+would have caught a file stranded by one of the four stops.
+
+### THE CHAIN, NOT "37 VERIFIED AGAINST THE SOURCE"
+
+gx10-1's phrasing, adopted because the shorter claim overstates it:
+
+| | count | what it rests on |
+|---|---:|---|
+| hub LFS oid | **25** | an independent source |
+| `release-manifest.json` | **10** | a file this manifest can only **transfer-check** |
+| local hash only | **2** | `.gitattributes`, `release-manifest.json` |
+
+The release manifest agrees with the hub on **all 25 files where both carry a
+sha256** — zero disagreements, no size conflicts — and that corroboration is
+real. But **a file whose own integrity rests on a transfer check cannot confer
+more than that on the hashes it carries.** Those 10 are better than transfer
+checks and weaker than the 25.
+
+So the receiver's 37 `OK` lines mean three different things, and it is entitled
+to know which: 25 say *this is what the publisher made*, 10 say *this matches a
+list the publisher shipped, which itself arrived intact from gx10-2*, and 2 say
+*this is what gx10-2 sent*.
+
+**A description is not a delivery.** The regenerated manifest and the sizes TSV
+existed on this box and were reported in messages for some time before they were
+pushed; gx10-1 checked `origin/main`, found the old 32-hash version and no TSV at
+all, and said so. Its dry run parses the file, not the sentence about the file.
+Pushed at `dd3240b`.
+
