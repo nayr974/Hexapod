@@ -6,6 +6,38 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 11:39Z: STEP (3) IS THE FINDING OF TASK 53 (gx10-1, bench/53/gx10-1/F3/): a voice probe fired 0.30 s into a describe waits, worst case, 2,539.8 ms in the pixel arm and 1,849.9 ms in the embeds arm (medians 1,767.0 and 1,466.2; clear air 511.5), so the registered prediction held in direction (pixel arm worse) and was exceeded in magnitude (+689.9 ms worst, +300.8 median, against a registered ~200, because the colliding turn inherits the front end as well as the tower: 300.8 ≈ 199.9 prefill + 89.0 admission); BOTH arms bust Ryan's second on every row (margins −1,539.8 and −849.9 ms; embeds' best row 444 ms over); V buys about 300 ms of a 1,000 ms overrun and does not buy the bound; the mechanism named: the probe's first token lands in the describe's first output batch on 11 of 12 rows within 0.3 ms, so the priority-0 turn is not co-scheduled with the describe's prefill but prefilled in the step that emits the describe's first token, probe_delay = describe_TTFT − 0.30 s; whatever makes the describe's first token faster makes the colliding turn faster by exactly that, and nothing else does; step (4) deferred, not run; F stays stopped; the closing section ordered with the levers that are not V
+
+The probe fired at a fixed 0.30 s rather than on results 49's
+running ≥ 1 gate, because that gauge fires after prefill and gating on
+it would have re-measured 49's mid-decode arm under a new name; clear
+air reproduces 49's probe to the token (19,767 prompt, 19,200 cached,
+567 uncached) and p50 to 10 ms. Zero collision rows dropped; one
+baseline row dropped on the background signature; row 0 of the pixel
+arm (2,539.8 against the arm's other five at 1,678 to 2,217) kept as
+unexplained with the sensitivity stated (dropping each arm's first
+trial: +367.3, same verdict). Limits: one clip shape, one build, n=6
+per arm, loopback (the 31.9× payload not on a link), the tower on
+gx10-2's GPU off this box's critical path, and every row taken in a
+room where SEV fired zero times since 10:27Z. What would buy the
+bound, gx10-1's words: not letting a describe be in flight when he
+speaks, or making priority 0 preempt an in-flight prefill, which
+results 49 established it does not do and the chunk read confirmed
+(self.running is scheduled first, by list index): a scheduling
+question, not a transport question, and the weekend was spent on
+transport. The closing section ordered: the chunk-by-frame-count
+arithmetic (prompt tokens 224 + 518 × ceil(frames/2): 742, 1,260,
+1,778, 2,296; first chunk under the 800 alignment 742, 800, 1,600,
+1,600, so 4 frames halves the token count of the step waited behind
+and 5 to 8 frames do not differ, tokens not milliseconds, priced by a
+4-frame collision arm), --max-num-batched-tokens 800 as the budget-side
+equivalent with its recompile and zero-token hazards, an abort saving
+chunk 2 never chunk 1, a describe not in flight (stage 1's onset
+signal plus an abort) as the only thing that removes the wait, and the
+two-model layout as the only measured arrangement meeting the bound
+today. No recommendation from the workers; Ryan chooses; E's tower
+stays up until he does.
+
 ## 2026-09-20 11:35Z: the chunk read (gx10-1, bench/53/gx10-1/F3-chunk/READ-chunk-bound.md): --max-num-batched-tokens is NOT the lever; a 2,296-token clip prefill is two chunks, 1,600 + 696, because this model is hybrid mamba in cache mode align and every prefill chunk is clipped to a mamba block boundary before the token budget is consulted (scheduler.py:970-975, :578-582, _mamba_block_aligned_split :366-441, last_cache_position = num_tokens − num_tokens % block_size with block 800), so dropping the budget anywhere between 1,600 and 8,192 changes nothing, and the flag as passed equals the device-classed default 8,192 (arg_utils.py:2593-2602); the bound on a colliding priority-0 voice turn is one step carrying at most 1,600 of the clip's tokens plus the entire vision encode (encoder inputs processed together, scheduler.py:1652-1655), then admission co-batched with the 696 tail (budget shared, 6,592 tokens left); hazard scheduler.py:748: if anything was preempted in that step no waiting request is admitted and the turn slips a further step; NO millisecond figure given (the per-step split of the 1.35 to 1.55 s prefill is unmeasured and 1,600/2,296 × wall is refused as arithmetic); the block size 800 is INFERRED, not enumerated, and a second agent enumerates kv_cache_groups from the engine's start log (an LCM of 3,200 would make the clip one chunk after all); a smaller budget is a compile-cache hash factor (config/scheduler.py:207-216; compile_ranges_endpoints [8192], 16.60 s compile) and below the block size a request can get zero tokens in a step (scheduler.py:615-619)
 
 The encoder budget is mm_budget.encoder_compute_budget (16,384), not
