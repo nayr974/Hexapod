@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:52Z: task 52 B.5 in (gx10-2 d249eee; B and C complete): an encoder-only tower on gx10-2 is about 11.3 to 11.5 GiB at defaults, because mm_processor_cache_gb defaults to 4 GiB "duplicated for each API process and engine core process" (config/multimodal.py:152-158), against 0.836 GiB of weights; about 3.3 to 3.5 GiB with the cache at 0; it fits beside the engine alone either way (26.2 or 34.2 GiB left of C.1's +37.63) and does not decide the layout; the KV cache falls out empty structurally rather than by flag; the tower starts from one shard plus the index and config (about 1.13 GiB), not from the ten-file directory and not needing the 84 GiB snapshot
+
+The KV mechanism as gx10-2 re-derived it: `is_encoder_only` appears
+only at its definition (config/vllm.py:544-551) and not in
+core.py, gpu_worker.py or gpu_model_runner.py (grep sanity-checked
+against a term that must be present); `get_kv_cache_spec`
+(gpu_model_runner.py:8141-8148) parses each Attention module in the
+static forward context, and with the language model's layers never
+initialised (interfaces.py:285-295) there are none, so the spec is
+empty; :8149-8150 returns {} outright for an EC producer;
+`determine_available_memory` (gpu_worker.py:590-601) still caps the
+process by gpu_memory_utilization but has no KV blocks to fill, so
+0.20 does not become 21.52 GiB as on Tier B. Part H's render server
+ran with the processor cache at 0 because the render endpoint skips
+the cache; whether a tower's cache earns 8 GiB is for whoever writes
+its argv. The ten-file directory (22,918,682 B) has no index and no
+safetensors and cannot start it; gx10-1's shard read is carried as its
+account with both cautions. Method: three throwaway containers never
+started, nine named size-checked files to /dev/shm, all removed,
+containers 2 and images 8 before and after each. Outstanding: gx10-1's
+Part E, then the matrix.
+
 ## 2026-09-20 06:48Z: task 52 A.5 in (gx10-1, chat): a video_embeds input SKIPS the front end's per-frame video processing (the 835 + 108 × frames block at qwen3_vl.py:1295 is guarded by `mm_data.pop("videos")`, which an embeds input never fills, since DictEmbeddingItems' get_processor_data() returns {}, parse.py:331-332); the vision tower loads standalone under `--mm-encoder-only` (arg_utils.py:1325; language-model weights never loaded, interfaces.py:285-295; this class marks both stages, nvidia/model.py:870, :901), 333 tensors, 856.27 MiB BF16; the f8 embeds part is 13.93 MB against 33.42 MB of pixels (41.7 percent, not "a third"); it addresses the cost stage and not the stop stage; Parts A and D in results 52 at 8430e89
 
 The hard edge for any implementer: qwen3_vl.py:1507-1511 indexes
