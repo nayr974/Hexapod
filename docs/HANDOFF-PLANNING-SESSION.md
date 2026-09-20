@@ -6,6 +6,42 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:29Z: task 53 C.2 and C.3 PROVEN on Tier B (gx10-2 bedbca2, a602463): the tower program (vLLM's Qwen3_VisionTransformer, 297 model.visual.* tensors, ready in 9.2 s, [2040, 2560] bf16, grid [[4,34,60]], four timestamps) feeds the engine identically to the pixel path: prompt_tokens 2094 and multimodal_tokens video 2072 both ways, the same 96 tokens character for character at temperature 0 seed 0, zeros and a seeded row shuffle changing the answer (agreement, not indifference), the timestamps trap a 400 in 0.04 s at the API server, MainPID unchanged; gx10-1's port re-diffed against 8056ce8, three findings already fixed there, the remainder listed D1 to D11 in its patch header (44b8230), the width now the deepstack product on both builds; the rebuilt image qwen38-flash-dgx:video-embeds-2 (064c6c1e…, 0.580 s, +214,817 B, reversed onto the base hashes) and the second D.3 recreate taken 10:27Z; E ordered on gx10-2; F.1 to F.3 ordered on gx10-1 after D.3's verification, F.4 held
+
+C.3's trade for Part F: the clip's own end-to-end is slower by embeds
+(5.245 against 5.189 s; the tower time moves rather than disappears)
+and the bytes are 31× (13.93 MB against 449 KB); the quantity V
+exists for is the voice engine's front end, so C.4 as briefed (the
+embeds request's admission against the pixel request's, n=6 each) is
+asked for explicitly, since "the receiver saves 0.198 s" reads as
+total wall. Two catches gx10-2 made by disagreement, kept: the HF
+processor must be called as qwen3_vl.py:1345-1360 calls it (videos
+[[array]], video_metadata [[VideoMetadata]], do_sample_frames from the
+loader) or transformers assumes fps 24 and resamples 8 frames to 4
+with every internal check still passing (1020 rows is exactly
+2·34·60//4), caught only by the timestamps' length 4 against grid T 2;
+and a stale tower process still holding the port answered /health 200
+while the new one had exited on address-in-use, so the launch now
+verifies the started PID holds the port (a readiness check that does
+not gate on the thing it proves). The timestamps are the engine's own
+_get_video_second_idx and _calculate_timestamps bound through a
+two-line shim, not a copy (the copy agreed with the engine about the
+wrong frame count). The 2.49 GB/s link figure is withdrawn (one index
+GET in gx10-1's log; unrepeatable now); the 12 OK stands on the
+hashlib re-read. gx10-1's parser control flow was driven with
+ast-extracted bodies against stubs (bench/53/gx10-1/D2-parser-
+controlflow-test.py), the harness seen to fail on the 0a851f8 shape;
+its own reverse-check first ran from the wrong directory and printed
+patched hashes under a "reversed" heading, caught by the expected
+values printed beside them. Citation corrections from gx10-1: the
+tower's cat is at qwen3_vl.py:880-884 (its comment at :883 names the
+1 + depth product), the receiver's split begins at :2872, the tower's
+product at :594-596; the 0.28.0 parser line numbers relayed from
+gx10-2 (:763, :1181, :1204, :1365, :1388) match nothing in the dev
+build's file, where the tracker is :548, the sync class :945 and
+:967-969, the async :1100 and :1122-1124. Tier B's fourth counted
+restart 10:20:55 to 10:22:44Z (109.2 s), all nine arms unchanged after.
+
 ## 2026-09-20 10:20Z: the D.2 port to the dev build is done on gx10-1 (317 insertions, 13 hunks; qwen2_vl.patch and the Dockerfile unchanged; guards valid and seen to fail; nothing imported by a Python with torch, stated) but ported from gx10-2's 0a851f8 with a tree four commits behind, so gx10-1 is told to pull, name gx10-2's newest commit of the pair, re-diff against it, and only then rebuild and take the second D.3; two rulings: the width check is the deepstack product on both builds (the accessor's un-driftability argument tied it to _detect_field, which the amendment removes, and the receiver's split by [visual_dim, multiscale_dim] defines the valid width), and the dropped eighth condition is right provided every non-dict video_embeds value gets the explicit 400; four findings in gx10-2's patch sent to gx10-2 to fix what its newest commit still carries
 
 The four: the sync parser's three bare ifs leave placeholder unbound
