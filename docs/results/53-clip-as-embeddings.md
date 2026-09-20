@@ -1274,9 +1274,33 @@ against the one that mattered (a secret already read). Correct arithmetic,
 wrong model — a clean, repeatable, internally consistent answer to the wrong
 question, exactly like C.4.
 
-The real rotation uses **32 random bytes generated on gx10-1**, fetched over the
-link with its sha256 published separately and verified on arrival. Fingerprints
-are the first 8 hex of `sha256(key)`, as corrected below.
+### The rotation that happened
+
+**32 random bytes generated on gx10-1**, served as a two-file directory on the
+link and fetched by python to mode-600 files with nothing printed. The key file
+is exactly **64 bytes with no trailing newline**, so the file's bytes *are* the
+key and `sha256(file) == sha256(key)` — which is what lets one published digest
+verify both. Checked on arrival: 64 bytes, no newline, all lowercase hex,
+`sha256` equal to the published value, and `sha256sum -c` reporting `OK`. Read
+whole: no `strip`, no `splitlines`.
+
+Written to `stt-api-key.yaml` (mode 600) and to `STT_API_KEY`,
+`STT_API_KEY_ARG` and `BRAIN_VOICE_STT_KEY`, all quoted; the other four keys in
+the file untouched, confirmed by fingerprint. Fingerprint, first 8 hex of
+`sha256(key)`: **`d01fb8d4` → `87381fa3`**.
+
+Announced restart **19:19:26.073 → `/health` 200 at 19:19:30.800Z, 4.7 s**.
+
+| check | new key | old key | no key |
+|---|---|---|---|
+| `GET /v1/models` | **200** | **401** | **401** |
+| `ws /v1/realtime` handshake | **accepted** | **401** | **401** |
+
+`argv`: `--api-key` 0, tokens of 16+ hex 0, `--config` 1.
+
+**The old key is dead.** The value that leaked into this session's transcript no
+longer authenticates anything — which is the whole point, and the reason the
+first attempt was not good enough.
 
 ### One thing kept from the withdrawn attempt
 
@@ -1301,10 +1325,26 @@ the real key lands. Pre-rotation copies of both files are kept at mode 600.
 holding the old value will now fail auth, which is the intended effect and not a
 fault to chase.
 
-**The transcript on disk still holds the old key, and as of this writing the
-engine is still serving it.** The rotation is what retires it, so the pending
-restart is the fix and not the tidying-up — and the withdrawn derivation would
-not have retired it at all.
+**The transcript on disk still holds the old key. It is now worthless**, which
+is the only outcome that closes this: a leaked secret cannot be unread, only
+retired. The withdrawn derivation would not have retired it — that is what made
+it the wrong answer rather than merely an inelegant one.
+
+### Two things found on the way, neither caused by the rotation
+
+**The STT binary does not always exit on `SIGTERM`.** The first restart timed
+out: *"State 'stop-sigterm' timed out. Killing. … Killing process 1440173
+(nemo-speech) with signal SIGKILL"*, `TimeoutStopSec` 10 s, and the 21.5 s
+window I reported was mostly that timeout. The second restart went down promptly
+and took **4.7 s**. So it is **intermittent, not deterministic** — worth saying,
+because "does not exit on SIGTERM" would send someone after a reproducer that
+only fires sometimes. What distinguishes the two cases is not established here.
+
+**The "listening beyond loopback" warning is not key-aware.** The engine prints
+*"HTTP is listening beyond loopback; configure --api-key and TLS"* on every
+non-loopback bind — including on the previous session, which had `--api-key` on
+its command line. It does not indicate a missing key and should not be read as
+one; the 200/401 pair is what says whether a key is in force.
 
 # gx10-1
 
