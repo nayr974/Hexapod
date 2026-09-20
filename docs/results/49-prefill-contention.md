@@ -158,6 +158,19 @@ arriving 400 ms apart would serialise — **and which `--scheduling-policy
 priority` cannot touch, because priority is a property of the queue the request
 has not reached yet.**
 
+**[corrected 2026-09-20T10:50Z: the step from "the gauge reads idle" to "the
+request is not in the scheduler" does not hold.** The `Running:` count in that
+log line is the scheduler quantity `/metrics` publishes as
+`vllm:num_requests_running`, and it **stays at 0 for the whole of a request's
+prefill** — measured in task 53 C.4, where the `running ≥ 1` reading lands
+174–190 ms before the first token on every one of six samples
+(`bench/53/gx10-1/C4/C4-dual.json`). So an idle gauge beside a request mid-TTFT
+is equally consistent with that request prefilling **inside** the engine. This
+removes the evidence Part A's reading rested on; it does not put another answer
+in its place, and the reading was already labelled INFERRED below. See the
+correction at the head of Part D, and **"CORRECTION 2026-09-20T10:50Z" in
+results 50 Part C (3)**.]**
+
 **INFERRED**, and it is the strongest reading the rows permit rather than a
 measurement. **No retrospective instrument can settle it**: request tracing
 (`--otlp-traces-endpoint`) is not enabled, `abort_ambient` writes no row, and
@@ -291,6 +304,47 @@ Engine-direct, bench sessions the Pi does not speak. **Probe identical in all si
 arms**: task 46 arm 1's shape, **19,766–19,771 prompt tokens, cached 19,200,
 uncached 566–570**, verified CLEAN from `prefix_cache_queries/hits` in every arm.
 
+> **CORRECTION 2026-09-20T10:50Z — the gauge that read 0.0 was
+> `num_requests_running`, and it stays 0.0 through prefill. So the +2.40 s arm
+> measured a turn waiting on the CLIP'S PREFILL — vision encode included — not
+> on the front end.** The numbers in this part were measured correctly and are
+> not withdrawn; what they were called is corrected here.
+>
+> **The reading that changes.** `vllm:num_requests_running` does not rise until
+> the engine core emits its first output batch, i.e. until prefill has ended.
+> Task 53 C.4 on gx10-1 ran two instruments on the same six requests and found
+> the `running ≥ 1` reading landing **174–190 ms before the first token** on
+> every sample, with a poll gap of only ~15 ms — measured, not inferred, at
+> `bench/53/gx10-1/C4/C4-dual.json`. **An idle `num_requests_running` is
+> therefore not evidence that a request is outside the engine**; it is what the
+> gauge reads for the whole of that request's prefill. The full account is the
+> dated note **"CORRECTION 2026-09-20T10:50Z" in results 50 Part C (3)**, which
+> corrects the same artefact from the other side — results 50's
+> `835 + 108 × frames` "front-end" fit is the same prefill window this part's
+> 2.75 s admission is.
+>
+> **What the front end actually costs.** C.4 measured Tier A's pixel front end
+> directly, as `client_total − (queue Δ + inference Δ)` from the engine's own
+> `vllm:request_{queue,inference}_time_seconds_sum` counters: **median 91.3 ms,
+> range 88.4–134.3 ms** at 960×540 / 8 frames, and it scales with **patches**
+> at about **0.057 ms per merged patch above a ~6.5 ms floor**. This part's clip
+> is 1280×720 at 10 frames — 4,664 prompt tokens, so 4,400 merged patches —
+> which puts its front end at **roughly a quarter of a second**. That figure is
+> **DERIVED**, from a different build and a shape C.4 did not measure, and is
+> offered only for magnitude: it is not seconds.
+>
+> **What this does and does not move.** Part B's code finding is untouched:
+> `mm_processor.apply()` really does run in the API-server process on a
+> hardcoded single-worker executor. What moves is the **size** attributed to it.
+> The probe in the +2.40 s arm was sent at **0.302 s**, against a front end
+> derived above at ~0.26 s — so at most the first fraction of the probe's 2.6 s
+> of idle gauge can be front-end work, and the rest of it is the clip's **vision
+> tower and prefill in the GPU worker**. **On this reading the mechanism that
+> blocks the turn is predominantly engine-side, and `--api-server-count` does
+> not address it.** The apportionment between the two is **not measured here**:
+> C.4 measured the front end, not this part's arms, and re-running the +2.40 s
+> arm with the subtraction instrument beside the poller is what would settle it.
+
 | arm | n | probe p50 | span | load's own time |
 |---|---|---|---|---|
 | **no load** | 8 | **521 ms** | 509–538 | — |
@@ -314,6 +368,12 @@ uncached, all fitting one step, **so chunk contention could not have been it.**
 
 **A clip's own time splits: admitted to the scheduler at 2.75 s, first token
 0.18 s later. ~93 % of a clip's latency is front end.**
+**[corrected 2026-09-20T10:50Z: read this as "~93 % of a clip's latency is
+before its first output batch" — front end *plus* vision tower *plus* prefill.
+The 2.75 s is the `num_requests_running ≥ 1` reading, which is late by a whole
+prefill; the 0.18 s that follows it is the same 174–190 ms gap C.4 measured
+between that reading and the first token. See the correction at the head of this
+part.]**
 
 So the probe was sent **during preprocessing, at 0.302 s** — and read
 **2,924 ms against 521 ms in clear air: +2.40 s.**
@@ -322,10 +382,25 @@ So the probe was sent **during preprocessing, at 0.302 s** — and read
 > `num_requests_waiting` both read 0.0 on every 15 ms sample from the probe's
 > send until 2.90 s. The probe was not in the engine for 2.6 s of its 2.9 s.**
 
+**[corrected 2026-09-20T10:50Z: the samples are as recorded, but the last
+sentence does not follow from them.** `num_requests_running` reads 0.0 for the
+whole of a request's prefill, so an idle gauge cannot distinguish "not in the
+engine" from "in the engine, still prefilling". The discriminator is **not**
+decisive in the direction it was read; it is consistent with the clip — and the
+probe behind it — sitting in the engine core the whole time. See the correction
+at the head of this part.]**
+
 **That is Part A's signature, reproduced on demand**: a request mid-TTFT while
 the engine's own gauge says it is doing nothing. The mechanism Part B confirmed
 in the code — `mm_processor.apply` in the API-server process, on a **single-worker**
 executor — is now measured at **2.4 seconds of a priority-0 turn.**
+**[corrected 2026-09-20T10:50Z: the signature is reproduced, and the gauge does
+say nothing — but that is the gauge's behaviour during prefill, not evidence of
+where the work was. The 2.4 s is NOT attributable to `mm_processor.apply`: the
+pixel front end measures 91.3 ms at 960×540 / 8 frames and of order a quarter of
+a second at this part's larger shape (DERIVED). The blocking work is the clip's
+vision tower and prefill, in the GPU worker. See the correction at the head of
+this part.]**
 
 **The clip arm is genuinely multimodal**: real mp4v containers from
 `sev.build_clip`'s own writer, 10 frames at 2 fps, 1280×720, the stage's own
@@ -339,11 +414,28 @@ used so no mm-cache hit could flatter the result.
 **reactively**, because a clip's admission varies 2.7–4.0 s and no fixed delay
 can hit it.
 
+**[corrected 2026-09-20T10:50Z: both witnesses fired as described, but together
+they bracket the window AFTER prefill, not during it.** `running ≥ 1` means the
+first output batch has already been emitted, and the first token follows it by
+174–190 ms on C.4's shape. So this arm is better named **"mid-decode"**, and the
+contrast it draws with the 2,924 ms arm is between *after* the clip's prefill
+and *during* it, which is consistent with one costing 676 ms and the other
+2,924 ms. The width of that window was measured only at 960×540 / 8 frames; it
+was not measured at this part's shape.]**
+
 ## What this does and does not settle
 
 **It settles the mechanism**: **front-end preprocessing on a single-worker pool
 blocks a priority-0 voice turn, by seconds, while the engine reads idle.** That
 is no longer inferred from one incident — it is reproducible.
+**[corrected 2026-09-20T10:50Z: what is reproducible is the BLOCK — a clip in
+flight costs a concurrent priority-0 turn 2.40 s, and the engine's gauge reads
+idle throughout. What is not settled is that front-end preprocessing is the
+thing doing the blocking. The gauge reads idle through prefill, and the front
+end measures 91.3 ms at 960×540 / 8 frames. Read this as: **a clip blocks a
+priority-0 voice turn by 2.40 s, in the engine core, while
+`num_requests_running` reads 0.0.** See the correction at the head of this
+part.]**
 
 **It does not settle the incident.** Part B established, three independent ways,
 that **no clip was in flight at 16:21:55–16:22:03** — the stage had been stopped
@@ -370,6 +462,13 @@ re-run with a fresh seed, the bad file renamed rather than deleted.
   and the step is at the chunk boundary.
 * **Load uncached counts as measured.** They are **DERIVED** from a prefix-cache
   delta minus the probe's idle-measured shape.
+* **"The front end costs a turn 2.4 s."** *(added 2026-09-20T10:50Z)* The 2.4 s
+  is measured and stands; its attribution to the front end does not. The front
+  end measures **91.3 ms** at 960×540 / 8 frames. See the correction at the head
+  of this part and **"CORRECTION 2026-09-20T10:50Z" in results 50 Part C (3)**.
+* **An idle `num_requests_running` as evidence that a request is outside the
+  engine.** *(added 2026-09-20T10:50Z)* The gauge reads 0.0 for the whole of a
+  request's prefill.
 
 ---
 
@@ -580,6 +679,12 @@ with the engine core doing a cache lookup only), and **it blocks a priority-0
 voice turn by 2.40 s** — probe 2,924 ms against 521 ms in clear air, with
 `num_requests_running` **0.0 on every 15 ms sample for 2.6 s of the probe's
 2.9 s.**
+**[corrected 2026-09-20T10:50Z: the code finding stands; the attribution does
+not. A CLIP blocks the turn by 2.40 s, but the blocking work is the clip's
+vision tower and prefill in the engine core, not the single-worker
+preprocessing — and the 0.0 gauge is what `num_requests_running` reads through
+prefill. See the correction at the head of Part D, and
+"CORRECTION 2026-09-20T10:50Z" in results 50 Part C (3).]**
 
 **Engine-side prefill contention is a step, not a slope.** 800 and 4,000 uncached
 are indistinguishable (+74, +69 ms); only 10,000 steps up (+476 ms), **and 10,000
@@ -639,6 +744,11 @@ neither tokens nor requests.**
 
 * **`--api-server-count`** — addresses a single-worker frontend directly. Sized
   by Part D: **2.40 s** of a voice turn, per clip preprocessed.
+  **[corrected 2026-09-20T10:50Z: this lever is now MIS-SIZED and should not be
+  proposed on this number. It addresses the front end, which measures 91.3 ms at
+  960×540 / 8 frames; the 2.40 s Part D measured is engine-core prefill, which
+  more API-server processes do not touch. See the correction at the head of
+  Part D.]**
 * **Deferring the iv session's cold build out of his turn window** — sized by the
   incident's own rows: a **first** reseal, 14,400 → 15,200, landing inside the
   seconds after he started speaking.

@@ -50,6 +50,7 @@ the 3,011 ms admission.** SEV's JPEG→mp4 mux is 27.4 ms.
 
 Engine-direct, priority 1, 20 distinct clips, 10 frames at 2 fps, 1280×720,
 SEV's own prompt. Instrument: Part D's send → `num_requests_running ≥ 1`.
+**[corrected 2026-09-20T10:50Z: this instrument measures POST → the engine core's first output batch, i.e. front end *plus* vision tower *plus* prefill — not the front end. See "CORRECTION 2026-09-20T10:50Z" in Part C (3).]**
 
 | arm | n | admission p50 | prompt tokens |
 |---|---|---|---|
@@ -155,7 +156,7 @@ serving Ryan throughout and shares this engine.
 
 Part A's instrument verbatim (`bench/50/gx10-1/partB/frontendB.py`, a copy of
 Part A's `frontend.py`): **admission = wall from the POST to the first 25 Hz
-`/metrics` sample with `vllm:num_requests_running >= 1`.** Engine-direct
+`/metrics` sample with `vllm:num_requests_running >= 1`.** **[corrected 2026-09-20T10:50Z: this instrument measures POST → the engine core's first output batch, i.e. front end *plus* vision tower *plus* prefill — not the front end. See "CORRECTION 2026-09-20T10:50Z" in Part C (3).]** Engine-direct
 `127.0.0.1:18300`, priority 1, `enable_thinking` off, SEV's own `PROMPT`,
 10 frames at 2 fps, one `video_url` mp4v — **SEV's transport, unchanged.**
 
@@ -368,6 +369,8 @@ interleaved:
 | 9 | 4.5 s | 2,814 | 1,899 ms |
 | 10 | 5.0 s | 2,814 | 1,849 ms |
 
+**[corrected 2026-09-20T10:50Z: this instrument measures POST → the engine core's first output batch, i.e. front end *plus* vision tower *plus* prefill — not the front end. See "CORRECTION 2026-09-20T10:50Z" in Part C (3).]**
+
 **The token formula, which reproduces every shape we have seen**:
 `ceil(F/2) × (W/32 × smart_resize(H)/32 + 8) + 224` — verified here against all
 four production shapes (3,776 / 4,664 / 2,296 / 2,814) **and n=431 `sev_event`
@@ -380,7 +383,95 @@ the text constant is not 256-or-264, it is **224 plus 8 per temporal group.**
 **A correction to Part B's fit**: **admission ≈ 835 ms fixed + 108 ms/frame at
 960** (INFERRED, 4 points). **Part B's "≈370 ms fixed" was a cross-SIZE fit and
 must not be reused across clip LENGTHS** — the floor is **~0.83 s**, so halving
-the clip buys only ~0.48 s.
+the clip buys only ~0.48 s. **[corrected 2026-09-20T10:50Z: this fit is prefill,
+not the front end — see the correction immediately below.]**
+
+### CORRECTION 2026-09-20T10:50Z — `835 + 108 × frames` is a PREFILL fit, not the front end
+
+**The fit above is a prefill/TTFT fit carrying the label "admission", and its
+108 ms per frame is GPU work in the engine core, not front-end work in the
+API-server process.** Task 53 C.4 measured Tier A's pixel front end directly on
+gx10-1 today and found a **median 91.3 ms, full range 88.4–134.3 ms**, over six
+cold, distinct 960×540 eight-frame clips — against the **1,699 ms** this fit
+gives at eight frames. **The original measurement is not withdrawn and nothing
+has regressed.** It was measured correctly, it still reproduces on today's
+engine, and it was carrying the wrong name.
+
+**What the instrument actually samples.** Part A's definition, inherited
+unchanged by Parts B, C and D, is *the wall from the POST to the first
+`/metrics` sample with `vllm:num_requests_running >= 1`*.
+**`vllm:num_requests_running` does not rise until the engine core emits its
+first output batch — that is, until prefill has ended.** So the wall it returns
+contains the pixel front end, the vision tower and the prefill, and stops about
+one output batch short of the first token. **Every figure in this file labelled
+"admission" is that quantity**, because every one of them came from this
+instrument.
+
+**Both instruments were run on the same six requests**, six further cold
+distinct clips of the same shape (`bench/53/gx10-1/C4/C4-dual.json`):
+
+| instrument, on those same six requests | median | full range |
+|---|---|---|
+| `client_total − (queue Δ + inference Δ)`, from `vllm:request_queue_time_seconds_sum` and `vllm:request_inference_time_seconds_sum` | **128.2 ms** | 109.7–203.9 ms |
+| this file's definition, re-implemented: POST → first `num_requests_running ≥ 1` | **1,507.1 ms** | 1,489.5–1,618.9 ms |
+
+**So the 12× gap is definitional — not the box, not the build.** Part C's own
+instrument still reads ~1.5 s on today's engine, reproducing what this part
+recorded. And the poller's reading lands **174–190 ms before the first token
+reaches the client, on every one of the six samples**, while the poller's own
+gap is only **~15 ms at p50**: sampling granularity cannot account for it. The
+reading is early because the gauge is late.
+
+*(On cadence: this part's prose calls the poller 25 Hz, but `partC/framesC.py`'s
+`Poller.run` waits **0.01 s** between scrapes, so its real gap is the ~15 ms
+measured above. A coarser poll would land the reading later, not earlier, so the
+direction of the error is not in doubt.)*
+
+> **`835 + 108 × frames` still describes what a clip occupies the engine for
+> before its first token, which is what Parts E and F's window needs. It is not
+> what a concurrent turn waits on in the API-server process, and it must not be
+> quoted as "what the front end costs".**
+
+**This file's own Part A already places the vision tower in the GPU worker**
+(`_execute_mm_encoder` inside `execute_model`), so a per-frame term of that size
+belonging to the engine core rather than to `mm_processor.apply()` is what Part
+A's finding predicts.
+
+**Two things anyone re-running this must carry.**
+
+* **Repeating one clip measures the multimodal cache, not the front end.** Six
+  sends of a single clip give a tight, confident median of **18.49 ms**
+  (16.56–19.78) — `vllm:mm_cache_hits` rises by 1 from the second sample and
+  `cached_tokens` comes back **1600**, so both the pixel front end and most of
+  the prefix prefill are skipped. **Only the first send of a clip measures
+  anything.** The kept six were **distinct** clips of identical shape, every one
+  with an `mm_cache_hits` delta of 0 and `cached_tokens` 0.
+* **The cost scales with patches, not frames.** Same box, same hour:
+  **6.5 ms** text-only with no pixels at all, **40.7 ms** at 1,920 patches
+  (`max_edge` 480), **123.0 ms** at 8,160 patches (`max_edge` 960) — a working
+  figure of **about 0.057 ms per merged patch above a ~6.5 ms floor**, and
+  roughly rather than exactly linear (4.25× the patches for 3.40× the cost).
+  **A per-FRAME constant is therefore not transferable between clip
+  resolutions**, which is the same hazard the Part B correction above records on
+  the other axis.
+
+**The cross-box comparison holds once the label is fixed.** gx10-2's Tier B
+front-end figure (**~20 ms, 18–130**) was taken on **the same shape** —
+960×540 source, 8 frames, grid `[[4, 34, 60]]`, 2,040 merged patches — confirmed
+here from the engine's own `multimodal_tokens.video = 2072`. **Tier A's pixel
+front end is the same order as Tier B's, about 4–5× its median and inside its
+upper range** — not the ~1.7 s this fit appeared to give.
+
+**Evidence**: `bench/53/gx10-1/C4/` — `SUMMARY.txt`, `README-instruments.txt`,
+`C4-dual.json`, `C4-raw.json`, `C4-controls.json`, `clips.json`. Measured
+2026-09-20T10:45–10:50Z, engine-direct, container `qwen38-flash`, image
+`qwen38-flash-dgx:video-embeds-2`, `/version 0.1.dev20073+g8e685d198` — **not
+the build Part C measured**, which is exactly why both instruments were run on
+the same requests rather than compared across runs. **Nothing but `video_url`
+plus a base64 mp4 was sent; no `*_embeds` content part was built.** The 91.3 ms
+headline is from the poller-free runs: running this file's poller alongside
+costs the client process enough CPU to inflate the subtraction by about 35 ms
+(128.2 ms with it, 91.3 ms without, on equivalent clips).
 
 ### The abort arm — worst case, which is the bound
 
@@ -410,6 +501,11 @@ new direct gateway→perception onset signal before it can fire at all.**
 
 **Second, ~0.83 s of the 960 front end is a fixed floor no shortening touches**,
 and the worst cases are set by **the shared engine**, not by clip length.
+**[corrected 2026-09-20T10:50Z: the ~0.83 s floor is a floor on prefill-inclusive
+admission, not on the front end — see "CORRECTION 2026-09-20T10:50Z" in (3). The
+front end's own floor is ~6.5 ms plus ~0.057 ms per merged patch. The sentence's
+second clause — that the worst cases are set by the shared engine rather than by
+clip length — is strengthened by the relabelling, not weakened.]**
 
 **The abort is nearly free in events**: a voice onset lands inside a describe's
 front end with probability **≈0.1–0.5 % of describes — well under one lost
@@ -424,7 +520,9 @@ a restart), or taking the clip off this engine for the duration of a turn.
 * **Part A's vLLM path** `entrypoints/renderers/base.py` is **`renderers/base.py`**
   (top-level). Line numbers `:90`, `:763` are exact.
 * **Part B's ≈370 ms fixed cost is cross-size and must not be reused across clip
-  lengths**, where it measures **≈835 ms**.
+  lengths**, where it measures **≈835 ms**. **[corrected 2026-09-20T10:50Z: both
+  figures are prefill-inclusive admission, not front-end cost — see
+  "CORRECTION 2026-09-20T10:50Z" in (3) above.]**
 
 ## What must not be quoted from Part C
 
@@ -434,6 +532,9 @@ a restart), or taking the clip off this engine for the duration of a turn.
   to fire it.
 * **The 0.1–0.5 % event loss as the cost of the design.** It is the cost of the
   abort alone.
+* **`835 + 108 × frames` as "what the front end costs".** It is a prefill/TTFT
+  fit. The pixel front end at 960×540 / 8 frames measures **91.3 ms**
+  (88.4–134.3) — see "CORRECTION 2026-09-20T10:50Z" in (3).
 
 ---
 
@@ -465,6 +566,12 @@ clip at a time. Span 20:25:26–20:26:25Z.
 | **Tier B `call_ms`** | 10 | **1,844 ms** | **2,585 ms** | — |
 | **Tier A admission**, Part B/C keep rule, **7/10 kept** | 7 | **1,625 ms** | 1,754 ms | **2,296** (span 0) |
 | **Tier A `call_ms`** kept / all ten | 7 / 10 | 3,149 / 3,437 ms | 4,480 / **5,306 ms** | — |
+
+**[corrected 2026-09-20T10:50Z: "Tier A admission" here is Part A's poller — POST
+→ the engine core's first output batch, i.e. front end *plus* vision tower *plus*
+prefill. Tier A's pixel front end, measured on this same clip shape — 960×540,
+8 frames, grid `[[4, 34, 60]]` — is **91.3 ms** (88.4–134.3). See
+"CORRECTION 2026-09-20T10:50Z" in Part C (3).]**
 
 **The texts are not equivalent.** Tier B is terser and **loses person detail**
 ("A man with headphones sits at a desk" against Tier A's "sitting shirtless at
@@ -921,7 +1028,11 @@ are preserved at `partD/p5_tts_separated_attempt1_STOPPED_BY_TURN.json` and are
 **How often does this actually reach Ryan?** Window = `sev_event.started_at` →
 `+(835 + 108·frames)` ms (Part C's fit; **8 frames is 1,699 ms — the ≈1.9 s in
 circulation is the 9-frame measured figure**, and both were computed: the choice
-moves nothing). Submit = `ts − total_ms`, first calls only (`tags.burst="1"`),
+moves nothing). **[corrected 2026-09-20T10:50Z: the fit is prefill, not the
+front end — see "CORRECTION 2026-09-20T10:50Z" in Part C (3). The window it
+defines is unchanged, because what this part needs is the span a clip occupies
+the engine for before its first token, which is the quantity the fit actually
+measures.]** Submit = `ts − total_ms`, first calls only (`tags.burst="1"`),
 joined to voice `turns`.
 
 **Active hours** = UTC hours holding at least one voice turn: **07, 08, 16, 19,
@@ -1431,7 +1542,9 @@ not the end of its audio, **so this variant understates its own protection.**
 * describes with rows: `ledger.source='perception'`,
   `json_extract(json,'$.event')='sev_event'`, start = `json.started_at`
   (**n = 470 in span**);
-* front-end window: **Part C's fit, `835 + 108·frames` ms**, and the **flat
+* front-end window: **Part C's fit, `835 + 108·frames` ms** **[corrected
+  2026-09-20T10:50Z: the fit is prefill, not front end; the window is unchanged
+  — see "CORRECTION 2026-09-20T10:50Z" in Part C (3)]**, and the **flat
   1.9 s** Part E led with. Both were computed; **the tables above quote the flat
   1.9 s**, and the fit changes the floor by one turn at each N (7.59 % → 6.33 %
   / 5.06 % / 5.06 %) and the ceiling not at all;
@@ -1954,6 +2067,25 @@ onset, that residual **exceeds one second on its own** — before any detection
 latency — and **today's live clips are 7–9 frames at ~1.70 s.** At the bound at
 the median, **over it by 2.3× at worst.**
 
+**[corrected 2026-09-20T10:50Z — this paragraph is the mislabel at its most
+load-bearing, and the conclusion does not survive it.** The 1,367 ms and
+~1.70 s are Part C's poller figures, which are **prefill-inclusive admission,
+not `apply()`** — see "CORRECTION 2026-09-20T10:50Z" in Part C (3). `apply()`
+sits inside the pixel front end, and the whole front end containing it
+**measures 123.0 ms at 960×540 / 8 frames**
+(`bench/53/gx10-1/C4/C4-controls.json`, `edge960` arm) — an upper bound on
+`apply()` alone, since it also carries the HTTP body, the base64 decode, the
+demux and the tokenizer. At five frames the same
+shape carries 1,530 merged patches against 2,040, so a five-frame `apply()` is
+**of order 0.1 s, not 1.37 s** — **DERIVED** from C.4's ~0.057 ms per merged
+patch on a different build, and not measured at that frame count. **So "the
+residual alone busts the bound" is WITHDRAWN as stated**: the residual that
+`Future.cancel()` cannot stop is the front end, and the front end is an order
+of magnitude smaller than the number used here. What the abort cannot stop *once the clip has
+reached the engine core* is the vision tower and prefill — but that is a
+different mechanism from the one this paragraph argues, and it has not been
+sized. **Open, not refuted.]**
+
 > **Ryan conceded the event. He did not concede the second.**
 
 ## (2) The three admission figures reconcile, and the drift has a cause
@@ -1967,6 +2099,11 @@ C's formula. At ten frames all three agree:
 | Part B, measured, n=4 of 17 | **1,945 ms** |
 | Part C, measured, n=16 | **1,849 ms** |
 | Part C's fit, `835 + 108×10` | **1,915 ms** |
+
+**[corrected 2026-09-20T10:50Z: all three rows are the same prefill-inclusive
+quantity, so they reconcile with each other and the drift finding stands — but
+none of them is the front end's cost. See "CORRECTION 2026-09-20T10:50Z" in
+Part C (3).]**
 
 **The "≈1,575 of the 1,945" that circulated is `1,945 − 370`, and the 370 ms is
 Part B's CROSS-SIZE two-point fit at fixed length** — which Part C explicitly
@@ -2071,8 +2208,12 @@ Present in that image:
 > The residual is not bounded — it is absent.**
 
 That is the one option on the table that removes the 1.37 s rather than
-shortening it, and unlike Part A's option C it needs **no `--enable-mm-embeds`
-and no tower of our own.** It is a deployment change, not a model change, and it
+shortening it **[corrected 2026-09-20T10:50Z: the residual this removes is the
+pixel front end, and that is of order 0.1 s at five frames, not 1.37 s — the
+1.37 s is prefill-inclusive admission. The option still removes the residual
+entirely, so the structural claim holds; the size attached to it does not. See
+"CORRECTION 2026-09-20T10:50Z" in Part C (3).]**, and unlike Part A's option C
+it needs **no `--enable-mm-embeds` and no tower of our own.** It is a deployment change, not a model change, and it
 has not been tested here. **Nothing is chosen.**
 
 ## What must not be quoted from Part G
@@ -2667,7 +2808,11 @@ comparison.** Two renders of the same request were taken, n = 2:
 | capture, 23:55:32Z | **4.490 s** | up 34 min, warm |
 
 Both are far above the `835 + 108 × frames` front-end model's ≈1.70 s at eight
-frames, and **the warmer one was the slower one**, so cold cache does not
+frames **[corrected 2026-09-20T10:50Z: that model is prefill, not the front end
+— see "CORRECTION 2026-09-20T10:50Z" in Part C (3). The front end proper measures
+91.3 ms at 960×540 / 8 frames, so these renders stand further above it still,
+though not at the same clip shape.]**, and **the
+warmer one was the slower one**, so cold cache does not
 explain the gap. Both figures also include serialising and shipping 33 MB back
 over loopback, which the front-end admission model does not contain. **They are
 reported because they were measured; at n = 2, on a shared engine, they do not
@@ -2846,7 +2991,14 @@ The quality trade is his, and none of the three is free.
 step 3, R3: `pixel_values_videos` byte-equal, all 25,067,520 bytes) at **a floor
 of a fifth of the front-end cost** (gx10-2's **0.162–0.335 s** send-to-last-byte
 against this file's `835 + 108 × frames` ms front-end model — a floor, because
-their figure includes shipping 25–33 MB back and ours does not), **GPU-less**
+their figure includes shipping 25–33 MB back and ours does not)
+**[corrected 2026-09-20T10:50Z: that model is prefill, not the front end — see
+"CORRECTION 2026-09-20T10:50Z" in Part C (3), and the work this render server
+would take off Tier A is the front end. Against the front end as since measured
+— 91.3 ms at 960×540 / 8 frames — gx10-2's 0.162–0.335 s is larger, not a
+fifth. The two figures are not at the same clip shape, so no new ratio is
+offered here; the "fifth of the front-end cost" claim is WITHDRAWN and needs
+re-measuring at a matched shape before Option 1 is costed again.]**, **GPU-less**
 (gx10-2's `nvidia-smi` process set unchanged throughout), with **speech beside
 it unaffected** (gx10-2's TTS first byte **0.575 s** idle against **0.561 s**
 under continuous renders). **But the route that would consume its output is
@@ -2882,6 +3034,17 @@ needing re-derivation.
 **Removes a fifth to a quarter** — **344 ms** at the median, **271 ms** at the
 worst — **and does not get him under a second**: the residual `mm_processor.apply`
 alone is **≈1.37 s at five frames**.
+
+**[corrected 2026-09-20T10:50Z: the ≈1.37 s residual is WITHDRAWN — it is
+prefill-inclusive admission, not `mm_processor.apply`, which is of order 0.1 s
+at five frames (DERIVED; the front end measures 123.0 ms at eight frames and
+91.3 ms as a cold median). See "CORRECTION 2026-09-20T10:50Z" in Part C (3).
+Option 3's own 344 / 271 ms figures are unaffected — they are measured deltas —
+but the reason given for why it "does not get him under a second" is not the
+residual. What the abort cannot stop, once the clip has reached the engine core,
+is the vision tower and prefill, and that has not been sized. So the comparison
+between these three options is OPEN and Option 1's standing as "the only one
+that reaches the bound" is not established on this evidence.]**
 
 **Option 1 is the only one that reaches the bound, and it is the only one that
 does not exist yet.**
