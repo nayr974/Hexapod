@@ -47,6 +47,12 @@ PROMPT = "Describe what happens in this video in one sentence."
 SUMS = (
     "vllm:request_queue_time_seconds",
     "vllm:request_inference_time_seconds",
+    # Measured directly rather than inferred. `inference_time` is prefill PLUS
+    # decode, so attributing its whole delta to the vision tower assumes decode
+    # is equal across the arms. It should be -- same prompt_tokens, same
+    # max_tokens, greedy -- but "should be" is how C.4 went wrong, and this
+    # counter costs nothing to read.
+    "vllm:request_prefill_time_seconds",
 )
 COUNTERS = (
     "vllm:mm_cache_hits_total",
@@ -145,6 +151,8 @@ def main():
                 "client_total": round(total, 4),
                 "queue_time": round(d[SUMS[0]], 4),
                 "inference_time": round(d[SUMS[1]], 4),
+                "prefill_time": round(d[SUMS[2]], 4),
+                "decode_time": round(d[SUMS[1]] - d[SUMS[2]], 4),
                 "admission": round(total - d[SUMS[0]] - d[SUMS[1]], 4),
                 "mm_cache_hits": int(d["vllm:mm_cache_hits_total"]),
                 "mm_cache_queries": int(d["vllm:mm_cache_queries_total"]),
@@ -153,9 +161,10 @@ def main():
                 "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             }
             records.append(rec)
-            print(f"  {i}  admission {rec['admission']:6.3f}  infer "
-                  f"{rec['inference_time']:6.3f}  mm_hits {rec['mm_cache_hits']}/"
-                  f"{rec['mm_cache_queries']}  prefix_cached {rec['prompt_tokens_cached']:5d}")
+            print(f"  {i}  admission {rec['admission']:6.3f}  prefill "
+                  f"{rec['prefill_time']:6.3f}  decode {rec['decode_time']:6.3f}"
+                  f"  mm_hits {rec['mm_cache_hits']}/{rec['mm_cache_queries']}"
+                  f"  prefix_cached {rec['prompt_tokens_cached']:5d}")
 
     with open(args.out, "w") as fh:
         for rec in records:
@@ -166,9 +175,10 @@ def main():
         rs = [r for r in records if r["arm"] == name]
         cold = [r for r in rs if r["mm_cache_hits"] == 0]
         a = [r["admission"] for r in rs]
-        inf = [r["inference_time"] for r in rs]
-        line = (f"  {name:16s} admission median {statistics.median(a):6.3f}  "
-                f"infer median {statistics.median(inf):6.3f}  "
+        pf = [r["prefill_time"] for r in rs]
+        dc = [r["decode_time"] for r in rs]
+        line = (f"  {name:16s} admission {statistics.median(a):6.3f}  "
+                f"prefill {statistics.median(pf):6.3f}  decode {statistics.median(dc):6.3f}  "
                 f"hits {sum(r['mm_cache_hits'] for r in rs)}/{len(rs)}")
         if cold and len(cold) != len(rs):
             ca = [r["admission"] for r in cold]

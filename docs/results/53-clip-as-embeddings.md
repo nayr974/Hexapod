@@ -766,6 +766,36 @@ prints hits/n beside every row, so this specific mistake cannot be made silently
 with it. Any admission or prefill figure from a multimodal engine should carry
 its cache-hit count, or it is not a figure.
 
+The harness now also reads `vllm:request_prefill_time_seconds` and reports
+**prefill and decode separately** rather than leaving prefill inferred from
+`inference_time`. The table above attributes the whole 129 ms inference delta to
+the vision tower on the argument that decode must be equal — same
+`prompt_tokens`, same `max_tokens`, greedy — which is sound but is an argument,
+and "should be equal" is how C.4 went wrong. The counter costs nothing to read.
+
+### AND THE RE-RUN TO COLLECT IT WAS ITSELF CONTAMINATED — BY ITS OWN PREDECESSOR
+
+Re-running the harness on the same six clips to pick up the new column produced
+`mm_cache_hits` **6 of 6** on the distinct-clip arm, where the first run had **0
+of 6**. The engine was not restarted between them — same `MainPID 2653739`,
+`NRestarts=0` — so **the multimodal cache persisted across runs and the second
+execution was warm from the first**. The counters say it plainly: 60 queries, 24
+hits cumulative. One row of that re-run is also visibly corrupt (admission
+−3.307 s, decode 3.818 s), which is what a per-request metrics delta does when
+anything else is in flight.
+
+So the numbers in the table are **the first run's**, restored from the commit,
+and the re-run is not published. The operational rule this produces, which
+matters to anyone repeating this on another box:
+
+> **A cold pixel-path measurement needs clips the engine has never processed, or
+> a restart. The second run of the same benchmark is a different experiment.**
+
+That is the same mistake as C.4 wearing different clothes — C.4 repeated a clip
+*within* a run, this repeated all six clips *across* runs — and it was caught the
+same way, by a counter that was printed because the previous mistake had made me
+print it.
+
 
 ## E — the big model's tower, running on this box
 
