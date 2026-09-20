@@ -1,0 +1,97 @@
+=== BASELINE: the probe alone, clear air ===
+ i   delay_ms   prompt   cached     unc   prefill    queue      ptc cnt
+ 0      511.5    19769    19200     569     471.0      0.0    19200 (1.0, 1.0, 1.0) 
+ 1      501.4    19768    19200     568     459.5      0.0    19200 (1.0, 1.0, 1.0) 
+ 2      511.0    19771    19200     571     609.5      0.0    33600 (2.0, 2.0, 2.0) DROP
+ 3      514.2    19770    19200     570     470.9      0.0    19200 (1.0, 1.0, 1.0) 
+ 4      504.4    19771    19200     571     459.7      0.0    19200 (1.0, 1.0, 1.0) 
+ 5      518.4    19767    19200     567     478.7      0.0    19200 (1.0, 1.0, 1.0) 
+dropped: {2: "count delta != 1 ({'q_cnt': 2.0, 'i_cnt': 2.0, 'p_cnt': 2.0}) -- another request finished in this window; ttft_count delta 2.0 != 1; prompt_tokens_cached counter 33600 != own usage cached 19200"}
+CLEAR AIR n=5  median 511.5 ms  min 501.4  WORST 518.4 ms
+
+=== COLLISION: every row, every detector ===
+ i arm    clip          probe_ms load_ttft     send@  load1st@   run>=1@ mmH/Q ptc_exc cachedL    cnt   wit 
+------------------------------------------------------------------------------------------------------------
+ 0 pixels f3-1-off054     2539.8    2840.0     0.301     2.841    2.5371 0/1       0       0 (2, 2, 2)    ab 
+ 1 embeds f3-2-off062     1478.4    1743.6     0.302    1.7802    1.4925 0/0       0       0 (2, 2, 2)    ab 
+ 2 pixels f3-3-off070     1677.6    1978.4     0.302    1.9798    1.7013 0/1       0       0 (2, 2, 2)    ab 
+ 3 embeds f3-4-off078     1444.1    1726.0     0.301    1.7451    1.4322 0/0       0       0 (2, 2, 2)    ab 
+ 4 pixels f3-5-off086     1793.1    2094.5     0.302    2.0953    1.7769 0/1       0       0 (2, 2, 2)    ab 
+ 5 embeds f3-6-off094     1849.9    2132.6     0.302    2.1519    1.8744 0/0       0       0 (2, 2, 2)    ab 
+ 6 pixels f3-2-off062     2217.2    2151.5     0.301    2.1527    1.8619 0/1       0       0 (2, 2, 2)    ab 
+ 7 embeds f3-1-off054     1454.1    1723.1     0.302    1.7561    1.4584 0/0       0       0 (2, 2, 2)    ab 
+ 8 pixels f3-4-off078     1741.0    2042.1     0.302     2.043    1.7391 0/1       0       0 (2, 2, 2)    ab 
+ 9 embeds f3-3-off070     1648.5    1930.5     0.301    1.9499    1.6647 0/0       0       0 (2, 2, 2)    ab 
+10 pixels f3-6-off094     1679.0    1978.4     0.301    1.9798    1.6812 0/1       0       0 (2, 2, 2)    ab 
+11 embeds f3-5-off086     1450.3    1732.6     0.301    1.7512    1.4495 0/0       0       0 (2, 2, 2)    ab 
+
+=== DROPPED (contaminated) ===
+  none
+=== COLLISION WITNESSES FAILED (probe did not land in the prefill) ===
+  none -- all rows collided with the load prefill on both witnesses
+
+kept: pixels n=6  embeds n=6
+
+=== THE HEADLINE: PER-PROBE DELAY, WORST AGAINST WORST ===
+                                 PIXELS       EMBEDS        P - E
+n kept                                6            6             
+WORST probe delay ms             2539.8       1849.9        689.9
+median probe delay ms            1767.0       1466.2        300.8
+best probe delay ms              1677.6       1444.1        233.5
+clear-air median ms               511.5        511.5             
+WORST over clear air ms          2028.3       1338.4        689.9
+
+=== MARGIN AGAINST RYAN ONE-SECOND BOUND (1000 ms) ===
+  PIXELS  worst   2539.8 ms -> margin   -1539.8 ms  (OVER the bound); rows over 1000 ms: 6 of 6
+  EMBEDS  worst   1849.9 ms -> margin    -849.9 ms  (OVER the bound); rows over 1000 ms: 6 of 6
+
+=== SECOND LOOK: paired by clip, independent of the median ===
+  f3-1-off054  pixels   2539.8  embeds   1454.1  delta  +1085.7
+  f3-2-off062  pixels   2217.2  embeds   1478.4  delta   +738.8
+  f3-3-off070  pixels   1677.6  embeds   1648.5  delta    +29.1
+  f3-4-off078  pixels   1741.0  embeds   1444.1  delta   +296.9
+  f3-5-off086  pixels   1793.1  embeds   1450.3  delta   +342.8
+  f3-6-off094  pixels   1679.0  embeds   1849.9  delta   -170.9
+  paired probe-delay delta (P-E): median +319.9  mean +387.1  min -170.9  max +1085.7 (n=6)
+
+=== THE LOAD ITSELF (the describe, under collision) ===
+  pixels  load ttft: median   2068.3  worst   2840.0  n=6
+  embeds  load ttft: median   1738.1  worst   2132.6  n=6
+  (F.2 step (2), same bodies with NO collision: pixels ttft median 1703.7, embeds 1403.4; pixels prefill 1547.2 vs embeds 1347.7)
+
+=== THE REGISTERED PREDICTION ===
+  registered: WORST probe delay LARGER in PIXELS, gap of order 200 ms
+  observed:   worst pixels 2539.8 ms, worst embeds 1849.9 ms, gap +689.9 ms
+  direction:  HELD (worst is in PIXELS)
+  magnitude:  689.9 ms against a registered ~200 ms (3.45x)
+
+=== PAYLOAD, for the limits section ===
+  load request bytes: pixels median 436276, embeds median 13933901 -> 31.9x
+  probe request bytes: 78690
+  tower forward (gx10-2, serial): median 194.5 ms range 191.8-198.1
+
+=== SECOND LOOK II: WHERE the probe first token lands ===
+   0 pixels probe first token @  2.8408 s, describe first token @  2.8410 s, diff     -0.2 ms
+   1 embeds probe first token @  1.7800 s, describe first token @  1.7802 s, diff     -0.2 ms
+   2 pixels probe first token @  1.9798 s, describe first token @  1.9798 s, diff     +0.0 ms
+   3 embeds probe first token @  1.7450 s, describe first token @  1.7451 s, diff     -0.1 ms
+   4 pixels probe first token @  2.0954 s, describe first token @  2.0953 s, diff     +0.1 ms
+   5 embeds probe first token @  2.1520 s, describe first token @  2.1519 s, diff     +0.1 ms
+   6 pixels probe first token @  2.5181 s, describe first token @  2.1527 s, diff   +365.4 ms
+   7 embeds probe first token @  1.7562 s, describe first token @  1.7561 s, diff     +0.1 ms
+   8 pixels probe first token @  2.0429 s, describe first token @  2.0430 s, diff     -0.1 ms
+   9 embeds probe first token @  1.9498 s, describe first token @  1.9499 s, diff     -0.1 ms
+  10 pixels probe first token @  1.9801 s, describe first token @  1.9798 s, diff     +0.3 ms
+  11 embeds probe first token @  1.7510 s, describe first token @  1.7512 s, diff     -0.2 ms
+  11 of 12 rows: the probe first token lands in the SAME output batch as the describe (|diff| < 5 ms; observed |diff| <= 0.3 ms).
+  row 6 (pixels) is the exception: +365.4 ms, one extra scheduler step.
+  MECHANISM: the priority-0 probe is NOT co-scheduled with the describe prefill.
+  It waits for that prefill to finish and is prefilled in the step that emits
+  the describe first token.  So probe_delay == describe_TTFT - lead, and the
+  arms differ by exactly the amount the describe TTFT differs.
+
+=== SENSITIVITY: the worst row is the FIRST collision trial of the run ===
+  pixels in time order: r0=2540 r2=1678 r4=1793 r6=2217 r8=1741 r10=1679
+  embeds in time order: r1=1478 r3=1444 r5=1850 r7=1454 r9=1648 r11=1450
+  dropping each arm first trial: pixels worst 2217.2, embeds worst 1849.9, gap +367.3 ms
+  (reported for sensitivity only -- row 0 is kept: every detector reads clean on it.)

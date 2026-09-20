@@ -1,0 +1,24 @@
+PARSER SELFTEST OK {"series_matched_once": {"ttft_n": 1, "q_cnt": 1, "q_sum": 1, "i_cnt": 1, "i_sum": 1, "p_cnt": 1, "p_sum": 1}, "missing": [], "duplicate_series": {}, "created_series_present": 1, "p_sum_equals_a_created_value_BAD": false}
+GATE {"now_iso": "2026-09-20T11:31:55Z", "cut900_iso": "2026-09-20T11:16:55Z", "CONTROL_A_newest_FINAL_family_6h": 8, "CONTROL_B_raw_PENDING_STREAMING_24h": 126, "CONTROL_C_runs_rows_24h": 190, "GATE_live_PENDING_STREAMING_900s": [], "runs_rows_in_last_900s": 0}
+# probe-prefix warm-up (DISCARDED): {"ttft_ms": 5276.5, "prompt_tokens": 19759, "cached_tokens": 8000, "err": null}
+=== BASELINE: the probe alone, clear air, n=6 ===
+  base[0] delay=511.5 prompt=19769 cached=19200 unc=569 cnt=(1.0, 1.0, 1.0) ttft_n=1.0 ptc=19200 intr=None
+  base[1] delay=501.4 prompt=19768 cached=19200 unc=568 cnt=(1.0, 1.0, 1.0) ttft_n=1.0 ptc=19200 intr=None
+  base[2] delay=511.0 prompt=19771 cached=19200 unc=571 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 ptc=33600 intr=None
+  base[3] delay=514.2 prompt=19770 cached=19200 unc=570 cnt=(1.0, 1.0, 1.0) ttft_n=1.0 ptc=19200 intr=None
+  base[4] delay=504.4 prompt=19771 cached=19200 unc=571 cnt=(1.0, 1.0, 1.0) ttft_n=1.0 ptc=19200 intr=None
+  base[5] delay=518.4 prompt=19767 cached=19200 unc=567 cnt=(1.0, 1.0, 1.0) ttft_n=1.0 ptc=19200 intr=None
+=== COLLISION: describe + probe at lead 0.30 s, n=6 per arm ===
+ 0 pixels f3-1-off054  probe=2539.8  load_ttft=2840.0 load_first@2.841 run>=1@2.5371 send@0.301 wit(a=True b=True) mm 0/1 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+ 1 embeds f3-2-off062  probe=1478.4  load_ttft=1743.6 load_first@1.7802 run>=1@1.4925 send@0.302 wit(a=True b=True) mm 0/0 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+ 2 pixels f3-3-off070  probe=1677.6  load_ttft=1978.4 load_first@1.9798 run>=1@1.7013 send@0.302 wit(a=True b=True) mm 0/1 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+ 3 embeds f3-4-off078  probe=1444.1  load_ttft=1726.0 load_first@1.7451 run>=1@1.4322 send@0.301 wit(a=True b=True) mm 0/0 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+ 4 pixels f3-5-off086  probe=1793.1  load_ttft=2094.5 load_first@2.0953 run>=1@1.7769 send@0.302 wit(a=True b=True) mm 0/1 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+ 5 embeds f3-6-off094  probe=1849.9  load_ttft=2132.6 load_first@2.1519 run>=1@1.8744 send@0.302 wit(a=True b=True) mm 0/0 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+ 6 pixels f3-2-off062  probe=2217.2  load_ttft=2151.5 load_first@2.1527 run>=1@1.8619 send@0.301 wit(a=True b=True) mm 0/1 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+ 7 embeds f3-1-off054  probe=1454.1  load_ttft=1723.1 load_first@1.7561 run>=1@1.4584 send@0.302 wit(a=True b=True) mm 0/0 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+ 8 pixels f3-4-off078  probe=1741.0  load_ttft=2042.1 load_first@2.043 run>=1@1.7391 send@0.302 wit(a=True b=True) mm 0/1 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+ 9 embeds f3-3-off070  probe=1648.5  load_ttft=1930.5 load_first@1.9499 run>=1@1.6647 send@0.301 wit(a=True b=True) mm 0/0 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+10 pixels f3-6-off094  probe=1679.0  load_ttft=1978.4 load_first@1.9798 run>=1@1.6812 send@0.301 wit(a=True b=True) mm 0/1 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+11 embeds f3-5-off086  probe=1450.3  load_ttft=1732.6 load_first@1.7512 run>=1@1.4495 send@0.301 wit(a=True b=True) mm 0/0 ptc_exc=0 cnt=(2.0, 2.0, 2.0) ttft_n=2.0 cachedL=0 intr=None
+wrote /home/ryan/Repos/Hexapod/bench/53/gx10-1/F3/F3-raw.json

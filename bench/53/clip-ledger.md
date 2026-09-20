@@ -74,12 +74,12 @@ verified by `sha256sum -c`. They are **not** under `bench/`.
 | 76 | 8 | `d5e22dabfdc6ee4d7c1388860b21d31f3fea288f16dde205113ec17ef6bfb98d` | 318869 | 960x540 | gx10-2 reserve | UNSPENT | UNSPENT |  |
 | 84 | 8 | `f49d969836721f124293b8fe5a74f3f295bcea4f9551db5196c70f7c9cc434eb` | 376803 | 960x540 | gx10-2 reserve | UNSPENT | UNSPENT |  |
 | 92 | 8 | `ee50692dc5b8a738f128596b222a810a6c4c6a99923855c36c298a2ad9767b8f` | 386415 | 960x540 | gx10-2 reserve | UNSPENT | UNSPENT |  |
-| 54 | 8 | `8ef87ab91f8da5657c0b78c6e0e53d2ad407f546c60cc7d3b8199b10d1e9a7a0` | 250092 | 960x540 | gx10-1 reserve | UNSPENT | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200 |
-| 62 | 8 | `1cbe885064e6c4e6b75843f33cb7d20d7b5a0353dd2c13b7a981237f0b3a5468` | 269253 | 960x540 | gx10-1 reserve | UNSPENT | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200 |
-| 70 | 8 | `44f2f400678588c8e8f972ca503d6101e85b4c6a94f8ed8429168deab2c6633b` | 346563 | 960x540 | gx10-1 reserve | UNSPENT | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200 |
-| 78 | 8 | `0b753fb9a76a0110ed2b3d95a413bc4ba84d67c405fccb4caae9e96c996de88d` | 370643 | 960x540 | gx10-1 reserve | UNSPENT | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200 |
-| 86 | 8 | `1a02dc7a9af7d3a8925f2c8788d48ee8e04c2ee7f2c8ee54513595baf35a49b4` | 306117 | 960x540 | gx10-1 reserve | UNSPENT | UNSPENT |  |
-| 94 | 8 | `ed135fbc054645e7c5a412fb46d30a29c820e41e1415ec6d5a4b7bbcd4d6e1bc` | 352429 | 960x540 | gx10-1 reserve | UNSPENT | UNSPENT |  |
+| 54 | 8 | `8ef87ab91f8da5657c0b78c6e0e53d2ad407f546c60cc7d3b8199b10d1e9a7a0` | 250092 | 960x540 | gx10-1 reserve | **SPENT** | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200; 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm |
+| 62 | 8 | `1cbe885064e6c4e6b75843f33cb7d20d7b5a0353dd2c13b7a981237f0b3a5468` | 269253 | 960x540 | gx10-1 reserve | **SPENT** | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200; 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm |
+| 70 | 8 | `44f2f400678588c8e8f972ca503d6101e85b4c6a94f8ed8429168deab2c6633b` | 346563 | 960x540 | gx10-1 reserve | **SPENT** | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200; 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm |
+| 78 | 8 | `0b753fb9a76a0110ed2b3d95a413bc4ba84d67c405fccb4caae9e96c996de88d` | 370643 | 960x540 | gx10-1 reserve | **SPENT** | **SPENT** | task 50 D arm (8), 2026-09-19, unaborted, HTTP 200; 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm |
+| 86 | 8 | `1a02dc7a9af7d3a8925f2c8788d48ee8e04c2ee7f2c8ee54513595baf35a49b4` | 306117 | 960x540 | gx10-1 reserve | **SPENT** | UNSPENT | 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm |
+| 94 | 8 | `ed135fbc054645e7c5a412fb46d30a29c820e41e1415ec6d5a4b7bbcd4d6e1bc` | 352429 | 960x540 | gx10-1 reserve | **SPENT** | UNSPENT | 53 F.3 step (3) collision arm, 2026-09-20, pixel front end once each; also sent once each as `video_embeds` in the same arm |
 
 **The four marked rows are the allocation's one real collision.** The gx10-1
 reserve is for Tier A and on Tier A all six are cold. But 54, 62, 70 and 78 were
@@ -88,6 +88,17 @@ already sent to **Tier B** by task 50 Part D arm (8)
 70,78), unaborted, HTTP 200, whole response read -- `p8_control.json` rows k=6..9.
 Same builder, same offsets, same frame count, therefore the same bytes. If the
 gx10-1 reserve is ever handed to gx10-2, only **86 and 94** are cold there.
+
+**[2026-09-20, task 53 F.3 step (3): all six are now SPENT on Tier A.** The
+sentence above -- "on Tier A all six are cold" -- was true when it was written
+and is not now. Each of the six went once to `127.0.0.1:18300` through the
+**pixel** front end as a `video_url` data-URI mp4, and once as a dict-form
+`video_embeds` part built from gx10-2's tower, in the counterbalanced order of
+`bench/53/gx10-1/F3/collide.py` (clips 54/70/86 pixels-first, 62/78/94
+embeds-first). **These rows were marked before the run, not after it.** The
+embeds send is recorded here for completeness; by the Tier A definition at the
+head of this file it is the pixel send that spends the clip. Raw:
+`bench/53/gx10-1/F3/F3-raw.json`.]**
 
 ## 2. Spent on Tier A -- the twelve
 
