@@ -670,6 +670,110 @@ latency only where the pixel front end costs more than deserialising the tensor,
 which on this box it does not.*
 
 
+
+## E — the big model's tower, running on this box
+
+`video-tower-e.service`, `192.168.200.2:8011`, the same
+`tools/video_tower_server.py` as C.2 pointed at gx10-1's transferred shard. It
+loads **333 `model.visual.*` tensors** from `model-bf16-00001.safetensors` and is
+ready in **12.1 s**. 333 is gx10-1's own count of the visual tensors in that
+shard, reached here by reading the shard rather than by being told.
+
+**The payload was verified before it was used.** Twelve files from gx10-1's D.4
+serve, `sha256sum -c` against `bench/53/gx10-1/tower-xfer-MANIFEST.sha256`, all
+OK; the 1,147,969,496-byte shard re-hashed by a second reader (a `hashlib` loop
+counting the bytes off the file) because the whole 1.18 GB arrived inside one
+second, which is the shape of an instrument fault. It was not one.
+
+### The one call-site difference, and it would have passed unnoticed
+
+`norm_eps`. The full model reads `getattr(config, "rms_norm_eps", 1e-6)`
+(`qwen3_5.py:497`) — a flat lookup. **This checkpoint has no top-level
+`rms_norm_eps` at all**; it carries `1e-06` under `text_config`. So the flat read
+returns the *default*, not the config's value. Here the two are equal, so nothing
+would have gone wrong and nothing would have shown — the program reads
+`text_config.rms_norm_eps` anyway, and logs it (`norm_eps=1e-06`), because
+landing on the right number by luck is not the same as reading it.
+
+Everything else is read by attribute name off `vision_config` and matched: hidden
+1152, depth 27, heads 16, `num_position_embeddings` 2304, patch 16, merge 2,
+temporal patch 2, `in_channels` 3, `out_hidden_size` 2560, and
+`deepstack_visual_indexes` **`[]`** — a fourth independent derivation of the
+empty deepstack. `quant_config=None`; the 54 `attn.qkv.*` tensors (27 × 2) are
+already stacked and there are **0** `attn.q.*`, so the weight mapper is a no-op
+on this shard as it is on Tier B's.
+
+### One f8 clip through it
+
+`bench/53/gx10-2/E-tower-encodes.jsonl`, `scene-1-f8.mp4`, 8 frames:
+
+```
+shape       [2040, 2560]        dtype torch.bfloat16
+grid_thw    [[4, 34, 60]]       timestamps [0.25, 1.25, 2.25, 3.25]
+sha256      6910f67cc15ac713b20769f0a3f5ad73f476f87f1ea45c1f57970b06d736b511
+raw bytes   10,444,800   ->  base64 13.93 MB
+encode      6.683 s cold   0.1937 / 0.1944 / 0.1931 s warm
+```
+
+The three internal checks agree: `4·34·60 // 2² = 2040`, `len(timestamps) ==
+grid T`, width `== out_hidden_size·(1+0)`. **The 10,444,800 raw bytes reproduce
+A2's independent 13.93 MB derivation** from this box's config arithmetic, and
+gx10-1's A.5 figure before it — three routes to one number.
+
+The three warm runs return **the identical sha256**, so the tower is
+deterministic run to run.
+
+### Same shape is not same tensor — which is why the hash is recorded
+
+C.2's tower (Tier B's Qwen3.5-4B weights) on the **same clip** returns
+
+```
+shape [2040, 2560]  torch.bfloat16  10,444,800 B
+sha256 8fbe7c338d5c57fd63d3ffad1c17db787db2a5b97f9caab93ba70ab30922c17e
+```
+
+**Identical shape, identical dtype, identical byte count, different numbers.**
+Both models happen to have `out_hidden_size` 2560 and the same patch grid, so
+every structural check a receiver can run passes on either tensor. **A receiver
+cannot tell from the shape which tower produced what it was given** — C.1's
+validator would admit both. If F needs that distinction it has to be carried, not
+inferred.
+
+### Memory, against B.5's estimate
+
+`nvidia-smi --query-gpu=memory.used` returns **N/A** on this box — GB10 is
+unified memory — so the allocator is asked from inside the process, and RSS is
+reported beside it because on GB10 the GPU allocation is **additive to RSS**, not
+counted inside it. Reading either one alone understates the tower.
+
+| | E (Flash-Next) | C.2 (Qwen3.5-4B) |
+|---|---|---|
+| weights in the shard (B.5) | 856.27 MiB | 636.13 MiB |
+| CUDA allocated, at load | **867.75 MiB** (+11.48, +1.3 %) | — |
+| CUDA allocated, after encodes | 899.75 MiB (+43.48, +5.1 %) | 668.63 MiB (+32.50, +5.1 %) |
+| CUDA peak during an f8 encode | **1140.87 MiB** (+284.60, +33.2 %) | 885.62 MiB |
+| CUDA reserved | 1298 MiB | 1052 MiB |
+| process RSS / peak | 1613.25 / 1906.8 MiB | 1312.64 / 1613.7 MiB |
+
+**B.5's estimate holds to 1.3 % at load.** The steady figure after encoding is
++5.1 % over the weights on *both* towers — the same ~32 MiB of persistent
+buffers, which is what one expects of a fixed working set rather than a leak. The
+number Part F should budget is **not** the weights but the **peak: 1.14 GiB of
+GPU plus 1.6 GiB of RSS**, additive, for one f8 clip at a time.
+
+### WHAT THIS DOES NOT SHOW
+
+**E's output has not been checked against the big engine, and cannot be until
+F.** The tower here is built from vLLM's `Qwen3_VisionTransformer` in this box's
+0.28.0 venv, driven with this checkpoint's weights; the engine that would consume
+the tensor runs on gx10-1 in the dev build. C.3 established that a tower of ours
+and the engine's own tower agree **for Tier B's model, on this box** — byte for
+byte. Nothing here extends that to Flash-Next. What E shows is that the program
+loads, runs, is deterministic, produces a tensor of the right shape and metadata,
+and costs what B.5 said it would. Whether those numbers are the numbers the big
+engine would have computed is F's question, and the sha256 above is recorded
+precisely so F can answer it rather than assume it.
+
 # gx10-1
 
 **Box:** gx10-1. Clocks are this box's `date -u`.

@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import io
 import logging
 import os
@@ -302,6 +303,19 @@ def b64_tensor(t: torch.Tensor) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
+def tensor_sha256(t: torch.Tensor) -> str:
+    """sha256 of the tensor's raw bytes, not of the base64 or the pickle.
+
+    torch.save writes a zip whose bytes depend on the torch version and on
+    nothing useful, so hashing the serialisation would identify the encoder
+    rather than the embedding. This hashes the contiguous buffer, so two runs
+    agreeing means the numbers agree.
+    """
+    return hashlib.sha256(
+        t.detach().cpu().contiguous().view(torch.uint8).numpy().tobytes()
+    ).hexdigest()
+
+
 # --------------------------------------------------------------------------
 # service
 # --------------------------------------------------------------------------
@@ -315,8 +329,33 @@ def build_app(tower, hf_config, info, video_processor, device, dtype):
 
     @app.get("/health")
     def health():
+        # GB10 is unified memory and `nvidia-smi --query-gpu=memory.used` returns
+        # N/A on this box, so the allocator has to be asked from inside the
+        # process. RSS is reported alongside because on GB10 the GPU allocation
+        # is ADDITIVE to RSS rather than counted inside it -- reading only one of
+        # the two understates the tower by whichever it left out.
+        mem = {}
+        if torch.cuda.is_available():
+            mem = {
+                "cuda_allocated_MiB": round(torch.cuda.memory_allocated() / 2**20, 2),
+                "cuda_max_allocated_MiB": round(
+                    torch.cuda.max_memory_allocated() / 2**20, 2
+                ),
+                "cuda_reserved_MiB": round(torch.cuda.memory_reserved() / 2**20, 2),
+            }
+        try:
+            with open("/proc/self/status") as fh:
+                for line in fh:
+                    if line.startswith("VmRSS:"):
+                        mem["rss_MiB"] = round(int(line.split()[1]) / 1024, 2)
+                    elif line.startswith("VmHWM:"):
+                        mem["rss_peak_MiB"] = round(int(line.split()[1]) / 1024, 2)
+        except OSError:
+            pass
         return {
             "status": "ok",
+            "memory": mem,
+            "pid": os.getpid(),
             "hidden_size": vc.out_hidden_size * (1 + levels),
             "out_hidden_size": vc.out_hidden_size,
             "deepstack_levels": levels,
@@ -347,6 +386,8 @@ def build_app(tower, hf_config, info, video_processor, device, dtype):
             "meta": {
                 "shape": list(embeds.shape),
                 "dtype": str(embeds.dtype),
+                "sha256": tensor_sha256(embeds),
+                "bytes_raw": embeds.numel() * embeds.element_size(),
                 "deepstack_levels": levels,
                 "grid_thw": grid.tolist(),
                 "frames_sampled": n,
