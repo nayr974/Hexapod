@@ -198,8 +198,16 @@ ExecStart=/home/ryan/venvs/vllm/bin/vllm serve Qwen/Qwen3.5-4B \
     --tool-call-parser qwen3_coder \
     --enable-mm-embeds
 
-Restart=on-failure
-RestartSec=15s
+# Restart=always, not on-failure, and the reason is measured rather than
+# assumed: on 2026-09-20T09:45:57Z a malformed video_embeds request killed
+# EngineCore with a ValueError inside utils/tensor_schema.py, and systemd left
+# this unit INACTIVE with NRestarts=0 -- on-failure did not consider that a
+# failure. It took a manual reset-failed plus start, and 137 s of outage, to
+# come back. An engine that dies on a bad request must come back by itself.
+# RestartSec is 5 s rather than 15 s because the cold start is already ~110 s;
+# the wait adds nothing and delays every recovery.
+Restart=always
+RestartSec=5s
 
 # Measured on gx10-1 (bench/02/vllm-b/ladder.md): 181 s cold (first
 # torch.compile for this model), ~100 s warm. No FlashInfer FP4 JIT step, so
