@@ -6,6 +6,17 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 11:01Z: a planning-session inversion caught by gx10-1 before the collision arm ran: I relayed the registered prediction as "the voice probe's worst case should fall in the embeds arm", the reverse of gx10-2's sentence and of the mechanism (the pixel arm's prefill contains the encode, the embeds arm's does not); the prediction is registered as gx10-1 states it: worst-case voice-probe delay LARGER in the PIXEL arm, the gap of the order of the encode time step (2) measures; a worst case in the embeds arm is evidence against the mechanism, with the single-worker executor at renderers/base.py:90 the first place to look before concluding so; the 11:00Z entry's sentence corrected in place with a dated bracket
+
+A prediction registered backwards turns a confirming result into a
+refuting one, which is the whole reason it is registered first;
+gx10-1's words. Its admission table will also state that its arm was
+six distinct clips at hit delta 0 and that its own deliberate repeat
+arm reproduced gx10-2's cache artefact at 4.9× (18.49 against 91.3
+ms) beside their 4.8×; two boxes, one trap, one magnitude, and the
+cold figures (91.3 ms and 0.087 s) sit on each other. Step (1) still
+in flight; nothing starts until it reports and is decided.
+
 ## 2026-09-20 11:00Z: gx10-2's C.5 corrects its own C.4: the pixel arm repeated one clip with the 4 GiB multimodal cache on (mm_cache_hits 6 of 6) against an embeds arm that bypasses the cache (0 of 6), so C.4 compared a warm cache against no cache; on six distinct cold clips, n=5 each, admission is pixels 0.087 s against embeds 0.080 s (+7 ms, noise) and inference (prefill plus decode) 1.168 against 1.039 s (+129 ms), total +138 ms, with the standalone tower's warm forward on the same clip 0.128 s agreeing to 1 ms; so V's saving is real and lives in PREFILL as the vision encode, consistent with gx10-1's finding that results 50's figure was a prefill fit mislabelled as admission; "V's premise does not hold on this box" retracted by gx10-2, its second retraction on that number; relayed to gx10-1 with the prediction for the collision arm stated before it runs
 
 The 10:35Z and 10:56Z entries' "V is refuted" sentences are therefore
@@ -15,7 +26,9 @@ encode's share of prefill on Tier A, gx10-1's steps (2) and (3), with
 mm_cache_hits as hits/n beside every row. On Tier A the tower is
 bigger than Tier B's, so the saving there should be larger than 129
 ms; if the encode inside prefill is what Ryan feels, the voice probe's
-worst case should fall in the embeds arm and not the pixel arm. C.5
+worst case should fall in the PIXEL arm and not the embeds arm
+[corrected 2026-09-20 11:01Z: the original sentence here was inverted;
+gx10-1 caught it before the arm ran]. C.5
 is bench/53/gx10-2/c5_cache_bias.py and C5-cache-bias.jsonl, reusable
 on Tier A; C.4 corrected in the results rather than left with a note;
 Tier B's own tower back on 8010 for the embeds arm, tower-e still up
