@@ -201,6 +201,18 @@ other worker's box; a brief names the box it is for.
   same call, since `free` falling while `buff/cache` rises is health
   (task 41, 2026-09-18 04:28Z). Losing a download costs a retry; losing the engine
   costs Ryan his robot.
+  A bulk download's disk need is the final size PLUS its working set
+  (workers × the largest file: `hf` with `--max-workers 8` holds about
+  60 GiB of partials for a 7.6 GiB-shard checkpoint), and a stopped
+  `hf` download does not resume its partials: a restart opens a new
+  temp file per shard and abandons the old one, so every stop costs
+  the in-flight bytes twice and leaves dead `.incomplete` files that
+  only a content-hash match against the source manifest can tell from
+  live ones. On 2026-09-20 five disk projections on gx10-2 were wrong
+  for leaving the working set out, and three stops cost about 60 GB of
+  churn (task 55). A download's room is `df` before and after, the
+  worker count is chosen for the disk not the link, and the guard that
+  stops it is an emergency line, not a report threshold.
 - Third-party clones under `~/Repos` (`RRRobot`, `qwen3.8-Flash-DGX`,
   any other upstream checkout) are read-only. A change we need in one
   lives in this repo as a patch file under `deploy/` applied at image
