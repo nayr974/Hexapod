@@ -39,6 +39,13 @@ interpreter. The argv therefore comes from `/proc/<MainPID>/cmdline`:
 **`--enable-mm-embeds` is not in the live argv**, so the embeds path needs a
 restart here as it does on gx10-1.
 
+> **CORRECTION 2026-09-20T07:43Z — no longer true, on either box.** Tier B has
+> carried `--enable-mm-embeds` since **07:35:15Z**, added by task 53 B.1 in a
+> 116.3 s announced restart of this overlay; and gx10-1's engine has carried it
+> since its recreate at **07:40:49Z**. The sentence was true when written. What
+> survives it is the shape of the claim — the flag is a restart flag, not a
+> runtime one — which is why both boxes needed an outage to gain it.
+
 ### THE ONE THING THAT DISQUALIFIES A NAIVE PATCH: the vLLM versions differ
 
 | | vLLM |
@@ -268,6 +275,17 @@ initialised** — not loaded and discarded, never built.
 `v1/engine/core.py`, `v1/worker/gpu_worker.py` or
 `v1/worker/gpu_model_runner.py` (grep sanity-checked against a term that must be
 present). So nothing consults it on the KV path.
+
+> **CORRECTION 2026-09-20T07:43Z — that grep was narrower than the sentence
+> sounded.** It searched for `is_encoder_only`, the derived property.
+> **`mm_encoder_only`, the config field, DOES appear in the model runner** —
+> three times, at `gpu_model_runner.py:5984`, `:6361` and `:6533`. All three are
+> short-circuits in `_dummy_run`, `_dummy_sampler_run` and `_dummy_pooler_run`
+> (*"the current dummy run only covers LM execution"*, *"MM Encoder only model
+> no need to run sampler"*, *"…not need to run pooler"*), so **none of them
+> touches KV allocation and the conclusion above stands unchanged**. But "the
+> model runner does not special-case encoder-only" would have been false, and
+> the sentence read that way. Found while doing task 53 A2 on the same tree.
 
 What happens instead is structural. `get_kv_cache_spec`
 (`gpu_model_runner.py:8141-8148`) *"generates the KVCacheSpec by parsing the kv
