@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 00:05Z: PAUSE STATE. Task 50 closed (gx10-1 9f42cb5, Part H at results 50:2091 with a four-line summary, R3's verdict with both corrections as corrections, the three options cited and none chosen, the mm_cache note with four cross-references, two ss samples with their windows); both workers stood down, trees clean, nothing of theirs running; the engine serving since 23:31:05Z, the brain on MainPID 3111318 since 21:34 with the cutter, align.py and console fixes; three things open and none a worker's tonight
+
+gx10-1's one line for Ryan: the render server does the same work at a
+fifth of the cost and the route that would use it is fatal in this
+build, so the only option that reaches the one-second bound is the
+one that does not exist yet, and the remaining choice is a quality
+trade that is his. Stand-down state as checked by gx10-1: 18805 closed
+since 22:59:57Z (access log 35 requests, 34 from gx10-2); /dev/shm
+t50h dropped, t50h-ours kept (the byte-equal payload; re-obtaining it
+costs a gated render), t50h-dry 1 MB left; nothing of ours has touched
+the engine since 23:55:36.865Z. gx10-2: container and payload server
+removed, /var/tmp/t50-render kept (366 MB). The rule gx10-1's agent
+sharpened is in CLAUDE.md: a constant is a fault until shown
+otherwise, and so is a decisive negative on the first attempt.
+
+Open, in order of who closes it:
+- Ryan: whether anything of his reaches 10.0.0.44:18300 (then the
+  loopback bind in scripts/serve.sh, a recreate of his engine); the
+  clip path (Tier B as is / an is_embed brief needing an engine that
+  is not the robot's / forceful abort on Tier A's front end, Part F);
+  his judgement of the 22:07Z conversation (answers only what he said
+  last); a second tool turn for the cutter read's n.
+- Next slice (planning): item 20 second-session cold start; 21
+  re-embed job; 22 gaze glances; 23 clip retention; 24 beeps
+  volume/cadence/onset; 25 box reversal brief; 26 the empty voice
+  final that buys a run (turn_route refuses it only on the collision
+  path); task 47's replay at 30 rows (20 usable); task 46 (2)'s fold
+  verdict beyond one row; the console fix's browser count.
+- Hourly cron check-ins continue (job 87d05e52).
+
 ## 2026-09-20 00:01Z: gx10-2 torn down and stood down (42f1793): container removed and payload server stopped by PID, containers back to the baseline two, eight unique images, docker system df byte-identical to 22:48, 18310 and 18806 free, three units and the GPU process set unchanged throughout Part H, /var/tmp/t50-render kept (366 MB); its closing paragraph keeps the design consequence apart from the diagnosis
 
 gx10-2's own observation, kept in its words: the msgpack key order

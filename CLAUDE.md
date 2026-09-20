@@ -263,7 +263,16 @@ other worker's box; a brief names the box it is for.
   a hold arm where the clip ran, rejected nothing for a night, and
   was struck once as "non-discriminating" before the parser was
   read (task 50 Part H, 23:17Z). Metric names are matched exactly,
-  and a constant is chased before it is filed as a null result.
+  and a constant is chased before it is filed as a null result. The
+  same for a decisive negative that arrives on the first attempt:
+  on 2026-09-19 the first tensor comparison of task 50 R3 sliced from
+  the pixel key to end of file, which is the tensor only when that
+  key is emitted last, and printed BYTE-EQUAL: False on an artefact
+  of msgpack key order; re-checked before it was stated, it read
+  byte-equal (00:03Z). A number that agrees with the hypothesis is
+  questioned even less than one that agrees with the routine, so a
+  first-attempt refutation is re-derived by a second route before it
+  leaves the box.
 - A tool that runs under an environment overlay is run with the
   overlay in the command, never assumed, and a run that could not do
   its work fails loudly instead of reporting zero. Task 35: two
