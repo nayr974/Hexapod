@@ -236,6 +236,108 @@ twin from the image serving the same weights at the same
 the image is already on disk (`.Size` 9,702,911,168 B = 9.04 GiB) and the
 weights are the same files the live unit already serves. **Nothing was started.**
 
+## B.5 — An encoder-only tower on this box: what it would hold
+
+**Method.** Three throwaway containers from image `fc120ece0a38`, each
+**created and never started** (`state=created`, `pid=0`), nine **named** files
+copied and **size-checked**, each `docker rm`'d; containers 2 and unique images
+8 before and after every one. **Everything was copied into `/dev/shm`
+(tmpfs), not the NVMe** — C.2's bulk-write hazard is the reason, and it costs
+nothing to avoid. Nothing was started.
+
+### What `--mm-encoder-only` is, and what it is not
+
+It is a **`MultiModalConfig` field**, `mm_encoder_only: bool = False`
+(`config/multimodal.py:173-178`), documented as *"skips the language component
+of the model. This is usually only valid in disaggregated Encoder process."*
+`arg_utils.py` exposes it at `:1325` and passes it through at `:1773`, and
+`config/model.py` carries it at `:385`, `:517`, `:780`.
+
+The mechanism is at **load time**: `interfaces.py:285-295` wraps weight loading
+in `no_init_weights(... StageMissingLayer("language_model", ...))` when
+`mm_config.mm_encoder_only`. The language model's layers are **never
+initialised** — not loaded and discarded, never built.
+
+`config/vllm.py:544-551` then derives
+`is_encoder_only = is_ec_producer_only or mm_encoder_only`.
+
+### KV cache is NOT disabled by a flag — it falls out empty
+
+**Re-derived**, because it is a decisive negative: `is_encoder_only` appears in
+**only one** of the nine files copied — its own definition — and **not** in
+`v1/engine/core.py`, `v1/worker/gpu_worker.py` or
+`v1/worker/gpu_model_runner.py` (grep sanity-checked against a term that must be
+present). So nothing consults it on the KV path.
+
+What happens instead is structural. `get_kv_cache_spec`
+(`gpu_model_runner.py:8141-8148`) *"generates the KVCacheSpec by parsing the kv
+cache format from **each Attention module in the static forward context**"* —
+and with the language model never initialised there are **no language attention
+modules to parse**, so the spec comes back empty and no KV blocks are
+allocated. (Separately and explicitly, `:8149-8150` returns `{}` outright when
+the process is an **EC producer**.)
+
+**`--gpu-memory-utilization` keeps its meaning**: `determine_available_memory`
+(`gpu_worker.py:590-601`) profiles peak usage and computes what may be used for
+KV cache, *"limit the usage of GPU memory by adjusting the
+`gpu_memory_utilization` parameter"*. It still caps the process. It simply has
+**no KV blocks to fill**, so the fraction is not consumed the way it is on Tier
+B, where 0.20 became 21.52 GiB.
+
+### The estimate, and the term that dominates it
+
+| | GiB | rests on |
+|---|---|---|
+| tower weights | **0.836** | gx10-1: 333 tensors, 897,862,112 B = 856.27 MiB, all BF16 |
+| **mm processor cache, at its default** | **8.000** | `multimodal.py:152-158`: default **4 GiB**, and *"duplicated for each API process and engine core process"* → `4 × (api_server_count + data_parallel_size)` = 4 × 2 |
+| KV cache | **0.000** | empty spec, above |
+| process / runtime floor | **~2.5–2.7** | Part H's render server RSS, 2.49→2.68 GiB — the closest measured analogue, but it ran `VLLM_TARGET_DEVICE=cpu` with no CUDA context, so this is a **floor, not a match** |
+| **estimate at defaults** | **~11.3–11.5** | |
+| **estimate with `--mm-processor-cache-gb 0`** | **~3.3–3.5** | |
+
+**The cache default is nearly ten times the weights.** A tower whose whole point
+is 856 MiB of vision weights would, unconfigured, hold **8 GiB of processor
+cache** — and Part H already established that the render endpoint asks for a
+**cache-skipping** render (`skip_mm_cache=True`), which is why that server was
+started with `--mm-processor-cache-gb 0`. Whether an encoder-only tower's cache
+is useful is a question for whoever writes its argv; the number is the point.
+
+**Against C.1's engine-alone margin of +37.63 GiB**: the tower leaves **~26.2
+GiB at defaults**, **~34.2 GiB with the cache off**. It fits either way, and it
+is not the thing that decides the layout.
+
+> **CORRECTION 2026-09-20T06:56Z.** On gx10-1's corrected engine figure the
+> engine-alone margin is **+27.68 GiB**, not +37.63. After the n-gram table's
+> revised 0.148 GiB resident share the tower leaves **~16.1 GiB at defaults**
+> and **~24.1 GiB with `--mm-processor-cache-gb 0`**. **The conclusion is
+> unchanged** — it fits either way and is not what decides the layout — but the
+> 8 GiB cache default is now a quarter of the remaining margin rather than a
+> fifth, which makes setting it deliberately worth more than it was.
+
+
+### Can it start from the ten-file config directory? No.
+
+Re-derived from what this box actually holds: `/var/tmp/t50-render/config` is
+**22,918,682 B** of config and tokenizer — **no `model.safetensors.index.json`
+and zero `.safetensors` files**. It configures a processor; it cannot load
+weights.
+
+**From gx10-1's index read** (carried as its account): all 333 `model.visual.*`
+tensors sit in **one shard, `model-bf16-00001.safetensors`, 1,147,969,496 B
+(1.069 GiB)**, which also holds 64 non-visual tensors (`hyper_connection_mixer`
+and layer-0 `attn_hyper_connection`) — those are loaded into
+`StageMissingLayer` and discarded under the flag. With the 34 MB index (a
+loader reads it whole) and the 54.56 MB of config and tokenizer files, **a
+standalone tower copy is ~1.13 GiB against 123.20 GiB for all 206 shards —
+0.9 %.**
+
+**gx10-1's two cautions, carried unchanged:** 123.20 GiB is the shard files'
+sum, **not** what the engine holds (results 50's 84 GiB); and the `-fp8hybrid`
+snapshot carries `.bf16.bak` files outside the shard set.
+
+**So: the ten-file directory is not enough, and the full 206-shard snapshot is
+not needed** — one shard, the index and the config files are.
+
 ---
 
 # Part C, VARIANT A — the engine BESIDE speech on gx10-2 (the superseded reading)
@@ -266,6 +368,18 @@ GiB-to-GiB, and is:
 |---|---|---|
 | **engine + speech, Tier B dropped** | 111.67 | **margin +9.95 GiB** |
 | engine + speech + Tier B kept | 142.66 | **−21.03 GiB — does not fit** |
+> ### CORRECTION 2026-09-20T06:56Z — this variant does not fit either
+>
+> On gx10-1's corrected engine figure of **93.95 GiB** (see the correction under
+> the amended C.1), **engine + speech is 121.62 GiB of 121.63 — a margin of
+> +0.01 GiB, and −0.14 GiB once the n-gram table's resident share is counted.**
+> The +9.95 GiB above rested on 84 GiB being the whole engine; it is the GPU
+> share alone.
+>
+> **So the layout Ryan corrected away from had no room to begin with**, which is
+> worth recording precisely because this section was kept to give his original
+> intuition its numbers. With Tier B also kept it is −30.97 GiB.
+
 
 **So the reversal fits only if Tier B is dropped**, and then by about 10 GiB.
 
@@ -341,8 +455,9 @@ run queue against 20 — because a single-core-bound victim on a 20-core box at
 
 ## C.4 — The hop
 
-**The link** is measured: `192.168.200.1` ↔ `192.168.200.2`, RTT **0.42 ms**,
-0 % loss (results 50 Part H), against loopback today.
+**The link**: `192.168.200.1` ↔ `192.168.200.2`, RTT **0.42 ms**, 0 % loss
+from a **two-packet `ping` on gx10-2, 2026-09-19T22:48Z** — **superseded; see
+the correction under the amended C.4**. Against loopback today.
 
 **Four engine URLs are gated at boot** by `deploy/wait-engine.sh:125-133`, each
 with a loopback default from the brain's own code:
@@ -401,6 +516,33 @@ Nothing was started, copied or changed.
 |---|---|---|---|
 | **engine alone — STT, TTS, Tier B all gone** | 84.00 | **+37.63 GiB** | **+34.77 GiB** |
 | engine alone **+ Tier B kept as fallback** | 114.98 | **+6.65 GiB** | **+3.78 GiB** |
+
+> ### CORRECTION 2026-09-20T06:56Z — the engine is 93.95 GiB, not 84
+>
+> **Source: gx10-1's Part E read.** *"84 GiB" is the **GPU allocation alone***
+> — 86,100 MiB = **84.08 GiB** at `--gpu-memory-utilization 0.70`. Beside it
+> EngineCore's host RSS is **7.35 GiB** and the API server's **2.52 GiB**, so
+> **the engine occupies 93.95 GiB**, not 84. On the unified pool a CUDA
+> allocation shows in `free`'s *used* and in **no process's RSS** — which is
+> exactly the additivity this section derived locally from Tier B (EngineCore
+> RSS 7.05 GiB against 21.52 GiB of GPU), so the method held and only the input
+> was short.
+>
+> **And the n-gram table is far less resident than assumed.** gx10-1 measures
+> **at most 0.31 %** today by `mincore`, validated against a control — not the
+> 6 % results 41 recorded. That is **0.148 GiB**, not 2.86.
+>
+> **Recomputed, of 121.63 GiB:**
+>
+> | layout | held | margin | after the table's 0.148 GiB |
+> |---|---|---|---|
+> | **engine alone — STT, TTS, Tier B gone** | **93.95** | **+27.68 GiB** | **+27.53 GiB** |
+> | engine alone **+ Tier B kept** | **124.93** | **−3.30 GiB** | **−3.45 GiB** |
+>
+> **So keeping Tier B as the fallback no longer fits at all** — by this
+> section's own arithmetic, on the corrected input. The engine-alone layout
+> still has room, ~27.7 GiB rather than ~37.6.
+
 
 **This is the layout that has room.** Against variant A's +9.95 GiB, moving
 speech off buys **another ~27.7 GiB**. The 47.68 GiB table is larger than the
@@ -485,7 +627,29 @@ aarch64 CUDA binary tree and needs no venv.
 
 The fabric address on gx10-2 is **`192.168.200.2/30` on `enp1s0f0np0`** — a
 two-address point-to-point to gx10-1 at `192.168.200.1`, RTT **0.42 ms**, 0 %
-loss (results 50 Part H). A second /30 exists on `enP2p1s0f0np0`
+loss from a **two-packet `ping` on gx10-2, 2026-09-19T22:48Z** — **superseded,
+see below**.
+
+> **CORRECTION 2026-09-20T06:56Z — 0.42 ms is not reproduced.** gx10-1 measures
+> the same link at **min 0.155–0.175 ms, mean 0.66–0.73 ms**. My 0.42 ms came
+> from a **two-packet `ping` on gx10-2, 2026-09-19T22:48Z** — `rtt min/avg/max` over
+> n=2, which is neither a floor nor a mean and should not have been quoted as
+> either. **Use gx10-1's range**: the floor is *lower* than I reported and the
+> mean is *higher*, so a per-call estimate built on 0.42 ms is optimistic about
+> the typical case and pessimistic about the best one.
+>
+> **APPENDED 2026-09-20T06:58Z — the citation was wrong, which is the worse
+> half.** Both C.4 sections attributed 0.42 ms to *"results 50 Part H"*. **It is
+> not there.** `0.42` appears nowhere in `docs/results/50-clip-path.md`, and
+> neither does any RTT, ping or round-trip figure — checked across all 3,098
+> lines. The number came from a **two-packet `ping` run on gx10-2 at
+> 2026-09-19T22:48Z** while preparing Part H, reported in messages and **never
+> written into that document**; it reached the task 52 brief the same way and
+> was then cited back to a source that never carried it. **So there is nothing
+> to correct in results 50 — the error is here, and it is an attribution
+> error.** A figure whose citation cannot be checked is worse than one that is
+> merely imprecise, because the imprecision is invisible to the reader.
+ A second /30 exists on `enP2p1s0f0np0`
 (`192.168.201.2/30`). The house LAN addresses are `10.0.0.45` (wired) and
 `10.0.0.46` (wifi), and `:3389` RDP listens wide.
 

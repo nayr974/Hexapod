@@ -127,3 +127,77 @@ Single file, no rotation, 09-07 00:30 .. now.  Log clock is local (UTC-07).
   second /30: 192.168.201.2/30 on enP2p1s0f0np0; LAN 10.0.0.45 / 10.0.0.46; :3389 wide
   bound to the link today: :8004 TierB, :8013 TTS, :18801 STT -- all address-scoped
   after the swap: the engine, in place of those three
+
+== B.5 encoder-only tower, read 2026-09-20T06:48-06:51Z ==
+  METHOD: three throwaway containers from fc120ece0a38, each created and NEVER started
+  (state=created pid=0), nine NAMED files copied and size-checked, each docker rm'd.
+  containers 2 / unique images 8 before and after every one.  All copies went to
+  /dev/shm (tmpfs), NOT the NVMe, because of C.2's bulk-write hazard.  Nothing started.
+
+  config/multimodal.py:173-178  mm_encoder_only: bool = False -- 'skips the language
+                                component of the model... disaggregated Encoder process'
+  arg_utils.py:1325, :1773      flag exposed and passed through
+  config/model.py:385,517,780   carried
+  interfaces.py:285-295         no_init_weights(... StageMissingLayer('language_model'))
+                                when mm_encoder_only -- layers NEVER INITIALISED
+  config/vllm.py:544-551        is_encoder_only = is_ec_producer_only or mm_encoder_only
+
+  KV CACHE: not disabled by a flag.  RE-DERIVED: is_encoder_only appears in only ONE of
+  the nine copied files (its own definition) and NOT in v1/engine/core.py,
+  v1/worker/gpu_worker.py or v1/worker/gpu_model_runner.py (grep sanity-checked).
+  gpu_model_runner.py:8141-8148 get_kv_cache_spec parses 'each Attention module in the
+  static forward context'; with the language model never initialised there are none to
+  parse, so the spec is empty and no blocks are allocated.  :8149-8150 additionally
+  returns {} outright for an EC producer.
+  gpu_worker.py:590-601 determine_available_memory still caps the process by
+  gpu_memory_utilization; it simply has no KV blocks to fill.
+
+  ESTIMATE (an estimate, not a measurement -- nothing was started):
+    tower weights            0.836 GiB  (gx10-1: 333 tensors, 897,862,112 B, BF16)
+    mm processor cache       8.000 GiB  (multimodal.py:152-158 default 4 GiB,
+                                        duplicated per api server AND engine core)
+    KV cache                 0.000 GiB
+    process/runtime floor   ~2.5-2.7 GiB (Part H render RSS 2.49-2.68; that server was
+                                        CPU-only with no CUDA context, so FLOOR not match)
+    at defaults            ~11.3-11.5 GiB ; with --mm-processor-cache-gb 0  ~3.3-3.5 GiB
+    against C.1 engine-alone margin +37.63 -> leaves ~26.2 at defaults, ~34.2 with cache off
+
+  CONFIG DIR: /var/tmp/t50-render/config is 22,918,682 B, NO model.safetensors.index.json,
+  ZERO .safetensors -- it cannot load weights.  From gx10-1's index read: all 333
+  model.visual.* are in ONE shard model-bf16-00001.safetensors 1,147,969,496 B (1.069 GiB),
+  which also holds 64 non-visual tensors discarded into StageMissingLayer; with the 34 MB
+  index and 54.56 MB of config/tokenizer a standalone tower copy is ~1.13 GiB against
+  123.20 GiB for all 206 shards (0.9%).  gx10-1's cautions carried: 123.20 GiB is the
+  shard sum not what the engine holds (84 GiB), and -fp8hybrid carries .bf16.bak files
+  outside the shard set.
+
+== CORRECTIONS 2026-09-20T06:56Z, from gx10-1's Part E read ==
+  ENGINE: '84 GiB' is the GPU allocation ALONE -- 86,100 MiB = 84.08 GiB at
+  --gpu-memory-utilization 0.70.  Plus EngineCore RSS 7.35 and API server RSS 2.52,
+  the engine OCCUPIES 93.95 GiB.  On the unified pool a CUDA allocation shows in
+  free's used and in no process's RSS -- the same additivity this box derived from
+  Tier B (core RSS 7.05 vs GPU 21.52), so the method held and only the input was short.
+  N-GRAM TABLE: at most 0.31% resident by mincore (validated against a control), not
+  the 6% of results 41 -> 0.148 GiB, not 2.86.
+  RECOMPUTED of 121.63 GiB:
+    engine alone                 93.95 -> +27.68 (+27.53 after table)
+    engine alone + Tier B kept  124.93 ->  -3.30 (-3.45)  DOES NOT FIT
+    VARIANT A engine+speech     121.62 ->  +0.01 (-0.14)  effectively no room
+    VARIANT A + Tier B kept     152.60 -> -30.97
+  B.5 tower vs corrected margin: at defaults leaves ~16.13 GiB; cache off ~24.13 GiB.
+  RTT: results 50 Part H's 0.42 ms NOT reproduced.  gx10-1 measures min 0.155-0.175 ms,
+  mean 0.66-0.73 ms.  My 0.42 came from a TWO-PACKET ping -- rtt min/avg/max over n=2,
+  neither a floor nor a mean, and should not have been quoted as either.
+
+== ATTRIBUTION CORRECTION 2026-09-20T06:58Z ==
+  Asked to append a correction to results 50 Part H for the 0.42 ms RTT.
+  RE-DERIVED FIRST: the figure is NOT in results 50.  '0.42' appears nowhere in
+  docs/results/50-clip-path.md, and neither does any RTT / ping / round-trip figure,
+  checked across all 3,098 lines.  So there is nothing to correct there.
+  The number came from a TWO-PACKET ping run on gx10-2 at 2026-09-19T22:48Z while
+  preparing Part H.  It was reported in messages and never written into that
+  document; it reached the task 52 brief the same way (brief lines 167 and 207) and
+  both my C.4 sections then cited it back to a source that never carried it.
+  FIXED HERE: both C.4 sections now attribute it to the two-packet ping with its
+  date, both marked superseded by gx10-1's min 0.155-0.175 ms / mean 0.66-0.73 ms,
+  and the 06:56Z correction block no longer repeats the bad citation.

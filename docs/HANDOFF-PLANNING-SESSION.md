@@ -6,6 +6,92 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:58Z: gx10-2's four corrections pushed (b89d75e), each beside the original: on 93.95 GiB the superseded variant A (engine beside speech on gx10-2) never fit at all (121.62 of 121.63 GiB, +0.01, −0.14 with the table's share), so the +9.95 it recorded rested entirely on 84 being the whole engine; engine alone +27.68 (+27.53 after the table's revised 0.148 GiB); engine alone with Tier B kept −3.30, does not fit; the tower leaves 16.1 GiB at defaults or 24.1 with the cache off; the 0.42 ms RTT was a two-packet ping quoted as both floor and mean, corrected in task 52 C.4 and ordered corrected in gx10-2's own results 50 Part H section
+
+The additivity held from gx10-2's own local derivation (Tier B's
+EngineCore RSS 7.05 GiB against 21.52 GiB of GPU, which could not be
+if they overlapped); only the input was short. Direction of the RTT
+correction stated so nobody carries the old figure innocently: the
+floor is lower and the mean higher than 0.42, so anything built on it
+was optimistic about the typical case and pessimistic about the best.
+Outstanding: gx10-1's push of E and A.5 into results 52 and its
+slowness read; then the planning session's closing matrix appended to
+results 52.
+
+## 2026-09-20 06:57Z: task 52 Part E in (gx10-1, chat, being written): the :8004 heartbeat is perception's gist stage (PID 2947691 perception-tick, gist.py:489, GIST_EVERY_S 60.0 at gist.py:130, URL PERCEPTION_GIST_URL → BRAIN_TIER_B_URL at perception.env:302; 1,389 gist_call rows in 24 h, median gap 60.07 s; with the brain's own 282 that is 1,671 against gx10-2's ~1,790, 119 unattributed); three standing figures corrected: the engine occupies 93.95 GiB (GPU 84.08 + EngineCore RSS 7.35 + API server 2.52), not "about 84"; the n-gram table is at most 0.31 percent resident today (0.15 of 47.68 GiB, mincore validated against a 16 MiB control), not results 41's 6 percent, apparently cold since the 23:21Z restart; the fabric RTT is min 0.155 to 0.175 ms and mean 0.66 to 0.73 ms, not Part H's 0.42; Ryan's hypothesis splits (memory 84× and SM share 26.9 against 8.5 percent for the engine; CPU the reverse, perception 43 percent of a core continuously against the engine's 2.0); no speech process exists on gx10-1 to measure, so E.2 is a three-arm window design at the gateway with p50/p95/p99/max and the load axis swept; speech-arm.sh:217 prints a false statement in both arms; the swap removes no hop, it changes two URLs from fabric to loopback (three env lines already in the repo)
+
+The accounting trap kept: on GB10's unified pool a CUDA allocation
+shows in free's used and in no process's RSS (593 processes sum to
+15.27 GiB against 104.77 used; the gap reconciles to 102.97 once
+compute-apps, Slab and PageTables are added). The residency
+cross-check that fails and is stated: three model-bf16 files report
+100 percent resident (12.01 GiB) while box-wide Cached read 8.51 GiB in
+the same call, impossible, so either mincore over-reports (0.31 an
+upper bound) or Cached under-reports large folios (0.31 exact); both
+branches agree the table is essentially not resident. Corrections
+sent to gx10-2 for its C.1, B.5 and C.4 (engine alone margin about
++27.7 GiB before the table's share; with Tier B kept it no longer
+fits; the tower leaves about 16 GiB at defaults or 24 with the cache
+off). Ordered from gx10-1, read-only: whether Ryan's turns are slower
+since the crash (his session's per-call ttft_ms 24 h before 23:21:06Z
+against after 23:31:05Z, n/p50/p95/max, grouped by session) and the
+loader's ms/op over the quietest interval against results 41's warm
+and cold figures with ops counts beside; if slower, what re-warms the
+table. Unrelated, untouched, Ryan's call: a `pytest
+tests/body/test_shell_audio.py` alive on gx10-1 since Fri Sep 18
+15:55:53 local (1.6 days, PID 1435739, 85 MB), predating this work.
+
+## 2026-09-20 06:52Z: task 52 B.5 in (gx10-2 d249eee; B and C complete): an encoder-only tower on gx10-2 is about 11.3 to 11.5 GiB at defaults, because mm_processor_cache_gb defaults to 4 GiB "duplicated for each API process and engine core process" (config/multimodal.py:152-158), against 0.836 GiB of weights; about 3.3 to 3.5 GiB with the cache at 0; it fits beside the engine alone either way (26.2 or 34.2 GiB left of C.1's +37.63) and does not decide the layout; the KV cache falls out empty structurally rather than by flag; the tower starts from one shard plus the index and config (about 1.13 GiB), not from the ten-file directory and not needing the 84 GiB snapshot
+
+The KV mechanism as gx10-2 re-derived it: `is_encoder_only` appears
+only at its definition (config/vllm.py:544-551) and not in
+core.py, gpu_worker.py or gpu_model_runner.py (grep sanity-checked
+against a term that must be present); `get_kv_cache_spec`
+(gpu_model_runner.py:8141-8148) parses each Attention module in the
+static forward context, and with the language model's layers never
+initialised (interfaces.py:285-295) there are none, so the spec is
+empty; :8149-8150 returns {} outright for an EC producer;
+`determine_available_memory` (gpu_worker.py:590-601) still caps the
+process by gpu_memory_utilization but has no KV blocks to fill, so
+0.20 does not become 21.52 GiB as on Tier B. Part H's render server
+ran with the processor cache at 0 because the render endpoint skips
+the cache; whether a tower's cache earns 8 GiB is for whoever writes
+its argv. The ten-file directory (22,918,682 B) has no index and no
+safetensors and cannot start it; gx10-1's shard read is carried as its
+account with both cautions. Method: three throwaway containers never
+started, nine named size-checked files to /dev/shm, all removed,
+containers 2 and images 8 before and after each. Outstanding: gx10-1's
+Part E, then the matrix.
+
+## 2026-09-20 06:48Z: task 52 A.5 in (gx10-1, chat): a video_embeds input SKIPS the front end's per-frame video processing (the 835 + 108 × frames block at qwen3_vl.py:1295 is guarded by `mm_data.pop("videos")`, which an embeds input never fills, since DictEmbeddingItems' get_processor_data() returns {}, parse.py:331-332); the vision tower loads standalone under `--mm-encoder-only` (arg_utils.py:1325; language-model weights never loaded, interfaces.py:285-295; this class marks both stages, nvidia/model.py:870, :901), 333 tensors, 856.27 MiB BF16; the f8 embeds part is 13.93 MB against 33.42 MB of pixels (41.7 percent, not "a third"); it addresses the cost stage and not the stop stage; Parts A and D in results 52 at 8430e89
+
+The hard edge for any implementer: qwen3_vl.py:1507-1511 indexes
+`timestamps` unconditionally and asserts its length against
+grid_thw[0]; for a pixel input they are computed inside the skipped
+block, for an embeds input the caller must supply them or the request
+dies with a KeyError deep in prompt-update; `timestamps` has a field
+config but is not in `embedding_fields`, so nothing validates it at
+parse time; the fix is one line at qwen2_vl.py:800-803 (`"timestamps":
+"metadata"`). The 8 non-embed positions per temporal group are now
+derived from source: get_video_repl builds timestamp_tokens +
+vision_start + video_token × N + vision_end (qwen3_vl.py:1608-1619),
+and `f"<{timestamp:.1f} seconds>"` tokenises to 6. A third independent
+derivation of the deepstack negative: zero deepstack keys in the weight
+manifest. The generalisation, gx10-1's agent's words: 42 percent of an
+un-abortable block is the same situation smaller, and stays the same
+situation at any ratio; shrinking an un-yielding block creates no
+yield point, so a voice turn arriving mid-decode still waits for the
+whole thing. Cleanup: 719 MB of the earlier docker cp found still on
+the NVMe, the thirteen needed files lifted to /dev/shm (764 KB), the
+tree deleted, Cached falling about 715 MB while MemAvailable barely
+moved; every later read sized the file by streaming the docker cp tar
+to wc -c, writing nothing. Ordered: gx10-2 B.5 sizes an encoder-only
+process beside the engine alone on its box (weights plus the flag's
+defaults, the margin against C.1's +37.63 GiB, whether it starts from
+a partial copy); gx10-1 lists the shards holding visual.* tensors from
+the snapshot's index on disk with sizes, forwarded to gx10-2. Part E
+still running; then the matrix.
+
 ## 2026-09-20 06:43Z: task 52 Parts B.4 and C (corrected layout) in (gx10-2 5957e4b): the engine alone on gx10-2 is 84.00 of 121.63 GiB, margin +37.63 (+34.77 after the table's resident share), or +6.65 (+3.78) with Tier B kept; Tier B's venv is a faithful test bed for the is_embed patch (the placeholder path byte-identical between 0.28.0 and the dev build) and cannot test EC transfer (the parameter does not exist in 0.28.0); the base image can serve Tier B's weights as the same-build twin; STT and TTS leaving total RSS 20.13 GiB, GPU 7,286 MiB, one core, 6.6 GB of models plus a 3.89 GiB image; the STT api key is a plain --api-key argv, readable from /proc by any process of the user, an existing open item a move should fix
 
 B.4 splits by candidate: the two builds differ in one hunk at
