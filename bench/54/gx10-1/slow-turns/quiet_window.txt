@@ -1,0 +1,33 @@
+### QUIET WINDOW 2026-09-20T20:57:55Z - 2026-09-20T21:10:00Z  (n=3 turns with an eos anchor; 3 driven rows)
+eos           wds  eos>fin   fin>tok tok>claus claus>aud  eos>heard  our load
+21:00:53.682    2      395       504       624       588       2205  light mutants M19-M25
+21:01:10.194    6      391       919       578       601       2590  light mutants M19-M25
+21:01:25.171    6      395      1157       496       534       2653  NOTHING of ours
+
+leg                              n       p50       p95       max
+eos_to_final                     3     394.6     394.8     394.8
+final_to_first_token             3     918.9    1133.5    1157.4
+first_token_to_first_clause      3     578.0     619.4     624.0
+first_clause_to_first_audio      3     588.0     599.5     600.8
+eos_to_first_heard               3    2590.1    2646.8    2653.1
+
+### model_gateway calls in the quiet window
+ts           method       t      ttft    total  prompt  cached  uncach error
+20:59:04     complete_json b      4110     4110     208       0     208 
+20:59:36     stream_turn  a       162      381   22417   22400      17 
+21:00:55     stream_turn  a       458     1140   22712       -       - GeneratorExit
+21:00:57     stream_turn  a       407     1644   22728   22400     328 
+21:01:06     stream_turn  a       695      976   23217   22400     817 
+21:01:12     stream_turn  a       398     1518   23487       -       - GeneratorExit
+21:01:13     stream_turn  a       405      616   23514   23200     314 
+21:01:17     stream_turn  a       725      835   24017   23200     817 
+21:01:23     complete_json b      1772     1773     111       0     111 
+21:01:27     stream_turn  a       539     1639   24483       -       - GeneratorExit
+21:01:30     stream_turn  a       479     2514   24508   24000     508 
+21:01:40     stream_turn  a       719      994   24817   24000     817 
+21:01:43     complete_json b      1655     1655     111       0     111 
+21:02:28     complete_json a      5956     5956    5084       0    5084 
+21:02:36     stream_turn  a      7782     8608   16077       0   16077 
+21:02:45     stream_turn  a      8294     8400   17617       0   17617 
+Tier A stream_turn TTFT: n=12 min=162 max=8294 p50=509
+AmbientAborted rows in quiet window: 0

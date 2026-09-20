@@ -1,0 +1,6 @@
+leg (ms)                       TONIGHT-LOADED n/p50/p95/max TONIGHT-QUIET n/p50/p95/max YESTERDAY n/p50/p95/max 
+eos_to_final                   9 / 417 / 493 / 528      3 / 395 / 395 / 395      21 / 417 / 480 / 482    
+final_to_first_token           9 / 1095 / 5189 / 5342   3 / 919 / 1134 / 1157    19 / 3186 / 14374 / 16327
+first_token_to_first_clause    9 / 666 / 2218 / 2991    3 / 578 / 619 / 624      17 / 644 / 2297 / 7417  
+first_clause_to_first_audio    9 / 599 / 954 / 1184     3 / 588 / 600 / 601      17 / 591 / 598 / 598    
+eos_to_first_heard             8 / 2812 / 6467 / 7072   3 / 2590 / 2647 / 2653   11 / 3293 / 10300 / 10845
