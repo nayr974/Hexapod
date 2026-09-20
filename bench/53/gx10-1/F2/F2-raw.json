@@ -1,0 +1,1279 @@
+{
+ "task": "53 F.2 gx10-1: how much of Tier A prefill is the vision encode",
+ "started": "2026-09-20T11:17:55.787Z",
+ "endpoint": "http://127.0.0.1:18300/v1/chat/completions",
+ "model": "qwen3.8-flash-next",
+ "headline": "request_prefill_time_seconds delta, measured not inferred",
+ "definitions": {
+  "prefill": "delta vllm:request_prefill_time_seconds_sum",
+  "decode": "inference delta - prefill delta",
+  "inference": "delta vllm:request_inference_time_seconds_sum",
+  "admission": "client_total - (queue delta + inference delta)",
+  "ttft": "POST -> first content delta of the stream"
+ },
+ "order_note": "strict P,E alternation; clips 1,3,5 pixels-first, 2,4,6 embeds-first",
+ "clips": {
+  "f2-1-f8": {
+   "offset_s": 6.0,
+   "first_frame_t": 6.125185,
+   "frame_ts": [
+    6.125185,
+    6.625751,
+    7.250175,
+    7.875774,
+    8.500072,
+    9.000181,
+    9.500702,
+    10.250065
+   ],
+   "bytes": 358282,
+   "sha256": "7fc7a9ddd17aa396efb4bbfdce060dfdeb883b4e76883ec9d0b7becdcc407d91",
+   "path": "/dev/shm/t53f2/f2-1-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "f2-2-f8": {
+   "offset_s": 14.0,
+   "first_frame_t": 14.000278,
+   "frame_ts": [
+    14.000278,
+    14.500501,
+    15.000772,
+    15.625535,
+    16.250825,
+    16.87541,
+    17.37563,
+    18.000541
+   ],
+   "bytes": 521003,
+   "sha256": "5e4296bdc3460aaa7f094a5431de935f8e08fb9730af333a4fbb2c0e567edf45",
+   "path": "/dev/shm/t53f2/f2-2-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "f2-3-f8": {
+   "offset_s": 22.0,
+   "first_frame_t": 22.000167,
+   "frame_ts": [
+    22.000167,
+    22.625717,
+    23.375192,
+    23.875774,
+    24.375783,
+    25.250432,
+    25.750909,
+    26.500824
+   ],
+   "bytes": 499016,
+   "sha256": "b7eec7507afaee89be2cd16e68934daaf0b6cdf8bf2012cdf84e66ea5071f77f",
+   "path": "/dev/shm/t53f2/f2-3-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "f2-4-f8": {
+   "offset_s": 30.0,
+   "first_frame_t": 30.000782,
+   "frame_ts": [
+    30.000782,
+    30.625771,
+    31.375166,
+    32.000539,
+    32.875785,
+    33.500077,
+    34.000525,
+    34.750559
+   ],
+   "bytes": 452754,
+   "sha256": "8678da5ff9d9a423b1558d064438f24db90dc40d1340835e2253d19e70f89be1",
+   "path": "/dev/shm/t53f2/f2-4-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "f2-5-f8": {
+   "offset_s": 38.0,
+   "first_frame_t": 38.125898,
+   "frame_ts": [
+    38.125898,
+    39.000773,
+    39.500778,
+    40.000965,
+    40.625379,
+    41.12578,
+    41.625932,
+    42.125942
+   ],
+   "bytes": 227189,
+   "sha256": "e7ac5b82fe61b6bc8e8e2959a6ca31d2b43b1d18a1883c459836b40b47562497",
+   "path": "/dev/shm/t53f2/f2-5-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  },
+  "f2-6-f8": {
+   "offset_s": 46.0,
+   "first_frame_t": 46.000739,
+   "frame_ts": [
+    46.000739,
+    46.625794,
+    47.375774,
+    48.125179,
+    48.625466,
+    49.250629,
+    50.375922,
+    51.000166
+   ],
+   "bytes": 212087,
+   "sha256": "ece324216eb1adc7eef525c654a6aeddb0c2ece30632ecc72a51bf18033a8765",
+   "path": "/dev/shm/t53f2/f2-6-f8.mp4",
+   "width": 960,
+   "height": 540,
+   "fps": 2.0,
+   "n_frames": 8
+  }
+ },
+ "tower": {
+  "f2-1-f8": {
+   "clip_sha256": "7fc7a9ddd17aa396efb4bbfdce060dfdeb883b4e76883ec9d0b7becdcc407d91",
+   "source_sha256": "7fc7a9ddd17aa396efb4bbfdce060dfdeb883b4e76883ec9d0b7becdcc407d91",
+   "source_matches": true,
+   "embeds_sha256": "1e9c9cfb7d62100b53db73d53449b21838c0fac6b75c9afb8c179618c99e10f8",
+   "shape": [
+    2040,
+    2560
+   ],
+   "grid_thw": [
+    [
+     4,
+     34,
+     60
+    ]
+   ],
+   "frames_sampled": 8,
+   "source_fps": 2.0,
+   "timestamps": [
+    0.25,
+    1.25,
+    2.25,
+    3.25
+   ],
+   "encode_seconds_serial": 0.1954,
+   "http_wall_s": 0.348,
+   "all_checks_pass": true,
+   "checks": [
+    {
+     "n": 0,
+     "condition": "embeds decodes to a tensor",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "Tensor"
+    },
+    {
+     "n": 1,
+     "condition": "ndim == 2",
+     "PASS": true,
+     "saw": "2-D (2040, 2560)",
+     "expected": "2-D"
+    },
+    {
+     "n": 2,
+     "condition": "hidden width",
+     "PASS": true,
+     "saw": "2560",
+     "expected": "2560"
+    },
+    {
+     "n": 4,
+     "condition": "video_grid_thw tensor (1,3)",
+     "PASS": true,
+     "saw": "Tensor (1, 3)",
+     "expected": "Tensor (1,3)"
+    },
+    {
+     "n": 3,
+     "condition": "rows == prod(grid)//merge**2",
+     "PASS": true,
+     "saw": "2040",
+     "expected": "2040"
+    },
+    {
+     "n": 5,
+     "condition": "dtype in (bf16, f16)",
+     "PASS": true,
+     "saw": "torch.bfloat16",
+     "expected": "('torch.bfloat16', 'torch.float16')"
+    },
+    {
+     "n": 6,
+     "condition": "timestamps present",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "present"
+    },
+    {
+     "n": 7,
+     "condition": "len(timestamps) == grid T",
+     "PASS": true,
+     "saw": "4",
+     "expected": "4"
+    },
+    {
+     "n": 8,
+     "condition": "dict of exactly three b64 strings",
+     "PASS": true,
+     "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+     "expected": "3 b64 strings"
+    },
+    {
+     "n": 9,
+     "condition": "shape == C.4 / gx10-2 f8",
+     "PASS": true,
+     "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+     "expected": "[2040,2560] [[4,34,60]] 8"
+    },
+    {
+     "n": 10,
+     "condition": "tensor is finite and not constant",
+     "PASS": true,
+     "saw": "std=0.0439",
+     "expected": "finite, std>0"
+    }
+   ]
+  },
+  "f2-2-f8": {
+   "clip_sha256": "5e4296bdc3460aaa7f094a5431de935f8e08fb9730af333a4fbb2c0e567edf45",
+   "source_sha256": "5e4296bdc3460aaa7f094a5431de935f8e08fb9730af333a4fbb2c0e567edf45",
+   "source_matches": true,
+   "embeds_sha256": "f119026b33469f479e18109734e2b284bbaca99264eacb267e925451ca91af3b",
+   "shape": [
+    2040,
+    2560
+   ],
+   "grid_thw": [
+    [
+     4,
+     34,
+     60
+    ]
+   ],
+   "frames_sampled": 8,
+   "source_fps": 2.0,
+   "timestamps": [
+    0.25,
+    1.25,
+    2.25,
+    3.25
+   ],
+   "encode_seconds_serial": 0.1942,
+   "http_wall_s": 0.331,
+   "all_checks_pass": true,
+   "checks": [
+    {
+     "n": 0,
+     "condition": "embeds decodes to a tensor",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "Tensor"
+    },
+    {
+     "n": 1,
+     "condition": "ndim == 2",
+     "PASS": true,
+     "saw": "2-D (2040, 2560)",
+     "expected": "2-D"
+    },
+    {
+     "n": 2,
+     "condition": "hidden width",
+     "PASS": true,
+     "saw": "2560",
+     "expected": "2560"
+    },
+    {
+     "n": 4,
+     "condition": "video_grid_thw tensor (1,3)",
+     "PASS": true,
+     "saw": "Tensor (1, 3)",
+     "expected": "Tensor (1,3)"
+    },
+    {
+     "n": 3,
+     "condition": "rows == prod(grid)//merge**2",
+     "PASS": true,
+     "saw": "2040",
+     "expected": "2040"
+    },
+    {
+     "n": 5,
+     "condition": "dtype in (bf16, f16)",
+     "PASS": true,
+     "saw": "torch.bfloat16",
+     "expected": "('torch.bfloat16', 'torch.float16')"
+    },
+    {
+     "n": 6,
+     "condition": "timestamps present",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "present"
+    },
+    {
+     "n": 7,
+     "condition": "len(timestamps) == grid T",
+     "PASS": true,
+     "saw": "4",
+     "expected": "4"
+    },
+    {
+     "n": 8,
+     "condition": "dict of exactly three b64 strings",
+     "PASS": true,
+     "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+     "expected": "3 b64 strings"
+    },
+    {
+     "n": 9,
+     "condition": "shape == C.4 / gx10-2 f8",
+     "PASS": true,
+     "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+     "expected": "[2040,2560] [[4,34,60]] 8"
+    },
+    {
+     "n": 10,
+     "condition": "tensor is finite and not constant",
+     "PASS": true,
+     "saw": "std=0.0411",
+     "expected": "finite, std>0"
+    }
+   ]
+  },
+  "f2-3-f8": {
+   "clip_sha256": "b7eec7507afaee89be2cd16e68934daaf0b6cdf8bf2012cdf84e66ea5071f77f",
+   "source_sha256": "b7eec7507afaee89be2cd16e68934daaf0b6cdf8bf2012cdf84e66ea5071f77f",
+   "source_matches": true,
+   "embeds_sha256": "2c8e33ba95771217513ee2267b975dbed830ee7fcf5d4fe7db969ef12e898207",
+   "shape": [
+    2040,
+    2560
+   ],
+   "grid_thw": [
+    [
+     4,
+     34,
+     60
+    ]
+   ],
+   "frames_sampled": 8,
+   "source_fps": 2.0,
+   "timestamps": [
+    0.25,
+    1.25,
+    2.25,
+    3.25
+   ],
+   "encode_seconds_serial": 0.1951,
+   "http_wall_s": 0.331,
+   "all_checks_pass": true,
+   "checks": [
+    {
+     "n": 0,
+     "condition": "embeds decodes to a tensor",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "Tensor"
+    },
+    {
+     "n": 1,
+     "condition": "ndim == 2",
+     "PASS": true,
+     "saw": "2-D (2040, 2560)",
+     "expected": "2-D"
+    },
+    {
+     "n": 2,
+     "condition": "hidden width",
+     "PASS": true,
+     "saw": "2560",
+     "expected": "2560"
+    },
+    {
+     "n": 4,
+     "condition": "video_grid_thw tensor (1,3)",
+     "PASS": true,
+     "saw": "Tensor (1, 3)",
+     "expected": "Tensor (1,3)"
+    },
+    {
+     "n": 3,
+     "condition": "rows == prod(grid)//merge**2",
+     "PASS": true,
+     "saw": "2040",
+     "expected": "2040"
+    },
+    {
+     "n": 5,
+     "condition": "dtype in (bf16, f16)",
+     "PASS": true,
+     "saw": "torch.bfloat16",
+     "expected": "('torch.bfloat16', 'torch.float16')"
+    },
+    {
+     "n": 6,
+     "condition": "timestamps present",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "present"
+    },
+    {
+     "n": 7,
+     "condition": "len(timestamps) == grid T",
+     "PASS": true,
+     "saw": "4",
+     "expected": "4"
+    },
+    {
+     "n": 8,
+     "condition": "dict of exactly three b64 strings",
+     "PASS": true,
+     "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+     "expected": "3 b64 strings"
+    },
+    {
+     "n": 9,
+     "condition": "shape == C.4 / gx10-2 f8",
+     "PASS": true,
+     "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+     "expected": "[2040,2560] [[4,34,60]] 8"
+    },
+    {
+     "n": 10,
+     "condition": "tensor is finite and not constant",
+     "PASS": true,
+     "saw": "std=0.0417",
+     "expected": "finite, std>0"
+    }
+   ]
+  },
+  "f2-4-f8": {
+   "clip_sha256": "8678da5ff9d9a423b1558d064438f24db90dc40d1340835e2253d19e70f89be1",
+   "source_sha256": "8678da5ff9d9a423b1558d064438f24db90dc40d1340835e2253d19e70f89be1",
+   "source_matches": true,
+   "embeds_sha256": "e028ef6cab25f30540bb8c35165744b059735aeea578460f97b4f6f936c988d3",
+   "shape": [
+    2040,
+    2560
+   ],
+   "grid_thw": [
+    [
+     4,
+     34,
+     60
+    ]
+   ],
+   "frames_sampled": 8,
+   "source_fps": 2.0,
+   "timestamps": [
+    0.25,
+    1.25,
+    2.25,
+    3.25
+   ],
+   "encode_seconds_serial": 0.1942,
+   "http_wall_s": 0.333,
+   "all_checks_pass": true,
+   "checks": [
+    {
+     "n": 0,
+     "condition": "embeds decodes to a tensor",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "Tensor"
+    },
+    {
+     "n": 1,
+     "condition": "ndim == 2",
+     "PASS": true,
+     "saw": "2-D (2040, 2560)",
+     "expected": "2-D"
+    },
+    {
+     "n": 2,
+     "condition": "hidden width",
+     "PASS": true,
+     "saw": "2560",
+     "expected": "2560"
+    },
+    {
+     "n": 4,
+     "condition": "video_grid_thw tensor (1,3)",
+     "PASS": true,
+     "saw": "Tensor (1, 3)",
+     "expected": "Tensor (1,3)"
+    },
+    {
+     "n": 3,
+     "condition": "rows == prod(grid)//merge**2",
+     "PASS": true,
+     "saw": "2040",
+     "expected": "2040"
+    },
+    {
+     "n": 5,
+     "condition": "dtype in (bf16, f16)",
+     "PASS": true,
+     "saw": "torch.bfloat16",
+     "expected": "('torch.bfloat16', 'torch.float16')"
+    },
+    {
+     "n": 6,
+     "condition": "timestamps present",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "present"
+    },
+    {
+     "n": 7,
+     "condition": "len(timestamps) == grid T",
+     "PASS": true,
+     "saw": "4",
+     "expected": "4"
+    },
+    {
+     "n": 8,
+     "condition": "dict of exactly three b64 strings",
+     "PASS": true,
+     "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+     "expected": "3 b64 strings"
+    },
+    {
+     "n": 9,
+     "condition": "shape == C.4 / gx10-2 f8",
+     "PASS": true,
+     "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+     "expected": "[2040,2560] [[4,34,60]] 8"
+    },
+    {
+     "n": 10,
+     "condition": "tensor is finite and not constant",
+     "PASS": true,
+     "saw": "std=0.0424",
+     "expected": "finite, std>0"
+    }
+   ]
+  },
+  "f2-5-f8": {
+   "clip_sha256": "e7ac5b82fe61b6bc8e8e2959a6ca31d2b43b1d18a1883c459836b40b47562497",
+   "source_sha256": "e7ac5b82fe61b6bc8e8e2959a6ca31d2b43b1d18a1883c459836b40b47562497",
+   "source_matches": true,
+   "embeds_sha256": "a929aedf26b0aad7e1e23b60a317b98a1ba05d34eff58b0f6ac158d3da987a9b",
+   "shape": [
+    2040,
+    2560
+   ],
+   "grid_thw": [
+    [
+     4,
+     34,
+     60
+    ]
+   ],
+   "frames_sampled": 8,
+   "source_fps": 2.0,
+   "timestamps": [
+    0.25,
+    1.25,
+    2.25,
+    3.25
+   ],
+   "encode_seconds_serial": 0.194,
+   "http_wall_s": 0.316,
+   "all_checks_pass": true,
+   "checks": [
+    {
+     "n": 0,
+     "condition": "embeds decodes to a tensor",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "Tensor"
+    },
+    {
+     "n": 1,
+     "condition": "ndim == 2",
+     "PASS": true,
+     "saw": "2-D (2040, 2560)",
+     "expected": "2-D"
+    },
+    {
+     "n": 2,
+     "condition": "hidden width",
+     "PASS": true,
+     "saw": "2560",
+     "expected": "2560"
+    },
+    {
+     "n": 4,
+     "condition": "video_grid_thw tensor (1,3)",
+     "PASS": true,
+     "saw": "Tensor (1, 3)",
+     "expected": "Tensor (1,3)"
+    },
+    {
+     "n": 3,
+     "condition": "rows == prod(grid)//merge**2",
+     "PASS": true,
+     "saw": "2040",
+     "expected": "2040"
+    },
+    {
+     "n": 5,
+     "condition": "dtype in (bf16, f16)",
+     "PASS": true,
+     "saw": "torch.bfloat16",
+     "expected": "('torch.bfloat16', 'torch.float16')"
+    },
+    {
+     "n": 6,
+     "condition": "timestamps present",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "present"
+    },
+    {
+     "n": 7,
+     "condition": "len(timestamps) == grid T",
+     "PASS": true,
+     "saw": "4",
+     "expected": "4"
+    },
+    {
+     "n": 8,
+     "condition": "dict of exactly three b64 strings",
+     "PASS": true,
+     "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+     "expected": "3 b64 strings"
+    },
+    {
+     "n": 9,
+     "condition": "shape == C.4 / gx10-2 f8",
+     "PASS": true,
+     "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+     "expected": "[2040,2560] [[4,34,60]] 8"
+    },
+    {
+     "n": 10,
+     "condition": "tensor is finite and not constant",
+     "PASS": true,
+     "saw": "std=0.0423",
+     "expected": "finite, std>0"
+    }
+   ]
+  },
+  "f2-6-f8": {
+   "clip_sha256": "ece324216eb1adc7eef525c654a6aeddb0c2ece30632ecc72a51bf18033a8765",
+   "source_sha256": "ece324216eb1adc7eef525c654a6aeddb0c2ece30632ecc72a51bf18033a8765",
+   "source_matches": true,
+   "embeds_sha256": "b5898d6d630ff3c8a2dd83996e6f53b0de157fd27e8ec5d18cae5e878d653997",
+   "shape": [
+    2040,
+    2560
+   ],
+   "grid_thw": [
+    [
+     4,
+     34,
+     60
+    ]
+   ],
+   "frames_sampled": 8,
+   "source_fps": 2.0,
+   "timestamps": [
+    0.25,
+    1.25,
+    2.25,
+    3.25
+   ],
+   "encode_seconds_serial": 0.1957,
+   "http_wall_s": 0.334,
+   "all_checks_pass": true,
+   "checks": [
+    {
+     "n": 0,
+     "condition": "embeds decodes to a tensor",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "Tensor"
+    },
+    {
+     "n": 1,
+     "condition": "ndim == 2",
+     "PASS": true,
+     "saw": "2-D (2040, 2560)",
+     "expected": "2-D"
+    },
+    {
+     "n": 2,
+     "condition": "hidden width",
+     "PASS": true,
+     "saw": "2560",
+     "expected": "2560"
+    },
+    {
+     "n": 4,
+     "condition": "video_grid_thw tensor (1,3)",
+     "PASS": true,
+     "saw": "Tensor (1, 3)",
+     "expected": "Tensor (1,3)"
+    },
+    {
+     "n": 3,
+     "condition": "rows == prod(grid)//merge**2",
+     "PASS": true,
+     "saw": "2040",
+     "expected": "2040"
+    },
+    {
+     "n": 5,
+     "condition": "dtype in (bf16, f16)",
+     "PASS": true,
+     "saw": "torch.bfloat16",
+     "expected": "('torch.bfloat16', 'torch.float16')"
+    },
+    {
+     "n": 6,
+     "condition": "timestamps present",
+     "PASS": true,
+     "saw": "Tensor",
+     "expected": "present"
+    },
+    {
+     "n": 7,
+     "condition": "len(timestamps) == grid T",
+     "PASS": true,
+     "saw": "4",
+     "expected": "4"
+    },
+    {
+     "n": 8,
+     "condition": "dict of exactly three b64 strings",
+     "PASS": true,
+     "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+     "expected": "3 b64 strings"
+    },
+    {
+     "n": 9,
+     "condition": "shape == C.4 / gx10-2 f8",
+     "PASS": true,
+     "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+     "expected": "[2040,2560] [[4,34,60]] 8"
+    },
+    {
+     "n": 10,
+     "condition": "tensor is finite and not constant",
+     "PASS": true,
+     "saw": "std=0.0437",
+     "expected": "finite, std>0"
+    }
+   ]
+  }
+ },
+ "rows": [
+  {
+   "i": 0,
+   "arm": "pixels",
+   "clip": "f2-1-f8",
+   "utc_send": "2026-09-20T11:17:55.818Z",
+   "clip_sha256": "7fc7a9ddd17aa396efb4bbfdce060dfdeb883b4e76883ec9d0b7becdcc407d91",
+   "req_bytes": 478868,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1556.49,
+   "decode_ms": 1412.078,
+   "inference_ms": 2968.568,
+   "ttft_ms": 1703.744,
+   "admission_ms": 146.699,
+   "queue_ms": 0.027152,
+   "client_total_ms": 3115.293,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 1,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 33,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 5.9,
+   "intruding_turn": null,
+   "text_head": "DOING: sitting at a desk wearing headphones and using a computer mouse\nEVENT: turns head to face the camera\nSI"
+  },
+  {
+   "i": 1,
+   "arm": "embeds",
+   "clip": "f2-2-f8",
+   "utc_send": "2026-09-20T11:17:58.978Z",
+   "clip_sha256": "5e4296bdc3460aaa7f094a5431de935f8e08fb9730af333a4fbb2c0e567edf45",
+   "req_bytes": 13933901,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1346.892,
+   "decode_ms": 878.024,
+   "inference_ms": 2224.916,
+   "ttft_ms": 1413.225,
+   "admission_ms": 65.203,
+   "queue_ms": 0.02752,
+   "client_total_ms": 2290.147,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 0,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 21,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 6.4,
+   "intruding_turn": null,
+   "text_head": "DOING: typing on a laptop\nEVENT: NONE\nSIGNIFICANCE: 0.1"
+  },
+  {
+   "i": 2,
+   "arm": "pixels",
+   "clip": "f2-3-f8",
+   "utc_send": "2026-09-20T11:18:01.303Z",
+   "clip_sha256": "b7eec7507afaee89be2cd16e68934daaf0b6cdf8bf2012cdf84e66ea5071f77f",
+   "req_bytes": 666512,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1533.292,
+   "decode_ms": 1360.58,
+   "inference_ms": 2893.871,
+   "ttft_ms": 1653.691,
+   "admission_ms": 121.683,
+   "queue_ms": 0.01656,
+   "client_total_ms": 3015.57,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 1,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 32,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 6.0,
+   "intruding_turn": null,
+   "text_head": "DOING: Using a computer mouse while wearing headphones.\nEVENT: Turns head to look at the camera.\nSIGNIFICANCE:"
+  },
+  {
+   "i": 3,
+   "arm": "embeds",
+   "clip": "f2-4-f8",
+   "utc_send": "2026-09-20T11:18:04.388Z",
+   "clip_sha256": "8678da5ff9d9a423b1558d064438f24db90dc40d1340835e2253d19e70f89be1",
+   "req_bytes": 13933901,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1344.08,
+   "decode_ms": 744.864,
+   "inference_ms": 2088.944,
+   "ttft_ms": 1389.87,
+   "admission_ms": 47.932,
+   "queue_ms": 0.020224,
+   "client_total_ms": 2136.896,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 0,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 18,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 5.7,
+   "intruding_turn": null,
+   "text_head": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0"
+  },
+  {
+   "i": 4,
+   "arm": "pixels",
+   "clip": "f2-5-f8",
+   "utc_send": "2026-09-20T11:18:06.558Z",
+   "clip_sha256": "e7ac5b82fe61b6bc8e8e2959a6ca31d2b43b1d18a1883c459836b40b47562497",
+   "req_bytes": 304076,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 3089.742,
+   "decode_ms": 1542.55,
+   "inference_ms": 4632.292,
+   "ttft_ms": 2339.9,
+   "admission_ms": -900.92,
+   "queue_ms": 0.033088,
+   "client_total_ms": 3731.405,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 1,
+   "prompt_tokens_cached_counter": 14400,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 33,
+   "count_deltas": {
+    "q_cnt": 2.0,
+    "i_cnt": 2.0,
+    "p_cnt": 2.0
+   },
+   "settle_wait_ms": 6.8,
+   "intruding_turn": null,
+   "text_head": "DOING: Camera moves forward through an open doorway into a room with a keyboard and plant.\nEVENT: NONE\nSIGNIFI"
+  },
+  {
+   "i": 5,
+   "arm": "embeds",
+   "clip": "f2-6-f8",
+   "utc_send": "2026-09-20T11:18:10.359Z",
+   "clip_sha256": "ece324216eb1adc7eef525c654a6aeddb0c2ece30632ecc72a51bf18033a8765",
+   "req_bytes": 13933901,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1359.363,
+   "decode_ms": 858.845,
+   "inference_ms": 2218.208,
+   "ttft_ms": 1423.185,
+   "admission_ms": 63.41,
+   "queue_ms": 0.013921,
+   "client_total_ms": 2281.632,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 0,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 21,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 6.2,
+   "intruding_turn": null,
+   "text_head": "DOING: No activity observed.\nEVENT: NONE\nSIGNIFICANCE: 0.0"
+  },
+  {
+   "i": 6,
+   "arm": "pixels",
+   "clip": "f2-2-f8",
+   "utc_send": "2026-09-20T11:18:12.677Z",
+   "clip_sha256": "5e4296bdc3460aaa7f094a5431de935f8e08fb9730af333a4fbb2c0e567edf45",
+   "req_bytes": 695828,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1529.012,
+   "decode_ms": 1428.035,
+   "inference_ms": 2957.047,
+   "ttft_ms": 1713.45,
+   "admission_ms": 189.564,
+   "queue_ms": 0.015872,
+   "client_total_ms": 3146.627,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 1,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 34,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 5.7,
+   "intruding_turn": null,
+   "text_head": "DOING: sitting at a desk with headphones on, hand on a mouse\nEVENT: turns head to face the camera\nSIGNIFICANCE"
+  },
+  {
+   "i": 7,
+   "arm": "embeds",
+   "clip": "f2-1-f8",
+   "utc_send": "2026-09-20T11:18:15.870Z",
+   "clip_sha256": "7fc7a9ddd17aa396efb4bbfdce060dfdeb883b4e76883ec9d0b7becdcc407d91",
+   "req_bytes": 13933901,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1347.705,
+   "decode_ms": 1453.773,
+   "inference_ms": 2801.478,
+   "ttft_ms": 1403.437,
+   "admission_ms": 56.591,
+   "queue_ms": 0.014272,
+   "client_total_ms": 2858.083,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 0,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 35,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 6.6,
+   "intruding_turn": null,
+   "text_head": "DOING: sitting at a desk wearing headphones and using a computer mouse\nEVENT: turns head to look directly at t"
+  },
+  {
+   "i": 8,
+   "arm": "pixels",
+   "clip": "f2-4-f8",
+   "utc_send": "2026-09-20T11:18:18.754Z",
+   "clip_sha256": "8678da5ff9d9a423b1558d064438f24db90dc40d1340835e2253d19e70f89be1",
+   "req_bytes": 604828,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1547.241,
+   "decode_ms": 721.11,
+   "inference_ms": 2268.351,
+   "ttft_ms": 1721.202,
+   "admission_ms": 179.567,
+   "queue_ms": 0.013984,
+   "client_total_ms": 2447.932,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 1,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 18,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 5.9,
+   "intruding_turn": null,
+   "text_head": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0"
+  },
+  {
+   "i": 9,
+   "arm": "embeds",
+   "clip": "f2-3-f8",
+   "utc_send": "2026-09-20T11:18:21.270Z",
+   "clip_sha256": "b7eec7507afaee89be2cd16e68934daaf0b6cdf8bf2012cdf84e66ea5071f77f",
+   "req_bytes": 13933901,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1372.234,
+   "decode_ms": 1327.344,
+   "inference_ms": 2699.578,
+   "ttft_ms": 1432.395,
+   "admission_ms": 58.877,
+   "queue_ms": 0.014576,
+   "client_total_ms": 2758.47,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 0,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 32,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 6.1,
+   "intruding_turn": null,
+   "text_head": "DOING: Using a computer mouse while wearing headphones.\nEVENT: Turns head to look at the camera.\nSIGNIFICANCE:"
+  },
+  {
+   "i": 10,
+   "arm": "pixels",
+   "clip": "f2-6-f8",
+   "utc_send": "2026-09-20T11:18:24.062Z",
+   "clip_sha256": "ece324216eb1adc7eef525c654a6aeddb0c2ece30632ecc72a51bf18033a8765",
+   "req_bytes": 283940,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1561.118,
+   "decode_ms": 736.275,
+   "inference_ms": 2297.393,
+   "ttft_ms": 1689.205,
+   "admission_ms": 126.285,
+   "queue_ms": 0.015072,
+   "client_total_ms": 2423.692,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 1,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 18,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 5.9,
+   "intruding_turn": null,
+   "text_head": "DOING: None\nEVENT: NONE\nSIGNIFICANCE: 0.0"
+  },
+  {
+   "i": 11,
+   "arm": "embeds",
+   "clip": "f2-5-f8",
+   "utc_send": "2026-09-20T11:18:26.557Z",
+   "clip_sha256": "e7ac5b82fe61b6bc8e8e2959a6ca31d2b43b1d18a1883c459836b40b47562497",
+   "req_bytes": 13933901,
+   "status": 200,
+   "err": null,
+   "idle_before": true,
+   "running_before": 0.0,
+   "waiting_before": 0.0,
+   "prefill_ms": 1343.279,
+   "decode_ms": 1333.503,
+   "inference_ms": 2676.782,
+   "ttft_ms": 1398.891,
+   "admission_ms": 55.13,
+   "queue_ms": 0.014608,
+   "client_total_ms": 2731.926,
+   "mm_cache_hits": 0,
+   "mm_cache_queries": 0,
+   "prompt_tokens_cached_counter": 0,
+   "usage_cached_tokens": 0,
+   "multimodal_tokens": {
+    "video": 2072
+   },
+   "prompt_tokens": 2296,
+   "completion_tokens": 32,
+   "count_deltas": {
+    "q_cnt": 1.0,
+    "i_cnt": 1.0,
+    "p_cnt": 1.0
+   },
+   "settle_wait_ms": 6.5,
+   "intruding_turn": null,
+   "text_head": "DOING: The camera moves through a doorway into a room with a keyboard and plant.\nEVENT: NONE\nSIGNIFICANCE: 0.1"
+  }
+ ],
+ "parser_selftest": {
+  "values": {
+   "run": 0.0,
+   "wait": 0.0,
+   "mmq": 24.0,
+   "mmh": 6.0,
+   "ptc": 348800.0,
+   "q_cnt": 48.0,
+   "q_sum": 0.0008533291984349489,
+   "i_cnt": 48.0,
+   "i_sum": 89.6781009399565,
+   "p_cnt": 48.0,
+   "p_sum": 51.20120393426623
+  },
+  "series_matched_once": {
+   "q_cnt": 1,
+   "q_sum": 1,
+   "i_cnt": 1,
+   "i_sum": 1,
+   "p_cnt": 1,
+   "p_sum": 1
+  },
+  "missing": [],
+  "duplicate_series": {},
+  "created_series_present": 1,
+  "p_sum_equals_a_created_value_BAD": false
+ },
+ "gate_before": {
+  "now_iso": "2026-09-20T11:17:55Z",
+  "cut900_iso": "2026-09-20T11:02:55Z",
+  "CONTROL_A_newest_FINAL_family_6h": 9,
+  "CONTROL_B_raw_PENDING_STREAMING_24h": 126,
+  "CONTROL_C_runs_rows_24h": 190,
+  "GATE_live_PENDING_STREAMING_900s": [],
+  "runs_rows_in_last_900s": 0
+ },
+ "gate_after": {
+  "now_iso": "2026-09-20T11:18:29Z",
+  "cut900_iso": "2026-09-20T11:03:29Z",
+  "CONTROL_A_newest_FINAL_family_6h": 9,
+  "CONTROL_B_raw_PENDING_STREAMING_24h": 126,
+  "CONTROL_C_runs_rows_24h": 190,
+  "GATE_live_PENDING_STREAMING_900s": [],
+  "runs_rows_in_last_900s": 0
+ },
+ "finished": "2026-09-20T11:18:29.306Z"
+}

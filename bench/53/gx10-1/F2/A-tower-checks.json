@@ -1,0 +1,644 @@
+{
+ "f2-1-f8": {
+  "clip_sha256": "7fc7a9ddd17aa396efb4bbfdce060dfdeb883b4e76883ec9d0b7becdcc407d91",
+  "source_sha256": "7fc7a9ddd17aa396efb4bbfdce060dfdeb883b4e76883ec9d0b7becdcc407d91",
+  "source_matches": true,
+  "embeds_sha256": "1e9c9cfb7d62100b53db73d53449b21838c0fac6b75c9afb8c179618c99e10f8",
+  "shape": [
+   2040,
+   2560
+  ],
+  "grid_thw": [
+   [
+    4,
+    34,
+    60
+   ]
+  ],
+  "frames_sampled": 8,
+  "source_fps": 2.0,
+  "timestamps": [
+   0.25,
+   1.25,
+   2.25,
+   3.25
+  ],
+  "encode_seconds_serial": 0.1954,
+  "http_wall_s": 0.348,
+  "all_checks_pass": true,
+  "checks": [
+   {
+    "n": 0,
+    "condition": "embeds decodes to a tensor",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "Tensor"
+   },
+   {
+    "n": 1,
+    "condition": "ndim == 2",
+    "PASS": true,
+    "saw": "2-D (2040, 2560)",
+    "expected": "2-D"
+   },
+   {
+    "n": 2,
+    "condition": "hidden width",
+    "PASS": true,
+    "saw": "2560",
+    "expected": "2560"
+   },
+   {
+    "n": 4,
+    "condition": "video_grid_thw tensor (1,3)",
+    "PASS": true,
+    "saw": "Tensor (1, 3)",
+    "expected": "Tensor (1,3)"
+   },
+   {
+    "n": 3,
+    "condition": "rows == prod(grid)//merge**2",
+    "PASS": true,
+    "saw": "2040",
+    "expected": "2040"
+   },
+   {
+    "n": 5,
+    "condition": "dtype in (bf16, f16)",
+    "PASS": true,
+    "saw": "torch.bfloat16",
+    "expected": "('torch.bfloat16', 'torch.float16')"
+   },
+   {
+    "n": 6,
+    "condition": "timestamps present",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "present"
+   },
+   {
+    "n": 7,
+    "condition": "len(timestamps) == grid T",
+    "PASS": true,
+    "saw": "4",
+    "expected": "4"
+   },
+   {
+    "n": 8,
+    "condition": "dict of exactly three b64 strings",
+    "PASS": true,
+    "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+    "expected": "3 b64 strings"
+   },
+   {
+    "n": 9,
+    "condition": "shape == C.4 / gx10-2 f8",
+    "PASS": true,
+    "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+    "expected": "[2040,2560] [[4,34,60]] 8"
+   },
+   {
+    "n": 10,
+    "condition": "tensor is finite and not constant",
+    "PASS": true,
+    "saw": "std=0.0439",
+    "expected": "finite, std>0"
+   }
+  ]
+ },
+ "f2-2-f8": {
+  "clip_sha256": "5e4296bdc3460aaa7f094a5431de935f8e08fb9730af333a4fbb2c0e567edf45",
+  "source_sha256": "5e4296bdc3460aaa7f094a5431de935f8e08fb9730af333a4fbb2c0e567edf45",
+  "source_matches": true,
+  "embeds_sha256": "f119026b33469f479e18109734e2b284bbaca99264eacb267e925451ca91af3b",
+  "shape": [
+   2040,
+   2560
+  ],
+  "grid_thw": [
+   [
+    4,
+    34,
+    60
+   ]
+  ],
+  "frames_sampled": 8,
+  "source_fps": 2.0,
+  "timestamps": [
+   0.25,
+   1.25,
+   2.25,
+   3.25
+  ],
+  "encode_seconds_serial": 0.1942,
+  "http_wall_s": 0.331,
+  "all_checks_pass": true,
+  "checks": [
+   {
+    "n": 0,
+    "condition": "embeds decodes to a tensor",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "Tensor"
+   },
+   {
+    "n": 1,
+    "condition": "ndim == 2",
+    "PASS": true,
+    "saw": "2-D (2040, 2560)",
+    "expected": "2-D"
+   },
+   {
+    "n": 2,
+    "condition": "hidden width",
+    "PASS": true,
+    "saw": "2560",
+    "expected": "2560"
+   },
+   {
+    "n": 4,
+    "condition": "video_grid_thw tensor (1,3)",
+    "PASS": true,
+    "saw": "Tensor (1, 3)",
+    "expected": "Tensor (1,3)"
+   },
+   {
+    "n": 3,
+    "condition": "rows == prod(grid)//merge**2",
+    "PASS": true,
+    "saw": "2040",
+    "expected": "2040"
+   },
+   {
+    "n": 5,
+    "condition": "dtype in (bf16, f16)",
+    "PASS": true,
+    "saw": "torch.bfloat16",
+    "expected": "('torch.bfloat16', 'torch.float16')"
+   },
+   {
+    "n": 6,
+    "condition": "timestamps present",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "present"
+   },
+   {
+    "n": 7,
+    "condition": "len(timestamps) == grid T",
+    "PASS": true,
+    "saw": "4",
+    "expected": "4"
+   },
+   {
+    "n": 8,
+    "condition": "dict of exactly three b64 strings",
+    "PASS": true,
+    "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+    "expected": "3 b64 strings"
+   },
+   {
+    "n": 9,
+    "condition": "shape == C.4 / gx10-2 f8",
+    "PASS": true,
+    "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+    "expected": "[2040,2560] [[4,34,60]] 8"
+   },
+   {
+    "n": 10,
+    "condition": "tensor is finite and not constant",
+    "PASS": true,
+    "saw": "std=0.0411",
+    "expected": "finite, std>0"
+   }
+  ]
+ },
+ "f2-3-f8": {
+  "clip_sha256": "b7eec7507afaee89be2cd16e68934daaf0b6cdf8bf2012cdf84e66ea5071f77f",
+  "source_sha256": "b7eec7507afaee89be2cd16e68934daaf0b6cdf8bf2012cdf84e66ea5071f77f",
+  "source_matches": true,
+  "embeds_sha256": "2c8e33ba95771217513ee2267b975dbed830ee7fcf5d4fe7db969ef12e898207",
+  "shape": [
+   2040,
+   2560
+  ],
+  "grid_thw": [
+   [
+    4,
+    34,
+    60
+   ]
+  ],
+  "frames_sampled": 8,
+  "source_fps": 2.0,
+  "timestamps": [
+   0.25,
+   1.25,
+   2.25,
+   3.25
+  ],
+  "encode_seconds_serial": 0.1951,
+  "http_wall_s": 0.331,
+  "all_checks_pass": true,
+  "checks": [
+   {
+    "n": 0,
+    "condition": "embeds decodes to a tensor",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "Tensor"
+   },
+   {
+    "n": 1,
+    "condition": "ndim == 2",
+    "PASS": true,
+    "saw": "2-D (2040, 2560)",
+    "expected": "2-D"
+   },
+   {
+    "n": 2,
+    "condition": "hidden width",
+    "PASS": true,
+    "saw": "2560",
+    "expected": "2560"
+   },
+   {
+    "n": 4,
+    "condition": "video_grid_thw tensor (1,3)",
+    "PASS": true,
+    "saw": "Tensor (1, 3)",
+    "expected": "Tensor (1,3)"
+   },
+   {
+    "n": 3,
+    "condition": "rows == prod(grid)//merge**2",
+    "PASS": true,
+    "saw": "2040",
+    "expected": "2040"
+   },
+   {
+    "n": 5,
+    "condition": "dtype in (bf16, f16)",
+    "PASS": true,
+    "saw": "torch.bfloat16",
+    "expected": "('torch.bfloat16', 'torch.float16')"
+   },
+   {
+    "n": 6,
+    "condition": "timestamps present",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "present"
+   },
+   {
+    "n": 7,
+    "condition": "len(timestamps) == grid T",
+    "PASS": true,
+    "saw": "4",
+    "expected": "4"
+   },
+   {
+    "n": 8,
+    "condition": "dict of exactly three b64 strings",
+    "PASS": true,
+    "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+    "expected": "3 b64 strings"
+   },
+   {
+    "n": 9,
+    "condition": "shape == C.4 / gx10-2 f8",
+    "PASS": true,
+    "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+    "expected": "[2040,2560] [[4,34,60]] 8"
+   },
+   {
+    "n": 10,
+    "condition": "tensor is finite and not constant",
+    "PASS": true,
+    "saw": "std=0.0417",
+    "expected": "finite, std>0"
+   }
+  ]
+ },
+ "f2-4-f8": {
+  "clip_sha256": "8678da5ff9d9a423b1558d064438f24db90dc40d1340835e2253d19e70f89be1",
+  "source_sha256": "8678da5ff9d9a423b1558d064438f24db90dc40d1340835e2253d19e70f89be1",
+  "source_matches": true,
+  "embeds_sha256": "e028ef6cab25f30540bb8c35165744b059735aeea578460f97b4f6f936c988d3",
+  "shape": [
+   2040,
+   2560
+  ],
+  "grid_thw": [
+   [
+    4,
+    34,
+    60
+   ]
+  ],
+  "frames_sampled": 8,
+  "source_fps": 2.0,
+  "timestamps": [
+   0.25,
+   1.25,
+   2.25,
+   3.25
+  ],
+  "encode_seconds_serial": 0.1942,
+  "http_wall_s": 0.333,
+  "all_checks_pass": true,
+  "checks": [
+   {
+    "n": 0,
+    "condition": "embeds decodes to a tensor",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "Tensor"
+   },
+   {
+    "n": 1,
+    "condition": "ndim == 2",
+    "PASS": true,
+    "saw": "2-D (2040, 2560)",
+    "expected": "2-D"
+   },
+   {
+    "n": 2,
+    "condition": "hidden width",
+    "PASS": true,
+    "saw": "2560",
+    "expected": "2560"
+   },
+   {
+    "n": 4,
+    "condition": "video_grid_thw tensor (1,3)",
+    "PASS": true,
+    "saw": "Tensor (1, 3)",
+    "expected": "Tensor (1,3)"
+   },
+   {
+    "n": 3,
+    "condition": "rows == prod(grid)//merge**2",
+    "PASS": true,
+    "saw": "2040",
+    "expected": "2040"
+   },
+   {
+    "n": 5,
+    "condition": "dtype in (bf16, f16)",
+    "PASS": true,
+    "saw": "torch.bfloat16",
+    "expected": "('torch.bfloat16', 'torch.float16')"
+   },
+   {
+    "n": 6,
+    "condition": "timestamps present",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "present"
+   },
+   {
+    "n": 7,
+    "condition": "len(timestamps) == grid T",
+    "PASS": true,
+    "saw": "4",
+    "expected": "4"
+   },
+   {
+    "n": 8,
+    "condition": "dict of exactly three b64 strings",
+    "PASS": true,
+    "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+    "expected": "3 b64 strings"
+   },
+   {
+    "n": 9,
+    "condition": "shape == C.4 / gx10-2 f8",
+    "PASS": true,
+    "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+    "expected": "[2040,2560] [[4,34,60]] 8"
+   },
+   {
+    "n": 10,
+    "condition": "tensor is finite and not constant",
+    "PASS": true,
+    "saw": "std=0.0424",
+    "expected": "finite, std>0"
+   }
+  ]
+ },
+ "f2-5-f8": {
+  "clip_sha256": "e7ac5b82fe61b6bc8e8e2959a6ca31d2b43b1d18a1883c459836b40b47562497",
+  "source_sha256": "e7ac5b82fe61b6bc8e8e2959a6ca31d2b43b1d18a1883c459836b40b47562497",
+  "source_matches": true,
+  "embeds_sha256": "a929aedf26b0aad7e1e23b60a317b98a1ba05d34eff58b0f6ac158d3da987a9b",
+  "shape": [
+   2040,
+   2560
+  ],
+  "grid_thw": [
+   [
+    4,
+    34,
+    60
+   ]
+  ],
+  "frames_sampled": 8,
+  "source_fps": 2.0,
+  "timestamps": [
+   0.25,
+   1.25,
+   2.25,
+   3.25
+  ],
+  "encode_seconds_serial": 0.194,
+  "http_wall_s": 0.316,
+  "all_checks_pass": true,
+  "checks": [
+   {
+    "n": 0,
+    "condition": "embeds decodes to a tensor",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "Tensor"
+   },
+   {
+    "n": 1,
+    "condition": "ndim == 2",
+    "PASS": true,
+    "saw": "2-D (2040, 2560)",
+    "expected": "2-D"
+   },
+   {
+    "n": 2,
+    "condition": "hidden width",
+    "PASS": true,
+    "saw": "2560",
+    "expected": "2560"
+   },
+   {
+    "n": 4,
+    "condition": "video_grid_thw tensor (1,3)",
+    "PASS": true,
+    "saw": "Tensor (1, 3)",
+    "expected": "Tensor (1,3)"
+   },
+   {
+    "n": 3,
+    "condition": "rows == prod(grid)//merge**2",
+    "PASS": true,
+    "saw": "2040",
+    "expected": "2040"
+   },
+   {
+    "n": 5,
+    "condition": "dtype in (bf16, f16)",
+    "PASS": true,
+    "saw": "torch.bfloat16",
+    "expected": "('torch.bfloat16', 'torch.float16')"
+   },
+   {
+    "n": 6,
+    "condition": "timestamps present",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "present"
+   },
+   {
+    "n": 7,
+    "condition": "len(timestamps) == grid T",
+    "PASS": true,
+    "saw": "4",
+    "expected": "4"
+   },
+   {
+    "n": 8,
+    "condition": "dict of exactly three b64 strings",
+    "PASS": true,
+    "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+    "expected": "3 b64 strings"
+   },
+   {
+    "n": 9,
+    "condition": "shape == C.4 / gx10-2 f8",
+    "PASS": true,
+    "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+    "expected": "[2040,2560] [[4,34,60]] 8"
+   },
+   {
+    "n": 10,
+    "condition": "tensor is finite and not constant",
+    "PASS": true,
+    "saw": "std=0.0423",
+    "expected": "finite, std>0"
+   }
+  ]
+ },
+ "f2-6-f8": {
+  "clip_sha256": "ece324216eb1adc7eef525c654a6aeddb0c2ece30632ecc72a51bf18033a8765",
+  "source_sha256": "ece324216eb1adc7eef525c654a6aeddb0c2ece30632ecc72a51bf18033a8765",
+  "source_matches": true,
+  "embeds_sha256": "b5898d6d630ff3c8a2dd83996e6f53b0de157fd27e8ec5d18cae5e878d653997",
+  "shape": [
+   2040,
+   2560
+  ],
+  "grid_thw": [
+   [
+    4,
+    34,
+    60
+   ]
+  ],
+  "frames_sampled": 8,
+  "source_fps": 2.0,
+  "timestamps": [
+   0.25,
+   1.25,
+   2.25,
+   3.25
+  ],
+  "encode_seconds_serial": 0.1957,
+  "http_wall_s": 0.334,
+  "all_checks_pass": true,
+  "checks": [
+   {
+    "n": 0,
+    "condition": "embeds decodes to a tensor",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "Tensor"
+   },
+   {
+    "n": 1,
+    "condition": "ndim == 2",
+    "PASS": true,
+    "saw": "2-D (2040, 2560)",
+    "expected": "2-D"
+   },
+   {
+    "n": 2,
+    "condition": "hidden width",
+    "PASS": true,
+    "saw": "2560",
+    "expected": "2560"
+   },
+   {
+    "n": 4,
+    "condition": "video_grid_thw tensor (1,3)",
+    "PASS": true,
+    "saw": "Tensor (1, 3)",
+    "expected": "Tensor (1,3)"
+   },
+   {
+    "n": 3,
+    "condition": "rows == prod(grid)//merge**2",
+    "PASS": true,
+    "saw": "2040",
+    "expected": "2040"
+   },
+   {
+    "n": 5,
+    "condition": "dtype in (bf16, f16)",
+    "PASS": true,
+    "saw": "torch.bfloat16",
+    "expected": "('torch.bfloat16', 'torch.float16')"
+   },
+   {
+    "n": 6,
+    "condition": "timestamps present",
+    "PASS": true,
+    "saw": "Tensor",
+    "expected": "present"
+   },
+   {
+    "n": 7,
+    "condition": "len(timestamps) == grid T",
+    "PASS": true,
+    "saw": "4",
+    "expected": "4"
+   },
+   {
+    "n": 8,
+    "condition": "dict of exactly three b64 strings",
+    "PASS": true,
+    "saw": "['timestamps', 'video_embeds', 'video_grid_thw']",
+    "expected": "3 b64 strings"
+   },
+   {
+    "n": 9,
+    "condition": "shape == C.4 / gx10-2 f8",
+    "PASS": true,
+    "saw": "[2040, 2560] grid [[4, 34, 60]] n=8",
+    "expected": "[2040,2560] [[4,34,60]] 8"
+   },
+   {
+    "n": 10,
+    "condition": "tensor is finite and not constant",
+    "PASS": true,
+    "saw": "std=0.0437",
+    "expected": "finite, std>0"
+   }
+  ]
+ }
+}
