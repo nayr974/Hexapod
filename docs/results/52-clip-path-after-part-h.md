@@ -306,6 +306,15 @@ is useful is a question for whoever writes its argv; the number is the point.
 GiB at defaults**, **~34.2 GiB with the cache off**. It fits either way, and it
 is not the thing that decides the layout.
 
+> **CORRECTION 2026-09-20T06:56Z.** On gx10-1's corrected engine figure the
+> engine-alone margin is **+27.68 GiB**, not +37.63. After the n-gram table's
+> revised 0.148 GiB resident share the tower leaves **~16.1 GiB at defaults**
+> and **~24.1 GiB with `--mm-processor-cache-gb 0`**. **The conclusion is
+> unchanged** — it fits either way and is not what decides the layout — but the
+> 8 GiB cache default is now a quarter of the remaining margin rather than a
+> fifth, which makes setting it deliberately worth more than it was.
+
+
 ### Can it start from the ten-file config directory? No.
 
 Re-derived from what this box actually holds: `/var/tmp/t50-render/config` is
@@ -359,6 +368,18 @@ GiB-to-GiB, and is:
 |---|---|---|
 | **engine + speech, Tier B dropped** | 111.67 | **margin +9.95 GiB** |
 | engine + speech + Tier B kept | 142.66 | **−21.03 GiB — does not fit** |
+> ### CORRECTION 2026-09-20T06:56Z — this variant does not fit either
+>
+> On gx10-1's corrected engine figure of **93.95 GiB** (see the correction under
+> the amended C.1), **engine + speech is 121.62 GiB of 121.63 — a margin of
+> +0.01 GiB, and −0.14 GiB once the n-gram table's resident share is counted.**
+> The +9.95 GiB above rested on 84 GiB being the whole engine; it is the GPU
+> share alone.
+>
+> **So the layout Ryan corrected away from had no room to begin with**, which is
+> worth recording precisely because this section was kept to give his original
+> intuition its numbers. With Tier B also kept it is −30.97 GiB.
+
 
 **So the reversal fits only if Tier B is dropped**, and then by about 10 GiB.
 
@@ -495,6 +516,33 @@ Nothing was started, copied or changed.
 | **engine alone — STT, TTS, Tier B all gone** | 84.00 | **+37.63 GiB** | **+34.77 GiB** |
 | engine alone **+ Tier B kept as fallback** | 114.98 | **+6.65 GiB** | **+3.78 GiB** |
 
+> ### CORRECTION 2026-09-20T06:56Z — the engine is 93.95 GiB, not 84
+>
+> **Source: gx10-1's Part E read.** *"84 GiB" is the **GPU allocation alone***
+> — 86,100 MiB = **84.08 GiB** at `--gpu-memory-utilization 0.70`. Beside it
+> EngineCore's host RSS is **7.35 GiB** and the API server's **2.52 GiB**, so
+> **the engine occupies 93.95 GiB**, not 84. On the unified pool a CUDA
+> allocation shows in `free`'s *used* and in **no process's RSS** — which is
+> exactly the additivity this section derived locally from Tier B (EngineCore
+> RSS 7.05 GiB against 21.52 GiB of GPU), so the method held and only the input
+> was short.
+>
+> **And the n-gram table is far less resident than assumed.** gx10-1 measures
+> **at most 0.31 %** today by `mincore`, validated against a control — not the
+> 6 % results 41 recorded. That is **0.148 GiB**, not 2.86.
+>
+> **Recomputed, of 121.63 GiB:**
+>
+> | layout | held | margin | after the table's 0.148 GiB |
+> |---|---|---|---|
+> | **engine alone — STT, TTS, Tier B gone** | **93.95** | **+27.68 GiB** | **+27.53 GiB** |
+> | engine alone **+ Tier B kept** | **124.93** | **−3.30 GiB** | **−3.45 GiB** |
+>
+> **So keeping Tier B as the fallback no longer fits at all** — by this
+> section's own arithmetic, on the corrected input. The engine-alone layout
+> still has room, ~27.7 GiB rather than ~37.6.
+
+
 **This is the layout that has room.** Against variant A's +9.95 GiB, moving
 speech off buys **another ~27.7 GiB**. The 47.68 GiB table is larger than the
 whole margin in the Tier B-kept case, so **only the ~6 % resident share fits
@@ -578,7 +626,16 @@ aarch64 CUDA binary tree and needs no venv.
 
 The fabric address on gx10-2 is **`192.168.200.2/30` on `enp1s0f0np0`** — a
 two-address point-to-point to gx10-1 at `192.168.200.1`, RTT **0.42 ms**, 0 %
-loss (results 50 Part H). A second /30 exists on `enP2p1s0f0np0`
+loss (results 50 Part H).
+
+> **CORRECTION 2026-09-20T06:56Z — 0.42 ms is not reproduced.** gx10-1 measures
+> the same link at **min 0.155–0.175 ms, mean 0.66–0.73 ms**. My 0.42 ms came
+> from a **two-packet `ping`** in results 50 Part H — `rtt min/avg/max` over
+> n=2, which is neither a floor nor a mean and should not have been quoted as
+> either. **Use gx10-1's range**: the floor is *lower* than I reported and the
+> mean is *higher*, so a per-call estimate built on 0.42 ms is optimistic about
+> the typical case and pessimistic about the best one.
+ A second /30 exists on `enP2p1s0f0np0`
 (`192.168.201.2/30`). The house LAN addresses are `10.0.0.45` (wired) and
 `10.0.0.46` (wifi), and `:3389` RDP listens wide.
 

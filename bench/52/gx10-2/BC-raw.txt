@@ -170,3 +170,21 @@ Single file, no rotation, 09-07 00:30 .. now.  Log clock is local (UTC-07).
   123.20 GiB for all 206 shards (0.9%).  gx10-1's cautions carried: 123.20 GiB is the
   shard sum not what the engine holds (84 GiB), and -fp8hybrid carries .bf16.bak files
   outside the shard set.
+
+== CORRECTIONS 2026-09-20T06:56Z, from gx10-1's Part E read ==
+  ENGINE: '84 GiB' is the GPU allocation ALONE -- 86,100 MiB = 84.08 GiB at
+  --gpu-memory-utilization 0.70.  Plus EngineCore RSS 7.35 and API server RSS 2.52,
+  the engine OCCUPIES 93.95 GiB.  On the unified pool a CUDA allocation shows in
+  free's used and in no process's RSS -- the same additivity this box derived from
+  Tier B (core RSS 7.05 vs GPU 21.52), so the method held and only the input was short.
+  N-GRAM TABLE: at most 0.31% resident by mincore (validated against a control), not
+  the 6% of results 41 -> 0.148 GiB, not 2.86.
+  RECOMPUTED of 121.63 GiB:
+    engine alone                 93.95 -> +27.68 (+27.53 after table)
+    engine alone + Tier B kept  124.93 ->  -3.30 (-3.45)  DOES NOT FIT
+    VARIANT A engine+speech     121.62 ->  +0.01 (-0.14)  effectively no room
+    VARIANT A + Tier B kept     152.60 -> -30.97
+  B.5 tower vs corrected margin: at defaults leaves ~16.13 GiB; cache off ~24.13 GiB.
+  RTT: results 50 Part H's 0.42 ms NOT reproduced.  gx10-1 measures min 0.155-0.175 ms,
+  mean 0.66-0.73 ms.  My 0.42 came from a TWO-PACKET ping -- rtt min/avg/max over n=2,
+  neither a floor nor a mean, and should not have been quoted as either.
