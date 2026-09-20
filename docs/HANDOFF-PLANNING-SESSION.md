@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:41Z: the second D.3 recreate is done and the amended grammar is live on the robot's engine (qwen38-flash-dgx:video-embeds-2, 064c6c1e…; recreate 10:27:22.381Z → startup complete 10:38:21.796Z by docker's stamp, 10 min 59.4 s; Args 34, Env 37, Binds identical, only the image moved; bind held at 127.0.0.1:18300; enable_mm_embeds True; init 109.56 s with 32.67 s compilation; the brain's first warm through it 10:39:38.577Z, ttft 14,114.5 ms, no error; orphans 0 against a control of 17; runs since 10:27:22Z 0, no turn lost); one verification item did NOT run and is reported as such: no perception.sev row since the recreate (the last 10:23:37Z, four minutes before), while perception.tick and perception.gist wrote twelve rows each across the window, so perception is alive and SEV had no motion to describe (Ryan left the desk); the amended image has served a Tier A generation but not yet a multimodal describe, which settles on the next motion trigger; the Tier A admission re-read is under way before F.1
+
+gx10-1's brief for the re-read carries gx10-2's caveats: every kept
+sample's request_queue_time must be zero or the subtraction measures
+"front end plus the unattributed"; the grid and source resolution
+go beside every figure (results 50's 835 + 108 × frames is linear in
+frame count while the driver is patches, which scale with resolution,
+so a clip differing from gx10-2's 540×960 on [[4,34,60]] is a
+headline); and "V is refuted" against "V is refuted for this clip"
+are different findings, only the second available from one clip.
+Pixels only, video_url as SEV sends it, n=6 serial, at the gate, a
+sample taken during a turn retaken. A Tier B TierUnavailable at
+10:29:14Z was gx10-2's third counted restart, not gx10-1's fault.
+F.1 to F.3 will read the tower's interface from
+tools/video_tower_server.py in the repo, not by probing it.
+
 ## 2026-09-20 10:38Z: task 53 E done (gx10-2 0cab618): the big model's tower runs on gx10-2 as video-tower-e.service on 192.168.200.2:8011 (loopback refuses), 333 model.visual.* tensors ready in 12.1 s, one f8 clip → [2040, 2560] bfloat16, grid [[4,34,60]], timestamps [0.25, 1.25, 2.25, 3.25], sha256 6910f67c…b511, 10,444,800 raw bytes (three routes to one number), 6.683 s cold and 0.193 s warm, deterministic; memory against B.5: CUDA 867.75 MiB at load (+1.3 percent over the 856.27 MiB weights), 899.75 steady, 1,140.87 peak on one clip, RSS 1,613 / 1,907 MiB peak, additive on GB10 (nvidia-smi returns N/A, the allocator asked in-process); F budgets the peak; E's output NOT checked against the big engine and cannot be until F, stated in the results; the finding for F: same shape is not same tensor (C.2's Tier B tower on the same clip gives the same [2040, 2560] and 10,444,800 bytes with sha 8fbe7c33…c17e, so every structural check admits either, and the model an embedding belongs to must be carried in the request, never inferred)
 
 The unit is deliberately not enabled at boot (its model directory is
