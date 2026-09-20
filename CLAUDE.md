@@ -236,7 +236,16 @@ other worker's box; a brief names the box it is for.
   whose text contained that string. The fix is a different tool
   (the PID from the unit or the process's own log line, a
   harness-tracked task's exit, an output file), never a more careful
-  pattern (2026-09-17 19:01Z).
+  pattern (2026-09-17 19:01Z). And a process under a unit with
+  `Restart=always` is stopped through its unit (`systemctl --user
+  stop`), never by signalling its PID: the kill would be followed by
+  a restart five seconds later and a read taken right after would
+  show it gone. On 2026-09-20 the planning session ordered a tower
+  unit stopped "by its PID" and the worker stopped the unit instead,
+  because it had itself added `Restart=always` to that unit after an
+  engine death left Tier B inactive (task 53, 18:58Z). The rule to
+  kill by PID is about identifying the process, not about bypassing
+  its supervisor.
 - The robot's live session is Ryan's conversation, not a bench. No
   harness turn, replay or probe goes to it while the robot is live;
   benchmark turns use their own sessions, which the Pi does not speak.
