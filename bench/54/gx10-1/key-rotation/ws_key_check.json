@@ -1,0 +1,91 @@
+{
+  "task": "54 gx10-1 post-rotation STT websocket check",
+  "host": "gx10-1",
+  "entry_point": "brain.gateway_voice.stt.NemoSpeechWsEngine.open() (built as brain/src/brain/app.py:1854 builds it)",
+  "stt_url": "ws://192.168.200.2:18801/v1/realtime",
+  "preflight": {
+    "new_key_file_bytes": 64,
+    "new_key_fingerprint": "87381fa3",
+    "new_key_fingerprint_ok": true,
+    "old_key_fingerprint": "d01fb8d4",
+    "old_key_fingerprint_ok": true,
+    "old_key_bytes": 64,
+    "live_brain_env_fingerprint": "87381fa3",
+    "live_matches_new": true,
+    "keys_differ": true
+  },
+  "rows": [
+    {
+      "arm": "new_key",
+      "key_fingerprint": "87381fa3",
+      "url": "ws://192.168.200.2:18801/v1/realtime",
+      "auth_header_sent": true,
+      "diarization_asked": true,
+      "started_utc": "2026-09-20T19:23:49Z",
+      "wall_s": 0.0114,
+      "handshake": true,
+      "after_1.5s": {
+        "ws_state": "OPEN",
+        "close_code": null,
+        "close_reason": "",
+        "stream_error": null,
+        "diarization": "accepted",
+        "diarization_reason": "session.updated echoed speaker_diarization: true",
+        "events": []
+      }
+    },
+    {
+      "arm": "old_key",
+      "key_fingerprint": "d01fb8d4",
+      "url": "ws://192.168.200.2:18801/v1/realtime",
+      "auth_header_sent": true,
+      "diarization_asked": true,
+      "started_utc": "2026-09-20T19:23:51Z",
+      "wall_s": 0.001,
+      "handshake": false,
+      "exception_type": "SttError",
+      "exception": "STT engine at ws://192.168.200.2:18801/v1/realtime is not reachable: server rejected WebSocket connection: HTTP 401",
+      "cause_type": "InvalidStatus",
+      "cause": "server rejected WebSocket connection: HTTP 401",
+      "http_status": 401,
+      "http_reason": "Unauthorized",
+      "http_body": "{\"error\":{\"code\":null,\"message\":\"missing or invalid bearer token\",\"param\":null,\"type\":\"invalid_request_error\"}}",
+      "http_headers": {
+        "Connection": "close",
+        "Content-Type": "application/json",
+        "X-Request-Id": "13",
+        "Content-Length": "111",
+        "Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "X-Content-Type-Options": "nosniff"
+      }
+    },
+    {
+      "arm": "no_key",
+      "key_fingerprint": "none",
+      "url": "ws://192.168.200.2:18801/v1/realtime",
+      "auth_header_sent": false,
+      "diarization_asked": true,
+      "started_utc": "2026-09-20T19:23:51Z",
+      "wall_s": 0.0009,
+      "handshake": false,
+      "exception_type": "SttError",
+      "exception": "STT engine at ws://192.168.200.2:18801/v1/realtime is not reachable: server rejected WebSocket connection: HTTP 401",
+      "cause_type": "InvalidStatus",
+      "cause": "server rejected WebSocket connection: HTTP 401",
+      "http_status": 401,
+      "http_reason": "Unauthorized",
+      "http_body": "{\"error\":{\"code\":null,\"message\":\"missing or invalid bearer token\",\"param\":null,\"type\":\"invalid_request_error\"}}",
+      "http_headers": {
+        "Connection": "close",
+        "Content-Type": "application/json",
+        "X-Request-Id": "14",
+        "Content-Length": "111",
+        "Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src 'self' blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type",
+        "X-Content-Type-Options": "nosniff"
+      }
+    }
+  ],
+  "finished_utc": "2026-09-20T19:23:51Z"
+}
