@@ -125,7 +125,18 @@ other worker's box; a brief names the box it is for.
   beside the engine drops its own files with `posix_fadvise(DONTNEED)`
   when done. The quantity that sees the harm is `buff/cache` falling
   and the loader's `ms/op` rising, never `MemAvailable`, which counts
-  reclaimable cache as available.
+  reclaimable cache as available. The drop works only on files this
+  session owns: on a file the live engine has mmapped it is a no-op
+  (the kernel skips mapped pages), and the `meminfo` delta read across
+  it is not the instrument, `mincore` is. On 2026-09-20 a drop of the
+  served 1.07 GiB shard read `Cached` −1.10 GiB and `MemFree` +1.10
+  GiB while `mincore` read 280,266 of 280,266 pages resident before
+  and after, with a 64 MB owned file going 100 → 0 → 100 percent as
+  the control; the shard was the engine's, paged in by its own
+  reload, and every earlier report of "fadvise-dropped after" on a
+  checkpoint file claimed an effect the instrument would have refuted
+  (task 53 D.4, 10:15Z). A drop is reported with its `mincore`
+  before and after, never with `meminfo`.
 - A read out of a container image on gx10-1 (`docker create`, `docker
   cp`, `docker rm`; never `docker exec`) names the exact file, checks
   its size in the image first, and lands on tmpfs (`/dev/shm`), never

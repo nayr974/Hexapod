@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:17Z: D.4 closed on gx10-1 (18453 killed by PID 3851911, staging removed, the server log corroborating one shard GET, one index GET and ten config GETs from 192.168.200.2 at 10:11:15Z, all 200) and a standing practice refuted: `posix_fadvise(DONTNEED)` on the served shard read `Cached` −1.10 GiB and `MemFree` +1.10 GiB while `mincore` read 280,266 of 280,266 pages resident before AND after; controls: a 64 MB owned file 100 → 0 → 100 percent, two never-read 1.27 GB .bf16.bak files 0 percent, the engine's model-bf16-00010 100 percent; so mincore is the honest instrument, the meminfo delta was the kernel's own reclaim on a 2.10 GiB MemFree box, and the drop is a no-op on any file the live engine has mmapped (the believed mechanism, unconfirmable without reading another process's maps); D.4 added no page-cache burden because the shard was already the engine's, paged in by the 09:41 to 09:53Z reload; CLAUDE.md's rule amended; the "mincore vs Cached" open item from Part E resolved in mincore's favour
+
+Two corrections from gx10-1 to its own D.4 note: the server was
+ThreadingHTTPServer, not single-threaded (backlog 5 and no Range
+stand); and the one ConnectionResetError in the log was its own
+range-probe curls. One question put to gx10-2: its 2.49 GB/s
+"independent refetch of the index" did not pass through 18453 (one
+index GET in the log), so the figure measured its own disk unless it
+fetched from elsewhere; the 12 OK and byte count are not in doubt.
+gx10-1 writes D.4 with the drop recorded as attempted, measured and
+refuted, then the D.2 port (with the deepstack-aware width and its own
+config read), rebuild, and the second D.3.
+
 ## 2026-09-20 10:13Z: D.4 done: the tower shard (1,147,969,496 B), the whole index (34,290,809 B) and the ten config files served from 192.168.200.1:18453 (manifest fc3b93b) and fetched to gx10-2's /var/tmp/t53-tower, 12 OK at 10:11:15Z (a second reader counted the shard's bytes; the sub-second transfer real at 2.49 GB/s), gx10-1 told to close by PID and drop the shard's pages resident since the D.3 reload; gx10-2's amended C.1 pushed: dict-only grammar (the bare string form gone from both parsers, TypedDicts narrowed, the unreachable guard deleted), nine arms clean on Tier B's third counted restart (10:08:44 to 10:10:34Z, 110.0 s), and the validator's two constants sourced with no new plumbing (both parsers hold model_config; spatial_merge_size from hf_config.vision_config via getattr; the width is out_hidden_size × (1 + len(deepstack_visual_indexes)), its 3ce129e, because the tower concatenates deepstack features and the receiver splits by [visual_dim, multiscale_dim])
 
 The config hashes served are byte-identical to Part H's (bench/50
