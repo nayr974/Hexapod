@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 06:57Z: task 52 Part E in (gx10-1, chat, being written): the :8004 heartbeat is perception's gist stage (PID 2947691 perception-tick, gist.py:489, GIST_EVERY_S 60.0 at gist.py:130, URL PERCEPTION_GIST_URL → BRAIN_TIER_B_URL at perception.env:302; 1,389 gist_call rows in 24 h, median gap 60.07 s; with the brain's own 282 that is 1,671 against gx10-2's ~1,790, 119 unattributed); three standing figures corrected: the engine occupies 93.95 GiB (GPU 84.08 + EngineCore RSS 7.35 + API server 2.52), not "about 84"; the n-gram table is at most 0.31 percent resident today (0.15 of 47.68 GiB, mincore validated against a 16 MiB control), not results 41's 6 percent, apparently cold since the 23:21Z restart; the fabric RTT is min 0.155 to 0.175 ms and mean 0.66 to 0.73 ms, not Part H's 0.42; Ryan's hypothesis splits (memory 84× and SM share 26.9 against 8.5 percent for the engine; CPU the reverse, perception 43 percent of a core continuously against the engine's 2.0); no speech process exists on gx10-1 to measure, so E.2 is a three-arm window design at the gateway with p50/p95/p99/max and the load axis swept; speech-arm.sh:217 prints a false statement in both arms; the swap removes no hop, it changes two URLs from fabric to loopback (three env lines already in the repo)
+
+The accounting trap kept: on GB10's unified pool a CUDA allocation
+shows in free's used and in no process's RSS (593 processes sum to
+15.27 GiB against 104.77 used; the gap reconciles to 102.97 once
+compute-apps, Slab and PageTables are added). The residency
+cross-check that fails and is stated: three model-bf16 files report
+100 percent resident (12.01 GiB) while box-wide Cached read 8.51 GiB in
+the same call, impossible, so either mincore over-reports (0.31 an
+upper bound) or Cached under-reports large folios (0.31 exact); both
+branches agree the table is essentially not resident. Corrections
+sent to gx10-2 for its C.1, B.5 and C.4 (engine alone margin about
++27.7 GiB before the table's share; with Tier B kept it no longer
+fits; the tower leaves about 16 GiB at defaults or 24 with the cache
+off). Ordered from gx10-1, read-only: whether Ryan's turns are slower
+since the crash (his session's per-call ttft_ms 24 h before 23:21:06Z
+against after 23:31:05Z, n/p50/p95/max, grouped by session) and the
+loader's ms/op over the quietest interval against results 41's warm
+and cold figures with ops counts beside; if slower, what re-warms the
+table. Unrelated, untouched, Ryan's call: a `pytest
+tests/body/test_shell_audio.py` alive on gx10-1 since Fri Sep 18
+15:55:53 local (1.6 days, PID 1435739, 85 MB), predating this work.
+
 ## 2026-09-20 06:52Z: task 52 B.5 in (gx10-2 d249eee; B and C complete): an encoder-only tower on gx10-2 is about 11.3 to 11.5 GiB at defaults, because mm_processor_cache_gb defaults to 4 GiB "duplicated for each API process and engine core process" (config/multimodal.py:152-158), against 0.836 GiB of weights; about 3.3 to 3.5 GiB with the cache at 0; it fits beside the engine alone either way (26.2 or 34.2 GiB left of C.1's +37.63) and does not decide the layout; the KV cache falls out empty structurally rather than by flag; the tower starts from one shard plus the index and config (about 1.13 GiB), not from the ten-file directory and not needing the 84 GiB snapshot
 
 The KV mechanism as gx10-2 re-derived it: `is_encoder_only` appears
