@@ -6,6 +6,45 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 00:00Z: R3 OUTCOME 1: the pixel tensors are byte-equal across the two boxes and builds (pixel_values_videos sha256 be35482b51f90aa91eadd1583512511f3ddadd1c37f679056b882d86095d402f on both, 25,067,520 B, grid (4,34,60), timestamps [0.25, 1.25, 2.25, 3.25] and grid and header byte-equal); the whole blob_sha256 divergence was msgpack key order (gx10-1 pixels, grid, timestamps; gx10-2 the reverse), mm_hashes the --model string; "the same work at a floor of a fifth of the cost" is licensed; the render sent 23:55:32.240Z under a gate re-read 13 ms before the send (turns 0, control180 14), 4.490 s, the last engine work of the task; gx10-2 released to remove its container and server; Part H's close ordered
+
+Two corrections in the read, gx10-1's: the "+150 B" never existed in
+the payload (33,440,058 was resp_bytes, raw socket bytes with chunked
+framing; both decoded bodies are exactly 33,439,908 B), so the
+inference built on it and relayed three times reached the right
+neighbourhood for the wrong reason; and the first tensor comparison
+sliced from the pixel key to EOF, which is the tensor only when that
+key is last (theirs), so uncorrected it would have read "tensors
+differ" on key order and refuted a design that works, the decisive
+negative on an artefact. It was caught on re-check before it was
+stated, the only one of the night's four constant-shaped faults (the
+64 KB read, datetime('now')'s 288, startswith's 0.0, this) caught
+before reaching a message. Housekeeping: /dev/shm/t50h dropped, buff
+plus cache −343,380 kB and Shmem −343,384 kB, entirely Shmem with no
+file-page collateral, the contrast that shows why the 16 GB NVMe
+write evicted and tmpfs did not; gx10-1's own render payload kept for
+any is_embed fix. Ordered from gx10-1, one push then stand down: R3
+into Part H with the corrections as corrections; the design paragraph
+for Ryan beside Tier B's (same work at a floor of a fifth of the
+cost, GPU-less, speech unaffected; not deployable as shipped because
+the consuming route drops is_embed, 8 per temporal group, so a deploy/
+patch to render side, protocol and serving.py tested on an engine that
+is not the robot's; same --model string on both servers or the cache
+never hits; 8 → 6 frames saves one temporal group, 6 → 5 nothing; the
+fail-safe as ruled; the :18300 exposure and its one-line fix as
+Ryan's call, separate from the design); the two no-code options beside
+it (Tier B, Parts A to G; forceful abort on Tier A's front end, Part
+F); the ss -tn sample with its limitation; the mm_cache note with four
+cross-references; a four-line summary at the top of Part H. gx10-2
+removes the container and payload server, reads the removal against
+the 22:48 baseline, keeps /var/tmp/t50-render, writes the closing
+paragraph, pushes, stands down. Memory render-route-fatal updated.
+
+Ryan's decision, once Part H's paragraph is in the file: the clip
+path (Tier B as is; the is_embed brief; forceful abort on Tier A), and
+separately the :18300 bind. Still his: whether anything of his reaches
+10.0.0.44:18300, and his judgement of the 22:07Z conversation.
+
 ## 2026-09-19 23:57Z: results 48 Part E and results 51 Part C written and pushed with the Part H crash section (gx10-1 1db3b26); the gate opened 23:54:23Z and the one approved render is away with its payload retained; a merge conflict with gx10-2's Part H resolved by rebuilding both sections whole after a marker-deletion left a fence unterminated
 
 The twelve-turn read became results 48 Part E, not Part D, because
