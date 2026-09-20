@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 07:13Z: Ryan's answers: "3. The port does nothing. 4. Will test at a later time. 5. You can stop. 2. Let's hold that until we settle #1. #1. What would render the best overall result? V -> P -> T?"; ordered on gx10-1: :18300 bound to 127.0.0.1 in scripts/serve.sh and the engine recreated at the quiet gate as an announced outage (verification from the wire, every E.4 consumer re-checked, the loader's residency before and after as the second half of the slowness read); the stale pytest PID 1435739 killed by PID after its cmdline is confirmed; the barge judgement deferred by Ryan; the onset signal (item 2) held until the candidate is settled; the planning session's answer to #1 given as a ranking with its conditions (below, in the message to Ryan)
+
+The ranking given: V first (same model, nothing dropped, the smallest
+payload, a supported flag and a supported encoder-only mode, a small
+grammar patch on the standard route rather than a patch to the route
+that killed the engine), P second (proven byte-identical tensors but
+2.4× the bytes on the loop and a patch to a route upstream left
+broken), T the fallback that meets the bound today at the 4B model's
+quality; both V and P are conditional on stage 3's cost, measured
+first on the Tier B test bed, never the robot's engine. Proposed as
+interim relief while V is built: repoint SEV from Tier A to Tier B
+(one URL in Ryan's perception.env, his word needed), which removes
+today's +2.40 s front-end collision immediately at the 4B model's
+description quality. gx10-2 down until Ryan chooses.
+
 ## 2026-09-20 07:04Z: task 52 reads complete on both boxes (gx10-1 E and A.5 at 60cd6cc; gx10-2 corrections at b89d75e and 9fd791b) and the closing matrix appended to results 52 (6008f65): five candidates against Part D's five stages, the two layouts from Parts C and E, and what is decided against what is not; Ryan's choice is between T (Tier B, meets the bound today at the 4B model's quality, cannot share gx10-2 with the engine) and P or V (the big model, both remove the busting stage and both install the un-abortable stage 3, V at 42 percent of P's bytes); the one-model layout fits and changes no stage's verdict
 
 Open after the matrix, in order: the stage 3 measurement on the Tier
