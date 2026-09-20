@@ -791,6 +791,36 @@ matters to anyone repeating this on another box:
 > **A cold pixel-path measurement needs clips the engine has never processed, or
 > a restart. The second run of the same benchmark is a different experiment.**
 
+### Which counter proves cold, per arm — they are not the same counter
+
+The per-request columns say something sharper than "hits 0", and it matters for
+whoever reads these rows next:
+
+| arm | `mm_cache_queries` | `mm_cache_hits` | warmth detected by |
+|---|---|---|---|
+| pixels | **1 every row** | 1 if warm | either counter |
+| embeds | **0 every row** | 0 always | **`prompt_tokens_cached` only** |
+
+**On the embeds path the multimodal cache is not merely missing — it is never
+queried.** Queries are 0, not query-and-miss, which is the bypass visible in a
+counter rather than argued from source. That makes `mm_cache_queries` the right
+positive control for a pixel row (a 0 there means the request carried no video
+at all) and makes `hits == 0` **meaningless as evidence of cold on an embeds
+row**, because it is 0 whether the engine is warm or not.
+
+So on the embeds arm the only warmth detector is `prompt_tokens_cached` — and it
+caught a real case here. Row 0 of both distinct arms shows **1584 cached prompt
+tokens**, because scene-1 had been sent earlier in C.4; on the pixels row two
+counters agreed, but on the embeds row `prompt_tokens_cached` was the **only**
+thing that knew. Had the cold filter keyed on `mm_cache_hits` alone, that embeds
+row would have passed as cold.
+
+One thing that is *not* a risk, checked rather than assumed: the prefix cache
+does **not** hit across different clips. Rows 1–5 of `pixels-distinct` report
+`prompt_tokens_cached` 0 despite identical prompt text and an identical count of
+video placeholder tokens, so vLLM is folding `mm_hash` into the block hash as
+intended. Different clips really are different prefixes.
+
 That is the same mistake as C.4 wearing different clothes — C.4 repeated a clip
 *within* a run, this repeated all six clips *across* runs — and it was caught the
 same way, by a counter that was printed because the previous mistake had made me
