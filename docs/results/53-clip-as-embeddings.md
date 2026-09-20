@@ -940,6 +940,33 @@ buffers, which is what one expects of a fixed working set rather than a leak. Th
 number Part F should budget is **not** the weights but the **peak: 1.14 GiB of
 GPU plus 1.6 GiB of RSS**, additive, for one f8 clip at a time.
 
+### The interface defect a second box found immediately
+
+E's tower served `/encode` with one input: **a path on this box's filesystem**.
+That is not a service, it is a local script with a socket — and it was built that
+way because C.2 and C.3 were both local, so the question of what a second caller
+would need was never asked. gx10-1 hit it on its first attempt to use the tower
+for Part F, and its brief correctly told it to **stop rather than improvise a
+transfer** across this box.
+
+`/encode` now takes **exactly one of `path` or `video_b64`**, the clip's bytes
+inline, and the response records `source_sha256` — the hash of the bytes the
+server actually decoded — so a caller can confirm what was received rather than
+trust the wire. That matters here specifically: every f8 clip has the same shape,
+so a mis-sent clip produces a perfectly plausible wrong answer. Verified rather
+than assumed: the same clip through both routes gives the identical embeddings
+sha256 `6dd4a76e…d61c`.
+
+`path` survives for local use and is now confined to `--allow-path-prefix`
+(default `/var/tmp/t50-render/clips`), with `realpath()` applied **before** the
+prefix test so `..` and symlinks resolve first rather than being compared as
+text. Clips directory 200s; `/etc/hostname` 403s;
+`/var/tmp/t50-render/clips/../../../etc/hostname` 403s. **The service has no
+authentication**, so before this any caller on the overlay could name any file
+this user can read and have it decoded — a file-reading oracle rather than a clip
+encoder. It is still unauthenticated and still must not outlive the task; narrow
+is the least it can be while it exists.
+
 ### WHAT THIS DOES NOT SHOW
 
 **E's output has not been checked against the big engine, and cannot be until
