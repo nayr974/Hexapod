@@ -1,0 +1,123 @@
+Subject: [PATCH] qwen2_vl: `timestamps` is a video embedding metadata field
+
+Hexapod task 53 D.2 (docs/tasks/53-clip-as-embeddings.md, Part D item 2).
+Written 2026-09-20 on gx10-1. Owned by the Hexapod repo, NOT by the image.
+
+The companion of deploy/qwen38-flash-video-embeds-chat-utils.patch, and useless
+without it. Twin of gx10-2's Part C.1 patch against vLLM 0.28.0; this is the
+dev-build twin, against the live image's pinned `0.1.dev20073+g8e685d198`.
+
+WHY IT LIVES HERE
+    Same reason as its companion: the file exists only inside the image
+    (~/Repos/qwen3.8-Flash-DGX carries no vLLM sources; vLLM arrives prebuilt
+    in /usr/local/lib/python3.12/dist-packages), the clone is read-only
+    (CLAUDE.md), and a change we need there lives in this repo as a patch
+    applied at image build.
+
+WHAT IT DOES
+    One key. `Qwen2VLMultiModalDataParser.embedding_fields["video"]` gains
+    `"timestamps": "metadata"`. Twelve inserted lines, one deleted, of which
+    eight are the comment; the change is one dict key.
+
+WHY IT IS A HARD REQUIREMENT AND NOT A NICETY (results 52 A.5.2)
+    `qwen3_vl.py:1507-1511`, inside `get_video_replacement_qwen3vl`:
+
+        timestamps = out_item["timestamps"].data
+        assert len(timestamps) == grid_thw[0], (
+            f"The timestamps length({len(timestamps)}) should be equal "
+            f"video length ({grid_thw[0]})."
+        )
+
+    It indexes `timestamps` UNCONDITIONALLY. For a pixel input the timestamps
+    are computed inside `Qwen3VLMultiModalProcessor`'s per-frame block
+    (:1349-1356, :1407, :1421) -- the very block an embeds input skips, because
+    `DictEmbeddingItems.get_processor_data()` returns `{}` (parse.py:331-332)
+    and `qwen3_vl.py:1295`'s `mm_data.pop("videos", [])` therefore finds
+    nothing. So WITHOUT this line an embeds request dies with a `KeyError`
+    deep inside prompt-update, long past the request boundary, instead of being
+    rejected at it.
+
+    WITH it, the rejection is clean and early. `embedding_field_sets`
+    (parse.py:587-599) resolves the static roles against the deployment: with
+    `embeds_from_ec_connector` False -- which is this engine, no EC connector --
+    it returns `(metadata | values, set())`, i.e. ALL declared fields required.
+    `DictEmbeddingItems.__init__` (parse.py:299-309) then refuses a body
+    missing any of them with "The data should contain the fields: {...}".
+
+    "metadata" is the correct role, not "values":
+    `placeholder_metadata_fields` (parse.py:574-585) is defined as "the keys
+    that size `modality`'s placeholder range", and `timestamps` does exactly
+    that -- `get_video_repl` (qwen3_vl.py:1572-1620) emits timestamp tokens per
+    temporal group, and the assert above enforces one per merged frame.
+
+WHY THIS FILE AND NOT qwen3_vl.py
+    `Qwen3VLProcessingInfo.get_data_parser` (qwen3_vl.py:908-914) returns
+    `Qwen2VLMultiModalDataParser(...)` -- Qwen3-VL has no parser of its own, so
+    the declaration it reads is the one in qwen2_vl.py:800-803. Verified in the
+    image's own files; this is the reason A.5.1's target is the qwen2 file for
+    a qwen3 model.
+
+WHY IT DOES NOT NEED A FIELD-CONFIG CHANGE
+    `parse.py:311-316` rejects a declared field that has no `MultiModalFieldConfig`
+    entry. `_create_qwen2vl_field_factory` already emits one for `timestamps`
+    (qwen2_vl.py:792, `MultiModalFieldConfig.batched("video", keep_on_cpu=True)`),
+    so the new required field is satisfiable as it stands. `second_per_grid_ts`
+    is deliberately NOT added: `Qwen2_5_VLVideoEmbeddingInputs` is built without
+    it on the embeds path (qwen3_vl.py:2231-2237), unlike the pixel path
+    (:2222-2229).
+
+BASE -- this patch applies to exactly this file and no other
+    image       qwen38-flash-dgx:latest
+    image id    sha256:92f31d96618b1f2ba9f81ca3ad98b4de88fe28ee43b26fffb5e61c4ae6849377
+    vLLM        0.1.dev20073+g8e685d198   (vllm/_version.py, read from the image)
+    file        /usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/qwen2_vl.py
+    bytes       61853
+    sha256      a69fc5b564f3670547f690ee3201465b053a8cf81313b2a87c6a6306237ba925
+    lines       1758
+    target      lines 800-803
+    read        2026-09-20 on gx10-1, by the file-named, size-checked /dev/shm
+                pattern (docker create / docker cp of THE NAMED FILE / docker
+                rm; never a directory, never docker exec, never a path on the
+                engine's NVMe).
+
+    The image is LOCAL: `docker image inspect` gives RepoDigests [] and
+    RepoTags [qwen38-flash-dgx:latest].
+
+    Verify before applying (inside the build, the Dockerfile does this):
+        sha256sum ${SP}/vllm/model_executor/models/qwen2_vl.py
+        # must print a69fc5b564f3670547f690ee3201465b053a8cf81313b2a87c6a6306237ba925
+
+HOW TO APPLY
+    Never to the image in place, and never with `docker exec`. At image build,
+    from deploy/qwen38-flash-video-embeds.Dockerfile:
+        patch -p1 -d ${SP} -i /tmp/video-embeds-qwen2-vl.patch
+
+VERIFIED BY
+    Applied to a COPY on /dev/shm (never the image, never a clone):
+    `patch -p1` clean, `diff` against the intended file empty, and
+    `python3 -c "import ast; ast.parse(...)"` passing. Diffstat: 12 insertions,
+    1 deletion. NOT built, NOT run, NOT loaded into any engine: D.2 writes
+    files only; D.3 builds and recreates at an announced gate.
+
+--- a/vllm/model_executor/models/qwen2_vl.py
++++ b/vllm/model_executor/models/qwen2_vl.py
+@@ -799,7 +799,18 @@
+     # The patch grid is what sizes the placeholder range.
+     embedding_fields = {
+         "image": {"image_embeds": "values", "image_grid_thw": "metadata"},
+-        "video": {"video_embeds": "values", "video_grid_thw": "metadata"},
++        "video": {
++            "video_embeds": "values",
++            "video_grid_thw": "metadata",
++            # Qwen3-VL's prompt update indexes `timestamps` unconditionally and
++            # asserts its length against grid_thw[0] (qwen3_vl.py:1507-1511).
++            # For a pixel input those are computed in the block an embeds input
++            # skips, so without this line an embeds request dies with a KeyError
++            # deep inside prompt-update instead of being rejected at the
++            # boundary. "metadata" is the role that sizes the placeholder range
++            # (parse.py:574-599), which is exactly what the assert enforces.
++            "timestamps": "metadata",
++        },
+     }
+ 
+     def __init__(self, spatial_merge_size: int, *args, **kwargs):

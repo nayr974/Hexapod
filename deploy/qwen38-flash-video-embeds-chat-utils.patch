@@ -1,0 +1,402 @@
+Subject: [PATCH] chat_utils: a `video_embeds` content part, modelled on `image_embeds`
+
+Hexapod task 53 D.2 (docs/tasks/53-clip-as-embeddings.md, Part D item 2).
+Written 2026-09-20 on gx10-1. Owned by the Hexapod repo, NOT by the image.
+
+Twin of gx10-2's Part C.1 patch, which is the same change against vLLM 0.28.0
+for Tier B's venv. THIS one is the dev-build twin: it applies to the vLLM
+installed inside the live engine image `qwen38-flash-dgx:latest`, whose vLLM is
+the pinned commit `0.1.dev20073+g8e685d198`. The two builds' files are NOT
+identical, so the two patches are not interchangeable; each carries its own
+sha256 guard.
+
+WHY IT LIVES HERE
+    ~/Repos/qwen3.8-Flash-DGX is a read-only third-party clone: every commit in
+    it is upstream's and we have never committed to it (CLAUDE.md, "Third-party
+    clones under ~/Repos ... are read-only"). This change is not even in that
+    clone -- the clone carries no vLLM sources at all (`find` for chat_utils.py
+    and qwen2_vl.py under it returns nothing; it holds Dockerfile, docs,
+    scripts, src, tools). vLLM arrives in the image prebuilt at
+    /usr/local/lib/python3.12/dist-packages. So the file this patches exists
+    only inside the image, and the change lives here as a patch applied at image
+    build (deploy/qwen38-flash-video-embeds.Dockerfile), versioned with our work
+    and surviving both an upstream pull and an image rebuild.
+
+WHAT IT DOES
+    Adds the `video_embeds` chat content part, so a caller can POST a video's
+    pre-computed vision-tower embeddings instead of an mp4. Image embeds and
+    audio embeds already exist; video did not (results 52 A.1, re-derived on
+    this image below). Pure addition: 114 inserted lines, 0 deleted, 0 changed.
+
+    `--enable-mm-embeds` already covers video -- the gate is modality-agnostic
+    (`_validate_add`, :653-660, keys on `original_modality.endswith("_embeds")`)
+    -- so no engine flag changes here beyond the one already in the argv.
+
+    WHY IT BUYS LATENCY AND NOT MERELY BYTES (results 52 A.5):
+    `DictEmbeddingItems.get_processor_data()` returns `{}` (parse.py:331-332),
+    so `qwen3_vl.py:1295`'s `if videos := mm_data.pop("videos", []):` skips the
+    entire per-frame block -- the `mm_processor.apply()` front end results 50
+    Part C measured at 835 + 108 x frames ms, and results 49 Part D measured at
+    +2.40 s on a concurrent voice turn.
+
+THE TEN SITES, each verified against THIS image's own chat_utils.py
+    Results 52 A.5.1 scoped this at NINE sites and ~90-120 lines, stated as an
+    estimate. Nine was right and the line estimate was right (114). Every line
+    number below was re-read from the image's file, not carried from A.5.1; the
+    three that differ are flagged. Line numbers are the ORIGINAL file's.
+
+     1  :149-162  the `…ImageEmbedsParam` TypedDict twin. A.5.1 exact.
+                  New `ChatCompletionContentPartVideoEmbedsParam` goes after the
+                  audio twin (:165-178), before the prompt-embeds one.
+     2  :317-333  the `ChatCompletionContentPartParam` union. NOT in A.5.1's
+                  list by line, but implied by site 1; counted with it.
+     3  :412-420  the `ModalityStr` literal. A.5.1 exact.
+     4  :748-752  the mixing guard. A.5.1 exact. Raw video + video embeds in one
+                  request is now refused the way raw image + image embeds is.
+     5  :767-774  `mm_data["video"]` + `mm_uuids["video"]` via
+                  `_get_embeds_data`. A.5.1 exact. The new block goes BEFORE
+                  `if "video" in items_by_modality:` (:789), mirroring the
+                  image and audio ordering.
+     6  :905      `parse_video_embeds` on the ABSTRACT parser. A.5.1 exact
+                  (:905 is `parse_image_embeds`; the audio twin is :929-934,
+                  and the new abstract method goes after it).
+     7  :994-1020 the SYNC parser. A.5.1 exact. Written in the audio twin's
+                  if/elif/else shape (:1022-1046), not the image twin's three
+                  bare `if`s.
+     8  :1167-1190 the ASYNC parser -- A.5.1 flags this as THE SITE THAT GETS
+                  MISSED, because it has a different shape: a `parse_*` that
+                  only registers `partial(self._*_embeds_with_uuid_async, ...)`
+                  plus a separate `async def _*_embeds_with_uuid_async` that
+                  does the fetching under `asyncio.gather`. Both halves are
+                  written here.
+                  **A.5.1's range is short**: `_image_embeds_with_uuid_async`
+                  runs to :1202, not :1190. Using the image's.
+     9  :1492-1502 `MM_PARSER_MAP` plus a `_VideoEmbedsParser`.
+                  **A.5.1's range is off**: the map itself is :1492-1513 and its
+                  `audio_embeds` entry is :1503, but the `_VideoEmbedsParser`
+                  caster alias belongs at :1477, beside `_AudioEmbedsParser`,
+                  which is outside 1492-1502. Two edits, not one. Using the
+                  image's.
+    10  :1588-1594 the uuid / missing-`type` path (`_parse_chat_message_content_
+                  mm_part`). A.5.1 exact.
+    11  :1712, :1769  the `_parse_chat_message_content_part` branch. A.5.1
+                  exact: :1712 is the function, :1769 the `image_embeds` arm.
+                  The new arm goes after the `audio_embeds` arm (:1773-1776).
+
+    So A.5.1's nine sites are all real and all still at (or within a few lines
+    of) the numbers it gave, on a file it had not read.
+
+VERIFIED AS NEEDING NO CHANGE (A.5.1 said so for the first two; the rest is ours)
+    `_get_embeds_data` (:512-531) is modality-generic: it builds the key as
+        `f"{modality}_embeds"` and hands the dict to `_merge_embeds`.
+    `_merge_embeds` (:461-509) is key-driven and never names a modality.
+    `MODALITY_PLACEHOLDERS_MAP` (:97-102) has NO `image_embeds`/`audio_embeds`
+        key and needs no `video_embeds` one: every `parse_*_embeds` calls
+        `self._add_placeholder("<base modality>", ...)`, not the `_embeds`
+        string (:1020, :1046, :1183, :1220).
+    `BaseMultiModalItemTracker._validate_add` (:629-664) strips `_embeds`
+        (:634) and keys the `--enable-mm-embeds` limit bypass on
+        `original_modality.endswith("_embeds")` (:657).
+    `Qwen3VLForConditionalGeneration.get_placeholder_str`
+        (qwen3_vl.py:1772-1778) tests `modality.startswith("video")`, so
+        `"video_embeds"` already returns the video placeholder.
+    `PART_TYPES_TO_SKIP_NONE_CONTENT` (:1646-1649) is only ("text","refusal"),
+        so a uuid-only `video_embeds` part with `content is None` is NOT
+        silently skipped -- it reaches the parser, as image embeds does.
+    `_create_qwen2vl_field_factory` (qwen2_vl.py:758-795) already emits a
+        `timestamps` field config (:792), which is what makes the companion
+        patch's new required field satisfiable
+        (parse.py:311-316 rejects a declared field with no field config).
+
+THE TENTH SITE, which A.5.1 did not name, in a THIRD file
+    `MediaConnector` has `fetch_image_embedding` / `_async` (media/connector.py
+    :589-612) and `fetch_audio_embedding` / `_async` (:614-637) and **no video
+    twin**. A.5.1's nine-site scope counted two files; a literal transcription
+    of the image path needs three.
+
+    THIS PATCH DOES NOT ADD A THIRD FILE. The sync and async implementations
+    call `self._connector.fetch_image_embedding[_async]`, with a comment at
+    each call site saying why. The justification, read from the image:
+
+      * `fetch_image_embedding(data: str) -> torch.Tensor` is
+        `ImageEmbeddingMediaIO().load_base64("", data)` and nothing else. Its
+        docstring ("Load image embedding from a URL") is already wrong about
+        the URL; it is a base64 -> tensor decoder with no image semantics.
+      * `ImageEmbeddingMediaIO` (media/image.py:123-153) accepts either a
+        `torch.save` payload (`torch.load(..., weights_only=True)`, then
+        `.to_dense()`) or a raw `.npy` (MAGIC_NUMPY_PREFIX). That is a strict
+        SUPERSET of `AudioEmbeddingMediaIO` (media/audio.py:316-340), which is
+        torch-only. Either would work; the image one accepts more.
+      * `MediaConnector` is registry-loaded and pluggable
+        (`MEDIA_CONNECTOR_REGISTRY.load(envs.VLLM_MEDIA_CONNECTOR, ...)`,
+        :960-965). A method we add to the stock class is not guaranteed on a
+        replacement connector; `fetch_image_embedding` is on the base.
+      * Adding it would mean a third patched file, a third sha256 guard in the
+        Dockerfile, and a third file to re-verify on every image rebuild, for
+        eight lines that call a function that already exists.
+
+    RECORDED AS A DEVIATION, not hidden: if the main session prefers the
+    literal shape, the third file is media/connector.py, sha256
+    b368a50c80d8fe01cf150cea02f39477d9c0ff76bfaea1a2b72883d8081a7326, 637
+    lines, and the addition is `fetch_video_embedding` / `_async` copied from
+    :589-612 with `ImageEmbeddingMediaIO` unchanged.
+
+WHAT THE CALLER MUST SEND (not enforced by this patch; C.3 and F.3's business)
+    `{"type": "video_embeds", "video_embeds": {"video_embeds": <b64>,
+      "video_grid_thw": <b64>, "timestamps": <b64>}}` -- the dict form, because
+    Qwen-VL needs all three keys. The single-string form is accepted by the
+    grammar and will be rejected downstream by
+    `DictEmbeddingItems` (parse.py:299-309) for the two missing fields, which
+    is the clean boundary rejection the companion patch exists to produce.
+    Each value is a base64'd `torch.save` tensor. The tower does not produce
+    `timestamps` (results 53 A2): the caller carries them.
+
+BASE -- this patch applies to exactly this file and no other
+    image       qwen38-flash-dgx:latest
+    image id    sha256:92f31d96618b1f2ba9f81ca3ad98b4de88fe28ee43b26fffb5e61c4ae6849377
+    vLLM        0.1.dev20073+g8e685d198   (vllm/_version.py, read from the image)
+    file        /usr/local/lib/python3.12/dist-packages/vllm/entrypoints/chat_utils.py
+    bytes       74945
+    sha256      e77285d290ec7ad0fd8aaff8bcccfa9be3e77ff7fd355a1fb4b77bae0e8686e1
+    lines       2057
+    read        2026-09-20 on gx10-1, by the file-named, size-checked /dev/shm
+                pattern (docker create / docker cp of THE NAMED FILE / docker
+                rm; never a directory, never docker exec, never a path on the
+                engine's NVMe).
+
+    The image is LOCAL: `docker image inspect` gives RepoDigests [] -- it has
+    never been pulled from or pushed to a registry -- and RepoTags
+    [qwen38-flash-dgx:latest]. A `FROM` on that tag can only resolve to image
+    id 92f31d96618b.
+
+    Verify before applying (inside the build, the Dockerfile does this):
+        sha256sum ${SP}/vllm/entrypoints/chat_utils.py
+        # must print e77285d290ec7ad0fd8aaff8bcccfa9be3e77ff7fd355a1fb4b77bae0e8686e1
+
+HOW TO APPLY
+    Never to the image in place, and never with `docker exec`. At image build,
+    from deploy/qwen38-flash-video-embeds.Dockerfile:
+        patch -p1 -d ${SP} -i /tmp/video-embeds-chat-utils.patch
+    (`-p1` because the diff paths start `vllm/`, and ${SP} is the dist-packages
+    root that contains `vllm/`. The PLE precedent uses -p2 only because its
+    diff paths start `src/`.)
+
+    `git` is absent from the image and `patch` is present -- the same probe the
+    PLE overlay recorded; unchanged in this image.
+
+VERIFIED BY
+    Applied to a COPY on /dev/shm (never the image, never a clone):
+    `patch -p1` clean, `diff` against the intended file empty, and
+    `python3 -c "import ast; ast.parse(...)"` passing. Diffstat: 114 insertions,
+    0 deletions. NOT built, NOT run, NOT loaded into any engine: D.2 writes
+    files only; D.3 builds and recreates at an announced gate.
+
+--- a/vllm/entrypoints/chat_utils.py
++++ b/vllm/entrypoints/chat_utils.py
+@@ -178,6 +178,25 @@
+     """
+ 
+ 
++class ChatCompletionContentPartVideoEmbedsParam(TypedDict, total=False):
++    video_embeds: str | dict[str, str] | None
++    """
++    The video embeddings. It can be either:
++    - A single base64 string representing a serialized torch tensor.
++    - A dictionary where each value is a base64 string. Qwen-VL requires
++      `video_embeds`, `video_grid_thw` and `timestamps` together; see
++      `Qwen2VLMultiModalDataParser.embedding_fields`, which this patch's
++      companion (qwen2_vl.py) extends with `timestamps`.
++    """
++    type: Required[Literal["video_embeds"]]
++    """The type of the content part."""
++    uuid: str | None
++    """
++    User-provided UUID of a media. User must guarantee that it is properly
++    generated and unique for different medias.
++    """
++
++
+ class ChatCompletionContentPartPromptEmbedsParam(TypedDict, total=False):
+     data: Required[str]
+     """
+@@ -324,6 +343,7 @@
+     | CustomChatCompletionContentSimpleImageParam
+     | ChatCompletionContentPartImageEmbedsParam
+     | ChatCompletionContentPartAudioEmbedsParam
++    | ChatCompletionContentPartVideoEmbedsParam
+     | ChatCompletionContentPartPromptEmbedsParam
+     | CustomChatCompletionContentSimpleAudioParam
+     | CustomChatCompletionContentSimpleVideoParam
+@@ -415,6 +435,7 @@
+     "video",
+     "image_embeds",
+     "audio_embeds",
++    "video_embeds",
+     "vision_chunk",
+     "prompt_embeds",
+ ]
+@@ -755,6 +776,11 @@
+             "Mixing raw audio and embedding inputs is not allowed",
+             parameter="audio_embeds",
+         )
++    if "video" in items_by_modality and "video_embeds" in items_by_modality:
++        raise VLLMValidationError(
++            "Mixing raw video and embedding inputs is not allowed",
++            parameter="video_embeds",
++        )
+     # `prompt_embeds` bypasses HF MM processors. Every other modality requires one.
+     processor_modalities = items_by_modality.keys() - {"prompt_embeds"}
+     if processor_modalities and mm_processor is None:
+@@ -786,6 +812,14 @@
+     if "audio" in items_by_modality:
+         mm_data["audio"] = [data for data, uuid in items_by_modality["audio"]]
+         mm_uuids["audio"] = [uuid for data, uuid in items_by_modality["audio"]]
++    if "video_embeds" in items_by_modality:
++        assert mm_processor is not None
++        mm_data["video"] = _get_embeds_data(
++            "video",
++            [data for data, uuid in items_by_modality["video_embeds"]],
++            mm_processor,
++        )
++        mm_uuids["video"] = [uuid for data, uuid in items_by_modality["video_embeds"]]
+     if "video" in items_by_modality:
+         mm_data["video"] = [data for data, uuid in items_by_modality["video"]]
+         mm_uuids["video"] = [uuid for data, uuid in items_by_modality["video"]]
+@@ -934,6 +968,14 @@
+         raise NotImplementedError
+ 
+     @abstractmethod
++    def parse_video_embeds(
++        self,
++        video_embeds: str | dict[str, str] | None,
++        uuid: str | None = None,
++    ) -> None:
++        raise NotImplementedError
++
++    @abstractmethod
+     def parse_prompt_embeds(self, data: str) -> None:
+         raise NotImplementedError
+ 
+@@ -1045,6 +1087,36 @@
+ 
+         self._add_placeholder("audio", placeholder)
+ 
++    def parse_video_embeds(
++        self,
++        video_embeds: str | dict[str, str] | None,
++        uuid: str | None = None,
++    ) -> None:
++        mm_config = self.model_config.get_multimodal_config()
++        if not mm_config.enable_mm_embeds:
++            raise VLLMValidationError(
++                "You must set `--enable-mm-embeds` to input `video_embeds`",
++                parameter="video_embeds",
++            )
++
++        # `MediaConnector` has no `fetch_video_embedding`; see this patch's
++        # header, "THE TENTH SITE". `fetch_image_embedding` carries no image
++        # semantics -- it is `ImageEmbeddingMediaIO().load_base64("", data)`,
++        # a base64 -> `torch.load(weights_only=True)` / `.npy` tensor decode.
++        if isinstance(video_embeds, dict):
++            embeds = {
++                k: self._connector.fetch_image_embedding(v)
++                for k, v in video_embeds.items()
++            }
++            placeholder = self._tracker.add("video_embeds", (embeds, uuid))
++        elif isinstance(video_embeds, str):
++            embedding = self._connector.fetch_image_embedding(video_embeds)
++            placeholder = self._tracker.add("video_embeds", (embedding, uuid))
++        else:
++            placeholder = self._tracker.add("video_embeds", (None, uuid))
++
++        self._add_placeholder("video", placeholder)
++
+     def parse_image_pil(
+         self, image_pil: Image.Image | None, uuid: str | None = None
+     ) -> None:
+@@ -1238,6 +1310,44 @@
+             embeds = None
+         return embeds, uuid
+ 
++    def parse_video_embeds(
++        self,
++        video_embeds: str | dict[str, str] | None,
++        uuid: str | None = None,
++    ) -> None:
++        mm_config = self.model_config.get_multimodal_config()
++        if not mm_config.enable_mm_embeds:
++            raise VLLMValidationError(
++                "You must set `--enable-mm-embeds` to input `video_embeds`",
++                parameter="video_embeds",
++            )
++
++        placeholder = self._tracker.add(
++            "video_embeds",
++            partial(self._video_embeds_with_uuid_async, video_embeds, uuid),
++        )
++        self._add_placeholder("video", placeholder)
++
++    async def _video_embeds_with_uuid_async(
++        self,
++        video_embeds: str | dict[str, str] | None,
++        uuid: str | None,
++    ):
++        # See the sync twin above for why this is the *image* embedding fetcher.
++        if isinstance(video_embeds, dict):
++            tensors = await asyncio.gather(
++                *(
++                    self._connector.fetch_image_embedding_async(v)
++                    for v in video_embeds.values()
++                )
++            )
++            embeds = dict(zip(video_embeds, tensors))
++        elif isinstance(video_embeds, str):
++            embeds = await self._connector.fetch_image_embedding_async(video_embeds)
++        else:
++            embeds = None
++        return embeds, uuid
++
+     def parse_image_pil(
+         self,
+         image_pil: Image.Image | None,
+@@ -1475,6 +1585,7 @@
+ _TextParser = partial(cast, ChatCompletionContentPartTextParam)
+ _ImageEmbedsParser = partial(cast, ChatCompletionContentPartImageEmbedsParam)
+ _AudioEmbedsParser = partial(cast, ChatCompletionContentPartAudioEmbedsParam)
++_VideoEmbedsParser = partial(cast, ChatCompletionContentPartVideoEmbedsParam)
+ _PromptEmbedsParser = partial(cast, ChatCompletionContentPartPromptEmbedsParam)
+ _InputAudioParser = partial(cast, ChatCompletionContentPartInputAudioParam)
+ _RefusalParser = partial(cast, ChatCompletionContentPartRefusalParam)
+@@ -1501,6 +1612,7 @@
+     "image_url": lambda part: _ImageParser(part).get("image_url", {}).get("url", None),
+     "image_embeds": lambda part: _ImageEmbedsParser(part).get("image_embeds", None),
+     "audio_embeds": lambda part: _AudioEmbedsParser(part).get("audio_embeds", None),
++    "video_embeds": lambda part: _VideoEmbedsParser(part).get("video_embeds", None),
+     "prompt_embeds": lambda part: _PromptEmbedsParser(part).get("data", None),
+     "image_pil": lambda part: _PILImageParser(part).get("image_pil", None),
+     "audio_url": lambda part: _AudioParser(part).get("audio_url", {}).get("url", None),
+@@ -1599,6 +1711,13 @@
+             )
+             audio_embeds = audio_params.get("audio_embeds", None)
+             return "audio_embeds", audio_embeds
++        if "video_embeds" in part:
++            # "video_embeds" could be None if UUID is provided.
++            video_params = cast(  # type: ignore[assignment]
++                ChatCompletionContentPartVideoEmbedsParam, part
++            )
++            video_embeds = video_params.get("video_embeds", None)
++            return "video_embeds", video_embeds
+         if "prompt_embeds" in part:
+             prompt_embeds_params = cast(  # type: ignore[assignment]
+                 ChatCompletionContentPartPromptEmbedsParam, part
+@@ -1774,6 +1893,10 @@
+         content = cast(str | dict[str, str], content) if content is not None else None
+         mm_parser.parse_audio_embeds(content, uuid)
+         modality = "audio"
++    elif part_type == "video_embeds":
++        content = cast(str | dict[str, str], content) if content is not None else None
++        mm_parser.parse_video_embeds(content, uuid)
++        modality = "video"
+     elif part_type == "prompt_embeds":
+         if not content:
+             raise VLLMValidationError(

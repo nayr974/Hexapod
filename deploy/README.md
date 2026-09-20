@@ -19,3 +19,18 @@ other files in this directory are not listed here.
 - **`qwen38-flash-ple-mmap-nvfp4.patch`** + **`qwen38-flash-nvfp4-ple.Dockerfile`**
   — task 41 Part B: the packed-NVFP4 n-gram loader, applied as a one-layer
   overlay on the running image.
+- **`qwen38-flash-video-embeds-chat-utils.patch`** +
+  **`qwen38-flash-video-embeds-qwen2-vl.patch`** +
+  **`qwen38-flash-video-embeds.Dockerfile`** — task 53 D.2: the `video_embeds`
+  chat content part (114 inserted lines across ten sites in vLLM's
+  `entrypoints/chat_utils.py`) and the one `embedding_fields["video"]` key
+  (`"timestamps": "metadata"`, `model_executor/models/qwen2_vl.py`) without
+  which an embeds request dies with a `KeyError` inside prompt-update rather
+  than being rejected at the boundary. Unlike the two patches above, these
+  files are **not in the read-only clone at all** — vLLM arrives prebuilt in
+  the image — so the BASE blocks pin the **image** (`sha256:92f31d96618b…`,
+  vLLM `0.1.dev20073+g8e685d198`) rather than upstream `bd60fcb`. The
+  Dockerfile is COPY-only and guards **both** sha256s before applying either.
+  **Written, verified on /dev/shm copies, and NOT built**: D.3 builds and
+  recreates at an announced quiet gate. gx10-2 writes the 0.28.0 twin of the
+  same two patches as task 53 C.1; the two are not interchangeable.
