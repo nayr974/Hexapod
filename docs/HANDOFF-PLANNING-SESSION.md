@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 07:04Z: task 52 reads complete on both boxes (gx10-1 E and A.5 at 60cd6cc; gx10-2 corrections at b89d75e and 9fd791b) and the closing matrix appended to results 52 (6008f65): five candidates against Part D's five stages, the two layouts from Parts C and E, and what is decided against what is not; Ryan's choice is between T (Tier B, meets the bound today at the 4B model's quality, cannot share gx10-2 with the engine) and P or V (the big model, both remove the busting stage and both install the un-abortable stage 3, V at 42 percent of P's bytes); the one-model layout fits and changes no stage's verdict
+
+Open after the matrix, in order: the stage 3 measurement on the Tier
+B test bed (a real f8 payload for P, a real embeds part for V, a
+reactive gate at 25 to 60 Hz, never against the robot's engine); E.2's
+window for speech beside perception on gx10-1 (three arms, at the
+gateway, tails not means, load swept); the stage 1 onset signal (a
+new writer at the brain and a reader in SEV, small, on any layout);
+Ryan's decisions (candidate, layout, the :18300 bind, the stale pytest
+PID 1435739, the STT key into the environment at the move); gx10-1's
+slowness read on Ryan's own turns since the crash, still running.
+Housekeeping in flight: gx10-1 appends the 0.42 correction under
+results 52:1392; gx10-2 adds a pointer under its VARIANT A heading.
+Both boxes then down.
+
 ## 2026-09-20 07:00Z: a planning-session fault: the brief's "RTT 0.42 ms, results 50 Part H" (task 52 lines 167 and 207) cited a figure that was never in results 50; it was gx10-2's two-packet ping of 2026-09-19 22:48Z, reported in chat and quoted by this session into the brief with a results citation it did not have; gx10-2 re-derived before writing the ordered correction, found nothing to correct in results 50, and fixed its own C.4 sections at the true source (9fd791b); the brief is annotated, not silently rewritten
 
 The rule broken is the planning session's own: never quote a number
