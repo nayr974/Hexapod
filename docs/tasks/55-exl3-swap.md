@@ -112,6 +112,25 @@ n, p50, p95), grouped by session; MTP's acceptance from the engine's
 own counters. C.3 Ryan's judgement, asked once in his words: does it
 answer well, and does it feel faster or slower. No recommendation.
 
+C.4 (added 2026-09-20 23:34Z on Ryan's words "We previously disabled MTP for TTFT
+latency, so that should be a test as well"): the MTP arm. With MTP 2 as
+shipped, a bench session direct to the engine (never the robot's
+session) runs results 49's probe shape for TTFT and one fixed
+long-answer prompt for decode tokens per second, n=6 each, cold and
+warm prefix stated, MTP acceptance from the engine's own counters;
+then a recreate with MTP_TOKENS=0 and nothing else changed (the fifth
+named deviation, the argv diffed to that one line, `--restart no` and
+the watch again), and the same arms repeated; then Ryan's turns read on
+whichever engine is up when he speaks, the two engines' rows kept
+apart by the argv in force at each turn's stamp. The record answers
+what MTP costs TTFT and buys in decode on this recipe.
+
+Also recorded: the first boot at the recipe's 262,144 context failed
+(KV 2.99 GiB available against 4.19 needed) and the second runs at
+131,072, the value our own engine has run at (the fourth named
+deviation); options 0.8 utilisation and MTP off were not tried as
+fixes.
+
 ## Rules
 
 CLAUDE.md's, all: the bulk write only with the engine down; the
