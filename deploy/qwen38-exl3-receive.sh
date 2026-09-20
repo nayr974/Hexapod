@@ -374,8 +374,18 @@
 #   SRC_BASE on the house LAN / the Pi / an unknown host -> exit 4, each.
 #   no subcommand, a bogus one, and `both` outside a dry run -> exit 2.
 #   a manifest that does not describe 37 files -> exit 3.
-#   the manifest/TSV cross-checks (a name in one and not the other,
-#          both directions; a size the two disagree on) -> exit 3 each.
+#
+#   AND, against a SECOND harness built in the AMENDED shape (25 hub /
+#   10 relman / 2 transfer-only markers, a 37-row TSV, 37 tiny files):
+#     all present and correct -> "37 size+sha256 ok, 0 size-only, 0
+#          missing, 0 wrong size, 0 wrong hash"; the exit-23 block
+#          printed "THE UNHASHED REFUSAL DID NOT FIRE, AND WHY"; the
+#          sentence printed with the 25/10/2 chain inside it; exit 0.
+#     a TSV row count other than 37            -> exit 3
+#     37 rows but one name the manifest does not hash -> exit 3, naming it
+#     a size the manifest header and the TSV disagree on -> exit 3,
+#          naming the file and both figures
+#     a hash line before any tier marker       -> exit 3
 #   a symlink planted in the target -> the A.3 refusal fired.
 #   RESERVE_BYTES set absurdly high -> the free-space refusal fired.
 #
