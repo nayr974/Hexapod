@@ -45,6 +45,48 @@ One thing that supports the recipe's lineage claim from our side: its base,
 weeks ago. So the release image's layers would largely be shared and the
 incremental cost is much smaller than its total size.
 
+## A.2b — can we build it ourselves if the package stays private? YES
+
+Every input the Dockerfile needs is public **except the release image itself**,
+which a local build replaces. Probed anonymously, no credentials:
+
+| input | where | result |
+|---|---|---|
+| `spark-exl3-qwen3.8-flash-next` (the release image) | GHCR | **no anonymous access** |
+| `glm-5.3-flash-exl3-4bpw-2x-rtx` (EXL3 source stage, `Dockerfile:2,4`) | GHCR | **PUBLIC** — token 200, manifest 200 |
+| `tpurtell/sparkinfer-glmrt` (B12x kernel) | GitHub | **PUBLIC**, and commit `c76a40ee` resolves 200 |
+| `vllm/vllm-openai@sha256:fc120ece…` (base, `Dockerfile:3,5`) | Docker Hub | **already on this box**, 30.6 GB |
+| the 19 files in `patches/` | the recipe repo | in-tree, nothing fetched |
+
+**The Dockerfile has exactly two `FROM`s and one network fetch**, and the fetch
+is `Dockerfile:10-19`: a `urllib.request.urlretrieve` of
+`github.com/tpurtell/sparkinfer-glmrt/archive/c76a40ee….tar.gz`, confirmed
+**HTTP 200, 4,418,205 bytes, 959 entries**. The install is
+`pip install --no-deps -e /opt/b12x` (`:20`), so **no PyPI resolution** either.
+
+**The cost of the amd64 stage, which is worth knowing before starting.**
+`Dockerfile:4` is `FROM --platform=linux/amd64`, and its index carries
+**linux/amd64 only** — no arm64. Its amd64 manifest is **81 layers, 8.10 GiB
+compressed**, and exactly **one file** is taken out of it (`Dockerfile:21`,
+`exl3.py`, pure Python). `COPY --from` does not execute the stage, so no
+emulation is needed on GB10 — but 8.1 GiB must be pulled to extract one `.py`.
+
+**So the release image is not the only route.** If the package stays private, a
+local `build.sh` on the Spark is possible with public inputs, at a cost of about
+8.1 GiB of amd64 pull plus build time, and it is the same recipe by
+construction. That does not make it *preferable* — a locally built image is not
+byte-identical to the one the author measured, and the README's Spark figures
+were taken on theirs.
+
+### A note on the release-image probe, because the codes moved
+
+The first probe returned **token 200, manifest 401**; a second probe minutes
+later returned **token 401, manifest 403**. Both mean no anonymous access and
+neither is a 404, so the package exists and is not public — but the exact status
+is not stable across attempts, most likely anonymous rate limiting after
+repeated unauthenticated requests. Recorded as it happened rather than reported
+as the tidier of the two readings.
+
 ## A.3 — the EXL3 checkpoint, detached
 
 `wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1` at revision
