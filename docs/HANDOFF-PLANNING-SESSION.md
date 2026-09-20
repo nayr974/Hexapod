@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-20 10:35Z: task 53 C.4 is NEGATIVE on Tier B (gx10-2 9dfaeb0): admission (client_total − request_queue_time − request_inference_time from Tier B's own counters, n=6 alternating, nothing else in flight) is pixels 0.020 s median (0.018 to 0.130) against embeds 0.080 s (0.071 to 0.092), so the embeds path costs +0.058 s MORE there; Tier B's pixel front end for an f8 clip is about 20 ms and deserialising 13.9 MB about 76 ms (B's R1 figure again, independently); C.3's "receiver saves 0.198 s" retracted as a single sample; V buys latency only where the receiver's pixel front end costs more than deserialising the tensor, so results 50's 835 + 108 × frames ms on Tier A is now the load-bearing number and gx10-1 is ordered to re-measure Tier A's pixel admission TODAY by the same definition (the f8 clip on the pixel path SEV uses, n=6, quiet gate, bench session) before F builds anything; if Tier A's admission is also tens of milliseconds, V is refuted on the only box it was for and F stops; if it is 1.4 to 1.7 s, V holds and the two boxes' front-end difference (same processor class) is the next question
+
+gx10-1's remaining findings on gx10-2's pair fixed in the same commit
+(D5 the unused mm_processor parameter dropped; D6 the validator
+signature dict-only; D10 the connector citation :589-599 and
+:600-613; D3's remaining half removed as unreachable); D9 (ordering of
+the video entries relative to audio, cosmetic) declined by gx10-2 and
+the decline upheld. Tier B's fifth counted restart 10:29:05 to
+10:30:55Z (109.8 s). E started on gx10-2 with the big model's config
+read rather than assumed (vision hidden 1152, depth 27,
+out_hidden_size 2560, deepstack [], merge 2, temporal 2, 333 visual
+tensors in the one shard, qkv stacked so the mapper is a no-op; the
+config has NO top-level rms_norm_eps, so the full model's flat getattr
+would have taken the 1e-6 default, equal to text_config.rms_norm_eps
+here by luck; the program reads the real one). E's output cannot be
+checked against the big engine until F and the results will say so.
+Two numbers withdrawn by gx10-2 today, both single samples reported as
+figures; the equivalence from C.3 stands.
+
 ## 2026-09-20 10:29Z: task 53 C.2 and C.3 PROVEN on Tier B (gx10-2 bedbca2, a602463): the tower program (vLLM's Qwen3_VisionTransformer, 297 model.visual.* tensors, ready in 9.2 s, [2040, 2560] bf16, grid [[4,34,60]], four timestamps) feeds the engine identically to the pixel path: prompt_tokens 2094 and multimodal_tokens video 2072 both ways, the same 96 tokens character for character at temperature 0 seed 0, zeros and a seeded row shuffle changing the answer (agreement, not indifference), the timestamps trap a 400 in 0.04 s at the API server, MainPID unchanged; gx10-1's port re-diffed against 8056ce8, three findings already fixed there, the remainder listed D1 to D11 in its patch header (44b8230), the width now the deepstack product on both builds; the rebuilt image qwen38-flash-dgx:video-embeds-2 (064c6c1e…, 0.580 s, +214,817 B, reversed onto the base hashes) and the second D.3 recreate taken 10:27Z; E ordered on gx10-2; F.1 to F.3 ordered on gx10-1 after D.3's verification, F.4 held
 
 C.3's trade for Part F: the clip's own end-to-end is slower by embeds
