@@ -1,0 +1,4 @@
+SENT: Why do six legs make walking stable? Keep it short.
+
+REPLY:
+[EMOTION:thinking]Because you always have three feet on the ground — the center of mass stays inside the triangle those three make, so there's never a moment where it has to catch itself.

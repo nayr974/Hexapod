@@ -1,0 +1,5 @@
+2026-09-21T07:15:59.674Z selftest: missing=[] engine_start=1789971945.26
+2026-09-21T07:15:59.687Z gate closed before the run; waiting 15 s (live=0 errs=1 models=200)
+2026-09-21T07:16:14.695Z gate closed before the run; waiting 15 s (live=0 errs=1 models=200)
+2026-09-21T07:16:29.703Z gate closed before the run; waiting 15 s (live=0 errs=1 models=200)
+2026-09-21T07:16:44.710Z gate closed before the run; waiting 15 s (live=0 errs=1 models=200)

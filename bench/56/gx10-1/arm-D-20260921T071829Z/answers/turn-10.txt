@@ -1,0 +1,4 @@
+SENT: Thanks. Sum up what we talked about in one sentence.
+
+REPLY:
+[EMOTION:happy]We went through the basics of how six-legged robots walk — hexapods, tripod and wave gaits, support polygons, servos, and stepping over ledges.

@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what is a wave gait?
+
+REQUEST 1 (aborted=True):
+A wave gait is a four-beat sequence where the horse moves its legs one at a time in a specific order, starting
+
+REQUEST 2 (continuation):
+ with the hind leg on the same side as the lead front leg. This is the slowest and most stable gait for loaded horses, ensuring that at least three legs are always on the ground.

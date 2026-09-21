@@ -1,0 +1,4 @@
+SENT: Give me a two-sentence tip for stepping over a small ledge with six legs.
+
+REPLY:
+[EMOTION:thinking]Slow down first and raise the front pair high enough to clear the lip, then let the middle legs push you up so your weight crosses the edge before the rear legs commit — the trap is a back foot catching on the ledge while the body's already past it. Keep the CoM low and inside the support triangle the whole time, which means moving one or two legs at a time rather than snapping into a fast tripod.

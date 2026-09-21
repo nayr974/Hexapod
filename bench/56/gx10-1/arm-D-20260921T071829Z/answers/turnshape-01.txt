@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, why is a tripod gait stable?
+
+REQUEST 1 (aborted=True):
+A tripod gait is stable because it always maintains three points of contact with the ground, creating
+
+REQUEST 2 (continuation):
+ a wide and secure support polygon. This arrangement effectively prevents tipping by ensuring the center of mass remains safely within the base of support during movement.

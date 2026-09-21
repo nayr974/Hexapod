@@ -1,0 +1,4 @@
+SENT: In one sentence, why do insects walk the way they do?
+
+REPLY:
+[EMOTION:thinking]Insects walk the way they do because they can't actively balance — no reaction mass, no fast feedback loop — so their nervous system evolved gaits that keep the center of mass inside a tripod of feet at every instant, letting them walk (and even sleep-walk over obstacles) without ever having to catch themselves.

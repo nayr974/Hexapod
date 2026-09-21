@@ -1,0 +1,20 @@
+{
+ "D": {
+  "prefill tok/s @500 (quiet)": "1472 (worst 1411; n 5/6)",
+  "prefill tok/s @2000 (quiet)": "2094 (worst 1588; n 6/6)",
+  "prefill tok/s @8000 (quiet)": "2066 (worst 1850; n 6/6)",
+  "request 1 TTFT ms (turn shape, 500 uncached)": "370 (worst 373; n 6/6)",
+  "request 2 TTFT ms (continuation)": "451 (worst 476; n 5/6)",
+  "decode tok/s (quiet)": "n 0/6",
+  "decode tok/s (under the flood)": "n 0/6",
+  "prefill tok/s @2000 (under the flood)": "2023 (worst 1654; n 6/6)",
+  "brain path: send->first clause ms (TEXT session; not eos-anchored)": "n 0/10",
+  "KV pool tokens / concurrency (boot line)": "459888 / 3.51x at 131072",
+  "block": "800 (boot line: 800)",
+  "MemAvailable at serve (MiB)": 9343.4,
+  "P seal: cached by pass": "item 1: [0, 8800, 16000, 16000]; item 2: [16000, 16000]; item 3: [16000, 16000]; item 4: [16000, 16000]",
+  "flood": "CLIPS: 118 unspent 8-frame clips from /var/tmp/t56-clips/clips.json (0 skipped as spent); 28/28 describes ok, latency p50 3582.05 worst 4740.9 ms, prompt tokens [2296]",
+  "rows excluded by the keep rule": "prefill_500 1, turn_req2 1, decode 6, decode_flood 6, brain_text_turn 10",
+  "could not measure": "the results 46 chain's eos, attach and first-audio legs (a text session has no speech, no voice socket and takes the continuous path, one engine request)."
+ }
+}

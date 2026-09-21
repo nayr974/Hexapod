@@ -260,3 +260,41 @@ key -- but they are on the record and a future reader should know they happened.
   (cv2 5.0.0, numpy 2.5.3), which reproduces `scene-1-f8` bit-for-bit.
 * Nothing in this task sent a request to any engine. No container was touched.
 
+
+## Task 56 arm D -- 28 clips spent on Tier A (arm D: recipe image + nvidia NVFP4), 2026-09-21
+
+Transcribed from `bench/56/gx10-1/arm-D-20260921T071829Z/clip-spend.jsonl`, where each was
+marked SPENT before it was sent. Built by `bench/56/gx10-1/build_flood_clips.py` into
+`/var/tmp/t56-clips/` (production `build_clip`, fps 2.0, max_edge 960). Spent on this engine
+boot only (proc start 1789971945.26); a clip is SPENT for Tier A regardless of later boots.
+
+| clip | sha256 (16) | sent (UTC) | Tier A | Tier B |
+|---|---|---|---|---|
+| t56-off0000p5-f8.mp4 | 2cd2bf95cfe5bc34 | 2026-09-21T07:23:19.125Z | SPENT (arm D) | unspent |
+| t56-off0001p5-f8.mp4 | ed505d9e5ecc7222 | 2026-09-21T07:23:26.127Z | SPENT (arm D) | unspent |
+| t56-off0002p5-f8.mp4 | c405896dc0136483 | 2026-09-21T07:23:33.126Z | SPENT (arm D) | unspent |
+| t56-off0003p5-f8.mp4 | 8435d3dcae41093f | 2026-09-21T07:23:40.127Z | SPENT (arm D) | unspent |
+| t56-off0004p5-f8.mp4 | aa8153c1f2ca347d | 2026-09-21T07:23:47.128Z | SPENT (arm D) | unspent |
+| t56-off0005p5-f8.mp4 | 7fd31a0ce3fc2941 | 2026-09-21T07:23:54.126Z | SPENT (arm D) | unspent |
+| t56-off0006p5-f8.mp4 | f6a57bf4c32f77b2 | 2026-09-21T07:24:01.127Z | SPENT (arm D) | unspent |
+| t56-off0007p5-f8.mp4 | 8622a14240f11882 | 2026-09-21T07:24:08.126Z | SPENT (arm D) | unspent |
+| t56-off0008p5-f8.mp4 | 2a69a14d92391878 | 2026-09-21T07:24:15.127Z | SPENT (arm D) | unspent |
+| t56-off0009p5-f8.mp4 | f57cbdc808e0fef3 | 2026-09-21T07:24:22.127Z | SPENT (arm D) | unspent |
+| t56-off0010p5-f8.mp4 | cdb378f47e7e282e | 2026-09-21T07:24:29.127Z | SPENT (arm D) | unspent |
+| t56-off0011p5-f8.mp4 | 7b745e948d2e9c92 | 2026-09-21T07:24:36.127Z | SPENT (arm D) | unspent |
+| t56-off0012p5-f8.mp4 | 2bd61be3254a2ea5 | 2026-09-21T07:24:43.127Z | SPENT (arm D) | unspent |
+| t56-off0013p5-f8.mp4 | cb8b845eb18dbe9c | 2026-09-21T07:24:50.127Z | SPENT (arm D) | unspent |
+| t56-off0014p5-f8.mp4 | 4719eb4d60736cee | 2026-09-21T07:24:57.128Z | SPENT (arm D) | unspent |
+| t56-off0015p5-f8.mp4 | 5c509b4949107632 | 2026-09-21T07:25:04.127Z | SPENT (arm D) | unspent |
+| t56-off0016p5-f8.mp4 | 974dc530da0533ef | 2026-09-21T07:25:11.127Z | SPENT (arm D) | unspent |
+| t56-off0017p5-f8.mp4 | 9a07c2de16af9f6f | 2026-09-21T07:25:18.127Z | SPENT (arm D) | unspent |
+| t56-off0018p5-f8.mp4 | f8e4174bc2da81f9 | 2026-09-21T07:25:25.127Z | SPENT (arm D) | unspent |
+| t56-off0019p5-f8.mp4 | bd669348a4631ee4 | 2026-09-21T07:25:32.127Z | SPENT (arm D) | unspent |
+| t56-off0020p5-f8.mp4 | f686b944af1f1065 | 2026-09-21T07:25:39.127Z | SPENT (arm D) | unspent |
+| t56-off0021p5-f8.mp4 | 2bb9d5a8377069a2 | 2026-09-21T07:25:46.127Z | SPENT (arm D) | unspent |
+| t56-off0022p5-f8.mp4 | da294449800f664b | 2026-09-21T07:25:53.126Z | SPENT (arm D) | unspent |
+| t56-off0023p5-f8.mp4 | 301af62328bb53b3 | 2026-09-21T07:26:00.127Z | SPENT (arm D) | unspent |
+| t56-off0024p5-f8.mp4 | 79e77b8208512cc4 | 2026-09-21T07:26:07.127Z | SPENT (arm D) | unspent |
+| t56-off0025p5-f8.mp4 | 40734e2ce51c0ee3 | 2026-09-21T07:26:14.127Z | SPENT (arm D) | unspent |
+| t56-off0026p5-f8.mp4 | 51949eeeacd507f8 | 2026-09-21T07:26:21.127Z | SPENT (arm D) | unspent |
+| t56-off0027p5-f8.mp4 | aa3d2ebf1a4a0e92 | 2026-09-21T07:26:28.127Z | SPENT (arm D) | unspent |

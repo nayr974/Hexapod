@@ -1,0 +1,4 @@
+SENT: Hello, this is a bench check. In one or two sentences, what is a hexapod?
+
+REPLY:
+[EMOTION:curious]A hexapod is a six-legged robot — the legs give it static stability, so it can stand still and keep three legs on the ground at all times without needing to balance like a two-leg

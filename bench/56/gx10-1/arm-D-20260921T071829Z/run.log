@@ -1,0 +1,78 @@
+2026-09-21T07:18:29.034Z selftest: missing=[] engine_start=1789971945.26
+2026-09-21T07:18:29.608Z shape check: {"turn_req1": 200, "turn_req2": 200, "describe_priority1": 200}
+2026-09-21T07:18:29.830Z P built: {'words': 10366, 'pad': 13, 'shared_tokens': 16000, 'sha256': '536fb116608b5558c6675b1ff370688c6742a2a7573b61b55c953fa33cfdcda4', 'chars': 65884}
+2026-09-21T07:18:37.319Z   seal#0 status=200 ttft=6462.3 prompt=16044 cached=0 ct=1 clean=True
+2026-09-21T07:18:42.778Z   seal#1 status=200 ttft=4431.8 prompt=16041 cached=8800 ct=1 clean=False FAILED=['pt_is_own', 'gen_is_own']
+2026-09-21T07:18:45.094Z   seal#2 status=200 ttft=250.6 prompt=16043 cached=16000 ct=1 clean=True
+2026-09-21T07:18:46.387Z   seal#3 status=200 ttft=261.4 prompt=16041 cached=16000 ct=1 clean=True
+2026-09-21T07:18:46.387Z seal before item 1: cached by pass [0, 8800, 16000, 16000] -> sealed=True
+2026-09-21T07:18:49.889Z   prefill_500#0 status=200 ttft=354.3 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T07:18:54.298Z   prefill_2000#0 status=200 ttft=1259.7 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:19:01.498Z   prefill_8000#0 status=200 ttft=3944.0 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T07:19:05.893Z   prefill_500#1 status=200 ttft=1222.0 prompt=16500 cached=16000 ct=1 clean=False FAILED=['pt_is_own', 'gen_is_own']
+2026-09-21T07:19:10.079Z   prefill_2000#1 status=200 ttft=968.2 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:19:17.186Z   prefill_8000#1 status=200 ttft=3897.8 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T07:19:20.754Z   prefill_500#2 status=200 ttft=339.6 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T07:19:24.828Z   prefill_2000#2 status=200 ttft=921.8 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:19:32.425Z   prefill_8000#2 status=200 ttft=4324.6 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T07:19:36.696Z   prefill_500#3 status=200 ttft=346.4 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T07:19:40.819Z   prefill_2000#3 status=200 ttft=967.2 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:19:47.409Z   prefill_8000#3 status=200 ttft=3354.3 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T07:19:50.882Z   prefill_500#4 status=200 ttft=327.1 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T07:19:55.006Z   prefill_2000#4 status=200 ttft=938.4 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:20:02.049Z   prefill_8000#4 status=200 ttft=3845.4 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T07:20:05.589Z   prefill_500#5 status=200 ttft=334.7 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T07:20:09.676Z   prefill_2000#5 status=200 ttft=942.9 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:20:16.171Z   prefill_8000#5 status=200 ttft=3298.0 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T07:20:17.453Z   seal#0 status=200 ttft=261.0 prompt=16042 cached=16000 ct=1 clean=True
+2026-09-21T07:20:18.668Z   seal#1 status=200 ttft=190.9 prompt=16044 cached=16000 ct=1 clean=True
+2026-09-21T07:20:18.668Z seal before item 2: cached by pass [16000, 16000] -> sealed=True
+2026-09-21T07:20:23.010Z   turn_req1#0 status=200 ttft=366.6 prompt=16500 cached=None ct=15 clean=True
+2026-09-21T07:20:27.603Z   turn_req2#0 status=200 ttft=671.8 prompt=16515 cached=16000 ct=28 clean=False FAILED=['q_cnt_is_1', 'p_cnt_is_1', 'i_cnt_is_1', 'success_is_1', 'pt_is_own', 'gen_is_own']
+2026-09-21T07:20:32.194Z   turn_req1#1 status=200 ttft=370.6 prompt=16500 cached=None ct=19 clean=True
+2026-09-21T07:20:35.356Z   turn_req2#1 status=200 ttft=450.9 prompt=16519 cached=16000 ct=29 clean=True
+2026-09-21T07:20:40.207Z   turn_req1#2 status=200 ttft=371.8 prompt=16500 cached=None ct=23 clean=True
+2026-09-21T07:20:44.245Z   turn_req2#2 status=200 ttft=444.8 prompt=16523 cached=16000 ct=18 clean=True
+2026-09-21T07:20:48.835Z   turn_req1#3 status=200 ttft=364.1 prompt=16500 cached=None ct=19 clean=True
+2026-09-21T07:20:51.314Z   turn_req2#3 status=200 ttft=452.3 prompt=16519 cached=16000 ct=18 clean=True
+2026-09-21T07:20:55.875Z   turn_req1#4 status=200 ttft=370.0 prompt=16500 cached=None ct=19 clean=True
+2026-09-21T07:20:58.626Z   turn_req2#4 status=200 ttft=476.4 prompt=16519 cached=16000 ct=22 clean=True
+2026-09-21T07:21:03.677Z   turn_req1#5 status=200 ttft=372.6 prompt=16500 cached=None ct=26 clean=True
+2026-09-21T07:21:07.532Z   turn_req2#5 status=200 ttft=449.0 prompt=16526 cached=16000 ct=41 clean=True
+2026-09-21T07:21:08.812Z   seal#0 status=200 ttft=259.7 prompt=16043 cached=16000 ct=1 clean=True
+2026-09-21T07:21:10.090Z   seal#1 status=200 ttft=253.3 prompt=16043 cached=16000 ct=1 clean=True
+2026-09-21T07:21:10.090Z seal before item 3: cached by pass [16000, 16000] -> sealed=True
+2026-09-21T07:21:29.938Z   decode#0 status=200 ttft=316.7 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_1', 'p_cnt_is_1', 'i_cnt_is_1', 'success_is_1', 'pt_is_own', 'gen_is_own']
+2026-09-21T07:21:51.884Z   decode#1 status=200 ttft=331.2 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_1', 'p_cnt_is_1', 'i_cnt_is_1', 'success_is_1', 'pt_is_own', 'gen_is_own']
+2026-09-21T07:22:13.111Z   decode#2 status=200 ttft=326.6 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_1', 'p_cnt_is_1', 'i_cnt_is_1', 'success_is_1', 'pt_is_own', 'gen_is_own']
+2026-09-21T07:22:34.280Z   decode#3 status=200 ttft=330.4 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_1', 'p_cnt_is_1', 'i_cnt_is_1', 'success_is_1', 'pt_is_own', 'gen_is_own']
+2026-09-21T07:22:55.623Z   decode#4 status=200 ttft=332.4 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_1', 'p_cnt_is_1', 'i_cnt_is_1', 'success_is_1', 'pt_is_own', 'gen_is_own']
+2026-09-21T07:23:15.469Z   decode#5 status=200 ttft=334.9 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_1', 'p_cnt_is_1', 'i_cnt_is_1', 'success_is_1', 'pt_is_own', 'gen_is_own']
+2026-09-21T07:23:16.757Z   seal#0 status=200 ttft=258.8 prompt=16042 cached=16000 ct=1 clean=True
+2026-09-21T07:23:19.104Z   seal#1 status=200 ttft=1318.8 prompt=16044 cached=16000 ct=1 clean=False FAILED=['pt_is_own', 'gen_is_own']
+2026-09-21T07:23:19.104Z seal before item 4: cached by pass [16000, 16000] -> sealed=True
+2026-09-21T07:23:19.125Z flood started (CLIPS: 118 unspent 8-frame clips from /var/tmp/t56-clips/clips.json (0 skipped as spent)); lead 10.0 s
+2026-09-21T07:23:33.294Z   prefill_flood_2000#0 status=200 ttft=937.7 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:23:58.629Z   decode_flood#0 status=200 ttft=424.2 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_5', 'p_cnt_is_5', 'i_cnt_is_5', 'success_is_5', 'prompt_residual_is_describes']
+2026-09-21T07:24:02.708Z   prefill_flood_2000#1 status=200 ttft=937.5 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:24:28.108Z   decode_flood#1 status=200 ttft=432.6 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_5', 'p_cnt_is_5', 'i_cnt_is_5', 'success_is_5', 'prompt_residual_is_describes']
+2026-09-21T07:24:32.512Z   prefill_flood_2000#2 status=200 ttft=1209.1 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:24:57.827Z   decode_flood#2 status=200 ttft=328.5 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_4', 'p_cnt_is_4', 'i_cnt_is_4', 'success_is_4', 'prompt_residual_is_describes']
+2026-09-21T07:25:01.976Z   prefill_flood_2000#3 status=200 ttft=922.6 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:25:29.565Z   decode_flood#3 status=200 ttft=2351.9 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_5', 'p_cnt_is_5', 'i_cnt_is_5', 'success_is_5', 'prompt_residual_is_describes']
+2026-09-21T07:25:33.798Z   prefill_flood_2000#4 status=200 ttft=1063.7 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:26:00.309Z   decode_flood#4 status=200 ttft=326.9 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_4', 'p_cnt_is_4', 'i_cnt_is_4', 'success_is_4', 'prompt_residual_is_describes']
+2026-09-21T07:26:04.558Z   prefill_flood_2000#5 status=200 ttft=1045.8 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T07:26:32.265Z   decode_flood#5 status=200 ttft=311.5 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_4', 'p_cnt_is_4', 'i_cnt_is_4', 'success_is_4', 'prompt_residual_is_describes']
+2026-09-21T07:26:32.702Z flood stopped: {"source": "CLIPS: 118 unspent 8-frame clips from /var/tmp/t56-clips/clips.json (0 skipped as spent)", "describes": 28, "ok": 28, "exhausted": false, "latency_ms_p50": 3582.05, "latency_ms_worst": 4740.9, "prompt_tokens_seen": [2296], "late": 0}
+2026-09-21T07:26:32.718Z item 5: ws://127.0.0.1:18792/robot?session=bench-56-D-1789975109a53922 (token from $BRAIN_TOKEN)
+2026-09-21T07:26:52.614Z   turn 1: first delta 14200.4 ms, first clause 15224.2 ms, state final, engine requests 1
+2026-09-21T07:27:02.662Z   turn 2: first delta 1467.9 ms, first clause 2032.5 ms, state final, engine requests 1
+2026-09-21T07:27:14.645Z   turn 3: first delta 1371.5 ms, first clause 2569.3 ms, state final, engine requests 1
+2026-09-21T07:27:25.402Z   turn 4: first delta 1371.4 ms, first clause 2205.2 ms, state final, engine requests 1
+2026-09-21T07:27:36.652Z   turn 5: first delta 1387.1 ms, first clause 2219.0 ms, state final, engine requests 1
+2026-09-21T07:27:47.173Z   turn 6: first delta 1380.9 ms, first clause 2155.7 ms, state final, engine requests 1
+2026-09-21T07:28:00.294Z   turn 7: first delta 1510.6 ms, first clause 2396.9 ms, state final, engine requests 1
+2026-09-21T07:28:10.944Z   turn 8: first delta 1084.4 ms, first clause 1856.0 ms, state final, engine requests 1
+2026-09-21T07:28:22.663Z   turn 9: first delta 1401.1 ms, first clause 2248.6 ms, state final, engine requests 1
+2026-09-21T07:28:32.645Z   turn 10: first delta 1404.0 ms, first clause 2113.3 ms, state final, engine requests 1

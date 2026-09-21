@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, why do insects have six legs?
+
+REQUEST 1 (aborted=True):
+Most insects share a common evolutionary ancestor that developed three pairs of legs for efficient locomotion. This
+
+REQUEST 2 (continuation):
+ hexapod body plan has proven highly successful and stable over hundreds of millions of years of natural selection.

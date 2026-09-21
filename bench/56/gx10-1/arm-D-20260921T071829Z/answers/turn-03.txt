@@ -1,0 +1,4 @@
+SENT: What is a tripod gait, in two sentences?
+
+REPLY:
+[EMOTION:thinking]A tripod gait is the classic hexapod walk where three legs form a stable support triangle — front and back on one side, middle on the other — while the remaining three swing forward together. It's the fastest common gait and the most stable one that actually moves, since the machine is never balanced on fewer than three feet.
