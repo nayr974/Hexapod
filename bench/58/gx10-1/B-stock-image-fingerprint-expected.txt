@@ -1,0 +1,4 @@
+# gx10-2's statement, relayed by planning 2026-09-21: vllm/vllm-openai:qwen38-flash-next
+image id    sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8 (registry digest)
+arch        arm64, 32 layers, first 187d2314..., last 9a08485a...
+fingerprint 08e7f1c140f22bc80c1ff66e31edbcc4e9542830fe0558ff8c6d61ee8539a3c1  (sha256 over RootFS layer digests, newline-joined, A.6's construction)
