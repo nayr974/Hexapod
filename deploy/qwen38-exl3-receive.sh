@@ -427,6 +427,171 @@
 #  * NOTHING HERE IS A THROUGHPUT CLAIM.  The link has not been measured
 #    for this transfer and no minutes are quoted anywhere.
 # =====================================================================
+#
+# =====================================================================
+# ARM 2 -- THE NVFP4 CHECKPOINT, AND NOTHING ELSE.  Written 2026-09-21.
+# =====================================================================
+# Everything above is the EXL3 window as it was written and run (receipt
+# one ran for real at 2026-09-20T22:15:32Z: bench/55/gx10-1/
+# B2-receipt-one.log).  The defaults are UNCHANGED: with no new variable
+# set, this file receives the EXL3 checkpoint exactly as before, against
+# the same A3 manifest, with the same 25 / 10 / 2 tiers.
+#
+# Arm 2 receives NVIDIA's NVFP4 checkpoint, by ENVIRONMENT ONLY:
+#
+#     MODEL_REPO_DIR=models--nvidia--Qwen3.8-Flash-Next-NVFP4 \
+#     MODEL_REV=2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d \
+#     RECEIVE_IMAGE=0 \
+#     IMAGE_ID_EXPECTED=sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3 \
+#       deploy/qwen38-exl3-receive.sh checkpoint
+#
+#   and DRY-RUN IT FIRST with DRY_RUN=1 in front of the same line.
+#   BEFORE THE REAL RUN, the empty target, exactly as EXL3's was made (the
+#   preflight refuses without it, exit 6, and this file never creates it):
+#       mkdir -p /var/tmp/hf-qwen28/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+#   ON gx10-2, the server, bound to the link only:
+#       bench/50/gx10-2/serve-payloads.sh /var/tmp/t55-nvfp4 8055
+#   Then deploy/qwen38-exl3-recreate.sh's own ARM 2 invocation.
+#
+# WHAT THE REPO DIR SELECTS.  This file knows TWO checkpoints, in the
+# table under THE TARGET below, each pinned to its revision.  Selecting
+# one sets its manifest, its sizes TSV, its file count and its tier
+# expectations; every one of those is still overridable by its own
+# variable (MANIFEST, SIZES_TSV, EXPECT_FILES, EXPECT_HUB, EXPECT_REL,
+# EXPECT_XFER), out loud.  For NVFP4, from results 55 Part F and
+# model-profiles.sh:12-17:
+#     manifest   bench/55/gx10-2/F-nvfp4-MANIFEST.sha256   (read at run time)
+#     sizes      bench/55/gx10-2/F-nvfp4-SIZES.tsv          25 rows
+#     total      132,734,506,847 B = 123.62 GiB, summed from the TSV
+#     tiers      13 hub / 0 release-manifest / 12 transfer-only
+#     target     $HF_CACHE/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/
+#                  snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d/
+#   gx10-2's own verification of its copy: 25 OK, EXIT=0, against a frozen
+#   manifest copy (bench/55/gx10-2/F-nvfp4-verify-sha256sum-c.txt).  That
+#   is THEIR copy.  It says nothing about ours, which is why this runs.
+#
+#   AND THE MANIFEST IS TIED TO THE TARGET.  Both committed manifests name
+#   their repo on line 2 and "# revision <sha>" on line 3; this file now
+#   REFUSES (exit 3) a manifest whose repo or revision is not the target's,
+#   so the wrong MANIFEST beside the right MODEL_REPO_DIR cannot pass.
+#
+# *** THE CHAIN IS WEAKER THAN EXL3's, AND THIS FILE SAYS SO, PER LINE. ***
+#   13 hub       -- every .safetensors (ten shards, model-fp8-mtp-ple) and
+#                   model.safetensors.index.json and tokenizer.json.  The
+#                   hub's own LFS oid.  123.61 of the 123.62 GiB.
+#    0 relman    -- NONE.  NVIDIA SHIPS NO release-manifest.json.  There is
+#                   no second source, so NOTHING is promoted to tier 2.
+#   12 transfer  -- the small files: hashed on gx10-2 FROM ITS COPY.  They
+#                   prove the gx10-2 -> here hop and NOT that the bytes are
+#                   what NVIDIA published.  Every one of them prints as
+#                   `t3 XFER-ONLY`, and the handshake sentence says "12 are
+#                   transfer checks alone" -- not "25 verified".
+#   By bytes the source coverage is 99.992 %; by file count it is 13 of
+#   25.  Both are true, and the second is the one a reader of 25 `ok`
+#   lines will get wrong if nobody writes it down.
+#
+# THE SOURCE, AND WHAT WAS FOUND BY READING RATHER THAN GUESSED.
+#   This file has NO variable for gx10-2's directory and never did.  It
+#   knows only SRC_BASE (a URL) and appends the manifest's own filename to
+#   it: url_for() is `SRC_BASE + name`, flat, no path segment.  The
+#   directory is chosen ON gx10-2, by what it serves: the precedent is
+#   bench/50/gx10-2/serve-payloads.sh <dir> <port>, which is
+#   `python3 -m http.server <port> --bind 192.168.200.2 --directory <dir>`
+#   -- so the served directory IS the URL root.  EXL3's receipt fetched
+#   37 files from http://192.168.200.2:8055/ that way (B2-receipt-one.log;
+#   the A5 access log shows flat `GET /config.json`).
+#   For arm 2 gx10-2 serves /var/tmp/t55-nvfp4 the same way:
+#       bench/50/gx10-2/serve-payloads.sh /var/tmp/t55-nvfp4 8055
+#   and SRC_BASE stays at its default.  That the 25 files sit FLAT at the
+#   top of /var/tmp/t55-nvfp4 is INFERRED, not read: Part F's
+#   `sha256sum -c` resolved the manifest's bare names, which is flat
+#   relative to where it ran.  If they are nested, SRC_BASE takes the
+#   path segment.  The port is gx10-2's choice on the day and is a new
+#   server process; 8055 was confirmed BY EXECUTION on 2026-09-20 for the
+#   EXL3 server, and the first GET confirms or fails it again.
+#   SRC_DIR_REMOTE below is PRINTED, never used to build a URL.
+#
+# DEVIATION 7 -- RECEIVE_IMAGE=0: CHECKPOINT ONLY.  THE IMAGE IS HERE.
+#   Arm 2 boots the SAME image boot 8 runs (spark-exl3-qwen3.8-flash-next
+#   :local, id 22579bd7... -- the id docker load produced ON THIS BOX,
+#   which is NOT A.6's 34f4e457...: B2-receipt-two.log:69 "THE ID IS NOT
+#   A.6's", and the recreate enforces 22579bd7).  There is no tar and no
+#   docker save.  RECEIVE_IMAGE=0 says so, and:
+#     * `image` is REFUSED (exit 2), in both modes, with the reason;
+#     * `both` (dry run only) runs receipt one and prints a LOUD skip
+#       block for receipt two instead of its dry run;
+#     * every run prints a CHECKPOINT ONLY banner under the mode line;
+#     * the preflight READS the image already here (docker image inspect,
+#       read-only) and FAILS (exit 25) if its id is not IMAGE_ID_EXPECTED
+#       -- a checkpoint-only window onto a missing image is an outage with
+#       nothing to boot at the end of it;
+#     * the handshake sentence says gx10-2 may delete its copy and that
+#       NO docker save follows.
+#   RECEIVE_IMAGE=1 (the default) is the EXL3 window, untouched.
+#
+# DEVIATION 8 -- TIER 2 MUST HAVE ITS SOURCE.  A hash is tier 2 only
+#   because a release-manifest.json vouches for it.  If the manifest puts
+#   ANY line under the release-manifest marker but does not itself carry
+#   release-manifest.json, this file REFUSES (exit 3): that would be a
+#   derived tier with nothing to derive from, i.e. a transfer check
+#   silently promoted.  EXL3 passes (release-manifest.json is its tier-3
+#   line); NVFP4 has zero tier-2 lines, so there is nothing to vouch for.
+#
+# DEVIATION 9 -- A FIX: THE DRY RUN DIED SILENTLY ON A MISSING TARGET.
+#   Found by running this file for arm 2, whose target does not exist
+#   yet.  Receipt one's file count was `nf="$(find ... | wc -l)"`; under
+#   `set -o pipefail` find's exit 1 on a missing directory made the
+#   assignment fail and `set -e` ended the script with STATUS 1, right
+#   after the summary -- no "CHECKPOINT NOT VERIFIED", no exit 20.  EXL3
+#   never met it because its target was created empty before the window.
+#   (`both` hid it: its subshell sits in an `||` list, where set -e is
+#   off.)  The count is now `|| true` inside the pipeline.  A real run
+#   never reached that line with no target -- the preflight refuses first
+#   (exit 6) -- so only the dry run's refusal path changes: it now REFUSES
+#   OUT LOUD, which is what it claimed to do.
+#
+# THE ARITHMETIC FOR ARM 2, printed every run, not typed here:
+#   123.62 GiB + the 10 GiB reserve = 133.62 GiB needed.  df read
+#   194,446,249,984 B = 181.09 GiB available on /var/tmp at
+#   2026-09-21T06:17:17Z with BOTH the EXL3 checkpoint and the image on
+#   disk; both stay (deviation 6).  The dry run printed 47.47 GiB of
+#   margin.  The engine must be DOWN for the write (the
+#   ENGINE_MUST_BE_DOWN guard, unchanged): 123.62 GiB in and read back for
+#   the hashes evicts the page cache twice.
+#
+# WHAT IS EXERCISED BY ARM 2's INVOCATION, AND WHAT IS NOT.
+#   EXERCISED: the manifest parser on a SECOND manifest shape (no tier-2
+#   marker at all); the tier counts 13/0/12 against their expectations;
+#   the TSV cross-check on 25 rows; the manifest-to-target tie; deviation
+#   8's guard (passes, nothing to vouch for); the SRC_BASE pin; the
+#   ENGINE_MUST_BE_DOWN guard; the target-absent refusal and the symlink
+#   rule; the free-space arithmetic; the serial fetch-verify-mv loop and
+#   NEVER-RESUME (deviation 3) on 25 files, including the 50.03 GiB
+#   model-fp8-mtp-ple.safetensors; verify_one on all three tier tags; the
+#   handshake's no-docker-save sentence.
+#   NOT EXERCISED: receipt two, entirely -- no tar, no sha check of one,
+#   no docker load, no tar delete; TAR_SHA256 is not asked for.  The
+#   exit-23 unhashed refusal (0 unhashed).  The tier-2 printing (0 lines).
+#
+#   DRY-RUN ON gx10-1, 2026-09-21, THE ENGINE SERVING, NOTHING FETCHED:
+#   arm 2's invocation under DRY_RUN=1 -> 25 hashed, 25 rows, 13/0/12,
+#   the image read back at 22579bd7 (ok), engine RUNNING (FAIL, reported),
+#   target absent (FAIL, reported), 25 MISSING, exit 20.  `image` under
+#   RECEIVE_IMAGE=0 -> exit 2.  The default EXL3 dry run, against an EMPTY
+#   scratch HF_CACHE (NOT the real target: a read-only verify of the real
+#   one would sha256 167 GiB the live engine has mmapped, evicting its
+#   page cache) -> 37 / 25 / 10 / 2, output unchanged but for the new
+#   manifest-identity line.  Refusals seen to fire: an unknown RECEIVE_IMAGE
+#   and an NVFP4 repo dir with EXL3's revision (exit 2); the NVFP4 target
+#   with EXL3's manifest (exit 3, the revision tie); A.6's image id under
+#   RECEIVE_IMAGE=0 (FAIL, the id check).  And a throwaway harness in the
+#   session scratchpad, NVFP4's shape (13 hub / 12 transfer markers, a
+#   25-row TSV, 25 few-byte files, overridden HF_CACHE), since removed:
+#   all correct -> "25 size+sha256 ok", 12 lines tagged t3 XFER-ONLY, the
+#   sentence with "NONE come from a release manifest" and "NO docker save
+#   follows", exit 0; one tier-2 line and no release-manifest.json ->
+#   deviation 8's refusal, exit 3.  THE REAL RUN FOR ARM 2 HAS NEVER RUN.
+# =====================================================================
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -435,19 +600,62 @@ BENCH_DIR="${BENCH_DIR:-$REPO_DIR/bench/55/gx10-1}"
 # ---------------------------------------------------------------------
 # THE MANIFEST.  The committed source manifest, read at run time.
 # ---------------------------------------------------------------------
-MANIFEST="${MANIFEST:-$REPO_DIR/bench/55/gx10-2/A3-checkpoint-MANIFEST.sha256}"
+# ---------------------------------------------------------------------
+# WHICH CHECKPOINT.  ARM 2's table -- see the ARM 2 block in the header.
+# The default is EXL3 and every value it selects is the one this file
+# carried before the table existed.  A repo dir this file does not know,
+# or a revision that is not its pinned one, is REFUSED here.
+# ---------------------------------------------------------------------
+MODEL_REPO_DIR="${MODEL_REPO_DIR:-models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1}"
+case "$MODEL_REPO_DIR" in
+  models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1)
+    K_REV=73a050c27b8c488c65acd6d1c74e45ff02be5fab
+    K_MANIFEST=A3-checkpoint-MANIFEST.sha256
+    K_SIZES=A3-checkpoint-SIZES.tsv
+    K_FILES=37; K_HUB=25; K_REL=10; K_XFER=2
+    K_CITE=A.3
+    K_SRC_DIR=/var/tmp/t55-exl3          # A.3's --local-dir /out
+    ;;
+  models--nvidia--Qwen3.8-Flash-Next-NVFP4)
+    K_REV=2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d   # model-profiles.sh:13
+    K_MANIFEST=F-nvfp4-MANIFEST.sha256
+    K_SIZES=F-nvfp4-SIZES.tsv
+    K_FILES=25; K_HUB=13; K_REL=0; K_XFER=12         # NO release-manifest.json
+    K_CITE="Part F"
+    K_SRC_DIR=/var/tmp/t55-nvfp4         # results 55 Part F; the handoff 04:51Z
+    ;;
+  *)
+    printf '!! %s\n' "MODEL_REPO_DIR='$MODEL_REPO_DIR' is not a checkpoint this file knows.
+   It knows two: models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1
+   and models--nvidia--Qwen3.8-Flash-Next-NVFP4.  Add a third to this table,
+   in the open, with its revision, manifest, sizes and tiers." >&2
+    exit 2 ;;
+esac
+MODEL_REV="${MODEL_REV:-$K_REV}"
+if [ "$MODEL_REV" != "$K_REV" ]; then
+  printf '!! %s\n' "MODEL_REV='$MODEL_REV' is not the revision pinned for $MODEL_REPO_DIR ($K_REV)." >&2
+  exit 2
+fi
+# the hub id, for the sentence: models--<org>--<name> -> <org>/<name>
+MODEL_ID="$(printf '%s' "${MODEL_REPO_DIR#models--}" | sed 's|--|/|')"
+SRC_DIR_REMOTE="${SRC_DIR_REMOTE:-$K_SRC_DIR}"   # PRINTED ONLY.  Never in a URL.
+
+MANIFEST="${MANIFEST:-$REPO_DIR/bench/55/gx10-2/$K_MANIFEST}"
 # *** SIZES COME FROM THE TSV, NOT FROM THE MANIFEST'S HEADER. ***  All
 # 37 carry one there, so the size check runs on every file.  The
 # manifest's header also lists 37 sizes; the two are cross-checked and a
 # disagreement refuses (exit 3).
-SIZES_TSV="${SIZES_TSV:-$REPO_DIR/bench/55/gx10-2/A3-checkpoint-SIZES.tsv}"
-EXPECT_FILES=37          # A.3: "37 files".  Both files must describe 37.
-EXPECT_HUB=25            # sha256 from the hub's LFS oid          -- tier 1
-EXPECT_REL=10            # sha256 from the checkpoint's own release-manifest.json
-                         #   (hub-corroborated on all 25 shared)  -- tier 2
-EXPECT_XFER=2            # hashed on gx10-2, transfer check only  -- tier 3
-                         #   .gitattributes and release-manifest.json itself
+SIZES_TSV="${SIZES_TSV:-$REPO_DIR/bench/55/gx10-2/$K_SIZES}"
+EXPECT_FILES="${EXPECT_FILES:-$K_FILES}"   # A.3: "37 files".  Both files must describe 37.
+EXPECT_HUB="${EXPECT_HUB:-$K_HUB}"         # sha256 from the hub's LFS oid          -- tier 1
+EXPECT_REL="${EXPECT_REL:-$K_REL}"         # sha256 from the checkpoint's own release-manifest.json
+                                           #   (hub-corroborated on all 25 shared)  -- tier 2
+                                           #   NVFP4: 0 -- there is no such file
+EXPECT_XFER="${EXPECT_XFER:-$K_XFER}"      # hashed on gx10-2, transfer check only  -- tier 3
+                                           #   EXL3: .gitattributes and release-manifest.json itself
+                                           #   NVFP4: the 12 small files
 EXPECT_NOHASH=0          # *** NOW ZERO.  The refusal below STAYS anyway. ***
+CKPT_CITE="$K_CITE"
 
 # ---------------------------------------------------------------------
 # THE LINK.  Address from our notes; port NOT established -- see header.
@@ -465,8 +673,7 @@ SRC_BASE="${SRC_BASE:-http://${SRC_HOST_REQUIRED}:${SRC_PORT}/}"
 # THE TARGET.  A.3's mandatory cache layout, real files, no symlinks.
 # ---------------------------------------------------------------------
 HF_CACHE="${HF_CACHE:-/var/tmp/hf-qwen28}"
-MODEL_REPO_DIR=models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1
-MODEL_REV=73a050c27b8c488c65acd6d1c74e45ff02be5fab
+# MODEL_REPO_DIR and MODEL_REV are chosen by the table under THE MANIFEST.
 SNAP_HOST="$HF_CACHE/hub/$MODEL_REPO_DIR/snapshots/$MODEL_REV"
 
 # ---------------------------------------------------------------------
@@ -480,6 +687,16 @@ TAR_BYTES_ASSUMED=30800000000                    # A.6 `docker images` SIZE 30.8
 LOAD_ADDS_ASSUMED=30800000000                    # WORST CASE: nothing shared
 IMAGE_TAG_EXPECTED="${IMAGE_TAG_EXPECTED:-spark-exl3-qwen3.8-flash-next:local}"
 IMAGE_ID_EXPECTED="${IMAGE_ID_EXPECTED:-sha256:34f4e457cc505d7ed622b5d4f2ad8bdd713a1114d5d110dd049d5a6f4671bbe5}"  # A.6
+# DEVIATION 7.  1 = the EXL3 window's two receipts (the default).  0 = the
+# checkpoint ONLY: `image` refused, receipt two skipped out loud, the image
+# already here READ BACK against IMAGE_ID_EXPECTED -- which for arm 2 is
+# the id docker load produced on THIS box (22579bd7...), not A.6's.
+RECEIVE_IMAGE="${RECEIVE_IMAGE:-1}"
+case "$RECEIVE_IMAGE" in
+  0|1) ;;
+  *) printf '!! %s\n' "RECEIVE_IMAGE must be 1 (both receipts) or 0 (checkpoint only); got '$RECEIVE_IMAGE'." >&2
+     exit 2 ;;
+esac
 
 # ---------------------------------------------------------------------
 # GUARDS AND ALLOWANCES
@@ -528,7 +745,7 @@ dir_bytes() { du -sb "$1" 2>/dev/null | cut -f1 || echo 0; }
 # WHICH SIDE OF THE MANIFEST'S OWN MARKER a hash line falls on, so the
 # manifest keeps ownership of that distinction too.
 declare -A MAN_HASH MAN_TIER MAN_SIZE MAN_HSIZE
-MAN_NAMES=(); TSV_NAMES=()
+MAN_NAMES=(); TSV_NAMES=(); MAN_IDENTITY="?"
 N_HUB=0; N_REL=0; N_XFER=0; N_NOHASH=0; N_UNMARKED=0
 
 parse_manifest() {
@@ -601,7 +818,7 @@ assert_manifest() {
    the markers changed wording again or a hash was appended past them."
 
   [ "$n" -eq "$EXPECT_FILES" ] || die 3 \
-    "the manifest carries $n hashed files, expected $EXPECT_FILES (A.3: '37 files').
+    "the manifest carries $n hashed files, expected $EXPECT_FILES ($CKPT_CITE: '$EXPECT_FILES files').
    $MANIFEST
    Either the manifest changed or this parser did.  Do not transfer
    167 GiB against a file list nobody agrees on."
@@ -635,6 +852,34 @@ assert_manifest() {
    One of the two was amended and the other was not.  The TSV is the
    authority for the size check, but a disagreement means nobody knows
    which figure is the checkpoint's."
+
+  # -- THE MANIFEST IS TIED TO THE TARGET (arm 2) ----------------------
+  # Both committed manifests name their repo on line 2 and carry
+  # "# revision <sha>".  The wrong manifest beside the right repo dir is
+  # refused here, before a byte moves against it.
+  local m_repo m_rev
+  m_repo="$(sed -n '2s/^#[ \t]*//p' "$MANIFEST" | tr -d '[:space:]')"
+  m_rev="$(awk '$1 == "#" && $2 == "revision" { print $3; exit }' "$MANIFEST")"
+  [ "$m_rev" = "$MODEL_REV" ] || die 3 \
+    "the manifest's revision is '${m_rev:-<none>}', the target's is $MODEL_REV.
+   $MANIFEST
+   A manifest for one revision verifies nothing about another."
+  [ "$m_repo" = "$MODEL_ID" ] || die 3 \
+    "the manifest names '${m_repo:-<none>}' on line 2; the target is $MODEL_ID.
+   $MANIFEST"
+  MAN_IDENTITY="$m_repo @ $m_rev"
+
+  # -- DEVIATION 8: TIER 2 MUST HAVE ITS SOURCE -------------------------
+  # A hash is tier 2 only because a release-manifest.json vouches for it.
+  # Tier-2 lines with no such file in the manifest would be a transfer
+  # check silently promoted.
+  if [ "$N_REL" -gt 0 ] && [ -z "${MAN_HASH[release-manifest.json]:-}" ]; then
+    die 3 "the manifest puts $N_REL hash(es) under the release-manifest marker
+   but does NOT itself carry release-manifest.json.
+   $MANIFEST
+   Tier 2 is derived FROM that file; without it those lines are transfer
+   checks at best, and this file will not print them as better (deviation 8)."
+  fi
 
   if [ "$N_HUB" -ne "$EXPECT_HUB" ] || [ "$N_REL" -ne "$EXPECT_REL" ] \
      || [ "$N_XFER" -ne "$EXPECT_XFER" ] || [ "$N_NOHASH" -ne "$EXPECT_NOHASH" ]; then
@@ -703,7 +948,7 @@ print_space_math_checkpoint() {
   say "   REQUIRED               $need  ($(gib "$need"))"
   say "   AVAILABLE              $avail  ($(gib "$avail"))"
   say "   margin                 $(( avail - need ))  ($(gib $(( avail - need ))))"
-  say "   one pool?              target dev=$dev_t  /var/lib/docker dev=$dev_d  ($([ "$dev_t" = "$dev_d" ] && echo 'SAME filesystem -- receipt two competes with this' || echo 'different filesystems'))"
+  say "   one pool?              target dev=$dev_t  /var/lib/docker dev=$dev_d  ($([ "$dev_t" = "$dev_d" ] && { [ "$RECEIVE_IMAGE" = 0 ] && echo 'SAME filesystem -- no receipt two in this run (RECEIVE_IMAGE=0)' || echo 'SAME filesystem -- receipt two competes with this'; } || echo 'different filesystems'))"
   [ "$avail" -ge "$need" ] && return 0
   return 1
 }
@@ -776,6 +1021,11 @@ preflight_common() {
   pf_ok "manifest $MANIFEST"
   pf_ok "  ${#MAN_NAMES[@]} hashed files: $N_HUB hub, $N_REL release-manifest, $N_XFER transfer-only, $N_NOHASH unhashed"
   pf_ok "sizes  $SIZES_TSV   (${#TSV_NAMES[@]} rows; every file sized, so the size check runs on all of them)"
+  pf_ok "  manifest names $MAN_IDENTITY -- the target's own repo and revision"
+  if [ "$N_REL" -eq 0 ]; then
+    pf_ok "  tier 2 is EMPTY: this checkpoint ships NO release-manifest.json, so"
+    pf_ok "  nothing is corroborated and the $N_XFER transfer-only files stay exactly that"
+  fi
 
   # -- the link -----------------------------------------------------------
   pf_ok "source base $SRC_BASE"
@@ -786,6 +1036,26 @@ preflight_common() {
 
   # -- bench dir ----------------------------------------------------------
   pf_ok "bench dir $BENCH_DIR"
+
+  # -- DEVIATION 7: checkpoint only -- the image must ALREADY be here ------
+  if [ "$RECEIVE_IMAGE" = 0 ]; then
+    pf_ok "RECEIVE_IMAGE=0: CHECKPOINT ONLY -- no tar, no docker load, no receipt two"
+    pf_ok "  gx10-2 serves $SRC_DIR_REMOTE at the URL root (printed, not used in a URL)"
+    local img; img="$(docker image inspect "$IMAGE_TAG_EXPECTED" --format '{{.Id}}' 2>/dev/null || true)"
+    if [ -z "$img" ]; then
+      pf_fail 25 "RECEIVE_IMAGE=0 but the image $IMAGE_TAG_EXPECTED is NOT on this box.
+   A checkpoint-only window onto a missing image is an outage with nothing
+   to boot at the end of it.  Do not open it."
+    elif [ "$img" != "$IMAGE_ID_EXPECTED" ]; then
+      pf_fail 25 "RECEIVE_IMAGE=0 and $IMAGE_TAG_EXPECTED is here, but its id is not IMAGE_ID_EXPECTED.
+   expected $IMAGE_ID_EXPECTED
+   found    $img
+   For arm 2 pass the id docker load produced ON THIS BOX (22579bd7...),
+   which is what the recreate enforces -- not A.6's gx10-2 id."
+    else
+      pf_ok "  image already here, read back: $IMAGE_TAG_EXPECTED = $img"
+    fi
+  fi
 }
 
 preflight_checkpoint() {
@@ -907,6 +1177,7 @@ verify_all() {
   say ""
   say "     THE CHAIN, NOT 'ALL ${#MAN_NAMES[@]} VERIFIED AGAINST THE SOURCE':"
   say "       t1 hub          $N_HUB  the hub's own LFS oid, independent of us"
+  if [ "$N_REL" -gt 0 ]; then
   say "       t2 relman       $N_REL  from the checkpoint's OWN release-manifest.json,"
   say "                          which agrees with the hub on all 25 files where"
   say "                          both carry a sha256 -- but that file is ITSELF"
@@ -916,6 +1187,15 @@ verify_all() {
   say "                          hashed on gx10-2, the gx10-2->here hop only"
   say "     Sizes: ${#TSV_NAMES[@]} of ${#MAN_NAMES[@]} files carry one, so the size check runs on"
   say "     EVERY file -- it used to run on 30 of 37."
+  else
+  say "       t2 relman       0  NONE.  This checkpoint ships NO release-manifest.json:"
+  say "                          there is no second source, and NOTHING is promoted"
+  say "       t3 XFER-ONLY    $N_XFER  hashed on gx10-2 FROM ITS COPY: the gx10-2->here"
+  say "                          hop ONLY.  They prove the bytes arrived intact, NOT"
+  say "                          that they are what the publisher shipped"
+  say "     Sizes: ${#TSV_NAMES[@]} of ${#MAN_NAMES[@]} files carry one, so the size check runs on"
+  say "     EVERY file."
+  fi
   say ""
   local n
   for n in "${MAN_NAMES[@]}"; do verify_one "$n" || true; done
@@ -938,32 +1218,50 @@ print_handshake() {
   COMMITTED MANIFEST CARRIES WITH A SIZE AND NO HASH: their CONTENT IS
   UNVERIFIED and after the delete this box's copy is the only one. ***"
   fi
+  # The chain, per checkpoint: EXL3's three tiers, or a checkpoint with NO
+  # release-manifest.json, whose transfer-only files are said to be exactly
+  # that.  And the last line: a docker save follows only if an image does.
+  local chain after
+  if [ "$N_REL" -gt 0 ]; then
+    chain="${N_HUB} hashes come from the hub; ${N_REL} come from the checkpoint's own
+  release-manifest.json, which agrees with the hub on all ${N_HUB} files where
+  both carry one -- but that file is itself one of the ${N_XFER} we can only
+  transfer-check (.gitattributes and release-manifest.json), so those ${N_REL}
+  rest on a source we RECEIVED; ${N_XFER} are transfer checks alone."
+  else
+    chain="${N_HUB} hashes come from the hub; NONE come from a release manifest,
+  because this checkpoint ships no release-manifest.json; the other ${N_XFER}
+  were hashed on gx10-2 from its own copy and are transfer checks alone --
+  they prove the bytes crossed the link intact, not what the publisher shipped."
+  fi
+  if [ "$RECEIVE_IMAGE" = 1 ]; then
+    after="gx10-2 may delete its copy and run the docker save."
+  else
+    after="gx10-2 may delete its copy.  NO docker save follows: this window is
+  checkpoint only, and the image is already on gx10-1."
+  fi
   cat <<EOT
 
 =====================================================================
 THE SENTENCE TO SEND PLANNING.  READ THE LINE ABOVE IT FIRST.
 =====================================================================
 *** DO NOT SEND THIS UNLESS EVERY FILE VERIFIED. ***  gx10-2 DELETES
-    ITS ONLY COPY on this word and only then runs the docker save.  If
+    ITS ONLY COPY on this word$([ "$RECEIVE_IMAGE" = 1 ] && printf ' and only then runs the docker save').  If
     any line above says MISSING, SIZE-BAD or HASH-BAD, this sentence is
     false and sending it destroys the only good copy of the checkpoint.
     The script prints it only on a clean pass; that is not the same as
     a person having read the pass.  Read it.
 
   checkpoint received on gx10-1: all ${#MAN_NAMES[@]} files of
-  wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1 at revision
+  ${MODEL_ID} at revision
   ${MODEL_REV} are in place at
   ${SNAP_HOST},
   and every one of the ${#MAN_NAMES[@]} matches BOTH its size in
   ${SIZES_TSV#$REPO_DIR/} AND its sha256 in
   ${MANIFEST#$REPO_DIR/}.
   The chain, stated rather than rounded up to "${#MAN_NAMES[@]} verified against the
-  source": ${N_HUB} hashes come from the hub; ${N_REL} come from the checkpoint's own
-  release-manifest.json, which agrees with the hub on all ${N_HUB} files where
-  both carry one -- but that file is itself one of the ${N_XFER} we can only
-  transfer-check (.gitattributes and release-manifest.json), so those ${N_REL}
-  rest on a source we RECEIVED; ${N_XFER} are transfer checks alone.${caveat}
-  gx10-2 may delete its copy and run the docker save.
+  source": ${chain}${caveat}
+  ${after}
 
 =====================================================================
 EOT
@@ -996,7 +1294,7 @@ fetch_one() {  # <name>
 receipt_one() {
   say ""
   say "====================================================================="
-  say "RECEIPT ONE -- the 37-file checkpoint, SERIALLY, over the link"
+  say "RECEIPT ONE -- the ${EXPECT_FILES}-file checkpoint, SERIALLY, over the link"
   say "====================================================================="
   say "  from   $SRC_BASE"
   say "  into   $SNAP_HOST"
@@ -1012,11 +1310,15 @@ receipt_one() {
   say "---- EVERY URL AND EVERY PATH ----"
   say "   every file below lands in   $SNAP_HOST/<name>"
   say "   hub      = the hub's own LFS oid, independent of us"
+  if [ "$N_REL" -gt 0 ]; then
   say "   relman   = the checkpoint's own release-manifest.json, hub-corroborated"
   say "              on all $N_HUB files where both carry one -- but that file is"
   say "              itself transfer-only, so these rest on a source WE RECEIVED"
+  else
+  say "   relman   = NONE: no release-manifest.json in this checkpoint, nothing promoted"
+  fi
   say "   transfer = hashed on gx10-2; the gx10-2->here hop only"
-  say "   every size below is A3-checkpoint-SIZES.tsv's, and all ${#MAN_NAMES[@]} have one"
+  say "   every size below is ${SIZES_TSV##*/}'s, and all ${#MAN_NAMES[@]} have one"
   local n
   for n in "${MAN_NAMES[@]}"; do
     printf '  %-9s %18s B  %s\n' "${MAN_TIER[$n]:-?}" "${MAN_SIZE[$n]:--}" "$(url_for "$n")"
@@ -1066,8 +1368,11 @@ receipt_one() {
   verify_all || rc=1
 
   # A.3's file count, said as its own line so a reader sees it.
-  local nf; nf="$(find "$SNAP_HOST" -maxdepth 1 -type f 2>/dev/null | wc -l)"
-  say "  files at depth 1 in the target: $nf   (A.3: 37)"
+  # DEVIATION 9: `|| true` INSIDE the pipeline.  Without it a missing target
+  # made find exit 1, pipefail made the assignment fail, and set -e ended
+  # the dry run with status 1 here -- silently, before its own refusal.
+  local nf; nf="$( { find "$SNAP_HOST" -maxdepth 1 -type f 2>/dev/null || true; } | wc -l)"
+  say "  files at depth 1 in the target: $nf   ($CKPT_CITE: $EXPECT_FILES)"
   local extra
   extra="$(cd "$SNAP_HOST" 2>/dev/null && ls -A 2>/dev/null | grep -v -F -x -f <(printf '%s\n' "${MAN_NAMES[@]}") || true)"
   if [ -n "$extra" ]; then
@@ -1084,7 +1389,7 @@ receipt_one() {
       say ""
       say "   Under DRY_RUN=1 this is a READ of what is on disk right now,"
       say "   and nothing was fetched to change it.  Before the window, with"
-      say "   the target directory empty, 37 MISSING and this exit code are"
+      say "   the target directory empty, ${#MAN_NAMES[@]} MISSING and this exit code are"
       say "   the CORRECT answer, and seeing them is the point: the failure"
       say "   path ran, the count is the manifest's own, and the exit is"
       say "   non-zero.  A check that has never said no is not a check."
@@ -1326,6 +1631,7 @@ exit codes
    6 not enough space / target absent     21 tar sha mismatch or fetch failed
   23 files with no hash in the manifest   22 docker load failed
      -- the handshake is REFUSED          24 dry run: a preflight would refuse
+  25 RECEIVE_IMAGE=0 and the image here is absent or not IMAGE_ID_EXPECTED
 
   'both' is refused in a real run: the step between the two receipts is a
   BLOCKING HUMAN HANDSHAKE -- gx10-2 deletes its only copy of the
@@ -1341,6 +1647,8 @@ environment
   HF_CACHE=$HF_CACHE
   TAR_SHA256                    REQUIRED for 'image'.  No default, ever.
   TAR_BYTES                     optional; gx10-2's stated tar size
+  MODEL_REPO_DIR, MODEL_REV     the checkpoint (EXL3 default; arm 2: NVFP4 -- header)
+  RECEIVE_IMAGE=1               0 = checkpoint only: 'image' refused, receipt two skipped
   ACCEPT_UNHASHED=0             1 to accept the 5 unhashed tier-3 files
   ENGINE_MUST_BE_DOWN=1         0 to override, loudly
   RESERVE_BYTES=$RESERVE_BYTES
@@ -1353,6 +1661,14 @@ case "$MODE" in
   ""|-h|--help|help) usage; exit 2 ;;
   *) usage; die 2 "unknown subcommand: $MODE" ;;
 esac
+# DEVIATION 7: a checkpoint-only run has no receipt two to run.
+if [ "$MODE" = image ] && [ "$RECEIVE_IMAGE" = 0 ]; then
+  die 2 "'image' is REFUSED under RECEIVE_IMAGE=0 (checkpoint only).
+   This window receives NO image: the image is already on this box
+   ($IMAGE_TAG_EXPECTED).  There is no tar, no TAR_SHA256 and no
+   docker save on gx10-2.  If an image really is coming, run with
+   RECEIVE_IMAGE=1 and say so in the step line."
+fi
 if [ "$MODE" = both ] && [ "$DRY" != 1 ]; then
   die 2 "'both' is only accepted under DRY_RUN=1.
    The two receipts are separated by a BLOCKING HANDSHAKE: gx10-2 deletes
@@ -1365,6 +1681,12 @@ say "====================================================================="
 say "task 55 receiver -- $(date -u +%FT%TZ) on $(hostname)"
 say "mode: $MODE   DRY_RUN=$DRY"
 [ "$DRY" = 1 ] && say "*** DRY RUN: nothing is fetched, loaded, moved or deleted. ***"
+if [ "$RECEIVE_IMAGE" = 0 ]; then
+  say "*** CHECKPOINT ONLY (RECEIVE_IMAGE=0).  EVERY IMAGE STEP IS SKIPPED: ***"
+  say "***   no tar, no TAR_SHA256, no docker load, no tar delete, and NO   ***"
+  say "***   docker save asked of gx10-2.  The image is already here.       ***"
+  say "    checkpoint  $MODEL_ID @ $MODEL_REV"
+fi
 say "====================================================================="
 
 check_src_base
@@ -1382,6 +1704,18 @@ case "$MODE" in
     # two's dry run -- the half a reader most needs to see before the
     # window -- would never print.  Found by RUNNING it, not by reading.
     ( receipt_one ) || RC1=$?
+    if [ "$RECEIVE_IMAGE" = 0 ]; then
+      say ""
+      say "---------------------------------------------------------------"
+      say "RECEIPT TWO IS SKIPPED -- RECEIVE_IMAGE=0, CHECKPOINT ONLY."
+      say "  No tar is fetched, verified or loaded, no TAR_SHA256 is asked"
+      say "  for, and gx10-2 runs no docker save.  The image this window"
+      say "  boots is already here; the preflight above read it back."
+      say "---------------------------------------------------------------"
+      say ""
+      say "---- CHECKPOINT ONLY, DRY: receipt one exit $RC1, receipt two SKIPPED ----"
+      exit "$RC1"
+    fi
     say ""
     say "---------------------------------------------------------------"
     say "(dry run only) receipt one would be followed by the BLOCKING"

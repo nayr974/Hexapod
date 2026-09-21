@@ -166,6 +166,218 @@
 #    Set NAME= to override, and then fix the way back by hand.
 #
 # =====================================================================
+# DEVIATIONS 13 TO 16, AND ARM 2.  Written on gx10-1, 2026-09-21.
+# =====================================================================
+# Deviations 6 to 12 live beside the code they change.  These four live
+# HERE, in the header, because they are the ones a reader of the next
+# invocation must see before the argv: 13 is how boot 8 already runs,
+# 14, 15 and 16 are what arm 2 changes on top of it.
+#
+# ---------------------------------------------------------------------
+# DEVIATION 13 -- MTP OFF.  (A.4 and the recipe: MTP 2.)  Boot 8 onward.
+# ---------------------------------------------------------------------
+#   Set at the INVOCATION by MTP_TOKENS=0, which this file has always
+#   supported (it was deviation 3's stated fallback for a failed boot).
+#   It is no longer a fallback.  It is a decision, with this reason:
+#
+#   WITH THE DRAFTER CONFIGURED, THE ENGINE WITHHOLDS ONE WHOLE BLOCK FROM
+#   EVERY PREFIX-CACHE HIT.  vLLM's FullAttentionManager, in
+#   vllm/v1/core/single_type_kv_cache_manager.py:769-778:
+#       if drop_eagle_block and hit_length > 0:
+#           hit_length -= min(alignment_tokens, block_size)
+#   gated by `use_eagle`, which sched/scheduler.py:258-265 sets whenever a
+#   speculative config exists -- MTP included, nothing gates it on align.
+#   And sched/scheduler.py:392-398 backs the MAMBA write side off one
+#   more block under the same flag, so the producer never writes a state
+#   at the top shared block for the reader to find.
+#
+#   AND THE DRAFTER ENLARGED THE BLOCK ITSELF -- this half is from the
+#   engine's OWN PRINTED LINE, NOT FROM CODE, and is said as such:
+#   interface.py:915 printed 1600 under kv auto + MTP 2 (boot 7) and
+#   **800** under kv auto + MTP 0 (boot 8).  Since the block bounds the
+#   seal's padding, the tail and the withheld block alike (deviation 11),
+#   halving it halves all of them.
+#
+#   THE RESULT, READ ON BOOT 8: the settled warm's uncached fell to
+#   EXACTLY the 17-token sealed tail -- no withheld block, nothing else.
+#
+#   THE COST IS DECODE, AND IT IS HALF-MEASURED.  A bench decode direct
+#   to the engine on boot 8 read median 11.42 tok/s (n=5, under load).
+#   THERE IS NO LIKE-FOR-LIKE MTP-ON FIGURE on this build to set beside
+#   it, so what MTP 0 SAVES is measured and what it COSTS is not.  Do not
+#   quote a "cost of MTP off" from this file; quote the 11.42 with its n
+#   and its load, and the absence beside it.
+#
+#   Consequence for anything that pins the block (BRAIN_PREFIX_BLOCK and
+#   BRAIN_HISTORY_MAX_BLOCKS): the pin follows interface.py:915's PRINTED
+#   line after every boot, never a prediction -- see deviation 11.
+#
+# ---------------------------------------------------------------------
+# DEVIATION 14 -- --gpu-memory-utilization 0.75 FOR ARM 2.  (Boot 8: 0.8,
+#                 deviation 9.  Recipe: 0.7.)
+# ---------------------------------------------------------------------
+#   ON THIS BOX THE ENGINE'S UTILISATION *IS* SYSTEM MEMORY.  One 121 GiB
+#   unified pool, no separate VRAM, so every hundredth of this flag is
+#   taken from the desktop, the brain, perception and the page cache.
+#   At 0.8, during boot 8's weight load, the host's MemAvailable fell to
+#   ~4 GiB and the desktop's D-Bus stack STARVED: NetworkManager, gdm and
+#   gnome-remote-desktop all restarted at 04:50:22Z.  The engine came up;
+#   the host around it did not stay up.  0.75 gives back ~6 GiB.
+#
+#   The guard's ceiling stays 0.85 (deviation 9) -- 0.75 is inside it,
+#   and nothing here changes the guard.  Passed through the ENVIRONMENT
+#   as always (GPU_MEMORY_UTILIZATION=0.75), never as a flag; the guard
+#   below refuses the flag from a caller.
+#
+#   WHAT IS NOT KNOWN: the KV pool and concurrency at 0.75 on the NVFP4
+#   weights.  The boot's own "Available KV cache memory" and concurrency
+#   lines are the read; nothing here predicts them.  If the KV-cache
+#   ValueError fires, the watch below fails fast on it (exit 13).
+#
+# ---------------------------------------------------------------------
+# DEVIATION 15 -- --scheduling-policy priority.  (A.4 and the recipe:
+#                 absent, so vLLM's default fcfs.)  Planning's number.
+# ---------------------------------------------------------------------
+#   THE OLD ENGINE RAN IT.  deploy/qwen38-flash-recreate.sh:268:
+#       --scheduling-policy priority        # live EXTRA, absent from serve.sh defaults
+#   EVERY EXL3 BOOT, 2 THROUGH 8, RAN WITHOUT IT -- FCFS -- because A.4
+#   quoted the RECIPE's argv, the recipe never had the flag, and none of
+#   deviations 1-14 carried it across.  Nobody dropped it.  It was never
+#   picked up.  The brain still sends `priority: 0` for voice turns and
+#   `1` for ambient work (brain/src/brain/gateway/gateway.py:1076,
+#   "Invariant 2: forwarded on every request, on both tiers"), and under
+#   fcfs that field orders nothing.
+#
+#   WHAT IT BUYS, AND WHAT IT DOES NOT.  Priority does NOT preempt an
+#   in-flight prefill (results 49 Part D).  It ORDERS THE WAITING QUEUE.
+#   Tonight's worst voice turns, 25-30 s, were collisions -- a warm, the
+#   appraiser and describes arriving around Ryan's turn -- and a waiting
+#   queue ordered by priority is exactly the lever on the part of a
+#   collision that queues.  How much of those 25-30 s queued rather than
+#   ran is NOT established here.
+#
+#   *** THE RULE THIS INSTANCE TEACHES, GOING INTO CLAUDE.md: ***
+#       A NEW ENGINE'S ARGV STARTS FROM THE PREVIOUS ENGINE'S *LIVE* ARGV
+#       DIFFED AGAINST THE NEW RECIPE'S.  EVERY FLAG THE OLD ONE CARRIED
+#       AND THE NEW ONE LACKS IS NAMED AS A DEVIATION KEPT OR A DEVIATION
+#       DROPPED -- NEVER INHERITED FROM THE RECIPE'S DEFAULTS ALONE.
+#   The brain's stale block pin and this flag are the two instances found
+#   on 2026-09-21.
+#
+#   MECHANISM.  SCHEDULING_POLICY in the environment.  EMPTY (the default)
+#   = THE FLAG IS NOT PASSED, so every earlier invocation, boot 8's
+#   included, assembles a byte-identical argv (checked with diff against
+#   the live container, not by eye).  `priority` or `fcfs` append
+#   `--scheduling-policy <value>` in the argv's MAIN BODY, after the
+#   parsers -- NOT through EXTRA_ARGS, because it is a deviation of this
+#   file and not an instrument of an invocation.  Any other value is
+#   refused (exit 2) before anything is assembled.
+#
+#   NOT VERIFIED: that this build's scheduler honours `priority` together
+#   with mamba cache mode `align` and prefix caching.  The boot's own
+#   config line is the first read; a turn's queue wait under a collision
+#   is the second.
+#
+# ---------------------------------------------------------------------
+# DEVIATION 16 -- THE CHECKPOINT.  ARM 2 SERVES NVIDIA'S NVFP4, NOT EXL3.
+# ---------------------------------------------------------------------
+#   Its own number, because it is the change arm 2 exists to measure and
+#   a reader diffing arm 2 against boot 8 must find it named, not implied
+#   by a path.  From the recipe's QUANT=nvfp4 profile (model-profiles.sh
+#   :12-17 at recipe HEAD 847f45b, quoted in results 55 Part F):
+#       MODEL_REPO       nvidia/Qwen3.8-Flash-Next-NVFP4
+#       MODEL_REVISION   2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+#       MODEL_CACHE_NAME models--nvidia--Qwen3.8-Flash-Next-NVFP4
+#   25 FILES, 123.62 GiB (132,734,506,847 B), gx10-2's manifest
+#   bench/55/gx10-2/F-nvfp4-MANIFEST.sha256.  Received by
+#   deploy/qwen38-exl3-receive.sh -- see ITS arm-2 block.
+#
+#   Part F's diff of the recipe's two Spark argvs: model path,
+#   --served-model-name, container name, and the ROUTE by which
+#   MTP_TOKENS reaches 2.  NO quantization flag (vLLM reads it from the
+#   checkpoint's config.json), NO kv-dtype change, and the whole
+#   environment block -- QWEN38_B12X_NVFP4=0 included -- identical.  So
+#   this file changes NOTHING but the model path for it.
+#
+#   *** --served-model-name STAYS qwen3.8-flash-next (deviation 2). ***
+#   The recipe's nvfp4 profile says `qwen38-nvfp4`.  THE BRAIN ASKS FOR
+#   `qwen3.8-flash-next` AND WOULD 404 ON EVERY CALL.  The container name
+#   stays qwen38-flash for the same reason as deviation 5.
+#
+#   MODEL_REPO_DIR and MODEL_REV are now read from the environment, and
+#   THIS FILE KNOWS EXACTLY TWO CHECKPOINTS.  Each one's repo dir is pinned
+#   to its revision and carries its own file floor and byte floor, so a
+#   repo dir with the other's revision, or a third repo, is REFUSED
+#   (exit 2) before the argv is assembled.  To add a third, add it to the
+#   table below, in the open, with its source.
+#
+#   The recipe has NOT qualified nvfp4 on Spark (results 55 Part F: every
+#   benchmarks/spark-* directory is exl3).  ARM 2 MEASURES; IT DOES NOT
+#   CONFIRM.  Nothing about it inherits the README's NVFP4 numbers.
+#
+# ---------------------------------------------------------------------
+# ARM 2 -- THE EXACT INVOCATION.  Same image, same argv as boot 8, except
+# THREE AXES: the checkpoint (16), 0.75 (14), priority (15).
+# ---------------------------------------------------------------------
+#   Boot 8, as it runs now (arm 1), for the diff:
+#
+#     MTP_TOKENS=0 KV_CACHE_DTYPE=auto IMAGE=spark-exl3-qwen3.8-flash-next:local \
+#     IMAGE_ID_EXPECTED=sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3 \
+#     MAX_MODEL_LEN=131072 MAX_BATCHED_TOKENS=8192 GPU_MEMORY_UTILIZATION=0.8 ENABLE_LOG_REQUESTS=1 \
+#       deploy/qwen38-exl3-recreate.sh --enable-prompt-tokens-details
+#
+#   Arm 2:
+#
+#     MODEL_REPO_DIR=models--nvidia--Qwen3.8-Flash-Next-NVFP4 \
+#     MODEL_REV=2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d \
+#     SCHEDULING_POLICY=priority \
+#     MTP_TOKENS=0 KV_CACHE_DTYPE=auto IMAGE=spark-exl3-qwen3.8-flash-next:local \
+#     IMAGE_ID_EXPECTED=sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3 \
+#     MAX_MODEL_LEN=131072 MAX_BATCHED_TOKENS=8192 GPU_MEMORY_UTILIZATION=0.75 ENABLE_LOG_REQUESTS=1 \
+#       deploy/qwen38-exl3-recreate.sh --enable-prompt-tokens-details
+#
+#   DRY-RUN IT FIRST, AND DIFF IT; do not read it.  Its argv differs from
+#   boot 8's live one in EXACTLY three lines: the model path, the value
+#   after --gpu-memory-utilization (0.75), and an ADDED
+#   `--scheduling-policy priority`.  Anything else in the diff is a fault.
+#
+#   THREE AXES AT ONCE IS A CHOICE, SAID AS ONE.  Arm 2 against arm 1 is
+#   therefore NOT a clean checkpoint comparison.  0.75 changes only the
+#   KV pool (read at boot), but priority can change a collision's queue
+#   wait.  If arm 2's turn latency must be attributed, a boot-8-plus-
+#   priority arm separates the priority effect later -- ONLY IF NEEDED.
+#
+#   MTP stays OFF (deviation 13) although the NVFP4 checkpoint ships its
+#   drafter (model-fp8-mtp-ple.safetensors): the withheld block is the
+#   same code on either checkpoint.
+#
+#   ORDER OF THE WINDOW: engine down (an announced operator step, not
+#   this file) -> deploy/qwen38-exl3-receive.sh's arm-2 receipt, which
+#   REFUSES while the engine is up -> THIS invocation.  No image step:
+#   the image is already here.  After the boot, read interface.py:915's
+#   printed block and move the brain's pin to it if it moved.
+#
+#   THE WAY BACK FROM ARM 2 IS BOOT 8, not the old engine: the boot-8
+#   invocation above, verbatim.  The EXL3 checkpoint stays on disk.
+#
+#   WHAT WAS EXERCISED, 2026-09-21, gx10-1, WITH THE ENGINE SERVING:
+#   `bash -n`; DRY_RUN=1 with boot 8's invocation, whose argv diffed
+#   EMPTY against `docker inspect qwen38-flash`'s live .Config.Cmd; the
+#   same with arm 2's, whose diff is the three lines above and whose
+#   preflight REFUSES on the checkpoint (not on this box yet -- correct);
+#   the SCHEDULING_POLICY guard, seen to refuse a bogus value; the
+#   checkpoint table, seen to refuse an unknown repo and the NVFP4 repo
+#   with EXL3's revision.  And deviation 12's job body, fixed (see
+#   --expand-environment=no beside it): extracted from this file and run
+#   under plain `bash -c` with ceiling 1 and http://127.0.0.1:1/ -- NO
+#   UNIT LAUNCHED -- its header now carries its pid, unit, period and
+#   ceiling, exit 21; the same body put through systemd's expansion rules
+#   reproduces boot 8's empty fields exactly.  The systemd hop itself is
+#   proven only by the next real launch: read its log's pid line against
+#   `systemctl --user show <unit> -p MainPID`.  NOTHING WAS STARTED,
+#   STOPPED OR REMOVED.  Arm 2's REAL run has never run.
+#
+# =====================================================================
 # THE WINDOW: ONE OUTAGE, TWO RECEIPTS, AND THE ENGINE STAYS DOWN
 # =====================================================================
 # *** THE CHECKPOINT IS 167.20 GiB, NOT THE ~95 GiB THIS TASK WAS FIRST
@@ -377,18 +589,59 @@ CTR_PORT=8000            # inside the container's own namespace under bridge
 # snapshot would also break inside the container, where blobs/ may not be
 # on the same relative path.  The preflight refuses on symlinks.
 HF_CACHE="${HF_CACHE:-/var/tmp/hf-qwen28}"      # the cache this box already uses
-MODEL_REPO_DIR=models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1
-MODEL_REV=73a050c27b8c488c65acd6d1c74e45ff02be5fab
+# DEVIATION 16: read from the environment.  The defaults are the EXL3
+# checkpoint, unchanged, so every earlier invocation means what it meant.
+MODEL_REPO_DIR="${MODEL_REPO_DIR:-models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1}"
+MODEL_REV="${MODEL_REV:-73a050c27b8c488c65acd6d1c74e45ff02be5fab}"
+# THE TWO CHECKPOINTS THIS FILE KNOWS, each pinned to its revision, each
+# with its own floors.  A repo dir with the wrong revision, or a third
+# repo, is refused HERE -- before the argv exists -- rather than handed to
+# a preflight whose "fewer than 37 files" would describe the wrong model.
+case "$MODEL_REPO_DIR" in
+  models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1)
+    # 167.20 GiB across 37 files / 22 shards, from the HF API (NOT the
+    # ~95 GiB of the README's PLE column -- see the window block above).
+    CKPT_REV_PINNED=73a050c27b8c488c65acd6d1c74e45ff02be5fab
+    CKPT_LABEL="the recipe's EXL3 K4.25 profile"
+    CKPT_MIN_BYTES=171798691840     # 160 GiB, under the 167.20
+    CKPT_MIN_FILES=37               # the HF API's own count
+    CKPT_SHARDS_NOTE="22 of them shards"
+    CKPT_SIZE_NOTE="167.20 GiB is expected (37 files, 22 shards)"
+    CKPT_RECIPE_NAME=qwen38-exl3
+    ;;
+  models--nvidia--Qwen3.8-Flash-Next-NVFP4)
+    # DEVIATION 16.  model-profiles.sh:12-17; results 55 Part F; 25 files,
+    # 132,734,506,847 B = 123.62 GiB, bench/55/gx10-2/F-nvfp4-SIZES.tsv.
+    CKPT_REV_PINNED=2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+    CKPT_LABEL="NVIDIA's NVFP4 checkpoint (arm 2)"
+    CKPT_MIN_BYTES=128849018880     # 120 GiB, under the 123.62
+    CKPT_MIN_FILES=25               # gx10-2's manifest and sizes TSV
+    CKPT_SHARDS_NOTE="11 of them .safetensors: ten shards and model-fp8-mtp-ple"
+    CKPT_SIZE_NOTE="123.62 GiB is expected (25 files, 11 .safetensors)"
+    CKPT_RECIPE_NAME=qwen38-nvfp4
+    ;;
+  *)
+    echo "!! MODEL_REPO_DIR='$MODEL_REPO_DIR' is not a checkpoint this file knows." >&2
+    echo "   It knows two: models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1" >&2
+    echo "   and models--nvidia--Qwen3.8-Flash-Next-NVFP4 (deviation 16).  Add a" >&2
+    echo "   third to this table, in the open, with its revision and floors." >&2
+    exit 2 ;;
+esac
+if [ "$MODEL_REV" != "$CKPT_REV_PINNED" ]; then
+  echo "!! MODEL_REV='$MODEL_REV' is not the revision pinned for $MODEL_REPO_DIR" >&2
+  echo "   ($CKPT_REV_PINNED).  A repo dir with another checkpoint's revision is" >&2
+  echo "   a path to a directory that is not the model the floors describe." >&2
+  exit 2
+fi
 SNAP_HOST="$HF_CACHE/hub/$MODEL_REPO_DIR/snapshots/$MODEL_REV"
 # container side, verbatim from A.4's argv
 SNAP_CTR="/root/.cache/huggingface/hub/$MODEL_REPO_DIR/snapshots/$MODEL_REV"
-# 167.20 GiB across 37 files / 22 shards, from the HF API (NOT the ~95 GiB
-# of the README's PLE column -- see the window block above).  Refuse a
-# partial transfer: a truncated checkpoint is exactly "recreating
-# something different", and it is the failure a 167 GiB copy over a link
-# is most likely to produce.
-MIN_SNAP_BYTES="${MIN_SNAP_BYTES:-171798691840}"   # 160 GiB, under the 167.20
-MIN_SNAP_FILES="${MIN_SNAP_FILES:-37}"             # the HF API's own count
+# Refuse a partial transfer: a truncated checkpoint is exactly "recreating
+# something different", and it is the failure a 100+ GiB copy over a link
+# is most likely to produce.  Floors come from the table; each is still
+# overridable, deliberately and out loud.
+MIN_SNAP_BYTES="${MIN_SNAP_BYTES:-$CKPT_MIN_BYTES}"
+MIN_SNAP_FILES="${MIN_SNAP_FILES:-$CKPT_MIN_FILES}"
 
 # RUNTIME_CACHE: OURS.  A.4 leaves "$RUNTIME_CACHE" unresolved (see
 # WHAT IS NOT VERIFIED).  It holds CUDA_CACHE_PATH and TRITON_CACHE_DIR,
@@ -534,6 +787,17 @@ esac
 # across the boundary is the point: the value is decided here, in one
 # place, and a caller cannot slip a second one past it.
 #
+# DEVIATION 15's knob.  EMPTY BY DEFAULT = THE FLAG IS NOT PASSED, so every
+# invocation before this one assembles the argv it always did.  See the
+# header.  Refused here, before anything is assembled, on anything else.
+SCHEDULING_POLICY="${SCHEDULING_POLICY:-}"
+case "$SCHEDULING_POLICY" in
+  ""|fcfs|priority) ;;
+  *) echo "!! SCHEDULING_POLICY must be empty (flag not passed), 'fcfs' or 'priority';" >&2
+     echo "   got '$SCHEDULING_POLICY'.  See DEVIATION 15 in the header." >&2
+     exit 2 ;;
+esac
+
 # Trailing args are passed through to the engine, which is start.sh:60's
 # own mechanism ("$@") -- it is how A.4's point 1 says --host would be
 # added.  We need no such addition (deviation 1 puts the bind in the -p),
@@ -649,6 +913,13 @@ RUN=(
   --reasoning-parser qwen3
 )
 
+# DEVIATION 15: the old engine's flag, which no EXL3 boot carried.  Part of
+# the argv's main body, NOT the EXTRA_ARGS passthrough.  An `if`, not
+# `[ ] &&`, for the same set -e reason as the log-requests hole below.
+if [ -n "$SCHEDULING_POLICY" ]; then
+  RUN+=( --scheduling-policy "$SCHEDULING_POLICY" )
+fi
+
 # MTP.  A.4: MTP_TOKENS resolves to 2 for exl3 on Spark (start.sh:26),
 # giving this exact --speculative-config.  Quoted as one argument: it is
 # JSON and must arrive as a single argv element, which is the sort of thing
@@ -657,9 +928,10 @@ if [ "$MTP_TOKENS" -gt 0 ]; then
   RUN+=( --speculative-config "{\"method\":\"mtp\",\"num_speculative_tokens\":${MTP_TOKENS}}" )
 else
   echo ">> NOTE: MTP_TOKENS=0 -- NO --speculative-config." >&2
-  echo "   This is NOT the recipe's exl3 profile (A.4: MTP=2).  It is the" >&2
-  echo "   stated fallback after a failed first boot (deviation 3).  Say so" >&2
-  echo "   out loud in the step line." >&2
+  echo "   This is NOT the recipe's profile (A.4: MTP=2).  It is DEVIATION 13," >&2
+  echo "   boot 8 onward: with the drafter the engine withholds one block from" >&2
+  echo "   every prefix hit.  Its decode cost is half-measured.  Say so out" >&2
+  echo "   loud in the step line." >&2
 fi
 
 # The hole left for Part D.  An `if`, not `[ ] &&`: under set -e the &&
@@ -692,7 +964,29 @@ IMAGE=qwen38-flash-dgx:video-embeds-2 \
 IMAGE_ID_EXPECTED=sha256:064c6c1eab08198f2a6009830ccef51a409a912774b82780d4522c456611bf52 \
   deploy/qwen38-flash-recreate.sh
 EOWB
+# ARM 2's NEAR way back is boot 8, not the old engine: the EXL3 checkpoint
+# stays on disk and this same file boots it.  Printed only off the EXL3
+# default, so an EXL3 invocation's output is what it always was.
+read -r -d '' WAY_BACK_BOOT8 <<'EOB8' || true
+MTP_TOKENS=0 KV_CACHE_DTYPE=auto IMAGE=spark-exl3-qwen3.8-flash-next:local \
+IMAGE_ID_EXPECTED=sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3 \
+MAX_MODEL_LEN=131072 MAX_BATCHED_TOKENS=8192 GPU_MEMORY_UTILIZATION=0.8 ENABLE_LOG_REQUESTS=1 \
+  deploy/qwen38-exl3-recreate.sh --enable-prompt-tokens-details
+EOB8
 print_way_back() {
+  if [ "$MODEL_REPO_DIR" != models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1 ]; then
+    cat <<EOT
+---- THE NEAR WAY BACK FROM ARM 2: BOOT 8 (one command, repo root) ----
+$WAY_BACK_BOOT8
+
+  Boot 8 verbatim, as it served before arm 2 (arm 1).  It removes THIS
+  container by name first (deviation 5).  Its 0.8 is what starved the
+  desktop's D-Bus stack at 04:50:22Z (deviation 14) -- if that matters
+  more than a byte-identical arm 1, pass GPU_MEMORY_UTILIZATION=0.75 and
+  SAY SO: it is then not boot 8.  The far way back, to the old engine:
+
+EOT
+  fi
   cat <<EOT
 ---- THE WAY BACK (one command, run from the repo root) ----
 $WAY_BACK
@@ -800,7 +1094,7 @@ preflight() {
       pf_fail 8 "checkpoint directory is empty: $SNAP_HOST"
     elif [ "$n" -lt "$MIN_SNAP_FILES" ]; then
       pf_fail 8 "checkpoint has $n files, fewer than the $MIN_SNAP_FILES the HF
-   API lists for this revision (22 of them shards).  An interrupted copy
+   API lists for this revision (${CKPT_SHARDS_NOTE}).  An interrupted copy
    looks exactly like this.  Re-verify against the manifest."
     else
       pf_ok "checkpoint present: $n files in $SNAP_HOST (>= $MIN_SNAP_FILES)"
@@ -817,7 +1111,7 @@ preflight() {
     sz="$(du -sb "$SNAP_HOST" 2>/dev/null | cut -f1)"
     if [ -n "${sz:-}" ] && [ "$sz" -lt "$MIN_SNAP_BYTES" ]; then
       pf_fail 10 "checkpoint is only $sz bytes, under MIN_SNAP_BYTES=$MIN_SNAP_BYTES.
-   167.20 GiB is expected (37 files, 22 shards).  A partial transfer is
+   ${CKPT_SIZE_NOTE}.  A partial transfer is
    exactly 'something different'.
    Re-verify against the manifest before overriding."
     else
@@ -893,13 +1187,26 @@ if [ "${DRY_RUN:-0}" = "1" ]; then
   echo "---- what this differs from, deliberately (see the header) ----"
   echo "  A.4 --network=host, no --host   ->  bridge + -p ${BIND_ADDR}:${HOST_PORT}:${CTR_PORT}, --host 0.0.0.0"
   echo "  A.4 --port 8001                 ->  --port ${CTR_PORT} (container-internal, bridge)"
-  echo "  A.4 --served-model-name qwen38-exl3 -> qwen3.8-flash-next (the brain's name)"
-  echo "  A.4 --name qwen38-exl3          ->  --name ${NAME} (makes the way back one command)"
+  echo "  A.4 --served-model-name ${CKPT_RECIPE_NAME} -> qwen3.8-flash-next (the brain's name)"
+  echo "  A.4 --name ${CKPT_RECIPE_NAME}          ->  --name ${NAME} (makes the way back one command)"
   echo "  A.4 has no --restart            ->  --restart no, stated, for the first boot"
   echo "  post-serve restart policy       ->  a DETACHED job (deviation 12), launched only"
   echo "                                      in the REAL run; a dry run launches NOTHING"
   echo "  --enable-mm-embeds              ->  NOT passed (video_embeds is parked, absent from this image)"
   echo "  --enable-log-requests           ->  ${ENABLE_LOG_REQUESTS} (Part D's verdict is not in yet)"
+  # Printed only when they apply, so an EXL3 invocation's dry run reads as
+  # it always did.
+  if [ "$MODEL_REPO_DIR" != models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1 ]; then
+    echo "  checkpoint                      ->  ${MODEL_REPO_DIR} @ ${MODEL_REV}"
+    echo "                                      DEVIATION 16: ${CKPT_LABEL}"
+  fi
+  if [ "$MTP_TOKENS" -eq 0 ]; then
+    echo "  A.4 MTP 2                       ->  MTP 0 (DEVIATION 13: the withheld block)"
+  fi
+  if [ -n "$SCHEDULING_POLICY" ]; then
+    echo "  A.4 no --scheduling-policy      ->  --scheduling-policy ${SCHEDULING_POLICY} (DEVIATION 15:"
+    echo "                                      the old engine's flag, never carried to EXL3)"
+  fi
   echo
   echo "---- preflight, reported not enforced (image/checkpoint absent is EXPECTED today) ----"
   PF_REPORT=1
@@ -930,7 +1237,7 @@ fi
 # =====================================================================
 # REAL RUN
 # =====================================================================
-echo ">> task 55: recreating $NAME on the recipe's EXL3 K4.25 profile."
+echo ">> task 55: recreating $NAME on ${CKPT_LABEL}."
 echo ">> the engine should ALREADY be down and the outage already announced;"
 echo ">> this is step 5 of the sequence in the header, not step 1."
 echo
@@ -1166,9 +1473,26 @@ POLICY_LAUNCH_RC=0
 if ! command -v systemd-run >/dev/null 2>&1; then
   POLICY_LAUNCH_RC=127
 else
+  # --expand-environment=no -- A FIX, 2026-09-21, and the fault it fixes is
+  # in boot 8's own committed log (B2-restart-policy-20260921T045022Z.log):
+  #     "own pid $"   "unit      .service"   "every s, ceiling s"   "after s"
+  # The SERVICE MANAGER expands ExecStart arguments the way it expands a
+  # unit file's: every `${VAR}` is replaced from the UNIT's environment
+  # (where unit, period, ceiling and elapsed do not exist, so: empty), and
+  # `$$` becomes a literal `$`.  Bare `$name`, `$1`, `$(...)` and
+  # `${st:-missing}` (not a valid variable name to systemd) pass through,
+  # which is why the job still WORKED -- every comparison and the sleep use
+  # bare `$ceiling` / `$period` -- while its log could not say its own pid,
+  # so the operator could not check it against systemd's MainPID.  The
+  # single quotes protected the body from THIS shell and not from systemd.
+  # `--expand-environment=no` (systemd 254+; this box runs 255) hands the
+  # body to bash byte for byte, which is what the paragraph below already
+  # claimed.  On a systemd without it the launch FAILS, and fails loudly
+  # through POLICY_LAUNCH_RC -- never silently with an empty log.
   systemd-run --user \
     --unit="$POLICY_UNIT" \
     --collect \
+    --expand-environment=no \
     --description="task 55 deviation 12: post-serve restart policy for $NAME" \
     --property=StandardOutput=append:"$POLICY_LOG" \
     --property=StandardError=append:"$POLICY_LOG" \
