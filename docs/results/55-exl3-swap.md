@@ -592,10 +592,24 @@ to 4 × 3,184 rather than left alone.
 
 ### C.5 — the five warm rows after the restart, against the pre-restart band
 
-Pre-restart, with block 800 and a seal of 14,400, the warm's prompt was
-constant at **21,617** for the whole window and its TTFT was a fixed,
-deterministic recompute: **n=57, min 3,586.4 ms, mean 3,657.1 ms, max 4,342.3
-ms.** That band is what the change had to beat.
+Pre-restart, with the BRAIN's block pinned at 800 against a seal of 14,400,
+the warm's prompt was constant at **21,617** for the whole window and its TTFT
+was a fixed, deterministic recompute: **n=57, min 3,586.4 ms, mean 3,657.1 ms,
+max 4,342.3 ms.** That band is what the change had to beat.
+
+> **CORRECTION, 2026-09-21 04:2xZ.** That band is **boot 5's**, not the old
+> NVFP4 engine's, and anywhere this file's tables label it "old engine" or
+> "block 800" without qualification they are wrong. The 800 was the *brain's*
+> `BRAIN_PREFIX_BLOCK` pin; **the engine underneath it was already EXL3 with a
+> 3,184-token attention block**, because boot 5's container started
+> 2026-09-21T00:18:21Z and this window runs 01:00–02:58Z. The old NVFP4
+> engine had stopped serving hours earlier. So the comparison this section
+> draws is **boot 5 (engine block 3,184, brain pin 800) against boot 7
+> (engine block 1,600, brain pin 1,600)**, on different prompts and different
+> loads — weak, as C.10 and D.5 both say. The band Ryan's turns should be
+> measured against is the **old engine's** warm probe, which planning's C.2
+> read of 23:5xZ puts at **514 to 605 ms on 20 of 28 calls** — a figure taken
+> from their read, not re-measured here.
 
 After the restart, every warm row that exists. `q_delta` and `h_delta` are the
 engine's `prefix_cache_queries` / `_hits` deltas over the row's bracket;

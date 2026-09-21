@@ -20,7 +20,12 @@ last boundary). Both halve when the block halves; only the first is the engine's
 
 SETTLED WARM TTFT: 2,282.5 and 2,266.5 ms, a 16 ms spread.
   block 3,184 (boot 6, 03:50:40):  5,742.7 ms   prompt 28,673  uncached 3,201
-  block   800 (old engine, n=57):  3,657.1 ms   prompt 21,617  uncached not measured
+  block 3,184 (boot 5, n=57   ):  3,657.1 ms   prompt 21,617  uncached not measured
+     ^ CORRECTED 04:2xZ: this row is BOOT 5, not the old engine. The 800 was the
+       BRAIN's BRAIN_PREFIX_BLOCK pin; the engine block was already 3,184. Boot 5's
+       container started 00:18:21Z and this window is 01:00-02:58Z. The OLD NVFP4
+       engine's warm band was 514-605 ms on 20 of 28 calls (planning's C.2 read of
+       23:5xZ, not re-measured here), and THAT is the band Ryan's turns are judged on.
   block 1,600 (boot 7, settled ):  2,274.5 ms   prompt 17,453  uncached 3,053
 
 WHAT THIS COMPARISON DOES AND DOES NOT SHOW. The uncached counts of the two measured rows
