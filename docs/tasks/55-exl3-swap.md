@@ -176,7 +176,19 @@ profile sets it), the block line, the KV line, the brain's pin
 following the printed block, the warm's uncached and Ryan's turns
 against 514 to 605. What Part F prices: the prefill rate of native
 FP4 on this stack against EXL3's dequantised prefill, with the
-withheld block held constant by the same allocator.
+withheld block held constant by the same allocator. [Amended 2026-09-21 06:06Z
+on Ryan's words "agree with 0.75" and "ok let's do it": F.3 boots on boot
+8's argv (MTP off, since Part E found the withheld block to be vLLM's
+speculative-decoding trim and not the checkpoint's; kv dtype auto) with
+only the model path and served-model-name changed plus utilisation 0.75
+(deviation 14, env and flag), because the 0.8 loads left about 4 GiB
+for the rest of the box and the desktop stack starved during boot 8's
+load (04:39 to 04:50Z). Expectation stated before the boot: block 1,600
+again; KV near boot 7's, since NVFP4's 50 GiB PLE table is mmapped and
+its resident weights are smaller than EXL3's 80.84 GiB; the engine's
+lines decide. Order: results 55 with boot 8's rows first, read 3 (the
+turn-request fields against the warm's), then the swap. The way back is
+boot 8; the EXL3 checkpoint stays on gx10-1.]
 
 ## Rules
 
