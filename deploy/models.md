@@ -286,6 +286,147 @@ to 4.57.6, and upstream 0.4.0 calls the transformers 5.x API
 carries an `ExecStartPre` that refuses to start unless the tag still resolves
 to the image id in row 3.
 
+## Tier A is not row 1 any more (tasks 28, 36 K.2 and 55)
+
+> **READ THIS BEFORE RUNNING `deploy/gen-models-lock.py`.** Row 1 of the table
+> above, and the `tier-a` entry in the manifest block below, describe the model
+> `deploy/tier-a-vllm.service` would load. **That unit has been `inactive
+> (dead)` since 2026-09-11** and nothing has served `unsloth/Qwen3.8-27B-NVFP4`
+> since. Tier A has been replaced twice, both times outside this repository, and
+> both times `deploy/models.lock` had to be corrected by hand afterwards. The
+> lock's own header carries the two correction blocks; this section is the half
+> of each correction that belongs in *this* file, so that the generator's
+> source of truth stops lying about what is loaded.
+
+**The three identities, in order.**
+
+| when | what `GET /v1/models` answers | how it is labelled in `models.lock` |
+|---|---|---|
+| task 01, 2026-09-05 | `unsloth/Qwen3.8-27B-NVFP4` @ `57926baca9a82b4d6906b43f2750d55315f5b10f`, served by `deploy/tier-a-vllm.service` | `tier-a-unit-not-served` (13 files) — renamed from `tier-a` by hand in **task 36 K.2**, 2026-09-13 |
+| task 28, 2026-09-11 | `RadixArk/Qwen3.8-Flash-Next-NVFP4` @ `7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid`, container `qwen38-flash` on `:18300`, weights under `HF_CACHE=/var/tmp/hf-qwen28` | `tier-a-nvfp4-not-served` (421 files) — added by hand in task 36 K.2 as `tier-a`, renamed by hand in **task 55**, 2026-09-21 |
+| **task 55, 2026-09-21 — current** | `wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1` @ `73a050c27b8c488c65acd6d1c74e45ff02be5fab`, same container path, `/var/tmp/hf-qwen28` bind-mounted at `/root/.cache/huggingface` | `tier-a` (37 files) — added by hand in **task 55** |
+
+**The NVFP4 checkpoint was relabelled, not deleted, because it is the way
+back.** All 123.26 GiB of it are still at
+`/var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid`,
+and its 421 lock lines are unchanged apart from the label. 206 of those lines
+carry `-` in the sha256 column — this format's "not recorded" value — because
+task 36 K.2 declined to push 123 GiB through the page cache of a
+unified-memory box while the engine held 70 % of it. **That is why no manifest
+entry below describes them**: the generator has no way to keep a hash it was
+not asked to compute, so a regeneration would either re-hash 123 GiB or
+overwrite 215 real hashes with `-`.
+
+### The 37 files of the current Tier A checkpoint
+
+179,527,123,742 B = 167.20 GiB, the whole snapshot. **No bytes were hashed to
+write this section or the lock lines it describes.** Every hash below was
+already recorded in `bench/55/gx10-2/A3-checkpoint-MANIFEST.sha256`, produced
+on gx10-2 and verified against this box's copy with `sha256sum -c` (EXIT=0,
+37 OK); every size is from `bench/55/gx10-2/A3-checkpoint-SIZES.tsv` and was
+confirmed here with `stat`, which reads no file contents.
+
+**These 37 hashes are not all the same kind of fact.** The checkpoint was
+downloaded in four stopped-and-restarted passes, and a manifest built from what
+landed would describe the *transfer* rather than the *model* — a truncated file
+verifies perfectly against a hash of itself. So the table names the source of
+each one:
+
+* **25 from the hub's own LFS oid** (`/api/models/.../tree/<rev>?expand=true`),
+  an independent source.
+* **10 from the checkpoint's own `release-manifest.json`** (schema
+  `qflashrt.exl3-release.v1`, `run_identity`
+  `d8413370b3e143a6925d73f5ff441eee9d832506ba1ff66f360b0362219f7bae`). It
+  agrees with the hub on all 25 files where both carry a sha256 — zero
+  disagreements, no size conflicts — and that corroboration is real. But that
+  manifest is itself one of the two transfer-only files below, and a file whose
+  own integrity rests on a transfer check cannot confer more than that on the
+  hashes it carries. **Better than a transfer check, weaker than the 25.**
+* **2 rest on a transfer check alone**: `.gitattributes` and
+  `release-manifest.json`, hashed on gx10-2 from the completed copy with no
+  independent source to compare against.
+
+**25 source, 10 corroborated-but-derived, 2 transfer-only. Not 37 verified.**
+
+| file | size (B) | sha256 | provenance | lock |
+|---|---|---|---|---|
+| `.gitattributes` | 1,692 | `cbd8ff8b87966445aafdab28a9ccbc7006411f42fdc32606e94aca71b9d1de02` | **transfer check only** | `opt` |
+| `LICENSE` | 3,235 | `a0dc422560841fd68e06d974907f8b4c709bca44a67daad2b528437bdf676c08` | release-manifest.json (hub-corroborated) | `opt` |
+| `README.md` | 3,300 | `aae2b052e7064e032f60244de7f04d51089ce8c7a5794db9d64479fea9d55b84` | release-manifest.json (hub-corroborated) | `opt` |
+| `chat_template.jinja` | 8,952 | `c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041` | release-manifest.json (hub-corroborated) | `req` |
+| `config.json` | 8,233 | `aadcae9a25ec40d72234b8d82f5914ba22cc543f0d57679e839f10af694bb88e` | release-manifest.json (hub-corroborated) | `req` |
+| `generation_config.json` | 202 | `e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e` | release-manifest.json (hub-corroborated) | `req` |
+| `merges.txt` | 3,353,259 | `a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d` | release-manifest.json (hub-corroborated) | `req` |
+| `model-00001-of-00022.safetensors` | 8,013,268,456 | `130102dc87ea013d3daba20a99f32b42eb6d98cbc23605b81f82b5c23ea4fc63` | hub LFS oid | `req` |
+| `model-00002-of-00022.safetensors` | 8,000,040,040 | `283129d98afabbe949e5ef33e72b0d04f775c0da329dece5129ecfbadc2c00d4` | hub LFS oid | `req` |
+| `model-00003-of-00022.safetensors` | 8,000,040,040 | `3f72bddbf623ccac45cf389de9470e85c21f59ac16ebb2dd2e885b55a079afc9` | hub LFS oid | `req` |
+| `model-00004-of-00022.safetensors` | 8,000,040,040 | `254043b3db3a52d8bd9b1af6d84d486f1cc3fa71f9f971aca7f4998855daf563` | hub LFS oid | `req` |
+| `model-00005-of-00022.safetensors` | 8,000,040,032 | `f5f5d4030915fddecb69016b6f76476e56a6829931bcbaf9620589aa048f0e61` | hub LFS oid | `req` |
+| `model-00006-of-00022.safetensors` | 8,000,040,032 | `0846c29346a44439316e8f33e96b53d9f1961a91059c026cf1cc0eb38ff9cc8a` | hub LFS oid | `req` |
+| `model-00007-of-00022.safetensors` | 8,000,040,032 | `2dbcb2635c72f1273f3a2c19862564f2271d1df5a1bcbece4ff7b593f9c28514` | hub LFS oid | `req` |
+| `model-00008-of-00022.safetensors` | 8,000,040,032 | `02feba793cdf24db66f977edaca302eb7d0c01f5fa5023107d7d0c9f369a2a52` | hub LFS oid | `req` |
+| `model-00009-of-00022.safetensors` | 8,000,040,032 | `cf05a49e69920284745f6f3eb681226e6ae562147d481d482fc793a3b3960385` | hub LFS oid | `req` |
+| `model-00010-of-00022.safetensors` | 8,000,040,032 | `768fd6a835c146ccddf5106e2317923f77605ceddd5d8042100c2aaeff055615` | hub LFS oid | `req` |
+| `model-00011-of-00022.safetensors` | 8,000,040,032 | `99dc19e0f29f73a8682d9d527b89a677f21692e671ddb15a8bcaaa02917bc8e2` | hub LFS oid | `req` |
+| `model-00012-of-00022.safetensors` | 8,000,040,032 | `c48d1539c35c364f985e01e60c7465f424009e231ca058f75d406b62a6e9719c` | hub LFS oid | `req` |
+| `model-00013-of-00022.safetensors` | 8,000,040,032 | `cdf782a2444b8475185e2822b3d46cbf8fc5187b803d6692a223ecb87f38ea30` | hub LFS oid | `req` |
+| `model-00014-of-00022.safetensors` | 8,573,473,184 | `e235b5ed49d5d817ed51f70e2e2c5fd319e0f9c4baddd98de86cdb0caf8ed6b1` | hub LFS oid | `req` |
+| `model-00015-of-00022.safetensors` | 8,594,199,088 | `d59582fc6003cb8317aa98df7f3c955673f2443122e024e698da8434f4c3abd0` | hub LFS oid | `req` |
+| `model-00016-of-00022.safetensors` | 8,594,452,588 | `91f5b22728fdfe1b90a22a1faba2fc858e84f98ffef631c3d599bc954fcfb2c6` | hub LFS oid | `req` |
+| `model-00017-of-00022.safetensors` | 8,593,885,304 | `72e5076af5117e4c5974e78705b43432fc51dc0ac8c9ffb068c179f4515205db` | hub LFS oid | `req` |
+| `model-00018-of-00022.safetensors` | 8,594,207,876 | `2ac4852891025cebd5e912c3ded965bf25517414190ecc59bc9025372012d5e2` | hub LFS oid | `req` |
+| `model-00019-of-00022.safetensors` | 8,594,481,976 | `64db96ef9410180fd6a91bb3543410569517089c998784dcb0780a912391c2d2` | hub LFS oid | `req` |
+| `model-00020-of-00022.safetensors` | 8,594,097,792 | `618dea2daa9cd7f3dc513095b65e502e4e0a083ff01264e441c6af894a092006` | hub LFS oid | `req` |
+| `model-00021-of-00022.safetensors` | 8,594,262,328 | `488a74ab139de724bdca81e353aceb12d570d43dd349dd8d640f801ef41b72e1` | hub LFS oid | `req` |
+| `model-00022-of-00022.safetensors` | 6,659,901,432 | `33972d955d842b54de4449786f064a6fd4dc452c12c61b9d438d220e997c6e32` | hub LFS oid | `req` |
+| `model.safetensors.index.json` | 31,334,689 | `4be63d793de784e4e89b1a1aba3809109b3c88c87f58f0b79b88251000c5c148` | hub LFS oid | `req` |
+| `preprocessor_config.json` | 390 | `27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516` | release-manifest.json (hub-corroborated) | `req` |
+| `quantize_config.json` | 66,141,098 | `b07ffac83e5b8abac109ab4833f8ba30c534c19596c2e4ef720490e4ab04c871` | hub LFS oid | `req` |
+| `release-manifest.json` | 7,868 | `ecad0ae1a55c834b513acf46ccd46943656251d80f2ddedc48282bbc6f270e8e` | **transfer check only** | `opt` |
+| `tokenizer.json` | 12,809,320 | `0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3` | hub LFS oid | `req` |
+| `tokenizer_config.json` | 17,928 | `b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27` | release-manifest.json (hub-corroborated) | `req` |
+| `video_preprocessor_config.json` | 385 | `7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13` | release-manifest.json (hub-corroborated) | `req` |
+| `vocab.json` | 6,722,759 | `ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003` | release-manifest.json (hub-corroborated) | `req` |
+
+`req`/`opt` follows the rule task 36 K.2 set for the NVFP4 lines: the weights,
+their index, `config.json`, the chat template, the generation config, the quant
+config (`quantize_config.json` here, `hf_quant_config.json` there) and the
+tokeniser/processor set are `req`; the README, the licence, `.gitattributes`
+and `release-manifest.json` are `opt`, because a lock that refuses a start over
+a file the engine never opens is worse than one that warns.
+
+Unlike every other group in `models.lock`, these 37 paths are **regular files,
+not symlinks into a `blobs/` store**: the snapshot was transferred from gx10-2
+rather than downloaded by `huggingface_hub`, so `readlink -f` resolves each to
+itself and the lock's `blob` column repeats its `path` column.
+
+### What a regeneration would and would not do
+
+> **`deploy/gen-models-lock.py` cannot reproduce `deploy/models.lock` as it
+> stands, and this section is not enough to make it able to.** What the edits
+> below fix is the *lie*: the manifest no longer labels a model nobody serves
+> `tier-a`, and it now names the checkpoint that is actually loaded. What they
+> cannot fix:
+>
+> 1. **The 421 `tier-a-nvfp4-not-served` lines have no manifest entry and a
+>    regeneration would drop them**, for the reason given above — 206 of them
+>    carry no hash by design.
+> 2. **A default run would hash all 167 GiB of the new Tier A checkpoint.** The
+>    generator hashes every file it locks unless `--no-hash` is passed, and
+>    `--no-hash` writes `-` for *every* sha256 in the file. There is no mode
+>    that carries a hash it was given rather than one it computed. The hashes
+>    in the table above were therefore typed into the manifest block, and a
+>    default run would *verify* them rather than invent them — which is the
+>    honest behaviour, but it is not a cheap one.
+> 3. **`snapshot_dir()` builds every `models` path from the single `hf_home`
+>    key**, so it cannot reach `/var/tmp/hf-qwen28`. The new Tier A is
+>    therefore two `files` entries with an absolute `root`, one `required` and
+>    one not, which is how the lock's 33 `req` / 4 `opt` split survives a
+>    generator whose `required` flag is per-entry and not per-file.
+>
+> Until the generator can carry a hash it was given, **`deploy/models.lock` is
+> edited by hand on gx10-1 and the generator is not run there.**
+
 ## Machine-readable manifest (source of truth for `models.lock`)
 
 Task 07 Part C needs `deploy/models.lock`: one line per model file the three
@@ -324,12 +465,12 @@ other unit has because every other engine runs out of a venv or a container.
   "hf_home": "/home/ryan/.cache/huggingface",
   "models": [
     {
-      "label": "tier-a",
+      "label": "tier-a-unit-not-served",
       "unit": "deploy/tier-a-vllm.service",
       "repo": "unsloth/Qwen3.8-27B-NVFP4",
       "revision": "57926baca9a82b4d6906b43f2750d55315f5b10f",
       "required": true,
-      "note": "row 1; resolved from HF_HOME + --revision on the vllm serve line",
+      "note": "row 1; resolved from HF_HOME + --revision on the vllm serve line. RELABELLED 2026-09-21 (task 55) to match deploy/models.lock, which task 36 K.2 corrected by hand on 2026-09-13: this unit has been inactive (dead) since 2026-09-11 and nothing serves this model. The label matters because brain/src/brain/app.py:lock_tier_a matches the lock's label column EXACTLY against 'tier-a'; leaving this entry labelled 'tier-a' meant a regeneration would name a model no process has open. See the section 'Tier A is not row 1 any more' above.",
       "recorded_sha256": {
         "model.safetensors": "c473512c70eace07e2256fe9fd76596ac03e3295bee7d54cfb72676416afcc05",
         "model_mtp.safetensors": "1d8268aa85ace093a561e3e7b63b9d390dac1cd55a90cd55b5ec509c3c9da9fe"
@@ -389,13 +530,115 @@ other unit has because every other engine runs out of a venv or a container.
   ],
   "files": [
     {
+      "label": "tier-a",
+      "unit": "container qwen38-flash (NOT a deploy/*.service unit)",
+      "repo": "wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1",
+      "revision": "73a050c27b8c488c65acd6d1c74e45ff02be5fab",
+      "required": true,
+      "root": "/var/tmp/hf-qwen28/hub/models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/snapshots/73a050c27b8c488c65acd6d1c74e45ff02be5fab",
+      "include": [
+        "chat_template.jinja",
+        "config.json",
+        "generation_config.json",
+        "merges.txt",
+        "model-00001-of-00022.safetensors",
+        "model-00002-of-00022.safetensors",
+        "model-00003-of-00022.safetensors",
+        "model-00004-of-00022.safetensors",
+        "model-00005-of-00022.safetensors",
+        "model-00006-of-00022.safetensors",
+        "model-00007-of-00022.safetensors",
+        "model-00008-of-00022.safetensors",
+        "model-00009-of-00022.safetensors",
+        "model-00010-of-00022.safetensors",
+        "model-00011-of-00022.safetensors",
+        "model-00012-of-00022.safetensors",
+        "model-00013-of-00022.safetensors",
+        "model-00014-of-00022.safetensors",
+        "model-00015-of-00022.safetensors",
+        "model-00016-of-00022.safetensors",
+        "model-00017-of-00022.safetensors",
+        "model-00018-of-00022.safetensors",
+        "model-00019-of-00022.safetensors",
+        "model-00020-of-00022.safetensors",
+        "model-00021-of-00022.safetensors",
+        "model-00022-of-00022.safetensors",
+        "model.safetensors.index.json",
+        "preprocessor_config.json",
+        "quantize_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "video_preprocessor_config.json",
+        "vocab.json"
+      ],
+      "note": "TIER A AS ACTUALLY SERVED since task 55, 2026-09-21. A `files` entry with an absolute root and not a `models` entry, because snapshot_dir() builds every `models` path from the single `hf_home` key above and these weights are under /var/tmp/hf-qwen28, which the container bind-mounts at /root/.cache/huggingface. The 33 files the engine opens: 22 safetensors shards, their index, config.json, the chat template, the generation config, quantize_config.json and the tokeniser/processor set. Split from the `opt` entry of the same label below because `required` here is per-entry and the lock's req/opt split is per-file. THE HASHES WERE NOT COMPUTED BY THIS FILE: they are copied from bench/55/gx10-2/A3-checkpoint-MANIFEST.sha256 and carry three different grades of provenance -- 25 hub LFS oid, 10 release-manifest.json, 2 transfer-only -- which the prose section above states per file and this block cannot. A default regeneration VERIFIES these 37 hashes, which means hashing 167.20 GiB.",
+      "recorded_sha256": {
+        "chat_template.jinja": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
+        "config.json": "aadcae9a25ec40d72234b8d82f5914ba22cc543f0d57679e839f10af694bb88e",
+        "generation_config.json": "e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e",
+        "merges.txt": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d",
+        "model-00001-of-00022.safetensors": "130102dc87ea013d3daba20a99f32b42eb6d98cbc23605b81f82b5c23ea4fc63",
+        "model-00002-of-00022.safetensors": "283129d98afabbe949e5ef33e72b0d04f775c0da329dece5129ecfbadc2c00d4",
+        "model-00003-of-00022.safetensors": "3f72bddbf623ccac45cf389de9470e85c21f59ac16ebb2dd2e885b55a079afc9",
+        "model-00004-of-00022.safetensors": "254043b3db3a52d8bd9b1af6d84d486f1cc3fa71f9f971aca7f4998855daf563",
+        "model-00005-of-00022.safetensors": "f5f5d4030915fddecb69016b6f76476e56a6829931bcbaf9620589aa048f0e61",
+        "model-00006-of-00022.safetensors": "0846c29346a44439316e8f33e96b53d9f1961a91059c026cf1cc0eb38ff9cc8a",
+        "model-00007-of-00022.safetensors": "2dbcb2635c72f1273f3a2c19862564f2271d1df5a1bcbece4ff7b593f9c28514",
+        "model-00008-of-00022.safetensors": "02feba793cdf24db66f977edaca302eb7d0c01f5fa5023107d7d0c9f369a2a52",
+        "model-00009-of-00022.safetensors": "cf05a49e69920284745f6f3eb681226e6ae562147d481d482fc793a3b3960385",
+        "model-00010-of-00022.safetensors": "768fd6a835c146ccddf5106e2317923f77605ceddd5d8042100c2aaeff055615",
+        "model-00011-of-00022.safetensors": "99dc19e0f29f73a8682d9d527b89a677f21692e671ddb15a8bcaaa02917bc8e2",
+        "model-00012-of-00022.safetensors": "c48d1539c35c364f985e01e60c7465f424009e231ca058f75d406b62a6e9719c",
+        "model-00013-of-00022.safetensors": "cdf782a2444b8475185e2822b3d46cbf8fc5187b803d6692a223ecb87f38ea30",
+        "model-00014-of-00022.safetensors": "e235b5ed49d5d817ed51f70e2e2c5fd319e0f9c4baddd98de86cdb0caf8ed6b1",
+        "model-00015-of-00022.safetensors": "d59582fc6003cb8317aa98df7f3c955673f2443122e024e698da8434f4c3abd0",
+        "model-00016-of-00022.safetensors": "91f5b22728fdfe1b90a22a1faba2fc858e84f98ffef631c3d599bc954fcfb2c6",
+        "model-00017-of-00022.safetensors": "72e5076af5117e4c5974e78705b43432fc51dc0ac8c9ffb068c179f4515205db",
+        "model-00018-of-00022.safetensors": "2ac4852891025cebd5e912c3ded965bf25517414190ecc59bc9025372012d5e2",
+        "model-00019-of-00022.safetensors": "64db96ef9410180fd6a91bb3543410569517089c998784dcb0780a912391c2d2",
+        "model-00020-of-00022.safetensors": "618dea2daa9cd7f3dc513095b65e502e4e0a083ff01264e441c6af894a092006",
+        "model-00021-of-00022.safetensors": "488a74ab139de724bdca81e353aceb12d570d43dd349dd8d640f801ef41b72e1",
+        "model-00022-of-00022.safetensors": "33972d955d842b54de4449786f064a6fd4dc452c12c61b9d438d220e997c6e32",
+        "model.safetensors.index.json": "4be63d793de784e4e89b1a1aba3809109b3c88c87f58f0b79b88251000c5c148",
+        "preprocessor_config.json": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516",
+        "quantize_config.json": "b07ffac83e5b8abac109ab4833f8ba30c534c19596c2e4ef720490e4ab04c871",
+        "tokenizer.json": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3",
+        "tokenizer_config.json": "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27",
+        "video_preprocessor_config.json": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13",
+        "vocab.json": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+      }
+    },
+    {
+      "label": "tier-a",
+      "unit": "container qwen38-flash (NOT a deploy/*.service unit)",
+      "repo": "wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1",
+      "revision": "73a050c27b8c488c65acd6d1c74e45ff02be5fab",
+      "required": false,
+      "root": "/var/tmp/hf-qwen28/hub/models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/snapshots/73a050c27b8c488c65acd6d1c74e45ff02be5fab",
+      "include": [
+        ".gitattributes",
+        "LICENSE",
+        "README.md",
+        "release-manifest.json"
+      ],
+      "note": "The 4 files of the same snapshot the engine does not open: README.md, LICENSE, .gitattributes and release-manifest.json. `opt` so a miss warns rather than refusing a start, which is task 36 K.2's rule for the NVFP4 lines. release-manifest.json is provenance: it is the source of 10 of the 37 recorded hashes and is itself one of the 2 that rest on a transfer check alone.",
+      "recorded_sha256": {
+        ".gitattributes": "cbd8ff8b87966445aafdab28a9ccbc7006411f42fdc32606e94aca71b9d1de02",
+        "LICENSE": "a0dc422560841fd68e06d974907f8b4c709bca44a67daad2b528437bdf676c08",
+        "README.md": "aae2b052e7064e032f60244de7f04d51089ce8c7a5794db9d64479fea9d55b84",
+        "release-manifest.json": "ecad0ae1a55c834b513acf46ccd46943656251d80f2ddedc48282bbc6f270e8e"
+      }
+    },
+    {
       "label": "stt-en-stream",
       "unit": "deploy/stt-nemo-speech.service",
       "repo": "nvidia/nemotron-speech-streaming-en-0.6b",
       "revision": "ebe59e5a817142986528bbbee5dba8db7b38ed50",
       "required": true,
       "root": "/home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50",
-      "include": ["nemotron-speech-streaming-en-0.6b.q8_0.gguf"],
+      "include": [
+        "nemotron-speech-streaming-en-0.6b.q8_0.gguf"
+      ],
       "note": "row 4; NOT in the HF cache. `nemo-speech pull` lays models out as $NEMO_SPEECH_MODEL_DIR/<org>/<name>/<revision>/<file>, so this is a `files` entry with an absolute root and the revision in the path, and deploy/stt-nemo-speech.service names that path outright as --asr-model. The .lock and .verified markers pull writes beside the gguf are deliberately excluded by `include`.",
       "recorded_sha256": {
         "nemotron-speech-streaming-en-0.6b.q8_0.gguf": "d9a01898d2a611c8764e23a1c2f45e70bbd5a425dc4de93692ac951dd603812d"
@@ -408,7 +651,9 @@ other unit has because every other engine runs out of a venv or a container.
       "revision": "541d1f99c6b0c3cd0b11a95167540bb8edefd82b",
       "required": false,
       "root": "/home/ryan/build/nemo-speech/models/nvidia/parakeet-tdt-0.6b-v3/541d1f99c6b0c3cd0b11a95167540bb8edefd82b",
-      "include": ["parakeet-tdt-0.6b-v3.q8_0.gguf"],
+      "include": [
+        "parakeet-tdt-0.6b-v3.q8_0.gguf"
+      ],
       "note": "row 4c; OPTIONAL and NOT LOADED. One `nemo-speech serve` process loads exactly one ASR model, so there is no rescoring path in the unit as it ships. Locked because it is on disk, pinned and measured (task 04 §5.2); a rescorer would be a second instance of the unit on a second port and one more CUDA context. A miss here is a warning, not a boot failure.",
       "recorded_sha256": {
         "parakeet-tdt-0.6b-v3.q8_0.gguf": "e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b7f4d32e"
@@ -468,7 +713,11 @@ other unit has because every other engine runs out of a venv or a container.
       "root_relative_to": "repo",
       "required": true,
       "note": "bind-mounted at /config and /voices. speakers/ is written by the server at runtime and is excluded.",
-      "include": ["voice.wav", "voices.json", "run_server.py"],
+      "include": [
+        "voice.wav",
+        "voices.json",
+        "run_server.py"
+      ],
       "recorded_sha256": {
         "voice.wav": "3833d22d5f5ca8f6ad76bb467a94ebe42ece341973a0eba47a1f5a3b964c04ab",
         "run_server.py": "1c9c602c35c77c745766683ab4e628d66d74f6c5735f08d229cb97fdc53b8b63",
@@ -480,8 +729,10 @@ other unit has because every other engine runs out of a venv or a container.
       "unit": "deploy/brain.service",
       "root": "/home/ryan/build/silero-vad",
       "required": true,
-      "note": "row 5; the Silero v5 VAD the voice gateway runs on the up-path (task 09 Part C, docs/rules/voice-gateway.md \u00a73). Not an HF repo and not a `nemo-speech pull` tree: the file was extracted from PyPI's silero_vad 5.1.2 wheel because the package itself hard-depends on torch, which must not enter the brain process. brain.service names the path through BRAIN_VOICE_VAD_MODEL in its EnvironmentFile. The wheel it came out of is kept beside it and is deliberately NOT locked: it is provenance, not a file any unit opens. A miss degrades VAD off (rules \u00a73) rather than crashing the brain, but it costs turn-end path 1, which is the path that fires on every normal turn, so it is locked `req`.",
-      "include": ["silero_vad.onnx"],
+      "note": "row 5; the Silero v5 VAD the voice gateway runs on the up-path (task 09 Part C, docs/rules/voice-gateway.md §3). Not an HF repo and not a `nemo-speech pull` tree: the file was extracted from PyPI's silero_vad 5.1.2 wheel because the package itself hard-depends on torch, which must not enter the brain process. brain.service names the path through BRAIN_VOICE_VAD_MODEL in its EnvironmentFile. The wheel it came out of is kept beside it and is deliberately NOT locked: it is provenance, not a file any unit opens. A miss degrades VAD off (rules §3) rather than crashing the brain, but it costs turn-end path 1, which is the path that fires on every normal turn, so it is locked `req`.",
+      "include": [
+        "silero_vad.onnx"
+      ],
       "recorded_sha256": {
         "silero_vad.onnx": "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f"
       }

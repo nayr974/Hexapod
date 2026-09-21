@@ -1,0 +1,20 @@
+# Task 55 D — the block change at the gate, 2026-09-21
+# brain restarted 2026-09-21T03:10:17.712Z; gate: quiet 328 s, orphans 0, control 139, TierUnavailable 0, tree 7d5499b2 clean
+
+## brain.env lines changed (values only; the file is never printed)
+BRAIN_HISTORY_MAX_BLOCKS  16 -> 4     (line 103)
+BRAIN_PREFIX_BLOCK       800 -> 3184  (line 120)
+backup ~/.config/hexapod/brain.env.pre-block3184 created mode 600, deleted by path after the read confirmed the live values
+
+## brain start lines after the restart
+2026-09-21 03:10:21,055 INFO    brain.app: history: per-turn sealing armed (layout=per_turn, ceiling 4 turn(s))
+2026-09-21 03:10:21,408 INFO    brain.context.assembly: context: 5 bootstrap files, prefix 12855 -> 19104 tokens (+6249 padding); bootstrap sealed at 15920, the prelude owns the 3184 token(s) above it
+2026-09-21 03:10:21,408 INFO    brain.app: context: prefix aligned 12855 -> 19104 tokens (+6249 padding, 6 block(s) of 3184, block size from env, 8 tool(s) counted)
+2026-09-21 03:10:22,125 INFO    brain.context.assembly: context: 5 bootstrap files, prefix 13019 -> 19104 tokens (+6085 padding); bootstrap sealed at 15920, the prelude owns the 3184 token(s) above it
+
+## engine argv, boot 5
+/root/.cache/huggingface/hub/models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/snapshots/73a050c27b8c488c65acd6d1c74e45ff02be5fab --served-model-name qwen3.8-flash-next --host 0.0.0.0 --port 8000 --tensor-parallel-size 1 --distributed-executor-backend mp --max-model-len 131072 --max-num-seqs 16 --max-num-batched-tokens 8192 --gpu-memory-utilization 0.8 --kv-cache-dtype fp8 --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3 --speculative-config {"method":"mtp","num_speculative_tokens":2} --enable-log-requests 
+
+## the describe flood: ss -tnp sampled 2 Hz for 30 s, client of 127.0.0.1:18300
+perception-tick (pid 215801) — the only client; brain.log and perception.log recorded ZERO POSTs to 18300 in the same 3 minutes
+engine: 303 requests in 60 min; request_success_total stop=200 length=67 since boot; mm_cache_queries_total 184, mm_cache_hits_total 0.0

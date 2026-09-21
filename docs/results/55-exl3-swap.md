@@ -383,3 +383,373 @@ misreading on 2026-09-18, and this is its second payment.
 independently of the watchers, so the kill took only the watchers. Detaching the
 work from the thing that watches it is what makes a spurious kill harmless.
 
+
+# gx10-1
+
+## Part B — the engine that serves, and the four boots before it
+
+The live engine is container `qwen38-flash` on image
+`spark-exl3-qwen3.8-flash-next:local` (gx10-2's A.6 build), published
+loopback-only with `-p 127.0.0.1:18300:8000` under bridge networking rather
+than the recipe's `--network=host`. Its argv, as docker reports it:
+
+```
+<checkpoint>/models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/snapshots/73a050c27b8c488c65acd6d1c74e45ff02be5fab
+--served-model-name qwen3.8-flash-next --host 0.0.0.0 --port 8000
+--tensor-parallel-size 1 --distributed-executor-backend mp
+--max-model-len 131072 --max-num-seqs 16 --max-num-batched-tokens 8192
+--gpu-memory-utilization 0.8 --kv-cache-dtype fp8
+--enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3
+--speculative-config {"method":"mtp","num_speculative_tokens":2}
+--enable-log-requests
+```
+
+`--host 0.0.0.0` is the container's interface, not the box's: the publish flag
+is what binds, and it names `127.0.0.1`. The checkpoint is gx10-2's delivery at
+its pinned revision,
+`/var/tmp/hf-qwen28/hub/models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/snapshots/73a050c27b8c488c65acd6d1c74e45ff02be5fab`.
+
+**This engine's attention block is 3,184 tokens. The NVFP4 engine it replaced
+used 800.** Every number below that involves a cache boundary is downstream of
+that one fact.
+
+### The KV ladder — five boots, one variable each
+
+Every figure in this table is the engine's own `gpu_worker.py:923`
+decomposition, read from its start log, not computed from the flags.
+
+| ctx | batched | util | KV GiB | tokens | concurrency | outcome |
+|---:|---:|---:|---:|---:|---:|---|
+| 262144 | 2048 | 0.7 | 2.99 | — | — | failed to start |
+| 131072 | 2048 | 0.7 | 3.11 | 164,395 | 1.25x | up |
+| 131072 | 8192 | 0.7 | 2.14 | — | — | failed to start |
+| 65536 | 8192 | 0.7 | 1.61 | 65,536 | 1.00x | up |
+| **131072** | **8192** | **0.8** | **15.58** | **824,198** | **6.29x** | **up (boot 5, live)** |
+
+For comparison, the NVFP4 engine this replaced: **8.28 GiB of KV, 331,847
+tokens, 2.53x maximum concurrency.**
+
+**One tenth of a point of utilisation bought a 9.7x KV pool** — 1.61 GiB to
+15.58 GiB — because the weights sit just under the 0.7 line and everything
+above it goes to KV. The pool is not a fraction of the budget; it is the
+remainder after the weights, so a small move in the budget is a large move in
+the remainder.
+
+**Raising the prefill budget COSTS KV.** Boot 3 is boot 2 with
+`--max-num-batched-tokens` 2048 → 8192 and nothing else, and the KV fell 3.11
+→ 2.14 GiB: the larger batch took **0.97 GiB** of activation memory against a
+**0.64 GiB** margin, and the engine exited rather than start. Budget and KV
+compete for one pool; there is no setting of the budget flag alone that fixes
+a block/budget mismatch at 0.7.
+
+**At 0.7 whether the engine started was not determined by its flags.**
+`gpu_worker.py:923` read **80.84 GiB** consumed for the weights on one boot and
+**82.23 GiB** on another, identical weights either time — a **1.39 GiB**
+boot-to-boot swing against margins measured in hundreds of MiB. At 0.8 the
+margin swallows the swing.
+
+The recipe's own `start.sh` caps `GPU_MEMORY_UTILIZATION` at 0.7 and validates
+it (A.4's third finding), and we honoured that cap through four boots. **The
+cap, not the hardware, was the constraint** — and the engine itself says so on
+every start, offering `--kv-cache-memory=26.64 GiB to fully utilize gpu
+memory`.
+
+## Part C — the read for Ryan: "very very slow responses, I wonder why?"
+
+Read 2026-09-21 03:00–03:20Z, on boot 5.
+
+### C.1 — the pin nothing checked
+
+The brain's `/health` reported its prefix block as
+
+```
+prefix_block = {"tokens": 800, "source": "env", "detail": "BRAIN_PREFIX_BLOCK"}
+```
+
+while the engine it was talking to uses 3,184. `resolve_block_size`
+(`brain/src/brain/context/align.py`) asks in four places, in order:
+`BRAIN_PREFIX_BLOCK`; Tier A's `/metrics` `vllm:cache_config_info` `block_size`
+label; the unit log's `"Setting attention block size to N tokens"`; then
+`DEFAULT_BLOCK_TOKENS = 1568` with a WARNING. **Clause 1 wins, and `brain.env`
+pinned 800 — an operator override set for an engine that no longer serves — so
+the brain never asked this engine what its block was.** Clauses 2 and 3, which
+would have read 3,184 off the live process, were never reached.
+
+### C.2 — the change, at the three-clause quiet gate
+
+At **2026-09-21T03:10:17.712Z**, two values in `brain.env`:
+
+| key | was | now |
+|---|---:|---:|
+| `BRAIN_PREFIX_BLOCK` | 800 | 3184 |
+| `BRAIN_HISTORY_MAX_BLOCKS` | 16 | 4 |
+
+The second follows the first and is not an independent choice: 16 × 800 =
+**12,800** tokens of history, 4 × 3,184 = **12,736** — the same region, carried
+in four coarser blocks instead of sixteen fine ones.
+
+The gate and the tree were read in the same call as the restart: **quiet 328 s
+since the last gateway turn; 0 runs whose last row is non-terminal in 900 s;
+control 139 `runs` rows in 24 h, non-zero; 0 `TierUnavailable` ERRORs in 900 s;
+tree clean at 7d5499b2.** The second and fourth clauses are the ones the
+00:2xZ outage added — a zero that means quiet and a zero that means the engine
+is dead read identically without them.
+
+### C.3 — the change took, and the seal now lands ON a boundary
+
+```
+brain.app: prefix block: 3184 tokens (source env: BRAIN_PREFIX_BLOCK)
+brain.app: context: prefix aligned 12855 -> 19104 tokens (+6249 padding, 6 block(s) of 3184, block size from env, 8 tool(s) counted)
+context: 5 bootstrap files, prefix 12855 -> 19104; bootstrap sealed at 15920, the prelude owns the 3184 token(s) above it
+```
+
+**19,104 = 6 × 3,184 exactly**, with the bootstrap sealed at 15,920 = 5 × 3,184
+and the prelude owning the sixth block. The previous layout was 14,400, which
+is **4.52 blocks of 3,184** — overhanging a block boundary by **1,664 tokens**,
+every one of which had to be recomputed on every call because a partial block
+is not cacheable.
+
+### C.4 — THE PADDING WENT UP, NOT DOWN
+
+Aligning to the larger block raised the sealed prefix from **14,400 to 19,104**
+tokens. That is **4,704 more cacheable-but-real tokens**, paid once and then
+cached — the alignment is bought, not free.
+
+And the history region is padded to whole blocks by the same machinery
+(`brain/src/brain/context/history.py:1268-1281`, `region_text`, with the
+`minimum=` argument resolved at `brain/src/brain/context/align.py:481-491`), so
+raising the block multiplied the padded history region by the same factor.
+**The observed prompt now grows a whole block at a time**: C.5's last three
+rows go 22,141 → 25,489 → 28,673, deltas of +3,348 and then exactly +3,184.
+
+### C.4a — the prompt decomposes exactly, and that is the instrument
+
+A voice-warm prompt on this brain is exactly
+
+```
+prompt_tokens = aligned_prefix + history_blocks x block + sealed_tail
+```
+
+with `sealed_tail = 17` (thinking off;
+`brain/src/brain/context/assembly.py:120-130`, `SEALED_TAIL_TOKENS`). **It
+closes to the token on three independent rows spanning both configurations:**
+
+| row | aligned prefix | block | history blocks | + tail | = observed prompt |
+|---|---:|---:|---:|---:|---:|
+| post-restart 03:15:52.216Z | 19,104 | 3,184 | 3 | 17 | **28,673** |
+| pre-restart steady band (n=57) | 14,400 | 800 | 9 | 17 | **21,617** |
+| pre-restart, history at its ceiling | 14,400 | 800 | 16 | 17 | **27,217** |
+
+**The third row is not a fit.** 27,217 is a prompt actually observed on a
+pre-restart warm (ttft 5,578.9 ms, C.9), and 16 is `BRAIN_HISTORY_MAX_BLOCKS`
+as it was then set — so the arithmetic predicts an observed value it was not
+built from. That is what makes it an instrument rather than a description.
+
+**The history region is padded to whole engine blocks**
+(`brain/src/brain/context/history.py:1268-1281`, `region_text`, with the
+`minimum=` argument at `brain/src/brain/context/align.py:481-491`), **so the
+block size multiplies the prompt, not just the alignment.** `/health` at
+03:20Z:
+
+```
+history {"layout":"per_turn","max_blocks":4,"turns":37,"tokens":924,"blocks":3,"filler_words":3036}
+```
+
+**924 tokens of real transcript occupying three 3,184-token blocks.**
+
+#### The ceiling comparison, which is the number to carry forward
+
+| configuration | at its ceiling | prompt |
+|---|---|---:|
+| old (block 800, 16 blocks) | 14,400 + 16 × 800 + 17 | **27,217** |
+| new (block 3,184, 4 blocks) | 19,104 + 4 × 3,184 + 17 | **31,857** |
+
+**The same conversation costs 4,640 more prompt tokens under the aligned
+configuration**, and at C.7's ~1,060 tok/s that is **about 4.4 s of prefill**
+whenever those blocks are cold. **The alignment saved a 1,664-token overhang at
+the seal; the padding cost 4,640. On this arithmetic the trade is negative**,
+and a revert to `BRAIN_PREFIX_BLOCK=800` is a live candidate for tomorrow's
+first arm if a steady-state row does not come in under the 3,657.1 ms band of
+C.5.
+
+#### The open question inside this subsection, not resolved here
+
+`BRAIN_HISTORY_MAX_BLOCKS` is documented at
+`brain/src/brain/context/history.py:447-460` as a count of **turns** under
+`per_turn` and of **blocks** under `spend_down`, and the live layout is
+`per_turn` — yet `/health` above shows **37 turns in 3 blocks against a ceiling
+of 4**. **The docstring and the instrument do not obviously agree, and which
+one governs the rescale from 16 to 4 is NOT established from this read.** It is
+written here as a question rather than answered, because the rescale in C.2 was
+made on the token reading (`max_blocks × block` as a region size, 16 × 800 =
+12,800 against 4 × 3,184 = 12,736) and that reading is the one the numbers in
+this subsection close on.
+
+Recorded beside it: **the same docstring already carries this exact class of
+drift** — *"A STALE COPY OF IT LET THIS DRIFT FOR TWO WEEKS"* (task 46). The
+constant is sized by the region in tokens, which is why 16 × 800 was rescaled
+to 4 × 3,184 rather than left alone.
+
+### C.5 — the five warm rows after the restart, against the pre-restart band
+
+Pre-restart, with block 800 and a seal of 14,400, the warm's prompt was
+constant at **21,617** for the whole window and its TTFT was a fixed,
+deterministic recompute: **n=57, min 3,586.4 ms, mean 3,657.1 ms, max 4,342.3
+ms.** That band is what the change had to beat.
+
+After the restart, every warm row that exists. `q_delta` and `h_delta` are the
+engine's `prefix_cache_queries` / `_hits` deltas over the row's bracket;
+`uncached` is `q_delta − h_delta`; `clean` is `uncached_clean`:
+
+| ts | ttft_ms | total_ms | prompt | prompt−19104 | q_delta | h_delta | uncached | clean |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 03:10:57.223Z | 31130.9 | 35293.2 | 22305 | 3201 | 49038 | 22288 | 26750 | false |
+| 03:10:57.234Z | 31155.1 | 35088.4 | 22141 | 3037 | 49038 | 22288 | 26750 | false |
+| 03:13:13.410Z | 9013.2 | 11333.2 | 22141 | 3037 | 24437 | 12736 | 11701 | false |
+| 03:14:41.848Z | 11069.3 | 11486.9 | 25489 | 6385 | 28303 | 15920 | 12383 | false |
+| 03:15:52.216Z | 4992.7 | 14415.0 | 28673 | 9569 | 35925 | 22288 | 13637 | false |
+
+The first two rows are **one pair of concurrent cold warms repopulating the new
+layout** — identical stamps to 11 ms, identical counter deltas, and not a
+result. **None of the five is a steady-state row**: the prompt grew by a fresh
+history block each time, so every row paid a full uncached block, which is
+exactly the regime in which the coarser block is most expensive.
+
+### C.6 — what the cache counters are, and what they are not
+
+`prefix_cache_queries` / `prefix_cache_hits` on a warm row are a **delta of the
+engine's process-wide `vllm:prefix_cache_queries_total` / `_hits_total`**,
+taken around a bracket that **opens before the warm's prompt is even built**
+(`brain/src/brain/app.py:2165` for non-periodic warms,
+`brain/src/brain/context/warm_loop.py:363` for periodic ones) and **closes when
+the ledger row is written** (`brain/src/brain/gateway/gateway.py:824` / `:845`
+→ `warm_loop.py:205`). The subtraction is `warm_loop.py:149-150`; `uncached` is
+queries-minus-hits at `warm_loop.py:158`, purely derived; `uncached_clean` is
+false exactly when the queries delta does not equal the row's own
+`prompt_tokens` (`warm_loop.py:162-164`).
+
+**Nothing serialises Tier A calls** — no Semaphore, no Lock, no
+`max_concurrency` anywhere in `gateway.py` — so any other Tier A consumer (a
+turn, the appraiser, `history_summary`, an enrolment wake, a second warm) can
+land inside the bracket and be counted into it. **Every one of the five rows
+reads `uncached_clean: false`, so not one of these query/hit figures is that
+request's alone.**
+
+The 03:13:13 row makes the contamination legible rather than merely possible:
+**24,437 − 22,141 = 2,296**, which is exactly one SEV describe's prompt (C.8).
+
+### C.7 — the arithmetic that does hold, and the ceiling it predicts
+
+Taking `uncached` as `prompt − h_delta` — the hits are the row's own cached
+prefix, whatever else landed in the bracket — and dividing by the row's TTFT:
+
+| row | prompt − h_delta | ttft_ms | tok/s |
+|---|---:|---:|---:|
+| 03:13:13.410Z | 9,405 | 9013.2 | 1,043 |
+| 03:14:41.848Z | 9,569 | 11069.3 | 864 |
+| 03:15:52.216Z | 6,385 | 4992.7 | 1,279 |
+
+Consistent within the contamination, and consistent with the engine's own `Avg
+prompt throughput`, which peaks at **1,237.7 tok/s** in its 10-second windows.
+**TTFT on this engine is, to first order, uncached tokens divided by about
+1,060 tok/s.**
+
+A true steady state — the prompt stops growing, and the recompute is only the
+partial block past the last boundary — therefore predicts a ceiling of
+**3,183 / 1,060 = about 3.0 s**: at best level with the old engine's 3,657 ms
+band, not below it. **That prediction is UNTESTED.** The voice session closed
+at 03:15 and the periodic warm is held on `"no voice session"`, so no
+steady-state row exists yet.
+
+### C.8 — THE ENGINE IS NEVER IDLE, AND IT IS NOT THE BRAIN
+
+Sampling `/metrics` every 2 s for seven minutes: **`prefix_cache_queries_total`
+rises by EXACTLY 2,296 every 6 to 8 seconds while `prefix_cache_hits_total`
+does not move at all.** In the same three minutes the brain's own log records
+**zero** POSTs to 18300 and perception's log records **zero**, so the caller is
+neither of the two processes that account for the brain's traffic. `ss -tnp`
+sampled twice a second for thirty seconds names it: **`perception-tick`, one
+process, holding short-lived connections to 127.0.0.1:18300.**
+
+**303 requests reached the engine in the last hour against 267 successes since
+a boot three hours ago, so most of them are aborted.** `mm_cache_hits_total` is
+**0.0 against 184 queries**.
+
+**A 2,296-token multimodal describe with zero prefix-cache reuse every seven
+seconds is about 290 tokens per second of permanent background prefill on an
+engine that prefills at about 1,060** — roughly a quarter of its prefill
+capacity spent on work that never hits any cache — **and results 53's mechanism
+says a priority-0 voice turn waits for whatever prefill is in flight.** 2,296
+is exactly the 8-frame clip prefill results 53 measured.
+
+### C.9 — the before, on the same axis, and the population that is unmeasured
+
+Ryan's turns before the restart, tails computed against the OLD seal of 14,400:
+
+| ts | priority | ttft_ms | total_ms | prompt | prompt−14400 |
+|---|---:|---:|---:|---:|---:|
+| 02:58:41.247Z | 30 | 16060 | 23111 | 22175 | 7775 |
+| 02:59:11.477Z | 100 | 5094 | 12986 | 22882 | 8482 |
+| 03:00:32.720Z | 100 | 42381 | 54158 | 23554 | 9154 |
+| 03:00:51.670Z | 100 | 5652 | 18947 | 24438 | 10038 |
+| 03:01:29.428Z | 100 | 13279 | 19460 | 26014 | 11614 |
+| 03:04:29.500Z | 100 | 9050 | 15416 | 26739 | 12339 |
+
+And the warm climbing off its own band in the same window as his history grew
+the prompt: **10,460.3 ms at 16,017** and **11,122.2 ms at 16,017** after the
+fold, **5,578.9 ms at 27,217**, **13,860.2 ms at 26,417**. Four warms in that
+window carry `AmbientAborted`.
+
+**After the restart Ryan has not spoken.** The only two runs are priority 30:
+8,406 ms at prompt 22,784 (tail 3,680) and 8,820 ms at 26,137 (tail 7,033).
+**His turns are the population the fix was for and they are unmeasured.**
+
+### C.10 — the honest verdict
+
+The alignment defect was real and it is fixed: **19,104 is a block boundary and
+14,400 was not**, and a prefix that overhangs a boundary by 1,664 tokens
+recomputes those tokens on every single call for as long as it stands.
+
+**But the fix has not been shown to make anything faster, and on the rows that
+exist the warm is worse, not better** — 4,992.7 to 11,069.3 ms against a
+3,657.1 ms mean — at prompts inflated by the very padding that bought the
+alignment. **The registered expectation, "the warm's TTFT falls well under
+3.6 s", is NOT met by these rows, and it is NOT yet falsified either, because
+no steady-state row exists to test it against.**
+
+The block's granularity is the cost that replaced the misalignment. With an
+800-token block a fresh history block cost 800 tokens of recompute; with 3,184
+it costs 3,184, and the same coarseness bounds the tail on Ryan's turns at
+C.7's ceiling. **`--kv-cache-dtype auto` is the arm on that floor** — it halves
+the block and doubles the KV bytes, which the 15.58 GiB pool makes affordable
+where the 1.61 GiB pool would not have — and it is tomorrow's, after the
+instrument boot.
+
+## Open items
+
+34. **The pin that nothing checked.** The brain's prefix block was pinned by an
+    env value set for an engine that no longer serves (C.1), and **nothing
+    compared the pin against the engine at brain start**. The fix is a startup
+    comparison of the pinned block against the engine's own start line — read
+    from `docker logs`, **NOT** from `/metrics`, whose `cache_config_info`
+    `block_size` label reports **4** on this engine and is not the attention
+    block — with a health warning on mismatch, and the recreate script's header
+    carrying the pin as a checklist line beside the argv. The same family, on
+    the same box tonight: **the lock disagreeing with the engine.** The brain
+    logs `WARNING start: the lock's Tier A files are
+    'RadixArk/Qwen3.8-Flash-Next-NVFP4'; the engine is serving
+    'wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1'`, `agrees=False`. A
+    results sweep should carry both, next to the argv rule.
+35. **The describe flood.** C.8's 2,296-token, zero-hit describe every seven
+    seconds, from `perception-tick`, costing about a quarter of the engine's
+    prefill capacity. Three questions, none of them established by this read:
+    **is that rate intended?** **Are the aborts (303 requests against 267
+    successes) task 54's abort path working, or something failing?** **Why is
+    `mm_cache_hits_total` 0.0 across 184 queries?**
+36. **No per-request cache instrument.** Every warm row is
+    `uncached_clean: false` (C.6), and the engine runs without
+    `--enable-prompt-tokens-details`, so the brain **derives** `uncached` and
+    nothing on the row is that request's alone. The instrument boot
+    (deviation 10) is the fix; until it lands, **per-request cache arithmetic
+    on this engine is contaminated by definition**, and a number taken from one
+    of these rows carries that sentence or is not quoted.
