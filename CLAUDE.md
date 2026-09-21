@@ -216,6 +216,18 @@ other worker's box; a brief names the box it is for.
   on a sentence already earned (task 55). Detaching the work and then
   polling it on a timer, or a foreground wait with a real ceiling, is
   the whole rule; detaching alone is half of it.
+  Its fourth payment names the work most easily left in a watcher: a
+  container's restart policy. On 2026-09-21 03:40Z the harness killed
+  three watchers mid-boot at MemAvailable 52.98 GiB and 1.5 percent
+  pressure (the page-cache signature of a 167 GiB weight load, which
+  fires on every boot of that engine), the detached container loaded
+  on, and the one thing lost was the recreate script's own `docker
+  update --restart unless-stopped`, which ran inside the watch that
+  died, leaving `--restart no` on an engine about to serve Ryan's
+  voice (task 55, boot 6). The restart policy, like the boot, is
+  applied by a detached job with its own log and a ceiling, and the
+  harness only reads that log; a policy set "after it serves" by a
+  harness task is a policy that may never be set.
   A bulk download's disk need is the final size PLUS its working set
   (workers × the largest file: `hf` with `--max-workers 8` holds about
   60 GiB of partials for a 7.6 GiB-shard checkpoint), and a stopped
