@@ -1,0 +1,26 @@
+# size_bytes	path
+1635	.gitattributes
+12109	README.md
+8952	chat_template.jinja
+30820	config.json
+202	generation_config.json
+23001	hf_quant_config.json
+3353259	merges.txt
+3115991696	model-00001-of-00010.safetensors
+10005510304	model-00002-of-00010.safetensors
+10005364728	model-00003-of-00010.safetensors
+10006060112	model-00004-of-00010.safetensors
+10005362392	model-00005-of-00010.safetensors
+10005375328	model-00006-of-00010.safetensors
+10005956544	model-00007-of-00010.safetensors
+10005375200	model-00008-of-00010.safetensors
+5679113808	model-00009-of-00010.safetensors
+128587536	model-00010-of-00010.safetensors
+53717551730	model-fp8-mtp-ple.safetensors
+31275518	model.safetensors.index.json
+390	preprocessor_config.json
+1191	processor_config.json
+12809320	tokenizer.json
+17928	tokenizer_config.json
+385	video_preprocessor_config.json
+6722759	vocab.json
