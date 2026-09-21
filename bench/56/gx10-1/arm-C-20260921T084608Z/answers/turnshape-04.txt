@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, why do insects have six legs?
+
+REQUEST 1 (aborted=True):
+Insects evolved six legs as a stable body plan that facilitates efficient movement and locomotion. This
+
+REQUEST 2 (continuation):
+ hexapedal configuration provides an optimal balance between speed, agility, and structural support for their exoskeletons.

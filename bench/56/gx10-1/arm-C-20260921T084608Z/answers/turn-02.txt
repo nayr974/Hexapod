@@ -1,0 +1,4 @@
+SENT: Why do six legs make walking stable? Keep it short.
+
+REPLY:
+Because of the tripod gait: at any moment three legs form a supporting triangle under the body, and the center of mass stays inside that triangle. Three points always define a stable plane — unlike four legs, which can wobble if the ground isn't flat.

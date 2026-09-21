@@ -1,0 +1,4 @@
+SENT: How would you explain a support polygon to a child?
+
+REPLY:
+Picture a triangle drawn on the floor between the feet touching the ground. As long as your belly-button balance point stays over that triangle, you won't tip — that triangle is the support polygon. [EMOTION:thinking] Six-legged robots keep one of those triangles under them at all times, which is why they never fall over.

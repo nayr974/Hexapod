@@ -1,0 +1,4 @@
+SENT: Hello, this is a bench check. In one or two sentences, what is a hexapod?
+
+REPLY:
+A hexapod is a six-legged walking robot — think insect-inspired legs rather than wheels, which makes it steady over rough ground and able to keep going even if a leg fails. The classic research one is ANYmal's six-legged cousin TASHA, but honestly "hexapod" mostly means any robot bug you'd see in a locomotion lab.

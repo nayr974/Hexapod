@@ -1,0 +1,4 @@
+SENT: Thanks. Sum up what we talked about in one sentence.
+
+REPLY:
+We went through hexapod walking basics — tripod gait, wave gait, support polygons, servos, and the difference between gait and stride — as a bench check on how you explain things.

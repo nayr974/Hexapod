@@ -1,0 +1,4 @@
+SENT: What is a tripod gait, in two sentences?
+
+REPLY:
+The tripod gait is the classic hexapod walk: legs form two alternating triads — front-left/rear-right/middle-left, say, against the other three — with one triad planted as a stable tripod while the other swings forward. At least one triangular support is always under the body, which is why it never has to balance the way a biped does.

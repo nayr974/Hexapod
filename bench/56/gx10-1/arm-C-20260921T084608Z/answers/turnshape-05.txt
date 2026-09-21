@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what is a wave gait?
+
+REQUEST 1 (aborted=True):
+A wave gait is a high-riding horse movement characterized by a slow, rolling
+
+REQUEST 2 (continuation):
+ rhythm where the legs move in sequence. It is known for its comfortable, smooth motion that creates a distinct undulating effect.

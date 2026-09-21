@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what is a hexapod?
+
+REQUEST 1 (aborted=True):
+A hexapod is a type of parallel manipulator robot characterized by six independently actuated legs connected to a central platform. It
+
+REQUEST 2 (continuation):
+ is renowned for its high precision, stiffness, and ability to control movement in six degrees of freedom.

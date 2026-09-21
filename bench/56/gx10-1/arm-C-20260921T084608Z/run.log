@@ -1,0 +1,78 @@
+2026-09-21T08:46:08.177Z selftest: missing=[] engine_start=1789978509.22
+2026-09-21T08:46:10.736Z shape check: {"turn_req1": 200, "turn_req2": 200, "describe_priority1": 200}
+2026-09-21T08:46:11.016Z P built: {'words': 10366, 'pad': 13, 'shared_tokens': 16000, 'sha256': '363eb78c9ac24cc47fb161a083a89c8ba880f48e627e17b50f19cb5cb1eac25a', 'chars': 65884}
+2026-09-21T08:47:08.180Z   seal#0 status=200 ttft=9182.0 prompt=16042 cached=0 ct=1 clean=True
+2026-09-21T08:47:16.578Z   seal#1 status=200 ttft=7377.8 prompt=16041 cached=8800 ct=1 clean=True
+2026-09-21T08:47:17.861Z   seal#2 status=200 ttft=262.1 prompt=16043 cached=16000 ct=1 clean=True
+2026-09-21T08:47:19.133Z   seal#3 status=200 ttft=246.4 prompt=16042 cached=16000 ct=1 clean=True
+2026-09-21T08:47:19.133Z seal before item 1: cached by pass [0, 8800, 16000, 16000] -> sealed=True
+2026-09-21T08:47:22.914Z   prefill_500#0 status=200 ttft=649.2 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T08:47:28.520Z   prefill_2000#0 status=200 ttft=2470.8 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:47:39.697Z   prefill_8000#0 status=200 ttft=7917.5 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T08:47:43.222Z   prefill_500#1 status=200 ttft=396.9 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T08:47:47.611Z   prefill_2000#1 status=200 ttft=1257.9 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:48:03.259Z   prefill_8000#1 status=200 ttft=12438.3 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T08:48:06.779Z   prefill_500#2 status=200 ttft=393.9 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T08:48:11.104Z   prefill_2000#2 status=200 ttft=1178.2 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:48:23.180Z   prefill_8000#2 status=200 ttft=8914.4 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T08:48:26.716Z   prefill_500#3 status=200 ttft=395.8 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T08:48:31.008Z   prefill_2000#3 status=200 ttft=1151.4 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:48:46.854Z   prefill_8000#3 status=200 ttft=12624.9 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T08:48:50.374Z   prefill_500#4 status=200 ttft=379.8 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T08:48:54.926Z   prefill_2000#4 status=200 ttft=1148.2 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:49:06.273Z   prefill_8000#4 status=200 ttft=8148.3 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T08:49:09.773Z   prefill_500#5 status=200 ttft=382.4 prompt=16500 cached=16000 ct=1 clean=True
+2026-09-21T08:49:14.063Z   prefill_2000#5 status=200 ttft=1138.8 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:49:22.094Z   prefill_8000#5 status=200 ttft=4864.1 prompt=24000 cached=16000 ct=1 clean=True
+2026-09-21T08:49:23.400Z   seal#0 status=200 ttft=276.8 prompt=16043 cached=16000 ct=1 clean=True
+2026-09-21T08:49:24.616Z   seal#1 status=200 ttft=188.4 prompt=16040 cached=16000 ct=1 clean=True
+2026-09-21T08:49:24.616Z seal before item 2: cached by pass [16000, 16000] -> sealed=True
+2026-09-21T08:49:29.749Z   turn_req1#0 status=200 ttft=455.0 prompt=16500 cached=None ct=26 clean=True
+2026-09-21T08:49:32.516Z   turn_req2#0 status=200 ttft=511.4 prompt=16526 cached=16000 ct=21 clean=True
+2026-09-21T08:49:37.498Z   turn_req1#1 status=200 ttft=429.0 prompt=16500 cached=None ct=23 clean=True
+2026-09-21T08:49:39.921Z   turn_req2#1 status=200 ttft=495.1 prompt=16523 cached=16000 ct=16 clean=True
+2026-09-21T08:49:44.215Z   turn_req1#2 status=200 ttft=411.7 prompt=16500 cached=None ct=13 clean=True
+2026-09-21T08:49:46.565Z   turn_req2#2 status=200 ttft=468.1 prompt=16513 cached=16000 ct=15 clean=True
+2026-09-21T08:49:51.292Z   turn_req1#3 status=200 ttft=413.4 prompt=16500 cached=None ct=20 clean=True
+2026-09-21T08:49:53.811Z   turn_req2#3 status=200 ttft=444.6 prompt=16520 cached=16000 ct=18 clean=True
+2026-09-21T08:49:58.780Z   turn_req1#4 status=200 ttft=553.1 prompt=16500 cached=None ct=19 clean=True
+2026-09-21T08:50:01.716Z   turn_req2#4 status=200 ttft=502.3 prompt=16519 cached=16000 ct=24 clean=True
+2026-09-21T08:50:06.239Z   turn_req1#5 status=200 ttft=418.2 prompt=16500 cached=None ct=17 clean=True
+2026-09-21T08:50:09.288Z   turn_req2#5 status=200 ttft=495.6 prompt=16517 cached=16000 ct=26 clean=True
+2026-09-21T08:50:10.571Z   seal#0 status=200 ttft=253.6 prompt=16042 cached=16000 ct=1 clean=True
+2026-09-21T08:50:11.856Z   seal#1 status=200 ttft=262.4 prompt=16042 cached=16000 ct=1 clean=True
+2026-09-21T08:50:11.856Z seal before item 3: cached by pass [16000, 16000] -> sealed=True
+2026-09-21T08:50:31.980Z   decode#0 status=200 ttft=340.5 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:50:51.633Z   decode#1 status=200 ttft=413.0 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:51:11.127Z   decode#2 status=200 ttft=348.9 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:51:30.368Z   decode#3 status=200 ttft=333.5 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:51:50.360Z   decode#4 status=200 ttft=348.1 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:52:09.411Z   decode#5 status=200 ttft=352.4 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:52:10.706Z   seal#0 status=200 ttft=262.4 prompt=16043 cached=16000 ct=1 clean=True
+2026-09-21T08:52:11.945Z   seal#1 status=200 ttft=205.9 prompt=16044 cached=16000 ct=1 clean=True
+2026-09-21T08:52:11.945Z seal before item 4: cached by pass [16000, 16000] -> sealed=True
+2026-09-21T08:52:11.961Z flood started (CLIPS: 42 unspent 8-frame clips from /var/tmp/t56-clips/clips.json (76 skipped as spent)); lead 10.0 s
+2026-09-21T08:52:26.399Z   prefill_flood_2000#0 status=200 ttft=1271.6 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:52:50.448Z   decode_flood#0 status=200 ttft=491.6 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:52:54.801Z   prefill_flood_2000#1 status=200 ttft=1165.7 prompt=18000 cached=16000 ct=1 clean=False FAILED=['prompt_residual_is_describes']
+2026-09-21T08:53:19.387Z   decode_flood#1 status=200 ttft=541.8 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:53:23.677Z   prefill_flood_2000#2 status=200 ttft=1144.9 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:53:48.407Z   decode_flood#2 status=200 ttft=330.8 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:53:53.936Z   prefill_flood_2000#3 status=200 ttft=2387.3 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:54:17.849Z   decode_flood#3 status=200 ttft=336.3 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:54:22.250Z   prefill_flood_2000#4 status=200 ttft=1255.3 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:54:46.290Z   decode_flood#4 status=200 ttft=334.4 prompt=16121 cached=16000 ct=256 clean=True
+2026-09-21T08:54:50.974Z   prefill_flood_2000#5 status=200 ttft=1461.4 prompt=18000 cached=16000 ct=1 clean=True
+2026-09-21T08:55:18.487Z   decode_flood#5 status=200 ttft=459.5 prompt=16121 cached=16000 ct=256 clean=False FAILED=['q_cnt_is_5', 'p_cnt_is_5', 'i_cnt_is_5', 'success_is_5', 'prompt_residual_is_describes']
+2026-09-21T08:55:18.488Z flood stopped: {"source": "CLIPS: 42 unspent 8-frame clips from /var/tmp/t56-clips/clips.json (76 skipped as spent)", "describes": 27, "ok": 27, "exhausted": false, "latency_ms_p50": 3066.8, "latency_ms_worst": 6547.9, "prompt_tokens_seen": [2296], "late": 0}
+2026-09-21T08:55:18.493Z item 5: ws://127.0.0.1:18792/robot?session=bench-56-C-178998036867a633 (token from $BRAIN_TOKEN)
+2026-09-21T08:55:36.959Z   turn 1: first delta 10719.4 ms, first clause 11874.3 ms, state final, engine requests 1
+2026-09-21T08:55:48.032Z   turn 2: first delta 1287.2 ms, first clause 2512.1 ms, state final, engine requests 1
+2026-09-21T08:56:00.332Z   turn 3: first delta 1104.0 ms, first clause 1837.5 ms, state final, engine requests 1
+2026-09-21T08:56:12.386Z   turn 4: first delta 1118.1 ms, first clause 1968.8 ms, state final, engine requests 1
+2026-09-21T08:56:24.175Z   turn 5: first delta 1109.4 ms, first clause 1977.1 ms, state final, engine requests 1
+2026-09-21T08:56:34.444Z   turn 6: first delta 1403.8 ms, first clause 2017.5 ms, state final, engine requests 1
+2026-09-21T08:56:47.491Z   turn 7: first delta 1098.7 ms, first clause 1883.4 ms, state final, engine requests 1
+2026-09-21T08:57:00.362Z   turn 8: first delta 1148.4 ms, first clause 1867.9 ms, state final, engine requests 1
+2026-09-21T08:57:10.173Z   turn 9: first delta 1134.7 ms, first clause 1732.2 ms, state final, engine requests 1
+2026-09-21T08:57:20.368Z   turn 10: first delta 1127.9 ms, first clause 1887.2 ms, state final, engine requests 1

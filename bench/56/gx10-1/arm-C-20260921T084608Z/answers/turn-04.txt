@@ -1,0 +1,4 @@
+SENT: Name one advantage of a wave gait over a tripod gait.
+
+REPLY:
+A wave gait puts only one leg in swing at a time, so five legs are always planted — statically far more stable, and much gentler on the payload: less shaking, less jolt, and better traction on loose or slippery ground. The tradeoff is speed; a tripod gait moves three legs at once and goes roughly twice as fast.

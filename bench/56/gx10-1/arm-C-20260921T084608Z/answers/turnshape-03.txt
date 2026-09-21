@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what is a support polygon?
+
+REQUEST 1 (aborted=True):
+A support polygon is the convex area defined by an object's points of contact with the ground. Stability
+
+REQUEST 2 (continuation):
+ is maintained as long as the object's center of mass projects vertically within this polygon.
