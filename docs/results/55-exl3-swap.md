@@ -739,6 +739,388 @@ the block and doubles the KV bytes, which the 15.58 GiB pool makes affordable
 where the 1.61 GiB pool would not have — and it is tomorrow's, after the
 instrument boot.
 
+## Part E.2 — boot 8: what happened to this box, and the engine that came up
+
+Written 2026-09-21 06:1xZ, on boot 8. **Part D (the boot 7 reads, D.1–D.5)
+and E.1 (read 2, the withheld block's code) are not yet in this file**: their
+raw output is under `bench/55/gx10-1/D/` and their findings are recorded only in
+the planning handoff (`docs/HANDOFF-PLANNING-SESSION.md`, entries 04:15Z to
+04:33Z). Where this part leans on them it says which entry.
+
+### E.2a — the box paid for 0.8, and it paid in the desktop
+
+Read by Ryan over ssh, and confirmed by this session from the journal
+afterwards. **During boot 8's weight load `MemAvailable` fell to about 4 GiB.**
+The system `dbus-daemon` (pid 1545, which never died) logged, verbatim:
+
+```
+2026-09-21T04:39:54.624752+00:00 dbus-daemon[1545]: [system] Failed to activate service 'org.freedesktop.nm_dispatcher': timed out (service_start_timeout=25000ms)
+2026-09-21T04:47:17.236024+00:00 dbus-daemon[1545]: [system] Connection has not authenticated soon enough, closing it (auth_timeout=30000ms, elapsed: 30168ms)
+```
+
+and at **04:50:22Z pid 1 and the user manager lost their D-Bus connections**;
+NetworkManager, bluetoothd and the gdm greeter restarted; the graphical session
+(loginctl session 83) went to `closing`; `gnome-remote-desktop.service` stopped
+cleanly (exit 0). **This session dropped off Remote Control at about 04:50Z as
+a consequence** — it did not crash; the transport under it was stopped.
+
+**Swap untouched, pressure zero.** The desktop stack starved on `MemAvailable`,
+not on pressure — the same shape CLAUDE.md records for the harness reaper,
+reached here by system services rather than by a watcher. **The brain and
+perception stayed active throughout** (`Linger=yes`), so the robot's side of the
+box did not share the desktop's fate.
+
+Also found by Ryan: `systemctl list-jobs` showed **the September 10 boot
+transaction still unfinished** — `plymouth-quit-wait` running,
+`graphical.target`, `multi-user.target` and the gettys waiting, for eleven
+days — so any service start ordered after those targets hangs. Ryan cancelled
+the job. **Read here after his cancel: `systemctl list-jobs` → "No jobs
+running."** Whether that stuck transaction contributed to the 04:50Z cascade is
+**not established**; it is recorded beside it because both were found in the
+same read.
+
+**THE LIVE CONCERN: at 06:03Z, with boot 8 serving at 0.8, `MemAvailable` read
+2.67 GiB of 121.63, pressure `some avg10 0.00`** — read by this session. That
+is **lower than the ~4 GiB at which the desktop starved at 04:50Z**, on a
+serving engine, not a loading one. On this unified pool the engine's
+utilisation **is** system memory: 0.8 × 121.63 leaves the rest of the machine
+too little to run its desktop stack. **That is why planning and Ryan chose
+0.75 for the next boot (deviation 14).** Part B's "at 0.8 the margin swallows
+the swing" was true of the engine's own start and silent about everything else
+on the box; it stands, with this beside it.
+
+### E.2b — boot 8 is boot 7 without the drafter, and the launcher's word was not the record
+
+Boot 8 = boot 7's argv with `--speculative-config` removed (`MTP_TOKENS=0`,
+deviation 13). The diff, taken as a diff:
+
+```
+27,28d26
+< --speculative-config
+< {"method":"mtp","num_speculative_tokens":2}
+```
+
+Nothing else moved: `--kv-cache-dtype auto` (deviation 11), 0.8 (deviation 9),
+8,192 batched tokens, and `--enable-prompt-tokens-details` (deviation 10),
+which the recreate log's own banner lists as the one caller-appended argument
+(`bench/55/gx10-1/B2-recreate-boot8.log`, lines 6–8) and which boot 7's
+recreate log also carries — so it is not in the diff.
+
+**Container started 2026-09-21T04:50:26.820Z; `Application startup complete`
+at 04:59:07.289Z**, both by docker's own stamp; the recreate's watch read `UP
+after 526s`.
+
+**The launcher said it failed, and it had not.** The `systemd-run` that launched
+the recreate printed `Failed to start transient service unit: Connection timed
+out` at 04:44:12Z — the D-Bus starvation of E.2a. Yet the recreate log's first
+line is `OUTAGE START (boot 8, MTP=0) 2026-09-21T04:44:12.612Z`, its identity
+capture is stamped `2026-09-21T04:50:22Z`
+(`B2-replaced-identity-20260921T045022Z.txt`), and the container that serves
+came from that run. **The launch message was not a reliable report of what
+happened; the log, not the launcher, is the record.** The six minutes between
+the two stamps are not explained by anything in the log, and are recorded
+rather than filled.
+
+### E.2c — deviation 12 held through a D-Bus loss that took the desktop
+
+The detached policy service `hexapod-restart-policy-qwen38-flash` — a
+transient `--user` service in its own cgroup, launched by the **committed**
+recreate (`Running as unit: hexapod-restart-policy-qwen38-flash.service`,
+recreate log) — wrote, verbatim
+(`bench/55/gx10-1/B2-restart-policy-20260921T045022Z.log`):
+
+```
+2026-09-21T04:59:12Z  200 from http://127.0.0.1:18300/v1/models after s (wall clock above is the 200)
+2026-09-21T04:59:13Z  docker update --restart unless-stopped qwen38-flash  -> exit 0
+2026-09-21T04:59:13Z  read-back .HostConfig.RestartPolicy.Name = unless-stopped
+2026-09-21T04:59:13Z  DONE  policy PROVED by read-back after s, not asserted.  exit 0
+```
+
+**The policy is proved by read-back, on the second real run of the
+transient-service design** (the first was the hand-launched job on boot 7,
+which survived the sixth harness kill; handoff 04:04Z). **It survived a D-Bus
+loss that took this session and the desktop with it**, which is a harder test
+than the one it was built for.
+
+**A small defect, and it is in the committed launcher, not only the hand-run
+job: the elapsed-seconds field is empty** (`after s`, twice). The same log's
+header has the same hole in four more places — `own pid $`, `unit .service`,
+`every s, ceiling s` — so the header's instruction to check "the job's own pid"
+against systemd's `MainPID` cannot be followed from this log. The receipt's
+proof lines (exit code, read-back) are intact; its self-description is not.
+
+### E.2d — THE BLOCK MOVED AGAIN, AND MTP IS WHY
+
+Boot 8's own lines (`bench/55/gx10-1/B2-first-boot-20260921T045022Z.log`,
+lines 128, 151–152):
+
+```
+(Worker pid=165) INFO 09-21 04:57:19 [interface.py:915] Setting attention block size to 800 tokens to ensure that attention page size is >= mamba page size.
+(Worker pid=165) INFO 09-21 04:58:05 [gpu_worker.py:697] Available KV cache memory: 18.77 GiB
+(EngineCore pid=138) INFO 09-21 04:58:05 [kv_cache_utils.py:2258] GPU KV cache size: 752,338 tokens, Maximum concurrency for 131,072 tokens per request: 5.74x
+```
+
+Part B's ladder stops at boot 5. Boots 6 and 7's first-boot logs end before
+their KV lines (both boots lost watchers to the harness kills of 03:40Z and
+03:55Z; that those kills are why the logs stop is likely, not checked), so **their figures below are gx10-1's own reports as the
+planning handoff recorded them (entries 04:03Z and 04:04Z), not re-read from a
+log here**:
+
+| boot | kv dtype | MTP | block | KV GiB | tokens | concurrency | source |
+|---:|---|---:|---:|---:|---:|---:|---|
+| 5 | fp8 | 2 | 3,184 | 15.58 | 824,198 | 6.29x | Part B |
+| 6 | fp8 | 2 | — | 15.82 | 837,527 | 6.39x | handoff 04:04Z |
+| 7 | auto | 2 | 1,600 | 14.77 | 477,949 | 3.65x | handoff 04:03Z / 04:04Z |
+| **8** | **auto** | **0** | **800** | **18.77** | **752,338** | **5.74x** | **boot 8's own log** |
+| old NVFP4 | — | — | 800 | 8.28 | 331,847 | 2.53x | Part B |
+
+Boot 6's block is left blank: its printed line is not in any file this session
+holds.
+
+**The speculative drafter was ALSO enlarging the block.** auto + MTP=2 gave
+**1,600**; auto + MTP=0 gives **800** — exactly the block the old NVFP4 engine
+served at. Deviation 11 halved the block (3,184 → 1,600) and removing the
+drafter halved it again (1,600 → 800). Read 2's prediction for this boot was
+"kv dtype auto and block 1,600 unchanged" (handoff 04:33Z); **that prediction
+was wrong**, and the brain's pin (E.2f) is stale because of it.
+
+**This is NOT established from code.** The page-size arithmetic that turns a
+drafter into a larger attention block lives in files not extracted; what is
+established is the engine's own printed line on two boots that differ by the
+speculative config alone. Freeing the drafter also **returned 4.00 GiB to KV**
+(14.77 → 18.77 GiB), which with the halved block puts the pool back to 752,338
+tokens — above boot 7's and more than twice the old engine's.
+
+### E.2e — the withheld block is gone
+
+The rows are the engine's **own per-request `cached_tokens`** (boot 8 carries
+`--enable-prompt-tokens-details`), not the bracketed counter deltas C.6 warned
+about, so item 36's contamination does not apply to them. From
+`boot8-rows.txt` (every warm and turn row since 04:59:07Z, gathered by this
+session; the file is in the session scratchpad and is **not committed** —
+derived table owed to `bench/55/gx10-1/`):
+
+```
+ts                        consumer  ttft     prompt  cached  uncached
+2026-09-21T05:29:44.920Z  warm      240.3    27217   27200   17
+2026-09-21T05:31:45.455Z  warm      246.9    27217   27200   17
+2026-09-21T05:41:23.172Z  warm      268.8    19217   19200   17
+2026-09-21T05:53:35.664Z  warm      267.7    19217   19200   17
+```
+
+**Uncached is exactly the 17-token sealed tail** (C.4a's `sealed_tail`). With
+an 800-token block, 27,217 − 1 = 27,216 floors to **27,200** and 19,216 floors
+to **19,200**: the cache now serves everything up to the general `num_tokens −
+1` rule (`kv_cache_manager.py:256-262`, as read 2 quoted it), and **nothing
+below it**. On boot 7 the same warm settled one whole 1,600-token block short
+of that floor — 17,453 prompt, 14,400 cached, **uncached 3,053, 2,274.5 ms**
+(`bench/55/gx10-1/D/D5-warm-on-block-1600.txt`). **E.2's read — "the warm's
+uncached falling to the partial tail alone says the drafter was the cause" —
+is met.** The mechanism read 2 named (`drop_eagle_block` in
+`FullAttentionManager.find_longest_cache_hit`, gated on
+`speculative_config.use_eagle()`) predicted this; the boot is its
+verification, including for the one hop read 2 left open
+(`kv_cache_coordinator.py`).
+
+The settled population, counted from the same file (consumer = `warm`,
+uncached = 17): **n = 25, median 332.3 ms, min 229.2, max 6,561.3; 7 of 25
+above 1,000 ms.** (The four quoted above were chosen as representative, not
+as the minimum: 05:25:43.582Z read 229.2 ms.)
+
+**And the seven that did not settle, quoted because the remaining latency
+lives in them:**
+
+```
+ts                        consumer  ttft     prompt  cached  uncached
+2026-09-21T05:09:31.013Z  warm      2159.1   27217   27200   17
+2026-09-21T05:19:41.255Z  warm      6100.9   27217   27200   17
+2026-09-21T05:43:25.482Z  warm      1772.7   19217   19200   17
+2026-09-21T05:47:30.644Z  warm      3440.0   19217   19200   17
+2026-09-21T05:49:34.088Z  warm      2941.8   19217   19200   17
+2026-09-21T05:55:42.882Z  warm      6561.3   19217   19200   17
+2026-09-21T06:01:52.496Z  warm      4127.5   19217   19200   17
+```
+
+**At 17 uncached tokens these are not prefill.** Seventeen tokens at C.7's
+~1,060 tok/s is about 16 ms; the rows are one to four hundred times that. They
+are **contention** — most plausibly the perception describe flood (item 35)
+co-scheduled on the same engine, a 2,296-token zero-hit prefill every seven
+seconds that a warm arriving behind it must wait out. **That attribution is
+NOT established from these rows**: no engine `_count` deltas or describe stamps
+were joined to them. It is the hypothesis the next read tests.
+
+### E.2f — the brain's pin is stale again, and deliberately so
+
+`brain.env` still carries **`BRAIN_PREFIX_BLOCK=1600`,
+`BRAIN_HISTORY_MAX_BLOCKS=8`**, against the engine's printed **800**. This is
+a known stale value, not an oversight. 1,600 is a multiple of 800, so the seal
+(**16,000 = 20 × 800**) still lands on an engine boundary and nothing is
+misaligned; the cost is the history region padded to 1,600-token blocks where
+800 would do — the C.4 padding family, at half its boot-7 size.
+
+It is left as-is because **the NVFP4 boot (arm 2) prints its own block and the
+pin follows that printed number** (Part F, F.3); correcting it now would spend
+a brain restart on a configuration about to be replaced. If arm 2 is not taken,
+the pin goes to 800 from this boot's line.
+
+### E.2g — read 3 is open
+
+When this session dropped at about 04:50Z, an agent was comparing the turn
+request's fields with the warm's (read 3: why Ryan's turn does not share the
+warm's cached prefix to the same depth). **It did not finish and has no
+result.** Nothing is inferred from its absence.
+
+**What is still open (E.2):**
+
+- **0.8 on this box.** 2.67 GiB available at 06:03Z while serving, below the
+  level that starved the desktop; deviation 14 (0.75) is the answer chosen,
+  and its KV line is unread until that boot prints it.
+- **Why a drafter enlarges the attention block** — the page-size arithmetic is
+  not extracted; only the printed lines establish it.
+- **The seven slow settled warms** — contention is the hypothesis, the
+  describe flood the suspect, neither joined to the rows.
+- **The launcher's empty fields** (`after s`, `own pid $`, `unit .service`,
+  `every s, ceiling s`) in the committed recreate.
+- **Read 3**, not started again.
+- **Part D and E.1 into this file**, and `boot8-rows.txt` into
+  `bench/55/gx10-1/`.
+- **The brain's pin**, 1,600 against 800, until arm 2's block is printed.
+
+## Part E.4 — Ryan on boot 8
+
+### C.3 — Ryan's judgement, in his words (boot 8)
+
+Recorded for C.3 as planning asked, verbatim:
+
+> "ok it is definitely running at a much more reasonable speed now. Still slower than the old engine it feels, but not worlds apart. Maybe an extra second, any other speed options on the table?"
+
+### E.4a — his five runs, eos to first heard
+
+Five priority-100 runs on boot 8 (`boot8-rows.txt`). **eos → first heard** is
+joined across two rows: the mic row's `speech_end` anchor, and the driven row's
+`attach` anchor plus its `first_heard`. **The mic row's own first-heard field
+is not used: it is still stamped from the previous turn.**
+
+```
+eos 05:33:22Z  eos->first_heard 3,740.6 ms
+eos 05:33:44Z  eos->first_heard 6,046.0 ms
+eos 05:34:41Z  eos->first_heard 5,788.0 ms
+eos 05:35:38Z  eos->first_heard 4,317.3 ms
+eos 05:37:02Z  eos->first_heard 6,749.4 ms
+n=5  median 5,788.0  min 3,740.6  max 6,749.4
+```
+
+| engine | measure | n | values (ms) |
+|---|---|---:|---|
+| boot 7 (auto, MTP 2, block 1,600) | eos → first heard, same join | 3 | 8,156.5 / 15,901.8 / 34,585.2 (read 1, handoff 04:28Z) |
+| **boot 8 (auto, MTP 0, block 800)** | **eos → first heard, same join** | **5** | **median 5,788.0, 3,740.6 – 6,749.4** |
+| old NVFP4 | **warm probe TTFT — a different measure** | 20 of 28 | 514 – 605 (planning's C.2 read) |
+
+**Boot 8 is a large improvement on boot 7 and Ryan heard it** — his worst turn
+on boot 8 is faster than his best on boot 7. **The third row is not the same
+measure and must not be read as one**: 514–605 ms is a warm probe's
+time-to-first-token, with no speech end, no brain, no TTS and no playback in
+it. **The old engine's eos → first heard is not in this file**, so "an extra
+second" is Ryan's ear against a number nobody has measured here, and the
+record cannot yet confirm or refute it.
+
+### E.4b — per request, his turns
+
+Each run makes a first request that is aborted (`GeneratorExit`) and a second
+that is answered. **Request 1's `cached_tokens` is NULL: the abort suppresses
+the usage block, so no cached figure and no rate exists for it.** Request 2's
+rate is `uncached × 1000 / ttft`, the engine's own `cached_tokens` against its
+own prompt; the tail is against the brain's 16,000-token seal.
+
+| run (first row) | req | ttft ms | prompt | cached | uncached | tok/s | prompt − 16,000 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| r628ae59534d0 05:33:22.775Z | 1 | 629.0 | 27,611 | NULL | — | — | 11,611 |
+| | 2 | 619.4 | 27,627 | 27,200 | 427 | 427 × 1000 / 619.4 = **689.4** | 11,627 |
+| r9b492c15f727 05:33:46.204Z | 1 | 2,300.5 | 29,375 | NULL | — | — | 13,375 |
+| | 2 | 634.7 | 29,392 | 28,800 | 592 | 592 × 1000 / 634.7 = **932.7** | 13,392 |
+| r6e5161073353 05:34:42.173Z | 1 | 3,399.4 | 29,609 | NULL | — | — | 13,609 |
+| | 2 | 1,686.5 | 29,627 | 28,800 | 827 | 827 × 1000 / 1,686.5 = **490.4** | 13,627 |
+| | 3 | 984.0 | 29,814 | 28,800 | 1,014 | 1,014 × 1000 / 984.0 = **1,030.5** | 13,814 |
+| r80a5fdcadeaf 05:35:39.194Z | 1 | 963.5 | 29,797 | NULL | — | — | 13,797 |
+| | 2 | 1,090.2 | 29,829 | 28,800 | 1,029 | 1,029 × 1000 / 1,090.2 = **943.9** | 13,829 |
+| r23bd392f74b3 05:37:02.858Z | 1 | 2,178.0 | 18,059 | NULL | — | — | 2,059 |
+| | 2 | 1,065.6 | 18,098 | 17,600 | 498 | 498 × 1000 / 1,065.6 = **467.3** | 2,098 |
+
+Rows joined to runs by the run row's `prompt` (which carries the **last**
+call's value, per CLAUDE.md's summary-row rule) matching the last request's
+prompt, and by order. **Run r6e5161073353 made three calls, not two**; its
+third is shown rather than folded in. Two turn rows at **05:33:10.703Z** and
+**05:33:18.746Z** precede his first eos and match none of his five runs; they
+are **not attributed** here.
+
+**Request 2's uncached is now 427–1,029 tokens, against 2,086–3,527 on boot 7**
+(this session's boot 7 read; the range is not yet in any committed file). Three of the six answered requests cached exactly at the 800-block
+floor (427, 592, 498); **three cached one whole 800 block below it** (827 on
+29,627, 1,014 on 29,814, 1,029 on 29,829, whose floors are 29,600). Why those
+three sit a block short is **not established** — not the MTP trim, which is
+gone with the drafter, and nothing on the rows says whether those blocks had
+been written by any earlier request.
+
+**The implied rates, 467.3 to 1,030.5 tok/s, are not a prefill rate.** At a few
+hundred uncached tokens the TTFT is dominated by whatever else holds the engine
+— the same contention as E.2e's slow warms — so the division is recorded as
+the arithmetic the brief asked for, and **no engine prefill figure is drawn
+from it**. And Ryan's heard latency is not these TTFTs: 3.7 to 6.7 s to first
+heard against request-2 TTFTs of 0.6 to 1.7 s says **most of what he waits for
+now is outside request 2's prefill** — request 1, the abort, and the path
+behind the engine — which is the population E.4a measures and nothing here
+decomposes yet.
+
+### E.4c — C.4's MTP cost, half-measured
+
+The bench decode: **direct to the engine, its own short prompt, streaming,
+never the robot's session, not through the brain, `ignore_eos`, 256 tokens,
+thinking off, five runs on boot 8 (MTP OFF).** Script:
+`bench/55/gx10-1/D/D6-bench-decode.py`.
+
+```
+run 1  ttft 246.4 ms  decode  8.81 tok/s
+run 2  ttft 382.3 ms  decode 13.47 tok/s
+run 3  ttft 399.4 ms  decode 12.93 tok/s
+run 4  ttft 229.4 ms  decode 11.42 tok/s
+run 5  ttft 226.4 ms  decode  9.15 tok/s
+n=5  median 11.42 tok/s  min 8.81  max 13.47
+```
+
+The conditions under which this number holds, in full:
+
+1. **There is NO like-for-like MTP-on bench decode on this build.** The
+   earlier "34.03 tok/s" was read off warm rows by a different method, and the
+   15.7 / 21.5 tok/s figures were through the brain's pacing and TTS. None of
+   those is this script's measure. **C.4's cost is only half-measured: the
+   MTP-off figure exists; its MTP-on counterpart does not.**
+2. **The runs were taken under the live describe flood**, so decode steps were
+   shared with perception's prefills. **This is a loaded figure**, and the
+   spread (8.81 to 13.47) is at least partly that load.
+3. **11.42 tok/s is still above speech rate**, so on its own it does not stall
+   the voice — the TTS consumes slower than this produces. **But it is roughly
+   two to three times below every other decode figure recorded for this
+   model**, and that is a cost worth pricing before anyone assumes MTP-off is
+   free.
+
+**What MTP-off bought is measured (E.2d, E.2e: the withheld block and half the
+attention block, on every request). What it cost is not yet**, for want of the
+other arm.
+
+**What is still open (E.4):**
+
+- **The old engine's eos → first heard**, so Ryan's "an extra second" has a
+  measured counterpart.
+- **The MTP-on bench decode by D6's method**, on this build, same prompt,
+  ideally both arms in one quiet window — the other half of C.4.
+- **The three answered requests one block short of the floor** (E.4b).
+- **Where the 3.7–6.7 s goes** when request 2's TTFT is 0.6–1.7 s: request 1,
+  the abort, and the path after the engine, decomposed per turn.
+- **The describe flood's share** of both the slow warms and the loaded decode
+  figure (item 35).
+- **Ryan's question, "any other speed options on the table?"**, is his to
+  answer from the arms; arm 2 (NVFP4) is the next one.
+
 ## Part F, A.4 for `nvfp4` — the argv, the diff, and a gap in the recipe's own qualification
 
 `QUANT=nvfp4` on `aarch64`, from `start.sh` and `model-profiles.sh` at recipe

@@ -1,0 +1,15 @@
+# task 55 deviation 12 -- detached restart-policy job for container qwen38-flash
+# launched  2026-09-21T04:50:27Z   own pid $
+# unit      .service   -- systemd --user TRANSIENT SERVICE, not a --scope
+# cgroup    /user.slice/user-1000.slice/user@1000.service/app.slice/hexapod-restart-policy-qwen38-flash.service
+#           a --scope would have stayed in the CALLER cgroup and been reaped
+#           with it.  Verify this line rather than trusting it:
+#             systemctl --user show hexapod-restart-policy-qwen38-flash -p ControlGroup
+# poll      http://127.0.0.1:18300/v1/models  every s, ceiling s
+# exit      0 applied+proved | 20 container gone | 21 ceiling | 22 read-back wrong
+# this job is the ONLY writer of the restart policy.  The watch that
+# printed this log path is a READER and may be killed without cost.
+2026-09-21T04:59:12Z  200 from http://127.0.0.1:18300/v1/models after s (wall clock above is the 200)
+2026-09-21T04:59:13Z  docker update --restart unless-stopped qwen38-flash  -> exit 0
+2026-09-21T04:59:13Z  read-back .HostConfig.RestartPolicy.Name = unless-stopped
+2026-09-21T04:59:13Z  DONE  policy PROVED by read-back after s, not asserted.  exit 0
