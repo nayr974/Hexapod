@@ -1,0 +1,20 @@
+# multi-pass cache fill, direct probe 06:52Z, 13,679-token prompt, distinct tails except the last (exact repeat)
+pass 0 cached     0   6125.6 ms
+pass 1 cached  8800   2600.2 ms
+pass 2 cached 13600   1304.2 ms
+pass 3 cached 13600    398.2 ms
+pass 4 cached 13600    650.9 ms
+repeat cached 13600    343.0 ms
+import json,time,urllib.request
+URL="http://127.0.0.1:18300/v1/chat/completions"
+W=["alpha","bravo","charlie","delta","echo","foxtrot","golf","hotel","india","juliet","kilo","lima","mike","november","oscar","papa"]
+P=" ".join(W[i%16] for i in range(10390))
+tag=str(time.time_ns())
+def go(tail):
+    b={"model":"qwen3.8-flash-next","max_tokens":1,"temperature":0,"chat_template_kwargs":{"enable_thinking":False},
+       "messages":[{"role":"system","content":P},{"role":"user","content":tail}]}
+    t=time.monotonic()
+    u=json.loads(urllib.request.urlopen(urllib.request.Request(URL,json.dumps(b).encode(),{"Content-Type":"application/json"}),timeout=300).read())["usage"]
+    print(f"  {tail[:28]:28s} prompt {u['prompt_tokens']}  cached {(u.get('prompt_tokens_details') or {}).get('cached_tokens')}  {1000*(time.monotonic()-t):7.1f} ms",flush=True)
+for i in range(5): go(f"probe {tag} tail {i}"); time.sleep(3)
+go(f"probe {tag} tail 4")   # exact repeat of the last
