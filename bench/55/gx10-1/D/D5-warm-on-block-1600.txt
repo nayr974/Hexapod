@@ -1,0 +1,34 @@
+# Task 55 D.5 — the warm on block 1,600 (boot 7 + brain restart 04:05:23Z)
+# cached_tokens is the ENGINE's own per-request column (deviation 10), not derived.
+# Brain: BRAIN_PREFIX_BLOCK=1600, BRAIN_HISTORY_MAX_BLOCKS=8, prefix_tokens 16000 = 10 x 1600.
+
+ts                        ttft_ms   prompt  cached  uncached   note
+2026-09-21T04:06:00.242Z  26984.9   16017    9600     6417     cold, new layout, concurrent pair
+2026-09-21T04:06:00.359Z  27126.8   17453   11200     6253     cold, new layout, concurrent pair
+2026-09-21T04:08:07.748Z   3389.7   17453   12800     4653     filling
+2026-09-21T04:10:12.323Z   2282.5   17453   14400     3053     SETTLED
+2026-09-21T04:12:16.901Z   2266.5   17453   14400     3053     SETTLED
+
+THE CACHE CONVERGES AND THE FLOOR IS THE ONE D.4 NAMED, NOW HALVED.
+Prompt 17,453 is constant across the last four rows. cached climbed 11,200 -> 12,800 ->
+14,400 and STOPPED. 14,400 = 9 x 1,600, and the prompt's own block floor is
+17,453 // 1,600 = 10 blocks = 16,000. So cached settles at EXACTLY ONE BLOCK BELOW the
+prompt's block floor -- the same rule D.4 measured at 3,184, now costing 1,600.
+
+uncached 3,053 = 1,600 (the withheld whole block) + 1,453 (the partial block past the
+last boundary). Both halve when the block halves; only the first is the engine's choice.
+
+SETTLED WARM TTFT: 2,282.5 and 2,266.5 ms, a 16 ms spread.
+  block 3,184 (boot 6, 03:50:40):  5,742.7 ms   prompt 28,673  uncached 3,201
+  block   800 (old engine, n=57):  3,657.1 ms   prompt 21,617  uncached not measured
+  block 1,600 (boot 7, settled ):  2,274.5 ms   prompt 17,453  uncached 3,053
+
+WHAT THIS COMPARISON DOES AND DOES NOT SHOW. The uncached counts of the two measured rows
+are nearly equal (3,201 vs 3,053) while TTFT differs 2.5x, so this pair is NOT a clean
+measure of the block: the prompts differ (the brain restarted and history is shorter), and
+the implied prefill rates differ (558 vs 1,342 tok/s), which is load and possibly the KV
+dtype itself, not block size. What the block change provably buys is the CEILING: the
+worst-case uncached floor is one whole block plus up to one block of partial, so
+  at 3,184: up to 6,367 tokens      at 1,600: up to 3,199 tokens
+Ryan's turns are the population that pays that floor and they are still unmeasured on
+this block -- he has not spoken since 03:30.
