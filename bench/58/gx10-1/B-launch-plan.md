@@ -195,3 +195,25 @@ ENABLE_LOG_REQUESTS=1 SCHEDULING_POLICY=priority \
   (90.24 GiB GPU plus a 14.78 GiB cgroup, with MemAvailable at 10.15 GiB), not
   measured. Co-tenants on gx10-1 may also be larger than the ~7 GiB MiaAI
   budgets for in `HOST_RESERVE_GIB`.
+
+## Boot 2: D7, MTP 0 (added 2026-09-21, after boot 1 served)
+
+Why: boot 1 (MTP 3) holds back one whole 1,664-token block on every prefix-cache hit. Settled warm: prompt 16,493, floor 14,976 (9 x 1664), cached 13,312 (8 x 1664). The cause is vLLM's eagle trim (`drop_eagle_block`, single_type_kv_cache_manager.py:769-778, gated on use_eagle). Boot 2 changes one variable: MTP 0.
+
+How: the stage's copy of `bench/58/gx10-2/B-smoke-boot.env` gets exactly one line changed, `MTP_NUM_SPECULATIVE_TOKENS=3 -> 0`. The committed .env stays as it is and is still sha256-checked. MiaAI's start.sh `--no-launch` then writes its own MTP-0 command into a separate stage, `~/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0`. Boot 1's stage is the live container's mount source, so it is never restaged under it.
+
+What start.sh's MTP-0 path changes, from STAGE_ONLY 2026-09-21T18:22:44Z, diffed against the live `qwen38-flash`:
+- `--speculative-config` is gone.
+- The `--compilation-config` capture sizes go from [4,8,12,16] to [1,2,3,4]. The .env's `CUDAGRAPH_CAPTURE_SIZES=auto` is (1+K)*S.
+- GMU 0.753 and `--memory 96g` are unchanged. The cap still binds (wish 97.40 vs cap 91.63). start.sh's KV estimate goes from 12.69 to 14.18 GiB.
+- Nothing else changes. The -e env is identical, `VLLM_MTP_DRAFT_VOCAB` included. The 12 binds are identical apart from the stage dir. The nine patched modules have the same sha256 as boot 1's.
+
+Lines (repo root):
+
+    STAGE_ONLY=1 MTP_TOKENS=0 IMAGE_ID_EXPECTED=sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a deploy/qwen38-mia-recreate.sh
+    systemctl --user stop hexapod-memwatch-qwen38-flash
+    docker stop -t 30 qwen38-flash
+    MTP_TOKENS=0 IMAGE_ID_EXPECTED=sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a deploy/qwen38-mia-recreate.sh
+
+Expected: cached_tokens at the block floor. The block may move with MTP off: the recipe build printed 1600 at auto+MTP 2 and 800 at MTP 0. BRAIN_PREFIX_BLOCK follows boot 2's own printed "Setting attention block size" line, not 1664. `/metrics` should show no spec_decode counters.
+Way back to MTP 3: stop the memwatch unit and the container the same way, then run the same file with `MTP_TOKENS` unset. That restages boot 1's dir, which nothing mounts by then. Delete neither stage dir while a container mounts it.

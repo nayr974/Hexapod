@@ -1,0 +1,10 @@
+# captured 2026-09-21T17:47:21Z on gx10-1, BEFORE removing qwen38-flash
+container_id  0c2899e78b78f736b4b0e8ea5f8ce53fe917d844666fda646dccef7049ba26e1
+image_ref     spark-exl3-qwen3.8-flash-next:local
+image_id      sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3
+state         exited exit=0 finished=2026-09-21T17:42:05.156486828Z
+restart       {"MaximumRetryCount":0,"Name":"unless-stopped"}
+network       bridge
+ports         {"8000/tcp":[{"HostIp":"127.0.0.1","HostPort":"18300"}]}
+binds         ["/var/tmp/t55-exl3-runtime-cache:/root/.cache","/var/tmp/hf-qwen28:/root/.cache/huggingface:ro"]
+args          ["serve","/root/.cache/huggingface/hub/models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/snapshots/73a050c27b8c488c65acd6d1c74e45ff02be5fab","--served-model-name","qwen3.8-flash-next","--host","0.0.0.0","--port","8000","--tensor-parallel-size","1","--distributed-executor-backend","mp","--max-model-len","131072","--max-num-seqs","16","--max-num-batched-tokens","8192","--gpu-memory-utilization","0.75","--kv-cache-dtype","auto","--enable-auto-tool-choice","--tool-call-parser","qwen3_coder","--reasoning-parser","qwen3","--scheduling-policy","priority","--enable-log-requests","--enable-prompt-tokens-details"]

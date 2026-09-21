@@ -1,0 +1,301 @@
+>> task 58 B: STAGE ONLY -- start.sh --no-launch, no launch
+>> STAGE: /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1
+   extracted e74e7af934c19799eca5a2c0dc9f97bc6decd784 with git archive (the clone is not written)
+   33 tracked files cmp-identical to e74e7af934c19799eca5a2c0dc9f97bc6decd784
+   .env = bench/58/gx10-2/B-smoke-boot.env (sha256 3cc49e6e617b40cc29c833cdd68d05356e4941575f838d15032ba22c078a0c38, = HEAD's blob, no HF_TOKEN line)
+   running: env -i HOME USER LOGNAME PATH LANG bash /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/start.sh --no-launch
+   (it runs docker create/cp/rm for nine named modules, and start.sh:414's pgrep -f -- named in the header)
+   start.sh log      /home/ryan/Repos/Hexapod/bench/58/gx10-1/B-stage-start-sh-20260921T174641Z.log
+   written command   /home/ryan/Repos/Hexapod/bench/58/gx10-1/B-written-command-20260921T174641Z.sh
+   patched modules   /home/ryan/Repos/Hexapod/bench/58/gx10-1/B-patched-modules-20260921T174641Z.sha256 (18 files)
+   | [INFO]    host reserve ............. 30 GiB  (HOST_RESERVE_GIB) => GPU budget cap 91.63 GiB
+   | [WARN]    KV target 20 reduced to 12.69 by HOST_RESERVE_GIB=30
+   | [INFO]    GPU budget (GMU 0.753) ... 91.59 GiB  => ~12.69 GiB KV (~796965 tokens)
+   | [INFO]    container cgroup cap ..... 96 GiB  (hard ceiling 105; bounds host-side memory only)
+---- THE ARGV THAT RUNS, one argument per line (true values) ----
+  0  docker
+  1  run
+  2  -d
+  3  --name
+  4  qwen38-flash
+  5  --restart
+  6  no
+  7  --gpus
+  8  all
+  9  --network
+ 10  host
+ 11  --ipc
+ 12  host
+ 13  --cap-add
+ 14  SYS_NICE
+ 15  --cap-add
+ 16  SYS_PTRACE
+ 17  --ulimit
+ 18  memlock=-1
+ 19  --ulimit
+ 20  stack=67108864
+ 21  --memory
+ 22  96g
+ 23  --memory-swap
+ 24  96g
+ 25  -e
+ 26  HF_HUB_OFFLINE=1
+ 27  -e
+ 28  TRANSFORMERS_OFFLINE=1
+ 29  -e
+ 30  VLLM_PLE_CPU_OFFLOAD=1
+ 31  -e
+ 32  VLLM_PLE_PACKED_TABLE_DIR=/root/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4
+ 33  -e
+ 34  VLLM_PLE_OFFLOAD_STEP_TIMEOUT=300
+ 35  -v
+ 36  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro
+ 37  -e
+ 38  VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt
+ 39  -e
+ 40  HF_HOME=/root/.cache/huggingface
+ 41  -v
+ 42  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro
+ 43  -v
+ 44  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro
+ 45  -v
+ 46  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro
+ 47  -v
+ 48  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro
+ 49  -v
+ 50  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro
+ 51  -v
+ 52  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro
+ 53  -v
+ 54  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro
+ 55  -v
+ 56  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro
+ 57  -v
+ 58  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro
+ 59  -v
+ 60  /home/ryan/.cache/huggingface:/root/.cache/huggingface
+ 61  -v
+ 62  /home/ryan/.cache/vllm:/root/.cache/vllm
+ 63  -e
+ 64  VLLM_USE_V2_MODEL_RUNNER=1
+ 65  vllm/vllm-openai:qwen38-flash-next
+ 66  local-inference-lab/Qwen3.8-Flash-Next-NVFP4
+ 67  --enable-prompt-tokens-details
+ 68  --served-model-name
+ 69  qwen3.8-flash-next
+ 70  --tensor-parallel-size
+ 71  1
+ 72  --gpu-memory-utilization
+ 73  0.753
+ 74  --max-num-seqs
+ 75  4
+ 76  --max-num-batched-tokens
+ 77  2048
+ 78  --max-model-len
+ 79  262144
+ 80  --kv-cache-dtype
+ 81  fp8
+ 82  --mamba-ssm-cache-dtype
+ 83  bfloat16
+ 84  --load-format
+ 85  safetensors
+ 86  --safetensors-load-strategy
+ 87  lazy
+ 88  --enable-chunked-prefill
+ 89  --reasoning-parser
+ 90  qwen3
+ 91  --enable-auto-tool-choice
+ 92  --tool-call-parser
+ 93  qwen3_coder
+ 94  --distributed-executor-backend
+ 95  mp
+ 96  --speculative-config
+ 97  {"method":"mtp","num_speculative_tokens":3,"use_local_argmax_reduction":true}
+ 98  --compilation-config
+ 99  {"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[4,8,12,16]}
+100  --scheduling-policy
+101  priority
+102  --enable-log-requests
+103  --host
+104  127.0.0.1
+105  --port
+106  18300
+
+---- the same as one copy-pasteable line (%q) ----
+docker run -d --name qwen38-flash --restart no --gpus all --network host --ipc host --cap-add SYS_NICE --cap-add SYS_PTRACE --ulimit memlock=-1 --ulimit stack=67108864 --memory 96g --memory-swap 96g -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e VLLM_PLE_CPU_OFFLOAD=1 -e VLLM_PLE_PACKED_TABLE_DIR=/root/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4 -e VLLM_PLE_OFFLOAD_STEP_TIMEOUT=300 -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro -e VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt -e HF_HOME=/root/.cache/huggingface -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro -v /home/ryan/.cache/huggingface:/root/.cache/huggingface -v /home/ryan/.cache/vllm:/root/.cache/vllm -e VLLM_USE_V2_MODEL_RUNNER=1 vllm/vllm-openai:qwen38-flash-next local-inference-lab/Qwen3.8-Flash-Next-NVFP4 --enable-prompt-tokens-details --served-model-name qwen3.8-flash-next --tensor-parallel-size 1 --gpu-memory-utilization 0.753 --max-num-seqs 4 --max-num-batched-tokens 2048 --max-model-len 262144 --kv-cache-dtype fp8 --mamba-ssm-cache-dtype bfloat16 --load-format safetensors --safetensors-load-strategy lazy --enable-chunked-prefill --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder --distributed-executor-backend mp --speculative-config \{\"method\":\"mtp\"\,\"num_speculative_tokens\":3\,\"use_local_argmax_reduction\":true\} --compilation-config \{\"mode\":0\,\"cudagraph_mode\":\"FULL_DECODE_ONLY\"\,\"cudagraph_capture_sizes\":\[4\,8\,12\,16\]\} --scheduling-policy priority --enable-log-requests --host 127.0.0.1 --port 18300 
+
+---- DIFF: start.sh --no-launch's written command (/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/.last_launch.sh)  ->  the argv that runs (one arg per line) ----
+  5c5,7
+  < vllm-t58-smoke
+  ---
+  > qwen38-flash
+  > --restart
+  > no
+  98a101,103
+  > --scheduling-policy
+  > priority
+  > --enable-log-requests
+  100c105
+  < 0.0.0.0
+  ---
+  > 127.0.0.1
+  102c107
+  < 8899
+  ---
+  > 18300
+
+---- DIFF: gx10-2's B-launch-command.sh (expected extra lines: staging paths, and 0.786/100g -> 0.753/96g, see header)  ->  the argv that runs (one arg per line) ----
+  5c5,7
+  < vllm-t58-smoke
+  ---
+  > qwen38-flash
+  > --restart
+  > no
+  21c23
+  < 100g
+  ---
+  > 96g
+  23c25
+  < 100g
+  ---
+  > 96g
+  35c37
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro
+  41c43
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro
+  43c45
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro
+  45c47
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro
+  47c49
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro
+  49c51
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro
+  51c53
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro
+  53c55
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro
+  55c57
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro
+  57c59
+  < /home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro
+  ---
+  > /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro
+  72c74
+  < 0.786
+  ---
+  > 0.753
+  98a101,103
+  > --scheduling-policy
+  > priority
+  > --enable-log-requests
+  102c107
+  < 8899
+  ---
+  > 18300
+
+---- what changed, by name ----
+  --name vllm-t58-smoke -> qwen38-flash (D3);  --restart no added (D6)
+  --host 0.0.0.0 -> 127.0.0.1, --port 8899 -> 18300 (D1; --network host kept, so no -p)
+  --scheduling-policy priority added before --host (D5; start.sh:726's EXTRA_VLLM_ARGS slot)
+  --enable-log-requests added before --host (D4; same slot)
+  --served-model-name and --enable-prompt-tokens-details: start.sh's own, checked (D2, D4)
+
+---- start.sh's budget for this box, PREDICTED from MemTotal (start.sh writes the real one) ----
+  MemTotal 121.63 GiB, checkpoint 98.62 GiB, wish 98.89 vs cap 91.63 (cap binds) -> GMU 0.753, budget 91.59 GiB, --memory 96g
+
+---- argv invariants (as gx10-2 served it + D1-D6) ----
+  ok      D3 --name qwen38-flash
+  ok      D6 --restart no (first boot)
+  ok      --network host (as served; why D1 is --host, not -p)
+  ok      D1 --host 127.0.0.1
+  ok      D1 --port 18300
+  ok      no 0.0.0.0 anywhere in the argv
+  ok      D2 --served-model-name qwen3.8-flash-next (start.sh's own)
+  ok      D4 --enable-prompt-tokens-details (start.sh's own, :654)
+  ok      D4 --enable-log-requests (added)
+  ok      D5 --scheduling-policy priority (added)
+  ok      model id local-inference-lab/Qwen3.8-Flash-Next-NVFP4
+  ok      --max-model-len 262144
+  ok      --kv-cache-dtype fp8
+  ok      --mamba-ssm-cache-dtype bfloat16
+  ok      --max-num-seqs 4
+  ok      --max-num-batched-tokens 2048
+  ok      --speculative-config {"method":"mtp","num_speculative_tokens":3,"use_local_argmax_reduction":true} (MTP 3 as shipped)
+  ok      --gpu-memory-utilization 0.753 (= gx10-2 attempt 3)
+  ok      --memory 96g (= gx10-2 attempt 3)
+  ok      -e HF_HUB_OFFLINE=1
+  ok      -e HF_HOME=/root/.cache/huggingface
+  ok      -v /home/ryan/.cache/huggingface:/root/.cache/huggingface
+  ok      -e VLLM_PLE_PACKED_TABLE_DIR=/root/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4
+  ok      -v /home/ryan/.cache/vllm:/root/.cache/vllm
+  ok      -e VLLM_USE_V2_MODEL_RUNNER=1
+  ok      all 12 bind sources exist
+
+---- preflight ----
+  ok      image vllm/vllm-openai:qwen38-flash-next = sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a
+  ok      layer fingerprint 08e7f1c140f22bc80c1ff66e31edbcc4e9542830fe0558ff8c6d61ee8539a3c1 over 32 layers
+  ok      entrypoint ["vllm","serve"]
+  ok      snapshot holds 50 regular files
+  ok      no symlinks in the snapshot
+  ok      all 50 names and sizes match T58-checkpoint-SIZES.tsv (dotfiles included)
+  ok      refs/main = 7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd, 40 bytes
+  ok      packed table dir holds exactly 2 entries
+  ok      language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8  28800138240 B (committed size)
+  ok      language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json  214 B (committed size)
+  ok      sidecar sha256 682f71786ba992f7031048004cc9186ecf1f56c34575d5f0023b1b9ab44d9d77 = committed manifest
+  ok      sidecar fields: 320001536 rows x 90, U8, snapshot = the revision
+  note    the 26.82 GiB binary is NOT hashed here; window step 6 hashes it against 27fa5c08... before this file runs
+  ok      port 18300 free on every address
+  ok      qwen38-flash exists but is exited (exited spark-exl3-qwen3.8-flash-next:local); it is removed after its identity is captured
+
+---- the start line: MemAvailable and pressure; start.sh's memory gate by hand ----
+  2026-09-21T17:46:42Z  MemAvailable 112.78 GiB, MemFree 18.08 GiB;  pressure: some avg10=0.06 avg60=1.07 avg300=0.47 total=1644177902 full avg10=0.06 avg60=1.07 avg300=0.47 total=1619343638 
+  ok      start.sh:530 by hand: MemAvailable >= --memory 96g + 4 GiB
+  GPU compute apps now (start.sh:551 would refuse on ANY; on gx10-1 there are always co-tenants):
+            215801, /home/ryan/.cache/uv/builds-v0/.tmpFI75Je/bin/python, 754 MiB
+            703824, /usr/libexec/gnome-remote-desktop-daemon, 449 MiB
+  ok      no VLLM:: process on the GPU
+
+  all checks pass -- a real run would launch.
+
+---- the container that would be REPLACED (read-only) ----
+  /qwen38-flash  spark-exl3-qwen3.8-flash-next:local  sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3  exited  restart=unless-stopped  net=bridge
+
+---- a real run would then (nothing below was launched) ----
+  docker rm qwen38-flash   (no -f; only a STOPPED container, identity captured first)
+  the argv above
+  systemd-run --user --unit=hexapod-memwatch-qwen38-flash --collect --expand-environment=no ... \
+      /bin/bash /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1/files/memwatch.sh qwen38-flash 6   (floors 6/2/10 GiB, grace 30s)
+  systemd-run --user --unit=hexapod-restart-policy-qwen38-flash --collect --expand-environment=no ...   (D6, ceiling 2400s)
+  the watch: ceiling 1200s, poll 15s, success = "Application startup complete"
+
+---- THE WAY BACK: arm C, the engine as it stood (repo root) ----
+  systemctl --user stop hexapod-memwatch-qwen38-flash     # the watchdog first (stop.sh:25-27)
+  docker stop -t 30 qwen38-flash                          # graceful: --ipc host shm
+  MTP_TOKENS=0 KV_CACHE_DTYPE=auto IMAGE=spark-exl3-qwen3.8-flash-next:local \
+  IMAGE_ID_EXPECTED=sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3 \
+  MAX_MODEL_LEN=131072 MAX_BATCHED_TOKENS=8192 GPU_MEMORY_UTILIZATION=0.75 \
+  ENABLE_LOG_REQUESTS=1 SCHEDULING_POLICY=priority \
+    deploy/qwen38-exl3-recreate.sh --enable-prompt-tokens-details
+  (It removes qwen38-flash by name first.  DRY_RUN=1 it and diff against the
+   arm-C identity captured at window step 2.  The EXL3 checkpoint, the RadixArk
+   snapshot and both images stay on disk.)

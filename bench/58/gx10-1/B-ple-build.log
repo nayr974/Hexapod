@@ -1,0 +1,22 @@
+# PLE build started 2026-09-21T17:45:38.647Z
+building /home/ryan/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8: 128 shards x 2500012 rows x 90 B = 26.82 GiB (dtype=U8)
+  shard 0/128 0s
+  shard 8/128 2s
+  shard 16/128 3s
+  shard 24/128 4s
+  shard 32/128 6s
+  shard 40/128 7s
+  shard 48/128 7s
+  shard 56/128 8s
+  shard 64/128 11s
+  shard 72/128 13s
+  shard 80/128 15s
+  shard 88/128 18s
+  shard 96/128 21s
+  shard 104/128 24s
+  shard 112/128 26s
+  shard 120/128 30s
+done in 31s
+# PLE build ended 2026-09-21T17:46:09.889Z
+language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8: OK
+language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json: OK

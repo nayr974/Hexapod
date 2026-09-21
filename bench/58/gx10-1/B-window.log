@@ -1,0 +1,21 @@
+# task 58 Part B window
+# OUTAGE START 2026-09-21T17:41:40.696Z -- arm C stopped for the local-inference-lab swap
+# MemTotal:        121.63 GiB
+# MemAvailable:     10.19 GiB
+# pressure: some avg10=0.00 avg60=0.00 avg300=0.00 total=1642316892
+# arm C stopped 2026-09-21T17:42:05.339Z
+qwen38-flash	Exited (0) Less than a second ago
+# MemAvailable with arm C down: 113.18 GiB
+# pull by digest 17:42:19Z
+docker.io/vllm/vllm-openai@sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8: Pulling from vllm/vllm-openai
+Digest: sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8
+Status: Image is up to date for vllm/vllm-openai@sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8
+docker.io/vllm/vllm-openai@sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8
+# local image id sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a
+# layers 32  fingerprint 08e7f1c140f22bc80c1ff66e31edbcc4e9542830fe0558ff8c6d61ee8539a3c1  expected 08e7f1c140f22bc80c1ff66e31edbcc4e9542830fe0558ff8c6d61ee8539a3c1  MATCH
+/dev/nvme0n1p2  916G  688G  181G  80% /
+# target created /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+# refs/main written by printf %s: 40 bytes, content=7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd, trailing-newline bytes: d
+# refs/main 40 bytes OK
+# PLE table: both lines OK against 3a8ff99f (binary 27fa5c08..., sidecar 682f7178...)
+# offline snapshot_download -> /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd

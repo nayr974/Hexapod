@@ -4,7 +4,8 @@
 # MiaAI-Lab's single-Spark runtime serving
 #     local-inference-lab/Qwen3.8-Flash-Next-NVFP4 @ 7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
 # on gx10-1, AS IT SERVED ON gx10-2 (bench/58/gx10-2/), with six named
-# deviations and nothing else.
+# deviations and nothing else -- plus D7 (MTP_TOKENS=0, boot 2), OFF unless
+# asked for; unset, this file does exactly what it did before D7.
 #
 # Written on gx10-1, 2026-09-21, with arm C (the EXL3 engine) serving.
 # Sibling of deploy/qwen38-exl3-recreate.sh; its conventions are carried
@@ -157,6 +158,64 @@
 #     read-back).  Its ceiling (POLICY_CEILING_S, 2400 s) is longer than
 #     the watch's so a slow boot the watch gives up on still gets its
 #     policy.
+# D7  MTP_TOKENS=0 -- BOOT 2, ONE VARIABLE: MTP off.  (Added 2026-09-21,
+#     after boot 1 served.)  Unset (the default) = as the .env says, MTP 3,
+#     and the DRY_RUN is byte-identical to the file before D7.
+#     WHY: on the live engine (boot 1, MTP 3) every prefix-cache hit is
+#     short by exactly ONE whole 1,664-token block.  Settled warm:
+#         prompt 16,493   floor 14,976 (= 9 x 1664)   cached 13,312 (= 8 x 1664)
+#     That is vLLM's eagle trim: `drop_eagle_block`
+#     (single_type_kv_cache_manager.py:769-778), gated on use_eagle, which is
+#     set whenever a speculative config is present.  Ryan's ruled second boot
+#     is MTP 0, one variable.  MiaAI's own commit, e74e7af -- the commit this
+#     file stages -- is "Credit MTP draft weights back at MTP 0": MTP 0 is a
+#     path its start.sh supports and budgets.
+#     HOW: NOT by editing the argv.  The stage's COPY of gx10-2's .env gets
+#     ONE line changed, MTP_NUM_SPECULATIVE_TOKENS=3 -> 0 (the committed .env
+#     is untouched and still sha256-checked as the base; the one changed line
+#     is printed as a diff; anything but exactly that one line refuses), and
+#     start.sh --no-launch then writes what IT writes at MTP 0 (start.sh runs
+#     under env -i, so the copy is the only channel).  start.sh's MTP-0 path,
+#     read at e74e7af, changes exactly these -- all start.sh's consequence of
+#     MTP 0, not further variables of ours:
+#       * --speculative-config is NOT WRITTEN (start.sh:678 `if MTP > 0`);
+#       * --compilation-config capture sizes: CUDAGRAPH_CAPTURE_SIZES=auto
+#         is (1+K)*S for S in 1..MAX_NUM_SEQS (:698-718), so [4,8,12,16] at
+#         K=3 becomes [1,2,3,4] at K=0;
+#       * the budget: MTP_GIB 1.49 -> 0, and MTP_OFF_CREDIT = MTP_WEIGHTS_GIB,
+#         which the .env leaves unset (0), so no credit (:439-444).  The
+#         wish (~97.4 GiB) still exceeds the HOST_RESERVE_GIB 30 cap (91.63),
+#         so the cap binds and GMU 0.753 / --memory 96g DO NOT CHANGE; only
+#         start.sh's printed KV expectation rises by 1.49 GiB.  The
+#         invariants still require 0.753 / 96g and refuse anything else.
+#       * UNCHANGED, and said: the draft-vocab mount and
+#         -e VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt STAY (:761-762 gate
+#         on MTP_DRAFT_VOCAB, not on MTP; inert with no drafter), and
+#         mtp_patched.py is still generated and mounted (:607, unconditional).
+#         No patch generator reads MTP: the nine modules are byte-identical.
+#     WHERE: a SEPARATE stage dir, ${STAGE_DIR_MTP3}-mtp0.  Boot 1's stage
+#     is the LIVE container's bind-mount source, and start.sh rewrites
+#     files/*_patched.py IN PLACE (open(OUT,"w"): truncate then write, same
+#     inode) and overwrites .env and .last_launch.sh -- so D7 refuses to
+#     stage into boot 1's dir, and refuses any stage dir $NAME mounts.  Both
+#     dirs stay: DO NOT DELETE EITHER while a container mounts it.  (The
+#     way back to MTP 3 is this file with MTP_TOKENS unset, which restages
+#     boot 1's dir -- with nothing mounting it by then.)
+#     The invariants: --speculative-config ABSENT (and no speculative token
+#     anywhere), the MTP-0 capture list, the draft-vocab env present; any
+#     other MTP refuses.  MTP_TOKENS accepts unset or 0, nothing else.
+#     EXPECTATION: cached_tokens AT the block floor (no withheld block).
+#     THE BLOCK MAY MOVE with MTP off -- on the recipe build auto+MTP 2
+#     printed 1600 and MTP 0 printed 800 -- so the brain's
+#     BRAIN_PREFIX_BLOCK follows OUR printed "Setting attention block size"
+#     line from boot 2, not boot 1's 1664.
+#     BOOT 2, EXACTLY (repo root):
+#       STAGE_ONLY=1 MTP_TOKENS=0 IMAGE_ID_EXPECTED=sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a deploy/qwen38-mia-recreate.sh
+#         (engine may be up: separate stage; READ the diff)
+#       systemctl --user stop hexapod-memwatch-qwen38-flash
+#       docker stop -t 30 qwen38-flash
+#       MTP_TOKENS=0 IMAGE_ID_EXPECTED=sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a deploy/qwen38-mia-recreate.sh
+#       then the brain's BRAIN_PREFIX_BLOCK from the printed block (step 12).
 #
 # EVERYTHING ELSE IS AS gx10-2 SERVED IT, and the transform ASSERTS it on
 # the written command (refusing in a real run): image
@@ -188,7 +247,9 @@
 # NOT A DEVIATION, A CONSEQUENCE OF "MTP 3 AS SHIPPED": with a speculative
 # config the engine withholds one whole block from every prefix-cache hit
 # (deploy/qwen38-exl3-recreate.sh deviation 13).  gx10-2 printed a block of
-# 1664 tokens; the warm's cached_tokens is the eagle-trim read.
+# 1664 tokens; the warm's cached_tokens is the eagle-trim read.  Boot 1 on
+# gx10-1 confirmed it (16,493 / floor 14,976 / cached 13,312); D7 is the
+# boot that removes it.
 #
 # MiaAI's WATCHDOG (files/memwatch.sh) RUNS, AS ON gx10-2, and it is an
 # ACTOR, not our boot watch: it `docker stop`s the container when host
@@ -354,7 +415,21 @@ ENV_SRC="$REPO_DIR/$ENV_REL"
 
 MIA_REPO="${MIA_REPO:-/home/ryan/Repos/Qwen3.8-Flash-Next-Single-DGX-Spark}"
 MIA_COMMIT=e74e7af934c19799eca5a2c0dc9f97bc6decd784
-STAGE_DIR="${STAGE_DIR:-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1}"
+STAGE_DIR_MTP3=/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1   # boot 1's stage: the LIVE container's mount source
+
+# D7: MTP_TOKENS unset/empty = as the .env says (MTP 3), byte-identical to
+# before D7.  MTP_TOKENS=0 = the .env COPY in the stage says 0, and the stage
+# is a SEPARATE directory (never boot 1's, whose files the live engine mounts).
+MTP_TOKENS="${MTP_TOKENS:-}"
+case "$MTP_TOKENS" in
+  '') STAGE_DIR="${STAGE_DIR:-$STAGE_DIR_MTP3}" ;;
+  0)  STAGE_DIR="${STAGE_DIR:-${STAGE_DIR_MTP3}-mtp0}"
+      [ "${STAGE_DIR%/}" != "$STAGE_DIR_MTP3" ] || { echo "!! D7: MTP_TOKENS=0 must not stage into $STAGE_DIR_MTP3 (boot 1's files, bind-mounted by the live engine)" >&2; exit 2; } ;;
+  *)  echo "!! D7: MTP_TOKENS must be unset (as the .env says: 3) or 0 (got '$MTP_TOKENS')" >&2; exit 2 ;;
+esac
+D7_ENV_FROM='MTP_NUM_SPECULATIVE_TOKENS=3'   # the ONE line of the .env copy D7 changes
+D7_ENV_TO='MTP_NUM_SPECULATIVE_TOKENS=0'
+D7_CG_MTP0='{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4]}'  # start.sh:698-718, CUDAGRAPH_CAPTURE_SIZES=auto at K=0, MAX_NUM_SEQS 4
 
 IMAGE=vllm/vllm-openai:qwen38-flash-next
 IMAGE_ID_EXPECTED="${IMAGE_ID_EXPECTED:-}"
@@ -556,8 +631,21 @@ invariants() {
   v="$(flag_val --mamba-ssm-cache-dtype engine || true)";  [ "$v" = bfloat16 ] && ok "--mamba-ssm-cache-dtype $v" || fail "--mamba-ssm-cache-dtype '$v' (bfloat16 served)"
   v="$(flag_val --max-num-seqs engine || true)";           [ "$v" = 4 ] && ok "--max-num-seqs $v" || fail "--max-num-seqs '$v' (4 served)"
   v="$(flag_val --max-num-batched-tokens engine || true)"; [ "$v" = 2048 ] && ok "--max-num-batched-tokens $v" || fail "--max-num-batched-tokens '$v' (2048 served)"
-  v="$(flag_val --speculative-config engine || true)"
-  case "$v" in *'"method":"mtp"'*'"num_speculative_tokens":3'*) ok "--speculative-config $v (MTP 3 as shipped)" ;; *) fail "--speculative-config '$v' (MTP 3 served)" ;; esac
+  if [ "$MTP_TOKENS" = 0 ]; then
+    # D7: start.sh:678 writes NO --speculative-config at MTP 0.  Anything else refuses.
+    if flag_val --speculative-config engine >/dev/null; then fail "D7 MTP 0: --speculative-config '$(flag_val --speculative-config engine)' is present; start.sh at MTP 0 writes none"
+    else ok "D7 --speculative-config ABSENT (MTP 0, start.sh:678)"; fi
+    z="$(printf '%s\n' "${RUN[@]}" | grep -c -E 'num_speculative_tokens|"method":"mtp"' || true)"
+    [ "$z" = 0 ] && ok "D7 no speculative token anywhere in the argv" || fail "D7 MTP 0: a speculative setting appears $z time(s) in the argv"
+    v="$(flag_val --compilation-config engine || true)"
+    [ "$v" = "$D7_CG_MTP0" ] && ok "D7 --compilation-config $v (start.sh's own auto capture at K=0: (1+0)*S, S=1..4)" \
+      || fail "D7 --compilation-config '$v', expected start.sh's MTP-0 auto $D7_CG_MTP0"
+    has_pair -e VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt && ok "D7 draft vocab env+mount KEPT by start.sh at MTP 0 (:761-762 gate on MTP_DRAFT_VOCAB only; inert with no drafter)" \
+      || fail "D7 VLLM_MTP_DRAFT_VOCAB env missing -- start.sh:762 writes it whenever MTP_DRAFT_VOCAB is set"
+  else
+    v="$(flag_val --speculative-config engine || true)"
+    case "$v" in *'"method":"mtp"'*'"num_speculative_tokens":3'*) ok "--speculative-config $v (MTP 3 as shipped)" ;; *) fail "--speculative-config '$v' (MTP 3 served)" ;; esac
+  fi
   v="$(flag_val --gpu-memory-utilization engine || true)"
   [ "$v" = "$GMU_SERVED" ] && ok "--gpu-memory-utilization $v (= gx10-2 attempt 3)" \
     || fail "--gpu-memory-utilization '$v', not the $GMU_SERVED that SERVED (HOST_RESERVE_GIB 30).  0.786 is attempts 1-2 at 26."
@@ -714,6 +802,14 @@ stage() {
   [ -f "$SNAP/config.json" ] || die "checkpoint absent at $SNAP; start.sh would refuse"
   git -C "$MIA_REPO" rev-parse --verify --quiet "${MIA_COMMIT}^{commit}" >/dev/null \
     || die "commit $MIA_COMMIT not in $MIA_REPO"
+  if [ "$MTP_TOKENS" = 0 ]; then
+    # D7: start.sh rewrites files/*_patched.py IN PLACE (open(OUT,"w"): truncate,
+    # then write, same inode).  Never do that under a container that mounts them.
+    local binds
+    binds="$(docker inspect "$NAME" --format '{{json .HostConfig.Binds}}' 2>/dev/null || true)"
+    case "$binds" in *"${STAGE_DIR%/}/"*) die "D7: $NAME bind-mounts files from $STAGE_DIR; staging would rewrite them underneath it" ;; esac
+    echo "   D7 MTP 0: a SEPARATE stage ($STAGE_DIR); boot 1's $STAGE_DIR_MTP3 is not touched"
+  fi
 
   if [ -e "$STAGE_DIR" ]; then
     [ -f "$MARKER" ] || die "$STAGE_DIR exists without $MARKER -- not ours; move it aside by hand"
@@ -745,6 +841,22 @@ stage() {
     || die "$ENV_REL sets a knob this file assumes unset (MEMWATCH_*/EXTRA_VLLM_ARGS/GMU/KV_CACHE_MEMORY/CONTAINER_MEM_GIB)"
   install -m 600 "$ENV_SRC" "$STAGE_DIR/.env"
   echo "   .env = $ENV_REL (sha256 $envsha, = HEAD's blob, no HF_TOKEN line)"
+  if [ "$MTP_TOKENS" = 0 ]; then
+    # D7: ONE line of the stage's COPY changed; the committed .env is untouched
+    # and was sha256-checked above as the base.  start.sh runs under env -i, so
+    # the copy is the only way MTP 0 reaches it -- and then start.sh's OWN
+    # MTP-0 path (budget :439-444, :678, :698-718, :761-762) does the rest.
+    local nfrom nmtp ndiff
+    nfrom="$(grep -c -x -F "$D7_ENV_FROM" "$ENV_SRC" || true)"
+    nmtp="$(grep -c -E '^[[:space:]]*(export[[:space:]]+)?MTP_NUM_SPECULATIVE_TOKENS=' "$ENV_SRC" || true)"
+    [ "$nfrom" = 1 ] && [ "$nmtp" = 1 ] || die "D7: $ENV_REL must hold exactly one MTP_NUM_SPECULATIVE_TOKENS line, '$D7_ENV_FROM' (found $nfrom exact / $nmtp total)"
+    sed -i "s/^${D7_ENV_FROM}\$/${D7_ENV_TO}/" "$STAGE_DIR/.env"
+    ndiff="$(diff "$ENV_SRC" "$STAGE_DIR/.env" | grep -c '^[<>]' || true)"
+    [ "$ndiff" = 2 ] && [ "$(grep -c -x -F "$D7_ENV_TO" "$STAGE_DIR/.env" || true)" = 1 ] \
+      || die "D7: the stage .env copy differs from $ENV_REL by $ndiff line(s), not exactly the one MTP line"
+    echo "   D7: the stage's .env COPY differs from $ENV_REL by ONE line (sha256 $(sha256sum < "$STAGE_DIR/.env" | cut -d' ' -f1)):"
+    diff "$ENV_SRC" "$STAGE_DIR/.env" | sed 's/^/   | /' || true
+  fi
 
   # start.sh --no-launch, clean environment
   mkdir -p "$BENCH_DIR"
@@ -812,6 +924,7 @@ case "$MODE" in
     else
       WRITTEN_FILE="$GX2_CMD"
       INPUT_LABEL="STAND-IN: gx10-2's bench/58/gx10-2/B-launch-command.sh (nothing is staged yet; the real input is start.sh --no-launch's .last_launch.sh)"
+      [ "$MTP_TOKENS" = 0 ] && INPUT_LABEL="$INPUT_LABEL -- D7: the stand-in is MTP 3, so the D7 checks FAIL here; STAGE_ONLY=1 MTP_TOKENS=0 writes the real MTP-0 input"
     fi ;;
   stage|real)
     echo ">> task 58 B: $([ "$MODE" = stage ] && echo 'STAGE ONLY -- start.sh --no-launch, no launch' || echo "recreating $NAME on MiaAI-Lab's runtime")"
@@ -833,7 +946,11 @@ print_diff "$INPUT_LABEL"
 if [ "$WRITTEN_FILE" != "$GX2_CMD" ]; then
   # the same diff against what gx10-2 committed, for the record
   _W=("${WRITTEN[@]}"); parse_written "$GX2_CMD"
-  print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, and 0.786/100g -> 0.753/96g, see header)"
+  if [ "$MTP_TOKENS" = 0 ]; then
+    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, 0.786/100g -> 0.753/96g, and D7: --speculative-config gone, capture [4,8,12,16] -> [1,2,3,4])"
+  else
+    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, and 0.786/100g -> 0.753/96g, see header)"
+  fi
   WRITTEN=("${_W[@]}")
 fi
 echo "---- what changed, by name ----"
@@ -842,15 +959,21 @@ echo "  --host $OLD_HOST -> $BIND_ADDR, --port $OLD_PORT -> $HOST_PORT (D1; --ne
 [ "$D5_PRIORITY" = 1 ] && echo "  --scheduling-policy priority added before --host (D5; start.sh:726's EXTRA_VLLM_ARGS slot)"
 [ "$D4_LOG_REQUESTS" = 1 ] && echo "  --enable-log-requests added before --host (D4; same slot)"
 echo "  --served-model-name and --enable-prompt-tokens-details: start.sh's own, checked (D2, D4)"
+if [ "$MTP_TOKENS" = 0 ]; then
+  echo "  D7 MTP 0, via the stage's .env COPY ($D7_ENV_FROM -> $D7_ENV_TO), start.sh's OWN MTP-0 path:"
+  echo "     --speculative-config not written (start.sh:678);  capture sizes auto at K=0 -> [1,2,3,4] (:698-718);"
+  echo "     budget: MTP_GIB 1.49 -> 0, MTP_WEIGHTS_GIB credit 0 (unset) (:439-444) -- the cap still binds, so GMU/--memory unchanged;"
+  echo "     draft vocab -v/-e KEPT (:761-762 gate on MTP_DRAFT_VOCAB, not on MTP); mtp_patched.py still mounted (:607, unconditional)"
+fi
 echo
 
 # start.sh's budget arithmetic for THIS box (start.sh:458-487), as a prediction
 echo "---- start.sh's budget for this box, PREDICTED from MemTotal (start.sh writes the real one) ----"
-python3 - "$CKPT_SIZES" <<'PY'
+python3 - "$CKPT_SIZES" "$([ "$MTP_TOKENS" = 0 ] && echo 0 || echo 1.49)" <<'PY'
 import math, sys
 mt = int(next(l.split()[1] for l in open("/proc/meminfo") if l.startswith("MemTotal:"))) / 1048576
 ck = sum(int(l.split("\t")[0]) for l in open(sys.argv[1]) if l[:1].isdigit()) / 2**30
-fixed = ck - 26.82 + 5.6 + 1.49
+fixed = ck - 26.82 + 5.6 + float(sys.argv[2])   # MTP_GIB: 1.49 at MTP>0, 0 at MTP 0 (start.sh:439-444)
 wish = fixed + max(262144 * 29482 * 0.58 / 2**30, 20)
 cap = mt - 30
 gmu = math.floor(min(wish, cap) / mt * 1000) / 1000
@@ -1105,6 +1228,10 @@ echo
 echo ">> BRAIN_PREFIX_BLOCK FOLLOWS THIS PRINTED BLOCK: ${BLOCK:-NOT FOUND -- read the log}"
 echo "   (gx10-2 printed 1664; set the brain from OUR line; rescale BRAIN_HISTORY_MAX_BLOCKS"
 echo "    to the same token span; restart the brain at the three-clause quiet gate.)"
+if [ "$MTP_TOKENS" = 0 ]; then
+  echo "   D7 MTP 0: the block MAY MOVE with MTP off (the recipe build printed 1600 at auto+MTP 2, 800 at MTP 0);"
+  echo "   boot 1 printed 1664.  The brain follows THIS line.  Expect cached_tokens AT the block floor (no eagle trim)."
+fi
 echo
 echo ">> D1, READ: listeners on :$HOST_PORT (must be $BIND_ADDR only):"
 ss -Hltn "sport = :$HOST_PORT" | sed 's/^/   /' || true
@@ -1119,7 +1246,7 @@ cat <<EOT
 >> VERIFY, in order (none of this is the banner):
  1. curl -s http://${BIND_ADDR}:${HOST_PORT}/v1/models    -> 200, id "${SERVED}"
  2. docker inspect ${NAME} --format '{{.Config.Image}} {{.Image}}'; --format '{{json .Args}}' (diff against the argv above)
- 3. curl -s http://${BIND_ADDR}:${HOST_PORT}/metrics | grep -i spec_decode   (MTP on: the counters EXIST)
+ 3. curl -s http://${BIND_ADDR}:${HOST_PORT}/metrics | grep -i spec_decode   (MTP on: the counters EXIST; D7 MTP 0: expect NONE)
  4. a real completion returning tokens (budget ~400 max_tokens: reasoning comes first -- README)
  5. tail -n 20 ${POLICY_LOG}   -> "DONE ... exit 0"; then
     docker inspect ${NAME} --format '{{.HostConfig.RestartPolicy.Name}}'  -> unless-stopped
