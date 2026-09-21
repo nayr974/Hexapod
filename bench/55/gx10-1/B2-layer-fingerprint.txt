@@ -1,0 +1,14 @@
+# Task 55 -- a comparator that trusts neither image id.
+# gx10-2's image id is 34f4e457..., ours loaded as 22579bd7...; docker
+# re-serialised the config across save/load. The layer list is the thing
+# that actually crossed the link, so it is what is compared.
+
+count       57    (gx10-2: 57)
+first       sha256:187d2314ef56af033ce427b9fe84a085a232fb54127a75999f5173c057b6e225
+            gx10-2: sha256:187d2314ef56...
+last        sha256:ec67ff3847eefdc6d7158405a4982592d52e3e867a2ddff7f4eb873f1cbc78f2
+            gx10-2: sha256:ec67ff3847ee...
+joined sha  ef2522d99713023fd3545cda3f2c4e20b21fe7aa4aa806fcf2d45a650582c562
+gx10-2      ef2522d99713023fd3545cda3f2c4e20b21fe7aa4aa806fcf2d45a650582c562
+
+VERDICT: EQUAL -- the image is byte-identical where it matters

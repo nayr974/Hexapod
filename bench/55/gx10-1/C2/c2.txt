@@ -1,0 +1,61 @@
+=== NEW ENGINE (EXL3)  23:38:47.149 .. 23:52:44.794 ===
+  n turns with an eos anchor: 4
+  leg (ms unless noted)        n        p50        p95        max
+  eos>STT final                4      405.9      467.4      476.4
+  final>first token            4     5221.4    12607.1    13701.5
+  TTFT (gateway)               4     5135.0    12375.8    13445.3
+  first tok>first clause       4      558.1      733.7      751.3
+  first clause>first audio     4      595.4      690.4      703.2
+  eos>first heard              4     7291.8    17106.9    18652.9
+  decode tok/s                 4       24.1       26.4       26.8
+  prompt tok/s of wait         4     3818.2     4703.3     4733.9
+
+--- NEW ENGINE (EXL3)  23:38:47.149 .. 23:52:44.794 : per turn ---
+  eos(UTC)     spk       wd  eos>fin  fin>tok      TTFT  tok>cls  cls>aud  eos>heard  dec t/s  prompt  cached uncached prefix
+  23:43:57.823 speaker_1  2      394     3654      3616      634      703       5917     24.3   17118    null        - UNREPORTED
+  23:44:15.486 speaker_1  4      416     4038      3955      751      565       6237     24.0   17915    null        - UNREPORTED
+  23:44:38.846 speaker_1  6      396    13702     13445      482      617      18653     19.0   18869    null        - UNREPORTED
+  23:45:26.208 speaker_1  8      476     6405      6315      455      573       8346     26.8   19618    null        - UNREPORTED
+
+=== OLD ENGINE  20:45:00 .. 21:05:00Z (his last conversation on the old build) ===
+  n turns with an eos anchor: 11
+  leg (ms unless noted)        n        p50        p95        max
+  eos>STT final               11      399.3      484.0      527.6
+  final>first token           11      551.3     4863.8     4951.5
+  TTFT (gateway)              11      510.1     4823.4     4912.2
+  first tok>first clause      11      624.0     2025.0     2991.5
+  first clause>first audio    11      594.8      896.6     1183.5
+  eos>first heard             10     2713.9     6293.5     7072.3
+  decode tok/s                11       23.0       25.0       25.2
+  prompt tok/s of wait        11    41641.3    54321.0    59079.4
+
+--- OLD ENGINE  20:45:00 .. 21:05:00Z (his last conversation on the old build) : per turn ---
+  eos(UTC)     spk       wd  eos>fin  fin>tok      TTFT  tok>cls  cls>aud  eos>heard  dec t/s  prompt  cached uncached prefix
+  20:45:59.173 speaker_1  1      397     4952      4912      116      595          -     25.2   16312   16000      312 warm
+  20:46:10.334 speaker_1  1      440      442       423      567      599       2434     23.1   17112    null        - UNREPORTED
+  20:46:23.814 speaker_1  2      418     1833      1791     1059      610       4315     19.1   17912   17600      312 warm
+  20:46:52.035 speaker_1  3      400     4776      4735      666      603       7072     21.3   18715    null        - UNREPORTED
+  20:47:16.616 speaker_1  4      399      487       454      606      591       2775     22.5   19518    null        - UNREPORTED
+  20:47:32.673 speaker_1  3      528      531       489     2991     1184       5342     20.9   20317   20000      317 warm
+  20:48:31.935 speaker_1  7      417      551       510      687      567       2849     21.5   21241    null        - UNREPORTED
+  20:49:02.208 speaker_1  6      395      580       511      824      582       2461     24.1   22016   21600      416 warm
+  21:00:53.682 speaker_1  2      395      497       458      624      588       2205     23.4   22712    null        - UNREPORTED
+  21:01:10.194 speaker_1  6      391      431       398      578      601       2590     24.8   23487    null        - UNREPORTED
+  21:01:25.171 speaker_1  6      395      607       539      496      534       2653     23.0   24483    null        - UNREPORTED
+
+--- control: final->send derived from (row ts - total_ms), should be small +ve ---
+   NEW ENGINE  23:43:57.823 final->send = 37.7 ms
+   NEW ENGINE  23:44:15.486 final->send = 82.7 ms
+   NEW ENGINE  23:44:38.846 final->send = 256.2 ms
+   NEW ENGINE  23:45:26.208 final->send = 89.9 ms
+   OLD ENGINE  20:45:59.173 final->send = 39.3 ms
+   OLD ENGINE  20:46:10.334 final->send = 18.6 ms
+   OLD ENGINE  20:46:23.814 final->send = 42.4 ms
+   OLD ENGINE  20:46:52.035 final->send = 41.5 ms
+   OLD ENGINE  20:47:16.616 final->send = 32.3 ms
+   OLD ENGINE  20:47:32.673 final->send = 41.2 ms
+   OLD ENGINE  20:48:31.935 final->send = 41.3 ms
+   OLD ENGINE  20:49:02.208 final->send = 68.9 ms
+   OLD ENGINE  21:00:53.682 final->send = 38.8 ms
+   OLD ENGINE  21:01:10.194 final->send = 33.3 ms
+   OLD ENGINE  21:01:25.171 final->send = 68.0 ms

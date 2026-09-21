@@ -1,0 +1,189 @@
+# Task 55 C.1 -- extracted lines, ALL THREE EXL3 boots on gx10-1. Generated 2026-09-21T00:16:58Z.
+#
+# boot 1  B2-first-boot-20260920T231032Z.log   --max-model-len 262144  --max-num-batched-tokens 2048  FAILED
+# boot 2  B2-first-boot-20260920T232817Z.log   --max-model-len 131072  --max-num-batched-tokens 2048  UP 23:38:47.149Z
+# boot 3  B2-first-boot-20260920T235622Z.log   --max-model-len 131072  --max-num-batched-tokens 8192  FAILED
+#
+# TWO EXACT SINGLE-VARIABLE CONTROLS, proved by comparing the saved container
+# identities, not by reading the intent off a script:
+#   boot1 -> boot2 : 30 argv elements, ONE differs, [13] 262144 -> 131072
+#   boot2 -> boot3 : 30 argv elements, ONE differs, [17] 2048   -> 8192
+#   image id, all 40 env entries, binds and port bindings IDENTICAL throughout
+#   image sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3
+#
+# FOUR BOOTS BY 00:29Z.  Boot 4 (2026-09-21T00:18:21Z, e749834ab2b4) is EXL3 at
+# --max-model-len 65536 --max-num-batched-tokens 8192; against boot 3's argv it is
+# again ONE changed element, [13] 131072 -> 65536.  Between them a NVFP4 rollback
+# container (4dc332a426a7, 00:09:29Z) was started and killed mid-load at 162/206
+# shards -- it NEVER SERVED, so it is not a rung on this ladder.
+#
+# THE KV LADDER, each figure the engine's own:
+#   boot 1   Available KV cache memory 2.99 GiB   needs 4.19 GiB for 262144   FAILED
+#   boot 2   Available KV cache memory 3.11 GiB   GPU KV cache size 164,395 tokens, 1.25x at 131072   UP
+#   boot 3   Available KV cache memory 2.14 GiB   needs 2.47 GiB for 131072   FAILED
+#   boot 4   Available KV cache memory 1.61 GiB   GPU KV cache size 65,536 tokens, 1.00x at 65536   UP
+#   so 2048 -> 8192 batched tokens COST 0.97 GiB of KV and the margin was 0.64 GiB.
+#
+# AVAILABLE KV IS NOT STABLE ACROSS BOOTS AND THE FLAGS DO NOT ACCOUNT FOR ALL OF IT.
+# gpu_worker.py:923 read "Actual usage ... 80.84 GiB for consumed memory" on boot 2
+# and "82.23 GiB" on boot 4 for THE SAME WEIGHTS, a 1.39 GiB move.  With a margin
+# measured in hundreds of MiB, boot-to-boot variance in that reading is itself
+# enough to decide whether the engine starts.
+#
+# BOOT 4's CONCURRENCY IS 1.00x.  That is exactly one max-length request and no
+# more, and 65,536 tokens of KV is 40% of boot 2's 164,395 and 20% of the old
+# NVFP4 engine's 331,847.
+# For scale, the OLD NVFP4 -fp8hybrid engine's own boot log (quoted in
+# bench/53/gx10-1/F3-chunk/VERIFY-block-size-800.md:22-27, 2026-09-20T10:36-10:37Z):
+#   Available KV cache memory 8.28 GiB, GPU KV cache size 331,847 tokens, 2.53x,
+#   attention block size 800 tokens.  EXL3's block is 3,184 tokens.
+
+######## B2-first-boot-20260920T231032Z.log
+(APIServer pid=1) WARNING 09-20 23:10:42 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_TRELLIS_MIN_M
+(APIServer pid=1) WARNING 09-20 23:10:42 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_PREFILL_TRELLIS
+(APIServer pid=1) WARNING 09-20 23:10:42 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_PREFILL_CAPACITY
+(APIServer pid=1) WARNING 09-20 23:10:56 [speculative.py:1010] Enabling num_speculative_tokens > 1 will run multiple times of forward on same MTP layer,which may result in lower acceptance rate
+(APIServer pid=1) WARNING 09-20 23:10:56 [vllm.py:1849] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+(Worker pid=264) INFO 09-20 23:11:17 [model_runner.py:385] Loading model from scratch...
+(Worker pid=264) INFO 09-20 23:11:19 [weight_utils.py:866] Filesystem type for checkpoints: EXT4. Checkpoint size: 167.09 GiB. Available RAM: 95.62 GiB.
+(Worker pid=264) INFO 09-20 23:11:19 [weight_utils.py:896] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (167.09 GiB) exceeds 90% of available RAM (95.62 GiB).
+(Worker pid=264) INFO 09-20 23:12:43 [ple_mmap.py:453] PLE mmap: readahead pre-pass active (posix_fadvise WILLNEED), 14/14 shard files opened, bounded at 2048 coalesced runs per gather
+(Worker pid=264) INFO 09-20 23:12:43 [ple_mmap.py:2057] PLE mmap: layer 1 attached, 128 shards, 320001536 rows x 320 B (95.37 GiB on disk), 32 workers
+(Worker pid=264) INFO 09-20 23:12:43 [default_loader.py:430] Loading weights took 83.96 seconds
+(Worker pid=264) INFO 09-20 23:12:45 [qwen_host_embedding.py:19] Token embedding offloaded to pinned host RAM: (248320, 2560), 1.184 GiB
+(Worker pid=264) WARNING 09-20 23:18:14 [vllm.py:1849] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+(Worker pid=264) INFO 09-20 23:18:15 [weight_utils.py:866] Filesystem type for checkpoints: EXT4. Checkpoint size: 167.09 GiB. Available RAM: 26.50 GiB.
+(Worker pid=264) INFO 09-20 23:18:15 [weight_utils.py:896] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (167.09 GiB) exceeds 90% of available RAM (26.50 GiB).
+(Worker pid=264) INFO 09-20 23:18:48 [default_loader.py:430] Loading weights took 33.47 seconds
+(Worker pid=264) INFO 09-20 23:18:49 [qwen_host_embedding.py:19] Token embedding offloaded to pinned host RAM: (248320, 2560), 1.184 GiB
+(Worker pid=264) WARNING 09-20 23:18:57 [speculator.py:178] Draft model Qwen3_8FlashNextMTP does not support external multimodal embeddings. Embeddings from the target model will not be passed to the drafter; using text-only draft inputs instead.
+(Worker pid=264) INFO 09-20 23:18:58 [model_runner.py:407] Model loading took 71.99 GiB memory and 461.048315 seconds
+(Worker pid=264) INFO 09-20 23:18:58 [model_state.py:148] PLE mmap: staging aggregate allocation 0.01 GiB across 1 layer(s) (max_num_tokens=2048, free=29.09 GiB)
+(Worker pid=264) INFO 09-20 23:18:58 [interface.py:915] Setting attention block size to 3184 tokens to ensure that attention page size is >= mamba page size.
+(Worker pid=264) INFO 09-20 23:18:58 [interface.py:939] Padding mamba page size by 0.38% to ensure that mamba page size and attention page size are exactly equal.
+(EngineCore pid=237) WARNING 09-20 23:18:58 [torch_utils.py:250] OMP_NUM_THREADS=8 is set; leaving Torch threads at 8 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(Worker pid=264) INFO 09-20 23:19:07 [encoder_runner.py:120] Encoder cache will be initialized with a budget of 16384 tokens, and profiled with 1 image items of the maximum feature size.
+(Worker pid=264) INFO 09-20 23:19:41 [backends.py:1155] Dynamo bytecode transform time: 5.24 s
+(Worker pid=264) [rank0]:W0920 23:19:42.708000 264 torch/_inductor/utils.py:1953] Not enough SMs to use max_autotune_gemm mode
+(Worker pid=264) INFO 09-20 23:19:51 [backends.py:393] Compiling a graph for compile range (1, 2048) takes 9.12 s
+(Worker pid=264) INFO 09-20 23:19:54 [monitor.py:53] torch.compile took 18.51 s in total
+(Worker pid=264) /usr/local/lib/python3.12/dist-packages/triton/language/core.py:2284: UserWarning: tl.make_block_ptr is deprecated. Use TensorDescriptor or tl.make_tensor_descriptor instead.
+(Worker pid=264)   warn("tl.make_block_ptr is deprecated. Use TensorDescriptor or tl.make_tensor_descriptor instead.")
+(EngineCore pid=237) INFO 09-20 23:19:59 [shm_broadcast.py:801] No available shared memory broadcast block found in 60 seconds. This typically happens when some processes are hanging or doing some time-consuming work (e.g. compilation, weight/kv cache quantization).
+(Worker pid=264) b12x policy fallback: moe.decode is using a heuristic on nvidia gb10 (compute capability 12.1, 48 SMs) because profile 'nvidia.gb10.48sm' does not cover the query; query={'activation': 'silu', 'hidden_size': 2560, 'intermediate_size': 640, 'num_experts': 512, 'num_tokens': 32, 'quant_mode': 'w4a16', 'routed_rows': 320, 'source_format': 'b12x_trellis', 'top_k': 10}
+(Worker pid=264) b12x policy fallback: moe.decode is using a heuristic on nvidia gb10 (compute capability 12.1, 48 SMs) because profile 'nvidia.gb10.48sm' does not cover the query; query={'activation': 'silu', 'hidden_size': 2560, 'intermediate_size': 640, 'num_experts': 512, 'num_tokens': 6, 'quant_mode': 'w4a16', 'routed_rows': 60, 'source_format': 'b12x_trellis', 'top_k': 10}
+(EngineCore pid=237) INFO 09-20 23:20:59 [shm_broadcast.py:801] No available shared memory broadcast block found in 60 seconds. This typically happens when some processes are hanging or doing some time-consuming work (e.g. compilation, weight/kv cache quantization).
+(Worker pid=264) b12x policy fallback: moe.decode is using a heuristic on nvidia gb10 (compute capability 12.1, 48 SMs) because profile 'nvidia.gb10.48sm' does not cover the query; query={'activation': 'silu', 'hidden_size': 2560, 'intermediate_size': 640, 'num_experts': 512, 'num_tokens': 2048, 'quant_mode': 'w4a16', 'routed_rows': 20480, 'source_format': 'b12x_trellis', 'top_k': 10}
+(Worker pid=264) INFO 09-20 23:21:30 [exl3.py:3037] EXL3 rank-sliced runtime planned: Trellis m=1..32 block_m=8, prefill trellis block_m=64 arena=313.2MiB capacity=2048 chunk=128 topk=10
+(Worker pid=264) INFO 09-20 23:21:31 [monitor.py:81] Initial profiling/warmup run took 96.62 s
+(Worker pid=264) INFO 09-20 23:21:31 [backends.py:1155] Dynamo bytecode transform time: 0.22 s
+(Worker pid=264) INFO 09-20 23:21:34 [backends.py:393] Compiling a graph for compile range (1, 2048) takes 2.60 s
+(Worker pid=264) INFO 09-20 23:21:34 [monitor.py:53] torch.compile took 3.02 s in total
+(Worker pid=264) INFO 09-20 23:21:34 [monitor.py:81] Initial profiling/warmup run took 0.02 s
+(Worker pid=264) INFO 09-20 23:21:36 [gpu_worker.py:697] Available KV cache memory: 2.99 GiB
+(EngineCore pid=237) ERROR 09-20 23:21:36 [core.py:1346] ValueError: To serve at least one request with the model's max seq len (262144), (4.19 GiB KV cache is needed, which is larger than the available KV cache memory (2.99 GiB). Based on the available memory, the estimated maximum model length is 171936. Try increasing `gpu_memory_utilization` (which also controls CPU memory on the CPU backend) or decreasing `max_model_len` when initializing the engine. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.
+(EngineCore pid=237) ValueError: To serve at least one request with the model's max seq len (262144), (4.19 GiB KV cache is needed, which is larger than the available KV cache memory (2.99 GiB). Based on the available memory, the estimated maximum model length is 171936. Try increasing `gpu_memory_utilization` (which also controls CPU memory on the CPU backend) or decreasing `max_model_len` when initializing the engine. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.
+/usr/lib/python3.12/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 1 leaked shared_memory objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
+
+######## B2-first-boot-20260920T232817Z.log
+(APIServer pid=1) WARNING 09-20 23:28:26 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_TRELLIS_MIN_M
+(APIServer pid=1) WARNING 09-20 23:28:26 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_PREFILL_TRELLIS
+(APIServer pid=1) WARNING 09-20 23:28:26 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_PREFILL_CAPACITY
+(APIServer pid=1) WARNING 09-20 23:28:27 [speculative.py:1010] Enabling num_speculative_tokens > 1 will run multiple times of forward on same MTP layer,which may result in lower acceptance rate
+(APIServer pid=1) WARNING 09-20 23:28:28 [vllm.py:1849] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+(Worker pid=164) INFO 09-20 23:28:47 [model_runner.py:385] Loading model from scratch...
+(Worker pid=164) INFO 09-20 23:28:49 [weight_utils.py:866] Filesystem type for checkpoints: EXT4. Checkpoint size: 167.09 GiB. Available RAM: 95.99 GiB.
+(Worker pid=164) INFO 09-20 23:28:49 [weight_utils.py:896] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (167.09 GiB) exceeds 90% of available RAM (95.99 GiB).
+(Worker pid=164) INFO 09-20 23:30:16 [ple_mmap.py:453] PLE mmap: readahead pre-pass active (posix_fadvise WILLNEED), 14/14 shard files opened, bounded at 2048 coalesced runs per gather
+(Worker pid=164) INFO 09-20 23:30:16 [ple_mmap.py:2057] PLE mmap: layer 1 attached, 128 shards, 320001536 rows x 320 B (95.37 GiB on disk), 32 workers
+(Worker pid=164) INFO 09-20 23:30:16 [default_loader.py:430] Loading weights took 87.05 seconds
+(Worker pid=164) INFO 09-20 23:30:19 [qwen_host_embedding.py:19] Token embedding offloaded to pinned host RAM: (248320, 2560), 1.184 GiB
+(Worker pid=164) WARNING 09-20 23:35:14 [vllm.py:1849] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+(Worker pid=164) INFO 09-20 23:35:14 [weight_utils.py:866] Filesystem type for checkpoints: EXT4. Checkpoint size: 167.09 GiB. Available RAM: 26.56 GiB.
+(Worker pid=164) INFO 09-20 23:35:14 [weight_utils.py:896] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (167.09 GiB) exceeds 90% of available RAM (26.56 GiB).
+(Worker pid=164) INFO 09-20 23:35:45 [default_loader.py:430] Loading weights took 30.27 seconds
+(Worker pid=164) INFO 09-20 23:35:45 [qwen_host_embedding.py:19] Token embedding offloaded to pinned host RAM: (248320, 2560), 1.184 GiB
+(Worker pid=164) WARNING 09-20 23:35:53 [speculator.py:178] Draft model Qwen3_8FlashNextMTP does not support external multimodal embeddings. Embeddings from the target model will not be passed to the drafter; using text-only draft inputs instead.
+(Worker pid=164) INFO 09-20 23:35:54 [model_runner.py:407] Model loading took 71.99 GiB memory and 426.904293 seconds
+(Worker pid=164) INFO 09-20 23:35:54 [model_state.py:148] PLE mmap: staging aggregate allocation 0.01 GiB across 1 layer(s) (max_num_tokens=2048, free=29.73 GiB)
+(Worker pid=164) INFO 09-20 23:35:54 [interface.py:915] Setting attention block size to 3184 tokens to ensure that attention page size is >= mamba page size.
+(Worker pid=164) INFO 09-20 23:35:54 [interface.py:939] Padding mamba page size by 0.38% to ensure that mamba page size and attention page size are exactly equal.
+(EngineCore pid=137) WARNING 09-20 23:35:54 [torch_utils.py:250] OMP_NUM_THREADS=8 is set; leaving Torch threads at 8 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(Worker pid=164) INFO 09-20 23:36:28 [encoder_runner.py:120] Encoder cache will be initialized with a budget of 16384 tokens, and profiled with 1 image items of the maximum feature size.
+(EngineCore pid=137) INFO 09-20 23:36:55 [shm_broadcast.py:801] No available shared memory broadcast block found in 60 seconds. This typically happens when some processes are hanging or doing some time-consuming work (e.g. compilation, weight/kv cache quantization).
+(Worker pid=164) INFO 09-20 23:37:05 [backends.py:1155] Dynamo bytecode transform time: 4.55 s
+(Worker pid=164) [rank0]:W0920 23:37:06.547000 164 torch/_inductor/utils.py:1953] Not enough SMs to use max_autotune_gemm mode
+(Worker pid=164) INFO 09-20 23:37:14 [backends.py:393] Compiling a graph for compile range (1, 2048) takes 7.93 s
+(Worker pid=164) INFO 09-20 23:37:17 [monitor.py:53] torch.compile took 16.60 s in total
+(Worker pid=164) b12x policy fallback: moe.decode is using a heuristic on nvidia gb10 (compute capability 12.1, 48 SMs) because profile 'nvidia.gb10.48sm' does not cover the query; query={'activation': 'silu', 'hidden_size': 2560, 'intermediate_size': 640, 'num_experts': 512, 'num_tokens': 32, 'quant_mode': 'w4a16', 'routed_rows': 320, 'source_format': 'b12x_trellis', 'top_k': 10}
+(Worker pid=164) b12x policy fallback: moe.decode is using a heuristic on nvidia gb10 (compute capability 12.1, 48 SMs) because profile 'nvidia.gb10.48sm' does not cover the query; query={'activation': 'silu', 'hidden_size': 2560, 'intermediate_size': 640, 'num_experts': 512, 'num_tokens': 6, 'quant_mode': 'w4a16', 'routed_rows': 60, 'source_format': 'b12x_trellis', 'top_k': 10}
+(Worker pid=164) b12x policy fallback: moe.decode is using a heuristic on nvidia gb10 (compute capability 12.1, 48 SMs) because profile 'nvidia.gb10.48sm' does not cover the query; query={'activation': 'silu', 'hidden_size': 2560, 'intermediate_size': 640, 'num_experts': 512, 'num_tokens': 2048, 'quant_mode': 'w4a16', 'routed_rows': 20480, 'source_format': 'b12x_trellis', 'top_k': 10}
+(Worker pid=164) INFO 09-20 23:37:18 [exl3.py:3037] EXL3 rank-sliced runtime planned: Trellis m=1..32 block_m=8, prefill trellis block_m=64 arena=313.2MiB capacity=2048 chunk=128 topk=10
+(Worker pid=164) INFO 09-20 23:37:19 [monitor.py:81] Initial profiling/warmup run took 1.44 s
+(Worker pid=164) INFO 09-20 23:37:19 [backends.py:1155] Dynamo bytecode transform time: 0.21 s
+(Worker pid=164) INFO 09-20 23:37:21 [backends.py:393] Compiling a graph for compile range (1, 2048) takes 2.71 s
+(Worker pid=164) INFO 09-20 23:37:22 [monitor.py:53] torch.compile took 3.15 s in total
+(Worker pid=164) INFO 09-20 23:37:22 [monitor.py:81] Initial profiling/warmup run took 0.02 s
+(Worker pid=164) INFO 09-20 23:37:23 [gpu_worker.py:697] Available KV cache memory: 3.11 GiB
+(EngineCore pid=137) INFO 09-20 23:37:23 [kv_cache_utils.py:2258] GPU KV cache size: 164,395 tokens, Maximum concurrency for 131,072 tokens per request: 1.25x
+(Worker pid=164) INFO 09-20 23:37:23 [speculator.py:117] Fused multi-step draft decode is not supported by attention backend(s) QWEN38_FLASH_NEXT_EXP_QSA_STATE; falling back to rebuilding attention metadata between draft steps.
+(Worker pid=164) INFO 09-20 23:37:24 [kernel_warmup.py:260] Using FlashInfer autotune cache file: /root/.cache/vllm/flashinfer_autotune_cache/0.6.17/121a/6bef2cae96735402b5863664e757e4fbc978c20dd0ef6e09a6810f0e06d14543/autotune_configs.json
+(Worker pid=164) INFO 09-20 23:37:42 [speculator.py:148] Capturing model for speculator...
+(Worker pid=164) INFO 09-20 23:37:42 [model_runner.py:953] Graph capturing finished in 14 secs, took -1.09 GiB
+(Worker pid=164) INFO 09-20 23:37:42 [gpu_worker.py:923] Free memory on device (107.73/121.63 GiB) on startup. Desired GPU memory utilization is (0.7, 85.14 GiB). Actual usage is 80.84 GiB for consumed memory (weights + non-torch), 1.19 GiB for peak activation, and -1.09 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=4342864487` (4.04 GiB) to fit into requested memory, or `--kv-cache-memory=28601582592` (26.64 GiB) to fully utilize gpu memory. Current kv cache memory in use is 3.11 GiB.
+(Worker pid=164) INFO 09-20 23:37:43 [ple_mmap.py:745] rows=320 p99_ms=1.51 populate_ms=0.81 copy_ms=0.28 runs=64 pending=51 errors=0 serial=1/1
+(Worker pid=164) INFO 09-20 23:37:43 [ple_mmap.py:1134] PLE mmap input prep: prep_rows=320 n=1 p50_ms=1.78 p50_ids_d2h_wait_ms=0.09 p50_gather_ms=1.62 p50_h2d_call_ms=0.07 prep_p99_ms=1.78 p99_ids_d2h_wait_ms=0.09 p99_gather_ms=1.62 p99_h2d_call_ms=0.07 pinned=0/1
+(Worker pid=164) WARNING 09-20 23:37:49 [torch_utils.py:250] OMP_NUM_THREADS=8 is set; leaving Torch threads at 8 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(EngineCore pid=137) INFO 09-20 23:37:49 [core.py:347] init engine (profile, create kv cache, warmup model) took 114.54 s (compilation: 19.75 s)
+(EngineCore pid=137) WARNING 09-20 23:37:54 [vllm.py:1849] max_num_scheduled_tokens is set to 2048 based on the speculative decoding settings. This may lead to suboptimal performance. Consider increasing max_num_batched_tokens to accommodate the additional draft token slots, or decrease num_speculative_tokens.
+(APIServer pid=1) INFO 09-20 23:37:54 [api_server.py:653] Supported tasks: ['generate']
+(APIServer pid=1) INFO 09-20 23:37:54 [request_logger.py:28] `--enable-log-requests` is set but the minimum log level is higher than DEBUG. Only limited information will be logged to minimize overhead. To view more details, set `VLLM_LOGGING_LEVEL=DEBUG`.
+(APIServer pid=1) INFO 09-20 23:38:44 [base.py:235] Multi-modal warmup completed in 49.238s
+(APIServer pid=1) INFO 09-20 23:38:46 [base.py:235] Readonly multi-modal warmup completed in 2.075s
+(APIServer pid=1) WARNING 09-20 23:38:46 [model.py:1713] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'temperature': 1.0, 'top_k': 20, 'top_p': 0.95}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(APIServer pid=1) INFO 09-20 23:38:46 [api_server.py:657] Starting vLLM server on http://0.0.0.0:8000
+(APIServer pid=1) INFO:     Application startup complete.
+
+######## B2-first-boot-20260920T235622Z.log
+(APIServer pid=1) WARNING 09-20 23:56:35 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_TRELLIS_MIN_M
+(APIServer pid=1) WARNING 09-20 23:56:35 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_PREFILL_TRELLIS
+(APIServer pid=1) WARNING 09-20 23:56:35 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_PREFILL_CAPACITY
+(APIServer pid=1) WARNING 09-20 23:56:36 [speculative.py:1010] Enabling num_speculative_tokens > 1 will run multiple times of forward on same MTP layer,which may result in lower acceptance rate
+(APIServer pid=1) INFO 09-20 23:56:36 [scheduler.py:246] Chunked prefill is enabled with max_num_batched_tokens=8192.
+(Worker pid=165) INFO 09-20 23:56:57 [model_runner.py:385] Loading model from scratch...
+(Worker pid=165) INFO 09-20 23:56:59 [weight_utils.py:866] Filesystem type for checkpoints: EXT4. Checkpoint size: 167.09 GiB. Available RAM: 95.12 GiB.
+(Worker pid=165) INFO 09-20 23:56:59 [weight_utils.py:896] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (167.09 GiB) exceeds 90% of available RAM (95.12 GiB).
+(Worker pid=165) INFO 09-20 23:58:57 [ple_mmap.py:453] PLE mmap: readahead pre-pass active (posix_fadvise WILLNEED), 14/14 shard files opened, bounded at 2048 coalesced runs per gather
+(Worker pid=165) INFO 09-20 23:58:57 [ple_mmap.py:2057] PLE mmap: layer 1 attached, 128 shards, 320001536 rows x 320 B (95.37 GiB on disk), 32 workers
+(Worker pid=165) INFO 09-20 23:58:57 [default_loader.py:430] Loading weights took 118.29 seconds
+(Worker pid=165) INFO 09-20 23:58:59 [qwen_host_embedding.py:19] Token embedding offloaded to pinned host RAM: (248320, 2560), 1.184 GiB
+(Worker pid=165) INFO 09-21 00:04:50 [weight_utils.py:866] Filesystem type for checkpoints: EXT4. Checkpoint size: 167.09 GiB. Available RAM: 25.63 GiB.
+(Worker pid=165) INFO 09-21 00:04:50 [weight_utils.py:896] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (167.09 GiB) exceeds 90% of available RAM (25.63 GiB).
+(Worker pid=165) INFO 09-21 00:05:21 [default_loader.py:430] Loading weights took 31.33 seconds
+(Worker pid=165) INFO 09-21 00:05:22 [qwen_host_embedding.py:19] Token embedding offloaded to pinned host RAM: (248320, 2560), 1.184 GiB
+(Worker pid=165) WARNING 09-21 00:05:30 [speculator.py:178] Draft model Qwen3_8FlashNextMTP does not support external multimodal embeddings. Embeddings from the target model will not be passed to the drafter; using text-only draft inputs instead.
+(Worker pid=165) INFO 09-21 00:05:31 [model_runner.py:407] Model loading took 72.73 GiB memory and 514.891535 seconds
+(Worker pid=165) INFO 09-21 00:05:31 [model_state.py:148] PLE mmap: staging aggregate allocation 0.04 GiB across 1 layer(s) (max_num_tokens=8192, free=28.68 GiB)
+(Worker pid=165) INFO 09-21 00:05:31 [interface.py:915] Setting attention block size to 3184 tokens to ensure that attention page size is >= mamba page size.
+(Worker pid=165) INFO 09-21 00:05:31 [interface.py:939] Padding mamba page size by 0.38% to ensure that mamba page size and attention page size are exactly equal.
+(EngineCore pid=138) WARNING 09-21 00:05:31 [torch_utils.py:250] OMP_NUM_THREADS=8 is set; leaving Torch threads at 8 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(Worker pid=165) INFO 09-21 00:05:58 [encoder_runner.py:120] Encoder cache will be initialized with a budget of 16384 tokens, and profiled with 1 image items of the maximum feature size.
+(Worker pid=165) INFO 09-21 00:06:26 [backends.py:1155] Dynamo bytecode transform time: 4.79 s
+(Worker pid=165) [rank0]:W0921 00:06:27.737000 165 torch/_inductor/utils.py:1953] Not enough SMs to use max_autotune_gemm mode
+(EngineCore pid=138) INFO 09-21 00:06:33 [shm_broadcast.py:801] No available shared memory broadcast block found in 60 seconds. This typically happens when some processes are hanging or doing some time-consuming work (e.g. compilation, weight/kv cache quantization).
+(Worker pid=165) INFO 09-21 00:06:34 [backends.py:393] Compiling a graph for compile range (1, 8192) takes 7.46 s
+(Worker pid=165) INFO 09-21 00:06:38 [monitor.py:53] torch.compile took 16.33 s in total
+(Worker pid=165) b12x policy fallback: moe.decode is using a heuristic on nvidia gb10 (compute capability 12.1, 48 SMs) because profile 'nvidia.gb10.48sm' does not cover the query; query={'activation': 'silu', 'hidden_size': 2560, 'intermediate_size': 640, 'num_experts': 512, 'num_tokens': 32, 'quant_mode': 'w4a16', 'routed_rows': 320, 'source_format': 'b12x_trellis', 'top_k': 10}
+(Worker pid=165) b12x policy fallback: moe.decode is using a heuristic on nvidia gb10 (compute capability 12.1, 48 SMs) because profile 'nvidia.gb10.48sm' does not cover the query; query={'activation': 'silu', 'hidden_size': 2560, 'intermediate_size': 640, 'num_experts': 512, 'num_tokens': 6, 'quant_mode': 'w4a16', 'routed_rows': 60, 'source_format': 'b12x_trellis', 'top_k': 10}
+(Worker pid=165) b12x policy fallback: moe.decode is using a heuristic on nvidia gb10 (compute capability 12.1, 48 SMs) because profile 'nvidia.gb10.48sm' does not cover the query; query={'activation': 'silu', 'hidden_size': 2560, 'intermediate_size': 640, 'num_experts': 512, 'num_tokens': 2048, 'quant_mode': 'w4a16', 'routed_rows': 20480, 'source_format': 'b12x_trellis', 'top_k': 10}
+(Worker pid=165) INFO 09-21 00:06:39 [exl3.py:3037] EXL3 rank-sliced runtime planned: Trellis m=1..32 block_m=8, prefill trellis block_m=64 arena=313.2MiB capacity=2048 chunk=128 topk=10
+(Worker pid=165) INFO 09-21 00:06:42 [monitor.py:81] Initial profiling/warmup run took 3.89 s
+(Worker pid=165) INFO 09-21 00:06:42 [backends.py:1155] Dynamo bytecode transform time: 0.23 s
+(Worker pid=165) INFO 09-21 00:06:47 [backends.py:393] Compiling a graph for compile range (1, 8192) takes 5.07 s
+(Worker pid=165) INFO 09-21 00:06:47 [monitor.py:53] torch.compile took 5.52 s in total
+(Worker pid=165) INFO 09-21 00:06:47 [monitor.py:81] Initial profiling/warmup run took 0.09 s
+(Worker pid=165) INFO 09-21 00:06:49 [gpu_worker.py:697] Available KV cache memory: 2.14 GiB
+(EngineCore pid=138) ERROR 09-21 00:06:49 [core.py:1346] ValueError: To serve at least one request with the model's max seq len (131072), (2.47 GiB KV cache is needed, which is larger than the available KV cache memory (2.14 GiB). Based on the available memory, the estimated maximum model length is 105072. Try increasing `gpu_memory_utilization` (which also controls CPU memory on the CPU backend) or decreasing `max_model_len` when initializing the engine. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.
+(EngineCore pid=138) ValueError: To serve at least one request with the model's max seq len (131072), (2.47 GiB KV cache is needed, which is larger than the available KV cache memory (2.14 GiB). Based on the available memory, the estimated maximum model length is 105072. Try increasing `gpu_memory_utilization` (which also controls CPU memory on the CPU backend) or decreasing `max_model_len` when initializing the engine. See https://docs.vllm.ai/en/latest/configuration/conserving_memory/ for more details.
+

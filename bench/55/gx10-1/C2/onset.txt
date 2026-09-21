@@ -1,0 +1,34 @@
+== A. the brain-side writer: /run/user/1000/hexapod/speech-onset.json ==
+    {"version": 1, "busy": false, "seq": 4, "pid": 215897, "reason": "run_terminal", "first_voiced_wall": 1789947924.5099328, "open_wall": 1789947924.5744104, "written_wall": 1789947939.5648632, "deadline_wall": 1789947954.5744104, "session_id": "reachy", "run_id": "r559bd3a12857"}
+   gap_ms (open_wall - first_voiced_wall) = 64.478 ms   <-- NOT null
+   seq=4  pid=215897  reason=run_terminal  run_id=r559bd3a12857
+   first_voiced_wall = 2026-09-20T23:45:24.509933+00:00
+   open_wall         = 2026-09-20T23:45:24.574410+00:00
+   written_wall      = 2026-09-20T23:45:39.564863+00:00
+   file mtime        = 2026-09-20T23:45:39.565128+00:00
+
+   NOTE: the writer keeps ONE object. seq=4 with onsets counted in-process
+   means 4 onsets since the brain started at 21:20:34.168Z, and Ryan had
+   exactly 4 turns on the new engine. gap_ms is therefore readable for the
+   LAST onset only (23:45:24.5); the other three were overwritten in place.
+   The per-onset gap has no ledger row and /health is struck, so 3 of 4 are
+   unrecoverable by construction, not missing by fault.
+
+== B. perception-side sev counters, from tick_summary deltas (source: perception) ==
+   window 23:42:56 .. 23:47:56 (covers all four of his turns)
+   counter                    at start     at end      delta
+   sev_held                         12         14         +2
+   sev_aborted                       4          5         +1
+   held_assemble                    12         14         +2
+   held_send                         0          0         +0
+   aborts_missed                     0          0         +0
+   aborts_unattributed               0          0         +0
+   onset_reads                    1693       1713        +20
+   onset_busy                       16         19         +3
+   onset_errors                      0          0         +0
+   dropped_speech_held               0          0         +0
+   dropped_speech_abort              4          5         +1
+   onset_to_read_ms_p50        768.113    892.814   +124.701
+   onset_to_read_ms_max       3062.784   3062.784         +0
+   onset_read_us_max            1952.8     1952.8         +0
+   filtered_static_onset             0          0         +0

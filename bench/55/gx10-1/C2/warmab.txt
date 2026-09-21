@@ -1,0 +1,49 @@
+== OLD engine, brain 215897  21:20:34 .. 22:15:07Z
+   calls=28  ok(with ttft)=28  errors=0
+   21:20:43 ttft=     8848 total=     9071 prompt= 15853 cached= 12800 uncached=   3053 dec=  22.5 
+   21:20:43 ttft=     8918 total=     9420 prompt= 15217 cached=     0 uncached=  15217 dec=  15.9 
+   21:22:45 ttft=      521 total=      815 prompt= 15853 cached= 15200 uncached=    653 dec=  27.2 
+   21:24:47 ttft=     1522 total=     1863 prompt= 15853 cached= 15200 uncached=    653 dec=  23.4 
+   21:26:47 ttft=      514 total=      812 prompt= 15853 cached= 15200 uncached=    653 dec=  26.8 
+   21:28:49 ttft=     1214 total=     1352 prompt= 15853 cached= 15200 uncached=    653 dec=  29.0 
+   21:30:50 ttft=     1197 total=     1487 prompt= 15853 cached= 15200 uncached=    653 dec=  20.7 
+   21:32:51 ttft=      558 total=      843 prompt= 15853 cached= 15200 uncached=    653 dec=  28.0 
+   21:34:52 ttft=      516 total=      817 prompt= 15853 cached= 15200 uncached=    653 dec=  26.7 
+   21:36:54 ttft=     1293 total=     2132 prompt= 15853 cached= 15200 uncached=    653 dec=   3.6 
+   21:38:55 ttft=      518 total=      810 prompt= 15853 cached= 15200 uncached=    653 dec=  27.3 
+   21:40:56 ttft=      893 total=     1084 prompt= 15853 cached= 15200 uncached=    653 dec=  26.1 
+   21:42:57 ttft=      531 total=      602 prompt= 15853 cached= 15200 uncached=    653 dec=  42.1 
+   21:44:58 ttft=      595 total=      957 prompt= 15853 cached= 15200 uncached=    653 dec=  22.1 
+   21:46:59 ttft=      561 total=      708 prompt= 15853 cached= 15200 uncached=    653 dec=  27.1 
+   21:49:00 ttft=      524 total=      695 prompt= 15853 cached= 15200 uncached=    653 dec=  29.2 
+   21:51:01 ttft=     1037 total=     1082 prompt= 15853 cached= 15200 uncached=    653 dec=  45.3 
+   21:53:02 ttft=      530 total=      560 prompt= 15853 cached= 15200 uncached=    653 dec=  66.8 
+   21:55:02 ttft=      536 total=      701 prompt= 15853 cached= 15200 uncached=    653 dec=  30.4 
+   21:57:03 ttft=      575 total=      918 prompt= 15853 cached= 15200 uncached=    653 dec=  23.3 
+   21:59:04 ttft=      519 total=      804 prompt= 15853 cached= 15200 uncached=    653 dec=  28.1 
+   22:01:06 ttft=     1594 total=     1940 prompt= 15853 cached= 15200 uncached=    653 dec=  23.2 
+   22:03:07 ttft=      605 total=      905 prompt= 15853 cached= 15200 uncached=    653 dec=  26.7 
+   22:05:08 ttft=      531 total=      607 prompt= 15853 cached= 15200 uncached=    653 dec=  39.0 
+   22:07:09 ttft=      546 total=      829 prompt= 15853 cached= 15200 uncached=    653 dec=  28.2 
+   22:09:11 ttft=      537 total=     2062 prompt= 15853 cached= 15200 uncached=    653 dec=   2.6 
+   22:11:12 ttft=      539 total=      710 prompt= 15853 cached= 15200 uncached=    653 dec=  29.1 
+   22:13:13 ttft=      543 total=      822 prompt= 15853 cached= 15200 uncached=    653 dec=  28.7 
+   TTFT n=28 p50=552 p95=6309 max=8918
+   decode tok/s n=28 p50=27.2 p95=44.2
+
+== NEW engine, brain 215897  23:38:47 .. now      
+   calls=11  ok(with ttft)=8  errors=2
+   23:40:22 ttft=    37132 total=    44196 prompt= 15889 cached=  null uncached=      - dec=   1.1 
+   23:40:22 ttft=    43965 total=    44394 prompt= 16817 cached=  null uncached=      - dec=  18.6 
+   23:42:32 ttft=     4370 total=     4711 prompt= 16817 cached=  null uncached=      - dec=  23.4 
+   23:44:08 ttft=     5158 total=     5510 prompt= 17617 cached=  null uncached=      - dec=  22.8 
+   23:44:39 ttft=        - total=     6150 prompt=     - cached=  null uncached=      - dec=     - AmbientAborted
+   23:45:26 ttft=        - total=     1270 prompt=     - cached=  null uncached=      - dec=     - AmbientAborted
+   23:45:54 ttft=     2791 total=     3155 prompt= 20017 cached=  null uncached=      - dec=  22.0 
+   23:46:25 ttft=    21660 total=    22119 prompt= 15217 cached=  null uncached=      - dec=  17.4 
+   23:46:30 ttft=        - total=     4442 prompt= 16017 cached=  null uncached=      - dec=     - 
+   23:48:41 ttft=     8960 total=     9290 prompt= 20017 cached=  null uncached=      - dec=  18.2 
+   23:50:44 ttft=     2629 total=     2856 prompt= 20017 cached=  null uncached=      - dec=  35.3 
+   TTFT n=8 p50=7059 p95=41573 max=43965
+   decode tok/s n=8 p50=20.3 p95=31.1
+

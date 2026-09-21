@@ -1,0 +1,5 @@
+# docker load, task 55 receipt two, 2026-09-20T23:06:52Z on gx10-1
+# tar /var/tmp/t55-exl3-image/spark-exl3-qwen38-flash-next-local.tar  9745644032 B  sha256 d434c0504964ee81a433e2637016a7b5102c985d4b7db2ab5fb8e5c282ec3d08
+# docker Docker version 29.2.1, build a5c7197
+#
+Loaded image: spark-exl3-qwen3.8-flash-next:local

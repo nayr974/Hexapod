@@ -1,0 +1,14 @@
+09-20 23:43:47  running=0 waiting=0 prefix_hit=21.6%
+09-20 23:43:57  running=0 waiting=0 prefix_hit=20.6%
+09-20 23:44:07  running=2 waiting=0 prefix_hit=32.9%
+09-20 23:44:17  running=0 waiting=0 prefix_hit=32.3%
+09-20 23:44:27  running=0 waiting=0 prefix_hit=39.9%
+09-20 23:44:37  running=2 waiting=0 prefix_hit=41.5%
+09-20 23:44:57  running=0 waiting=0 prefix_hit=42.7%
+09-20 23:45:07  running=0 waiting=0 prefix_hit=44.6%
+09-20 23:45:17  running=1 waiting=0 prefix_hit=46.1%
+09-20 23:45:27  running=0 waiting=0 prefix_hit=47.5%
+09-20 23:45:37  running=1 waiting=0 prefix_hit=50.5%
+09-20 23:45:47  running=0 waiting=0 prefix_hit=50.5%
+09-20 23:45:57  running=1 waiting=0 prefix_hit=51.5%
+09-20 23:46:07  running=1 waiting=1 prefix_hit=49.2%

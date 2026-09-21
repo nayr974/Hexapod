@@ -1,0 +1,120 @@
+>> task 55: recreating qwen38-flash on the recipe's EXL3 K4.25 profile.
+>> the engine should ALREADY be down and the outage already announced;
+>> this is step 5 of the sequence in the header, not step 1.
+
+>> capturing the identity of what is being replaced, BEFORE the rm
+# captured 2026-09-20T23:10:32Z on gx10-1, BEFORE removing qwen38-flash
+# task 55 EXL3 swap -- the exact way back
+container_id  9af9fd321cfa18d4b6bd9637b19b06e71af53b664064312597ce20cd47782726
+image_ref     qwen38-flash-dgx:video-embeds-2
+image_id      sha256:064c6c1eab08198f2a6009830ccef51a409a912774b82780d4522c456611bf52
+created       2026-09-20T10:27:25.08151739Z
+started       2026-09-20T10:27:25.104654951Z
+restart       {"Name":"unless-stopped","MaximumRetryCount":0}
+ports         {"8000/tcp":[{"HostIp":"127.0.0.1","HostPort":"18300"}]}
+binds         ["/var/tmp/hf-qwen28:/hf"]
+args          ["serve","/hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid","--served-model-name","qwen3.8-flash-next","--host","0.0.0.0","--port","8000","--load-format","safetensors","--max-model-len","131072","--max-num-seqs","8","--gpu-memory-utilization","0.70","--enable-prefix-caching","--enable-chunked-prefill","--max-num-batched-tokens","8192","-cc.cudagraph_mode=PIECEWISE","-cc.splitting_ops=[\"vllm::unified_attention_with_output\",\"vllm::unified_mla_attention_with_output\",\"vllm::mamba_mixer2\",\"vllm::mamba_mixer\",\"vllm::short_conv\",\"vllm::qwen3_8_flash_next_ple_short_conv\",\"vllm::qwen3_8_flash_next_qsa_with_output\",\"vllm::linear_attention\",\"vllm::qwen_gdn_attention_core\",\"vllm::qwen_gdn_attention_core_fused_norm_packed\",\"vllm::sparse_attn_indexer\",\"vllm::ple_mmap_lookup\"]","--no-enable-flashinfer-autotune","--kv-cache-dtype","auto","--scheduling-policy","priority","--enable-prompt-tokens-details","--enable-auto-tool-choice","--tool-call-parser","qwen3_coder","--reasoning-parser","qwen3","--enable-mm-embeds"]
+env           ["VLLM_QSA_DET_TOPK=1","VLLM_USE_FLASHINFER_SAMPLER=1","VLLM_PLE_MMAP_PREWARM=0","VLLM_FP8_HYBRID=1","VLLM_ALLOW_LONG_MAX_MODEL_LEN=0","VLLM_PLE_MMAP_MADVISE=random","HF_HUB_OFFLINE=1","VLLM_FP8_PAD_M4=0","VLLM_QSA_DET_LIB=/opt/llm/kernel-det/_C_det.so","VLLM_QSA_EXACT_TOPK=0","VLLM_PLE_MMAP=1","VLLM_PLE_MMAP_WORKERS=32","VLLM_USE_DEEP_GEMM=0","VLLM_MTP_DRAFT_VOCAB=/opt/llm/draft_vocab_65536.npy","HF_HOME=/hf","PATH=/usr/local/nvidia/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin","NVARCH=sbsa","NVIDIA_REQUIRE_CUDA=cuda>=13.0 brand=unknown,driver>=535,driver<536 brand=grid,driver>=535,driver<536 brand=tesla,driver>=535,driver<536 brand=nvidia,driver>=535,driver<536 brand=quadro,driver>=535,driver<536 brand=quadrortx,driver>=535,driver<536 brand=nvidiartx,driver>=535,driver<536 brand=vapps,driver>=535,driver<536 brand=vpc,driver>=535,driver<536 brand=vcs,driver>=535,driver<536 brand=vws,driver>=535,driver<536 brand=cloudgaming,driver>=535,driver<536 brand=unknown,driver>=550,driver<551 brand=grid,driver>=550,driver<551 brand=tesla,driver>=550,driver<551 brand=nvidia,driver>=550,driver<551 brand=quadro,driver>=550,driver<551 brand=quadrortx,driver>=550,driver<551 brand=nvidiartx,driver>=550,driver<551 brand=vapps,driver>=550,driver<551 brand=vpc,driver>=550,driver<551 brand=vcs,driver>=550,driver<551 brand=vws,driver>=550,driver<551 brand=cloudgaming,driver>=550,driver<551 brand=unknown,driver>=565,driver<566 brand=grid,driver>=565,driver<566 brand=tesla,driver>=565,driver<566 brand=nvidia,driver>=565,driver<566 brand=quadro,driver>=565,driver<566 brand=quadrortx,driver>=565,driver<566 brand=nvidiartx,driver>=565,driver<566 brand=vapps,driver>=565,driver<566 brand=vpc,driver>=565,driver<566 brand=vcs,driver>=565,driver<566 brand=vws,driver>=565,driver<566 brand=cloudgaming,driver>=565,driver<566 brand=unknown,driver>=570,driver<571 brand=grid,driver>=570,driver<571 brand=tesla,driver>=570,driver<571 brand=nvidia,driver>=570,driver<571 brand=quadro,driver>=570,driver<571 brand=quadrortx,driver>=570,driver<571 brand=nvidiartx,driver>=570,driver<571 brand=vapps,driver>=570,driver<571 brand=vpc,driver>=570,driver<571 brand=vcs,driver>=570,driver<571 brand=vws,driver>=570,driver<571 brand=cloudgaming,driver>=570,driver<571 brand=unknown,driver>=575,driver<576 brand=grid,driver>=575,driver<576 brand=tesla,driver>=575,driver<576 brand=nvidia,driver>=575,driver<576 brand=quadro,driver>=575,driver<576 brand=quadrortx,driver>=575,driver<576 brand=nvidiartx,driver>=575,driver<576 brand=vapps,driver>=575,driver<576 brand=vpc,driver>=575,driver<576 brand=vcs,driver>=575,driver<576 brand=vws,driver>=575,driver<576 brand=cloudgaming,driver>=575,driver<576","NV_CUDA_CUDART_VERSION=13.0.88-1","CUDA_VERSION=13.0.1","LD_LIBRARY_PATH=/usr/local/nvidia/lib64:/usr/local/cuda/lib64:/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/local/cuda/lib64","NVIDIA_VISIBLE_DEVICES=all","NVIDIA_DRIVER_CAPABILITIES=compute,utility","DEBIAN_FRONTEND=noninteractive","UV_HTTP_TIMEOUT=500","UV_INDEX_STRATEGY=unsafe-best-match","UV_LINK_MODE=copy","UV_PYTHON_INSTALL_DIR=/opt/uv/python","UV_CACHE_DIR=/opt/uv/cache","UV_OVERRIDE=/etc/uv-overrides.txt","VLLM_ENABLE_CUDA_COMPATIBILITY=0","TORCH_CUDA_ARCH_LIST=8.0 8.7 8.9 9.0 10.0 11.0 12.0","VLLM_USAGE_SOURCE=production-docker-image","VLLM_BUILD_COMMIT=unknown","VLLM_BUILD_PIPELINE=local","VLLM_BUILD_URL=","VLLM_IMAGE_TAG=local/vllm-openai:dev"]
+
+# the way back:
+IMAGE=qwen38-flash-dgx:video-embeds-2 \
+IMAGE_ID_EXPECTED=sha256:064c6c1eab08198f2a6009830ccef51a409a912774b82780d4522c456611bf52 \
+  deploy/qwen38-flash-recreate.sh
+
+>> removing qwen38-flash
+>> starting qwen38-flash
+bf1569b0be54cf2fa5424946f4791700bfa2344659d8d2897c99bc2a699ea8d3
+>> watching the first boot.  ceiling 1200s, polling every 15s.
+   success  = the engine's own line: "Application startup complete"
+   failure  = the container exits, OR the ceiling passes.
+   --restart no is in the argv, so it CANNOT loop silently the way the
+   MTP=2 arm did for twelve minutes (results 28:1919-1930).
+
+!! qwen38-flash is not running: status=exited exit=1 oom=false restarts=0  (676s)
+   log saved: /home/ryan/Repos/Hexapod/bench/55/gx10-1/B2-first-boot-20260920T231032Z.log
+   last 60 lines:
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/cli/main.py", line 97, in main
+   (APIServer pid=1)     args.dispatch_function(args)
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/cli/serve.py", line 152, in cmd
+   (APIServer pid=1)     uvloop.run(run_server(args))
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/uvloop/__init__.py", line 96, in run
+   (APIServer pid=1)     return __asyncio.run(
+   (APIServer pid=1)            ^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+   (APIServer pid=1)     return runner.run(main)
+   (APIServer pid=1)            ^^^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+   (APIServer pid=1)     return self._loop.run_until_complete(task)
+   (APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "uvloop/loop.pyx", line 1518, in uvloop.loop.Loop.run_until_complete
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/uvloop/__init__.py", line 48, in wrapper
+   (APIServer pid=1)     return await main
+   (APIServer pid=1)            ^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/api_server.py", line 739, in run_server
+   (APIServer pid=1)     await run_server_worker(listen_address, sock, args, **uvicorn_kwargs)
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/api_server.py", line 753, in run_server_worker
+   (APIServer pid=1)     async with build_async_engine_client(
+   (APIServer pid=1)   File "/usr/lib/python3.12/contextlib.py", line 210, in __aenter__
+   (APIServer pid=1)     return await anext(self.gen)
+   (APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/api_server.py", line 127, in build_async_engine_client
+   (APIServer pid=1)     async with build_async_engine_client_from_engine_args(
+   (APIServer pid=1)   File "/usr/lib/python3.12/contextlib.py", line 210, in __aenter__
+   (APIServer pid=1)     return await anext(self.gen)
+   (APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/openai/api_server.py", line 163, in build_async_engine_client_from_engine_args
+   (APIServer pid=1)     async_llm = AsyncLLM.from_vllm_config(
+   (APIServer pid=1)                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py", line 220, in from_vllm_config
+   (APIServer pid=1)     return cls(
+   (APIServer pid=1)            ^^^^
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py", line 149, in __init__
+   (APIServer pid=1)     self.engine_core = EngineCoreClient.make_async_mp_client(
+   (APIServer pid=1)                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+   (APIServer pid=1)     return func(*args, **kwargs)
+   (APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/core_client.py", line 139, in make_async_mp_client
+   (APIServer pid=1)     return AsyncMPClient(*client_args)
+   (APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/tracing/otel.py", line 178, in sync_wrapper
+   (APIServer pid=1)     return func(*args, **kwargs)
+   (APIServer pid=1)            ^^^^^^^^^^^^^^^^^^^^^
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/core_client.py", line 990, in __init__
+   (APIServer pid=1)     super().__init__(
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/core_client.py", line 609, in __init__
+   (APIServer pid=1)     with launch_core_engines(
+   (APIServer pid=1)   File "/usr/lib/python3.12/contextlib.py", line 144, in __exit__
+   (APIServer pid=1)     next(self.gen)
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/utils.py", line 1206, in launch_core_engines
+   (APIServer pid=1)     wait_for_engine_startup(
+   (APIServer pid=1)   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/utils.py", line 1286, in wait_for_engine_startup
+   (APIServer pid=1)     raise RuntimeError(
+   (APIServer pid=1) RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}
+   /usr/lib/python3.12/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 1 leaked shared_memory objects to clean up at shutdown
+     warnings.warn('resource_tracker: There appear to be %d '
+
+   *** THIS IS THE FAILURE FROM results 28:1919-1930. ***
+   The drafter is resident and there is not enough KV cache for one
+   max-length request.  MTP_TOKENS=2, --max-model-len 262144.
+   THE STATED FALLBACK IS MTP OFF FOR A SECOND BOOT, SAID AS SUCH:
+     MTP_TOKENS=0 IMAGE=spark-exl3-qwen3.8-flash-next:local IMAGE_ID_EXPECTED=sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3 deploy/qwen38-exl3-recreate.sh
+   That is NOT the recipe's exl3 profile.  Say so in the step line.
+   If that also fails, take the way back.
+
+---- THE WAY BACK (one command, run from the repo root) ----
+IMAGE=qwen38-flash-dgx:video-embeds-2 \
+IMAGE_ID_EXPECTED=sha256:064c6c1eab08198f2a6009830ccef51a409a912774b82780d4522c456611bf52 \
+  deploy/qwen38-flash-recreate.sh
+
+  It removes THIS container by name first (deviation 5), so nothing else
+  has to be undone.  It restores qwen38-flash-dgx:video-embeds-2 on the
+  RadixArk -fp8hybrid snapshot, --restart unless-stopped, the same
+  127.0.0.1:18300 publish, and --enable-mm-embeds.
+  Dry-run it too:  DRY_RUN=1 IMAGE=... IMAGE_ID_EXPECTED=... deploy/qwen38-flash-recreate.sh
+
+  BOTH IMAGES AND BOTH CHECKPOINTS STAY ON DISK UNTIL RYAN HAS JUDGED:
+    images       qwen38-flash-dgx:video-embeds-2   AND the EXL3 image
+    checkpoints  models--RadixArk--Qwen3.8-Flash-Next-NVFP4 (-fp8hybrid)
+                 AND models--wrldsuksgo2mars--...-EXL3-K4.25-v1
+  Nothing above is reclaimable space.  No prune, no rmi, no rm -rf.

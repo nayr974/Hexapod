@@ -406,9 +406,37 @@ B12X_VOCAB=1                     # DEFAULT_B12X_VOCAB=1
 # (0, 0.7] by start.sh:8-16's own range check, re-implemented below.
 GPU_MEMORY_UTILIZATION="${GPU_MEMORY_UTILIZATION:-0.7}"
 PLE_MMAP=1                       # start.sh:48 -> VLLM_PLE_CPU_OFFLOAD=$((1-PLE_MMAP))
-MAX_MODEL_LEN=262144
+# DEVIATION 6 -- --max-model-len.  A.4 and the recipe default to 262144, and
+# THE FIRST BOOT DIED ON IT: 2026-09-20T23:21:46Z, "4.19 GiB KV cache is needed,
+# which is larger than the available KV cache memory (2.99 GiB)", short by
+# 1.20 GiB, engine core init failed, container exit 1 after 674 s.  KV scales
+# with context, so 131072 needs about half and fits.  It is also the value THIS
+# BOX HAS RUN ALL ALONG: deploy/qwen38-flash-recreate.sh:45 records 131072 as a
+# deliberate deviation from serve.sh's 262144, so Ryan is already living with it.
+# Everything else of the exl3 profile is unchanged -- MTP 2 kept, utilisation
+# 0.7 kept.  Overridable so the recipe's own value can be restored in one word.
+MAX_MODEL_LEN="${MAX_MODEL_LEN:-131072}"
+# DEVIATION 8 -- --max-model-len 65536, passed at the invocation on 2026-09-21.
+# Boot 3 (budget 8192, context 131072) died needing 2.47 GiB of KV against 2.14
+# available: a bigger prefill batch takes activation memory from the same 0.7
+# pool, so budget and KV compete.  KV scales with context, so 65536 needs about
+# 1.24 GiB and fits with room, which is what buys the 8192 budget its block.
+# Ryan's prompts run about 17k tokens, so 65536 is not a constraint on him
+# tonight.  MTP 2 is kept as shipped so C.4 stays a clean arm later.
 MAX_NUM_SEQS=16
-MAX_BATCHED_TOKENS=2048
+# DEVIATION 7 -- --max-num-batched-tokens.  A.4 and the recipe ship 2048.
+# THIS CHECKPOINT'S BLOCK IS 3184 TOKENS ("Setting attention block size to
+# 3184 tokens to ensure that attention page size is >= mamba page size",
+# interface.py:915, this engine's own boot log), so the recipe's budget is
+# SMALLER THAN ONE BLOCK: 2048/3184 = 0.64.  This is a hybrid mamba model in
+# cache mode align, where every prefill chunk is clipped to a block boundary
+# BEFORE the token budget is consulted (results 53 F3-chunk), and this build's
+# own scheduler names the regime: "Insufficient budget for a block-aligned
+# chunk in hybrid models with mamba cache mode align", below which a request
+# can get ZERO tokens in a step.  The old engine ran 800/8192 = 10.24.
+# Measured cost of the recipe's value on Ryan's own turns: TTFT p50 510 ms ->
+# 5135 ms, and on the ambient warm probe under the same brain, 552 -> 7059 ms.
+MAX_BATCHED_TOKENS="${MAX_BATCHED_TOKENS:-8192}"
 
 # ---- the hole left for Part D.  Do not guess.  See the header. ----------
 # PART D VERDICT: ______________________________________________  (unfilled)
@@ -439,9 +467,26 @@ for a in "${EXTRA_ARGS[@]:-}"; do
       ;;
   esac
 done
-awk -v v="$GPU_MEMORY_UTILIZATION" 'BEGIN{exit !(v+0 > 0 && v+0 <= 0.7)}' || {
-  echo "!! GPU_MEMORY_UTILIZATION must be > 0 and <= 0.7 (got $GPU_MEMORY_UTILIZATION)" >&2
-  echo "   start.sh:8-16's range check, honoured here." >&2
+# DEVIATION 9 -- the ceiling is raised from 0.7 to 0.85, deliberately, and the
+# guard is KEPT rather than removed.  start.sh:8-16 caps at 0.7 and we honoured
+# that through four boots; the ladder then showed the cap IS the constraint and
+# not the hardware.  This engine's own gpu_worker.py:923 on boot 2:
+#   "Desired GPU memory utilization is (0.7, 85.14 GiB).  Actual usage is
+#    80.84 GiB for consumed memory (weights + non-torch)"
+# and the same line offers "--kv-cache-memory=28601582592 (26.64 GiB) to fully
+# utilize gpu memory".  EXL3's resident weights take 80.84 of the 85.14 that 0.7
+# allows, which is why the KV pool fell 8.28 -> 3.11 -> 1.61 GiB across the
+# ladder and concurrency reached 1.00x at boot 4.  0.8 is the arm that grows the
+# pool instead of trading context away from it.
+#
+# IT IS A CEILING RAISE, NOT A REMOVAL, AND 0.85 IS NOT ARBITRARY: 0.9 would
+# leave about 12 GiB for the brain, perception's GPU models, the OS and the page
+# cache the 95.37 GiB PLE table is served from -- the neighbours, on a box whose
+# memory is unified.  What 0.8 costs them is a read this boot takes.
+awk -v v="$GPU_MEMORY_UTILIZATION" 'BEGIN{exit !(v+0 > 0 && v+0 <= 0.85)}' || {
+  echo "!! GPU_MEMORY_UTILIZATION must be > 0 and <= 0.85 (got $GPU_MEMORY_UTILIZATION)" >&2
+  echo "   start.sh:8-16 caps at 0.7; deviation 9 raises it to 0.85 with its" >&2
+  echo "   reason in the header.  Above 0.85 the neighbours have no room." >&2
   exit 2
 }
 

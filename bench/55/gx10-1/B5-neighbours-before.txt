@@ -1,0 +1,9 @@
+  2026-09-21T00:33:37Z
+  MemTotal:       127535208 kB
+  MemFree:         2510312 kB
+  MemAvailable:   19706792 kB
+  Cached:         20204004 kB
+  SwapFree:       16777212 kB
+  pressure:
+  some avg10=0.00 avg60=1.25 avg300=4.92 total=174874376
+  full avg10=0.00 avg60=1.25 avg300=4.91 total=174353266

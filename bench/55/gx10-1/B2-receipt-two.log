@@ -1,0 +1,90 @@
+=====================================================================
+task 55 receiver -- 2026-09-20T23:06:42Z on gx10-1
+mode: image   DRY_RUN=0
+=====================================================================
+
+=====================================================================
+RECEIPT TWO -- the image tar: fetch, verify, load, record, delete
+=====================================================================
+  This runs ONLY AFTER the handshake: gx10-2 has deleted its copy of
+  the checkpoint and run the docker save.  The engine stays down
+  through it -- bringing the old engine up while waiting costs a
+  second weight reload and puts the robot on an engine we are about
+  to take away again.
+
+---- PREFLIGHT (enforced) ----
+  ok      engine container 'qwen38-flash' state: exited
+  ok      manifest /home/ryan/Repos/Hexapod/bench/55/gx10-2/A3-checkpoint-MANIFEST.sha256
+  ok        37 hashed files: 25 hub, 10 release-manifest, 2 transfer-only, 0 unhashed
+  ok      sizes  /home/ryan/Repos/Hexapod/bench/55/gx10-2/A3-checkpoint-SIZES.tsv   (37 rows; every file sized, so the size check runs on all of them)
+  ok      source base http://192.168.200.2:8056/
+  ok        host 192.168.200.2 pinned and enforced; *** PORT 8056 UNCONFIRMED ***
+  ok        gx10-2 says it is bound there, but that reached us through a relay
+  ok        and a port is not marked confirmed on a relay.  The first GET
+  ok        confirms it or fails cleanly on the first file.
+  ok      bench dir /home/ryan/Repos/Hexapod/bench/55/gx10-1
+---- FREE-SPACE PRECHECK, RECEIPT TWO (before the first byte) ----
+   tar lands in           /var/tmp/t55-exl3-image/spark-exl3-qwen38-flash-next-local.tar   (dev=66306)
+   tar size               30800000000  (30.80 GB)  [ASSUMED from A.6's docker images SIZE column]
+   docker load adds       30800000000  (30.80 GB)  [WORST CASE: all 57 layers new]
+                          The brief's ~9.9 GB assumes the 32-layer base is here.
+                          IT IS NOT: this box holds qwen38-flash-dgx (61 layers,
+                          20.7 GB), a different lineage.  The real delta is
+                          unknowable until the load prints what it skipped --
+                          which is why that output is saved verbatim below.
+   tar kept through load  yes (deleted only after a SUCCESSFUL load)
+   reserve                10737418240  (10.00 GiB)
+   REQUIRED               72337418240  (72.34 GB)
+   AVAILABLE              194570805248  (194.57 GB)
+   MARGIN                 122233387008  (122.23 GB)
+  ok      free space is sufficient for receipt two, worst case
+
+---- THE URL AND THE PATH ----
+   GET  http://192.168.200.2:8056/spark-exl3-qwen38-flash-next-local.tar
+   ->   /var/tmp/t55-exl3-image/spark-exl3-qwen38-flash-next-local.tar
+   expected sha256  d434c0504964ee81a433e2637016a7b5102c985d4b7db2ab5fb8e5c282ec3d08
+   image expected   spark-exl3-qwen3.8-flash-next:local
+                    sha256:34f4e457cc505d7ed622b5d4f2ad8bdd713a1114d5d110dd049d5a6f4671bbe5   (A.6, 57 layers, base 32, +25)
+
+>> fetching the tar
+>> 9745644032 bytes (9.75 GB) in 5s
+>> verifying sha256 against the value gx10-2 supplied
+   ok  d434c0504964ee81a433e2637016a7b5102c985d4b7db2ab5fb8e5c282ec3d08
+>> docker load -i /var/tmp/t55-exl3-image/spark-exl3-qwen38-flash-next-local.tar
+   its output is the record; the counts below are a convenience.
+Loaded image: spark-exl3-qwen3.8-flash-next:local
+
+---- WHAT docker load REPORTED IT SKIPPED ----
+   This is the only way to learn the real layer delta on this box;
+   the brief's ~9.9 GB assumed a base that is NOT here (see header).
+   layers reported already present : 0
+   layers reported loaded          : 0
+   A.6 says the image has 57 layers, 32 of them the base.
+   *** The exact wording is docker 29.2.1's and was NOT verified when
+       this file was written.  If these counts look wrong, READ
+       /home/ryan/Repos/Hexapod/bench/55/gx10-1/B2-docker-load-20260920T230642Z.txt -- the file is the record, the counts are not.
+
+---- THE IMAGE, READ BACK (read-only) ----
+   spark-exl3-qwen3.8-flash-next:local  id=sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3  layers=57
+   ** THE ID IS NOT A.6's **
+      A.6      sha256:34f4e457cc505d7ed622b5d4f2ad8bdd713a1114d5d110dd049d5a6f4671bbe5
+      loaded   sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3
+      A.6's image was built on gx10-2 at recipe HEAD 847f45b.  A
+      different id means a different build.  Do NOT pass it to the
+      recreate without saying so: that script requires
+      IMAGE_ID_EXPECTED and enforces it, which is the point.
+
+>> deleting the tar (and ONLY the tar)
+   removed /var/tmp/t55-exl3-image/spark-exl3-qwen38-flash-next-local.tar
+   free now: 194.43 GB
+
+---- NEXT, AND IT IS NOT THIS FILE ----
+  deploy/qwen38-exl3-recreate.sh is already written.  Dry-run it, then
+  run it, with the id READ ABOVE:
+
+    IMAGE=spark-exl3-qwen3.8-flash-next:local \
+    IMAGE_ID_EXPECTED=sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3 \
+      deploy/qwen38-exl3-recreate.sh
+
+  *** NO docker rmi.  BOTH IMAGES AND BOTH CHECKPOINTS STAY ON DISK
+      UNTIL RYAN HAS JUDGED. ***  That is the way back's margin.
