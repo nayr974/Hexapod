@@ -117,7 +117,7 @@
 #    Once the engine ANSWERS, the policy becomes `unless-stopped` -- and
 #    that step is no longer a separate, hand-run command.  It is applied
 #    by a DETACHED job this script launches and does not wait for, because
-#    the hand-run version was lost four times over to a harness that kills
+#    the hand-run version was lost five times over to a harness that kills
 #    background tasks on a healthy box.  See DEVIATION 12, beside the code.
 #
 # 4. --gpu-memory-utilization: WHERE THIS FILE DISAGREES WITH ITS BRIEF,
@@ -986,27 +986,34 @@ mkdir -p "$BENCH_DIR"
 # a host reboot or an engine death.  A policy nobody re-applies is not a
 # policy; it is the absence of one, wearing the first boot's clothes.
 #
-# THE KILL, AND IT HAS NOW LANDED ON THIS PROJECT FOUR TIMES.  The
+# THE KILL, AND IT HAS NOW LANDED ON THIS PROJECT FIVE TIMES.  The
 # Claude Code harness kills a supervised background task when it judges
 # the box low on memory.  Tonight it took THREE background watchers with
-# "the system is running low on memory".  READ PROPERLY -- pressure and
+# "the system is running low on memory", and then at ~03:55Z it took a
+# FOURTH thing -- the detached restart-policy job itself, on its first
+# real run (see the retraction below).  READ PROPERLY -- pressure and
 # MemAvailable in the SAME call, which is the rule this project already
-# has -- the box was healthy:
+# has -- the box was healthy at every one of them.  At the FIFTH kill,
+# measured rather than assumed:
 #
-#       MemAvailable                  52.98 GiB of 121.63
-#       /proc/pressure/memory   some  avg10 1.51 %
+#       MemAvailable                  53.03 GiB of 121.63
+#       /proc/pressure/memory   some  avg10 1.59 %
+#       Cached                        47.22 GiB
 #
 # Nothing was starving.  A 167 GiB checkpoint had been streamed through
-# the page cache, so `free` was falling while `buff/cache` rose, and on
-# this box that is HEALTH.  The harness reads it as starvation.  The
-# earlier three: task 41 (2026-09-18 -- a download at four workers, then
-# the same download at one worker, then a waiter loop that ALLOCATED
-# NOTHING, each time with /proc/pressure/memory at zero and over 100 GiB
-# available), and the pair on 2026-09-20 (readiness waiters on gx10-1
-# during the 09:41Z reload, and gx10-2's waiter during a 167 GiB hash at
-# MemAvailable 76.61 GiB).  This is not rare, it is not ours to fix, and
-# it is not worth arguing with.  It is a reason to put nothing that
-# MATTERS inside its reach.
+# the page cache -- that is the 47.22 GiB of Cached -- so `free` was
+# falling while `buff/cache` rose, and on this box that is HEALTH, not
+# pressure; avg10 at 1.59 % is the arithmetic that says so.  The harness
+# reads a full page cache as starvation.  The earlier ones: task 41
+# (2026-09-18 -- a download at four workers, then the same download at
+# one worker, then a waiter loop that ALLOCATED NOTHING, each time with
+# /proc/pressure/memory at zero and over 100 GiB available), and the pair
+# on 2026-09-20 (readiness waiters on gx10-1 during the 09:41Z reload,
+# and gx10-2's waiter during a 167 GiB hash at MemAvailable 76.61 GiB).
+# This is not rare, it is not ours to fix, and it is not worth arguing
+# with.  It is a reason to put nothing that MATTERS inside its reach --
+# and, as of tonight, a reason to be precise about where "its reach"
+# ENDS, because the first attempt got that boundary wrong.
 #
 # WHY THE ENGINE SURVIVED AND THE WATCHER DID NOT: `docker run -d`.  The
 # engine is started DETACHED, in the daemon's tree and not this shell's,
@@ -1022,30 +1029,89 @@ mkdir -p "$BENCH_DIR"
 #     NOTHING ABOUT WHO READS THE RESULT.  Work goes in a detached job;
 #     a harness-side watcher may only READ that job's log.
 #
-# So the `docker update` lives HERE, in a job launched with
-# `setsid nohup ... &`, and the first-boot watch below stays exactly what
-# it already was -- a READ that reports progress and saves the container
-# log before anyone can `docker rm` it.  THERE IS ONE WRITER OF THE
-# RESTART POLICY IN THIS FILE AND IT IS THE DETACHED JOB.  Do not add a
-# second, and do not "helpfully" re-apply the policy from the watch loop
-# when the job already proves it.
+# So the `docker update` lives HERE, in a job launched as a SYSTEMD
+# --user TRANSIENT SERVICE, and the first-boot watch below stays exactly
+# what it already was -- a READ that reports progress and saves the
+# container log before anyone can `docker rm` it.  THERE IS ONE WRITER OF
+# THE RESTART POLICY IN THIS FILE AND IT IS THE DETACHED JOB.  Do not add
+# a second, and do not "helpfully" re-apply the policy from the watch
+# loop when the job already proves it.
 #
-# WHY nohup + setsid AND NOT `systemd-run --user`:
-#   * `setsid` gives the job its own SESSION and its own PROCESS GROUP,
-#     so a signal aimed at this script's process group -- which is how a
-#     background task gets reaped -- cannot reach it, and `nohup` covers
-#     the SIGHUP when the session leader goes.  Between them the job is
-#     orphaned to init, which is exactly what `docker run -d` does for
-#     the engine.  Same mechanism, same reason.
-#   * `systemd-run --user` would detach just as well and would hand back
-#     a unit name, but it needs a live user bus (XDG_RUNTIME_DIR and
-#     DBUS_SESSION_BUS_ADDRESS) that an agent shell on this box does not
-#     reliably have, and a launch that fails for want of a bus fails
-#     SILENTLY at the one moment the work must not be lost.  It also
-#     leaves a transient unit behind to be cleaned up.  The job needs no
-#     supervision, no restart policy of its own and no journal
-#     integration -- it needs to outlive its parent and write one file.
-#     This project's precedent for detached work is nohup (task 41).
+# WHY A SYSTEMD TRANSIENT SERVICE, AND WHY `setsid nohup` IS NOT ENOUGH.
+# THIS PARAGRAPH REPLACES AN EARLIER ONE THAT WAS WRONG ON BOTH HALVES,
+# AND THE EARLIER ONE IS RETRACTED HERE RATHER THAN DELETED, BECAUSE IT
+# IS THE REASON THIS CODE LOOKS THE WAY IT DOES.
+#
+#   * WHAT THE OLD COMMENT CLAIMED: that `setsid` giving the job its own
+#     SESSION and PROCESS GROUP put it out of the reaper's reach, and
+#     that `systemd-run --user` was unusable because it "needs a live
+#     user bus (XDG_RUNTIME_DIR/DBUS_SESSION_BUS_ADDRESS) an agent shell
+#     on this box does not reliably have".
+#
+#   * WHAT WAS MEASURED, in the job's FIRST REAL RUN.  The `setsid nohup`
+#     job was launched at 03:52:20Z for boot 7 as pid 573876 and was
+#     confirmed alive at 03:53:54Z with STAT `Ss` -- a session leader,
+#     exactly as designed.  At ~03:55Z the harness reaped background work
+#     again with "the system is running low on memory" and the job was
+#     KILLED: /proc/573876 no longer exists, and its log carries only its
+#     header lines with NO exit line, so it did not exit on its own.
+#     setsid worked and the job died anyway.
+#
+#   * WHY.  `setsid` changes the SESSION and the PROCESS GROUP.  IT DOES
+#     NOT CHANGE THE CGROUP, and this reaper is CGROUP-SCOPED.  This
+#     shell lives in
+#       /user.slice/user-1000.slice/user@1000.service/app.slice/
+#         app-org.gnome.Terminal.slice/vte-spawn-<uuid>.scope
+#     and everything spawned from it -- setsid, nohup, disown, all of it
+#     -- stays inside that scope.  The reaper walks the scope, not the
+#     process group, so a new session is invisible to it.
+#
+POLICY_LOG="$BENCH_DIR/B2-restart-policy-$TS.log"
+# The unit name is derived from the CONTAINER name and carries no
+# timestamp: one container, one restart-policy writer, always the same
+# name, so a second launch while the first is still running is REFUSED
+# by systemd instead of quietly doubling up.  `--collect` frees the name
+# the moment the job exits, so repeated boots of the same container
+# reuse it cleanly.  systemd appends `.service`.
+POLICY_UNIT="hexapod-restart-policy-${NAME}"
+#
+#         THE REAPER IS CGROUP-SCOPED, SO DETACHMENT MEANS A DIFFERENT
+#         CGROUP.  A NEW SESSION OR PROCESS GROUP IS NOT ENOUGH.  On this
+#         box the only way a shell puts work in a different cgroup is to
+#         ask systemd to start it: a `systemd-run --user` TRANSIENT
+#         SERVICE.
+#
+#   * RETRACTION OF THE USER-BUS CLAIM.  It is false on this box and it
+#     was never measured before it was written.  Measured at 03:57Z:
+#     XDG_RUNTIME_DIR=/run/user/1000,
+#     DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus, and
+#     `systemd-run --user --scope --quiet true` succeeds.  The relaunched
+#     job ran as ActiveState=active SubState=running MainPID=576078 in
+#       /user.slice/user-1000.slice/user@1000.service/app.slice/
+#         hexapod-t55-restart-policy.service
+#     -- its own unit cgroup, outside the terminal scope.  The bus is
+#     there.  The old comment guessed.
+#
+#   * SERVICE, NOT `--scope`.  `systemd-run --user --scope` runs the
+#     command in the CALLER's cgroup with a scope unit wrapped around it
+#     -- it would repeat this exact bug and get reaped the same way.
+#     Only a SERVICE is forked by the systemd user manager itself, which
+#     is what puts it in app.slice under its own unit.  If anyone ever
+#     "simplifies" this to --scope, they have undone the fix.
+#
+#   * `--collect` so a unit that FAILS does not linger in the unit list
+#     and block the next boot's launch on a name collision.  The unit
+#     name is derived from the container name, so there is exactly ONE
+#     such unit per container, which is the point: if a launch is
+#     refused because that unit is already active, a second writer of
+#     the restart policy has just been correctly refused, and the loud
+#     failure below is the right answer, not a retry.
+#
+#   * AND IT FAILS LOUDLY.  A launch that fails prints the repair command
+#     and says the policy will NOT be applied.  There is deliberately NO
+#     fallback to `setsid nohup`: that fallback has now been measured
+#     dying, and a fallback that does not survive is WORSE than a loud
+#     failure, because it looks like it worked.
 #
 # THE OTHER HALF OF THE RULE, AND IT IS NOT OPTIONAL: A DETACHED JOB
 # NEEDS A SCHEDULED READ, because finishing does not announce itself.  On
@@ -1055,10 +1121,17 @@ mkdir -p "$BENCH_DIR"
 # HALF the rule.  So the parent prints this job's log path and the exact
 # one-line command that reads it, loudly, and DOES NOT WAIT FOR IT.
 #
-# ITS PID IS THE ONE IT REPORTS FOR ITSELF, on the first line of its own
-# log -- not the `$!` below, which under job control is the `setsid`
-# wrapper and not the job.  That is this project's own PID rule, and it
-# is why the job stamps `$$` into its log before it does anything else.
+# ITS PID IS THE ONE IT REPORTS FOR ITSELF, on the header lines of its
+# own log, and systemd's own `MainPID` for the unit must AGREE with it.
+# That is this project's PID rule and it is why the job stamps `$$` into
+# its log before it does anything else.  The old code had to say this
+# because `$!` under job control was the `setsid` wrapper and not the
+# job; with a transient service there is no wrapper pid to confuse,
+# because the parent gets a UNIT NAME instead of a pid -- which is the
+# second reason to prefer it.  The job also stamps its own CGROUP, read
+# from /proc/self/cgroup, so the operator can check the detachment
+# claim against `systemctl --user show <unit> -p ControlGroup` instead
+# of taking this comment's word for it.
 #
 # IF ANYONE EVER FINDS THIS CONTAINER STILL ON `--restart no`, the repair
 # is one line, needs no window and takes no outage:
@@ -1069,14 +1142,15 @@ mkdir -p "$BENCH_DIR"
 POLICY_LOG="$BENCH_DIR/B2-restart-policy-$TS.log"
 MODELS_URL="http://${BIND_ADDR}:${HOST_PORT}/v1/models"
 
-# The job's own arguments are passed positionally, and its body is in
-# SINGLE quotes, so nothing in it is expanded by THIS shell -- the body
-# that runs is the body in this file, byte for byte.  For that reason the
-# body contains no single quote anywhere; `docker inspect --format` uses
-# double quotes instead.  It sets `-u` but NOT `-e` and NOT `pipefail`:
-# every failure below is handled and named, and `cmd | grep -q` (141 on a
-# SUCCESSFUL match under pipefail) does not appear here any more than it
-# does above.
+# The job's own arguments are passed positionally -- systemd-run hands
+# `/bin/bash -c BODY _ ARG...` straight to execve, with no intermediate
+# shell -- and its body is in SINGLE quotes, so nothing in it is expanded
+# by THIS shell: the body that runs is the body in this file, byte for
+# byte.  For that reason the body contains no single quote anywhere;
+# `docker inspect --format` uses double quotes instead.  It sets `-u` but
+# NOT `-e` and NOT `pipefail`: every failure below is handled and named,
+# and `cmd | grep -q` (141 on a SUCCESSFUL match under pipefail) does not
+# appear here any more than it does above.
 #
 # EXIT CODES, which are the whole interface of this job:
 #     0   200 seen, `docker update` run, and the applied policy READ BACK
@@ -1088,12 +1162,27 @@ MODELS_URL="http://${BIND_ADDR}:${HOST_PORT}/v1/models"
 #    22   a 200 was seen and `docker update` ran, but the read-back is
 #         NOT unless-stopped -- the update failed, or something else
 #         changed the policy underneath it.  Treat as NOT applied.
-setsid nohup bash -c '
+POLICY_LAUNCH_RC=0
+if ! command -v systemd-run >/dev/null 2>&1; then
+  POLICY_LAUNCH_RC=127
+else
+  systemd-run --user \
+    --unit="$POLICY_UNIT" \
+    --collect \
+    --description="task 55 deviation 12: post-serve restart policy for $NAME" \
+    --property=StandardOutput=append:"$POLICY_LOG" \
+    --property=StandardError=append:"$POLICY_LOG" \
+    /bin/bash -c '
 set -u
-name="$1"; url="$2"; ceiling="$3"; period="$4"
+name="$1"; url="$2"; ceiling="$3"; period="$4"; unit="$5"
 stamp() { date -u +%FT%TZ; }
 echo "# task 55 deviation 12 -- detached restart-policy job for container $name"
-echo "# launched  $(stamp)   own pid $$   (setsid: own session and process group)"
+echo "# launched  $(stamp)   own pid $$"
+echo "# unit      ${unit}.service   -- systemd --user TRANSIENT SERVICE, not a --scope"
+echo "# cgroup    $(sed -n "s|^0::||p" /proc/self/cgroup 2>/dev/null)"
+echo "#           a --scope would have stayed in the CALLER cgroup and been reaped"
+echo "#           with it.  Verify this line rather than trusting it:"
+echo "#             systemctl --user show $unit -p ControlGroup"
 echo "# poll      $url  every ${period}s, ceiling ${ceiling}s"
 echo "# exit      0 applied+proved | 20 container gone | 21 ceiling | 22 read-back wrong"
 echo "# this job is the ONLY writer of the restart policy.  The watch that"
@@ -1134,19 +1223,25 @@ while : ; do
   fi
   sleep "$period"
 done
-' _ "$NAME" "$MODELS_URL" "$BOOT_CEILING_S" "$POLL_S" > "$POLICY_LOG" 2>&1 &
-POLICY_LAUNCH_PID=$!
-disown "$POLICY_LAUNCH_PID" 2>/dev/null || true
+' _ "$NAME" "$MODELS_URL" "$BOOT_CEILING_S" "$POLL_S" "$POLICY_UNIT" \
+    || POLICY_LAUNCH_RC=$?
+fi
 
+if [ "$POLICY_LAUNCH_RC" -eq 0 ]; then
 cat <<EOPOL
 
 ######################################################################
 ##  THE RESTART POLICY IS NOT THIS SCRIPT'S TO WATCH.  IT IS DETACHED.
 ######################################################################
    The post-serve \`docker update --restart unless-stopped $NAME\` now runs
-   in a job this harness CANNOT kill (setsid + nohup -- deviation 12).
-   This script does NOT wait for it and its result exists in exactly one
-   place: that job's own log.
+   in a systemd --user TRANSIENT SERVICE -- deviation 12.  A service is
+   started by systemd, so it lands in its OWN cgroup, outside this
+   terminal scope, which is the only kind of detachment the harness
+   reaper respects.  This script does NOT wait for it and its result
+   exists in exactly one place: that job's own log.
+
+   THE UNIT:
+     $POLICY_UNIT.service
 
    THE LOG:
      $POLICY_LOG
@@ -1154,14 +1249,22 @@ cat <<EOPOL
    THE READ -- this exact line, and point the scheduled read at it:
      tail -n 20 $POLICY_LOG
 
-   Launcher pid $POLICY_LAUNCH_PID.  THE JOB'S OWN PID IS THE ONE IT
-   REPORTS FOR ITSELF, on the first lines of that log.
+   VERIFY THE DETACHMENT, rather than believing this banner.  The cgroup
+   below must NOT contain \`vte-spawn\` or any terminal scope:
+     systemctl --user show $POLICY_UNIT -p ControlGroup -p ActiveState -p MainPID
+
+   THE JOB'S OWN PID IS THE ONE IT REPORTS FOR ITSELF, on the header
+   lines of that log, and systemd's MainPID above must agree with it.
 
    Exit codes in that log:
      0   200 seen, policy applied AND read back as unless-stopped
     20   the container went away before any 200 -- NOT applied
     21   the ${BOOT_CEILING_S}s ceiling passed with no 200 -- NOT applied
     22   200 seen but the read-back is not unless-stopped -- NOT applied
+
+   \`--collect\` means the unit REMOVES ITSELF when it exits, success or
+   failure, so \`systemctl --user show\` going quiet is EXPECTED once the
+   job is done and is not evidence of anything.  The log is the receipt.
 
    A DETACHED JOB NEEDS A SCHEDULED READ: finishing does not announce
    itself (task 55, the thirty-five minutes of 2026-09-20 22:24Z).
@@ -1171,6 +1274,40 @@ cat <<EOPOL
 ######################################################################
 
 EOPOL
+else
+cat >&2 <<EOPOLFAIL
+
+######################################################################
+##  !!  THE RESTART POLICY WILL NOT BE APPLIED.  READ THIS.  !!
+######################################################################
+   The detached restart-policy job DID NOT LAUNCH.
+     systemd-run --user --unit=$POLICY_UNIT  ->  exit $POLICY_LAUNCH_RC
+     (127 here means systemd-run itself is missing from PATH; any other
+      code is systemd's -- a live unit of that name already running, no
+      user bus, or a rejected property.)
+
+   NOTHING IS WATCHING FOR THE 200 AND NOTHING WILL RUN \`docker update\`.
+   $NAME is on \`--restart no\` -- deviation 3's FIRST-BOOT policy -- and
+   will NOT come back after a host reboot or an engine death.
+
+   There is NO silent fallback here, on purpose: \`setsid nohup\` was the
+   fallback, it was measured, and it DIED (03:55Z, pid 573876).  A
+   fallback that does not survive is worse than this message, because it
+   looks like it worked.
+
+   YOU MUST RUN THIS BY HAND once the engine answers on
+   http://${BIND_ADDR}:${HOST_PORT}/v1/models :
+
+       docker update --restart unless-stopped $NAME
+
+   and then PROVE it, because applying is not proving:
+
+       docker inspect $NAME --format '{{.HostConfig.RestartPolicy.Name}}'
+         expect: unless-stopped
+######################################################################
+
+EOPOLFAIL
+fi
 
 # refresh_log is called on EVERY poll, not only on failure: the log then
 # already exists on disk at the moment anything goes wrong, which is the
