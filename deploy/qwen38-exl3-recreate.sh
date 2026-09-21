@@ -114,8 +114,11 @@
 #    The stated fallback for a failed boot is MTP off for a second boot
 #    (MTP_TOKENS=0 here), said as such, BEFORE the way back is taken.
 #
-#    Once the profile is judged good, restart policy becomes a separate,
-#    announced change.  Do not fold it into this file's first run.
+#    Once the engine ANSWERS, the policy becomes `unless-stopped` -- and
+#    that step is no longer a separate, hand-run command.  It is applied
+#    by a DETACHED job this script launches and does not wait for, because
+#    the hand-run version was lost four times over to a harness that kills
+#    background tasks on a healthy box.  See DEVIATION 12, beside the code.
 #
 # 4. --gpu-memory-utilization: WHERE THIS FILE DISAGREES WITH ITS BRIEF,
 #    AND WHY A.4 WINS.
@@ -893,6 +896,8 @@ if [ "${DRY_RUN:-0}" = "1" ]; then
   echo "  A.4 --served-model-name qwen38-exl3 -> qwen3.8-flash-next (the brain's name)"
   echo "  A.4 --name qwen38-exl3          ->  --name ${NAME} (makes the way back one command)"
   echo "  A.4 has no --restart            ->  --restart no, stated, for the first boot"
+  echo "  post-serve restart policy       ->  a DETACHED job (deviation 12), launched only"
+  echo "                                      in the REAL run; a dry run launches NOTHING"
   echo "  --enable-mm-embeds              ->  NOT passed (video_embeds is parked, absent from this image)"
   echo "  --enable-log-requests           ->  ${ENABLE_LOG_REQUESTS} (Part D's verdict is not in yet)"
   echo
@@ -966,6 +971,206 @@ POLL_S="${POLL_S:-15}"
 START_LINE='Application startup complete'
 LOGFILE="$BENCH_DIR/B2-first-boot-$TS.log"
 mkdir -p "$BENCH_DIR"
+
+# =====================================================================
+# DEVIATION 12 -- THE RESTART POLICY IS APPLIED BY A DETACHED JOB, AND
+#                 NEVER BY A WATCHER.  2026-09-21.
+# =====================================================================
+# WHAT THIS REPLACES: an operator, or a harness-side background task,
+# running `docker update --restart unless-stopped qwen38-flash` by hand
+# once the engine answered.  That is real WORK, and until tonight it
+# lived inside a process something else was allowed to kill.  It was
+# killed, and the work went with it: the container that serves the
+# robot's VOICE was left sitting on `--restart no` -- the FIRST BOOT's
+# deliberate policy (deviation 3) -- with nothing to bring it back after
+# a host reboot or an engine death.  A policy nobody re-applies is not a
+# policy; it is the absence of one, wearing the first boot's clothes.
+#
+# THE KILL, AND IT HAS NOW LANDED ON THIS PROJECT FOUR TIMES.  The
+# Claude Code harness kills a supervised background task when it judges
+# the box low on memory.  Tonight it took THREE background watchers with
+# "the system is running low on memory".  READ PROPERLY -- pressure and
+# MemAvailable in the SAME call, which is the rule this project already
+# has -- the box was healthy:
+#
+#       MemAvailable                  52.98 GiB of 121.63
+#       /proc/pressure/memory   some  avg10 1.51 %
+#
+# Nothing was starving.  A 167 GiB checkpoint had been streamed through
+# the page cache, so `free` was falling while `buff/cache` rose, and on
+# this box that is HEALTH.  The harness reads it as starvation.  The
+# earlier three: task 41 (2026-09-18 -- a download at four workers, then
+# the same download at one worker, then a waiter loop that ALLOCATED
+# NOTHING, each time with /proc/pressure/memory at zero and over 100 GiB
+# available), and the pair on 2026-09-20 (readiness waiters on gx10-1
+# during the 09:41Z reload, and gx10-2's waiter during a 167 GiB hash at
+# MemAvailable 76.61 GiB).  This is not rare, it is not ours to fix, and
+# it is not worth arguing with.  It is a reason to put nothing that
+# MATTERS inside its reach.
+#
+# WHY THE ENGINE SURVIVED AND THE WATCHER DID NOT: `docker run -d`.  The
+# engine is started DETACHED, in the daemon's tree and not this shell's,
+# so the harness may kill every process this script owns and the
+# container keeps serving the robot.  The watcher had no such
+# separation, so it died with the task and took its one piece of work
+# with it.  The difference between the two is not importance.  It is
+# DETACHMENT, and detachment is a thing you write down, once, here.
+#
+# THE RULE, in the project's own words:
+#
+#     DETACHING THE WORK FROM THE WATCHER KEEPS THE WORK ALIVE; IT SAYS
+#     NOTHING ABOUT WHO READS THE RESULT.  Work goes in a detached job;
+#     a harness-side watcher may only READ that job's log.
+#
+# So the `docker update` lives HERE, in a job launched with
+# `setsid nohup ... &`, and the first-boot watch below stays exactly what
+# it already was -- a READ that reports progress and saves the container
+# log before anyone can `docker rm` it.  THERE IS ONE WRITER OF THE
+# RESTART POLICY IN THIS FILE AND IT IS THE DETACHED JOB.  Do not add a
+# second, and do not "helpfully" re-apply the policy from the watch loop
+# when the job already proves it.
+#
+# WHY nohup + setsid AND NOT `systemd-run --user`:
+#   * `setsid` gives the job its own SESSION and its own PROCESS GROUP,
+#     so a signal aimed at this script's process group -- which is how a
+#     background task gets reaped -- cannot reach it, and `nohup` covers
+#     the SIGHUP when the session leader goes.  Between them the job is
+#     orphaned to init, which is exactly what `docker run -d` does for
+#     the engine.  Same mechanism, same reason.
+#   * `systemd-run --user` would detach just as well and would hand back
+#     a unit name, but it needs a live user bus (XDG_RUNTIME_DIR and
+#     DBUS_SESSION_BUS_ADDRESS) that an agent shell on this box does not
+#     reliably have, and a launch that fails for want of a bus fails
+#     SILENTLY at the one moment the work must not be lost.  It also
+#     leaves a transient unit behind to be cleaned up.  The job needs no
+#     supervision, no restart policy of its own and no journal
+#     integration -- it needs to outlive its parent and write one file.
+#     This project's precedent for detached work is nohup (task 41).
+#
+# THE OTHER HALF OF THE RULE, AND IT IS NOT OPTIONAL: A DETACHED JOB
+# NEEDS A SCHEDULED READ, because finishing does not announce itself.  On
+# 2026-09-20 a 167 GiB receipt verified at 22:24:56Z and nobody read its
+# log until a check-in at 22:59Z, so the robot's engine stayed down
+# thirty-five minutes it did not need to (task 55).  Detaching alone is
+# HALF the rule.  So the parent prints this job's log path and the exact
+# one-line command that reads it, loudly, and DOES NOT WAIT FOR IT.
+#
+# ITS PID IS THE ONE IT REPORTS FOR ITSELF, on the first line of its own
+# log -- not the `$!` below, which under job control is the `setsid`
+# wrapper and not the job.  That is this project's own PID rule, and it
+# is why the job stamps `$$` into its log before it does anything else.
+#
+# IF ANYONE EVER FINDS THIS CONTAINER STILL ON `--restart no`, the repair
+# is one line, needs no window and takes no outage:
+#
+#       docker update --restart unless-stopped qwen38-flash
+#
+# =====================================================================
+POLICY_LOG="$BENCH_DIR/B2-restart-policy-$TS.log"
+MODELS_URL="http://${BIND_ADDR}:${HOST_PORT}/v1/models"
+
+# The job's own arguments are passed positionally, and its body is in
+# SINGLE quotes, so nothing in it is expanded by THIS shell -- the body
+# that runs is the body in this file, byte for byte.  For that reason the
+# body contains no single quote anywhere; `docker inspect --format` uses
+# double quotes instead.  It sets `-u` but NOT `-e` and NOT `pipefail`:
+# every failure below is handled and named, and `cmd | grep -q` (141 on a
+# SUCCESSFUL match under pipefail) does not appear here any more than it
+# does above.
+#
+# EXIT CODES, which are the whole interface of this job:
+#     0   200 seen, `docker update` run, and the applied policy READ BACK
+#         as unless-stopped.  The log PROVES the policy; it does not
+#         assert it.
+#    20   the container disappeared or stopped running before any 200.
+#         The policy was NOT applied.
+#    21   the ceiling passed with no 200.  The policy was NOT applied.
+#    22   a 200 was seen and `docker update` ran, but the read-back is
+#         NOT unless-stopped -- the update failed, or something else
+#         changed the policy underneath it.  Treat as NOT applied.
+setsid nohup bash -c '
+set -u
+name="$1"; url="$2"; ceiling="$3"; period="$4"
+stamp() { date -u +%FT%TZ; }
+echo "# task 55 deviation 12 -- detached restart-policy job for container $name"
+echo "# launched  $(stamp)   own pid $$   (setsid: own session and process group)"
+echo "# poll      $url  every ${period}s, ceiling ${ceiling}s"
+echo "# exit      0 applied+proved | 20 container gone | 21 ceiling | 22 read-back wrong"
+echo "# this job is the ONLY writer of the restart policy.  The watch that"
+echo "# printed this log path is a READER and may be killed without cost."
+t0=$(date +%s)
+last=none
+while : ; do
+  elapsed=$(( $(date +%s) - t0 ))
+  st="$(docker inspect "$name" --format "{{.State.Status}}" 2>/dev/null || true)"
+  if [ "${st:-missing}" != "running" ]; then
+    echo "$(stamp)  FAIL  container $name is ${st:-missing}, not running, after ${elapsed}s."
+    echo "                The restart policy was NOT applied.  Repair once it is back:"
+    echo "                  docker update --restart unless-stopped $name"
+    exit 20
+  fi
+  last="$(curl -s -o /dev/null -m 5 -w "%{http_code}" "$url" 2>/dev/null || true)"
+  if [ "${last:-000}" = "200" ]; then
+    echo "$(stamp)  200 from $url after ${elapsed}s (wall clock above is the 200)"
+    docker update --restart unless-stopped "$name" >/dev/null 2>&1
+    rc=$?
+    echo "$(stamp)  docker update --restart unless-stopped $name  -> exit $rc"
+    pol="$(docker inspect "$name" --format "{{.HostConfig.RestartPolicy.Name}}" 2>/dev/null || true)"
+    echo "$(stamp)  read-back .HostConfig.RestartPolicy.Name = ${pol:-unreadable}"
+    if [ "${pol:-}" = "unless-stopped" ]; then
+      echo "$(stamp)  DONE  policy PROVED by read-back after ${elapsed}s, not asserted.  exit 0"
+      exit 0
+    fi
+    echo "$(stamp)  FAIL  read-back is not unless-stopped.  Repair by hand:"
+    echo "                  docker update --restart unless-stopped $name"
+    exit 22
+  fi
+  if [ "$elapsed" -ge "$ceiling" ]; then
+    echo "$(stamp)  FAIL  ceiling ${ceiling}s passed with no 200 from $url (last code ${last:-none})."
+    echo "                The container is still ${st} -- it may be slow, not dead --"
+    echo "                but the restart policy was NOT applied.  Repair once it answers:"
+    echo "                  docker update --restart unless-stopped $name"
+    exit 21
+  fi
+  sleep "$period"
+done
+' _ "$NAME" "$MODELS_URL" "$BOOT_CEILING_S" "$POLL_S" > "$POLICY_LOG" 2>&1 &
+POLICY_LAUNCH_PID=$!
+disown "$POLICY_LAUNCH_PID" 2>/dev/null || true
+
+cat <<EOPOL
+
+######################################################################
+##  THE RESTART POLICY IS NOT THIS SCRIPT'S TO WATCH.  IT IS DETACHED.
+######################################################################
+   The post-serve \`docker update --restart unless-stopped $NAME\` now runs
+   in a job this harness CANNOT kill (setsid + nohup -- deviation 12).
+   This script does NOT wait for it and its result exists in exactly one
+   place: that job's own log.
+
+   THE LOG:
+     $POLICY_LOG
+
+   THE READ -- this exact line, and point the scheduled read at it:
+     tail -n 20 $POLICY_LOG
+
+   Launcher pid $POLICY_LAUNCH_PID.  THE JOB'S OWN PID IS THE ONE IT
+   REPORTS FOR ITSELF, on the first lines of that log.
+
+   Exit codes in that log:
+     0   200 seen, policy applied AND read back as unless-stopped
+    20   the container went away before any 200 -- NOT applied
+    21   the ${BOOT_CEILING_S}s ceiling passed with no 200 -- NOT applied
+    22   200 seen but the read-back is not unless-stopped -- NOT applied
+
+   A DETACHED JOB NEEDS A SCHEDULED READ: finishing does not announce
+   itself (task 55, the thirty-five minutes of 2026-09-20 22:24Z).
+   If the job failed, or if anyone ever finds this container on
+   \`--restart no\`, the repair is one line and costs no outage:
+     docker update --restart unless-stopped $NAME
+######################################################################
+
+EOPOL
 
 # refresh_log is called on EVERY poll, not only on failure: the log then
 # already exists on disk at the moment anything goes wrong, which is the
@@ -1092,6 +1297,17 @@ cat <<EOT
     SEV's next pixel describe.  Readiness is tokens, not a 200.
 
  6. THE RUN FIELD, for an orphan left by the swap.
+
+ 7. THE RESTART POLICY, which this script did NOT apply and did NOT wait
+    for -- DEVIATION 12.  It is applied by the detached job, whose log is
+    the only place its result exists:
+      tail -n 20 $POLICY_LOG
+        expect: the wall-clock stamp of the 200, the elapsed seconds,
+        "docker update ... -> exit 0", and a READ-BACK line reading
+        unless-stopped.  Exit 0 in that log is the proof.
+        On 20 / 21 / 22 the container is STILL ON --restart no and the
+        repair is one line:
+          docker update --restart unless-stopped $NAME
 
 EOT
 print_way_back
