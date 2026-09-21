@@ -592,6 +592,110 @@
 #   follows", exit 0; one tier-2 line and no release-manifest.json ->
 #   deviation 8's refusal, exit 3.  THE REAL RUN FOR ARM 2 HAS NEVER RUN.
 # =====================================================================
+#
+# =====================================================================
+# ARM 3 -- TASK 58, local-inference-lab NVFP4.  Written 2026-09-21.
+# =====================================================================
+# A THIRD row in the table, selected by environment exactly as arm 2 is.
+# With no new variable set this file still receives EXL3, unchanged.
+#
+#     MODEL_REPO_DIR=models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4 \
+#     MODEL_REV=7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd \
+#     RECEIVE_IMAGE=0 \
+#     IMAGE_TAG_EXPECTED=vllm/vllm-openai:qwen38-flash-next \
+#     IMAGE_ID_EXPECTED=<the id `docker image inspect` reads HERE after the pull> \
+#     HF_CACHE=<see THE HOST PATH below -- a choice, not a default> \
+#       deploy/qwen38-exl3-receive.sh checkpoint
+#
+#   DRY-RUN IT FIRST with DRY_RUN=1 in front of the same line.
+#
+# FROM gx10-2's COMMITTED RECORD, read at run time, never copied here:
+#     manifest   bench/58/gx10-2/T58-checkpoint-MANIFEST.sha256  (df20893f)
+#     sizes      bench/58/gx10-2/T58-checkpoint-SIZES.tsv        50 rows
+#     total      105,895,996,845 B = 98.62 GiB, summed from the TSV
+#     tiers      38 hub / 0 release-manifest / 12 transfer-only
+#   The tier markers are the SAME wording as A3's and F's, so the tier
+#   parser is untouched.  38 hub = the 36 shards, model.safetensors.index
+#   .json, tokenizer.json.  0 relman: the checkpoint ships an
+#   export-manifest.json whose 23 sha256s name training artefacts and
+#   NONE of the 50 published files (the manifest's own header), so
+#   nothing is promoted -- the same position as nvidia's checkpoint, and
+#   export-manifest.json is itself one of the 12 transfer-only lines.
+#
+# THE ONE PARSER CHANGE, AND ONLY FOR THIS MANIFEST: ITS HEADER SHAPE.
+#   A3 and F name the repo on line 2 and the revision on line 3.  T58
+#   names the repo INSIDE line 1 ("# Task 58 -- <org>/<name> manifest,
+#   gx10-2.") and puts "# revision <sha>" on line 2.  The table carries a
+#   K_ID_SHAPE per checkpoint: `line2` for the two task-55 rows (the old
+#   read, byte for byte) and `line1-task` for this one.  The revision read
+#   ("# revision <sha>" anywhere) and the size-line cross-check already
+#   accepted this manifest unchanged.  The manifest directory is also per
+#   row now (K_MAN_DIR: bench/55/gx10-2 for the old two, bench/58/gx10-2
+#   here); MANIFEST and SIZES_TSV still override it.
+#
+# THE HOST PATH.  *** THE RUNTIME DOES NOT READ /var/tmp/hf-qwen28. ***
+#   bench/58/gx10-2/B-launch-command.sh (MiaAI-Lab's Spark launch as gx10-2
+#   ran it) mounts
+#       -v /home/ryan/.cache/huggingface:/root/.cache/huggingface
+#       -e HF_HOME=/root/.cache/huggingface  -e HF_HUB_OFFLINE=1
+#   and passes the MODEL ID (local-inference-lab/Qwen3.8-Flash-Next-NVFP4),
+#   not a path; B-smoke-boot.env says it resolves to
+#   ~/.cache/huggingface/hub/models--local-inference-lab--...  "whose
+#   refs/main -> 7c4f1bc1...".  So under THAT argv the snapshot must sit at
+#       /home/ryan/.cache/huggingface/hub/models--local-inference-lab--
+#         Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+#   AND an offline id lookup also needs refs/main holding the revision --
+#   which THIS FILE DOES NOT WRITE (it lands the snapshot's files only).
+#   The target stays HF_CACHE's default (/var/tmp/hf-qwen28) because
+#   choosing the runtime's layout is the swap's decision, not the
+#   receiver's; HF_CACHE already overrides it.  Pass
+#   HF_CACHE=/home/ryan/.cache/huggingface to land where the launch reads,
+#   or keep the default and have the recreate mount /var/tmp/hf-qwen28 --
+#   either way refs/main is a step someone else owns.  Both are on the
+#   same device (66306) as the engine's NVMe.
+#
+# *** TODO -- THE PACKED PLE TABLE IS NOT RECEIVED BY THIS FILE. ***
+#   The launch sets VLLM_PLE_PACKED_TABLE_DIR=/root/.cache/vllm/ple_cache/
+#   local-inference-lab--Qwen3.8-Flash-Next-NVFP4, i.e. on the host
+#       /home/ryan/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4
+#   and B-smoke-boot.env records its size, 28,800,138,240 B = 26.82 GiB
+#   (320,001,536 rows x 90), built by MiaAI-Lab's build_ple_packed_table.py.
+#   BUT NOTHING UNDER bench/58/gx10-2/ CARRIES ITS sha256 OR ITS FILE LIST.
+#   A sha256 (27fa5c08...63aa) and a SIDECAR (rows_per_shard, num_shards,
+#   row_width...) are named only in docs/HANDOFF-PLANNING-SESSION.md at
+#   9c69f5c1 -- the planning session's relay, not gx10-2's committed
+#   manifest, and the sidecar has no hash anywhere.  A hash copied from a
+#   relay into a verifier is the invented default deviation 7's TAR_SHA256
+#   rule forbids.  So: no second target.  WHEN gx10-2 commits a manifest
+#   for that directory (every file, size and sha256) under bench/58/gx10-2/,
+#   add it as a second row here with the same never-resume, size-then-
+#   sha256 rules, and ADD ITS 26.82 GiB TO THE FREE-SPACE ARITHMETIC,
+#   which today covers the checkpoint only.
+#
+# THE IMAGE, FOR RECEIVE_IMAGE=0.  The handoff (15:32Z) routes the stock
+#   image vllm/vllm-openai:qwen38-flash-next by `docker pull` by digest
+#   inside the outage (fc120ece..., bench/58/gx10-1/B-stock-image-
+#   fingerprint-expected.txt).  It is NOT on this box now (docker images,
+#   read 2026-09-21), so the preflight's image read FAILS until the pull
+#   has run; IMAGE_ID_EXPECTED is whatever `docker image inspect` reads
+#   here after it.  fc120ece... is a REGISTRY DIGEST, and whether this
+#   daemon reports it as .Id was not established.
+#
+# SRC_DIR_REMOTE for this row is a placeholder: gx10-2's verified copy's
+#   directory is not in the committed record.  It is printed, never in a
+#   URL; gx10-2 serves that directory at the URL root, as before.
+#
+# DRY-RUN ON gx10-1, 2026-09-21 ~17:0xZ, THE ENGINE SERVING, NOTHING
+#   FETCHED: 50 hashed, 50 rows, 38/0/12, manifest names local-inference-
+#   lab/Qwen3.8-Flash-Next-NVFP4 @ 7c4f1bc1...; engine RUNNING (FAIL),
+#   image absent (FAIL), target absent (FAIL); 98.62 + 10 = 108.62 GiB
+#   required against 180.98 GiB available; 50 MISSING; exit 20.  The EXL3
+#   and nvidia dry runs, saved before this edit and re-run after, differ
+#   only in their timestamp line and df's AVAILABLE/margin drift.  Refusals seen: T58 target with F's
+#   manifest (exit 3), EXL3 target with T58's manifest (exit 3), a T58
+#   manifest copy with a different repo in line 1 (exit 3), T58 repo dir
+#   with nvidia's revision (exit 2).  THE REAL RUN FOR ARM 3 HAS NEVER RUN.
+# =====================================================================
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -615,6 +719,7 @@ case "$MODEL_REPO_DIR" in
     K_FILES=37; K_HUB=25; K_REL=10; K_XFER=2
     K_CITE=A.3
     K_SRC_DIR=/var/tmp/t55-exl3          # A.3's --local-dir /out
+    K_MAN_DIR=bench/55/gx10-2; K_ID_SHAPE=line2
     ;;
   models--nvidia--Qwen3.8-Flash-Next-NVFP4)
     K_REV=2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d   # model-profiles.sh:13
@@ -623,12 +728,26 @@ case "$MODEL_REPO_DIR" in
     K_FILES=25; K_HUB=13; K_REL=0; K_XFER=12         # NO release-manifest.json
     K_CITE="Part F"
     K_SRC_DIR=/var/tmp/t55-nvfp4         # results 55 Part F; the handoff 04:51Z
+    K_MAN_DIR=bench/55/gx10-2; K_ID_SHAPE=line2
+    ;;
+  models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4)
+    # ARM 3, task 58.  Every value from gx10-2's committed manifest (df20893f):
+    # line 2 "# revision 7c4f1bc1...", line 3 "# 50 files, 105895996845
+    # bytes", 38 lines under the hub marker, 12 under NOT source-verified.
+    K_REV=7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+    K_MANIFEST=T58-checkpoint-MANIFEST.sha256
+    K_SIZES=T58-checkpoint-SIZES.tsv
+    K_FILES=50; K_HUB=38; K_REL=0; K_XFER=12         # export-manifest.json hashes NO published file
+    K_CITE="T58 manifest"
+    K_SRC_DIR="<gx10-2's verified copy -- NOT in the committed record; gx10-2 names it>"
+    K_MAN_DIR=bench/58/gx10-2; K_ID_SHAPE=line1-task
     ;;
   *)
     printf '!! %s\n' "MODEL_REPO_DIR='$MODEL_REPO_DIR' is not a checkpoint this file knows.
-   It knows two: models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1
-   and models--nvidia--Qwen3.8-Flash-Next-NVFP4.  Add a third to this table,
-   in the open, with its revision, manifest, sizes and tiers." >&2
+   It knows three: models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1,
+   models--nvidia--Qwen3.8-Flash-Next-NVFP4 and
+   models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4.  Add another to this
+   table, in the open, with its revision, manifest, sizes and tiers." >&2
     exit 2 ;;
 esac
 MODEL_REV="${MODEL_REV:-$K_REV}"
@@ -640,12 +759,12 @@ fi
 MODEL_ID="$(printf '%s' "${MODEL_REPO_DIR#models--}" | sed 's|--|/|')"
 SRC_DIR_REMOTE="${SRC_DIR_REMOTE:-$K_SRC_DIR}"   # PRINTED ONLY.  Never in a URL.
 
-MANIFEST="${MANIFEST:-$REPO_DIR/bench/55/gx10-2/$K_MANIFEST}"
+MANIFEST="${MANIFEST:-$REPO_DIR/$K_MAN_DIR/$K_MANIFEST}"
 # *** SIZES COME FROM THE TSV, NOT FROM THE MANIFEST'S HEADER. ***  All
 # 37 carry one there, so the size check runs on every file.  The
 # manifest's header also lists 37 sizes; the two are cross-checked and a
 # disagreement refuses (exit 3).
-SIZES_TSV="${SIZES_TSV:-$REPO_DIR/bench/55/gx10-2/$K_SIZES}"
+SIZES_TSV="${SIZES_TSV:-$REPO_DIR/$K_MAN_DIR/$K_SIZES}"
 EXPECT_FILES="${EXPECT_FILES:-$K_FILES}"   # A.3: "37 files".  Both files must describe 37.
 EXPECT_HUB="${EXPECT_HUB:-$K_HUB}"         # sha256 from the hub's LFS oid          -- tier 1
 EXPECT_REL="${EXPECT_REL:-$K_REL}"         # sha256 from the checkpoint's own release-manifest.json
@@ -857,15 +976,24 @@ assert_manifest() {
   # Both committed manifests name their repo on line 2 and carry
   # "# revision <sha>".  The wrong manifest beside the right repo dir is
   # refused here, before a byte moves against it.
-  local m_repo m_rev
-  m_repo="$(sed -n '2s/^#[ \t]*//p' "$MANIFEST" | tr -d '[:space:]')"
+  # ARM 3: the T58 manifest has a DIFFERENT header -- the repo sits inside
+  # line 1 ("# Task 58 -- <org>/<name> manifest, gx10-2.") and line 2 is the
+  # revision.  Selected per checkpoint by K_ID_SHAPE, never guessed; the two
+  # task-55 manifests keep the line-2 read exactly as before.
+  local m_repo m_rev m_where="line 2"
+  [ "$K_ID_SHAPE" = line1-task ] && m_where="line 1"
+  case "$K_ID_SHAPE" in
+    line2)      m_repo="$(sed -n '2s/^#[ \t]*//p' "$MANIFEST" | tr -d '[:space:]')" ;;
+    line1-task) m_repo="$(sed -n '1s/^#[ \t]*Task[ \t][0-9]*[ \t]*--[ \t]*\([^ \t]*\)[ \t][ \t]*manifest,.*$/\1/p' "$MANIFEST")" ;;
+    *)          die 3 "internal: unknown K_ID_SHAPE '$K_ID_SHAPE'" ;;
+  esac
   m_rev="$(awk '$1 == "#" && $2 == "revision" { print $3; exit }' "$MANIFEST")"
   [ "$m_rev" = "$MODEL_REV" ] || die 3 \
     "the manifest's revision is '${m_rev:-<none>}', the target's is $MODEL_REV.
    $MANIFEST
    A manifest for one revision verifies nothing about another."
   [ "$m_repo" = "$MODEL_ID" ] || die 3 \
-    "the manifest names '${m_repo:-<none>}' on line 2; the target is $MODEL_ID.
+    "the manifest names '${m_repo:-<none>}' on $m_where; the target is $MODEL_ID.
    $MANIFEST"
   MAN_IDENTITY="$m_repo @ $m_rev"
 
@@ -1647,7 +1775,8 @@ environment
   HF_CACHE=$HF_CACHE
   TAR_SHA256                    REQUIRED for 'image'.  No default, ever.
   TAR_BYTES                     optional; gx10-2's stated tar size
-  MODEL_REPO_DIR, MODEL_REV     the checkpoint (EXL3 default; arm 2: NVFP4 -- header)
+  MODEL_REPO_DIR, MODEL_REV     the checkpoint (EXL3 default; arm 2: nvidia NVFP4;
+                                arm 3: local-inference-lab NVFP4 -- header)
   RECEIVE_IMAGE=1               0 = checkpoint only: 'image' refused, receipt two skipped
   ACCEPT_UNHASHED=0             1 to accept the 5 unhashed tier-3 files
   ENGINE_MUST_BE_DOWN=1         0 to override, loudly
