@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what is a support polygon?
+
+REQUEST 1 (aborted=True):
+A support polygon is the area formed by connecting the outer edges of all points of contact a body has with the ground. It
+
+REQUEST 2 (continuation):
+ serves as the stability boundary, ensuring balance only when the body's center of gravity falls within this region.

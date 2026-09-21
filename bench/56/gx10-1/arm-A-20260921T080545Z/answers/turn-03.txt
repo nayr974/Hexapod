@@ -1,0 +1,4 @@
+SENT: What is a tripod gait, in two sentences?
+
+REPLY:
+[EMOTION:thinking] The tripod gait is the hexapod's default walk: legs form two alternating triangles — front-left/rear-right/mid-left, then front-right/rear-left/mid-right — so three feet are always on the ground and the body never has to balance. It's the fastest and most energy-efficient of the standard gaits, which is why insects and most six-legged research robots default to it.

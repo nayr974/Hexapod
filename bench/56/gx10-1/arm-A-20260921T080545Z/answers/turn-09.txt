@@ -1,0 +1,4 @@
+SENT: In one sentence, why do insects walk the way they do?
+
+REPLY:
+[EMOTION:thinking] Insects walk with a tripod because it's the cheapest way to stay statically stable — three legs always form a support triangle, so their tiny nervous systems never have to solve balance, just alternate two triangles and go.

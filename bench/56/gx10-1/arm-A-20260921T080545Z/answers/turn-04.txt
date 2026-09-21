@@ -1,0 +1,4 @@
+SENT: Name one advantage of a wave gait over a tripod gait.
+
+REPLY:
+[EMOTION:thinking] The wave gait puts only one leg in swing at a time, so you always have five feet down — the highest possible static stability margin of any hexapod gait. That makes it the right choice on loose, slippery, or badly uneven ground where the tripod's narrow support triangle would let you slip, at the cost of being the slowest gait there is.

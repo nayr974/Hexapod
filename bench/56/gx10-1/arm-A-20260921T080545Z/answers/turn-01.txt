@@ -1,0 +1,4 @@
+SENT: Hello, this is a bench check. In one or two sentences, what is a hexapod?
+
+REPLY:
+[EMOTION:curious] Hello, bench check received. A hexapod is a robot with six legs — the classic statically-stable walker, since it can always keep three feet planted and still move the rest, which is why it handles rough or uneven ground far better than a biped. Insects got there first, obviously.

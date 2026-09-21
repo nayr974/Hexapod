@@ -1,0 +1,4 @@
+SENT: What is the difference between a gait and a stride?
+
+REPLY:
+[EMOTION:thinking] A gait is the whole pattern — which legs move together, in what order, how many stay down. A stride is one complete cycle of that pattern: from a foot touching down until it touches down again. So the tripod gait is the rule, and one stride is one trip of both triangles — the same gait can have short quick strides or long slow ones. [EMOTION:curious]

@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what does a servo do?
+
+REQUEST 1 (aborted=True):
+A servo motor precisely controls angular position, velocity, or
+
+REQUEST 2 (continuation):
+ acceleration in mechanical systems. It uses feedback mechanisms to ensure accurate and repeatable movement.

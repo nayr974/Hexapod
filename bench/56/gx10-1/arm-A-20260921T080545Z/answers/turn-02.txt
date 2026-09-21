@@ -1,0 +1,4 @@
+SENT: Why do six legs make walking stable? Keep it short.
+
+REPLY:
+[EMOTION:thinking] Because a tripod is stable — three legs define a plane, so a hexapod can always keep three planted while the other three swing. The body's weight sits inside that tripod's triangle, so it never actually has to balance, just shift carefully. Bipedal walkers have to catch themselves mid-fall every step; the hexapod just... never falls

@@ -1,0 +1,6 @@
+SENT: What does a servo do in a walking robot, in one sentence?
+
+REPLY:
+A servo is the muscle: it takes a target angle for a joint and holds it there, closing the loop with feedback so the leg actually lands where the gait planned it.
+
+[EMOTION:thinking]

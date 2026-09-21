@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, why do insects have six legs?
+
+REQUEST 1 (aborted=True):
+Insects are hexapods, a group defined by their six-legged body plan, which
+
+REQUEST 2 (continuation):
+ is a fundamental characteristic of their evolutionary lineage. This ancestral six-legged design has been conserved throughout their history, providing a stable framework for locomotion and ecological specialization.

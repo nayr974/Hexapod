@@ -1,0 +1,4 @@
+SENT: Thanks. Sum up what we talked about in one sentence.
+
+REPLY:
+bench check

@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, why is a tripod gait stable?
+
+REQUEST 1 (aborted=True):
+A tripod gait is stable because the moving legs form a stable triangular base of support that keeps the center of gravity within bounds. This
+
+REQUEST 2 (continuation):
+ configuration ensures the body is always supported by multiple points of contact, preventing falls during the movement cycle.

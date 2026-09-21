@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what is a wave gait?
+
+REQUEST 1 (aborted=True):
+A wave gait is a locomotion pattern where legs are moved sequentially, starting
+
+REQUEST 2 (continuation):
+ from the rear. It provides high static stability by maintaining multiple points of ground contact during movement.
