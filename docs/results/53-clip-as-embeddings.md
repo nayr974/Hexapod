@@ -1316,8 +1316,28 @@ it happens. Until then the retired value is deliberately still on disk, at mode
 small live exposure accepted on purpose against a rollback path, and it should
 not be left lying around after the reason for it expires.
 
-**AS OF THIS WRITING THEY ARE STILL PRESENT.** If this line is still here and
-the voice turn has happened, the deletion was missed.
+**DELETED 2026-09-20T23:59Z**, the condition having been met: Ryan's four voice
+turns at 23:45Z succeeded on the new key, with STT flat at ~400 ms, read by
+gx10-1 from the ledger.
+
+```
+rm /home/ryan/.config/hexapod/stt-api-key.yaml.pre-rotate
+rm /home/ryan/.config/hexapod/speech-box.env.pre-rotate
+```
+
+Both were confirmed to hold fingerprint `d01fb8d4` — the retired key — before
+removal, and the live `stt-api-key.yaml` confirmed to hold `87381fa3`, so the
+deletion could not have taken the wrong pair. `ls` of
+`~/.config/hexapod/` afterwards shows three files: `hf.env`, `speech-box.env`,
+`stt-api-key.yaml`. No `.pre-rotate` remains.
+
+**The retired key now exists on this box nowhere but in this session's
+transcript, where it authenticates nothing.** That was the point of the
+rotation, and the deletion is what closes it. The self-flagging line that stood
+here — *"if this line is still here and the voice turn has happened, the deletion
+was missed"* — did its job: it was a cleanup conditional on an event nobody was
+watching for, and it is the reason this paragraph exists rather than a stale
+file.
 
 ### The sweep for other copies, and what it turned up
 
