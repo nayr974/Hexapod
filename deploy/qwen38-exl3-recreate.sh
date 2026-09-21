@@ -442,6 +442,86 @@ MAX_BATCHED_TOKENS="${MAX_BATCHED_TOKENS:-8192}"
 # PART D VERDICT: ______________________________________________  (unfilled)
 ENABLE_LOG_REQUESTS="${ENABLE_LOG_REQUESTS:-0}"
 
+# DEVIATION 11's knob.  A.4 fixes fp8 and boots 1-6 ran it; the block size
+# is downstream of it (see the block below).  Overridable so boot 7 can be
+# ONE line different from boot 6, checked with diff.  Anything other than
+# `auto` or `fp8` is refused here rather than handed to the engine.
+KV_CACHE_DTYPE="${KV_CACHE_DTYPE:-fp8}"
+case "$KV_CACHE_DTYPE" in
+  auto|fp8) ;;
+  *) echo "!! KV_CACHE_DTYPE must be 'auto' or 'fp8'; got '$KV_CACHE_DTYPE'." >&2
+     echo "   The block size is downstream of this flag -- see DEVIATION 11." >&2
+     exit 2 ;;
+esac
+
+# ---------------------------------------------------------------------
+# DEVIATION 10 -- --enable-prompt-tokens-details, boot 6, 2026-09-21 03:37Z
+# ---------------------------------------------------------------------
+# NOT a default and NOT a flag of this script: it is passed at the
+# invocation, through the EXTRA_ARGS passthrough below, which prints it to
+# stderr and lands it at the END of the argv.  That is deliberate -- an
+# instrument is a thing you turn on for a read, name in the step line, and
+# can diff away again.  Boot 6's argv differed from boot 5's by exactly
+# one line, checked with diff and not by eye.
+#
+# WHY.  Without it the engine reports no usage.prompt_tokens_details, so
+# every row's `cached_tokens` is NULL and the brain DERIVES `uncached`
+# from process-wide counter deltas.  Those deltas bracket more than one
+# request -- nothing serialises Tier A calls -- so every warm row of the
+# 2026-09-21 read carried `uncached_clean: false` and one of them read
+# 24,437 queried tokens against a 22,141-token prompt.  A derived column
+# cannot discriminate; this flag is what makes the column measured.
+#
+#   ENABLE_LOG_REQUESTS=1 ... deploy/qwen38-exl3-recreate.sh \
+#     --enable-prompt-tokens-details
+#
+# NOTE what --enable-log-requests does NOT give you: at this log level the
+# request logger prints SamplingParams and no prompt text at all, and says
+# so in its own first line (request_logger.py:28).  Prompt text needs
+# VLLM_LOGGING_LEVEL=DEBUG, which writes Ryan's whole conversation into a
+# container log.  That is his to grant, not ours to take.
+#
+# ---------------------------------------------------------------------
+# DEVIATION 11 -- --kv-cache-dtype auto, boot 7  (A.4 and boots 1-6: fp8)
+# ---------------------------------------------------------------------
+# THE BLOCK SIZE IS NOT A SETTING; IT IS A CONSEQUENCE OF THIS FLAG.  The
+# engine's own start lines:
+#
+#   [config.py:605]    Mamba cache mode is set to 'align' ... when prefix
+#                      caching is enabled
+#   [interface.py:915] Setting attention block size to 3184 tokens to
+#                      ensure that attention page size is >= mamba page size.
+#   [interface.py:939] Padding mamba page size by 0.38% to ensure that
+#                      mamba page size and attention page size are exactly
+#                      equal.
+#
+# There is no --mamba-block-size to reach for: the mamba page is a
+# property of the state, and the ATTENTION block is the dependent
+# variable, raised until the attention page matches.  A smaller attention
+# element means MORE tokens per block.  We pass fp8; the old engine passed
+# `auto` (deploy/qwen38-flash-recreate.sh:267) and this box's own logs
+# show the same line printing 1568 and 1600 under `auto` on this
+# architecture (bench/01/logs/vllm-step2.log:56, vllm-final.log:76).
+#
+# Under mamba `align` every chunk is clipped to a block boundary BEFORE
+# the token budget is consulted, so the block bounds the seal's padding,
+# the history region's padding, the tail a turn pays past the last
+# boundary, and the cost of each newly sealed exchange.  All four halve
+# when the block halves.
+#
+# THE PRICE, stated before the boot: halving the block DOUBLES the KV
+# bytes per token.  Boot 5 read 824,198 tokens and 6.29x concurrency, so
+# expect roughly 412,000 and ~3.1x -- still above the NVFP4 engine's
+# 331,847 and 2.53x, which served for weeks.
+#
+# THE SIZE OF THE FALL IS AN INFERENCE, NOT A MEASUREMENT, and the boot
+# verifies it in thirty seconds from interface.py:915's own line.  Do not
+# set BRAIN_PREFIX_BLOCK to a predicted number: read the printed one.
+# BRAIN_HISTORY_MAX_BLOCKS is rescaled to the SAME TOKEN SPAN at the same
+# time (it is sized by max_blocks x block), and the brain is restarted at
+# the three-clause quiet gate in the same window, so the brain's block and
+# the engine's are never out of step for a turn of Ryan's.
+
 # ---------------------------------------------------------------------
 # start.sh:8-16's GUARD, HONOURED RATHER THAN INHERITED -- deviation 4
 # ---------------------------------------------------------------------
@@ -560,7 +640,7 @@ RUN=(
   --max-num-seqs "$MAX_NUM_SEQS"              # A.4: 16  (ours today is 8)
   --max-num-batched-tokens "$MAX_BATCHED_TOKENS"   # A.4: 2048
   --gpu-memory-utilization "$GPU_MEMORY_UTILIZATION"   # DEVIATION 4 -- header
-  --kv-cache-dtype fp8                        # A.4  (ours today is auto)
+  --kv-cache-dtype "$KV_CACHE_DTYPE"          # A.4: fp8 -- DEVIATION 11
   --enable-auto-tool-choice
   --tool-call-parser qwen3_coder
   --reasoning-parser qwen3
