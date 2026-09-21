@@ -1,0 +1,219 @@
+INFO 09-21 06:25:57 [__init__.py:109] Registered model loader `<class 'b12x.integration.vllm.loader.B12xModelLoader'>` with load format `b12x`
+(APIServer pid=1) INFO 09-21 06:25:57 [api_utils.py:333] 
+(APIServer pid=1) INFO 09-21 06:25:57 [api_utils.py:333]        █     █     █▄   ▄█
+(APIServer pid=1) INFO 09-21 06:25:57 [api_utils.py:333]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.1.dev20073+g8e685d198
+(APIServer pid=1) INFO 09-21 06:25:57 [api_utils.py:333]   █▄█▀ █     █     █     █  model   /root/.cache/huggingface/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+(APIServer pid=1) INFO 09-21 06:25:57 [api_utils.py:333]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=1) INFO 09-21 06:25:57 [api_utils.py:333] 
+(APIServer pid=1) INFO 09-21 06:25:57 [api_utils.py:272] non-default args: {'model_tag': '/root/.cache/huggingface/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d', 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen3_coder', 'enable_prompt_tokens_details': True, 'host': '0.0.0.0', 'model': '/root/.cache/huggingface/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d', 'max_model_len': 131072, 'served_model_name': ['qwen3.8-flash-next'], 'reasoning_parser': 'qwen3', 'distributed_executor_backend': 'mp', 'gpu_memory_utilization': 0.75, 'max_num_batched_tokens': 8192, 'max_num_seqs': 16, 'scheduling_policy': 'priority', 'enable_log_requests': True}
+(APIServer pid=1) WARNING 09-21 06:25:57 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_TRELLIS_MIN_M
+(APIServer pid=1) WARNING 09-21 06:25:57 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_PREFILL_TRELLIS
+(APIServer pid=1) WARNING 09-21 06:25:57 [envs.py:2254] Unknown vLLM environment variable detected: VLLM_EXL3_PREFILL_CAPACITY
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) INFO 09-21 06:25:57 [model.py:672] Resolved architecture: Qwen4ExpForConditionalGeneration
+(APIServer pid=1) INFO 09-21 06:25:57 [model.py:1965] Using max model len 131072
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [ERROR] `min_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(APIServer pid=1) [ERROR] `max_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(APIServer pid=1) INFO 09-21 06:25:58 [scheduler.py:246] Chunked prefill is enabled with max_num_batched_tokens=8192.
+(APIServer pid=1) INFO 09-21 06:25:58 [config.py:605] Mamba cache mode is set to 'align' for Qwen4ExpForConditionalGeneration by default when prefix caching is enabled
+(APIServer pid=1) WARNING 09-21 06:25:58 [modelopt.py:378] Detected ModelOpt fp8 checkpoint (quant_algo=FP8). Please note that the format is experimental and could change.
+(APIServer pid=1) WARNING 09-21 06:25:58 [modelopt.py:1011] Detected ModelOpt NVFP4 checkpoint (quant_algo=NVFP4). Please note that the format is experimental and could change in future.
+(APIServer pid=1) WARNING 09-21 06:25:58 [modelopt.py:1011] Detected ModelOpt NVFP4 checkpoint (quant_algo=W4A16_NVFP4). Please note that the format is experimental and could change in future.
+(APIServer pid=1) WARNING 09-21 06:25:58 [modelopt.py:1677] Detected ModelOpt MXFP8 checkpoint. Please note that the format is experimental and could change in future.
+(APIServer pid=1) INFO 09-21 06:25:58 [kernel.py:308] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] The `use_fast` parameter is deprecated and will be removed in a future version. Use `backend="torchvision"` instead of `use_fast=True`, or `backend="pil"` instead of `use_fast=False`.
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(EngineCore pid=137) INFO 09-21 06:26:11 [__init__.py:109] Registered model loader `<class 'b12x.integration.vllm.loader.B12xModelLoader'>` with load format `b12x`
+(EngineCore pid=137) INFO 09-21 06:26:11 [core.py:122] Initializing a V1 LLM engine (v0.1.dev20073+g8e685d198) with config: model='/root/.cache/huggingface/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d', speculative_config=None, tokenizer='/root/.cache/huggingface/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=131072, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, decode_context_parallel_size=1, dcp_comm_backend=ag_rs, disable_custom_all_reduce=False, quantization=modelopt_mixed, quantization_config=None, enforce_eager=False, enable_return_routed_experts=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='auto', disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='qwen3', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False, enable_mfu_metrics=False, enable_mm_processor_stats=False, enable_logging_iteration_details=False, jit_monitor_mode='warn', jit_monitor_verbose=False), seed=0, served_model_name=qwen3.8-flash-next, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'ir_enable_torch_wrap': True, 'splitting_ops': ['vllm::unified_attention_with_output', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::qwen3_8_flash_next_ple_short_conv', 'vllm::qwen3_8_flash_next_qsa_with_output', 'vllm::linear_attention', 'vllm::qwen_gdn_attention_core', 'vllm::qwen_gdn_attention_core_fused_norm_packed', 'vllm::gdn_attention_core_xpu', 'vllm::olmo_hybrid_gdn_full_forward', 'vllm::sparse_attn_indexer', 'vllm::rocm_aiter_sparse_attn_indexer', 'vllm::deepseek_v4_attention', 'vllm::hpc_rope_norm_forward', 'vllm::unified_kv_cache_update', 'vllm::unified_mla_kv_cache_update'], 'compile_mm_encoder': False, 'cudagraph_mm_encoder': False, 'encoder_cudagraph_token_budgets': [], 'encoder_cudagraph_max_vision_items_per_batch': 0, 'encoder_cudagraph_max_frames_per_batch': None, 'compile_sizes': [], 'compile_ranges_endpoints': [8192], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8, 16, 24, 32], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False, 'enable_qk_norm_rope_fusion': False, 'fuse_rope_kvcache_cat_mla': False, 'fuse_act_padding': False, 'fuse_qk_norm_rope_kvcache': False}, 'max_cudagraph_capture_size': 32, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False, 'assume_32_bit_indexing': False}, 'local_cache_dir': None, 'fast_moe_cold_start': False, 'static_all_moe_layers': []}, kernel_config=KernelConfig(ir_op_priority=IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native']), enable_flashinfer_autotune=True, enable_cutedsl_warmup=True, enable_jit_warmup=True, enable_bf16x3_router_gemm=False, moe_backend='auto', linear_backend='auto')
+(EngineCore pid=137) INFO 09-21 06:26:11 [multiproc_executor.py:150] DP group leader: node_rank=0, node_rank_within_dp=0, master_addr=127.0.0.1, mq_connect_ip=172.17.0.2 (local), world_size=1, local_world_size=1
+INFO 09-21 06:26:15 [__init__.py:109] Registered model loader `<class 'b12x.integration.vllm.loader.B12xModelLoader'>` with load format `b12x`
+[transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+[transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+[transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+[transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+[transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+[ERROR] `min_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+[ERROR] `max_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(Worker pid=184) INFO 09-21 06:26:16 [parallel_state.py:1638] world_size=1 rank=0 local_rank=0 distributed_init_method=file:///tmp/vllm_dist_633c6077a31d440ea26249d1886f5cfa backend=nccl
+(Worker pid=184) INFO 09-21 06:26:16 [parallel_state.py:1982] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank 0, EPLB rank N/A
+(Worker pid=184) INFO 09-21 06:26:16 [gpu_worker.py:504] Using V2 Model Runner
+(Worker pid=184) INFO 09-21 06:26:17 [model_runner.py:385] Loading model from scratch...
+(Worker pid=184) INFO 09-21 06:26:17 [cuda.py:545] Using backend AttentionBackendEnum.FLASH_ATTN for vit attention
+(Worker pid=184) INFO 09-21 06:26:17 [mm_encoder_attention.py:375] Using AttentionBackendEnum.FLASH_ATTN for MMEncoderAttention.
+(Worker pid=184) INFO 09-21 06:26:17 [qwen_gdn_linear_attn.py:158] Using Triton/FLA GDN prefill kernel (requested=auto, head_k_dim=128).
+(Worker pid=184) INFO 09-21 06:26:17 [qwen_gdn_linear_attn.py:505] GDN decode kernel: cuda
+(Worker pid=184) INFO 09-21 06:26:17 [nvfp4.py:291] Using 'FLASHINFER_CUTLASS' NvFp4 MoE backend out of potential backends: ['FLASHINFER_TRTLLM', 'FLASHINFER_CUTEDSL', 'FLASHINFER_CUTEDSL_BATCHED', 'FLASHINFER_CUTLASS', 'VLLM_CUTLASS', 'MARLIN', 'HUMMING', 'EMULATION'].
+(Worker pid=184) INFO 09-21 06:26:18 [flash_attn.py:911] Using FlashAttention version 2
+(Worker pid=184) INFO 09-21 06:26:23 [weight_utils.py:866] Filesystem type for checkpoints: EXT4. Checkpoint size: 123.57 GiB. Available RAM: 33.58 GiB.
+(Worker pid=184) INFO 09-21 06:26:23 [weight_utils.py:896] Auto-prefetch is disabled because the filesystem (EXT4) is not a recognized network FS (NFS/Lustre) and the checkpoint size (123.57 GiB) exceeds 90% of available RAM (33.58 GiB).
+(Worker pid=184) Loading safetensors checkpoint shards:   0% Completed | 0/11 [00:00<?, ?it/s]
+(Worker pid=184) Loading safetensors checkpoint shards:   9% Completed | 1/11 [00:22<03:46, 22.68s/it]
+(Worker pid=184) Loading safetensors checkpoint shards:  18% Completed | 2/11 [01:29<07:17, 48.56s/it]
+(Worker pid=184) Loading safetensors checkpoint shards:  27% Completed | 3/11 [02:41<07:54, 59.30s/it]
+(Worker pid=184) Loading safetensors checkpoint shards:  36% Completed | 4/11 [03:46<07:11, 61.71s/it]
+(Worker pid=184) Loading safetensors checkpoint shards:  45% Completed | 5/11 [04:57<06:28, 64.82s/it]
+(Worker pid=184) Loading safetensors checkpoint shards:  55% Completed | 6/11 [06:02<05:24, 64.94s/it]
+(Worker pid=184) Loading safetensors checkpoint shards:  64% Completed | 7/11 [07:11<04:25, 66.43s/it]
+(Worker pid=184) Loading safetensors checkpoint shards:  73% Completed | 8/11 [08:18<03:19, 66.37s/it]
+(Worker pid=184) Loading safetensors checkpoint shards:  82% Completed | 9/11 [08:54<01:53, 56.86s/it]
+(Worker pid=184) Loading safetensors checkpoint shards: 100% Completed | 11/11 [08:55<00:00, 30.37s/it]
+(Worker pid=184) Loading safetensors checkpoint shards: 100% Completed | 11/11 [08:55<00:00, 48.68s/it]
+(Worker pid=184) 
+(Worker pid=184) INFO 09-21 06:35:18 [ple_mmap.py:453] PLE mmap: readahead pre-pass active (posix_fadvise WILLNEED), 1/1 shard files opened, bounded at 2048 coalesced runs per gather
+(Worker pid=184) INFO 09-21 06:35:18 [ple_mmap.py:2057] PLE mmap: layer 1 attached, 128 shards, 320001536 rows x 160 B (47.68 GiB on disk), 32 workers
+(Worker pid=184) INFO 09-21 06:35:18 [default_loader.py:430] Loading weights took 535.78 seconds
+(Worker pid=184) INFO 09-21 06:35:20 [qwen_vocab_projection.py:26] Prepared B12x BF16 vocabulary projection: Bf16VocabProjectionConfig(backend='triton', algorithm='row', block_k=4096, num_warps=8)
+(Worker pid=184) INFO 09-21 06:35:21 [qwen_host_embedding.py:19] Token embedding offloaded to pinned host RAM: (248320, 2560), 1.184 GiB
+(Worker pid=184) INFO 09-21 06:35:21 [nvfp4.py:564] Using MoEPrepareAndFinalizeNoDPEPModular
+(Worker pid=184) INFO 09-21 06:35:22 [qwen_vocab_projection.py:26] Prepared B12x BF16 vocabulary projection: Bf16VocabProjectionConfig(backend='triton', algorithm='row', block_k=4096, num_warps=8)
+(Worker pid=184) INFO 09-21 06:35:22 [model_runner.py:407] Model loading took 73.16 GiB memory and 545.581595 seconds
+(Worker pid=184) INFO 09-21 06:35:22 [model_state.py:148] PLE mmap: staging aggregate allocation 0.02 GiB across 1 layer(s) (max_num_tokens=8192, free=33.03 GiB)
+(Worker pid=184) INFO 09-21 06:35:22 [topk_topp_sampler.py:62] Using FlashInfer for top-p & top-k sampling.
+(Worker pid=184) INFO 09-21 06:35:22 [interface.py:915] Setting attention block size to 800 tokens to ensure that attention page size is >= mamba page size.
+(Worker pid=184) INFO 09-21 06:35:22 [interface.py:939] Padding mamba page size by 0.25% to ensure that mamba page size and attention page size are exactly equal.
+(EngineCore pid=137) WARNING 09-21 06:35:22 [torch_utils.py:250] OMP_NUM_THREADS=8 is set; leaving Torch threads at 8 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(Worker pid=184) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(Worker pid=184) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(Worker pid=184) [transformers] The `use_fast` parameter is deprecated and will be removed in a future version. Use `backend="torchvision"` instead of `use_fast=True`, or `backend="pil"` instead of `use_fast=False`.
+(Worker pid=184) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(Worker pid=184) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(Worker pid=184) INFO 09-21 06:35:27 [encoder_runner.py:120] Encoder cache will be initialized with a budget of 16384 tokens, and profiled with 1 image items of the maximum feature size.
+(Worker pid=184) INFO 09-21 06:35:44 [backends.py:1094] Using cache directory: /root/.cache/vllm/torch_compile_cache/bfed94cdc9/rank_0_0/backbone for vLLM's torch.compile
+(Worker pid=184) INFO 09-21 06:35:44 [backends.py:1155] Dynamo bytecode transform time: 5.13 s
+(Worker pid=184) [rank0]:W0921 06:35:45.220000 184 torch/_inductor/utils.py:1953] Not enough SMs to use max_autotune_gemm mode
+(Worker pid=184) INFO 09-21 06:35:53 [backends.py:393] Compiling a graph for compile range (1, 8192) takes 8.67 s
+(Worker pid=184) INFO 09-21 06:35:56 [backends.py:920] collected artifacts: 50 entries, 18 artifacts, 7120551 bytes total
+(Worker pid=184) INFO 09-21 06:35:56 [decorators.py:708] saved AOT compiled function to /root/.cache/vllm/torch_compile_cache/torch_aot_compile/9b52931447ce64177dc25fd6901f8d21b4cb4775b6fa2f7689ee483e17d8a7b8/rank_0_0/model
+(Worker pid=184) INFO 09-21 06:35:56 [monitor.py:53] torch.compile took 17.69 s in total
+(Worker pid=184) INFO 09-21 06:36:00 [monitor.py:81] Initial profiling/warmup run took 3.22 s
+(Worker pid=184) INFO 09-21 06:36:00 [gpu_worker.py:697] Available KV cache memory: 11.47 GiB
+(EngineCore pid=137) INFO 09-21 06:36:00 [kv_cache_utils.py:2258] GPU KV cache size: 459,888 tokens, Maximum concurrency for 131,072 tokens per request: 3.51x
+(Worker pid=184) INFO 09-21 06:36:04 [kernel_warmup.py:260] Using FlashInfer autotune cache file: /root/.cache/vllm/flashinfer_autotune_cache/0.6.17/121a/fb8d54726ddba28602acd5e6246cd324ef94aa96ba9e5d9845920f9bba8e2b0e/autotune_configs.json
+(Worker pid=184) 2026-09-21 06:36:04,367 - INFO - autotuner.py:829 - flashinfer.jit: [Autotuner]: Autotuning process starts ...
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:   0%|          | 0/21 [00:00<?, ?profile/s]2026-09-21 06:36:04,892 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:   5%|▍         | 1/21 [00:00<00:03,  5.87profile/s]2026-09-21 06:36:05,047 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  10%|▉         | 2/21 [00:00<00:03,  6.20profile/s]2026-09-21 06:36:05,234 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  14%|█▍        | 3/21 [00:00<00:03,  5.77profile/s]2026-09-21 06:36:05,510 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  19%|█▉        | 4/21 [00:00<00:03,  4.68profile/s]2026-09-21 06:36:05,922 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  24%|██▍       | 5/21 [00:01<00:04,  3.51profile/s]2026-09-21 06:36:06,638 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  29%|██▊       | 6/21 [00:01<00:06,  2.32profile/s]2026-09-21 06:36:07,500 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  33%|███▎      | 7/21 [00:02<00:08,  1.75profile/s]2026-09-21 06:36:08,615 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  38%|███▊      | 8/21 [00:03<00:09,  1.34profile/s]2026-09-21 06:36:09,838 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  43%|████▎     | 9/21 [00:05<00:10,  1.12profile/s]2026-09-21 06:36:11,084 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  48%|████▊     | 10/21 [00:06<00:11,  1.00s/profile]2026-09-21 06:36:12,342 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  52%|█████▏    | 11/21 [00:07<00:10,  1.08s/profile]2026-09-21 06:36:13,708 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  57%|█████▋    | 12/21 [00:08<00:10,  1.17s/profile]2026-09-21 06:36:15,054 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  62%|██████▏   | 13/21 [00:10<00:09,  1.22s/profile]2026-09-21 06:36:16,377 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  67%|██████▋   | 14/21 [00:11<00:08,  1.25s/profile]2026-09-21 06:36:17,869 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  71%|███████▏  | 15/21 [00:13<00:07,  1.32s/profile]2026-09-21 06:36:19,201 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  76%|███████▌  | 16/21 [00:14<00:06,  1.33s/profile]2026-09-21 06:36:20,638 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  81%|████████  | 17/21 [00:15<00:05,  1.36s/profile]2026-09-21 06:36:22,226 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  86%|████████▌ | 18/21 [00:17<00:04,  1.43s/profile]2026-09-21 06:36:23,853 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  90%|█████████ | 19/21 [00:19<00:02,  1.49s/profile]2026-09-21 06:36:25,491 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1:  95%|█████████▌| 20/21 [00:20<00:01,  1.53s/profile]2026-09-21 06:36:27,515 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 4 unsupported tactic(s) for trtllm::fused_moe::gemm1 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm1: 100%|██████████| 21/21 [00:22<00:00,  1.68s/profile][AutoTuner]: Tuning trtllm::fused_moe::gemm1: 100%|██████████| 21/21 [00:22<00:00,  1.09s/profile]
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:   0%|          | 0/21 [00:00<?, ?profile/s]2026-09-21 06:36:27,778 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:   5%|▍         | 1/21 [00:00<00:05,  3.88profile/s]2026-09-21 06:36:28,049 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  10%|▉         | 2/21 [00:00<00:05,  3.77profile/s]2026-09-21 06:36:28,350 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  14%|█▍        | 3/21 [00:00<00:05,  3.55profile/s]2026-09-21 06:36:28,738 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  19%|█▉        | 4/21 [00:01<00:05,  3.09profile/s]2026-09-21 06:36:29,289 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  24%|██▍       | 5/21 [00:01<00:06,  2.47profile/s]2026-09-21 06:36:30,018 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  29%|██▊       | 6/21 [00:02<00:07,  1.94profile/s]2026-09-21 06:36:31,003 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  33%|███▎      | 7/21 [00:03<00:09,  1.49profile/s]2026-09-21 06:36:32,178 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  38%|███▊      | 8/21 [00:04<00:10,  1.20profile/s]2026-09-21 06:36:33,441 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  43%|████▎     | 9/21 [00:05<00:11,  1.04profile/s]2026-09-21 06:36:34,803 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  48%|████▊     | 10/21 [00:07<00:11,  1.09s/profile]2026-09-21 06:36:36,080 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  52%|█████▏    | 11/21 [00:08<00:11,  1.15s/profile]2026-09-21 06:36:37,497 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  57%|█████▋    | 12/21 [00:09<00:11,  1.23s/profile]2026-09-21 06:36:38,917 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  62%|██████▏   | 13/21 [00:11<00:10,  1.29s/profile]2026-09-21 06:36:40,337 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  67%|██████▋   | 14/21 [00:12<00:09,  1.33s/profile]2026-09-21 06:36:41,858 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  71%|███████▏  | 15/21 [00:14<00:08,  1.39s/profile]2026-09-21 06:36:43,436 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  76%|███████▌  | 16/21 [00:15<00:07,  1.44s/profile]2026-09-21 06:36:45,113 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  81%|████████  | 17/21 [00:17<00:06,  1.51s/profile]2026-09-21 06:36:46,924 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  86%|████████▌ | 18/21 [00:19<00:04,  1.60s/profile]2026-09-21 06:36:48,837 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  90%|█████████ | 19/21 [00:21<00:03,  1.70s/profile]2026-09-21 06:36:50,931 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2:  95%|█████████▌| 20/21 [00:23<00:01,  1.82s/profile]2026-09-21 06:36:54,240 - INFO - autotuner.py:1699 - flashinfer.jit: [Autotuner]: Skipped 10 unsupported tactic(s) for trtllm::fused_moe::gemm2 (enable debug logs to see details)
+(Worker pid=184) [AutoTuner]: Tuning trtllm::fused_moe::gemm2: 100%|██████████| 21/21 [00:26<00:00,  2.26s/profile][AutoTuner]: Tuning trtllm::fused_moe::gemm2: 100%|██████████| 21/21 [00:26<00:00,  1.27s/profile]
+(Worker pid=184) 2026-09-21 06:36:56,666 - INFO - autotuner.py:852 - flashinfer.jit: [Autotuner]: Autotuning process ends
+(Worker pid=184) 2026-09-21 06:36:56,683 - INFO - autotuner.py:2269 - flashinfer.jit: [Autotuner]: Saved 42 configs to /root/.cache/vllm/flashinfer_autotune_cache/0.6.17/121a/fb8d54726ddba28602acd5e6246cd324ef94aa96ba9e5d9845920f9bba8e2b0e/autotune_configs.json (42 new, 0 from previous config)
+(Worker pid=184) Capturing CUDA graphs (PIECEWISE):   0%|          | 0/7 [00:00<?, ?it/s]Capturing CUDA graphs (PIECEWISE):  14%|█▍        | 1/7 [00:00<00:03,  1.50it/s]Capturing CUDA graphs (PIECEWISE):  29%|██▊       | 2/7 [00:01<00:02,  1.92it/s]Capturing CUDA graphs (PIECEWISE):  43%|████▎     | 3/7 [00:01<00:01,  2.78it/s]Capturing CUDA graphs (PIECEWISE):  57%|█████▋    | 4/7 [00:01<00:00,  3.52it/s]Capturing CUDA graphs (PIECEWISE):  71%|███████▏  | 5/7 [00:01<00:00,  4.46it/s]Capturing CUDA graphs (PIECEWISE):  86%|████████▌ | 6/7 [00:01<00:00,  5.12it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 7/7 [00:02<00:00,  4.22it/s]Capturing CUDA graphs (PIECEWISE): 100%|██████████| 7/7 [00:02<00:00,  3.49it/s]
+(Worker pid=184) Capturing CUDA graphs (FULL):   0%|          | 0/5 [00:00<?, ?it/s]Capturing CUDA graphs (FULL):  20%|██        | 1/5 [00:00<00:00,  8.74it/s]Capturing CUDA graphs (FULL):  40%|████      | 2/5 [00:00<00:00,  9.11it/s]Capturing CUDA graphs (FULL):  80%|████████  | 4/5 [00:00<00:00,  9.52it/s]Capturing CUDA graphs (FULL): 100%|██████████| 5/5 [00:00<00:00,  9.63it/s]Capturing CUDA graphs (FULL): 100%|██████████| 5/5 [00:00<00:00,  9.49it/s]
+(Worker pid=184) INFO 09-21 06:37:00 [model_runner.py:953] Graph capturing finished in 4 secs, took 0.42 GiB
+(Worker pid=184) INFO 09-21 06:37:00 [gpu_worker.py:923] Free memory on device (109.7/121.63 GiB) on startup. Desired GPU memory utilization is (0.75, 91.22 GiB). Actual usage is 77.91 GiB for consumed memory (weights + non-torch), 1.85 GiB for peak activation, and 0.42 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=11699385856` (10.9 GiB) to fit into requested memory, or `--kv-cache-memory=31538400768` (29.37 GiB) to fully utilize gpu memory. Current kv cache memory in use is 11.47 GiB.
+(Worker pid=184) INFO 09-21 06:37:00 [ple_mmap.py:745] rows=512 p99_ms=1.13 populate_ms=0.40 copy_ms=0.22 runs=32 pending=31 errors=0 serial=1/1
+(Worker pid=184) INFO 09-21 06:37:00 [ple_mmap.py:1134] PLE mmap input prep: prep_rows=512 n=1 p50_ms=1.41 p50_ids_d2h_wait_ms=0.08 p50_gather_ms=1.26 p50_h2d_call_ms=0.07 prep_p99_ms=1.41 p99_ids_d2h_wait_ms=0.08 p99_gather_ms=1.26 p99_h2d_call_ms=0.07 pinned=0/1
+(Worker pid=184) INFO 09-21 06:37:01 [jit_monitor.py:85] Kernel JIT monitor activated; monitored JIT compilations during inference will use mode=warn.
+(Worker pid=184) WARNING 09-21 06:37:02 [torch_utils.py:250] OMP_NUM_THREADS=8 is set; leaving Torch threads at 8 for serving. Multi-threaded torch CPU ops during serving can degrade performance through spin-wait contention and cgroup CPU-quota throttling.
+(EngineCore pid=137) INFO 09-21 06:37:02 [core.py:347] init engine (profile, create kv cache, warmup model) took 99.22 s (compilation: 17.69 s)
+(EngineCore pid=137) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved'}
+(EngineCore pid=137) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved'}
+(EngineCore pid=137) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved'}
+(EngineCore pid=137) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved'}
+(EngineCore pid=137) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved'}
+(EngineCore pid=137) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved'}
+(EngineCore pid=137) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved'}
+(EngineCore pid=137) [transformers] The `use_fast` parameter is deprecated and will be removed in a future version. Use `backend="torchvision"` instead of `use_fast=True`, or `backend="pil"` instead of `use_fast=False`.
+(EngineCore pid=137) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved'}
+(EngineCore pid=137) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_section', 'mrope_interleaved'}
+(EngineCore pid=137) [ERROR] `min_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(EngineCore pid=137) [ERROR] `max_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(EngineCore pid=137) INFO 09-21 06:37:07 [kernel.py:308] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'])
+(APIServer pid=1) INFO 09-21 06:37:07 [api_server.py:653] Supported tasks: ['generate']
+(APIServer pid=1) INFO 09-21 06:37:07 [request_logger.py:28] `--enable-log-requests` is set but the minimum log level is higher than DEBUG. Only limited information will be logged to minimize overhead. To view more details, set `VLLM_LOGGING_LEVEL=DEBUG`.
+(APIServer pid=1) INFO 09-21 06:37:07 [parser_manager.py:58] "auto" tool choice has been enabled.
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) INFO 09-21 06:37:07 [hf.py:551] Detected the chat template content format to be 'openai'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) [transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='default': {'mrope_interleaved', 'mrope_section'}
+(APIServer pid=1) INFO 09-21 06:37:21 [base.py:235] Multi-modal warmup completed in 13.761s
+(APIServer pid=1) INFO 09-21 06:37:22 [base.py:235] Readonly multi-modal warmup completed in 0.898s
+(APIServer pid=1) WARNING 09-21 06:37:22 [model.py:1713] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'temperature': 1.0, 'top_k': 20, 'top_p': 0.95}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(APIServer pid=1) INFO 09-21 06:37:22 [api_server.py:657] Starting vLLM server on http://0.0.0.0:8000
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:51] Available routes are:
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /openapi.json, Methods: HEAD, GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /docs, Methods: HEAD, GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /redoc, Methods: HEAD, GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /load, Methods: GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /version, Methods: GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /health, Methods: GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /metrics, Methods: GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /tokenize, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /detokenize, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/models, Methods: GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /ping, Methods: GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /ping, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /invocations, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/chat/completions, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/chat/completions/batch, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/responses, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/responses/{response_id}, Methods: GET
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/responses/{response_id}/cancel, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/completions, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/messages, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/messages/count_tokens, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /generative_scoring, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /scale_elastic_ep, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /is_scaling_elastic_ep, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/chat/completions/render, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/completions/render, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/chat/completions/derender, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /v1/completions/derender, Methods: POST
+(APIServer pid=1) INFO 09-21 06:37:22 [launcher.py:60] Route: /inference/v1/generate, Methods: POST
+(APIServer pid=1) INFO:     Started server process [1]
+(APIServer pid=1) INFO:     Waiting for application startup.
+(APIServer pid=1) INFO:     Application startup complete.
+(APIServer pid=1) INFO:     172.17.0.1:46990 - "GET /v1/models HTTP/1.1" 200 OK

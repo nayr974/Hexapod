@@ -1,0 +1,253 @@
+# task 55 F.3 -- NVFP4 receipt, checkpoint only (RECEIVE_IMAGE=0)
+# OUTAGE START 2026-09-21T06:21:01.973Z -- docker stop qwen38-flash (boot 8)
+# MemTotal:        121.63 GiB
+# MemAvailable:      2.83 GiB
+# pressure: some avg10=0.00 avg60=0.00 avg300=0.00 total=1578640694
+# engine stopped at 2026-09-21T06:21:04.851Z
+qwen38-flash	Exited (0) Less than a second ago
+=====================================================================
+task 55 receiver -- 2026-09-21T06:21:04Z on gx10-1
+mode: checkpoint   DRY_RUN=0
+*** CHECKPOINT ONLY (RECEIVE_IMAGE=0).  EVERY IMAGE STEP IS SKIPPED: ***
+***   no tar, no TAR_SHA256, no docker load, no tar delete, and NO   ***
+***   docker save asked of gx10-2.  The image is already here.       ***
+    checkpoint  nvidia/Qwen3.8-Flash-Next-NVFP4 @ 2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+=====================================================================
+
+=====================================================================
+RECEIPT ONE -- the 25-file checkpoint, SERIALLY, over the link
+=====================================================================
+  from   http://192.168.200.2:8055/
+  into   /var/tmp/hf-qwen28/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+  serial by design: the link carries the robot's STT (:18801) and
+  TTS (:8013) on gx10-2, a parallel fetch buys little on one stream,
+  and a partial state with N in flight has N answers.
+
+---- PREFLIGHT (enforced) ----
+  ok      engine container 'qwen38-flash' state: exited
+  ok      manifest /home/ryan/Repos/Hexapod/bench/55/gx10-2/F-nvfp4-MANIFEST.sha256
+  ok        25 hashed files: 13 hub, 0 release-manifest, 12 transfer-only, 0 unhashed
+  ok      sizes  /home/ryan/Repos/Hexapod/bench/55/gx10-2/F-nvfp4-SIZES.tsv   (25 rows; every file sized, so the size check runs on all of them)
+  ok        manifest names nvidia/Qwen3.8-Flash-Next-NVFP4 @ 2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d -- the target's own repo and revision
+  ok        tier 2 is EMPTY: this checkpoint ships NO release-manifest.json, so
+  ok        nothing is corroborated and the 12 transfer-only files stay exactly that
+  ok      source base http://192.168.200.2:8055/
+  ok        host 192.168.200.2 pinned and enforced; *** PORT 8055 UNCONFIRMED ***
+  ok        gx10-2 says it is bound there, but that reached us through a relay
+  ok        and a port is not marked confirmed on a relay.  The first GET
+  ok        confirms it or fails cleanly on the first file.
+  ok      bench dir /home/ryan/Repos/Hexapod/bench/55/gx10-1
+  ok      RECEIVE_IMAGE=0: CHECKPOINT ONLY -- no tar, no docker load, no receipt two
+  ok        gx10-2 serves /var/tmp/t55-nvfp4 at the URL root (printed, not used in a URL)
+  ok        image already here, read back: spark-exl3-qwen3.8-flash-next:local = sha256:22579bd7fb0f3b2bbb578e2d961f5441d0471968e5f25670399fbbcf2fa3add3
+  ok      HF cache /var/tmp/hf-qwen28
+  ok      target has no symlinks: /var/tmp/hf-qwen28/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+  ok      target holds 0 regular file(s) at depth 1 (of 25 expected)
+---- FREE-SPACE PRECHECK, RECEIPT ONE (before the first byte) ----
+   target                 /var/tmp/hf-qwen28/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+   sizes from             /home/ryan/Repos/Hexapod/bench/55/gx10-2/F-nvfp4-SIZES.tsv
+   summed over            25 of 25 files -- 0 unsized
+   TOTAL                  132734506847  (123.62 GiB)
+   unsized allowance      0  (0.00 GiB)  [not needed: every file is sized]
+   already in target      0  (0.00 GiB)   <- resumable at the FILE level
+   reserve, never planned 10737418240  (10.00 GiB)
+   REQUIRED               143471925087  (133.62 GiB)
+   AVAILABLE              194445131776  (181.09 GiB)
+   margin                 50973206689  (47.47 GiB)
+   one pool?              target dev=66306  /var/lib/docker dev=66306  (SAME filesystem -- no receipt two in this run (RECEIVE_IMAGE=0))
+  ok      free space is sufficient for receipt one
+
+---- EVERY URL AND EVERY PATH ----
+   every file below lands in   /var/tmp/hf-qwen28/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d/<name>
+   hub      = the hub's own LFS oid, independent of us
+   relman   = NONE: no release-manifest.json in this checkpoint, nothing promoted
+   transfer = hashed on gx10-2; the gx10-2->here hop only
+   every size below is F-nvfp4-SIZES.tsv's, and all 25 have one
+  transfer                8952 B  http://192.168.200.2:8055/chat_template.jinja
+  transfer               30820 B  http://192.168.200.2:8055/config.json
+  transfer                 202 B  http://192.168.200.2:8055/generation_config.json
+  transfer                1635 B  http://192.168.200.2:8055/.gitattributes
+  transfer               23001 B  http://192.168.200.2:8055/hf_quant_config.json
+  transfer             3353259 B  http://192.168.200.2:8055/merges.txt
+  hub               3115991696 B  http://192.168.200.2:8055/model-00001-of-00010.safetensors
+  hub              10005510304 B  http://192.168.200.2:8055/model-00002-of-00010.safetensors
+  hub              10005364728 B  http://192.168.200.2:8055/model-00003-of-00010.safetensors
+  hub              10006060112 B  http://192.168.200.2:8055/model-00004-of-00010.safetensors
+  hub              10005362392 B  http://192.168.200.2:8055/model-00005-of-00010.safetensors
+  hub              10005375328 B  http://192.168.200.2:8055/model-00006-of-00010.safetensors
+  hub              10005956544 B  http://192.168.200.2:8055/model-00007-of-00010.safetensors
+  hub              10005375200 B  http://192.168.200.2:8055/model-00008-of-00010.safetensors
+  hub               5679113808 B  http://192.168.200.2:8055/model-00009-of-00010.safetensors
+  hub                128587536 B  http://192.168.200.2:8055/model-00010-of-00010.safetensors
+  hub              53717551730 B  http://192.168.200.2:8055/model-fp8-mtp-ple.safetensors
+  hub                 31275518 B  http://192.168.200.2:8055/model.safetensors.index.json
+  transfer                 390 B  http://192.168.200.2:8055/preprocessor_config.json
+  transfer                1191 B  http://192.168.200.2:8055/processor_config.json
+  transfer               12109 B  http://192.168.200.2:8055/README.md
+  transfer               17928 B  http://192.168.200.2:8055/tokenizer_config.json
+  hub                 12809320 B  http://192.168.200.2:8055/tokenizer.json
+  transfer                 385 B  http://192.168.200.2:8055/video_preprocessor_config.json
+  transfer             6722759 B  http://192.168.200.2:8055/vocab.json
+
+[ 1/25] chat_template.jinja  [transfer]
+     GET http://192.168.200.2:8055/chat_template.jinja
+     8952 bytes in 0s
+[ 2/25] config.json  [transfer]
+     GET http://192.168.200.2:8055/config.json
+     30820 bytes in 0s
+[ 3/25] generation_config.json  [transfer]
+     GET http://192.168.200.2:8055/generation_config.json
+     202 bytes in 1s  (0.0 MB/s)
+[ 4/25] .gitattributes  [transfer]
+     GET http://192.168.200.2:8055/.gitattributes
+     1635 bytes in 0s
+[ 5/25] hf_quant_config.json  [transfer]
+     GET http://192.168.200.2:8055/hf_quant_config.json
+     23001 bytes in 0s
+[ 6/25] merges.txt  [transfer]
+     GET http://192.168.200.2:8055/merges.txt
+     3353259 bytes in 0s
+[ 7/25] model-00001-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00001-of-00010.safetensors
+     3115991696 bytes in 2s  (1558.0 MB/s)
+[ 8/25] model-00002-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00002-of-00010.safetensors
+     10005510304 bytes in 10s  (1000.6 MB/s)
+[ 9/25] model-00003-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00003-of-00010.safetensors
+     10005364728 bytes in 8s  (1250.7 MB/s)
+[10/25] model-00004-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00004-of-00010.safetensors
+     10006060112 bytes in 9s  (1111.8 MB/s)
+[11/25] model-00005-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00005-of-00010.safetensors
+     10005362392 bytes in 8s  (1250.7 MB/s)
+[12/25] model-00006-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00006-of-00010.safetensors
+     10005375328 bytes in 8s  (1250.7 MB/s)
+[13/25] model-00007-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00007-of-00010.safetensors
+     10005956544 bytes in 8s  (1250.7 MB/s)
+[14/25] model-00008-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00008-of-00010.safetensors
+     10005375200 bytes in 9s  (1111.7 MB/s)
+[15/25] model-00009-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00009-of-00010.safetensors
+     5679113808 bytes in 5s  (1135.8 MB/s)
+[16/25] model-00010-of-00010.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-00010-of-00010.safetensors
+     128587536 bytes in 1s  (128.6 MB/s)
+[17/25] model-fp8-mtp-ple.safetensors  [hub]
+     GET http://192.168.200.2:8055/model-fp8-mtp-ple.safetensors
+     53717551730 bytes in 70s  (767.4 MB/s)
+[18/25] model.safetensors.index.json  [hub]
+     GET http://192.168.200.2:8055/model.safetensors.index.json
+     31275518 bytes in 0s
+[19/25] preprocessor_config.json  [transfer]
+     GET http://192.168.200.2:8055/preprocessor_config.json
+     390 bytes in 0s
+[20/25] processor_config.json  [transfer]
+     GET http://192.168.200.2:8055/processor_config.json
+     1191 bytes in 0s
+[21/25] README.md  [transfer]
+     GET http://192.168.200.2:8055/README.md
+     12109 bytes in 0s
+[22/25] tokenizer_config.json  [transfer]
+     GET http://192.168.200.2:8055/tokenizer_config.json
+     17928 bytes in 0s
+[23/25] tokenizer.json  [hub]
+     GET http://192.168.200.2:8055/tokenizer.json
+     12809320 bytes in 0s
+[24/25] video_preprocessor_config.json  [transfer]
+     GET http://192.168.200.2:8055/video_preprocessor_config.json
+     385 bytes in 0s
+[25/25] vocab.json  [transfer]
+     GET http://192.168.200.2:8055/vocab.json
+     6722759 bytes in 0s
+
+---- VERIFY AGAINST THE COMMITTED SOURCE MANIFEST ----
+     hashes  /home/ryan/Repos/Hexapod/bench/55/gx10-2/F-nvfp4-MANIFEST.sha256
+     sizes   /home/ryan/Repos/Hexapod/bench/55/gx10-2/F-nvfp4-SIZES.tsv
+     NOT a manifest generated here.  NOT anything gx10-2 sent with
+     the files.  'a truncated file verifies perfectly against a
+     hash of itself' -- the manifest's own header.
+
+     THE CHAIN, NOT 'ALL 25 VERIFIED AGAINST THE SOURCE':
+       t1 hub          13  the hub's own LFS oid, independent of us
+       t2 relman       0  NONE.  This checkpoint ships NO release-manifest.json:
+                          there is no second source, and NOTHING is promoted
+       t3 XFER-ONLY    12  hashed on gx10-2 FROM ITS COPY: the gx10-2->here
+                          hop ONLY.  They prove the bytes arrived intact, NOT
+                          that they are what the publisher shipped
+     Sizes: 25 of 25 files carry one, so the size check runs on
+     EVERY file.
+
+  ok        chat_template.jinja                           [t3 XFER-ONLY]  size+sha256
+  ok        config.json                                   [t3 XFER-ONLY]  size+sha256
+  ok        generation_config.json                        [t3 XFER-ONLY]  size+sha256
+  ok        .gitattributes                                [t3 XFER-ONLY]  size+sha256
+  ok        hf_quant_config.json                          [t3 XFER-ONLY]  size+sha256
+  ok        merges.txt                                    [t3 XFER-ONLY]  size+sha256
+  ok        model-00001-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-00002-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-00003-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-00004-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-00005-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-00006-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-00007-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-00008-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-00009-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-00010-of-00010.safetensors              [t1 hub]  size+sha256
+  ok        model-fp8-mtp-ple.safetensors                 [t1 hub]  size+sha256
+  ok        model.safetensors.index.json                  [t1 hub]  size+sha256
+  ok        preprocessor_config.json                      [t3 XFER-ONLY]  size+sha256
+  ok        processor_config.json                         [t3 XFER-ONLY]  size+sha256
+  ok        README.md                                     [t3 XFER-ONLY]  size+sha256
+  ok        tokenizer_config.json                         [t3 XFER-ONLY]  size+sha256
+  ok        tokenizer.json                                [t1 hub]  size+sha256
+  ok        video_preprocessor_config.json                [t3 XFER-ONLY]  size+sha256
+  ok        vocab.json                                    [t3 XFER-ONLY]  size+sha256
+
+  summary: 25 size+sha256 ok, 0 size-only (UNVERIFIED content),
+           0 missing, 0 wrong size, 0 wrong hash
+           of 25 files in the manifest.
+  files at depth 1 in the target: 25   (Part F: 25)
+
+---- THE UNHASHED REFUSAL (exit 23) DID NOT FIRE, AND WHY ----
+   0 of 25 files are unhashed, so there was nothing for it to
+   refuse.  It is NOT gone and it was NOT removed: when this file
+   was written the committed manifest carried five files as
+   'MISSING LOCALLY, cannot hash' and this run would have exited 23.
+   gx10-2 amended the manifest and those five now carry tier-2
+   hashes.  The count is read from the manifest at run time, so a
+   manifest that regresses brings the refusal straight back.
+   It was driven against a manifest that needed it before this
+   file was published -- see WHAT WAS EXERCISED in the header.
+
+
+=====================================================================
+THE SENTENCE TO SEND PLANNING.  READ THE LINE ABOVE IT FIRST.
+=====================================================================
+*** DO NOT SEND THIS UNLESS EVERY FILE VERIFIED. ***  gx10-2 DELETES
+    ITS ONLY COPY on this word.  If
+    any line above says MISSING, SIZE-BAD or HASH-BAD, this sentence is
+    false and sending it destroys the only good copy of the checkpoint.
+    The script prints it only on a clean pass; that is not the same as
+    a person having read the pass.  Read it.
+
+  checkpoint received on gx10-1: all 25 files of
+  nvidia/Qwen3.8-Flash-Next-NVFP4 at revision
+  2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d are in place at
+  /var/tmp/hf-qwen28/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d,
+  and every one of the 25 matches BOTH its size in
+  bench/55/gx10-2/F-nvfp4-SIZES.tsv AND its sha256 in
+  bench/55/gx10-2/F-nvfp4-MANIFEST.sha256.
+  The chain, stated rather than rounded up to "25 verified against the
+  source": 13 hashes come from the hub; NONE come from a release manifest,
+  because this checkpoint ships no release-manifest.json; the other 12
+  were hashed on gx10-2 from its own copy and are transfer checks alone --
+  they prove the bytes crossed the link intact, not what the publisher shipped.
+  gx10-2 may delete its copy.  NO docker save follows: this window is
+  checkpoint only, and the image is already on gx10-1.
+
+=====================================================================
