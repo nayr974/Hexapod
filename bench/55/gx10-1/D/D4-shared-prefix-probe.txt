@@ -1,0 +1,27 @@
+# Task 55 D.4 — does this engine reuse a shared prefix between two DIFFERENT completed requests?
+# Boot 6 (--enable-prompt-tokens-details), 2026-09-21T03:50Z. Direct to the engine on
+# 127.0.0.1:18300, a synthetic 20,000-word prefix, its own prompt, NOT the robot's session,
+# not through the brain. Every cached_tokens below is the ENGINE's own per-request figure.
+
+A   wall   22535.3 ms   prompt 26306   cached 0       completion 4   (cold)
+B   wall    8203.6 ms   prompt 26309   cached 19104   completion 4   (same P, different tail)
+C   wall    2539.6 ms   prompt 26309   cached 22288   completion 4   (exact repeat of B)
+
+19104 = 6 x 3184     22288 = 7 x 3184     the shared ceiling was 8 x 3184 = 25472
+
+THE CACHE WORKS: B reused 19,104 tokens of a prefix it had never been asked for in that
+exact form. The chat-template and tokeniser hypotheses were already dead (D3); this kills
+the 'no reuse at all' hypothesis too.
+
+WHAT IS LEFT IS A SHORTFALL OF ONE TO TWO WHOLE BLOCKS. B gave up two (6,368 tokens),
+C gave up one (3,184). At this engine's measured prefill rate that is 3 to 6 seconds of
+recompute on a turn whose prefix is already resident -- which is the size of the floor
+Ryan's turns sit on (engine-side TTFT 3.3 to 3.9 s on 03:28-03:30's rows).
+
+Why it is one block on an exact repeat and two on a shared prefix is NOT established here.
+MTP (num_speculative_tokens=2) and the hybrid allocator are the candidates.
+
+# prefill rates implied, for the record:
+#   A  26306 uncached / 22535 ms = 1167 tok/s
+#   B   7205 uncached /  8204 ms =  878 tok/s
+#   C   4021 uncached /  2540 ms = 1583 tok/s
