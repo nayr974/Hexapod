@@ -838,6 +838,47 @@ does not confirm.** Nothing about it inherits the README's NVFP4 numbers, and th
 `0.7`-versus-`0.8` question is not a discrepancy to reconcile — it is one of the
 named deviations.
 
+### Part F — the NVFP4 checkpoint, landed and verified
+
+`exit 0`, `✓ Downloaded`, **25 files, 123.62 GiB**, 2026-09-21T04:47:42Z, in
+**19 m 39 s**. Started 04:26:46Z. **Zero stops, zero leftover partials, no cache
+churn to clean up** — the first of the two fetches to run straight through.
+
+`--max-workers 2`, chosen for the disk rather than the link. The reasoning,
+since the number alone is not the point: the working set does **not** add to the
+final total, because `hf` writes its partial in `.cache` on the same filesystem
+and **moves** it, so a file in flight occupies its bytes once and peak ≈ final.
+What the worker count bounds is **how much a single restart can strand**. With a
+**50.03 GiB** largest file (`model-fp8-mtp-ple.safetensors`), two workers cap the
+worst in-flight pairing at 59.35 GiB; eight could strand ~100 GiB, which is
+exactly what filled the disk during A.3. `df` 200.44 GiB before, 86 G after,
+91 % at peak, never near the line.
+
+**Size check first: all 25 files exactly the source's length.**
+**`sha256sum -c` against a frozen manifest copy: `EXIT=0`, 25 `OK`, 25 distinct
+files, nothing not-OK** — `bench/55/gx10-2/F-nvfp4-verify-sha256sum-c.txt`. The
+copy was frozen *before* the run began, which is the A.3 lesson: editing a
+manifest while a checker streams it produced 41 `OK` lines for a 37-line file and
+a green exit that meant nothing.
+
+#### The chain is weaker here, and not because of anything done on this box
+
+```
+13  sha256 from the hub's LFS oid   — every .safetensors shard and tokenizer.json
+12  sha256 computed on gx10-2       — transfer checks only
+```
+
+**The EXL3 checkpoint shipped its own `release-manifest.json`; this one does
+not.** That file is what let A.3 raise 10 of its small files from transfer checks
+to corroborated source hashes, after confirming it agreed with the hub on all 25
+files where both carried a sha256. NVIDIA's checkpoint offers no equivalent, so
+the 12 small files here rest on a transfer check alone.
+
+**By file count the source coverage is 13 of 25. By bytes it is 123.61 of
+123.62 GiB — 99.992 %.** Both are true; the byte figure is the one that matters
+for the weights, and the file count is the one that matters for anyone reading
+25 `OK` lines and inferring what they mean.
+
 ## Open items
 
 34. **The pin that nothing checked.** The brain's prefix block was pinned by an

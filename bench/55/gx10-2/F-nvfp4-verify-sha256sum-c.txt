@@ -1,0 +1,26 @@
+model-00001-of-00010.safetensors: OK
+model-00002-of-00010.safetensors: OK
+model-00003-of-00010.safetensors: OK
+model-00004-of-00010.safetensors: OK
+model-00005-of-00010.safetensors: OK
+model-00006-of-00010.safetensors: OK
+model-00007-of-00010.safetensors: OK
+model-00008-of-00010.safetensors: OK
+model-00009-of-00010.safetensors: OK
+model-00010-of-00010.safetensors: OK
+model-fp8-mtp-ple.safetensors: OK
+model.safetensors.index.json: OK
+tokenizer.json: OK
+.gitattributes: OK
+README.md: OK
+chat_template.jinja: OK
+config.json: OK
+generation_config.json: OK
+hf_quant_config.json: OK
+merges.txt: OK
+preprocessor_config.json: OK
+processor_config.json: OK
+tokenizer_config.json: OK
+video_preprocessor_config.json: OK
+vocab.json: OK
+EXIT=0
