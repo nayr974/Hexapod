@@ -131,6 +131,44 @@ Also recorded: the first boot at the recipe's 262,144 context failed
 deviation); options 0.8 utilisation and MTP off were not tried as
 fixes.
 
+## Part E (gx10-1, added 2026-09-21 04:26Z on Ryan's words "Let's try 1 then 2"): close the withheld block
+
+E.1 The mechanism from the image's own code by the throwaway pattern
+(single file, /dev/shm, never the live container): the mamba
+manager's longest-cache-hit and any drop of the last matched block
+for align mode; the speculative-decoding trim of computed tokens in
+the KV manager or scheduler; lines quoted. E.2 If the trim is
+conditional on speculative decoding: boot 8 = boot 7 with
+MTP_TOKENS=0, one variable, the detached policy job, the brain's pin
+unchanged, and the read is the warm's uncached against 16,000
+(falling to the partial tail alone says the drafter was the cause),
+with the KV line and decode tok/s beside it as C.4's cost. E.3 If
+unconditional: no boot; the patch's shape written into results 55
+(file, lines, what the old vendor class did instead, expected effect,
+risk) for a morning brief, the build on gx10-2. E.4 Ryan's turns on
+whichever engine serves, with cached_tokens, tail and the implied
+prefill rate, against the old engine's 514 to 605 ms.
+
+## Part F (gx10-2 then gx10-1, added 2026-09-21 04:26Z): the recipe's nvfp4 profile
+
+F.1 (gx10-2, tonight) nvidia/Qwen3.8-Flash-Next-NVFP4 @2061e0b0
+(123.62 GiB) fetched in A.3's shape: df before and after, the working
+set stated, the worker count for the disk, a detached container with
+a scheduled read, the step line after the first bytes, sha256
+manifest under bench/55/gx10-2/; nothing deleted, and a disk that
+does not fit is a stop, not a deletion. F.2 (gx10-2) the exact argv
+start.sh assembles under QUANT=nvfp4 on Spark, and its diff against
+the exl3 profile's. F.3 (gx10-1, after Part E closes) the serve over
+the link, the swap as one announced outage with the bulk write while
+the engine is down, boot on the nvfp4 argv with the same named
+deviations (loopback, served-model-name, log requests, prompt-token
+details, utilisation, context, batched tokens, kv dtype as the
+profile sets it), the block line, the KV line, the brain's pin
+following the printed block, the warm's uncached and Ryan's turns
+against 514 to 605. What Part F prices: the prefill rate of native
+FP4 on this stack against EXL3's dequantised prefill, with the
+withheld block held constant by the same allocator.
+
 ## Rules
 
 CLAUDE.md's, all: the bulk write only with the engine down; the
