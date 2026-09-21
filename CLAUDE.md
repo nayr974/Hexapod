@@ -657,6 +657,17 @@ other worker's box; a brief names the box it is for.
   900-second window, all inside an announced outage that had ended
   three minutes earlier with zero since; the restart was taken on
   that reading and disclosed as a literal miss, task 55).
+  Two refinements from the first harness that implemented it (task
+  56, 2026-09-21): "since the engine last began serving" is the
+  engine's SERVE line, not its process start (a warm that hit a
+  loading engine logged `TierUnavailable` 81 s before the serve line
+  and held the gate shut); and "engine-side ERROR" means
+  `TierUnavailable`, a 5xx or a connect error, never the gateway's
+  own designed abort (`AmbientAborted … aborted_for_voice` is the
+  priority system working, and a pattern of `'%tier a%'` matched it
+  and held the gate shut indefinitely). A gate clause is driven once
+  against a row that must open it and once against a row that must
+  close it before it is trusted, like any other check.
 - A timestamp compared against a differently formatted literal is a
   filter that silently does not filter. The store's `ts` is ISO with a
   `T`; SQLite's `datetime('now', ...)` returns a space; the comparison
