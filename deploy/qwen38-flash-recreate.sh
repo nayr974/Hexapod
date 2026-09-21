@@ -138,6 +138,38 @@
 #       qwen38-flash-dgx`: the container overrides NONE of them and drops
 #       NONE of them, so the image supplies them identically.  The 15 vars
 #       that the run DID supply are all passed explicitly below.
+# ---------------------------------------------------------------------
+# TASK 56 ARM B (added 2026-09-21; docs/tasks/56-engine-bench.md)
+#
+# The checkpoint is overridable by MODEL_REPO_DIR + MODEL_REV, and ONLY to
+# one of two pinned pairs (anything else exits 6 before any docker call):
+#   default  models--RadixArk--Qwen3.8-Flash-Next-NVFP4
+#              @ 7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid
+#   arm B    models--nvidia--Qwen3.8-Flash-Next-NVFP4
+#              @ 2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+# With neither set, the argv is byte-for-byte what it was before.
+#
+# Arm B is an UNTESTED COMBINATION: the vendor image's model class may
+# expect the RadixArk (fp8hybrid) layout, and the env below (incl.
+# VLLM_FP8_HYBRID=1) is left as-is on purpose -- only the model path
+# moves.  A boot that fails is a result.
+#
+#   arm A (baseline, the old engine as it ran):
+#     IMAGE=qwen38-flash-dgx:video-embeds-2 \
+#     IMAGE_ID_EXPECTED=sha256:064c6c1eab08198f2a6009830ccef51a409a912774b82780d4522c456611bf52 \
+#     deploy/qwen38-flash-recreate.sh
+#
+#   arm B (same image, same argv, nvidia checkpoint):
+#     IMAGE=qwen38-flash-dgx:video-embeds-2 \
+#     IMAGE_ID_EXPECTED=sha256:064c6c1eab08198f2a6009830ccef51a409a912774b82780d4522c456611bf52 \
+#     MODEL_REPO_DIR=models--nvidia--Qwen3.8-Flash-Next-NVFP4 \
+#     MODEL_REV=2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d \
+#     deploy/qwen38-flash-recreate.sh
+#
+# Recorded, NOT changed: the live old engine ran --gpu-memory-utilization
+# 0.70, --max-num-seqs 8, --scheduling-policy priority,
+# --enable-prompt-tokens-details, MTP off.  These are the arm A/B argv
+# as-is.
 # =====================================================================
 set -euo pipefail
 
@@ -179,8 +211,27 @@ HF_BIND=/var/tmp/hf-qwen28
 # --- the model snapshot, as the live Args carry it -----------------------
 # Note the "-fp8hybrid" suffix: this is the hybrid side-layer snapshot, not
 # the plain NVFP4 one.  It lives inside the bind above.
-SNAP=/hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid
-SNAP_HOST="${HF_BIND}/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid"
+# Task 56 arm B: overridable, but pinned to two known pairs (header).
+MODEL_REPO_DIR="${MODEL_REPO_DIR:-models--RadixArk--Qwen3.8-Flash-Next-NVFP4}"
+MODEL_REV="${MODEL_REV:-7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid}"
+case "${MODEL_REPO_DIR}@${MODEL_REV}" in
+  models--RadixArk--Qwen3.8-Flash-Next-NVFP4@7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid) ;;
+  models--nvidia--Qwen3.8-Flash-Next-NVFP4@2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d) ;;
+  *)
+    echo "!! REFUSED: unknown checkpoint ${MODEL_REPO_DIR} @ ${MODEL_REV}" >&2
+    echo "   only the RadixArk fp8hybrid and nvidia 2061e0b0 pairs are allowed" >&2
+    exit 6
+    ;;
+esac
+SNAP="/hf/hub/${MODEL_REPO_DIR}/snapshots/${MODEL_REV}"
+SNAP_HOST="${HF_BIND}/hub/${MODEL_REPO_DIR}/snapshots/${MODEL_REV}"
+# Arm B preflight: the nvidia snapshot must be there, whole: 25 regular
+# files (123.62 GiB).  Read-only; runs in DRY_RUN too.
+if [ "$MODEL_REPO_DIR" = models--nvidia--Qwen3.8-Flash-Next-NVFP4 ]; then
+  [ -d "$SNAP_HOST" ] || { echo "!! nvidia snapshot missing: $SNAP_HOST" >&2; exit 5; }
+  nfiles="$(find "$SNAP_HOST" -maxdepth 1 -type f | wc -l)"
+  [ "$nfiles" -eq 25 ] || { echo "!! nvidia snapshot has $nfiles regular files, expected 25: $SNAP_HOST" >&2; exit 5; }
+fi
 
 # --- the second intended change.  See the verdict block above. -----------
 ENABLE_MM_EMBEDS="${ENABLE_MM_EMBEDS:-1}"
