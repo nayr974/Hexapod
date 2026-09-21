@@ -850,7 +850,12 @@ class Bench:
                 gw.append({k: d.get(k) for k in ('ts', 'method', 'priority', 'ttft_ms', 'total_ms',
                                                  'prompt_tokens', 'cached_tokens',
                                                  'completion_tokens', 'finish_reason', 'error')})
-            if src == 'gateway' and session in j:
+            # A voice mark is a row only the VOICE path writes: turn_marks (the results 46
+            # chain, anchored on speech_end or attach). Generic turn bookkeeping that names
+            # the session -- gate, turn_admitted, tool_loop, recall, body.emotion,
+            # history_reseed -- is written for every turn, text or voice, and is NOT
+            # evidence of the voice path (arm D: 59 such rows, 0 turn_marks).
+            if src == 'gateway' and session in j and '"turn_marks"' in j:
                 vmarks += 1
         others = [r for r in runs_since(marks) if r[2] != session]
         return {'runs_rows': runs, 'engine_request_rows': gw, 'engine_requests': len(gw),
@@ -1312,6 +1317,13 @@ def arm_summary(d):
     v, t, bad = pick('prefill_flood_2000', 'prefill_tok_s')
     out['prefill tok/s @2000 (under the flood)'] = _cell(v, 'min', total=t)
     unclean['prefill_flood_2000'] = bad
+    flood = _flood_recs(d)
+    kept_pf = [r for r in rows if r.get('kind') == 'prefill_flood_2000' and r.get('clean')]
+    lat = [x for r in kept_pf for x in _describes_overlapping(r, flood)]
+    out['in-window describe latency ms, prefill @2000 (under the flood)'] = (
+        f'{statistics.median(lat):.0f} (worst {max(lat):.0f}; n {len(lat)} describes over '
+        f'{len(kept_pf)} kept rows)' if lat else
+        ('no flood.jsonl' if not flood else f'n 0 describes over {len(kept_pf)} kept rows'))
     turns = [r for r in rows if r.get('kind') == 'brain_text_turn']
     v = [r['send_to_first_clause_ms'] for r in turns
          if r.get('clean') and r.get('send_to_first_clause_ms') is not None]
@@ -1348,7 +1360,136 @@ def arm_summary(d):
     if any(not s['sealed'] for s in meta.get('seals', [])):
         gaps.append('a fully sealed P on every item (see the seal row)')
     out['could not measure'] = ('; '.join(gaps) + '.') if gaps else 'nothing the brief asks, by this record.'
-    return meta.get('arm'), out
+    return meta.get('arm'), out, load_annotated(rows, flood)
+
+
+# ------------------------------------------------------------ the load-annotated table
+# The ruling (task 56 planning session): the strict keep-rule table stays for the
+# short-window rows; decode and the brain path are reported BESIDE it, WITH the
+# ambient load each row's window absorbed, on every arm. Production perception runs
+# throughout (the brief pauses nothing), so no 17-22 s decode window is ever alone.
+TWO_TABLES = ('Two tables because production perception runs throughout (the brief pauses '
+              'nothing) and every 17-22 s decode window absorbs at least one describe, so the '
+              'strict keep rule, which holds for the short prefill and turn-shape windows, '
+              'excludes every decode and brain row; those are reported in the load-annotated '
+              'table instead, measured WITH the load their windows carried and saying how much.')
+
+
+def _utc_s(stamp):
+    """ISO UTC ('...Z' or '+00:00') -> epoch seconds."""
+    return datetime.fromisoformat(stamp.replace('Z', '+00:00')).timestamp()
+
+
+def _flood_recs(d):
+    """flood.jsonl as (send_s, done_s, latency_ms) in wall-clock seconds, ok rows only."""
+    p = os.path.join(d, 'flood.jsonl')
+    if not os.path.exists(p):
+        return []
+    recs = []
+    for line in open(p):
+        f = json.loads(line)
+        if f.get('status') == 200 and f.get('latency_ms') is not None and f.get('utc_send'):
+            s = _utc_s(f['utc_send'])
+            recs.append((s, s + f['latency_ms'] / 1000, f['latency_ms']))
+    return recs
+
+
+def _describes_overlapping(row, flood):
+    """Latencies of the bench's describes whose send..complete overlaps the row's
+    send..complete (utc_send + total_ms). The flood's own cost on that engine."""
+    if not row.get('utc_send') or row.get('total_ms') is None:
+        return []
+    s = _utc_s(row['utc_send'])
+    e = s + row['total_ms'] / 1000
+    return [lat for fs, fe, lat in flood if fs < e and fe > s]
+
+
+TURN_TTFT_SQL = (   # model_gateway ledger rows are a JSON STRING in a JSON column: decode twice
+    "select ts, json_extract(json_extract(json,'$'),'$.ttft_ms') from ledger "
+    "where source = 'model_gateway' and ts >= ? and ts <= ? "
+    "and json_extract(json_extract(json,'$'),'$.tags.consumer') = 'turn' "
+    "and json_extract(json_extract(json,'$'),'$.tags.session') = ? order by id")
+
+
+def _turn_engine_ttft(turn):
+    """The engine-side TTFT of the turn's own model_gateway ledger row. The raw row
+    carries it (brain_rows matched tags.run_id); a read-only store lookup by
+    tags.session + tags.consumer='turn' + the turn's time window otherwise."""
+    gw = [g for g in (turn.get('engine_request_rows') or []) if g.get('ttft_ms') is not None]
+    if gw:
+        return sorted(gw, key=lambda g: g.get('ts') or '')[0]['ttft_ms'], 'raw'
+    if not turn.get('utc_send') or not turn.get('session'):
+        return None, None
+    s = _utc_s(turn['utc_send'])
+    end = s + ((turn.get('terminal') or {}).get('ms') or 60000) / 1000 + 5
+    iso = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'  # noqa: E731
+    try:
+        got = [r[1] for r in store_q(TURN_TTFT_SQL, (iso(s), iso(end), turn['session']))
+               if r[1] is not None]
+    except sqlite3.Error:
+        return None, None
+    return (got[0], 'store') if got else (None, None)
+
+
+def load_annotated(rows, flood):
+    """Rows of the load-annotated table: {row: {'cell', 'others', 'describe'}}."""
+    def cell(vals, worst, fmt):
+        if not vals:
+            return 'n 0'
+        w = max(vals) if worst == 'max' else min(vals)
+        return f'{fmt.format(statistics.median(vals))} (worst {fmt.format(w)}; n {len(vals)})'
+
+    out = {}
+    dec = [r for r in rows if r.get('kind') == 'decode' and r.get('item') == 3
+           and r.get('decode_tok_s') is not None and r.get('status') == 200]
+    out['decode tok/s, production describes only (item 3)'] = {
+        'cell': cell([r['decode_tok_s'] for r in dec], 'min', '{:.2f}'),
+        'others': [int(r['delta']['success'] - 1) for r in dec],
+        'describe': 'production, not measured by the bench'}
+    dfl = [r for r in rows if r.get('kind') == 'decode_flood'
+           and r.get('decode_tok_s') is not None and r.get('status') == 200]
+    per = [_describes_overlapping(r, flood) for r in dfl]
+    pooled = [x for p in per for x in p]
+    out["decode tok/s, under the bench's own flood (item 4)"] = {
+        'cell': cell([r['decode_tok_s'] for r in dfl], 'min', '{:.2f}'),
+        'others': [int(r['delta']['success'] - 1) for r in dfl],
+        'describe': (f'{statistics.median(pooled):.0f} pooled (n {len(pooled)}); per row '
+                     + ', '.join(f'{statistics.median(p):.0f}' if p else '-' for p in per))
+        if pooled else ('no flood.jsonl' if not flood else 'none overlapped')}
+
+    turns = sorted((r for r in rows if r.get('kind') == 'brain_text_turn'),
+                   key=lambda r: r.get('idx', 0))
+    ok = [t for t in turns if (t.get('terminal') or {}).get('state') in ('final', 'FINAL')]
+    first, rest = (ok[0], ok[1:]) if ok and ok[0].get('idx') == 0 else (None, ok)
+    others = ('no /metrics deltas on item 5; other brain runs during each turn: '
+              + str([len(t.get('other_runs_during') or []) for t in rest]))
+
+    def fmt_cold(v):
+        return f'; cold (fresh bench session) turn 1: {v:,.1f}' if v is not None else ''
+
+    for key, label in (('send_to_first_delta_ms', 'send -> first delta'),
+                       ('send_to_first_clause_ms', 'send -> first clause')):
+        out[f'brain TEXT turn {label} ms (item 5, turns 2..N)'] = {
+            'cell': cell([t[key] for t in rest if t.get(key) is not None], 'max', '{:,.1f}')
+            + fmt_cold((first or {}).get(key)),
+            'others': others, 'describe': 'production, not measured by the bench'}
+    gaps, srcs, cold_gap = [], set(), None
+    for t in ([first] if first else []) + rest:
+        et, src = _turn_engine_ttft(t)
+        if et is None or t.get('send_to_first_delta_ms') is None:
+            continue
+        srcs.add(src)
+        g = t['send_to_first_delta_ms'] - et
+        if t is first:
+            cold_gap = g
+        else:
+            gaps.append(g)
+    out['brain-side gap ms: (send -> first delta) - engine TTFT (turns 2..N)'] = {
+        'cell': cell(gaps, 'max', '{:,.1f}') + fmt_cold(cold_gap)
+        + (f" [engine TTFT: the turn's model_gateway ledger row, via {'/'.join(sorted(srcs))}]"
+           if srcs else ' [no engine TTFT found]'),
+        'others': others, 'describe': 'production, not measured by the bench'}
+    return out
 
 
 def write_summary(dirs):
@@ -1364,17 +1505,32 @@ def write_summary(dirs):
     lines = ['# Task 56 engine bench -- summary', '',
              'Cells: p50 (worst; n kept/total). Worst = max for latencies, min for rates. '
              'Unclean rows are in raw.jsonl and excluded here. No recommendation.', '',
-             '| row | ' + ' | '.join(f'arm {a}' for _, a, _ in cols) + ' |',
+             '| row | ' + ' | '.join(f'arm {a}' for _, a, _, _ in cols) + ' |',
              '|---|' + '---|' * len(cols)]
     for k in keys:
         lines.append(f'| {k} | ' + ' | '.join(str(c[2].get(k, '')).replace('|', '/') for c in cols) + ' |')
+    lines += ['', '## Load-annotated table (decode and the brain path, all arms)', '',
+              TWO_TABLES, '',
+              'Cells: p50 (worst; n), every row with a 200 / final, the keep rule NOT applied. '
+              'Others = requests completed in the row\'s /metrics window besides its own '
+              '(success delta - 1), per row in order. Describe p50 = latency of the describes '
+              'whose send..complete overlaps the row\'s send..complete.', '',
+              '| row | arm | p50 (worst; n) | other requests completed in window, per row '
+              '| in-window describe p50 ms |', '|---|---|---|---|---|']
+    for k in cols[0][3]:
+        for _, a, _, ann in cols:
+            c = ann.get(k) or {}
+            lines.append(' | '.join(['', k, a, *(str(c.get(x, '')).replace('|', '/')
+                                                 for x in ('cell', 'others', 'describe')), '']).strip())
     text = '\n'.join(lines) + '\n'
     target = dirs[0] if len(dirs) == 1 else HERE
     name = 'summary.md' if len(dirs) == 1 else 'summary-all-arms.md'
     with open(os.path.join(target, name), 'w') as fh:
         fh.write(text)
     with open(os.path.join(target, name.replace('.md', '.json')), 'w') as fh:
-        json.dump({a: s for _, a, s in cols}, fh, indent=1)
+        js = {a: s for _, a, s, _ in cols}
+        js['_load_annotated'] = {a: ann for _, a, _, ann in cols}
+        json.dump(js, fh, indent=1)
     print(text)
 
 

@@ -8,6 +8,7 @@
   "decode tok/s (quiet)": "n 0/6",
   "decode tok/s (under the flood)": "n 0/6",
   "prefill tok/s @2000 (under the flood)": "2023 (worst 1654; n 6/6)",
+  "in-window describe latency ms, prefill @2000 (under the flood)": "3785 (worst 4070; n 4 describes over 6 kept rows)",
   "brain path: send->first clause ms (TEXT session; not eos-anchored)": "n 0/10",
   "KV pool tokens / concurrency (boot line)": "459888 / 3.51x at 131072",
   "block": "800 (boot line: 800)",
@@ -16,5 +17,48 @@
   "flood": "CLIPS: 118 unspent 8-frame clips from /var/tmp/t56-clips/clips.json (0 skipped as spent); 28/28 describes ok, latency p50 3582.05 worst 4740.9 ms, prompt tokens [2296]",
   "rows excluded by the keep rule": "prefill_500 1, turn_req2 1, decode 6, decode_flood 6, brain_text_turn 10",
   "could not measure": "the results 46 chain's eos, attach and first-audio legs (a text session has no speech, no voice socket and takes the continuous path, one engine request)."
+ },
+ "_load_annotated": {
+  "D": {
+   "decode tok/s, production describes only (item 3)": {
+    "cell": "14.88 (worst 14.18; n 6)",
+    "others": [
+     1,
+     1,
+     2,
+     2,
+     2,
+     1
+    ],
+    "describe": "production, not measured by the bench"
+   },
+   "decode tok/s, under the bench's own flood (item 4)": {
+    "cell": "11.55 (worst 10.46; n 6)",
+    "others": [
+     6,
+     7,
+     5,
+     7,
+     5,
+     6
+    ],
+    "describe": "3928 pooled (n 22); per row 3275, 4230, 4093, 4187, 3042, 4249"
+   },
+   "brain TEXT turn send -> first delta ms (item 5, turns 2..N)": {
+    "cell": "1,387.1 (worst 1,510.6; n 9); cold (fresh bench session) turn 1: 14,200.4",
+    "others": "no /metrics deltas on item 5; other brain runs during each turn: [0, 0, 0, 0, 0, 0, 0, 0, 0]",
+    "describe": "production, not measured by the bench"
+   },
+   "brain TEXT turn send -> first clause ms (item 5, turns 2..N)": {
+    "cell": "2,205.2 (worst 2,569.3; n 9); cold (fresh bench session) turn 1: 15,224.2",
+    "others": "no /metrics deltas on item 5; other brain runs during each turn: [0, 0, 0, 0, 0, 0, 0, 0, 0]",
+    "describe": "production, not measured by the bench"
+   },
+   "brain-side gap ms: (send -> first delta) - engine TTFT (turns 2..N)": {
+    "cell": "407.0 (worst 558.4; n 9); cold (fresh bench session) turn 1: 529.9 [engine TTFT: the turn's model_gateway ledger row, via raw]",
+    "others": "no /metrics deltas on item 5; other brain runs during each turn: [0, 0, 0, 0, 0, 0, 0, 0, 0]",
+    "describe": "production, not measured by the bench"
+   }
+  }
  }
 }
