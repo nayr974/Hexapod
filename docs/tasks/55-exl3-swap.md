@@ -156,7 +156,16 @@ F.1 (gx10-2, tonight) nvidia/Qwen3.8-Flash-Next-NVFP4 @2061e0b0
 set stated, the worker count for the disk, a detached container with
 a scheduled read, the step line after the first bytes, sha256
 manifest under bench/55/gx10-2/; nothing deleted, and a disk that
-does not fit is a stop, not a deletion. F.2 (gx10-2) the exact argv
+does not fit is a stop, not a deletion. [Correction 2026-09-21 04:31Z: this part
+first said "the EXL3 checkpoint stays" on gx10-2; it was deleted there
+at 23:01Z on 2026-09-20 on the planning session's word after gx10-1's
+handshake, and the 200.44 GiB free gx10-2 read before starting is the
+post-deletion figure. Also recorded by gx10-2: the recipe has not
+qualified nvfp4 on Spark (its profile row gives GPU fraction 0.94 with
+PLE resident; Spark is capped at 0.7 with PLE mmap by start.sh, and no
+benchmark directory pairs nvfp4 with Spark), so Part F runs nvfp4 at
+our 0.8 with mmap, a combination the recipe never measured; Part F
+measures, it does not confirm.] F.2 (gx10-2) the exact argv
 start.sh assembles under QUANT=nvfp4 on Spark, and its diff against
 the exl3 profile's. F.3 (gx10-1, after Part E closes) the serve over
 the link, the swap as one announced outage with the bulk write while
