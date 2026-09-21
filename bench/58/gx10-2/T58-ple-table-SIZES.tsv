@@ -1,0 +1,3 @@
+# size_bytes	path
+28800138240	language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8
+175	language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json

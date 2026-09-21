@@ -1,0 +1,16 @@
+  (Worker pid=257) INFO 09-21 17:09:20 [ple_layer.py:401] PLE embedding language_model.model.layers.1.ple.ple_embedding.ngram_embedding uses the runtime NVFP4 method (ple_embedding_dtype)
+  (PleOffloadWorker pid=454) INFO 09-21 17:09:21 [worker.py:368] Initializing model structure for PLE weight discovery ...
+  (PleOffloadWorker pid=454) INFO 09-21 17:09:22 [ple_layer.py:401] PLE embedding language_model.model.layers.1.ple.ple_embedding.ngram_embedding uses the runtime NVFP4 method (ple_embedding_dtype)
+  (PleOffloadWorker pid=454) INFO 09-21 17:09:22 [worker.py:403] PLE language_model.model.layers.1.ple.ple_embedding: using packed mmap table /root/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8
+  (PleOffloadWorker pid=454) INFO 09-21 17:10:03 [worker.py:481] PLE offload matched 260 checkpoint tensor(s), loaded 4 offload entries, and verified 1/1 materialized parameter(s) for layers: ['language_model.model.layers.1.ple.ple_embedding']
+  (PleOffloadWorker pid=454) INFO 09-21 17:10:03 [worker.py:561] PLE language_model.model.layers.1.ple.ple_embedding: mmap table attached (320001536 rows x 90 B = 26.82 GiB) [MADV_RANDOM]
+  (PleOffloadWorker pid=454) INFO 09-21 17:10:03 [worker.py:506] PLE weight loading complete.
+  (Worker pid=257) WARNING 09-21 17:18:03 [marlin_utils_fp4.py:354] Your GPU does not have native support for FP4 computation but FP4 quantization is being used. Weight-only FP4 compression will be used leveraging the Marlin kernel. This may degrade performance for compute-heavy workloads.
+  (Worker pid=257) INFO 09-21 17:18:05 [interface.py:915] Setting attention block size to 1664 tokens to ensure that attention page size is >= mamba page size.
+  (Worker pid=257) INFO 09-21 17:18:05 [interface.py:939] Padding mamba page size by 0.48% to ensure that mamba page size and attention page size are exactly equal.
+  (Worker pid=257) INFO 09-21 17:19:04 [gpu_worker.py:693] Available KV cache memory: 12.51 GiB
+  (EngineCore pid=183) INFO 09-21 17:19:04 [kv_cache_utils.py:2258] GPU KV cache size: 834,760 tokens, Maximum concurrency for 262,144 tokens per request: 3.18x
+  (Worker pid=257) INFO 09-21 17:19:12 [model_runner.py:953] Graph capturing finished in 3 secs, took 0.16 GiB
+  (Worker pid=257) INFO 09-21 17:19:12 [gpu_worker.py:919] Free memory on device (108.26/121.63 GiB) on startup. Desired GPU memory utilization is (0.753, 91.59 GiB). Actual usage is 77.41 GiB for consumed memory (weights + non-torch), 1.67 GiB for peak activation, and 0.16 GiB for CUDAGraph memory. Replace gpu_memory_utilization config with `--kv-cache-memory=13099256947` (12.2 GiB) to fit into requested memory, or `--kv-cache-memory=31006181888` (28.88 GiB) to fully utilize gpu memory. Current kv cache memory in use is 12.51 GiB.
+  (EngineCore pid=183) INFO 09-21 17:19:21 [core.py:354] init engine (profile, create kv cache, warmup model) took 76.68 s
+  (APIServer pid=1) INFO 09-21 17:19:26 [api_server.py:653] Supported tasks: ['generate']

@@ -1,0 +1,50 @@
+# Task 58 -- packed PLE table for local-inference-lab/Qwen3.8-Flash-Next-NVFP4, gx10-2.
+# 2 files, 28800138415 bytes.
+#
+# THE CHAIN, STATED AS IT IS:
+#   0  sha256 from any independent source.
+#   2  sha256 computed HERE. Transfer checks only.
+#
+# This is weaker than the checkpoint manifest and the difference matters.
+# The checkpoint had 38 of 50 hashes from the hub's LFS oid -- a source that
+# does not depend on this box being correct. This table has none: it is not a
+# downloaded artefact, it was GENERATED here by the repo's own
+# files/build_ple_packed_table.py from the checkpoint's own PLE shards. So the
+# hash below proves the receipt matches what left gx10-2, and nothing more. It
+# cannot prove the table is right; it proves it arrived intact.
+#
+# What DOES corroborate the content, from five independent directions:
+#   1. The built file's size:      28,800,138,240 B
+#   2. Row arithmetic:             320,001,536 rows x 90 B = 28,800,138,240 B, exact
+#   3. The sidecar's own fields:   total_rows 320001536, row_width 90
+#                                  (= codes_width 80 + scales_width 10)
+#   4. gx10-1's vendor loader:     same row count, reached independently
+#   5. THE ENGINE ITSELF, this boot, consuming the file rather than producing it:
+#        worker.py:561 PLE ...ple_embedding: mmap table attached
+#                      (320001536 rows x 90 B = 26.82 GiB) [MADV_RANDOM]
+#        worker.py:481 matched 260 checkpoint tensor(s), loaded 4 offload
+#                      entries, verified 1/1 materialized parameter(s)
+#        worker.py:506 PLE weight loading complete.
+#      The first four are all restatements of the producer's arithmetic. The
+#      fifth is the only one taken from a different program reading the bytes.
+#
+# A GAP, NAMED RATHER THAN GLOSSED: the sidecar's "snapshot": "m" is NOT a
+# revision. "m" is the container mount point the build ran against
+# (-v "$MODEL_PATH:/m:ro"). Nothing inside these two files records WHICH
+# checkpoint revision the table was built from. The binding to
+# 7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd is external: it is this commit
+# message and the run recorded in results, not the artefact. If that binding
+# matters to the receiving box, rebuild locally from the verified checkpoint --
+# the build is ~44 s, 6 GiB RAM, no GPU -- rather than trusting this line.
+#
+# The hash below was computed at 17:23:05Z, AFTER the smoke boot mmap-read the
+# file, not from the build's own output. Same value either way; re-derived so
+# the figure is not a memory of a figure.
+#
+# Sizes -- a size catches truncation before a hash is spent:
+#      28800138240  language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8
+#              175  language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json
+#
+# Verify:  cd <dir> && sha256sum -c T58-ple-table-MANIFEST.sha256
+27fa5c08b71cff6741cc1027bf7fec9ece801a64427ca86f88b0593d55e563aa  language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8
+f6666b15b4707c9d5d5b8efd5c1b600cbcf36f0bf1d4baafb807d008e923bab3  language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8.json

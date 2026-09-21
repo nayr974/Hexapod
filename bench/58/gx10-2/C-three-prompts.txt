@@ -1,0 +1,33 @@
+=== P1 short factual
+--- prompt (verbatim)
+What is the capital of Japan? Answer in one word.
+--- reply (verbatim)
+
+
+Tokyo
+--- finish_reason: stop
+--- usage: prompt=64 completion=39 total=103
+--- wall seconds: 2.37
+
+=== P2 short arithmetic
+--- prompt (verbatim)
+What is 47 multiplied by 23? Give the number only.
+--- reply (verbatim)
+
+
+1081
+--- finish_reason: stop
+--- usage: prompt=68 completion=72 total=140
+--- wall seconds: 1.64
+
+=== P3 two-sentence summary
+--- prompt (verbatim)
+Summarize in exactly two sentences what a hexapod robot is.
+--- reply (verbatim)
+
+
+A hexapod robot is a six-legged machine designed to move across uneven terrain using coordinated leg motion. It is often used for research, inspection, and exploration because its many legs provide stability and adaptability.
+--- finish_reason: stop
+--- usage: prompt=67 completion=159 total=226
+--- wall seconds: 3.76
+
