@@ -5,7 +5,12 @@
 #     local-inference-lab/Qwen3.8-Flash-Next-NVFP4 @ 7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
 # on gx10-1, AS IT SERVED ON gx10-2 (bench/58/gx10-2/), with six named
 # deviations and nothing else -- plus D7 (MTP_TOKENS=0, boot 2), OFF unless
-# asked for; unset, this file does exactly what it did before D7.
+# asked for; unset, this file does exactly what it did before D7 -- plus
+# D8 (-e VLLM_HOST_IP=127.0.0.1 -e GLOO_SOCKET_IFNAME=lo, SECURITY), ON by
+# default since 2026-09-21: every argv from here on carries both unless
+# D8_LOOPBACK_INTERNAL=0, which removes both.
+# D8 was added with `bash -n` and DRY_RUN=1 only (boot 2 serving); its
+# post-boot listener check has not yet met a real boot.
 #
 # Written on gx10-1, 2026-09-21, with arm C (the EXL3 engine) serving.
 # Sibling of deploy/qwen38-exl3-recreate.sh; its conventions are carried
@@ -104,7 +109,7 @@
 #   Stated for the operator; this file itself never calls pgrep/pkill.
 #
 # =====================================================================
-# THE DEVIATIONS -- D1 TO D6, AND NOTHING ELSE ON THE ARGV
+# THE DEVIATIONS -- D1 TO D8, AND NOTHING ELSE ON THE ARGV
 # =====================================================================
 # D1  BIND: loopback only, 127.0.0.1:18300.  The brain's BRAIN_TIER_A_URL
 #     is http://127.0.0.1:18300.  MiaAI writes --network host with
@@ -121,7 +126,8 @@
 #     served (its PLE offload worker, mp executor and shm handshake have
 #     only ever run under host networking), so it is NOT taken; instead
 #     the watch READS the result: `ss -Hltn sport = :18300` must show
-#     127.0.0.1 only, and every listener the boot added is printed.
+#     127.0.0.1 only, and every listener the boot added must be loopback
+#     (D8's check; it exits 15 otherwise).
 # D2  --served-model-name qwen3.8-flash-next.  start.sh ALREADY emits it
 #     (SERVED_MODEL_NAME in the .env, start.sh:655), so D2 is a CHECK on
 #     the written command, not a change: the transform refuses any other
@@ -216,6 +222,74 @@
 #       docker stop -t 30 qwen38-flash
 #       MTP_TOKENS=0 IMAGE_ID_EXPECTED=sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a deploy/qwen38-mia-recreate.sh
 #       then the brain's BRAIN_PREFIX_BLOCK from the printed block (step 12).
+# D8  D8_LOOPBACK_INTERNAL=1 (THE DEFAULT) -- TWO env entries on the docker
+#     argv, inserted just before the image, in this order:
+#         -e VLLM_HOST_IP=127.0.0.1   -e GLOO_SOCKET_IFNAME=lo
+#     nothing else changes.  (Added 2026-09-21, SECURITY; the Gloo companion
+#     added the same evening on planning's order, for the same sockets.)
+#     D8_LOOPBACK_INTERNAL=0 is the escape hatch: it drops BOTH, LOUDLY, and
+#     reproduces the exposure below.
+#     THE EVIDENCE: the engine runs under --network host, so every socket
+#     vLLM opens is a socket on the box.  D1 puts the API on 127.0.0.1:18300,
+#     but each boot also ADDED 22 TCP listeners on high ports on the box's
+#     GLOBAL IPv6 address, 2001:569:be2a:2700:9cd8:c054:b761:3c06 (re-read
+#     2026-09-21 with boot 2 serving: `ss -Hltn | awk '{print $4}' | grep -c
+#     2001:569` = 22, ports 34449..46741), and the host firewall (ufw) is
+#     disabled (as reported; `ufw status` needs root and was not re-read
+#     here -- the ufw.service unit reads "active", which is not the rules).
+#     vLLM's and torch's internal sockets carry pickled messages (e.g. the PLE offload worker's pickle.loads on its
+#     ZMQ PULL, orig/worker.py:482 -- that one is ipc://, not TCP); reachable
+#     from outside, an internal TCP listener is an RCE-class exposure.
+#     WHY ARM C DID NOT HAVE IT: deploy/qwen38-exl3-recreate.sh runs BRIDGE
+#     networking with `-p 127.0.0.1:...`; its internal sockets live in the
+#     container's own network namespace and only the published port reaches
+#     the host.  MiaAI's start.sh writes --network host (start.sh:753), so
+#     that isolation is gone here (D1 explains why we keep host networking).
+#     OWNERSHIP IS INFERENCE: `ss -p` cannot name another user's (the
+#     container's root) processes without privilege, so "these 22 are the
+#     engine's" rests on their appearing with the boot, not on a PID.  The
+#     post-boot read (THE READS, below) CONFIRMS OR REFUTES it: every TCP
+#     listener the boot added must be loopback, or this file exits 15 and
+#     says "D8 did not take".
+#     WHAT THE KNOB IS, AND IS NOT, VERIFIED TO DO: this image's own vLLM
+#     (0.1.dev20073+g8e685d198) was NOT read -- that needs a docker cp, not
+#     taken.  Upstream (vllm 0.28.0 on this box, ~/venvs/vllm, read
+#     2026-09-21): envs.py:703-707 "used in distributed environment to
+#     determine the ip address of the current node"; utils/network_utils.py
+#     get_ip() returns VLLM_HOST_IP when set, else the source address of a
+#     UDP connect to 8.8.8.8 (IPv4 first), then to 2001:4860:4860::8888.
+#     Its single-node callers: uniproc_executor.py:81 (tcp init method, only
+#     when aiter_requires_tcp_store()), shm_broadcast.py:524 (XPUB only for
+#     REMOTE readers), arg_utils.py:2208 (ray DP only); the mp executor's
+#     init is a file store or get_loopback_ip() (multiproc_executor.py:135-
+#     140; VLLM_LOOPBACK_IP is ITS knob, default already loopback).
+#     *** THE READ PREDICTS VLLM_HOST_IP ALONE WILL NOT CLOSE THE 22. ***
+#     On this box get_ip() would return 192.168.200.1 (`ip route get
+#     8.8.8.8`: via 192.168.200.2 dev enp1s0f0np0), and NONE of the 22 is on
+#     it.  Their address is instead exactly what the HOSTNAME resolves to:
+#     `getent ahosts gx10-1` lists 2001:569:...:3c06 first (systemd-resolved
+#     at 127.0.0.53 synthesises it; /etc/hosts has no gx10-1 line, and a
+#     --network host container shares the stub).  That is torch Gloo's
+#     default device: ProcessGroupGloo binds each group's listener to the
+#     address the hostname resolves to, unless GLOO_SOCKET_IFNAME names an
+#     interface (torch 2.13 libtorch_cpu.so strings, this box: "Manually set
+#     the network interface to bind to with GLOO_SOCKET_IFNAME").  vLLM
+#     opens gloo CPU groups in the engine, and the PLE offload process opens
+#     its own gloo world (worker.py:129-134, backend="gloo") -- two
+#     processes, several groups each, is the shape of 22.  Hence D8's
+#     SECOND entry, GLOO_SOCKET_IFNAME=lo (a torch knob, not a vLLM one; the
+#     image's torch was not read either -- its effect is the post-boot
+#     read's to prove).  VLLM_HOST_IP stays: it is the knob for whatever in
+#     this build does call get_ip(), which would otherwise land on
+#     192.168.200.1, the link to gx10-2.  VLLM_LOOPBACK_IP is a third name,
+#     already loopback by default, NOT added.
+#     TP_SOCKET_IFNAME (torch RPC's TensorPipe) is NOT added: nothing on
+#     this path uses torch.distributed.rpc -- grep for
+#     'torch.distributed.rpc|tensorpipe|init_rpc|TP_SOCKET_IFNAME' over
+#     vllm 0.28.0, the nine staged modules + ple_offload/ (mtp0 stage), and
+#     MiaAI's tree at e74e7af returns nothing (2026-09-21).  The image's
+#     own vLLM was not read; if the post-boot read flags a listener anyway,
+#     that is where to look next.
 #
 # EVERYTHING ELSE IS AS gx10-2 SERVED IT, and the transform ASSERTS it on
 # the written command (refusing in a real run): image
@@ -397,8 +471,13 @@
 #     puts the model id right after the image): checked by the preflight.
 #   * Whether a user-service memwatch can read `journalctl -k` (ryan is in
 #     `adm`, and a shell read works; the unit's read is not observed).
-#   * The listeners vLLM opens besides 18300 under --network host: printed
-#     after the boot, not predicted.
+#   * The listeners vLLM opens besides 18300 under --network host: after
+#     the boot every TCP listener the boot ADDED must be loopback (D8), or
+#     the run exits 15, "D8 did not take".  The set is a before/after
+#     difference, not a PID: a listener something else opened during the
+#     boot is counted too, and the message says so.  The classifier is
+#     driven against a must-fail set on every run (DRY_RUN included).
+#   * D8 (VLLM_HOST_IP) on THIS image's vLLM: not read; see D8.
 # =====================================================================
 set -euo pipefail
 
@@ -459,7 +538,11 @@ MEM_SERVED=96g            # int(0.753 x 121.63 + HOST_SLACK_GIB 5)
 
 D4_LOG_REQUESTS="${D4_LOG_REQUESTS:-1}"
 D5_PRIORITY="${D5_PRIORITY:-1}"
-for v in D4_LOG_REQUESTS D5_PRIORITY; do
+D8_LOOPBACK_INTERNAL="${D8_LOOPBACK_INTERNAL:-1}"         # D8: ON by default; 0 = the escape hatch
+D8_ENVS=(VLLM_HOST_IP=127.0.0.1 GLOO_SOCKET_IFNAME=lo)   # D8: exactly these, in this order
+D8_SHOW='-e VLLM_HOST_IP=127.0.0.1 -e GLOO_SOCKET_IFNAME=lo'
+D8_KNOBS_RE='^(VLLM_HOST_IP|GLOO_SOCKET_IFNAME|VLLM_LOOPBACK_IP|TP_SOCKET_IFNAME)='
+for v in D4_LOG_REQUESTS D5_PRIORITY D8_LOOPBACK_INTERNAL; do
   case "${!v}" in 0|1) ;; *) echo "!! $v must be 0 or 1 (got '${!v}')" >&2; exit 2 ;; esac
 done
 
@@ -521,11 +604,11 @@ parse_written() {  # <file>
 }
 
 # =====================================================================
-# THE TRANSFORM -- D1, D3, D4, D5, D6 applied; D2 and D4's half checked
+# THE TRANSFORM -- D1, D3, D4, D5, D6, D8 applied; D2 and D4's half checked
 # =====================================================================
 RUN=(); OLD_NAME=""; OLD_HOST=""; OLD_PORT=""; NET=""
 transform() {
-  local n=${#WRITTEN[@]} i=1 a seen_img=0
+  local n=${#WRITTEN[@]} i=1 a x seen_img=0
   [ "${WRITTEN[0]:-}" = run ] || die "written command is not a 'docker run' (first word '${WRITTEN[0]:-}')"
   RUN=(docker run)
   while [ "$i" -lt "$n" ]; do
@@ -541,8 +624,11 @@ transform() {
         -p|-p*|--publish|--publish=*|-P|--publish-all)
           die "the written command publishes a port ($a); start.sh never does -- stop and read it" ;;
         --network) NET="${WRITTEN[$((i+1))]}" ;;
+        VLLM_HOST_IP=*|GLOO_SOCKET_IFNAME=*|VLLM_LOOPBACK_IP=*|TP_SOCKET_IFNAME=*|--env=*_IP=*|--env=*_IFNAME=*|-e*_IP=*|-e*_IFNAME=*)
+          die "the written command already carries $a; start.sh never writes it -- stop and read it (D8)" ;;
         "$IMAGE")
           seen_img=1
+          if [ "$D8_LOOPBACK_INTERNAL" = 1 ]; then for x in "${D8_ENVS[@]}"; do RUN+=(-e "$x"); done; fi   # D8, just before the image
           RUN+=("$a" "${WRITTEN[$((i+1))]}")    # image, then the model id
           i=$((i+2)); continue ;;
       esac
@@ -598,6 +684,44 @@ has_pair() {  # <a> <b>  -- consecutive argv elements
 }
 has_arg() { local x; for x in "${RUN[@]}"; do [ "$x" = "$1" ] && return 0; done; return 1; }
 
+# D8: reads `ss` Local Address:Port lines on stdin, prints every one NOT on a
+# loopback address.  Loopback = 127.0.0.0/8 (with or without a %lo scope),
+# [::1], [::ffff:127.x.x.x].  Everything else -- 0.0.0.0, [::], *, a global
+# or link-local address, a LAN address -- is printed.
+d8_nonloopback() {
+  awk 'NF {
+    a = $1
+    if (a ~ /^127\.[0-9]+\.[0-9]+\.[0-9]+(%[^:]*)?:[0-9]+$/) next
+    if (a ~ /^\[::1\](%[^:]*)?:[0-9]+$/) next
+    if (a ~ /^\[::ffff:127\.[0-9]+\.[0-9]+\.[0-9]+\]:[0-9]+$/) next
+    print a
+  }'
+}
+# ...and it is seen to fail before it is trusted: a fixed must-fail set (the
+# 2026-09-21 exposure's own address first) and a must-pass set, every run.
+d8_selftest() {
+  local must_fail must_pass got
+  must_fail='[2001:569:be2a:2700:9cd8:c054:b761:3c06]:34449
+0.0.0.0:41000
+[::]:41001
+*:41002
+192.168.200.1:41003
+10.0.0.44:41004
+[fe80::32c5:99ff:fe3f:6ad6%enp1s0f0np0]:41005
+127.0.0.1.evil:41006'
+  must_pass='127.0.0.1:18300
+127.0.0.53%lo:53
+127.0.1.1:41007
+[::1]:631
+[::ffff:127.0.0.1]:41008'
+  got="$(printf '%s\n' "$must_fail" | d8_nonloopback | wc -l)"
+  [ "$got" = "$(printf '%s\n' "$must_fail" | wc -l)" ] && ok "D8 listener classifier FLAGS all $got must-fail addresses (global IPv6, 0.0.0.0, [::], *, LAN, link-local, a lookalike)" \
+    || fail "D8 listener classifier flagged only $got of the must-fail set -- the post-boot check cannot be trusted"
+  got="$(printf '%s\n' "$must_pass" | d8_nonloopback | wc -l)"
+  [ "$got" = 0 ] && ok "D8 listener classifier PASSES all 5 loopback addresses (127/8, %lo, [::1], v4-mapped)" \
+    || fail "D8 listener classifier flagged $got loopback address(es)"
+}
+
 # =====================================================================
 # REPORTING: every check runs in every mode; DRY_RUN/STAGE_ONLY report,
 # the real run refuses on the first failure.
@@ -624,6 +748,20 @@ invariants() {
   else note "D4 --enable-log-requests DROPPED by D4_LOG_REQUESTS=0 -- the fallback, SAY SO"; fi
   if [ "$D5_PRIORITY" = 1 ]; then v="$(flag_val --scheduling-policy engine || true)"; [ "$v" = priority ] && ok "D5 --scheduling-policy priority (added)" || fail "D5 missing"
   else note "D5 --scheduling-policy DROPPED by D5_PRIORITY=0 -- the fallback, SAY SO"; fi
+  # D8: the socket-address knobs anywhere in the argv must be EXACTLY
+  # D8_ENVS (on) -- each as an `-e` pair, in order, once -- or NONE (off).
+  local d8_have d8_want d8_pairs=0 x
+  d8_have="$(printf '%s\n' "${RUN[@]}" | grep -E "$D8_KNOBS_RE" || true)"
+  for x in "${D8_ENVS[@]}"; do has_pair -e "$x" && d8_pairs=$((d8_pairs+1)); done
+  if [ "$D8_LOOPBACK_INTERNAL" = 1 ]; then
+    d8_want="$(printf '%s\n' "${D8_ENVS[@]}")"
+    { [ "$d8_have" = "$d8_want" ] && [ "$d8_pairs" = "${#D8_ENVS[@]}" ]; } \
+      && ok "D8 $D8_SHOW -- exactly these, as -e pairs (internal sockets on loopback; the post-boot read proves it)" \
+      || fail "D8: the argv's socket-address knobs are [$(printf '%s ' $d8_have)], expected exactly [$D8_SHOW] as -e pairs"
+  else
+    [ -z "$d8_have" ] && note "D8 $D8_SHOW DROPPED by D8_LOOPBACK_INTERNAL=0 -- this REPRODUCES THE EXPOSURE (internal listeners on the global IPv6); SAY SO" \
+      || fail "D8 off, yet the argv carries [$(printf '%s ' $d8_have)]"
+  fi
   # --- as served on gx10-2 ---
   v="$(flag_val "$IMAGE" docker || true)"; [ "$v" = "$MODEL_ID" ] && ok "model id $v" || fail "model id after the image is '$v'"
   v="$(flag_val --max-model-len engine || true)";          [ "$v" = 262144 ] && ok "--max-model-len $v" || fail "--max-model-len '$v' (262144 served)"
@@ -947,9 +1085,9 @@ if [ "$WRITTEN_FILE" != "$GX2_CMD" ]; then
   # the same diff against what gx10-2 committed, for the record
   _W=("${WRITTEN[@]}"); parse_written "$GX2_CMD"
   if [ "$MTP_TOKENS" = 0 ]; then
-    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, 0.786/100g -> 0.753/96g, and D7: --speculative-config gone, capture [4,8,12,16] -> [1,2,3,4])"
+    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, 0.786/100g -> 0.753/96g, D8's -e, and D7: --speculative-config gone, capture [4,8,12,16] -> [1,2,3,4])"
   else
-    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, and 0.786/100g -> 0.753/96g, see header)"
+    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, 0.786/100g -> 0.753/96g, and D8's -e, see header)"
   fi
   WRITTEN=("${_W[@]}")
 fi
@@ -959,6 +1097,8 @@ echo "  --host $OLD_HOST -> $BIND_ADDR, --port $OLD_PORT -> $HOST_PORT (D1; --ne
 [ "$D5_PRIORITY" = 1 ] && echo "  --scheduling-policy priority added before --host (D5; start.sh:726's EXTRA_VLLM_ARGS slot)"
 [ "$D4_LOG_REQUESTS" = 1 ] && echo "  --enable-log-requests added before --host (D4; same slot)"
 echo "  --served-model-name and --enable-prompt-tokens-details: start.sh's own, checked (D2, D4)"
+if [ "$D8_LOOPBACK_INTERNAL" = 1 ]; then echo "  $D8_SHOW added just before the image (D8: internal sockets off the global IPv6; the post-boot read proves it)"
+else echo "  !! D8 OFF (D8_LOOPBACK_INTERNAL=0): no $D8_SHOW -- the internal-listener exposure is REPRODUCED"; fi
 if [ "$MTP_TOKENS" = 0 ]; then
   echo "  D7 MTP 0, via the stage's .env COPY ($D7_ENV_FROM -> $D7_ENV_TO), start.sh's OWN MTP-0 path:"
   echo "     --speculative-config not written (start.sh:678);  capture sizes auto at K=0 -> [1,2,3,4] (:698-718);"
@@ -983,8 +1123,9 @@ print(f"  MemTotal {mt:.2f} GiB, checkpoint {ck:.2f} GiB, wish {wish:.2f} vs cap
 PY
 echo
 
-echo "---- argv invariants (as gx10-2 served it + D1-D6) ----"
+echo "---- argv invariants (as gx10-2 served it + D1-D8) ----"
 invariants
+d8_selftest
 echo
 echo "---- preflight ----"
 preflight
@@ -1237,8 +1378,39 @@ echo ">> D1, READ: listeners on :$HOST_PORT (must be $BIND_ADDR only):"
 ss -Hltn "sport = :$HOST_PORT" | sed 's/^/   /' || true
 bad="$(ss -Hltn "sport = :$HOST_PORT" | awk '{print $4}' | grep -v "^${BIND_ADDR}:${HOST_PORT}\$" || true)"
 [ -z "$bad" ] && echo "   ok: only ${BIND_ADDR}:${HOST_PORT}" || echo "   !! NON-LOOPBACK LISTENER on :$HOST_PORT: $bad -- take the way back"
-echo ">> listeners the boot ADDED (host networking: every one is on the box):"
-comm -13 <(printf '%s\n' "$LISTEN_BEFORE") <(ss -Hltn 2>/dev/null | awk '{print $4}' | sort -u) | sed 's/^/   /' || true
+echo ">> D8, READ: TCP listeners the boot ADDED (host networking: every one is on the box):"
+ADDED="$(comm -13 <(printf '%s\n' "$LISTEN_BEFORE") <(ss -Hltn 2>/dev/null | awk '{print $4}' | sort -u) || true)"
+printf '%s\n' "$ADDED" | sed '/^$/d; s/^/   /'
+echo "   ($(printf '%s\n' "$ADDED" | sed '/^$/d' | wc -l) added)"
+D8_BAD="$(printf '%s\n' "$ADDED" | d8_nonloopback)"
+D8_RC=0
+if [ -z "$D8_BAD" ]; then
+  echo "   ok: every listener the boot added is loopback (D8 took$([ "$D8_LOOPBACK_INTERNAL" = 1 ] || echo ', although D8 was OFF'))"
+else
+  D8_RC=15
+  cat >&2 <<EOD8
+
+######################################################################
+##  !!  D8 DID NOT TAKE: $(printf '%s\n' "$D8_BAD" | wc -l) listener(s) the boot added are NOT loopback.  !!
+######################################################################
+$(printf '%s\n' "$D8_BAD" | sed 's/^/     /')
+   D8_LOOPBACK_INTERNAL=$D8_LOOPBACK_INTERNAL$([ "$D8_LOOPBACK_INTERNAL" = 1 ] && echo " ($D8_SHOW WERE on the argv)" || echo " -- D8 was OFF by the escape hatch: the exposure was CHOSEN")
+   Under --network host these are reachable from every network the box
+   is on (ufw reported disabled).  Internal sockets carry pickled
+   messages: treat this as an RCE-class exposure, not a warning.
+   The set is before/after, not a PID (ss -p cannot see root's processes
+   unprivileged): a listener another process opened during the boot is
+   counted too -- check each port's owner is gone once the engine stops.
+   With both D8 entries on, the cause is NOT the one D8's header read
+   (Gloo on the hostname's address, get_ip()): read this image's own
+   vLLM/torch for what binds these ports (the header lists what was and
+   was not searched, TP_SOCKET_IFNAME among them).
+   $NAME is LEFT RUNNING (this file never stops the engine on its own);
+   the detached policy job will still set unless-stopped.  Stopping it,
+   or the way back, is the operator's call -- now.
+######################################################################
+EOD8
+fi
 echo
 echo ">> memory now:"; mem_read
 echo
@@ -1252,5 +1424,10 @@ cat <<EOT
     docker inspect ${NAME} --format '{{.HostConfig.RestartPolicy.Name}}'  -> unless-stopped
  6. systemctl --user show ${MEMWATCH_UNIT} -p ActiveState -p MainPID;  tail -n 5 ${MW_LOG}
  7. the brain's pin (above), and the run field for an orphan left by the swap.
+ 8. D8: ss -Hltn | awk '{print \$4}' -- no high port on 2001:569:... or any non-loopback address.
 EOT
 print_way_back
+if [ "$D8_RC" != 0 ]; then
+  echo "!! D8 did not take: $(printf '%s\n' "$D8_BAD" | wc -l) non-loopback listener(s) added by the boot (listed above).  exit $D8_RC" >&2
+  exit "$D8_RC"
+fi
