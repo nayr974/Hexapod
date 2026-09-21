@@ -808,6 +808,36 @@ Ryan knowing before he compares arm 2's feel against arm 1's. It is the same
 distinction as the release image versus the local build: same recipe, same
 commit, and nobody has run *this* combination.
 
+### CORRECTION: `start.sh` is not what runs, so the gap is wider than the above
+
+Everything above reads `start.sh` as the thing that will execute. **It is not.**
+Per the planning session, gx10-1 has **never run `start.sh`**: since its boot 2
+the engine runs the recipe's *image* under our own
+`deploy/qwen38-exl3-recreate.sh` — a `docker run` carrying the recipe's Spark
+argv **plus named deviations**. Recorded as reported to this box, not verified
+here:
+
+| deviation | recipe | ours |
+|---|---|---|
+| GPU utilisation | 0.7 (capped, `start.sh` exits 2 above it) | **0.8** — deviation 9, boots 5–7, because 0.7 left 3 GiB of KV under 80.84 GiB of weights |
+| `--max-num-batched-tokens` | 2048 | **8192** |
+| `--kv-cache-dtype` | `fp8` | **auto** |
+| bind | none — `0.0.0.0` under `--network=host` | **loopback** |
+| `--served-model-name` | `qwen38-nvfp4` | ours |
+| — | — | instrument flags |
+
+**This makes the `0.7` analysis above right about `start.sh` and beside the point
+about the run**, and it makes the qualification gap *larger*, not smaller: arm 2
+is **the recipe's nvfp4 profile, modified by us on six axes, on hardware the
+recipe never benchmarked that profile on**. Two of those deviations touch exactly
+what a quantisation profile is sensitive to — the KV cache dtype and the batched
+token budget.
+
+So the honest sentence for Ryan is the planning session's: **arm 2 measures, it
+does not confirm.** Nothing about it inherits the README's NVFP4 numbers, and the
+`0.7`-versus-`0.8` question is not a discrepancy to reconcile — it is one of the
+named deviations.
+
 ## Open items
 
 34. **The pin that nothing checked.** The brain's prefix block was pinned by an
