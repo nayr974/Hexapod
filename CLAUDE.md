@@ -228,6 +228,19 @@ other worker's box; a brief names the box it is for.
   applied by a detached job with its own log and a ceiling, and the
   harness only reads that log; a policy set "after it serves" by a
   harness task is a policy that may never be set.
+  Detached means a different CGROUP, because the reaper is
+  cgroup-scoped: `setsid nohup` changes the session and process group
+  and stays in the terminal's scope, and on 2026-09-21 03:55Z the
+  fifth kill of the night took the first such job (pid 573876, a
+  session leader, its log ending at the header) while the container
+  loaded on; `systemd-run --user --scope` runs in the caller's cgroup
+  and would have repeated it; only a transient `--user` SERVICE
+  (`systemd-run --user --unit=<name> --collect …`) is started by
+  systemd into its own cgroup, and the user bus it needs is present
+  in an agent shell on this box (measured, after a comment had
+  rejected it untested). A fallback known not to survive is not
+  written as a fallback; the launch fails loudly and names the repair
+  line.
   A bulk download's disk need is the final size PLUS its working set
   (workers × the largest file: `hf` with `--max-workers 8` holds about
   60 GiB of partials for a 7.6 GiB-shard checkpoint), and a stopped
