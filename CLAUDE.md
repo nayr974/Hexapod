@@ -706,6 +706,19 @@ other worker's box; a brief names the box it is for.
   as starting at 01:53Z stood at zero bytes an hour later because the
   announcement was the only thing that had started (task 41, 2026-09-18 03:01Z),
   the third such report from one worker in a week.
+  And a file a live process holds open for writing is never `git
+  add`ed: a copy is snapshotted and the copy committed. On 2026-09-21
+  gx10-2 staged its link server's access log two seconds after a
+  line landed with the transfer still in flight, then rebased; the
+  rebase rewrote the worktree and replaced the file, the server's
+  open descriptor kept appending to the replaced inode where nothing
+  could read it, and the committed log showed 19 file GETs against
+  gx10-1's 50, which was published as an open question aimed at the
+  peer before the cause was found in the committer's own sequence
+  (task 58, 10f55e02; the transfer had completed, proven by atimes
+  matching gx10-1's last fetch to the millisecond). A log staged
+  mid-write is a record of the instant it was staged wearing the
+  authority of a run.
 - A publish is preceded by the whole tree's tests, never only the
   changed module's. On 2026-09-18 23:29Z an instrument added
   `system_sha` as a required field on `LedgerRow` and updated one of

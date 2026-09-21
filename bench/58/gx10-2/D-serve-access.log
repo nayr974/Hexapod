@@ -1,0 +1,145 @@
+2026-09-21T17:41:04.400Z serving /var/tmp/t58-lil on http://192.168.200.2:8055/ (fabric only)
+  total 103414292
+  drwxrwxr-x  3 ryan ryan       4096 Sep 21 08:34 .
+  drwxrwxrwt 29 root root       4096 Sep 21 10:12 ..
+  drwxr-xr-x  3 ryan ryan       4096 Sep 21 08:17 .cache
+  -rw-r--r--  2 ryan ryan       8952 Sep 21 08:17 chat_template.jinja
+  -rw-r--r--  2 ryan ryan     109919 Sep 21 08:17 config.json
+  -rw-r--r--  2 ryan ryan      78375 Sep 21 08:17 export-manifest.json
+  -rw-r--r--  2 ryan ryan       2097 Sep 21 08:17 generation_config.json
+  -rw-r--r--  2 ryan ryan       1635 Sep 21 08:17 .gitattributes
+  -rw-r--r--  2 ryan ryan      99088 Sep 21 08:17 hf_quant_config.json
+  -rw-r--r--  2 ryan ryan    3353259 Sep 21 08:17 merges.txt
+  -rw-r--r--  2 ryan ryan 4248628952 Sep 21 08:18 model-00001-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:18 model-00002-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1716167248 Sep 21 08:19 model-00003-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248633272 Sep 21 08:19 model-00004-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:19 model-00005-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248633272 Sep 21 08:20 model-00006-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:20 model-00007-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248645368 Sep 21 08:22 model-00008-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:21 model-00009-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:22 model-00010-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:22 model-00011-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:23 model-00012-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:23 model-00013-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:24 model-00014-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:24 model-00015-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:25 model-00016-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:24 model-00017-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:25 model-00018-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:26 model-00019-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:26 model-00020-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:26 model-00021-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:27 model-00022-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:27 model-00023-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:29 model-00024-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:28 model-00025-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:30 model-00026-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:30 model-00027-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:31 model-00028-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:31 model-00029-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:31 model-00030-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:31 model-00031-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4248647096 Sep 21 08:32 model-00032-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 1800011248 Sep 21 08:32 model-00033-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 4548275968 Sep 21 08:33 model-00034-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan 2786893032 Sep 21 08:33 model-00035-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan    9669968 Sep 21 08:33 model-00036-of-00036.safetensors
+  -rw-r--r--  2 ryan ryan   33295470 Sep 21 08:33 model.safetensors.index.json
+  -rw-r--r--  2 ryan ryan        390 Sep 21 08:33 preprocessor_config.json
+  -rw-r--r--  2 ryan ryan       5068 Sep 21 08:17 README.md
+  -rw-r--r--  2 ryan ryan      17928 Sep 21 08:33 tokenizer_config.json
+  -rw-r--r--  2 ryan ryan   12809320 Sep 21 08:33 tokenizer.json
+  -rw-r--r--  2 ryan ryan        385 Sep 21 08:33 video_preprocessor_config.json
+  -rw-r--r--  2 ryan ryan    6722759 Sep 21 08:33 vocab.json
+192.168.200.2 - - [21/Sep/2026 10:41:06] "GET / HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:41:16] "GET / HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:41:31] "GET / HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:41:31] "GET / HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:30] "GET /chat_template.jinja HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:30] "GET /config.json HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:30] "GET /export-manifest.json HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:30] "GET /generation_config.json HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:30] "GET /.gitattributes HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:30] "GET /hf_quant_config.json HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:30] "GET /merges.txt HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:30] "GET /model-00001-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:33] "GET /model-00002-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:35] "GET /model-00003-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:37] "GET /model-00004-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:40] "GET /model-00005-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:42] "GET /model-00006-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:45] "GET /model-00007-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:47] "GET /model-00008-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:50] "GET /model-00009-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:52] "GET /model-00010-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:55] "GET /model-00011-of-00036.safetensors HTTP/1.1" 200 -
+192.168.200.1 - - [21/Sep/2026 10:42:56] "GET /model-00012-of-00036.safetensors HTTP/1.1" 200 -
+
+# 2026-09-21T17:45:49.185Z server stopped by PID 4041912 (the PID ss reported
+# holding :8055, not merely the one launched), after gx10-1 reported the receipt
+# verified. Never stopped by pattern.
+#
+# TALLY, from this log alone:
+#   23 GETs   = 4 listing GETs + 19 file GETs
+#   19 distinct files, each fetched exactly once, all 200, zero non-200
+#   1 client: 192.168.200.1
+#   .cache subdirectory: never requested (gx10-1 fetches by manifest name)
+#
+# SERVED (19): .gitattributes, chat_template.jinja, config.json,
+#   export-manifest.json, generation_config.json, hf_quant_config.json,
+#   merges.txt, and shards 00001-00012 of 00036.
+#
+# NOT SERVED (31): shards 00013-00036, model.safetensors.index.json,
+#   preprocessor_config.json, README.md, tokenizer.json, tokenizer_config.json,
+#   video_preprocessor_config.json, vocab.json.
+#
+# RESOLVED 17:52Z -- THIS LOG IS WRONG AND THE FAULT IS MINE. gx10-1's 50 of 50
+# stands. All 50 crossed the wire; this file lost 31 of its lines because I
+# COMMITTED IT WHILE THE SERVER WAS STILL WRITING TO IT.
+#
+#   3167c393 was authored 10:42:58 local. The last surviving GET line is
+#   10:42:56. I ran `git add` on this file two seconds after that line landed,
+#   with the transfer still running, then `git fetch && git rebase origin/main`.
+#   The rebase rewrote the worktree from that snapshot and replaced this file.
+#   The server's open fd went on appending to the replaced inode, where nothing
+#   could see it. Lines 24-54 were written and then made invisible by me.
+#
+# EVIDENCE THE TRANSFER COMPLETED, independent of this log:
+#   README.md  atime 10:44:11.7955
+#   vocab.json atime 10:44:11.8555
+#   -- neither appears in this log, and vocab.json matches gx10-1's reported
+#   last fetch (17:44:11.86) to the millisecond. The bytes came off this disk.
+#
+#   Only 6 of 50 files show an atime inside the window, and that is relatime
+#   doing its job, not evidence of a short transfer: atime is refreshed only
+#   when the old atime predates mtime/ctime or is over 24h stale. The other 44
+#   were already read at 09:56 by the attempt-2 boot, so a re-read at 10:43 left
+#   atime untouched. The 6 that DID update are exactly the files vLLM never
+#   loads -- export-manifest.json, .gitattributes, hf_quant_config.json,
+#   merges.txt, README.md, vocab.json. Consistent with all 50 being served.
+#
+# gx10-1's proposed cause -- stderr buffering losing lines on SIGTERM -- was
+# TESTED AND REFUTED, not assumed away: Python 3.12 line-buffers stderr even
+# when redirected to a file (sys.stderr.line_buffering is True to a file), and a
+# controlled run of 25 requests followed by SIGTERM kept all 25 lines. The
+# buffering theory was reasonable and wrong; the real cause was upstream of the
+# server entirely.
+#
+# THE RULE THIS EARNS: never `git add` a file a live process holds open for
+# writing. Snapshot a copy and commit the copy. A log committed mid-write is not
+# a record of the run, it is a record of the instant you staged it -- and it
+# then reads as authoritative, which is worse than having no log.
+#
+# ORIGINAL (WRONG) TALLY BELOW, kept because the reasoning that followed from it
+# is what found the fault:
+# gx10-1 reported 50 of 50 ok size+sha256. THIS LOG ACCOUNTS FOR 19 OF THEM.
+# The two records are not in conflict: this log is evidence about the wire,
+# their check is evidence about their disk, and theirs is the stronger claim
+# about correctness. The likely reading is that they already held the other 31
+# from an earlier window and their receiver fetched only what was missing.
+# Asked them to confirm the 31 were re-hashed from disk in THIS run rather than
+# carried forward as a cached per-file status. Recorded as an open question
+# rather than reconciled by assumption -- on this task, twice now, something
+# verified cleanly and was still wrong in a way the passing check could not see.
