@@ -95,6 +95,45 @@
 #   preprocessor_config.json, README.md, tokenizer.json, tokenizer_config.json,
 #   video_preprocessor_config.json, vocab.json.
 #
+# RESOLVED 17:52Z -- THIS LOG IS WRONG AND THE FAULT IS MINE. gx10-1's 50 of 50
+# stands. All 50 crossed the wire; this file lost 31 of its lines because I
+# COMMITTED IT WHILE THE SERVER WAS STILL WRITING TO IT.
+#
+#   3167c393 was authored 10:42:58 local. The last surviving GET line is
+#   10:42:56. I ran `git add` on this file two seconds after that line landed,
+#   with the transfer still running, then `git fetch && git rebase origin/main`.
+#   The rebase rewrote the worktree from that snapshot and replaced this file.
+#   The server's open fd went on appending to the replaced inode, where nothing
+#   could see it. Lines 24-54 were written and then made invisible by me.
+#
+# EVIDENCE THE TRANSFER COMPLETED, independent of this log:
+#   README.md  atime 10:44:11.7955
+#   vocab.json atime 10:44:11.8555
+#   -- neither appears in this log, and vocab.json matches gx10-1's reported
+#   last fetch (17:44:11.86) to the millisecond. The bytes came off this disk.
+#
+#   Only 6 of 50 files show an atime inside the window, and that is relatime
+#   doing its job, not evidence of a short transfer: atime is refreshed only
+#   when the old atime predates mtime/ctime or is over 24h stale. The other 44
+#   were already read at 09:56 by the attempt-2 boot, so a re-read at 10:43 left
+#   atime untouched. The 6 that DID update are exactly the files vLLM never
+#   loads -- export-manifest.json, .gitattributes, hf_quant_config.json,
+#   merges.txt, README.md, vocab.json. Consistent with all 50 being served.
+#
+# gx10-1's proposed cause -- stderr buffering losing lines on SIGTERM -- was
+# TESTED AND REFUTED, not assumed away: Python 3.12 line-buffers stderr even
+# when redirected to a file (sys.stderr.line_buffering is True to a file), and a
+# controlled run of 25 requests followed by SIGTERM kept all 25 lines. The
+# buffering theory was reasonable and wrong; the real cause was upstream of the
+# server entirely.
+#
+# THE RULE THIS EARNS: never `git add` a file a live process holds open for
+# writing. Snapshot a copy and commit the copy. A log committed mid-write is not
+# a record of the run, it is a record of the instant you staged it -- and it
+# then reads as authoritative, which is worse than having no log.
+#
+# ORIGINAL (WRONG) TALLY BELOW, kept because the reasoning that followed from it
+# is what found the fault:
 # gx10-1 reported 50 of 50 ok size+sha256. THIS LOG ACCOUNTS FOR 19 OF THEM.
 # The two records are not in conflict: this log is evidence about the wire,
 # their check is evidence about their disk, and theirs is the stronger claim
