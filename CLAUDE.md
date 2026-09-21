@@ -594,6 +594,21 @@ other worker's box; a brief names the box it is for.
   `_count` counters (queue, prefill, inference) and is kept only when
   each is exactly 1; a row without those detectors absorbs the
   background silently.
+- A quiet gate that reads zero runs is open only if a run COULD have
+  started: a dead engine and a quiet session produce the same zero
+  and mean opposite things. On 2026-09-21 00:2xZ a gate read "GATE
+  OPEN: zero runs rows in the last 900 s" during a voice-engine
+  outage in which Ryan had spoken into a dead engine, stopped getting
+  answers and stopped trying; the same window held ten `runs` rows in
+  ERROR with `TierUnavailable: tier a dropped the connection`, which
+  the gate did not look at, and the gate's liveness control
+  (`control_24h`) asks whether the table is alive, not whether a turn
+  could begin (task 55 C.1). The gate is three clauses read in one
+  call: no non-terminal run in the window, no `TierUnavailable` or
+  other engine-side ERROR run in the window, and the engine answering
+  `/v1/models` 200 at the read; a zero under a failed third clause is
+  reported as the outage, never as quiet, and a bench does not start
+  on it.
 - A timestamp compared against a differently formatted literal is a
   filter that silently does not filter. The store's `ts` is ISO with a
   `T`; SQLite's `datetime('now', ...)` returns a space; the comparison
