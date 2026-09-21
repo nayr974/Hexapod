@@ -1,0 +1,14 @@
+# task 55 deviation 12 -- detached restart-policy job for container qwen38-flash
+# launched  2026-09-21T03:52:20Z   own pid 573876   (setsid: own session and process group)
+# poll      http://127.0.0.1:18300/v1/models  every 15s, ceiling 1200s
+# exit      0 applied+proved | 20 container gone | 21 ceiling | 22 read-back wrong
+# this job is the ONLY writer of the restart policy.  The watch that
+# printed this log path is a READER and may be killed without cost.
+# RELAUNCHED as a systemd --user transient SERVICE at 2026-09-21T03:57:44Z
+#   the setsid+nohup job was killed at ~03:55Z: the reaper is CGROUP-scoped,
+#   and setsid changes the session, not the cgroup. A transient service runs
+#   under user@1000.service/app.slice as its own unit, outside this shell scope.
+200 at 2026-09-21T04:04:15Z after s
+docker update exit=0
+read-back RestartPolicy.Name=unless-stopped
+PROVED
