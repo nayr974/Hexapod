@@ -739,6 +739,75 @@ the block and doubles the KV bytes, which the 15.58 GiB pool makes affordable
 where the 1.61 GiB pool would not have — and it is tomorrow's, after the
 instrument boot.
 
+## Part F, A.4 for `nvfp4` — the argv, the diff, and a gap in the recipe's own qualification
+
+`QUANT=nvfp4` on `aarch64`, from `start.sh` and `model-profiles.sh` at recipe
+HEAD `847f45b`.
+
+### What the profile changes
+
+```
+MODEL_REPO       nvidia/Qwen3.8-Flash-Next-NVFP4        (model-profiles.sh:12)
+MODEL_REVISION   2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d  (:13)
+MODEL_CACHE_NAME models--nvidia--Qwen3.8-Flash-Next-NVFP4  (:17)
+```
+
+### The diff against the `exl3` argv, line by line
+
+| | `exl3` | `nvfp4` |
+|---|---|---|
+| model path | `models--wrldsuksgo2mars--…EXL3-K4.25-v1/snapshots/73a050c2…` | `models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0…` |
+| `--served-model-name` | `qwen38-exl3` | **`qwen38-nvfp4`** |
+| container name | `qwen38-exl3` | **`qwen38-nvfp4`** |
+| `MTP_TOKENS` | `$DEFAULT_EXL3_MTP_TOKENS` → **2** on Spark | hard-coded **2** (`start.sh:26`) |
+| everything else | — | **identical** |
+
+**There is no quantization flag, no `--kv-cache-dtype` change, and no other
+argument difference.** `--kv-cache-dtype fp8`, `--max-model-len 262144`,
+`--max-num-seqs 16`, `--max-num-batched-tokens 2048`,
+`--gpu-memory-utilization 0.7`, `--tensor-parallel-size 1`,
+`--distributed-executor-backend mp`, the tool and reasoning parsers, and the
+whole `VLLM_PLE_*` environment block are **byte-identical between the two
+profiles**. vLLM picks the quantization up from the checkpoint's own
+`config.json`; the recipe never names it.
+
+**`MTP_TOKENS` deserves a note because the values coincide and the routes do
+not.** `start.sh:26` reads
+`[[ ${QUANT} == nvfp4 ]] && echo 2 || echo "$DEFAULT_EXL3_MTP_TOKENS"`. On Spark
+`DEFAULT_EXL3_MTP_TOKENS` is also 2, so the two profiles agree **here** — on RTX
+they would not (3 vs 2). A reader comparing the two Spark argvs would see no
+difference and could conclude the branch is inert. It is not.
+
+`QWEN38_B12X_NVFP4` stays **0**: `start.sh:40` defaults it off for every profile,
+and README:260 says so outright — *"`B12X_NVFP4=1` retains the tested optional
+bridge; it is off by default"*, having lost the end-to-end blend at 136.74
+against 152.40 tokens/s.
+
+### THE RECIPE HAS NOT QUALIFIED nvfp4 ON SPARK
+
+Its Profiles table gives NVFP4 as **MTP 2, GPU fraction 0.94, PLE storage
+resident**. Spark cannot use 0.94 — `start.sh:8-16` caps it at 0.7 and *exits 2*
+if it is passed as an argument — and `start.sh:27` defaults `PLE_MMAP=1`, mmap.
+So the configuration `start.sh` will actually run for arm 2 is **nvfp4 + 0.7 +
+mmap**, and no row of that table describes it.
+
+Checked rather than inferred:
+
+* every `benchmarks/spark-*` directory is **exl3** — `spark-mtp0` … `spark-mtp4`,
+  `spark-final`, `spark-structured-final`, `spark-review`;
+* the `nvfp4-*` benchmark sets are dev8–dev14 and `nvfp4-final`, none of which
+  mentions Spark;
+* the only occurrence of "nvfp4" inside `benchmarks/spark-final/`'s runtime files
+  is the environment line **`QWEN38_B12X_NVFP4=0`** — the B12x bridge flag, set
+  off, *inside an exl3 run*. It is not an nvfp4 measurement.
+
+**So arm 2 is not "the recipe's nvfp4 profile as measured".** Its published NVFP4
+numbers are RTX numbers at a GPU fraction this box cannot use. That does not make
+the profile wrong — it makes it **unmeasured on this hardware**, which is worth
+Ryan knowing before he compares arm 2's feel against arm 1's. It is the same
+distinction as the release image versus the local build: same recipe, same
+commit, and nobody has run *this* combination.
+
 ## Open items
 
 34. **The pin that nothing checked.** The brain's prefix block was pinned by an
