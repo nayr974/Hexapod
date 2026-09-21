@@ -76,3 +76,31 @@
 192.168.200.1 - - [21/Sep/2026 10:42:52] "GET /model-00010-of-00036.safetensors HTTP/1.1" 200 -
 192.168.200.1 - - [21/Sep/2026 10:42:55] "GET /model-00011-of-00036.safetensors HTTP/1.1" 200 -
 192.168.200.1 - - [21/Sep/2026 10:42:56] "GET /model-00012-of-00036.safetensors HTTP/1.1" 200 -
+
+# 2026-09-21T17:45:49.185Z server stopped by PID 4041912 (the PID ss reported
+# holding :8055, not merely the one launched), after gx10-1 reported the receipt
+# verified. Never stopped by pattern.
+#
+# TALLY, from this log alone:
+#   23 GETs   = 4 listing GETs + 19 file GETs
+#   19 distinct files, each fetched exactly once, all 200, zero non-200
+#   1 client: 192.168.200.1
+#   .cache subdirectory: never requested (gx10-1 fetches by manifest name)
+#
+# SERVED (19): .gitattributes, chat_template.jinja, config.json,
+#   export-manifest.json, generation_config.json, hf_quant_config.json,
+#   merges.txt, and shards 00001-00012 of 00036.
+#
+# NOT SERVED (31): shards 00013-00036, model.safetensors.index.json,
+#   preprocessor_config.json, README.md, tokenizer.json, tokenizer_config.json,
+#   video_preprocessor_config.json, vocab.json.
+#
+# gx10-1 reported 50 of 50 ok size+sha256. THIS LOG ACCOUNTS FOR 19 OF THEM.
+# The two records are not in conflict: this log is evidence about the wire,
+# their check is evidence about their disk, and theirs is the stronger claim
+# about correctness. The likely reading is that they already held the other 31
+# from an earlier window and their receiver fetched only what was missing.
+# Asked them to confirm the 31 were re-hashed from disk in THIS run rather than
+# carried forward as a cached per-file status. Recorded as an open question
+# rather than reconciled by assumption -- on this task, twice now, something
+# verified cleanly and was still wrong in a way the passing check could not see.
