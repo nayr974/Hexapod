@@ -1,0 +1,4 @@
+SENT: Hello, this is a bench check. In one or two sentences, what is a hexapod?
+
+REPLY:
+A hexapod is a six-legged robot or vehicle — think insect-like legs instead of wheels — prized because it keeps at least three legs on the ground at all times, so it stays stable over rough, uneven terrain where a wheeled robot would stall.

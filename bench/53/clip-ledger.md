@@ -298,3 +298,36 @@ boot only (proc start 1789971945.26); a clip is SPENT for Tier A regardless of l
 | t56-off0025p5-f8.mp4 | 40734e2ce51c0ee3 | 2026-09-21T07:26:14.127Z | SPENT (arm D) | unspent |
 | t56-off0026p5-f8.mp4 | 51949eeeacd507f8 | 2026-09-21T07:26:21.127Z | SPENT (arm D) | unspent |
 | t56-off0027p5-f8.mp4 | aa3d2ebf1a4a0e92 | 2026-09-21T07:26:28.127Z | SPENT (arm D) | unspent |
+
+## Task 56 arm B -- 26 clips spent on Tier A (vendor image + nvidia NVFP4), 2026-09-21
+
+Transcribed from `bench/56/gx10-1/arm-B-20260921T074215Z/clip-spend.jsonl`; each marked SPENT before it was sent.
+
+| clip | sha256 (16) | sent (UTC) | Tier A | Tier B |
+|---|---|---|---|---|
+| t56-off0028p5-f8.mp4 | 2d848bb5deee78a8 | 2026-09-21T07:46:57.854Z | SPENT (arm B) | unspent |
+| t56-off0029p5-f8.mp4 | c7d1c6460997de36 | 2026-09-21T07:47:04.856Z | SPENT (arm B) | unspent |
+| t56-off0030p5-f8.mp4 | 710eadcca65fec70 | 2026-09-21T07:47:11.855Z | SPENT (arm B) | unspent |
+| t56-off0031p5-f8.mp4 | 16085257d3d5a45a | 2026-09-21T07:47:18.854Z | SPENT (arm B) | unspent |
+| t56-off0032p5-f8.mp4 | 9dd8c8300acbdcb0 | 2026-09-21T07:47:25.855Z | SPENT (arm B) | unspent |
+| t56-off0033p5-f8.mp4 | b1ccad7a90f29eab | 2026-09-21T07:47:32.855Z | SPENT (arm B) | unspent |
+| t56-off0034p5-f8.mp4 | 5eaa316f9c9618ce | 2026-09-21T07:47:39.856Z | SPENT (arm B) | unspent |
+| t56-off0035p5-f8.mp4 | 7ae3520576ac1cb9 | 2026-09-21T07:47:46.855Z | SPENT (arm B) | unspent |
+| t56-off0036p5-f8.mp4 | 8c5007d7fb32ab50 | 2026-09-21T07:47:53.855Z | SPENT (arm B) | unspent |
+| t56-off0037p5-f8.mp4 | 5295bffcac0884e9 | 2026-09-21T07:48:00.854Z | SPENT (arm B) | unspent |
+| t56-off0039p5-f8.mp4 | 903db72359674213 | 2026-09-21T07:48:07.856Z | SPENT (arm B) | unspent |
+| t56-off0040p5-f8.mp4 | 66f4d2feace1f253 | 2026-09-21T07:48:14.856Z | SPENT (arm B) | unspent |
+| t56-off0041p5-f8.mp4 | 98a72717147472c2 | 2026-09-21T07:48:21.855Z | SPENT (arm B) | unspent |
+| t56-off0042p5-f8.mp4 | 53def088b9bfc42a | 2026-09-21T07:48:28.854Z | SPENT (arm B) | unspent |
+| t56-off0043p5-f8.mp4 | b8089b443b46c62c | 2026-09-21T07:48:35.855Z | SPENT (arm B) | unspent |
+| t56-off0044p5-f8.mp4 | 5770d5fd5b684caf | 2026-09-21T07:48:42.855Z | SPENT (arm B) | unspent |
+| t56-off0045p5-f8.mp4 | fa4f39c5e0598655 | 2026-09-21T07:48:49.854Z | SPENT (arm B) | unspent |
+| t56-off0046p5-f8.mp4 | 8b10340105f68a5b | 2026-09-21T07:48:56.854Z | SPENT (arm B) | unspent |
+| t56-off0047p5-f8.mp4 | aa51f19ca9f20d7b | 2026-09-21T07:49:03.855Z | SPENT (arm B) | unspent |
+| t56-off0048p5-f8.mp4 | 78113a4c994f9f87 | 2026-09-21T07:49:10.856Z | SPENT (arm B) | unspent |
+| t56-off0049p5-f8.mp4 | 0caf428df8f7d2c8 | 2026-09-21T07:49:17.856Z | SPENT (arm B) | unspent |
+| t56-off0050p5-f8.mp4 | 8a4d462bbaf8845f | 2026-09-21T07:49:24.854Z | SPENT (arm B) | unspent |
+| t56-off0051p5-f8.mp4 | 63adccd391fe1e36 | 2026-09-21T07:49:31.855Z | SPENT (arm B) | unspent |
+| t56-off0052p5-f8.mp4 | 03fe0aca266a59ba | 2026-09-21T07:49:38.855Z | SPENT (arm B) | unspent |
+| t56-off0053p5-f8.mp4 | 688ec6289c2357c1 | 2026-09-21T07:49:45.854Z | SPENT (arm B) | unspent |
+| t56-off0054p5-f8.mp4 | 255fffe20eb654af | 2026-09-21T07:49:52.855Z | SPENT (arm B) | unspent |

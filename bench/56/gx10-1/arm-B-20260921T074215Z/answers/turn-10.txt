@@ -1,0 +1,4 @@
+SENT: Thanks. Sum up what we talked about in one sentence.
+
+REPLY:
+A bench check on hexapod walking — what six legs are, why the tripod gait is statically stable, wave gait versus tripod, support polygons explained to a child, servos, clearing a ledge, and why insects walk the way they do.

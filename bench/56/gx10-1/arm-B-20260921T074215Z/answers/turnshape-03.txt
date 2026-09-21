@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what is a support polygon?
+
+REQUEST 1 (aborted=True):
+A support polygon is the convex hull formed by connecting the contact points of a body with the ground. It
+
+REQUEST 2 (continuation):
+ defines the stable region within which the projection of the center of mass must lie to maintain balance.

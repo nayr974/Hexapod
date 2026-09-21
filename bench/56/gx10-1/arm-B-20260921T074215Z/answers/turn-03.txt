@@ -1,0 +1,4 @@
+SENT: What is a tripod gait, in two sentences?
+
+REPLY:
+A tripod gait is the hexapod's default walk: three legs form a standing triangle on the ground while the other three swing forward, then the roles swap — left-front, right-middle, left-back against the opposite diagonal. Because the support triangle never breaks, the robot is statically stable the whole time and never has to balance.

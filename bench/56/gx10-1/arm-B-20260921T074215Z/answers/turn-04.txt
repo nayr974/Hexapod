@@ -1,0 +1,4 @@
+SENT: Name one advantage of a wave gait over a tripod gait.
+
+REPLY:
+A wave gait puts only one leg in swing at a time, so five stay planted — that gives a bigger, more continuous support polygon and lower peak loads per leg, which matters when the hexapod is heavily loaded or climbing something awkward. The trade-off is speed: tripod is three times faster for the same leg cycle.

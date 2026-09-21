@@ -1,0 +1,30 @@
+# task 56 arm B: vendor image qwen38-flash-dgx:video-embeds-2 + nvidia NVFP4 @2061e0b0, old engine's live argv, model path only changed
+# OUTAGE START 2026-09-21T07:30:21.824Z (arm D replaced by the script's own docker rm -f)
+# MemAvailable 9.61 GiB
+# pressure: some avg10=0.00 avg60=0.18 avg300=0.74 total=1595581181
+>> removing qwen38-flash
+>> starting qwen38-flash
+17110f865ea063a4daec14e9fac828bc507cc056567600c1b8b5f1e6c59a6d70
+>> started.  First boot loads ~76 GiB of weights; expect ~8-13 min before
+   "Application startup complete".   Follow:  docker logs -f qwen38-flash
+
+>> VERIFY THE BINDING ONCE IT IS UP -- this is the whole point of the change:
+
+     ss -ltn | grep 18300
+       expect exactly:  LISTEN 0 4096 127.0.0.1:18300 0.0.0.0:*
+       and NO 0.0.0.0:18300 and NO [::]:18300 line.
+
+     docker inspect qwen38-flash \
+       --format '{{json .HostConfig.PortBindings}}'
+       expect: {"8000/tcp":[{"HostIp":"127.0.0.1","HostPort":"18300"}]}
+
+>> AND VERIFY THE FLAG LANDED (if ENABLE_MM_EMBEDS=1):
+
+     docker logs qwen38-flash 2>&1 | grep -m1 "non-default args"
+       expect 'enable_mm_embeds': True in that dict.
+
+>> AND VERIFY NOTHING ELSE MOVED:
+
+     docker inspect qwen38-flash --format '{{json .Args}}'
+     docker inspect qwen38-flash --format '{{json .Config.Env}}'
+       diff these against the values written into this script.

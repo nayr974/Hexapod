@@ -1,0 +1,4 @@
+SENT: Why do six legs make walking stable? Keep it short.
+
+REPLY:
+Six legs means you can always keep three planted in a tripod — front-left, middle-right, back-left, then swap to the other diagonal — so the body's weight stays inside a triangle of contact at every moment. Wheels and bipeds lose that; a hexapod just lifts one leg at a time and never has to balance, only shift.

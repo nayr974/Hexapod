@@ -1,0 +1,4 @@
+SENT: Give me a two-sentence tip for stepping over a small ledge with six legs.
+
+REPLY:
+[EMOTION:focused] Approach square-on and slow, then land the front legs on the ledge first so each pair follows the one ahead — a wave gait, one leg moving at a time. Keep the body low and level the whole time: the ledge is only a problem if your centre of mass gets ahead of the legs still holding the ground.

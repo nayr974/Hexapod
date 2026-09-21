@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what is a wave gait?
+
+REQUEST 1 (aborted=True):
+A wave gait is a slow walking pattern where each leg moves independently in a sequential order, keeping
+
+REQUEST 2 (continuation):
+ the animal's back arched. This gait provides maximum stability and is commonly seen in animals with multiple legs or in specific equestrian contexts.

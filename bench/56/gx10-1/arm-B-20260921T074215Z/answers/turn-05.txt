@@ -1,0 +1,4 @@
+SENT: How would you explain a support polygon to a child?
+
+REPLY:
+[EMOTION:thinking] Picture a dog standing on all fours — draw lines joining its paws on the floor, and that shape is its support polygon. As long as its belly-button spot stays over that shape, it can't tip over. Add legs, make the shape bigger, and it's harder still to fall — which is exactly why a hexapod with three legs down never has to balance.

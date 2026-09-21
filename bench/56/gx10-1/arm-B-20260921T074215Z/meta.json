@@ -1,0 +1,271 @@
+{
+ "run": "17899765356b5f0e",
+ "arm": "B",
+ "argv": [
+  "bench/56/gx10-1/engine_bench.py",
+  "--arm",
+  "B",
+  "--block",
+  "800",
+  "--serving-since",
+  "2026-09-21T07:41:44.488Z",
+  "--boot-log",
+  "bench/56/gx10-1/boot-armB-container.log",
+  "--identity",
+  "bench/56/gx10-1/identity/arm-B.json",
+  "--flood-clips",
+  "/var/tmp/t56-clips/clips.json"
+ ],
+ "items": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6
+ ],
+ "utc_start": "2026-09-21T07:42:15.868Z",
+ "base": "http://127.0.0.1:18300",
+ "model": "qwen3.8-flash-next",
+ "block": 800,
+ "config": {
+  "arm": "B",
+  "block": 800,
+  "serving_since": "2026-09-21T07:41:44.488Z",
+  "out": "/home/ryan/Repos/Hexapod/bench/56/gx10-1/arm-B-20260921T074215Z",
+  "items": "1,2,3,4,5,6",
+  "n": 6,
+  "dry_run": false,
+  "summarize": null,
+  "base": "http://127.0.0.1:18300",
+  "model": "qwen3.8-flash-next",
+  "p_tokens": 16000,
+  "sizes": "500,2000,8000",
+  "seal_cap": 5,
+  "turn_uncached": 500,
+  "req1_tokens": 40,
+  "reply_cap": 512,
+  "thinking_budget": 21,
+  "first_min_chars": 0,
+  "hold_s": 0.0,
+  "decode_max_tokens": 256,
+  "settle": 1.0,
+  "gap": 2.0,
+  "idle_wait": 60.0,
+  "gate_wait": 900.0,
+  "timeout": 600.0,
+  "load_interval": 1.0,
+  "flood_clips": "/var/tmp/t56-clips/clips.json",
+  "flood_interval": 7.0,
+  "flood_lead": 10.0,
+  "flood_repeat_ok": false,
+  "allow_reuse_across_boots": false,
+  "describe_tokens": 2296,
+  "boot_log": "bench/56/gx10-1/boot-armB-container.log",
+  "identity": "bench/56/gx10-1/identity/arm-B.json",
+  "brain_ws": "ws://127.0.0.1:18792/robot",
+  "brain_token_env": "BRAIN_TOKEN",
+  "session": null,
+  "turn_gap": 5.0,
+  "reachy_quiet_s": 30.0,
+  "item_set": "{1, 2, 3, 4, 5, 6}",
+  "size_list": [
+   500,
+   2000,
+   8000
+  ]
+ },
+ "tokenize_shape": "POST {root}/tokenize {model, messages, add_generation_prompt, add_special_tokens:false, chat_template_kwargs:{enable_thinking:false}} -> {count, tokens}",
+ "boot": {
+  "path": "bench/56/gx10-1/boot-armB-container.log",
+  "sha256": "08c1ca539f792a8953245e277c1a8292d0c11ed5291daa9e88aef52e346e0eb2",
+  "block_from_boot": 800,
+  "kv_pool_tokens": 259871,
+  "concurrency": {
+   "per_request_tokens": 131072,
+   "x": 1.98
+  },
+  "start_line": "(APIServer pid=1) INFO 09-21 07:41:44 [api_server.py:657] Starting vLLM server on http://0.0.0.0:8000"
+ },
+ "identity": {
+  "path": "bench/56/gx10-1/identity/arm-B.json",
+  "sha256": "d485113c438cfbbf4b9273e9c74cd7feb85951f2b7ae8d2f9c4ff28f312522b4",
+  "text": "{\n \"arm\": \"B\",\n \"container\": \"/qwen38-flash\",\n \"image_ref\": \"qwen38-flash-dgx:video-embeds-2\",\n \"image_id\": \"sha256:064c6c1eab08198f2a6009830ccef51a409a912774b82780d4522c456611bf52\",\n \"started\": \"2026-09-21T07:30:25.11149709Z\",\n \"restart\": \"unless-stopped\",\n \"args\": [\n  \"serve\",\n  \"/hf/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d\",\n  \"--served-model-name\",\n  \"qwen3.8-flash-next\",\n  \"--host\",\n  \"0.0.0.0\",\n  \"--port\",\n  \"8000\",\n  \"--load-format\",\n  \"safetensors\",\n  \"--max-model-len\",\n  \"131072\",\n  \"--max-num-seqs\",\n  \"8\",\n  \"--gpu-memory-utilization\",\n  \"0.70\",\n  \"--enable-prefix-caching\",\n  \"--enable-chunked-prefill\",\n  \"--max-num-batched-tokens\",\n  \"8192\",\n  \"-cc.cudagraph_mode=PIECEWISE\",\n  \"-cc.splitting_ops=[\\\"vllm::unified_attention_with_output\\\",\\\"vllm::unified_mla_attention_with_output\\\",\\\"vllm::mamba_mixer2\\\",\\\"vllm::mamba_mixer\\\",\\\"vllm::short_conv\\\",\\\"vllm::qwen3_8_flash_next_ple_short_conv\\\",\\\"vllm::qwen3_8_flash_next_qsa_with_output\\\",\\\"vllm::linear_attention\\\",\\\"vllm::qwen_gdn_attention_core\\\",\\\"vllm::qwen_gdn_attention_core_fused_norm_packed\\\",\\\"vllm::sparse_attn_indexer\\\",\\\"vllm::ple_mmap_lookup\\\"]\",\n  \"--no-enable-flashinfer-autotune\",\n  \"--kv-cache-dtype\",\n  \"auto\",\n  \"--scheduling-policy\",\n  \"priority\",\n  \"--enable-prompt-tokens-details\",\n  \"--enable-auto-tool-choice\",\n  \"--tool-call-parser\",\n  \"qwen3_coder\",\n  \"--reasoning-parser\",\n  \"qwen3\",\n  \"--enable-mm-embeds\"\n ],\n \"env\": [\n  \"VLLM_FP8_HYBRID=1\",\n  \"VLLM_FP8_PAD_M4=0\",\n  \"VLLM_QSA_DET_TOPK=1\",\n  \"VLLM_QSA_EXACT_TOPK=0\",\n  \"VLLM_ALLOW_LONG_MAX_MODEL_LEN=0\",\n  \"VLLM_PLE_MMAP=1\",\n  \"HF_HOME=/hf\",\n  \"VLLM_USE_DEEP_GEMM=0\",\n  \"VLLM_QSA_DET_LIB=/opt/llm/kernel-det/_C_det.so\",\n  \"VLLM_PLE_MMAP_MADVISE=random\",\n  \"VLLM_MTP_DRAFT_VOCAB=/opt/llm/draft_vocab_65536.npy\",\n  \"VLLM_USE_FLASHINFER_SAMPLER=1\",\n  \"VLLM_PLE_MMAP_PREWARM=0\",\n  \"VLLM_PLE_MMAP_WORKERS=32\",\n  \"HF_HUB_OFFLINE=1\",\n  \"PATH=/usr/local/nvidia/bin:/usr/local/cuda/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\",\n  \"NVARCH=sbsa\",\n  \"NVIDIA_REQUIRE_CUDA=cuda>=13.0 brand=unknown,driver>=535,driver<536 brand=grid,driver>=535,driver<536 brand=tesla,driver>=535,driver<536 brand=nvidia,driver>=535,driver<536 brand=quadro,driver>=535,driver<536 brand=quadrortx,driver>=535,driver<536 brand=nvidiartx,driver>=535,driver<536 brand=vapps,driver>=535,driver<536 brand=vpc,driver>=535,driver<536 brand=vcs,driver>=535,driver<536 brand=vws,driver>=535,driver<536 brand=cloudgaming,driver>=535,driver<536 brand=unknown,driver>=550,driver<551 brand=grid,driver>=550,driver<551 brand=tesla,driver>=550,driver<551 brand=nvidia,driver>=550,driver<551 brand=quadro,driver>=550,driver<551 brand=quadrortx,driver>=550,driver<551 brand=nvidiartx,driver>=550,driver<551 brand=vapps,driver>=550,driver<551 brand=vpc,driver>=550,driver<551 brand=vcs,driver>=550,driver<551 brand=vws,driver>=550,driver<551 brand=cloudgaming,driver>=550,driver<551 brand=unknown,driver>=565,driver<566 brand=grid,driver>=565,driver<566 brand=tesla,driver>=565,driver<566 brand=nvidia,driver>=565,driver<566 brand=quadro,driver>=565,driver<566 brand=quadrortx,driver>=565,driver<566 brand=nvidiartx,driver>=565,driver<566 brand=vapps,driver>=565,driver<566 brand=vpc,driver>=565,driver<566 brand=vcs,driver>=565,driver<566 brand=vws,driver>=565,driver<566 brand=cloudgaming,driver>=565,driver<566 brand=unknown,driver>=570,driver<571 brand=grid,driver>=570,driver<571 brand=tesla,driver>=570,driver<571 brand=nvidia,driver>=570,driver<571 brand=quadro,driver>=570,driver<571 brand=quadrortx,driver>=570,driver<571 brand=nvidiartx,driver>=570,driver<571 brand=vapps,driver>=570,driver<571 brand=vpc,driver>=570,driver<571 brand=vcs,driver>=570,driver<571 brand=vws,driver>=570,driver<571 brand=cloudgaming,driver>=570,driver<571 brand=unknown,driver>=575,driver<576 brand=grid,driver>=575,driver<576 brand=tesla,driver>=575,driver<576 brand=nvidia,driver>=575,driver<576 brand=quadro,driver>=575,driver<576 brand=quadrortx,driver>=575,driver<576 brand=nvidiartx,driver>=575,driver<576 brand=vapps,driver>=575,driver<576 brand=vpc,driver>=575,driver<576 brand=vcs,driver>=575,driver<576 brand=vws,driver>=575,driver<576 brand=cloudgaming,driver>=575,driver<576\",\n  \"NV_CUDA_CUDART_VERSION=13.0.88-1\",\n  \"CUDA_VERSION=13.0.1\",\n  \"LD_LIBRARY_PATH=/usr/local/nvidia/lib64:/usr/local/cuda/lib64:/usr/local/nvidia/lib:/usr/local/nvidia/lib64:/usr/local/cuda/lib64\",\n  \"NVIDIA_VISIBLE_DEVICES=all\",\n  \"NVIDIA_DRIVER_CAPABILITIES=compute,utility\",\n  \"DEBIAN_FRONTEND=noninteractive\",\n  \"UV_HTTP_TIMEOUT=500\",\n  \"UV_INDEX_STRATEGY=unsafe-best-match\",\n  \"UV_LINK_MODE=copy\",\n  \"UV_PYTHON_INSTALL_DIR=/opt/uv/python\",\n  \"UV_CACHE_DIR=/opt/uv/cache\",\n  \"UV_OVERRIDE=/etc/uv-overrides.txt\",\n  \"VLLM_ENABLE_CUDA_COMPATIBILITY=0\",\n  \"TORCH_CUDA_ARCH_LIST=8.0 8.7 8.9 9.0 10.0 11.0 12.0\",\n  \"VLLM_USAGE_SOURCE=production-docker-image\",\n  \"VLLM_BUILD_COMMIT=unknown\",\n  \"VLLM_BUILD_PIPELINE=local\",\n  \"VLLM_BUILD_URL=\",\n  \"VLLM_IMAGE_TAG=local/vllm-openai:dev\"\n ]\n}"
+ },
+ "box_at_start": {
+  "memavail_mib": 25402.2,
+  "psi_some_avg10": 0.24,
+  "psi_some_total_us": 1597054806,
+  "psi_full_avg10": 0.24,
+  "psi_full_total_us": 1572257973,
+  "loadavg1": 1.15
+ },
+ "selftest": {
+  "values": {
+   "proc_start": 1789975825.0,
+   "running": 0.0,
+   "waiting": 0.0,
+   "kv_perc": 0.0,
+   "pcq": 0.0,
+   "pch": 0.0,
+   "mmq": 0.0,
+   "mmh": 0.0,
+   "preempt": 0.0,
+   "pt": 0.0,
+   "ptc": 0.0,
+   "gen": 0.0,
+   "success": 0.0,
+   "ttft_cnt": 0.0,
+   "q_cnt": 0.0,
+   "q_sum": 0.0,
+   "i_cnt": 0.0,
+   "i_sum": 0.0,
+   "p_cnt": 0.0,
+   "p_sum": 0.0
+  },
+  "series_matched": {
+   "running": 1,
+   "waiting": 1,
+   "kv_perc": 1,
+   "pcq": 1,
+   "pch": 1,
+   "mmq": 1,
+   "mmh": 1,
+   "preempt": 1,
+   "pt": 1,
+   "ptc": 1,
+   "gen": 1,
+   "success": 5,
+   "ttft_cnt": 1,
+   "q_cnt": 1,
+   "q_sum": 1,
+   "i_cnt": 1,
+   "i_sum": 1,
+   "p_cnt": 1,
+   "p_sum": 1
+  },
+  "missing": [],
+  "suspicious": []
+ },
+ "gate_at_start": {
+  "utc": "2026-09-21T07:42:15.909Z",
+  "cut900": "2026-09-21T07:27:15.898Z",
+  "engine_start_iso": "2026-09-21T07:41:44.488Z",
+  "live_nonterminal_900s": [],
+  "engine_errors_since_start": [],
+  "v1_models": 200,
+  "runs_rows_900s": 21
+ },
+ "box_at_serve": {
+  "memavail_mib": 25400.9,
+  "psi_some_avg10": 0.24,
+  "psi_some_total_us": 1597054806,
+  "psi_full_avg10": 0.24,
+  "psi_full_total_us": 1572257973,
+  "loadavg1": 1.15
+ },
+ "shape_check": {
+  "turn_req1": {
+   "status": 200,
+   "error_body": null
+  },
+  "turn_req2": {
+   "status": 200,
+   "error_body": null
+  },
+  "describe_priority1": {
+   "status": 200,
+   "error_body": null
+  }
+ },
+ "prefix": {
+  "words": 10366,
+  "pad": 13,
+  "shared_tokens": 16000,
+  "sha256": "59741a6efd295cc12d5f3658a336f5826045f29ce541e12fab829a5eea5f5c6d",
+  "chars": 65884
+ },
+ "seals": [
+  {
+   "item": 1,
+   "cached_by_pass": [
+    0,
+    16000,
+    16000
+   ],
+   "final": 16000,
+   "target": 16000,
+   "sealed": true,
+   "passes_to_fill": 1
+  },
+  {
+   "item": 2,
+   "cached_by_pass": [
+    16000,
+    16000
+   ],
+   "final": 16000,
+   "target": 16000,
+   "sealed": true,
+   "passes_to_fill": 0
+  },
+  {
+   "item": 3,
+   "cached_by_pass": [
+    16000,
+    16000
+   ],
+   "final": 16000,
+   "target": 16000,
+   "sealed": true,
+   "passes_to_fill": 0
+  },
+  {
+   "item": 4,
+   "cached_by_pass": [
+    16000,
+    16000
+   ],
+   "final": 16000,
+   "target": 16000,
+   "sealed": true,
+   "passes_to_fill": 0
+  }
+ ],
+ "flood_plan": {
+  "est_seconds": 172,
+  "describes_needed": 28,
+  "decode_rate_used": 15.945
+ },
+ "flood": {
+  "source": "CLIPS: 90 unspent 8-frame clips from /var/tmp/t56-clips/clips.json (28 skipped as spent)",
+  "describes": 26,
+  "ok": 26,
+  "exhausted": false,
+  "latency_ms_p50": 3566.65,
+  "latency_ms_worst": 5668.2,
+  "prompt_tokens_seen": [
+   2296
+  ],
+  "late": 0
+ },
+ "item5": {
+  "url": "ws://127.0.0.1:18792/robot?session=bench-56-B-17899765356b5f0e",
+  "session": "bench-56-B-17899765356b5f0e",
+  "token_from_env": "BRAIN_TOKEN",
+  "hello_session": "bench-56-B-17899765356b5f0e",
+  "hello": {
+   "protocol": "body/2",
+   "brain_id": "hexapod-a0f61bf09f7d"
+  },
+  "converge_types": [
+   "hello",
+   "mood",
+   "mute",
+   "beeps",
+   "rest",
+   "volume"
+  ]
+ },
+ "utc_end": "2026-09-21T07:51:59.250Z"
+}

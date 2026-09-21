@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what does a servo do?
+
+REQUEST 1 (aborted=True):
+A servo converts control signals into precise mechanical movement. It
+
+REQUEST 2 (continuation):
+ achieves this by using an internal feedback loop to maintain a desired position or speed.

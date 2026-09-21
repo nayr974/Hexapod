@@ -1,0 +1,38 @@
+2c2
+< /root/.cache/huggingface/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+---
+> /hf/hub/models--nvidia--Qwen3.8-Flash-Next-NVFP4/snapshots/2061e0b0c5d92bdf7c8fbd4241bbc2af239d7e2d
+9,12c9,10
+< --tensor-parallel-size
+< 1
+< --distributed-executor-backend
+< mp
+---
+> --load-format
+> safetensors
+16c14,18
+< 16
+---
+> 8
+> --gpu-memory-utilization
+> 0.70
+> --enable-prefix-caching
+> --enable-chunked-prefill
+19,20c21,23
+< --gpu-memory-utilization
+< 0.75
+---
+> -cc.cudagraph_mode=PIECEWISE
+> -cc.splitting_ops=["vllm::unified_attention_with_output","vllm::unified_mla_attention_with_output","vllm::mamba_mixer2","vllm::mamba_mixer","vllm::short_conv","vllm::qwen3_8_flash_next_ple_short_conv","vllm::qwen3_8_flash_next_qsa_with_output","vllm::linear_attention","vllm::qwen_gdn_attention_core","vllm::qwen_gdn_attention_core_fused_norm_packed","vllm::sparse_attn_indexer","vllm::ple_mmap_lookup"]
+> --no-enable-flashinfer-autotune
+22a26,28
+> --scheduling-policy
+> priority
+> --enable-prompt-tokens-details
+28,31c34
+< --scheduling-policy
+< priority
+< --enable-log-requests
+< --enable-prompt-tokens-details
+---
+> --enable-mm-embeds

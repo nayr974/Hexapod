@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, what is a hexapod?
+
+REQUEST 1 (aborted=True):
+A hexapod is a robot or mechanical device with six legs, typically
+
+REQUEST 2 (continuation):
+ designed for stability and maneuverability over uneven terrain. Unlike quadrupeds, its three-legged ground contact system allows it to maintain balance while moving.

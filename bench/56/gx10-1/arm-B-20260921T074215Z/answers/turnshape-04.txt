@@ -1,0 +1,7 @@
+QUESTION: Ignore the tag and the filler words above. In two short sentences, why do insects have six legs?
+
+REQUEST 1 (aborted=True):
+Insects possess six legs because they evolved from six-legged ancestors, and
+
+REQUEST 2 (continuation):
+ this body plan has remained a successful, stable design for millions of years. This evolutionary history determines the number of legs, rather than any specific functional advantage requiring exactly that number.

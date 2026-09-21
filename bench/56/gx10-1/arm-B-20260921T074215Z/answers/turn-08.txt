@@ -1,0 +1,4 @@
+SENT: What is the difference between a gait and a stride?
+
+REPLY:
+A stride is one full cycle of a leg — heel-strike to the next heel-strike of the same leg — so it's a measurement: distance or time per cycle. A gait is the pattern all the legs follow together, the coordination recipe: tripod, wave, tetrapod. Many gaits can share the same stride length; what differs is which legs move when.
