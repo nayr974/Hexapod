@@ -1,0 +1,11 @@
+# task 58 D6 -- detached restart-policy job for container qwen38-flash
+# launched  2026-09-21T19:14:24Z   own pid 1432675
+# unit      hexapod-restart-policy-qwen38-flash.service   -- systemd --user TRANSIENT SERVICE, not a --scope
+# cgroup    /user.slice/user-1000.slice/user@1000.service/app.slice/hexapod-restart-policy-qwen38-flash.service
+#           verify:  systemctl --user show hexapod-restart-policy-qwen38-flash -p ControlGroup -p MainPID
+# poll      http://127.0.0.1:18300/v1/models  every 15s, ceiling 2400s
+# exit      0 applied+proved | 20 container gone | 21 ceiling | 22 read-back wrong
+2026-09-21T19:24:25Z  200 from http://127.0.0.1:18300/v1/models after 601s
+2026-09-21T19:24:25Z  docker update --restart unless-stopped qwen38-flash  -> exit 0
+2026-09-21T19:24:25Z  read-back .HostConfig.RestartPolicy.Name = unless-stopped
+2026-09-21T19:24:25Z  DONE  policy PROVED by read-back after 601s.  exit 0

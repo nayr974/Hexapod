@@ -611,3 +611,36 @@ networking kept internal sockets inside the container's namespace.
 Proposed, none taken at the time of writing: D8 `VLLM_HOST_IP=127.0.0.1` on the written
 command (a boot); Ryan's answer on the router's inbound IPv6 policy; and enabling a host
 firewall, which needs sudo and is Ryan's decision.
+
+### B.14 (cont.) — D8 taken; the 22 listeners are gone
+
+**Boot 3 = boot 2 (MTP 0) plus D8: `-e VLLM_HOST_IP=127.0.0.1 -e GLOO_SOCKET_IFNAME=lo`.** There
+are two knobs because the source read predicted `VLLM_HOST_IP` alone would not move these sockets:
+vLLM's `get_ip()` would give 192.168.200.1, and none of the 22 was on it. The global IPv6 is what
+the **hostname resolves to**, which is torch Gloo's fallback bind. Against the live boot-2
+container the dry-run diff was exactly those two `-e` entries. It was staged into a fresh
+directory, because the stage guard refuses any directory a stopped container still mounts.
+
+- **Outage:** boot 2 stopped 19:14:22.513Z; `Application startup complete` **19:24:20.363Z**
+  (9 m 58 s).
+- **Engine lines:** block **1,600** (unchanged, as expected); KV **14.24 GiB / 1,109,187 tokens /
+  4.23×**; restarts 0.
+- **Policy:** proved `19:24:25Z read-back = unless-stopped`.
+- **Brain pin:** unchanged at 1600.
+
+**THE PASS CRITERION, READ TWICE.** The script's own check reads `ok: every listener the boot added
+is loopback (D8 took)`. An independent `ss -ltn` over both families at 19:24:40Z shows **zero
+listeners on 2001:569:…**, against 22 before (`B-listeners-before-D8.txt` and
+`B-listeners-after-D8.txt`). The non-loopback listeners left are not the engine's:
+
+```
+0.0.0.0:22  [::]:22   sshd
+*:3389                 remote desktop
+10.0.0.44 / 192.168.88.1 :18792 :18800   the brain (the Pi's LAN, intended)
+```
+
+**The engine-side exposure is closed.** Still Ryan's, and not a worker's to change: ufw is
+disabled; sshd and the remote desktop listen on all interfaces including the global IPv6; and
+whether the router drops unsolicited inbound IPv6 is not established from this box.
+**The ownership of the 22 listeners stays an inference** (Gloo, by the source and the knob that
+closed them). Unprivileged `ss -p` could not name the container's processes.
