@@ -634,6 +634,14 @@ other worker's box; a brief names the box it is for.
   `/v1/models` 200 at the read; a zero under a failed third clause is
   reported as the outage, never as quiet, and a bench does not start
   on it.
+  The second clause is bounded by the engine's own start, not by the
+  window: "no engine-side ERROR run since the engine last began
+  serving", because a fixed window false-positives on every planned
+  boot, which is exactly when the brain most needs restarting (on
+  2026-09-21 04:05Z nine `TierUnavailable` rows sat inside a
+  900-second window, all inside an announced outage that had ended
+  three minutes earlier with zero since; the restart was taken on
+  that reading and disclosed as a literal miss, task 55).
 - A timestamp compared against a differently formatted literal is a
   filter that silently does not filter. The store's `ts` is ISO with a
   `T`; SQLite's `datetime('now', ...)` returns a space; the comparison
