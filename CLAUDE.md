@@ -188,6 +188,21 @@ other worker's box; a brief names the box it is for.
   option as blocked; caught by a bench agent finishing an unrelated
   read (task 53, 07:42Z). A results file is a claim about a live
   system and the system changed under it.
+- A new engine's argv starts from the previous engine's LIVE argv
+  diffed against the new recipe's, and every flag the old engine
+  carried that the new one lacks is a named deviation, kept or
+  dropped, never inherited from the recipe's defaults alone; and every
+  setting on the brain's side that was pinned for the old engine is
+  re-resolved against the new one at the swap. On 2026-09-21 two
+  settings that lived as operator overrides for one engine silently
+  did not travel to the next: the brain's `BRAIN_PREFIX_BLOCK` pin
+  (800, for an engine whose block became 3,184, so the seal landed
+  inside a block and a fixed third of the prompt was recomputed on
+  every call, task 55 D) and `--scheduling-policy priority` (the old
+  recreate's own "live EXTRA, absent from serve.sh defaults", so for
+  seven boots the engine served Ryan's turns first-come behind the
+  ambient work the brain marks lower priority, task 55 read 3). A
+  recipe's argv is the recipe's; the robot's is the diff.
 - The Claude Code harness kills a supervised background task when it
   judges the box low on memory, and on this box healthy page-cache
   growth is enough to trip it: on 2026-09-18 it killed a download at
