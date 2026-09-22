@@ -1,0 +1,136 @@
+{
+  "status": "ADMISSION_COMPLETE",
+  "excluded_pairs": [
+    1
+  ],
+  "eligible_pairs": 5,
+  "generation_posts": 61,
+  "tokenizer_posts": 12,
+  "arms": [
+    {
+      "pair": 1,
+      "position": 1,
+      "errors": [
+        "quality mismatch"
+      ],
+      "excluded": "quality mismatch",
+      "body_replay_rows": 5,
+      "body_replay_sha256": "45a5b5febec7c247d93ac7fd664b9e7931aa5b5c1b6c6ffe1731049de7bdfbe3",
+      "foreground_text": "Prose before JSON.\n\n{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 1,
+      "position": 2,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "870d3495ccfe4b9b0d05a5741af253718f43f888d5de22435574a2c2959f9c97",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 2,
+      "position": 1,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "9c064fc6cf0a9caea6384b5fcc93a0a52be5a4ef937c178235686673f65113ad",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 2,
+      "position": 2,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "57904294ac82eebbc225b656ffda6c73b8407a5dd2304aa9d0cbf3456cbd7101",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 3,
+      "position": 1,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "8d3b6493de970e74577206a636923b84de4ca910adf18a2abf4898c0db8f6d5a",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 3,
+      "position": 2,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "04e4a2a72b4116679b3ac9e60529990b578fbd3fcc3f59c6418acbdb4fb893ea",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 4,
+      "position": 1,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "5a3658f8d65fd9a78fcb71c9b5b994aa5f3e1944a46ca25a6d7d8ddcce9e797d",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 4,
+      "position": 2,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "5d4b1e3ba75bd03982161a3bfd64c7435ea3c2969021ce72bbc89fa03a802f2d",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 5,
+      "position": 1,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "66fc408d7712ecf27e14f356b26b90339d0a4bd5e77fa7e7badd5b573637c71a",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 5,
+      "position": 2,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "5ce1b8192bd4db2d479cecca4aace6c8f3c24f1572b92540cdd1456c13f2e039",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 6,
+      "position": 1,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "0a3d992c5fca1a083795503fb375f2980279a869aa8b9d1db99d7aaa308a90cc",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    },
+    {
+      "pair": 6,
+      "position": 2,
+      "errors": [],
+      "excluded": null,
+      "body_replay_rows": 5,
+      "body_replay_sha256": "ddad15b05c501c3f2296bb770bf3546a17c503c059ab0dab4ceff4991265a6b0",
+      "foreground_text": "{\"locker\":23}",
+      "post_count": 5
+    }
+  ],
+  "no_retry": true,
+  "all_body_replays_persisted": true,
+  "offline_mock": true
+}

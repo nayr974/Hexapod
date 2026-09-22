@@ -1,17 +1,14 @@
 {
   "version": 1,
   "status": "READY_ADMISSION_CONTINUATION_DEFERRED",
-  "head": "14c952bd9f22df72b4d9040148e8fd2b49befd7f",
+  "source_parent_head": "4802f71a7a1998a78487acb239d5a9a5a3540e19",
+  "published_head_required": true,
   "fixed_namespace": "TASK64-FROZEN-ADMISSION-V2-001",
   "model": "qwen3.8-flash-next",
   "base_url": "http://127.0.0.1:18300",
-  "live_argv": [
-    "/home/ryan/repos/Hexapod/.venv/bin/python",
-    "/home/ryan/repos/Hexapod/bench/64/gx10-2/package.py",
-    "live",
-    "--out",
-    "/dev/shm/task64-live-<announced-utc>"
-  ],
+  "gx1_repo": "/home/ryan/Repos/Hexapod",
+  "supervisor": "bench/64/gx10-2/window_task64.py over reviewed window_c.py",
+  "live_child": "bench/64/gx10-2/live_entry.py -> package.py live",
   "admission": {
     "pairs": 6,
     "onset_lead_s": 3.0,
@@ -43,10 +40,31 @@
     ]
   },
   "source_sha256": {
-    "package": "5b8c770edc0a25859c14976abe31e503d360e423e5c2b7c19c04416b1e6e4312",
+    "package": "616c139f5f74354b78c60bb99125127effd1ab762865b796e2d0da077df34bf3",
     "adapter": "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc",
     "c_run": "b3d7f9c67b79fd64812dc804c87fac84154079f75ccdaf98718a51bbdd0f8622",
     "c_checks": "1d2054527cc056954834cc8892a77e957474c54b9d37905808bd756994def025",
-    "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb"
-  }
+    "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
+    "live_entry": "ac2a6919048c92d6d9bfa02bcc195feaa8b575997b0ca57f1fbf4faee1dd6e63",
+    "window_task64": "1be472feb07509bfd5ac70079d624eff840585a3fb999cc1725a0e5833d8ca88"
+  },
+  "supervisor_argv": [
+    "systemd-run",
+    "--user",
+    "--unit=hexapod-task61-c.service",
+    "--property=Type=exec",
+    "--property=KillMode=control-group",
+    "--property=MemoryMax=768M",
+    "--property=RuntimeMaxSec=840",
+    "--property=ExecStopPost=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/64/gx10-2/window_task64.py --restore --window /dev/shm/task64-live-<announced-utc>",
+    "/home/ryan/Repos/Hexapod/.venv/bin/python",
+    "/home/ryan/Repos/Hexapod/bench/64/gx10-2/window_task64.py",
+    "--execute",
+    "--expected-head",
+    "<published-task64-head>",
+    "--expected-runner-sha",
+    "ac2a6919048c92d6d9bfa02bcc195feaa8b575997b0ca57f1fbf4faee1dd6e63",
+    "--window",
+    "/dev/shm/task64-live-<announced-utc>"
+  ]
 }

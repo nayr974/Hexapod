@@ -1,1 +1,1 @@
-complete READY_ADMISSION_CONTINUATION_DEFERRED
+complete READY_ADMISSION_CONTINUATION_DEFERRED; live-entry mock passed 12 arms, pair 1 excluded

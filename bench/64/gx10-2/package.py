@@ -257,17 +257,14 @@ async def prepare(out: Path) -> dict[str, Any]:
     manifest = {
         "version": VERSION,
         "status": "READY_ADMISSION_CONTINUATION_DEFERRED",
-        "head": os.popen("git rev-parse HEAD").read().strip(),
+        "source_parent_head": os.popen("git rev-parse HEAD").read().strip(),
+        "published_head_required": True,
         "fixed_namespace": FIXED_NAMESPACE,
         "model": c.MODEL,
         "base_url": c.BASE_URL,
-        "live_argv": [
-            str(ROOT / ".venv/bin/python"),
-            str(HERE / "package.py"),
-            "live",
-            "--out",
-            "/dev/shm/task64-live-<announced-utc>",
-        ],
+        "gx1_repo": "/home/ryan/Repos/Hexapod",
+        "supervisor": "bench/64/gx10-2/window_task64.py over reviewed window_c.py",
+        "live_child": "bench/64/gx10-2/live_entry.py -> package.py live",
         "admission": {
             "pairs": 6,
             "onset_lead_s": 3.0,
@@ -321,6 +318,168 @@ async def live(out: Path) -> None:
     """Eventual GX1 entry: deterministic admission, strict exclusions retained."""
     install_temperature_zero()
     c = load("task64_live_c_run", C_RUN)
+    base_transport = c.RealTransport
+
+    class PublicBodyTransport(base_transport):
+        instances = 0
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            type(self).instances += 1
+            if os.environ.get("TASK64_OFFLINE_LIVE") == "1":
+                self.inner = MockInner(
+                    quality_failure=type(self).instances == 2,
+                    block_first=type(self).instances != 1,
+                )
+
+        async def handle_async_request(self, request):
+            body = json.loads(request.content)
+            messages = body.get("messages") or []
+            last = str(messages[-1].get("content") or "") if messages else ""
+            kind = (
+                "foreground"
+                if body.get("stream") and "CURRENT locker" in last
+                else "warm"
+                if body.get("stream")
+                else "appraiser"
+            )
+            if kind in {"warm", "foreground"}:
+                rendered = "\n".join(str(m.get("content") or "") for m in messages)
+                missing = [text for text in c.public_texts() if text not in rendered]
+                if missing:
+                    raise RuntimeError(f"public body omitted {len(missing)} history rows")
+                if kind == "foreground" and body.get("temperature") != 0.0:
+                    raise RuntimeError("foreground temperature is not zero")
+            replay = self.out / "public-bodies.jsonl"
+            item = {
+                "dispatch": len(self.requests) + 1,
+                "kind": kind,
+                "body_sha256": body_hash(body),
+                "body": body,
+            }
+            fd = os.open(replay, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            try:
+                os.write(fd, (json.dumps(item, separators=(",", ":")) + "\n").encode())
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            return await super().handle_async_request(request)
+
+    class Bytes(c.httpx.AsyncByteStream):
+        def __init__(self, chunks, block=False):
+            self.chunks, self.block, self.closed = chunks, block, False
+
+        async def __aiter__(self):
+            if self.block:
+                await asyncio.Event().wait()
+            for chunk in self.chunks:
+                yield chunk
+
+        async def aclose(self):
+            self.closed = True
+
+    class MockInner(c.httpx.AsyncBaseTransport):
+        def __init__(self, quality_failure=False, block_first=True):
+            self.quality_failure = quality_failure
+            self.block_first = block_first
+            self.warms = 0
+
+        @staticmethod
+        def sse(text, finish=None, usage=None):
+            obj = {"choices": [{"delta": {"content": text}, "finish_reason": finish}]}
+            if usage is not None:
+                obj["usage"] = usage
+            return ("data: " + json.dumps(obj) + "\r\n\r\n").encode()
+
+        async def handle_async_request(self, request):
+            body = json.loads(request.content)
+            messages = body.get("messages") or []
+            last = str(messages[-1].get("content") or "") if messages else ""
+            usage = {
+                "prompt_tokens": 1617,
+                "completion_tokens": 8,
+                "prompt_tokens_details": {"cached_tokens": 1600},
+            }
+            if body.get("stream") and "CURRENT locker" in last:
+                text = (
+                    'Prose before JSON.\n\n{"locker":23}'
+                    if self.quality_failure
+                    else '{"locker":23}'
+                )
+                return c.httpx.Response(
+                    200,
+                    headers={"content-type": "text/event-stream"},
+                    stream=Bytes([self.sse(text, "stop", usage), b"data: [DONE]\r\n\r\n"]),
+                )
+            if body.get("stream"):
+                self.warms += 1
+                if self.warms == 1 and self.block_first:
+                    return c.httpx.Response(
+                        200,
+                        headers={"content-type": "text/event-stream"},
+                        stream=Bytes([], block=True),
+                    )
+                return c.httpx.Response(
+                    200,
+                    headers={"content-type": "text/event-stream"},
+                    stream=Bytes([self.sse("ok", "stop", usage), b"data: [DONE]\r\n\r\n"]),
+                )
+            payload = {
+                "salience": 5,
+                "drive": "curiosity",
+                "impulse": "locker changed",
+                "suggest": "note",
+                "addressed": False,
+            }
+            return c.httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {"message": {"content": json.dumps(payload)}, "finish_reason": "stop"}
+                    ],
+                    "usage": usage,
+                },
+            )
+
+        async def aclose(self):
+            return None
+
+    if os.environ.get("TASK64_OFFLINE_LIVE") == "1":
+        metric_values = iter(
+            [
+                (0.0, 0.0, 200),
+                *sum(([(0.0, 0.0, 200), (1.0, 0.0, 200)] for _ in range(12)), []),
+                (0.0, 0.0, 200),
+            ]
+        )
+
+        async def mock_metrics(_client):
+            return next(metric_values)
+
+        c.scrape_metrics = mock_metrics
+
+        async def mock_token_count(self, arm, body):
+            if len(self.rows) >= self.cap:
+                raise RuntimeError(f"tokenizer POST cap {self.cap} reached")
+            item = {
+                "number": len(self.rows) + 1,
+                "arm": arm,
+                "body_sha256": body_hash(body),
+                "count": len(json.dumps(body, sort_keys=True)) // 4,
+                "offline_mock": True,
+            }
+            self.rows.append(item)
+            return item["count"]
+
+        c.TokenLedger.count = mock_token_count
+
+    c.RealTransport = PublicBodyTransport
+    original_expiry = c.real_expiry_case
+
+    async def validated_expiry(out_path, ledger, _factory=None):
+        return await original_expiry(out_path, ledger, PublicBodyTransport)
+
+    c.real_expiry_case = validated_expiry
     original = c.adapter.one_arm
 
     async def retain_quality_failure(*args, **kwargs):

@@ -9,9 +9,10 @@ dependency change or production-source edit occurred. Continuation is deferred
 at the exact missing private-lifecycle seam described below; admission remains
 ready as a self-contained handoff.
 
-Author run: `2026-09-22T12:04:37Z`, under `ulimit -v 524288` with BLAS thread
-pools fixed at one. The complete run took about 14 seconds and the exact
-three-second onset path was exercised.
+Final offline preparation ran under `ulimit -v 524288` with BLAS thread pools
+fixed at one. The exact three-second onset path was exercised. A second
+complete live-entry qualification used only mock HTTP/metrics and took all 12
+predeclared arms through the real Task61 runner path.
 
 ## Admission v2
 
@@ -59,6 +60,13 @@ Token positions are deliberately null because Task64 made no tokenizer call.
 The eventual GX1 preparation retains Task61's real tokenizer equality gate
 before generation.
 
+The corrected live transport writes each complete public request body to a
+durable per-arm JSONL replay **before** forwarding it, including failed calls.
+The mock live-entry qualification retained those files under
+`evidence/live-body-replay/`; all 12 arms have five replay rows and the expiry
+case has one. The earlier `bodies.json` is a prompt-audit artifact containing
+system strings and hashes, not the full replay.
+
 ## Controls
 
 The reused complete-path controls passed: exact metrics parsing and negative
@@ -72,6 +80,12 @@ exhaustion; and Task61's independent `ExecStopPost` restoration evidence.
 No production units were touched during this offline package. The live command
 still requires a fresh original-units capture and the reviewed Task61 window
 actor/restoration path.
+
+The full mock live-entry run injected one strict quality failure in pair 1.
+That arm remained `quality mismatch`, no retry was issued, pair 1 was excluded,
+and all remaining predeclared arms completed. The final summary recorded five
+eligible pairs, 61 generation dispatches, 12 mock tokenizer dispatches, and
+`ADMISSION_COMPLETE`. No failed case was converted to a pass.
 
 ## Continuation blocker
 
@@ -102,14 +116,22 @@ timeout 600 .venv/bin/python bench/64/gx10-2/package.py offline \
 .venv/bin/python bench/64/gx10-2/package.py dry-run
 ```
 
-The eventual, separately authorized GX1 argv is frozen in
-`bench/64/gx10-2/manifest.json`. The compact operator result is
+The eventual, separately authorized GX1 `systemd-run` argv is frozen in
+`bench/64/gx10-2/manifest.json` and
+`evidence/supervisor-dry-run.json`. It addresses
+`/home/ryan/Repos/Hexapod`, runs `window_task64.py` over the reviewed Task61
+supervisor, verifies expected HEAD plus package/dependency hashes, and installs
+an independent `ExecStopPost` restoration invocation. Its measurement ceiling
+is 600 seconds inside an 840-second unit ceiling; requests remain bounded to 60
+seconds and package `live` retains its 900-second outer backstop. The compact operator result is
 `bench/64/gx10-2/evidence/offline-report.json`; `bodies.json` is the public
-replay artifact for every request body.
+prompt-audit artifact and `live-body-replay/` contains every full replay body.
 
 Pinned SHA-256 values:
 
-- package: `5b8c770edc0a25859c14976abe31e503d360e423e5c2b7c19c04416b1e6e4312`
+- package: `616c139f5f74354b78c60bb99125127effd1ab762865b796e2d0da077df34bf3`
+- GX1 live entry: `ac2a6919048c92d6d9bfa02bcc195feaa8b575997b0ca57f1fbf4faee1dd6e63`
+- GX1 supervisor shim: `1be472feb07509bfd5ac70079d624eff840585a3fb999cc1725a0e5833d8ca88`
 - Task63 adapter: `041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc`
 - Task61 C runner: `b3d7f9c67b79fd64812dc804c87fac84154079f75ccdaf98718a51bbdd0f8622`
 - Task61 C controls: `1d2054527cc056954834cc8892a77e957474c54b9d37905808bd756994def025`
