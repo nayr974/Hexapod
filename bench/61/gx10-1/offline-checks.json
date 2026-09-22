@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "budget": {
+    "profiles": 2,
+    "body_difference": ["thinking_token_budget"],
+    "oracle": "passed"
+  },
+  "admission": {
+    "production_objects": ["Brain", "RunEngine", "MindLoop", "Store", "OnsetWriter"],
+    "enabled_background": "AmbientAborted before foreground submission",
+    "disabled_background": "completed despite RunEngine's independent abort callback",
+    "negative_sequences_rejected": 2,
+    "server_acceptance": "not tested by offline control"
+  }
+}
