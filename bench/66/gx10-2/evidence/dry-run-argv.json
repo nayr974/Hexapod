@@ -1,0 +1,28 @@
+{
+  "status": "BLOCKED_NOT_EXECUTABLE",
+  "gx1_owner": true,
+  "reason": "GX1 owns the live supervisor and restoration. GX2 publishes only the payload interface and local read-only telemetry command.",
+  "gx1_payload_argv_template": [
+    "/home/ryan/Repos/Hexapod/.venv/bin/python",
+    "/home/ryan/Repos/Hexapod/bench/66/gx10-2/live_entry.py",
+    "--execute-live",
+    "--output",
+    "/dev/shm/task66-gx1-<announced-utc>/report.json",
+    "--scratch",
+    "/dev/shm/task66-gx1-<announced-utc>/pcm"
+  ],
+  "required_runner_sha256": "2d12633424b8a5700c0c5a1ec9db9e5ef0e83ebe8bfaa3de0a40b1cecc8f791e",
+  "gx2_telemetry_argv": [
+    "systemctl",
+    "--user",
+    "show",
+    "tts-qwen3-vc.service",
+    "-pId",
+    "-pActiveState",
+    "-pSubState",
+    "-pMainPID",
+    "-pExecMainStartTimestamp",
+    "-pFragmentPath"
+  ],
+  "executed": false
+}

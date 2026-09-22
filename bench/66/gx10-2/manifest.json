@@ -1,8 +1,7 @@
 {
-  "version": 2,
-  "status": "READY_FOR_PHASE2_WINDOW_REVIEW",
-  "source_parent_head": "4dc24576d2a84f574e8c28ea05f9d10bbba8e402",
-  "published_head_required": true,
+  "version": 3,
+  "status": "BLOCKED_AFTER_BOUNDED_CORRECTION",
+  "published_parent_head": "6d45a8e90b7e0c19af1b33c52b2a01391ca6d651",
   "canonical_task65_head": "46c57a26bfcc0da092a2dc8731e5133781cccafd",
   "model": "qwen3.8-flash-next",
   "temperature": 0.0,
@@ -10,131 +9,82 @@
   "fixture": {
     "path": "bench/60/gx10-1/fixture.json",
     "sha256": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
-    "facts": {
-      "locker": 23,
-      "owner": "Mira"
-    },
+    "locker": 23,
+    "owner": "Mira",
     "full_history_chars": 39527
   },
-  "profiles": {
-    "short": "Cedar's current locker is 23, and its owner is Mira.",
-    "multi": "Cedar's current locker is 23, as the earlier assignment is obsolete; its owner is Mira, and the survey record does not change ownership.",
-    "tool": "I'll check the supplied record. Cedar's current locker is 23, and its owner is Mira."
-  },
   "schedule": {
-    "pairs": 6,
-    "arms": 12,
+    "comparison_pairs": 6,
+    "comparison_arms": 12,
     "pairs_per_profile": 2,
-    "balanced_modes": [
-      "first_clause_hold",
-      "continuous"
-    ],
+    "profiles": ["short", "multi", "tool"],
+    "balanced_modes": ["first_clause_hold", "continuous"],
     "no_retry": true,
-    "actual_offline_tts_posts": 24
+    "qualification_then_comparison_then_post_change": true
   },
   "ceilings": {
-    "generation": 120,
-    "tokenizer": 32,
-    "tts": 80,
-    "minutes": 15,
-    "request_deadline_s": 60.0
+    "generation_post": 120,
+    "tokenizer_post": 32,
+    "tts_post": 80,
+    "measured_minutes": 15,
+    "whole_request_deadline_s": 60.0
   },
-  "production_path": [
-    "VoiceSession",
-    "ClauseCutter",
+  "intended_production_path": [
+    "ContextAssembler/full HistorySource",
+    "ModelGateway",
+    "RunEngine/tool loop",
+    "Hub/RunObservers",
+    "VoiceSession/ClauseCutter",
     "Qwen3TtsEngine",
     "AudioService._on_pcm",
     "LinearResampler",
     "SpeakerBuffer",
-    "private sample-clock sink"
+    "private absolute-deadline sample-clock sink"
   ],
-  "tts": {
-    "url": "http://192.168.200.2:8013",
-    "auth_env_ref": "BRAIN_VOICE_TTS_KEY",
-    "voice": "ref_voice",
-    "model": "tts-1",
-    "format": "pcm16le",
-    "source_rate_hz": 24000,
-    "device_sample_clock_hz": 16000
-  },
-  "qualification": {
-    "status": "OFFLINE_QUALIFIED",
+  "bounded_attempt": {
+    "receipt": "bench/66/gx10-2/evidence/exact-offline-report.json",
+    "status": "FAILED_FIRST_ARM",
+    "first_arm": "pair-01-pos-1-hold-short",
+    "generation_posts": 1,
+    "tts_posts": 3,
+    "terminal": "FINAL",
+    "required_continuation_seen": false,
+    "discardable_tail_synthesized": true,
     "live_calls": 0,
     "service_changes": 0,
-    "normal_arm_largest_gaps_ms": [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    "positive_continuity_largest_gap_ms": 0,
-    "injected_delayed_chunk_largest_gap_ms": 189.606,
-    "sequence_negative_controls": "bench/66/gx10-2/evidence/offline-report.json"
+    "restarts": 0
+  },
+  "correction_of_prior_claims": [
+    "The 6d45a8e9 READY_FOR_PHASE2_WINDOW_REVIEW claim is withdrawn.",
+    "Its 12-arm report fed fixed text directly to VoiceSession and did not exercise RunEngine, the model request path, the tool loop, or full-history prompting.",
+    "Its hold behavior was fabricated by waiting for TTS bytes rather than production first_clause_hold pacing.",
+    "Its relative sleep clock omitted partial callback starvation and classified availability by sample value.",
+    "Its injected mock delay was incorrectly asserted in the live path.",
+    "Its supervisor crossed ownership boundaries; GX1 owns live supervision and restoration, while GX2 owns only local TTS telemetry."
+  ],
+  "remaining_blockers": [
+    "Inject production speech_progress=PROGRESS.get into the private RunEngine so first_clause_hold uses the observer-owned SpeechProgress.",
+    "Re-run the single offline entry and require request1 plus continuation witnesses before any live comparison.",
+    "Complete tool-loop, generation/TTS/playback cancellation, timeout, positive continuity, delayed-chunk and truncation controls.",
+    "Have GX1 author and dry-run its own supervisor/recovery around the reviewed payload."
+  ],
+  "gx1_payload_interface": "bench/66/gx10-2/evidence/dry-run-argv.json",
+  "gx2_telemetry_only": true,
+  "gx2_service_closeout": {
+    "tts": {"active": "active", "sub": "running", "main_pid": 4037697, "started": "Mon 2026-09-21 10:22:28 PDT"},
+    "stt": {"active": "active", "sub": "running", "main_pid": 3048135, "started": "Sun 2026-09-20 12:19:26 PDT"}
   },
   "source_sha256": {
-    "package": "abccc00647c6b3128c54c10209909073c115cdc29324b12090251b0fe759fcf4",
+    "package": "fc461024322fefd6ae71c418f9aada391a3cc964733c046ec715637ce9ac1b90",
     "live_entry": "2d12633424b8a5700c0c5a1ec9db9e5ef0e83ebe8bfaa3de0a40b1cecc8f791e",
-    "window_task66": "0c461d5866d59a7d313e032487a8474b724b620ebf26d1e7455af87fb049ef0e",
-    "supervisor": "e626bdf300c4673aa9d638e8be680bd6cae39c2931182239dd8164a550f92843",
+    "run_engine": "2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700",
     "voice_session": "436b5869b63b4342ea9dcadcb0b786956428daa3b461df01701dbf624156ebbd",
     "tts_client": "73950dd64818de6ae9675df175a0c3a8872aeef388275390cd9914ffeb03e43d",
     "pcm_parser": "6b441ac995c9d4342b308ef588f079b4f9e92c885ee270cdb8128ce7bc18e711",
     "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb"
   },
-  "gx1_repo": "/home/ryan/Repos/Hexapod",
-  "supervisor_argv": [
-    "systemd-run",
-    "--user",
-    "--unit=hexapod-task66-gx2.service",
-    "--property=Type=exec",
-    "--property=KillMode=control-group",
-    "--property=MemoryMax=768M",
-    "--property=RuntimeMaxSec=960",
-    "--property=TimeoutStopSec=240",
-    "--property=ExecStopPost=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/66/gx10-2/window_task66.py --restore --window /dev/shm/task66-gx2-<announced-utc>",
-    "/home/ryan/Repos/Hexapod/.venv/bin/python",
-    "/home/ryan/Repos/Hexapod/bench/66/gx10-2/window_task66.py",
-    "--execute",
-    "--expected-head",
-    "<reviewed-published-head>",
-    "--expected-runner-sha",
-    "2d12633424b8a5700c0c5a1ec9db9e5ef0e83ebe8bfaa3de0a40b1cecc8f791e",
-    "--window",
-    "/dev/shm/task66-gx2-<announced-utc>"
-  ],
-  "gx2_load_telemetry_command": [
-    "systemctl",
-    "--user",
-    "show",
-    "tts-qwen3-vc.service",
-    "-pActiveState",
-    "-pSubState",
-    "-pMainPID",
-    "-pExecMainStartTimestamp",
-    "-pFragmentPath"
-  ],
-  "restoration": {
-    "independent_exec_stop_post": true,
-    "known_child_pid_only": true,
-    "service_restarts": 0,
-    "producer_changes": 0
-  },
-  "evidence": {
-    "component_offline": "bench/66/gx10-2/evidence/offline-report.json",
-    "exact_offline": "bench/66/gx10-2/evidence/exact-offline-report.json",
-    "tts_tickets": "bench/66/gx10-2/evidence/tts-tickets.jsonl",
-    "supervisor_dry_run": "bench/66/gx10-2/evidence/supervisor-dry-run.json"
-  },
   "limitations": [
-    "software sample-clock playback does not establish physical speaker acoustics",
-    "offline synthetic PCM does not establish live TTS performance"
+    "No live generation, tokenizer or TTS behavior was measured.",
+    "The failed first arm does not qualify timing, tools, cancellation, audio continuity, prosody or physical acoustics."
   ]
 }

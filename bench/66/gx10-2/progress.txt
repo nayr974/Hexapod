@@ -1,1 +1,1 @@
-READY_FOR_PHASE2_WINDOW_REVIEW; exact production voice-to-sample-clock entry mock-qualified; no live calls or service changes
+BLOCKED_AFTER_BOUNDED_CORRECTION: production path reached FINAL on the first hold arm, but no continuation request was issued and a discardable tail was synthesized; stop point reached, no live work authorized.
