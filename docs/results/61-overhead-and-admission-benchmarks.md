@@ -19,5 +19,12 @@ including all calibration, warm, failure and cancellation requests. The v1
 manifest preallocates A160/B20/C20 tokenizer requests and B80/C60 generation
 requests with the remainder held as unused reserve. No retry-to-success.
 
+Before the first live request, execution was split prospectively: A/B receive
+the first independently restored hold (160 tokenizer, 80 generation, 25
+minutes); C receives a later independently restored hold (20 tokenizer, 60
+generation, 10 minutes) after its production-path actor is reviewed. This
+keeps C redesign from delaying the already-qualified A/B measurement and does
+not expand the aggregate ceiling.
+
 Measured results will be appended after offline controls and the announced
 producer-hold window complete.

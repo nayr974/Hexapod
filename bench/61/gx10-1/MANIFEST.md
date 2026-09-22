@@ -20,6 +20,14 @@ Aggregate hard ceilings, including setup/calibration/failures/cancellations:
   this schedule; it needs a separately frozen SpeechProgress negative control
   and would not improve the answers to A-C within this ceiling.
 
+The measured work is prospectively split into two restored producer holds.
+Window 1 runs A and B only: at most 160 tokenizer POSTs (144 transport plus
+16 assembly profiling), 80 generation POSTs and 25 minutes. Window 2 runs C
+only after its production-path actor passes review: at most 20 tokenizer
+POSTs, 60 generation POSTs and 10 minutes. The global reserve remains unused;
+neither window may borrow from it after its first request. Each window restores
+the originally active producers independently before any later work begins.
+
 ## A — tokenizer transport and assembly
 
 Use Task 62's published, author-run adapter after byte/hash review. Exact
