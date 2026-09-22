@@ -1,0 +1,147 @@
+{
+  "mode": "dry-run",
+  "network": false,
+  "fixture": "bench/60/gx10-1/fixture.json",
+  "fixture_sha256": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
+  "production_source": "brain/src/brain/context/tokenizer.py",
+  "production_source_sha256": "55a632fd5d470b758c935bf8fa804ca63e20a07cf403c5ed792e88e8b93a6f29",
+  "payload_shapes_and_balanced_order": [
+    {
+      "text": "ordinary",
+      "thinking": false,
+      "tools": false,
+      "case_index": 0,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    {
+      "text": "ordinary",
+      "thinking": false,
+      "tools": true,
+      "case_index": 1,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    {
+      "text": "ordinary",
+      "thinking": true,
+      "tools": false,
+      "case_index": 2,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    {
+      "text": "ordinary",
+      "thinking": true,
+      "tools": true,
+      "case_index": 3,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    {
+      "text": "long",
+      "thinking": false,
+      "tools": false,
+      "case_index": 4,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    {
+      "text": "long",
+      "thinking": false,
+      "tools": true,
+      "case_index": 5,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    {
+      "text": "long",
+      "thinking": true,
+      "tools": false,
+      "case_index": 6,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    {
+      "text": "long",
+      "thinking": true,
+      "tools": true,
+      "case_index": 7,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    {
+      "text": "unicode_boundary",
+      "thinking": false,
+      "tools": false,
+      "case_index": 8,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    {
+      "text": "unicode_boundary",
+      "thinking": false,
+      "tools": true,
+      "case_index": 9,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    {
+      "text": "unicode_boundary",
+      "thinking": true,
+      "tools": false,
+      "case_index": 10,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    {
+      "text": "unicode_boundary",
+      "thinking": true,
+      "tools": true,
+      "case_index": 11,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    }
+  ],
+  "repeats_per_counter": 3,
+  "posts_per_arm_if_fallback": 6,
+  "planned_posts": 144,
+  "post_ceiling": 250,
+  "time_ceiling_s": 300,
+  "httpx_phase_timeout_s": 60,
+  "required_outer_actor_wall_timeout_s": 60,
+  "phases": [
+    "client initialization plus first fallback/calibration count",
+    "two steady counts on the same counter"
+  ],
+  "outputs": [
+    "rows.json",
+    "offline-checks.json",
+    "dry-run.json"
+  ],
+  "note": "Live measure is GX1-only; Task61 actor must enforce each request's 60s wall deadline because httpx timeout is phase-based. Timing cannot establish turn-path savings."
+}

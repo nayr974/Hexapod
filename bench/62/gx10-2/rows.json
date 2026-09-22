@@ -1,0 +1,1130 @@
+[
+  {
+    "spec": {
+      "text": "ordinary",
+      "thinking": false,
+      "tools": false,
+      "case_index": 0,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": false,
+      "tools": false,
+      "counts": [
+        16489,
+        16489,
+        16489
+      ],
+      "call_wall_ms": [
+        1.674116,
+        0.506306,
+        0.476225
+      ],
+      "call_cpu_ms": [
+        1.6769999999999978,
+        0.5089999999999956,
+        0.4770000000000052
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "510fbe3debc3aa4a238594bd72560e741138e7d2931655c98ba7c05fab3498f5",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "bca3c9521671227a0918c39f5b3f5b861e03d1a346d84161f7e8a4ce4e377160",
+        "bca3c9521671227a0918c39f5b3f5b861e03d1a346d84161f7e8a4ce4e377160",
+        "bca3c9521671227a0918c39f5b3f5b861e03d1a346d84161f7e8a4ce4e377160"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 2.685255,
+      "cpu_ms": 2.68800000000001
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": false,
+      "tools": false,
+      "counts": [
+        16489,
+        16489,
+        16489
+      ],
+      "call_wall_ms": [
+        1.180772,
+        0.448241,
+        0.443073
+      ],
+      "call_cpu_ms": [
+        1.1829999999999896,
+        0.45000000000000595,
+        0.44399999999999995
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "510fbe3debc3aa4a238594bd72560e741138e7d2931655c98ba7c05fab3498f5",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "bca3c9521671227a0918c39f5b3f5b861e03d1a346d84161f7e8a4ce4e377160",
+        "bca3c9521671227a0918c39f5b3f5b861e03d1a346d84161f7e8a4ce4e377160",
+        "bca3c9521671227a0918c39f5b3f5b861e03d1a346d84161f7e8a4ce4e377160"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 2.08951,
+      "cpu_ms": 2.0910000000000095
+    }
+  },
+  {
+    "spec": {
+      "text": "ordinary",
+      "thinking": false,
+      "tools": true,
+      "case_index": 1,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": false,
+      "tools": true,
+      "counts": [
+        16527,
+        16527,
+        16527
+      ],
+      "call_wall_ms": [
+        1.249923,
+        0.454017,
+        0.440337
+      ],
+      "call_cpu_ms": [
+        1.251000000000002,
+        0.4549999999999971,
+        0.44199999999999795
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "4405fbc3b077411249d6f880686a5b2dd00980402587644a4a7e8f2f10a1451e",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "4fa46c4b5b0a2be5159af336834d51f4c2fd7559b2104761af77d8374aa4d2f5",
+        "4fa46c4b5b0a2be5159af336834d51f4c2fd7559b2104761af77d8374aa4d2f5",
+        "4fa46c4b5b0a2be5159af336834d51f4c2fd7559b2104761af77d8374aa4d2f5"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 2.328614,
+      "cpu_ms": 2.3300000000000125
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": false,
+      "tools": true,
+      "counts": [
+        16527,
+        16527,
+        16527
+      ],
+      "call_wall_ms": [
+        1.180644,
+        0.452929,
+        0.434577
+      ],
+      "call_cpu_ms": [
+        1.1830000000000034,
+        0.4539999999999961,
+        0.4350000000000048
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "4405fbc3b077411249d6f880686a5b2dd00980402587644a4a7e8f2f10a1451e",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "4fa46c4b5b0a2be5159af336834d51f4c2fd7559b2104761af77d8374aa4d2f5",
+        "4fa46c4b5b0a2be5159af336834d51f4c2fd7559b2104761af77d8374aa4d2f5",
+        "4fa46c4b5b0a2be5159af336834d51f4c2fd7559b2104761af77d8374aa4d2f5"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 2.246198,
+      "cpu_ms": 2.248
+    }
+  },
+  {
+    "spec": {
+      "text": "ordinary",
+      "thinking": true,
+      "tools": false,
+      "case_index": 2,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": true,
+      "tools": false,
+      "counts": [
+        16489,
+        16489,
+        16489
+      ],
+      "call_wall_ms": [
+        1.011091,
+        0.549874,
+        0.601633
+      ],
+      "call_cpu_ms": [
+        1.0119999999999991,
+        0.5499999999999949,
+        0.6020000000000053
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "f5771de2316fe232e53709aa0491f6b75675a9298286939f9d9f5db8e6b1079f",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "e1f9ebbbdc12669f713912710c0a531f42af217e1f91126bf4b0bacc40e10192",
+        "e1f9ebbbdc12669f713912710c0a531f42af217e1f91126bf4b0bacc40e10192",
+        "e1f9ebbbdc12669f713912710c0a531f42af217e1f91126bf4b0bacc40e10192"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 2.174278,
+      "cpu_ms": 2.1750000000000105
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": true,
+      "tools": false,
+      "counts": [
+        16489,
+        16489,
+        16489
+      ],
+      "call_wall_ms": [
+        0.906963,
+        0.421585,
+        0.421841
+      ],
+      "call_cpu_ms": [
+        0.9069999999999911,
+        0.4220000000000057,
+        0.4229999999999928
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "f5771de2316fe232e53709aa0491f6b75675a9298286939f9d9f5db8e6b1079f",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "e1f9ebbbdc12669f713912710c0a531f42af217e1f91126bf4b0bacc40e10192",
+        "e1f9ebbbdc12669f713912710c0a531f42af217e1f91126bf4b0bacc40e10192",
+        "e1f9ebbbdc12669f713912710c0a531f42af217e1f91126bf4b0bacc40e10192"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 1.761653,
+      "cpu_ms": 1.7619999999999996
+    }
+  },
+  {
+    "spec": {
+      "text": "ordinary",
+      "thinking": true,
+      "tools": true,
+      "case_index": 3,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": true,
+      "tools": true,
+      "counts": [
+        16527,
+        16527,
+        16527
+      ],
+      "call_wall_ms": [
+        1.061347,
+        0.55501,
+        0.442065
+      ],
+      "call_cpu_ms": [
+        1.0619999999999936,
+        0.5560000000000009,
+        0.44299999999999895
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "7b9962f844c85adcd994eccf5bbba2f209b0d8800290cb14f9b09504f5eb271b",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "a997c32ee952322cf430b9a01a9b9ff62cbc87b9193ed4560de00a1f0cf5fd89",
+        "a997c32ee952322cf430b9a01a9b9ff62cbc87b9193ed4560de00a1f0cf5fd89",
+        "a997c32ee952322cf430b9a01a9b9ff62cbc87b9193ed4560de00a1f0cf5fd89"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 2.227542,
+      "cpu_ms": 2.2280000000000078
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": true,
+      "tools": true,
+      "counts": [
+        16527,
+        16527,
+        16527
+      ],
+      "call_wall_ms": [
+        1.024707,
+        0.444513,
+        0.427537
+      ],
+      "call_cpu_ms": [
+        1.0259999999999991,
+        0.44500000000000095,
+        0.4279999999999978
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "7b9962f844c85adcd994eccf5bbba2f209b0d8800290cb14f9b09504f5eb271b",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "a997c32ee952322cf430b9a01a9b9ff62cbc87b9193ed4560de00a1f0cf5fd89",
+        "a997c32ee952322cf430b9a01a9b9ff62cbc87b9193ed4560de00a1f0cf5fd89",
+        "a997c32ee952322cf430b9a01a9b9ff62cbc87b9193ed4560de00a1f0cf5fd89"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 2.057766,
+      "cpu_ms": 2.0590000000000055
+    }
+  },
+  {
+    "spec": {
+      "text": "long",
+      "thinking": false,
+      "tools": false,
+      "case_index": 4,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": false,
+      "tools": false,
+      "counts": [
+        26063,
+        26063,
+        26063
+      ],
+      "call_wall_ms": [
+        2.534535,
+        1.057987,
+        1.071235
+      ],
+      "call_cpu_ms": [
+        2.5359999999999965,
+        1.0579999999999896,
+        1.0720000000000036
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "93de597181b072fbc5a73c750329ee6814b31f4b25b446f5847f12e9f982756c",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "1fe140186a8f70e26dd3aa85ec4640d10732b0590aa9b77aa7425e904e494438",
+        "1fe140186a8f70e26dd3aa85ec4640d10732b0590aa9b77aa7425e904e494438",
+        "1fe140186a8f70e26dd3aa85ec4640d10732b0590aa9b77aa7425e904e494438"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 4.678109,
+      "cpu_ms": 4.679000000000003
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": false,
+      "tools": false,
+      "counts": [
+        26063,
+        26063,
+        26063
+      ],
+      "call_wall_ms": [
+        2.23927,
+        0.63837,
+        0.611521
+      ],
+      "call_cpu_ms": [
+        2.240000000000006,
+        0.6379999999999997,
+        0.6129999999999747
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "93de597181b072fbc5a73c750329ee6814b31f4b25b446f5847f12e9f982756c",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "1fe140186a8f70e26dd3aa85ec4640d10732b0590aa9b77aa7425e904e494438",
+        "1fe140186a8f70e26dd3aa85ec4640d10732b0590aa9b77aa7425e904e494438",
+        "1fe140186a8f70e26dd3aa85ec4640d10732b0590aa9b77aa7425e904e494438"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 3.501849,
+      "cpu_ms": 3.502999999999992
+    }
+  },
+  {
+    "spec": {
+      "text": "long",
+      "thinking": false,
+      "tools": true,
+      "case_index": 5,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": false,
+      "tools": true,
+      "counts": [
+        26101,
+        26101,
+        26101
+      ],
+      "call_wall_ms": [
+        2.242758,
+        1.087731,
+        1.064403
+      ],
+      "call_cpu_ms": [
+        2.243999999999996,
+        1.0880000000000056,
+        1.0659999999999836
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "8513f465a2ddd91318ae7c4ca6bbb8e1d1eaff0d7a607accc485cb9e7d2c68a4",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "4a0507f259250c8f48f816bf82bde101e3dc78d6c9c4c5c5a1cd95d7f619f21d",
+        "4a0507f259250c8f48f816bf82bde101e3dc78d6c9c4c5c5a1cd95d7f619f21d",
+        "4a0507f259250c8f48f816bf82bde101e3dc78d6c9c4c5c5a1cd95d7f619f21d"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 4.570364,
+      "cpu_ms": 4.571999999999993
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": false,
+      "tools": true,
+      "counts": [
+        26101,
+        26101,
+        26101
+      ],
+      "call_wall_ms": [
+        2.227078,
+        1.089555,
+        1.072947
+      ],
+      "call_cpu_ms": [
+        2.229000000000009,
+        1.0910000000000086,
+        1.0739999999999916
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "8513f465a2ddd91318ae7c4ca6bbb8e1d1eaff0d7a607accc485cb9e7d2c68a4",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "4a0507f259250c8f48f816bf82bde101e3dc78d6c9c4c5c5a1cd95d7f619f21d",
+        "4a0507f259250c8f48f816bf82bde101e3dc78d6c9c4c5c5a1cd95d7f619f21d",
+        "4a0507f259250c8f48f816bf82bde101e3dc78d6c9c4c5c5a1cd95d7f619f21d"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 4.553165,
+      "cpu_ms": 4.554000000000002
+    }
+  },
+  {
+    "spec": {
+      "text": "long",
+      "thinking": true,
+      "tools": false,
+      "case_index": 6,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": true,
+      "tools": false,
+      "counts": [
+        26063,
+        26063,
+        26063
+      ],
+      "call_wall_ms": [
+        2.324566,
+        1.087523,
+        1.054275
+      ],
+      "call_cpu_ms": [
+        2.3250000000000215,
+        1.0889999999999789,
+        1.0549999999999726
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "9d6f5716e49096a9c2b49707103ba31055aa7b7414e4c8d47715bcf252ef3b68",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "c1b79b7861c5272332e67b89a887849d28da72a554d8e3fe8ccd6639b4d25cc9",
+        "c1b79b7861c5272332e67b89a887849d28da72a554d8e3fe8ccd6639b4d25cc9",
+        "c1b79b7861c5272332e67b89a887849d28da72a554d8e3fe8ccd6639b4d25cc9"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 4.477372,
+      "cpu_ms": 4.478999999999983
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": true,
+      "tools": false,
+      "counts": [
+        26063,
+        26063,
+        26063
+      ],
+      "call_wall_ms": [
+        2.192406,
+        1.080339,
+        1.056947
+      ],
+      "call_cpu_ms": [
+        2.1760000000000113,
+        1.0809999999999986,
+        1.0580000000000034
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "9d6f5716e49096a9c2b49707103ba31055aa7b7414e4c8d47715bcf252ef3b68",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "c1b79b7861c5272332e67b89a887849d28da72a554d8e3fe8ccd6639b4d25cc9",
+        "c1b79b7861c5272332e67b89a887849d28da72a554d8e3fe8ccd6639b4d25cc9",
+        "c1b79b7861c5272332e67b89a887849d28da72a554d8e3fe8ccd6639b4d25cc9"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 4.342188,
+      "cpu_ms": 4.324999999999996
+    }
+  },
+  {
+    "spec": {
+      "text": "long",
+      "thinking": true,
+      "tools": true,
+      "case_index": 7,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": true,
+      "tools": true,
+      "counts": [
+        26101,
+        26101,
+        26101
+      ],
+      "call_wall_ms": [
+        1.972773,
+        1.087587,
+        1.021923
+      ],
+      "call_cpu_ms": [
+        1.9740000000000035,
+        1.0890000000000066,
+        1.0229999999999961
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "70f1397131886871271ad9bb194d04678b4136999ca5ba89314e106c6c677b35",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "fa0dff20f7e2a635dcf95c4802272c06a50e72c0ae5b20e136905f99acd5a93a",
+        "fa0dff20f7e2a635dcf95c4802272c06a50e72c0ae5b20e136905f99acd5a93a",
+        "fa0dff20f7e2a635dcf95c4802272c06a50e72c0ae5b20e136905f99acd5a93a"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 4.264748,
+      "cpu_ms": 4.2660000000000196
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": true,
+      "tools": true,
+      "counts": [
+        26101,
+        26101,
+        26101
+      ],
+      "call_wall_ms": [
+        2.451606,
+        0.625874,
+        0.618514
+      ],
+      "call_cpu_ms": [
+        2.453000000000011,
+        0.6269999999999887,
+        0.6190000000000084
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "70f1397131886871271ad9bb194d04678b4136999ca5ba89314e106c6c677b35",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "fa0dff20f7e2a635dcf95c4802272c06a50e72c0ae5b20e136905f99acd5a93a",
+        "fa0dff20f7e2a635dcf95c4802272c06a50e72c0ae5b20e136905f99acd5a93a",
+        "fa0dff20f7e2a635dcf95c4802272c06a50e72c0ae5b20e136905f99acd5a93a"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 3.860283,
+      "cpu_ms": 3.860000000000002
+    }
+  },
+  {
+    "spec": {
+      "text": "unicode_boundary",
+      "thinking": false,
+      "tools": false,
+      "case_index": 8,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": false,
+      "tools": false,
+      "counts": [
+        7921,
+        7921,
+        7921
+      ],
+      "call_wall_ms": [
+        0.58117,
+        0.220672,
+        0.217857
+      ],
+      "call_cpu_ms": [
+        0.5819999999999992,
+        0.22099999999999898,
+        0.21799999999999597
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "3622500ba4125a9f3ce1c3dbfeeaea13e93608a7636600731f0a9ff5afd7fe03",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "112a929d4cab7b934a1de33b68331666f1816d843f70dd5029f071f6e493b5d4",
+        "112a929d4cab7b934a1de33b68331666f1816d843f70dd5029f071f6e493b5d4",
+        "112a929d4cab7b934a1de33b68331666f1816d843f70dd5029f071f6e493b5d4"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 1.029891,
+      "cpu_ms": 1.0310000000000041
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": false,
+      "tools": false,
+      "counts": [
+        7921,
+        7921,
+        7921
+      ],
+      "call_wall_ms": [
+        0.51533,
+        0.211584,
+        0.214545
+      ],
+      "call_cpu_ms": [
+        0.5160000000000164,
+        0.21299999999999097,
+        0.21499999999999297
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "3622500ba4125a9f3ce1c3dbfeeaea13e93608a7636600731f0a9ff5afd7fe03",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "112a929d4cab7b934a1de33b68331666f1816d843f70dd5029f071f6e493b5d4",
+        "112a929d4cab7b934a1de33b68331666f1816d843f70dd5029f071f6e493b5d4",
+        "112a929d4cab7b934a1de33b68331666f1816d843f70dd5029f071f6e493b5d4"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 0.952307,
+      "cpu_ms": 0.9530000000000094
+    }
+  },
+  {
+    "spec": {
+      "text": "unicode_boundary",
+      "thinking": false,
+      "tools": true,
+      "case_index": 9,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": false,
+      "tools": true,
+      "counts": [
+        7959,
+        7959,
+        7959
+      ],
+      "call_wall_ms": [
+        0.81645,
+        0.236465,
+        0.227264
+      ],
+      "call_cpu_ms": [
+        0.8169999999999844,
+        0.23700000000001498,
+        0.22800000000000598
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "c9676b17bc6ff0803cb59cc996c3b28f756d4f97f9b3d5ded0ee8c267b6360b2",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "1f597ca7002a05d3f66ef4b51b94af78b4fceada2a97a9635a5dc31f5fc59d69",
+        "1f597ca7002a05d3f66ef4b51b94af78b4fceada2a97a9635a5dc31f5fc59d69",
+        "1f597ca7002a05d3f66ef4b51b94af78b4fceada2a97a9635a5dc31f5fc59d69"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 1.440324,
+      "cpu_ms": 1.4409999999999978
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": false,
+      "tools": true,
+      "counts": [
+        7959,
+        7959,
+        7959
+      ],
+      "call_wall_ms": [
+        0.54237,
+        0.219808,
+        0.217249
+      ],
+      "call_cpu_ms": [
+        0.5430000000000157,
+        0.21999999999999797,
+        0.21799999999999597
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "c9676b17bc6ff0803cb59cc996c3b28f756d4f97f9b3d5ded0ee8c267b6360b2",
+        "593592f30e1da4e7b6a2543a4015f04b82a72f6c3027244875309d8b56e7ffc2",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "1f597ca7002a05d3f66ef4b51b94af78b4fceada2a97a9635a5dc31f5fc59d69",
+        "1f597ca7002a05d3f66ef4b51b94af78b4fceada2a97a9635a5dc31f5fc59d69",
+        "1f597ca7002a05d3f66ef4b51b94af78b4fceada2a97a9635a5dc31f5fc59d69"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 1.139683,
+      "cpu_ms": 1.1410000000000031
+    }
+  },
+  {
+    "spec": {
+      "text": "unicode_boundary",
+      "thinking": true,
+      "tools": false,
+      "case_index": 10,
+      "order": [
+        "fresh",
+        "reuse"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": true,
+      "tools": false,
+      "counts": [
+        7921,
+        7921,
+        7921
+      ],
+      "call_wall_ms": [
+        0.545586,
+        0.222016,
+        0.217473
+      ],
+      "call_cpu_ms": [
+        0.5459999999999909,
+        0.22300000000000098,
+        0.21799999999999597
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "17aed2c1ff7cb880a7bad90adb59c28d5f0d4895709f075646650314162a49c5",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "baa8659a7eecb8f5c344a59a1ff5cab6155649e69a3a1dbf38b7ec0489d3e011",
+        "baa8659a7eecb8f5c344a59a1ff5cab6155649e69a3a1dbf38b7ec0489d3e011",
+        "baa8659a7eecb8f5c344a59a1ff5cab6155649e69a3a1dbf38b7ec0489d3e011"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 0.993795,
+      "cpu_ms": 0.9949999999999959
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": true,
+      "tools": false,
+      "counts": [
+        7921,
+        7921,
+        7921
+      ],
+      "call_wall_ms": [
+        0.517058,
+        0.210896,
+        0.209457
+      ],
+      "call_cpu_ms": [
+        0.5179999999999907,
+        0.21099999999998897,
+        0.21000000000001573
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "17aed2c1ff7cb880a7bad90adb59c28d5f0d4895709f075646650314162a49c5",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "baa8659a7eecb8f5c344a59a1ff5cab6155649e69a3a1dbf38b7ec0489d3e011",
+        "baa8659a7eecb8f5c344a59a1ff5cab6155649e69a3a1dbf38b7ec0489d3e011",
+        "baa8659a7eecb8f5c344a59a1ff5cab6155649e69a3a1dbf38b7ec0489d3e011"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 0.946291,
+      "cpu_ms": 0.9470000000000034
+    }
+  },
+  {
+    "spec": {
+      "text": "unicode_boundary",
+      "thinking": true,
+      "tools": true,
+      "case_index": 11,
+      "order": [
+        "reuse",
+        "fresh"
+      ]
+    },
+    "fresh": {
+      "transport": "fresh",
+      "thinking": true,
+      "tools": true,
+      "counts": [
+        7959,
+        7959,
+        7959
+      ],
+      "call_wall_ms": [
+        0.576034,
+        0.243889,
+        0.238768
+      ],
+      "call_cpu_ms": [
+        0.5770000000000219,
+        0.24499999999999522,
+        0.23899999999998922
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "56c6b6d13377bdb3d6494df0a06cd733e10005e6baf113ff704256497c015d21",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "5a836d15ddf9a77bafbd86292917636f0abb8a878408e45494d58ad542afacfe",
+        "5a836d15ddf9a77bafbd86292917636f0abb8a878408e45494d58ad542afacfe",
+        "5a836d15ddf9a77bafbd86292917636f0abb8a878408e45494d58ad542afacfe"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 6,
+      "entered": 6,
+      "exited": 6,
+      "closed": 6,
+      "wall_ms": 1.215203,
+      "cpu_ms": 1.2159999999999949
+    },
+    "reuse": {
+      "transport": "reuse",
+      "thinking": true,
+      "tools": true,
+      "counts": [
+        7959,
+        7959,
+        7959
+      ],
+      "call_wall_ms": [
+        0.551954,
+        0.2216,
+        0.219665
+      ],
+      "call_cpu_ms": [
+        0.5530000000000257,
+        0.22300000000000098,
+        0.21999999999999797
+      ],
+      "initialization_call_index": 0,
+      "steady_call_indices": [
+        1,
+        2
+      ],
+      "posts": 6,
+      "body_sha256": [
+        "56c6b6d13377bdb3d6494df0a06cd733e10005e6baf113ff704256497c015d21",
+        "20ad72088f7057f54ec729b0b37d84737e2f35a2765ebe48fecf7258549bdb34",
+        "41ec2952d1533284cf2403a999cfca19dbdb5f7aa85f30d4c603c7b5b445783a",
+        "5a836d15ddf9a77bafbd86292917636f0abb8a878408e45494d58ad542afacfe",
+        "5a836d15ddf9a77bafbd86292917636f0abb8a878408e45494d58ad542afacfe",
+        "5a836d15ddf9a77bafbd86292917636f0abb8a878408e45494d58ad542afacfe"
+      ],
+      "factory_calls": 6,
+      "actual_clients": 1,
+      "entered": 6,
+      "exited": 6,
+      "closed": 1,
+      "wall_ms": 1.149011,
+      "cpu_ms": 1.1499999999999844
+    }
+  }
+]
