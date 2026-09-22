@@ -1,0 +1,61 @@
+{
+  "recorded_utc": "2026-09-22T21:42:31Z",
+  "status": "RECOVERY_READY_OFFLINE",
+  "published_parent": "6d45a8e90b7e0c19af1b33c52b2a01391ca6d651",
+  "live_actions_performed": 0,
+  "engine": {
+    "candidate_id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+    "source_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+    "image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "current_state": "stopped",
+    "restart_count": 0,
+    "qualified_plan_sha256": "217bdb41ec58d9ddb492035f18ad358bb9df538fe64d1542afa1012305f30b5e"
+  },
+  "retained_settings": {
+    "decode_pacing": "first_clause_hold",
+    "release": "event",
+    "first_clause_min_s": 2.0,
+    "hold_max_s": 4.0,
+    "model": "qwen3.8-flash-next",
+    "precision": "NVFP4 weights, FP8 KV, BF16 Mamba cache",
+    "max_model_len": 262144,
+    "max_num_seqs": 8,
+    "max_num_batched_tokens": 8192
+  },
+  "watchdog": {
+    "min_available_gib": 6,
+    "min_free_gib": 2,
+    "free_gate_gib": 10,
+    "samples": 5,
+    "grace_s": 30,
+    "unchanged": true
+  },
+  "offline_checks": {
+    "status": "passed",
+    "positive_and_negative_checks": 9,
+    "canned_speech_refused": true,
+    "watcher_death_restores_producers": true,
+    "pending_pacing_change_rolls_back": true,
+    "simulated_600_second_verification": true
+  },
+  "whole_tree_test": {
+    "command": "make test",
+    "status": "not_run_no_target",
+    "detail": "No rule to make target 'test'; no retry after final-test boundary"
+  },
+  "source_sha256": {
+    "check_supervisors.py": "bb5e3cc994d4bdba5d9a9a0b3dbf06f87de6151f7fbf9ad05d68e409ed44678a",
+    "recovery_supervisor.py": "3a0999ab306e944f0f5dfc79c462f5be72504eb93fd27ac5275e78115bc0d7b0",
+    "window_task66.py": "fe5391ed94e5312f246a75fae9fccec178c2d25a19421b64f88d4d4e9de8ff4e",
+    "README.md": "e6a03adfb39a10890d317e53ac07b55c8872dc7b328462756f83b0e2e9f096a5",
+    "boot_actor.py": "8ea67705103716e4c206c850a2e043be11ad573d0b4aeffb4dde9429bd2bd44a",
+    "live_plan.py": "ac565a8e6577b035e194e8a9a2081d3d6ef0f347ae4b3dc5edd0086802687f1e",
+    "plan.json": "843cf5c1ec85417ab9767b5ade528941c92a634e17ecb029fa4eacad39a6407c",
+    "candidate-reviewed.json": "36ff741db902770232da5ce4b4bed5e00ab80d75dd3a1c6ec83dbd946ae9a804"
+  },
+  "limitations": [
+    "No live recovery has run at this record point.",
+    "Continuous pacing is not promoted; GX2 evidence is offline and synthetic.",
+    "The observed anonymous/container memory growth remains unresolved."
+  ]
+}
