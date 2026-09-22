@@ -1,0 +1,146 @@
+{
+  "at": "2026-09-22T07:01:42.107473+00:00",
+  "elapsed_s": 18.146205060882494,
+  "revision": "33ad5b3179ee2d0a83d85d97bbaa820542984f24",
+  "unit": "Restart=on-failure\nTimeoutStopUSec=10s\nMainPID=2750911\nResult=success\nExecStart={ path=/home/ryan/.local/bin/uv ; argv[]=/home/ryan/.local/bin/uv run brain ; ignore_errors=no ; start_time=[Tue 2026-09-22 07:01:26 UTC] ; stop_time=[n/a] ; pid=2750911 ; code=(null) ; status=0/0 }\nControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/brain.service\nKillMode=control-group\nActiveState=active\nFragmentPath=/home/ryan/.config/systemd/user/brain.service\nDropInPaths=\nActiveEnterTimestamp=Tue 2026-09-22 07:01:26 UTC",
+  "health": {
+    "status": "ok",
+    "prefix_block": {
+      "tokens": 1600,
+      "source": "env",
+      "detail": "BRAIN_PREFIX_BLOCK"
+    },
+    "prefix_tokens": 16000,
+    "prefix_tools": 9,
+    "engine_verification": {
+      "status": "verified",
+      "block": 1600,
+      "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+      "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "container_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+      "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+      "started_at": "2026-09-21T19:14:24.176410111Z",
+      "reason": null,
+      "block_agrees": true,
+      "lock_agrees": true,
+      "warnings": []
+    },
+    "voice_admission": {
+      "enabled": false,
+      "busy": false,
+      "warm_held": 0,
+      "warm_aborted": 0,
+      "read_errors": 0,
+      "appraiser_held": 0
+    },
+    "prefix_warm": {
+      "ran": true,
+      "ok": true,
+      "session": "reachy",
+      "max_tokens": 8,
+      "priority": 1,
+      "passes": [
+        {
+          "pass": 1,
+          "cached_tokens": 12800,
+          "prompt_tokens": 17453,
+          "sealed_tail": true,
+          "state": "single_pass"
+        }
+      ],
+      "pass_count": 1,
+      "pass_state": "single_pass",
+      "sealed_tail": true,
+      "tools": 9,
+      "prompt_tokens": 17453,
+      "cached_tokens": 12800,
+      "completion_tokens": 8,
+      "history_turns": 13,
+      "history_blocks": 1,
+      "system_sha": "6dafac1ea7602f98",
+      "ms": 13549,
+      "periodic": false,
+      "prefix_cache_queries": 35766,
+      "prefix_cache_hits": 12800,
+      "uncached": 22966,
+      "uncached_clean": false
+    },
+    "history": {
+      "enabled": true,
+      "layout": "per_turn",
+      "max_blocks": 8,
+      "turns": 13,
+      "tokens": 1079,
+      "blocks": 1,
+      "dropped": 0,
+      "sealed_entries": 13,
+      "summaries": 0,
+      "summarised": 104,
+      "summary_chars": 416,
+      "summary_blocks": [
+        13
+      ],
+      "summary_at": 1790041313.4013429,
+      "summary_in_flight": false,
+      "summary_failures": 0,
+      "fold_silence_s": 20.0,
+      "fold_backstop_blocks": 4
+    },
+    "mic_ingest": {
+      "open": 1,
+      "open_mics": 1,
+      "mic_sockets": 0,
+      "bytes": 0,
+      "frames": 0
+    }
+  },
+  "gate": {
+    "at": "2026-09-22T07:01:42.114451+00:00",
+    "current_count": 0,
+    "engine_errors_since_serve": 0,
+    "models_status": 200,
+    "models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.8-flash-next",
+          "object": "model",
+          "created": 1790060502,
+          "owned_by": "vllm",
+          "root": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+          "parent": null,
+          "max_model_len": 262144,
+          "permission": [
+            {
+              "id": "modelperm-934ad67e88ff8805",
+              "object": "model_permission",
+              "created": 1790060502,
+              "allow_create_engine": false,
+              "allow_sampling": true,
+              "allow_logprobs": true,
+              "allow_search_indices": false,
+              "allow_view": true,
+              "allow_fine_tuning": false,
+              "organization": "*",
+              "group": null,
+              "is_blocking": false
+            }
+          ]
+        }
+      ]
+    },
+    "latest_run_row": 11023,
+    "serve": "2026-09-21T19:24:20.363257851Z",
+    "current_query": "WITH latest AS (SELECT run_id,max(id) AS id FROM runs GROUP BY run_id)\nSELECT r.id,r.state FROM runs r JOIN latest l ON r.id=l.id\nWHERE r.state IN ('PENDING','STREAMING')",
+    "errors_query": "SELECT error FROM runs WHERE state='ERROR' AND ts>=?",
+    "errors_parameters": [
+      "2026-09-21T19:24:20.363257851Z"
+    ],
+    "passed": true
+  },
+  "backup_path": "/home/ryan/.local/state/hexapod/task59/20260922-ad/brain.env.before",
+  "stage": {
+    "BRAIN_PREFIX_WARM_MAX_PASSES": "1",
+    "BRAIN_VOICE_ADMISSION": "0"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "mainpid": 2750911,
+  "processes": [
+    {
+      "pid": 2750911,
+      "argv": [
+        "/home/ryan/.local/bin/uv",
+        "run",
+        "brain"
+      ],
+      "settings": {
+        "BRAIN_HISTORY_MAX_BLOCKS": "8",
+        "BRAIN_PREFIX_BLOCK": "1600",
+        "BRAIN_THINKING": "0",
+        "BRAIN_PREFIX_WARM_MAX_PASSES": "1",
+        "BRAIN_VOICE_ADMISSION": "0"
+      }
+    },
+    {
+      "pid": 2750914,
+      "argv": [
+        "/home/ryan/Repos/Hexapod/.venv/bin/python3",
+        "/home/ryan/Repos/Hexapod/.venv/bin/brain"
+      ],
+      "settings": {
+        "BRAIN_HISTORY_MAX_BLOCKS": "8",
+        "BRAIN_PREFIX_BLOCK": "1600",
+        "BRAIN_PREFIX_WARM_MAX_PASSES": "1",
+        "BRAIN_THINKING": "0",
+        "BRAIN_VOICE_ADMISSION": "0"
+      }
+    }
+  ],
+  "env_changed_keys": [
+    "BRAIN_PREFIX_WARM_MAX_PASSES",
+    "BRAIN_VOICE_ADMISSION"
+  ],
+  "engine": {
+    "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+    "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "StartedAt": "2026-09-21T19:14:24.176410111Z",
+    "Running": true,
+    "RestartCount": 0
+  },
+  "private_raw_health": "/home/ryan/.local/state/hexapod/task59/20260922-ad",
+  "mic_evidence": "one open mic socket; bytes/frames zero, no speech injected"
+}

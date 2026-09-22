@@ -128,3 +128,18 @@ candidate/file identity revalidation. Startup/correctness/performance and
 post-restore C/B outcomes are **not yet measured**. Naturally occurring ordinary
 turns are later observational evidence; absence of new turns must not delay
 restoring service. No conversational quality or latency gain is claimed here.
+
+
+## A+D stage accepted, 07:01:42Z
+
+Published revision33ad5b3179ee2d0a83d85d97bbaa820542984f24, unit-install no-op,
+maxpasses1/admission0. Brain active/ready, MainPID2750911/worker2750914; passive
+boot block/model verification agrees; one mic socket reconnected (no audio yet).
+Only the two stage keys changed in the private env. Immediate and post gates
+passed; engine remains the original boot. Exact readings and the legacy
+/models snapshot-unknown warning are detailed in results57 and sanitized evidence
+under `bench/59/gx10-1/ad-publication-20260922/`. No speedup is claimed.
+
+Planning subsequently announced/authorized the engine outage, known three-shape
+sanity check and restoration of A+D traffic. C/B remain off until their own
+later announcements. The next entry will record the actual outcome.

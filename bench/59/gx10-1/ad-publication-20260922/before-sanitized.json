@@ -1,0 +1,121 @@
+{
+  "at": "2026-09-22T07:01:23.914451+00:00",
+  "revision": "33ad5b3179ee2d0a83d85d97bbaa820542984f24",
+  "unit_install": "no-op",
+  "unit": "Restart=on-failure\nTimeoutStopUSec=10s\nMainPID=1383586\nResult=success\nExecStart={ path=/home/ryan/.local/bin/uv ; argv[]=/home/ryan/.local/bin/uv run brain ; ignore_errors=no ; start_time=[Mon 2026-09-21 18:50:51 UTC] ; stop_time=[n/a] ; pid=1383586 ; code=(null) ; status=0/0 }\nControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/brain.service\nKillMode=control-group\nActiveState=active\nFragmentPath=/home/ryan/.config/systemd/user/brain.service\nDropInPaths=\nActiveEnterTimestamp=Mon 2026-09-21 18:50:51 UTC",
+  "health": {
+    "status": "ok",
+    "prefix_block": {
+      "tokens": 1600,
+      "source": "env",
+      "detail": "BRAIN_PREFIX_BLOCK"
+    },
+    "prefix_tokens": 16000,
+    "prefix_tools": 9,
+    "engine_verification": null,
+    "voice_admission": null,
+    "prefix_warm": {
+      "ran": true,
+      "ok": true,
+      "session": "reachy",
+      "max_tokens": 8,
+      "priority": 1,
+      "sealed_tail": true,
+      "tools": 9,
+      "history_turns": 13,
+      "history_blocks": 4,
+      "system_sha": "f24bb33c57e122b7",
+      "prompt_tokens": 22417,
+      "cached_tokens": 22400,
+      "completion_tokens": 8,
+      "ms": 587,
+      "periodic": true,
+      "prefix_cache_queries": 22417,
+      "prefix_cache_hits": 22400,
+      "uncached": 17,
+      "uncached_clean": true
+    },
+    "history": {
+      "enabled": true,
+      "layout": "per_turn",
+      "max_blocks": 8,
+      "turns": 13,
+      "tokens": 754,
+      "blocks": 4,
+      "dropped": 0,
+      "sealed_entries": 13,
+      "summaries": 6,
+      "summarised": 104,
+      "summary_chars": 416,
+      "summary_blocks": [
+        7,
+        9,
+        11,
+        13
+      ],
+      "summary_at": 1790041313.4013429,
+      "summary_in_flight": false,
+      "summary_failures": 0,
+      "fold_silence_s": 20.0,
+      "fold_backstop_blocks": 4
+    },
+    "mic_ingest": {
+      "open": 1,
+      "open_mics": 1,
+      "mic_sockets": 1,
+      "bytes": 240100352,
+      "frames": 234473
+    }
+  },
+  "engine": {
+    "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+    "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "StartedAt": "2026-09-21T19:14:24.176410111Z",
+    "Running": true,
+    "RestartCount": 0
+  },
+  "gate": {
+    "at": "2026-09-22T07:01:23.914437+00:00",
+    "current_count": 0,
+    "engine_errors_since_serve": 0,
+    "models_status": 200,
+    "models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.8-flash-next",
+          "object": "model",
+          "created": 1790060483,
+          "owned_by": "vllm",
+          "root": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+          "parent": null,
+          "max_model_len": 262144,
+          "permission": [
+            {
+              "id": "modelperm-9c20882d2a939bc8",
+              "object": "model_permission",
+              "created": 1790060483,
+              "allow_create_engine": false,
+              "allow_sampling": true,
+              "allow_logprobs": true,
+              "allow_search_indices": false,
+              "allow_view": true,
+              "allow_fine_tuning": false,
+              "organization": "*",
+              "group": null,
+              "is_blocking": false
+            }
+          ]
+        }
+      ]
+    },
+    "latest_run_row": 11023,
+    "serve": "2026-09-21T19:24:20.363257851Z",
+    "current_query": "WITH latest AS (SELECT run_id,max(id) AS id FROM runs GROUP BY run_id)\nSELECT r.id,r.state FROM runs r JOIN latest l ON r.id=l.id\nWHERE r.state IN ('PENDING','STREAMING')",
+    "errors_query": "SELECT error FROM runs WHERE state='ERROR' AND ts>=?",
+    "errors_parameters": [
+      "2026-09-21T19:24:20.363257851Z"
+    ],
+    "passed": true
+  }
+}

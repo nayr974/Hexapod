@@ -1,6 +1,7 @@
 # Task 57: A/C/B/D preparation and bounded A.3, gx10-1
 
-Current status: A/C/B/D source prepared and reviewed, uncommitted, not live.
+Current status: Task57 source committed/pushed; **A+D live at 33ad5b31**,
+C/B controls off pending separate stages. See the publication entry below.
 Final integrated offline suite: **5830 passed, 13 deselected, 1 xfailed**,
 zero CPU throttling; see 06:40Z final validation below.
 A.3 stopped on background load after one valid request-1 pair; inconclusive,
@@ -670,3 +671,46 @@ pytest failure transcripts contain pytest's trailing whitespace and are retained
 byte-for-byte as evidence; whole-index whitespace warnings on those transcripts
 are not hidden or repaired by rewriting historical measurements. The pre-existing
 A-read3 script and private D9/D10 capture/receipts are not staged.
+
+
+## A+D published, 2026-09-22 07:01Z
+
+Reviewed source commit8df78fac and helper/brief commit33ad5b31 were pushed to
+origin/main. After planning's explicit announced dispatch, A+D alone published
+at **33ad5b3179ee2d0a83d85d97bbaa820542984f24**. Unit installation no-op; actual
+installed unit matches repository. In the same service invocation immediately
+before restart: source hashes matched the tested tree, brain/tests were clean,
+only this writer lock existed, the three-clause gate passed, and selected env
+values were set to maxpasses1/admission0. Original secret-bearing env was backed
+up privately and edited without execution/printing; parsed before/after values
+differ only in those two keys.
+
+Own SERVICE `hexapod-task59-ad-publish`, invocation
+`d8bb4b1560e54685a826bb23cf181d55`, RuntimeMaxSec150, MemoryMax256M, CPUQuota100%.
+Actual brain start07:01:26Z, uv MainPID2750911, worker2750914; actual argv/unit
+readbacks in `bench/59/gx10-1/ad-publication-20260922/process-readback.json`.
+Health ready07:01:42Z, 18.146 seconds after dispatch. Engine boot verification
+block1600/model/revision agree, warnings empty; voice admission false; startup
+warm exactly one pass/single_pass. Prompt17453, cached12800, request-local
+uncached4653, completion8; warm13.549s. Aggregate cache window was contaminated
+(`uncached_clean=false`, reported window uncached22966), not a turn latency
+measurement or a cache-regression conclusion. History max_blocks8 and all
+model/context knobs retained. One open mic socket reconnected; bytes/frames0,
+so audio continuity remains unmeasured, without injecting speech.
+
+The older `brain_started` /v1/models probe still logs snapshot unknown and
+agrees=False because that endpoint returns a repo without revision. The new
+exact-boot verifier independently resolves the expected snapshot and agrees.
+This legacy warning is disclosed; it is not silently treated as agreement or
+used to override the boot evidence. Its tree_dirty=true includes deliberately
+untracked private/evidence files; brain/tests were clean and tested.
+
+Before/after/immediate gate and sanitized health are under the same bench59
+record. Full health can contain history recap text, so original full-health
+records were moved to the private backup directory; only counter-only derivatives
+are published. Private env/raw-health directory:
+`/home/ryan/.local/state/hexapod/task59/20260922-ad/` (not committed).
+Post-restart gate passed and engine ID/StartedAt/restart0 stayed unchanged.
+No C/B enable or engine operation occurred in this publication. Planning's later
+3a9ad747 documentation/evidence-only update was fast-forwarded after readiness;
+it does not change the actual deployed revision above.

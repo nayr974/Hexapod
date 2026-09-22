@@ -1,0 +1,537 @@
+[
+  {
+    "elapsed_s": 4.019184412900358,
+    "health": {
+      "status": "warming",
+      "prefix_block": {
+        "tokens": 1600,
+        "source": "env",
+        "detail": "BRAIN_PREFIX_BLOCK"
+      },
+      "prefix_tokens": 16000,
+      "prefix_tools": 9,
+      "engine_verification": {
+        "status": "verified",
+        "block": 1600,
+        "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+        "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+        "container_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+        "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+        "started_at": "2026-09-21T19:14:24.176410111Z",
+        "reason": null,
+        "block_agrees": true,
+        "lock_agrees": true,
+        "warnings": []
+      },
+      "voice_admission": {
+        "enabled": false,
+        "busy": false,
+        "warm_held": 0,
+        "warm_aborted": 0,
+        "read_errors": 0,
+        "appraiser_held": 0
+      },
+      "prefix_warm": null,
+      "history": {
+        "enabled": true,
+        "layout": "per_turn",
+        "max_blocks": 8,
+        "turns": 13,
+        "tokens": 1079,
+        "blocks": 1,
+        "dropped": 0,
+        "sealed_entries": 13,
+        "summaries": 0,
+        "summarised": 104,
+        "summary_chars": 416,
+        "summary_blocks": [
+          13
+        ],
+        "summary_at": 1790041313.4013429,
+        "summary_in_flight": false,
+        "summary_failures": 0,
+        "fold_silence_s": 20.0,
+        "fold_backstop_blocks": 4
+      },
+      "mic_ingest": {
+        "open": 1,
+        "open_mics": 1,
+        "mic_sockets": 0,
+        "bytes": 0,
+        "frames": 0
+      }
+    }
+  },
+  {
+    "elapsed_s": 6.032232743920758,
+    "health": {
+      "status": "warming",
+      "prefix_block": {
+        "tokens": 1600,
+        "source": "env",
+        "detail": "BRAIN_PREFIX_BLOCK"
+      },
+      "prefix_tokens": 16000,
+      "prefix_tools": 9,
+      "engine_verification": {
+        "status": "verified",
+        "block": 1600,
+        "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+        "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+        "container_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+        "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+        "started_at": "2026-09-21T19:14:24.176410111Z",
+        "reason": null,
+        "block_agrees": true,
+        "lock_agrees": true,
+        "warnings": []
+      },
+      "voice_admission": {
+        "enabled": false,
+        "busy": false,
+        "warm_held": 0,
+        "warm_aborted": 0,
+        "read_errors": 0,
+        "appraiser_held": 0
+      },
+      "prefix_warm": null,
+      "history": {
+        "enabled": true,
+        "layout": "per_turn",
+        "max_blocks": 8,
+        "turns": 13,
+        "tokens": 1079,
+        "blocks": 1,
+        "dropped": 0,
+        "sealed_entries": 13,
+        "summaries": 0,
+        "summarised": 104,
+        "summary_chars": 416,
+        "summary_blocks": [
+          13
+        ],
+        "summary_at": 1790041313.4013429,
+        "summary_in_flight": false,
+        "summary_failures": 0,
+        "fold_silence_s": 20.0,
+        "fold_backstop_blocks": 4
+      },
+      "mic_ingest": {
+        "open": 1,
+        "open_mics": 1,
+        "mic_sockets": 0,
+        "bytes": 0,
+        "frames": 0
+      }
+    }
+  },
+  {
+    "elapsed_s": 8.039014203939587,
+    "health": {
+      "status": "warming",
+      "prefix_block": {
+        "tokens": 1600,
+        "source": "env",
+        "detail": "BRAIN_PREFIX_BLOCK"
+      },
+      "prefix_tokens": 16000,
+      "prefix_tools": 9,
+      "engine_verification": {
+        "status": "verified",
+        "block": 1600,
+        "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+        "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+        "container_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+        "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+        "started_at": "2026-09-21T19:14:24.176410111Z",
+        "reason": null,
+        "block_agrees": true,
+        "lock_agrees": true,
+        "warnings": []
+      },
+      "voice_admission": {
+        "enabled": false,
+        "busy": false,
+        "warm_held": 0,
+        "warm_aborted": 0,
+        "read_errors": 0,
+        "appraiser_held": 0
+      },
+      "prefix_warm": null,
+      "history": {
+        "enabled": true,
+        "layout": "per_turn",
+        "max_blocks": 8,
+        "turns": 13,
+        "tokens": 1079,
+        "blocks": 1,
+        "dropped": 0,
+        "sealed_entries": 13,
+        "summaries": 0,
+        "summarised": 104,
+        "summary_chars": 416,
+        "summary_blocks": [
+          13
+        ],
+        "summary_at": 1790041313.4013429,
+        "summary_in_flight": false,
+        "summary_failures": 0,
+        "fold_silence_s": 20.0,
+        "fold_backstop_blocks": 4
+      },
+      "mic_ingest": {
+        "open": 1,
+        "open_mics": 1,
+        "mic_sockets": 0,
+        "bytes": 0,
+        "frames": 0
+      }
+    }
+  },
+  {
+    "elapsed_s": 10.053975048940629,
+    "health": {
+      "status": "warming",
+      "prefix_block": {
+        "tokens": 1600,
+        "source": "env",
+        "detail": "BRAIN_PREFIX_BLOCK"
+      },
+      "prefix_tokens": 16000,
+      "prefix_tools": 9,
+      "engine_verification": {
+        "status": "verified",
+        "block": 1600,
+        "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+        "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+        "container_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+        "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+        "started_at": "2026-09-21T19:14:24.176410111Z",
+        "reason": null,
+        "block_agrees": true,
+        "lock_agrees": true,
+        "warnings": []
+      },
+      "voice_admission": {
+        "enabled": false,
+        "busy": false,
+        "warm_held": 0,
+        "warm_aborted": 0,
+        "read_errors": 0,
+        "appraiser_held": 0
+      },
+      "prefix_warm": null,
+      "history": {
+        "enabled": true,
+        "layout": "per_turn",
+        "max_blocks": 8,
+        "turns": 13,
+        "tokens": 1079,
+        "blocks": 1,
+        "dropped": 0,
+        "sealed_entries": 13,
+        "summaries": 0,
+        "summarised": 104,
+        "summary_chars": 416,
+        "summary_blocks": [
+          13
+        ],
+        "summary_at": 1790041313.4013429,
+        "summary_in_flight": false,
+        "summary_failures": 0,
+        "fold_silence_s": 20.0,
+        "fold_backstop_blocks": 4
+      },
+      "mic_ingest": {
+        "open": 1,
+        "open_mics": 1,
+        "mic_sockets": 0,
+        "bytes": 0,
+        "frames": 0
+      }
+    }
+  },
+  {
+    "elapsed_s": 12.079725757008418,
+    "health": {
+      "status": "warming",
+      "prefix_block": {
+        "tokens": 1600,
+        "source": "env",
+        "detail": "BRAIN_PREFIX_BLOCK"
+      },
+      "prefix_tokens": 16000,
+      "prefix_tools": 9,
+      "engine_verification": {
+        "status": "verified",
+        "block": 1600,
+        "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+        "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+        "container_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+        "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+        "started_at": "2026-09-21T19:14:24.176410111Z",
+        "reason": null,
+        "block_agrees": true,
+        "lock_agrees": true,
+        "warnings": []
+      },
+      "voice_admission": {
+        "enabled": false,
+        "busy": false,
+        "warm_held": 0,
+        "warm_aborted": 0,
+        "read_errors": 0,
+        "appraiser_held": 0
+      },
+      "prefix_warm": null,
+      "history": {
+        "enabled": true,
+        "layout": "per_turn",
+        "max_blocks": 8,
+        "turns": 13,
+        "tokens": 1079,
+        "blocks": 1,
+        "dropped": 0,
+        "sealed_entries": 13,
+        "summaries": 0,
+        "summarised": 104,
+        "summary_chars": 416,
+        "summary_blocks": [
+          13
+        ],
+        "summary_at": 1790041313.4013429,
+        "summary_in_flight": false,
+        "summary_failures": 0,
+        "fold_silence_s": 20.0,
+        "fold_backstop_blocks": 4
+      },
+      "mic_ingest": {
+        "open": 1,
+        "open_mics": 1,
+        "mic_sockets": 0,
+        "bytes": 0,
+        "frames": 0
+      }
+    }
+  },
+  {
+    "elapsed_s": 14.089817029889673,
+    "health": {
+      "status": "warming",
+      "prefix_block": {
+        "tokens": 1600,
+        "source": "env",
+        "detail": "BRAIN_PREFIX_BLOCK"
+      },
+      "prefix_tokens": 16000,
+      "prefix_tools": 9,
+      "engine_verification": {
+        "status": "verified",
+        "block": 1600,
+        "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+        "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+        "container_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+        "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+        "started_at": "2026-09-21T19:14:24.176410111Z",
+        "reason": null,
+        "block_agrees": true,
+        "lock_agrees": true,
+        "warnings": []
+      },
+      "voice_admission": {
+        "enabled": false,
+        "busy": false,
+        "warm_held": 0,
+        "warm_aborted": 0,
+        "read_errors": 0,
+        "appraiser_held": 0
+      },
+      "prefix_warm": null,
+      "history": {
+        "enabled": true,
+        "layout": "per_turn",
+        "max_blocks": 8,
+        "turns": 13,
+        "tokens": 1079,
+        "blocks": 1,
+        "dropped": 0,
+        "sealed_entries": 13,
+        "summaries": 0,
+        "summarised": 104,
+        "summary_chars": 416,
+        "summary_blocks": [
+          13
+        ],
+        "summary_at": 1790041313.4013429,
+        "summary_in_flight": false,
+        "summary_failures": 0,
+        "fold_silence_s": 20.0,
+        "fold_backstop_blocks": 4
+      },
+      "mic_ingest": {
+        "open": 1,
+        "open_mics": 1,
+        "mic_sockets": 0,
+        "bytes": 0,
+        "frames": 0
+      }
+    }
+  },
+  {
+    "elapsed_s": 16.10400368203409,
+    "health": {
+      "status": "warming",
+      "prefix_block": {
+        "tokens": 1600,
+        "source": "env",
+        "detail": "BRAIN_PREFIX_BLOCK"
+      },
+      "prefix_tokens": 16000,
+      "prefix_tools": 9,
+      "engine_verification": {
+        "status": "verified",
+        "block": 1600,
+        "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+        "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+        "container_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+        "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+        "started_at": "2026-09-21T19:14:24.176410111Z",
+        "reason": null,
+        "block_agrees": true,
+        "lock_agrees": true,
+        "warnings": []
+      },
+      "voice_admission": {
+        "enabled": false,
+        "busy": false,
+        "warm_held": 0,
+        "warm_aborted": 0,
+        "read_errors": 0,
+        "appraiser_held": 0
+      },
+      "prefix_warm": null,
+      "history": {
+        "enabled": true,
+        "layout": "per_turn",
+        "max_blocks": 8,
+        "turns": 13,
+        "tokens": 1079,
+        "blocks": 1,
+        "dropped": 0,
+        "sealed_entries": 13,
+        "summaries": 0,
+        "summarised": 104,
+        "summary_chars": 416,
+        "summary_blocks": [
+          13
+        ],
+        "summary_at": 1790041313.4013429,
+        "summary_in_flight": false,
+        "summary_failures": 0,
+        "fold_silence_s": 20.0,
+        "fold_backstop_blocks": 4
+      },
+      "mic_ingest": {
+        "open": 1,
+        "open_mics": 1,
+        "mic_sockets": 0,
+        "bytes": 0,
+        "frames": 0
+      }
+    }
+  },
+  {
+    "elapsed_s": 18.146170052932575,
+    "health": {
+      "status": "ok",
+      "prefix_block": {
+        "tokens": 1600,
+        "source": "env",
+        "detail": "BRAIN_PREFIX_BLOCK"
+      },
+      "prefix_tokens": 16000,
+      "prefix_tools": 9,
+      "engine_verification": {
+        "status": "verified",
+        "block": 1600,
+        "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+        "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+        "container_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+        "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+        "started_at": "2026-09-21T19:14:24.176410111Z",
+        "reason": null,
+        "block_agrees": true,
+        "lock_agrees": true,
+        "warnings": []
+      },
+      "voice_admission": {
+        "enabled": false,
+        "busy": false,
+        "warm_held": 0,
+        "warm_aborted": 0,
+        "read_errors": 0,
+        "appraiser_held": 0
+      },
+      "prefix_warm": {
+        "ran": true,
+        "ok": true,
+        "session": "reachy",
+        "max_tokens": 8,
+        "priority": 1,
+        "passes": [
+          {
+            "pass": 1,
+            "cached_tokens": 12800,
+            "prompt_tokens": 17453,
+            "sealed_tail": true,
+            "state": "single_pass"
+          }
+        ],
+        "pass_count": 1,
+        "pass_state": "single_pass",
+        "sealed_tail": true,
+        "tools": 9,
+        "prompt_tokens": 17453,
+        "cached_tokens": 12800,
+        "completion_tokens": 8,
+        "history_turns": 13,
+        "history_blocks": 1,
+        "system_sha": "6dafac1ea7602f98",
+        "ms": 13549,
+        "periodic": false,
+        "prefix_cache_queries": 35766,
+        "prefix_cache_hits": 12800,
+        "uncached": 22966,
+        "uncached_clean": false
+      },
+      "history": {
+        "enabled": true,
+        "layout": "per_turn",
+        "max_blocks": 8,
+        "turns": 13,
+        "tokens": 1079,
+        "blocks": 1,
+        "dropped": 0,
+        "sealed_entries": 13,
+        "summaries": 0,
+        "summarised": 104,
+        "summary_chars": 416,
+        "summary_blocks": [
+          13
+        ],
+        "summary_at": 1790041313.4013429,
+        "summary_in_flight": false,
+        "summary_failures": 0,
+        "fold_silence_s": 20.0,
+        "fold_backstop_blocks": 4
+      },
+      "mic_ingest": {
+        "open": 1,
+        "open_mics": 1,
+        "mic_sockets": 0,
+        "bytes": 0,
+        "frames": 0
+      }
+    }
+  }
+]

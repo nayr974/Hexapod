@@ -1,0 +1,2 @@
+Publishing A+D at 33ad5b3179ee2d0a83d85d97bbaa820542984f24; unit-install=no-op; maxpasses1 voice-admission0
+A+D ready; engine boot block/lock agree; voice admission off; mic socket reconnected
