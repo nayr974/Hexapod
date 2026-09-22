@@ -123,3 +123,21 @@ The earlier pending-commit statements above describe historical gates, now
 resolved. Publication still requires the tested clean revision, stopped
 writers, current quiet gate and the announced rollout. Task 59 records the
 engine sequence and rollback; Task 57 remains the brain implementation record.
+
+### Live rollout and follow-up, 2026-09-22 07:26 UTC
+
+Task 59's new engine served at 07:16:06Z. Its intended argv, immutable model and
+image, block1600, memory/watchdog, listener and restart-policy checks passed.
+The old engine remains stopped for rollback. The small text sanity checks passed
+and brain/perception service was restored. C then B were enabled through separate
+gated brain restarts. B reached stable cache readings on its matching final
+prompts; the uncached partial tail is not reported as cached. See the owner
+results and per-request evidence for exact values, timestamps and limitations.
+
+No natural speech has yet demonstrated production collision prevention or a
+latency/quality gain. A one-time observational heartbeat, named "Review Hexapod
+rollout performance", is scheduled for about one hour after this close-out. It
+uses ordinary-turn logs, records sample/coverage limitations, and makes no
+runtime changes or injected turns. It pauses itself after that follow-up and
+notifies only on meaningful findings. The broad optimization goal is not
+declared empirically achieved merely because deployment succeeded.

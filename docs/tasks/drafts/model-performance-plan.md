@@ -4,6 +4,25 @@ Planning document, 2026-09-21. No worker dispatch or deployment is implied by
 this file. Existing task 57 remains the implementation brief; reconcile this
 plan with its recorded completion and any newer worker results before execution.
 
+## Rollout status, 2026-09-22
+
+The first rollout is live on gx10-1: inactive thinking budgets are omitted;
+the engine uses batch8192/seqs8; speech-onset admission protection is enabled;
+startup/reseal warms repeat within a three-pass cap; block/model boot verification
+is enabled. Task 59 contains the engine qualification and serving identities;
+Task 57 records the separately published brain stages. Full configured context,
+history limits and the chosen model/precision remain unchanged. The KV pool
+decreased from 14.24 to 13.15 GiB; this does not change the configured per-request
+context limit, and eight slots do not imply eight simultaneous full-context turns.
+
+The final offline suite and row-key lint passed, the stopped candidate and live
+engine checks passed, and the bounded text sanity shapes succeeded. The final
+repeat reached stable cache readings on matching prompts. Natural speech-onset,
+collision, speech continuity and latency improvements remain unmeasured; the
+thinking-budget comparison was inconclusive. The planned one-hour passive review
+is scheduled in this planning task and will not inject turns or alter services.
+Stages 2-4 remain contingent on the measured bottleneck and quality evidence.
+
 ## Objective and constraints
 
 Improve end-of-speech to first heard audio, continuation smoothness, and
