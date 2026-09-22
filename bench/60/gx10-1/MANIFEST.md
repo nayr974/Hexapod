@@ -67,3 +67,11 @@ states and current candidate, including failure. No engine operations authorized
 by this file alone until concrete restoration script has been reviewed.
 
 Hold actor review v2: require exact expected HEAD, full clean brain/tests including untracked, matching tested production-tree revision, and inactive test writer. Direct existing .venv/bin/python3 child, terminate/reap before restore on timeout/signal. Restoration attempts both units and aggregates failures. Offline fault controls in offline-checks-v2.txt. Service RuntimeMax2300s and TimeoutStopSec120s leave room for bounded 1800s+240s work and restoration.
+
+Post-recovery amendment before controlled measurements: abort if available<4GiB
+or (free<2.5GiB AND available<11GiB). Per-second memory/PSI retained for HTTP
+and actual-component tracks. Initial admission failed before any hold/request
+because prior boot had been stopped by unchanged watchdog. Request ceiling
+unchanged; initial attempt consumed1 of its9. Whole-request throughput retained;
+separate decode estimate is (completion_tokens-1)/(terminal-first_any), explicitly
+client-event based rather than token-aligned. No broad test rerun beside engine.

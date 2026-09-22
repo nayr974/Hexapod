@@ -1,0 +1,308 @@
+{
+  "status": "passed",
+  "real_engine": false,
+  "requests": 6,
+  "events": [
+    {
+      "sequence": "onset_before_warm",
+      "result": {
+        "ran": false,
+        "ok": false,
+        "session": "task60",
+        "deferred": true,
+        "reason": "the robot is speaking; the warm waits for the last audio chunk",
+        "ms": 0
+      },
+      "requests_while_held": 0
+    },
+    {
+      "sequence": "expiry_resumes_once",
+      "result": {
+        "ran": true,
+        "ok": true,
+        "session": "task60",
+        "max_tokens": 1,
+        "priority": 1,
+        "passes": [
+          {
+            "pass": 1,
+            "cached_tokens": 1600,
+            "prompt_tokens": 1617,
+            "sealed_tail": true,
+            "state": "single_pass"
+          }
+        ],
+        "pass_count": 1,
+        "pass_state": "single_pass",
+        "sealed_tail": true,
+        "tools": 0,
+        "prompt_tokens": 1617,
+        "cached_tokens": 1600,
+        "completion_tokens": 7,
+        "history_turns": 0,
+        "history_blocks": 0,
+        "system_sha": "479d4f1defe152d8",
+        "ms": 63,
+        "periodic": false
+      }
+    },
+    {
+      "sequence": "onset_during_warm",
+      "result": {
+        "ran": false,
+        "ok": false,
+        "session": "task60",
+        "max_tokens": 1,
+        "priority": 1,
+        "passes": [
+          {
+            "pass": 1,
+            "cached_tokens": null,
+            "sealed_tail": true,
+            "state": "interrupted"
+          }
+        ],
+        "pass_count": 1,
+        "pass_state": "interrupted",
+        "sealed_tail": true,
+        "tools": 0,
+        "prompt_tokens": null,
+        "cached_tokens": null,
+        "completion_tokens": null,
+        "history_turns": 0,
+        "history_blocks": 0,
+        "system_sha": "479d4f1defe152d8",
+        "aborted": true,
+        "reason": "warm aborted on speech onset",
+        "ms": 52,
+        "periodic": false
+      }
+    },
+    {
+      "sequence": "appraiser_during_foreground",
+      "result": {
+        "skipped": "held"
+      },
+      "run_id": "rba2417ef318c",
+      "admission": "Admission.RUN_NOW"
+    },
+    {
+      "sequence": "post_turn_rewarm",
+      "result": {
+        "ran": true,
+        "ok": true,
+        "session": "task60",
+        "max_tokens": 1,
+        "priority": 1,
+        "passes": [
+          {
+            "pass": 1,
+            "cached_tokens": 1600,
+            "prompt_tokens": 1617,
+            "sealed_tail": true,
+            "state": "growing"
+          },
+          {
+            "pass": 2,
+            "cached_tokens": 1600,
+            "prompt_tokens": 1617,
+            "sealed_tail": true,
+            "state": "stable"
+          }
+        ],
+        "pass_count": 2,
+        "pass_state": "stable",
+        "sealed_tail": true,
+        "tools": 0,
+        "prompt_tokens": 1617,
+        "cached_tokens": 1600,
+        "completion_tokens": 7,
+        "history_turns": 0,
+        "history_blocks": 0,
+        "system_sha": "479d4f1defe152d8",
+        "ms": 125,
+        "periodic": false
+      },
+      "deferred_dropped": {
+        "warm": 1
+      }
+    },
+    {
+      "sequence": "appraiser_resumes_once",
+      "result": {
+        "tier": "note",
+        "why": "refractory",
+        "effects": {
+          "tier": "note",
+          "feel": null,
+          "moment": null,
+          "curiosity": null,
+          "spiked": null,
+          "feel_deltas_ignored": {
+            "dv": 0.05,
+            "da": 0.1
+          }
+        },
+        "latency_ms": 62
+      }
+    }
+  ],
+  "ledger": [
+    {
+      "ts": "2026-09-22T08:21:02.416+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": 61.487,
+      "total_ms": 61.555,
+      "prompt_tokens": 1617,
+      "cached_tokens": 1600,
+      "completion_tokens": 7,
+      "reasoning_tokens": null,
+      "finish_reason": "stop",
+      "system_sha": "479d4f1defe152d8",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 1,
+      "warm_pass_limit": 2,
+      "warm_pass_state": "single_pass"
+    },
+    {
+      "ts": "2026-09-22T08:21:02.506+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": null,
+      "total_ms": 50.195,
+      "prompt_tokens": null,
+      "cached_tokens": null,
+      "completion_tokens": null,
+      "reasoning_tokens": null,
+      "finish_reason": null,
+      "system_sha": "479d4f1defe152d8",
+      "error": "CancelledError",
+      "error_message": "",
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 1,
+      "warm_pass_limit": 2,
+      "warm_pass_state": "interrupted"
+    },
+    {
+      "ts": "2026-09-22T08:21:02.570+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 0,
+      "prefix_id": null,
+      "deadline_s": 60,
+      "ttft_ms": 61.46,
+      "total_ms": 61.721,
+      "prompt_tokens": 1617,
+      "cached_tokens": 1600,
+      "completion_tokens": 7,
+      "reasoning_tokens": null,
+      "finish_reason": "stop",
+      "system_sha": "479d4f1defe152d8",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "turn",
+        "run_id": "rba2417ef318c",
+        "session": "task60"
+      }
+    },
+    {
+      "ts": "2026-09-22T08:21:02.672+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": 61.804,
+      "total_ms": 61.901,
+      "prompt_tokens": 1617,
+      "cached_tokens": 1600,
+      "completion_tokens": 7,
+      "reasoning_tokens": null,
+      "finish_reason": "stop",
+      "system_sha": "479d4f1defe152d8",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 1,
+      "warm_pass_limit": 3,
+      "warm_pass_state": "growing"
+    },
+    {
+      "ts": "2026-09-22T08:21:02.735+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": 61.357,
+      "total_ms": 61.456,
+      "prompt_tokens": 1617,
+      "cached_tokens": 1600,
+      "completion_tokens": 7,
+      "reasoning_tokens": null,
+      "finish_reason": "stop",
+      "system_sha": "479d4f1defe152d8",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 2,
+      "warm_pass_limit": 3,
+      "warm_pass_state": "stable"
+    },
+    {
+      "ts": "2026-09-22T08:21:02.800+00:00",
+      "method": "complete_json",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 10.0,
+      "ttft_ms": 61.883,
+      "total_ms": 61.914,
+      "prompt_tokens": 1617,
+      "cached_tokens": 1600,
+      "completion_tokens": 30,
+      "reasoning_tokens": null,
+      "finish_reason": "stop",
+      "system_sha": "c1dbd9c5391948f0",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "appraiser"
+      }
+    }
+  ],
+  "isolation": {
+    "store": "/dev/shm/hexapod-task60/offline-v4/isolated.db",
+    "onset": "/dev/shm/hexapod-task60/offline-v4/onset.json",
+    "brain_lifespan_started": false,
+    "tools": false,
+    "external_effects": false,
+    "inflight_claim": "transport event before send; cancellation observed locally, engine prefill acceptance not established"
+  }
+}

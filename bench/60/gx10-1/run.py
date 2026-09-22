@@ -34,6 +34,14 @@ def gate(since):
         latest=db.execute('SELECT coalesce(max(id),0) FROM runs').fetchone()[0]
     status=httpx.get(BASE+'/v1/models',timeout=3,trust_env=False).status_code
     return dict(at=utc(),current=current,errors=errors,models_status=status,latest=latest,serve=since,current_query=CURRENT,error_query="SELECT error FROM runs WHERE state='ERROR' AND ts>=?",passed=not current and not errors and status==200)
+def memory_snapshot():
+    fields={x.split(':')[0]:int(x.split()[1]) for x in Path('/proc/meminfo').read_text().splitlines()}
+    return dict(utc=utc(),free_kib=fields['MemFree'],available_kib=fields['MemAvailable'],cached_kib=fields['Cached'],shmem_kib=fields['Shmem'],psi=Path('/proc/pressure/memory').read_text())
+def memory_margin(m):
+    # Deployed watch: free<2GiB AND available<10GiB for five samples.
+    # Abort our requests one GiB/half GiB before those thresholds can coincide.
+    if m['available_kib']<4*1024**2 or (m['free_kib']<2.5*1024**2 and m['available_kib']<11*1024**2):
+        raise Abort('insufficient margin to unchanged deployed memwatch')
 def onset():
     try:
         v=json.loads(ONSET.read_text()); return v['seq'],bool(v.get('busy') and v.get('deadline_wall',0)>time.time())
@@ -42,10 +50,11 @@ def onset():
 class Bench:
     def __init__(self,out,label,quality_only=False):
         self.out=out; out.mkdir(parents=True,exist_ok=False)
-        self.label=label; self.quality_only=quality_only; self.rows=[]; self.pairs=[]; self.posts=0; self.start=time.monotonic()
+        self.label=label; self.quality_only=quality_only; self.rows=[]; self.pairs=[]; self.posts=0; self.start=time.monotonic(); self.load=[]; self.last_load=0
         self.fixture=json.loads((HERE/'fixture.json').read_text())
         assert sha({k:v for k,v in self.fixture.items() if k!='sha256'})==self.fixture['sha256'], 'fixture integrity'
         self.identity=identity()
+        memory_margin(memory_snapshot())
         self.since=serve(self.identity); self.initial=gate(self.since); self.seq=onset()[0]
         (out/'identity.json').write_text(json.dumps(self.identity|{'serve':self.since,'gate':self.initial,'fixture_sha256':self.fixture['sha256'],'harness_hashes':{p.name:__import__('hashlib').sha256(p.read_bytes()).hexdigest() for p in HERE.glob('*.py')},'source':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()},indent=2))
         if not self.initial['passed']: raise Abort('initial gate closed')
@@ -56,8 +65,10 @@ class Bench:
             if db.execute(CURRENT).fetchall(): raise Abort('production run active')
             if db.execute('SELECT 1 FROM runs WHERE id>? LIMIT 1',(self.initial['latest'],)).fetchone(): raise Abort('production run transition')
         if time.monotonic()-self.start>1800: raise Abort('1800 second ceiling')
-        available=int(next(x.split()[1] for x in Path('/proc/meminfo').read_text().splitlines() if x.startswith('MemAvailable:')))
-        if available<4194304: raise Abort('memory floor 4GiB')
+        memory=memory_snapshot()
+        if time.monotonic()-self.last_load>=1:
+            self.load.append(memory);self.last_load=time.monotonic()
+        memory_margin(memory)
     async def metrics(self):
         r=await self.client.get(BASE+'/metrics');r.raise_for_status(); v={}
         for line in r.text.splitlines():
@@ -69,6 +80,7 @@ class Bench:
             if k not in v: raise Abort('missing metric '+k)
         return v
     def save(self):
+        (self.out/'load.json').write_text(json.dumps(self.load,indent=2))
         (self.out/'rows.json').write_text(json.dumps(self.rows,indent=2))
         (self.out/'pairs.json').write_text(json.dumps(self.pairs,indent=2))
     async def stream(self,b,r):
@@ -98,6 +110,8 @@ class Bench:
         r.update(total_ms=(time.monotonic()-t)*1000,text=''.join(pieces),tools=list(calls.values()),usage=usage)
         u=usage or {};r.update(prompt_tokens=u.get('prompt_tokens'),cached_tokens=(u.get('prompt_tokens_details') or {}).get('cached_tokens'),completion_tokens=u.get('completion_tokens'))
         # A whole-request throughput, not a claimed token-aligned decode rate.
+        interval=r['total_ms']-r.get('first_any_ms',r['total_ms'])
+        r['decode_tokens_per_second_estimate']=(r['completion_tokens']-1)/(interval/1000) if r.get('completion_tokens',0) and r['completion_tokens']>1 and interval>0 else None
         r['output_tokens_per_request_second']=r['completion_tokens']/(r['total_ms']/1000) if r['completion_tokens'] else None
     async def once(self,b,case,kind,pair=None,arm=None,continuation=False):
         self.guard()

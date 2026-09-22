@@ -1,0 +1,34 @@
+08:01:59 avail=10657MiB free=1050MiB swapfree=16383MiB container=14622MiB cached=11159MiB anon=14017MiB shmem=970MiB mapped=2289MiB sunreclaim=1146MiB driver=96561MiB
+08:02:04 avail=10679MiB free=1073MiB swapfree=16383MiB container=14622MiB cached=11159MiB anon=14016MiB shmem=970MiB mapped=2289MiB sunreclaim=1146MiB driver=96540MiB
+08:02:10 avail=10479MiB free=898MiB swapfree=16383MiB container=14687MiB cached=11175MiB anon=14079MiB shmem=970MiB mapped=2289MiB sunreclaim=1147MiB driver=96635MiB
+08:02:15 avail=10480MiB free=1006MiB swapfree=16383MiB container=14687MiB cached=11067MiB anon=14247MiB shmem=970MiB mapped=2256MiB sunreclaim=1147MiB driver=96464MiB
+08:02:20 avail=10368MiB free=869MiB swapfree=16383MiB container=14708MiB cached=11068MiB anon=14324MiB shmem=970MiB mapped=2257MiB sunreclaim=1147MiB driver=96524MiB
+08:02:25 avail=10388MiB free=865MiB swapfree=16383MiB container=14707MiB cached=11068MiB anon=14323MiB shmem=970MiB mapped=2256MiB sunreclaim=1147MiB driver=96529MiB
+08:02:30 avail=10259MiB free=844MiB swapfree=16383MiB container=14711MiB cached=10936MiB anon=14509MiB shmem=970MiB mapped=2231MiB sunreclaim=1147MiB driver=96496MiB
+08:02:35 avail=10301MiB free=910MiB swapfree=16383MiB container=14576MiB cached=10937MiB anon=14369MiB shmem=970MiB mapped=2231MiB sunreclaim=1147MiB driver=96569MiB
+08:02:40 avail=10250MiB free=912MiB swapfree=16383MiB container=14559MiB cached=10937MiB anon=14358MiB shmem=970MiB mapped=2232MiB sunreclaim=1147MiB driver=96578MiB
+08:02:45 avail=10299MiB free=937MiB swapfree=16383MiB container=14559MiB cached=10938MiB anon=14362MiB shmem=970MiB mapped=2232MiB sunreclaim=1147MiB driver=96549MiB
+2026-09-22 08:02:46 below MemFree floor 1/5: MemFree=877 MiB MemAvailable=10215 MiB
+08:02:46 avail=10215MiB free=877MiB swapfree=16383MiB container=14629MiB cached=10938MiB anon=14431MiB shmem=970MiB mapped=2232MiB sunreclaim=1147MiB driver=96539MiB
+2026-09-22 08:02:47 below MemFree floor 2/5: MemFree=876 MiB MemAvailable=10214 MiB
+08:02:47 avail=10214MiB free=876MiB swapfree=16383MiB container=14629MiB cached=10937MiB anon=14431MiB shmem=970MiB mapped=2232MiB sunreclaim=1147MiB driver=96540MiB
+08:02:48 recovered after 2 sub-floor MemFree sample(s): MemFree=879 MiB
+2026-09-22 08:02:49 below MemFree floor 1/5: MemFree=875 MiB MemAvailable=10237 MiB
+08:02:49 avail=10237MiB free=875MiB swapfree=16383MiB container=14629MiB cached=10938MiB anon=14432MiB shmem=970MiB mapped=2232MiB sunreclaim=1147MiB driver=96541MiB
+2026-09-22 08:02:50 below MemFree floor 2/5: MemFree=873 MiB MemAvailable=10235 MiB
+08:02:50 avail=10235MiB free=873MiB swapfree=16383MiB container=14629MiB cached=10938MiB anon=14431MiB shmem=970MiB mapped=2232MiB sunreclaim=1147MiB driver=96543MiB
+2026-09-22 08:02:51 below MemFree floor 3/5: MemFree=876 MiB MemAvailable=10238 MiB
+08:02:51 avail=10238MiB free=876MiB swapfree=16383MiB container=14629MiB cached=10938MiB anon=14431MiB shmem=970MiB mapped=2232MiB sunreclaim=1147MiB driver=96540MiB
+08:02:52 recovered after 3 sub-floor MemFree sample(s): MemFree=883 MiB
+2026-09-22 08:02:55 below MemFree floor 1/5: MemFree=823 MiB MemAvailable=10185 MiB
+08:02:55 avail=10185MiB free=823MiB swapfree=16383MiB container=14665MiB cached=10938MiB anon=14468MiB shmem=970MiB mapped=2232MiB sunreclaim=1147MiB driver=96557MiB
+2026-09-22 08:02:57 below MemFree floor 2/5: MemFree=823 MiB MemAvailable=10185 MiB
+08:02:57 avail=10185MiB free=823MiB swapfree=16383MiB container=14666MiB cached=10938MiB anon=14468MiB shmem=970MiB mapped=2232MiB sunreclaim=1147MiB driver=96555MiB
+2026-09-22 08:02:58 below MemFree floor 3/5: MemFree=825 MiB MemAvailable=10211 MiB
+08:02:58 avail=10211MiB free=825MiB swapfree=16383MiB container=14666MiB cached=10938MiB anon=14468MiB shmem=970MiB mapped=2233MiB sunreclaim=1147MiB driver=96554MiB
+2026-09-22 08:02:59 below MemFree floor 4/5: MemFree=826 MiB MemAvailable=10213 MiB
+08:02:59 avail=10213MiB free=826MiB swapfree=16383MiB container=14666MiB cached=10938MiB anon=14468MiB shmem=970MiB mapped=2233MiB sunreclaim=1147MiB driver=96552MiB
+2026-09-22 08:03:00 below MemFree floor 5/5: MemFree=827 MiB MemAvailable=10213 MiB
+2026-09-22 08:03:00 MemFree under 2 GiB for 5 samples -> stopping qwen38-flash
+2026-09-22 08:03:00 archived container log + watchdog log to /home/ryan/bench-archive/59/20260922T070537Z/archive/qwen38-flash-20260922T080300-*.log
+2026-09-22 08:03:02 stopped (NV_ERR_NO_MEMORY seen since watchdog start: 4)

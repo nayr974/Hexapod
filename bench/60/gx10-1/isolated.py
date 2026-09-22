@@ -16,7 +16,7 @@ from brain.turn import RunEngine,Turn
 from mind.common import iso
 import httpx
 from suite import ROOT,BASE,MODEL
-from run import identity,gate,serve,onset
+from run import identity,gate,serve,onset,memory_snapshot,memory_margin
 from window import state,UNITS
 
 class Transport(httpx.AsyncBaseTransport):
@@ -102,9 +102,23 @@ async def run():
             assert not obj.engine.voice_in_flight()
             result={'status':'passed','real_engine':args.real,'requests':transport.count,'events':events,'ledger':gateway.ledger.rows,'isolation':{'store':str(args.out/'isolated.db'),'onset':str(args.out/'onset.json'),'brain_lifespan_started':False,'tools':False,'external_effects':False,'inflight_claim':'transport event before send; cancellation observed locally, engine prefill acceptance not established'}}
         finally:
+            (args.out/'attempt.json').write_text(json.dumps({'requests':transport.count,'events':events,'ledger':gateway.ledger.rows,'real_engine':args.real},indent=2,default=str))
             obj._stopped=True
             for task in (obj._warm_voice_waiter,obj._warm_resume):
                 if task:task.cancel();await asyncio.gather(task,return_exceptions=True)
             await obj.engine.aclose();await gateway.aclose();set_writer(old)
     (args.out/'result.json').write_text(json.dumps(result,indent=2,default=str));print(json.dumps({k:result[k] for k in ('status','real_engine','requests')}))
-asyncio.run(asyncio.wait_for(run(),240))
+async def supervised():
+    task=asyncio.create_task(run());load=[];last=0
+    try:
+        while not task.done():
+            await asyncio.wait({task},timeout=.1)
+            if args.real:
+                memory=memory_snapshot();memory_margin(memory)
+                if time.monotonic()-last>=1:load.append(memory);last=time.monotonic()
+        await task
+    finally:
+        if not task.done():task.cancel()
+        await asyncio.gather(task,return_exceptions=True)
+        (args.out/'load.json').write_text(json.dumps(load,indent=2))
+asyncio.run(asyncio.wait_for(supervised(),240))
