@@ -1,5 +1,41 @@
 # Task 65: continuation and clause benchmark package
 
+## Final GX1 continuation result, 2026-09-22 19:09Z
+
+**READY_FOR_PUBLISH.** The final supervised window ran published commit
+`86511e48e4b3774b6c5703e59a7a2655750f8719`, runner SHA-256
+`5d5299c7913983c457f8bb2ea9fd0e0550816b16a6c9637c9f0d4c96da567c7f`,
+under invocation `018dd07bb33c4fbebac9e0a1653fb0fb`. All six pairs were
+eligible, with no exclusions. The schedule used 21 generation POSTs, zero
+tokenizer POSTs and no retries within the window. Every arm ended in one
+FINAL terminal and recalled current locker `23` and owner `Mira` exactly once.
+
+All three short-profile hold arms completed in one request, as expected for a
+short answer. All three multi-profile hold arms aborted request 1 at a clause
+boundary and made exactly one continuation. The elapsed time from sending
+that continuation to its first delta was 901, 977 and 981 ms (median 977 ms).
+Summing gateway request times within each multi pair, hold minus continuous
+was +1,252.942, +765.910 and +1,303.458 ms (median +1,252.942 ms). First
+request TTFT differed by -2.965, +15.577 and +19.146 ms respectively. These
+figures describe this fixed, small schedule and simulated playback; they do
+not establish audible gap or acoustic quality.
+
+The first request streams were closed at the production pacing boundary,
+which the pacing ledger records as `abort_used=true`. The transport did not
+record a discarded-character count on those closures, so no numeric
+discarded-output claim is made. Real tokenizer positions also remain unknown
+because the schedule made no tokenizer call. Some model replies included
+`[EMOTION:...]` markers; the fixed quality gate checked the two facts and
+sentence endings, not prosody or marker handling.
+
+The supervisor and its independent `ExecStopPost` restored `brain.service`
+and `perception.service`. The post-window model gate passed with no current
+or error ledger rows; the exact container remained running with restart
+count zero. The report, full public request bodies, dispatch tickets, unit
+receipt, memory trace and journal are in `bench/65/gx10-1/continuation-live/`.
+Private databases were not copied. The machine-readable summary is
+`bench/65/gx10-1/continuation-live/summary.json`.
+
 ## Continuation qualification, 2026-09-22 19:08Z
 
 The first grounded live window completed under published commit `953ba074`
