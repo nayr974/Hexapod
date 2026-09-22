@@ -1,0 +1,24 @@
+{
+  "utc": "2026-09-22T17:15:58Z",
+  "head": "6a7d187f16dcb120fb679ffd4237de0b159e1b9b",
+  "engine": {
+    "Id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+    "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "StartedAt": "2026-09-22T16:58:47.120363931Z",
+    "Running": true,
+    "RestartCount": 0,
+    "RestartPolicy": "unless-stopped"
+  },
+  "units": {
+    "brain.service": "active",
+    "perception.service": "active",
+    "hexapod-memwatch-qwen38-flash.service": "active",
+    "hexapod-task61-c.service": "inactive"
+  },
+  "model_status": 200,
+  "memory": {
+    "free_kib": 2168688,
+    "available_kib": 14237724,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.09 total=1685735762\nfull avg10=0.00 avg60=0.00 avg300=0.09 total=1660831450\n"
+  }
+}

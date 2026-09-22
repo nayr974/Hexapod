@@ -1,0 +1,53 @@
+{
+  "run_namespace": "dc535a6e55bebc8c",
+  "arms": [
+    [
+      "pair-01-pos-1-on",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 101"
+    ],
+    [
+      "pair-01-pos-2-off",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 102"
+    ],
+    [
+      "pair-02-pos-1-off",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 103"
+    ],
+    [
+      "pair-02-pos-2-on",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 104"
+    ],
+    [
+      "pair-03-pos-1-on",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 105"
+    ],
+    [
+      "pair-03-pos-2-off",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 106"
+    ],
+    [
+      "pair-04-pos-1-off",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 107"
+    ],
+    [
+      "pair-04-pos-2-on",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 108"
+    ],
+    [
+      "pair-05-pos-1-on",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 109"
+    ],
+    [
+      "pair-05-pos-2-off",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 110"
+    ],
+    [
+      "pair-06-pos-1-off",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 111"
+    ],
+    [
+      "pair-06-pos-2-on",
+      "TASK61 C PRIVATE CACHE NAMESPACE dc535a6e55bebc8c ARM 112"
+    ]
+  ]
+}

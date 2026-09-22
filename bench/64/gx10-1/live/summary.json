@@ -1,0 +1,115 @@
+{
+  "status": "ADMISSION_COMPLETE",
+  "eligible_pairs": 6,
+  "excluded_pairs": [],
+  "generation_posts": 61,
+  "tokenizer_posts": 12,
+  "elapsed_s": 168.835,
+  "pairs": [
+    {
+      "pair": 1,
+      "order": [
+        "admission_on",
+        "admission_off"
+      ],
+      "enabled_ttft_ms": 2320,
+      "disabled_ttft_ms": 2283,
+      "ttft_delta_enabled_minus_disabled_ms": 37,
+      "enabled_total_ms": 2597,
+      "disabled_total_ms": 2552,
+      "total_delta_enabled_minus_disabled_ms": 45,
+      "enabled_cancel_after_onset_ms": 11.51,
+      "disabled_cancel_after_submit_ms": 12.911
+    },
+    {
+      "pair": 2,
+      "order": [
+        "admission_off",
+        "admission_on"
+      ],
+      "enabled_ttft_ms": 2259,
+      "disabled_ttft_ms": 2276,
+      "ttft_delta_enabled_minus_disabled_ms": -17,
+      "enabled_total_ms": 2534,
+      "disabled_total_ms": 2546,
+      "total_delta_enabled_minus_disabled_ms": -12,
+      "enabled_cancel_after_onset_ms": 17.523,
+      "disabled_cancel_after_submit_ms": 11.076
+    },
+    {
+      "pair": 3,
+      "order": [
+        "admission_on",
+        "admission_off"
+      ],
+      "enabled_ttft_ms": 2263,
+      "disabled_ttft_ms": 2281,
+      "ttft_delta_enabled_minus_disabled_ms": -18,
+      "enabled_total_ms": 2534,
+      "disabled_total_ms": 2550,
+      "total_delta_enabled_minus_disabled_ms": -16,
+      "enabled_cancel_after_onset_ms": 20.53,
+      "disabled_cancel_after_submit_ms": 20.647
+    },
+    {
+      "pair": 4,
+      "order": [
+        "admission_off",
+        "admission_on"
+      ],
+      "enabled_ttft_ms": 2253,
+      "disabled_ttft_ms": 2272,
+      "ttft_delta_enabled_minus_disabled_ms": -19,
+      "enabled_total_ms": 2524,
+      "disabled_total_ms": 2543,
+      "total_delta_enabled_minus_disabled_ms": -19,
+      "enabled_cancel_after_onset_ms": 45.69,
+      "disabled_cancel_after_submit_ms": 17.255
+    },
+    {
+      "pair": 5,
+      "order": [
+        "admission_on",
+        "admission_off"
+      ],
+      "enabled_ttft_ms": 2272,
+      "disabled_ttft_ms": 2280,
+      "ttft_delta_enabled_minus_disabled_ms": -8,
+      "enabled_total_ms": 2542,
+      "disabled_total_ms": 2550,
+      "total_delta_enabled_minus_disabled_ms": -8,
+      "enabled_cancel_after_onset_ms": 20.826,
+      "disabled_cancel_after_submit_ms": 11.855
+    },
+    {
+      "pair": 6,
+      "order": [
+        "admission_off",
+        "admission_on"
+      ],
+      "enabled_ttft_ms": 2290,
+      "disabled_ttft_ms": 2279,
+      "ttft_delta_enabled_minus_disabled_ms": 11,
+      "enabled_total_ms": 2562,
+      "disabled_total_ms": 2552,
+      "total_delta_enabled_minus_disabled_ms": 10,
+      "enabled_cancel_after_onset_ms": 33.835,
+      "disabled_cancel_after_submit_ms": 16.834
+    }
+  ],
+  "ttft_delta_enabled_minus_disabled_ms": {
+    "median": -12.5,
+    "mean": -2.3333333333333335
+  },
+  "total_delta_enabled_minus_disabled_ms": {
+    "median": -10.0,
+    "mean": 0
+  },
+  "enabled_cancel_after_onset_ms": {
+    "median": 20.678,
+    "mean": 24.985666666666667,
+    "min": 11.51,
+    "max": 45.69
+  },
+  "continuation": "skipped: package deferred; admission-only schedule"
+}

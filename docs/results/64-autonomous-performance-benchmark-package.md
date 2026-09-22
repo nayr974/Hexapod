@@ -142,26 +142,65 @@ Mocks support no speed or live-quality claim.
 
 ## GX1 execution
 
-**BLOCKED_ENGINE_DOWN.** At the announced GX1 preflight on 2026-09-22 at
-16:29:46Z, the existing `qwen38-flash` container was stopped and
-`GET /v1/models` refused the connection. Container
-`7908ecbe…43762` had stopped cleanly at 15:23:36Z with exit code zero,
-restart count zero and restart policy `unless-stopped`; its unchanged memory
-watch was inactive. Brain and perception remained active. Host memory had
-117,929,628 KiB available and zero current PSI, so the finding is specifically
-an absent serving process rather than a current low-memory gate.
+The initial announced preflight at 16:29:46Z was
+`BLOCKED_ENGINE_DOWN`: container `7908ecbe…43762` had stopped cleanly at
+15:23:36Z, `/v1/models` refused the connection and the unchanged memory watch
+was inactive. Zero requests were sent and `bench/64/gx10-1/blocked.json`
+preserves that decision. A later explicit authorization allowed one unchanged
+recovery, superseding only the no-boot restriction.
 
-The frozen rule forbids an engine boot or recovery for this window. The
-supervisor was therefore never started, producers were not held, and Task 64
-sent zero tokenizer and zero generation POSTs. No admission pair, expiry row,
-quality result or latency estimate exists on GX1.
+The recovery used the previously qualified `boot_actor.py` unchanged (SHA-256
+`8ea67705…44a`), frozen plan digest `217bdb41…b5e`, candidate receipt for the
+same container, and watchdog script SHA-256 `7c090fbc…fde7`. It ran once as
+`hexapod-d9d10-policy.service`, invocation
+`2523a8dac8754c5dbc54ea1f10a55af6`, with `MemoryMax=256M`,
+`RuntimeMaxSec=1500s`, `TimeoutStopSec=300s`, `KillMode=control-group` and an
+independent producer-restoring `ExecStopPost`. It retained the exact image,
+model revision, precision, mounts, context limits, 8-sequence/8,192-batched
+schedule and watchdog thresholds. No recovery retry or configuration change
+occurred.
 
-Before recording the block, the launch shim was corrected to place the reused
-Task 61 supervisor directory on `sys.path`, fail closed if
-`TASK64_OFFLINE_LIVE` is present, and include `TimeoutStopSec=240` in the
-frozen systemd arguments. A no-`--execute` invocation resolved the reused
-imports, printed the expected bounded plan and created no window directory.
-Both the process environment and user-manager environment lacked
-`TASK64_OFFLINE_LIVE`. The corrected shim SHA-256 is
+The boot started at 16:58:47Z and reached SERVE at 17:07:32Z. Readback showed
+block size 1,600, 13.67 GiB KV cache, 1,063,728 KV tokens and 4.06x maximum
+concurrency. Restart policy returned to `unless-stopped`; brain, perception
+and the watchdog were active. After their warm-up, engine running/waiting was
+0/0, available memory was 15.47 GiB and current PSI was 0.02.
+
+The live admission-v2 window then ran once from exact source
+`6a7d187f16dcb120fb679ffd4237de0b159e1b9b` and live-entry SHA-256
+`ac2a6919…6e63`. It started at 17:09:11Z as
+`hexapod-task61-c.service`, invocation
+`43dffc763fc54967860dd9ad27c81ea9`, using the inherited reviewed Task 61
+supervisor with `MemoryMax=768M`, `RuntimeMaxSec=840s`,
+`TimeoutStopSec=240s`, `KillMode=control-group`, a 600-second measurement
+ceiling and independent restoration. `TASK64_OFFLINE_LIVE` was absent.
+
+All six counterbalanced pairs were eligible. Every foreground returned exactly
+`{"locker": 23}`, every terminal state was `FINAL`, every warm/foreground
+body retained all 168 public-history rows, every pair matched at 19,084
+tokens, and no pair was retried or excluded. The run used exactly 61 generation
+POSTs and 12 tokenizer POSTs in 168.835 seconds. Those are line counts from
+the fsynced dispatch ledgers, and remain below the 90/20 live caps.
+
+Enabled minus disabled foreground TTFT by pair was
+`[37, -17, -18, -19, -8, 11]` ms: median **-12.5 ms**, mean **-2.3 ms**.
+Total-time differences were `[45, -12, -16, -19, -8, 10]` ms: median
+**-10 ms**, mean **0 ms**. At this sample size admission timing is a practical
+null result. It does establish the lifecycle behavior: enabled cancellation
+followed onset by median 20.678 ms (range 11.510–45.690 ms), while disabled
+arms preserved the warm until foreground admission and then cancelled it.
+The expiry preflight, replacement warms and deferred appraiser also completed.
+
+At 17:12:05Z the final gate had zero active/error production runs and HTTP
+200 model health. Both producers restored, watchdog active, engine identity
+and boot unchanged, restart count zero, running/waiting 0/0, 15,016,088 KiB
+available and current PSI zero. The same watchdog has nevertheless stopped
+this engine twice after multi-hour host-memory growth. Short supervised
+windows with the existing memory abort remain bounded; unattended or extended
+benchmarking on this boot is unsafe without continued watchdog coverage.
+
+The corrected shim still pins SHA-256
 `03a20fc9f02b72239ab4d64f4b8e984187faf80e728af9a8439f2538437efcbd`.
-The compact blocked receipt is `bench/64/gx10-1/blocked.json`.
+Recovery logs, full public body replays, request ledgers, per-arm receipts,
+memory trace, summary and restoration evidence are under
+`bench/64/gx10-1/live/`; private SQLite stores are omitted.

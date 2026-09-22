@@ -1,0 +1,86 @@
+[
+  {
+    "number": 1,
+    "arm": "pair-01-pos-1-on",
+    "wall": 1790096958.8937385,
+    "body_sha256": "bde393c200c7ab46ef9af496fa1028912510838a9d0441e92944508395a391aa",
+    "count": 19084
+  },
+  {
+    "number": 2,
+    "arm": "pair-01-pos-2-off",
+    "wall": 1790096959.082371,
+    "body_sha256": "e243f3b28a6accdfd88da072566c43332de379993c5bba70c4099151f5548cf5",
+    "count": 19084
+  },
+  {
+    "number": 3,
+    "arm": "pair-02-pos-1-off",
+    "wall": 1790096959.2573206,
+    "body_sha256": "98c232a9035d89743f39a5e767c8000ac959a547f88238c80d23adfa9ad402e8",
+    "count": 19084
+  },
+  {
+    "number": 4,
+    "arm": "pair-02-pos-2-on",
+    "wall": 1790096959.4453795,
+    "body_sha256": "9aaae21917b46eb569681a30702aa1536b35acc76c78affd99ab494c6a225d08",
+    "count": 19084
+  },
+  {
+    "number": 5,
+    "arm": "pair-03-pos-1-on",
+    "wall": 1790096959.6563354,
+    "body_sha256": "ac0482e3be341ed959cf9df63230f2cf06ba620dd0dfe1f8165c0a9703e0cee4",
+    "count": 19084
+  },
+  {
+    "number": 6,
+    "arm": "pair-03-pos-2-off",
+    "wall": 1790096959.8590171,
+    "body_sha256": "62dbe2f6e11dab6f171ec3621a2f703cb25c6e5faff00741ee496fa8aaecf740",
+    "count": 19084
+  },
+  {
+    "number": 7,
+    "arm": "pair-04-pos-1-off",
+    "wall": 1790096960.035256,
+    "body_sha256": "3d9c7363381459c1e8a6bf955a7558fd121a09bda13b22d74cc724e6e53b5b43",
+    "count": 19084
+  },
+  {
+    "number": 8,
+    "arm": "pair-04-pos-2-on",
+    "wall": 1790096960.2295864,
+    "body_sha256": "81e454969a479a2e9989c9ecdfe92ad3a9d0000c71ac91dca84660009711cb8b",
+    "count": 19084
+  },
+  {
+    "number": 9,
+    "arm": "pair-05-pos-1-on",
+    "wall": 1790096960.4323115,
+    "body_sha256": "b1cd2041d472535aa0c0ef6046c2df871a6ba76c4f1bbcdee3d0c3cbcd389212",
+    "count": 19084
+  },
+  {
+    "number": 10,
+    "arm": "pair-05-pos-2-off",
+    "wall": 1790096960.612499,
+    "body_sha256": "a3f769d87c4bf801825fd3b0d8e8d5a846f25689ff180acb8daddf3051f6ad88",
+    "count": 19084
+  },
+  {
+    "number": 11,
+    "arm": "pair-06-pos-1-off",
+    "wall": 1790096960.8216093,
+    "body_sha256": "446d0e312a37692ef9b4c12f5fecdc934685ea1ef614ed4d0f1bcf909ee7d5e2",
+    "count": 19084
+  },
+  {
+    "number": 12,
+    "arm": "pair-06-pos-2-on",
+    "wall": 1790096961.0136676,
+    "body_sha256": "9d4cd9e50019ef8547d9afa9f559e4bb6971ccc818ad3773438b8f3932d74879",
+    "count": 19084
+  }
+]

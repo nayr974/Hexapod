@@ -1,0 +1,94 @@
+{
+  "initial": {
+    "ran": false,
+    "ok": false,
+    "session": "task61-c-expiry",
+    "deferred": true,
+    "reason": "the robot is speaking; the warm waits for the last audio chunk",
+    "ms": 0
+  },
+  "resumed_requests": 1,
+  "warm": {
+    "ran": true,
+    "ok": true,
+    "session": "task61-c-expiry",
+    "max_tokens": 1,
+    "priority": 1,
+    "passes": [
+      {
+        "pass": 1,
+        "cached_tokens": 0,
+        "prompt_tokens": 19057,
+        "sealed_tail": true,
+        "state": "single_pass"
+      }
+    ],
+    "pass_count": 1,
+    "pass_state": "single_pass",
+    "sealed_tail": true,
+    "tools": 0,
+    "prompt_tokens": 19057,
+    "cached_tokens": 0,
+    "completion_tokens": 1,
+    "history_turns": 168,
+    "history_blocks": 0,
+    "system_sha": "422d7e2eb7341c2c",
+    "ms": 7799,
+    "periodic": false
+  },
+  "clock": "simulated post-terminal +31s; live HTTP latency",
+  "public_history_rows": 168,
+  "missing_history_rows": 0,
+  "deferrals": {
+    "deferred": 1,
+    "dropped": 0,
+    "resumed": 1,
+    "pending": [],
+    "priority": 1
+  },
+  "posts": 1,
+  "stamps": [
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "dispatch",
+      "t": 1085825.980336782
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "send_complete",
+      "t": 1085826.006830718
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "headers",
+      "t": 1085826.006833022
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "first_bytes",
+      "t": 1085833.755760523
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "first_content",
+      "t": 1085833.756067854
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "normal_terminal",
+      "t": 1085833.756259328
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "stream_closed",
+      "t": 1085833.756572324
+    }
+  ]
+}
