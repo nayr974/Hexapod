@@ -48,8 +48,23 @@ median paired 8.17 ms on the initial count. For steady counts, the median paired
 saving across case means was 2.14 ms. The real assembly profile located these
 HTTP calls in alignment/reseal preparation; ordinary assembly issued none.
 This is a small preparation improvement, not an established turn-latency win.
-No new production optimization was selected from these results. Task 61 C's
-accepted-stream onset comparison remains pending the Task 63 offline adapter.
+No new production optimization was selected from these results.
+
+Task 61 C, 2026-09-22: the qualified Task 63 private lifecycle reached the real
+engine. Onset cancelled an accepted background stream about 23.76 ms later,
+before any background content and before foreground submission. Deferred-work
+replacement and appraisal completed. The foreground recalled the correct locker
+number, but prefixed the required JSON with prose, failing the frozen strict
+format oracle. The window stopped on that first arm; no matched pair completed,
+so it establishes functional cancellation only, not a comparative latency gain.
+The failed response and partial timings remain in results 61. Both producers
+were restored, the engine boot/configuration was unchanged, and no optimization
+was selected. Investigate the output-format failure and the production turn
+wrapper's request shape before any subsequent comparison; freeze any revised
+protocol prospectively, without relaxing this run's oracle or retrying it into
+a pass. The onset lead was real elapsed time; private
+expiry used a simulated clock and the appraisal hold used a callback seam,
+without Pi audio. Acoustic continuity remains unmeasured.
 
 During this effort the unchanged watchdog stopped the engine before live
 benchmark admission. Container anonymous memory had grown while driver memory
