@@ -1,0 +1,33 @@
+{
+  "status": "BLOCKED_ENGINE_DOWN",
+  "utc": "2026-09-22T16:29:46Z",
+  "source_head_before_fix": "22fc8139c96e2e44793a13c7aab58daa495861f2",
+  "live_window_started": false,
+  "live_requests": {
+    "generation_posts": 0,
+    "tokenizer_posts": 0
+  },
+  "engine": {
+    "container": "qwen38-flash",
+    "id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+    "started_at": "2026-09-22T09:45:52.216695425Z",
+    "finished_at": "2026-09-22T15:23:36.324709867Z",
+    "running": false,
+    "exit_code": 0,
+    "restart_count": 0,
+    "restart_policy": "unless-stopped",
+    "models_probe": "connection refused"
+  },
+  "units": {
+    "brain.service": "active",
+    "perception.service": "active",
+    "hexapod-memwatch-qwen38-flash.service": "inactive"
+  },
+  "host_memory": {
+    "free_kib": 110497924,
+    "available_kib": 117929628,
+    "psi_some_avg10": 0.0,
+    "psi_full_avg10": 0.0
+  },
+  "decision": "No engine restart, recovery, reconfiguration, producer hold, or live benchmark was attempted."
+}

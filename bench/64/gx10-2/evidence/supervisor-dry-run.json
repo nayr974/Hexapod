@@ -8,6 +8,7 @@
     "--property=KillMode=control-group",
     "--property=MemoryMax=768M",
     "--property=RuntimeMaxSec=840",
+    "--property=TimeoutStopSec=240",
     "--property=ExecStopPost=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/64/gx10-2/window_task64.py --restore --window /dev/shm/task64-live-<announced-utc>",
     "/home/ryan/Repos/Hexapod/.venv/bin/python",
     "/home/ryan/Repos/Hexapod/bench/64/gx10-2/window_task64.py",

@@ -122,7 +122,8 @@ The eventual, separately authorized GX1 `systemd-run` argv is frozen in
 `/home/ryan/Repos/Hexapod`, runs `window_task64.py` over the reviewed Task61
 supervisor, verifies expected HEAD plus package/dependency hashes, and installs
 an independent `ExecStopPost` restoration invocation. Its measurement ceiling
-is 600 seconds inside an 840-second unit ceiling; requests remain bounded to 60
+is 600 seconds inside an 840-second unit ceiling, with `TimeoutStopSec=240`;
+requests remain bounded to 60
 seconds and package `live` retains its 900-second outer backstop. The compact operator result is
 `bench/64/gx10-2/evidence/offline-report.json`; `bodies.json` is the public
 prompt-audit artifact and `live-body-replay/` contains every full replay body.
@@ -131,10 +132,36 @@ Pinned SHA-256 values:
 
 - package: `616c139f5f74354b78c60bb99125127effd1ab762865b796e2d0da077df34bf3`
 - GX1 live entry: `ac2a6919048c92d6d9bfa02bcc195feaa8b575997b0ca57f1fbf4faee1dd6e63`
-- GX1 supervisor shim: `1be472feb07509bfd5ac70079d624eff840585a3fb999cc1725a0e5833d8ca88`
+- GX1 supervisor shim: `03a20fc9f02b72239ab4d64f4b8e984187faf80e728af9a8439f2538437efcbd`
 - Task63 adapter: `041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc`
 - Task61 C runner: `b3d7f9c67b79fd64812dc804c87fac84154079f75ccdaf98718a51bbdd0f8622`
 - Task61 C controls: `1d2054527cc056954834cc8892a77e957474c54b9d37905808bd756994def025`
 - Task60 fixture: `079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb`
 
 Mocks support no speed or live-quality claim.
+
+## GX1 execution
+
+**BLOCKED_ENGINE_DOWN.** At the announced GX1 preflight on 2026-09-22 at
+16:29:46Z, the existing `qwen38-flash` container was stopped and
+`GET /v1/models` refused the connection. Container
+`7908ecbe…43762` had stopped cleanly at 15:23:36Z with exit code zero,
+restart count zero and restart policy `unless-stopped`; its unchanged memory
+watch was inactive. Brain and perception remained active. Host memory had
+117,929,628 KiB available and zero current PSI, so the finding is specifically
+an absent serving process rather than a current low-memory gate.
+
+The frozen rule forbids an engine boot or recovery for this window. The
+supervisor was therefore never started, producers were not held, and Task 64
+sent zero tokenizer and zero generation POSTs. No admission pair, expiry row,
+quality result or latency estimate exists on GX1.
+
+Before recording the block, the launch shim was corrected to place the reused
+Task 61 supervisor directory on `sys.path`, fail closed if
+`TASK64_OFFLINE_LIVE` is present, and include `TimeoutStopSec=240` in the
+frozen systemd arguments. A no-`--execute` invocation resolved the reused
+imports, printed the expected bounded plan and created no window directory.
+Both the process environment and user-manager environment lacked
+`TASK64_OFFLINE_LIVE`. The corrected shim SHA-256 is
+`03a20fc9f02b72239ab4d64f4b8e984187faf80e728af9a8439f2538437efcbd`.
+The compact blocked receipt is `bench/64/gx10-1/blocked.json`.

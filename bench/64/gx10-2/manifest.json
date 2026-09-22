@@ -46,7 +46,7 @@
     "c_checks": "1d2054527cc056954834cc8892a77e957474c54b9d37905808bd756994def025",
     "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
     "live_entry": "ac2a6919048c92d6d9bfa02bcc195feaa8b575997b0ca57f1fbf4faee1dd6e63",
-    "window_task64": "1be472feb07509bfd5ac70079d624eff840585a3fb999cc1725a0e5833d8ca88"
+    "window_task64": "03a20fc9f02b72239ab4d64f4b8e984187faf80e728af9a8439f2538437efcbd"
   },
   "supervisor_argv": [
     "systemd-run",
@@ -56,6 +56,7 @@
     "--property=KillMode=control-group",
     "--property=MemoryMax=768M",
     "--property=RuntimeMaxSec=840",
+    "--property=TimeoutStopSec=240",
     "--property=ExecStopPost=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/64/gx10-2/window_task64.py --restore --window /dev/shm/task64-live-<announced-utc>",
     "/home/ryan/Repos/Hexapod/.venv/bin/python",
     "/home/ryan/Repos/Hexapod/bench/64/gx10-2/window_task64.py",
