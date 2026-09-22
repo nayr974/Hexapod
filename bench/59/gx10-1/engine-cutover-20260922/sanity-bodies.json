@@ -1,0 +1,56 @@
+[
+  {
+    "model": "qwen3.8-flash-next",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Answer the user briefly and accurately."
+      },
+      {
+        "role": "user",
+        "content": "Return only the result of 17 + 25."
+      }
+    ],
+    "priority": 0,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "max_tokens": 16
+  },
+  {
+    "model": "qwen3.8-flash-next",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Answer the user briefly and accurately."
+      },
+      {
+        "role": "user",
+        "content": "What is the capital of France? Answer with only the city name."
+      }
+    ],
+    "priority": 0,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "max_tokens": 16
+  },
+  {
+    "model": "qwen3.8-flash-next",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Answer the user briefly and accurately."
+      },
+      {
+        "role": "user",
+        "content": "Summarize this paragraph in one sentence, preserving the day, time and place: The workshop was moved from Tuesday to Thursday. It starts at 10 a.m. in the library."
+      }
+    ],
+    "priority": 0,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    },
+    "max_tokens": 64
+  }
+]

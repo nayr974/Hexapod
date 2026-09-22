@@ -1,0 +1,51 @@
+{
+  "at": "2026-09-22T07:17:48.097363+00:00",
+  "gate": {
+    "at": "2026-09-22T07:17:48.097354+00:00",
+    "current_count": 0,
+    "engine_errors_since_serve": 0,
+    "models_status": 200,
+    "models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.8-flash-next",
+          "object": "model",
+          "created": 1790061468,
+          "owned_by": "vllm",
+          "root": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+          "parent": null,
+          "max_model_len": 262144,
+          "permission": [
+            {
+              "id": "modelperm-be00be2da0ae683a",
+              "object": "model_permission",
+              "created": 1790061468,
+              "allow_create_engine": false,
+              "allow_sampling": true,
+              "allow_logprobs": true,
+              "allow_search_indices": false,
+              "allow_view": true,
+              "allow_fine_tuning": false,
+              "organization": "*",
+              "group": null,
+              "is_blocking": false
+            }
+          ]
+        }
+      ]
+    },
+    "latest_run_row": 11029,
+    "serve": "2026-09-22T07:16:06.320104865Z",
+    "current_query": "WITH latest AS (SELECT run_id,max(id) AS id FROM runs GROUP BY run_id)\nSELECT r.id,r.state FROM runs r JOIN latest l ON r.id=l.id\nWHERE r.state IN ('PENDING','STREAMING')",
+    "errors_query": "SELECT error FROM runs WHERE state='ERROR' AND ts>=?",
+    "errors_parameters": [
+      "2026-09-22T07:16:06.320104865Z"
+    ],
+    "passed": true
+  },
+  "units": "MainPID=2771464\nResult=success\nId=brain.service\nActiveState=active\n\nMainPID=2771843\nResult=success\nId=perception.service\nActiveState=active\n\nMainPID=2757238\nResult=success\nId=hexapod-memwatch-qwen38-flash.service\nActiveState=active\n",
+  "mem_available_kb": 15340624,
+  "memory_pressure": "some avg10=0.00 avg60=0.64 avg300=0.87 total=1668706528\nfull avg10=0.00 avg60=0.64 avg300=0.87 total=1643820613\n",
+  "containers": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762 /qwen38-flash Running=true Restart=unless-stopped StartedAt=2026-09-22T07:05:41.774472116Z Restarts=0\n654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176 /qwen38-flash-rollback-654c40bdb5f6 Running=false Restart=unless-stopped StartedAt=2026-09-21T19:14:24.176410111Z Restarts=0\n"
+}

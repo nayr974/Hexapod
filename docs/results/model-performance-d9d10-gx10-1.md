@@ -238,3 +238,11 @@ and SHA256s, selected nonsecret qualification state and frozen package hashes
 are recorded in `bench/model-performance-d9d10/gx10-1/reviewed-qualification-summary.json`.
 The candidate passed check-stopped again before staging. No operational
 authority beyond the stopped qualification is inferred from commit permission.
+
+## Operational status update, 2026-09-22 07:17Z
+
+The previously retained stopped candidate was started under task59 after its
+separate announced outage, qualified and accepted. It is now canonical/running
+with unless-stopped; the old engine is retained stopped for rollback. Historical
+qualification statements above describe their dates. See results59 for actual
+boot/KV/listener/watchdog/sanity/restoration evidence.

@@ -1,0 +1,58 @@
+{
+  "at": "2026-09-22T07:05:37.203389+00:00",
+  "revision": "8ca743dec90ecac6f36d2666190d6f300e91f633",
+  "gate": {
+    "at": "2026-09-22T07:05:37.203371+00:00",
+    "current_count": 0,
+    "engine_errors_since_serve": 0,
+    "models_status": 200,
+    "models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.8-flash-next",
+          "object": "model",
+          "created": 1790060737,
+          "owned_by": "vllm",
+          "root": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+          "parent": null,
+          "max_model_len": 262144,
+          "permission": [
+            {
+              "id": "modelperm-a6f75855719ef7e2",
+              "object": "model_permission",
+              "created": 1790060737,
+              "allow_create_engine": false,
+              "allow_sampling": true,
+              "allow_logprobs": true,
+              "allow_search_indices": false,
+              "allow_view": true,
+              "allow_fine_tuning": false,
+              "organization": "*",
+              "group": null,
+              "is_blocking": false
+            }
+          ]
+        }
+      ]
+    },
+    "latest_run_row": 11023,
+    "serve": "2026-09-21T19:24:20.363257851Z",
+    "current_query": "WITH latest AS (SELECT run_id,max(id) AS id FROM runs GROUP BY run_id)\nSELECT r.id,r.state FROM runs r JOIN latest l ON r.id=l.id\nWHERE r.state IN ('PENDING','STREAMING')",
+    "errors_query": "SELECT error FROM runs WHERE state='ERROR' AND ts>=?",
+    "errors_parameters": [
+      "2026-09-21T19:24:20.363257851Z"
+    ],
+    "passed": true
+  },
+  "units": {
+    "brain.service": "MainPID=2750911\nActiveState=active\nActiveEnterTimestamp=Tue 2026-09-22 07:01:26 UTC",
+    "perception.service": "MainPID=215790\nActiveState=active\nActiveEnterTimestamp=Sun 2026-09-20 21:20:31 UTC",
+    "hexapod-memwatch-qwen38-flash.service": "MainPID=1432668\nActiveState=active\nActiveEnterTimestamp=Mon 2026-09-21 19:14:24 UTC"
+  },
+  "unit_install": "no-op",
+  "source_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+  "candidate_id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+  "source_file_receipts_unchanged": true,
+  "window": "/home/ryan/bench-archive/59/20260922T070537Z"
+}

@@ -1,0 +1,87 @@
+{
+  "at": "2026-09-22T07:17:07.642292+00:00",
+  "elapsed_s": 17.23355150106363,
+  "status": "ok",
+  "engine_verification": {
+    "status": "verified",
+    "block": 1600,
+    "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+    "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+    "container_id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+    "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "started_at": "2026-09-22T07:05:41.774472116Z",
+    "reason": null,
+    "block_agrees": true,
+    "lock_agrees": true,
+    "warnings": []
+  },
+  "voice_admission": {
+    "enabled": false,
+    "busy": false,
+    "warm_held": 0,
+    "warm_aborted": 0,
+    "read_errors": 0,
+    "appraiser_held": 0
+  },
+  "prefix_warm": {
+    "ran": true,
+    "ok": true,
+    "session": "reachy",
+    "max_tokens": 8,
+    "priority": 1,
+    "passes": [
+      {
+        "pass": 1,
+        "cached_tokens": 9600,
+        "prompt_tokens": 17453,
+        "sealed_tail": true,
+        "state": "single_pass"
+      }
+    ],
+    "pass_count": 1,
+    "pass_state": "single_pass",
+    "sealed_tail": true,
+    "tools": 9,
+    "prompt_tokens": 17453,
+    "cached_tokens": 9600,
+    "completion_tokens": 8,
+    "history_turns": 13,
+    "history_blocks": 1,
+    "system_sha": "6dafac1ea7602f98",
+    "ms": 12493,
+    "periodic": false,
+    "prefix_cache_queries": 33470,
+    "prefix_cache_hits": 9600,
+    "uncached": 23870,
+    "uncached_clean": false
+  },
+  "prefix_block": {
+    "tokens": 1600,
+    "source": "env",
+    "detail": "BRAIN_PREFIX_BLOCK"
+  },
+  "history": {
+    "enabled": true,
+    "layout": "per_turn",
+    "max_blocks": 8,
+    "turns": 13,
+    "tokens": 1079,
+    "blocks": 1,
+    "dropped": 0,
+    "sealed_entries": 13,
+    "summaries": 0,
+    "summarised": 104,
+    "summary_chars": 416,
+    "summary_blocks": [
+      13
+    ]
+  },
+  "mic_ingest": {
+    "open": 1,
+    "open_mics": 1,
+    "mic_sockets": 0,
+    "bytes": 0,
+    "frames": 0
+  },
+  "units": "MainPID=2771464\nResult=success\nId=brain.service\nActiveState=active\nActiveEnterTimestamp=Tue 2026-09-22 07:16:50 UTC\n\nMainPID=2771843\nResult=success\nId=perception.service\nActiveState=active\nActiveEnterTimestamp=Tue 2026-09-22 07:17:06 UTC\n"
+}

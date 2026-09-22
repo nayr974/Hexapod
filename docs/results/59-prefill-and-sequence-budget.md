@@ -143,3 +143,101 @@ under `bench/59/gx10-1/ad-publication-20260922/`. No speedup is claimed.
 Planning subsequently announced/authorized the engine outage, known three-shape
 sanity check and restoration of A+D traffic. C/B remain off until their own
 later announcements. The next entry will record the actual outcome.
+
+
+## Engine accepted and A+D traffic restored, 2026-09-22 07:17Z
+
+Planning announced the outage before execution. Immediately before the first
+stop, own SERVICE `hexapod-task59-cutover` rechecked revision
+**8ca743dec90ecac6f36d2666190d6f300e91f633**, pushed upstream, tested source hashes,
+clean brain/tests, sole writer lock, installed-unit no-op, original private
+plan/candidate receipt, source and all mounted-file receipts, and all three
+quiet-gate clauses together. Evidence: `bench/59/gx10-1/engine-cutover-20260922/`.
+`preflight.json` and `boot-dispatch.json` retain exact times, commands and IDs.
+
+Stopped brain, perception and prior memwatch through their units, then stopped
+the exact old container, retained it as
+`qwen38-flash-rollback-654c40bdb5f6`, and renamed the candidate `qwen38-flash`.
+The cutover SERVICE had RuntimeMaxSec240/MemoryMax256M; no operation was left
+only in a foreground waiter. The separate reviewed `hexapod-d9d10-policy`
+SERVICE (invocation `d1b414feec614fe298f1a5ad9f29dd86`) owned boot, watchdog,
+readiness, policy and failure-stop with RuntimeMaxSec1500/MemoryMax256M and
+its internal1200-second boot ceiling. First read was within60s, and subsequent
+reads remained within a minute; progress was reported through shard load,
+profiling, autotuning and readiness. No rollback was needed.
+
+Candidate start **07:05:41.774472116Z**, exact SERVE
+**07:16:06.320104865Z** (about10m25s). Actual runtime:
+
+| Field | Observed |
+| --- | --- |
+| Container | 7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762 |
+| Image | sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a |
+| Model/revision | local-inference-lab/Qwen3.8-Flash-Next-NVFP4 @7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd |
+| vLLM/runtime | 0.1.dev20073+g8e685d198; original MiaAI e74e7af9 modules retained |
+| Context / MTP | 262144 / off |
+| Seqs / batch | 8 / 8192 |
+| Captures | 1,2,3,4,5,6,7,8; mode0/FULL_DECODE_ONLY |
+| Attention block | **1600**, engine boot line; brain pin retained |
+| KV | **13.15 GiB / 1,022,816 tokens / 3.90x at262144** |
+| Policy/watchdog | unless-stopped read back; memwatch active PID2757238 |
+| Restart count | 0 |
+
+The KV pool is smaller than baseline14.24GiB/1,109,187 tokens/4.23x. Sequence
+slots8 do **not** mean eight simultaneous full-context262144 requests: the boot's
+full-context concurrency is3.90x. The configured useful context262144, brain
+history max_blocks8, prefix1600, model/precision, recall/personality/perception
+settings were preserved. No module rewrite, model read/hash/download, docker exec,
+third-party edit or cross-box operation was performed.
+
+`boot-acceptance.json`: complete intended argv readback, original module receipts,
+block/model/revision agreement, no post-SERVE errors, /v1/models200, watchdog and
+policy. Independent TCP listener read found API127.0.0.1:18300 and loopback
+internal sockets. Only pre-existing SSH22 and RDP3389 listeners were nonloopback
+while brain was stopped; the actor independently rejected added nonloopback
+listeners. Available memory at acceptance18,785,596KiB (~17.9GiB).
+
+### Three authorized sanity shapes, no benchmark
+
+Bodies were frozen before sending in `sanity-bodies.json`, text-only system/user,
+thinkingfalse, priority0, no tools/session/robot connection, caps16/16/64 and
+60-second request timeouts. Own SERVICE `hexapod-task59-sanity`,
+RuntimeMaxSec210/MemoryMax256M, made exactly **three** requests with no retry:
+
+| Shape | Result | Completion tokens | Wall seconds |
+| --- | --- | ---: | ---: |
+| 17+25 | 42 | 3 | 1.407 |
+| Capital of France | Paris | 2 | 0.761 |
+| Supplied workshop paragraph | One sentence preserved Thursday,10a.m.,library | 21 | 1.400 |
+
+All finished normally with reasoning_tokens0. Exact synthetic responses/usage
+are in `sanity-results.json` and `sanity.txt`. These tiny whole-request wall
+times are neither first-token latency nor a comparison to the old engine.
+They establish bounded sanity only, not conversational quality or speedup.
+
+### Traffic restored promptly
+
+After acceptance, `hexapod-task59-restore` SERVICE (RuntimeMaxSec180/MemoryMax256M)
+started brain, waited for readiness with a120-second ceiling, then restored the
+previously active perception unit. Brain start07:16:50Z/MainPID2771464;
+perception start07:17:06Z/MainPID2771843; verified ready07:17:07Z. One open mic
+socket reconnected, bytes/frames0; no speech test was injected and natural-turn
+speech continuity/quality/latency remain unmeasured. C/B remained off:
+voice_admissionfalse, maxpasses1.
+
+Startup warm: one pass/single_pass, prompt17453/cached9600/request-local
+uncached7853/completion8, wall12.493s. Aggregate cache probe was contaminated
+(`uncached_clean=false`; window uncached23870), so no cache/latency improvement
+is inferred. `traffic-restored.json` contains counter-only health/history.
+The older /models snapshot-unknown warning remains the known separate legacy
+probe; new exact-boot health verification agrees with model/revision/block.
+
+`post-restore.json` at07:17:48Z: brain/perception/watchdog active; candidate
+running unless-stopped/restarts0; original container retained stopped;
+current nonterminal runs0, engine errors since **new SERVE**0, /v1/models200.
+MemAvailable15,340,624KiB (~14.6GiB), memory PSI avg10=0, avg60=.64%, avg300=.87%.
+The original source is available for supervised rollback. Private policy/watchdog
+logs are under `/home/ryan/bench-archive/59/20260922T070537Z/`; bounded snapshots
+are committed, original append-only logs retained. No natural-turn wait delayed
+restoration. C is now separately announced by planning; B still awaits its own
+stage. No further engine change is planned in those brain stages.

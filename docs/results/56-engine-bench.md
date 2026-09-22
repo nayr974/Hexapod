@@ -1,5 +1,11 @@
 # Task 56: one bench across the engine options
 
+> Current gx10-1 state correction, 2026-09-22 07:17Z: the historical arms/boots
+> below are unchanged evidence. Task59 now serves the retained task58 model/
+> revision with seqs8, batch8192, captures1..8, MTPoff, context262144, block1600;
+> KV13.15GiB/1,022,816 tokens/3.90x. See `59-prefill-and-sequence-budget.md`.
+> The prior task58 boot3 is retained stopped for rollback.
+
 Brief: `docs/tasks/56-engine-bench.md`. Box: gx10-1, every arm. Raw under
 `bench/56/gx10-1/`. Every number below comes from
 `bench/56/gx10-1/summary-all-arms.md` (rebuilt by `engine_bench.py --summarize`

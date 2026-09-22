@@ -1,5 +1,11 @@
 # Task 58: local-inference-lab/Qwen3.8-Flash-Next-NVFP4, the swap not taken
 
+> Current gx10-1 state correction, 2026-09-22 07:17Z: the historical arms/boots
+> below are unchanged evidence. Task59 now serves the retained task58 model/
+> revision with seqs8, batch8192, captures1..8, MTPoff, context262144, block1600;
+> KV13.15GiB/1,022,816 tokens/3.90x. See `59-prefill-and-sequence-budget.md`.
+> The prior task58 boot3 is retained stopped for rollback.
+
 Brief: `docs/tasks/58-lil-nvfp4-swap.md`. Part A (gx10-2, the fetch) is
 gx10-2's to write in its own section. This file's Part B was written on
 gx10-1 from source reads alone. **No boot was taken and no bytes were
@@ -625,6 +631,8 @@ directory, because the stage guard refuses any directory a stopped container sti
   (9 m 58 s).
 - **Engine lines:** block **1,600** (unchanged, as expected); KV **14.24 GiB / 1,109,187 tokens /
   4.23×**; restarts 0.
+  Dated update2026-09-22: these are boot3 historical KV figures; task59
+  now reads13.15GiB/1,022,816 tokens/3.90x at the same block/context.
 - **Policy:** proved `19:24:25Z read-back = unless-stopped`.
 - **Brain pin:** unchanged at 1600.
 
