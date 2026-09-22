@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "metrics_positive_and_negative": true,
+  "acceptance_positive_and_late_negative": true,
+  "fragmented_sse_role_not_content": true,
+  "meaningful_content_detected": true,
+  "normal_close_not_cancel": true,
+  "cancel_close_detected": true,
+  "full_adapter_arm_and_expiry": true,
+  "prepared_body_hash_equivalence": true,
+  "exact_live_url_and_model": true,
+  "durable_pre_send_cap": true
+}

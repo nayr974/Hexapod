@@ -1,0 +1,74 @@
+{
+  "pair-01-pos-1-on": {
+    "body_sha256": "7d3053ac6dbc46783c1ba7a33e1c0051fafe57b56d5c6bdf560332df3b9d8031",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 101",
+    "offline_lead_s": 3.0
+  },
+  "pair-01-pos-2-off": {
+    "body_sha256": "1ee13c8b1747f82d2342a0d6a3a41570634b8143ab4c93a3abb8cb1c6279610d",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 102",
+    "offline_lead_s": 0.1
+  },
+  "pair-02-pos-1-off": {
+    "body_sha256": "668d304ea30649d56b37a9658d8ec1c54b22e6585e66d1e7fcb82370627c827d",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 103",
+    "offline_lead_s": 0.1
+  },
+  "pair-02-pos-2-on": {
+    "body_sha256": "1cb4f867d49eee35ac0bff7687ca526e723df81884a6813e05ef4c5cc291c0e6",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 104",
+    "offline_lead_s": 0.1
+  },
+  "pair-03-pos-1-on": {
+    "body_sha256": "67b1ab5fe8897ea77a365298c3471673885078333ccc3cecb3fd3e2abe230a76",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 105",
+    "offline_lead_s": 0.1
+  },
+  "pair-03-pos-2-off": {
+    "body_sha256": "1cfffa5d04af02dc5317fa9e9a7b1175dd78d9445f5e005930a6190c92a230a1",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 106",
+    "offline_lead_s": 0.1
+  },
+  "pair-04-pos-1-off": {
+    "body_sha256": "f664e88f885be48161814001e05c3fb08e080839629c0e6ee5d22f752c19455d",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 107",
+    "offline_lead_s": 0.1
+  },
+  "pair-04-pos-2-on": {
+    "body_sha256": "6d76d4c1ceebf76eb34a49a94b3c98aae62312aa564e86689e5fecef14f0e9aa",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 108",
+    "offline_lead_s": 0.1
+  },
+  "pair-05-pos-1-on": {
+    "body_sha256": "44573ca7309a8646e35ba4457283a36b2f667f8b299f4c459271c626f24f6176",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 109",
+    "offline_lead_s": 0.1
+  },
+  "pair-05-pos-2-off": {
+    "body_sha256": "31852a35066bf87f54714e43a44c66c2e822dd8baea064151af5c1040d7080c8",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 110",
+    "offline_lead_s": 0.1
+  },
+  "pair-06-pos-1-off": {
+    "body_sha256": "8677bb31d222e54ea3befd92db481fad26ab75fff358bbb8de066bb556482182",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 111",
+    "offline_lead_s": 0.1
+  },
+  "pair-06-pos-2-on": {
+    "body_sha256": "a5c3bab78428318d1c637f082d1c67eacda152c8515a4354377280d2e1caeaa7",
+    "tokens": 19086,
+    "nonce": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 112",
+    "offline_lead_s": 0.1
+  }
+}

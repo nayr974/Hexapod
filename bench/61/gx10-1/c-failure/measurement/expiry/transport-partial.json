@@ -1,0 +1,92 @@
+{
+  "stage": "transport_closed",
+  "stamps": [
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "dispatch",
+      "t": 1063434.088195198
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "send_complete",
+      "t": 1063434.112460437
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "headers",
+      "t": 1063434.112462181
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "first_bytes",
+      "t": 1063438.140371994
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "first_content",
+      "t": 1063438.140846155
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "normal_terminal",
+      "t": 1063438.141327501
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "stream_closed",
+      "t": 1063438.14189371
+    }
+  ],
+  "requests": [
+    {
+      "request": 1,
+      "ticket": 1,
+      "kind": "warm",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "5ea89aac9e9c53c92c293c7f7f59ff9dbca5ccdf1f3e0f4d0eef7ba008d6804d",
+      "body_bytes": 83433,
+      "status": 200,
+      "observed": {
+        "content": [
+          "I"
+        ],
+        "reasoning": [],
+        "tool_calls": [],
+        "finish_reasons": [
+          "length"
+        ],
+        "usage": {
+          "prompt_tokens": 19057,
+          "total_tokens": 19058,
+          "completion_tokens": 1,
+          "prompt_tokens_details": {
+            "cached_tokens": 9600,
+            "created_cache_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "stream_error": "GeneratorExit"
+      }
+    }
+  ],
+  "metrics": [
+    {
+      "phase": "baseline",
+      "t": 1063434.087917501,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200
+    }
+  ],
+  "global_posts": 1
+}

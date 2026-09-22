@@ -1,0 +1,7 @@
+{
+  "type": "AssertionError",
+  "error": "['quality mismatch']",
+  "arms": [],
+  "generation_posts": 6,
+  "elapsed_s": 24.69219892984256
+}

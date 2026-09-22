@@ -1,0 +1,419 @@
+{
+  "arm": "admission_on",
+  "voice_admission_enabled": true,
+  "real_mode": false,
+  "public_history_rows": 168,
+  "brain_lifespan_started": false,
+  "accepted_t": 1063432.451927608,
+  "onset_t": 1063432.452211113,
+  "foreground_submit_t": 1063432.55272605,
+  "configured_onset_to_foreground_s": 0.1,
+  "lead_tolerance_s": 0.15,
+  "onset_to_submit_ms": 100.515,
+  "onset_to_foreground_ms": 103.752,
+  "submit_to_dispatch_ms": 3.237,
+  "run_id": "r4c2a7bfec545",
+  "admission": "Admission.RUN_NOW",
+  "foreground_terminal": {
+    "id": 3,
+    "ts": "2026-09-22T10:56:07.715Z",
+    "writer": "brain.turn",
+    "run_id": "r4c2a7bfec545",
+    "session_id": "task63-on",
+    "state": "FINAL",
+    "admission_priority": 100,
+    "gate": "admit-all",
+    "ttft_ms": 1,
+    "total_ms": 2,
+    "prompt_tokens": 1617,
+    "cached_tokens": 1600,
+    "completion_tokens": 6,
+    "error": null
+  },
+  "foreground_text": "{\"locker\":23}",
+  "appraiser_held": "held",
+  "appraiser_after_release": {
+    "tier": "note",
+    "why": "refractory",
+    "effects": {
+      "tier": "note",
+      "feel": null,
+      "moment": null,
+      "curiosity": null,
+      "spiked": null,
+      "feel_deltas_ignored": {
+        "dv": 0.05,
+        "da": 0.1
+      }
+    },
+    "latency_ms": 0
+  },
+  "baseline_hold": "MindLoop.hold start/end callback seam; offline Pi/audio deviation",
+  "appraiser_count": 1,
+  "obsolete_dropped": 2,
+  "foreground_deferrals": {
+    "deferred": 1,
+    "dropped": 1,
+    "resumed": 0,
+    "pending": [],
+    "priority": 1
+  },
+  "replacement_warm": "ok",
+  "replacement_warm_max_passes": 3,
+  "requests": [
+    {
+      "request": 1,
+      "kind": "warm",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "1cb4f867d49eee35ac0bff7687ca526e723df81884a6813e05ef4c5cc291c0e6",
+      "body_bytes": 83494
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "2c29925507b23c5839f0e786a780c8af8f460a2e827887d3f1bd2a44c9daefb1",
+      "body_bytes": 83622
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "733aec254e7182284079cea3bd10f6282304b29695fe6b98ef1a0b82306b4738",
+      "body_bytes": 83597
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "733aec254e7182284079cea3bd10f6282304b29695fe6b98ef1a0b82306b4738",
+      "body_bytes": 83597
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "60051bcd31f229f6a7f636b2043a98958c57200425d8d4fa4b89b70fc9411a44",
+      "body_bytes": 20426
+    }
+  ],
+  "post_count": 5,
+  "stamps": [
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "dispatch",
+      "t": 1063432.451925144
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "send_complete",
+      "t": 1063432.451926552
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "headers",
+      "t": 1063432.451927064
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "simulated_acceptance",
+      "t": 1063432.451927608
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "cancelled",
+      "t": 1063432.500977625
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "stream_closed",
+      "t": 1063432.500981801
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "dispatch",
+      "t": 1063432.555963083
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "send_complete",
+      "t": 1063432.555964443
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "headers",
+      "t": 1063432.555965035
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "simulated_acceptance",
+      "t": 1063432.555965771
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "first_content",
+      "t": 1063432.556074059
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "stream_closed",
+      "t": 1063432.556158876
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "dispatch",
+      "t": 1063432.566882571
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "send_complete",
+      "t": 1063432.566883547
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "headers",
+      "t": 1063432.566884283
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "simulated_acceptance",
+      "t": 1063432.566885003
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "first_content",
+      "t": 1063432.566954492
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "stream_closed",
+      "t": 1063432.567009372
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "dispatch",
+      "t": 1063432.56855
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "send_complete",
+      "t": 1063432.56855104
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "headers",
+      "t": 1063432.568551808
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "simulated_acceptance",
+      "t": 1063432.568552656
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "first_content",
+      "t": 1063432.568617169
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "stream_closed",
+      "t": 1063432.568665953
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "dispatch",
+      "t": 1063432.569460211
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "send_complete",
+      "t": 1063432.569461379
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "headers",
+      "t": 1063432.569462387
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "simulated_acceptance",
+      "t": 1063432.569463315
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "first_content",
+      "t": 1063432.569464851
+    }
+  ],
+  "gateway_ledger": [
+    {
+      "ts": "2026-09-22T10:56:07.660+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": null,
+      "total_ms": 49.87,
+      "prompt_tokens": null,
+      "cached_tokens": null,
+      "completion_tokens": null,
+      "reasoning_tokens": null,
+      "finish_reason": null,
+      "system_sha": "97f6fdf899790036",
+      "error": "AmbientAborted",
+      "error_message": "tier a: warm is ambient (priority 1) and was aborted_for_voice (speech onset) after 0.050s",
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 1,
+      "warm_pass_limit": 2,
+      "warm_pass_state": "interrupted"
+    },
+    {
+      "ts": "2026-09-22T10:56:07.715+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 0,
+      "prefix_id": null,
+      "deadline_s": 60.0,
+      "ttft_ms": 0.788,
+      "total_ms": 0.869,
+      "prompt_tokens": 1617,
+      "cached_tokens": 1600,
+      "completion_tokens": 6,
+      "reasoning_tokens": null,
+      "finish_reason": "stop",
+      "system_sha": "97f6fdf899790036",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "turn",
+        "run_id": "r4c2a7bfec545",
+        "session": "task63-on"
+      }
+    },
+    {
+      "ts": "2026-09-22T10:56:07.726+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": 0.776,
+      "total_ms": 0.827,
+      "prompt_tokens": 1617,
+      "cached_tokens": 1600,
+      "completion_tokens": 1,
+      "reasoning_tokens": null,
+      "finish_reason": "stop",
+      "system_sha": "4862de0ca0276fbe",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 1,
+      "warm_pass_limit": 3,
+      "warm_pass_state": "growing"
+    },
+    {
+      "ts": "2026-09-22T10:56:07.728+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": 0.747,
+      "total_ms": 0.792,
+      "prompt_tokens": 1617,
+      "cached_tokens": 1600,
+      "completion_tokens": 1,
+      "reasoning_tokens": null,
+      "finish_reason": "stop",
+      "system_sha": "4862de0ca0276fbe",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 2,
+      "warm_pass_limit": 3,
+      "warm_pass_state": "stable"
+    },
+    {
+      "ts": "2026-09-22T10:56:07.729+00:00",
+      "method": "complete_json",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 10.0,
+      "ttft_ms": 0.284,
+      "total_ms": 0.29,
+      "prompt_tokens": 1617,
+      "cached_tokens": 1600,
+      "completion_tokens": 24,
+      "reasoning_tokens": null,
+      "finish_reason": "stop",
+      "system_sha": "c1dbd9c5391948f0",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "appraiser"
+      }
+    }
+  ],
+  "acceptance_event": "simulated_acceptance",
+  "acceptance_is_engine_evidence": false,
+  "context": {
+    "fixture_sha256": "4fa394584f833bd07da0a25bec58579f3ff21f8cb84dca61e70af464ba63e48a",
+    "expected_history_rows": 168,
+    "missing_history_rows": 0,
+    "first_missing_sha256": null,
+    "bootstrap_present": true,
+    "key_facts_present": true,
+    "context_prefix": "TASK61 C PRIVATE CACHE NAMESPACE 9dabcf977280a24c ARM 104",
+    "context_prefix_present": true
+  },
+  "errors": []
+}

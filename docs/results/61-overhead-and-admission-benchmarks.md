@@ -1,6 +1,6 @@
 # Task 61: overhead and admission benchmarks — GX1
 
-In progress. Frozen bounds and schedule are in `bench/61/gx10-1/MANIFEST.md`.
+Completed. Frozen bounds and schedule are in `bench/61/gx10-1/MANIFEST.md`.
 No production source, environment or engine setting is changed by this task.
 
 ## Reconciliation
@@ -20,11 +20,14 @@ manifest initially preallocated A160/B20/C20 tokenizer requests. Before any
 live request, a mocked run through the actual assembly path counted 11 align,
 0 ordinary-build and 5 reseal POSTs. A was therefore prospectively raised to
 200 (144 transport plus a 56 profiling cap), leaving B20/C20 and 10 unused;
-B80/C60 generation allocations are unchanged. No retry-to-success.
+B80 generation allocation is unchanged. Before C's first live request, its
+qualified production-path schedule raised C from 60 to 90 and reduced the
+unused generation reserve from 60 to 30; the aggregate 200 ceiling was
+unchanged. No retry-to-success.
 
 Before the first live request, execution was split prospectively: A/B receive
 the first independently restored hold (200 tokenizer, 80 generation, 25
-minutes); C receives a later independently restored hold (20 tokenizer, 60
+minutes); C receives a later independently restored hold (20 tokenizer, 90
 generation, 10 minutes) after its production-path actor is reviewed. This
 keeps C redesign from delaying the already-qualified A/B measurement and does
 not expand the aggregate ceiling.
@@ -104,6 +107,78 @@ mean +0.73 ms. This is a null result at this sample size: carrying an explicit
 budget of 21 while thinking is off produced no material latency or quality
 change.
 
+## C — private onset/admission
+
+The independently restored C window ran once from exact source
+`d7b74bba703e87df1864896f9e7071960fe64a27` and runner SHA256
+`b3d7f9c6…f8622`. It started at 10:56:00Z as
+`hexapod-task61-c.service`, invocation
+`59d936bc5f28485a9022a15ca5d9248a`, with `MemoryMax=768M`,
+`RuntimeMaxSec=840s`, `TimeoutStopSec=240s`, `KillMode=control-group`, a
+600-second child ceiling and independent `ExecStopPost` restoration. The
+fresh output was `/dev/shm/hexapod-task61/c-d7b74bba`; no engine boot or
+configuration changed.
+
+All twelve prospective warm bodies were constructed before live generation.
+The six planned pairs each matched exactly at 19,086 tokens. The separate
+expiry preflight then made one live generation POST: a warm deferred during
+onset, resumed exactly once after a simulated private-clock advance of 31
+seconds, retained all 168 public-history rows, and completed normally in
+4.065 seconds. This is live HTTP lifecycle evidence with simulated expiry
+time, not evidence for 31 seconds of real voice TTL.
+
+The first measured enabled arm proved the functional cancellation sequence.
+The initial warm received HTTP 200 and an exact idle-to-running engine witness
+before any meaningful content. Onset followed at monotonic
+`1063441.620530010`; local cancellation was recorded at
+`1063441.644290176`, 23.760 ms later and 2,977.947 ms before foreground
+submission. The 3,001.707 ms onset-to-submit lead was within the frozen
+tolerance. The foreground reached `FINAL`, the obsolete warm was dropped,
+two replacement-warm passes reached a stable 17,600-token cache, and one
+held appraiser ran after release.
+
+The arm then failed the frozen strict quality oracle. The model returned
+`I will use the most recent explicit correction for Cedar's locker.` followed
+by `{"locker": 23}`. The recalled fact was correct, but the extra prose
+violated the requested JSON-only format. The result is a format failure, not
+memory loss or a wrong locker fact. The foreground used 19,125 prompt tokens,
+17,600 cached tokens, 22 completion tokens, 2,290 ms stored TTFT and 3,120 ms
+stored total time; transport first-content minus dispatch was 2,284.017 ms.
+Those timings are one failed-quality arm and are not an admission-performance
+estimate. C has zero eligible matched pairs, so it establishes no comparative
+latency gain.
+
+The C foreground used the production `RunEngine` wrapper: thinking disabled,
+96 maximum output tokens and no explicit temperature. Task 60/B's frozen
+quality body instead used temperature zero and a 384-token cap. The full
+production bootstrap also carries conversational response instructions. These
+are observed wrapper differences that can explain why prose was possible;
+this run does not isolate their causal contribution and the oracle was not
+changed post hoc. Every live initial-warm body matched its pre-tokenized SHA;
+the adapter recorded the full history in the first body and the frozen cache
+namespace in every warm/foreground body. The caller's stronger all-body
+history loop was skipped when the adapter asserted, and raw bodies were not
+persisted, so full-history presence in every later body cannot be claimed.
+
+The window stopped after the failure with exactly 12 `/tokenize` POSTs and six
+generation POSTs: one expiry, one cancelled initial warm, one foreground, two
+replacement warms and one appraiser. Counts are the line counts of the
+fsynced `tokenize-tickets.jsonl` and `post-tickets.jsonl`; there was no retry.
+`GeneratorExit` annotations after streams that also have `normal_terminal`
+are client generator closure after terminal data, not engine errors. The
+appraiser hold is the synchronous `MindLoop.hold` callback seam used by the
+private harness, not measured sustained audio playback.
+
+Both producers were restored at 10:56:30Z. Final verification found brain,
+perception and `hexapod-memwatch-qwen38-flash.service` active; the C transient
+unit inactive; `/v1/models` HTTP 200; the same engine container
+`7908ecbe…43762`, start `09:45:52.216695425Z`, running with restart count zero;
+15,277,916 KiB available, 3,989,240 KiB free and zero current memory PSI.
+Small raw artifacts, the full offline qualification receipt, failing-control
+receipt, actor log, memory trace and final state are preserved under
+`bench/61/gx10-1/c-failure/`; private SQLite databases are intentionally
+omitted.
+
 ## Pre-admission failure and recovery
 
 The first announced actor refused before any POST because the current engine
@@ -155,5 +230,5 @@ new brief as a deletion because it was absent from the old working tree. The
 next commit restored the exact `18d2a367` blob. Subsequent pushes stage explicit
 paths and review cached filenames before committing.
 
-C remains scheduled for its separate bounded window after the Task 63
-production-path adapter completes offline qualification.
+C completed as the single fail-closed window described above. No replacement
+run was made.

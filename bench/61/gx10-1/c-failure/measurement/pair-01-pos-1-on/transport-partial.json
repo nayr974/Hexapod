@@ -1,0 +1,1373 @@
+{
+  "stage": "transport_closed",
+  "stamps": [
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "dispatch",
+      "t": 1063438.305320131
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "send_complete",
+      "t": 1063438.332321155
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "headers",
+      "t": 1063438.332323283
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "engine_acceptance",
+      "t": 1063441.61932399
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "cancelled",
+      "t": 1063441.644290176
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "early_close",
+      "t": 1063441.645065171
+    },
+    {
+      "request": 1,
+      "kind": "warm",
+      "event": "stream_closed",
+      "t": 1063441.645068067
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "dispatch",
+      "t": 1063444.629980242
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "send_complete",
+      "t": 1063444.687151388
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "headers",
+      "t": 1063444.68715406
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "first_bytes",
+      "t": 1063446.91240466
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "first_content",
+      "t": 1063446.913996841
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "normal_terminal",
+      "t": 1063447.742513017
+    },
+    {
+      "request": 2,
+      "kind": "foreground",
+      "event": "stream_closed",
+      "t": 1063447.744024062
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "dispatch",
+      "t": 1063447.751296099
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "send_complete",
+      "t": 1063447.789194948
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "headers",
+      "t": 1063447.789198004
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "first_bytes",
+      "t": 1063448.5821311
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "first_content",
+      "t": 1063448.582916894
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "normal_terminal",
+      "t": 1063448.583891601
+    },
+    {
+      "request": 3,
+      "kind": "warm",
+      "event": "stream_closed",
+      "t": 1063448.584580083
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "dispatch",
+      "t": 1063448.58732446
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "send_complete",
+      "t": 1063448.614007931
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "headers",
+      "t": 1063448.614010107
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "first_bytes",
+      "t": 1063449.403937867
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "first_content",
+      "t": 1063449.405339535
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "normal_terminal",
+      "t": 1063449.407453077
+    },
+    {
+      "request": 4,
+      "kind": "warm",
+      "event": "stream_closed",
+      "t": 1063449.408992202
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "dispatch",
+      "t": 1063449.412942693
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "send_complete",
+      "t": 1063453.65631142
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "headers",
+      "t": 1063453.656317916
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "first_bytes",
+      "t": 1063453.658498546
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "first_content",
+      "t": 1063453.659794822
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "normal_terminal",
+      "t": 1063453.65979871
+    },
+    {
+      "request": 5,
+      "kind": "appraiser",
+      "event": "stream_closed",
+      "t": 1063453.660443656
+    }
+  ],
+  "requests": [
+    {
+      "request": 1,
+      "ticket": 2,
+      "kind": "warm",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "7d3053ac6dbc46783c1ba7a33e1c0051fafe57b56d5c6bdf560332df3b9d8031",
+      "body_bytes": 83494,
+      "status": 200
+    },
+    {
+      "request": 2,
+      "ticket": 3,
+      "kind": "foreground",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "0623f8dafcb9528f3e5e3c57f657015d61817950b4f89c828410f7b0540c0120",
+      "body_bytes": 83622,
+      "status": 200,
+      "observed": {
+        "content": [
+          "I",
+          " will",
+          " use",
+          " the",
+          " most",
+          " recent",
+          " explicit",
+          " correction",
+          " for",
+          " Cedar",
+          "'s",
+          " locker",
+          ".",
+          "\n\n",
+          "{\"",
+          "locker",
+          "\":",
+          " ",
+          "2",
+          "3",
+          "}"
+        ],
+        "reasoning": [],
+        "tool_calls": [],
+        "finish_reasons": [
+          "stop"
+        ],
+        "usage": {
+          "prompt_tokens": 19125,
+          "total_tokens": 19147,
+          "completion_tokens": 22,
+          "prompt_tokens_details": {
+            "cached_tokens": 17600,
+            "created_cache_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "stream_error": "GeneratorExit"
+      }
+    },
+    {
+      "request": 3,
+      "ticket": 4,
+      "kind": "warm",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "1ebd1e1206f71061eca50836f2e6d48a3cfa043add030839be07c94aa790bfd7",
+      "body_bytes": 83665,
+      "status": 200,
+      "observed": {
+        "content": [
+          "{\""
+        ],
+        "reasoning": [],
+        "tool_calls": [],
+        "finish_reasons": [
+          "length"
+        ],
+        "usage": {
+          "prompt_tokens": 19128,
+          "total_tokens": 19129,
+          "completion_tokens": 1,
+          "prompt_tokens_details": {
+            "cached_tokens": 17600,
+            "created_cache_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "stream_error": "GeneratorExit"
+      }
+    },
+    {
+      "request": 4,
+      "ticket": 5,
+      "kind": "warm",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "1ebd1e1206f71061eca50836f2e6d48a3cfa043add030839be07c94aa790bfd7",
+      "body_bytes": 83665,
+      "status": 200,
+      "observed": {
+        "content": [
+          "["
+        ],
+        "reasoning": [],
+        "tool_calls": [],
+        "finish_reasons": [
+          "length"
+        ],
+        "usage": {
+          "prompt_tokens": 19128,
+          "total_tokens": 19129,
+          "completion_tokens": 1,
+          "prompt_tokens_details": {
+            "cached_tokens": 17600,
+            "created_cache_tokens": 0
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        },
+        "stream_error": "GeneratorExit"
+      }
+    },
+    {
+      "request": 5,
+      "ticket": 6,
+      "kind": "appraiser",
+      "method": "POST",
+      "url": "http://127.0.0.1:18300/v1/chat/completions",
+      "body_sha256": "60051bcd31f229f6a7f636b2043a98958c57200425d8d4fa4b89b70fc9411a44",
+      "body_bytes": 20426,
+      "status": 200,
+      "observed": {
+        "content": [
+          "{\"salience\": 1, \"drive\": \"calm\", \"impulse\": \"synthetic Mira on the desk \u2014 quiet presence\", \"suggest\": \"hold\", \"addressed\": false}"
+        ],
+        "reasoning": [],
+        "tool_calls": [],
+        "finish_reasons": [
+          "stop"
+        ],
+        "usage": {
+          "prompt_tokens": 4847,
+          "total_tokens": 4889,
+          "completion_tokens": 42,
+          "prompt_tokens_details": {
+            "cached_tokens": 0,
+            "created_cache_tokens": 0,
+            "multimodal_tokens": null
+          },
+          "completion_tokens_details": {
+            "reasoning_tokens": 0
+          }
+        }
+      }
+    }
+  ],
+  "metrics": [
+    {
+      "phase": "baseline",
+      "t": 1063438.304938498,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.343479236,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.368084333,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.392517877,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.41721371,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.450521857,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.476839807,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.504861282,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.533832648,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.562850318,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.590628224,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.618346818,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.645841428,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.673439478,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.700044548,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.724698254,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.749449095,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.775617236,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.802265667,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.829164179,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.855431009,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.881879471,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.908659727,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.935265918,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.962505358,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063438.987678409,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.015037706,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.042169323,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.069529372,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.096056154,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.125185153,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.152230289,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.179973203,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.206778979,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.231894781,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.25666815,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.283204373,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.31032351,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.336994933,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.364524518,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.391179813,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.417429795,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.44410797,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.469962639,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.495364522,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.521701064,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.549122138,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.576852076,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.60331929,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.631185869,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.657510987,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.683569272,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.708999028,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.735159025,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.760412652,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.78660473,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.813384297,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.839824983,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.865857077,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.892305811,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.918209664,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.944687598,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.970918476,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063439.996058775,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.021533266,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.047740224,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.074204127,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.100236572,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.12652257,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.151912293,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.177911586,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.204412881,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.230777903,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.256337451,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.283318187,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.309847897,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.33756086,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.363797561,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.391992573,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.418159819,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.444662473,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.470623398,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.495617536,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.521041372,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.547578571,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.574178009,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.600282631,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.626080307,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.653172948,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.678677599,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.704700268,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.731208667,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.756198325,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.780994463,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.807121276,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.835537745,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.863484115,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.890800996,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.918283366,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.946217865,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063440.973483866,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.002386848,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.029868417,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.057501875,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.085368774,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.112847767,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.14081833,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.169133022,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.196713936,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.225179909,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.253455881,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.280697225,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.310158545,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.337635554,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.365385557,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.394151546,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.423184912,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.451654597,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.479344855,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.508234509,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.535975999,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.564978037,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.593671962,
+      "running": 0.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    },
+    {
+      "phase": "poll",
+      "t": 1063441.61854482,
+      "running": 1.0,
+      "waiting": 0.0,
+      "status": 200,
+      "first_content_already": false
+    }
+  ],
+  "global_posts": 6
+}
