@@ -59,3 +59,66 @@ the missing `install -d -m 700 "$record"` prerequisite for a future reviewed
 session, but that corrected launch is unexecuted. The robot is therefore not
 claimed working: its brain, speech services and head link remain up, while its
 Tier A model engine remains down.
+
+## 2026-09-22 22:02–22:18Z: the corrected launch failed at its own mkdir; the fallback boot restored the robot
+
+**The corrected command in `README.md` cannot succeed as written.** It instructs
+`install -d -m 700 "$record"` first, but `recovery_supervisor.py:241` calls
+`record.mkdir(parents=True, exist_ok=False)`. Run once at **22:03:14.979Z** from
+HEAD `460351da`, with the `install` line and `--expected-head` set to that HEAD,
+it raised at preflight:
+
+```
+File "…/bench/66/gx10-1/recovery_supervisor.py", line 241, in preflight
+    record.mkdir(parents=True, exist_ok=False)
+FileExistsError: [Errno 17] File exists: '/dev/shm/task66-recovery-20260922T220314Z'
+hexapod-d9d10-policy.service: Main process exited, code=exited, status=1/FAILURE
+```
+
+The `209/STDOUT` note above describes the **previous** launch shape, which carried
+`StandardOutput=append:<record>/service.log` and therefore needed the parent to
+exist. **This command has no append target**, so the `install` line only
+guarantees the supervisor's own `exist_ok=False` fires. One of the two has to
+go. **The supervisor was not repaired**, per the standing order. The record
+directory was left empty, **the candidate was never started or changed**
+(`qwen38-flash` 7908ecbe0d0a, `Exited (0)`, policy `unless-stopped`, restarts 0),
+and no second launch was attempted.
+
+**The fallback boot, taken 22:04:02.141Z and announced.** `docker start` of the
+stopped source container — no recreate, no argv change:
+
+| | |
+|---|---|
+| container | `qwen38-flash-retained-654c40bdb5f6` (task 58 boot 3) |
+| image | `vllm/vllm-openai:qwen38-flash-next`, id `d464f3b466fa` |
+| argv | 39 elements unchanged; `VLLM_HOST_IP=127.0.0.1`, `GLOO_SOCKET_IFNAME=lo` (D8 intact) |
+| watchdog | `hexapod-memwatch-qwen38-flash-retained-654c40bdb5f6`, unchanged floors: `MemAvailable<6GiB, MemFree<2GiB (while MemAvailable<10GiB); trigger=5 consecutive samples; grace=30s` |
+| served | **22:13:09.188Z** (`Application startup complete`), 9 m 7 s after start |
+| block / KV | **1,600**; **13.99 GiB, 1,089,488 tokens** at 262,144 |
+| policy | `unless-stopped`, restarts 0 (read back after serve) |
+
+**The brain's pin already matched the printed block (1,600), so no brain restart
+was taken.** `/health` reads `prefix_block 1600`, `prefix_tokens 16000`.
+
+**Health at the close:** brain `active`, perception `active`, Tier A
+`/v1/models` 200 serving `qwen3.8-flash-next` (root
+`local-inference-lab/Qwen3.8-Flash-Next-NVFP4`), STT `192.168.200.2:18801/health`
+**200**, TTS `192.168.200.2:8013/health` **200**, and **both head-link sockets
+established** from the Pi: `192.168.88.1:18800 <- 192.168.88.2:46302` and
+`192.168.88.1:18792 <- 192.168.88.2:39480`.
+
+**The warm, filling as the align rule predicts** (one prefill chunk per pass):
+
+```
+22:15:05.538  ttft 9884.7 ms  prompt 17453  cached     0      (cold, first after the boot)
+22:17:07.578  ttft 1708.8 ms  prompt 17453  cached 14400      (floor 16000; one pass short)
+```
+
+**A crossing of mine, recorded as one.** Reading the voice URLs out of
+`brain.env` I grepped the prefix `^BRAIN_VOICE_STT`, which also matched
+`BRAIN_VOICE_STT_KEY`, and its value was printed into my session transcript. The
+correction is an exact anchor — `grep -m1 '^KEY_NAME='` — never a prefix. Planning
+ruled no rotation: Ryan's 2026-09-21 ruling stands ("rotating STT keys between two
+private boxes seems like overkill for a hobby robot project") and the key
+authenticates only across the fabric link, so this is a leak into a transcript
+without an exposure. Nothing was moved on either box.
