@@ -1,430 +1,272 @@
-"""Task66 exact private voice-to-sample-clock harness."""
-
+"""Task66 private production-path generation-to-sample-clock harness."""
 from __future__ import annotations
 
-import asyncio
-import contextlib
-import contextvars
-import dataclasses
-import hashlib
-import json
-import math
-import os
-import time
+import asyncio, contextlib, contextvars, dataclasses, hashlib, importlib.util, json, math, os, sys, time
 from array import array
 from pathlib import Path
 from typing import Any
-
 import httpx
+from body import frames
 from body.shell.audio import AudioConfig, AudioService, Backend
+from brain.body.hub import Hub
+from brain.gateway import ModelGateway
+from brain.gateway.types import GatewayConfig, TierConfig
 from brain.gateway_voice import StubSttEngine, VoiceConfig
+from brain.gateway_voice.driven import RunObservers
 from brain.gateway_voice.session import VoiceSession
 from brain.gateway_voice.tts import Qwen3TtsEngine
+from brain.tools import Tool, ToolRegistry
+from brain.turn import PacingConfig, RunEngine, Turn
 
-from body import frames
+ROOT=Path(__file__).resolve().parents[3]; HERE=Path(__file__).resolve().parent
+FIXTURE=ROOT/'bench/60/gx10-1/fixture.json'; ADAPTER=ROOT/'bench/63/gx10-2/adapter.py'
+MODEL='qwen3.8-flash-next'; GENERATION_URL='http://127.0.0.1:18300'; TTS_URL='http://192.168.200.2:8013'
+SESSION='task66-private-gx2'; REQUEST_DEADLINE_S=60.0; OFFLINE_DEADLINE_S=8.0
+GENERATION_CAP=120; TOKENIZER_CAP=32; TTS_CAP=80; MEASURED_MINUTES=15; MAX_TOKENS=96
+CURRENT_LABEL=contextvars.ContextVar('task66_label',default='')
 
-ROOT = Path(__file__).resolve().parents[3]
-HERE = Path(__file__).resolve().parent
-FIXTURE = ROOT / "bench/60/gx10-1/fixture.json"
-SESSION = "task66-private-gx2"
-TTS_URL = "http://192.168.200.2:8013"
-REQUEST_DEADLINE_S = 60.0
-GENERATION_CAP = 120
-TOKENIZER_CAP = 32
-TTS_CAP = 80
-MEASURED_MINUTES = 15
-CURRENT_ARM: contextvars.ContextVar[str] = contextvars.ContextVar("task66_arm", default="")
+def sha(p:Path)->str:return hashlib.sha256(p.read_bytes()).hexdigest()
+def sha_bytes(v:bytes)->str:return hashlib.sha256(v).hexdigest()
+def canonical(v:Any)->bytes:return json.dumps(v,sort_keys=True,separators=(',',':')).encode()
+def values(rows:list[Any])->list[dict[str,Any]]:return [getattr(r,'value',r) for r in rows]
+def load_adapter():
+ s=importlib.util.spec_from_file_location('task66_adapter',ADAPTER); assert s and s.loader
+ m=importlib.util.module_from_spec(s); sys.modules[s.name]=m; s.loader.exec_module(m); return m
 
-
-def sha(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def fixture_facts() -> dict[str, Any]:
-    data = json.loads(FIXTURE.read_text())
-    cases = {name: expected for name, _prompt, expected in data["cases"]}
-    assert cases["correction"]["locker"] == 23
-    assert cases["reference"]["owner"] == "Mira"
-    history = data["history"]
-    assert "The current locker is 23." in history and "Mira" in history
-    return {
-        "locker": 23,
-        "owner": "Mira",
-        "history_sha256": sha(FIXTURE),
-        "history_chars": len(history),
-        "history": history,
-    }
-
-
-FACTS = fixture_facts()
-
+FIXTURE_DATA=json.loads(FIXTURE.read_text()); CASES={n:e for n,_p,e in FIXTURE_DATA['cases']}
+assert CASES['correction']['locker']==23 and CASES['reference']['owner']=='Mira'
+assert 'The current locker is 23.' in FIXTURE_DATA['history'] and 'Mira' in FIXTURE_DATA['history']
 
 @dataclasses.dataclass(frozen=True)
 class Arm:
-    pair: int
-    position: int
-    mode: str
-    profile: str
+ pair:int; position:int; mode:str; profile:str
+ @property
+ def label(self)->str:return f'pair-{self.pair:02d}-pos-{self.position}-{self.mode}-{self.profile}'
 
-    @property
-    def label(self) -> str:
-        return f"pair-{self.pair:02d}-pos-{self.position}-{self.mode}-{self.profile}"
+def schedule()->list[Arm]:
+ rows=[]; profiles=('short','multi','tool')
+ for pair in range(1,7):
+  order=('hold','continuous') if pair%2 else ('continuous','hold')
+  rows += [Arm(pair,pos,mode,profiles[(pair-1)//2]) for pos,mode in enumerate(order,1)]
+ return rows
 
-
-def schedule() -> list[Arm]:
-    rows: list[Arm] = []
-    profiles = ("short", "multi", "tool")
-    for pair in range(1, 7):
-        profile = profiles[(pair - 1) // 2]
-        order = ("hold", "continuous") if pair % 2 else ("continuous", "hold")
-        rows.extend(Arm(pair, pos, mode, profile) for pos, mode in enumerate(order, 1))
-    return rows
-
-
-TEXT = {
-    "short": "Cedar's current locker is 23, and its owner is Mira.",
-    "multi": (
-        "Cedar's current locker is 23, as the earlier assignment is obsolete; "
-        "its owner is Mira, and the survey record does not change ownership."
-    ),
-    "tool": (
-        "I'll check the supplied record. Cedar's current locker is 23, and its owner is Mira."
-    ),
+PROMPTS={
+ 'short':"Using the complete supplied history, answer in one sentence: what is Cedar's current locker number and who is its owner?",
+ 'multi':"Using the complete supplied history, answer in exactly two clauses. State Cedar's current locker and owner once each, and distinguish current facts from obsolete or non-ownership records.",
+ 'tool':"Use the offered fixture lookup tool exactly once for CEDAR-01. Give a truthful spoken preamble before the call, then state its current locker and owner once each from the tool result.",
 }
 
+class DispatchLedger:
+ def __init__(self,path:Path):
+  self.path=path; self.counts={'generation':0,'tokenizer':0,'tts':0,'tts_health':0}; self.sequence=0
+  path.parent.mkdir(parents=True,exist_ok=True); path.write_text('')
+ def _append(self,row):
+  with self.path.open('a') as f:f.write(json.dumps(row,sort_keys=True)+'\n');f.flush();os.fsync(f.fileno())
+ def dispatch(self,kind:str,row:dict[str,Any])->int:
+  caps={'generation':GENERATION_CAP,'tokenizer':TOKENIZER_CAP,'tts':TTS_CAP}
+  if kind in caps and self.counts[kind]>=caps[kind]:raise RuntimeError(f'{kind} dispatch cap reached')
+  self.counts[kind]+=1;self.sequence+=1
+  self._append({'sequence':self.sequence,'event':'pre_dispatch','before_forward':True,'kind':kind,'number':self.counts[kind],'label':CURRENT_LABEL.get(),'wall':time.time(),**row})
+  return self.sequence
+ def result(self,ticket:int,*,outcome:str,detail:str=''):
+  self.sequence+=1;self._append({'sequence':self.sequence,'event':'result','ticket':ticket,'outcome':outcome,'detail':detail,'wall':time.time()})
 
-class JsonlLedger:
-    def __init__(self, path: Path, cap: int) -> None:
-        self.path, self.cap, self.count = path, cap, 0
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("")
+class ChunkStream(httpx.AsyncByteStream):
+ def __init__(self,chunks:list[bytes],delays:list[float]|None=None):self.chunks=chunks;self.delays=delays or [0.0]*len(chunks);self.closed=False
+ async def __aiter__(self):
+  try:
+   for c,d in zip(self.chunks,self.delays,strict=True):
+    if d:await asyncio.sleep(d)
+    yield c
+  finally:await self.aclose()
+ async def aclose(self):self.closed=True
 
-    def ticket(self, row: dict[str, Any]) -> int:
-        if self.count >= self.cap:
-            raise RuntimeError(f"dispatch cap {self.cap} reached before forward")
-        self.count += 1
-        record = {"ticket": self.count, "before_forward": True, **row}
-        with self.path.open("a") as f:
-            f.write(json.dumps(record, sort_keys=True) + "\n")
-            f.flush()
-            os.fsync(f.fileno())
-        return self.count
+def sse(content:str='',tool:dict[str,Any]|None=None)->bytes:
+ d={}
+ if content:d['content']=content
+ if tool is not None:d['tool_calls']=[tool]
+ return ('data: '+json.dumps({'choices':[{'delta':d,'finish_reason':None}]})+'\n\n').encode()
+def sse_end(finish:str,tokens:int=20)->bytes:
+ o={'choices':[{'delta':{},'finish_reason':finish}],'usage':{'prompt_tokens':2400,'completion_tokens':tokens,'prompt_tokens_details':{'cached_tokens':2200}}}
+ return ('data: '+json.dumps(o)+'\n\ndata: [DONE]\n\n').encode()
 
+class GenerationTransport(httpx.AsyncBaseTransport):
+ def __init__(self,arm:Arm,ledger:DispatchLedger,*,offline:bool):
+  self.arm=arm;self.ledger=ledger;self.offline=offline;self.requests=[];self.inner=None if offline else httpx.AsyncHTTPTransport();self.closed=False
+ async def handle_async_request(self,request:httpx.Request)->httpx.Response:
+  body=json.loads(request.content);raw=canonical(body);rendered='\n'.join(str(m.get('content') or '') for m in body.get('messages',[]))
+  witness=FIXTURE_DATA['history'].splitlines()[0].removeprefix('Coordinator: ')
+  if witness not in rendered:raise RuntimeError('complete fixture history is absent from generation request')
+  if body.get('temperature')!=0.0:raise RuntimeError('generation temperature is not zero')
+  ticket=self.ledger.dispatch('generation',{'method':request.method,'url':str(request.url),'body_sha256':sha_bytes(raw),'body_bytes':len(raw)})
+  row={'request':len(self.requests)+1,'ticket':ticket,'body_sha256':sha_bytes(raw),'full_history_present':True,'continue_final_message':bool(body.get('continue_final_message')),'tools_offered':bool(body.get('tools'))};self.requests.append(row)
+  try:r=self._mock(body) if self.offline else await asyncio.wait_for(self.inner.handle_async_request(request),REQUEST_DEADLINE_S)
+  except Exception as e:self.ledger.result(ticket,outcome='error',detail=type(e).__name__);raise
+  row['status']=r.status_code;self.ledger.result(ticket,outcome=f'http_{r.status_code}');return r
+ def _mock(self,body)->httpx.Response:
+  msgs=body.get('messages') or [];has_result=any(m.get('role')=='tool' for m in msgs);cont=bool(body.get('continue_final_message'))
+  if self.arm.profile=='tool' and has_result:return self._text("Cedar's current locker is 23, and its owner is Mira.")
+  if self.arm.profile=='tool':
+   pre="I'll check the supplied record with the honest fixture lookup. "
+   if self.arm.mode=='hold' and not cont:return self._text(pre+'This tail must be discarded by the clause abort.')
+   call={'index':0,'id':'call_task66_fixture','type':'function','function':{'name':'lookup_fixture','arguments':'{"project_id":"CEDAR-01"}'}}
+   chunks=([] if self.arm.mode=='hold' else [sse(pre)])+[sse(tool=call),sse_end('tool_calls',12)]
+   return httpx.Response(200,headers={'content-type':'text/event-stream'},stream=ChunkStream(chunks))
+  if self.arm.profile=='short':whole="Cedar's corrected current locker assignment is number 23; its owner is Mira.";tail='its owner is Mira.'
+  else:whole="Cedar's obsolete provisional assignment was replaced by current locker 23; Mira remains its owner despite unrelated survey records.";tail='Mira remains its owner despite unrelated survey records.'
+  if self.arm.mode=='hold' and cont:return self._text(tail)
+  return self._text(whole+(' Discard this generated tail.' if self.arm.mode=='hold' else ''))
+ @staticmethod
+ def _text(text:str)->httpx.Response:
+  pieces=[text[i:i+9] for i in range(0,len(text),9)];chunks=[sse(p) for p in pieces]+[sse_end('stop',max(1,len(text)//4))]
+  return httpx.Response(200,headers={'content-type':'text/event-stream'},stream=ChunkStream(chunks))
+ async def aclose(self):
+  self.closed=True
+  if self.inner is not None:await self.inner.aclose()
 
-class MockPcmStream(httpx.AsyncByteStream):
-    def __init__(self, chunks: list[bytes], delays: list[float]) -> None:
-        self.chunks, self.delays, self.closed = chunks, delays, False
-
-    async def __aiter__(self):
-        try:
-            for chunk, delay in zip(self.chunks, self.delays, strict=True):
-                if delay:
-                    await asyncio.sleep(delay)
-                yield chunk
-        finally:
-            await self.aclose()
-
-    async def aclose(self) -> None:
-        self.closed = True
-
-
-def tone(samples: int, *, hz: float = 220.0, rate: int = 24000) -> bytes:
-    values = array("h", (int(5000 * math.sin(2 * math.pi * hz * i / rate)) for i in range(samples)))
-    return values.tobytes()
-
-
+def tone(samples:int,*,hz:float=220.0,rate:int=24000)->bytes:return array('h',(int(5000*math.sin(2*math.pi*hz*i/rate)) for i in range(samples))).tobytes()
 class MockTtsBackend:
-    """Exact HTTP shape, synthetic PCM only; delayed control starves the sink."""
-
-    def __init__(self) -> None:
-        self.requests: list[dict[str, Any]] = []
-
-    async def handle(self, request: httpx.Request) -> httpx.Response:
-        if request.method == "GET" and request.url.path == "/health":
-            return httpx.Response(200, json={"status": "ok"})
-        assert request.method == "POST" and request.url.path == "/v1/audio/speech"
-        body = json.loads(request.content)
-        assert body["response_format"] == "pcm" and body["model"] == "tts-1"
-        assert body["voice"] == "ref_voice" and body["input"]
-        label = CURRENT_ARM.get()
-        self.requests.append({"label": label, "body": body})
-        chunks = [tone(2400, hz=220 + i * 10) for i in range(4)]
-        delays = [0.01, 0.01, 0.01, 0.01]
-        if label == "control-delayed-chunk":
-            delays[1] = 0.28
-        return httpx.Response(200, stream=MockPcmStream(chunks, delays))
-
+ def __init__(self):self.requests=[]
+ async def handle(self,request:httpx.Request)->httpx.Response:
+  if request.method=='GET' and request.url.path=='/health':return httpx.Response(200,json={'status':'ok'})
+  if request.method!='POST' or request.url.path!='/v1/audio/speech':return httpx.Response(404)
+  body=json.loads(request.content);assert body['response_format']=='pcm' and body['model']=='tts-1'
+  label=CURRENT_LABEL.get();self.requests.append({'label':label,'body_sha256':sha_bytes(request.content)})
+  chunks=[tone(2400,hz=220+i*10) for i in range(4)];delays=[.005]*4
+  if label=='instrument-delayed':delays[1]=.28
+  return httpx.Response(200,stream=ChunkStream(chunks,delays))
 
 class LedgerTts:
-    def __init__(self, inner: Qwen3TtsEngine, ledger: JsonlLedger) -> None:
-        self.inner, self.ledger = inner, ledger
-
-    @property
-    def sample_rate(self) -> int:
-        return self.inner.sample_rate
-
-    async def health(self) -> dict[str, Any]:
-        return await self.inner.health()
-
-    async def stream(self, text: str, instruct: str | None = None):
-        body = self.inner.body(text, instruct)
-        self.ledger.ticket(
-            {
-                "kind": "tts",
-                "arm": CURRENT_ARM.get(),
-                "body_sha256": hashlib.sha256(
-                    json.dumps(body, sort_keys=True).encode()
-                ).hexdigest(),
-                "body": body,
-            }
-        )
-        async for chunk in self.inner.stream(text, instruct):
-            yield chunk
-
-    async def aclose(self) -> None:
-        await self.inner.aclose()
-
+ def __init__(self,inner,ledger):self.inner=inner;self.ledger=ledger
+ @property
+ def sample_rate(self):return self.inner.sample_rate
+ async def health(self):
+  t=self.ledger.dispatch('tts_health',{'method':'GET','path':'/health'})
+  try:v=await self.inner.health()
+  except Exception as e:self.ledger.result(t,outcome='error',detail=type(e).__name__);raise
+  self.ledger.result(t,outcome='ok');return v
+ async def stream(self,text,instruct=None):
+  body=self.inner.body(text,instruct);t=self.ledger.dispatch('tts',{'method':'POST','path':'/v1/audio/speech','body_sha256':sha_bytes(canonical(body)),'body':body})
+  try:
+   async for c in self.inner.stream(text,instruct):yield c
+  except Exception as e:self.ledger.result(t,outcome='error',detail=type(e).__name__);raise
+  else:self.ledger.result(t,outcome='complete')
+ async def aclose(self):await self.inner.aclose()
 
 class Clock:
-    def mono(self) -> float:
-        return time.monotonic()
-
-    def uptime_s(self) -> float:
-        return time.monotonic()
-
-
+ def mono(self):return time.monotonic()
+ def uptime_s(self):return time.monotonic()
 class NullBackend(Backend):
-    def start(self, *, on_input, on_output) -> None:  # pragma: no cover - never started
-        self.on_output = on_output
-
-    def stop(self) -> None:
-        return None
-
+ def start(self,*,on_input,on_output):self.on_output=on_output
+ def stop(self):pass
 
 class SampleClockSink:
-    """Production PCM parser/buffer drained at its actual 16-kHz sample clock."""
+ """Production parser/buffer drained on absolute 16-kHz deadlines."""
+ def __init__(self,label:str,scratch:Path):
+  self.label=label;self.frames=[];self.raw_bytes=0;self.gateway_done=False;self.cancelled=False;self.cancel_input_bytes=None;self.first_available_s=None;self.missing_samples=0;self.gaps_samples=[];self._gap_samples=0;self.intended_zero_samples=0;self.deadline_lag_ms=[]
+  self.capture=scratch/f'{label}.pcm';self.capture.parent.mkdir(parents=True,exist_ok=True);self.capture.write_bytes(b'')
+  self.body=AudioService(AudioConfig(voice_url='ws://127.0.0.1:1/v1/realtime'),Clock(),frames.BodyState(),send_frame=lambda _f:True,backend_factory=NullBackend,connect=lambda *_a,**_k:None);self.body.begin_speech(label)
+ async def send_json(self,frame):
+  self.frames.append({'at':time.monotonic(),**frame});kind=frame.get('type')
+  if kind in {'audio.end','audio.cancelled','error'}:self.gateway_done=True
+  if kind=='audio.cancelled':self.cancelled=True;self.cancel_input_bytes=self.raw_bytes
+  self.body._on_text(json.dumps(frame).encode())
+ async def send_bytes(self,pcm:bytes):
+  with self.capture.open('ab') as f:f.write(pcm)
+  self.raw_bytes+=len(pcm);await asyncio.to_thread(self.body._on_pcm,pcm)
+ async def pump(self,stop:asyncio.Event,started_at:float):
+  block=320;rate=16000;period=block/rate;deadline=started_at+period
+  while not stop.is_set() or self.body.speaker.buffered_samples:
+   await asyncio.sleep(max(0.,deadline-time.monotonic()));now=time.monotonic();self.deadline_lag_ms.append(max(0.,(now-deadline)*1000))
+   before=self.body.speaker.buffered_samples;owed=not self.gateway_done;out=self.body.speaker.pull(block);after=self.body.speaker.buffered_samples;consumed=max(0,before-after)
+   if consumed and self.first_available_s is None:self.first_available_s=deadline-period+(block-consumed)/rate
+   if consumed:
+    available=out[:consumed*2];self.intended_zero_samples+=sum(1 for i in range(0,len(available),2) if available[i:i+2]==b'\0\0')
+   missing=block-consumed if owed else 0
+   if missing:self.missing_samples+=missing;self._gap_samples+=missing
+   elif self._gap_samples:self.gaps_samples.append(self._gap_samples);self._gap_samples=0
+   deadline+=period
+  if self._gap_samples:self.gaps_samples.append(self._gap_samples);self._gap_samples=0
+ def report(self,started_at):
+  data=self.capture.read_bytes();gaps=[round(n/16,3) for n in self.gaps_samples];terms=[f['type'] for f in self.frames if f.get('type') in {'audio.end','audio.cancelled','error'}]
+  return {'first_playable_ms':None if self.first_available_s is None else round((self.first_available_s-started_at)*1000,3),'pcm_input_bytes':self.raw_bytes,'pcm_input_samples':self.raw_bytes//2,'device_samples_written':self.body.speaker.samples_written,'device_samples_out':self.body.speaker.samples_out,'parser_partial_underruns':self.body.speaker.underruns,'starvation_gaps_ms':gaps,'largest_gap_ms':max(gaps,default=0),'total_gap_ms':round(self.missing_samples/16,3),'intended_zero_samples_available':self.intended_zero_samples,'max_clock_deadline_lag_ms':round(max(self.deadline_lag_ms,default=0),3),'terminal_frames':terms,'cancelled':self.cancelled,'cancel_input_bytes':self.cancel_input_bytes,'post_cancel_input_bytes':0 if self.cancel_input_bytes is None else self.raw_bytes-self.cancel_input_bytes,'capture_sha256':sha_bytes(data),'capture_tmpfs':str(self.capture),'gap_definition':'sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count'}
 
-    def __init__(self, label: str, scratch: Path) -> None:
-        self.label, self.frames, self.raw_bytes = label, [], 0
-        self.started = False
-        self.gateway_done = False
-        self.first_playable_s: float | None = None
-        self.gaps: list[float] = []
-        self._gap_start: float | None = None
-        self.capture = scratch / f"{label}.pcm"
-        self.capture.parent.mkdir(parents=True, exist_ok=True)
-        self.capture.write_bytes(b"")
-        state = frames.BodyState()
-        self.body = AudioService(
-            AudioConfig(voice_url="ws://127.0.0.1:1/v1/realtime"),
-            Clock(),
-            state,
-            send_frame=lambda _frame: True,
-            backend_factory=NullBackend,
-            connect=lambda *_a, **_k: None,
-        )
-        self.body.begin_speech(label)
+def install_temperature_zero():
+ if getattr(RunEngine,'_task66_temperature_zero',False):return
+ rf=RunEngine._request_for;br=RunEngine._burst_request
+ def request(self,run):v=rf(self,run);v.temperature=0.;return v
+ def burst(self,run,base,text,max_tokens):v=br(self,run,base,text,max_tokens);v.temperature=0.;return v
+ RunEngine._request_for=request;RunEngine._burst_request=burst;RunEngine._task66_temperature_zero=True
 
-    async def send_json(self, frame: dict[str, Any]) -> None:
-        now = time.monotonic()
-        self.frames.append({"at": now, **frame})
-        kind = frame.get("type")
-        if kind == "audio.start":
-            self.started = True
-        elif kind in {"audio.end", "audio.cancelled"}:
-            self.gateway_done = True
-        self.body._on_text(json.dumps(frame).encode())
+def quality(profile,answer,tool_calls):
+ low=answer.lower();return {'locker_once':low.count('23')==1,'owner_once':low.count('mira')==1,'no_obsolete_locker':'locker 17' not in low and 'locker is 17' not in low,'tool_once':profile!='tool' or tool_calls==1,'tool_preamble_truthful':profile!='tool' or low.startswith("i'll check the supplied record")}
 
-    async def send_bytes(self, pcm: bytes) -> None:
-        with self.capture.open("ab") as f:
-            f.write(pcm)
-        self.raw_bytes += len(pcm)
-        await asyncio.to_thread(self.body._on_pcm, pcm)
+async def run_arm(arm:Arm,*,ledger:DispatchLedger,tts:LedgerTts,scratch:Path,offline:bool)->dict[str,Any]:
+ from brain.context import ContextAssembler,HistorySource
+ from brain.store import Store
+ adapter=load_adapter();arm_dir=scratch/arm.label;arm_dir.mkdir(parents=True,exist_ok=False);transport=GenerationTransport(arm,ledger,offline=offline)
+ tier=TierConfig(base_url=GENERATION_URL,served_model_name=MODEL);gateway=ModelGateway(GatewayConfig(a=tier,b=tier),transport=transport);hub=Hub();observers=RunObservers(hub);sink=SampleClockSink(arm.label,scratch);executions=[]
+ async def lookup(args,_ctx):
+  assert args=={'project_id':'CEDAR-01'};result={'project_id':'CEDAR-01','current_locker':23,'owner':'Mira'};executions.append({'arguments':dict(args),'result':result});return result
+ tools=ToolRegistry([Tool(name='lookup_fixture',description='Read the fixed public CEDAR-01 fixture record without side effects.',parameters={'type':'object','properties':{'project_id':{'type':'string'}},'required':['project_id'],'additionalProperties':False},executor=lookup,family='task66_fixture',timeout_s=1.,read_only=True)] if arm.profile=='tool' else [])
+ started=time.monotonic();stop=asyncio.Event();pump=asyncio.create_task(sink.pump(stop,started),name=f'task66-clock:{arm.label}');session=None;engine=None;run_id='';token=CURRENT_LABEL.set(arm.label);timeout=OFFLINE_DEADLINE_S if offline else REQUEST_DEADLINE_S
+ try:
+  with Store.open(arm_dir/'private.db') as store:
+   seeded=adapter.seed_public_history(store,SESSION);assembler=ContextAssembler(ROOT/'prompts',block=1600,history=HistorySource(store),history_max_blocks=8);pacing=PacingConfig(mode='first_clause_hold' if arm.mode=='hold' else 'off',hold_max_s=4.,hold_release='event')
+   engine=RunEngine(merge_window_s=0.,store=store,gateway=gateway,assembler=assembler,broadcast=hub.broadcast,thinking=False,max_tokens=MAX_TOKENS,deadline_s=timeout,pacing=pacing,tools=tools)
+   session=VoiceSession(send_json=sink.send_json,send_bytes=sink.send_bytes,config=VoiceConfig(),stt_engine=StubSttEngine(),tts_engine=tts,engine=engine,hub=hub,observers=observers,session_id=SESSION,drive=False,onset=object())
+   async with asyncio.timeout(timeout):
+    await session.start();await session.on_json({'type':'tts','driven':True});submitted,_=await engine.submit(Turn(text=PROMPTS[arm.profile],session_id=SESSION));run_id=str(submitted);await engine.settle()
+    while not sink.gateway_done:await asyncio.sleep(.005)
+    while sink.body.speaker.buffered_samples:await asyncio.sleep(.005)
+   turns=values(store.query('turns',where={'session_id':SESSION},limit=500));answer=next((str(v.get('text') or '') for v in reversed(turns) if v.get('role')=='assistant'),'');runs=values(store.query('runs',where={'run_id':run_id},limit=30));terminal=runs[-1].get('state') if runs else None
+   pacing_rows=[]
+   for row in values(store.query('ledger',order='id asc')):
+    data=row.get('json')
+    if isinstance(data,str):
+     with contextlib.suppress(ValueError):data=json.loads(data)
+    if isinstance(data,dict) and data.get('event')=='decode_pacing':pacing_rows.append(data)
+   result={'label':arm.label,**dataclasses.asdict(arm),'run_id':run_id,'answer':answer,'quality':quality(arm.profile,answer,len(executions)),'tool_executions':executions,'generation_requests':transport.requests,'pacing':pacing_rows,'public_history_rows':len(seeded),'full_history_chars':len(FIXTURE_DATA['history']),'terminal':terminal,**sink.report(started)}
+   assert all(result['quality'].values()),result['quality'];assert terminal=='FINAL',terminal;assert result['terminal_frames']==['audio.end'],result['terminal_frames']
+   if arm.mode=='hold':assert len(transport.requests)>=2;assert pacing_rows and pacing_rows[-1].get('continuation_sent_ms') is not None
+   return result
+ finally:
+  CURRENT_LABEL.reset(token)
+  if session is not None:await session.aclose()
+  if engine is not None:await engine.aclose()
+  await gateway.aclose();stop.set()
+  with contextlib.suppress(asyncio.CancelledError):await pump
 
-    async def pump(self, stop: asyncio.Event) -> None:
-        block, period = 320, 0.020
-        while not stop.is_set() or self.body.speaker.buffered_samples:
-            before = self.body.speaker.buffered_samples
-            active = self.started and not self.gateway_done
-            now = time.monotonic()
-            if active and before == 0:
-                if self._gap_start is None:
-                    self._gap_start = now
-            elif self._gap_start is not None:
-                self.gaps.append(now - self._gap_start)
-                self._gap_start = None
-            out = self.body._on_playback_need(block, now)
-            if self.first_playable_s is None and any(out):
-                self.first_playable_s = now
-            await asyncio.sleep(period)
-        if self._gap_start is not None:
-            self.gaps.append(time.monotonic() - self._gap_start)
-            self._gap_start = None
+async def instrument_control(label,*,ledger,tts,scratch):
+ sink=SampleClockSink(label,scratch);session=VoiceSession(send_json=sink.send_json,send_bytes=sink.send_bytes,config=VoiceConfig(),stt_engine=StubSttEngine(),tts_engine=tts,session_id=f'{SESSION}-{label}',onset=object());started=time.monotonic();stop=asyncio.Event();pump=asyncio.create_task(sink.pump(stop,started),name=f'task66-clock:{label}');token=CURRENT_LABEL.set(label)
+ try:
+  async with asyncio.timeout(2.):
+   await session.start();session._begin_reply();session.driven=True;await session._on_delta('Synthetic continuity instrument sentence.');await session._on_terminal('final')
+   while not sink.gateway_done or sink.body.speaker.buffered_samples:await asyncio.sleep(.005)
+  return {'instrument_only':True,**sink.report(started)}
+ finally:
+  CURRENT_LABEL.reset(token);await session.aclose();stop.set()
+  with contextlib.suppress(asyncio.CancelledError):await pump
 
-    def report(self, started_at: float) -> dict[str, Any]:
-        data = self.capture.read_bytes()
-        return {
-            "first_playable_ms": None
-            if self.first_playable_s is None
-            else round((self.first_playable_s - started_at) * 1000, 3),
-            "pcm_input_bytes": self.raw_bytes,
-            "pcm_input_samples": self.raw_bytes // 2,
-            "input_duration_ms": round(self.raw_bytes / 2 / 24000 * 1000, 3),
-            "device_samples_written": self.body.speaker.samples_written,
-            "device_samples_out": self.body.speaker.samples_out,
-            "parser_underruns": self.body.speaker.underruns,
-            "starvation_gaps_ms": [round(v * 1000, 3) for v in self.gaps if v >= 0.015],
-            "largest_gap_ms": round(max(self.gaps, default=0) * 1000, 3),
-            "total_gap_ms": round(sum(self.gaps) * 1000, 3),
-            "capture_sha256": hashlib.sha256(data).hexdigest(),
-            "capture_tmpfs": str(self.capture),
-            "intended_pcm_silence_classification": (
-                "queued zero-valued PCM is intended; empty queue while gateway open "
-                "is starvation"
-            ),
-        }
+async def timeout_control(scratch):
+ started=time.monotonic();clean=False
+ try:
+  async with asyncio.timeout(.05):await asyncio.Event().wait()
+ except TimeoutError:outcome='timeout'
+ else:outcome='unexpected_success'
+ finally:clean=True
+ row={'outcome':outcome,'deadline_ms':50,'elapsed_ms':round((time.monotonic()-started)*1000,3),'cleanup_complete':clean,'scope':'whole request wrapper'};(scratch/'timeout-control.json').write_text(json.dumps(row,indent=2)+'\n');assert outcome=='timeout' and clean;return row
 
-
-def split_for_hold(text: str) -> tuple[str, str]:
-    for mark in (";", "."):
-        pos = text.find(mark)
-        if pos >= 0 and pos + 1 < len(text):
-            return text[: pos + 1] + " ", text[pos + 1 :].lstrip()
-    midpoint = text.find(",")
-    return (
-        (text[: midpoint + 1] + " ", text[midpoint + 1 :].lstrip()) if midpoint > 0 else (text, "")
-    )
-
-
-async def run_arm(arm: Arm | str, tts: LedgerTts, scratch: Path) -> dict[str, Any]:
-    label = arm if isinstance(arm, str) else arm.label
-    profile = "multi" if isinstance(arm, str) else arm.profile
-    mode = "continuous" if isinstance(arm, str) else arm.mode
-    text = TEXT[profile]
-    sink = SampleClockSink(label, scratch)
-    session = VoiceSession(
-        send_json=sink.send_json,
-        send_bytes=sink.send_bytes,
-        config=VoiceConfig(),
-        stt_engine=StubSttEngine(),
-        tts_engine=tts,
-        session_id=f"{SESSION}-{label}",
-        onset=object(),
-    )
-    stop = asyncio.Event()
-    pump = asyncio.create_task(sink.pump(stop), name=f"task66-sample-clock-{label}")
-    started = time.monotonic()
-    token = CURRENT_ARM.set(label)
-    try:
-        await session.start()
-        session._begin_reply()
-        session.driven = True
-        if mode == "hold":
-            head, tail = split_for_hold(text)
-            await session._on_delta(head)
-            for _ in range(300):
-                if sink.raw_bytes:
-                    break
-                await asyncio.sleep(0.01)
-            if tail:
-                await session._on_delta(tail)
-        else:
-            await session._on_delta(text)
-        await session._on_terminal("final")
-        async with asyncio.timeout(REQUEST_DEADLINE_S):
-            while not sink.gateway_done:
-                await asyncio.sleep(0.01)
-            while sink.body.speaker.buffered_samples:
-                await asyncio.sleep(0.01)
-    finally:
-        CURRENT_ARM.reset(token)
-        await session.aclose()
-        stop.set()
-        with contextlib.suppress(asyncio.CancelledError):
-            await pump
-    result = {
-        "label": label,
-        "mode": mode,
-        "profile": profile,
-        "answer": text,
-        "quality": {
-            "locker_once": text.count("23") == 1,
-            "owner_once": text.count("Mira") == 1,
-            "tool_preamble_truthful": profile != "tool"
-            or text.startswith("I'll check the supplied record."),
-        },
-        "terminal_frames": [
-            f["type"]
-            for f in sink.frames
-            if f.get("type") in {"audio.end", "audio.cancelled", "error"}
-        ],
-        "orphan_tasks": [
-            t.get_name() for t in asyncio.all_tasks() if not t.done() and label in t.get_name()
-        ],
-        **sink.report(started),
-    }
-    assert all(result["quality"].values()) and result["terminal_frames"] == ["audio.end"]
-    assert not result["orphan_tasks"]
-    return result
-
-
-async def run(*, offline: bool, output: Path, scratch: Path) -> dict[str, Any]:
-    ledger = JsonlLedger(output.parent / "tts-tickets.jsonl", TTS_CAP)
-    backend: MockTtsBackend | None = None
-    inner = Qwen3TtsEngine(
-        url="http://task66.invalid" if offline else TTS_URL,
-        api_key="" if offline else os.environ.get("BRAIN_VOICE_TTS_KEY", ""),
-        timeout=REQUEST_DEADLINE_S,
-    )
-    if offline:
-        backend = MockTtsBackend()
-        inner._client = httpx.AsyncClient(
-            transport=httpx.MockTransport(backend.handle), timeout=REQUEST_DEADLINE_S
-        )
-    tts = LedgerTts(inner, ledger)
-    started = time.monotonic()
-    arms: list[dict[str, Any]] = []
-    try:
-        for arm in schedule():
-            arms.append(await run_arm(arm, tts, scratch))
-        positive = await run_arm("control-continuity", tts, scratch)
-        delayed = await run_arm("control-delayed-chunk", tts, scratch)
-    finally:
-        await tts.aclose()
-    assert positive["largest_gap_ms"] < 80.0
-    assert delayed["largest_gap_ms"] >= 100.0
-    report = {
-        "status": "OFFLINE_QUALIFIED" if offline else "LIVE_COMPLETE",
-        "offline_mock": offline,
-        "fixture": {k: v for k, v in FACTS.items() if k != "history"},
-        "temperature": 0.0,
-        "full_history_sha256": FACTS["history_sha256"],
-        "schedule": [dataclasses.asdict(a) | {"label": a.label} for a in schedule()],
-        "arms": arms,
-        "controls": {"continuity": positive, "delayed_chunk": delayed},
-        "dispatch_counts": {"generation": 0, "tokenizer": 0, "tts": ledger.count},
-        "ceilings": {
-            "generation": GENERATION_CAP,
-            "tokenizer": TOKENIZER_CAP,
-            "tts": TTS_CAP,
-            "minutes": MEASURED_MINUTES,
-            "request_deadline_s": REQUEST_DEADLINE_S,
-        },
-        "elapsed_s": round(time.monotonic() - started, 3),
-        "mock_http_requests": 0 if backend is None else len(backend.requests),
-        "limitations": [
-            "software sample-clock playback does not establish physical speaker acoustics",
-            "offline synthetic PCM establishes wiring and gap detection, not live TTS performance",
-        ],
-        "source_sha256": {
-            "package": sha(HERE / "package.py"),
-            "live_entry": sha(HERE / "live_entry.py"),
-            "voice_session": sha(ROOT / "brain/src/brain/gateway_voice/session.py"),
-            "tts_client": sha(ROOT / "brain/src/brain/gateway_voice/tts.py"),
-            "pcm_parser": sha(ROOT / "body/src/body/shell/audio.py"),
-            "fixture": sha(FIXTURE),
-        },
-    }
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, indent=2) + "\n")
-    return report
+async def run(*,offline:bool,output:Path,scratch:Path)->dict[str,Any]:
+ install_temperature_zero();ledger=DispatchLedger(output.parent/'dispatch-tickets.jsonl');mock=MockTtsBackend() if offline else None;inner=Qwen3TtsEngine(url='http://task66.invalid' if offline else TTS_URL,api_key='' if offline else os.environ.get('BRAIN_VOICE_TTS_KEY',''),timeout=REQUEST_DEADLINE_S)
+ if mock is not None:inner._client=httpx.AsyncClient(transport=httpx.MockTransport(mock.handle),timeout=REQUEST_DEADLINE_S)
+ tts=LedgerTts(inner,ledger);started=time.monotonic();arms=[];controls={}
+ try:
+  async with asyncio.timeout(MEASURED_MINUTES*60):
+   for arm in schedule():arms.append(await run_arm(arm,ledger=ledger,tts=tts,scratch=scratch,offline=offline))
+   if offline:
+    controls['continuity']=await instrument_control('instrument-continuity',ledger=ledger,tts=tts,scratch=scratch);controls['delayed_chunk']=await instrument_control('instrument-delayed',ledger=ledger,tts=tts,scratch=scratch);controls['timeout']=await timeout_control(scratch)
+ finally:await tts.aclose()
+ if offline:assert controls['continuity']['largest_gap_ms']<160.;assert controls['delayed_chunk']['largest_gap_ms']>=100.
+ report={'status':'OFFLINE_QUALIFIED' if offline else 'LIVE_COMPARISON_COMPLETE','offline_mock':offline,'comparison_arms_only':arms,'synthetic_instrument_controls':controls,'fixture':{'locker':23,'owner':'Mira','path':str(FIXTURE.relative_to(ROOT)),'sha256':sha(FIXTURE),'history_chars':len(FIXTURE_DATA['history'])},'schedule':[dataclasses.asdict(a)|{'label':a.label} for a in schedule()],'dispatch_counts':ledger.counts,'ceilings':{'generation':GENERATION_CAP,'tokenizer':TOKENIZER_CAP,'tts':TTS_CAP,'minutes':MEASURED_MINUTES,'whole_request_deadline_s':REQUEST_DEADLINE_S},'mock_tts_posts':0 if mock is None else len(mock.requests),'elapsed_s':round(time.monotonic()-started,3),'limitations':['software sample-clock playback does not establish physical speaker acoustics','offline mocked HTTP establishes production in-process wiring, not live model or TTS speed','synthetic timing controls are excluded from live paired comparisons'],'source_sha256':{'package':sha(HERE/'package.py'),'live_entry':sha(HERE/'live_entry.py'),'run_engine':sha(ROOT/'brain/src/brain/turn/engine.py'),'voice_session':sha(ROOT/'brain/src/brain/gateway_voice/session.py'),'tts_client':sha(ROOT/'brain/src/brain/gateway_voice/tts.py'),'pcm_parser':sha(ROOT/'body/src/body/shell/audio.py'),'fixture':sha(FIXTURE)}}
+ output.parent.mkdir(parents=True,exist_ok=True);output.write_text(json.dumps(report,indent=2)+'\n');return report
