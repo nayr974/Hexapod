@@ -1,0 +1,133 @@
+{
+  "pair": 0,
+  "position": 1,
+  "mode": "continuous",
+  "profile": "short",
+  "fail_quality": false,
+  "label": "pair-00-pos-1-continuous-short",
+  "public_history_rows": 168,
+  "answer": "[EMOTION:thinking] The locker number is 23, but no badge color was stated.",
+  "errors": [
+    "quality mismatch"
+  ],
+  "requests": 1,
+  "request_hashes": [
+    "389fb92e5100040ae395384797e3456992c5eaff2e165579b5ea4ecd4fcee4b3"
+  ],
+  "request_prompt_hashes": [
+    "7153315e11230747f20ebac01ca018acfc2e2cbb883dc96a6dd0f359a7e4016a"
+  ],
+  "request_observations": [
+    {
+      "dispatch": 1,
+      "ticket": 1,
+      "body_sha256": "389fb92e5100040ae395384797e3456992c5eaff2e165579b5ea4ecd4fcee4b3",
+      "prompt_sha256": "7153315e11230747f20ebac01ca018acfc2e2cbb883dc96a6dd0f359a7e4016a",
+      "status": 200,
+      "usage": {
+        "prompt_tokens": 19097,
+        "total_tokens": 19119,
+        "completion_tokens": 22,
+        "prompt_tokens_details": {
+          "cached_tokens": 17600,
+          "created_cache_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        }
+      },
+      "content": [
+        "[",
+        "EM",
+        "OTION",
+        ":",
+        "thinking",
+        "]",
+        " The",
+        " locker",
+        " number",
+        " is",
+        " ",
+        "2",
+        "3",
+        ",",
+        " but",
+        " no",
+        " badge",
+        " color",
+        " was",
+        " stated",
+        "."
+      ],
+      "first_content_ms": 864.113,
+      "finish_reason": "stop",
+      "done_ms": 1701.291
+    }
+  ],
+  "gateway_ledger": [
+    {
+      "ts": "2026-09-22T17:32:01.089+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 0,
+      "prefix_id": null,
+      "deadline_s": 60.0,
+      "ttft_ms": 940.343,
+      "total_ms": 1779.669,
+      "prompt_tokens": 19097,
+      "cached_tokens": 17600,
+      "completion_tokens": 22,
+      "reasoning_tokens": 0,
+      "finish_reason": "stop",
+      "system_sha": "422d7e2eb7341c2c",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "turn",
+        "run_id": "r7bab1d0f4e69",
+        "session": "task65-private"
+      }
+    }
+  ],
+  "pacing": [],
+  "simulated_playback": [
+    {
+      "type": "user_message_ack",
+      "client_msg_id": null,
+      "run_id": "r7bab1d0f4e69"
+    },
+    {
+      "type": "user_message",
+      "run_id": "r7bab1d0f4e69",
+      "text": "Reply in one short sentence: what locker number and badge color were stated?",
+      "speaker": null,
+      "label": null,
+      "seq": 1,
+      "via": "voice",
+      "trigger": "voice",
+      "client_msg_id": null
+    },
+    {
+      "type": "simulated_playback",
+      "text": "[EMOTION:thinking] The locker number is 23,",
+      "reason": "boundary"
+    },
+    {
+      "type": "simulated_playback",
+      "text": "but no badge color was stated.",
+      "reason": "boundary"
+    },
+    {
+      "type": "run_state",
+      "run_id": "r7bab1d0f4e69",
+      "state": "final",
+      "reason": ""
+    }
+  ],
+  "terminal": "FINAL",
+  "token_positions": null,
+  "cleanup": {
+    "transport_closed": true,
+    "engine_active_run": null
+  }
+}

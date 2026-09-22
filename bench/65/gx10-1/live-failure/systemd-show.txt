@@ -1,0 +1,6 @@
+Result=exit-code
+ExecMainStatus=1
+MemoryPeak=124743680
+ActiveState=failed
+SubState=failed
+InvocationID=3631ddfcf1464227ac5753412c8fa1d5

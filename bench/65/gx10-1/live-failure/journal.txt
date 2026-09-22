@@ -1,0 +1,36 @@
+2026-09-22T17:31:55+00:00 gx10-1 systemd[2131]: Starting hexapod-task61-c.service - /home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/65/gx10-2/window_task65.py --execute --expected-head 37f26ec6e6b019530aa45d3f27aa52d9b5f574a4 --expected-runner-sha 03c824a42072b3f8f0dfdd7ad84e27646f15784abb40b7c29e689129a0c25499 --window /dev/shm/task65-live-20260922T1732Z...
+2026-09-22T17:31:55+00:00 gx10-1 systemd[2131]: Started hexapod-task61-c.service - /home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/65/gx10-2/window_task65.py --execute --expected-head 37f26ec6e6b019530aa45d3f27aa52d9b5f574a4 --expected-runner-sha 03c824a42072b3f8f0dfdd7ad84e27646f15784abb40b7c29e689129a0c25499 --window /dev/shm/task65-live-20260922T1732Z.
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]: {"restored": {"brain.service": "active", "perception.service": "active"}, "utc": "2026-09-22T17:32:02.209909+00:00"}
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]: Traceback (most recent call last):
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/Repos/Hexapod/bench/65/gx10-2/window_task65.py", line 42, in <module>
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     window.main()
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/Repos/Hexapod/bench/61/gx10-1/window_c.py", line 120, in main
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     run_child([str(ROOT / ".venv/bin/python"), str(RUNNER),
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/Repos/Hexapod/bench/61/gx10-1/window_ab.py", line 77, in run_child
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     raise RuntimeError(f"child exit {process.returncode}: {log.read_text()[-2000:]}")
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]: RuntimeError: child exit 1: Traceback (most recent call last):
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/Repos/Hexapod/bench/65/gx10-2/live_entry.py", line 55, in <module>
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     main()
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/Repos/Hexapod/bench/65/gx10-2/live_entry.py", line 51, in main
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     package_main()
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/Repos/Hexapod/bench/65/gx10-2/package.py", line 656, in main
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     asyncio.run(asyncio.wait_for(run(args.out, mock=mock), 900.0))
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 195, in run
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     return runner.run(main)
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:            ^^^^^^^^^^^^^^^^
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 118, in run
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     return self._loop.run_until_complete(task)
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     return future.result()
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:            ^^^^^^^^^^^^^^^
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     return await fut
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:            ^^^^^^^^^
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:   File "/home/ryan/Repos/Hexapod/bench/65/gx10-2/package.py", line 559, in run
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]:     raise RuntimeError(f"cache preparation failed: {row['errors']}")
+2026-09-22T17:32:02+00:00 gx10-1 python[3756739]: RuntimeError: cache preparation failed: ['quality mismatch']
+2026-09-22T17:32:02+00:00 gx10-1 systemd[2131]: hexapod-task61-c.service: Main process exited, code=exited, status=1/FAILURE
+2026-09-22T17:32:02+00:00 gx10-1 python[3757081]: {"restored": {"brain.service": "active", "perception.service": "active"}, "utc": "2026-09-22T17:32:02.493444+00:00"}
+2026-09-22T17:32:02+00:00 gx10-1 systemd[2131]: hexapod-task61-c.service: Failed with result 'exit-code'.
+2026-09-22T17:32:02+00:00 gx10-1 systemd[2131]: hexapod-task61-c.service: Consumed 4.208s CPU time, 118.9M memory peak, 0B memory swap peak.

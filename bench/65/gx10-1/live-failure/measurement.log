@@ -1,0 +1,22 @@
+Traceback (most recent call last):
+  File "/home/ryan/Repos/Hexapod/bench/65/gx10-2/live_entry.py", line 55, in <module>
+    main()
+  File "/home/ryan/Repos/Hexapod/bench/65/gx10-2/live_entry.py", line 51, in main
+    package_main()
+  File "/home/ryan/Repos/Hexapod/bench/65/gx10-2/package.py", line 656, in main
+    asyncio.run(asyncio.wait_for(run(args.out, mock=mock), 900.0))
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 195, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/tasks.py", line 520, in wait_for
+    return await fut
+           ^^^^^^^^^
+  File "/home/ryan/Repos/Hexapod/bench/65/gx10-2/package.py", line 559, in run
+    raise RuntimeError(f"cache preparation failed: {row['errors']}")
+RuntimeError: cache preparation failed: ['quality mismatch']

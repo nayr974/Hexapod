@@ -1,8 +1,36 @@
 # Task 65: continuation and clause benchmark package
 
+## GX1 live result, 2026-09-22 17:32Z
+
+**BLOCKED_FAIL_CLOSED.** The one authorized live window used published commit
+`37f26ec6e6b019530aa45d3f27aa52d9b5f574a4`, runner SHA-256
+`03c824a42072b3f8f0dfdd7ad84e27646f15784abb40b7c29e689129a0c25499`,
+and systemd invocation `3631ddfcf1464227ac5753412c8fa1d5`.
+
+The first short-profile cache preparation returned:
+
+```text
+[EMOTION:thinking] The locker number is 23, but no badge color was stated.
+```
+
+That response failed the fixed requirement to recall both `23` and `blue`.
+The runner stopped before the second preparation and before every measured
+pair. It made one generation POST, zero tokenizer POSTs and zero retries. The
+response completed normally with 19,097 prompt tokens, 17,600 cached tokens,
+22 completion tokens, 940.343 ms gateway TTFT, 1,779.669 ms total time and a
+FINAL terminal. No continuation comparison can be reported from this window.
+
+Cleanup succeeded on both paths: the transport closed, no engine run remained
+active, and the supervisor and independent `ExecStopPost` restored
+`brain.service` and `perception.service`. The post-window model gate passed;
+the exact container remained running with restart count zero and no current or
+error ledger rows. The public request body, arm record, durable dispatch ticket,
+memory trace, unit receipt and journal are retained under
+`bench/65/gx10-1/live-failure/`; the private database was not copied.
+
 ## Live-readiness review, 2026-09-22 17:20Z
 
-**OFFLINE_QUALIFIED; READY_FOR_ONE_LIVE_WINDOW.** The earlier review blockers
+**OFFLINE_QUALIFIED; LIVE ATTEMPT RECORDED ABOVE.** The earlier review blockers
 are resolved. The shim imports the inherited supervisor correctly, rejects the
 offline-mode environment variable, exposes the Task65 request and time
 ceilings, and uses the inherited service name required by its cgroup assertion.
@@ -128,6 +156,7 @@ Pinned SHA-256 values:
 
 Raw mock outputs, full pre-forward bodies, dispatch tickets, controls, cutter
 replay and prefix audit are retained under `bench/65/gx10-2/evidence/`. Real
-model quality, prefill cost, discarded generation, continuation latency and
-gap behavior remain for the live GX1 window. Acoustic and prosody quality stay
-out of scope because playback is simulated.
+model quality across the schedule, discarded generation, continuation latency
+and gap behavior were not established because the live window failed during
+cache preparation. Acoustic and prosody quality stay out of scope because
+playback is simulated.
