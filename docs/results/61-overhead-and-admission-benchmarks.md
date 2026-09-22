@@ -29,5 +29,32 @@ generation, 10 minutes) after its production-path actor is reviewed. This
 keeps C redesign from delaying the already-qualified A/B measurement and does
 not expand the aggregate ceiling.
 
+## Offline qualification commands
+
+Before the A/B hold, the bounded controls were run with the existing
+interpreter and no live model requests:
+
+```sh
+PYTHONPATH=brain/src .venv/bin/python bench/61/gx10-1/checks.py
+PYTHONPATH=brain/src .venv/bin/python \
+  bench/61/gx10-1/admission_controls.py
+PYTHONPATH=brain/src .venv/bin/python \
+  bench/60/gx10-1/isolated.py \
+  --out /dev/shm/hexapod-task61-isolated-control-1790069248
+PYTHONPATH=brain/src timeout 60s .venv/bin/python \
+  bench/61/gx10-1/assembly.py --mock \
+  --out /dev/shm/task61-assembly-mock-default8-1790069906
+```
+
+The first two controls passed the body/oracle, premature-cache-plateau,
+production-object admission and negative-sequence checks. The reused isolated
+control passed six mocked requests and the actual onset-before-warm resume,
+onset-during-warm abort, appraiser hold, foreground terminal, post-turn warm
+and appraiser-resume sequence. The final command passed with 16 tokenizer
+POSTs: align 11, ordinary build zero and reseal five, with 168 frozen turns,
+five history blocks and zero drops. The compact checked-in receipt is
+`bench/61/gx10-1/offline-checks.json`; full transient JSON remains at the two
+listed `/dev/shm` paths for this boot.
+
 Measured results will be appended after offline controls and the announced
 producer-hold window complete.
