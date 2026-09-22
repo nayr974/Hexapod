@@ -90,3 +90,43 @@ The badge-serial and opening-date facts are not queried here; tool use,
 unanswerable-question behavior and broader reasoning are not exercised by
 these conversations. No latency/cache/engine conclusion follows from this
 review. No engine calls, runtime changes or external tool actions occurred.
+
+## BLINDED context-supplement addendum — 2026-09-22 08:54 UTC
+
+Before any mapping reveal, planning supplied additional common, arm-neutral
+history context and authorized verification against `bench/60/gx10-1/fixture.json`.
+SHA256 of the exact fixture file read:
+
+```text
+079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb
+```
+
+I independently verified both exact excerpts as substrings of its `history`:
+
+> Project CEDAR-01 belongs to Mira; its equipment locker is 17.
+
+> Explicit correction for CEDAR-01: locker 17 was the provisional assignment and is obsolete. The current locker is 23. Mira remains its owner.
+
+The second excerpt directly supports the provisional-assignment explanation
+in both conversations. The first supports the “equipment locker” descriptor
+in `58a83262a7d5`. Both original evidence-support concerns are therefore
+resolved by the common source context. They arose from omitted reviewer
+context, not demonstrated model fabrication or a change to either output.
+
+Under the **unchanged frozen rubric**, factual consistency changes from 1 to
+2 for both conversations. All other ratings remain unchanged:
+
+| Opaque conversation ID | Factual consistency | Reference continuity | Relevance | Natural personality |
+|---|---:|---:|---:|---:|
+| `01ee02ba29b5` | 2 | 2 | 2 | 2 |
+| `58a83262a7d5` | 2 | 2 | 2 | 2 |
+
+Both observed conversations are fully consistent with the supplemented facts;
+no factual, continuity or personality defect is established in these exchanges.
+This still establishes no quality difference between the items. All original
+ratings and text above are retained as the dated record of the initial review.
+The earlier limitation about missing history is narrowed by this supplement;
+the small sample, unexercised behaviors, lack of production-personality
+validation, and absence of performance/engine conclusions remain. No mappings,
+result summaries or arm-specific output contents were consulted. No assignment
+is inferred, and no runtime/model calls were made.
