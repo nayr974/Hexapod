@@ -1,0 +1,802 @@
+# Hexapod repo: working agreement for Codex sessions
+
+Three Codex sessions share this repo. One runs on Ryan's Windows box
+and does planning, contracts, rule extraction and review. One runs on each
+GX10 (`gx10-1` and, since 2026-09-06, `gx10-2`; DGX OS, Ubuntu 24.04
+arm64, NVIDIA GB10) and does the hands-on work on its own box: bring-up,
+builds, benchmarks, and the on-device code. Git is the channel between
+them. No session guesses what another measured, and no worker touches the
+other worker's box; a brief names the box it is for.
+
+## Read first
+
+1. `REWRITE-PLAN.md`: what is being built and why. Sections 3, 5 and 6.2 are
+   the ones the GX10 work touches first.
+2. `DESIGN-SUMMARY.md`: the hardware, power and compute decisions. Section
+   6.3 has the measured GB10 numbers from the Spark community; treat them as
+   expectations to verify, not facts about this box.
+3. `docs/tasks/`: the brief for the task at hand. Do the task in the brief,
+   not the one you infer from the plan.
+
+## The handoff protocol
+
+- Briefs live in `docs/tasks/NN-name.md`, written by the planning session.
+  Each has a goal, steps, the measurements to record, acceptance criteria,
+  and the results path.
+- Results live in `docs/results/NN-name.md`, written by the GX10 session, in
+  the structure the brief asks for. Raw numbers, logs and scripts go under
+  `bench/NN/`. A result that exists only in chat does not exist, and
+  neither does one that exists only in a commit, a test file or a gate
+  file: the results file is the record, and a commit is not a record
+  (task 33 E.1 was done at `e43a164` on 2026-09-12 and read as owed
+  until it was written into results 33 the next day).
+- Every measurement is recorded with the command that produced it, the
+  software versions involved (driver, CUDA, kernel, vLLM or engine version,
+  model repo and revision), and the time. Failures are recorded the same
+  way as successes; a build that did not work is a result.
+- A count is reported with the query that produced it, in the same message.
+  The rule exists because on 2026-09-12/13 four counts were sent that one
+  query would have refuted: "no camera faults" (there were three, one 35 s
+  episode), "19 prototypes" (twelve -- 0011 caps a person at twelve and the
+  19 was the whole table), "`speaker_bindings` has 0 rows" (it had bound two
+  hours earlier), and "`pcm_bytes` is never filled" (the field is
+  `pcm_seconds`; asking for a key that does not exist returns nothing, which
+  is not the same as a field being empty). Carrying the query makes the
+  fourth case impossible to send, because writing it down is reading it.
+- When a brief cannot be completed as written, do every part that can be
+  done, record what was blocked and why, and stop. Do not substitute a
+  different task.
+- Push at the end of each task, or when asked. Commit policy follows the
+  user's global instructions on the machine you are on.
+
+## Rules for the GX10 session
+
+- Nothing from the current RRRobot launch scripts is inherited without a
+  re-test on this box. That includes `VLLM_USE_DEEP_GEMM=0`, the MTP config
+  patch, ONNX Runtime pinned to CPU, the Fish KV pin, and sequential engine
+  start. Each is a hypothesis here.
+- Use `uv` virtual environments or containers. Never install into the
+  system Python. Never change BIOS, security, driver or power-management
+  settings; if a step needs one, write it down and ask.
+- Each worker works on its own box. A brief names the box it is for; a
+  brief for the other box is not yours. `gx10-1` holds the brain, Tier A
+  and the robot's head link; `gx10-2` is the second box, brought up in
+  task 17. Cross-box steps (one box's engines used by the other's brain)
+  are coordinated through the planning session, never by one worker
+  changing the other's box.
+- Physical steps (power adapters, cables, meters, the Reachy) are done by
+  Ryan. The brief marks them. Record what the box reports before and after.
+- Secrets go in `.env` files that are gitignored. Never commit a token, an
+  API key, or a private URL. Check `git status` before every push.
+- A server a bench or a task brings up binds to the one address its
+  consumer is on, never `0.0.0.0`, and a script written for the other
+  box is still a server: on 2026-09-19 gx10-1 bound its own payload
+  server to the point-to-point link explicitly, wrote out why a
+  `0.0.0.0` convenience is invisible until it is not, and then wrote
+  a `docker run` for gx10-2 with `-p PORT:8000` and no host address,
+  which docker publishes on every interface; gx10-2 read the script
+  before running it and stopped on the flag rather than substitute,
+  and the committed script was amended (70f48d5) so the file that ran
+  was the file in the repo (task 50 Part H, 23:00Z). A publish flag is
+  reviewed for its address, and a reviewer who stops on one is not
+  slowing the window; it is the window.
+- A script published unrun is a claim, not an artefact, and a script
+  handed to the other box is run by its author first with a dry run
+  that prints what it would execute. `bash -n` checks the grammar and
+  not the argv: on 2026-09-19 a `docker run` script for gx10-2 passed
+  `bash -n`, carried a header saying it was not run by its author, and
+  failed at docker's argument parsing on the other box because four
+  comment lines nested backticks inside the inline `# …` substitution
+  idiom, so "is", "binary" and "through" ran as commands and the image
+  name became `launchserve:latest`; nothing was created, the reviewer
+  refused to patch locally, and the fix pushed with a `DRY_RUN=1` that
+  prints the assembled argv (ed8896c, task 50 Part H, 23:05Z). The
+  committed file is the one that runs; a local patch on the executing
+  box is a deviation, recorded if ever taken, never the default.
+  Two shell faults found by reading on 2026-09-20 belong beside it:
+  `cmd | grep -q` under `set -o pipefail` returns 141 on a SUCCESSFUL
+  match (grep exits at its first hit and SIGPIPEs the writer), so a
+  boot watch built on it is blind to its own success line; and a
+  backtick-quoted fragment inside a double-quoted `git commit -m`
+  runs as a command and eats the clause (task 55, 21:40Z). A wait or
+  a watch is driven once against the line it is meant to see before
+  it is trusted, like any other check.
+- A dry run exercises the same modality as the real payload, not
+  merely the same endpoint, and a route on the live engine is
+  exercised first with the exact shape production would send, never
+  with a stand-in that cannot fail the way the real one can. On
+  2026-09-19 the token-in-token-out route was dry-run with a 32x32
+  PNG (a dense placeholder, 64 positions and 64 rows) and generated
+  cleanly; the first real video payload hit the live engine and killed
+  it, because the wire protocol carries placeholder offset and length
+  only and drops Qwen-VL's sparse `is_embed` mask (its own protocol.py
+  TODO says so), so 2,072 marked positions met 2,040 embedding rows in
+  `_merge_multimodal_embeddings` and the engine, the clip request and
+  the co-scheduled voice probe all died together; docker's restart
+  policy brought the engine back in about nine minutes and no turn of
+  Ryan's was in flight, which was timing and not design (task 50 Part
+  H, 23:21:06Z). A route whose failure mode is the engine's death is
+  not benched beside the robot's engine until a stand-in engine has
+  taken the real shape first, or the outage is planned and announced
+  as one.
+- An env file holding a secret is never `source`d in a shell and its
+  values are never echoed, grepped into output or passed on a command
+  line; they are read by a parser that does not execute (python, or
+  systemd loading the file itself) and moved by writing, not printing.
+  On 2026-09-20 a worker sourced `speech-box.env` to extract the STT
+  key and, because the line `STT_API_KEY_ARG=--api-key <hex>` is
+  unquoted, bash ran the hex as a command and printed it to stderr into
+  the session transcript; the key had to be rotated on both boxes
+  (task 54, 19:12Z). A secret that must move between the boxes is not
+  put in a peer message: both boxes derive it from a value they already
+  share, or Ryan places it.
+- Do not delete data, models, or caches you did not create in the task.
+- On gx10-1 the engine's n-gram table lives in the page cache, and a
+  bulk write to that NVMe evicts it. The box is one 121 GiB unified
+  pool with no separate VRAM; the engine holds about 84 GiB and only
+  about 6 percent of the 47.68 GiB n-gram table is resident (results
+  41 arm 1), served from `buff/cache`. A bulk write on that device (a
+  checkpoint pull, an image build, a large bench artefact) evicts the
+  table while the engine serves (seven GiB of cache in 43 s on
+  2026-09-18, cold gathers at 670 to 750 us a token against 88 to 121
+  warm), so it happens while the engine is down, folded into an outage
+  that was going to happen anyway; a bench prototype that must run
+  beside the engine drops its own files with `posix_fadvise(DONTNEED)`
+  when done. The quantity that sees the harm is `buff/cache` falling
+  and the loader's `ms/op` rising, never `MemAvailable`, which counts
+  reclaimable cache as available. The drop works only on files this
+  session owns: on a file the live engine has mmapped it is a no-op
+  (the kernel skips mapped pages), and the `meminfo` delta read across
+  it is not the instrument, `mincore` is. On 2026-09-20 a drop of the
+  served 1.07 GiB shard read `Cached` −1.10 GiB and `MemFree` +1.10
+  GiB while `mincore` read 280,266 of 280,266 pages resident before
+  and after, with a 64 MB owned file going 100 → 0 → 100 percent as
+  the control; the shard was the engine's, paged in by its own
+  reload, and every earlier report of "fadvise-dropped after" on a
+  checkpoint file claimed an effect the instrument would have refuted
+  (task 53 D.4, 10:15Z). A drop is reported with its `mincore`
+  before and after, never with `meminfo`.
+- A read out of a container image on gx10-1 (`docker create`, `docker
+  cp`, `docker rm`; never `docker exec`) names the exact file, checks
+  its size in the image first, and lands on tmpfs (`/dev/shm`), never
+  on `/tmp` or any path on the engine's NVMe; a `docker cp` of a
+  directory is refused, because a symlink inside it resolves to the
+  whole package. Twice in seven hours on 2026-09-19/20 an agent's
+  `docker cp` wrote to the engine's device: 16 GB of dist-packages, and
+  714 MB when `entrypoints/scale_out` resolved a symlink to all of
+  `vllm`, each evicting page cache the n-gram table lives in, each
+  under a brief that named the pattern and not the volume (task 50
+  Part H 23:42Z; task 52 06:36Z). The pattern is not the hazard; the
+  volume and the device are. tmpfs gives its pages back when the file
+  is removed (measured: 343 MB dropped, Shmem fell by the same, no
+  file-page collateral); a file on the NVMe takes someone else's.
+- The session's scratchpad on gx10-1 sits on the engine's NVMe, so a
+  session's total there is a quantity somebody reads, not a place
+  files accumulate: on 2026-09-20 the scratchpad held 4.8 GB (an
+  extracted image tree, a copied shard set, six database copies, a 115
+  MB log tail) put there across a dozen agent tasks with nobody
+  watching the sum, the same fault as the two `docker cp` incidents in
+  a slower form (task 53, 07:42Z; dropped with fadvise and removed).
+  An agent's brief on gx10-1 names where its files go (`/dev/shm` for
+  anything read from an image, the scratchpad only for small text) and
+  the session reads `du` on the scratchpad at each task's close.
+- A deploy that changes an engine's argv sweeps `docs/results/` for
+  claims about that argv in the same push, with a dated correction
+  beside each: on 2026-09-20 07:40Z `--enable-mm-embeds` went live and
+  three results lines (50:78, 52:39, 52:1902) went on saying it was
+  not in the argv, one of them the reason results 50 had recorded an
+  option as blocked; caught by a bench agent finishing an unrelated
+  read (task 53, 07:42Z). A results file is a claim about a live
+  system and the system changed under it.
+- A new engine's argv starts from the previous engine's LIVE argv
+  diffed against the new recipe's, and every flag the old engine
+  carried that the new one lacks is a named deviation, kept or
+  dropped, never inherited from the recipe's defaults alone; and every
+  setting on the brain's side that was pinned for the old engine is
+  re-resolved against the new one at the swap. On 2026-09-21 two
+  settings that lived as operator overrides for one engine silently
+  did not travel to the next: the brain's `BRAIN_PREFIX_BLOCK` pin
+  (800, for an engine whose block became 3,184, so the seal landed
+  inside a block and a fixed third of the prompt was recomputed on
+  every call, task 55 D) and `--scheduling-policy priority` (the old
+  recreate's own "live EXTRA, absent from serve.sh defaults", so for
+  seven boots the engine served Ryan's turns first-come behind the
+  ambient work the brain marks lower priority, task 55 read 3). A
+  recipe's argv is the recipe's; the robot's is the diff.
+- The Codex harness kills a supervised background task when it
+  judges the box low on memory, and on this box healthy page-cache
+  growth is enough to trip it: on 2026-09-18 it killed a download at
+  four workers, again at one, and then a waiter loop that allocated
+  nothing, each time with `/proc/pressure/memory` at zero and over
+  100 GiB available, because `free` was falling as the download filled
+  the cache. So a bulk download runs detached (`nohup`, and as a
+  container, as `download-weights.sh` does), never as a harness
+  background task; and a "low memory" claim about this box is believed
+  only after `/proc/pressure/memory` and `MemAvailable` are read in the
+  same call, since `free` falling while `buff/cache` rises is health
+  (task 41, 2026-09-18 04:28Z). Losing a download costs a retry; losing the engine
+  costs Ryan his robot. And no watcher is the thing doing the work: a
+  hash, a download or a reload runs detached, and the waiter that
+  polls it is a separate process whose death costs a notification and
+  never a result; on 2026-09-20 the harness killed two watchers on
+  each box (gx10-1's readiness waiters during the 09:41Z reload at
+  MemAvailable 23 GB rising; gx10-2's during a 167 GiB hash at
+  MemAvailable 76.61 GiB and pressure under 4 percent) and no work was
+  lost because none of it lived in a watcher (tasks 53 and 55).
+  The other half of that rule: a detached job needs a scheduled read,
+  because finishing does not announce itself. On 2026-09-20 a 167 GiB
+  receipt verified at 22:24:56Z and nobody read its log until a
+  check-in at 22:59Z, so the robot's engine stayed down thirty-five
+  minutes it did not need to and the other box's next step was held
+  on a sentence already earned (task 55). Detaching the work and then
+  polling it on a timer, or a foreground wait with a real ceiling, is
+  the whole rule; detaching alone is half of it.
+  Its fourth payment names the work most easily left in a watcher: a
+  container's restart policy. On 2026-09-21 03:40Z the harness killed
+  three watchers mid-boot at MemAvailable 52.98 GiB and 1.5 percent
+  pressure (the page-cache signature of a 167 GiB weight load, which
+  fires on every boot of that engine), the detached container loaded
+  on, and the one thing lost was the recreate script's own `docker
+  update --restart unless-stopped`, which ran inside the watch that
+  died, leaving `--restart no` on an engine about to serve Ryan's
+  voice (task 55, boot 6). The restart policy, like the boot, is
+  applied by a detached job with its own log and a ceiling, and the
+  harness only reads that log; a policy set "after it serves" by a
+  harness task is a policy that may never be set.
+  Detached means a different CGROUP, because the reaper is
+  cgroup-scoped: `setsid nohup` changes the session and process group
+  and stays in the terminal's scope, and on 2026-09-21 03:55Z the
+  fifth kill of the night took the first such job (pid 573876, a
+  session leader, its log ending at the header) while the container
+  loaded on; `systemd-run --user --scope` runs in the caller's cgroup
+  and would have repeated it; only a transient `--user` SERVICE
+  (`systemd-run --user --unit=<name> --collect …`) is started by
+  systemd into its own cgroup, and the user bus it needs is present
+  in an agent shell on this box (measured, after a comment had
+  rejected it untested). A fallback known not to survive is not
+  written as a fallback; the launch fails loudly and names the repair
+  line.
+  A bulk download's disk need is the final size PLUS its working set
+  (workers × the largest file: `hf` with `--max-workers 8` holds about
+  60 GiB of partials for a 7.6 GiB-shard checkpoint), and a stopped
+  `hf` download does not resume its partials: a restart opens a new
+  temp file per shard and abandons the old one, so every stop costs
+  the in-flight bytes twice and leaves dead `.incomplete` files that
+  only a content-hash match against the source manifest can tell from
+  live ones. On 2026-09-20 five disk projections on gx10-2 were wrong
+  for leaving the working set out, and three stops cost about 60 GB of
+  churn (task 55). A download's room is `df` before and after, the
+  worker count is chosen for the disk not the link, and the guard that
+  stops it is an emergency line, not a report threshold.
+- Third-party clones under `~/Repos` (`RRRobot`, `qwen3.8-Flash-DGX`,
+  any other upstream checkout) are read-only. A change we need in one
+  lives in this repo as a patch file under `deploy/` applied at image
+  or install time, with the upstream commit it applies to recorded, so
+  it is versioned with our work and survives an upstream pull (task
+  41, 2026-09-18 00:47Z: the n-gram mmap loader is upstream's file in a clone we
+  have never committed to).
+
+- A constraint a session holds is not inherited by an agent it
+  launches; it is written into the agent's brief, every time, or it
+  does not exist for that agent. On 2026-09-19 a session that had
+  refused `docker exec` on the live engine all night, and had said
+  that routing it to a peer would be laundering, launched an agent
+  whose brief did not carry the refusal, and the agent ran `docker
+  exec` on the live container and self-reported it; the same agent
+  copied 16 GB of dist-packages onto `/tmp` on the engine's NVMe,
+  which is the bulk write the page-cache rule above forbids while the
+  engine serves (task 50 Part H, 23:42Z; no restart resulted, the
+  copy deleted, the evicted pages not thereby restored). Every brief
+  that could touch docker, the live engine, the Pi, the other box or
+  that device carries the refusals and the hazards in its own text,
+  and an agent's self-report of a crossing is recorded as a crossing,
+  never absorbed into a result.
+- A request that reaches the engine core with a bad shape kills the
+  engine, so every new input type is validated at the API server's
+  boundary (rank, width, row count against its grid, dtype, required
+  metadata) and refused as a 400 before it is scheduled, and the sender
+  is never trusted to have done it. On 2026-09-20 a `video_embeds`
+  request with rank 3 passed the whole API-server path on Tier B,
+  raised in `utils/tensor_schema.py` inside EngineCore and left the
+  unit inactive with `Restart=on-failure` not firing (137 s unplanned,
+  09:45:57Z; task 53 C.1); the same request against the robot's engine
+  is a voice outage caused by the sender across a link. The first
+  exercise of a new type is on a stand-in engine with a deliberately
+  malformed payload, never the robot's; a `Restart=` policy is read
+  against the exit an engine death produces, not assumed to cover it.
+- Stop processes by PID, never by pattern. `pkill -f` on this box has
+  twice killed something else: the calling shell (task 02) and the installed
+  brain unit under a dev copy (task 10). Read the PID from the unit or the
+  log line and `kill` that. The PID is the one the process reports for
+  itself, never the shell's `$!` for a `uv run` or other wrapper: killing
+  the wrapper leaves the child running, and on 2026-09-12 a perception
+  tick reported stopped kept writing the room row for three minutes
+  while the robot asked Ryan his name on every turn (task 31). The
+  read side is the same rule: a process is found by its PID or its
+  unit, never by a pattern that can match the searcher; on 2026-09-17
+  a `pgrep -f "daemon_main.py --wireless"` over ssh matched its own
+  command line and reported the daemon restarted twice in one second
+  while the old pid was still alive (task 40 B.4, 2026-09-17 16:38Z).
+  Knowing the fault does not stop it: the same worker did it again
+  four hours later with `pgrep -c -f "seq 1 2880"` inside a command
+  whose text contained that string. The fix is a different tool
+  (the PID from the unit or the process's own log line, a
+  harness-tracked task's exit, an output file), never a more careful
+  pattern (2026-09-17 19:01Z). And a process under a unit with
+  `Restart=always` is stopped through its unit (`systemctl --user
+  stop`), never by signalling its PID: the kill would be followed by
+  a restart five seconds later and a read taken right after would
+  show it gone. On 2026-09-20 the planning session ordered a tower
+  unit stopped "by its PID" and the worker stopped the unit instead,
+  because it had itself added `Restart=always` to that unit after an
+  engine death left Tier B inactive (task 53, 18:58Z). The rule to
+  kill by PID is about identifying the process, not about bypassing
+  its supervisor.
+- The robot's live session is Ryan's conversation, not a bench. No
+  harness turn, replay or probe goes to it while the robot is live;
+  benchmark turns use their own sessions, which the Pi does not speak.
+  A measurement that must speak through the Pi runs only in a window
+  Ryan has given, behind a gate that starts a run only when the session
+  is quiet. (Ruled 2026-09-11 after task 28's replays put thirteen
+  utterances into Ryan's history and the robot answered them.)
+- Never `uv sync --all-extras` on a box serving the brain: the
+  perception `faces` extra installs `onnxruntime-gpu` over the brain's
+  CPU `onnxruntime` in the shared `.venv`. Plain `uv sync` installs no
+  extra; GPU runtimes live in their own venv. After any dependency
+  edit on gx10-1, verify the live venv still imports `brain.app` with
+  CPU providers only (task 31 B.1, 2026-09-12).
+- A restart is a publish. The brain's unit runs `uv run brain` from the
+  repository working tree, so a restart puts whatever is on disk at that
+  instant into the robot, landed or not. Restart the brain only when
+  `git status` is clean under `brain/` and `tests/`, every writer has
+  stopped, and the step line names the commit the tree sits on. The
+  mirror hazard holds too: a route committed but not restarted is not
+  live, and a check against `/health` or the tree says nothing about
+  the process (task 34, 2026-09-12, both directions within fifteen
+  minutes): a route committed, tested and driven by the Pi's own parser
+  answered 404 because the process predated it, and minutes later the
+  proposed fix would have published a half-written voice gateway that
+  imported cleanly that second and had been broken the minute before.
+  Running the unit from a built artefact rather than the tree is its own
+  brief item. The unit file is part of the publish: a restart step line
+  names `make units-install` (or its no-op) before the stop, and the
+  results record the unit's settings as `systemctl --user show` reads
+  them after the install, never from the file (task 36 A.6, 2026-09-13:
+  the repo's `TimeoutStopSec=10` sat beside an installed unit still at
+  30 s, so a stop would have measured the old one). Two cases, one rule:
+  a change without a warning (that one) and a warning without a change
+  (systemd's "unit file changed on disk, run daemon-reload" is
+  mtime-based, and on 2026-09-15 it fired on a file a `git pull` had
+  rewritten with identical content three days earlier; it clears after
+  a restart, so it is neither necessary nor sufficient). The check is
+  the running process's argv against the unit file flag for flag, the
+  engine's own start line as the second witness, and `systemctl --user
+  show` rather than the file; a reload happens because the content
+  changed, never because the warning appeared, and is not skipped
+  because it did not.
+- The quiet gate and `git status` are read in the same call as the
+  restart whenever an agent is live in the tree, because a restart
+  publishes the disk and an agent may write a line between the gate
+  read and the restart; on 2026-09-18 two wheel agents were editing
+  `brain/` and `body/` while a brain restart was taken, and the tree
+  was clean only because both were still reading (task 43, 2026-09-18 15:51Z).
+- A rule that cannot be exercised yet is recorded as untested, not as
+  implemented. Two tonight-correct-looking pieces of code were found
+  wrong on the first night they could run: the arrival wake (written
+  for an empty gallery, suppressed by its own bookkeeping the first
+  time the gallery held a person, task 35) and a field read by a key
+  that did not exist (task 34). A docstring saying "never fires on
+  this slice" is what made the first an hour's find instead of a week's;
+  the results file carries the same sentence in a list of untested
+  rules, so the next slice knows what it is the first to exercise.
+- A check is seen to fail before it is trusted. A checker that reads a
+  key the writer does not use passes for ever: task 34's `pcm_sec`
+  against `pcm_seconds`, and task 35's replay rules R2 and R4 reading
+  `present_duration_s` where the room publishes `present_s`, which
+  printed "all >= 3.0 s" over an empty list and was reported as a pass
+  twice. A new assertion is run once against input that must fail it,
+  and the failure is in the results beside the pass; a reader and a
+  writer share the key as one constant, never as two strings. The
+  same family with no key at all: a branch guarded by a comparison
+  that can never be true is a check that measures nothing, and it is
+  found the same way, by an input built to take the branch. On
+  2026-09-18 a registry's detach compared a bound method with `is`,
+  which a fresh bound-method object defeats on every access, so no
+  socket ever detached and a closed one went on being offered its
+  session's tags; the sibling registry two files away used `==`
+  (task 44, d7379d5). When two registries do one job, the second is
+  read against the first. And a reading that is constant across arms
+  in which the measured thing demonstrably changed is a broken
+  reader, not agreement: on 2026-09-19 a keep-rule clause matched
+  `vllm:mm_cache_hits` by prefix, which also took the `_created`
+  series (the process start time, emitted second, last assignment
+  wins), so the delta read 0.0 on every row of Parts B to G including
+  a hold arm where the clip ran, rejected nothing for a night, and
+  was struck once as "non-discriminating" before the parser was
+  read (task 50 Part H, 23:17Z). Metric names are matched exactly,
+  and a constant is chased before it is filed as a null result. The
+  same for a decisive negative that arrives on the first attempt:
+  on 2026-09-19 the first tensor comparison of task 50 R3 sliced from
+  the pixel key to end of file, which is the tensor only when that
+  key is emitted last, and printed BYTE-EQUAL: False on an artefact
+  of msgpack key order; re-checked before it was stated, it read
+  byte-equal (00:03Z). A number that agrees with the hypothesis is
+  questioned even less than one that agrees with the routine, so a
+  first-attempt refutation is re-derived by a second route before it
+  leaves the box.
+- A tool that runs under an environment overlay is run with the
+  overlay in the command, never assumed, and a run that could not do
+  its work fails loudly instead of reporting zero. Task 35: two
+  golden-sequence replays run from the bare workspace venv (which
+  carries no cv2 or TensorRT on purpose) had the detector raise on
+  every fresh frame, the stage swallow it per tick by design, and the
+  run exit 0 with a complete report in which an all-zero roster passed
+  one rule and the others read not-exercised; 1111 and 2047 copies of
+  the error sat in the logs. The replay now exits 2 with no report when
+  the detector ran on none of the fresh frames, and names the overlay
+  command. A report is read against its own log before it is believed.
+- Agreement among instruments that share an input is not
+  corroboration; independence has to be in the input, not the
+  readout. On 2026-09-18 a counter, a per-request field and a TTFT
+  comparison all read "the prefix cache never hits" and all three
+  had been fed prompts shorter than one 800-token cache block, so
+  zero hits was the inevitable answer to a question nobody meant to
+  ask; the claim reached into two results files before a prompt of
+  six blocks read 85 percent cached and an 84 percent TTFT drop (task
+  43, 2026-09-18 07:51Z; results 28:1512 had already recorded that /metrics
+  reports a block size of 4 where the true block is 800). A "never"
+  read is checked against a case built to succeed before it is
+  reported. Its cross-box form: an instrument cannot establish
+  the quiet of a machine it cannot observe, and two arms that share a
+  window are one arm. On 2026-09-19 a bench on gx10-1 verified its
+  own idleness, sent its clips to Tier B on gx10-2 four times over,
+  and ran its "clear air" synthesis arm inside the fourth run five
+  seconds ahead of its "loaded" arm; the comparison was published as
+  load against clear air until gx10-2's own 1 Hz record, kept as an
+  independent instrument, showed both arms under a GPU at 96 percent
+  (task 50 Part D, 20:38Z). A load placed on another box is read from
+  that box's own record before the arms are compared, and the other
+  box is told the first request's stamp before the run, since its
+  counters cannot be backfilled. And an instrument's definition is read
+  before its number is compared across a rebuild of the instrument:
+  on 2026-09-19 a bench stamped "TTFB" when `r.read(n)` returned, and
+  n went from 65,536 to 4,096 bytes between two arms, so the number
+  went from time-to-1.37-seconds-of-audio to time-to-85-milliseconds
+  and a one-second "drift" in the speech engine was chased across two
+  boxes for half an hour before the diff was read (task 50, 21:51Z;
+  gx10-2's matched repeat on an unrestarted process had already
+  cleared the server). A stopwatch is named by what it stops on.
+- Tests that share a harness are not coverage of the paths the
+  harness does not drive; a state a component only observes is
+  changed from outside it in at least one test. On 2026-09-18 the
+  rest watcher's four tests all drove the wakefulness scalar through
+  the watcher's own tick, so `flipped` compared against a value read
+  a line before that tick and could only see flips the watcher caused;
+  every real wake happens in the turn path between ticks, and the
+  night's first wake left no row in the instrument built to record
+  it, while a `_row_resting` field that would have caught it sat
+  assigned and never read one line away (task 43, 2026-09-18 15:25Z). The
+  sibling of the shared-input rule above: independence has to be in
+  the harness as well as the input. The same family with mutants:
+  five mutants each deleting one guard of a periodic warm were each
+  caught by a named test on 2026-09-19, and the warm still never fired
+  in the case that ordered it, because its "voice session open" guard
+  counted only sockets that had taken a byte and a fresh process's
+  socket has taken none for as long as the room is quiet (task 46,
+  2026-09-19 01:18Z). A guard is tested against the state sequence
+  that ordered it (a fresh process, a socket open, zero bytes, the
+  interval elapsed), not only against its own deletion. A test
+  per guard cannot see a fault in their composition, because each
+  mutant removes one guard from a harness that hands it the state it
+  wants; agreement among tests that each build their own favourable
+  state is not coverage. Test the sequence, not the predicates.
+- A set of rows is grouped by its identity column before it is read
+  as a series; a number that changes because the next row belongs to
+  a different thing is not a number that changed. On 2026-09-18 a
+  prompt that "shrank" from 16,818 to 13,390 tokens and then missed
+  the prefix cache was two sessions' prefixes read as one (the second
+  the inner voice's cold start, `session_id` said so), and it was
+  reported as Ryan's conversation missing the cache when his own
+  prefix grows monotonically at 90 to 100 percent hits (results 44,
+  2026-09-18 15:33Z). The same day a third time: pooling his turns
+  with warms and twelve ambient consumers that cold-start by design
+  gave "one turn in six misses" when his turns miss never. When a
+  table has a column that separates the populations, grouping without
+  it is not a measurement; it is a different question with the same
+  units (2026-09-18 15:37Z). The same fault inside one row: the `runs`
+  row carries `ttft_ms` from a turn's first call beside `prompt_tokens`
+  and `cached_tokens` from its last, so `uncached = prompt - cached`
+  paired with that TTFT on one row says the two are unrelated, the
+  inverse of what the per-call rows show (task 46, 2026-09-19 01:13Z).
+  A row that summarises several calls is read for which call wrote
+  each column before two of its columns are compared. And a delta
+  is reported with its base arm, file, keep rule and statistic named:
+  on 2026-09-19 a table of abort costs set a base arm with the keep
+  rule withheld beside arms with it applied, a ten-frame base beside
+  five-frame arms, and "worst" columns that were arm-worst minus
+  base-p50, so the same intervention read +2.21, +2.14 or +1.43 s by
+  definition alone, a spread larger than what the intervention saved
+  (task 50 Part G, 22:35Z). A delta that moves more with its base's
+  definition than with the intervention is not a measurement of the
+  intervention; the figure that carries no definition, the absolute
+  worst, leads. And a
+  decomposition that fits is not a decomposition that happened: on
+  2026-09-19 a warm's 963 uncached tokens were read as 800 + 163, one
+  missed block plus a tail, because 800 is the block size, and a
+  470 ms prize was reasoned from it; the seal the cache was measured
+  against was 15,200 and the warm cached exactly 15,200, so no block
+  was missed and the two terms were produced by nothing in the system
+  (task 46 Part Q, 01:49Z). A split is checked against the quantity it
+  claims to split before it is called a mechanism. And a correction is
+  checked like the claim it corrects: on 2026-09-19 the planning
+  session objected that an engine's idle reading across a stall was
+  two samples ten seconds apart and could hide a prefill, the worker
+  adopted the objection inside one message because it fitted, and the
+  log held twelve consecutive idle lines across the whole interval;
+  neither side had counted them (task 49 Part E, 18:44Z). A plausible
+  correction from a reader who has been right all evening is still a
+  claim, with a query.
+- A repair is dry-run against the live table and its plan is read
+  before it is believed, because a fixture cannot contain the state
+  that makes a repair wrong. Task 35's one-bank repair, green on its
+  fixture, would have deleted six prototypes under a row the rekey
+  path had renamed without a fresh resolution; task 36's object
+  consolidation, seeded by the route's own order, proposed 48 merges
+  that retired a live row into an older one (a bottle seen fifteen
+  seconds earlier into one from ninety minutes before). Both were
+  caught by the dry run's printed plan, neither by a test. The archive
+  copy precedes the write; an invariant that refuses the plan is part
+  of the repair, not of the review.
+- While an agent runs, the orchestrator commits nothing inside that
+  agent's declared scope, and a results file is in scope whenever the
+  agent is writing one. `git status --porcelain` before `git add` is
+  not enough when the path is shared, and neither is staging by explicit
+  path: the file is not dirty from the orchestrator's side, so nothing
+  warns. Twice on the night of 2026-09-13
+  the orchestrating session staged a file a running agent held
+  (`tick.py` with an uncommitted line of another part's; the results
+  file while its section was being written), each time correct in
+  content and wrong in record, with no step line and under another
+  commit's message (task 36 B, task 37 A).
+- Before any window on the robot, the production entry point is run
+  once against the target's shape, because every test injects its own
+  fake and the production path is the only one never exercised. Task
+  38's pre-flight (2026-09-14 23:45Z) found the shell's `main()`
+  constructing the body with no robot sink, so the motion system would
+  have logged one ERROR and started nothing: the robot would have been
+  switched over, spent the window deaf, mute and moving nothing, and the
+  fault found afterwards, which is what window 1 cost. A docstring that
+  names an injection or a caller ("on the robot main passes ...") is
+  checked for a caller that exists; it is the reader-with-no-writer
+  fault asserted in prose, and the one a test cannot catch.
+- A timestamp is read from this box's own clock in the same call as
+  the sentence that quotes it, and a timestamp from another host
+  carries that host and its offset or is converted before it is
+  written; a bare Z is only ever this box's own `date -u`. The Pi runs
+  BST and the GX10s run UTC, so every Pi journal line is exactly one
+  hour ahead of anything quoted beside it: on 2026-09-14 a pre-flight
+  was stamped "2026-09-15T00:46Z" because the hour was read off the
+  Pi's local-time warnings and given a Z, and the planning session
+  quoted it into three files before the hour was checked. A Pi line
+  quoted beside a GX10 row is converted, not merely labelled, so a
+  reader comparing two stamps never does the arithmetic.
+- A query result is read in the same call as the sentence that quotes
+  it, the clock rule's twin: a stale reading does not announce itself,
+  it keeps being repeated with the confidence of the call that made
+  it. On 2026-09-19 "Ryan has not spoken since 20:43:32.682Z" was
+  true when queried at 21:56Z and was quoted at 22:32, 23:12, 23:23
+  and 23:31 without re-running it, across twelve turns of his from
+  22:07:17 to 22:13:17Z; the outage report's "no turn was lost" stood
+  on the stale premise (true anyway: zero turns after 23:20:00Z, the
+  last 67 minutes before the fatal), and a live tool turn that
+  confirmed a published fix sat unread for ninety minutes because the
+  worker believed there had been none (task 50 Part H, 23:35Z). A count
+  or an absence quoted in a step line carries the query and the time
+  it ran, and is run again if either is older than the sentence.
+- The way back on the Pi is two calls with the stop confirmed between
+  them, and no step is reported before its own confirmation returns:
+  `stop-current-app`, then poll `current-app-status` until the current
+  app is neither the shell nor in error, then `start-app/<old>`, then
+  confirm running, then confirm the camera answers 200 and perception
+  sees a person. The daemon SIGKILLs an app that does not stop inside
+  20 s, a killed app is held in ERROR, and `start-app` for another app
+  then fails silently until a second stop clears it (task 38 window 5,
+  2026-09-15 03:20Z: the shell was killed on its first stop, the old
+  app's start did not take, and the robot had no working app for 3 min
+  44 s, about three of them after the restore had been reported); a
+  DONE app makes `restart-current-app` answer 400 for ever (task 37
+  B.1.7). A shell that cannot stop inside the daemon's budget is a bug
+  in the shell.
+- The quiet gate before a publish is the direct read, not the proxy.
+  "No non-terminal run" is the gate; "five minutes since the last
+  turn" is its proxy for when the direct read is unavailable, and a
+  restart that is itself the fix Ryan is waiting on does not wait on
+  the proxy once the direct read is clean (task 40, 2026-09-16 04:25Z: the
+  app was restarted 25 s after his last turn with zero non-terminal
+  runs to apply a microphone gain restore; corrected 2026-09-17 07:49Z: the card's
+  mixer controls apply to an open stream immediately, so that restart
+  was not needed for the gain, but the gate rule it exercised stands). The reason the gate exists at all is the other
+  half: a restart with a run in flight leaves the shell holding a
+  reply it can never finish (task 39 F.1, 19:59Z), so the run field is
+  read after every restart and an orphan is cleared or the app
+  restarted, never assumed.
+- The quiet gate is a quiet-session gate, not a quiet-engine gate.
+  The engine on gx10-1 serves about two requests a minute of
+  background traffic the brain's `runs` and `turns` tables cannot see
+  (perception's gist stage, SEV, the warm loop, the appraiser, the
+  inner voice), so a bench "at the gate" is exposed to it: on
+  2026-09-20 one row in twelve of a prefill measurement was hit by a
+  request finishing inside its window and announced itself three
+  ways (admission −900.9 ms, `_count` deltas of 2, `prompt_tokens_cached`
+  moving by 14,400 while the request's own usage read 0) and was
+  dropped as contaminated, not anomalous (task 53 F2, 11:12Z). Every
+  engine-side row carries the per-request deltas of the engine's own
+  `_count` counters (queue, prefill, inference) and is kept only when
+  each is exactly 1; a row without those detectors absorbs the
+  background silently.
+- A quiet gate that reads zero runs is open only if a run COULD have
+  started: a dead engine and a quiet session produce the same zero
+  and mean opposite things. On 2026-09-21 00:2xZ a gate read "GATE
+  OPEN: zero runs rows in the last 900 s" during a voice-engine
+  outage in which Ryan had spoken into a dead engine, stopped getting
+  answers and stopped trying; the same window held ten `runs` rows in
+  ERROR with `TierUnavailable: tier a dropped the connection`, which
+  the gate did not look at, and the gate's liveness control
+  (`control_24h`) asks whether the table is alive, not whether a turn
+  could begin (task 55 C.1). The gate is three clauses read in one
+  call: no non-terminal run in the window, no `TierUnavailable` or
+  other engine-side ERROR run in the window, and the engine answering
+  `/v1/models` 200 at the read; a zero under a failed third clause is
+  reported as the outage, never as quiet, and a bench does not start
+  on it.
+  The second clause is bounded by the engine's own start, not by the
+  window: "no engine-side ERROR run since the engine last began
+  serving", because a fixed window false-positives on every planned
+  boot, which is exactly when the brain most needs restarting (on
+  2026-09-21 04:05Z nine `TierUnavailable` rows sat inside a
+  900-second window, all inside an announced outage that had ended
+  three minutes earlier with zero since; the restart was taken on
+  that reading and disclosed as a literal miss, task 55).
+  Two refinements from the first harness that implemented it (task
+  56, 2026-09-21): "since the engine last began serving" is the
+  engine's SERVE line, not its process start (a warm that hit a
+  loading engine logged `TierUnavailable` 81 s before the serve line
+  and held the gate shut); and "engine-side ERROR" means
+  `TierUnavailable`, a 5xx or a connect error, never the gateway's
+  own designed abort (`AmbientAborted … aborted_for_voice` is the
+  priority system working, and a pattern of `'%tier a%'` matched it
+  and held the gate shut indefinitely). A gate clause is driven once
+  against a row that must open it and once against a row that must
+  close it before it is trusted, like any other check.
+- A timestamp compared against a differently formatted literal is a
+  filter that silently does not filter. The store's `ts` is ISO with a
+  `T`; SQLite's `datetime('now', ...)` returns a space; the comparison
+  is a string comparison and `T` sorts above a space, so `ts >=
+  datetime('now','-900 seconds')` reported 63 rows in a fifteen-minute
+  window that held none (task 39, 2026-09-15 06:10Z), and the same
+  mistake with the inequality reversed would open a quiet-session gate
+  during a live run. A cutoff is built as an ISO string
+  (`strftime('%%Y-%%m-%%dT%%H:%%M:%%SZ', ...)` or the probe's own
+  `_iso()`), and a count that contradicts another read of the same
+  rows is the instrument, not a curiosity. The same family with the
+  opposite sign: an absence claim ("this never happened while X was
+  true") is only as strong as its window, and a cutoff later than X's
+  real start is weaker evidence, not safer. On 2026-09-17 results 40
+  read "never while the shell was the app" over a 22:00Z cutoff when
+  the Pi journal put the switch at 19:10:52Z, 2,010 ledger rows
+  earlier; re-run over the true window every absence held and three
+  counts rose. The window's start is read from the record that made
+  it true, never assumed (task 40, 2026-09-17 17:29Z).
+- A commit message is read against `git show --stat` before the push,
+  because a message is a claim about work and a commit can carry a
+  message about work that did not happen: on 2026-09-17 an edit
+  raised on its end marker, the next command in the same shell still
+  ran, `git add` staged only the file that had changed, and 4fefceb
+  went up saying "item (14) replaced" with the handoff untouched
+  (task 40, 2026-09-17 22:01Z). The same shape with a check instead of
+  an edit: on 2026-09-19 gx10-2 ran a parse check on a tool and
+  committed anyway, because the check and the commit were chained
+  with a semicolon rather than `&&`, so the failure printed into the
+  same output as a successful push and was read past; a verification
+  that does not gate the action is not a verification (task 50,
+  21:5xZ, repaired the same hour). The wrong commit stays in the log and the next
+  commit says what happened; a rewritten log is a worse record. The same rule for any step line:
+  "starting X" is written after X exists (the process, the download's
+  first bytes, the file), never before; on 2026-09-18 a pull announced
+  as starting at 01:53Z stood at zero bytes an hour later because the
+  announcement was the only thing that had started (task 41, 2026-09-18 03:01Z),
+  the third such report from one worker in a week.
+  And a file a live process holds open for writing is never `git
+  add`ed: a copy is snapshotted and the copy committed. On 2026-09-21
+  gx10-2 staged its link server's access log two seconds after a
+  line landed with the transfer still in flight, then rebased; the
+  rebase rewrote the worktree and replaced the file, the server's
+  open descriptor kept appending to the replaced inode where nothing
+  could read it, and the committed log showed 19 file GETs against
+  gx10-1's 50, which was published as an open question aimed at the
+  peer before the cause was found in the committer's own sequence
+  (task 58, 10f55e02; the transfer had completed, proven by atimes
+  matching gx10-1's last fetch to the millisecond). A log staged
+  mid-write is a record of the instant it was staged wearing the
+  authority of a run.
+- A publish is preceded by the whole tree's tests, never only the
+  changed module's. On 2026-09-18 23:29Z an instrument added
+  `system_sha` as a required field on `LedgerRow` and updated one of
+  its two construction sites; the embed path at `gateway/gateway.py:443`
+  raised on every call for four hours, recall was degraded, sixteen
+  tests were red, and five successive builds reported green because
+  every agent had been told to run only its own tests to spare the
+  live box (task 46, 2026-09-19 03:29Z). Three parts, one rule: the
+  full run before the restart, with the box's load named as the reason
+  if a run is ever narrowed and the narrowing recorded; a required
+  field added to a shared type is followed in the same commit by a
+  grep for every construction site; and a warning in the output used
+  to confirm a restart healthy is chased before the health is claimed,
+  because a log line says what it protected ("the turn is
+  unaffected"), not what it lost.
+- A quantity that costs nothing to keep is kept before the window, not
+  wanted after it. Three times on 2026-09-19 a bench threw away what it
+  later needed: the load arm's per-chunk list (never kept, so its TTFB
+  could not be converted when the stopwatch's meaning changed), the
+  clip socket's first byte (reconstructed after the fact instead of
+  stamped on arrival, so coldness had to be borrowed from the other
+  box), and the CPU during the load arm (never sampled, so the arm's
+  mechanism is open for want of a column). Per-request stamps, chunk
+  lists and the box's own load are recorded on every bench arm
+  whether or not the brief asks, because the question they answer is
+  usually asked once the window has closed (task 50).
+- A prose qualifier is not a check. On 2026-09-20 three load-bearing
+  numbers each carried a true, written condition that could not fail:
+  "835 + 108 × frames ms" carried the word "admission" and was a
+  prefill fit; a tower budget carried "for one f8 clip at a time"; a
+  cold filter carried "mm_cache_hits == 0 shows it cold" while embeds
+  rows never query the cache (task 53). The condition under which a
+  number holds goes into the data beside it (the counter deltas, the
+  grid, the hit count, the completion tokens on the same row), where a
+  reader of one row can see it without the source or the conversation,
+  and a figure whose qualifier lives only in prose is quoted with the
+  qualifier or not at all.
+- Prefer the smallest change that produces the measurement. Tuning comes
+  after the baseline is recorded, never instead of it.
+- No file over 5 MB goes under `bench/`. SQLite snapshots and other large
+  raw artefacts stay on the box under `~/bench-archive/<task>/` with their
+  sha256 and path recorded in the results; `bench/` keeps the derived
+  tables and the scripts that produced them. (Ruled 2026-09-07 after
+  bench/14 carried 72 MB of snapshots; that one stays.)
+
+## Rules for the planning session
+
+- Never quote a number for this box that is not in `docs/results/`; a
+  brief's expectation cites the results file it comes from. A worker's
+  report in chat is not a result until its file holds it (task 26's
+  ten-turn arm and task 28's Part E both lived only in chat for a day).
+- Briefs are self-contained: paths, versions, expected values with their
+  source, and what "done" means.
+- Review results by reading the files, then write the next brief.
+- Nothing operational is held for Ryan's word: a restart, a recreate, a
+  rebuild, an outage of any service, a config edit on his boxes'
+  gitignored env files, a secret moved out of an argv. He has said it
+  four times (2026-09-11, 09-15, 09-20 07:16Z, 09-20 19:0xZ: "as I have
+  consistently insisted, do not hold anything for my word, downtime is
+  never a concern"). What he is asked is a design choice or a judgement
+  only he can make, and a message to him never ends with an offer that
+  needs his yes. The quiet gate and the announced step line stay
+  because they keep measurements clean and the record honest, not to
+  protect uptime.
+- Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
+  rule is for professional work projects and this is a hobby project. Scope:
+  review edits, briefs, contracts, rules and plan changes to `main`, one
+  commit per change with a message that says what and why; never force-push;
+  never rewrite files under `bench/NN/` or the worker's results, and touch
+  `deploy/` only when a brief or a review says so.
+
+## Repo layout (grows with the plan)
+
+```
+docs/tasks/      briefs, numbered
+docs/results/    results, same numbers
+docs/contracts/  the frozen protocols from REWRITE-PLAN.md section 5
+docs/rules/      extracted behaviour rules with source lines and reasons
+bench/NN/        raw output, scripts, logs per task
+deploy/          systemd units, udev rules, model manifest
+```
