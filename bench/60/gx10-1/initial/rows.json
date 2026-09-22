@@ -1,0 +1,113 @@
+[
+  {
+    "number": 1,
+    "utc": "2026-09-22T08:01:25.400651+00:00",
+    "case": "remember",
+    "kind": "quality",
+    "pair": null,
+    "arm": null,
+    "body_sha256": "ea54133694ffd01effe48b79ca95eef0869b01bd39ba770b3c3e7a509551efb8",
+    "prompt_sha256": "844c66ba0ae26f54e8911451e3ecdd644d375c0307dfa433e476f3ca95b9a923",
+    "before": {
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "prompt": 1694127.0,
+      "generated": 6856.0,
+      "success": 225.0,
+      "queue": 225.0,
+      "inference": 225.0,
+      "prefill": 225.0
+    },
+    "chunks": [
+      [
+        10291.931271087378,
+        "{\""
+      ],
+      [
+        10342.859803931788,
+        "opening"
+      ],
+      [
+        10389.621031004936,
+        "\":\""
+      ],
+      [
+        10435.974755091593,
+        "October"
+      ],
+      [
+        10488.384597934783,
+        " "
+      ],
+      [
+        10536.518559092656,
+        "1"
+      ],
+      [
+        10586.448869900778,
+        "2"
+      ],
+      [
+        10638.499866006896,
+        "\"}"
+      ]
+    ],
+    "done": true,
+    "continuation": false,
+    "first_any_ms": 10291.931271087378,
+    "first_content_ms": 10291.931271087378,
+    "finish": "stop",
+    "total_ms": 10694.86032705754,
+    "text": "{\"opening\":\"October 12\"}",
+    "tools": [],
+    "usage": {
+      "prompt_tokens": 18963,
+      "total_tokens": 18972,
+      "completion_tokens": 9,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "created_cache_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    },
+    "prompt_tokens": 18963,
+    "cached_tokens": 0,
+    "completion_tokens": 9,
+    "output_tokens_per_request_second": 0.8415257165379134,
+    "after": {
+      "running": 1.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "prompt": 1715386.0,
+      "generated": 6875.0,
+      "success": 226.0,
+      "queue": 226.0,
+      "inference": 226.0,
+      "prefill": 226.0
+    },
+    "deltas": {
+      "running": 1.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "prompt": 21259.0,
+      "generated": 19.0,
+      "success": 1.0,
+      "queue": 1.0,
+      "inference": 1.0,
+      "prefill": 1.0
+    },
+    "exclusions": [
+      "load at completion",
+      "generated token metric mismatch",
+      "prompt token metric mismatch"
+    ],
+    "token_metric_crosscheck": {
+      "prompt": 21259.0,
+      "generated": 19.0
+    },
+    "objective_pass": true
+  }
+]

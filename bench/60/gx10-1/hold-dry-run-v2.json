@@ -1,0 +1,49 @@
+{
+  "stop": [
+    [
+      "systemctl",
+      "--user",
+      "stop",
+      "brain.service"
+    ],
+    [
+      "systemctl",
+      "--user",
+      "stop",
+      "perception.service"
+    ]
+  ],
+  "run": [
+    "/home/ryan/Repos/Hexapod/.venv/bin/python3",
+    "/home/ryan/Repos/Hexapod/bench/60/gx10-1/run.py",
+    "--out",
+    "WINDOW/current",
+    "--label",
+    "engine0"
+  ],
+  "integration": [
+    "/home/ryan/Repos/Hexapod/.venv/bin/python3",
+    "/home/ryan/Repos/Hexapod/bench/60/gx10-1/isolated.py",
+    "--real",
+    "--out",
+    "WINDOW/integration"
+  ],
+  "restore": [
+    [
+      "systemctl",
+      "--user",
+      "start",
+      "perception.service"
+    ],
+    [
+      "systemctl",
+      "--user",
+      "start",
+      "brain.service"
+    ]
+  ],
+  "restore_guard": "saved original active states; finally + independent ExecStopPost, both idempotent",
+  "hold_ceiling_s": 2100,
+  "generation_ceiling": 154,
+  "engine_changed": false
+}
