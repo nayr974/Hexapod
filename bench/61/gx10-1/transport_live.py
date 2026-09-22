@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[3]
 ADAPTER = ROOT / "bench/62/gx10-2/transport_adapter.py"
 
 
-class ArmWallTimeout(TimeoutError):
+class ArmWallTimeout(BaseException):
+    """Must bypass production calibration's deliberate ``except Exception``."""
+
     pass
 
 

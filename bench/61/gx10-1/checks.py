@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import asyncio
 import types
+import signal
+import time
 import sys
 from pathlib import Path
 
@@ -14,6 +16,7 @@ sys.path.insert(0, str(TASK60))
 from suite import body, build, objective, sha  # noqa: E402
 from run import valid  # noqa: E402
 from prospective import Prospective  # noqa: E402
+from transport_live import ArmWallTimeout  # noqa: E402
 
 
 def budget_body_controls() -> dict:
@@ -58,10 +61,38 @@ async def readiness_controls() -> dict:
             "truncated_measured_rejected": True}
 
 
+def timeout_controls() -> dict:
+    assert not issubclass(ArmWallTimeout, Exception)
+    previous = signal.getsignal(signal.SIGALRM)
+
+    def alarm(_signum, _frame):
+        raise ArmWallTimeout("control")
+
+    propagated = False
+    signal.signal(signal.SIGALRM, alarm)
+    signal.setitimer(signal.ITIMER_REAL, .01)
+    try:
+        try:
+            # This is the shape of production calibration: ordinary failures
+            # are caught, but the benchmark wall cutoff must escape it.
+            try:
+                time.sleep(.1)
+            except Exception:
+                pass
+        except ArmWallTimeout:
+            propagated = True
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+    assert propagated
+    return {"calibration_catch_bypassed": True, "alarm_restored": True}
+
+
 def main() -> None:
     result = {
         "budget": budget_body_controls(),
         "readiness": asyncio.run(readiness_controls()),
+        "timeout": timeout_controls(),
         "status": "passed",
     }
     print(json.dumps(result, indent=2))

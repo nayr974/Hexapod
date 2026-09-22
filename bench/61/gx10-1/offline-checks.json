@@ -11,6 +11,13 @@
     "warm_kind": "warm",
     "truncated_measured_rejected": true
   },
+  "timeout": {
+    "calibration_catch_bypassed": true,
+    "alarm_restored": true
+  },
+  "pair_eligibility": {
+    "both_objective_pass_values_must_be_true": true
+  },
   "assembly_mock": {
     "status": "passed",
     "posts": 16,

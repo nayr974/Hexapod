@@ -109,6 +109,8 @@ class Prospective(Bench):
                 reasons.append("measured prompt token mismatch")
             if measured[0]["cached_tokens"] != measured[1]["cached_tokens"]:
                 reasons.append("cache changed across measured pair")
+            if any(row.get("objective_pass") is not True for row in measured):
+                reasons.append("quality oracle failed")
             self.pairs.append({
                 "pair": pair,
                 "profile": profile,
