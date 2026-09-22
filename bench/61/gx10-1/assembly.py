@@ -68,7 +68,9 @@ def main() -> None:
                         BASE, MODEL, enable_thinking=False, tools=None, timeout=60)
                     assembler = ContextAssembler(
                         ROOT / "prompts", block=1600,
-                        history=HistorySource(store), history_max_blocks=64,
+                        # Production default.  The frozen fixture seals to five
+                        # blocks, so preserving it needs no benchmark-only cap.
+                        history=HistorySource(store), history_max_blocks=8,
                         on_history_reseed=lambda _r: None)
 
                     posts = life.posts
