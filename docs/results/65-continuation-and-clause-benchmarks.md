@@ -1,5 +1,34 @@
 # Task 65: continuation and clause benchmark package
 
+## Continuation qualification, 2026-09-22 19:08Z
+
+The first grounded live window completed under published commit `953ba074`
+with 18 generation POSTs, zero retries and five eligible pairs. All real
+answers recovered locker `23` and owner `Mira`. Its model replies finished
+in the first request for every hold arm, so the result contains no
+continuation latency measurement. Pair 6 was excluded because the assembled
+`## Now` minute changed from 12:04 to 12:05 PDT between preparation and that
+pair; the full public request bodies show that this was the only difference.
+Its report, dispatch tickets, unit receipt and public bodies are retained in
+`bench/65/gx10-1/grounded-first/`. No private database was copied.
+
+The final prospective protocol keeps the short profile and asks for two
+roughly 20-word sentences in the multi profile, with the current locker in
+the first and owner in the second. It still requires each fact once, and now
+requires two completed sentences. Pair comparison normalizes only the
+variable `## Now` minute; full, unmodified body hashes and bodies remain in
+the evidence, and cache preparation still requires equal positive cached
+token counts. The report is blocked unless at least two eligible multi hold
+arms abort request 1 and make a continuation. A blocked report exits nonzero.
+
+The revised hash-pinned entry passed offline with three simulated multi hold
+continuations, five eligible pairs, 21 generation POSTs and zero retries.
+Evidence is in `bench/65/gx10-2/evidence/continuation-offline-report.json`.
+Final package SHA-256:
+`7e74bcfcdb4ebc800e518cc98e0674708c4e9679746913d1b62c8c59eb80c04a`;
+live entry SHA-256:
+`5d5299c7913983c457f8bb2ea9fd0e0550816b16a6c9637c9f0d4c96da567c7f`.
+
 ## Grounded fixture correction, 2026-09-22
 
 The failed live preparation exposed an error in the benchmark: the public

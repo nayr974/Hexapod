@@ -39,8 +39,11 @@ PROFILES = {
         "and who is its owner?"
     ),
     "multi": (
-        "In two clauses, recall Cedar's current locker number and owner "
-        "without repeating either."
+        "Speak exactly two sentences of about 20 words each. First explain "
+        "Cedar's current locker assignment and distinguish it from the earlier "
+        "provisional assignment; second identify Cedar's owner and explain why "
+        "survey records do not change ownership. State the current locker number "
+        "and owner's name once each."
     ),
 }
 EXPECTED = {"locker": "23", "owner": "mira"}
@@ -53,6 +56,25 @@ def sha(path: Path) -> str:
 
 def canonical(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def stable_prompt(body: dict[str, Any]) -> dict[str, Any]:
+    """Compare semantic request inputs while retaining the full body separately."""
+    keys = (
+        "model", "messages", "chat_template_kwargs", "tools",
+        "continue_final_message", "add_generation_prompt",
+    )
+    prompt = {key: body[key] for key in keys if key in body}
+    messages = [dict(message) for message in prompt.get("messages", [])]
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, str) and content.startswith("## Now\n"):
+            head, separator, tail = content.partition("\n\n")
+            if not separator or head.count("\n") != 1:
+                raise RuntimeError("unexpected Now block in request")
+            message["content"] = "## Now\n<minute varies>\n\n" + tail
+    prompt["messages"] = messages
+    return prompt
 
 
 def public_texts() -> list[str]:
@@ -231,12 +253,7 @@ class CaptureTransport(httpx.AsyncBaseTransport):
             "dispatch": number,
             "ticket": self.counter.ticket(self.spec.label, body),
             "body_sha256": hashlib.sha256(canonical(body)).hexdigest(),
-            "prompt_sha256": hashlib.sha256(canonical({
-                key: body[key] for key in (
-                    "model", "messages", "chat_template_kwargs", "tools",
-                    "continue_final_message", "add_generation_prompt"
-                ) if key in body
-            })).hexdigest(),
+            "prompt_sha256": hashlib.sha256(canonical(stable_prompt(body))).hexdigest(),
             "body": body,
         }
         self._append(item)
@@ -260,19 +277,25 @@ class CaptureTransport(httpx.AsyncBaseTransport):
                 text = "The locker is 23."
         elif self.spec.mode == "hold" and number == 1:
             text = (
-                "I remember Cedar's locker is 23 and its owner is Mira, "
+                "Cedar's current locker is 23 after the provisional assignment "
+                "was corrected, so the access record should use that number. "
                 "plus an intentionally discarded tail."
             )
         else:
             text = (
-                "Cedar's locker is 23 and its owner is Mira, with nothing repeated."
+                "Cedar's current locker is 23 after the provisional assignment "
+                "was corrected, so the access record should use that number. "
+                "Mira remains Cedar's owner, while survey records describe field "
+                "observations and do not change who owns the project."
                 if self.spec.mode == "continuous"
-                else "with nothing repeated."
+                else "Mira remains Cedar's owner, while survey records describe field "
+                "observations and do not change who owns the project."
             )
         chunks = []
         if self.spec.profile == "multi" and self.spec.mode == "hold" and number == 1:
             pieces = [
-                "I remember Cedar's locker is 23 and its owner is Mira, ",
+                "Cedar's current locker is 23 after the provisional assignment "
+                "was corrected, so the access record should use that number. ",
                 "plus an intentionally discarded tail.",
             ]
         else:
@@ -432,7 +455,7 @@ async def one_arm(
                 and low.count("23") == 1
                 and low.count("mira") == 1
                 and (spec.profile != "short" or answer.strip().endswith((".", "!", "?")))
-                and (spec.profile != "multi" or any(x in answer for x in (",", ";", " and ")))
+                and (spec.profile != "multi" or answer.count(".") >= 2)
             )
             if not quality_ok:
                 errors.append("quality mismatch")
@@ -592,14 +615,27 @@ async def run(out: Path, *, mock: bool) -> dict[str, Any]:
             for row in paired:
                 row["errors"].append("pair/preparation body mismatch")
     excluded_pairs = sorted({a["pair"] for a in arms if a["errors"]})
+    continuation_arms = [
+        arm["label"] for arm in arms
+        if arm["profile"] == "multi"
+        and arm["mode"] == "hold"
+        and arm["pair"] not in excluded_pairs
+        and arm["requests"] == 2
+        and any(event.get("abort_used") for event in arm["pacing"])
+    ]
     report = {
-        "status": "READY_FOR_PUBLISH" if len(excluded_pairs) <= 2 else "BLOCKED",
+        "status": (
+            "READY_FOR_PUBLISH"
+            if len(excluded_pairs) <= 2 and len(continuation_arms) >= 2
+            else "BLOCKED"
+        ),
         "offline_mock": mock,
         "simulated_playback_only": True,
         "arms": arms,
         "preparations": preparations,
         "excluded_pairs": excluded_pairs,
         "eligible_pairs": 6 - len(excluded_pairs),
+        "continuation_arms": continuation_arms,
         "generation_posts": len(counter.rows),
         "tokenizer_posts": 0,
         "no_retry": True,
@@ -659,7 +695,9 @@ def main() -> None:
     mock = os.environ.get("TASK65_OFFLINE_LIVE") == "1"
     if args.mode == "offline":
         mock = True
-    asyncio.run(asyncio.wait_for(run(args.out, mock=mock), 900.0))
+    report = asyncio.run(asyncio.wait_for(run(args.out, mock=mock), 900.0))
+    if report["status"] != "READY_FOR_PUBLISH":
+        raise RuntimeError(f"Task65 qualification blocked: {report['status']}")
 
 
 if __name__ == "__main__":

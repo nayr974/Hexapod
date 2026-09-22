@@ -1,0 +1,15 @@
+{
+  "status": "completed",
+  "utc": "2026-09-22T19:05:05.490627+00:00",
+  "final_gate": {
+    "at": "2026-09-22T19:05:05.490607+00:00",
+    "current": [],
+    "errors": 0,
+    "models_status": 200,
+    "latest": 11072,
+    "serve": "2026-09-22T17:07:32.580118858Z",
+    "current_query": "WITH latest AS (SELECT run_id,max(id) id FROM runs GROUP BY run_id) SELECT r.id,r.state FROM runs r JOIN latest l ON r.id=l.id WHERE r.state IN ('PENDING','STREAMING')",
+    "error_query": "SELECT error FROM runs WHERE state='ERROR' AND ts>=?",
+    "passed": true
+  }
+}

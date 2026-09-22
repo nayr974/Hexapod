@@ -1,13 +1,13 @@
 {
   "version": 1,
   "status": "READY_FOR_PUBLISH",
-  "source_parent_head": "a2f75f595bb104b7736505e7c0d02c5b3230806a",
+  "source_parent_head": "953ba07435eb83cd8b697a6d8afc6cd50eb3665b",
   "published_head_required": true,
   "model": "qwen3.8-flash-next",
   "temperature": 0.0,
   "profiles": {
     "short": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
-    "multi": "In two clauses, recall Cedar's current locker number and owner without repeating either."
+    "multi": "Speak exactly two sentences of about 20 words each. First explain Cedar's current locker assignment and distinguish it from the earlier provisional assignment; second identify Cedar's owner and explain why survey records do not change ownership. State the current locker number and owner's name once each."
   },
   "pairs": 6,
   "arms": 12,
@@ -38,13 +38,13 @@
     "no_retry": true
   },
   "source_sha256": {
-    "package": "ce09608a5fc4eeb5bfdc4085d3996064afc894fe28f3911b52f88bd5da1d3a1b",
+    "package": "7e74bcfcdb4ebc800e518cc98e0674708c4e9679746913d1b62c8c59eb80c04a",
     "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
     "adapter": "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc",
     "pacing": "a8160a5911fd86105f3058701498979e3aa33049b0f9f7dc4e91abcb0aa08f86",
     "engine": "2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700",
     "tts": "73950dd64818de6ae9675df175a0c3a8872aeef388275390cd9914ffeb03e43d",
-    "live_entry": "3e411216319733f997846bf7d46b414dcac441a0f9db2717de10d7e6bb32c75a",
+    "live_entry": "5d5299c7913983c457f8bb2ea9fd0e0550816b16a6c9637c9f0d4c96da567c7f",
     "window_task65": "1f886465cdf9daee17b63aac2e5b50f6b9364fab2bed350d863bbb6622371bee",
     "cancellation_controls": "778b0fe075f76477ae0c29e137143ab414dd1de893c9dc762133209530250bc4"
   },
@@ -65,7 +65,7 @@
     "--expected-head",
     "<published-task65-head>",
     "--expected-runner-sha",
-    "3e411216319733f997846bf7d46b414dcac441a0f9db2717de10d7e6bb32c75a",
+    "5d5299c7913983c457f8bb2ea9fd0e0550816b16a6c9637c9f0d4c96da567c7f",
     "--window",
     "/dev/shm/task65-live-<announced-utc>"
   ]

@@ -16,7 +16,7 @@
     "--expected-head",
     "<published-task65-head>",
     "--expected-runner-sha",
-    "3e411216319733f997846bf7d46b414dcac441a0f9db2717de10d7e6bb32c75a",
+    "5d5299c7913983c457f8bb2ea9fd0e0550816b16a6c9637c9f0d4c96da567c7f",
     "--window",
     "/dev/shm/task65-live-<announced-utc>"
   ],
