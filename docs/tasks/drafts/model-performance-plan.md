@@ -38,6 +38,27 @@ continuity and accepted-prefill cancellation remain unmeasured. See Task 60's
 results for exact timings, paired exclusions, boot identities and test limits.
 Stages 2-4 remain contingent on the measured bottleneck and quality evidence.
 
+Task 61 A/B follow-up, 2026-09-22: the corrected prospective budget protocol
+reached the full eligible cache target before measuring either arm. It found
+no material first-response latency benefit from omitting the budget; all measured
+answers passed the fixed correctness oracle. Ordinary completion lengths varied
+with JSON whitespace, so their total durations do not isolate decode speed.
+Scoped tokenizer-client reuse preserved request bodies and counts and saved a
+median paired 8.17 ms on the initial count. For steady counts, the median paired
+saving across case means was 2.14 ms. The real assembly profile located these
+HTTP calls in alignment/reseal preparation; ordinary assembly issued none.
+This is a small preparation improvement, not an established turn-latency win.
+No new production optimization was selected from these results. Task 61 C's
+accepted-stream onset comparison remains pending the Task 63 offline adapter.
+
+During this effort the unchanged watchdog stopped the engine before live
+benchmark admission. Container anonymous memory had grown while driver memory
+was roughly flat; the owner of that growth remains unproven. An unchanged
+recovery restored serving and watchdog protection. Results 61 preserves the
+failure, recovery and successful isolated A/B run. Monitor serving headroom
+during preparation as well as measurement; an active producer unit alone does
+not establish that its model endpoint is available.
+
 ## Objective and constraints
 
 Improve end-of-speech to first heard audio, continuation smoothness, and
