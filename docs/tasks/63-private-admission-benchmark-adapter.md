@@ -82,3 +82,16 @@ the new allocation explicitly; do not remove useful warm passes to make the
 old accounting pass. The dry run must derive its worst case from the configured
 warm-pass cap and include all other possible dispatches, not just the observed
 mock path.
+
+## Prospective live onset timing, before first C generation
+
+Expose the onset-to-foreground-submission delay as a parameter and qualify
+3.0 seconds offline for the eventual live comparison. Keep the100 ms functional
+control, but the live arms both use3.0 seconds as a fixed simulated utterance;
+otherwise both cancellations may occur within the same long prefill chunk.
+Check actual submission timing against the selected delay and record subsequent
+HTTP-dispatch delay separately. The request and10-minute ceilings do not change.
+Provide a narrow optional prefix nonce seam before the first cache block,
+preserving the entire frozen bootstrap/history in the assembled request, so
+GX1 can create matched cold-prefix stress arms without modifying HTTP bodies
+after assembly. Record this fixture-only prefix addition explicitly.

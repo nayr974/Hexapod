@@ -69,6 +69,15 @@ minutes. A/B's generation allocation80 plus C90 remains within200; no global
 limit increases. Preserve the original understated schedule as a failed control.
 Do not drop warming or deferred work to recover the old60 suballocation.
 
+Before first C generation, freeze the real onset-to-foreground-submission delay
+at3.0 seconds in both arms, representing a fixed simulated utterance without
+audio. The initial100 ms offline sequence establishes cancellation ordering
+but may place both aborts inside the same long prefill chunk. Qualify the3-second
+sequence offline as well. Record submission jitter and HTTP-dispatch delay
+separately; neither is first-content latency. Use fresh matched cold prefixes
+while retaining the entire public bootstrap/history, and label these results
+as controlled cold-prefix competition rather than ordinary conversation medians.
+
 ## Optional within the same declared ceiling: continuation architecture
 
 After A-C, if the actual production first-clause-hold path can be exercised in
