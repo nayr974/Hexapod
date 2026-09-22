@@ -162,6 +162,18 @@ def main() -> None:
             command(["systemctl", "--user", "stop", unit])
             assert state(unit) == "inactive"
         time.sleep(3)
+        # Stopping the sole OnsetWriter removes its tmpfs file.  Establish the
+        # measurement baseline after that expected cleanup; any subsequent
+        # tuple change is still fatal.  The same post-drain gate also excludes
+        # terminal rows flushed by producer shutdown from the measured epoch.
+        held_onset = onset()
+        assert not held_onset[1], "onset busy after producer drain"
+        held_gate = gate(since)
+        assert held_gate["passed"], held_gate
+        saved = json.loads(receipt.read_text())
+        saved["post_stop_onset"] = held_onset
+        saved["post_stop_gate"] = held_gate
+        receipt.write_text(json.dumps(saved, indent=2))
         commands = [
             ("transport", [str(ROOT / ".venv/bin/python"), str(HERE / "transport_live.py"),
                            "--out", str(args.window / "transport")], 400),
@@ -177,8 +189,8 @@ def main() -> None:
                 raise TimeoutError("A/B window ceiling")
             run_child(argv, args.window / f"{label}.log",
                       timeout_s=min(ceiling, remaining), boot=boot,
-                      onset_start=onset_start, trace=args.window / "memory.jsonl",
-                      serve_at=since, initial_latest=initial_gate["latest"])
+                      onset_start=held_onset, trace=args.window / "memory.jsonl",
+                      serve_at=since, initial_latest=held_gate["latest"])
             after = gate(since)
             assert after["passed"], after
         (args.window / "completed.json").write_text(json.dumps({
