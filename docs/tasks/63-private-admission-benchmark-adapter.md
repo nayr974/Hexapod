@@ -69,3 +69,16 @@ offline mode and dry run as author, record exact commands, source/fixture
 hashes, UTC, versions, failures and successful evidence. No artifact over5MiB.
 Report readiness to planning for review and serialize publication; standing
 Hexapod commit/push authorization applies to reviewed intended files.
+
+## Prospective request-allocation correction, 2026-09-22
+
+The author-run lifecycle showed that replacement warming takes multiple POSTs.
+The initial four-per-arm schedule was wrong. Budget initial warm plus foreground
+plus up to three replacement-warm passes plus appraisal: six per arm,73 across
+six pairs and one expiry case. Planning reallocates C to at most90 generation
+POSTs within Task61's unchanged200 aggregate ceiling, before any live C request.
+The20-tokenizer and10-minute limits remain. Record the old60-subcap refusal and
+the new allocation explicitly; do not remove useful warm passes to make the
+old accounting pass. The dry run must derive its worst case from the configured
+warm-pass cap and include all other possible dispatches, not just the observed
+mock path.

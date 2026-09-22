@@ -59,6 +59,16 @@ with total request/timeout bounds before execution; retain interrupted/failing
 cases and deferred-work outcomes. Do not starve or discard useful background
 work merely to improve the foreground number.
 
+Prospective allocation correction, 2026-09-22, before any C live request:
+Task63's offline lifecycle exposed replacement warming omitted from its first
+schedule. A full arm can use six generation POSTs: initial warm, foreground,
+up to three replacement-warm passes, and appraisal. Six pairs plus one expiry
+case therefore plan at most73. Allocate C at most90 generation POSTs from the
+existing200 aggregate ceiling, retaining20 tokenizer POSTs and10 measured
+minutes. A/B's generation allocation80 plus C90 remains within200; no global
+limit increases. Preserve the original understated schedule as a failed control.
+Do not drop warming or deferred work to recover the old60 suballocation.
+
 ## Optional within the same declared ceiling: continuation architecture
 
 After A-C, if the actual production first-clause-hold path can be exercised in
