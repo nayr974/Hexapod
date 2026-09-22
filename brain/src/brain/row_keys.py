@@ -873,6 +873,8 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     HEALTH_PREFIX_WARM_PERIODIC,
     "status", "store", "store_socket", "thinking", "tools", "version",
     "views_dir", "voice",
+    # Task 57: operator-only verification/admission diagnostics, no consumer yet.
+    "engine_verification", "voice_admission",
     # Task 39 Part F.1: the store socket's counters -- `refused`, `oversize`,
     # `clients`, `max_line`. NOT in `HEALTH_READS` yet: tonight's reader is a
     # person running `curl .../health` after the 2026-09-14 fault, and
@@ -976,7 +978,8 @@ def system_sha(messages: Any, tools: Any = None) -> str | None:
     content: Any = None
     found = False
     for message in messages or ():
-        role = message.get("role") if isinstance(message, Mapping) else getattr(message, "role", None)
+        role = (message.get("role") if isinstance(message, Mapping)
+                else getattr(message, "role", None))
         if role == "system":
             content = (message.get("content") if isinstance(message, Mapping)
                        else getattr(message, "content", None))

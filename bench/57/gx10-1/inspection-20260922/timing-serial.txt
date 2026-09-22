@@ -1,0 +1,25 @@
+OpenCV threads 1
+usage_usec 98005
+user_usec 69003
+system_usec 29001
+nice_usec 0
+core_sched.force_idle_usec 0
+nr_periods 1
+nr_throttled 0
+throttled_usec 0
+nr_bursts 0
+burst_usec 0
+
+..........................                                               [100%]
+26 passed in 0.56s
+usage_usec 811195
+user_usec 539780
+system_usec 271415
+nice_usec 0
+core_sched.force_idle_usec 0
+nr_periods 7
+nr_throttled 0
+throttled_usec 0
+nr_bursts 0
+burst_usec 0
+

@@ -1,0 +1,907 @@
+2026-09-22T06:16:30Z
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  4%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+........................................................................ [  9%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 27%]
+.......................................x................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................F............... [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+.........F.............................................................. [ 72%]
+........................................................................ [ 74%]
+...........................F............................................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 95%]
+........................................................................ [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 98%]
+.......................................................................  [100%]
+=================================== FAILURES ===================================
+________________ test_record_start_lands_a_row_in_a_real_ledger ________________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-4/test_record_start_lands_a_row_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xe36e7c526ae0>
+
+    def test_record_start_lands_a_row_in_a_real_ledger(tmp_path, monkeypatch):
+        """`ledger.source` is CHECK-constrained, so an unknown value is an
+        IntegrityError at the insert. `gateway` is an existing value -- the one
+        `reseal_history` already uses for "this side of the process" -- and this
+        asserts the row survives the constraint and the FTS trigger over it,
+        rather than trusting that it would."""
+        import sqlite3
+    
+        import brain.app as app_module
+    
+        monkeypatch.setattr(app_module, "engine_identity", lambda _url, **_kw: _engine())
+        brain = _brain_with_store(tmp_path)
+        brain._record_start()
+        brain.store.close()
+    
+        con = sqlite3.connect(f"file:{tmp_path / 'throwaway.db'}?mode=ro", uri=True)
+        rows = con.execute(
+            "select source, json_extract(json,'$.event'), json_extract(json,'$.agrees') "
+            "from ledger where json_extract(json,'$.event') = ?",
+            (BRAIN_STARTED_EVENT,),
+        ).fetchall()
+>       assert rows == [("gateway", BRAIN_STARTED_EVENT, 1)]
+E       AssertionError: assert [('gateway', ..._started', 0)] == [('gateway', ..._started', 1)]
+E         
+E         At index 0 diff: ('gateway', 'brain_started', 0) != ('gateway', 'brain_started', 1)
+E         Use -v to get more diff
+
+tests/rules/test_brain_started_row.py:415: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  brain.app:app.py:2559 start: same repo 'local-inference-lab/Qwen3.8-Flash-Next-NVFP4', different snapshot: the lock has '7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd', the engine has None
+_____________ test_the_crop_costs_the_tick_less_than_a_millisecond _____________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-4/test_the_crop_costs_the_tick_l0')
+
+    def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None:
+        """THE BRIEF'S STOP CONDITION, as an assertion: "if writing a crop costs
+        the tick more than a millisecond at p95, say so and stop".
+    
+        The tick's budget is 97 ms p50 for eight stages and Part D is the cheapest
+        thing in it to drop, so the encode (~0.6 ms for a 640x360 JPEG) and the
+        write (to a disk that is 94 % full) happen on a worker thread and the TICK
+        pays two array copies on a 1920x1080 frame. This measures exactly what the
+        tick pays -- `MintCrops.capture` up to the `put` -- at p95 over 60 mints.
+        """
+        crops = mc.MintCrops(tmp_path / "mints", queue_max=10**6)
+        crops._ensure_thread = lambda: None       # type: ignore[method-assign]
+        frame = a_frame(DECODED)
+        samples = []
+        for i in range(60):
+            t0 = time.perf_counter()
+            crops.capture(f"{i:06x}", frame, (820, 380, 1020, 640))
+            samples.append((time.perf_counter() - t0) * 1000.0)
+        samples.sort()
+        p95 = samples[int(0.95 * len(samples))]
+        p50 = samples[len(samples) // 2]
+        # TWO CEILINGS, BECAUSE THERE ARE TWO PATHS AND ONLY ONE OF THEM IS THE
+        # ROBOT'S. The deployed unit runs with `opencv-python-headless` in its
+        # overlay (`deploy/perception.service`), where the frame is reduced by
+        # `cv2.resize` and the whole capture measures 0.326 ms p50 / 0.363 ms p95
+        # on a 1920x1080 frame (`bench/35/gx10-1/35d-crop-cost.json`). The venv the
+        # tests run in has no cv2 -- it is the brain's, and CLAUDE.md forbids
+        # `uv sync --all-extras` on a box serving the brain -- so here the numpy
+        # stride fallback runs instead, at 0.88 / 1.02 ms. Asserting the deployed
+        # ceiling against the fallback would fail for a reason that is not about
+        # the robot; asserting the fallback's ceiling everywhere would let the
+        # deployed path regress by a factor of five unnoticed. So each path is
+        # asserted against its own number and the branch says which ran.
+        try:
+            import cv2  # noqa: F401
+            deployed = True
+        except ImportError:
+            deployed = False
+        ceiling = 1.0 if deployed else 2.0
+>       assert p95 < ceiling, (
+            f"the tick pays {p95:.3f} ms p95 for a crop ({'cv2' if deployed else 'numpy'} "
+            f"path, ceiling {ceiling} ms, the brief's stop condition is 1 ms on the "
+            f"deployed path); p50 {p50:.3f} ms")
+E       AssertionError: the tick pays 6.357 ms p95 for a crop (cv2 path, ceiling 1.0 ms, the brief's stop condition is 1 ms on the deployed path); p50 0.688 ms
+E       assert 6.356738042086363 < 1.0
+
+tests/rules/test_perception_mint_crops.py:559: AssertionError
+_______________ test_the_tick_side_is_cheap_and_the_trigger_arms _______________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-4/test_the_tick_side_is_cheap_an0')
+
+    def test_the_tick_side_is_cheap_and_the_trigger_arms(tmp_path):
+        """The stage's own loop, with a real gray pushed per tick."""
+        now = [1000.0]
+        frames = person_moves(n=3)
+        # 1920x1080, the DECODED size, because the tick's cost is the resize off
+        # the real frame and a 640 px stand-in would under-report it.
+        faces = _Faces(cv2.cvtColor(cv2.resize(frames[0][1], (1920, 1080)),
+                                    cv2.COLOR_GRAY2BGR))
+        store = _Store()
+        stage = SevStage(faces, client=_Client(), store=store, start=False,
+                         yield_to_speech=False, wall=lambda: now[0],
+                         keyframe_dir=str(tmp_path / "kf"))
+        slot = type("S", (), {"frame": type("F", (), {"payload": b"\xff\xd8jpeg"})()})()
+        t0 = time.perf_counter()
+        for _ in range(3):
+            stage(slot)
+            now[0] += 1.0 / 14.7
+        per_tick_ms = (time.perf_counter() - t0) * 1000.0 / 3
+        assert stage.counters.grays == 3
+        assert stage.buffer.bytes_held()["gray_frames"] == 3
+        # The first tick has no `_last_fire_at`, so the low-motion trigger arms it.
+        assert stage._armed is not None
+>       assert per_tick_ms < 10.0, f"{per_tick_ms:.2f} ms on the tick thread"
+E       AssertionError: 18.44 ms on the tick thread
+E       assert 18.438389680037897 < 10.0
+
+tests/rules/test_perception_sev.py:737: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+.venv/lib/python3.12/site-packages/starlette/testclient.py:53
+  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+tests/body/test_shell_audio.py::test_a_tts_error_ends_the_reply_and_keeps_the_session
+  /home/ryan/Repos/Hexapod/body/src/body/shell/audio.py:483: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13
+    import audioop  # noqa: PLC0415 -- deliberate: see this docstring
+
+tests/rules/test_context.py::test_nothing_reads_the_rendered_views
+tests/rules/test_decode_pacing.py::test_no_site_in_the_package_decides_an_opening_without_the_floor
+tests/rules/test_decode_pacing.py::test_the_floor_has_one_resolver_and_it_reads_the_property
+tests/rules/test_decode_pacing.py::test_the_floor_has_one_resolver_and_it_reads_the_property
+tests/rules/test_decode_pacing.py::test_fd29951s_knob_is_read_in_exactly_one_place
+  <unknown>:1425: SyntaxWarning: invalid escape sequence '\w'
+
+tests/rules/test_context.py::test_nothing_reads_the_rendered_views
+tests/rules/test_decode_pacing.py::test_no_site_in_the_package_decides_an_opening_without_the_floor
+tests/rules/test_decode_pacing.py::test_the_floor_has_one_resolver_and_it_reads_the_property
+tests/rules/test_decode_pacing.py::test_the_floor_has_one_resolver_and_it_reads_the_property
+tests/rules/test_decode_pacing.py::test_fd29951s_knob_is_read_in_exactly_one_place
+  <unknown>:694: SyntaxWarning: invalid escape sequence '\w'
+
+tests/rules/test_mind_loop.py::test_presence_gate[no row at all fails OPEN until Phase 4]
+  tests/rules/test_mind_loop.py:95: PytestWarning: The test <Function test_presence_gate[no row at all fails OPEN until Phase 4]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,kwargs,expected", PRESENCE_CASES, ids=[c[0] for c in PRESENCE_CASES])
+
+tests/rules/test_mind_loop.py::test_presence_gate[a fresh row with a person is present]
+  tests/rules/test_mind_loop.py:95: PytestWarning: The test <Function test_presence_gate[a fresh row with a person is present]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,kwargs,expected", PRESENCE_CASES, ids=[c[0] for c in PRESENCE_CASES])
+
+tests/rules/test_mind_loop.py::test_presence_gate[a fresh row with only an unknown is present]
+  tests/rules/test_mind_loop.py:95: PytestWarning: The test <Function test_presence_gate[a fresh row with only an unknown is present]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,kwargs,expected", PRESENCE_CASES, ids=[c[0] for c in PRESENCE_CASES])
+
+tests/rules/test_mind_loop.py::test_presence_gate[an empty room is not present]
+  tests/rules/test_mind_loop.py:95: PytestWarning: The test <Function test_presence_gate[an empty room is not present]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,kwargs,expected", PRESENCE_CASES, ids=[c[0] for c in PRESENCE_CASES])
+
+tests/rules/test_mind_loop.py::test_presence_gate[a dark camera is not present]
+  tests/rules/test_mind_loop.py:95: PytestWarning: The test <Function test_presence_gate[a dark camera is not present]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,kwargs,expected", PRESENCE_CASES, ids=[c[0] for c in PRESENCE_CASES])
+
+tests/rules/test_mind_loop.py::test_presence_gate[a stale row is not present]
+  tests/rules/test_mind_loop.py:95: PytestWarning: The test <Function test_presence_gate[a stale row is not present]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,kwargs,expected", PRESENCE_CASES, ids=[c[0] for c in PRESENCE_CASES])
+
+tests/rules/test_mind_loop.py::test_reorder_ships_unconditionally_and_fences_the_standing_lines
+  tests/rules/test_mind_loop.py:114: PytestWarning: The test <Function test_reorder_ships_unconditionally_and_fences_the_standing_lines> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_reorder_ships_unconditionally_and_fences_the_standing_lines():
+
+tests/rules/test_mind_loop.py::test_the_fence_text_is_verbatim
+  tests/rules/test_mind_loop.py:135: PytestWarning: The test <Function test_the_fence_text_is_verbatim> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_fence_text_is_verbatim():
+
+tests/rules/test_mind_loop.py::test_the_reorder_adds_no_number
+  tests/rules/test_mind_loop.py:144: PytestWarning: The test <Function test_the_reorder_adds_no_number> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_reorder_adds_no_number():
+
+tests/rules/test_mind_loop.py::test_section_order_is_the_rules_order
+  tests/rules/test_mind_loop.py:152: PytestWarning: The test <Function test_section_order_is_the_rules_order> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_section_order_is_the_rules_order():
+
+tests/rules/test_mind_loop.py::test_the_brief_names_who_is_present_and_what_was_heard
+  tests/rules/test_mind_loop.py:162: PytestWarning: The test <Function test_the_brief_names_who_is_present_and_what_was_heard> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_brief_names_who_is_present_and_what_was_heard(store):
+
+tests/rules/test_mind_loop.py::test_an_empty_room_still_produces_a_brief
+  tests/rules/test_mind_loop.py:176: PytestWarning: The test <Function test_an_empty_room_still_produces_a_brief> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_an_empty_room_still_produces_a_brief(store):
+
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[a relative age churns and must not re-trigger]
+  tests/rules/test_mind_loop.py:213: PytestWarning: The test <Function test_brief_key_normalisation[a relative age churns and must not re-trigger]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,a,b", KEY_CASES, ids=[c[0] for c in KEY_CASES])
+
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[the wall clock in NOW is stripped]
+  tests/rules/test_mind_loop.py:213: PytestWarning: The test <Function test_brief_key_normalisation[the wall clock in NOW is stripped]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,a,b", KEY_CASES, ids=[c[0] for c in KEY_CASES])
+
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[the whole TIME line is stripped]
+  tests/rules/test_mind_loop.py:213: PytestWarning: The test <Function test_brief_key_normalisation[the whole TIME line is stripped]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,a,b", KEY_CASES, ids=[c[0] for c in KEY_CASES])
+
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[dwell seconds are collapsed]
+  tests/rules/test_mind_loop.py:213: PytestWarning: The test <Function test_brief_key_normalisation[dwell seconds are collapsed]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,a,b", KEY_CASES, ids=[c[0] for c in KEY_CASES])
+
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[(seen) clauses are object-presence churn]
+  tests/rules/test_mind_loop.py:213: PytestWarning: The test <Function test_brief_key_normalisation[(seen) clauses are object-presence churn]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,a,b", KEY_CASES, ids=[c[0] for c in KEY_CASES])
+
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[ON MY MIND must not re-trigger on its own]
+  tests/rules/test_mind_loop.py:213: PytestWarning: The test <Function test_brief_key_normalisation[ON MY MIND must not re-trigger on its own]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,a,b", KEY_CASES, ids=[c[0] for c in KEY_CASES])
+
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[RHYTHM I'VE LEARNED must not re-trigger on its own]
+  tests/rules/test_mind_loop.py:213: PytestWarning: The test <Function test_brief_key_normalisation[RHYTHM I'VE LEARNED must not re-trigger on its own]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,a,b", KEY_CASES, ids=[c[0] for c in KEY_CASES])
+
+tests/rules/test_mind_loop.py::test_brief_key_still_sees_real_news
+  tests/rules/test_mind_loop.py:219: PytestWarning: The test <Function test_brief_key_still_sees_real_news> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_brief_key_still_sees_real_news():
+
+tests/rules/test_mind_loop.py::test_json_contract[the five the prompt requires are accepted]
+  tests/rules/test_mind_loop.py:247: PytestWarning: The test <Function test_json_contract[the five the prompt requires are accepted]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+
+tests/rules/test_mind_loop.py::test_json_contract[a missing salience rejects the whole appraisal]
+  tests/rules/test_mind_loop.py:247: PytestWarning: The test <Function test_json_contract[a missing salience rejects the whole appraisal]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+
+tests/rules/test_mind_loop.py::test_json_contract[salience absent rejects the whole appraisal]
+  tests/rules/test_mind_loop.py:247: PytestWarning: The test <Function test_json_contract[salience absent rejects the whole appraisal]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+
+tests/rules/test_mind_loop.py::test_json_contract[a drive outside the six is rejected]
+  tests/rules/test_mind_loop.py:247: PytestWarning: The test <Function test_json_contract[a drive outside the six is rejected]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+
+tests/rules/test_mind_loop.py::test_json_contract[a suggest outside the four is rejected]
+  tests/rules/test_mind_loop.py:247: PytestWarning: The test <Function test_json_contract[a suggest outside the four is rejected]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+
+tests/rules/test_mind_loop.py::test_json_contract[a missing drive is rejected]
+  tests/rules/test_mind_loop.py:247: PytestWarning: The test <Function test_json_contract[a missing drive is rejected]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+
+tests/rules/test_mind_loop.py::test_json_contract[an empty impulse is allowed in code]
+  tests/rules/test_mind_loop.py:247: PytestWarning: The test <Function test_json_contract[an empty impulse is allowed in code]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+
+tests/rules/test_mind_loop.py::test_json_contract[addressed absent defaults to False]
+  tests/rules/test_mind_loop.py:247: PytestWarning: The test <Function test_json_contract[addressed absent defaults to False]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+
+tests/rules/test_mind_loop.py::test_json_contract[not an object at all is rejected]
+  tests/rules/test_mind_loop.py:247: PytestWarning: The test <Function test_json_contract[not an object at all is rejected]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,obj,ok", CONTRACT_CASES, ids=[c[0] for c in CONTRACT_CASES])
+
+tests/rules/test_mind_loop.py::test_salience_is_clamped_not_rejected
+  tests/rules/test_mind_loop.py:253: PytestWarning: The test <Function test_salience_is_clamped_not_rejected> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_salience_is_clamped_not_rejected():
+
+tests/rules/test_mind_loop.py::test_felt_unnamed_needs_both_fields
+  tests/rules/test_mind_loop.py:258: PytestWarning: The test <Function test_felt_unnamed_needs_both_fields> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_felt_unnamed_needs_both_fields():
+
+tests/rules/test_mind_loop.py::test_instantiates_id_must_be_in_this_ticks_kinds
+  tests/rules/test_mind_loop.py:266: PytestWarning: The test <Function test_instantiates_id_must_be_in_this_ticks_kinds> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_instantiates_id_must_be_in_this_ticks_kinds():
+
+tests/rules/test_mind_loop.py::test_the_schema_requires_the_prompts_five_and_no_more
+  tests/rules/test_mind_loop.py:275: PytestWarning: The test <Function test_the_schema_requires_the_prompts_five_and_no_more> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_schema_requires_the_prompts_five_and_no_more():
+
+tests/rules/test_mind_loop.py::test_the_recorded_eval_bank_validates_under_the_contract
+  tests/rules/test_mind_loop.py:310: PytestWarning: The test <Function test_the_recorded_eval_bank_validates_under_the_contract> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_recorded_eval_bank_validates_under_the_contract():
+
+tests/rules/test_mind_loop.py::test_a_feel_verdict_raises_the_drives_episode_at_the_salience_intensity
+  tests/rules/test_mind_loop.py:379: PytestWarning: The test <Function test_a_feel_verdict_raises_the_drives_episode_at_the_salience_intensity> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_feel_verdict_raises_the_drives_episode_at_the_salience_intensity(store):
+
+tests/rules/test_mind_loop.py::test_the_feel_deltas_are_computed_and_ignored
+  tests/rules/test_mind_loop.py:391: PytestWarning: The test <Function test_the_feel_deltas_are_computed_and_ignored> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_feel_deltas_are_computed_and_ignored(store):
+
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[0-0.2]
+  tests/rules/test_mind_loop.py:408: PytestWarning: The test <Function test_feel_intensity_curve[0-0.2]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("salience,expected", FEEL_INTENSITY_CASES)
+
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[1-0.24]
+  tests/rules/test_mind_loop.py:408: PytestWarning: The test <Function test_feel_intensity_curve[1-0.24]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("salience,expected", FEEL_INTENSITY_CASES)
+
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[5-0.4]
+  tests/rules/test_mind_loop.py:408: PytestWarning: The test <Function test_feel_intensity_curve[5-0.4]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("salience,expected", FEEL_INTENSITY_CASES)
+
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[10-0.6]
+  tests/rules/test_mind_loop.py:408: PytestWarning: The test <Function test_feel_intensity_curve[10-0.6]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("salience,expected", FEEL_INTENSITY_CASES)
+
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[20-0.6]
+  tests/rules/test_mind_loop.py:408: PytestWarning: The test <Function test_feel_intensity_curve[20-0.6]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("salience,expected", FEEL_INTENSITY_CASES)
+
+tests/rules/test_mind_loop.py::test_felt_unnamed_admits_a_moment_at_conf_08_regardless_of_tier
+  tests/rules/test_mind_loop.py:414: PytestWarning: The test <Function test_felt_unnamed_admits_a_moment_at_conf_08_regardless_of_tier> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_felt_unnamed_admits_a_moment_at_conf_08_regardless_of_tier(store):
+
+tests/rules/test_mind_loop.py::test_a_low_confidence_felt_unnamed_admits_nothing
+  tests/rules/test_mind_loop.py:427: PytestWarning: The test <Function test_a_low_confidence_felt_unnamed_admits_nothing> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_low_confidence_felt_unnamed_admits_nothing(store):
+
+tests/rules/test_mind_loop.py::test_the_curiosity_bubble_is_off_by_default_and_gated_when_on
+  tests/rules/test_mind_loop.py:435: PytestWarning: The test <Function test_the_curiosity_bubble_is_off_by_default_and_gated_when_on> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_curiosity_bubble_is_off_by_default_and_gated_when_on(store):
+
+tests/rules/test_mind_loop.py::test_below_the_curiosity_floor_nothing_is_attempted
+  tests/rules/test_mind_loop.py:466: PytestWarning: The test <Function test_below_the_curiosity_floor_nothing_is_attempted> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_below_the_curiosity_floor_nothing_is_attempted(store):
+
+tests/rules/test_mind_loop.py::test_a_dup_impulse_downgrades_a_note_to_hold
+  tests/rules/test_mind_loop.py:475: PytestWarning: The test <Function test_a_dup_impulse_downgrades_a_note_to_hold> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_dup_impulse_downgrades_a_note_to_hold(store):
+
+tests/rules/test_mind_loop.py::test_an_act_marks_the_lane_and_writes_a_route_row
+  tests/rules/test_mind_loop.py:483: PytestWarning: The test <Function test_an_act_marks_the_lane_and_writes_a_route_row> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_an_act_marks_the_lane_and_writes_a_route_row(store):
+
+tests/rules/test_mind_loop.py::test_told_silent_is_captured_from_what_was_heard
+  tests/rules/test_mind_loop.py:497: PytestWarning: The test <Function test_told_silent_is_captured_from_what_was_heard> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_told_silent_is_captured_from_what_was_heard(store):
+
+tests/rules/test_mind_loop.py::test_mining_never_replays_history_on_first_sight
+  tests/rules/test_mind_loop.py:521: PytestWarning: The test <Function test_mining_never_replays_history_on_first_sight> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_mining_never_replays_history_on_first_sight(store):
+
+tests/rules/test_mind_loop.py::test_mining_drops_system_shaped_lines
+  tests/rules/test_mind_loop.py:533: PytestWarning: The test <Function test_mining_drops_system_shaped_lines> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_mining_drops_system_shaped_lines(store):
+
+tests/rules/test_mind_loop.py::test_mining_is_forward_only_across_calls
+  tests/rules/test_mind_loop.py:542: PytestWarning: The test <Function test_mining_is_forward_only_across_calls> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_mining_is_forward_only_across_calls(store):
+
+tests/rules/test_mind_loop.py::test_the_heard_window_is_1200_s_and_four_items
+  tests/rules/test_mind_loop.py:549: PytestWarning: The test <Function test_the_heard_window_is_1200_s_and_four_items> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_heard_window_is_1200_s_and_four_items(store):
+
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[ok]
+  tests/rules/test_mind_loop.py:563: PytestWarning: The test <Function test_backchannels_are_not_sent_to_the_intent_extractor[ok]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("text", BACKCHANNELS)
+
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[yeah]
+  tests/rules/test_mind_loop.py:563: PytestWarning: The test <Function test_backchannels_are_not_sent_to_the_intent_extractor[yeah]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("text", BACKCHANNELS)
+
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[thanks]
+  tests/rules/test_mind_loop.py:563: PytestWarning: The test <Function test_backchannels_are_not_sent_to_the_intent_extractor[thanks]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("text", BACKCHANNELS)
+
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[mm]
+  tests/rules/test_mind_loop.py:563: PytestWarning: The test <Function test_backchannels_are_not_sent_to_the_intent_extractor[mm]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("text", BACKCHANNELS)
+
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[right]
+  tests/rules/test_mind_loop.py:563: PytestWarning: The test <Function test_backchannels_are_not_sent_to_the_intent_extractor[right]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("text", BACKCHANNELS)
+
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[hi]
+  tests/rules/test_mind_loop.py:563: PytestWarning: The test <Function test_backchannels_are_not_sent_to_the_intent_extractor[hi]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("text", BACKCHANNELS)
+
+tests/rules/test_mind_loop.py::test_a_real_statement_is_sent_to_the_intent_extractor
+  tests/rules/test_mind_loop.py:569: PytestWarning: The test <Function test_a_real_statement_is_sent_to_the_intent_extractor> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_real_statement_is_sent_to_the_intent_extractor():
+
+tests/rules/test_mind_loop.py::test_lane_election[below the floor elects nothing]
+  tests/rules/test_mind_loop.py:610: PytestWarning: The test <Function test_lane_election[below the floor elects nothing]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,levels,lane", LANE_CASES, ids=[c[0] for c in LANE_CASES])
+
+tests/rules/test_mind_loop.py::test_lane_election[above the floor elects the lane]
+  tests/rules/test_mind_loop.py:610: PytestWarning: The test <Function test_lane_election[above the floor elects the lane]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,levels,lane", LANE_CASES, ids=[c[0] for c in LANE_CASES])
+
+tests/rules/test_mind_loop.py::test_lane_election[restless is the stimulation lane]
+  tests/rules/test_mind_loop.py:610: PytestWarning: The test <Function test_lane_election[restless is the stimulation lane]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,levels,lane", LANE_CASES, ids=[c[0] for c in LANE_CASES])
+
+tests/rules/test_mind_loop.py::test_lane_election[competence is the growth lane]
+  tests/rules/test_mind_loop.py:610: PytestWarning: The test <Function test_lane_election[competence is the growth lane]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,levels,lane", LANE_CASES, ids=[c[0] for c in LANE_CASES])
+
+tests/rules/test_mind_loop.py::test_a_lane_is_held_until_025_and_stolen_only_after_the_dwell
+  tests/rules/test_mind_loop.py:616: PytestWarning: The test <Function test_a_lane_is_held_until_025_and_stolen_only_after_the_dwell> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_lane_is_held_until_025_and_stolen_only_after_the_dwell():
+
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.75-None-high]
+  tests/rules/test_mind_loop.py:632: PytestWarning: The test <Function test_the_high_band_has_hysteresis[0.75-None-high]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("level,was,expected", BAND_CASES)
+
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.68-high-high]
+  tests/rules/test_mind_loop.py:632: PytestWarning: The test <Function test_the_high_band_has_hysteresis[0.68-high-high]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("level,was,expected", BAND_CASES)
+
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.68-low-moderate]
+  tests/rules/test_mind_loop.py:632: PytestWarning: The test <Function test_the_high_band_has_hysteresis[0.68-low-moderate]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("level,was,expected", BAND_CASES)
+
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.1-None-low]
+  tests/rules/test_mind_loop.py:632: PytestWarning: The test <Function test_the_high_band_has_hysteresis[0.1-None-low]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("level,was,expected", BAND_CASES)
+
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.64-high-moderate]
+  tests/rules/test_mind_loop.py:632: PytestWarning: The test <Function test_the_high_band_has_hysteresis[0.64-high-moderate]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("level,was,expected", BAND_CASES)
+
+tests/rules/test_mind_loop.py::test_health_reports_the_loop_state_and_the_hold
+  tests/rules/test_mind_loop.py:755: PytestWarning: The test <Function test_health_reports_the_loop_state_and_the_hold> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_health_reports_the_loop_state_and_the_hold(store):
+
+tests/rules/test_mind_loop.py::test_the_job_table_is_the_rules_cadences
+  tests/rules/test_mind_loop.py:774: PytestWarning: The test <Function test_the_job_table_is_the_rules_cadences> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_job_table_is_the_rules_cadences():
+
+tests/rules/test_mind_loop.py::test_on_my_mind_renders_the_strongest_live_preoccupation
+  tests/rules/test_mind_loop.py:836: PytestWarning: The test <Function test_on_my_mind_renders_the_strongest_live_preoccupation> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_on_my_mind_renders_the_strongest_live_preoccupation(store):
+
+tests/rules/test_mind_loop.py::test_on_my_mind_is_silent_with_no_live_concern
+  tests/rules/test_mind_loop.py:861: PytestWarning: The test <Function test_on_my_mind_is_silent_with_no_live_concern> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_on_my_mind_is_silent_with_no_live_concern(store):
+
+tests/rules/test_mind_loop.py::test_on_my_mind_is_capped_at_120_chars
+  tests/rules/test_mind_loop.py:868: PytestWarning: The test <Function test_on_my_mind_is_capped_at_120_chars> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_on_my_mind_is_capped_at_120_chars(store):
+
+tests/rules/test_mind_loop.py::test_mark_moment_and_admit_moment_write_the_same_payload
+  tests/rules/test_mind_loop.py:881: PytestWarning: The test <Function test_mark_moment_and_admit_moment_write_the_same_payload> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_mark_moment_and_admit_moment_write_the_same_payload(store):
+
+tests/rules/test_mind_loop.py::test_mark_moment_keeps_its_own_high_default
+  tests/rules/test_mind_loop.py:904: PytestWarning: The test <Function test_mark_moment_keeps_its_own_high_default> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_mark_moment_keeps_its_own_high_default(store):
+
+tests/rules/test_mind_loop_deliver.py::test_parse_output[a bare proposal]
+  tests/rules/test_mind_loop_deliver.py:111: PytestWarning: The test <Function test_parse_output[a bare proposal]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,raw,reasoning,proposal,tag", PARSE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_parse_output[a tagged proposal]
+  tests/rules/test_mind_loop_deliver.py:111: PytestWarning: The test <Function test_parse_output[a tagged proposal]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,raw,reasoning,proposal,tag", PARSE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_parse_output[reasoning before the marker]
+  tests/rules/test_mind_loop_deliver.py:111: PytestWarning: The test <Function test_parse_output[reasoning before the marker]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,raw,reasoning,proposal,tag", PARSE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_parse_output[the LAST marker wins]
+  tests/rules/test_mind_loop_deliver.py:111: PytestWarning: The test <Function test_parse_output[the LAST marker wins]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,raw,reasoning,proposal,tag", PARSE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_parse_output[STAY_SILENT is not a proposal]
+  tests/rules/test_mind_loop_deliver.py:111: PytestWarning: The test <Function test_parse_output[STAY_SILENT is not a proposal]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,raw,reasoning,proposal,tag", PARSE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_parse_output[HEARTBEAT_OK is not a proposal]
+  tests/rules/test_mind_loop_deliver.py:111: PytestWarning: The test <Function test_parse_output[HEARTBEAT_OK is not a proposal]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,raw,reasoning,proposal,tag", PARSE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_parse_output[no marker at all]
+  tests/rules/test_mind_loop_deliver.py:111: PytestWarning: The test <Function test_parse_output[no marker at all]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,raw,reasoning,proposal,tag", PARSE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_parse_output[a malformed tag keeps the payload]
+  tests/rules/test_mind_loop_deliver.py:111: PytestWarning: The test <Function test_parse_output[a malformed tag keeps the payload]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,raw,reasoning,proposal,tag", PARSE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_self_effects_are_taken_from_the_whole_output
+  tests/rules/test_mind_loop_deliver.py:118: PytestWarning: The test <Function test_self_effects_are_taken_from_the_whole_output> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_self_effects_are_taken_from_the_whole_output():
+
+tests/rules/test_mind_loop_deliver.py::test_a_malformed_goal_line_is_dropped_not_half_applied
+  tests/rules/test_mind_loop_deliver.py:129: PytestWarning: The test <Function test_a_malformed_goal_line_is_dropped_not_half_applied> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_malformed_goal_line_is_dropped_not_half_applied():
+
+tests/rules/test_mind_loop_deliver.py::test_the_anti_silent_drop_tripwire_logs
+  tests/rules/test_mind_loop_deliver.py:136: PytestWarning: The test <Function test_the_anti_silent_drop_tripwire_logs> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_anti_silent_drop_tripwire_logs(caplog):
+
+tests/rules/test_mind_loop_deliver.py::test_the_row_table_is_verbatim
+  tests/rules/test_mind_loop_deliver.py:148: PytestWarning: The test <Function test_the_row_table_is_verbatim> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_row_table_is_verbatim():
+
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[no tag keeps the hint]
+  tests/rules/test_mind_loop_deliver.py:177: PytestWarning: The test <Function test_shape_resolution[no tag keeps the hint]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[a legal retag is taken]
+  tests/rules/test_mind_loop_deliver.py:177: PytestWarning: The test <Function test_shape_resolution[a legal retag is taken]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[play <-> comment stays on the moment row]
+  tests/rules/test_mind_loop_deliver.py:177: PytestWarning: The test <Function test_shape_resolution[play <-> comment stays on the moment row]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[share-thought from play prices at the retag TTL]
+  tests/rules/test_mind_loop_deliver.py:177: PytestWarning: The test <Function test_shape_resolution[share-thought from play prices at the retag TTL]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[an unknown tag falls back to the hint]
+  tests/rules/test_mind_loop_deliver.py:177: PytestWarning: The test <Function test_shape_resolution[an unknown tag falls back to the hint]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[`do` is hint-only]
+  tests/rules/test_mind_loop_deliver.py:177: PytestWarning: The test <Function test_shape_resolution[`do` is hint-only]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[`ritual-beat` is hint-only]
+  tests/rules/test_mind_loop_deliver.py:177: PytestWarning: The test <Function test_shape_resolution[`ritual-beat` is hint-only]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[ritual is locked from outside]
+  tests/rules/test_mind_loop_deliver.py:177: PytestWarning: The test <Function test_shape_resolution[ritual is locked from outside]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[a bad hint falls back to comment]
+  tests/rules/test_mind_loop_deliver.py:177: PytestWarning: The test <Function test_shape_resolution[a bad hint falls back to comment]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,tag,hint,ritual,expected", SHAPE_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_one_slot_per_row
+  tests/rules/test_mind_loop_deliver.py:185: PytestWarning: The test <Function test_one_slot_per_row> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_one_slot_per_row(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_three_rows_coexist
+  tests/rules/test_mind_loop_deliver.py:195: PytestWarning: The test <Function test_the_three_rows_coexist> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_three_rows_coexist(store):
+
+tests/rules/test_mind_loop_deliver.py::test_a_proposal_dies_at_its_rows_ttl[comment-45.0]
+  tests/rules/test_mind_loop_deliver.py:205: PytestWarning: The test <Function test_a_proposal_dies_at_its_rows_ttl[comment-45.0]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("shape,ttl", TTL_CASES)
+
+tests/rules/test_mind_loop_deliver.py::test_a_proposal_dies_at_its_rows_ttl[play-45.0]
+  tests/rules/test_mind_loop_deliver.py:205: PytestWarning: The test <Function test_a_proposal_dies_at_its_rows_ttl[play-45.0]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("shape,ttl", TTL_CASES)
+
+tests/rules/test_mind_loop_deliver.py::test_a_proposal_dies_at_its_rows_ttl[ask-1800.0]
+  tests/rules/test_mind_loop_deliver.py:205: PytestWarning: The test <Function test_a_proposal_dies_at_its_rows_ttl[ask-1800.0]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("shape,ttl", TTL_CASES)
+
+tests/rules/test_mind_loop_deliver.py::test_a_proposal_dies_at_its_rows_ttl[ritual-beat-900.0]
+  tests/rules/test_mind_loop_deliver.py:205: PytestWarning: The test <Function test_a_proposal_dies_at_its_rows_ttl[ritual-beat-900.0]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("shape,ttl", TTL_CASES)
+
+tests/rules/test_mind_loop_deliver.py::test_a_moment_to_reflective_retag_prices_at_the_reduced_ttl
+  tests/rules/test_mind_loop_deliver.py:213: PytestWarning: The test <Function test_a_moment_to_reflective_retag_prices_at_the_reduced_ttl> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_moment_to_reflective_retag_prices_at_the_reduced_ttl(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_referent_carries_tokens_and_family_tags
+  tests/rules/test_mind_loop_deliver.py:227: PytestWarning: The test <Function test_the_referent_carries_tokens_and_family_tags> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_referent_carries_tokens_and_family_tags():
+
+tests/rules/test_mind_loop_deliver.py::test_a_family_overlap_supersedes
+  tests/rules/test_mind_loop_deliver.py:233: PytestWarning: The test <Function test_a_family_overlap_supersedes> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_family_overlap_supersedes():
+
+tests/rules/test_mind_loop_deliver.py::test_two_shared_tokens_supersede
+  tests/rules/test_mind_loop_deliver.py:241: PytestWarning: The test <Function test_two_shared_tokens_supersede> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_two_shared_tokens_supersede():
+
+tests/rules/test_mind_loop_deliver.py::test_a_superseded_proposal_is_cleared_at_pick
+  tests/rules/test_mind_loop_deliver.py:248: PytestWarning: The test <Function test_a_superseded_proposal_is_cleared_at_pick> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_superseded_proposal_is_cleared_at_pick(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_pick_order_is_ritual_then_reflective_then_moment
+  tests/rules/test_mind_loop_deliver.py:264: PytestWarning: The test <Function test_the_pick_order_is_ritual_then_reflective_then_moment> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_pick_order_is_ritual_then_reflective_then_moment(store):
+
+tests/rules/test_mind_loop_deliver.py::test_a_blocked_reflection_stays_pending_and_does_not_block_a_moment
+  tests/rules/test_mind_loop_deliver.py:275: PytestWarning: The test <Function test_a_blocked_reflection_stays_pending_and_does_not_block_a_moment> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_blocked_reflection_stays_pending_and_does_not_block_a_moment(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_render_block_and_directive_are_the_rules_texts
+  tests/rules/test_mind_loop_deliver.py:284: PytestWarning: The test <Function test_the_render_block_and_directive_are_the_rules_texts> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_render_block_and_directive_are_the_rules_texts(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_reflective_open_predicate_is_120_s_of_silence
+  tests/rules/test_mind_loop_deliver.py:295: PytestWarning: The test <Function test_the_reflective_open_predicate_is_120_s_of_silence> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_reflective_open_predicate_is_120_s_of_silence(store):
+
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a spoken moment is consumed]
+  tests/rules/test_mind_loop_deliver.py:326: PytestWarning: The test <Function test_respool_or_consume[a spoken moment is consumed]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a declined moment is consumed]
+  tests/rules/test_mind_loop_deliver.py:326: PytestWarning: The test <Function test_respool_or_consume[a declined moment is consumed]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a spoken reflection is consumed]
+  tests/rules/test_mind_loop_deliver.py:326: PytestWarning: The test <Function test_respool_or_consume[a spoken reflection is consumed]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a declined reflection is respooled]
+  tests/rules/test_mind_loop_deliver.py:326: PytestWarning: The test <Function test_respool_or_consume[a declined reflection is respooled]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a spoken ritual is consumed]
+  tests/rules/test_mind_loop_deliver.py:326: PytestWarning: The test <Function test_respool_or_consume[a spoken ritual is consumed]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a declined ritual is consumed]
+  tests/rules/test_mind_loop_deliver.py:326: PytestWarning: The test <Function test_respool_or_consume[a declined ritual is consumed]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("name,row,spoke,outcome,survives", RESPOOL_CASES,
+
+tests/rules/test_mind_loop_deliver.py::test_a_reflection_survives_two_silent_declines_then_dies
+  tests/rules/test_mind_loop_deliver.py:335: PytestWarning: The test <Function test_a_reflection_survives_two_silent_declines_then_dies> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_reflection_survives_two_silent_declines_then_dies(store):
+
+tests/rules/test_mind_loop_deliver.py::test_a_respool_keeps_the_original_expiry
+  tests/rules/test_mind_loop_deliver.py:345: PytestWarning: The test <Function test_a_respool_keeps_the_original_expiry> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_respool_keeps_the_original_expiry(store):
+
+tests/rules/test_mind_loop_deliver.py::test_a_ritual_pushes_at_once
+  tests/rules/test_mind_loop_deliver.py:357: PytestWarning: The test <Function test_a_ritual_pushes_at_once> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_ritual_pushes_at_once(store):
+
+tests/rules/test_mind_loop_deliver.py::test_a_moment_waits_for_a_25_s_lull
+  tests/rules/test_mind_loop_deliver.py:365: PytestWarning: The test <Function test_a_moment_waits_for_a_25_s_lull> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_moment_waits_for_a_25_s_lull(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_push_cooldown_is_30_s
+  tests/rules/test_mind_loop_deliver.py:381: PytestWarning: The test <Function test_the_push_cooldown_is_30_s> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_push_cooldown_is_30_s(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_storm_guard_is_one_push_per_signature_per_300_s
+  tests/rules/test_mind_loop_deliver.py:391: PytestWarning: The test <Function test_the_storm_guard_is_one_push_per_signature_per_300_s> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_storm_guard_is_one_push_per_signature_per_300_s(store):
+
+tests/rules/test_mind_loop_deliver.py::test_an_empty_spool_never_pushes
+  tests/rules/test_mind_loop_deliver.py:406: PytestWarning: The test <Function test_an_empty_spool_never_pushes> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_an_empty_spool_never_pushes(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_proposer_turn_carries_the_frame_the_directive_and_read_only
+  tests/rules/test_mind_loop_deliver.py:431: PytestWarning: The test <Function test_the_proposer_turn_carries_the_frame_the_directive_and_read_only> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_proposer_turn_carries_the_frame_the_directive_and_read_only(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_delivery_turn_is_priority_15_on_the_voice_session
+  tests/rules/test_mind_loop_deliver.py:448: PytestWarning: The test <Function test_the_delivery_turn_is_priority_15_on_the_voice_session> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_delivery_turn_is_priority_15_on_the_voice_session(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_self_effects_note_source_follows_the_carrier
+  tests/rules/test_mind_loop_deliver.py:590: PytestWarning: The test <Function test_the_self_effects_note_source_follows_the_carrier> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_self_effects_note_source_follows_the_carrier(store):
+
+tests/rules/test_mind_loop_deliver.py::test_the_observation_templates_are_the_rules_texts
+  tests/rules/test_mind_loop_deliver.py:601: PytestWarning: The test <Function test_the_observation_templates_are_the_rules_texts> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_observation_templates_are_the_rules_texts(store):
+
+tests/rules/test_mind_loop_deliver.py::test_health_lists_the_pending_proposals
+  tests/rules/test_mind_loop_deliver.py:617: PytestWarning: The test <Function test_health_lists_the_pending_proposals> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_health_lists_the_pending_proposals(store):
+
+tests/rules/test_mind_loop_deliver.py::test_a_stale_proposal_is_cleared_when_it_is_read
+  tests/rules/test_mind_loop_deliver.py:626: PytestWarning: The test <Function test_a_stale_proposal_is_cleared_when_it_is_read> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_stale_proposal_is_cleared_when_it_is_read(store):
+
+tests/rules/test_mind_loop_reflective.py::test_the_nine_jobs_and_their_shapes
+  tests/rules/test_mind_loop_reflective.py:86: PytestWarning: The test <Function test_the_nine_jobs_and_their_shapes> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_nine_jobs_and_their_shapes():
+
+tests/rules/test_mind_loop_reflective.py::test_the_phases_are_the_rules_own_numbers
+  tests/rules/test_mind_loop_reflective.py:109: PytestWarning: The test <Function test_the_phases_are_the_rules_own_numbers> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_phases_are_the_rules_own_numbers():
+
+tests/rules/test_mind_loop_reflective.py::test_the_knob_defaults_are_the_recorded_live_values
+  tests/rules/test_mind_loop_reflective.py:124: PytestWarning: The test <Function test_the_knob_defaults_are_the_recorded_live_values> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_defaults_are_the_recorded_live_values():
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_LOOM]
+  tests/rules/test_mind_loop_reflective.py:150: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_LOOM]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_REPLAY]
+  tests/rules/test_mind_loop_reflective.py:150: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_REPLAY]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_BELIEF]
+  tests/rules/test_mind_loop_reflective.py:150: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_BELIEF]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_PREDICT_CONSUME]
+  tests/rules/test_mind_loop_reflective.py:150: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_PREDICT_CONSUME]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_REST_BEATS]
+  tests/rules/test_mind_loop_reflective.py:150: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_REST_BEATS]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_WRITEBACK]
+  tests/rules/test_mind_loop_reflective.py:150: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_WRITEBACK]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_CURIOSITY_DECAY]
+  tests/rules/test_mind_loop_reflective.py:150: PytestWarning: The test <Function test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_CURIOSITY_DECAY]> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    @pytest.mark.parametrize("var,value,field,expected", ENV_CASES, ids=[c[0] for c in ENV_CASES])
+
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_module_agrees_with_the_job_table
+  tests/rules/test_mind_loop_reflective.py:393: PytestWarning: The test <Function test_every_faculty_module_agrees_with_the_job_table> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_every_faculty_module_agrees_with_the_job_table():
+
+tests/rules/test_mind_presence_wakes.py::test_the_wake_vocabulary_is_section_sevens_two_kinds
+  tests/rules/test_mind_presence_wakes.py:203: PytestWarning: The test <Function test_the_wake_vocabulary_is_section_sevens_two_kinds> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_wake_vocabulary_is_section_sevens_two_kinds():
+
+tests/rules/test_mind_presence_wakes.py::test_a_wake_kind_cannot_smuggle_a_sentence_into_the_turn
+  tests/rules/test_mind_presence_wakes.py:212: PytestWarning: The test <Function test_a_wake_kind_cannot_smuggle_a_sentence_into_the_turn> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_wake_kind_cannot_smuggle_a_sentence_into_the_turn():
+
+tests/rules/test_mind_presence_wakes.py::test_a_row_supplied_text_is_ignored_because_the_brain_owns_the_words
+  tests/rules/test_mind_presence_wakes.py:218: PytestWarning: The test <Function test_a_row_supplied_text_is_ignored_because_the_brain_owns_the_words> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_row_supplied_text_is_ignored_because_the_brain_owns_the_words(store):
+
+tests/rules/test_nightly_month.py::test_the_week_key_is_the_sunday_the_week_ends
+  tests/rules/test_nightly_month.py:78: PytestWarning: The test <Function test_the_week_key_is_the_sunday_the_week_ends> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_week_key_is_the_sunday_the_week_ends():
+
+tests/rules/test_nightly_month.py::test_a_weekly_stamp_is_keyed_on_the_week_not_the_date
+  tests/rules/test_nightly_month.py:91: PytestWarning: The test <Function test_a_weekly_stamp_is_keyed_on_the_week_not_the_date> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_weekly_stamp_is_keyed_on_the_week_not_the_date():
+
+tests/rules/test_nightly_month.py::test_the_inline_runner_stops_waiting_at_the_timeout
+  tests/rules/test_nightly_month.py:177: PytestWarning: The test <Function test_the_inline_runner_stops_waiting_at_the_timeout> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_inline_runner_stops_waiting_at_the_timeout(store):
+
+tests/rules/test_nightly_month.py::test_the_inline_runner_can_still_be_asked_to_block
+  tests/rules/test_nightly_month.py:203: PytestWarning: The test <Function test_the_inline_runner_can_still_be_asked_to_block> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_inline_runner_can_still_be_asked_to_block(store):
+
+tests/rules/test_nightly_month.py::test_a_faculty_that_finishes_in_time_is_unaffected
+  tests/rules/test_nightly_month.py:214: PytestWarning: The test <Function test_a_faculty_that_finishes_in_time_is_unaffected> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_faculty_that_finishes_in_time_is_unaffected(store):
+
+tests/rules/test_turn_route.py::test_a_bound_name_difference_refuses_the_merge
+  tests/rules/test_turn_route.py:218: PytestWarning: The test <Function test_a_bound_name_difference_refuses_the_merge> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_bound_name_difference_refuses_the_merge():
+
+tests/rules/test_turn_route.py::test_an_absent_label_permits_the_merge
+  tests/rules/test_turn_route.py:227: PytestWarning: The test <Function test_an_absent_label_permits_the_merge> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_an_absent_label_permits_the_merge():
+
+tests/rules/test_turn_route.py::test_the_cluster_differs_but_the_name_matches_0816_01z
+  tests/rules/test_turn_route.py:238: PytestWarning: The test <Function test_the_cluster_differs_but_the_name_matches_0816_01z> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_cluster_differs_but_the_name_matches_0816_01z():
+
+tests/rules/test_turn_route.py::test_a_cluster_difference_alone_is_not_a_veto
+  tests/rules/test_turn_route.py:249: PytestWarning: The test <Function test_a_cluster_difference_alone_is_not_a_veto> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_cluster_difference_alone_is_not_a_veto():
+
+tests/rules/test_turn_route.py::test_a_differing_epoch_disqualifies_the_witness_it_does_not_veto
+  tests/rules/test_turn_route.py:261: PytestWarning: The test <Function test_a_differing_epoch_disqualifies_the_witness_it_does_not_veto> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_differing_epoch_disqualifies_the_witness_it_does_not_veto():
+
+tests/rules/test_turn_route.py::test_the_window_and_the_cap
+  tests/rules/test_turn_route.py:270: PytestWarning: The test <Function test_the_window_and_the_cap> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_window_and_the_cap():
+
+tests/rules/test_turn_route.py::test_idle_and_empty_are_both_new
+  tests/rules/test_turn_route.py:277: PytestWarning: The test <Function test_idle_and_empty_are_both_new> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_idle_and_empty_are_both_new():
+
+tests/rules/test_yield.py::test_the_hold_is_taken_once_and_dates_from_the_first_token
+  tests/rules/test_yield.py:82: PytestWarning: The test <Function test_the_hold_is_taken_once_and_dates_from_the_first_token> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_hold_is_taken_once_and_dates_from_the_first_token():
+
+tests/rules/test_yield.py::test_release_reports_the_duration_and_is_idempotent
+  tests/rules/test_yield.py:94: PytestWarning: The test <Function test_release_reports_the_duration_and_is_idempotent> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_release_reports_the_duration_and_is_idempotent():
+
+tests/rules/test_yield.py::test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever
+  tests/rules/test_yield.py:105: PytestWarning: The test <Function test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever():
+
+tests/rules/test_yield.py::test_the_knob_off_makes_the_valve_a_no_op
+  tests/rules/test_yield.py:119: PytestWarning: The test <Function test_the_knob_off_makes_the_valve_a_no_op> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_off_makes_the_valve_a_no_op():
+
+tests/rules/test_yield.py::test_configuring_the_knob_off_releases_a_hold_in_flight
+  tests/rules/test_yield.py:127: PytestWarning: The test <Function test_configuring_the_knob_off_releases_a_hold_in_flight> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_configuring_the_knob_off_releases_a_hold_in_flight():
+
+tests/rules/test_yield.py::test_the_health_object_carries_the_four_keys_the_brief_names
+  tests/rules/test_yield.py:134: PytestWarning: The test <Function test_the_health_object_carries_the_four_keys_the_brief_names> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_health_object_carries_the_four_keys_the_brief_names():
+
+tests/rules/test_yield.py::test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job
+  tests/rules/test_yield.py:521: PytestWarning: The test <Function test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job(store):
+
+tests/rules/test_yield.py::test_attaching_pushes_the_knob_onto_the_shared_valve
+  tests/rules/test_yield.py:539: PytestWarning: The test <Function test_attaching_pushes_the_knob_onto_the_shared_valve> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_pushes_the_knob_onto_the_shared_valve(store):
+
+tests/rules/test_yield.py::test_the_knob_reads_off_the_environment
+  tests/rules/test_yield.py:547: PytestWarning: The test <Function test_the_knob_reads_off_the_environment> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_reads_off_the_environment():
+
+tests/rules/test_yield.py::test_the_delivery_trigger_carries_the_priority_6_1_gives
+  tests/rules/test_yield.py:1165: PytestWarning: The test <Function test_the_delivery_trigger_carries_the_priority_6_1_gives> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_delivery_trigger_carries_the_priority_6_1_gives():
+
+tests/rules/test_yield.py::test_reflective_open_is_asked_before_a_re_delivery
+  tests/rules/test_yield.py:1176: PytestWarning: The test <Function test_reflective_open_is_asked_before_a_re_delivery> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_reflective_open_is_asked_before_a_re_delivery(store):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/rules/test_brain_started_row.py::test_record_start_lands_a_row_in_a_real_ledger
+FAILED tests/rules/test_perception_mint_crops.py::test_the_crop_costs_the_tick_less_than_a_millisecond
+FAILED tests/rules/test_perception_sev.py::test_the_tick_side_is_cheap_and_the_trigger_arms
+3 failed, 5827 passed, 13 deselected, 1 xfailed, 181 warnings in 274.52s (0:04:34)
+2026-09-22T06:21:06Z
+TASK57_TEST_EXIT=1

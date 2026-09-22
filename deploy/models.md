@@ -304,7 +304,7 @@ to the image id in row 3.
 |---|---|---|
 | task 01, 2026-09-05 | `unsloth/Qwen3.8-27B-NVFP4` @ `57926baca9a82b4d6906b43f2750d55315f5b10f`, served by `deploy/tier-a-vllm.service` | `tier-a-unit-not-served` (13 files) — renamed from `tier-a` by hand in **task 36 K.2**, 2026-09-13 |
 | task 28, 2026-09-11 | `RadixArk/Qwen3.8-Flash-Next-NVFP4` @ `7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid`, container `qwen38-flash` on `:18300`, weights under `HF_CACHE=/var/tmp/hf-qwen28` | `tier-a-nvfp4-not-served` (421 files) — added by hand in task 36 K.2 as `tier-a`, renamed by hand in **task 55**, 2026-09-21 |
-| **task 55, 2026-09-21 — current** | `wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1` @ `73a050c27b8c488c65acd6d1c74e45ff02be5fab`, same container path, `/var/tmp/hf-qwen28` bind-mounted at `/root/.cache/huggingface` | `tier-a` (37 files) — added by hand in **task 55** |
+| task 55, 2026-09-21 — retired by task 58 | `wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1` @ `73a050c27b8c488c65acd6d1c74e45ff02be5fab`, same container path, `/var/tmp/hf-qwen28` bind-mounted at `/root/.cache/huggingface` | `tier-a` (37 files) — added by hand in **task 55** |
 
 **The NVFP4 checkpoint was relabelled, not deleted, because it is the way
 back.** All 123.26 GiB of it are still at
@@ -427,6 +427,19 @@ itself and the lock's `blob` column repeats its `path` column.
 > Until the generator can carry a hash it was given, **`deploy/models.lock` is
 > edited by hand on gx10-1 and the generator is not run there.**
 
+## Task 57 reconciliation, 2026-09-22
+
+Current engine: task 58 boot 3, local-inference-lab/Qwen3.8-Flash-Next-NVFP4
+at `7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd`, on MiaAI runtime
+`e74e7af934c19799eca5a2c0dc9f97bc6decd784`. The current `tier-a` label now
+names its 50 received files; EXL3 rows are optional `tier-a-exl3-retired`.
+This corrects the earlier historical table's current-label claim. The identity
+was read from the exact running boot and the checkpoint files stat-size checked.
+Hashes come from the verified task-58 receipt (38 hub LFS, 12 transfer-only),
+not a new bulk read beside the serving engine. See results 57 and its manifest
+reconciliation record. The machine-readable manifest is updated too, so its
+next regeneration will not silently restore EXL3 as the current model.
+
 ## Machine-readable manifest (source of truth for `models.lock`)
 
 Task 07 Part C needs `deploy/models.lock`: one line per model file the three
@@ -530,11 +543,11 @@ other unit has because every other engine runs out of a venv or a container.
   ],
   "files": [
     {
-      "label": "tier-a",
+      "label": "tier-a-exl3-retired",
       "unit": "container qwen38-flash (NOT a deploy/*.service unit)",
       "repo": "wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1",
       "revision": "73a050c27b8c488c65acd6d1c74e45ff02be5fab",
-      "required": true,
+      "required": false,
       "root": "/var/tmp/hf-qwen28/hub/models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/snapshots/73a050c27b8c488c65acd6d1c74e45ff02be5fab",
       "include": [
         "chat_template.jinja",
@@ -571,7 +584,7 @@ other unit has because every other engine runs out of a venv or a container.
         "video_preprocessor_config.json",
         "vocab.json"
       ],
-      "note": "TIER A AS ACTUALLY SERVED since task 55, 2026-09-21. A `files` entry with an absolute root and not a `models` entry, because snapshot_dir() builds every `models` path from the single `hf_home` key above and these weights are under /var/tmp/hf-qwen28, which the container bind-mounts at /root/.cache/huggingface. The 33 files the engine opens: 22 safetensors shards, their index, config.json, the chat template, the generation config, quantize_config.json and the tokeniser/processor set. Split from the `opt` entry of the same label below because `required` here is per-entry and the lock's req/opt split is per-file. THE HASHES WERE NOT COMPUTED BY THIS FILE: they are copied from bench/55/gx10-2/A3-checkpoint-MANIFEST.sha256 and carry three different grades of provenance -- 25 hub LFS oid, 10 release-manifest.json, 2 transfer-only -- which the prose section above states per file and this block cannot. A default regeneration VERIFIES these 37 hashes, which means hashing 167.20 GiB.",
+      "note": "Task 57: retired EXL3 checkpoint retained for rollback; not served. TIER A AS ACTUALLY SERVED since task 55, 2026-09-21. A `files` entry with an absolute root and not a `models` entry, because snapshot_dir() builds every `models` path from the single `hf_home` key above and these weights are under /var/tmp/hf-qwen28, which the container bind-mounts at /root/.cache/huggingface. The 33 files the engine opens: 22 safetensors shards, their index, config.json, the chat template, the generation config, quantize_config.json and the tokeniser/processor set. Split from the `opt` entry of the same label below because `required` here is per-entry and the lock's req/opt split is per-file. THE HASHES WERE NOT COMPUTED BY THIS FILE: they are copied from bench/55/gx10-2/A3-checkpoint-MANIFEST.sha256 and carry three different grades of provenance -- 25 hub LFS oid, 10 release-manifest.json, 2 transfer-only -- which the prose section above states per file and this block cannot. A default regeneration VERIFIES these 37 hashes, which means hashing 167.20 GiB.",
       "recorded_sha256": {
         "chat_template.jinja": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
         "config.json": "aadcae9a25ec40d72234b8d82f5914ba22cc543f0d57679e839f10af694bb88e",
@@ -609,7 +622,7 @@ other unit has because every other engine runs out of a venv or a container.
       }
     },
     {
-      "label": "tier-a",
+      "label": "tier-a-exl3-retired",
       "unit": "container qwen38-flash (NOT a deploy/*.service unit)",
       "repo": "wrldsuksgo2mars/Qwen3.8-Flash-Next-EXL3-K4.25-v1",
       "revision": "73a050c27b8c488c65acd6d1c74e45ff02be5fab",
@@ -621,7 +634,7 @@ other unit has because every other engine runs out of a venv or a container.
         "README.md",
         "release-manifest.json"
       ],
-      "note": "The 4 files of the same snapshot the engine does not open: README.md, LICENSE, .gitattributes and release-manifest.json. `opt` so a miss warns rather than refusing a start, which is task 36 K.2's rule for the NVFP4 lines. release-manifest.json is provenance: it is the source of 10 of the 37 recorded hashes and is itself one of the 2 that rest on a transfer check alone.",
+      "note": "Task 57: retired EXL3 checkpoint retained for rollback; not served. The 4 files of the same snapshot the engine does not open: README.md, LICENSE, .gitattributes and release-manifest.json. `opt` so a miss warns rather than refusing a start, which is task 36 K.2's rule for the NVFP4 lines. release-manifest.json is provenance: it is the source of 10 of the 37 recorded hashes and is itself one of the 2 that rest on a transfer check alone.",
       "recorded_sha256": {
         ".gitattributes": "cbd8ff8b87966445aafdab28a9ccbc7006411f42fdc32606e94aca71b9d1de02",
         "LICENSE": "a0dc422560841fd68e06d974907f8b4c709bca44a67daad2b528437bdf676c08",
@@ -654,7 +667,7 @@ other unit has because every other engine runs out of a venv or a container.
       "include": [
         "parakeet-tdt-0.6b-v3.q8_0.gguf"
       ],
-      "note": "row 4c; OPTIONAL and NOT LOADED. One `nemo-speech serve` process loads exactly one ASR model, so there is no rescoring path in the unit as it ships. Locked because it is on disk, pinned and measured (task 04 §5.2); a rescorer would be a second instance of the unit on a second port and one more CUDA context. A miss here is a warning, not a boot failure.",
+      "note": "row 4c; OPTIONAL and NOT LOADED. One `nemo-speech serve` process loads exactly one ASR model, so there is no rescoring path in the unit as it ships. Locked because it is on disk, pinned and measured (task 04 \u00a75.2); a rescorer would be a second instance of the unit on a second port and one more CUDA context. A miss here is a warning, not a boot failure.",
       "recorded_sha256": {
         "parakeet-tdt-0.6b-v3.q8_0.gguf": "e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b7f4d32e"
       }
@@ -729,12 +742,138 @@ other unit has because every other engine runs out of a venv or a container.
       "unit": "deploy/brain.service",
       "root": "/home/ryan/build/silero-vad",
       "required": true,
-      "note": "row 5; the Silero v5 VAD the voice gateway runs on the up-path (task 09 Part C, docs/rules/voice-gateway.md §3). Not an HF repo and not a `nemo-speech pull` tree: the file was extracted from PyPI's silero_vad 5.1.2 wheel because the package itself hard-depends on torch, which must not enter the brain process. brain.service names the path through BRAIN_VOICE_VAD_MODEL in its EnvironmentFile. The wheel it came out of is kept beside it and is deliberately NOT locked: it is provenance, not a file any unit opens. A miss degrades VAD off (rules §3) rather than crashing the brain, but it costs turn-end path 1, which is the path that fires on every normal turn, so it is locked `req`.",
+      "note": "row 5; the Silero v5 VAD the voice gateway runs on the up-path (task 09 Part C, docs/rules/voice-gateway.md \u00a73). Not an HF repo and not a `nemo-speech pull` tree: the file was extracted from PyPI's silero_vad 5.1.2 wheel because the package itself hard-depends on torch, which must not enter the brain process. brain.service names the path through BRAIN_VOICE_VAD_MODEL in its EnvironmentFile. The wheel it came out of is kept beside it and is deliberately NOT locked: it is provenance, not a file any unit opens. A miss degrades VAD off (rules \u00a73) rather than crashing the brain, but it costs turn-end path 1, which is the path that fires on every normal turn, so it is locked `req`.",
       "include": [
         "silero_vad.onnx"
       ],
       "recorded_sha256": {
         "silero_vad.onnx": "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f"
+      }
+    },
+    {
+      "label": "tier-a",
+      "unit": "container qwen38-flash",
+      "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+      "revision": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "required": true,
+      "root": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "include": [
+        "chat_template.jinja",
+        "config.json",
+        "export-manifest.json",
+        "generation_config.json",
+        "hf_quant_config.json",
+        "merges.txt",
+        "model-00001-of-00036.safetensors",
+        "model-00002-of-00036.safetensors",
+        "model-00003-of-00036.safetensors",
+        "model-00004-of-00036.safetensors",
+        "model-00005-of-00036.safetensors",
+        "model-00006-of-00036.safetensors",
+        "model-00007-of-00036.safetensors",
+        "model-00008-of-00036.safetensors",
+        "model-00009-of-00036.safetensors",
+        "model-00010-of-00036.safetensors",
+        "model-00011-of-00036.safetensors",
+        "model-00012-of-00036.safetensors",
+        "model-00013-of-00036.safetensors",
+        "model-00014-of-00036.safetensors",
+        "model-00015-of-00036.safetensors",
+        "model-00016-of-00036.safetensors",
+        "model-00017-of-00036.safetensors",
+        "model-00018-of-00036.safetensors",
+        "model-00019-of-00036.safetensors",
+        "model-00020-of-00036.safetensors",
+        "model-00021-of-00036.safetensors",
+        "model-00022-of-00036.safetensors",
+        "model-00023-of-00036.safetensors",
+        "model-00024-of-00036.safetensors",
+        "model-00025-of-00036.safetensors",
+        "model-00026-of-00036.safetensors",
+        "model-00027-of-00036.safetensors",
+        "model-00028-of-00036.safetensors",
+        "model-00029-of-00036.safetensors",
+        "model-00030-of-00036.safetensors",
+        "model-00031-of-00036.safetensors",
+        "model-00032-of-00036.safetensors",
+        "model-00033-of-00036.safetensors",
+        "model-00034-of-00036.safetensors",
+        "model-00035-of-00036.safetensors",
+        "model-00036-of-00036.safetensors",
+        "model.safetensors.index.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "video_preprocessor_config.json",
+        "vocab.json"
+      ],
+      "note": "Task 58 B.8 verified receipt; task 57 reconciles identity without a new bulk hash. 38 hub LFS hashes and 12 transfer-only hashes across the full checkpoint; bench/58/gx10-2/T58-checkpoint-MANIFEST.sha256 is the provenance.",
+      "recorded_sha256": {
+        "chat_template.jinja": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
+        "config.json": "b1ecb2697178111fb10b73354a681d10884c19ecd830af1073ea93d2a09a5358",
+        "export-manifest.json": "8a0b93599e3edb4ab25357e8af16cf1ac2c6a61354fcec9d6aa50ee9fbf94397",
+        "generation_config.json": "735ec63e625c2086fbec18327233a03a7b060fddabfd7915af4e6fdcec3187a2",
+        "hf_quant_config.json": "d60c54caa65317fd8f1338bdeb81b9014512ac8f21ec18da22541cb88c6784b7",
+        "merges.txt": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d",
+        "model-00001-of-00036.safetensors": "a786f7bc8721e688f145f654cc0039aa37b906eac56646b2a63e03be99c790a1",
+        "model-00002-of-00036.safetensors": "0e4f57c90fa723e5bf81695afe76a77bd4c01dac94ec813ee6d0465ff8a22000",
+        "model-00003-of-00036.safetensors": "a6fdb45c7e2a846da393df5a1a30d1c4293362fa62684f534394b9b432ceb5f1",
+        "model-00004-of-00036.safetensors": "bf3a6e32c3af0d949203c1ff015517e95f63740b1bc738c6aaf85ede43f9df06",
+        "model-00005-of-00036.safetensors": "3a5968598ccd30ff9541af1f2dc6ac399833db3ec141e4a975651efbeacc0fce",
+        "model-00006-of-00036.safetensors": "cd1d451050a7b4cee18b1a862c70705883a950b1ebdbbc02dcbbea45a58dcea7",
+        "model-00007-of-00036.safetensors": "2cc89ec5c7c7318ad94bde56e206cf2e31faed822200cc43d08f030c9aa6ecd6",
+        "model-00008-of-00036.safetensors": "185b71a1d00fd1f828c211f925941bdf4ac9497f48786e0760aa5a450aa2ae50",
+        "model-00009-of-00036.safetensors": "5c6310e89aad5a48d0514e491ba3a90e70817eeebdbc6ae1ad87f34a9d26606b",
+        "model-00010-of-00036.safetensors": "e7bd40743d3d03031c2984b92771a2fdd37adb600332222c0f41782c3c7e0861",
+        "model-00011-of-00036.safetensors": "42b1346f6c66302c2d8eb2355d9aed00aaad6d6d9ca1d78338b363b7939bbfb5",
+        "model-00012-of-00036.safetensors": "bd5d5f790a27aae66dcf57663ede321835dfbeb470c9607f810dd9f02ca1e08e",
+        "model-00013-of-00036.safetensors": "78d08c172fff33e143c774ce764e741c98f66b98019c18424e0b82376dad71bb",
+        "model-00014-of-00036.safetensors": "27816478b50e7566afa7ee4fd2097414a602499e1d901aa8ef2f2629fd01a601",
+        "model-00015-of-00036.safetensors": "579c34fe21dcd4026719d1d97513470da5a8d71417558933d5a22aec544155af",
+        "model-00016-of-00036.safetensors": "4e452062ee8ab0c48b1b789fe3f2ea74fa03c2f134d174fb1ab446a715837451",
+        "model-00017-of-00036.safetensors": "53ab970e36e8ce3506ddf2ac0957f6dc2954d03c892696310c1b5453689c95be",
+        "model-00018-of-00036.safetensors": "3ea1419ac7bec2b594e5ef40bee541d1dd6b7c4ab51a5812b14c1bbf68e5d3ed",
+        "model-00019-of-00036.safetensors": "5521c100d92752ad9dacab923a413a46c26eeeb40be25e105ce1c2598b4cb064",
+        "model-00020-of-00036.safetensors": "8ad9a9d3c23c72ad4c7e266292fb1d5a2020d0f328287d3e88112b21befb968a",
+        "model-00021-of-00036.safetensors": "fe9c40e5b4c9f5c76f9933942a5e482051eab60e7147ba8a92fc6f83016e789d",
+        "model-00022-of-00036.safetensors": "a136501dd94d9c331341de7e836c87955e83dacb4068d76fe20f392603c4df86",
+        "model-00023-of-00036.safetensors": "a721a37b20a38b68dd0407f6e4622e7bb8c53551ee52d54d49bc730f967c8f7b",
+        "model-00024-of-00036.safetensors": "07bbd539fbab1c1e6f977e56d3673ff293d19242239f85f95ee58f147b7b9fac",
+        "model-00025-of-00036.safetensors": "38b381c492b36df703cb5f8929b0ae1a57bc1afdc88c2f1f0e1da5350fe0400d",
+        "model-00026-of-00036.safetensors": "c18ef2cc99412c6698414f254a278f1c8afc68164920d2a77bef62a9aa728112",
+        "model-00027-of-00036.safetensors": "98abf676fb32d6d613bd9f0300c8806dc31f98a9206e7fa81169117ca36dd3be",
+        "model-00028-of-00036.safetensors": "9f9160cf3d99ee90f61fc9e602655c403ed00e113d468afc834fd64d20f56eb4",
+        "model-00029-of-00036.safetensors": "5af1be56451e312babc79f045a7c66cd5d04fc72211b83d8c147f112323393d5",
+        "model-00030-of-00036.safetensors": "c3d2c1c8c3076630ef3e12ce4b0690e71e44d31e09b220d8f3a083f315efe1d5",
+        "model-00031-of-00036.safetensors": "0d0939a8064a3503f02cdc5b876a7093d18c7c92243e923ee2b1063a40ee2b67",
+        "model-00032-of-00036.safetensors": "b05e9a64aad944eab94ae6a2497c6bb053e056c0f9b15d403c8c5ea1ea1d3bd8",
+        "model-00033-of-00036.safetensors": "75fc462c144d9186a74aa983d4298c980410d293d7d5500bbd9b3e1bfc299e0c",
+        "model-00034-of-00036.safetensors": "4ecb48830a06e4d948b4fe2baec34af5dae87908da354582cbf8b1ae83cce2c6",
+        "model-00035-of-00036.safetensors": "94994a8d548461eba44e86805c4e373ec90fd9c6080cb6bbce088a1836a9cb60",
+        "model-00036-of-00036.safetensors": "72c76c2b5249adfeaf9d284a1725aa988b8c87e63dd193faba173900a5d2c849",
+        "model.safetensors.index.json": "c528e5628a0f448edc52023933c207a8dbded850afdd960d893c9171a7665dde",
+        "preprocessor_config.json": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516",
+        "tokenizer.json": "0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3",
+        "tokenizer_config.json": "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27",
+        "video_preprocessor_config.json": "7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13",
+        "vocab.json": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"
+      }
+    },
+    {
+      "label": "tier-a",
+      "unit": "container qwen38-flash",
+      "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+      "revision": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "required": false,
+      "root": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "include": [
+        ".gitattributes",
+        "README.md"
+      ],
+      "note": "Task 58 B.8 verified receipt; task 57 reconciles identity without a new bulk hash. 38 hub LFS hashes and 12 transfer-only hashes across the full checkpoint; bench/58/gx10-2/T58-checkpoint-MANIFEST.sha256 is the provenance.",
+      "recorded_sha256": {
+        ".gitattributes": "d1a8f4a1d2e3787c5956393d9306365ebefe1912cb76828870682b1ab16f5c27",
+        "README.md": "38073ec4fabac40c2ed0372a8f74e58e8fa51c38bd0ac671c586958347251477"
       }
     }
   ],

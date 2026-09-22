@@ -716,7 +716,9 @@ async def test_the_startup_warm_seals_first_and_warms_once(store, monkeypatch):
     assert result["sealed"]["ran"] is True
     assert result["sealed"]["reseed"]["reason"] == "first"
     assert result["history_blocks"] == 1, "the warm ran on the SEALED region"
-    assert len(brain.gateway.requests) == 1, "one warm, not warm-reseal-warm"
+    assert len(brain.gateway.requests) == 2, "task 57 adds a confirmation pass, not a reseal"
+    assert result["pass_state"] == "stable" and result["pass_count"] == 2
+    assert brain.gateway.requests[0].messages == brain.gateway.requests[1].messages
     warmed = brain.gateway.requests[0].messages[0]["content"]
     assert "the kitchen light is off" in warmed
     assert stub_tokens(warmed) % BLOCK_TOKENS == 0
@@ -741,7 +743,7 @@ async def test_the_startup_warm_without_the_seal_is_what_D_E3_measured(store, mo
     assert result["history_blocks"] == 0, "unsealed: the padding was never taken"
     assert brain._history_task is not None, "and a reseal was scheduled behind it"
     await brain._history_task
-    assert len(brain.gateway.requests) == 2, "the second warm D-E3 is about"
+    assert len(brain.gateway.requests) == 3, "unsealed request plus the reseal confirmation pair"
 
 
 @pytest.mark.asyncio
@@ -762,7 +764,8 @@ async def test_the_pre_warm_seal_never_costs_the_start(store, monkeypatch):
 
     assert result["ok"] is True and brain.ready is True
     assert "error" in result["sealed"]
-    assert len(brain.gateway.requests) == 1
+    assert len(brain.gateway.requests) == 2
+    assert result["pass_state"] == "stable"
 
 
 # ==========================================================================

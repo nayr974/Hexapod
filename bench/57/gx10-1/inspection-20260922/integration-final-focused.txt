@@ -1,0 +1,70 @@
+...........F...F........F.........................                       [100%]
+=================================== FAILURES ===================================
+_____________ test_the_emit_threshold_is_a_field_and_not_a_filter ______________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-2/test_the_emit_threshold_is_a_f0')
+
+    def test_the_emit_threshold_is_a_field_and_not_a_filter(tmp_path):
+        low = _Client("DOING: sitting still\nEVENT: shifts in the chair\n"
+                      "SIGNIFICANCE: 0.05")
+        store = _Store()
+        stage = _stage(tmp_path, client=low, store=store)
+        # A REPEAT, not a first sighting, and the distinction is section 9's
+        # flagged one: an EMPTY ring is novelty 1.0, which is 0.25 of salience on
+        # its own, so the first event after a restart clears 0.3 on almost any
+        # motion. A fidget that has already happened is what a sub-threshold row
+        # actually looks like in a running detector.
+>       stage.ring.write("shifts in the chair", now=time.time())
+                                                    ^^^^
+E       NameError: name 'time' is not defined. Did you forget to import 'time'
+
+tests/rules/test_perception_sev.py:435: NameError
+__________ test_and_the_same_clip_with_three_priors_in_the_ring_emits __________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-2/test_and_the_same_clip_with_th0')
+
+    def test_and_the_same_clip_with_three_priors_in_the_ring_emits(tmp_path):
+        """THE PASS CASE, AND IT IS NOT A COURTESY.
+    
+        CLAUDE.md's rule after 2026-09-18: a "never" result is checked against a
+        case built to succeed. The clip, the reply and the motion are identical to
+        the test above; the only difference is that the ring now holds
+        `NOVELTY_MIN_RING` priors, so the novelty term is worth its 0.25 again and
+        the behaviour above the gate is UNCHANGED.
+        """
+        silent = _Client("DOING: sitting at a desk\n"
+                         "EVENT: stands up\nSIGNIFICANCE: 0.0")
+        store = _Store()
+        stage = _stage(tmp_path, client=silent, store=store)
+>       now = time.time()
+              ^^^^
+E       NameError: name 'time' is not defined. Did you forget to import 'time'
+
+tests/rules/test_perception_sev.py:537: NameError
+_______________ test_the_tick_side_is_cheap_and_the_trigger_arms _______________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-2/test_the_tick_side_is_cheap_an0')
+
+    def test_the_tick_side_is_cheap_and_the_trigger_arms(tmp_path):
+        """The stage's own loop, with a real gray pushed per tick."""
+        now = [1000.0]
+        frames = person_moves(n=3)
+        # 1920x1080, the DECODED size, because the tick's cost is the resize off
+        # the real frame and a 640 px stand-in would under-report it.
+        faces = _Faces(cv2.cvtColor(cv2.resize(frames[0][1], (1920, 1080)),
+                                    cv2.COLOR_GRAY2BGR))
+        store = _Store()
+        stage = SevStage(faces, client=_Client(), store=store, start=False,
+                         yield_to_speech=False, wall=lambda: now[0],
+                         keyframe_dir=str(tmp_path / "kf"))
+        slot = type("S", (), {"frame": type("F", (), {"payload": b"\xff\xd8jpeg"})()})()
+>       t0 = time.perf_counter()
+             ^^^^
+E       NameError: name 'time' is not defined. Did you forget to import 'time'
+
+tests/rules/test_perception_sev.py:727: NameError
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_sev.py::test_the_emit_threshold_is_a_field_and_not_a_filter
+FAILED tests/rules/test_perception_sev.py::test_and_the_same_clip_with_three_priors_in_the_ring_emits
+FAILED tests/rules/test_perception_sev.py::test_the_tick_side_is_cheap_and_the_trigger_arms
+3 failed, 47 passed in 26.95s

@@ -1,0 +1,18 @@
+........................................................................ [ 34%]
+........................................................................ [ 68%]
+.................................................................        [100%]
+=============================== warnings summary ===============================
+tests/rules/test_decode_pacing.py::test_no_site_in_the_package_decides_an_opening_without_the_floor
+tests/rules/test_decode_pacing.py::test_the_floor_has_one_resolver_and_it_reads_the_property
+tests/rules/test_decode_pacing.py::test_the_floor_has_one_resolver_and_it_reads_the_property
+tests/rules/test_decode_pacing.py::test_fd29951s_knob_is_read_in_exactly_one_place
+  <unknown>:1425: SyntaxWarning: invalid escape sequence '\w'
+
+tests/rules/test_decode_pacing.py::test_no_site_in_the_package_decides_an_opening_without_the_floor
+tests/rules/test_decode_pacing.py::test_the_floor_has_one_resolver_and_it_reads_the_property
+tests/rules/test_decode_pacing.py::test_the_floor_has_one_resolver_and_it_reads_the_property
+tests/rules/test_decode_pacing.py::test_fd29951s_knob_is_read_in_exactly_one_place
+  <unknown>:694: SyntaxWarning: invalid escape sequence '\w'
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+209 passed, 8 warnings in 3.16s

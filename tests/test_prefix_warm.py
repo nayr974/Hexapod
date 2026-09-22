@@ -234,7 +234,7 @@ async def test_the_04_00_rewarm_carries_the_same_tools_as_the_startup_warm(tmp_p
     result = await rebuild_prelude_and_rewarm(brain, memory_root=tmp_path, warm=True)
 
     assert result.warmed is True
-    assert len(gateway.requests) == 1
+    assert len(gateway.requests) == 2
     assert gateway.requests[0].tools == RunEngine._tool_specs(
         SimpleNamespace(tools=brain.tools))
     assert gateway.requests[0].tags == {"consumer": "warm"}
@@ -668,10 +668,10 @@ async def test_an_open_valve_warms_now_and_registers_nothing():
 @pytest.mark.asyncio
 async def test_a_brain_with_no_valve_at_all_warms_as_it_always_did():
     """Every brain built outside the lifespan -- the benches, most tests --
-    has neither scheduler nor mind, and this rule cannot reach it."""
+    has neither scheduler nor mind; its independent onset guard is quiet."""
     gateway = WarmGateway()
     brain = brain_with(gateway)
-    assert brain._speech_hold() is None
+    assert brain._speech_hold().held() is False
     assert (await brain.warm_prefix())["ok"] is True
     assert len(gateway.requests) == 1
 

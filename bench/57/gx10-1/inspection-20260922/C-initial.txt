@@ -1,0 +1,66 @@
+......................................................................F. [ 90%]
+........                                                                 [100%]
+=================================== FAILURES ===================================
+___________ test_a_brain_with_no_valve_at_all_warms_as_it_always_did ___________
+
+    @pytest.mark.asyncio
+    async def test_a_brain_with_no_valve_at_all_warms_as_it_always_did():
+        """Every brain built outside the lifespan -- the benches, most tests --
+        has neither scheduler nor mind, and this rule cannot reach it."""
+        gateway = WarmGateway()
+        brain = brain_with(gateway)
+>       assert brain._speech_hold() is None
+E       assert <brain.scheduler.hold.SpeechHold object at 0xf726d94c7860> is None
+E        +  where <brain.scheduler.hold.SpeechHold object at 0xf726d94c7860> = _speech_hold()
+E        +    where _speech_hold = <brain.app.Brain object at 0xf726d94c6d20>._speech_hold
+
+tests/test_prefix_warm.py:674: AssertionError
+=============================== warnings summary ===============================
+tests/rules/test_yield.py::test_the_hold_is_taken_once_and_dates_from_the_first_token
+  tests/rules/test_yield.py:82: PytestWarning: The test <Function test_the_hold_is_taken_once_and_dates_from_the_first_token> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_hold_is_taken_once_and_dates_from_the_first_token():
+
+tests/rules/test_yield.py::test_release_reports_the_duration_and_is_idempotent
+  tests/rules/test_yield.py:94: PytestWarning: The test <Function test_release_reports_the_duration_and_is_idempotent> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_release_reports_the_duration_and_is_idempotent():
+
+tests/rules/test_yield.py::test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever
+  tests/rules/test_yield.py:105: PytestWarning: The test <Function test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever():
+
+tests/rules/test_yield.py::test_the_knob_off_makes_the_valve_a_no_op
+  tests/rules/test_yield.py:119: PytestWarning: The test <Function test_the_knob_off_makes_the_valve_a_no_op> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_off_makes_the_valve_a_no_op():
+
+tests/rules/test_yield.py::test_configuring_the_knob_off_releases_a_hold_in_flight
+  tests/rules/test_yield.py:127: PytestWarning: The test <Function test_configuring_the_knob_off_releases_a_hold_in_flight> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_configuring_the_knob_off_releases_a_hold_in_flight():
+
+tests/rules/test_yield.py::test_the_health_object_carries_the_four_keys_the_brief_names
+  tests/rules/test_yield.py:134: PytestWarning: The test <Function test_the_health_object_carries_the_four_keys_the_brief_names> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_health_object_carries_the_four_keys_the_brief_names():
+
+tests/rules/test_yield.py::test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job
+  tests/rules/test_yield.py:521: PytestWarning: The test <Function test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job(store):
+
+tests/rules/test_yield.py::test_attaching_pushes_the_knob_onto_the_shared_valve
+  tests/rules/test_yield.py:539: PytestWarning: The test <Function test_attaching_pushes_the_knob_onto_the_shared_valve> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_pushes_the_knob_onto_the_shared_valve(store):
+
+tests/rules/test_yield.py::test_the_knob_reads_off_the_environment
+  tests/rules/test_yield.py:547: PytestWarning: The test <Function test_the_knob_reads_off_the_environment> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_reads_off_the_environment():
+
+tests/rules/test_yield.py::test_the_delivery_trigger_carries_the_priority_6_1_gives
+  tests/rules/test_yield.py:1165: PytestWarning: The test <Function test_the_delivery_trigger_carries_the_priority_6_1_gives> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_delivery_trigger_carries_the_priority_6_1_gives():
+
+tests/rules/test_yield.py::test_reflective_open_is_asked_before_a_re_delivery
+  tests/rules/test_yield.py:1176: PytestWarning: The test <Function test_reflective_open_is_asked_before_a_re_delivery> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_reflective_open_is_asked_before_a_re_delivery(store):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_prefix_warm.py::test_a_brain_with_no_valve_at_all_warms_as_it_always_did
+1 failed, 79 passed, 11 warnings in 1.50s

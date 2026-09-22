@@ -4590,6 +4590,17 @@ class RunEngine:
 
     # --------------------------------------------------------------- helpers
 
+    def voice_in_flight(self) -> bool:
+        """Read current runs, not historical PENDING ledger rows."""
+        for session in self._sessions.values():
+            run = session.active
+            if (run is not None and not run.finalized
+                    and run.turn.trigger in speech_onset.VOICE_TRIGGERS):
+                return True
+            if session.queued is not None and session.queued.trigger in speech_onset.VOICE_TRIGGERS:
+                return True
+        return False
+
     def active_run_id(self, session_id: str) -> str | None:
         session = self._sessions.get(session_id)
         if session is None or session.active is None or session.active.finalized:

@@ -1,0 +1,12 @@
+{
+  "status": "unavailable",
+  "block": null,
+  "repo": null,
+  "snapshot": null,
+  "reason": "ValueError: boot identity unavailable",
+  "block_agrees": null,
+  "lock_agrees": null,
+  "warnings": [
+    "engine boot verification unavailable"
+  ]
+}

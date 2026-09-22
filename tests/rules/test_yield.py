@@ -1180,3 +1180,50 @@ def test_reflective_open_is_asked_before_a_re_delivery(store):
     assert deliver.pick(store, NOW) is not None
     assert deliver.pick(store, NOW + 46.0) is None, "moment proposals die at 45 s"
     assert residents.reflective_open(store, "reachy", NOW) in (True, False)
+
+
+async def test_task57_onset_then_pending_run_holds_appraiser_until_external_release(
+    store, tmp_path,
+):
+    from brain.speech_onset import OnsetWriter, set_writer
+    from brain.voice_admission import VoiceAdmission
+
+    room(store)
+    gateway = StubGateway()
+    loop = make_loop(store, gateway)
+    now, active = [NOW], [False]
+    onset = OnsetWriter(str(tmp_path / 'onset.json'), clock=lambda: now[0])
+    previous = set_writer(onset)
+    guard = VoiceAdmission(SimpleNamespace(
+        engine=SimpleNamespace(voice_in_flight=lambda: active[0])))
+    loop._hold.admission = guard.busy
+    try:
+        onset.start()
+        onset.note_onset(first_voiced_wall=NOW, open_wall=NOW)
+        assert (await loop.tick_appraise())['skipped'] == 'held'
+        now[0] += 31
+        active[0] = True  # onset expired; an independent live run still holds
+        assert (await loop.tick_appraise())['skipped'] == 'held'
+        assert not gateway.requests
+        active[0] = False
+        assert (await loop.tick_appraise()).get('skipped') is None
+        assert len(gateway.requests) == 1
+    finally:
+        set_writer(previous)
+
+
+async def test_task57_proactive_is_rearmed_without_consuming_its_proposal(store, monkeypatch):
+    loop = make_loop(store, StubGateway())
+    loop.engine = SimpleNamespace()
+    active, armed, picked = [True], [], []
+    loop._hold.admission = lambda: active[0]
+    loop._scheduler = SimpleNamespace(schedule_in=lambda name, delay: armed.append((name, delay)))
+    def pick(*args, **kwargs):
+        picked.append(True)
+        return None
+    monkeypatch.setattr(deliver, 'pick', pick)
+    assert (await loop.run_deliver())['skipped'] == 'held'
+    assert armed == [('mind_deliver', 1.0)] and not picked
+    active[0] = False
+    assert (await loop.run_deliver())['skipped'] == 'nothing to deliver'
+    assert picked == [True]

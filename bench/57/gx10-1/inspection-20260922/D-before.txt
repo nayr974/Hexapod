@@ -1,0 +1,28 @@
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+______________ test_boot_parse_requires_serve_block_and_snapshot _______________
+
+    def test_boot_parse_requires_serve_block_and_snapshot():
+>       from brain.engine_boot import parse_boot
+E       ModuleNotFoundError: No module named 'brain.engine_boot'
+
+tests/test_engine_boot_verification.py:9: ModuleNotFoundError
+_______________ test_docker_failure_is_unavailable_not_agreement _______________
+
+    def test_docker_failure_is_unavailable_not_agreement():
+>       from brain.engine_boot import read_boot
+E       ModuleNotFoundError: No module named 'brain.engine_boot'
+
+tests/test_engine_boot_verification.py:19: ModuleNotFoundError
+______________ test_changed_container_during_read_is_not_verified ______________
+
+    def test_changed_container_during_read_is_not_verified():
+>       from brain.engine_boot import read_boot
+E       ModuleNotFoundError: No module named 'brain.engine_boot'
+
+tests/test_engine_boot_verification.py:28: ModuleNotFoundError
+=========================== short test summary info ============================
+FAILED tests/test_engine_boot_verification.py::test_boot_parse_requires_serve_block_and_snapshot
+FAILED tests/test_engine_boot_verification.py::test_docker_failure_is_unavailable_not_agreement
+FAILED tests/test_engine_boot_verification.py::test_changed_container_during_read_is_not_verified
+3 failed in 0.20s

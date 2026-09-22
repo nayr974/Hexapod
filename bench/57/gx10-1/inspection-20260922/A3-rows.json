@@ -1,0 +1,386 @@
+[
+  {
+    "position": 1,
+    "arm": "absent",
+    "kind": "warm",
+    "index": 0,
+    "body_sha256": "3ead80ad8d84e4ac5c76bf7fa02ceaba4ff7111be214262b5e3703e6d0f8a3b7",
+    "prompt_sha256": "f1978d3e3bbec542a017a2e5ee987e4b2ca9deb56121b13b340e498f686b5cea",
+    "engine": {
+      "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+      "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+      "StartedAt": "2026-09-21T19:14:24.176410111Z",
+      "Running": true,
+      "RestartCount": 0
+    },
+    "before": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4283.0,
+      "queue": 4283.0,
+      "inference": 4283.0,
+      "prefill": 4283.0
+    },
+    "ttft_ms": 5238.484440022148,
+    "total_ms": 5485.189305036329,
+    "usage": {
+      "prompt_tokens": 10709,
+      "total_tokens": 10715,
+      "completion_tokens": 6,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "created_cache_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    },
+    "stream_done": true,
+    "after": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4284.0,
+      "queue": 4284.0,
+      "inference": 4284.0,
+      "prefill": 4284.0
+    },
+    "deltas": {
+      "process_start": 0.0,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 1.0,
+      "queue": 1.0,
+      "inference": 1.0,
+      "prefill": 1.0
+    },
+    "prompt_tokens": 10709,
+    "cached_tokens": 0,
+    "uncached_tokens": 10709,
+    "exclusion": null
+  },
+  {
+    "position": 1,
+    "arm": "absent",
+    "kind": "warm",
+    "index": 1,
+    "body_sha256": "3ead80ad8d84e4ac5c76bf7fa02ceaba4ff7111be214262b5e3703e6d0f8a3b7",
+    "prompt_sha256": "f1978d3e3bbec542a017a2e5ee987e4b2ca9deb56121b13b340e498f686b5cea",
+    "engine": {
+      "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+      "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+      "StartedAt": "2026-09-21T19:14:24.176410111Z",
+      "Running": true,
+      "RestartCount": 0
+    },
+    "before": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4284.0,
+      "queue": 4284.0,
+      "inference": 4284.0,
+      "prefill": 4284.0
+    },
+    "ttft_ms": 732.8951340168715,
+    "total_ms": 966.3368940819055,
+    "usage": {
+      "prompt_tokens": 10709,
+      "total_tokens": 10715,
+      "completion_tokens": 6,
+      "prompt_tokens_details": {
+        "cached_tokens": 9600,
+        "created_cache_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    },
+    "stream_done": true,
+    "after": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4285.0,
+      "queue": 4285.0,
+      "inference": 4285.0,
+      "prefill": 4285.0
+    },
+    "deltas": {
+      "process_start": 0.0,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 1.0,
+      "queue": 1.0,
+      "inference": 1.0,
+      "prefill": 1.0
+    },
+    "prompt_tokens": 10709,
+    "cached_tokens": 9600,
+    "uncached_tokens": 1109,
+    "exclusion": null
+  },
+  {
+    "position": 1,
+    "arm": "absent",
+    "kind": "warm",
+    "index": 2,
+    "body_sha256": "3ead80ad8d84e4ac5c76bf7fa02ceaba4ff7111be214262b5e3703e6d0f8a3b7",
+    "prompt_sha256": "f1978d3e3bbec542a017a2e5ee987e4b2ca9deb56121b13b340e498f686b5cea",
+    "engine": {
+      "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+      "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+      "StartedAt": "2026-09-21T19:14:24.176410111Z",
+      "Running": true,
+      "RestartCount": 0
+    },
+    "before": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4285.0,
+      "queue": 4285.0,
+      "inference": 4285.0,
+      "prefill": 4285.0
+    },
+    "ttft_ms": 731.7449359688908,
+    "total_ms": 968.6195129761472,
+    "usage": {
+      "prompt_tokens": 10709,
+      "total_tokens": 10715,
+      "completion_tokens": 6,
+      "prompt_tokens_details": {
+        "cached_tokens": 9600,
+        "created_cache_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    },
+    "stream_done": true,
+    "after": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4286.0,
+      "queue": 4286.0,
+      "inference": 4286.0,
+      "prefill": 4286.0
+    },
+    "deltas": {
+      "process_start": 0.0,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 1.0,
+      "queue": 1.0,
+      "inference": 1.0,
+      "prefill": 1.0
+    },
+    "prompt_tokens": 10709,
+    "cached_tokens": 9600,
+    "uncached_tokens": 1109,
+    "exclusion": null
+  },
+  {
+    "position": 1,
+    "arm": "budget21",
+    "kind": "measure",
+    "index": 0,
+    "body_sha256": "ab89f9452add9385521ab2a0d897478106913586828a21a5ef3bbecff0ee13ca",
+    "prompt_sha256": "f1978d3e3bbec542a017a2e5ee987e4b2ca9deb56121b13b340e498f686b5cea",
+    "engine": {
+      "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+      "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+      "StartedAt": "2026-09-21T19:14:24.176410111Z",
+      "Running": true,
+      "RestartCount": 0
+    },
+    "before": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4286.0,
+      "queue": 4286.0,
+      "inference": 4286.0,
+      "prefill": 4286.0
+    },
+    "ttft_ms": 712.1769690420479,
+    "total_ms": 933.8580629555508,
+    "usage": {
+      "prompt_tokens": 10709,
+      "total_tokens": 10715,
+      "completion_tokens": 6,
+      "prompt_tokens_details": {
+        "cached_tokens": 9600,
+        "created_cache_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    },
+    "stream_done": true,
+    "after": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4287.0,
+      "queue": 4287.0,
+      "inference": 4287.0,
+      "prefill": 4287.0
+    },
+    "deltas": {
+      "process_start": 0.0,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 1.0,
+      "queue": 1.0,
+      "inference": 1.0,
+      "prefill": 1.0
+    },
+    "prompt_tokens": 10709,
+    "cached_tokens": 9600,
+    "uncached_tokens": 1109,
+    "exclusion": null
+  },
+  {
+    "position": 1,
+    "arm": "absent",
+    "kind": "measure",
+    "index": 0,
+    "body_sha256": "3ead80ad8d84e4ac5c76bf7fa02ceaba4ff7111be214262b5e3703e6d0f8a3b7",
+    "prompt_sha256": "f1978d3e3bbec542a017a2e5ee987e4b2ca9deb56121b13b340e498f686b5cea",
+    "engine": {
+      "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+      "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+      "StartedAt": "2026-09-21T19:14:24.176410111Z",
+      "Running": true,
+      "RestartCount": 0
+    },
+    "before": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4287.0,
+      "queue": 4287.0,
+      "inference": 4287.0,
+      "prefill": 4287.0
+    },
+    "ttft_ms": 729.5074369758368,
+    "total_ms": 952.4419609224424,
+    "usage": {
+      "prompt_tokens": 10709,
+      "total_tokens": 10715,
+      "completion_tokens": 6,
+      "prompt_tokens_details": {
+        "cached_tokens": 9600,
+        "created_cache_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    },
+    "stream_done": true,
+    "after": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4288.0,
+      "queue": 4288.0,
+      "inference": 4288.0,
+      "prefill": 4288.0
+    },
+    "deltas": {
+      "process_start": 0.0,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 1.0,
+      "queue": 1.0,
+      "inference": 1.0,
+      "prefill": 1.0
+    },
+    "prompt_tokens": 10709,
+    "cached_tokens": 9600,
+    "uncached_tokens": 1109,
+    "exclusion": null
+  },
+  {
+    "position": 1,
+    "arm": "absent",
+    "kind": "measure",
+    "index": 1,
+    "body_sha256": "3ead80ad8d84e4ac5c76bf7fa02ceaba4ff7111be214262b5e3703e6d0f8a3b7",
+    "prompt_sha256": "f1978d3e3bbec542a017a2e5ee987e4b2ca9deb56121b13b340e498f686b5cea",
+    "engine": {
+      "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+      "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+      "StartedAt": "2026-09-21T19:14:24.176410111Z",
+      "Running": true,
+      "RestartCount": 0
+    },
+    "before": {
+      "process_start": 1790018064.05,
+      "running": 0.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4288.0,
+      "queue": 4288.0,
+      "inference": 4288.0,
+      "prefill": 4288.0
+    },
+    "ttft_ms": 734.7145180683583,
+    "total_ms": 2585.033518029377,
+    "usage": {
+      "prompt_tokens": 10709,
+      "total_tokens": 10715,
+      "completion_tokens": 6,
+      "prompt_tokens_details": {
+        "cached_tokens": 9600,
+        "created_cache_tokens": 0
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 0
+      }
+    },
+    "stream_done": true,
+    "after": {
+      "process_start": 1790018064.05,
+      "running": 1.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 4289.0,
+      "queue": 4289.0,
+      "inference": 4289.0,
+      "prefill": 4289.0
+    },
+    "deltas": {
+      "process_start": 0.0,
+      "running": 1.0,
+      "waiting": 0.0,
+      "preemptions": 0.0,
+      "success": 1.0,
+      "queue": 1.0,
+      "inference": 1.0,
+      "prefill": 1.0
+    },
+    "prompt_tokens": 10709,
+    "cached_tokens": 9600,
+    "uncached_tokens": 1109,
+    "exclusion": "load at completion"
+  }
+]

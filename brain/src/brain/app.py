@@ -88,7 +88,6 @@ from .context.align import DEFAULT_TIER_A_LOG
 from .context.history import DEFAULT_FOLD_BACKSTOP_BLOCKS as HISTORY_FOLD_BACKSTOP_BLOCKS
 from .context.history import DEFAULT_FOLD_SILENCE_S as HISTORY_FOLD_SILENCE_S
 from .context.history import DEFAULT_LAYOUT as HISTORY_LAYOUT
-from .context.warm_loop import PREFIX_WARM_PERIOD_S, PeriodicWarm
 from .context.history import DEFAULT_MAX_BLOCKS as HISTORY_MAX_BLOCKS
 from .context.history import DEFAULT_ROBOT_LABEL as HISTORY_ROBOT_LABEL
 from .context.history import DEFAULT_SUMMARY_DEADLINE_S as HISTORY_SUMMARY_DEADLINE_S
@@ -98,18 +97,12 @@ from .context.history import SUMMARY_FRACTION as HISTORY_SUMMARY_FRACTION
 from .context.history import SUMMARY_S_PER_INPUT_TOKEN as HISTORY_SUMMARY_S_PER_INPUT
 from .context.history import SUMMARY_S_PER_OUTPUT_TOKEN as HISTORY_SUMMARY_S_PER_OUTPUT
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
+from .context.warm_loop import PREFIX_WARM_PERIOD_S, PeriodicWarm
 from .gateway_voice import VoiceConfig
-from .row_keys import (
-    SYSTEM_SHA,
-    WARM_SEALED_TAIL,
-    WARM_TAIL_FALLBACK,
-    system_sha,
-)
-from .gateway_voice.ingest import INGEST
 from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
+from .gateway_voice.ingest import INGEST
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.vadratio import VAD_TURNS
-from .speech_onset import writer as onset_writer
 from .integrations import (
     DEFAULT_INTEGRATIONS_ENV,
     FIRST_PROBE_S,
@@ -117,6 +110,13 @@ from .integrations import (
     MIN_INTERVAL_S,
     PROBE_TIMEOUT_S,
 )
+from .row_keys import (
+    SYSTEM_SHA,
+    WARM_SEALED_TAIL,
+    WARM_TAIL_FALLBACK,
+    system_sha,
+)
+from .speech_onset import writer as onset_writer
 from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
 from .turn.engine import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, MAX_TOOL_ITERATIONS
 from .turn.gates import GateConfig
@@ -728,8 +728,11 @@ class Config:
     tier_a_log: str = DEFAULT_TIER_A_LOG
     #: Task 10 Part A.3: one synthetic turn on the aligned prefix before
     #: `/health` reports ready. `BRAIN_PREFIX_WARM=0` turns it off.
+    engine_container: str | None = None
+    voice_admission: bool = True
     prefix_warm: bool = True
     prefix_warm_max_tokens: int = 8
+    prefix_warm_max_passes: int = 3
     #: TASK 46 ITEM 3: seconds between PERIODIC warms while a voice session is
     #: open, and equally the minimum gap since a warm of any kind.
     #: `BRAIN_PREFIX_WARM_PERIOD_S`; 0 turns the loop off and leaves every
@@ -981,8 +984,11 @@ class Config:
             align=_flag(get("BRAIN_ALIGN_PREFIX"), True),
             prefix_block=_int_or_none(get("BRAIN_PREFIX_BLOCK")),
             tier_a_log=get("BRAIN_TIER_A_LOG", DEFAULT_TIER_A_LOG),
+            engine_container=get("BRAIN_ENGINE_CONTAINER", "qwen38-flash") or None,
+            voice_admission=_flag(get("BRAIN_VOICE_ADMISSION"), True),
             prefix_warm=_flag(get("BRAIN_PREFIX_WARM"), True),
             prefix_warm_max_tokens=int(get("BRAIN_PREFIX_WARM_MAX_TOKENS", "8")),
+            prefix_warm_max_passes=max(1, min(3, int(get("BRAIN_PREFIX_WARM_MAX_PASSES", "3")))),
             prefix_warm_period_s=max(
                 0.0, float(get("BRAIN_PREFIX_WARM_PERIOD_S",
                                str(PREFIX_WARM_PERIOD_S)))
@@ -1299,6 +1305,14 @@ class Brain:
         self._warm_dropped = 0
         self._warm_resumed = 0
         self._stopped = False
+        from .scheduler import SpeechHold
+        from .voice_admission import VoiceAdmission
+        self.voice_admission = VoiceAdmission(self, enabled=config.voice_admission)
+        self._admission_hold = SpeechHold()
+        self._admission_hold.admission = self.voice_admission.busy
+        self._warm_voice_waiter: Any = None
+        self._engine_verify_task: Any = None
+        self.engine_verification: dict[str, Any] = {"status": "pending", "warnings": []}
 
     #: The teardown step in flight, for the line `shutdown` logs on the
     #: deadline. Task 36 Part A.2.
@@ -1310,10 +1324,10 @@ class Brain:
         from .body import look as body_look
         from .body import sfx as body_sfx
         from .body.gaze_relay import GazeRelay
-        from .body.rest_watch import WRITER as REST_WATCH_WRITER
-        from .body.rest_watch import RestWatcher
         from .body.gesture import GestureRecogniser
         from .body.mute import MuteSwitch
+        from .body.rest_watch import WRITER as REST_WATCH_WRITER
+        from .body.rest_watch import RestWatcher
         from .body.telemetry import LEDGER_SOURCE as TELEMETRY_SOURCE
         from .body.telemetry import WRITER as TELEMETRY_WRITER
         from .console import EventBus as ConsoleEventBus
@@ -1633,6 +1647,8 @@ class Brain:
         # its ten jobs to the scheduler, and nothing it does happens off the
         # scheduler's own loop.
         self.mind = self._build_mind()
+        if self.mind is not None:
+            self.mind._hold.admission = self.voice_admission.busy
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
@@ -1929,6 +1945,7 @@ class Brain:
         """
         from .scheduler import build_brain_scheduler
 
+        self._engine_verify_task = asyncio.create_task(self._verify_engine_boot())
         if self.config.prefix_warm:
             # `seal_first`: defect D-E3. The robot session's region is padded
             # to its block boundary BEFORE this request is built, so the start
@@ -1954,6 +1971,7 @@ class Brain:
                 self, period_s=self.config.prefix_warm_period_s)
             self.periodic_warm.start()
         self.scheduler = build_brain_scheduler(self)
+        self.scheduler.speech_hold.admission = self.voice_admission.busy
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
         # form. The scheduler holds the jobs it fires; the gateway holds every
         # ambient call to Tier A, whoever issues it -- which is what makes the
@@ -2019,9 +2037,13 @@ class Brain:
 
     async def warm_prefix(self, session_id: str | None = None, *,
                           seal_first: bool = False,
+                          repeat: bool = False,
                           resumed: bool = False,
                           ledger_extra: Any = None) -> dict[str, Any]:
-        """One synthetic turn on the aligned prefix, then `/health` is ready.
+        """Warm the aligned prefix, then `/health` is ready.
+
+        Startup and reseals repeat to observed cache stability, at most three
+        requests. Ordinary/periodic warms keep one pass and their shape retry.
 
         Task 10 Part A.3, from task 09 finding 11: the first turn after a
         brain restart paid 6.6 s for a cold prefix, and it was a spoken one.
@@ -2134,8 +2156,9 @@ class Brain:
             UsageDelta,
         )
 
+        repeat = (repeat or seal_first) and self.config.prefix_warm_max_passes > 1
         session = session_id or self.config.session_id
-        if not resumed and self._defer_warm(session, seal_first=seal_first):
+        if self._defer_warm(session, seal_first=seal_first, repeat=repeat):
             # Task 18's 2026-09-07 ruling: deferred, not skipped and not
             # aborted. `_defer_warm` has the pending record and the wake-up;
             # this is what the caller (`reseal_history`, and through it the
@@ -2157,6 +2180,7 @@ class Brain:
             "ran": True, "ok": False, "session": session,
             "max_tokens": self.config.prefix_warm_max_tokens,
             "priority": WARM_PRIORITY,
+            "passes": [], "pass_count": 0, "pass_state": "not_started",
         }
         #: What the ledger row carried, so `/health.prefix_warm` shows the
         #: reading the row shows and not a second one from another window.
@@ -2171,11 +2195,29 @@ class Brain:
         #: calls, and the row must say what its own request was.
         shape: dict[str, Any] = {WARM_SEALED_TAIL: bool(self._warm_sealed_tail)}
         inner_extra = ledger_extra
+        own_probe = repeat  # periodic warms remain one pass, using their supplied probe
+        previous: tuple[str, int] | None = None
+        fingerprint = ""
+        limit = min(3, self.config.prefix_warm_max_passes) if repeat else 2
+        # Single-pass rollback retains the pre-existing one shape-fallback retry.
+
+        def pass_state(cached: Any, error: Any = None) -> str:
+            if error is not None:
+                return "interrupted"
+            if cached is None:
+                return "usage_unavailable"
+            if previous is not None and previous[0] == fingerprint and cached <= previous[1]:
+                return "stable" if cached == previous[1] else "regressed"
+            if not repeat:
+                return "single_pass"
+            return "incomplete_at_cap" if result["pass_count"] >= limit else "growing"
 
         def _with_shape(row: Any) -> dict[str, Any]:
             base = inner_extra(row) if callable(inner_extra) else (inner_extra or {})
             out = dict(base or {})
             out.update(shape)
+            out.update(warm_pass=result["pass_count"], warm_pass_limit=limit,
+                       warm_pass_state=pass_state(row.cached_tokens, row.error))
             return out
 
         ledger_extra = _with_shape
@@ -2183,6 +2225,16 @@ class Brain:
 
         async def _issue(sealed: bool) -> None:
             """Build at the chosen shape and stream it. One request."""
+            import hashlib
+            import json
+            nonlocal fingerprint
+            if self.voice_admission.busy():
+                raise AmbientHeld("speech onset before warm send", tier="a", priority=1,
+                                  consumer="warm")
+            # Missing terminal usage is unknown, never the last pass's value.
+            for key in ("prompt_tokens", "cached_tokens", "completion_tokens"):
+                result[key] = None
+            result["pass_count"] += 1
             # Task 13 Part E: the warm turn carries the session's history too,
             # or it would warm a prefix one region short of the one every real
             # turn sends -- exactly the mistake task 12 Part E found with the
@@ -2191,6 +2243,9 @@ class Brain:
             # added, rather than leaving the next person's turn to.
             built = self.assembler.build(WARM_TEXT, session_id=session,
                                          sealed_only=sealed)
+            fingerprint = hashlib.sha256(json.dumps(
+                [built.messages, specs, self.config.thinking], sort_keys=True,
+                default=str).encode()).hexdigest()
             shape[WARM_SEALED_TAIL] = sealed
             result[WARM_SEALED_TAIL] = sealed
             result["history_turns"] = built.history_turns
@@ -2233,12 +2288,42 @@ class Brain:
                     result["cached_tokens"] = delta.cached_tokens
                     result["completion_tokens"] = delta.completion_tokens
 
+        async def _passes(sealed: bool) -> None:
+            nonlocal previous, inner_extra
+            while result["pass_count"] < limit:
+                if self.voice_admission.busy():
+                    raise AmbientHeld("speech onset or voice run", tier="a", priority=1,
+                                      consumer="warm")
+                if result["pass_count"] and own_probe:
+                    before_pass = await asyncio.to_thread(self._prefix_cache_totals)
+                    inner_extra = row_provider(self._prefix_cache_totals, before_pass,
+                                               periodic=False, seen=probed)
+                count_before = result["pass_count"]
+                try:
+                    await self.voice_admission.run_warm(lambda: _issue(sealed))
+                except BaseException:
+                    if result["pass_count"] > count_before:
+                        result["passes"].append({"pass": result["pass_count"],
+                            "cached_tokens": result.get("cached_tokens"),
+                            "sealed_tail": sealed, "state": "interrupted"})
+                    result["pass_state"] = "interrupted"
+                    raise
+                cached = result.get("cached_tokens")
+                status = pass_state(cached)
+                result["passes"].append({"pass": result["pass_count"],
+                    "cached_tokens": cached, "prompt_tokens": result.get("prompt_tokens"),
+                    "sealed_tail": sealed, "state": status})
+                result["pass_state"] = status
+                if status in {"stable", "regressed", "usage_unavailable"} or not repeat:
+                    break
+                previous = (fingerprint, cached)
+
         try:
             if seal_first:
                 result["sealed"] = await self._seal_before_warm(session)
             specs = self.warm_tool_specs()
             result["tools"] = len(specs) if specs else 0
-            await _issue(bool(self._warm_sealed_tail))
+            await _passes(bool(self._warm_sealed_tail))
             result["ok"] = True
         except asyncio.CancelledError:
             raise
@@ -2248,7 +2333,7 @@ class Brain:
             # which is asked of every call and cannot be forgotten -- refused
             # it. Nothing was sent. Defer it again rather than count a failure.
             result.update({"ran": False, "deferred": True, "reason": str(exc)})
-            self._defer_warm(session, seal_first=False)
+            self._defer_warm(session, seal_first=False, repeat=repeat)
             log.info("context: the prefix warm for session %s was held (%s); "
                      "it waits for the last audio chunk", session, exc)
         except AmbientAborted as exc:
@@ -2256,6 +2341,8 @@ class Brain:
             # prefill warms the same prefix, so there is nothing to retry and
             # nothing has failed.
             result.update({"ran": False, "aborted": True, "reason": str(exc)})
+            if self.voice_admission.busy():
+                self._defer_warm(session, seal_first=False, repeat=repeat)
             log.info("context: the prefix warm for session %s was %s (%s)",
                      session, AmbientAborted.REASON, exc)
         except EngineError as exc:
@@ -2298,10 +2385,18 @@ class Brain:
                     "stops being an eviction signal until this is fixed.",
                     exc, WARM_SEALED_TAIL)
                 try:
-                    await _issue(False)
-                    result["ok"] = True
+                    previous = None  # fallback is a different prompt, never a convergence pair
+                    if result["pass_count"] < limit:
+                        await _passes(False)
+                        result["ok"] = True
+                    else:
+                        result["pass_state"] = "incomplete_at_cap"
+                        result["ok"] = False
                 except asyncio.CancelledError:
                     raise
+                except (AmbientHeld, AmbientAborted) as retry_exc:
+                    result.update(deferred=True, reason=str(retry_exc))
+                    self._defer_warm(session, seal_first=False, repeat=repeat)
                 except Exception as retry_exc:  # noqa: BLE001 - see above
                     result["error"] = f"{type(retry_exc).__name__}: {retry_exc}"
                     log.warning("context: the fallback prefix warm failed too "
@@ -3378,7 +3473,7 @@ class Brain:
                 # cache, so this request re-prefills the block the reseal
                 # added and nothing else -- which is what the warm row's
                 # `cached_tokens` is read for.
-                result["warm"] = await self.warm_prefix(session_id)
+                result["warm"] = await self.warm_prefix(session_id, repeat=True)
             result["ok"] = True
         except asyncio.CancelledError:
             raise
@@ -3419,16 +3514,20 @@ class Brain:
         """
         try:
             if self.scheduler is not None:
+                self.scheduler.speech_hold.admission = self.voice_admission.busy
                 return self.scheduler.speech_hold
             if self.mind is not None:
-                return getattr(self.mind, "_hold", None)
+                hold = getattr(self.mind, "_hold", None)
+                if hold is not None:
+                    hold.admission = self.voice_admission.busy
+                    return hold
         except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
             log.debug("history: the yield valve could not be read", exc_info=True)
-        return None
+        return self._admission_hold
 
     # ------------------- the deferred warm, task 18's 2026-09-07 ruling
 
-    def _defer_warm(self, session: str, *, seal_first: bool) -> bool:
+    def _defer_warm(self, session: str, *, seal_first: bool, repeat: bool = False) -> bool:
         """Hold this warm back until the last audio chunk. True if deferred.
 
         The ruling: "the speech hold defers it until the last audio chunk is
@@ -3470,7 +3569,13 @@ class Brain:
                 return False
         except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
             return False
-        pending = {"session": session, "seal_first": bool(seal_first)}
+        if self.voice_admission.busy():
+            self.voice_admission.warm_held += 1
+            if self._warm_voice_waiter is None or self._warm_voice_waiter.done():
+                self._warm_voice_waiter = asyncio.create_task(self._wait_voice_warms())
+        old = self._warm_pending.get(session, {})
+        pending = {"session": session, "seal_first": bool(seal_first or old.get("seal_first")),
+                   "repeat": bool(repeat or old.get("repeat"))}
         # `_warm_hold` is the valve the live waiter sits on. It matters at
         # start: `_speech_hold` answers the mind's detached hold until
         # `MindLoop.attach` adopts the scheduler's, and a waiter left on the
@@ -3497,6 +3602,17 @@ class Brain:
         log.info("context: the prefix warm for session %s waits for the last "
                  "audio chunk", session)
         return True
+
+    async def _wait_voice_warms(self) -> None:
+        # One observer regardless of reseal count. External expiry/terminal
+        # flips release existing callbacks even if there was no audio reply.
+        from .voice_admission import POLL_S
+        while not self._stopped:
+            await asyncio.sleep(POLL_S)
+            hold = self._speech_hold()
+            hold.held()
+            if not self._warm_pending:
+                return
 
     def _register_warm_drop(self, session: str) -> None:
         """Tell the gateway what a voice turn should drop. Never raises."""
@@ -3565,7 +3681,7 @@ class Brain:
                      "(%s)", session, why or "the audio finished")
             try:
                 await self.warm_prefix(session, seal_first=bool(spec.get("seal_first")),
-                                       resumed=True)
+                                       repeat=bool(spec.get("repeat")), resumed=True)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - a warm never breaks the brain
@@ -3740,6 +3856,18 @@ class Brain:
             log.warning("views: could not be started (%s)", exc)
             self.views = None
 
+    async def _verify_engine_boot(self) -> None:
+        from .engine_boot import compare_boot, read_boot
+        boot = await asyncio.to_thread(read_boot, self.config.engine_container)
+        pin = self.block_size.tokens if self.block_size else self.config.prefix_block
+        lock = lock_tier_a(pathlib.Path(__file__).resolve().parents[3] / MODELS_LOCK_REL)
+        self.engine_verification = compare_boot(boot, pin, lock)
+        for warning in self.engine_verification["warnings"]:
+            log.warning("engine verification: %s", warning)
+
+    async def warm_resealed_prefix(self) -> dict[str, Any]:
+        return await self.warm_prefix(repeat=True)
+
     async def rewarm_prefix(self) -> Any:
         """The 04:00 job's callable: rebuild the prelude, re-pad, re-warm.
 
@@ -3790,6 +3918,8 @@ class Brain:
             # `last.uncached` is the eviction this box actually measured
             # across the last interval rather than one inferred from
             # `cached_tokens`.
+            "engine_verification": self.engine_verification,
+            "voice_admission": self.voice_admission.health(),
             "prefix_warm_periodic": (self.periodic_warm.snapshot()
                                      if self.periodic_warm else None),
             "version": __version__,
@@ -4127,7 +4257,8 @@ class Brain:
             # shutdown" open. The cancel lands either in the tick's sleep or
             # in the gateway stream, and `stop()` always returns.
             await self.periodic_warm.stop()
-        for task in (self._warm_task, self._warm_resume):
+        for task in (self._warm_task, self._warm_resume, self._warm_voice_waiter,
+                     self._engine_verify_task):
             # Task 18: the deferred warm's resume task is cancelled with the
             # startup warm, and for the same reason -- a warm in flight must
             # not hold "Waiting for application shutdown" open.

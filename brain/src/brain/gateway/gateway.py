@@ -688,7 +688,8 @@ class ModelGateway:
                 drop(reason)
         return dropped
 
-    def abort_ambient(self, *, tier: str = "a", reason: str = "voice") -> list[str]:
+    def abort_ambient(self, *, tier: str = "a", reason: str = "voice",
+                      consumer: str | None = None) -> list[str]:
         """Stop every in-flight ambient call on `tier`. Returns the consumers.
 
         The yield rule's second half (`REWRITE-PLAN.md` 6.1, and the ruling
@@ -704,6 +705,8 @@ class ModelGateway:
         """
         stopped: list[str] = []
         for entry in list(self._ambient.values()):
+            if consumer is not None and entry.consumer != consumer:
+                continue
             if entry.tier != tier or entry.priority < AMBIENT_PRIORITY:
                 continue
             if entry.exempt:
@@ -727,7 +730,7 @@ class ModelGateway:
         # the hold deferred it. The turn's own prefill does what the deferred
         # warm was going to do, so it is dropped rather than run behind the
         # reply. Not counted as an abort: nothing was sent and nothing failed.
-        dropped = self.drop_deferred(tier=tier, reason=reason)
+        dropped = self.drop_deferred(tier=tier, reason=reason) if consumer is None else []
         if dropped:
             log.info("yield: %d deferred ambient job(s) dropped for a voice turn "
                      "(%s)", len(dropped), ", ".join(sorted(dropped)))
@@ -1078,7 +1081,7 @@ def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
     }
     if req.max_tokens is not None:
         body["max_tokens"] = req.max_tokens
-    if getattr(req, "thinking_budget", None):
+    if req.thinking and getattr(req, "thinking_budget", None):
         # vLLM's own thinking cap. It only means anything with thinking on,
         # so it rides `enable_thinking` and is omitted otherwise: with
         # thinking off there is no reasoning to bound. See `_Header`.

@@ -1,0 +1,196 @@
+........................................................................ [ 16%]
+.F...................................................................... [ 33%]
+...F........FF.FF.......F............................................... [ 50%]
+........................................................................ [ 67%]
+........................................................................ [ 84%]
+....................................................................     [100%]
+=================================== FAILURES ===================================
+________________ test_record_start_lands_a_row_in_a_real_ledger ________________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-1/test_record_start_lands_a_row_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfcd879a07410>
+
+    def test_record_start_lands_a_row_in_a_real_ledger(tmp_path, monkeypatch):
+        """`ledger.source` is CHECK-constrained, so an unknown value is an
+        IntegrityError at the insert. `gateway` is an existing value -- the one
+        `reseal_history` already uses for "this side of the process" -- and this
+        asserts the row survives the constraint and the FTS trigger over it,
+        rather than trusting that it would."""
+        import sqlite3
+    
+        import brain.app as app_module
+    
+        monkeypatch.setattr(app_module, "engine_identity", lambda _url, **_kw: _engine())
+        brain = _brain_with_store(tmp_path)
+        brain._record_start()
+        brain.store.close()
+    
+        con = sqlite3.connect(f"file:{tmp_path / 'throwaway.db'}?mode=ro", uri=True)
+        rows = con.execute(
+            "select source, json_extract(json,'$.event'), json_extract(json,'$.agrees') "
+            "from ledger where json_extract(json,'$.event') = ?",
+            (BRAIN_STARTED_EVENT,),
+        ).fetchall()
+>       assert rows == [("gateway", BRAIN_STARTED_EVENT, 1)]
+E       AssertionError: assert [('gateway', ..._started', 0)] == [('gateway', ..._started', 1)]
+E         
+E         At index 0 diff: ('gateway', 'brain_started', 0) != ('gateway', 'brain_started', 1)
+E         Use -v to get more diff
+
+tests/rules/test_brain_started_row.py:415: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  brain.app:app.py:2556 start: same repo 'local-inference-lab/Qwen3.8-Flash-Next-NVFP4', different snapshot: the lock has '7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd', the engine has None
+_______________ test_a_person_moves_clip_survives_the_same_guard _______________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-1/test_a_person_moves_clip_survi0')
+
+    def test_a_person_moves_clip_survives_the_same_guard(tmp_path):
+        """THE CONTROL. Same stage, same guard, same code path -- one thing
+        different, which is whether the camera or the world moved."""
+        grays = person_moves()
+        client, store = _Client(), _Store()
+        stage = _stage(tmp_path, client=client, store=store)
+        stage._do(_job(grays, _jpegs(grays)))
+        stage._drain_rows()
+>       assert store.rows(SEV_DROPPED) == []
+E       AssertionError: assert [{'event': 's...motion', ...}] == []
+E         
+E         Left contains one more item: {'event': 'sev_dropped', 'at': '2026-09-22T06:14:19.322Z', 'reason': 'call_failed', 'trigger': 'motion', ...}
+E         Use -v to get more diff
+
+tests/rules/test_perception_sev.py:259: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  perception.sev:sev.py:2523 perception.sev: describe failed: TypeError: SevStage._do.<locals>.<lambda>() takes 0 positional arguments but 1 was given
+_____________ test_the_emit_threshold_is_a_field_and_not_a_filter ______________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-1/test_the_emit_threshold_is_a_f0')
+
+    def test_the_emit_threshold_is_a_field_and_not_a_filter(tmp_path):
+        low = _Client("DOING: sitting still\nEVENT: shifts in the chair\n"
+                      "SIGNIFICANCE: 0.05")
+        store = _Store()
+        stage = _stage(tmp_path, client=low, store=store)
+        # A REPEAT, not a first sighting, and the distinction is section 9's
+        # flagged one: an EMPTY ring is novelty 1.0, which is 0.25 of salience on
+        # its own, so the first event after a restart clears 0.3 on almost any
+        # motion. A fidget that has already happened is what a sub-threshold row
+        # actually looks like in a running detector.
+        stage.ring.write("shifts in the chair", now=time.time())
+        grays = person_moves()
+        stage._do(_job(grays, _jpegs(grays)))
+        stage._drain_rows()
+        rows = store.rows(SEV_EVENT)
+>       assert len(rows) == 1, "a sub-threshold event is still a row"
+E       AssertionError: a sub-threshold event is still a row
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests/rules/test_perception_sev.py:441: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  perception.sev:sev.py:2523 perception.sev: describe failed: TypeError: SevStage._do.<locals>.<lambda>() takes 0 positional arguments but 1 was given
+_______ test_the_same_clip_over_the_threshold_emits_and_keeps_a_keyframe _______
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-1/test_the_same_clip_over_the_th0')
+
+    def test_the_same_clip_over_the_threshold_emits_and_keeps_a_keyframe(tmp_path):
+        store = _Store()
+        stage = _stage(tmp_path, store=store)
+        grays = person_moves()
+        stage._do(_job(grays, _jpegs(grays)))
+        stage._drain_rows()
+>       row = store.rows(SEV_EVENT)[0]
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+tests/rules/test_perception_sev.py:453: IndexError
+------------------------------ Captured log call -------------------------------
+WARNING  perception.sev:sev.py:2523 perception.sev: describe failed: TypeError: SevStage._do.<locals>.<lambda>() takes 0 positional arguments but 1 was given
+_________ test_an_empty_ring_cannot_clear_the_emit_bar_on_motion_alone _________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-1/test_an_empty_ring_cannot_clea0')
+
+    def test_an_empty_ring_cannot_clear_the_emit_bar_on_motion_alone(tmp_path):
+        """RESULTS 42 A.3, DECISION 3, AND IT IS THE RESTART CASE.
+    
+        The weights make 0.25 x novelty five sixths of the 0.3 threshold, and
+        section 9 hands an EMPTY ring novelty 1.0 -- so before this gate every
+        first clip after a restart emitted on any motion past ~33, whatever the
+        model thought of it. Here the model says SIGNIFICANCE 0.0 and the clip
+        still carries real motion, which is the exact shape of the vacuous emit:
+        nothing but an unpopulated memory put it over the line.
+        """
+        silent = _Client("DOING: sitting at a desk\n"
+                         "EVENT: stands up\nSIGNIFICANCE: 0.0")
+        store = _Store()
+        stage = _stage(tmp_path, client=silent, store=store)
+        assert len(stage.ring) == 0, "the premise: this is a restart"
+        grays = person_moves()
+        stage._do(_job(grays, _jpegs(grays)))
+        stage._drain_rows()
+>       row = store.rows(SEV_EVENT)[0]
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+tests/rules/test_perception_sev.py:515: IndexError
+------------------------------ Captured log call -------------------------------
+WARNING  perception.sev:sev.py:2523 perception.sev: describe failed: TypeError: SevStage._do.<locals>.<lambda>() takes 0 positional arguments but 1 was given
+__________ test_and_the_same_clip_with_three_priors_in_the_ring_emits __________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-1/test_and_the_same_clip_with_th0')
+
+    def test_and_the_same_clip_with_three_priors_in_the_ring_emits(tmp_path):
+        """THE PASS CASE, AND IT IS NOT A COURTESY.
+    
+        CLAUDE.md's rule after 2026-09-18: a "never" result is checked against a
+        case built to succeed. The clip, the reply and the motion are identical to
+        the test above; the only difference is that the ring now holds
+        `NOVELTY_MIN_RING` priors, so the novelty term is worth its 0.25 again and
+        the behaviour above the gate is UNCHANGED.
+        """
+        silent = _Client("DOING: sitting at a desk\n"
+                         "EVENT: stands up\nSIGNIFICANCE: 0.0")
+        store = _Store()
+        stage = _stage(tmp_path, client=silent, store=store)
+        now = time.time()
+        for i, prior in enumerate(("a cat naps on the rug", "the kettle boils",
+                                   "somebody plays guitar")):
+            stage.ring.write(prior, now=now - 10.0 + i)
+        assert len(stage.ring) == NOVELTY_MIN_RING
+        grays = person_moves()
+        stage._do(_job(grays, _jpegs(grays)))
+        stage._drain_rows()
+>       row = store.rows(SEV_EVENT)[0]
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+tests/rules/test_perception_sev.py:546: IndexError
+------------------------------ Captured log call -------------------------------
+WARNING  perception.sev:sev.py:2523 perception.sev: describe failed: TypeError: SevStage._do.<locals>.<lambda>() takes 0 positional arguments but 1 was given
+_____________ test_the_event_row_is_exactly_what_row_keys_declares _____________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-1/test_the_event_row_is_exactly_0')
+
+    def test_the_event_row_is_exactly_what_row_keys_declares(tmp_path):
+        from perception.row_keys import SEV_EVENT_READS, SEV_EVENT_WRITES
+    
+        store = _Store()
+        stage = _stage(tmp_path, store=store)
+        grays = person_moves()
+        stage._do(_job(grays, _jpegs(grays)))
+        stage._drain_rows()
+>       row = store.rows(SEV_EVENT)[0]
+              ^^^^^^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+tests/rules/test_perception_sev.py:702: IndexError
+------------------------------ Captured log call -------------------------------
+WARNING  perception.sev:sev.py:2523 perception.sev: describe failed: TypeError: SevStage._do.<locals>.<lambda>() takes 0 positional arguments but 1 was given
+=========================== short test summary info ============================
+FAILED tests/rules/test_brain_started_row.py::test_record_start_lands_a_row_in_a_real_ledger
+FAILED tests/rules/test_perception_sev.py::test_a_person_moves_clip_survives_the_same_guard
+FAILED tests/rules/test_perception_sev.py::test_the_emit_threshold_is_a_field_and_not_a_filter
+FAILED tests/rules/test_perception_sev.py::test_the_same_clip_over_the_threshold_emits_and_keeps_a_keyframe
+FAILED tests/rules/test_perception_sev.py::test_an_empty_ring_cannot_clear_the_emit_bar_on_motion_alone
+FAILED tests/rules/test_perception_sev.py::test_and_the_same_clip_with_three_priors_in_the_ring_emits
+FAILED tests/rules/test_perception_sev.py::test_the_event_row_is_exactly_what_row_keys_declares
+7 failed, 421 passed in 36.65s

@@ -1,0 +1,100 @@
+........FF..FF..                                                         [100%]
+=================================== FAILURES ===================================
+______ test_thinking_budget_requires_thinking[21-False-TurnRequest-True] _______
+
+request_type = <class 'brain.gateway.types.TurnRequest'>, stream = True
+thinking = False, budget = 21
+
+    @pytest.mark.parametrize("request_type,stream", [(TurnRequest, True), (CompletionRequest, False)])
+    @pytest.mark.parametrize("thinking", [False, True])
+    @pytest.mark.parametrize("budget", [None, 0, 21, 1200])
+    def test_thinking_budget_requires_thinking(request_type, stream, thinking, budget):
+        request = request_type(
+            tier="a", priority=0, deadline_s=None,
+            messages=[{"role": "user", "content": "Hello"}],
+            thinking=thinking, thinking_budget=budget,
+        )
+        body = _body(GatewayConfig.default().for_tier("a"), request, stream=stream)
+        assert body["chat_template_kwargs"] == {"enable_thinking": thinking}
+        if thinking and budget:
+            assert body["thinking_token_budget"] == budget
+        else:
+>           assert "thinking_token_budget" not in body
+E           AssertionError: assert 'thinking_token_budget' not in {'model': 'tier-a', 'messages': [{'role': 'user', 'content': 'Hello'}], 'priority': 0, 'chat_template_kwargs': {'enable_thinking': False}, ...}
+
+tests/test_thinking_budget_body.py:23: AssertionError
+___ test_thinking_budget_requires_thinking[21-False-CompletionRequest-False] ___
+
+request_type = <class 'brain.gateway.types.CompletionRequest'>, stream = False
+thinking = False, budget = 21
+
+    @pytest.mark.parametrize("request_type,stream", [(TurnRequest, True), (CompletionRequest, False)])
+    @pytest.mark.parametrize("thinking", [False, True])
+    @pytest.mark.parametrize("budget", [None, 0, 21, 1200])
+    def test_thinking_budget_requires_thinking(request_type, stream, thinking, budget):
+        request = request_type(
+            tier="a", priority=0, deadline_s=None,
+            messages=[{"role": "user", "content": "Hello"}],
+            thinking=thinking, thinking_budget=budget,
+        )
+        body = _body(GatewayConfig.default().for_tier("a"), request, stream=stream)
+        assert body["chat_template_kwargs"] == {"enable_thinking": thinking}
+        if thinking and budget:
+            assert body["thinking_token_budget"] == budget
+        else:
+>           assert "thinking_token_budget" not in body
+E           AssertionError: assert 'thinking_token_budget' not in {'model': 'tier-a', 'messages': [{'role': 'user', 'content': 'Hello'}], 'priority': 0, 'chat_template_kwargs': {'enable_thinking': False}, ...}
+
+tests/test_thinking_budget_body.py:23: AssertionError
+_____ test_thinking_budget_requires_thinking[1200-False-TurnRequest-True] ______
+
+request_type = <class 'brain.gateway.types.TurnRequest'>, stream = True
+thinking = False, budget = 1200
+
+    @pytest.mark.parametrize("request_type,stream", [(TurnRequest, True), (CompletionRequest, False)])
+    @pytest.mark.parametrize("thinking", [False, True])
+    @pytest.mark.parametrize("budget", [None, 0, 21, 1200])
+    def test_thinking_budget_requires_thinking(request_type, stream, thinking, budget):
+        request = request_type(
+            tier="a", priority=0, deadline_s=None,
+            messages=[{"role": "user", "content": "Hello"}],
+            thinking=thinking, thinking_budget=budget,
+        )
+        body = _body(GatewayConfig.default().for_tier("a"), request, stream=stream)
+        assert body["chat_template_kwargs"] == {"enable_thinking": thinking}
+        if thinking and budget:
+            assert body["thinking_token_budget"] == budget
+        else:
+>           assert "thinking_token_budget" not in body
+E           AssertionError: assert 'thinking_token_budget' not in {'model': 'tier-a', 'messages': [{'role': 'user', 'content': 'Hello'}], 'priority': 0, 'chat_template_kwargs': {'enable_thinking': False}, ...}
+
+tests/test_thinking_budget_body.py:23: AssertionError
+__ test_thinking_budget_requires_thinking[1200-False-CompletionRequest-False] __
+
+request_type = <class 'brain.gateway.types.CompletionRequest'>, stream = False
+thinking = False, budget = 1200
+
+    @pytest.mark.parametrize("request_type,stream", [(TurnRequest, True), (CompletionRequest, False)])
+    @pytest.mark.parametrize("thinking", [False, True])
+    @pytest.mark.parametrize("budget", [None, 0, 21, 1200])
+    def test_thinking_budget_requires_thinking(request_type, stream, thinking, budget):
+        request = request_type(
+            tier="a", priority=0, deadline_s=None,
+            messages=[{"role": "user", "content": "Hello"}],
+            thinking=thinking, thinking_budget=budget,
+        )
+        body = _body(GatewayConfig.default().for_tier("a"), request, stream=stream)
+        assert body["chat_template_kwargs"] == {"enable_thinking": thinking}
+        if thinking and budget:
+            assert body["thinking_token_budget"] == budget
+        else:
+>           assert "thinking_token_budget" not in body
+E           AssertionError: assert 'thinking_token_budget' not in {'model': 'tier-a', 'messages': [{'role': 'user', 'content': 'Hello'}], 'priority': 0, 'chat_template_kwargs': {'enable_thinking': False}, ...}
+
+tests/test_thinking_budget_body.py:23: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_thinking_budget_body.py::test_thinking_budget_requires_thinking[21-False-TurnRequest-True]
+FAILED tests/test_thinking_budget_body.py::test_thinking_budget_requires_thinking[21-False-CompletionRequest-False]
+FAILED tests/test_thinking_budget_body.py::test_thinking_budget_requires_thinking[1200-False-TurnRequest-True]
+FAILED tests/test_thinking_budget_body.py::test_thinking_budget_requires_thinking[1200-False-CompletionRequest-False]
+4 failed, 12 passed in 0.31s

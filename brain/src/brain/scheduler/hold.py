@@ -119,6 +119,9 @@ class SpeechHold:
         #: caller's, and `Brain._defer_warm` hands the work back to its own
         #: loop with `call_soon_threadsafe`.
         self._release_waiters: list[Any] = []
+        # Optional task-57 predicate; independent of the audio hold and its knob.
+        self.admission: Any = None
+        self._admission_was_held = False
 
     # ----------------------------------------------------------- the valve
 
@@ -163,7 +166,8 @@ class SpeechHold:
         self.last_hold_s = round(duration, 3)
         self.total_hold_s = round(self.total_hold_s + duration, 3)
         log.info("yield: ambient jobs resumed after %.2fs (%s)", duration, why)
-        self._fire_release_waiters(why)
+        if not self.held():
+            self._fire_release_waiters(why)
         return duration
 
     def held(self, now: float | None = None) -> bool:
@@ -173,6 +177,16 @@ class SpeechHold:
         a hold older than `max_s` is a leak, and it clears itself the next time
         anything asks.
         """
+        try:
+            external = bool(self.admission and self.admission())
+        except Exception:
+            external = False
+        released = self._admission_was_held and not external
+        self._admission_was_held = external
+        if external:
+            return True
+        if released and self.since is None:
+            self._fire_release_waiters("voice admission released")
         if self.since is None:
             return False
         at = self.now() if now is None else float(now)
@@ -202,8 +216,10 @@ class SpeechHold:
         "wait for a release that already happened". Callbacks are one-shot: a
         deferral that wants the next hold too registers again.
         """
-        if self.since is None:
+        if not self.held():
             return False
+        if callback in self._release_waiters:
+            return True
         self._release_waiters.append(callback)
         return True
 

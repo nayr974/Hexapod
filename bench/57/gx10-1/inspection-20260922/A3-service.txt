@@ -1,0 +1,42 @@
+{"position": 1, "arm": "absent", "kind": "warm", "index": 0, "ttft_ms": 5238.484440022148, "prompt_tokens": 10709, "cached_tokens": 0, "uncached_tokens": 10709, "exclusion": null}
+{"position": 1, "arm": "absent", "kind": "warm", "index": 1, "ttft_ms": 732.8951340168715, "prompt_tokens": 10709, "cached_tokens": 9600, "uncached_tokens": 1109, "exclusion": null}
+{"position": 1, "arm": "absent", "kind": "warm", "index": 2, "ttft_ms": 731.7449359688908, "prompt_tokens": 10709, "cached_tokens": 9600, "uncached_tokens": 1109, "exclusion": null}
+{"position": 1, "arm": "budget21", "kind": "measure", "index": 0, "ttft_ms": 712.1769690420479, "prompt_tokens": 10709, "cached_tokens": 9600, "uncached_tokens": 1109, "exclusion": null}
+{"position": 1, "arm": "absent", "kind": "measure", "index": 0, "ttft_ms": 729.5074369758368, "prompt_tokens": 10709, "cached_tokens": 9600, "uncached_tokens": 1109, "exclusion": null}
+{"position": 1, "arm": "absent", "kind": "measure", "index": 1, "ttft_ms": 734.7145180683583, "prompt_tokens": 10709, "cached_tokens": 9600, "uncached_tokens": 1109, "exclusion": "load at completion"}
+{
+  "status": "Abort: engine load at admission",
+  "posts": 6,
+  "elapsed_s": 12.257289319997653,
+  "engine": {
+    "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+    "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "StartedAt": "2026-09-21T19:14:24.176410111Z",
+    "Running": true,
+    "RestartCount": 0
+  },
+  "python": "3.12.14",
+  "httpx": "0.28.1",
+  "pairs": [
+    {
+      "position": 1,
+      "attempt": 0,
+      "order": [
+        "budget21",
+        "absent"
+      ],
+      "exclusion": null,
+      "absent_minus_budget_ms": 17.330467933788896
+    }
+  ],
+  "summary": {
+    "1": {
+      "valid_pairs": 1,
+      "median_absent_minus_budget_ms": 17.330467933788896
+    },
+    "2": {
+      "valid_pairs": 0,
+      "median_absent_minus_budget_ms": null
+    }
+  }
+}

@@ -88,7 +88,8 @@ import asyncio
 import contextlib
 import logging
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from ..row_keys import (
     WARM_CACHE_HITS,
@@ -281,6 +282,10 @@ class PeriodicWarm:
             return HELD_NOT_READY
         if self.open_mics() <= 0:
             return HELD_NO_VOICE
+        admission = getattr(self.brain, "voice_admission", None)
+        if admission is not None and admission.busy():
+            admission.warm_held += 1
+            return "voice_admission"
         if self.runs_in_flight() > 0:
             return HELD_RUN_IN_FLIGHT
         last = getattr(self.brain, "_warm_last_at", None)

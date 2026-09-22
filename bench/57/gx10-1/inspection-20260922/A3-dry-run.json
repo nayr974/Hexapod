@@ -1,0 +1,179 @@
+{
+  "limits": {
+    "valid_pairs_total": 6,
+    "valid_pairs_per_position": 3,
+    "attempted_pairs": 12,
+    "warm_requests": 6,
+    "total_posts": 30,
+    "seconds": 180
+  },
+  "caveats": "Synthetic messages, no tools or live context. Request 2 uses fixed assistant prefix and cap472; streams finish for exact usage, not first-clause cancellation. No production before/after claim.",
+  "bodies": [
+    {
+      "position": 1,
+      "arm": "budget21",
+      "sha256": "ab89f9452add9385521ab2a0d897478106913586828a21a5ef3bbecff0ee13ca",
+      "body": {
+        "model": "qwen3.8-flash-next",
+        "messages": [
+          {
+            "role": "system",
+            "content": {
+              "withheld": true,
+              "chars": 49394,
+              "sha256": "d8ccb147c18d5dd502da0c121d5770be0ac479d9e844fb20554c0d69e8cf6071"
+            }
+          },
+          {
+            "role": "user",
+            "content": {
+              "withheld": true,
+              "chars": 56,
+              "sha256": "ce58f6ca92f5a7bc600ef31b82f7b07a10b3a1b0d3e2fe78985fd96190396176"
+            }
+          }
+        ],
+        "priority": 0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "max_tokens": 40,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "thinking_token_budget": 21
+      }
+    },
+    {
+      "position": 1,
+      "arm": "absent",
+      "sha256": "3ead80ad8d84e4ac5c76bf7fa02ceaba4ff7111be214262b5e3703e6d0f8a3b7",
+      "body": {
+        "model": "qwen3.8-flash-next",
+        "messages": [
+          {
+            "role": "system",
+            "content": {
+              "withheld": true,
+              "chars": 49394,
+              "sha256": "d8ccb147c18d5dd502da0c121d5770be0ac479d9e844fb20554c0d69e8cf6071"
+            }
+          },
+          {
+            "role": "user",
+            "content": {
+              "withheld": true,
+              "chars": 56,
+              "sha256": "ce58f6ca92f5a7bc600ef31b82f7b07a10b3a1b0d3e2fe78985fd96190396176"
+            }
+          }
+        ],
+        "priority": 0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "max_tokens": 40,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        }
+      }
+    },
+    {
+      "position": 2,
+      "arm": "budget21",
+      "sha256": "6f64088342c9ab60d9a0bedd4d71500c531d11b204ddd9d602a020e1962c7b62",
+      "body": {
+        "model": "qwen3.8-flash-next",
+        "messages": [
+          {
+            "role": "system",
+            "content": {
+              "withheld": true,
+              "chars": 49394,
+              "sha256": "d8ccb147c18d5dd502da0c121d5770be0ac479d9e844fb20554c0d69e8cf6071"
+            }
+          },
+          {
+            "role": "user",
+            "content": {
+              "withheld": true,
+              "chars": 56,
+              "sha256": "ce58f6ca92f5a7bc600ef31b82f7b07a10b3a1b0d3e2fe78985fd96190396176"
+            }
+          },
+          {
+            "role": "assistant",
+            "content": {
+              "withheld": true,
+              "chars": 13,
+              "sha256": "00ceaca0f66f47cd0d4ec64897b58bbb94221e5e46b624e77acaa9c859ca50b7"
+            }
+          }
+        ],
+        "priority": 0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "max_tokens": 472,
+        "continue_final_message": true,
+        "add_generation_prompt": false,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        },
+        "thinking_token_budget": 21
+      }
+    },
+    {
+      "position": 2,
+      "arm": "absent",
+      "sha256": "6e0725565ae3558394c97d24dc1d27c6a898c7396fb5ab5a909b25d36b97d028",
+      "body": {
+        "model": "qwen3.8-flash-next",
+        "messages": [
+          {
+            "role": "system",
+            "content": {
+              "withheld": true,
+              "chars": 49394,
+              "sha256": "d8ccb147c18d5dd502da0c121d5770be0ac479d9e844fb20554c0d69e8cf6071"
+            }
+          },
+          {
+            "role": "user",
+            "content": {
+              "withheld": true,
+              "chars": 56,
+              "sha256": "ce58f6ca92f5a7bc600ef31b82f7b07a10b3a1b0d3e2fe78985fd96190396176"
+            }
+          },
+          {
+            "role": "assistant",
+            "content": {
+              "withheld": true,
+              "chars": 13,
+              "sha256": "00ceaca0f66f47cd0d4ec64897b58bbb94221e5e46b624e77acaa9c859ca50b7"
+            }
+          }
+        ],
+        "priority": 0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "max_tokens": 472,
+        "continue_final_message": true,
+        "add_generation_prompt": false,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true,
+          "continuous_usage_stats": true
+        }
+      }
+    }
+  ]
+}

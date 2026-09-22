@@ -487,7 +487,8 @@ async def _rewarm(app_state: Any) -> dict[str, Any] | None:
     warm_prefix = getattr(app_state, "warm_prefix", None)
     if warm_prefix is None:
         return None
-    result = await warm_prefix()
+    warm_resealed = getattr(app_state, "warm_resealed_prefix", warm_prefix)
+    result = await warm_resealed()
     return dict(result) if isinstance(result, dict) else None
 
 

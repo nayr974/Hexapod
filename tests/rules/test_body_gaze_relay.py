@@ -765,7 +765,7 @@ def test_a_flapping_document_does_not_write_a_line_per_poll(tmp_path, caplog):
     # the first gap. THE GAP THROTTLE WAS FOUND BY THIS TEST -- unthrottled it
     # wrote one WARNING per poll, which at 16 Hz is `presence.py`'s 624 MB.
     assert said == ["gaze relay: stale (5000 ",
-                    "gaze relay: relaying /tm",
+                    f"gaze relay: relaying {path}"[:24],
                     "gaze relay: 1 frame(s) w"], said
 
     # ...and the one transition that re-arms it is the document going away
@@ -778,7 +778,7 @@ def test_a_flapping_document_does_not_write_a_line_per_poll(tmp_path, caplog):
                  frames=[{"seq": 21, "frame": target_frame()}])
         relay.poll()
     assert [r.getMessage()[:24] for r in caplog.records] == \
-        ["gaze relay: the document", "gaze relay: relaying /tm"]
+        ["gaze relay: the document", f"gaze relay: relaying {path}"[:24]]
 
 
 # ==========================================================================

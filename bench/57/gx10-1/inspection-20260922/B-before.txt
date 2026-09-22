@@ -1,0 +1,84 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+_____ test_resealed_warm_stops_only_on_observed_progress[values0-3-stable] _____
+
+values = [0, 3200, 3200], passes = 3, status = 'stable'
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('values,passes,status', [
+        ([0, 3200, 3200], 3, 'stable'), ([3200, 3200], 2, 'stable'),
+        ([0, 1600, 3200], 3, 'incomplete_at_cap'), ([None], 1, 'usage_unavailable'),
+    ])
+    async def test_resealed_warm_stops_only_on_observed_progress(values, passes, status):
+        root = Path(__file__).resolve().parents[1] / 'prompts'
+        obj = Brain(Config(prompts_root=str(root)))
+        obj.assembler = ContextAssembler(root)
+        obj.gateway = Gateway(values)
+>       result = await obj.warm_prefix(repeat=True)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Brain.warm_prefix() got an unexpected keyword argument 'repeat'
+
+tests/test_warm_repetition.py:32: TypeError
+_____ test_resealed_warm_stops_only_on_observed_progress[values1-2-stable] _____
+
+values = [3200, 3200], passes = 2, status = 'stable'
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('values,passes,status', [
+        ([0, 3200, 3200], 3, 'stable'), ([3200, 3200], 2, 'stable'),
+        ([0, 1600, 3200], 3, 'incomplete_at_cap'), ([None], 1, 'usage_unavailable'),
+    ])
+    async def test_resealed_warm_stops_only_on_observed_progress(values, passes, status):
+        root = Path(__file__).resolve().parents[1] / 'prompts'
+        obj = Brain(Config(prompts_root=str(root)))
+        obj.assembler = ContextAssembler(root)
+        obj.gateway = Gateway(values)
+>       result = await obj.warm_prefix(repeat=True)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Brain.warm_prefix() got an unexpected keyword argument 'repeat'
+
+tests/test_warm_repetition.py:32: TypeError
+_ test_resealed_warm_stops_only_on_observed_progress[values2-3-incomplete_at_cap] _
+
+values = [0, 1600, 3200], passes = 3, status = 'incomplete_at_cap'
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('values,passes,status', [
+        ([0, 3200, 3200], 3, 'stable'), ([3200, 3200], 2, 'stable'),
+        ([0, 1600, 3200], 3, 'incomplete_at_cap'), ([None], 1, 'usage_unavailable'),
+    ])
+    async def test_resealed_warm_stops_only_on_observed_progress(values, passes, status):
+        root = Path(__file__).resolve().parents[1] / 'prompts'
+        obj = Brain(Config(prompts_root=str(root)))
+        obj.assembler = ContextAssembler(root)
+        obj.gateway = Gateway(values)
+>       result = await obj.warm_prefix(repeat=True)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Brain.warm_prefix() got an unexpected keyword argument 'repeat'
+
+tests/test_warm_repetition.py:32: TypeError
+_ test_resealed_warm_stops_only_on_observed_progress[values3-1-usage_unavailable] _
+
+values = [None], passes = 1, status = 'usage_unavailable'
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize('values,passes,status', [
+        ([0, 3200, 3200], 3, 'stable'), ([3200, 3200], 2, 'stable'),
+        ([0, 1600, 3200], 3, 'incomplete_at_cap'), ([None], 1, 'usage_unavailable'),
+    ])
+    async def test_resealed_warm_stops_only_on_observed_progress(values, passes, status):
+        root = Path(__file__).resolve().parents[1] / 'prompts'
+        obj = Brain(Config(prompts_root=str(root)))
+        obj.assembler = ContextAssembler(root)
+        obj.gateway = Gateway(values)
+>       result = await obj.warm_prefix(repeat=True)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: Brain.warm_prefix() got an unexpected keyword argument 'repeat'
+
+tests/test_warm_repetition.py:32: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_warm_repetition.py::test_resealed_warm_stops_only_on_observed_progress[values0-3-stable]
+FAILED tests/test_warm_repetition.py::test_resealed_warm_stops_only_on_observed_progress[values1-2-stable]
+FAILED tests/test_warm_repetition.py::test_resealed_warm_stops_only_on_observed_progress[values2-3-incomplete_at_cap]
+FAILED tests/test_warm_repetition.py::test_resealed_warm_stops_only_on_observed_progress[values3-1-usage_unavailable]
+4 failed in 0.32s

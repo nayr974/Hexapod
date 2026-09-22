@@ -1,0 +1,114 @@
+............F.................................F......................... [ 79%]
+...................                                                      [100%]
+=================================== FAILURES ===================================
+_______ test_the_04_00_rewarm_carries_the_same_tools_as_the_startup_warm _______
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-1840/test_the_04_00_rewarm_carries_0')
+
+    @pytest.mark.asyncio
+    async def test_the_04_00_rewarm_carries_the_same_tools_as_the_startup_warm(tmp_path):
+        """`prelude._rewarm` calls this object's `warm_prefix`, so the daily
+        re-warm is the startup warm and inherits the `tools` field with it. The
+        scheduler's `prefix_rewarm` handler resolves `Brain.rewarm_prefix`, which
+        is `rebuild_prelude_and_rewarm(self)` -- the callable driven here."""
+        from brain.context.prelude import rebuild_prelude_and_rewarm
+    
+        gateway = WarmGateway()
+        brain = brain_with(gateway, align=False)   # no /tokenize call from a unit test
+        brain.tools = registry_out_of_order()
+        result = await rebuild_prelude_and_rewarm(brain, memory_root=tmp_path, warm=True)
+    
+        assert result.warmed is True
+>       assert len(gateway.requests) == 1
+E       AssertionError: assert 2 == 1
+E        +  where 2 = len([TurnRequest(tier='a', priority=1, deadline_s=120.0, prefix_id=None, thinking=True, thinking_budget=None, tags={'consu...rs': {'type': 'object', 'properties': {}}}}], max_tokens=8, stop=None, temperature=None, continue_final_message=False)])
+E        +    where [TurnRequest(tier='a', priority=1, deadline_s=120.0, prefix_id=None, thinking=True, thinking_budget=None, tags={'consu...rs': {'type': 'object', 'properties': {}}}}], max_tokens=8, stop=None, temperature=None, continue_final_message=False)] = <tests.test_prefix_warm.WarmGateway object at 0xfb773f06e360>.requests
+
+tests/test_prefix_warm.py:237: AssertionError
+_______ test_a_refused_sealed_shape_falls_back_loudly_and_on_the_ledger ________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-1840/test_a_refused_sealed_shape_fa0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfb773f070a10>
+
+    @pytest.mark.asyncio
+    async def test_a_refused_sealed_shape_falls_back_loudly_and_on_the_ledger(
+        tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """If the engine rejects the empty user turn too, it says so in the series.
+    
+        THE DEFECT THIS PREVENTS IS ALREADY ON THE RECORD. The same `400 "No user
+        query found in messages."` fell back in silence in
+        `context/tokenizer.py:_calibrate` and every token count on this box ran
+        2,096 low for a day. So the fallback here: latches for the life of the
+        process (no second wasted call per warm), retries once so the brain keeps
+        warming, writes `sealed_tail: false` AND the engine's own refusal string
+        to the row, and logs at ERROR.
+        """
+        brain, store, gateway, engine = brain_with_store(tmp_path, monkeypatch)
+        engine.refuse_empty_user = True
+        try:
+            first = await brain.warm_prefix()
+            assert first["ok"] is True, "the brain keeps warming; it does not stop"
+            assert brain._warm_sealed_tail is False, "latched, not re-tried per warm"
+            second = await brain.warm_prefix()
+            assert second["ok"] is True
+        finally:
+            await gateway.aclose()
+    
+>       refused, retried, later = warm_rows(store)
+        ^^^^^^^^^^^^^^^^^^^^^^^
+E       ValueError: not enough values to unpack (expected 3, got 2)
+
+tests/test_warm_sealed_tail.py:552: ValueError
+------------------------------ Captured log call -------------------------------
+ERROR    brain.app:app.py:2363 context: the engine REFUSED the sealed-boundary warm (tier a: HTTP 400: {"error":{"message":"No user query found in messages.","type":"BadRequestError","param":null,"code":400}}). Every warm from here carries the full turn tail, its ledger row says sealed_tail=false with the refusal on it, and `uncached` stops being an eviction signal until this is fixed.
+=============================== warnings summary ===============================
+tests/rules/test_yield.py::test_the_hold_is_taken_once_and_dates_from_the_first_token
+  tests/rules/test_yield.py:82: PytestWarning: The test <Function test_the_hold_is_taken_once_and_dates_from_the_first_token> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_hold_is_taken_once_and_dates_from_the_first_token():
+
+tests/rules/test_yield.py::test_release_reports_the_duration_and_is_idempotent
+  tests/rules/test_yield.py:94: PytestWarning: The test <Function test_release_reports_the_duration_and_is_idempotent> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_release_reports_the_duration_and_is_idempotent():
+
+tests/rules/test_yield.py::test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever
+  tests/rules/test_yield.py:105: PytestWarning: The test <Function test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever():
+
+tests/rules/test_yield.py::test_the_knob_off_makes_the_valve_a_no_op
+  tests/rules/test_yield.py:119: PytestWarning: The test <Function test_the_knob_off_makes_the_valve_a_no_op> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_off_makes_the_valve_a_no_op():
+
+tests/rules/test_yield.py::test_configuring_the_knob_off_releases_a_hold_in_flight
+  tests/rules/test_yield.py:127: PytestWarning: The test <Function test_configuring_the_knob_off_releases_a_hold_in_flight> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_configuring_the_knob_off_releases_a_hold_in_flight():
+
+tests/rules/test_yield.py::test_the_health_object_carries_the_four_keys_the_brief_names
+  tests/rules/test_yield.py:134: PytestWarning: The test <Function test_the_health_object_carries_the_four_keys_the_brief_names> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_health_object_carries_the_four_keys_the_brief_names():
+
+tests/rules/test_yield.py::test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job
+  tests/rules/test_yield.py:521: PytestWarning: The test <Function test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job(store):
+
+tests/rules/test_yield.py::test_attaching_pushes_the_knob_onto_the_shared_valve
+  tests/rules/test_yield.py:539: PytestWarning: The test <Function test_attaching_pushes_the_knob_onto_the_shared_valve> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_pushes_the_knob_onto_the_shared_valve(store):
+
+tests/rules/test_yield.py::test_the_knob_reads_off_the_environment
+  tests/rules/test_yield.py:547: PytestWarning: The test <Function test_the_knob_reads_off_the_environment> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_reads_off_the_environment():
+
+tests/rules/test_yield.py::test_the_delivery_trigger_carries_the_priority_6_1_gives
+  tests/rules/test_yield.py:1165: PytestWarning: The test <Function test_the_delivery_trigger_carries_the_priority_6_1_gives> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_delivery_trigger_carries_the_priority_6_1_gives():
+
+tests/rules/test_yield.py::test_reflective_open_is_asked_before_a_re_delivery
+  tests/rules/test_yield.py:1176: PytestWarning: The test <Function test_reflective_open_is_asked_before_a_re_delivery> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_reflective_open_is_asked_before_a_re_delivery(store):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_prefix_warm.py::test_the_04_00_rewarm_carries_the_same_tools_as_the_startup_warm
+FAILED tests/test_warm_sealed_tail.py::test_a_refused_sealed_shape_falls_back_loudly_and_on_the_ledger
+2 failed, 89 passed, 11 warnings in 1.65s

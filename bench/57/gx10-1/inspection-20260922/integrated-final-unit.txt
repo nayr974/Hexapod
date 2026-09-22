@@ -1,0 +1,16 @@
+# /run/user/1000/systemd/transient/hexapod-task57-integrated-final.service
+# This is a transient unit file, created programmatically via the systemd API. Do not edit.
+[Unit]
+Description=/bin/bash -c "ulimit -f 9000; date -u +%%FT%%TZ; /home/ryan/.local/bin/uv run --offline --no-sync --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 python -c 'import cv2,pytest,pathlib; cv2.setNumThreads(1); print(\"OpenCV threads\",cv2.getNumThreads(),flush=True); p=pathlib.Path(\"/sys/fs/cgroup\")/pathlib.Path(\"/proc/self/cgroup\").read_text().strip().split(\":\")[-1].lstrip(\"/\")/\"cpu.stat\"; print(p.read_text(),flush=True); code=pytest.main([\"-m\",\"not live and not slow\"]); print(p.read_text(),flush=True); raise SystemExit(code)'; result=\$?; date -u +%%FT%%TZ; echo TASK57_TEST_EXIT=\$result; exit \"\$result\""
+CollectMode=inactive-or-failed
+
+[Service]
+RuntimeMaxSec=15min
+MemoryMax=4294967296
+CPUQuota=200%
+WorkingDirectory=/home/ryan/Repos/Hexapod
+StandardOutput=append:/home/ryan/Repos/Hexapod/bench/57/gx10-1/inspection-20260922/whole-tree-integrated-final.txt
+StandardError=inherit
+Environment="TMPDIR=/dev/shm/hexapod-task57-tests" "XDG_RUNTIME_DIR=/dev/shm/hexapod-task57-tests/runtime" "PYTHONDONTWRITEBYTECODE=1" "OPENBLAS_NUM_THREADS=1" "OMP_NUM_THREADS=1"
+ExecStart=
+ExecStart="/bin/bash" "-c" "ulimit -f 9000; date -u +%%FT%%TZ; /home/ryan/.local/bin/uv run --offline --no-sync --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 python -c 'import cv2,pytest,pathlib; cv2.setNumThreads(1); print(\"OpenCV threads\",cv2.getNumThreads(),flush=True); p=pathlib.Path(\"/sys/fs/cgroup\")/pathlib.Path(\"/proc/self/cgroup\").read_text().strip().split(\":\")[-1].lstrip(\"/\")/\"cpu.stat\"; print(p.read_text(),flush=True); code=pytest.main([\"-m\",\"not live and not slow\"]); print(p.read_text(),flush=True); raise SystemExit(code)'; result=$$?; date -u +%%FT%%TZ; echo TASK57_TEST_EXIT=$$result; exit \"$$result\""

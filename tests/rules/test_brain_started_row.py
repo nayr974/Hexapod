@@ -25,6 +25,7 @@ distinct from `False` in both of the ways it can arise.
 from __future__ import annotations
 
 import pathlib
+from functools import partial
 
 import pytest
 from brain.app import (
@@ -42,13 +43,13 @@ from brain.app import (
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
-#: The two models, as this box reported them on 2026-09-13.
+#: Current task-58 boot identity, reconciled in task 57; old pin stays a mismatch control.
 SERVED_ROOT = (
-    "/hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/"
-    "7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid"
+    "/root/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/"
+    "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd"
 )
-SERVED_REPO = "RadixArk/Qwen3.8-Flash-Next-NVFP4"
-SERVED_SNAPSHOT = "7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid"
+SERVED_REPO = "local-inference-lab/Qwen3.8-Flash-Next-NVFP4"
+SERVED_SNAPSHOT = "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd"
 PINNED_REPO = "unsloth/Qwen3.8-27B-NVFP4"
 PINNED_SNAPSHOT = "57926baca9a82b4d6906b43f2750d55315f5b10f"
 
@@ -401,7 +402,9 @@ def test_record_start_lands_a_row_in_a_real_ledger(tmp_path, monkeypatch):
 
     import brain.app as app_module
 
-    monkeypatch.setattr(app_module, "engine_identity", lambda _url, **_kw: _engine())
+    # start_rows binds its default probe at definition time. Replacing the
+    # module's engine_identity leaves that bound callable hitting the real API.
+    monkeypatch.setattr(app_module, "start_rows", partial(start_rows, probe=lambda _url: _engine()))
     brain = _brain_with_store(tmp_path)
     brain._record_start()
     brain.store.close()
@@ -423,7 +426,7 @@ def test_a_store_that_refuses_the_row_does_not_stop_the_start(tmp_path, monkeypa
     `_record_reseed`: a missed reading beats a brain that will not start."""
     import brain.app as app_module
 
-    monkeypatch.setattr(app_module, "engine_identity", lambda _url, **_kw: _engine())
+    monkeypatch.setattr(app_module, "start_rows", partial(start_rows, probe=lambda _url: _engine()))
     brain = _brain_with_store(tmp_path)
 
     def _explode(*_args, **_kwargs):

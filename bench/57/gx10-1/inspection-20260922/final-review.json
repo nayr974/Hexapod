@@ -1,0 +1,87 @@
+{
+  "at": "2026-09-22T06:28:57.944418+00:00",
+  "gate": {
+    "at": "2026-09-22T06:28:57.968356+00:00",
+    "current_count": 0,
+    "engine_errors_since_serve": 0,
+    "models_status": 200,
+    "models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.8-flash-next",
+          "object": "model",
+          "created": 1790058537,
+          "owned_by": "vllm",
+          "root": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+          "parent": null,
+          "max_model_len": 262144,
+          "permission": [
+            {
+              "id": "modelperm-8536c334a4325d5c",
+              "object": "model_permission",
+              "created": 1790058537,
+              "allow_create_engine": false,
+              "allow_sampling": true,
+              "allow_logprobs": true,
+              "allow_search_indices": false,
+              "allow_view": true,
+              "allow_fine_tuning": false,
+              "organization": "*",
+              "group": null,
+              "is_blocking": false
+            }
+          ]
+        }
+      ]
+    },
+    "latest_run_row": 11023,
+    "serve": "2026-09-21T19:24:20.363257851Z",
+    "current_query": "WITH latest AS (SELECT run_id,max(id) AS id FROM runs GROUP BY run_id)\nSELECT r.id,r.state FROM runs r JOIN latest l ON r.id=l.id\nWHERE r.state IN ('PENDING','STREAMING')",
+    "errors_query": "SELECT error FROM runs WHERE state='ERROR' AND ts>=?",
+    "errors_parameters": [
+      "2026-09-21T19:24:20.363257851Z"
+    ],
+    "passed": true
+  },
+  "engine": {
+    "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+    "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "StartedAt": "2026-09-21T19:14:24.176410111Z",
+    "Running": true,
+    "RestartCount": 0
+  },
+  "brain_unit": "MainPID=1383586\nActiveEnterTimestamp=Mon 2026-09-21 18:50:51 UTC\n",
+  "head": "262f777e9db781f45777285913bb8fd716fab1da",
+  "changed_file_sha256": {
+    "brain/src/brain/app.py": "6cac4f9856278970aeeb1cbb5bf83761abbc47b03e1e935e23d0cf4398cd5725",
+    "brain/src/brain/context/prelude.py": "0c180e18daec585a3f11f52a0402b6c00d252b3d9c426bf82bb4c3fdaf7c075d",
+    "brain/src/brain/context/warm_loop.py": "cf37bf947cb2d2193158135a5a1878e0df4794c498a30eb21265144923b99366",
+    "brain/src/brain/gateway/gateway.py": "c8e8c4fcaaa10fc9c9adf11aa9582f1bd33aee54f72e0deedfd966463d278468",
+    "brain/src/brain/mind_loop/loop.py": "9825110d926cbda0f562036729b7f3326aa305382d5269c2499609ccd9c883c6",
+    "brain/src/brain/row_keys.py": "7ee1e102df6595b61e506040e1a13638e7cd8d19e12c14d34fb09e4b6dc84d9f",
+    "brain/src/brain/scheduler/hold.py": "d98d5a6957ea1316a54a07acaa5cc801f80f0753a06feb9d436783f222015097",
+    "brain/src/brain/turn/engine.py": "2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700",
+    "deploy/brain.env.example": "68c38f8ddb03675f9cb3a0ecc15eeae2daa69e99de06a6d2bdf1cd1e4ba507f1",
+    "deploy/models.lock": "783296ff4a8629e539e7e1729f674d9cfc22b9c4385771e49dd55caf47fb026a",
+    "deploy/models.md": "31946eb44ab78ddb8b176d74cd70068cd79ba4cf119a80c287c756114246268d",
+    "tests/rules/test_body_gaze_relay.py": "219aea74cf2ca755a4683ab414f6d049af957b8e7a6be8c64e2d2dd0e29b6186",
+    "tests/rules/test_brain_started_row.py": "6adfcf2994b13e23578090330288161a6c3d491873286d23cf27cde8f4bace76",
+    "tests/rules/test_history.py": "5ecaa1c94c66c55872f8c1da21c52db2eaa343e8aa90917177eafbfd8d900152",
+    "tests/rules/test_perception_sev.py": "bfe4454daa2f8c00f335b2f3de6b4cadbc6d49c1466f75bb4e5e0c66e941bd78",
+    "tests/rules/test_yield.py": "14174c23c6fbbab83e837fe755d8f3e6e77d72a72ca663e89b522bafb3e62484",
+    "tests/test_prefix_warm.py": "b6314dfd9ed0e9f707f34e5aa2fe23deaf44a99cab0b6f8f75cd03ed3c5ec6ed",
+    "brain/src/brain/engine_boot.py": "3f75c339f147fb8b270b6d5fff6d7b419040288044e3b9ee4177f5cd66560d15",
+    "brain/src/brain/voice_admission.py": "5fcf68115ad90d3b92118231617d30de81c017f5c01a90465dfa4063713b2c00",
+    "tests/test_thinking_budget_body.py": "ce1c8ab400d04742a5748219762f5bbc064f0fc208fa6c3c8d0833febd26aa48",
+    "tests/test_voice_admission.py": "bbae33c01efe469b003def540456cbeebc52b4fdc30572200ebded777c61a06e",
+    "tests/test_warm_repetition.py": "690355ee9495a6a43867a72fd238fa3c4936c64fd2192aff75d5ae1e829e4ea0",
+    "tests/test_engine_boot_verification.py": "544d6d1621c997e833d496e21fe69e83c2316de7d7db4f82ac64267ea07a410c"
+  },
+  "max_evidence_file_bytes": 113581,
+  "onset_stat": {
+    "st_mtime": 1790055551.053169,
+    "st_ctime": 1790055551.053169,
+    "st_size": 259
+  }
+}

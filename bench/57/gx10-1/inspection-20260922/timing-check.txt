@@ -1,0 +1,78 @@
+OpenCV threads 20
+usage_usec 650425
+user_usec 612976
+system_usec 37448
+nice_usec 0
+core_sched.force_idle_usec 0
+nr_periods 3
+nr_throttled 3
+throttled_usec 3589133
+nr_bursts 0
+burst_usec 0
+
+........................F.                                               [100%]
+=================================== FAILURES ===================================
+_____________ test_the_crop_costs_the_tick_less_than_a_millisecond _____________
+
+tmp_path = PosixPath('/dev/shm/hexapod-task57-tests/pytest-of-ryan/pytest-5/test_the_crop_costs_the_tick_l0')
+
+    def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None:
+        """THE BRIEF'S STOP CONDITION, as an assertion: "if writing a crop costs
+        the tick more than a millisecond at p95, say so and stop".
+    
+        The tick's budget is 97 ms p50 for eight stages and Part D is the cheapest
+        thing in it to drop, so the encode (~0.6 ms for a 640x360 JPEG) and the
+        write (to a disk that is 94 % full) happen on a worker thread and the TICK
+        pays two array copies on a 1920x1080 frame. This measures exactly what the
+        tick pays -- `MintCrops.capture` up to the `put` -- at p95 over 60 mints.
+        """
+        crops = mc.MintCrops(tmp_path / "mints", queue_max=10**6)
+        crops._ensure_thread = lambda: None       # type: ignore[method-assign]
+        frame = a_frame(DECODED)
+        samples = []
+        for i in range(60):
+            t0 = time.perf_counter()
+            crops.capture(f"{i:06x}", frame, (820, 380, 1020, 640))
+            samples.append((time.perf_counter() - t0) * 1000.0)
+        samples.sort()
+        p95 = samples[int(0.95 * len(samples))]
+        p50 = samples[len(samples) // 2]
+        # TWO CEILINGS, BECAUSE THERE ARE TWO PATHS AND ONLY ONE OF THEM IS THE
+        # ROBOT'S. The deployed unit runs with `opencv-python-headless` in its
+        # overlay (`deploy/perception.service`), where the frame is reduced by
+        # `cv2.resize` and the whole capture measures 0.326 ms p50 / 0.363 ms p95
+        # on a 1920x1080 frame (`bench/35/gx10-1/35d-crop-cost.json`). The venv the
+        # tests run in has no cv2 -- it is the brain's, and CLAUDE.md forbids
+        # `uv sync --all-extras` on a box serving the brain -- so here the numpy
+        # stride fallback runs instead, at 0.88 / 1.02 ms. Asserting the deployed
+        # ceiling against the fallback would fail for a reason that is not about
+        # the robot; asserting the fallback's ceiling everywhere would let the
+        # deployed path regress by a factor of five unnoticed. So each path is
+        # asserted against its own number and the branch says which ran.
+        try:
+            import cv2  # noqa: F401
+            deployed = True
+        except ImportError:
+            deployed = False
+        ceiling = 1.0 if deployed else 2.0
+>       assert p95 < ceiling, (
+            f"the tick pays {p95:.3f} ms p95 for a crop ({'cv2' if deployed else 'numpy'} "
+            f"path, ceiling {ceiling} ms, the brief's stop condition is 1 ms on the "
+            f"deployed path); p50 {p50:.3f} ms")
+E       AssertionError: the tick pays 6.092 ms p95 for a crop (cv2 path, ceiling 1.0 ms, the brief's stop condition is 1 ms on the deployed path); p50 0.376 ms
+E       assert 6.091582006774843 < 1.0
+
+tests/rules/test_perception_mint_crops.py:559: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_mint_crops.py::test_the_crop_costs_the_tick_less_than_a_millisecond
+usage_usec 1871177
+user_usec 1168616
+system_usec 702561
+nice_usec 0
+core_sched.force_idle_usec 0
+nr_periods 11
+nr_throttled 5
+throttled_usec 6072834
+nr_bursts 0
+burst_usec 0
+

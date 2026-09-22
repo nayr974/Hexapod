@@ -59,10 +59,10 @@ from perception.sev import (
     GRAY_W,
     LOWFIRE_FAILOPEN,
     LOWMOTION_INTERVAL_S,
-    PRESENCE_OCCUPANCY,
     MIN_CLIP_FRAMES,
     MOTION_THRESH,
     NOVELTY_MIN_RING,
+    PRESENCE_OCCUPANCY,
     SAMPLE_HZ,
     SILENT_AFTER_S,
     W_MOTION,
@@ -159,8 +159,10 @@ class _Client:
         self.text = text
         self.calls: list[list[dict]] = []
 
-    def complete(self, messages):
+    def complete(self, messages, *, on_sent=None):
         self.calls.append(messages)
+        if on_sent is not None:
+            on_sent()
         return self.text, {"prompt_tokens": 3615, "completion_tokens": 21}
 
     def describe(self):

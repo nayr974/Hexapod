@@ -406,6 +406,7 @@ class MindLoop:
             # is ambient), so this branch is the unattached loop's -- and the
             # belt to the scheduler's braces.
             self.counters.held += 1
+            self._hold.note_held(APPRAISE_JOB)
             return {"skipped": "held"}
 
         async with self._lock:
@@ -555,11 +556,19 @@ class MindLoop:
         """
         if self.engine is None:
             return {"skipped": "no engine"}
+        if self._hold.admission and self._hold.admission():
+            self._hold.note_held("proactive")
+            self._arm(PROPOSE_JOB, 1.0)
+            return {"skipped": "held"}
         now = self.now()
         async with self._lock:
             pending = read_state(self.store, PENDING_STATE) or {}
             if not pending.get("observation"):
                 return {"skipped": "nothing pending"}
+            if self._hold.admission and self._hold.admission():
+                self._hold.note_held("proactive")
+                self._arm(PROPOSE_JOB, 1.0)
+                return {"skipped": "held"}
             write_state(self.store, PENDING_STATE, {}, writer=WRITER)
             turn = deliver.proposer_turn(
                 self.store,
@@ -612,6 +621,10 @@ class MindLoop:
         the actual render re-offers it next turn")."""
         if self.engine is None:
             return {"skipped": "no engine"}
+        if self._hold.admission and self._hold.admission():
+            self._hold.note_held("proactive")
+            self._arm(DELIVER_JOB, 1.0)
+            return {"skipped": "held"}
         now = self.now()
         async with self._lock:
             picked = await asyncio.to_thread(
@@ -626,6 +639,10 @@ class MindLoop:
             if picked is None:
                 return {"skipped": "nothing to deliver"}
             turn = deliver.deliver_turn(picked, session_id=self.config.session_id)
+        if self._hold.admission and self._hold.admission():
+            self._hold.note_held("proactive")
+            self._arm(DELIVER_JOB, 1.0)
+            return {"skipped": "held"}
         run_id, admission = await self.engine.submit(turn)
         if run_id is None:
             # `engine.py:737-748`: BUSY-dropped, and the proposal is untouched.

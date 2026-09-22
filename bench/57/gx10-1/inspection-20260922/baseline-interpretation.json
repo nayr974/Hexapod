@@ -1,0 +1,25 @@
+{
+  "reachy": {
+    "first_calls": 49,
+    "with_ttft": 47,
+    "p50_ms": 1417.227,
+    "worst_ms": 7714.453,
+    "errors": {
+      "GeneratorExit": 36,
+      "None": 10,
+      "CancelledError": 3
+    },
+    "usage_missing": 2
+  },
+  "reachy-iv": {
+    "first_calls": 6,
+    "with_ttft": 5,
+    "p50_ms": 4205.712,
+    "worst_ms": 11320.481,
+    "errors": {
+      "None": 5,
+      "AmbientAborted": 1
+    },
+    "usage_missing": 1
+  }
+}

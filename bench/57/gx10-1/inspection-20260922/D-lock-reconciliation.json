@@ -1,0 +1,11 @@
+{
+  "time": "2026-09-22T06:05:50.467980+00:00",
+  "source_manifest": "bench/58/gx10-2/T58-checkpoint-MANIFEST.sha256",
+  "size_source": "bench/58/gx10-2/T58-checkpoint-SIZES.tsv",
+  "query": "parse noncomment TSV rows; select field[4] == tier-a; stat each snapshot file against size manifest",
+  "old_rows": 37,
+  "new_rows": 50,
+  "old_first_line": "/var/tmp/hf-qwen28/hub/models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/snapshots/73a050c27b8c488c65acd6d1c74e45ff02be5fab/.gitattributes\tcbd8ff8b87966445aafdab28a9ccbc7006411f42fdc32606e94aca71b9d1de02\t1692\topt\ttier-a\t.gitattributes\t/var/tmp/hf-qwen28/hub/models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/snapshots/73a050c27b8c488c65acd6d1c74e45ff02be5fab/.gitattributes",
+  "base": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+  "checked": "stat size only; no fresh bulk hashes"
+}

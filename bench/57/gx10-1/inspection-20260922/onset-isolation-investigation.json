@@ -1,0 +1,18 @@
+{
+  "read_at": "2026-09-22T06:12:56.493685+00:00",
+  "live_file": {
+    "path": "/run/user/1000/hexapod/speech-onset.json",
+    "mtime": "2026-09-22T05:39:11.053169+00:00",
+    "ctime": "2026-09-22T05:39:11.053169+00:00",
+    "size": 259,
+    "fields": {
+      "busy": false,
+      "pid": 1383591,
+      "reason": "run_terminal",
+      "open_wall": 1790055546.2664585,
+      "written_wall": 1790055551.0529811,
+      "deadline_wall": 1790055576.2664585
+    }
+  },
+  "whole_tree_started": "2026-09-22T06:07:07Z"
+}
