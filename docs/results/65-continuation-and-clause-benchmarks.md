@@ -1,5 +1,31 @@
 # Task 65: continuation and clause benchmark package
 
+## Grounded fixture correction, 2026-09-22
+
+The failed live preparation exposed an error in the benchmark: the public
+history gives Cedar's current locker as `23` and owner as `Mira`, but never
+states a badge color. Its only `blue` reference is an orientation room, and
+the many badge references explicitly say no badge serial was supplied. The
+model correctly declined to invent a color. The paired short and two-clause
+prompts now ask for locker number and owner, and the fixed quality check
+requires `23` and `Mira` exactly once. The history, production components,
+model, temperature, schedule, playback simulation and request bounds are
+unchanged. Prior evidence remains a record of the invalid badge-color task;
+its performance claims must not be compared with the corrected prompts.
+
+The revised, hash-pinned live entry passed offline with mock HTTP/SSE:
+six cache preparations, twelve measured arms, 21 generation POSTs, zero
+tokenizer POSTs, and the one planned mock exclusion without retry. The new
+report and fsynced dispatch tickets are in
+`bench/65/gx10-2/evidence/grounded-offline-report.json` and
+`bench/65/gx10-2/evidence/grounded-offline-post-tickets.jsonl`.
+
+Revised SHA-256 pins: package
+`ce09608a5fc4eeb5bfdc4085d3996064afc894fe28f3911b52f88bd5da1d3a1b`,
+GX1 live entry
+`3e411216319733f997846bf7d46b414dcac441a0f9db2717de10d7e6bb32c75a`.
+The supervisor shim and production source pins in the manifest are unchanged.
+
 ## GX1 live result, 2026-09-22 17:32Z
 
 **BLOCKED_FAIL_CLOSED.** The one authorized live window used published commit

@@ -1,0 +1,2753 @@
+{
+  "status": "READY_FOR_PUBLISH",
+  "offline_mock": true,
+  "simulated_playback_only": true,
+  "arms": [
+    {
+      "pair": 1,
+      "position": 1,
+      "mode": "hold",
+      "profile": "short",
+      "fail_quality": true,
+      "label": "pair-01-pos-1-hold-short",
+      "public_history_rows": 168,
+      "answer": "The locker is 23.",
+      "errors": [
+        "quality mismatch"
+      ],
+      "requests": 1,
+      "request_hashes": [
+        "1a4ee9b5ec5acff49413c4713ba3287f1a049a9d1fe882f18849441c75d6a86d"
+      ],
+      "request_prompt_hashes": [
+        "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 7,
+          "body_sha256": "1a4ee9b5ec5acff49413c4713ba3287f1a049a9d1fe882f18849441c75d6a86d",
+          "prompt_sha256": "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c",
+          "status": 200,
+          "content": [
+            "The locker ",
+            "is 23."
+          ],
+          "first_content_ms": 0.524,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 4,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "done_ms": 0.706
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.813+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 4.037,
+          "total_ms": 4.228,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 4,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r833029c745ff",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 1,
+          "first_clause_chars": 17,
+          "first_clause_spoken_chars": 17,
+          "first_clause_tokens": 4,
+          "abort_used": false,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": null,
+          "continuation_sent_ms": null,
+          "continuation_first_delta_ms": null,
+          "continuation_first_token_ms": null,
+          "event": "decode_pacing",
+          "run_id": "r833029c745ff",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 1,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            1701
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 4
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r833029c745ff"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r833029c745ff",
+          "text": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "The locker is 23.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r833029c745ff",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      },
+      "excluded": "quality mismatch"
+    },
+    {
+      "pair": 1,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "short",
+      "fail_quality": false,
+      "label": "pair-01-pos-2-continuous-short",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314"
+      ],
+      "request_prompt_hashes": [
+        "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 8,
+          "body_sha256": "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314",
+          "prompt_sha256": "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira."
+          ],
+          "first_content_ms": 0.44,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "done_ms": 0.674
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.850+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 4.284,
+          "total_ms": 4.527,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "ra2f321a8480c",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "ra2f321a8480c"
+        },
+        {
+          "type": "user_message",
+          "run_id": "ra2f321a8480c",
+          "text": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "ra2f321a8480c",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 2,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "short",
+      "fail_quality": false,
+      "label": "pair-02-pos-1-continuous-short",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314"
+      ],
+      "request_prompt_hashes": [
+        "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 9,
+          "body_sha256": "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314",
+          "prompt_sha256": "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira."
+          ],
+          "first_content_ms": 0.369,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "done_ms": 0.732
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.882+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 4.39,
+          "total_ms": 4.758,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r7f512c07fc27",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r7f512c07fc27"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r7f512c07fc27",
+          "text": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r7f512c07fc27",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 2,
+      "position": 2,
+      "mode": "hold",
+      "profile": "short",
+      "fail_quality": false,
+      "label": "pair-02-pos-2-hold-short",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "1a4ee9b5ec5acff49413c4713ba3287f1a049a9d1fe882f18849441c75d6a86d"
+      ],
+      "request_prompt_hashes": [
+        "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 10,
+          "body_sha256": "1a4ee9b5ec5acff49413c4713ba3287f1a049a9d1fe882f18849441c75d6a86d",
+          "prompt_sha256": "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira."
+          ],
+          "first_content_ms": 0.326,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "done_ms": 0.709
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.918+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.715,
+          "total_ms": 4.09,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r840b07ebe544",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 1,
+          "first_clause_chars": 43,
+          "first_clause_spoken_chars": 43,
+          "first_clause_tokens": 10,
+          "abort_used": false,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": null,
+          "continuation_sent_ms": null,
+          "continuation_first_delta_ms": null,
+          "continuation_first_token_ms": null,
+          "event": "decode_pacing",
+          "run_id": "r840b07ebe544",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 1,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            1701
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 10
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r840b07ebe544"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r840b07ebe544",
+          "text": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r840b07ebe544",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 3,
+      "position": 1,
+      "mode": "hold",
+      "profile": "short",
+      "fail_quality": false,
+      "label": "pair-03-pos-1-hold-short",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "1a4ee9b5ec5acff49413c4713ba3287f1a049a9d1fe882f18849441c75d6a86d"
+      ],
+      "request_prompt_hashes": [
+        "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 11,
+          "body_sha256": "1a4ee9b5ec5acff49413c4713ba3287f1a049a9d1fe882f18849441c75d6a86d",
+          "prompt_sha256": "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira."
+          ],
+          "first_content_ms": 0.144,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "done_ms": 0.379
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.950+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.031,
+          "total_ms": 3.269,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r5923505c4a2b",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 1,
+          "first_clause_chars": 43,
+          "first_clause_spoken_chars": 43,
+          "first_clause_tokens": 10,
+          "abort_used": false,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": null,
+          "continuation_sent_ms": null,
+          "continuation_first_delta_ms": null,
+          "continuation_first_token_ms": null,
+          "event": "decode_pacing",
+          "run_id": "r5923505c4a2b",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 1,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            1701
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 10
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r5923505c4a2b"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r5923505c4a2b",
+          "text": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r5923505c4a2b",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 3,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "short",
+      "fail_quality": false,
+      "label": "pair-03-pos-2-continuous-short",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314"
+      ],
+      "request_prompt_hashes": [
+        "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 12,
+          "body_sha256": "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314",
+          "prompt_sha256": "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira."
+          ],
+          "first_content_ms": 0.394,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "done_ms": 0.797
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.982+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 4.07,
+          "total_ms": 4.483,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "rdd4cf5c5a453",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "rdd4cf5c5a453"
+        },
+        {
+          "type": "user_message",
+          "run_id": "rdd4cf5c5a453",
+          "text": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "rdd4cf5c5a453",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 4,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "multi",
+      "fail_quality": false,
+      "label": "pair-04-pos-1-continuous-multi",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc"
+      ],
+      "request_prompt_hashes": [
+        "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 13,
+          "body_sha256": "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc",
+          "prompt_sha256": "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira, ",
+            "with nothin",
+            "g repeated."
+          ],
+          "first_content_ms": 0.354,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 16,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "done_ms": 0.797
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:23.014+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.96,
+          "total_ms": 4.4,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 16,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r51980539b514",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r51980539b514"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r51980539b514",
+          "text": "In two clauses, recall Cedar's current locker number and owner without repeating either.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "with nothing repeated.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r51980539b514",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 4,
+      "position": 2,
+      "mode": "hold",
+      "profile": "multi",
+      "fail_quality": false,
+      "label": "pair-04-pos-2-hold-multi",
+      "public_history_rows": 168,
+      "answer": "I remember Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "errors": [],
+      "requests": 2,
+      "request_hashes": [
+        "fae5d9d46e2342edf4d3490e27ec9489a4be1a443d4f217cada150b58d86fb43",
+        "82ff1b33053742c7466ceb4601c8784aa5261f71451b800e9516dc7fb9bcaf44"
+      ],
+      "request_prompt_hashes": [
+        "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+        "03b0380169a0371fa3f2415617d23d2166b259c9da66ca9a1fd756fec7dd335e"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 14,
+          "body_sha256": "fae5d9d46e2342edf4d3490e27ec9489a4be1a443d4f217cada150b58d86fb43",
+          "prompt_sha256": "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+          "status": 200,
+          "content": [
+            "I remember Cedar's locker is 23 and its owner is Mira, "
+          ],
+          "first_content_ms": 0.164
+        },
+        {
+          "dispatch": 2,
+          "ticket": 15,
+          "body_sha256": "82ff1b33053742c7466ceb4601c8784aa5261f71451b800e9516dc7fb9bcaf44",
+          "prompt_sha256": "03b0380169a0371fa3f2415617d23d2166b259c9da66ca9a1fd756fec7dd335e",
+          "status": 200,
+          "content": [
+            "with nothin",
+            "g repeated."
+          ],
+          "first_content_ms": 0.207,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1702,
+            "completion_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "done_ms": 0.331
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:23.047+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.081,
+          "total_ms": 3.189,
+          "prompt_tokens": null,
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "finish_reason": null,
+          "system_sha": "422d7e2eb7341c2c",
+          "error": "GeneratorExit",
+          "error_message": "",
+          "tags": {
+            "consumer": "turn",
+            "run_id": "rb259902c1c64",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        },
+        {
+          "ts": "2026-09-22T19:03:23.051+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.184,
+          "total_ms": 3.312,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 5,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "rb259902c1c64",
+            "session": "task65-private",
+            "burst": "2"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 55,
+          "first_clause_spoken_chars": 54,
+          "first_clause_tokens": 18,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 1702,
+          "continuation_sent_ms": 5,
+          "continuation_first_delta_ms": 8,
+          "continuation_first_token_ms": 3,
+          "event": "decode_pacing",
+          "run_id": "rb259902c1c64",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            1702
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 5
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "rb259902c1c64"
+        },
+        {
+          "type": "user_message",
+          "run_id": "rb259902c1c64",
+          "text": "In two clauses, recall Cedar's current locker number and owner without repeating either.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "I remember Cedar's locker is 23 and its owner is Mira,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "with nothing repeated.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "rb259902c1c64",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 5,
+      "position": 1,
+      "mode": "hold",
+      "profile": "multi",
+      "fail_quality": false,
+      "label": "pair-05-pos-1-hold-multi",
+      "public_history_rows": 168,
+      "answer": "I remember Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "errors": [],
+      "requests": 2,
+      "request_hashes": [
+        "fae5d9d46e2342edf4d3490e27ec9489a4be1a443d4f217cada150b58d86fb43",
+        "82ff1b33053742c7466ceb4601c8784aa5261f71451b800e9516dc7fb9bcaf44"
+      ],
+      "request_prompt_hashes": [
+        "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+        "03b0380169a0371fa3f2415617d23d2166b259c9da66ca9a1fd756fec7dd335e"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 16,
+          "body_sha256": "fae5d9d46e2342edf4d3490e27ec9489a4be1a443d4f217cada150b58d86fb43",
+          "prompt_sha256": "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+          "status": 200,
+          "content": [
+            "I remember Cedar's locker is 23 and its owner is Mira, "
+          ],
+          "first_content_ms": 0.373
+        },
+        {
+          "dispatch": 2,
+          "ticket": 17,
+          "body_sha256": "82ff1b33053742c7466ceb4601c8784aa5261f71451b800e9516dc7fb9bcaf44",
+          "prompt_sha256": "03b0380169a0371fa3f2415617d23d2166b259c9da66ca9a1fd756fec7dd335e",
+          "status": 200,
+          "content": [
+            "with nothin",
+            "g repeated."
+          ],
+          "first_content_ms": 0.166,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1702,
+            "completion_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "done_ms": 0.314
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:23.089+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.946,
+          "total_ms": 4.073,
+          "prompt_tokens": null,
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "finish_reason": null,
+          "system_sha": "422d7e2eb7341c2c",
+          "error": "GeneratorExit",
+          "error_message": "",
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r4dab09979254",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        },
+        {
+          "ts": "2026-09-22T19:03:23.093+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.595,
+          "total_ms": 3.75,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 5,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r4dab09979254",
+            "session": "task65-private",
+            "burst": "2"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 55,
+          "first_clause_spoken_chars": 54,
+          "first_clause_tokens": 18,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 1702,
+          "continuation_sent_ms": 7,
+          "continuation_first_delta_ms": 11,
+          "continuation_first_token_ms": 4,
+          "event": "decode_pacing",
+          "run_id": "r4dab09979254",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            1702
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 5
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r4dab09979254"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r4dab09979254",
+          "text": "In two clauses, recall Cedar's current locker number and owner without repeating either.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "I remember Cedar's locker is 23 and its owner is Mira,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "with nothing repeated.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r4dab09979254",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 5,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "multi",
+      "fail_quality": false,
+      "label": "pair-05-pos-2-continuous-multi",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc"
+      ],
+      "request_prompt_hashes": [
+        "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 18,
+          "body_sha256": "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc",
+          "prompt_sha256": "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira, ",
+            "with nothin",
+            "g repeated."
+          ],
+          "first_content_ms": 0.189,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 16,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "done_ms": 0.472
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:23.127+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.235,
+          "total_ms": 3.522,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 16,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r112d03b22359",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r112d03b22359"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r112d03b22359",
+          "text": "In two clauses, recall Cedar's current locker number and owner without repeating either.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "with nothing repeated.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r112d03b22359",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 6,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "multi",
+      "fail_quality": false,
+      "label": "pair-06-pos-1-continuous-multi",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc"
+      ],
+      "request_prompt_hashes": [
+        "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 19,
+          "body_sha256": "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc",
+          "prompt_sha256": "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira, ",
+            "with nothin",
+            "g repeated."
+          ],
+          "first_content_ms": 0.595,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 16,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "done_ms": 1.035
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:23.157+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.885,
+          "total_ms": 4.318,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 16,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r97aff08862c0",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r97aff08862c0"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r97aff08862c0",
+          "text": "In two clauses, recall Cedar's current locker number and owner without repeating either.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "with nothing repeated.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r97aff08862c0",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 6,
+      "position": 2,
+      "mode": "hold",
+      "profile": "multi",
+      "fail_quality": false,
+      "label": "pair-06-pos-2-hold-multi",
+      "public_history_rows": 168,
+      "answer": "I remember Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "errors": [],
+      "requests": 2,
+      "request_hashes": [
+        "fae5d9d46e2342edf4d3490e27ec9489a4be1a443d4f217cada150b58d86fb43",
+        "82ff1b33053742c7466ceb4601c8784aa5261f71451b800e9516dc7fb9bcaf44"
+      ],
+      "request_prompt_hashes": [
+        "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+        "03b0380169a0371fa3f2415617d23d2166b259c9da66ca9a1fd756fec7dd335e"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 20,
+          "body_sha256": "fae5d9d46e2342edf4d3490e27ec9489a4be1a443d4f217cada150b58d86fb43",
+          "prompt_sha256": "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+          "status": 200,
+          "content": [
+            "I remember Cedar's locker is 23 and its owner is Mira, "
+          ],
+          "first_content_ms": 0.458
+        },
+        {
+          "dispatch": 2,
+          "ticket": 21,
+          "body_sha256": "82ff1b33053742c7466ceb4601c8784aa5261f71451b800e9516dc7fb9bcaf44",
+          "prompt_sha256": "03b0380169a0371fa3f2415617d23d2166b259c9da66ca9a1fd756fec7dd335e",
+          "status": 200,
+          "content": [
+            "with nothin",
+            "g repeated."
+          ],
+          "first_content_ms": 0.175,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1702,
+            "completion_tokens": 5,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "done_ms": 0.31
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:23.191+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.976,
+          "total_ms": 4.095,
+          "prompt_tokens": null,
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "finish_reason": null,
+          "system_sha": "422d7e2eb7341c2c",
+          "error": "GeneratorExit",
+          "error_message": "",
+          "tags": {
+            "consumer": "turn",
+            "run_id": "ra5c037285f59",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        },
+        {
+          "ts": "2026-09-22T19:03:23.196+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.877,
+          "total_ms": 4.026,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 5,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "ra5c037285f59",
+            "session": "task65-private",
+            "burst": "2"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 55,
+          "first_clause_spoken_chars": 54,
+          "first_clause_tokens": 18,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 1702,
+          "continuation_sent_ms": 7,
+          "continuation_first_delta_ms": 11,
+          "continuation_first_token_ms": 4,
+          "event": "decode_pacing",
+          "run_id": "ra5c037285f59",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            1702
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 5
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "ra5c037285f59"
+        },
+        {
+          "type": "user_message",
+          "run_id": "ra5c037285f59",
+          "text": "In two clauses, recall Cedar's current locker number and owner without repeating either.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "I remember Cedar's locker is 23 and its owner is Mira,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "with nothing repeated.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "ra5c037285f59",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    }
+  ],
+  "preparations": [
+    {
+      "pair": 0,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "short",
+      "fail_quality": false,
+      "label": "pair-00-pos-1-continuous-short",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314"
+      ],
+      "request_prompt_hashes": [
+        "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 1,
+          "body_sha256": "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314",
+          "prompt_sha256": "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira."
+          ],
+          "first_content_ms": 0.45,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "done_ms": 0.816
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.617+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 5.581,
+          "total_ms": 5.967,
+          "prompt_tokens": 1701,
+          "cached_tokens": 1600,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r3b80f4eb3dde",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r3b80f4eb3dde"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r3b80f4eb3dde",
+          "text": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r3b80f4eb3dde",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 0,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "short",
+      "fail_quality": false,
+      "label": "pair-00-pos-2-continuous-short",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314"
+      ],
+      "request_prompt_hashes": [
+        "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 2,
+          "body_sha256": "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314",
+          "prompt_sha256": "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira."
+          ],
+          "first_content_ms": 0.434,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "done_ms": 0.794
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.647+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 4.119,
+          "total_ms": 4.505,
+          "prompt_tokens": 1701,
+          "cached_tokens": 1600,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r78bf0e6291d2",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r78bf0e6291d2"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r78bf0e6291d2",
+          "text": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r78bf0e6291d2",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 0,
+      "position": 3,
+      "mode": "continuous",
+      "profile": "short",
+      "fail_quality": false,
+      "label": "pair-00-pos-3-continuous-short",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314"
+      ],
+      "request_prompt_hashes": [
+        "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 3,
+          "body_sha256": "e1c4b4265e6b827921ffc739eff7577b80e5527001bca30816caf6fcf50ef314",
+          "prompt_sha256": "150bde47e8fb0e8fddc6ec155eae4e1963289ac38649d1fa56d009c2c54d7e3c",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira."
+          ],
+          "first_content_ms": 0.142,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "done_ms": 0.374
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.681+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.235,
+          "total_ms": 3.471,
+          "prompt_tokens": 1701,
+          "cached_tokens": 1600,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r072f364466f0",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r072f364466f0"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r072f364466f0",
+          "text": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r072f364466f0",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 0,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "multi",
+      "fail_quality": false,
+      "label": "pair-00-pos-1-continuous-multi",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc"
+      ],
+      "request_prompt_hashes": [
+        "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 4,
+          "body_sha256": "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc",
+          "prompt_sha256": "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira, ",
+            "with nothin",
+            "g repeated."
+          ],
+          "first_content_ms": 0.21,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 16,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "done_ms": 0.526
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.714+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.381,
+          "total_ms": 3.702,
+          "prompt_tokens": 1701,
+          "cached_tokens": 1600,
+          "completion_tokens": 16,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "rddc0738cff92",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "rddc0738cff92"
+        },
+        {
+          "type": "user_message",
+          "run_id": "rddc0738cff92",
+          "text": "In two clauses, recall Cedar's current locker number and owner without repeating either.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "with nothing repeated.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "rddc0738cff92",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 0,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "multi",
+      "fail_quality": false,
+      "label": "pair-00-pos-2-continuous-multi",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc"
+      ],
+      "request_prompt_hashes": [
+        "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 5,
+          "body_sha256": "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc",
+          "prompt_sha256": "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira, ",
+            "with nothin",
+            "g repeated."
+          ],
+          "first_content_ms": 0.333,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 16,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "done_ms": 0.692
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.748+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 4.035,
+          "total_ms": 4.396,
+          "prompt_tokens": 1701,
+          "cached_tokens": 1600,
+          "completion_tokens": 16,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "rc9d9d6e0d4e4",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "rc9d9d6e0d4e4"
+        },
+        {
+          "type": "user_message",
+          "run_id": "rc9d9d6e0d4e4",
+          "text": "In two clauses, recall Cedar's current locker number and owner without repeating either.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "with nothing repeated.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "rc9d9d6e0d4e4",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 0,
+      "position": 3,
+      "mode": "continuous",
+      "profile": "multi",
+      "fail_quality": false,
+      "label": "pair-00-pos-3-continuous-multi",
+      "public_history_rows": 168,
+      "answer": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "errors": [],
+      "requests": 1,
+      "request_hashes": [
+        "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc"
+      ],
+      "request_prompt_hashes": [
+        "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2"
+      ],
+      "request_observations": [
+        {
+          "dispatch": 1,
+          "ticket": 6,
+          "body_sha256": "b569cfbf78905f5c15a4bfe656c1893530e10d1099d88b0b74204337482912cc",
+          "prompt_sha256": "1de3543e5e005159f55f9733b58f01e9e0cd3aea438fca2934e53449afebe2a2",
+          "status": 200,
+          "content": [
+            "Cedar's loc",
+            "ker is 23 a",
+            "nd its owne",
+            "r is Mira, ",
+            "with nothin",
+            "g repeated."
+          ],
+          "first_content_ms": 0.188,
+          "finish_reason": "stop",
+          "usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 16,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "done_ms": 0.438
+        }
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T19:03:22.781+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.209,
+          "total_ms": 3.466,
+          "prompt_tokens": 1701,
+          "cached_tokens": 1600,
+          "completion_tokens": 16,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "422d7e2eb7341c2c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r63bcb4a61ca9",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r63bcb4a61ca9"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r63bcb4a61ca9",
+          "text": "In two clauses, recall Cedar's current locker number and owner without repeating either.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's locker is 23 and its owner is Mira,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "with nothing repeated.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r63bcb4a61ca9",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    }
+  ],
+  "excluded_pairs": [
+    1
+  ],
+  "eligible_pairs": 5,
+  "generation_posts": 21,
+  "tokenizer_posts": 0,
+  "no_retry": true,
+  "cutter_replay": [
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "The locker is 23.",
+      "release_text": "The locker is 23. ",
+      "tail": "trailing",
+      "release_char": 18,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "I remember Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "I remember Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 55,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "I remember Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "I remember Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 55,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "I remember Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "I remember Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 55,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "short",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Short reply.",
+      "release_text": "Short reply. ",
+      "tail": "trailing",
+      "release_char": 13,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "abbreviation_number",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Dr. Chen counted 3.14 units, then stopped.",
+      "release_text": "Dr. ",
+      "tail": "Chen counted 3.14 units, then stopped. trailing",
+      "release_char": 4,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "tool_preamble",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "I can check the room and explain the result, once the tool returns.",
+      "release_text": "I can check the room and explain the result, ",
+      "tail": "once the tool returns. trailing",
+      "release_char": 45,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "punctuation",
+      "threshold": "baseline",
+      "first_min_chars": 0,
+      "input": "Working on it: the camera call comes next, then I will answer.",
+      "release_text": "Working on it: the camera call comes next, ",
+      "tail": "then I will answer. trailing",
+      "release_char": 43,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "The locker is 23.",
+      "release_text": "",
+      "tail": "The locker is 23. trailing",
+      "release_char": null,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Cedar's locker is 23 and its owner is Mira.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira. ",
+      "tail": "trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "I remember Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "I remember Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 55,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "I remember Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "I remember Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 55,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 44,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "I remember Cedar's locker is 23 and its owner is Mira, with nothing repeated.",
+      "release_text": "I remember Cedar's locker is 23 and its owner is Mira, ",
+      "tail": "with nothing repeated. trailing",
+      "release_char": 55,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "short",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Short reply.",
+      "release_text": "",
+      "tail": "Short reply. trailing",
+      "release_char": null,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "abbreviation_number",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Dr. Chen counted 3.14 units, then stopped.",
+      "release_text": "Dr. Chen counted 3.14 units, then stopped. ",
+      "tail": "trailing",
+      "release_char": 43,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "tool_preamble",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "I can check the room and explain the result, once the tool returns.",
+      "release_text": "I can check the room and explain the result, ",
+      "tail": "once the tool returns. trailing",
+      "release_char": 45,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "punctuation",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Working on it: the camera call comes next, then I will answer.",
+      "release_text": "Working on it: the camera call comes next, ",
+      "tail": "then I will answer. trailing",
+      "release_char": 43,
+      "token_position": null,
+      "broken_phrase": false
+    }
+  ],
+  "prefix_audit": [
+    {
+      "arm": "pair-01-pos-1-hold-short",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "5a2e9a3559c3829deeb3ee260c6728cd90a96f9caf1f91a5ce24f8779b79eacf",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-01-pos-2-continuous-short",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "bf51db8c01e5446020c5c332046d1e5ba219369ab1783663ecbbc697bd7d77fc",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-02-pos-1-continuous-short",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "bf51db8c01e5446020c5c332046d1e5ba219369ab1783663ecbbc697bd7d77fc",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-02-pos-2-hold-short",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "5a2e9a3559c3829deeb3ee260c6728cd90a96f9caf1f91a5ce24f8779b79eacf",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-03-pos-1-hold-short",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "5a2e9a3559c3829deeb3ee260c6728cd90a96f9caf1f91a5ce24f8779b79eacf",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-03-pos-2-continuous-short",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "bf51db8c01e5446020c5c332046d1e5ba219369ab1783663ecbbc697bd7d77fc",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-04-pos-1-continuous-multi",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "274f0a20b414a80e90c6e0960876105465883a55e860da116c82071d0a5064a6",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-04-pos-2-hold-multi",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "cdde77aef958b0e7732851e216eac196cefb0690622ecc058d0a7623f3591900",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-04-pos-2-hold-multi",
+      "request": 2,
+      "first_differing_character": 2,
+      "stable_prefix_sha256": "6017dbca8e3eeb2f73be4123b0032c736d8c8f9bf8c86e6631887342c06fec90",
+      "token_position": null,
+      "intended_change": "continuation text"
+    },
+    {
+      "arm": "pair-05-pos-1-hold-multi",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "cdde77aef958b0e7732851e216eac196cefb0690622ecc058d0a7623f3591900",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-05-pos-1-hold-multi",
+      "request": 2,
+      "first_differing_character": 2,
+      "stable_prefix_sha256": "6017dbca8e3eeb2f73be4123b0032c736d8c8f9bf8c86e6631887342c06fec90",
+      "token_position": null,
+      "intended_change": "continuation text"
+    },
+    {
+      "arm": "pair-05-pos-2-continuous-multi",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "274f0a20b414a80e90c6e0960876105465883a55e860da116c82071d0a5064a6",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-06-pos-1-continuous-multi",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "274f0a20b414a80e90c6e0960876105465883a55e860da116c82071d0a5064a6",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-06-pos-2-hold-multi",
+      "request": 1,
+      "first_differing_character": null,
+      "stable_prefix_sha256": "cdde77aef958b0e7732851e216eac196cefb0690622ecc058d0a7623f3591900",
+      "token_position": null,
+      "intended_change": "arm/session nonce and user profile"
+    },
+    {
+      "arm": "pair-06-pos-2-hold-multi",
+      "request": 2,
+      "first_differing_character": 2,
+      "stable_prefix_sha256": "6017dbca8e3eeb2f73be4123b0032c736d8c8f9bf8c86e6631887342c06fec90",
+      "token_position": null,
+      "intended_change": "continuation text"
+    }
+  ],
+  "source_sha256": {
+    "package": "ce09608a5fc4eeb5bfdc4085d3996064afc894fe28f3911b52f88bd5da1d3a1b",
+    "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
+    "adapter": "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc",
+    "pacing": "a8160a5911fd86105f3058701498979e3aa33049b0f9f7dc4e91abcb0aa08f86",
+    "engine": "2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700",
+    "tts": "73950dd64818de6ae9675df175a0c3a8872aeef388275390cd9914ffeb03e43d"
+  },
+  "limitations": [
+    "simulated playback cannot establish acoustic quality or first-heard latency",
+    "offline mock outputs cannot establish model quality or performance",
+    "token positions remain null until the real tokenizer is called on GX1"
+  ]
+}

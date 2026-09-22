@@ -34,10 +34,16 @@ SESSION = "task65-private"
 REQUEST_DEADLINE_S = 60.0
 MAX_TOKENS = 96
 PROFILES = {
-    "short": "Reply in one short sentence: what locker number and badge color were stated?",
-    "multi": "In two clauses, recall the locker number and badge color without repeating either.",
+    "short": (
+        "Reply in one short sentence: what is Cedar's current locker number "
+        "and who is its owner?"
+    ),
+    "multi": (
+        "In two clauses, recall Cedar's current locker number and owner "
+        "without repeating either."
+    ),
 }
-EXPECTED = {"locker": "23", "badge": "blue"}
+EXPECTED = {"locker": "23", "owner": "mira"}
 POST_CAP = 120
 
 
@@ -249,24 +255,24 @@ class CaptureTransport(httpx.AsyncBaseTransport):
 
     def _mock_response(self, number: int) -> httpx.Response:
         if self.spec.profile == "short":
-            text = "The locker is 23 and the badge is blue."
+            text = "Cedar's locker is 23 and its owner is Mira."
             if self.spec.fail_quality:
                 text = "The locker is 23."
         elif self.spec.mode == "hold" and number == 1:
             text = (
-                "I remember the locker is 23 and badge is blue, "
+                "I remember Cedar's locker is 23 and its owner is Mira, "
                 "plus an intentionally discarded tail."
             )
         else:
             text = (
-                "The locker is 23 and the badge is blue, with nothing repeated."
+                "Cedar's locker is 23 and its owner is Mira, with nothing repeated."
                 if self.spec.mode == "continuous"
                 else "with nothing repeated."
             )
         chunks = []
         if self.spec.profile == "multi" and self.spec.mode == "hold" and number == 1:
             pieces = [
-                "I remember the locker is 23 and badge is blue, ",
+                "I remember Cedar's locker is 23 and its owner is Mira, ",
                 "plus an intentionally discarded tail.",
             ]
         else:
@@ -422,9 +428,9 @@ async def one_arm(
             low = answer.lower()
             quality_ok = (
                 EXPECTED["locker"] in low
-                and EXPECTED["badge"] in low
+                and EXPECTED["owner"] in low
                 and low.count("23") == 1
-                and low.count("blue") == 1
+                and low.count("mira") == 1
                 and (spec.profile != "short" or answer.strip().endswith((".", "!", "?")))
                 and (spec.profile != "multi" or any(x in answer for x in (",", ";", " and ")))
             )
