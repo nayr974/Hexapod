@@ -1,0 +1,127 @@
+{
+  "at": "2026-09-22T07:23:08.173337+00:00",
+  "revision": "ae48fbde625dbc36661b831ec8f98e5b4c2e3a11",
+  "unit_install": "no-op",
+  "unit": "Restart=on-failure\nTimeoutStopUSec=10s\nMainPID=2777358\nResult=success\nExecStart={ path=/home/ryan/.local/bin/uv ; argv[]=/home/ryan/.local/bin/uv run brain ; ignore_errors=no ; start_time=[Tue 2026-09-22 07:20:40 UTC] ; stop_time=[n/a] ; pid=2777358 ; code=(null) ; status=0/0 }\nControlGroup=/user.slice/user-1000.slice/user@1000.service/app.slice/brain.service\nKillMode=control-group\nActiveState=active\nFragmentPath=/home/ryan/.config/systemd/user/brain.service\nDropInPaths=\nActiveEnterTimestamp=Tue 2026-09-22 07:20:40 UTC",
+  "health": {
+    "status": "ok",
+    "prefix_block": {
+      "tokens": 1600,
+      "source": "env",
+      "detail": "BRAIN_PREFIX_BLOCK"
+    },
+    "prefix_tokens": 16000,
+    "prefix_tools": 9,
+    "engine_verification": {
+      "status": "verified",
+      "block": 1600,
+      "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+      "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+      "container_id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+      "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+      "started_at": "2026-09-22T07:05:41.774472116Z",
+      "reason": null,
+      "block_agrees": true,
+      "lock_agrees": true,
+      "warnings": []
+    },
+    "voice_admission": {
+      "enabled": true,
+      "busy": false,
+      "warm_held": 0,
+      "warm_aborted": 0,
+      "read_errors": 0,
+      "appraiser_held": 0
+    },
+    "prefix_warm": {
+      "ran": true,
+      "ok": true,
+      "session": "reachy",
+      "max_tokens": 8,
+      "priority": 1,
+      "passes": [
+        {
+          "pass": 1,
+          "cached_tokens": 16000,
+          "prompt_tokens": 17453,
+          "sealed_tail": true,
+          "state": "single_pass"
+        }
+      ],
+      "pass_count": 1,
+      "pass_state": "single_pass",
+      "sealed_tail": true,
+      "tools": 9,
+      "prompt_tokens": 17453,
+      "cached_tokens": 16000,
+      "completion_tokens": 8,
+      "history_turns": 17,
+      "history_blocks": 1,
+      "system_sha": "990451edc70e9de2",
+      "ms": 1290,
+      "periodic": true,
+      "prefix_cache_queries": 17453,
+      "prefix_cache_hits": 16000,
+      "uncached": 1453,
+      "uncached_clean": true
+    },
+    "mic_ingest": {
+      "open": 1,
+      "open_mics": 1,
+      "mic_sockets": 0,
+      "bytes": 0,
+      "frames": 0
+    }
+  },
+  "engine": {
+    "Id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+    "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "StartedAt": "2026-09-22T07:05:41.774472116Z",
+    "Running": true,
+    "RestartCount": 0
+  },
+  "gate": {
+    "at": "2026-09-22T07:23:08.173323+00:00",
+    "current_count": 0,
+    "engine_errors_since_serve": 0,
+    "models_status": 200,
+    "models": {
+      "object": "list",
+      "data": [
+        {
+          "id": "qwen3.8-flash-next",
+          "object": "model",
+          "created": 1790061788,
+          "owned_by": "vllm",
+          "root": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+          "parent": null,
+          "max_model_len": 262144,
+          "permission": [
+            {
+              "id": "modelperm-9daefe7667efe946",
+              "object": "model_permission",
+              "created": 1790061788,
+              "allow_create_engine": false,
+              "allow_sampling": true,
+              "allow_logprobs": true,
+              "allow_search_indices": false,
+              "allow_view": true,
+              "allow_fine_tuning": false,
+              "organization": "*",
+              "group": null,
+              "is_blocking": false
+            }
+          ]
+        }
+      ]
+    },
+    "latest_run_row": 11029,
+    "serve": "2026-09-22T07:16:06.320104865Z",
+    "current_query": "WITH latest AS (SELECT run_id,max(id) AS id FROM runs GROUP BY run_id)\nSELECT r.id,r.state FROM runs r JOIN latest l ON r.id=l.id\nWHERE r.state IN ('PENDING','STREAMING')",
+    "errors_query": "SELECT error FROM runs WHERE state='ERROR' AND ts>=?",
+    "errors_parameters": [
+      "2026-09-22T07:16:06.320104865Z"
+    ],
+    "passed": true
+  }
+}

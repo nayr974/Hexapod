@@ -1,7 +1,7 @@
 # Task 57: A/C/B/D preparation and bounded A.3, gx10-1
 
-Current status: Task57 source committed/pushed; **A+D and C live; C published at d87f380b**,
-B remains off pending its separate stage. See the publication entry below.
+Current status: Task57 source committed/pushed; **A/C/B/D live; final B publication at ae48fbde**,
+D9/D10 engine accepted; original engine retained stopped for rollback. See the publication entry below.
 Final integrated offline suite: **5830 passed, 13 deselected, 1 xfailed**,
 zero CPU throttling; see 06:40Z final validation below.
 A.3 stopped on background load after one valid request-1 pair; inconclusive,
@@ -745,3 +745,87 @@ argv/env readback, before/after health, immediate gate and readings are in
 StartedAt07:05:41Z/restarts0/unless-stopped and watchdogPID2757238 are unchanged;
 original source remains retained stopped for rollback. B awaits a separate
 announced stage.
+
+
+## B enabled and rollout complete, 2026-09-22 07:25Z
+
+After its separate announcement, **B only** published at
+`ae48fbde625dbc36661b831ec8f98e5b4c2e3a11`, already pushed. Unit-install no-op.
+Own SERVICE `hexapod-task59-b-publish`, invocation
+`6b4b513ebd8349b79a283f279ab4832a`, RuntimeMaxSec150/MemoryMax256M/CPUQuota100%.
+The same-invocation gate/source/writer/status checks passed using the new
+SERVE2026-09-22T07:16:06.320104865Z. Only parsed env key
+`BRAIN_PREFIX_WARM_MAX_PASSES` changed1->3; voice admission stayed1. Private
+rollback copy under `/home/ryan/.local/state/hexapod/task59/20260922-b/`.
+Brain start07:23:10Z/MainPID2781184/worker2781187, ready07:23:16Z, mic socket1.
+The first ready health reading displayed a concurrent ordinary single-pass
+warm, so that reading alone was **not** accepted as repeated-warm verification.
+Follow-up ledger and final health verified the completed reseal repeat:
+
+| Pass | Prompt | Cached | Request-local uncached | State |
+| --- | ---: | ---: | ---: | --- |
+| 1 | 16017 | 14400 | 1617 | growing |
+| 2 | 17453 | 16000 | 1453 | growing |
+| 3 | 17453 | 16000 | 1453 | stable |
+
+Pass1 system fingerprint differed from passes2/3; it is not their convergence
+partner. Passes2/3 have the same system fingerprint and matching prompt/cache
+counts; the implementation also checks its full prompt/tool/thinking fingerprint.
+Final health pass_count3/pass_statestable, repeat wall7.856s. The stable cached
+count leaves1453 tokens uncached: stability does **not** mean the full prompt
+is cached. This run was not cache regression, missing-usage or incomplete-at-cap.
+The concurrent ordinary warm has pass_limit2/single_pass and must not be merged
+into the capped repeat. Aggregate metrics on final health were contaminated
+(uncached_cleanfalse, window uncached3749); use terminal request usage above,
+not that window, and infer no latency gain from these startup observations.
+
+Exact metadata-only ledger query/rows: `warm-ledger-final.json`; final health and
+process/env/unit/engine/gate readbacks: `final-health.json`, `final-state.json`,
+under `bench/59/gx10-1/b-publication-20260922/`. C remains enabled; all hold/abort/
+appraiser/read-error counters0 at this read. Model/revision/block verification
+agrees. History max_blocks8,17 entries,dropped0, context262144, block1600 and
+thinkingoff remain. Perception remained active throughout C/B restarts.
+
+### Natural traffic and remaining measurement limits
+
+A read-only post-SERVE query found two runs at07:17:21Z and07:17:38Z, **before
+C/B publication**. One user row has source=voice; the other's source is NULL and
+is left unclassified rather than presumed voice. Both assistant rows record
+speech_outcome=spoken (6840/9200ms). No text/audio was inspected or injected.
+Their first-request TTFTs were3325.426/2075.055ms, prompt18052/19527, cachedNULL;
+GeneratorExit was the intentional first-clause stream close. Their second
+requests were1463.609/439.245ms, prompt18078/19560, cached16000/19200. Request
+positions are assigned by earliest ledger id within (session,run), not mixed
+between the first TTFT and later usage. Queries, cutoff, IDs, source/outcome and
+usage metadata are in `natural-traffic.json`.
+
+This tiny unmatched population does not establish a speedup/regression or
+conversation quality. Spoken outcome is delivery evidence, not an independent
+acoustic/end-to-end continuity test. No natural turn/onset has yet exercised
+the final C/B configuration; matched ordinary-turn latency, quality, warm/turn
+or appraiser/turn collision reduction, first-turn-after-reseal benefit and the
+next-hour observation remain unmeasured follow-ups. A.3 remains inconclusive.
+No broad benchmark, forced collision or user-session probe was performed, and
+service restoration was never held waiting for user speech.
+
+### Final serving state
+
+At07:25:39Z, brain/perception/watchdog active, health ready; engine
+7908ecbe... canonical/running/unless-stopped/restarts0, StartedAt07:05:41Z;
+old654c40bd... retained stopped as rollback. Gate open: current nonterminal0,
+engine errors since new SERVE0,/v1/models200. MemAvailable14,381,080KiB
+(~13.7GiB), memory PSI avg10/avg60=0 and avg300=.14%. Tested source hashes still
+match, brain/tests clean; no implementation changes after final5830-pass suite.
+The known legacy /models snapshot-unknown startup warning remains separate
+from authoritative boot agreement. Transient memwatch is active; reboot
+persistence remains a documented separate follow-up, not claimed implemented.
+
+Full raw env/private live plan/receipts remain local. Committed evidence contains
+only nonsecret identities, counters and the three synthetic sanity responses.
+All individual evidence files remain below5MB. Scratch read: task-owned tmpfs
+tests485M, pre-existing `/tmp/claude-1000`258M untouched; task57 evidence600K,
+task59 evidence228K before final record, engine policy/watchdog window56K.
+The original benchmark script remains untouched/untracked. No rollback was
+needed; retained baseline and the reviewed separate rollback SERVICE route are
+available. This completes the announced deployment stages; measurements above
+state their limits rather than treating those follow-ups as completed tests.

@@ -1,0 +1,109 @@
+{
+  "at": "2026-09-22T07:24:36.391623+00:00",
+  "status": "ok",
+  "voice_admission": {
+    "enabled": true,
+    "busy": false,
+    "warm_held": 0,
+    "warm_aborted": 0,
+    "read_errors": 0,
+    "appraiser_held": 0
+  },
+  "engine_verification": {
+    "status": "verified",
+    "block": 1600,
+    "repo": "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+    "snapshot": "7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd",
+    "container_id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+    "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "started_at": "2026-09-22T07:05:41.774472116Z",
+    "reason": null,
+    "block_agrees": true,
+    "lock_agrees": true,
+    "warnings": []
+  },
+  "prefix_warm": {
+    "ran": true,
+    "ok": true,
+    "session": "reachy",
+    "max_tokens": 8,
+    "priority": 1,
+    "passes": [
+      {
+        "pass": 1,
+        "cached_tokens": 14400,
+        "prompt_tokens": 16017,
+        "sealed_tail": true,
+        "state": "growing"
+      },
+      {
+        "pass": 2,
+        "cached_tokens": 16000,
+        "prompt_tokens": 17453,
+        "sealed_tail": true,
+        "state": "growing"
+      },
+      {
+        "pass": 3,
+        "cached_tokens": 16000,
+        "prompt_tokens": 17453,
+        "sealed_tail": true,
+        "state": "stable"
+      }
+    ],
+    "pass_count": 3,
+    "pass_state": "stable",
+    "sealed_tail": true,
+    "sealed": {
+      "ran": true,
+      "align_ms": 474,
+      "reseed": {
+        "session_id": "reachy",
+        "reason": "first",
+        "turns": 17,
+        "dropped": 0,
+        "blocks_before": 0,
+        "blocks_after": 1,
+        "prefix_tokens_before": 14400,
+        "prefix_tokens_after": 16000,
+        "filler_words": 179,
+        "scale": 1.2208,
+        "at": 1790061792.0341961,
+        "layout": "per_turn",
+        "event": "history_reseed"
+      }
+    },
+    "tools": 9,
+    "prompt_tokens": 17453,
+    "cached_tokens": 16000,
+    "completion_tokens": 8,
+    "history_turns": 17,
+    "history_blocks": 1,
+    "system_sha": "990451edc70e9de2",
+    "ms": 7856,
+    "periodic": false,
+    "prefix_cache_queries": 19749,
+    "prefix_cache_hits": 16000,
+    "uncached": 3749,
+    "uncached_clean": false
+  },
+  "prefix_block": {
+    "tokens": 1600,
+    "source": "env",
+    "detail": "BRAIN_PREFIX_BLOCK"
+  },
+  "history": {
+    "enabled": true,
+    "max_blocks": 8,
+    "turns": 17,
+    "tokens": 1266,
+    "blocks": 1,
+    "dropped": 0
+  },
+  "mic_ingest": {
+    "open": 1,
+    "open_mics": 1,
+    "bytes": 0,
+    "frames": 0
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "cutoff": "2026-09-22T07:16:06.320104865Z",
+  "queries": {
+    "calls": "SELECT id,ts,json FROM ledger WHERE source='model_gateway' AND ts>=? ORDER BY id",
+    "turns": "SELECT id,ts,session_id,run_id,role,source,speech_outcome,spoken_ms FROM turns WHERE ts>=? ORDER BY id"
+  },
+  "parameters": [
+    "2026-09-22T07:16:06.320104865Z"
+  ],
+  "decode": "decode JSON twice if string; consumer=turn; request_position by ledger id within session/run",
+  "turns": [
+    {
+      "id": 7219,
+      "ts": "2026-09-22T07:17:21.813Z",
+      "session_id": "reachy",
+      "run_id": "rd68913d7621b",
+      "role": "user",
+      "source": null,
+      "speech_outcome": null,
+      "spoken_ms": null
+    },
+    {
+      "id": 7220,
+      "ts": "2026-09-22T07:17:29.144Z",
+      "session_id": "reachy",
+      "run_id": "rd68913d7621b",
+      "role": "assistant",
+      "source": null,
+      "speech_outcome": "spoken",
+      "spoken_ms": 6840
+    },
+    {
+      "id": 7221,
+      "ts": "2026-09-22T07:17:38.827Z",
+      "session_id": "reachy",
+      "run_id": "r22ec2b2c7e12",
+      "role": "user",
+      "source": "voice",
+      "speech_outcome": null,
+      "spoken_ms": null
+    },
+    {
+      "id": 7222,
+      "ts": "2026-09-22T07:17:44.430Z",
+      "session_id": "reachy",
+      "run_id": "r22ec2b2c7e12",
+      "role": "assistant",
+      "source": null,
+      "speech_outcome": "spoken",
+      "spoken_ms": 9200
+    }
+  ],
+  "calls": [
+    {
+      "id": 476410,
+      "ts": "2026-09-22T07:17:26.512Z",
+      "session": "reachy",
+      "run_id": "rd68913d7621b",
+      "request_position": 1,
+      "ttft_ms": 3325.426,
+      "prompt_tokens": 18052,
+      "cached_tokens": null,
+      "completion_tokens": 26,
+      "error": "GeneratorExit"
+    },
+    {
+      "id": 476420,
+      "ts": "2026-09-22T07:17:29.143Z",
+      "session": "reachy",
+      "run_id": "rd68913d7621b",
+      "request_position": 2,
+      "ttft_ms": 1463.609,
+      "prompt_tokens": 18078,
+      "cached_tokens": 16000,
+      "completion_tokens": 15,
+      "error": null
+    },
+    {
+      "id": 476475,
+      "ts": "2026-09-22T07:17:42.423Z",
+      "session": "reachy",
+      "run_id": "r22ec2b2c7e12",
+      "request_position": 1,
+      "ttft_ms": 2075.055,
+      "prompt_tokens": 19527,
+      "cached_tokens": null,
+      "completion_tokens": 33,
+      "error": "GeneratorExit"
+    },
+    {
+      "id": 476477,
+      "ts": "2026-09-22T07:17:44.425Z",
+      "session": "reachy",
+      "run_id": "r22ec2b2c7e12",
+      "request_position": 2,
+      "ttft_ms": 439.245,
+      "prompt_tokens": 19560,
+      "cached_tokens": 19200,
+      "completion_tokens": 23,
+      "error": null
+    }
+  ],
+  "interpretation": "Read-only natural traffic; no injected user turn. Tiny unmatched population, not before/after performance proof. GeneratorExit on first-clause stream is intentional, not engine failure."
+}

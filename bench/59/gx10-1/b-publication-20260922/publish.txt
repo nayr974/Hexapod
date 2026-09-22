@@ -1,0 +1,2 @@
+Publishing B at ae48fbde625dbc36661b831ec8f98e5b4c2e3a11; unit-install=no-op; maxpasses3 voice-admission1
+B ready; engine boot block/lock agree; voice admission on; mic socket reconnected
