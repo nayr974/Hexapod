@@ -9,8 +9,8 @@ plan with its recorded completion and any newer worker results before execution.
 Testing correction, 2026-09-22: Ryan has replaced reliance on natural turns
 with Task 60's fixed, isolated conversation benchmark. That brief authorizes
 bounded automated conversations and controlled comparisons without Ryan's
-interaction or Pi speech. Its requirements supersede the natural-turn-only
-measurement wording below. The passive one-hour follow-up has been paused.
+interaction or Pi speech. Its requirements replace the former natural-turn-only
+measurement approach. The passive one-hour follow-up has been paused.
 Quality is assessed with predefined assertions and output review; Ryan's
 subjective feedback supplements testing and is not a prerequisite to it.
 
@@ -19,16 +19,23 @@ the engine uses batch8192/seqs8; speech-onset admission protection is enabled;
 startup/reseal warms repeat within a three-pass cap; block/model boot verification
 is enabled. Task 59 contains the engine qualification and serving identities;
 Task 57 records the separately published brain stages. Full configured context,
-history limits and the chosen model/precision remain unchanged. The KV pool
-decreased from 14.24 to 13.15 GiB; this does not change the configured per-request
+history limits and the chosen model/precision remain unchanged. At the initial
+rollout, the KV pool decreased from 14.24 to 13.15 GiB; this does not change the
+configured per-request
 context limit, and eight slots do not imply eight simultaneous full-context turns.
 
 The final offline suite and row-key lint passed, the stopped candidate and live
 engine checks passed, and the bounded text sanity shapes succeeded. The final
-repeat reached stable cache readings on matching prompts. Natural speech-onset,
-collision, speech continuity and latency improvements remain unmeasured; the
-thinking-budget comparison was inconclusive. The planned one-hour passive review
-is scheduled in this planning task and will not inject turns or alter services.
+repeat reached stable cache readings on matching prompts. Task 60 subsequently
+ran a frozen text suite on both retained configurations. Fixed quality checks
+passed on both; blinded conversation review found no difference on its small
+sample. Repeated warming improved next-turn latency, at additional preparation
+cost. The larger batch/sequence configuration was slower after one warm and
+similar after three, with greater preparation cost. This does not establish a
+general performance gain or a sequence-slot benefit. The thinking-budget
+comparison remains inconclusive under its predeclared stability rule. Acoustic
+continuity and accepted-prefill cancellation remain unmeasured. See Task 60's
+results for exact timings, paired exclusions, boot identities and test limits.
 Stages 2-4 remain contingent on the measured bottleneck and quality evidence.
 
 ## Objective and constraints
@@ -65,6 +72,22 @@ using an engine identity as an experimental baseline.
 
 ## Measurement and acceptance
 
+For subsequent changes, use Task 60's versioned synthetic conversations as the
+repeatable baseline. Freeze fixture, request shape, decoding, cache preparation,
+load exclusions and quality rubric before each comparison. Run independent
+sessions without robot speech or user participation. Keep objective fact/tool
+checks separate from blinded conversational review; retain failed and excluded
+rows. Natural conversations may supply additional observations, but are never
+a prerequisite to evaluating or completing a change. Revise inadequate protocols
+prospectively, with a new version, rather than changing keep rules after results.
+
+Task 60 exposed a deployment constraint during testing: the existing watchdog
+can stop the engine on its combined free/available-memory trigger while no OOM
+occurs. Do not repeat the broad offline suite beside the serving engine in this
+effort. Use its completed unchanged-source result, and run bounded benchmark
+checks with the recorded margin and memory trace. Preserve watchdog thresholds;
+any redesign of its policy requires its own evidence and change review.
+
 Use task 46's current instrumentation, checking its later corrections. Keep
 one row per run with request 1 and continuation separately identified. Capture:
 
@@ -77,11 +100,11 @@ one row per run with request 1 and continuation separately identified. Capture:
 - MemAvailable, memory pressure, page-cache residency where relevant, and the
   engine's own counter deltas. Read load from the box actually doing the work.
 
-Observe ordinary warm turns, the first turn after a reseal/fold, tool turns,
-and naturally occurring background collisions. Never inject a benchmark into
-Ryan's live session. The latest handoff permits a narrow direct-engine Part A
-comparison and otherwise asks for his turns, not a new broad benchmark.
-Controlled collision or replay experiments need their own brief and window.
+Exercise fixed ordinary warm turns, first turns after reseal/fold, tool cases
+and controlled private admission sequences. Task 60 supplies the current
+authorized benchmark and window protocol. Never inject a benchmark into Ryan's
+live session. Broader collision or replay experiments require a concrete brief
+with their own bounds and restoration, rather than waiting for natural traffic.
 
 Report absolute medians, worst observed values and sample sizes with the
 queries and windows. Do not treat a small sample's p95 as a stable tail estimate,
@@ -92,14 +115,15 @@ Keep a change when its targeted mechanism is demonstrated and it improves the
 targeted latency without a repeatable regression in speech continuity or
 conversation quality. Review remembered facts, reference resolution, personality,
 tool correctness, and visual grounding on comparable conversations. Ryan's
-quality judgment remains decisive. Inconclusive means unmeasured, not a win.
+feedback supplements the repeatable quality checks; his participation is not
+required to complete validation. Inconclusive means unmeasured, not a win.
 
 ## Stage 1: complete the existing inexpensive changes
 
 1. **Thinking-budget field (57 A).** Omit it when thinking is off, retaining it
    when on. Test both directions and all construction sites; demonstrate the
    old failure. Use the brief's matched direct-engine request shape before and
-   after, then real turns. The earlier recipe-stack saving is not a forecast
+   after on fixed independent test turns. The earlier recipe-stack saving is not a forecast
    for MiaAI. A brain publish is still needed; no engine boot is needed.
 2. **Prefill budget and slots (D9/D10).** Retain the already ordered combined
    boot: 2,048 to 8,192 batched tokens, 4 to 8 sequences. Diff against LIVE argv,

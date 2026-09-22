@@ -360,3 +360,17 @@ The original benchmark script remains untouched/untracked. No rollback was
 needed; retained baseline and the reviewed separate rollback SERVICE route are
 available. This completes the announced deployment stages; measurements above
 state their limits rather than treating those follow-ups as completed tests.
+
+
+## Task60 measured comparison and restoration — 2026-09-22 08:59Z
+
+Task60 exercised the retained baseline and current candidate with the same frozen
+conversation suite, then restored candidate7908ecbe… and both original producers.
+Final SERVE08:57:55.615063068Z; batch8192/seq8 unchanged, block1600, this boot
+KV13.03GiB/1,013,724tokens/3.87x at262144. Watchdog and unless-stopped policy active;
+models/brain healthy, baseline stopped. Earlier KV numbers remain measurements
+of their named boots, not the latest allocation. The comparison found worse
+one-warm latency and higher three-warm preparation cost on current, with no
+observed objective or blinded quality difference; it does not support a blanket
+speed-gain claim. Full evidence, the earlier watchdog-stop/recovery incident,
+limits and final readback are in [Task60](60-repeatable-conversation-benchmark.md).

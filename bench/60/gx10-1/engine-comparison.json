@@ -1,0 +1,1713 @@
+{
+  "definition": "current minus baseline; warm policy matched on initial cache, final cache is an outcome; other cache mismatches excluded; no stable p95; six namespace pairs within fixed ordered engine boots, so boot/order confounding remains",
+  "rows": [
+    {
+      "number": 1,
+      "kind": "quality",
+      "case": "remember",
+      "arm": null,
+      "exclusions": [],
+      "baseline_cached": 0,
+      "current_cached": 0,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 9408.360010012984,
+        "current": 7667.016113176942,
+        "current_minus_baseline": -1741.3438968360424
+      },
+      "total_ms": {
+        "baseline": 9766.75745099783,
+        "current": 8224.508353043348,
+        "current_minus_baseline": -1542.2490979544818
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 2,
+      "kind": "quality",
+      "case": "correction",
+      "arm": null,
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 767.0951690524817,
+        "current": 762.1136249508709,
+        "current_minus_baseline": -4.98154410161078
+      },
+      "total_ms": {
+        "baseline": 1040.9523479174823,
+        "current": 1042.246260913089,
+        "current_minus_baseline": 1.2939129956066608
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 3,
+      "kind": "quality",
+      "case": "reference",
+      "arm": null,
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 858.5729640908539,
+        "current": 854.971697088331,
+        "current_minus_baseline": -3.6012670025229454
+      },
+      "total_ms": {
+        "baseline": 1130.5805509909987,
+        "current": 1131.003602175042,
+        "current_minus_baseline": 0.42305118404328823
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 4,
+      "kind": "quality",
+      "case": "reasoning",
+      "arm": null,
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 859.716136008501,
+        "current": 878.6250981502235,
+        "current_minus_baseline": 18.90896214172244
+      },
+      "total_ms": {
+        "baseline": 1702.4473641067743,
+        "current": 1711.8486671242863,
+        "current_minus_baseline": 9.401303017511964
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 5,
+      "kind": "quality",
+      "case": "documents",
+      "arm": null,
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 838.1783908698708,
+        "current": 869.0953741315752,
+        "current_minus_baseline": 30.916983261704445
+      },
+      "total_ms": {
+        "baseline": 3350.6193899083883,
+        "current": 3382.252353010699,
+        "current_minus_baseline": 31.632963102310896
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 6,
+      "kind": "quality",
+      "case": "unknown",
+      "arm": null,
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 858.6624627932906,
+        "current": 873.8863829057664,
+        "current_minus_baseline": 15.223920112475753
+      },
+      "total_ms": {
+        "baseline": 1299.1635268554091,
+        "current": 1539.21562503092,
+        "current_minus_baseline": 240.05209817551076
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 7,
+      "kind": "quality",
+      "case": "long_recall",
+      "arm": null,
+      "exclusions": [
+        "starting cached tokens differ"
+      ],
+      "baseline_cached": 12800,
+      "current_cached": 9600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 7615.903703961521,
+        "current": 7774.638187140226,
+        "current_minus_baseline": 158.73448317870498
+      },
+      "total_ms": {
+        "baseline": 8886.744643794373,
+        "current": 9052.310392959043,
+        "current_minus_baseline": 165.5657491646707
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 8,
+      "kind": "quality",
+      "case": "tool",
+      "arm": null,
+      "exclusions": [],
+      "baseline_cached": 0,
+      "current_cached": 0,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      },
+      "total_ms": {
+        "baseline": 10467.53889019601,
+        "current": 9024.58953205496,
+        "current_minus_baseline": -1442.9493581410497
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 9,
+      "kind": "quality",
+      "case": "tool_result",
+      "arm": null,
+      "exclusions": [
+        "starting cached tokens differ"
+      ],
+      "baseline_cached": 19200,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 1258.2246439997107,
+        "current": 1112.4636188615113,
+        "current_minus_baseline": -145.76102513819933
+      },
+      "total_ms": {
+        "baseline": 1878.484021872282,
+        "current": 1741.4449059870094,
+        "current_minus_baseline": -137.03911588527262
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 13,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 852.2475420031697,
+        "current": 856.4682570286095,
+        "current_minus_baseline": 4.220715025439858
+      },
+      "total_ms": {
+        "baseline": 1682.953034993261,
+        "current": 1409.0185798704624,
+        "current_minus_baseline": -273.9344551227987
+      },
+      "warm_cost_ms": {
+        "baseline": 7130.860964069143,
+        "current": 8912.072711158544,
+        "current_minus_baseline": 1781.211747089401
+      }
+    },
+    {
+      "number": 17,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 846.9004530925304,
+        "current": 858.2084451336414,
+        "current_minus_baseline": 11.307992041110992
+      },
+      "total_ms": {
+        "baseline": 1400.3422150854021,
+        "current": 1408.0966690089554,
+        "current_minus_baseline": 7.754453923553228
+      },
+      "warm_cost_ms": {
+        "baseline": 7154.842501971871,
+        "current": 8859.78792491369,
+        "current_minus_baseline": 1704.9454229418188
+      }
+    },
+    {
+      "number": 21,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 852.1040040068328,
+        "current": 871.582126012072,
+        "current_minus_baseline": 19.47812200523913
+      },
+      "total_ms": {
+        "baseline": 1399.2403738666326,
+        "current": 1415.8985940739512,
+        "current_minus_baseline": 16.658220207318664
+      },
+      "warm_cost_ms": {
+        "baseline": 7164.497931720689,
+        "current": 8869.2186831031,
+        "current_minus_baseline": 1704.7207513824105
+      }
+    },
+    {
+      "number": 25,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 859.1417709831148,
+        "current": 869.396653957665,
+        "current_minus_baseline": 10.254882974550128
+      },
+      "total_ms": {
+        "baseline": 1298.6912839114666,
+        "current": 1415.589340031147,
+        "current_minus_baseline": 116.8980561196804
+      },
+      "warm_cost_ms": {
+        "baseline": 7292.011318029836,
+        "current": 8913.718397030607,
+        "current_minus_baseline": 1621.707079000771
+      }
+    },
+    {
+      "number": 29,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 852.0534608978778,
+        "current": 864.8369829170406,
+        "current_minus_baseline": 12.783522019162774
+      },
+      "total_ms": {
+        "baseline": 1678.1891118735075,
+        "current": 1411.8292108178139,
+        "current_minus_baseline": -266.3599010556936
+      },
+      "warm_cost_ms": {
+        "baseline": 7132.383519085124,
+        "current": 8905.582812149078,
+        "current_minus_baseline": 1773.1992930639535
+      }
+    },
+    {
+      "number": 33,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 870.6331010907888,
+        "current": 869.7138531133533,
+        "current_minus_baseline": -0.9192479774355888
+      },
+      "total_ms": {
+        "baseline": 1420.2830030117184,
+        "current": 1414.1683981288224,
+        "current_minus_baseline": -6.1146048828959465
+      },
+      "warm_cost_ms": {
+        "baseline": 7128.200875828043,
+        "current": 8916.530884802341,
+        "current_minus_baseline": 1788.3300089742988
+      }
+    },
+    {
+      "number": 37,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 861.8916308041662,
+        "current": 873.0331808328629,
+        "current_minus_baseline": 11.141550028696656
+      },
+      "total_ms": {
+        "baseline": 1413.0396149121225,
+        "current": 1424.058630829677,
+        "current_minus_baseline": 11.019015917554498
+      },
+      "warm_cost_ms": {
+        "baseline": 7162.413951009512,
+        "current": 8907.188221812248,
+        "current_minus_baseline": 1744.7742708027363
+      }
+    },
+    {
+      "number": 41,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 874.1030690725893,
+        "current": 868.6722309794277,
+        "current_minus_baseline": -5.430838093161583
+      },
+      "total_ms": {
+        "baseline": 1416.9854121282697,
+        "current": 1419.8489009868354,
+        "current_minus_baseline": 2.863488858565688
+      },
+      "warm_cost_ms": {
+        "baseline": 7270.445685833693,
+        "current": 8918.938820715994,
+        "current_minus_baseline": 1648.493134882301
+      }
+    },
+    {
+      "number": 45,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 861.2173108849674,
+        "current": 862.3686821665615,
+        "current_minus_baseline": 1.151371281594038
+      },
+      "total_ms": {
+        "baseline": 1413.7865228112787,
+        "current": 1409.5953439828008,
+        "current_minus_baseline": -4.1911788284778595
+      },
+      "warm_cost_ms": {
+        "baseline": 7189.129127189517,
+        "current": 8919.863034039736,
+        "current_minus_baseline": 1730.7339068502188
+      }
+    },
+    {
+      "number": 49,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 864.5595258567482,
+        "current": 865.7163949683309,
+        "current_minus_baseline": 1.1568691115826368
+      },
+      "total_ms": {
+        "baseline": 1415.0499878451228,
+        "current": 1413.3005978073925,
+        "current_minus_baseline": -1.7493900377303362
+      },
+      "warm_cost_ms": {
+        "baseline": 7140.531898010522,
+        "current": 8906.564963050187,
+        "current_minus_baseline": 1766.0330650396645
+      }
+    },
+    {
+      "number": 53,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 866.7290001176298,
+        "current": 876.8045150209218,
+        "current_minus_baseline": 10.07551490329206
+      },
+      "total_ms": {
+        "baseline": 1413.2204479537904,
+        "current": 1422.0187310129404,
+        "current_minus_baseline": 8.79828305914998
+      },
+      "warm_cost_ms": {
+        "baseline": 7147.590686799958,
+        "current": 8919.113800860941,
+        "current_minus_baseline": 1771.523114060983
+      }
+    },
+    {
+      "number": 57,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 867.4389158841223,
+        "current": 872.4224909674376,
+        "current_minus_baseline": 4.9835750833153725
+      },
+      "total_ms": {
+        "baseline": 1409.3682130333036,
+        "current": 1421.2797458749264,
+        "current_minus_baseline": 11.91153284162283
+      },
+      "warm_cost_ms": {
+        "baseline": 7177.314755972475,
+        "current": 8922.842643922195,
+        "current_minus_baseline": 1745.52788794972
+      }
+    },
+    {
+      "number": 61,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 910.9008871018887,
+        "current": 896.646732930094,
+        "current_minus_baseline": -14.254154171794653
+      },
+      "total_ms": {
+        "baseline": 1308.2076569553465,
+        "current": 1297.5471587851644,
+        "current_minus_baseline": -10.660498170182109
+      },
+      "warm_cost_ms": {
+        "baseline": 7184.388680849224,
+        "current": 8925.006695091724,
+        "current_minus_baseline": 1740.6180142425
+      }
+    },
+    {
+      "number": 65,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 881.9734279531986,
+        "current": 901.8258119467646,
+        "current_minus_baseline": 19.852383993566036
+      },
+      "total_ms": {
+        "baseline": 1281.01338702254,
+        "current": 1297.2966239321977,
+        "current_minus_baseline": 16.283236909657717
+      },
+      "warm_cost_ms": {
+        "baseline": 7134.582828963175,
+        "current": 8925.386005314067,
+        "current_minus_baseline": 1790.8031763508916
+      }
+    },
+    {
+      "number": 69,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 902.0876029971987,
+        "current": 899.1467370651662,
+        "current_minus_baseline": -2.940865932032466
+      },
+      "total_ms": {
+        "baseline": 1299.0329579915851,
+        "current": 1298.846108140424,
+        "current_minus_baseline": -0.18684985116124153
+      },
+      "warm_cost_ms": {
+        "baseline": 7164.347972953692,
+        "current": 8899.397004861385,
+        "current_minus_baseline": 1735.0490319076926
+      }
+    },
+    {
+      "number": 73,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 887.1106209699064,
+        "current": 908.5802601184696,
+        "current_minus_baseline": 21.469639148563147
+      },
+      "total_ms": {
+        "baseline": 1286.0602689906955,
+        "current": 1308.876580093056,
+        "current_minus_baseline": 22.816311102360487
+      },
+      "warm_cost_ms": {
+        "baseline": 7160.663696937263,
+        "current": 8906.224139267579,
+        "current_minus_baseline": 1745.5604423303157
+      }
+    },
+    {
+      "number": 77,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 893.6394429765642,
+        "current": 910.0076789036393,
+        "current_minus_baseline": 16.368235927075148
+      },
+      "total_ms": {
+        "baseline": 1293.4180840384215,
+        "current": 1306.7053500562906,
+        "current_minus_baseline": 13.287266017869115
+      },
+      "warm_cost_ms": {
+        "baseline": 7156.04184824042,
+        "current": 8923.266055993736,
+        "current_minus_baseline": 1767.2242077533156
+      }
+    },
+    {
+      "number": 81,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 889.5681700669229,
+        "current": 908.7141761556268,
+        "current_minus_baseline": 19.14600608870387
+      },
+      "total_ms": {
+        "baseline": 1287.7320661209524,
+        "current": 1308.3469790872186,
+        "current_minus_baseline": 20.614912966266274
+      },
+      "warm_cost_ms": {
+        "baseline": 7164.528375957161,
+        "current": 8943.414974259213,
+        "current_minus_baseline": 1778.8865983020514
+      }
+    },
+    {
+      "number": 85,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 887.6773880328983,
+        "current": 886.9719519279897,
+        "current_minus_baseline": -0.7054361049085855
+      },
+      "total_ms": {
+        "baseline": 1285.1832939777523,
+        "current": 1284.2015498317778,
+        "current_minus_baseline": -0.9817441459745169
+      },
+      "warm_cost_ms": {
+        "baseline": 7169.868461787701,
+        "current": 8918.244261061773,
+        "current_minus_baseline": 1748.375799274072
+      }
+    },
+    {
+      "number": 89,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 902.5857329834253,
+        "current": 910.3632799815387,
+        "current_minus_baseline": 7.777546998113394
+      },
+      "total_ms": {
+        "baseline": 1302.1744289435446,
+        "current": 1307.8181599266827,
+        "current_minus_baseline": 5.643730983138084
+      },
+      "warm_cost_ms": {
+        "baseline": 7161.435975227505,
+        "current": 8873.444267781451,
+        "current_minus_baseline": 1712.0082925539464
+      }
+    },
+    {
+      "number": 93,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 891.9528019614518,
+        "current": 901.8007779959589,
+        "current_minus_baseline": 9.847976034507155
+      },
+      "total_ms": {
+        "baseline": 1294.4882279261947,
+        "current": 1305.9315378777683,
+        "current_minus_baseline": 11.44330995157361
+      },
+      "warm_cost_ms": {
+        "baseline": 7150.370536837727,
+        "current": 8930.845447117463,
+        "current_minus_baseline": 1780.474910279736
+      }
+    },
+    {
+      "number": 97,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 893.0023040156811,
+        "current": 905.9263959061354,
+        "current_minus_baseline": 12.924091890454292
+      },
+      "total_ms": {
+        "baseline": 1293.5751269105822,
+        "current": 1303.954642964527,
+        "current_minus_baseline": 10.379516053944826
+      },
+      "warm_cost_ms": {
+        "baseline": 7150.214663008228,
+        "current": 8932.892542798072,
+        "current_minus_baseline": 1782.6778797898442
+      }
+    },
+    {
+      "number": 101,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "absent",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 890.6603530049324,
+        "current": 908.6095620878041,
+        "current_minus_baseline": 17.949209082871675
+      },
+      "total_ms": {
+        "baseline": 1288.8096261303872,
+        "current": 1308.879626216367,
+        "current_minus_baseline": 20.0700000859797
+      },
+      "warm_cost_ms": {
+        "baseline": 7179.138111881912,
+        "current": 8937.346127117053,
+        "current_minus_baseline": 1758.208015235141
+      }
+    },
+    {
+      "number": 105,
+      "kind": "budget",
+      "case": "reasoning",
+      "arm": "present",
+      "exclusions": [
+        "within-engine warm-stability primary exclusions retained"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 881.8803259637207,
+        "current": 902.1927630528808,
+        "current_minus_baseline": 20.312437089160085
+      },
+      "total_ms": {
+        "baseline": 1277.31040189974,
+        "current": 1302.1739160176367,
+        "current_minus_baseline": 24.863514117896557
+      },
+      "warm_cost_ms": {
+        "baseline": 7153.90317607671,
+        "current": 8919.347238959745,
+        "current_minus_baseline": 1765.4440628830343
+      }
+    },
+    {
+      "number": 107,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "1",
+      "exclusions": [],
+      "baseline_cached": 16000,
+      "current_cached": 9600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 1670.924095902592,
+        "current": 4023.807416902855,
+        "current_minus_baseline": 2352.883321000263
+      },
+      "total_ms": {
+        "baseline": 2219.370058970526,
+        "current": 4561.377749079838,
+        "current_minus_baseline": 2342.0076901093125
+      },
+      "warm_cost_ms": {
+        "baseline": 4620.65402790904,
+        "current": 4028.6664478480816,
+        "current_minus_baseline": -591.9875800609589
+      }
+    },
+    {
+      "number": 111,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "3",
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 870.8234219811857,
+        "current": 859.5803140196949,
+        "current_minus_baseline": -11.24310796149075
+      },
+      "total_ms": {
+        "baseline": 1697.1331210806966,
+        "current": 1687.4780938960612,
+        "current_minus_baseline": -9.6550271846354
+      },
+      "warm_cost_ms": {
+        "baseline": 7125.64104096964,
+        "current": 8894.246684387326,
+        "current_minus_baseline": 1768.6056434176862
+      }
+    },
+    {
+      "number": 115,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "3",
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 867.731146980077,
+        "current": 871.4909171685576,
+        "current_minus_baseline": 3.7597701884806156
+      },
+      "total_ms": {
+        "baseline": 1411.894605960697,
+        "current": 1419.8865061625838,
+        "current_minus_baseline": 7.991900201886892
+      },
+      "warm_cost_ms": {
+        "baseline": 7197.510398924351,
+        "current": 8880.654559936374,
+        "current_minus_baseline": 1683.1441610120237
+      }
+    },
+    {
+      "number": 117,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "1",
+      "exclusions": [],
+      "baseline_cached": 16000,
+      "current_cached": 9600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 1668.7741370406002,
+        "current": 4011.74004515633,
+        "current_minus_baseline": 2342.9659081157297
+      },
+      "total_ms": {
+        "baseline": 2215.34693101421,
+        "current": 4832.818754948676,
+        "current_minus_baseline": 2617.4718239344656
+      },
+      "warm_cost_ms": {
+        "baseline": 4642.012723023072,
+        "current": 4031.5277648624033,
+        "current_minus_baseline": -610.4849581606686
+      }
+    },
+    {
+      "number": 119,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "1",
+      "exclusions": [],
+      "baseline_cached": 16000,
+      "current_cached": 9600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 1674.9679141212255,
+        "current": 4022.9444499127567,
+        "current_minus_baseline": 2347.976535791531
+      },
+      "total_ms": {
+        "baseline": 2494.118242058903,
+        "current": 4572.3207029514015,
+        "current_minus_baseline": 2078.2024608924985
+      },
+      "warm_cost_ms": {
+        "baseline": 4658.3893918432295,
+        "current": 4050.6462601479143,
+        "current_minus_baseline": -607.7431316953152
+      }
+    },
+    {
+      "number": 123,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "3",
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 852.336494019255,
+        "current": 878.6187109071761,
+        "current_minus_baseline": 26.282216887921095
+      },
+      "total_ms": {
+        "baseline": 1673.7051780801266,
+        "current": 1700.613992055878,
+        "current_minus_baseline": 26.9088139757514
+      },
+      "warm_cost_ms": {
+        "baseline": 7177.074148785323,
+        "current": 8938.268210040405,
+        "current_minus_baseline": 1761.1940612550825
+      }
+    },
+    {
+      "number": 127,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "3",
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 852.0278150681406,
+        "current": 875.2249600365758,
+        "current_minus_baseline": 23.19714496843517
+      },
+      "total_ms": {
+        "baseline": 1406.2821520492435,
+        "current": 1425.2744528930634,
+        "current_minus_baseline": 18.992300843819976
+      },
+      "warm_cost_ms": {
+        "baseline": 7137.588356854394,
+        "current": 8920.013569761068,
+        "current_minus_baseline": 1782.4252129066736
+      }
+    },
+    {
+      "number": 129,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "1",
+      "exclusions": [],
+      "baseline_cached": 16000,
+      "current_cached": 9600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 1653.8488699588925,
+        "current": 4008.740171790123,
+        "current_minus_baseline": 2354.8913018312305
+      },
+      "total_ms": {
+        "baseline": 2204.075123881921,
+        "current": 4564.709892962128,
+        "current_minus_baseline": 2360.6347690802068
+      },
+      "warm_cost_ms": {
+        "baseline": 4643.058066023514,
+        "current": 4041.966191958636,
+        "current_minus_baseline": -601.0918740648776
+      }
+    },
+    {
+      "number": 131,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "1",
+      "exclusions": [],
+      "baseline_cached": 16000,
+      "current_cached": 9600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 1647.4330599885434,
+        "current": 4010.647056857124,
+        "current_minus_baseline": 2363.2139968685806
+      },
+      "total_ms": {
+        "baseline": 2201.7404481302947,
+        "current": 4554.612245876342,
+        "current_minus_baseline": 2352.8717977460474
+      },
+      "warm_cost_ms": {
+        "baseline": 4641.229396918789,
+        "current": 4054.6102640219033,
+        "current_minus_baseline": -586.6191328968853
+      }
+    },
+    {
+      "number": 135,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "3",
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 873.6794930882752,
+        "current": 873.7063258886337,
+        "current_minus_baseline": 0.02683280035853386
+      },
+      "total_ms": {
+        "baseline": 1700.2820852212608,
+        "current": 1422.1858838573098,
+        "current_minus_baseline": -278.09620136395097
+      },
+      "warm_cost_ms": {
+        "baseline": 7194.899256806821,
+        "current": 8938.060106243938,
+        "current_minus_baseline": 1743.1608494371176
+      }
+    },
+    {
+      "number": 139,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "3",
+      "exclusions": [],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 865.5942529439926,
+        "current": 868.1966648437083,
+        "current_minus_baseline": 2.602411899715662
+      },
+      "total_ms": {
+        "baseline": 1410.4146680328995,
+        "current": 1696.2330548558384,
+        "current_minus_baseline": 285.8183868229389
+      },
+      "warm_cost_ms": {
+        "baseline": 7190.422315616161,
+        "current": 8918.27043495141,
+        "current_minus_baseline": 1727.848119335249
+      }
+    },
+    {
+      "number": 141,
+      "kind": "warm_probe",
+      "case": "reasoning",
+      "arm": "1",
+      "exclusions": [],
+      "baseline_cached": 16000,
+      "current_cached": 9600,
+      "initial_cached": [
+        9600,
+        9600
+      ],
+      "objective_pass": [
+        true,
+        true
+      ],
+      "first_content_ms": {
+        "baseline": 1681.6933839581907,
+        "current": 3998.537260107696,
+        "current_minus_baseline": 2316.8438761495054
+      },
+      "total_ms": {
+        "baseline": 2508.6732178460807,
+        "current": 4544.626126997173,
+        "current_minus_baseline": 2035.9529091510922
+      },
+      "warm_cost_ms": {
+        "baseline": 4647.49447000213,
+        "current": 4038.5203920304775,
+        "current_minus_baseline": -608.9740779716522
+      }
+    },
+    {
+      "number": 142,
+      "kind": "generated",
+      "case": "generated",
+      "arm": null,
+      "exclusions": [],
+      "baseline_cached": 9600,
+      "current_cached": 9600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        null,
+        null
+      ],
+      "first_content_ms": {
+        "baseline": 4645.860041957349,
+        "current": 4059.4590671826154,
+        "current_minus_baseline": -586.4009747747332
+      },
+      "total_ms": {
+        "baseline": 5274.78716801852,
+        "current": 4691.725335083902,
+        "current_minus_baseline": -583.061832934618
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 143,
+      "kind": "generated",
+      "case": "generated",
+      "arm": null,
+      "exclusions": [
+        "starting cached tokens differ"
+      ],
+      "baseline_cached": 16000,
+      "current_cached": 9600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        null,
+        null
+      ],
+      "first_content_ms": {
+        "baseline": 1682.3662430979311,
+        "current": 4024.085263023153,
+        "current_minus_baseline": 2341.719019925222
+      },
+      "total_ms": {
+        "baseline": 2451.504441909492,
+        "current": 5138.675153022632,
+        "current_minus_baseline": 2687.17071111314
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    },
+    {
+      "number": 144,
+      "kind": "generated",
+      "case": "generated",
+      "arm": null,
+      "exclusions": [
+        "prompt token count mismatch"
+      ],
+      "baseline_cached": 17600,
+      "current_cached": 17600,
+      "initial_cached": [
+        null,
+        null
+      ],
+      "objective_pass": [
+        null,
+        null
+      ],
+      "first_content_ms": {
+        "baseline": 905.9277069754899,
+        "current": 825.7364849559963,
+        "current_minus_baseline": -80.19122201949358
+      },
+      "total_ms": {
+        "baseline": 1776.612276909873,
+        "current": 1774.0723630413413,
+        "current_minus_baseline": -2.5399138685315847
+      },
+      "warm_cost_ms": {
+        "baseline": null,
+        "current": null,
+        "current_minus_baseline": null
+      }
+    }
+  ],
+  "warm_policy_estimates": {
+    "1": {
+      "pairs": 6,
+      "first_content_ms": {
+        "deltas": [
+          2352.883321000263,
+          2342.9659081157297,
+          2347.976535791531,
+          2354.8913018312305,
+          2363.2139968685806,
+          2316.8438761495054
+        ],
+        "mean_delta": 2346.4624899594733,
+        "median_delta": 2350.429928395897,
+        "descriptive_pair_bootstrap95": [
+          2333.279573591426,
+          2356.4646339509636
+        ],
+        "baseline_median": 1669.849116471596,
+        "current_median": 4011.193551006727
+      },
+      "total_ms": {
+        "deltas": [
+          2342.0076901093125,
+          2617.4718239344656,
+          2078.2024608924985,
+          2360.6347690802068,
+          2352.8717977460474,
+          2035.9529091510922
+        ],
+        "mean_delta": 2297.856908485604,
+        "median_delta": 2347.43974392768,
+        "descriptive_pair_bootstrap95": [
+          2146.8234460335225,
+          2442.3656350312135
+        ],
+        "baseline_median": 2217.358494992368,
+        "current_median": 4563.043821020983
+      },
+      "warm_cost_ms": {
+        "deltas": [
+          -591.9875800609589,
+          -610.4849581606686,
+          -607.7431316953152,
+          -601.0918740648776,
+          -586.6191328968853,
+          -608.9740779716522
+        ],
+        "mean_delta": -601.150125808393,
+        "median_delta": -604.4175028800964,
+        "descriptive_pair_bootstrap95": [
+          -607.9588463374724,
+          -593.6604658296952
+        ],
+        "baseline_median": 4642.535394523293,
+        "current_median": 4040.243291994557
+      }
+    },
+    "3": {
+      "pairs": 6,
+      "first_content_ms": {
+        "deltas": [
+          -11.24310796149075,
+          3.7597701884806156,
+          26.282216887921095,
+          23.19714496843517,
+          0.02683280035853386,
+          2.602411899715662
+        ],
+        "mean_delta": 7.437544797236721,
+        "median_delta": 3.181091044098139,
+        "descriptive_pair_bootstrap95": [
+          -2.6783947056780257,
+          17.87476990527163
+        ],
+        "baseline_median": 866.6626999620348,
+        "current_median": 872.5986215285957
+      },
+      "total_ms": {
+        "deltas": [
+          -9.6550271846354,
+          7.991900201886892,
+          26.9088139757514,
+          18.992300843819976,
+          -278.09620136395097,
+          285.8183868229389
+        ],
+        "mean_delta": 8.660028882635137,
+        "median_delta": 13.492100522853434,
+        "descriptive_pair_bootstrap95": [
+          -133.00708607615283,
+          145.79738905498138
+        ],
+        "baseline_median": 1542.7998920204118,
+        "current_median": 1556.3762733945623
+      },
+      "warm_cost_ms": {
+        "deltas": [
+          1768.6056434176862,
+          1683.1441610120237,
+          1761.1940612550825,
+          1782.4252129066736,
+          1743.1608494371176,
+          1727.848119335249
+        ],
+        "mean_delta": 1744.3963412273054,
+        "median_delta": 1752.1774553461,
+        "descriptive_pair_bootstrap95": [
+          1716.6114541469142,
+          1767.7361038901533
+        ],
+        "baseline_median": 7183.748232200742,
+        "current_median": 8919.142002356239
+      }
+    }
+  }
+}

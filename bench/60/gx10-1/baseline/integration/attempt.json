@@ -1,0 +1,299 @@
+{
+  "requests": 6,
+  "events": [
+    {
+      "sequence": "onset_before_warm",
+      "result": {
+        "ran": false,
+        "ok": false,
+        "session": "task60",
+        "deferred": true,
+        "reason": "the robot is speaking; the warm waits for the last audio chunk",
+        "ms": 0
+      },
+      "requests_while_held": 0
+    },
+    {
+      "sequence": "expiry_resumes_once",
+      "result": {
+        "ran": true,
+        "ok": true,
+        "session": "task60",
+        "max_tokens": 1,
+        "priority": 1,
+        "passes": [
+          {
+            "pass": 1,
+            "cached_tokens": 9600,
+            "prompt_tokens": 10832,
+            "sealed_tail": true,
+            "state": "single_pass"
+          }
+        ],
+        "pass_count": 1,
+        "pass_state": "single_pass",
+        "sealed_tail": true,
+        "tools": 0,
+        "prompt_tokens": 10832,
+        "cached_tokens": 9600,
+        "completion_tokens": 1,
+        "history_turns": 0,
+        "history_blocks": 0,
+        "system_sha": "479d4f1defe152d8",
+        "ms": 732,
+        "periodic": false
+      }
+    },
+    {
+      "sequence": "onset_during_warm",
+      "result": {
+        "ran": false,
+        "ok": false,
+        "session": "task60",
+        "max_tokens": 1,
+        "priority": 1,
+        "passes": [
+          {
+            "pass": 1,
+            "cached_tokens": null,
+            "sealed_tail": true,
+            "state": "interrupted"
+          }
+        ],
+        "pass_count": 1,
+        "pass_state": "interrupted",
+        "sealed_tail": true,
+        "tools": 0,
+        "prompt_tokens": null,
+        "cached_tokens": null,
+        "completion_tokens": null,
+        "history_turns": 0,
+        "history_blocks": 0,
+        "system_sha": "479d4f1defe152d8",
+        "aborted": true,
+        "reason": "warm aborted on speech onset",
+        "ms": 52,
+        "periodic": false
+      }
+    },
+    {
+      "sequence": "appraiser_during_foreground",
+      "result": {
+        "skipped": "held"
+      },
+      "run_id": "r27eb32670bd8",
+      "admission": "Admission.RUN_NOW"
+    },
+    {
+      "sequence": "post_turn_rewarm",
+      "result": {
+        "ran": true,
+        "ok": true,
+        "session": "task60",
+        "max_tokens": 1,
+        "priority": 1,
+        "passes": [
+          {
+            "pass": 1,
+            "cached_tokens": 9600,
+            "prompt_tokens": 10832,
+            "sealed_tail": true,
+            "state": "growing"
+          },
+          {
+            "pass": 2,
+            "cached_tokens": 9600,
+            "prompt_tokens": 10832,
+            "sealed_tail": true,
+            "state": "stable"
+          }
+        ],
+        "pass_count": 2,
+        "pass_state": "stable",
+        "sealed_tail": true,
+        "tools": 0,
+        "prompt_tokens": 10832,
+        "cached_tokens": 9600,
+        "completion_tokens": 1,
+        "history_turns": 0,
+        "history_blocks": 0,
+        "system_sha": "479d4f1defe152d8",
+        "ms": 1426,
+        "periodic": false
+      },
+      "deferred_dropped": {
+        "warm": 1
+      }
+    },
+    {
+      "sequence": "appraiser_resumes_once",
+      "result": {
+        "tier": "hold",
+        "why": "",
+        "effects": {
+          "tier": "hold",
+          "feel": null,
+          "moment": null,
+          "curiosity": null,
+          "spiked": null,
+          "feel_deltas_ignored": {
+            "dv": 0.0,
+            "da": -0.04000000000000001
+          }
+        },
+        "latency_ms": 4658
+      }
+    }
+  ],
+  "ledger": [
+    {
+      "ts": "2026-09-22T08:49:04.333+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": 728.295,
+      "total_ms": 728.656,
+      "prompt_tokens": 10832,
+      "cached_tokens": 9600,
+      "completion_tokens": 1,
+      "reasoning_tokens": 0,
+      "finish_reason": "length",
+      "system_sha": "479d4f1defe152d8",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 1,
+      "warm_pass_limit": 2,
+      "warm_pass_state": "single_pass"
+    },
+    {
+      "ts": "2026-09-22T08:49:04.412+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": null,
+      "total_ms": 51.094,
+      "prompt_tokens": null,
+      "cached_tokens": null,
+      "completion_tokens": null,
+      "reasoning_tokens": null,
+      "finish_reason": null,
+      "system_sha": "479d4f1defe152d8",
+      "error": "AmbientAborted",
+      "error_message": "tier a: warm is ambient (priority 1) and was aborted_for_voice (speech onset) after 0.051s",
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 1,
+      "warm_pass_limit": 2,
+      "warm_pass_state": "interrupted"
+    },
+    {
+      "ts": "2026-09-22T08:49:06.138+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 0,
+      "prefix_id": null,
+      "deadline_s": 60,
+      "ttft_ms": 1405.869,
+      "total_ms": 1722.952,
+      "prompt_tokens": 10865,
+      "cached_tokens": 9600,
+      "completion_tokens": 9,
+      "reasoning_tokens": 0,
+      "finish_reason": "stop",
+      "system_sha": "479d4f1defe152d8",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "turn",
+        "run_id": "r27eb32670bd8",
+        "session": "task60"
+      }
+    },
+    {
+      "ts": "2026-09-22T08:49:06.892+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": 711.051,
+      "total_ms": 711.607,
+      "prompt_tokens": 10832,
+      "cached_tokens": 9600,
+      "completion_tokens": 1,
+      "reasoning_tokens": 0,
+      "finish_reason": "length",
+      "system_sha": "479d4f1defe152d8",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 1,
+      "warm_pass_limit": 3,
+      "warm_pass_state": "growing"
+    },
+    {
+      "ts": "2026-09-22T08:49:07.606+00:00",
+      "method": "stream_turn",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 120.0,
+      "ttft_ms": 712.366,
+      "total_ms": 712.927,
+      "prompt_tokens": 10832,
+      "cached_tokens": 9600,
+      "completion_tokens": 1,
+      "reasoning_tokens": 0,
+      "finish_reason": "length",
+      "system_sha": "479d4f1defe152d8",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "warm"
+      },
+      "periodic": false,
+      "sealed_tail": true,
+      "warm_pass": 2,
+      "warm_pass_limit": 3,
+      "warm_pass_state": "stable"
+    },
+    {
+      "ts": "2026-09-22T08:49:12.271+00:00",
+      "method": "complete_json",
+      "tier": "a",
+      "priority": 1,
+      "prefix_id": null,
+      "deadline_s": 10.0,
+      "ttft_ms": 4658.088,
+      "total_ms": 4658.129,
+      "prompt_tokens": 4858,
+      "cached_tokens": 0,
+      "completion_tokens": 41,
+      "reasoning_tokens": 0,
+      "finish_reason": "stop",
+      "system_sha": "c1dbd9c5391948f0",
+      "error": null,
+      "error_message": null,
+      "tags": {
+        "consumer": "appraiser"
+      }
+    }
+  ],
+  "real_engine": true
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "01ee02ba29b5",
+    "arm": "current",
+    "source": "bench/60/gx10-1/current/rows.json",
+    "row_numbers": [
+      142,
+      143,
+      144
+    ]
+  },
+  {
+    "id": "58a83262a7d5",
+    "arm": "baseline",
+    "source": "/dev/shm/hexapod-task60/baseline-window/baseline/rows.json",
+    "row_numbers": [
+      142,
+      143,
+      144
+    ]
+  }
+]

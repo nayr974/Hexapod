@@ -1,0 +1,74 @@
+[
+  {
+    "utc": "2026-09-22T08:49:03.550659+00:00",
+    "free_kib": 1722232,
+    "available_kib": 18514336,
+    "cached_kib": 18364804,
+    "shmem_kib": 870060,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.18 total=1674552766\nfull avg10=0.00 avg60=0.00 avg300=0.18 total=1649658185\n"
+  },
+  {
+    "utc": "2026-09-22T08:49:04.563350+00:00",
+    "free_kib": 1685108,
+    "available_kib": 18478868,
+    "cached_kib": 18366080,
+    "shmem_kib": 870260,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.18 total=1674552766\nfull avg10=0.00 avg60=0.00 avg300=0.18 total=1649658185\n"
+  },
+  {
+    "utc": "2026-09-22T08:49:05.572256+00:00",
+    "free_kib": 1691036,
+    "available_kib": 18486348,
+    "cached_kib": 18367732,
+    "shmem_kib": 870328,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.18 total=1674552766\nfull avg10=0.00 avg60=0.00 avg300=0.18 total=1649658185\n"
+  },
+  {
+    "utc": "2026-09-22T08:49:06.581731+00:00",
+    "free_kib": 1688180,
+    "available_kib": 18483620,
+    "cached_kib": 18367884,
+    "shmem_kib": 870388,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.18 total=1674552766\nfull avg10=0.00 avg60=0.00 avg300=0.18 total=1649658185\n"
+  },
+  {
+    "utc": "2026-09-22T08:49:07.590588+00:00",
+    "free_kib": 1688912,
+    "available_kib": 18484352,
+    "cached_kib": 18367900,
+    "shmem_kib": 870388,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.18 total=1674552766\nfull avg10=0.00 avg60=0.00 avg300=0.18 total=1649658185\n"
+  },
+  {
+    "utc": "2026-09-22T08:49:08.597008+00:00",
+    "free_kib": 1470344,
+    "available_kib": 18375064,
+    "cached_kib": 18476840,
+    "shmem_kib": 870392,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.18 total=1674552766\nfull avg10=0.00 avg60=0.00 avg300=0.17 total=1649658185\n"
+  },
+  {
+    "utc": "2026-09-22T08:49:09.604061+00:00",
+    "free_kib": 1381964,
+    "available_kib": 18366052,
+    "cached_kib": 18556188,
+    "shmem_kib": 870392,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.18 total=1674552766\nfull avg10=0.00 avg60=0.00 avg300=0.17 total=1649658185\n"
+  },
+  {
+    "utc": "2026-09-22T08:49:10.609893+00:00",
+    "free_kib": 1347800,
+    "available_kib": 18366532,
+    "cached_kib": 18590848,
+    "shmem_kib": 870392,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.17 total=1674552766\nfull avg10=0.00 avg60=0.00 avg300=0.17 total=1649658185\n"
+  },
+  {
+    "utc": "2026-09-22T08:49:11.615828+00:00",
+    "free_kib": 1344192,
+    "available_kib": 18363200,
+    "cached_kib": 18591168,
+    "shmem_kib": 870392,
+    "psi": "some avg10=0.00 avg60=0.00 avg300=0.17 total=1674552766\nfull avg10=0.00 avg60=0.00 avg300=0.17 total=1649658185\n"
+  }
+]

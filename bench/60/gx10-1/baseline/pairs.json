@@ -1,0 +1,170 @@
+[
+  {
+    "pair": "budget-p1-0",
+    "rows": [
+      13,
+      17
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-1",
+    "rows": [
+      21,
+      25
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-2",
+    "rows": [
+      29,
+      33
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-3",
+    "rows": [
+      37,
+      41
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-4",
+    "rows": [
+      45,
+      49
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-5",
+    "rows": [
+      53,
+      57
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p2-0",
+    "rows": [
+      61,
+      65
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p2-1",
+    "rows": [
+      69,
+      73
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p2-2",
+    "rows": [
+      77,
+      81
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p2-3",
+    "rows": [
+      85,
+      89
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p2-4",
+    "rows": [
+      93,
+      97
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p2-5",
+    "rows": [
+      101,
+      105
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "warm-0",
+    "rows": [
+      107,
+      111
+    ],
+    "exclusions": []
+  },
+  {
+    "pair": "warm-1",
+    "rows": [
+      115,
+      117
+    ],
+    "exclusions": []
+  },
+  {
+    "pair": "warm-2",
+    "rows": [
+      119,
+      123
+    ],
+    "exclusions": []
+  },
+  {
+    "pair": "warm-3",
+    "rows": [
+      127,
+      129
+    ],
+    "exclusions": []
+  },
+  {
+    "pair": "warm-4",
+    "rows": [
+      131,
+      135
+    ],
+    "exclusions": []
+  },
+  {
+    "pair": "warm-5",
+    "rows": [
+      139,
+      141
+    ],
+    "exclusions": []
+  }
+]

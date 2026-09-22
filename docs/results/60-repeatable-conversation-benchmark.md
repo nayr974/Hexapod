@@ -1,6 +1,6 @@
 # Task 60: repeatable conversation benchmark — GX1
 
-In progress, 2026-09-22. No engine A/B result yet. Frozen inputs and reusable
+Completed, 2026-09-22. Both frozen engine arms and isolated component tracks ran; the current engine and original producers were restored. The larger batch/sequence configuration regressed one-warm latency and increased three-warm preparation cost, with no observed objective or blinded quality difference. Frozen inputs and reusable
 harness are under `bench/60/gx10-1/`; independent review is
 `60-benchmark-review-gx10-2.md`.
 
@@ -48,7 +48,7 @@ admission refused ambient load; no retry. Status at08:01:36Z records1 POST.
 This is not a speed estimate or a model comparison. Controlled producer hold
 is required to obtain matched rows; do not substitute natural robot conversation.
 
-## Pending controlled window
+## Prepared controlled window (subsequently executed)
 
 `window.py --window /dev/shm/hexapod-task60/window1` produces the tested dry-run
 manifest. It preserves engine state, requires tracked clean revision, stopped
@@ -59,7 +59,7 @@ ExecStopPost. Real component integration is refused unless both producers are
 inactive and boot identity/onset remain unchanged. Planning announcement is
 required before `--execute`. Whole-tree offline tests passed: 5830 passed, 13 live/slow deselected, 1 expected failure, 181 warnings, 218.33s. Row-key lint passed. Exact log and receipt are committed. The child uses the existing venv interpreter directly; failure/timeout is terminated and reaped before restoration. Fault controls prove restoration attempts both units even when the first fails.
 
-No baseline container operation has happened in Task60. The retained baseline
+At this preparation checkpoint, no baseline container operation had happened in Task60. The retained baseline
 and current candidate remain unchanged. The later swap/restore protocol must
 be separately tested and announced before that comparison is run.
 
@@ -143,7 +143,7 @@ engine prefill was cancelled. No external tool/audio/robot effect occurred.
 preservation and rewarm/no-op behavior with mocked counter/gateway; alignment
 and cost there are explicitly not real-engine measurements.
 
-## Retained baseline window prepared, not yet executed
+## Retained baseline window preparation (subsequently executed)
 
 Exact script swap.py, dry-run swap-dry-run.json, controls swap_checks.py and
 swap-checks.jsonl are published for planning announcement. Retained baseline
@@ -158,4 +158,121 @@ for the same recorded actor instead of launching a duplicate; idempotent names
 are checked before rename. An intent file without a launched actor fails
 explicitly. A failed current restoration leaves producers held and reports the
 failure for active recovery; it never claims completion with an unready engine.
-No baseline execution until planning announces this tested manifest/revision.
+Planning subsequently announced this tested manifest/revision and the window below executed.
+
+## Both engine arms measured
+
+The retained baseline completed its frozen144 HTTP requests at08:49:03Z and
+its actual isolated-component sequence passed6 requests. Counts from
+`Counter((r['kind'],r['objective_pass']) for r in rows)` match current exactly:
+96 capped warm probes,24 budget measurements,12 warm-policy next turns,
+9 quality cases,3 generated-history turns. All45 objective answers passed on
+each engine; no individual load/usage/completion exclusions on either controlled
+arm. Initial ambient attempt remains separate and excluded. Total real generation
+requests:1+144+6+144+6=301, below317; no preferred-result retries.
+
+Per-scenario objective results (one fixed case per engine; repeated arithmetic
+performance answers are counted separately above):
+
+| Scenario | Baseline | Current |
+|---|---|---|
+|Remembered opening date|pass|pass|
+|Corrected current locker|pass|pass|
+|Reference/owner resolution|pass|pass|
+|Constrained inventory arithmetic|pass|pass|
+|D1/D2 synthesis and attribution|pass|pass|
+|Unanswerable badge serial|pass|pass|
+|Long-history recall|pass|pass|
+|Tool selection and exact arguments|pass|pass|
+|Supplied tool-result use|pass|pass|
+
+Both arms'12 budget pairs were excluded by the same original warm-stability
+rule. Baseline warms progressed9600→16000→17600 cached tokens; current progressed
+9600→9600→17600. Both measured budget requests ultimately cached17600, but the
+last two pre-measurement warm counts differed. No budget-field speed estimate is
+claimed from this protocol. These trajectories are mechanism evidence, not a
+retroactive replacement keep rule.
+
+### Cross-engine warm-policy comparison
+
+Six fresh namespace pairs per policy; initial warm cache9600 on both engines.
+Final next-turn cache is an outcome of the fixed warm protocol: after1 warm,
+baseline16000 versus current9600; after3 warms, both17600. The comparison below
+therefore measures the whole warm policy, not prefill speed at equal final cache.
+Current-minus-baseline deltas and descriptive pair-bootstrap intervals are in
+`engine-comparison.json`; analysis rules were prepared before baseline output.
+
+| Fixed warm policy / metric | Baseline2048/4 median | Current8192/8 median | Mean paired current−baseline |
+|---|---:|---:|---:|
+|1 warm: next first content|1.670s|4.011s|+2.346s|
+|1 warm: next completion|2.217s|4.563s|+2.298s|
+|1 warm: preparation cost|4.643s|4.040s|−0.601s|
+|3 warms: next first content|0.867s|0.873s|+0.007s|
+|3 warms: next completion|1.543s|1.556s|+0.009s|
+|3 warms: preparation cost|7.184s|8.919s|+1.744s|
+
+For one warm, first-content mean regression is+2.346s, descriptive95% paired
+bootstrap[+2.333,+2.356]s. For three warms, first-content mean delta+0.007s has
+interval[−0.003,+0.018]s; no clear gain. Total warm+completion work is greater on
+current by+1.697s afterone warm and+1.753s afterthree warms on average.
+
+Larger batch/sequence configuration is therefore **not an across-the-board
+conversation speed improvement** on this suite. It saved time in the initial
+warm but made one-warm cache progress worse and required more total preparation
+for equivalent three-warm next-turn latency. No quality regression appeared in
+the objective checks. No seq8 concurrency benefit can be inferred from this
+serial workload or from the single bounded cancellation sequence.
+
+Cold quality cases show the other side of the tradeoff, at n=1 each: remembered
+date first content7.667s current versus9.408s baseline, both cached0; tool-only
+first-tool event8.110s versus9.546s, both cached0. These are descriptive single
+observations, not repeated speed estimates. The longer-history and supplied-tool
+result timing comparisons are excluded for differing request-local cache counts
+(9600/12800 and17600/19200 current/baseline respectively); their quality results
+remain visible. Warm/cold cases must not be pooled into one headline latency.
+
+The engine treatment is combined batch/seq/capture configuration, not an isolated
+individual flag. Boots ran in fixed order with no repetitions of the boots,
+and their profiled KV capacities differ (current13.35GiB baseline14.79GiB).
+The six namespace pairs estimate variability within these boots, not across
+boot order, thermal state or deployment days. No stable p95 or acoustic result
+is claimed. Model revision, full262144 context, production bootstrap and useful
+history were retained. No configuration change is selected from this benchmark;
+restoration returns the pre-test serving configuration, as announced in the window.
+
+## Independent quality review
+
+The combined arm-blind synthetic conversation artifact was generated after both
+tracks finished, before decoding the reviewer mapping. Two conversations of
+three chronological turns each, shuffled opaque IDs, frozen rubric/facts, no
+arm/timing labels. Mapping stored separately. Planning coordinates GX2 review;
+objective JSON assertions remain separate from that rubric. Published review: `60-blinded-conversation-review-gx10-2.md`. After the still-blinded context supplement, both conversations score2/2 on factual consistency, reference continuity, relevance and natural personality. The original1/2 factual ratings remain preserved: the abbreviated reviewer facts omitted the fixture’s explicit “provisional” and “equipment” wording. Shared source excerpts resolved that omission before mapping reveal; outputs and rubric did not change. Mapping was decoded only after reading the published addendum: current=`01ee02ba29b5`, baseline=`58a83262a7d5`. Two three-turn conversations do not establish broad personality fidelity or general quality equivalence.
+
+## Final restoration
+
+Current engine StartedAt08:49:14.56790595Z, SERVE08:57:55.615063068Z; both producers restored08:58:02Z, swap supervisor inactive. Final read08:59:01Z: models200, no current nonterminal run, no engine-side errors since new SERVE, brain statusok, warmok; restart policyunless-stopped, memwatchactive, retained baseline stopped. Final production warm used3 passes and remained incomplete_at_cap (prompt17453/cached16000); readiness is not a claim of full cache coverage. No production environment/model/context/history knobs changed. Actual final block/KV lines follow:
+
+- `2026-09-22T08:57:06.908732558Z (Worker pid=249) INFO 09-22 08:57:06 [interface.py:915] Setting attention block size to 1600 tokens to ensure that attention page size is >= mamba page size.`
+- `2026-09-22T08:57:25.510680834Z (Worker pid=249) INFO 09-22 08:57:25 [gpu_worker.py:693] Available KV cache memory: 13.03 GiB`
+- `2026-09-22T08:57:25.686013172Z (EngineCore pid=175) INFO 09-22 08:57:25 [kv_cache_utils.py:2258] GPU KV cache size: 1,013,724 tokens, Maximum concurrency for 262,144 tokens per request: 3.87x`
+- `2026-09-22T08:57:55.615063068Z (APIServer pid=1) INFO:     Application startup complete.`
+
+Final readback and boot evidence are in `restoration/`. The live watchdog log was copied as a dated snapshot; no active log inode was staged. No further model calls were made for analysis or review.
+
+## Planning publication closeout
+
+The GX1 task encountered a model-capacity error after measurements and runtime
+restoration, before its final commit. Planning copied the intended small result
+files and evidence to Windows, verified each SHA256 against the GX1 original,
+reviewed the comparison and published them. No runtime operation was repeated.
+The GX1 author's working copies remain in place; future synchronization must
+reconcile those already-published copies without including unrelated files.
+
+Independent planning read at 2026-09-22T09:00:26.908990Z confirmed candidate
+7908ecbe… running with StartedAt 08:49:14.56790595Z and restart policy
+unless-stopped. Brain, perception and watchdog were active; the model endpoint
+returned 200. Commands: `docker inspect qwen38-flash` (selected State/Id/policy
+fields only); `systemctl --user show UNIT -p ActiveState -p MainPID -p NRestarts`
+for brain.service, perception.service and hexapod-memwatch-qwen38-flash.service;
+GET `http://127.0.0.1:18300/v1/models`. These independently corroborate the saved
+08:59 final-state receipt; they are not extra inference requests.

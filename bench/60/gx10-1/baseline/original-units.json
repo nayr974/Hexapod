@@ -1,0 +1,22 @@
+{
+  "units": {
+    "brain.service": "active",
+    "perception.service": "active"
+  },
+  "gate": {
+    "at": "2026-09-22T08:34:19.872813+00:00",
+    "current": [],
+    "errors": 0,
+    "models_status": 200,
+    "latest": 11053,
+    "serve": "2026-09-22T08:19:52.477469621Z",
+    "current_query": "WITH latest AS (SELECT run_id,max(id) id FROM runs GROUP BY run_id) SELECT r.id,r.state FROM runs r JOIN latest l ON r.id=l.id WHERE r.state IN ('PENDING','STREAMING')",
+    "error_query": "SELECT error FROM runs WHERE state='ERROR' AND ts>=?",
+    "passed": true
+  },
+  "utc": "2026-09-22T08:34:19.894774+00:00",
+  "readback": {
+    "brain.service": "TimeoutStopUSec=10s\nExecStart={ path=/home/ryan/.local/bin/uv ; argv[]=/home/ryan/.local/bin/uv run brain ; ignore_errors=no ; start_time=[Tue 2026-09-22 08:28:54 UTC] ; stop_time=[n/a] ; pid=2900495 ; code=(null) ; status=0/0 }\nKillMode=control-group\nFragmentPath=/home/ryan/.config/systemd/user/brain.service\nDropInPaths=\n",
+    "perception.service": "TimeoutStopUSec=15s\nExecStart={ path=/home/ryan/.local/bin/uv ; argv[]=/home/ryan/.local/bin/uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 perception-tick ; ignore_errors=no ; start_time=[Tue 2026-09-22 08:29:06 UTC] ; stop_time=[n/a] ; pid=2900820 ; code=(null) ; status=0/0 }\nKillMode=control-group\nFragmentPath=/home/ryan/.config/systemd/user/perception.service\nDropInPaths=\n"
+  }
+}
