@@ -1,0 +1,27 @@
+{
+  "repo": "/home/ryan/Repos/Hexapod",
+  "argv": [
+    "systemd-run",
+    "--user",
+    "--unit=hexapod-task65.service",
+    "--property=Type=exec",
+    "--property=KillMode=control-group",
+    "--property=MemoryMax=768M",
+    "--property=RuntimeMaxSec=960",
+    "--property=ExecStopPost=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/65/gx10-2/window_task65.py --restore --window /dev/shm/task65-live-<announced-utc>",
+    "/home/ryan/Repos/Hexapod/.venv/bin/python",
+    "/home/ryan/Repos/Hexapod/bench/65/gx10-2/window_task65.py",
+    "--execute",
+    "--expected-head",
+    "<published-task65-head>",
+    "--expected-runner-sha",
+    "a649de2ff04d532ad416639900a9357559beac2a862b60d8555f2c712c4a11d7",
+    "--window",
+    "/dev/shm/task65-live-<announced-utc>"
+  ],
+  "measurement_ceiling_s": 900,
+  "unit_ceiling_s": 960,
+  "request_deadline_s": 60,
+  "independent_exec_stop_post": true,
+  "published_head_placeholder_must_equal_checked_out_commit": true
+}

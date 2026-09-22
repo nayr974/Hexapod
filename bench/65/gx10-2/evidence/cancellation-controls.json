@@ -1,0 +1,32 @@
+{
+  "status": "passed",
+  "cases": [
+    {
+      "phase": "request1",
+      "status": "passed",
+      "requests": 1,
+      "closed_streams": 1,
+      "terminal_states": [
+        "aborted"
+      ]
+    },
+    {
+      "phase": "hold",
+      "status": "passed",
+      "requests": 1,
+      "closed_streams": 1,
+      "terminal_states": [
+        "aborted"
+      ]
+    },
+    {
+      "phase": "continuation",
+      "status": "passed",
+      "requests": 2,
+      "closed_streams": 2,
+      "terminal_states": [
+        "aborted"
+      ]
+    }
+  ]
+}

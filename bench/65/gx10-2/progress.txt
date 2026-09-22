@@ -1,0 +1,1 @@
+READY_FOR_PUBLISH; mock live entry passed 12 arms, pair 1 excluded; publication held

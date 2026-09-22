@@ -1,0 +1,534 @@
+"""Task65 private RunEngine pacing/playback benchmark package.
+
+The mock mode opens no socket.  The eventual GX1 mode uses the same RunEngine,
+ModelGateway, capture transport and simulated speaker, changing only the
+capture transport's inner HTTP transport.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+ROOT = Path(__file__).resolve().parents[3]
+HERE = Path(__file__).resolve().parent
+FIXTURE = ROOT / "bench/60/gx10-1/fixture.json"
+ADAPTER = ROOT / "bench/63/gx10-2/adapter.py"
+PACING = ROOT / "brain/src/brain/turn/pacing.py"
+ENGINE = ROOT / "brain/src/brain/turn/engine.py"
+TTS = ROOT / "brain/src/brain/gateway_voice/tts.py"
+MODEL = "qwen3.8-flash-next"
+BASE_URL = "http://127.0.0.1:18300"
+SESSION = "task65-private"
+REQUEST_DEADLINE_S = 60.0
+MAX_TOKENS = 96
+PROFILES = {
+    "short": "Reply in one short sentence: what locker number and badge color were stated?",
+    "multi": "In two clauses, recall the locker number and badge color without repeating either.",
+}
+EXPECTED = {"locker": "23", "badge": "blue"}
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def canonical(value: Any) -> bytes:
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def public_texts() -> list[str]:
+    fixture = json.loads(FIXTURE.read_text())
+    texts: list[str] = []
+    for block in fixture["history"].split("\n\n"):
+        for line in block.splitlines():
+            if line.startswith("Coordinator: "):
+                texts.append(line.removeprefix("Coordinator: "))
+            elif line.startswith("Assistant: "):
+                texts.append(line.removeprefix("Assistant: "))
+    return texts
+
+
+def install_temperature_zero() -> None:
+    from brain.turn import RunEngine
+
+    if getattr(RunEngine, "_task65_temperature_zero", False):
+        return
+    request_for = RunEngine._request_for
+    burst_request = RunEngine._burst_request
+
+    def request(self, run):
+        value = request_for(self, run)
+        value.temperature = 0.0
+        return value
+
+    def burst(self, run, base, text_so_far, max_tokens):
+        value = burst_request(self, run, base, text_so_far, max_tokens)
+        value.temperature = 0.0
+        return value
+
+    RunEngine._request_for = request
+    RunEngine._burst_request = burst
+    RunEngine._task65_temperature_zero = True
+
+
+class MockStream(httpx.AsyncByteStream):
+    def __init__(self, chunks: list[bytes]) -> None:
+        self.chunks = chunks
+        self.closed = False
+
+    async def __aiter__(self):
+        try:
+            for chunk in self.chunks:
+                await asyncio.sleep(0)
+                yield chunk
+        finally:
+            await self.aclose()
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+@dataclass
+class ArmSpec:
+    pair: int
+    position: int
+    mode: str
+    profile: str
+    fail_quality: bool = False
+
+    @property
+    def label(self) -> str:
+        return f"pair-{self.pair:02d}-pos-{self.position}-{self.mode}-{self.profile}"
+
+
+def schedule() -> list[ArmSpec]:
+    rows: list[ArmSpec] = []
+    for pair in range(1, 7):
+        profile = "short" if pair <= 3 else "multi"
+        order = ("hold", "continuous") if pair % 2 else ("continuous", "hold")
+        for position, mode in enumerate(order, 1):
+            rows.append(ArmSpec(pair, position, mode, profile, pair == 1 and position == 1))
+    return rows
+
+
+class CaptureTransport(httpx.AsyncBaseTransport):
+    """Persist and validate each body before mock response or real forwarding."""
+
+    def __init__(self, out: Path, spec: ArmSpec, *, mock: bool) -> None:
+        self.out, self.spec, self.mock = out, spec, mock
+        self.requests: list[dict[str, Any]] = []
+        self.inner = None if mock else httpx.AsyncHTTPTransport()
+        self.closed = False
+
+    def _append(self, item: dict[str, Any]) -> None:
+        fd = os.open(
+            self.out / "public-bodies.jsonl",
+            os.O_WRONLY | os.O_CREAT | os.O_APPEND,
+            0o600,
+        )
+        try:
+            os.write(fd, canonical(item) + b"\n")
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        rendered = "\n".join(str(m.get("content") or "") for m in body.get("messages", []))
+        missing = [text for text in public_texts() if text not in rendered]
+        if missing:
+            raise RuntimeError(f"public body omitted {len(missing)} history rows")
+        if body.get("temperature") != 0.0:
+            raise RuntimeError("temperature is not zero")
+        number = len(self.requests) + 1
+        item = {
+            "dispatch": number,
+            "body_sha256": hashlib.sha256(canonical(body)).hexdigest(),
+            "body": body,
+        }
+        self._append(item)
+        self.requests.append(item)
+        if not self.mock:
+            assert self.inner is not None
+            return await self.inner.handle_async_request(request)
+        return self._mock_response(number)
+
+    def _mock_response(self, number: int) -> httpx.Response:
+        if self.spec.profile == "short":
+            text = "The locker is 23 and the badge is blue."
+            if self.spec.fail_quality:
+                text = "The locker is 23."
+        elif self.spec.mode == "hold" and number == 1:
+            text = (
+                "I remember the locker is 23 and badge is blue, "
+                "plus an intentionally discarded tail."
+            )
+        else:
+            text = (
+                "The locker is 23 and the badge is blue, with nothing repeated."
+                if self.spec.mode == "continuous"
+                else "with nothing repeated."
+            )
+        chunks = []
+        if self.spec.profile == "multi" and self.spec.mode == "hold" and number == 1:
+            pieces = [
+                "I remember the locker is 23 and badge is blue, ",
+                "plus an intentionally discarded tail.",
+            ]
+        else:
+            pieces = [text[start : start + 11] for start in range(0, len(text), 11)]
+        for piece in pieces:
+            obj = {
+                "choices": [
+                    {
+                        "delta": {"content": piece},
+                        "finish_reason": None,
+                    }
+                ]
+            }
+            chunks.append(("data: " + json.dumps(obj) + "\n\n").encode())
+        usage = {
+            "choices": [{"delta": {}, "finish_reason": "stop"}],
+            "usage": {
+                "prompt_tokens": 1700 + number,
+                "completion_tokens": max(1, len(text) // 4),
+                "prompt_tokens_details": {"cached_tokens": 1600 if number > 1 else 0},
+            },
+        }
+        chunks.extend([("data: " + json.dumps(usage) + "\n\n").encode(), b"data: [DONE]\n\n"])
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            stream=MockStream(chunks),
+        )
+
+    async def aclose(self) -> None:
+        self.closed = True
+        if self.inner is not None:
+            await self.inner.aclose()
+
+
+class SimulatedSpeaker:
+    """Production cutter plus actual SpeechProgress playback callback seams."""
+
+    def __init__(self, progress: Any, first_min_chars: int) -> None:
+        from brain.gateway_voice.tts import ClauseCutter
+
+        self.progress = progress
+        self.cutter = ClauseCutter(first_min_chars=first_min_chars)
+        self.events: list[dict[str, Any]] = []
+        progress.set_flush(self.flush)
+        progress.set_head_end(self.head_end)
+
+    def broadcast(self, _session: str, frame: dict[str, Any]) -> None:
+        if frame.get("type") != "assistant_delta":
+            self.events.append(dict(frame))
+            return
+        text = str(frame.get("text") or "")
+        self.progress.note_emitted(text)
+        for clause in self.cutter.feed(text):
+            self._play(str(clause), "boundary")
+
+    def _play(self, text: str, reason: str) -> None:
+        if not self.progress.first_audio_sent:
+            self.progress.note_first_audio_sent()
+        self.progress.note_spoken(text)
+        self.events.append({"type": "simulated_playback", "text": text, "reason": reason})
+
+    def flush(self) -> bool:
+        clauses = self.cutter.flush("flush")
+        for clause in clauses:
+            self._play(str(clause), "flush")
+        return bool(clauses)
+
+    def head_end(self) -> bool:
+        clauses = self.cutter.flush("head_end")
+        for clause in clauses:
+            self._play(str(clause), "head_end")
+        return bool(clauses)
+
+    def finish(self) -> None:
+        for clause in self.cutter.flush():
+            self._play(str(clause), "terminal")
+
+
+def values(rows: list[Any]) -> list[dict[str, Any]]:
+    return [getattr(row, "value", row) for row in rows]
+
+
+async def one_arm(out: Path, spec: ArmSpec, *, mock: bool) -> dict[str, Any]:
+    import importlib.util
+
+    from brain.context import ContextAssembler, HistorySource
+    from brain.gateway import ModelGateway
+    from brain.gateway.types import GatewayConfig, TierConfig
+    from brain.store import Store
+    from brain.turn import PacingConfig, RunEngine, SpeechProgress, SpeechProgressRegistry, Turn
+
+    module_spec = importlib.util.spec_from_file_location("task65_adapter", ADAPTER)
+    assert module_spec and module_spec.loader
+    adapter = importlib.util.module_from_spec(module_spec)
+    sys.modules[module_spec.name] = adapter
+    module_spec.loader.exec_module(adapter)
+
+    out.mkdir(parents=True, exist_ok=False)
+    transport = CaptureTransport(out, spec, mock=mock)
+    tier = TierConfig(base_url=BASE_URL, served_model_name=MODEL)
+    gateway = ModelGateway(GatewayConfig(a=tier, b=tier), transport=transport)
+    progress = SpeechProgress()
+    registry = SpeechProgressRegistry()
+    registry.attach(SESSION, progress)
+    pacing = PacingConfig(
+        mode="first_clause_hold" if spec.mode == "hold" else "off",
+        hold_max_s=4.0,
+        hold_release="event",
+    )
+    speaker = SimulatedSpeaker(progress, pacing.first_cut_min_chars(0, driven=True))
+    try:
+        with Store.open(out / "private.db") as store:
+            seeded = adapter.seed_public_history(store, SESSION)
+            assembler = ContextAssembler(
+                ROOT / "prompts", block=1600, history=HistorySource(store), history_max_blocks=8
+            )
+            engine = RunEngine(
+                merge_window_s=0.0,
+                store=store,
+                gateway=gateway,
+                assembler=assembler,
+                broadcast=speaker.broadcast,
+                thinking=False,
+                max_tokens=MAX_TOKENS,
+                deadline_s=REQUEST_DEADLINE_S,
+                pacing=pacing,
+                speech_progress=registry.get,
+            )
+            run_id, _ = await engine.submit(Turn(text=PROFILES[spec.profile], session_id=SESSION))
+            await asyncio.wait_for(engine.settle(), REQUEST_DEADLINE_S)
+            speaker.finish()
+            turns = values(store.query("turns", where={"session_id": SESSION}, limit=500))
+            answer = next(
+                (str(v.get("text") or "") for v in reversed(turns) if v.get("role") == "assistant"),
+                "",
+            )
+            ledgers = values(store.query("ledger", order="id asc"))
+            pacing_rows = []
+            for row in ledgers:
+                data = row.get("json")
+                if isinstance(data, str):
+                    data = json.loads(data)
+                if isinstance(data, dict) and data.get("event") == "decode_pacing":
+                    pacing_rows.append(data)
+            terminal = values(store.query("runs", where={"run_id": str(run_id)}, limit=20))[-1]
+            errors = []
+            low = answer.lower()
+            quality_ok = (
+                EXPECTED["locker"] in low
+                and EXPECTED["badge"] in low
+                and low.count("23") == 1
+                and low.count("blue") == 1
+            )
+            if not quality_ok:
+                errors.append("quality mismatch")
+            if terminal.get("state") != "FINAL":
+                errors.append("terminal mismatch")
+            row = {
+                **asdict(spec),
+                "label": spec.label,
+                "public_history_rows": len(seeded),
+                "answer": answer,
+                "errors": errors,
+                "requests": len(transport.requests),
+                "request_hashes": [r["body_sha256"] for r in transport.requests],
+                "pacing": pacing_rows,
+                "simulated_playback": speaker.events,
+                "terminal": terminal.get("state"),
+                "token_positions": None,
+            }
+            await engine.aclose()
+            await gateway.aclose()
+            row["cleanup"] = {
+                "transport_closed": transport.closed,
+                "engine_active_run": engine.active_run_id(SESSION),
+            }
+            if not transport.closed or row["cleanup"]["engine_active_run"] is not None:
+                raise RuntimeError(f"cleanup incomplete: {row['cleanup']}")
+            (out / "arm.json").write_text(json.dumps(row, indent=2, default=str) + "\n")
+            return row
+    finally:
+        registry.detach(SESSION, progress)
+        await gateway.aclose()
+
+
+def cutter_replay(arms: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    from brain.turn import PacingConfig, cut_at_first_clause
+
+    cases = [("saved_arm", arm["answer"]) for arm in arms]
+    cases.extend(
+        [
+            ("short", "Short reply."),
+            ("abbreviation_number", "Dr. Chen counted 3.14 units, then stopped."),
+            (
+                "tool_preamble",
+                "I can check the room and explain the result, once the tool returns.",
+            ),
+            ("punctuation", "Working on it: the camera call comes next, then I will answer."),
+        ]
+    )
+    configs = {"baseline": PacingConfig(), "candidate_2s": PacingConfig(first_clause_min_s=2.0)}
+    rows = []
+    for name, cfg in configs.items():
+        for source, text in cases:
+            head, tail = cut_at_first_clause(text + " trailing", cfg.first_clause_min_chars)
+            rows.append(
+                {
+                    "source": source,
+                    "threshold": name,
+                    "first_min_chars": cfg.first_clause_min_chars,
+                    "input": text,
+                    "release_text": head,
+                    "tail": tail,
+                    "release_char": len(head) if head else None,
+                    "token_position": None,
+                    "broken_phrase": bool(head and head[-1].isalnum()),
+                }
+            )
+    assert not any(row["broken_phrase"] for row in rows)
+    return rows
+
+
+def prefix_audit(arms: list[dict[str, Any]], root: Path) -> list[dict[str, Any]]:
+    rows = []
+    for arm in arms:
+        replay = root / arm["label"] / "public-bodies.jsonl"
+        bodies = [json.loads(line)["body"] for line in replay.read_text().splitlines()]
+        rendered = [json.dumps(b, sort_keys=True, ensure_ascii=False) for b in bodies]
+        first = rendered[0]
+        for number, text in enumerate(rendered, 1):
+            pos = next(
+                (i for i, (a, b) in enumerate(zip(first, text, strict=False)) if a != b),
+                min(len(first), len(text)),
+            )
+            rows.append(
+                {
+                    "arm": arm["label"],
+                    "request": number,
+                    "first_differing_character": None if text == first else pos,
+                    "stable_prefix_sha256": hashlib.sha256(text[:pos].encode()).hexdigest(),
+                    "token_position": None,
+                    "intended_change": (
+                        "continuation text" if number > 1 else "arm/session nonce and user profile"
+                    ),
+                }
+            )
+    return rows
+
+
+def source_hashes() -> dict[str, str]:
+    return {
+        "package": sha(Path(__file__)),
+        "fixture": sha(FIXTURE),
+        "adapter": sha(ADAPTER),
+        "pacing": sha(PACING),
+        "engine": sha(ENGINE),
+        "tts": sha(TTS),
+    }
+
+
+async def run(out: Path, *, mock: bool) -> dict[str, Any]:
+    install_temperature_zero()
+    out.mkdir(parents=True, exist_ok=False)
+    (out / "progress.txt").write_text("preflight\n")
+    arms = []
+    for spec in schedule():
+        (out / "progress.txt").write_text(f"arm {spec.label}\n")
+        row = await one_arm(out / spec.label, spec, mock=mock)
+        if spec.fail_quality:
+            if row["errors"] != ["quality mismatch"]:
+                raise RuntimeError(f"intentional failure was not retained: {row['errors']}")
+            row["excluded"] = "quality mismatch"
+        elif row["errors"]:
+            raise RuntimeError(f"arm failed {spec.label}: {row['errors']}")
+        arms.append(row)
+    excluded_pairs = sorted({a["pair"] for a in arms if a["errors"]})
+    report = {
+        "status": "READY_FOR_PUBLISH" if len(excluded_pairs) <= 2 else "BLOCKED",
+        "offline_mock": mock,
+        "simulated_playback_only": True,
+        "arms": arms,
+        "excluded_pairs": excluded_pairs,
+        "eligible_pairs": 6 - len(excluded_pairs),
+        "generation_posts": sum(a["requests"] for a in arms),
+        "tokenizer_posts": 0,
+        "no_retry": True,
+        "cutter_replay": cutter_replay(arms),
+        "prefix_audit": prefix_audit(arms, out),
+        "source_sha256": source_hashes(),
+        "limitations": [
+            "simulated playback cannot establish acoustic quality or first-heard latency",
+            "offline mock outputs cannot establish model quality or performance",
+            "token positions remain null until the real tokenizer is called on GX1",
+        ],
+    }
+    (out / "report.json").write_text(json.dumps(report, indent=2, default=str) + "\n")
+    (out / "progress.txt").write_text(report["status"] + "\n")
+    return report
+
+
+def manifest() -> dict[str, Any]:
+    return {
+        "version": 1,
+        "status": "READY_FOR_PUBLISH",
+        "source_parent_head": subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ).strip(),
+        "published_head_required": True,
+        "model": MODEL,
+        "temperature": 0.0,
+        "profiles": PROFILES,
+        "pairs": 6,
+        "arms": 12,
+        "balanced_modes": ["continuous", "first_clause_hold"],
+        "max_tokens_per_reply": MAX_TOKENS,
+        "simulated_playback_policy": (
+            "production ClauseCutter; synchronous first-frame and clause-complete credits"
+        ),
+        "ceiling": {
+            "generation_posts": 120,
+            "tokenizer_posts": 32,
+            "measured_minutes": 15,
+            "request_deadline_s": 60,
+        },
+        "schedule_worst_case": {"generation_posts": 18, "tokenizer_posts": 0, "warm_posts": 0},
+        "source_sha256": source_hashes(),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("offline", "live", "dry-run"))
+    parser.add_argument("--out", type=Path)
+    args = parser.parse_args()
+    if args.mode == "dry-run":
+        print(json.dumps(manifest(), indent=2))
+        return
+    if args.out is None:
+        parser.error("--out is required")
+    mock = os.environ.get("TASK65_OFFLINE_LIVE") == "1"
+    if args.mode == "offline":
+        mock = True
+    asyncio.run(asyncio.wait_for(run(args.out, mock=mock), 900.0))
+
+
+if __name__ == "__main__":
+    main()
