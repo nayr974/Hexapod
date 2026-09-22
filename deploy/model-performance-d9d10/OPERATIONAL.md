@@ -1,0 +1,224 @@
+# Preferred owner path: reuse immutable MTP0 mounts
+
+This supersedes the staging-based route for the D9/D10 experiment. It does
+not require `launcher.patch`, `start.sh`, extraction, patch regeneration,
+new runtime stage directories, or a watchdog lifecycle redesign.
+**No operational command in this document has been run by gx10-2.** The
+owner must use its own live configuration; fixture plans are not deployable.
+
+## Why no staging is needed
+
+At MiaAI `e74e7af934c19799eca5a2c0dc9f97bc6decd784`, `start.sh:578–620`
+passes only fixed source filenames to the five Python patch generators.
+Neither `MAX_NUM_SEQS` nor `MAX_NUM_BATCHED_TOKENS` occurs in any generator.
+The two knobs feed `start.sh:658–659` and the capture-size arithmetic at
+`:698–718`. They do not change the generated modules or mounted weights.
+MTP remains off on both arms.
+
+`check_live.py` copied the existing pristine module files and pinned
+generator scripts individually into owned tmpfs directories after size
+checks. Running their source-text replacements with MTP0/4/2048 and
+MTP0/8/8192 produced identical SHA256s for all nine outputs, recorded in
+`bench/model-performance-d9d10/gx10-2/immutable-live-checks.json`.
+No image, model, CUDA kernel, engine or build process was run. The owner's
+mounted modules are not those test copies: the owner captures and rechecks
+its actual existing files, and never rewrites them.
+
+## What the tools do
+
+`live_plan.py capture` reads only the owner's local Docker socket and small
+runtime files. It checks the named running MTP0 baseline, explicit image
+ID, checkpoint ref, module paths, read-only mounts, runtime marker,
+watchdog hash and fixed engine profile. It records inode/size/mtime/SHA256
+for small files; the packed PLE table is stat-only, never rehashed.
+
+It preserves the complete Docker Config and HostConfig, with these explicit
+exceptions: the image reference becomes its same immutable image ID;
+`Config.Env` is **not copied**. It records only allowlisted overrides and
+lets Docker inherit unchanged image defaults. Any unknown override,
+removed default, credential key or custom logging option refuses without
+printing values. The only engine changes are max seqs4→8, batch2048→8192,
+and captures1..4→1..8. Initial restart policy is `no` for qualification.
+Every bind remains byte-for-byte the original path/options, including all
+existing read-only generated modules. No mounts are moved or rewritten.
+
+`create-stopped` uses Docker's local create API with that configuration.
+Before any start is possible, it compares **every** returned Config,
+HostConfig and Mounts field against the captured baseline plus the explicit
+delta (environment compared by key/value, mount order normalized). It also
+checks effective Path/Args, image and file receipts. An ignored field or
+Docker default that changes behavior causes refusal and deletion of only
+the newly created stopped candidate. Unknown fields are compared too.
+This makes real Docker round-trip fidelity an owner-side, pre-start check,
+rather than an assumption from a partial `docker run` reconstruction.
+
+`boot_actor.py` starts only the verified stopped candidate after the owner
+has stopped/renamed the baseline. It must run as the named systemd user
+SERVICE below. It starts the unchanged pinned memwatch script in its own
+service with the original 6/2/10-GiB floors, five samples and 30-second stop.
+Failure to start memwatch, loss of memwatch, boot timeout, unexpected
+listeners or failed restart-policy readback stops the candidate and leaves
+the rollback container untouched. It never silently continues without the
+watchdog. This actor itself writes and reads back `unless-stopped` after
+`/v1/models` 200, so harness death cannot lose the restart-policy step.
+
+## Exact next owner actions
+
+Run on **gx10-1 only**, after that owner accepts the current plan. The
+gx10-2 worker neither accesses nor operates that box. Copy this package
+through the planning owner; do not copy the fixture plan. No git mutation
+is necessary. Set these shell variables in the owner's shell:
+
+```sh
+set -euo pipefail
+repo=/home/ryan/Repos/Hexapod   # replace with the owner's confirmed repo path
+tool="$repo/deploy/model-performance-d9d10"
+record="/home/ryan/bench-archive/model-performance-d9d10/$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$record"
+chmod 700 "$record"
+# Set owner_verified_image to the image ID from the qualified boot identity.
+# The tool checks it against BOTH the live container and local image metadata.
+: "${owner_verified_image:?set the independently verified current image ID}"
+python3 "$tool/live_plan.py" capture \
+  --expected-image "$owner_verified_image" --out "$record/plan.json"
+python3 "$tool/live_plan.py" create-stopped \
+  --plan "$record/plan.json" --receipt "$record/candidate.json"
+python3 "$tool/live_plan.py" check-stopped \
+  --plan "$record/plan.json" --receipt "$record/candidate.json"
+```
+
+These steps do not stop the old engine, start a new one, or touch mount
+contents. Review the plan's exact profile/mount delta and failed checks
+before proceeding. A Docker create incompatibility is caught here; nothing
+is started to find out whether fields survived. The real daemon round trip
+has not been exercised on gx10-2 and is this owner's concrete next check.
+
+Before the publish window: stop all writers, confirm clean brain/tests,
+record the revision and complete `make test` (the repo's whole-tree target).
+Unit installation is a named **no-op** for this experiment: no installed
+unit is changed. Re-read the current owner argv/identity and the three gate
+clauses together: no nonterminal run, no engine-side ERROR since the old
+engine's SERVE line, `/v1/models` 200. Announce the outage. Do not infer
+quiet from a dead engine or query Ryan's session as a benchmark.
+
+Immediately before the cutover, re-run `check-stopped`. Read only the
+nonsecret IDs from the local records, then retain the old container:
+
+```sh
+old_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_id"])' "$record/plan.json")"
+new_id="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["candidate_id"])' "$record/candidate.json")"
+rollback_name="qwen38-flash-rollback-${old_id:0:12}"
+python3 "$tool/live_plan.py" check-stopped \
+  --plan "$record/plan.json" --receipt "$record/candidate.json"
+systemctl --user stop hexapod-memwatch-qwen38-flash.service
+docker stop -t 30 "$old_id"
+docker rename "$old_id" "$rollback_name"
+docker rename "$new_id" qwen38-flash
+systemd-run --user --unit=hexapod-d9d10-policy --collect \
+  --service-type=exec --expand-environment=no \
+  --property=RuntimeMaxSec=1500s --property=TimeoutStopSec=45s \
+  --property=MemoryMax=256M \
+  --property=StandardOutput=append:"$record/policy.log" \
+  --property=StandardError=append:"$record/policy.log" \
+  /usr/bin/python3 "$tool/boot_actor.py" \
+  --plan "$record/plan.json" --receipt "$record/candidate.json" --log-dir "$record"
+```
+
+Do not continue after a failed command. The candidate starts with policy
+`no`; the actor has its own 1200-second boot ceiling inside the service's
+1500-second ceiling. It reads candidate identity/state, memwatch state and
+readiness every five seconds and logs the outcome. Schedule the owner's
+first log read at +60 seconds and further reads each minute until completion:
+
+```sh
+systemctl --user show hexapod-d9d10-policy.service \
+  -p ActiveState -p MainPID -p ControlGroup -p Result -p ExecMainStatus
+tail -n 25 "$record/policy.log"
+systemctl --user show hexapod-memwatch-qwen38-flash.service \
+  -p ActiveState -p MainPID -p ControlGroup -p Result
+```
+
+At serve, record the **actual** block/KV/concurrency/memory lines (block1600
+is expected, never forced), effective argv, loopback listeners and policy.
+Re-read the owner's errors **since this engine's SERVE line**, and perform
+the agreed correctness/performance checks in independent sessions. Keep
+the existing model, context/history, recall, personality and perception.
+No live turn probing is authorized by this document. Preserve the rollback
+container until qualification is complete; do not delete its mounted files.
+
+### Rollback, by retained identity
+
+On any qualification failure, first stop the policy actor and memwatch
+through their units (if a collected transient unit is absent, establish
+that it has exited; do not search/kill by pattern). Inspect the candidate
+by `new_id`; if running, stop it with `docker stop -t 30 "$new_id"`.
+Then, still inside the announced outage:
+
+```sh
+docker rename "$new_id" "qwen38-flash-rejected-${new_id:0:12}"
+docker rename "$old_id" qwen38-flash
+systemd-run --user --unit=hexapod-d9d10-rollback --collect \
+  --service-type=exec --expand-environment=no \
+  --property=RuntimeMaxSec=1500s --property=TimeoutStopSec=45s \
+  --property=MemoryMax=256M \
+  --property=StandardOutput=append:"$record/rollback-policy.log" \
+  --property=StandardError=append:"$record/rollback-policy.log" \
+  /usr/bin/python3 "$tool/boot_actor.py" --rollback \
+  --plan "$record/plan.json" --receipt "$record/candidate.json" --log-dir "$record"
+```
+
+Do **not** start the old engine in the foreground. The rollback SERVICE
+owns the entire start → watchdog launch/check → bounded readiness → policy
+readback sequence, so losing the initiating shell cannot leave an engine
+running between the start and watchdog steps. It checks the old container's
+captured identity/config/files and requires both containers stopped with
+the old one canonical before doing anything operational.
+
+The service temporarily sets the restored baseline's restart policy to
+`no`, then starts it and launches its watchdog. Its five-second checks,
+1200-second boot ceiling, listener test and failure-stop behavior are the
+same as candidate boot. On readiness it restores and reads back the original
+`unless-stopped` policy. No image, engine flags or mount contents change.
+The rejected candidate remains untouched. A failure leaves the baseline
+stopped with policy `no`; after fixing the cause, rerun only the service
+launch above (not the renames). A retry accepts precisely that stopped/no
+state while still matching every other captured setting and file receipt.
+
+Read the rollback log first at +60 seconds and each minute until completion:
+
+```sh
+systemctl --user show hexapod-d9d10-rollback.service \
+  -p ActiveState -p MainPID -p ControlGroup -p Result -p ExecMainStatus
+tail -n 25 "$record/rollback-policy.log"
+systemctl --user show hexapod-memwatch-qwen38-flash.service \
+  -p ActiveState -p MainPID -p ControlGroup -p Result
+```
+
+Then verify active state, engine readiness and the owner's post-SERVE gate.
+Candidate failure does not automatically select rollback: the owner explicitly
+launches the rollback service. Watchdog logs are `$record/memwatch.log` or
+`$record/rollback-memwatch.log`; both use `$record/archive`, calculated by
+`Host.start_watch` as `Path(log).parent / 'archive'`, not the runtime stage.
+The command-sentinel test asserts this exact environment argument.
+
+## Evidence and deliberate limits
+
+`PYTHONDONTWRITEBYTECODE=1 python3 deploy/model-performance-d9d10/check_live.py`
+uses only fabricated Docker records and fake API/service adapters. It
+checks exact configuration round trips, unknown-field rejection, unchanged
+binds, environment filtering, source preservation, candidate cleanup,
+watcher failures, lost start response, policy readback failure and listener
+controls for both candidate and rollback, rollback retry/drift refusal,
+exact service-cgroup requirements and the archive path. It never opens the
+Docker socket or calls a real service.
+
+Real Docker API acceptance and daemon normalization are intentionally
+resolved by the stopped-candidate comparison above. Real startup, memory,
+graph capacity, block size, correctness and performance are not established.
+Existing mounted artifacts must stay unchanged and writer ownership must
+be settled throughout the window. The earlier staging/extraction concern
+does not apply to this route because extraction and rewriting are absent.
+Reboot-persistent memwatch remains a separate documented follow-up, **not
+a prerequisite for this supervised planned boot**. The existing transient
+watchdog remains running after successful qualification until the engine
+stops or the host reboots, as before.

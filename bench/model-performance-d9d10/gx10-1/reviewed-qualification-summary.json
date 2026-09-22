@@ -1,0 +1,59 @@
+{
+  "at": "2026-09-22T06:45:40.313798+00:00",
+  "source_unchanged": true,
+  "source": {
+    "Id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+    "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "RestartCount": 0,
+    "StartedAt": "2026-09-21T19:14:24.176410111Z",
+    "Running": true
+  },
+  "candidate_id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+  "candidate_name": "/qwen38-flash-d9d10-654c40bdb5f6",
+  "candidate_state": {
+    "Status": "created",
+    "Running": false,
+    "Pid": 0,
+    "StartedAt": "0001-01-01T00:00:00Z"
+  },
+  "candidate_restart_policy": {
+    "Name": "no",
+    "MaximumRetryCount": 0
+  },
+  "argv_delta": [
+    {
+      "flag": "--max-num-seqs",
+      "before": "4",
+      "after": "8"
+    },
+    {
+      "flag": "--max-num-batched-tokens",
+      "before": "2048",
+      "after": "8192"
+    },
+    {
+      "flag": "--compilation-config",
+      "before": "{\"mode\":0,\"cudagraph_mode\":\"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[1,2,3,4]}",
+      "after": "{\"mode\":0,\"cudagraph_mode\":\"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[1,2,3,4,5,6,7,8]}"
+    }
+  ],
+  "all_other_behavior_equal_except_reviewed_oom_default": true,
+  "source_oom": null,
+  "candidate_oom": false,
+  "file_receipts_unchanged": true,
+  "receipts_count": 17,
+  "module_mounts": 9,
+  "plan_file_sha256": "843cf5c1ec85417ab9767b5ade528941c92a634e17ecb029fa4eacad39a6407c",
+  "helper_sha256": "ac565a8e6577b035e194e8a9a2081d3d6ef0f347ae4b3dc5edd0086802687f1e",
+  "private_records": {
+    "bench/model-performance-d9d10/gx10-1/qualification-20260922T0630Z/plan.json": "843cf5c1ec85417ab9767b5ade528941c92a634e17ecb029fa4eacad39a6407c",
+    "bench/model-performance-d9d10/gx10-1/qualification-20260922T0630Z/candidate-reviewed.json": "36ff741db902770232da5ce4b4bed5e00ab80d75dd3a1c6ec83dbd946ae9a804"
+  },
+  "package_hashes": {
+    "live_plan.py": "ac565a8e6577b035e194e8a9a2081d3d6ef0f347ae4b3dc5edd0086802687f1e",
+    "boot_actor.py": "8ea67705103716e4c206c850a2e043be11ad573d0b4aeffb4dde9429bd2bd44a",
+    "check_live.py": "dcc3f35cd610234bc5cc5e3aa1722583814ca9d6b1895ce104d756838c21fb1d",
+    "OPERATIONAL.md": "77c0e14d66c9e64b65c1aa25da6cf8e464fd8bb49d9729f47a465302bb3ae36d",
+    "README.md": "425880455c14794d1e8ede54c60dd4634769735c5e2e1f86d6e0a8505d4a1285"
+  }
+}
