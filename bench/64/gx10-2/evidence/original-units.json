@@ -1,0 +1,7 @@
+{
+  "scope": "offline package preparation on gx10-2",
+  "units_touched": [],
+  "services_or_engines_started": false,
+  "live_window_original_units_capture_required": true,
+  "restoration_control": "bench/61/gx10-1/window_c.py plus c-failure/final-state.json"
+}

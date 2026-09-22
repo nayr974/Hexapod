@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "status": "READY_ADMISSION_CONTINUATION_DEFERRED",
+  "head": "14c952bd9f22df72b4d9040148e8fd2b49befd7f",
+  "fixed_namespace": "TASK64-FROZEN-ADMISSION-V2-001",
+  "model": "qwen3.8-flash-next",
+  "base_url": "http://127.0.0.1:18300",
+  "live_argv": [
+    "/home/ryan/repos/Hexapod/.venv/bin/python",
+    "/home/ryan/repos/Hexapod/bench/64/gx10-2/package.py",
+    "live",
+    "--out",
+    "/dev/shm/task64-live-<announced-utc>"
+  ],
+  "admission": {
+    "pairs": 6,
+    "onset_lead_s": 3.0,
+    "temperature": 0.0,
+    "generation_posts_worst_case": 73,
+    "tokenizer_posts_worst_case": 20,
+    "measured_minutes": 10
+  },
+  "package_ceiling": {
+    "generation_posts": 120,
+    "tokenizer_posts": 32,
+    "measured_minutes": 15,
+    "continuation_posts_reserved": 0
+  },
+  "continuation": {
+    "status": "deferred",
+    "reason": "Task63 one_arm constructs continuous RunEngine and manually brackets MindLoop hold; it does not inject PacingConfig, SpeechProgressRegistry, speaker flush/playback, or mock tool execution. Driving first-clause abort/hold/resume plus a tool boundary would require a separate lifecycle harness beyond this one-pass package.",
+    "production_path": {
+      "cutter": "brain/turn/pacing.py cut_at_first_clause / gateway_voice ClauseCutter",
+      "engine": "brain/turn/engine.py::_stream_first_clause_hold",
+      "hold": "brain/turn/engine.py::_await_first_clause_hold",
+      "continuation": "RunEngine._burst_request(continue_final_message=True)",
+      "terminal_delivery": "RunEngine._finalize and SpeechProgress note_head_end"
+    },
+    "required_future_cases": [
+      "short answer ending in request 1",
+      "multi-clause abort, simulated first-audio release, continuation",
+      "mocked tool boundary with cancellation and head release"
+    ]
+  },
+  "source_sha256": {
+    "package": "5b8c770edc0a25859c14976abe31e503d360e423e5c2b7c19c04416b1e6e4312",
+    "adapter": "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc",
+    "c_run": "b3d7f9c67b79fd64812dc804c87fac84154079f75ccdaf98718a51bbdd0f8622",
+    "c_checks": "1d2054527cc056954834cc8892a77e957474c54b9d37905808bd756994def025",
+    "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb"
+  }
+}

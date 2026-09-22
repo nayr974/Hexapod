@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "status": "READY_ADMISSION_CONTINUATION_DEFERRED",
+  "utc": "2026-09-22T12:04:37Z",
+  "python": "3.12.14 (main, Sep  1 2026, 14:15:30) [Clang 22.1.3 ]",
+  "platform": "Linux-6.17.0-1032-nvidia-aarch64-with-glibc2.39",
+  "controls": {
+    "status": "passed",
+    "metrics_positive_and_negative": true,
+    "acceptance_positive_and_late_negative": true,
+    "fragmented_sse_role_not_content": true,
+    "meaningful_content_detected": true,
+    "normal_close_not_cancel": true,
+    "cancel_close_detected": true,
+    "full_adapter_arm_and_expiry": true,
+    "prepared_body_hash_equivalence": true,
+    "exact_live_url_and_model": true,
+    "durable_pre_send_cap": true,
+    "request_deadline_exhaustion": true,
+    "independent_restoration_reused": {
+      "bench/61/gx10-1/window_c.py": "e8fc2d72ffe744fda48eb23ccd293f75be174097c42ef8a1ec8d7d5322be8edd",
+      "bench/61/gx10-1/c-failure/final-state.json": "abd007a369772312d2bb6c7d2e35d133cddf74f6ee88e39e5d81e4d2eec12beb"
+    }
+  },
+  "temperature_seam": {
+    "temperature": 0.0,
+    "seam": "TurnRequest.temperature via benchmark-only RunEngine request wrappers",
+    "production_files_changed": false
+  },
+  "known_failed_quality_case": {
+    "preserved": true,
+    "errors": [
+      "quality mismatch"
+    ],
+    "foreground_text": "I will use the most recent explicit correction for Cedar's locker.\n\n{\"locker\": 23}",
+    "strict_oracle_passed": false,
+    "diagnosis": "Task61 C used the production TurnRequest default temperature=None; Task61 B explicitly used temperature=0. The answer contained prose before a correct JSON object and therefore correctly failed the strict whole-output oracle.",
+    "retry_authorized": false
+  },
+  "passive_prefix_audit": {
+    "arms": [
+      {
+        "arm": "pair-01-pos-1-on",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "8139f01e9e8bbcafe3161683ec1327710026ed1cbf363669958817d35d661846",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-01-pos-2-off",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "6106162eefd77998bafea867f85522299424a330de85ad8ca68945a044d098f1",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-02-pos-1-off",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "32a3db84328b600f348031b5f39fa1938056ed3e6090f7d3a676990b9e0b0b51",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-02-pos-2-on",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "ced1f60fcb897f26d3f37545fa95885be921556d3793850ea10fc87733763c4b",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-03-pos-1-on",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "a3f4f1e8148c416d178ad85325b06dfa6b5dca2fd5afe6965eb564ca16bf9d23",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-03-pos-2-off",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "505743c2183caf8cfc9936edae5134887011f6c3022e98861531f1e935f86e0b",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-04-pos-1-off",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "dbb4f178ec57c098593569bc7aa9dbcb9b174579da605218f59487d8bfdf660f",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-04-pos-2-on",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "2257c194f577c2b588e134b1b22331dbb87707604ef9f4f62077bead3f39dafb",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-05-pos-1-on",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "2db5c3456f51d774024ced121d4ed90c837505972b686bcfe7b60f67c2297f52",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-05-pos-2-off",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "614ae027bda6240ae4ca7bc3027d75c05f8c793c9f5b56332a3f7a20dc5a660b",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-06-pos-1-off",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "aa71faf9c2b9fe4d243e2355ea67a2d127a1172dbf99e9ef526d0fbad4475ec7",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      },
+      {
+        "arm": "pair-06-pos-2-on",
+        "warm_to_foreground_first_text_difference": null,
+        "stable_prefix_chars": 42505,
+        "stable_prefix_sha256": "7006366ec6846ca14921096b066917f8d6273ba59f00d85a214d441972da5870",
+        "token_position": null,
+        "token_position_reason": "no tokenizer instrument in offline Task64"
+      }
+    ],
+    "pairs": [
+      {
+        "pair": 1,
+        "first_text_difference": 70,
+        "difference": "predeclared equal-length arm nonce",
+        "normalized_prompts_equal": true,
+        "character_lengths": [
+          81315,
+          81315
+        ]
+      },
+      {
+        "pair": 2,
+        "first_text_difference": 70,
+        "difference": "predeclared equal-length arm nonce",
+        "normalized_prompts_equal": true,
+        "character_lengths": [
+          81315,
+          81315
+        ]
+      },
+      {
+        "pair": 3,
+        "first_text_difference": 70,
+        "difference": "predeclared equal-length arm nonce",
+        "normalized_prompts_equal": true,
+        "character_lengths": [
+          81315,
+          81315
+        ]
+      },
+      {
+        "pair": 4,
+        "first_text_difference": 70,
+        "difference": "predeclared equal-length arm nonce",
+        "normalized_prompts_equal": true,
+        "character_lengths": [
+          81315,
+          81315
+        ]
+      },
+      {
+        "pair": 5,
+        "first_text_difference": 69,
+        "difference": "predeclared equal-length arm nonce",
+        "normalized_prompts_equal": true,
+        "character_lengths": [
+          81315,
+          81315
+        ]
+      },
+      {
+        "pair": 6,
+        "first_text_difference": 70,
+        "difference": "predeclared equal-length arm nonce",
+        "normalized_prompts_equal": true,
+        "character_lengths": [
+          81315,
+          81315
+        ]
+      }
+    ]
+  },
+  "continuation": {
+    "status": "deferred",
+    "reason": "Task63 one_arm constructs continuous RunEngine and manually brackets MindLoop hold; it does not inject PacingConfig, SpeechProgressRegistry, speaker flush/playback, or mock tool execution. Driving first-clause abort/hold/resume plus a tool boundary would require a separate lifecycle harness beyond this one-pass package.",
+    "production_path": {
+      "cutter": "brain/turn/pacing.py cut_at_first_clause / gateway_voice ClauseCutter",
+      "engine": "brain/turn/engine.py::_stream_first_clause_hold",
+      "hold": "brain/turn/engine.py::_await_first_clause_hold",
+      "continuation": "RunEngine._burst_request(continue_final_message=True)",
+      "terminal_delivery": "RunEngine._finalize and SpeechProgress note_head_end"
+    },
+    "required_future_cases": [
+      "short answer ending in request 1",
+      "multi-clause abort, simulated first-audio release, continuation",
+      "mocked tool boundary with cancellation and head release"
+    ]
+  },
+  "manifest": {
+    "version": 1,
+    "status": "READY_ADMISSION_CONTINUATION_DEFERRED",
+    "head": "14c952bd9f22df72b4d9040148e8fd2b49befd7f",
+    "fixed_namespace": "TASK64-FROZEN-ADMISSION-V2-001",
+    "model": "qwen3.8-flash-next",
+    "base_url": "http://127.0.0.1:18300",
+    "live_argv": [
+      "/home/ryan/repos/Hexapod/.venv/bin/python",
+      "/home/ryan/repos/Hexapod/bench/64/gx10-2/package.py",
+      "live",
+      "--out",
+      "/dev/shm/task64-live-<announced-utc>"
+    ],
+    "admission": {
+      "pairs": 6,
+      "onset_lead_s": 3.0,
+      "temperature": 0.0,
+      "generation_posts_worst_case": 73,
+      "tokenizer_posts_worst_case": 20,
+      "measured_minutes": 10
+    },
+    "package_ceiling": {
+      "generation_posts": 120,
+      "tokenizer_posts": 32,
+      "measured_minutes": 15,
+      "continuation_posts_reserved": 0
+    },
+    "continuation": {
+      "status": "deferred",
+      "reason": "Task63 one_arm constructs continuous RunEngine and manually brackets MindLoop hold; it does not inject PacingConfig, SpeechProgressRegistry, speaker flush/playback, or mock tool execution. Driving first-clause abort/hold/resume plus a tool boundary would require a separate lifecycle harness beyond this one-pass package.",
+      "production_path": {
+        "cutter": "brain/turn/pacing.py cut_at_first_clause / gateway_voice ClauseCutter",
+        "engine": "brain/turn/engine.py::_stream_first_clause_hold",
+        "hold": "brain/turn/engine.py::_await_first_clause_hold",
+        "continuation": "RunEngine._burst_request(continue_final_message=True)",
+        "terminal_delivery": "RunEngine._finalize and SpeechProgress note_head_end"
+      },
+      "required_future_cases": [
+        "short answer ending in request 1",
+        "multi-clause abort, simulated first-audio release, continuation",
+        "mocked tool boundary with cancellation and head release"
+      ]
+    },
+    "source_sha256": {
+      "package": "5b8c770edc0a25859c14976abe31e503d360e423e5c2b7c19c04416b1e6e4312",
+      "adapter": "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc",
+      "c_run": "b3d7f9c67b79fd64812dc804c87fac84154079f75ccdaf98718a51bbdd0f8622",
+      "c_checks": "1d2054527cc056954834cc8892a77e957474c54b9d37905808bd756994def025",
+      "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb"
+    }
+  },
+  "claims": {
+    "live_speed": null,
+    "live_quality": null,
+    "mock_only": true
+  },
+  "original_units": {
+    "offline_units_touched": [],
+    "live_capture_required": true,
+    "restoration_control": "reused Task61 window_c ExecStopPost/final-state evidence"
+  }
+}
