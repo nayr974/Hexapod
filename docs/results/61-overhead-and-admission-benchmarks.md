@@ -69,7 +69,11 @@ Across 12 initialization calls, fresh-client wall time had a 43.73 ms median
 and scoped reuse 34.67 ms, a reuse-minus-fresh difference of -9.06 ms. CPU
 medians were 15.15 and 7.14 ms (-8.01 ms). Across 24 steady calls, wall
 medians were 30.09 and 27.31 ms (-2.78 ms), and CPU medians were 5.01 and
-2.32 ms (-2.69 ms). These are loopback tokenizer-call costs, not turn TTFT.
+2.32 ms (-2.69 ms). Those parenthesized values are differences between the
+two arm medians. Using one initialization difference per case, the median
+paired saving was 8.17 ms; using each case's mean of its two steady calls, the
+median paired saving was 2.14 ms. These are loopback tokenizer-call costs,
+not turn TTFT.
 
 The actual isolated assembly path used nine tokenizer POSTs and 128.59 ms in
 off-event-loop bootstrap/prelude alignment, zero tokenizer POSTs and 1.80 ms
@@ -91,7 +95,10 @@ completion, clean counter deltas and both quality oracles passing.
 For ordinary completion (six pairs), budget-present minus budget-absent first
 meaningful-token time had median -2.58 ms and mean -2.96 ms. Total time had
 median -62.05 ms and mean -25.90 ms, with noisy pair deltas from -287.02 to
-+369.98 ms. For fixed continuation (six pairs), first-token difference had
++369.98 ms. Correct ordinary outputs varied between 12, 15 and 22 completion
+tokens because JSON whitespace differed, so those raw total-time differences
+do not isolate decode speed. For fixed continuation (six pairs), all arms used
+12 completion tokens; first-token difference had
 median -0.80 ms and mean +0.14 ms; total difference had median -0.83 ms and
 mean +0.73 ms. This is a null result at this sample size: carrying an explicit
 budget of 21 while thinking is off produced no material latency or quality
