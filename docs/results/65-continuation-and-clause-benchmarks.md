@@ -1,5 +1,31 @@
 # Task 65: continuation and clause benchmark package
 
+## Planning review, 2026-09-22 16:51Z
+
+**OFFLINE_PREPARATION_COMPLETE; NOT_APPROVED_FOR_LIVE.** The author record below
+describes mock qualification, not a live-ready package. Focused review of
+`56b7eb34` found these remaining blockers:
+
+- `window_task65.py` loads the Task61 supervisor without adding its directory
+  to `sys.path`, repeating the Task64 `window_ab` import fault.
+- `schedule()` marks the first arm `fail_quality` in both modes, and `run()`
+  requires that arm to fail even in live mode, where no failure is injected.
+  A correct real answer would therefore abort the comparison.
+- `one_arm()` closes RunEngine on the success path only. Its `finally` closes
+  the gateway and registry but does not close the engine after exceptions.
+- The transport counts POSTs after execution but does not enforce the declared
+  aggregate dispatch cap before forwarding. Cache preparation/equality is also
+  absent, so paired timing would not yet isolate continuation overhead.
+- The implemented quality check matches fact substrings/counts and terminal
+  state; it does not establish all claimed instruction/coherence checks. Live
+  request-local first-content, usage/cache and discarded-output evidence also
+  needs verification before a speed comparison can be accepted.
+
+No additional test or production action was taken in this review. Preserve the
+offline evidence; correct and qualify the live path before execution. Task64's
+separately recorded engine-down condition prevents live work in any event.
+Monitoring is paused rather than repeatedly waking on these unchanged blockers.
+
 Status: **READY_FOR_PUBLISH** for package review. No GX1 request was made and
 no production file, unit, service, engine, dependency, robot, Pi, STT or TTS
 was touched. GX1 reported its engine already stopped at `2026-09-22T15:23:36Z`;
