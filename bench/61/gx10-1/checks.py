@@ -17,6 +17,7 @@ from suite import body, build, objective, sha  # noqa: E402
 from run import valid  # noqa: E402
 from prospective import Prospective  # noqa: E402
 from transport_live import ArmWallTimeout  # noqa: E402
+from window_ab import held_onset_baseline  # noqa: E402
 
 
 def budget_body_controls() -> dict:
@@ -88,11 +89,31 @@ def timeout_controls() -> dict:
     return {"calibration_catch_bypassed": True, "alarm_restored": True}
 
 
+def onset_phase_controls() -> dict:
+    initial = (7, False)
+    assert held_onset_baseline(initial, (None, False)) == (None, False)
+    assert held_onset_baseline(initial, initial) == initial
+    rejected = 0
+    for stopped in ((8, False), (7, True), (8, True)):
+        try:
+            held_onset_baseline(initial, stopped)
+        except RuntimeError:
+            rejected += 1
+    assert rejected == 3
+    # Once the held baseline is missing, exact comparison in run_child rejects
+    # a writer reappearance just as it rejects a busy or incremented writer.
+    assert (7, False) != (None, False)
+    return {"stop_removes_writer_passes": True,
+            "increment_busy_or_reappearance_rejected": True,
+            "negative_transitions_rejected": rejected}
+
+
 def main() -> None:
     result = {
         "budget": budget_body_controls(),
         "readiness": asyncio.run(readiness_controls()),
         "timeout": timeout_controls(),
+        "onset_phase": onset_phase_controls(),
         "status": "passed",
     }
     print(json.dumps(result, indent=2))

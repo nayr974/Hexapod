@@ -15,6 +15,11 @@
     "calibration_catch_bypassed": true,
     "alarm_restored": true
   },
+  "onset_phase": {
+    "stop_removes_writer_passes": true,
+    "increment_busy_or_reappearance_rejected": true,
+    "negative_transitions_rejected": 3
+  },
   "pair_eligibility": {
     "both_objective_pass_values_must_be_true": true
   },

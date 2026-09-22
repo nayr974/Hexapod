@@ -28,6 +28,17 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def held_onset_baseline(initial: tuple, stopped: tuple) -> tuple:
+    """Allow only the verified RuntimeDirectory cleanup at producer stop."""
+    if initial[0] is None or initial[1]:
+        raise RuntimeError("initial onset writer missing or busy")
+    if stopped == initial:
+        return stopped
+    if stopped == (None, False):
+        return stopped
+    raise RuntimeError(f"unexpected onset transition at producer stop: {stopped!r}")
+
+
 def run_child(argv: list[str], log: Path, *, timeout_s: float, boot: dict,
               onset_start: tuple, trace: Path, serve_at: str,
               initial_latest: int) -> None:
@@ -166,8 +177,7 @@ def main() -> None:
         # measurement baseline after that expected cleanup; any subsequent
         # tuple change is still fatal.  The same post-drain gate also excludes
         # terminal rows flushed by producer shutdown from the measured epoch.
-        held_onset = onset()
-        assert not held_onset[1], "onset busy after producer drain"
+        held_onset = held_onset_baseline(onset_start, onset())
         held_gate = gate(since)
         assert held_gate["passed"], held_gate
         saved = json.loads(receipt.read_text())
