@@ -1,8 +1,8 @@
 {
   "recorded_utc": "2026-09-22T21:42:31Z",
-  "status": "RECOVERY_READY_OFFLINE",
+  "status": "RECOVERY_BLOCKED_LAUNCH_STDOUT_DIR",
   "published_parent": "6d45a8e90b7e0c19af1b33c52b2a01391ca6d651",
-  "live_actions_performed": 0,
+  "live_actions_performed": 1,
   "engine": {
     "candidate_id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
     "source_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
@@ -43,18 +43,31 @@
     "status": "not_run_no_target",
     "detail": "No rule to make target 'test'; no retry after final-test boundary"
   },
+  "recovery_attempt": {
+    "at_utc": "2026-09-22T21:46:25Z",
+    "service": "hexapod-d9d10-policy.service",
+    "result": "failed_before_exec",
+    "status": "209/STDOUT",
+    "cause": "The /dev/shm record directory was not created before StandardOutput=append was resolved.",
+    "engine_started": false,
+    "container_changed": false,
+    "brain_service": "active",
+    "perception_service": "active",
+    "engine_state": "stopped",
+    "retry_performed": false
+  },
   "source_sha256": {
     "check_supervisors.py": "bb5e3cc994d4bdba5d9a9a0b3dbf06f87de6151f7fbf9ad05d68e409ed44678a",
     "recovery_supervisor.py": "3a0999ab306e944f0f5dfc79c462f5be72504eb93fd27ac5275e78115bc0d7b0",
     "window_task66.py": "fe5391ed94e5312f246a75fae9fccec178c2d25a19421b64f88d4d4e9de8ff4e",
-    "README.md": "e6a03adfb39a10890d317e53ac07b55c8872dc7b328462756f83b0e2e9f096a5",
+    "README.md": "853bf49f319f44a08452f2a9cd058d03f7f57f13024d8941444116f62eca8a35",
     "boot_actor.py": "8ea67705103716e4c206c850a2e043be11ad573d0b4aeffb4dde9429bd2bd44a",
     "live_plan.py": "ac565a8e6577b035e194e8a9a2081d3d6ef0f347ae4b3dc5edd0086802687f1e",
     "plan.json": "843cf5c1ec85417ab9767b5ade528941c92a634e17ecb029fa4eacad39a6407c",
     "candidate-reviewed.json": "36ff741db902770232da5ce4b4bed5e00ab80d75dd3a1c6ec83dbd946ae9a804"
   },
   "limitations": [
-    "No live recovery has run at this record point.",
+    "The sole recovery service launch failed before ExecStart; no live recovery ran.",
     "Continuous pacing is not promoted; GX2 evidence is offline and synthetic.",
     "The observed anonymous/container memory growth remains unresolved."
   ]

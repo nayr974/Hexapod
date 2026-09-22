@@ -14,6 +14,7 @@ timeouts, so reducing it would weaken restoration during the failure path.
 
 ```sh
 record="/dev/shm/task66-recovery-$(date -u +%Y%m%dT%H%M%SZ)"
+install -d -m 700 "$record"
 systemd-run --user --unit=hexapod-d9d10-policy --collect \
   --service-type=exec --expand-environment=no \
   --property=KillMode=control-group \
@@ -26,6 +27,12 @@ systemd-run --user --unit=hexapod-d9d10-policy --collect \
   --execute --expected-head PUBLISHED_TASK66_HEAD \
   --record "$record"
 ```
+
+The 2026-09-22 closeout launch omitted the `install` line above. systemd
+refused both `ExecStart` and `ExecStopPost` with status `209/STDOUT` because
+the append target's parent did not exist. The supervisor never entered, the
+container was never started or changed, and the no-retry boundary left this
+corrected command for the next session rather than attempting another launch.
 
 The supervisor verifies the exact stopped source/candidate/image, qualified
 plan and source hashes, current health/pacing, quiet database/onset state,

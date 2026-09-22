@@ -44,6 +44,18 @@ offline synthetic-PCM qualification and explicitly does not establish live TTS
 performance or physical acoustics.  The live comparative Task66 window and MTP
 remain deferred.
 
-Recovery readiness and exact hashes are in `readiness.json`; the reviewed argv
-and its rationale are in `README.md`.  This file will be amended with the live
-recovery result after the independently supervised service completes.
+Recovery was launched once at 2026-09-22T21:46:25Z from published commit
+`b073e6f5`. systemd refused before `ExecStart` with `209/STDOUT`: the command
+set the `/dev/shm` record pathname but had not created its directory before
+systemd resolved `StandardOutput=append:<record>/service.log`. `ExecStopPost`
+was refused for the same setup reason. The supervisor did not enter, producers
+were never stopped, and the candidate was never started or changed. Readback
+afterward was `brain=active`, `perception=active`, watchdog inactive, candidate
+stopped with exit 0, OOM false, restart count 0 and policy `unless-stopped`.
+
+Ryan's boundary made a recovery failure a concrete blocker with no repeated
+boot. No second launch was attempted. The command in `README.md` now records
+the missing `install -d -m 700 "$record"` prerequisite for a future reviewed
+session, but that corrected launch is unexecuted. The robot is therefore not
+claimed working: its brain, speech services and head link remain up, while its
+Tier A model engine remains down.
