@@ -1,0 +1,13 @@
+# Task 68 A.2 — the sampler driven twice before it was trusted, 2026-09-22T22:24:13Z
+## drive 1: a row it must produce (live container)
+row 1 2026-09-22T22:22:33Z cg_anon=8383090688 n_pids=6 missing=- req=32.0
+fields: ALL PRESENT after the kv metric name was corrected (this build exports
+        vllm:kv_cache_usage_perc, not vllm:gpu_cache_usage_perc; the first drive
+        left that one column empty and that is why the drive exists)
+cg_current=11531325440 cg_anon=8383090688 cg_file=2766610432 cg_shmem=160755712
+driver_kB=96041692 MemAvailable=16994836 procs=6 RssAnon sum=7994.7 MiB
+## drive 2: a MISSING process it must report as missing (pid 999999)
+missing_pids = "999999"   procs_json = [{"pid":999999,"missing":true}]
+## the run: transient --user service hexapod-t68-sampler, own cgroup
+   RuntimeMaxSec=7800, MemoryMax=256M, one row a minute for 2 h ->
+   ~/bench-archive/68/<stamp>/samples.csv (the box), sampler.log beside it

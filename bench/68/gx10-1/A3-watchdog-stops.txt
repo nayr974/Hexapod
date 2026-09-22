@@ -1,0 +1,32 @@
+# Task 68 A.3 — the watchdog's own log at both stops, quoted, plus the ten minutes before each
+
+## Stop 1 — 2026-09-22 09:22:25Z (bench/61/gx10-1/recovery/memwatch-through-stop.log)
+2026-09-22 09:22:25 below MemFree floor 5/5: MemFree=1154 MiB MemAvailable=10225 MiB
+2026-09-22 09:22:25 MemFree under 2 GiB for 5 samples -> stopping qwen38-flash
+2026-09-22 09:22:27 stopped (NV_ERR_NO_MEMORY seen since watchdog start: 0)
+### the ten minutes before:
+09:12:01 avail=11173MiB free=1525MiB swapfree=16383MiB container=14538MiB cached=11683MiB anon=12777MiB shmem=974MiB mapped=2639MiB sunreclaim=1124MiB driver=96842MiB
+09:13:43 avail=11022MiB free=1358MiB swapfree=16383MiB container=14722MiB cached=11698MiB anon=12960MiB shmem=975MiB mapped=2636MiB sunreclaim=1124MiB driver=96809MiB
+09:15:25 avail=10884MiB free=1250MiB swapfree=16383MiB container=14912MiB cached=11693MiB anon=13151MiB shmem=975MiB mapped=2636MiB sunreclaim=1124MiB driver=96731MiB
+09:17:07 avail=10790MiB free=1141MiB swapfree=16383MiB container=14998MiB cached=11707MiB anon=13236MiB shmem=975MiB mapped=2638MiB sunreclaim=1124MiB driver=96740MiB
+09:18:49 avail=10619MiB free=1087MiB swapfree=16383MiB container=15207MiB cached=11543MiB anon=13497MiB shmem=975MiB mapped=2633MiB sunreclaim=1124MiB driver=96697MiB
+09:20:31 avail=10419MiB free=1252MiB swapfree=16383MiB container=15284MiB cached=11103MiB anon=13719MiB shmem=975MiB mapped=2624MiB sunreclaim=1124MiB driver=96751MiB
+09:22:04 avail=10236MiB free=1217MiB swapfree=16383MiB container=15354MiB cached=11102MiB anon=13789MiB shmem=975MiB mapped=2625MiB sunreclaim=1124MiB driver=96716MiB
+
+## Stop 2 — 2026-09-22 20:05:17Z (/dev/shm/task64-recovery-20260922T1632Z/memwatch.log)
+2026-09-22 20:05:17 below MemFree floor 5/5: MemFree=2011 MiB MemAvailable=10107 MiB
+2026-09-22 20:05:17 MemFree under 2 GiB for 5 samples -> stopping qwen38-flash
+2026-09-22 20:05:19 stopped (NV_ERR_NO_MEMORY seen since watchdog start: 15)
+### the ten minutes before:
+19:55:01 avail=10422MiB free=2495MiB swapfree=16383MiB container=15026MiB cached=9179MiB anon=14256MiB shmem=1078MiB mapped=2451MiB sunreclaim=1139MiB driver=96473MiB
+19:56:43 avail=10538MiB free=2622MiB swapfree=16383MiB container=14922MiB cached=9180MiB anon=14147MiB shmem=1078MiB mapped=2446MiB sunreclaim=1139MiB driver=96454MiB
+19:58:25 avail=10476MiB free=2595MiB swapfree=16383MiB container=14940MiB cached=9180MiB anon=14166MiB shmem=1078MiB mapped=2446MiB sunreclaim=1139MiB driver=96463MiB
+20:00:07 avail=10454MiB free=2572MiB swapfree=16383MiB container=14951MiB cached=9181MiB anon=14180MiB shmem=1078MiB mapped=2446MiB sunreclaim=1139MiB driver=96470MiB
+20:01:49 avail=10384MiB free=2482MiB swapfree=16383MiB container=15000MiB cached=9201MiB anon=14233MiB shmem=1079MiB mapped=2449MiB sunreclaim=1139MiB driver=96486MiB
+20:03:31 avail=10505MiB free=2596MiB swapfree=16383MiB container=14907MiB cached=9202MiB anon=14144MiB shmem=1079MiB mapped=2449MiB sunreclaim=1139MiB driver=96460MiB
+20:05:13 avail=10126MiB free=1907MiB swapfree=16383MiB container=14906MiB cached=9504MiB anon=14190MiB shmem=1079MiB mapped=2376MiB sunreclaim=1139MiB driver=96795MiB
+
+# NOTE: the second stop was at 20:05:17-19Z, not ~21:42Z. Docker agrees:
+#   qwen38-flash finished=2026-09-22T20:05:19.769239848Z exit=0 oom=false
+#   The 21:42-21:46Z journal entries are a test run and the failed recovery launch, not a stop.
+#   NV_ERR_NO_MEMORY seen since watchdog start: 4 (08:03), 0 (09:22), 15 (20:05).
