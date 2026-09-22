@@ -6,6 +6,14 @@ plan with its recorded completion and any newer worker results before execution.
 
 ## Rollout status, 2026-09-22
 
+Testing correction, 2026-09-22: Ryan has replaced reliance on natural turns
+with Task 60's fixed, isolated conversation benchmark. That brief authorizes
+bounded automated conversations and controlled comparisons without Ryan's
+interaction or Pi speech. Its requirements supersede the natural-turn-only
+measurement wording below. The passive one-hour follow-up has been paused.
+Quality is assessed with predefined assertions and output review; Ryan's
+subjective feedback supplements testing and is not a prerequisite to it.
+
 The first rollout is live on gx10-1: inactive thinking budgets are omitted;
 the engine uses batch8192/seqs8; speech-onset admission protection is enabled;
 startup/reseal warms repeat within a three-pass cap; block/model boot verification
