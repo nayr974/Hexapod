@@ -1,0 +1,10 @@
+{"restored": {"brain.service": "active", "perception.service": "active"}, "utc": "2026-09-22T09:56:42.547819+00:00"}
+Traceback (most recent call last):
+  File "/home/ryan/Repos/Hexapod/bench/61/gx10-1/window_ab.py", line 193, in <module>
+    main()
+  File "/home/ryan/Repos/Hexapod/bench/61/gx10-1/window_ab.py", line 178, in main
+    run_child(argv, args.window / f"{label}.log",
+  File "/home/ryan/Repos/Hexapod/bench/61/gx10-1/window_ab.py", line 61, in run_child
+    raise RuntimeError("production onset changed")
+RuntimeError: production onset changed
+{"restored": {"brain.service": "active", "perception.service": "active"}, "utc": "2026-09-22T09:56:42.946575+00:00"}

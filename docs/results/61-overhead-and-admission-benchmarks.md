@@ -117,10 +117,10 @@ CPU-side serving growth, not proof of a specific cache or allocator cause.
 One reviewed unchanged recovery boot started at 09:45:52Z and reached SERVE at
 09:54:33Z with block 1,600, 13.55 GiB available KV cache, 1,054,637 KV tokens
 and 4.02x maximum concurrency. The boot actor restored `unless-stopped`, the
-unchanged memwatch and both producers. Two subsequent A/B attempts also
-refused before any POST: one inherited the already-stopped engine; one observed
-the expected onset RuntimeDirectory removal at producer stop. Their directories
-remain `/dev/shm/hexapod-task61/ab` and `ab2`. The phase-aware guard was then
+unchanged memwatch and both producers. Chronologically, `/dev/shm/hexapod-task61/ab`
+is the pre-recovery gate refusal; after recovery, `ab2` refused before any POST
+when it observed the expected onset RuntimeDirectory removal at producer stop.
+The phase-aware guard was then
 corrected to allow only that verified removal while still rejecting busy,
 incremented or reappearing writers; `ab3` is the successful run.
 
@@ -129,6 +129,31 @@ After restoration, container `7908ecbe…43762` is running from
 `/v1/models` returns 200. Brain, perception and the unchanged memwatch are
 active. The immediate final snapshot had 15.0 GiB available, 4.4 GiB free and
 zero current memory PSI.
+
+The durable evidence is in `bench/61/gx10-1/recovery/`: full watch output
+through the stop, both refused A/B actor logs, the refused recovery preflight,
+the successful recovery actor, and a final state snapshot. SHA256 values are
+`764a4126…a7d6a` (watch), `f2c63cee…f70f` (initial gate),
+`ec38e32b…8dae` (onset guard), `2a6150a1…2511` (recovery preflight), and
+`74d02a83…a98` (successful recovery). The stop query was the watch's own
+per-second `/proc/meminfo` trace; final state used `docker inspect`,
+`systemctl --user is-active`, loopback `GET /v1/models`, `/proc/meminfo`,
+`/proc/pressure/memory`, `docker top -eo pid,ppid,rss,comm`, and the exact
+container cgroup's `memory.current`/`memory.stat`.
+
+The recovery command used the reviewed `boot_actor.py`, frozen `plan.json` and
+`candidate-reviewed.json` in `hexapod-d9d10-policy.service`, with fresh tmpfs
+logs, `MemoryMax=256M`, `RuntimeMaxSec=1500s`, and independent producer
+restoration. The successful A/B command used `hexapod-task61-ab.service` with
+`MemoryMax=768M`, unit/actor ceilings 1,740/1,500 seconds, direct interpreter,
+and `ExecStopPost` restoration. Request counts are exact sums of durable
+dispatch tickets for A (144 transport + 14 assembly) and retained generation
+rows for B (7 preparation + 24 measured = 31).
+
+During publication, a soft restack onto the disjoint Task 63 brief staged that
+new brief as a deletion because it was absent from the old working tree. The
+next commit restored the exact `18d2a367` blob. Subsequent pushes stage explicit
+paths and review cached filenames before committing.
 
 C remains scheduled for its separate bounded window after the Task 63
 production-path adapter completes offline qualification.

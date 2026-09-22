@@ -1,0 +1,35 @@
+{
+  "utc": "2026-09-22T10:08:02.559842055Z",
+  "container_id": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+  "image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+  "status": "running",
+  "started_at": "2026-09-22T09:45:52.216695425Z",
+  "oom_killed": false,
+  "restart_count": 0,
+  "restart_policy": "unless-stopped",
+  "models_status": 200,
+  "units": {
+    "brain.service": "active",
+    "perception.service": "active",
+    "hexapod-memwatch-qwen38-flash.service": "active"
+  },
+  "memory": {
+    "free_kib": 4424600,
+    "available_kib": 15776840,
+    "cached_kib": 13057084,
+    "shmem_kib": 995376,
+    "psi_some_avg10": 0.0,
+    "psi_full_avg10": 0.0,
+    "container_current_bytes": 10699612160,
+    "container_anon_bytes": 7648428032,
+    "container_file_bytes": 2672869376,
+    "container_shmem_bytes": 207572992
+  },
+  "process_rss_kib": {
+    "vllm_3026416": 2475036,
+    "engine_core_3027099": 1463184,
+    "worker_3027277": 3020472,
+    "worker_child_3027573": 1862752
+  },
+  "note": "Per-process RSS shares mappings and must not be summed as allocated memory."
+}

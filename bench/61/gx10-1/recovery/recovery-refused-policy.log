@@ -1,0 +1,2 @@
+D9/D10 boot refused: stopped candidate differs from baseline outside the reviewed delta
+{"restored": {"brain.service": "active", "perception.service": "active"}, "utc": "2026-09-22T09:44:45.276470+00:00"}
