@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -37,6 +38,7 @@ PROFILES = {
     "multi": "In two clauses, recall the locker number and badge color without repeating either.",
 }
 EXPECTED = {"locker": "23", "badge": "blue"}
+POST_CAP = 120
 
 
 def sha(path: Path) -> str:
@@ -99,6 +101,73 @@ class MockStream(httpx.AsyncByteStream):
         self.closed = True
 
 
+class DispatchCounter:
+    def __init__(self, out: Path, cap: int = POST_CAP) -> None:
+        self.path, self.cap, self.rows = out / "post-tickets.jsonl", cap, []
+
+    def ticket(self, arm: str, body: dict[str, Any]) -> int:
+        if len(self.rows) >= self.cap:
+            raise RuntimeError(f"generation POST cap {self.cap} reached")
+        row = {"number": len(self.rows) + 1, "arm": arm, "wall": time.time(),
+               "body_sha256": hashlib.sha256(canonical(body)).hexdigest()}
+        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.write(fd, canonical(row) + b"\n")
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        self.rows.append(row)
+        return row["number"]
+
+
+class ObservedStream(httpx.AsyncByteStream):
+    def __init__(self, stream: httpx.AsyncByteStream, item: dict[str, Any], started: float) -> None:
+        self.stream, self.item, self.started = stream, item, started
+        self.buffer = b""
+        self.closed = False
+
+    async def __aiter__(self):
+        try:
+            async for chunk in self.stream:
+                self.buffer = (self.buffer + chunk).replace(b"\r\n", b"\n")
+                while b"\n\n" in self.buffer:
+                    event, self.buffer = self.buffer.split(b"\n\n", 1)
+                    for line in event.splitlines():
+                        if not line.startswith(b"data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == b"[DONE]":
+                            self.item["done_ms"] = round(
+                                1000 * (time.monotonic() - self.started), 3
+                            )
+                            continue
+                        obj = json.loads(data)
+                        for choice in obj.get("choices") or []:
+                            delta = choice.get("delta") or {}
+                            if delta.get("content"):
+                                self.item.setdefault("content", []).append(delta["content"])
+                                if "first_content_ms" not in self.item:
+                                    self.item["first_content_ms"] = round(
+                                        1000 * (time.monotonic() - self.started), 3
+                                    )
+                            if choice.get("finish_reason") is not None:
+                                self.item["finish_reason"] = choice["finish_reason"]
+                        if obj.get("usage") is not None:
+                            self.item["usage"] = obj["usage"]
+                yield chunk
+        except asyncio.CancelledError:
+            self.item["cancelled_ms"] = round(1000 * (time.monotonic() - self.started), 3)
+            self.item["discarded_characters"] = len("".join(self.item.get("content", [])))
+            raise
+        finally:
+            await self.aclose()
+
+    async def aclose(self) -> None:
+        if not self.closed:
+            self.closed = True
+            await self.stream.aclose()
+
+
 @dataclass
 class ArmSpec:
     pair: int
@@ -125,8 +194,8 @@ def schedule() -> list[ArmSpec]:
 class CaptureTransport(httpx.AsyncBaseTransport):
     """Persist and validate each body before mock response or real forwarding."""
 
-    def __init__(self, out: Path, spec: ArmSpec, *, mock: bool) -> None:
-        self.out, self.spec, self.mock = out, spec, mock
+    def __init__(self, out: Path, spec: ArmSpec, counter: DispatchCounter, *, mock: bool) -> None:
+        self.out, self.spec, self.counter, self.mock = out, spec, counter, mock
         self.requests: list[dict[str, Any]] = []
         self.inner = None if mock else httpx.AsyncHTTPTransport()
         self.closed = False
@@ -154,15 +223,29 @@ class CaptureTransport(httpx.AsyncBaseTransport):
         number = len(self.requests) + 1
         item = {
             "dispatch": number,
+            "ticket": self.counter.ticket(self.spec.label, body),
             "body_sha256": hashlib.sha256(canonical(body)).hexdigest(),
+            "prompt_sha256": hashlib.sha256(canonical({
+                key: body[key] for key in (
+                    "model", "messages", "chat_template_kwargs", "tools",
+                    "continue_final_message", "add_generation_prompt"
+                ) if key in body
+            })).hexdigest(),
             "body": body,
         }
         self._append(item)
         self.requests.append(item)
         if not self.mock:
             assert self.inner is not None
-            return await self.inner.handle_async_request(request)
-        return self._mock_response(number)
+            response = await asyncio.wait_for(
+                self.inner.handle_async_request(request), REQUEST_DEADLINE_S)
+        else:
+            response = self._mock_response(number)
+        started = time.monotonic()
+        item["status"] = response.status_code
+        return httpx.Response(response.status_code, headers=response.headers,
+                              stream=ObservedStream(response.stream, item, started),
+                              extensions=response.extensions, request=request)
 
     def _mock_response(self, number: int) -> httpx.Response:
         if self.spec.profile == "short":
@@ -203,7 +286,9 @@ class CaptureTransport(httpx.AsyncBaseTransport):
             "usage": {
                 "prompt_tokens": 1700 + number,
                 "completion_tokens": max(1, len(text) // 4),
-                "prompt_tokens_details": {"cached_tokens": 1600 if number > 1 else 0},
+                "prompt_tokens_details": {
+                    "cached_tokens": 1600 if number > 1 or self.spec.pair == 0 else 0
+                },
             },
         }
         chunks.extend([("data: " + json.dumps(usage) + "\n\n").encode(), b"data: [DONE]\n\n"])
@@ -267,7 +352,9 @@ def values(rows: list[Any]) -> list[dict[str, Any]]:
     return [getattr(row, "value", row) for row in rows]
 
 
-async def one_arm(out: Path, spec: ArmSpec, *, mock: bool) -> dict[str, Any]:
+async def one_arm(
+    out: Path, spec: ArmSpec, counter: DispatchCounter, *, mock: bool
+) -> dict[str, Any]:
     import importlib.util
 
     from brain.context import ContextAssembler, HistorySource
@@ -283,7 +370,7 @@ async def one_arm(out: Path, spec: ArmSpec, *, mock: bool) -> dict[str, Any]:
     module_spec.loader.exec_module(adapter)
 
     out.mkdir(parents=True, exist_ok=False)
-    transport = CaptureTransport(out, spec, mock=mock)
+    transport = CaptureTransport(out, spec, counter, mock=mock)
     tier = TierConfig(base_url=BASE_URL, served_model_name=MODEL)
     gateway = ModelGateway(GatewayConfig(a=tier, b=tier), transport=transport)
     progress = SpeechProgress()
@@ -295,6 +382,7 @@ async def one_arm(out: Path, spec: ArmSpec, *, mock: bool) -> dict[str, Any]:
         hold_release="event",
     )
     speaker = SimulatedSpeaker(progress, pacing.first_cut_min_chars(0, driven=True))
+    engine = None
     try:
         with Store.open(out / "private.db") as store:
             seeded = adapter.seed_public_history(store, SESSION)
@@ -337,6 +425,8 @@ async def one_arm(out: Path, spec: ArmSpec, *, mock: bool) -> dict[str, Any]:
                 and EXPECTED["badge"] in low
                 and low.count("23") == 1
                 and low.count("blue") == 1
+                and (spec.profile != "short" or answer.strip().endswith((".", "!", "?")))
+                and (spec.profile != "multi" or any(x in answer for x in (",", ";", " and ")))
             )
             if not quality_ok:
                 errors.append("quality mismatch")
@@ -350,16 +440,23 @@ async def one_arm(out: Path, spec: ArmSpec, *, mock: bool) -> dict[str, Any]:
                 "errors": errors,
                 "requests": len(transport.requests),
                 "request_hashes": [r["body_sha256"] for r in transport.requests],
+                "request_prompt_hashes": [r["prompt_sha256"] for r in transport.requests],
+                "request_observations": [
+                    {k: v for k, v in r.items() if k not in {"body"}} for r in transport.requests
+                ],
+                "gateway_ledger": gateway.ledger.rows,
                 "pacing": pacing_rows,
                 "simulated_playback": speaker.events,
                 "terminal": terminal.get("state"),
                 "token_positions": None,
             }
             await engine.aclose()
+            active_run = engine.active_run_id(SESSION)
+            engine = None
             await gateway.aclose()
             row["cleanup"] = {
                 "transport_closed": transport.closed,
-                "engine_active_run": engine.active_run_id(SESSION),
+                "engine_active_run": active_run,
             }
             if not transport.closed or row["cleanup"]["engine_active_run"] is not None:
                 raise RuntimeError(f"cleanup incomplete: {row['cleanup']}")
@@ -367,6 +464,8 @@ async def one_arm(out: Path, spec: ArmSpec, *, mock: bool) -> dict[str, Any]:
             return row
     finally:
         registry.detach(SESSION, progress)
+        if engine is not None:
+            await engine.aclose()
         await gateway.aclose()
 
 
@@ -448,27 +547,54 @@ def source_hashes() -> dict[str, str]:
 async def run(out: Path, *, mock: bool) -> dict[str, Any]:
     install_temperature_zero()
     out.mkdir(parents=True, exist_ok=False)
+    counter = DispatchCounter(out)
     (out / "progress.txt").write_text("preflight\n")
+    preparations = []
+    prepared_hashes = {}
+    for profile in ("short", "multi"):
+        for repeat in (1, 2, 3):
+            spec = ArmSpec(0, repeat, "continuous", profile)
+            row = await one_arm(out / f"prep-{profile}-{repeat}", spec, counter, mock=mock)
+            if row["errors"]:
+                raise RuntimeError(f"cache preparation failed: {row['errors']}")
+            preparations.append(row)
+        ledgers = [row["gateway_ledger"][0] for row in preparations[-2:]]
+        cached = [row.get("cached_tokens") for row in ledgers]
+        if cached[0] != cached[1] or not isinstance(cached[0], int) or cached[0] <= 0:
+            raise RuntimeError(f"unstable cache preparation for {profile}: {cached}")
+        hashes = [row["request_prompt_hashes"][0] for row in preparations[-2:]]
+        if hashes[0] != hashes[1]:
+            raise RuntimeError(f"preparation body drift for {profile}: {hashes}")
+        prepared_hashes[profile] = hashes[0]
     arms = []
     for spec in schedule():
+        if not mock:
+            spec.fail_quality = False
         (out / "progress.txt").write_text(f"arm {spec.label}\n")
-        row = await one_arm(out / spec.label, spec, mock=mock)
-        if spec.fail_quality:
+        row = await one_arm(out / spec.label, spec, counter, mock=mock)
+        if mock and spec.fail_quality:
             if row["errors"] != ["quality mismatch"]:
                 raise RuntimeError(f"intentional failure was not retained: {row['errors']}")
             row["excluded"] = "quality mismatch"
         elif row["errors"]:
             raise RuntimeError(f"arm failed {spec.label}: {row['errors']}")
         arms.append(row)
+    for pair in range(1, 7):
+        paired = [row for row in arms if row["pair"] == pair]
+        hashes = [row["request_prompt_hashes"][0] for row in paired]
+        if hashes[0] != hashes[1] or hashes[0] != prepared_hashes[paired[0]["profile"]]:
+            for row in paired:
+                row["errors"].append("pair/preparation body mismatch")
     excluded_pairs = sorted({a["pair"] for a in arms if a["errors"]})
     report = {
         "status": "READY_FOR_PUBLISH" if len(excluded_pairs) <= 2 else "BLOCKED",
         "offline_mock": mock,
         "simulated_playback_only": True,
         "arms": arms,
+        "preparations": preparations,
         "excluded_pairs": excluded_pairs,
         "eligible_pairs": 6 - len(excluded_pairs),
-        "generation_posts": sum(a["requests"] for a in arms),
+        "generation_posts": len(counter.rows),
         "tokenizer_posts": 0,
         "no_retry": True,
         "cutter_replay": cutter_replay(arms),
@@ -509,7 +635,7 @@ def manifest() -> dict[str, Any]:
             "measured_minutes": 15,
             "request_deadline_s": 60,
         },
-        "schedule_worst_case": {"generation_posts": 18, "tokenizer_posts": 0, "warm_posts": 0},
+        "schedule_worst_case": {"generation_posts": 24, "tokenizer_posts": 0, "warm_posts": 6},
         "source_sha256": source_hashes(),
     }
 

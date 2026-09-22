@@ -1,36 +1,34 @@
 # Task 65: continuation and clause benchmark package
 
-## Planning review, 2026-09-22 16:51Z
+## Live-readiness review, 2026-09-22 17:20Z
 
-**OFFLINE_PREPARATION_COMPLETE; NOT_APPROVED_FOR_LIVE.** The author record below
-describes mock qualification, not a live-ready package. Focused review of
-`56b7eb34` found these remaining blockers:
+**OFFLINE_QUALIFIED; READY_FOR_ONE_LIVE_WINDOW.** The earlier review blockers
+are resolved. The shim imports the inherited supervisor correctly, rejects the
+offline-mode environment variable, exposes the Task65 request and time
+ceilings, and uses the inherited service name required by its cgroup assertion.
+The intentional mock quality failure is disabled in live mode. `RunEngine` is
+closed from `finally`, including exceptional exits.
 
-- `window_task65.py` loads the Task61 supervisor without adding its directory
-  to `sys.path`, repeating the Task64 `window_ab` import fault.
-- `schedule()` marks the first arm `fail_quality` in both modes, and `run()`
-  requires that arm to fail even in live mode, where no failure is injected.
-  A correct real answer would therefore abort the comparison.
-- `one_arm()` closes RunEngine on the success path only. Its `finally` closes
-  the gateway and registry but does not close the engine after exceptions.
-- The transport counts POSTs after execution but does not enforce the declared
-  aggregate dispatch cap before forwarding. Cache preparation/equality is also
-  absent, so paired timing would not yet isolate continuation overhead.
-- The implemented quality check matches fact substrings/counts and terminal
-  state; it does not establish all claimed instruction/coherence checks. Live
-  request-local first-content, usage/cache and discarded-output evidence also
-  needs verification before a speed comparison can be accepted.
+Every generation dispatch consumes a durable, fsynced ticket before the
+transport forwards it, with a hard 120-POST aggregate cap. Six preparation
+requests warm each profile three times; the final two preparations must report
+the same positive cached-token count and the same normalized prompt hash.
+Each measured pair must match that profile hash. The normalization excludes
+only transport settings such as the deliberate 40-token first request in a
+hold arm versus the 96-token continuous request.
 
-No additional test or production action was taken in this review. Preserve the
-offline evidence; correct and qualify the live path before execution. Task64's
-separately recorded engine-down condition prevents live work in any event.
-Monitoring is paused rather than repeatedly waking on these unchanged blockers.
+The stream wrapper records request-local first-content and completion times,
+finish reason, terminal usage, cancellation time, emitted fragments and text
+discarded at cancellation. Fixed quality checks require both facts exactly
+once, terminal punctuation for the short profile, and a clause join for the
+two-clause profile.
 
-Status: **READY_FOR_PUBLISH** for package review. No GX1 request was made and
-no production file, unit, service, engine, dependency, robot, Pi, STT or TTS
-was touched. GX1 reported its engine already stopped at `2026-09-22T15:23:36Z`;
-that blocks later live comparisons but does not invalidate this offline
-qualification.
+The final hash-pinned live entry passed offline under the production engine,
+pacing, gateway and cutter with mock HTTP/SSE. It produced six preparations
+and twelve measured arms using 21 generation POSTs and zero tokenizer POSTs.
+The one intentional mock failure excluded pair 1 without retry, leaving five
+eligible pairs. The engine recovered separately for Task64 and is available;
+that recovery does not change the frozen Task65 benchmark sources.
 
 The package uses the actual production `RunEngine`, `PacingConfig`,
 `SpeechProgress`, `SpeechProgressRegistry`, `ModelGateway`, and `ClauseCutter`.
@@ -51,8 +49,8 @@ The exact live entry was exercised against mock HTTP/SSE. All twelve arms ran;
 the intentional quality failure in pair 1 remained `quality mismatch`, was not
 retried, and excluded that pair. The other eleven arms passed fixed fact,
 instruction, nonduplication, coherence, and terminal-state checks. Five pairs
-remain eligible. Fifteen generation bodies were durably written and fsynced
-before forwarding. Every body contains the complete public history and
+remain eligible. Twenty-one generation bodies were durably written and fsynced
+before forwarding, including six cache preparations. Every body contains the complete public history and
 temperature 0. Tokenizer calls were zero; token-difference positions are
 therefore `null`, never estimated from characters.
 
@@ -89,9 +87,9 @@ until GX1 calls the real tokenizer. Reordering is not proposed from mock data.
 
 ## Bounds and handoff
 
-The schedule has 12 arms and at most 18 generation POSTs: six continuous
-requests plus up to twelve requests for six hold arms. It has no warm or
-tokenizer POST in this private lifecycle comparison. This is below the frozen
+The schedule has 12 arms and at most 24 generation POSTs: six cache
+preparations, six continuous requests, and up to twelve requests for six hold
+arms. It has no tokenizer POST in this private lifecycle comparison. This is below the frozen
 ceilings of 120 generation POSTs, 32 tokenizer POSTs, 15 measured minutes and
 60 seconds per request. The GX1 supervisor allows 900 seconds of measurement
 inside a 960-second systemd unit, uses a 768 MiB memory cap, verifies exact
@@ -118,18 +116,18 @@ operator substitution.
 
 Pinned SHA-256 values:
 
-- package: `f2026b508336f07a47876df4ab9a9477c55f2d75be8e332d0ea0b0c14fdfafc4`
+- package: `8bffe86dd7b381749165b2279e216282db076f51c5f5e9c81b37aeb520434d72`
 - cancellation controls: `778b0fe075f76477ae0c29e137143ab414dd1de893c9dc762133209530250bc4`
-- GX1 live entry: `a649de2ff04d532ad416639900a9357559beac2a862b60d8555f2c712c4a11d7`
-- GX1 supervisor shim: `3f8fe377dcb0c80825e78dc81e653537824e9be5ea23ec53556b0056ceb736c8`
+- GX1 live entry: `03c824a42072b3f8f0dfdd7ad84e27646f15784abb40b7c29e689129a0c25499`
+- GX1 supervisor shim: `1f886465cdf9daee17b63aac2e5b50f6b9364fab2bed350d863bbb6622371bee`
 - Task63 adapter: `041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc`
 - production pacing: `a8160a5911fd86105f3058701498979e3aa33049b0f9f7dc4e91abcb0aa08f86`
 - production engine: `2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700`
 - production cutter: `73950dd64818de6ae9675df175a0c3a8872aeef388275390cd9914ffeb03e43d`
 - Task60 fixture: `079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb`
 
-Raw mock outputs, full pre-forward bodies, controls, cutter replay and prefix
-audit are retained under `bench/65/gx10-2/evidence/`. Real model quality,
-prefill cost, discarded generation, continuation latency, gap behavior and
-acoustic/prosody quality remain for a separately authorized GX1 window after
-the engine is available.
+Raw mock outputs, full pre-forward bodies, dispatch tickets, controls, cutter
+replay and prefix audit are retained under `bench/65/gx10-2/evidence/`. Real
+model quality, prefill cost, discarded generation, continuation latency and
+gap behavior remain for the live GX1 window. Acoustic and prosody quality stay
+out of scope because playback is simulated.

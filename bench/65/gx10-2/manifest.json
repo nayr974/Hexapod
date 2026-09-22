@@ -1,7 +1,7 @@
 {
   "version": 1,
   "status": "READY_FOR_PUBLISH",
-  "source_parent_head": "7b57fb9ab6c0aa7dacb0f0d05b12b419e3590799",
+  "source_parent_head": "66ed877b061870eded8661013afc7d5898211719",
   "published_head_required": true,
   "model": "qwen3.8-flash-next",
   "temperature": 0.0,
@@ -24,12 +24,12 @@
     "request_deadline_s": 60
   },
   "schedule_worst_case": {
-    "generation_posts": 18,
+    "generation_posts": 24,
     "tokenizer_posts": 0,
-    "warm_posts": 0
+    "warm_posts": 6
   },
   "qualified_mock": {
-    "generation_posts": 15,
+    "generation_posts": 21,
     "tokenizer_posts": 0,
     "excluded_pairs": [
       1
@@ -38,25 +38,26 @@
     "no_retry": true
   },
   "source_sha256": {
-    "package": "f2026b508336f07a47876df4ab9a9477c55f2d75be8e332d0ea0b0c14fdfafc4",
+    "package": "8bffe86dd7b381749165b2279e216282db076f51c5f5e9c81b37aeb520434d72",
     "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
     "adapter": "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc",
     "pacing": "a8160a5911fd86105f3058701498979e3aa33049b0f9f7dc4e91abcb0aa08f86",
     "engine": "2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700",
     "tts": "73950dd64818de6ae9675df175a0c3a8872aeef388275390cd9914ffeb03e43d",
-    "live_entry": "a649de2ff04d532ad416639900a9357559beac2a862b60d8555f2c712c4a11d7",
-    "window_task65": "3f8fe377dcb0c80825e78dc81e653537824e9be5ea23ec53556b0056ceb736c8",
+    "live_entry": "03c824a42072b3f8f0dfdd7ad84e27646f15784abb40b7c29e689129a0c25499",
+    "window_task65": "1f886465cdf9daee17b63aac2e5b50f6b9364fab2bed350d863bbb6622371bee",
     "cancellation_controls": "778b0fe075f76477ae0c29e137143ab414dd1de893c9dc762133209530250bc4"
   },
   "gx1_repo": "/home/ryan/Repos/Hexapod",
   "supervisor_argv": [
     "systemd-run",
     "--user",
-    "--unit=hexapod-task65.service",
+    "--unit=hexapod-task61-c.service",
     "--property=Type=exec",
     "--property=KillMode=control-group",
     "--property=MemoryMax=768M",
     "--property=RuntimeMaxSec=960",
+    "--property=TimeoutStopSec=240",
     "--property=ExecStopPost=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/65/gx10-2/window_task65.py --restore --window /dev/shm/task65-live-<announced-utc>",
     "/home/ryan/Repos/Hexapod/.venv/bin/python",
     "/home/ryan/Repos/Hexapod/bench/65/gx10-2/window_task65.py",
@@ -64,7 +65,7 @@
     "--expected-head",
     "<published-task65-head>",
     "--expected-runner-sha",
-    "a649de2ff04d532ad416639900a9357559beac2a862b60d8555f2c712c4a11d7",
+    "03c824a42072b3f8f0dfdd7ad84e27646f15784abb40b7c29e689129a0c25499",
     "--window",
     "/dev/shm/task65-live-<announced-utc>"
   ]

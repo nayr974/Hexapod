@@ -3,11 +3,12 @@
   "argv": [
     "systemd-run",
     "--user",
-    "--unit=hexapod-task65.service",
+    "--unit=hexapod-task61-c.service",
     "--property=Type=exec",
     "--property=KillMode=control-group",
     "--property=MemoryMax=768M",
     "--property=RuntimeMaxSec=960",
+    "--property=TimeoutStopSec=240",
     "--property=ExecStopPost=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/65/gx10-2/window_task65.py --restore --window /dev/shm/task65-live-<announced-utc>",
     "/home/ryan/Repos/Hexapod/.venv/bin/python",
     "/home/ryan/Repos/Hexapod/bench/65/gx10-2/window_task65.py",
@@ -15,7 +16,7 @@
     "--expected-head",
     "<published-task65-head>",
     "--expected-runner-sha",
-    "a649de2ff04d532ad416639900a9357559beac2a862b60d8555f2c712c4a11d7",
+    "03c824a42072b3f8f0dfdd7ad84e27646f15784abb40b7c29e689129a0c25499",
     "--window",
     "/dev/shm/task65-live-<announced-utc>"
   ],
