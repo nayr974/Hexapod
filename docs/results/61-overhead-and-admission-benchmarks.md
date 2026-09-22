@@ -56,5 +56,72 @@ five history blocks and zero drops. The compact checked-in receipt is
 `bench/61/gx10-1/offline-checks.json`; full transient JSON remains at the two
 listed `/dev/shm` paths for this boot.
 
-Measured results will be appended after offline controls and the announced
-producer-hold window complete.
+## A/B measured window
+
+The successful independently restored window ran from exact source
+`8195aadf12a7c64248d81c499f861ed65a76bf46` and completed in 59.64 seconds.
+The checked-in raw receipts are under `bench/61/gx10-1/ab3/`. It used 144
+tokenizer POSTs for the transport schedule, 14 for assembly profiling and 31
+generation POSTs for B. All request bodies and all three returned token counts
+matched within every fresh/reuse pair.
+
+Across 12 initialization calls, fresh-client wall time had a 43.73 ms median
+and scoped reuse 34.67 ms, a reuse-minus-fresh difference of -9.06 ms. CPU
+medians were 15.15 and 7.14 ms (-8.01 ms). Across 24 steady calls, wall
+medians were 30.09 and 27.31 ms (-2.78 ms), and CPU medians were 5.01 and
+2.32 ms (-2.69 ms). These are loopback tokenizer-call costs, not turn TTFT.
+
+The actual isolated assembly path used nine tokenizer POSTs and 128.59 ms in
+off-event-loop bootstrap/prelude alignment, zero tokenizer POSTs and 1.80 ms
+in ordinary synchronous `build`, and five tokenizer POSTs and 159.43 ms in
+off-event-loop history reseal. The frozen history contributed 168 individual
+turns, sealed to six blocks with zero drops. The scoped client closed once.
+This locates the measured HTTP saving in alignment/reseal preparation rather
+than the ordinary turn assembly path.
+
+## B — prospective budget v2
+
+Both fixed profiles reached the full eligible cache target of 17,600 tokens.
+Ordinary needed three preparation passes (`0, 17600, 17600`); continuation
+needed four (`9600, 9600, 17600, 17600`), directly confirming why the earlier
+two-equal-count rule was insufficient. All 12 pairs were eligible: equal
+prompt/cache counts, body equality outside `thinking_token_budget`, terminal
+completion, clean counter deltas and both quality oracles passing.
+
+For ordinary completion (six pairs), budget-present minus budget-absent first
+meaningful-token time had median -2.58 ms and mean -2.96 ms. Total time had
+median -62.05 ms and mean -25.90 ms, with noisy pair deltas from -287.02 to
++369.98 ms. For fixed continuation (six pairs), first-token difference had
+median -0.80 ms and mean +0.14 ms; total difference had median -0.83 ms and
+mean +0.73 ms. This is a null result at this sample size: carrying an explicit
+budget of 21 while thinking is off produced no material latency or quality
+change.
+
+## Pre-admission failure and recovery
+
+The first announced actor refused before any POST because the current engine
+had already been stopped at 09:22:25Z. Its unchanged memwatch recorded five
+consecutive samples with MemFree about 1.15 GiB while MemAvailable fell from
+10,239 to 10,225 MiB, then issued the clean stop; `NV_ERR_NO_MEMORY` count was
+zero. Container anonymous memory had grown by about 3.4 GiB over the preceding
+22 minutes while the driver estimate stayed flat. This is bounded evidence of
+CPU-side serving growth, not proof of a specific cache or allocator cause.
+
+One reviewed unchanged recovery boot started at 09:45:52Z and reached SERVE at
+09:54:33Z with block 1,600, 13.55 GiB available KV cache, 1,054,637 KV tokens
+and 4.02x maximum concurrency. The boot actor restored `unless-stopped`, the
+unchanged memwatch and both producers. Two subsequent A/B attempts also
+refused before any POST: one inherited the already-stopped engine; one observed
+the expected onset RuntimeDirectory removal at producer stop. Their directories
+remain `/dev/shm/hexapod-task61/ab` and `ab2`. The phase-aware guard was then
+corrected to allow only that verified removal while still rejecting busy,
+incremented or reappearing writers; `ab3` is the successful run.
+
+After restoration, container `7908ecbe…43762` is running from
+`2026-09-22T09:45:52.216695425Z`, restart count zero, `unless-stopped`, and
+`/v1/models` returns 200. Brain, perception and the unchanged memwatch are
+active. The immediate final snapshot had 15.0 GiB available, 4.4 GiB free and
+zero current memory PSI.
+
+C remains scheduled for its separate bounded window after the Task 63
+production-path adapter completes offline qualification.

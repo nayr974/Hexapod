@@ -1,0 +1,42 @@
+{
+  "status": "passed",
+  "posts": 14,
+  "events": [
+    {
+      "phase": "off_event_loop_align",
+      "elapsed_ms": 128.5873509477824,
+      "tokenizer_posts": 9,
+      "aligned_tokens": 11200
+    },
+    {
+      "phase": "ordinary_build",
+      "elapsed_ms": 1.803319901227951,
+      "tokenizer_posts": 0,
+      "messages": 2,
+      "history_turns": 168
+    },
+    {
+      "phase": "off_event_loop_reseal",
+      "elapsed_ms": 159.4297511037439,
+      "tokenizer_posts": 5,
+      "reseed": {
+        "session_id": "task61-assembly",
+        "reason": "first",
+        "turns": 168,
+        "dropped": 0,
+        "blocks_before": 0,
+        "blocks_after": 6,
+        "prefix_tokens_before": 11200,
+        "prefix_tokens_after": 20800,
+        "filler_words": 1322,
+        "scale": 0.9858,
+        "at": 1790071315.9348183,
+        "layout": "per_turn",
+        "event": "history_reseed"
+      }
+    }
+  ],
+  "transport": "scoped reuse",
+  "client_closed": true,
+  "interpretation": "assembly path placement only; not turn TTFT"
+}

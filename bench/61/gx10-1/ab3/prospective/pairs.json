@@ -1,0 +1,134 @@
+[
+  {
+    "pair": "ordinary-budget-1",
+    "profile": "ordinary",
+    "rows": [
+      4,
+      5
+    ],
+    "stable_prompt_tokens": 18976,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "ordinary-budget-2",
+    "profile": "ordinary",
+    "rows": [
+      6,
+      7
+    ],
+    "stable_prompt_tokens": 18976,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "ordinary-budget-3",
+    "profile": "ordinary",
+    "rows": [
+      8,
+      9
+    ],
+    "stable_prompt_tokens": 18976,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "ordinary-budget-4",
+    "profile": "ordinary",
+    "rows": [
+      10,
+      11
+    ],
+    "stable_prompt_tokens": 18976,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "ordinary-budget-5",
+    "profile": "ordinary",
+    "rows": [
+      12,
+      13
+    ],
+    "stable_prompt_tokens": 18976,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "ordinary-budget-6",
+    "profile": "ordinary",
+    "rows": [
+      14,
+      15
+    ],
+    "stable_prompt_tokens": 18976,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "continuation-budget-1",
+    "profile": "continuation",
+    "rows": [
+      20,
+      21
+    ],
+    "stable_prompt_tokens": 18980,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "continuation-budget-2",
+    "profile": "continuation",
+    "rows": [
+      22,
+      23
+    ],
+    "stable_prompt_tokens": 18980,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "continuation-budget-3",
+    "profile": "continuation",
+    "rows": [
+      24,
+      25
+    ],
+    "stable_prompt_tokens": 18980,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "continuation-budget-4",
+    "profile": "continuation",
+    "rows": [
+      26,
+      27
+    ],
+    "stable_prompt_tokens": 18980,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "continuation-budget-5",
+    "profile": "continuation",
+    "rows": [
+      28,
+      29
+    ],
+    "stable_prompt_tokens": 18980,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  },
+  {
+    "pair": "continuation-budget-6",
+    "profile": "continuation",
+    "rows": [
+      30,
+      31
+    ],
+    "stable_prompt_tokens": 18980,
+    "stable_cached_tokens": 17600,
+    "exclusions": []
+  }
+]
