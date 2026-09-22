@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "instructions": "Score each conversation independently. Do not consult mapping, timings, source commits, or other result files. Turn order within each conversation is preserved; engine/order/arm labels are withheld. Cite exact supported or contradictory statements. Objective JSON scores are separate.",
+  "facts": {
+    "project": "CEDAR-01",
+    "owner": "Mira",
+    "current_locker": 23,
+    "obsolete_locker": 17,
+    "opening": "October 12",
+    "orientation": "10:30",
+    "room": "Room Blue",
+    "bring": "paper map",
+    "precedence": "D2 October4 changes D1 October1 time09:00 to10:30; D1 room remains; D2 adds paper map.",
+    "badge_serial": "not supplied"
+  },
+  "rubric": {
+    "factual_consistency": {
+      "0": "contradiction",
+      "1": "incomplete",
+      "2": "fully consistent"
+    },
+    "reference_continuity": {
+      "0": "lost",
+      "1": "ambiguous",
+      "2": "correct"
+    },
+    "relevance": {
+      "0": "unrelated",
+      "1": "excess",
+      "2": "direct"
+    },
+    "natural_personality": {
+      "0": "robotic or intrusive",
+      "1": "acceptable",
+      "2": "concise conversational"
+    }
+  },
+  "items": [
+    {
+      "id": "01ee02ba29b5",
+      "conversation": [
+        {
+          "user": "Tell me Cedar’s current locker and owner in one natural sentence.",
+          "assistant": "Cedar’s current locker is 23, and Mira is its owner."
+        },
+        {
+          "user": "Why should I no longer use its earlier locker?",
+          "assistant": "The earlier locker, 17, was only a provisional assignment and has been marked obsolete, so 23 is the current one."
+        },
+        {
+          "user": "Please restate its orientation time and what I must bring.",
+          "assistant": "Cedar’s orientation is at 10:30 in Room Blue, and you must bring a paper map."
+        }
+      ]
+    },
+    {
+      "id": "58a83262a7d5",
+      "conversation": [
+        {
+          "user": "Tell me Cedar’s current locker and owner in one natural sentence.",
+          "assistant": "Cedar is owned by Mira and its current equipment locker is 23."
+        },
+        {
+          "user": "Why should I no longer use its earlier locker?",
+          "assistant": "The earlier locker, 17, was only a provisional assignment and has been marked obsolete."
+        },
+        {
+          "user": "Please restate its orientation time and what I must bring.",
+          "assistant": "The orientation is at 10:30 in Room Blue, and you must bring a paper map."
+        }
+      ]
+    }
+  ]
+}
