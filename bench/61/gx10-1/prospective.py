@@ -54,10 +54,12 @@ class Prospective(Bench):
             probe = copy.deepcopy(request)
             probe["max_tokens"] = 1
             row = await self.once(
-                probe, "reasoning", "prospective_warm",
+                probe, "reasoning", "warm",
                 pair=f"{profile}-prepare", arm=str(index),
                 continuation=continuation,
             )
+            row["prospective_protocol"] = "v2"
+            row["prospective_profile"] = profile
             warms.append(row)
             # The serving boot's verified cache block is 1,600 tokens.  A
             # request can cache only complete blocks before its last prompt

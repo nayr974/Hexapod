@@ -8,8 +8,8 @@ paths.
 
 Aggregate hard ceilings, including setup/calibration/failures/cancellations:
 
-- 250 `/tokenize` POSTs. Allocation: A transport and assembly 160; B prompt
-  verification 20; C 20; reserve 50. A request counter aborts before excess.
+- 250 `/tokenize` POSTs. Allocation: A transport and assembly 200; B prompt
+  verification 20; C 20; reserve 10. A request counter aborts before excess.
 - 200 generation POSTs. Allocation: B 80; C 60; reserve 60. Actual planned B
   is at most 44 (two profiles, up to ten preparation warms each, 24 measured).
   C uses six balanced pairs, at most four requests per arm (48) plus controls.
@@ -21,11 +21,16 @@ Aggregate hard ceilings, including setup/calibration/failures/cancellations:
   and would not improve the answers to A-C within this ceiling.
 
 The measured work is prospectively split into two restored producer holds.
-Window 1 runs A and B only: at most 160 tokenizer POSTs (144 transport plus
-16 assembly profiling), 80 generation POSTs and 25 minutes. Window 2 runs C
+Window 1 runs A and B only: at most 200 tokenizer POSTs (144 transport plus
+56 assembly profiling), 80 generation POSTs and 25 minutes. Window 2 runs C
 only after its production-path actor passes review: at most 20 tokenizer
 POSTs, 60 generation POSTs and 10 minutes. The global reserve remains unused;
-neither window may borrow from it after its first request. Each window restores
+neither window may borrow from it after its first request. The profiling cap
+was increased before the first request after an actual mocked production-path
+count measured 11 align, 0 ordinary-build and 5 reseal POSTs; 16 is the
+observed total, while the 56 cap preserves bounded headroom for live behavior
+without truncating the requested profile. The prior 16 allocation would have
+truncated the requested profile. Each window restores
 the originally active producers independently before any later work begins.
 
 ## A — tokenizer transport and assembly

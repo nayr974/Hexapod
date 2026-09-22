@@ -16,11 +16,14 @@ were left untouched.
 
 At most 250 tokenizer POSTs, 200 generation POSTs and 35 minutes measured work,
 including all calibration, warm, failure and cancellation requests. The v1
-manifest preallocates A160/B20/C20 tokenizer requests and B80/C60 generation
-requests with the remainder held as unused reserve. No retry-to-success.
+manifest initially preallocated A160/B20/C20 tokenizer requests. Before any
+live request, a mocked run through the actual assembly path counted 11 align,
+0 ordinary-build and 5 reseal POSTs. A was therefore prospectively raised to
+200 (144 transport plus a 56 profiling cap), leaving B20/C20 and 10 unused;
+B80/C60 generation allocations are unchanged. No retry-to-success.
 
 Before the first live request, execution was split prospectively: A/B receive
-the first independently restored hold (160 tokenizer, 80 generation, 25
+the first independently restored hold (200 tokenizer, 80 generation, 25
 minutes); C receives a later independently restored hold (20 tokenizer, 60
 generation, 10 minutes) after its production-path actor is reviewed. This
 keeps C redesign from delaying the already-qualified A/B measurement and does

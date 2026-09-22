@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import asyncio
+import types
 import sys
 from pathlib import Path
 
@@ -10,6 +12,8 @@ TASK60 = HERE.parents[1] / "60" / "gx10-1"
 sys.path.insert(0, str(TASK60))
 
 from suite import body, build, objective, sha  # noqa: E402
+from run import valid  # noqa: E402
+from prospective import Prospective  # noqa: E402
 
 
 def budget_body_controls() -> dict:
@@ -27,9 +31,37 @@ def budget_body_controls() -> dict:
     return {"profiles": 2, "body_difference": ["thinking_token_budget"], "oracle": "passed"}
 
 
+async def readiness_controls() -> dict:
+    probe = object.__new__(Prospective)
+    probe.fixture = build()
+    probe.label = "offline-readiness"
+    trajectory = iter((9600, 9600, 17600, 17600))
+    kinds = []
+
+    async def fake_once(self, _body, _case, kind, **_kwargs):
+        kinds.append(kind)
+        cached = next(trajectory)
+        return {"number": len(kinds), "prompt_tokens": 17617,
+                "cached_tokens": cached, "exclusions": []}
+
+    probe.once = types.MethodType(fake_once, probe)
+    _request, warms = await probe.stable_prompt("ordinary", False)
+    assert len(warms) == 4, "the 9600,9600 premature plateau must not pass"
+    assert all(kind == "warm" for kind in kinds), "use inherited warm validation"
+    measured = dict(done=True, finish="length", text="x", first_any_ms=1,
+                    total_ms=2, prompt_tokens=17617, cached_tokens=17600,
+                    completion_tokens=1,
+                    deltas={key: 1 for key in ("queue", "prefill", "inference", "success")})
+    assert valid(measured), "a truncated measured completion must be rejected"
+    return {"trajectory": [9600, 9600, 17600, 17600],
+            "readiness_pass": 4, "warm_kind": "warm",
+            "truncated_measured_rejected": True}
+
+
 def main() -> None:
     result = {
         "budget": budget_body_controls(),
+        "readiness": asyncio.run(readiness_controls()),
         "status": "passed",
     }
     print(json.dumps(result, indent=2))

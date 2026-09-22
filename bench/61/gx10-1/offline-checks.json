@@ -5,6 +5,28 @@
     "body_difference": ["thinking_token_budget"],
     "oracle": "passed"
   },
+  "readiness": {
+    "trajectory": [9600, 9600, 17600, 17600],
+    "readiness_pass": 4,
+    "warm_kind": "warm",
+    "truncated_measured_rejected": true
+  },
+  "assembly_mock": {
+    "status": "passed",
+    "posts": 16,
+    "align_posts": 11,
+    "ordinary_build_posts": 0,
+    "reseal_posts": 5,
+    "history_turns": 168,
+    "dropped": 0
+  },
+  "window_controls": {
+    "timeout_child_reaped": true,
+    "restore_attempted_all_after_first_failure": [
+      "perception.service",
+      "brain.service"
+    ]
+  },
   "admission": {
     "production_objects": ["Brain", "RunEngine", "MindLoop", "Store", "OnsetWriter"],
     "enabled_background": "AmbientAborted before foreground submission",
