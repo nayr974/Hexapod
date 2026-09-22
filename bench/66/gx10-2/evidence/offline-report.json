@@ -1,0 +1,73 @@
+{
+  "status": "READY_FOR_REVIEW",
+  "phase": "offline-preparation-only",
+  "completed_utc": "2026-09-22T20:16:45.797304+00:00",
+  "source_head": "46c57a26bfcc0da092a2dc8731e5133781cccafd",
+  "live_calls": 0,
+  "service_changes": 0,
+  "pytest": {
+    "command": [
+      "/home/ryan/repos/Hexapod/.venv/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/contract/test_voice_protocol_v1.py::test_a_tts_clause_is_audio_start_then_pcm_then_one_audio_end",
+      "tests/contract/test_voice_protocol_v1.py::test_clauses_are_synthesised_in_order_one_at_a_time",
+      "tests/contract/test_voice_protocol_v1.py::test_tts_cancel_after_audio_start_yields_audio_cancelled",
+      "tests/contract/test_voice_protocol_v1.py::test_tts_cancel_mid_driven_stream_is_audio_cancelled_and_no_audio_end",
+      "tests/contract/test_voice_protocol_v1.py::test_a_mid_clause_failure_still_terminates_the_utterance",
+      "tests/contract/test_voice_protocol_v1.py::test_the_terminal_run_state_ends_the_tts_stream",
+      "tests/rules/test_decode_pacing.py::test_three_bursts_lose_and_duplicate_nothing",
+      "tests/rules/test_decode_pacing.py::test_abort_mid_burst_ends_the_run_once",
+      "tests/rules/test_decode_pacing.py::test_a_reply_shorter_than_a_clause_ends_normally",
+      "tests/rules/test_tool_loop.py::test_the_tool_call_frame_precedes_the_post_tool_deltas",
+      "tests/rules/test_tool_loop.py::test_a_tool_call_in_the_hold_mode_continuation_resumes_with_no_new_hold",
+      "tests/rules/test_tool_loop.py::test_a_tool_that_reports_nothing_for_the_watchdogs_window_aborts_the_run",
+      "tests/rules/test_tool_loop.py::test_a_slow_tool_speaks_its_placeholder_when_the_turn_said_nothing",
+      "tests/body/test_shell_audio.py::test_a_barge_in_cancels_the_run_clears_the_queue_and_aborts_with_a_reason",
+      "tests/body/test_shell_audio.py::test_the_resampler_carries_its_tail_across_chunks"
+    ],
+    "returncode": 0,
+    "stdout": "...............                                                          [100%]\n=============================== warnings summary ===============================\n.venv/lib/python3.12/site-packages/fastapi/testclient.py:1\n  /home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n.venv/lib/python3.12/site-packages/starlette/testclient.py:53\n  /home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]\n\ntests/body/test_shell_audio.py::test_a_barge_in_cancels_the_run_clears_the_queue_and_aborts_with_a_reason\n  /home/ryan/repos/Hexapod/body/src/body/shell/audio.py:483: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13\n    import audioop  # noqa: PLC0415 -- deliberate: see this docstring\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n",
+    "stderr": ""
+  },
+  "production_tts_client_mock_http": {
+    "requests": 1,
+    "pcm_bytes": 8,
+    "samples": 4,
+    "sample_rate": 24000,
+    "mock_http_only": true
+  },
+  "sequence_oracle": {
+    "positive_passed": true,
+    "invalid_rejected": [
+      "duplicate_text",
+      "pcm_before_start",
+      "audio_after_cancel",
+      "two_terminals"
+    ]
+  },
+  "coverage": [
+    "short and multi-clause ordered delivery",
+    "generation, TTS, and software-playback cancellation",
+    "tool preamble, call, result, and post-tool continuation ordering",
+    "terminal delivery, PCM16 framing, and parser carry"
+  ],
+  "facts": {
+    "locker": 23,
+    "owner": "Mira",
+    "badge_oracle_used": false
+  },
+  "limitations": [
+    "mock HTTP and synthetic PCM do not establish live TTS latency or acoustic quality",
+    "actual audio-gap measurement is reserved for the reviewed Phase-2 window"
+  ],
+  "source_sha256": {
+    "run_engine": "2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700",
+    "voice_session": "436b5869b63b4342ea9dcadcb0b786956428daa3b461df01701dbf624156ebbd",
+    "tts_client": "73950dd64818de6ae9675df175a0c3a8872aeef388275390cd9914ffeb03e43d",
+    "playback_parser": "6b441ac995c9d4342b308ef588f079b4f9e92c885ee270cdb8128ce7bc18e711",
+    "offline_entry": "3d2b6056b3b883b4275cf24e510ec6c3500c9943538e996aee719f67d1dd43e2",
+    "sequence_oracle": "475d89901ed9fc3a108b0f80fff2b9b63c1fefef978b05cf472de5b1dbe7e227"
+  }
+}

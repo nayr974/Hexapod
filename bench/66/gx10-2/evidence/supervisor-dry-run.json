@@ -1,0 +1,24 @@
+{
+  "dry_run": true,
+  "argv": [
+    "systemd-run",
+    "--user",
+    "--unit=hexapod-task66-gx2.service",
+    "--property=Type=exec",
+    "--property=KillMode=control-group",
+    "--property=MemoryMax=768M",
+    "--property=RuntimeMaxSec=960",
+    "--property=TimeoutStopSec=240",
+    "--property=ExecStopPost=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/bench/66/gx10-2/window_task66.py --restore --window /dev/shm/task66-gx2-<announced-utc>",
+    "/home/ryan/Repos/Hexapod/.venv/bin/python",
+    "/home/ryan/Repos/Hexapod/bench/66/gx10-2/window_task66.py",
+    "--execute",
+    "--expected-head",
+    "<reviewed-published-head>",
+    "--expected-runner-sha",
+    "2d12633424b8a5700c0c5a1ec9db9e5ef0e83ebe8bfaa3de0a40b1cecc8f791e",
+    "--window",
+    "/dev/shm/task66-gx2-<announced-utc>"
+  ],
+  "executed": false
+}
