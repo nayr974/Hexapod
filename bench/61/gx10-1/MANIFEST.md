@@ -10,9 +10,12 @@ Aggregate hard ceilings, including setup/calibration/failures/cancellations:
 
 - 250 `/tokenize` POSTs. Allocation: A transport and assembly 200; B prompt
   verification 20; C 20; reserve 10. A request counter aborts before excess.
-- 200 generation POSTs. Allocation: B 80; C 60; reserve 60. Actual planned B
+- 200 generation POSTs. Allocation: B 80; C 90; reserve 30. Actual planned B
   is at most 44 (two profiles, up to ten preparation warms each, 24 measured).
-  C uses six balanced pairs, at most four requests per arm (48) plus controls.
+  C uses six balanced pairs, at most six requests per arm (72), plus one expiry
+  preflight (73 total prospectively). The C cap was raised before its first live
+  request after the qualified production-path adapter exposed the full retry-free
+  warm/appraiser lifecycle; the global 200-POST ceiling is unchanged.
 - 35 minutes measured work, plus at most 180 seconds producer restoration.
   Per request 60 seconds. No retry after contamination or an invalid pair.
 - One foreground generation at a time except C's deliberate maximum of one
@@ -24,7 +27,7 @@ The measured work is prospectively split into two restored producer holds.
 Window 1 runs A and B only: at most 200 tokenizer POSTs (144 transport plus
 56 assembly profiling), 80 generation POSTs and 25 minutes. Window 2 runs C
 only after its production-path actor passes review: at most 20 tokenizer
-POSTs, 60 generation POSTs and 10 minutes. The global reserve remains unused;
+POSTs, 90 generation POSTs and 10 minutes. The global reserve remains unused;
 neither window may borrow from it after its first request. The profiling cap
 was increased before the first request after an actual mocked production-path
 count measured 11 align, 0 ordinary-build and 5 reseal POSTs; 16 is the
