@@ -1,0 +1,158 @@
+{
+  "base_sha256": "3ac06490d1c79a3b1f8383e9dd83784545796ade618270ee81ebf0e3731c69da",
+  "patched_sha256": "6306ba99d9da301075ecb106b8eec5a50b90457d74185d8eb54953491ea5d011",
+  "cases": [
+    {
+      "case": "default",
+      "exit": 0,
+      "expected": "pass",
+      "stderr": ""
+    },
+    {
+      "case": "mtp0-baseline",
+      "exit": 0,
+      "expected": "pass",
+      "stderr": ""
+    },
+    {
+      "case": "mtp0-d9d10",
+      "exit": 0,
+      "expected": "pass",
+      "stderr": ""
+    },
+    {
+      "case": "writer-no-op",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: base argv drift: --max-num-seqs\n!! assembled argv refused"
+    },
+    {
+      "case": "unpaired-seqs",
+      "exit": 2,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: unsupported profile: allowed MTP/seqs/batch = 3/4/2048, 0/4/2048, 0/8/8192"
+    },
+    {
+      "case": "unpaired-batch",
+      "exit": 2,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: unsupported profile: allowed MTP/seqs/batch = 3/4/2048, 0/4/2048, 0/8/8192"
+    },
+    {
+      "case": "unsupported-seqs",
+      "exit": 2,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: unsupported profile: allowed MTP/seqs/batch = 3/4/2048, 0/4/2048, 0/8/8192"
+    },
+    {
+      "case": "unsupported-mtp",
+      "exit": 2,
+      "expected": "refuse",
+      "stderr": "!! D7: MTP_TOKENS must be unset (as the .env says: 3) or 0 (got '2')"
+    },
+    {
+      "case": "mtp-on-expanded",
+      "exit": 2,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: unsupported profile: allowed MTP/seqs/batch = 3/4/2048, 0/4/2048, 0/8/8192"
+    },
+    {
+      "case": "bad-number",
+      "exit": 2,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: unsupported profile: allowed MTP/seqs/batch = 3/4/2048, 0/4/2048, 0/8/8192"
+    },
+    {
+      "case": "drop-loopback",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "!! D9/D10 review requires logging, priority and D8 loopback"
+    },
+    {
+      "case": "drop-priority",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "!! D9/D10 review requires logging, priority and D8 loopback"
+    },
+    {
+      "case": "drop-logging",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "!! D9/D10 review requires logging, priority and D8 loopback"
+    },
+    {
+      "case": "tmpfs-stage",
+      "exit": 2,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: stage must stay under /home/ryan/.cache/qwen38-mia-runtime"
+    },
+    {
+      "case": "baseline-stage",
+      "exit": 2,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: expanded profile needs a separate -mtp0-d9d10 stage"
+    },
+    {
+      "case": "third-party-stage",
+      "exit": 2,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: stage must stay under /home/ryan/.cache/qwen38-mia-runtime"
+    },
+    {
+      "case": "offline-real",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "!! D9_D10_ARGV_ONLY requires DRY_RUN=1"
+    },
+    {
+      "case": "wrong-captures",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: unexpected compilation config/capture sizes\n!! assembled argv refused"
+    },
+    {
+      "case": "bad-host",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "!! unexpected --host '::' in the written command"
+    },
+    {
+      "case": "publish-all",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "!! the written command publishes a port (-P); start.sh never does -- stop and read it"
+    },
+    {
+      "case": "shell-substitution",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: shell syntax/substitution in written command is unsupported\n!! written argv refused"
+    },
+    {
+      "case": "duplicate-seqs",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: missing/duplicate/alternate flag: --max-num-seqs\n!! assembled argv refused"
+    },
+    {
+      "case": "code-mount-writeable",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: code mounts must be exact read-only Python files\n!! assembled argv refused"
+    },
+    {
+      "case": "code-mount-escape",
+      "exit": 3,
+      "expected": "refuse",
+      "stderr": "D9/D10 refused: code mount outside persistent stage\n!! assembled argv refused"
+    }
+  ],
+  "forbidden_calls": "",
+  "other_checks": [
+    "patch applies with fuzz=0 to exact hash",
+    "bash -n",
+    "watchdog/policy body unchanged",
+    "published env -> actual stage-env writer -> exact pinned Build vLLM args segment",
+    "stage-env exact two-line edit and duplicate refusal"
+  ]
+}

@@ -1,0 +1,178 @@
+{
+  "fixture_only": true,
+  "cases": [
+    {
+      "case": "nine generated modules byte-identical across 4/2048 and 8/8192 at MTP0",
+      "result": "pass"
+    },
+    {
+      "case": "image environment inherited, only allowlisted overrides serialized; binds exact",
+      "result": "pass"
+    },
+    {
+      "case": "create stopped candidate, all Config/HostConfig/Mounts match; baseline untouched",
+      "result": "pass"
+    },
+    {
+      "case": "actual null-to-false OomKillDisable round-trip; raw capture and source recheck intact",
+      "result": "pass"
+    },
+    {
+      "case": "source null-to-false drift still fails raw captured fingerprint recheck",
+      "result": "pass"
+    },
+    {
+      "case": "only null/false OomKillDisable equivalence; comparison does not mutate inputs",
+      "result": "pass"
+    },
+    {
+      "case": "true, non-Boolean and missing OomKillDisable rejected on both sides",
+      "result": "pass"
+    },
+    {
+      "case": "oom-true refuses and deletes only stopped candidate",
+      "result": "pass"
+    },
+    {
+      "case": "other-null refuses and deletes only stopped candidate",
+      "result": "pass"
+    },
+    {
+      "case": "unknown HostConfig field loss refuses and deletes only stopped candidate",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor success + policy readback",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor launch-watch",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor lost-watch",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor listener",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor timeout",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor policy-readback",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor start-response-lost",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor success + original policy readback",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor launch-watch",
+      "result": "pass"
+    },
+    {
+      "case": "rollback retry after failed watcher launch restores original policy",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor lost-watch",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor listener",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor timeout",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor policy-readback",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor start-response-lost",
+      "result": "pass"
+    },
+    {
+      "case": "rollback retry refuses unrelated config drift",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: unexpected env",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: credential env",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: wrong seq baseline",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: writeable module",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: loopback env missing",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: logging options",
+      "result": "pass"
+    },
+    {
+      "case": "memwatch command sentinel: SERVICE, original floors/debounce/grace, no real service",
+      "result": "pass"
+    },
+    {
+      "case": "memwatch archive path is log.parent/archive, never the runtime stage",
+      "result": "pass"
+    },
+    {
+      "case": "candidate and rollback require exact own service cgroup plus invocation ID",
+      "result": "pass"
+    },
+    {
+      "case": "boot listener positive/negative controls",
+      "result": "pass"
+    }
+  ],
+  "generator_hashes_4_2048": {
+    "ple_layer_patched.py": "f43070c8d43180abb8bdc4e22691ce6c7bc940e7a13b69b0b031e1995e6d9a6f",
+    "modelopt_patched.py": "2ad524d557971518564cc3de8e4630b0a822199ad7c45a442ca9a5874c82c8fb",
+    "qsa_ops_patched.py": "0669d6334f58a624c89c15f3e46c90f28e59b0b913507101dec1c5765e3c3b12",
+    "qsa_nvidia_patched.py": "ee5de40742ad48a6064ea24b99a285ff69c47d57bbb170f57c4eef71567a1df3",
+    "mtp_patched.py": "8da66d9f48bd93c935d74e2635c45483dc999c87b94bc4ce828e727eb1713349",
+    "ple_offload/ple_offload_layer.py": "8a0906467764b3fc9b88badedafdecb85880360f5380e314c1f3e6194bdd2df4",
+    "ple_offload/connector.py": "9ca076235bb523128ea774215e2d6a42d1a6bfe45ffa3c91323b08dc99814979",
+    "ple_offload/worker.py": "b9919f4c42ede71ba0582f8fe40cd905d848547c9135bca7fdbb72c0cbf43cf0",
+    "ple_offload/protocol.py": "cf64579ca3cf1daa9ff617a1a8c4690e0db2d1d7412a74e3b8b32629492a05da"
+  },
+  "generator_hashes_8_8192": {
+    "ple_layer_patched.py": "f43070c8d43180abb8bdc4e22691ce6c7bc940e7a13b69b0b031e1995e6d9a6f",
+    "modelopt_patched.py": "2ad524d557971518564cc3de8e4630b0a822199ad7c45a442ca9a5874c82c8fb",
+    "qsa_ops_patched.py": "0669d6334f58a624c89c15f3e46c90f28e59b0b913507101dec1c5765e3c3b12",
+    "qsa_nvidia_patched.py": "ee5de40742ad48a6064ea24b99a285ff69c47d57bbb170f57c4eef71567a1df3",
+    "mtp_patched.py": "8da66d9f48bd93c935d74e2635c45483dc999c87b94bc4ce828e727eb1713349",
+    "ple_offload/ple_offload_layer.py": "8a0906467764b3fc9b88badedafdecb85880360f5380e314c1f3e6194bdd2df4",
+    "ple_offload/connector.py": "9ca076235bb523128ea774215e2d6a42d1a6bfe45ffa3c91323b08dc99814979",
+    "ple_offload/worker.py": "b9919f4c42ede71ba0582f8fe40cd905d848547c9135bca7fdbb72c0cbf43cf0",
+    "ple_offload/protocol.py": "cf64579ca3cf1daa9ff617a1a8c4690e0db2d1d7412a74e3b8b32629492a05da"
+  },
+  "real_docker_calls": 0,
+  "real_service_calls": 0,
+  "unverified": [
+    "real Docker API config roundtrip",
+    "actual owner live baseline",
+    "real boot/memory/latency/quality/restart/watchdog behavior"
+  ]
+}

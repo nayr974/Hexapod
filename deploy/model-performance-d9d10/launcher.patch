@@ -1,0 +1,157 @@
+--- a/deploy/qwen38-mia-recreate.sh
++++ b/deploy/qwen38-mia-recreate.sh
+@@ -480,6 +480,13 @@
+ #   * D8 (VLLM_HOST_IP) on THIS image's vLLM: not read; see D8.
+ # =====================================================================
+ set -euo pipefail
++# D9/D10 REVIEW PATCH against supplied D1-D8 source, NOT live-verified here.
++# Defaults retain seqs4/batch2048. Expanded pair requires MTP_TOKENS=0:
++# MIA_MAX_NUM_SEQS=8 MIA_MAX_NUM_BATCHED_TOKENS=8192.
++# start.sh generates both values and capture sizes from its staged .env COPY.
++# Expected block 1600 must be read at boot, never forced or assumed here.
++# D9_D10_ARGV_ONLY=1 DRY_RUN=1: offline same assembled RUN, no Docker/preflight.
++# This patch is NOT launch approval; inherited staging/image-read issues remain.
+ 
+ # ---------------------------------------------------------------------
+ # FIXED BY DESIGN
+@@ -508,7 +515,17 @@
+ esac
+ D7_ENV_FROM='MTP_NUM_SPECULATIVE_TOKENS=3'   # the ONE line of the .env copy D7 changes
+ D7_ENV_TO='MTP_NUM_SPECULATIVE_TOKENS=0'
+-D7_CG_MTP0='{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4]}'  # start.sh:698-718, CUDAGRAPH_CAPTURE_SIZES=auto at K=0, MAX_NUM_SEQS 4
++D9_HELPER="$REPO_DIR/deploy/model-performance-d9d10/argv.py"
++export MTP_TOKENS
++export MIA_MAX_NUM_SEQS="${MIA_MAX_NUM_SEQS:-4}"
++export MIA_MAX_NUM_BATCHED_TOKENS="${MIA_MAX_NUM_BATCHED_TOKENS:-2048}"
++# D7 chose the MTP-off baseline stage above. D9/D10 never rewrite that stage.
++if [ "$MIA_MAX_NUM_SEQS" = 8 ] && [ "$STAGE_DIR" = "${STAGE_DIR_MTP3}-mtp0" ]; then
++  STAGE_DIR="${STAGE_DIR}-d9d10"
++fi
++export STAGE_DIR
++python3 "$D9_HELPER" validate || exit 2  # before any Docker call or staging
++D7_CG_MTP0="$(python3 "$D9_HELPER" cg)" || exit 2
+ 
+ IMAGE=vllm/vllm-openai:qwen38-flash-next
+ IMAGE_ID_EXPECTED="${IMAGE_ID_EXPECTED:-}"
+@@ -563,6 +580,17 @@
+ [ "${STAGE_ONLY:-0}" = 1 ] && { [ "$MODE" = dry ] && { echo "!! DRY_RUN and STAGE_ONLY are exclusive" >&2; exit 2; }; MODE=stage; }
+ 
+ die() { echo "!! $*" >&2; exit "${DIE_RC:-3}"; }
++# Preserve priority, diagnostics and internal loopback for these reviewed profiles.
++[ "$D4_LOG_REQUESTS:$D5_PRIORITY:$D8_LOOPBACK_INTERNAL" = 1:1:1 ] \
++  || die "D9/D10 review requires logging, priority and D8 loopback"
++case "${D9_D10_ARGV_ONLY:-0}" in
++  0) ;;
++  1) [ "$MODE" = dry ] || die "D9_D10_ARGV_ONLY requires DRY_RUN=1" ;;
++  *) die "D9_D10_ARGV_ONLY must be 0 or 1" ;;
++esac
++[ -z "${D9_D10_INPUT:-}" ] || [ "${D9_D10_ARGV_ONLY:-0}" = 1 ] \
++  || die "fixture input is allowed only in offline argv-only mode"
++
+ gib() { awk -v k="$1" 'BEGIN{printf "%.2f", k/1048576}'; }
+ 
+ # NOTE ON PIPELINES: `set -o pipefail` is on, and `cmd | grep -q` returns
+@@ -581,26 +609,10 @@
+ # docker binary is reachable, and a stray $(...) would fail for want of
+ # a PATH.  Exactly one `docker` call is required.
+ WRITTEN=()
+-parse_written() {  # <file>
+-  local f="$1" end=__T58_END_OF_CALL__ ends=0 x
+-  [ -f "$f" ] || die "written command not found: $f"
+-  local raw=()
+-  mapfile -d '' -t raw < <(env -i PATH=/nonexistent /bin/bash --noprofile --norc -c \
+-      'docker() { printf "%s\0" "$@"; printf "%s\0" __T58_END_OF_CALL__; }; . "$1"' _ "$f")
+-  WRITTEN=()
+-  for x in "${raw[@]}"; do
+-    if [ "$x" = "$end" ]; then ends=$((ends+1)); else WRITTEN+=("$x"); fi
+-  done
+-  [ "$ends" = 1 ] || die "$f makes $ends docker calls; exactly 1 expected"
+-  [ "${raw[${#raw[@]}-1]}" = "$end" ] || die "$f: trailing words after the docker call"
+-  # A TOKEN NEVER REACHES THE SCREEN: checked before anything is printed.
+-  for x in "${WRITTEN[@]}"; do
+-    case "$x" in *HF_TOKEN*|*hf_[A-Za-z0-9]*)
+-      DIE_RC=4 die "the written command carries an HF_TOKEN / hf_ token.  NOT printed.
+-   start.sh:764 copies HF_TOKEN from its environment or .env; this file runs it
+-   under env -i and gx10-2's .env has none -- find out where it came from." ;;
+-    esac
+-  done
++parse_written() {  # parse as data: never source the written command
++  local parsed
++  parsed="$(python3 "$D9_HELPER" parse "$1")" || die "written argv refused"
++  mapfile -d '' -t WRITTEN < <(printf '%s' "$parsed" | python3 "$D9_HELPER" nul)
+ }
+ 
+ # =====================================================================
+@@ -767,8 +779,8 @@
+   v="$(flag_val --max-model-len engine || true)";          [ "$v" = 262144 ] && ok "--max-model-len $v" || fail "--max-model-len '$v' (262144 served)"
+   v="$(flag_val --kv-cache-dtype engine || true)";         [ "$v" = fp8 ] && ok "--kv-cache-dtype $v" || fail "--kv-cache-dtype '$v' (fp8 served)"
+   v="$(flag_val --mamba-ssm-cache-dtype engine || true)";  [ "$v" = bfloat16 ] && ok "--mamba-ssm-cache-dtype $v" || fail "--mamba-ssm-cache-dtype '$v' (bfloat16 served)"
+-  v="$(flag_val --max-num-seqs engine || true)";           [ "$v" = 4 ] && ok "--max-num-seqs $v" || fail "--max-num-seqs '$v' (4 served)"
+-  v="$(flag_val --max-num-batched-tokens engine || true)"; [ "$v" = 2048 ] && ok "--max-num-batched-tokens $v" || fail "--max-num-batched-tokens '$v' (2048 served)"
++  v="$(flag_val --max-num-seqs engine || true)";           [ "$v" = "$MIA_MAX_NUM_SEQS" ] && ok "--max-num-seqs $v" || fail "sequence override mismatch"
++  v="$(flag_val --max-num-batched-tokens engine || true)"; [ "$v" = "$MIA_MAX_NUM_BATCHED_TOKENS" ] && ok "--max-num-batched-tokens $v" || fail "batch override mismatch"
+   if [ "$MTP_TOKENS" = 0 ]; then
+     # D7: start.sh:678 writes NO --speculative-config at MTP 0.  Anything else refuses.
+     if flag_val --speculative-config engine >/dev/null; then fail "D7 MTP 0: --speculative-config '$(flag_val --speculative-config engine)' is present; start.sh at MTP 0 writes none"
+@@ -776,7 +788,7 @@
+     z="$(printf '%s\n' "${RUN[@]}" | grep -c -E 'num_speculative_tokens|"method":"mtp"' || true)"
+     [ "$z" = 0 ] && ok "D7 no speculative token anywhere in the argv" || fail "D7 MTP 0: a speculative setting appears $z time(s) in the argv"
+     v="$(flag_val --compilation-config engine || true)"
+-    [ "$v" = "$D7_CG_MTP0" ] && ok "D7 --compilation-config $v (start.sh's own auto capture at K=0: (1+0)*S, S=1..4)" \
++    [ "$v" = "$D7_CG_MTP0" ] && ok "D7 --compilation-config $v (start.sh's own auto capture at K=0: (1+0)*S, S=1..$MIA_MAX_NUM_SEQS)" \
+       || fail "D7 --compilation-config '$v', expected start.sh's MTP-0 auto $D7_CG_MTP0"
+     has_pair -e VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt && ok "D7 draft vocab env+mount KEPT by start.sh at MTP 0 (:761-762 gate on MTP_DRAFT_VOCAB only; inert with no drafter)" \
+       || fail "D7 VLLM_MTP_DRAFT_VOCAB env missing -- start.sh:762 writes it whenever MTP_DRAFT_VOCAB is set"
+@@ -996,6 +1008,10 @@
+     diff "$ENV_SRC" "$STAGE_DIR/.env" | sed 's/^/   | /' || true
+   fi
+ 
++  # D9/D10: exactly two known lines, no execution or secret values printed.
++  python3 "$D9_HELPER" stage-env "$STAGE_DIR/.env" || die "stage overrides refused"
++  echo "   D9/D10 staged profile: seqs=$MIA_MAX_NUM_SEQS batch=$MIA_MAX_NUM_BATCHED_TOKENS; captures=$D7_CG_MTP0 (MTP off)"
++
+   # start.sh --no-launch, clean environment
+   mkdir -p "$BENCH_DIR"
+   STAGE_LOG="$BENCH_DIR/B-stage-start-sh-$TS.log"
+@@ -1056,7 +1072,10 @@
+ WRITTEN_FILE=""; INPUT_LABEL=""
+ case "$MODE" in
+   dry)
+-    if [ -f "$STAGE_DIR/.last_launch.sh" ]; then
++    if [ -n "${D9_D10_INPUT:-}" ]; then
++      WRITTEN_FILE="$D9_D10_INPUT"
++      INPUT_LABEL="OFFLINE HISTORICAL FIXTURE; NOT LIVE-VERIFIED"
++    elif [ -f "$STAGE_DIR/.last_launch.sh" ]; then
+       WRITTEN_FILE="$STAGE_DIR/.last_launch.sh"
+       INPUT_LABEL="start.sh's written command from the last STAGE (mtime $(date -u -r "$WRITTEN_FILE" +%FT%TZ))"
+     else
+@@ -1073,6 +1092,20 @@
+ 
+ parse_written "$WRITTEN_FILE"
+ transform
++# All paths verify the same RUN array, before printing or Docker execution.
++printf '%s\0' "${RUN[@]}" | python3 "$D9_HELPER" verify || die "assembled argv refused"
++
++if [ "${D9_D10_ARGV_ONLY:-0}" = 1 ]; then
++  echo "DRY_RUN=1 ARGV ONLY: same RUN array as launch; no box readiness claim"
++  echo "INPUT: $INPUT_LABEL"
++  print_argv
++  print_diff "$INPUT_LABEL"
++  d8_selftest
++  [ "$PF_FAILED" = 0 ] || die "listener classifier failed"
++  printf 'ARGV_JSON='
++  printf '%s\0' "${RUN[@]}" | python3 -c 'import sys,json; print(json.dumps(sys.stdin.buffer.read().decode().split("\0")[:-1]))'
++  exit 0
++fi
+ 
+ if [ "$MODE" = dry ]; then
+   echo "DRY RUN -- nothing staged, stopped, removed, pulled, built or started; start.sh NOT run."
+@@ -1101,7 +1134,7 @@
+ else echo "  !! D8 OFF (D8_LOOPBACK_INTERNAL=0): no $D8_SHOW -- the internal-listener exposure is REPRODUCED"; fi
+ if [ "$MTP_TOKENS" = 0 ]; then
+   echo "  D7 MTP 0, via the stage's .env COPY ($D7_ENV_FROM -> $D7_ENV_TO), start.sh's OWN MTP-0 path:"
+-  echo "     --speculative-config not written (start.sh:678);  capture sizes auto at K=0 -> [1,2,3,4] (:698-718);"
++  echo "     --speculative-config not written (start.sh:678);  capture sizes auto at K=0 -> $D7_CG_MTP0 (:698-718);"
+   echo "     budget: MTP_GIB 1.49 -> 0, MTP_WEIGHTS_GIB credit 0 (unset) (:439-444) -- the cap still binds, so GMU/--memory unchanged;"
+   echo "     draft vocab -v/-e KEPT (:761-762 gate on MTP_DRAFT_VOCAB, not on MTP); mtp_patched.py still mounted (:607, unconditional)"
+ fi

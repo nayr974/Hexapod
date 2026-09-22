@@ -1,0 +1,63 @@
+--- MTP0 baseline assembled argv
++++ D9D10 assembled argv
+@@ -34,29 +34,29 @@
+ -e
+ VLLM_PLE_OFFLOAD_STEP_TIMEOUT=300
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro
+ -e
+ VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt
+ -e
+ HF_HOME=/root/.cache/huggingface
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro
+ -v
+-/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro
++/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro
+ -v
+ /home/ryan/.cache/huggingface:/root/.cache/huggingface
+ -v
+@@ -77,9 +77,9 @@
+ --gpu-memory-utilization
+ 0.753
+ --max-num-seqs
+-4
++8
+ --max-num-batched-tokens
+-2048
++8192
+ --max-model-len
+ 262144
+ --kv-cache-dtype
+@@ -99,7 +99,7 @@
+ --distributed-executor-backend
+ mp
+ --compilation-config
+-{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4]}
++{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4,5,6,7,8]}
+ --scheduling-policy
+ priority
+ --enable-log-requests

@@ -1,0 +1,140 @@
+DRY_RUN=1 ARGV ONLY: same RUN array as launch; no box readiness claim
+INPUT: OFFLINE HISTORICAL FIXTURE; NOT LIVE-VERIFIED
+---- THE ARGV THAT RUNS, one argument per line (true values) ----
+  0  docker
+  1  run
+  2  -d
+  3  --name
+  4  qwen38-flash
+  5  --restart
+  6  no
+  7  --gpus
+  8  all
+  9  --network
+ 10  host
+ 11  --ipc
+ 12  host
+ 13  --cap-add
+ 14  SYS_NICE
+ 15  --cap-add
+ 16  SYS_PTRACE
+ 17  --ulimit
+ 18  memlock=-1
+ 19  --ulimit
+ 20  stack=67108864
+ 21  --memory
+ 22  96g
+ 23  --memory-swap
+ 24  96g
+ 25  -e
+ 26  HF_HUB_OFFLINE=1
+ 27  -e
+ 28  TRANSFORMERS_OFFLINE=1
+ 29  -e
+ 30  VLLM_PLE_CPU_OFFLOAD=1
+ 31  -e
+ 32  VLLM_PLE_PACKED_TABLE_DIR=/root/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4
+ 33  -e
+ 34  VLLM_PLE_OFFLOAD_STEP_TIMEOUT=300
+ 35  -v
+ 36  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro
+ 37  -e
+ 38  VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt
+ 39  -e
+ 40  HF_HOME=/root/.cache/huggingface
+ 41  -v
+ 42  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro
+ 43  -v
+ 44  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro
+ 45  -v
+ 46  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro
+ 47  -v
+ 48  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro
+ 49  -v
+ 50  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro
+ 51  -v
+ 52  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro
+ 53  -v
+ 54  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro
+ 55  -v
+ 56  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro
+ 57  -v
+ 58  /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro
+ 59  -v
+ 60  /home/ryan/.cache/huggingface:/root/.cache/huggingface
+ 61  -v
+ 62  /home/ryan/.cache/vllm:/root/.cache/vllm
+ 63  -e
+ 64  VLLM_USE_V2_MODEL_RUNNER=1
+ 65  -e
+ 66  VLLM_HOST_IP=127.0.0.1
+ 67  -e
+ 68  GLOO_SOCKET_IFNAME=lo
+ 69  vllm/vllm-openai:qwen38-flash-next
+ 70  local-inference-lab/Qwen3.8-Flash-Next-NVFP4
+ 71  --enable-prompt-tokens-details
+ 72  --served-model-name
+ 73  qwen3.8-flash-next
+ 74  --tensor-parallel-size
+ 75  1
+ 76  --gpu-memory-utilization
+ 77  0.753
+ 78  --max-num-seqs
+ 79  8
+ 80  --max-num-batched-tokens
+ 81  8192
+ 82  --max-model-len
+ 83  262144
+ 84  --kv-cache-dtype
+ 85  fp8
+ 86  --mamba-ssm-cache-dtype
+ 87  bfloat16
+ 88  --load-format
+ 89  safetensors
+ 90  --safetensors-load-strategy
+ 91  lazy
+ 92  --enable-chunked-prefill
+ 93  --reasoning-parser
+ 94  qwen3
+ 95  --enable-auto-tool-choice
+ 96  --tool-call-parser
+ 97  qwen3_coder
+ 98  --distributed-executor-backend
+ 99  mp
+100  --compilation-config
+101  {"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4,5,6,7,8]}
+102  --scheduling-policy
+103  priority
+104  --enable-log-requests
+105  --host
+106  127.0.0.1
+107  --port
+108  18300
+
+---- the same as one copy-pasteable line (%q) ----
+docker run -d --name qwen38-flash --restart no --gpus all --network host --ipc host --cap-add SYS_NICE --cap-add SYS_PTRACE --ulimit memlock=-1 --ulimit stack=67108864 --memory 96g --memory-swap 96g -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e VLLM_PLE_CPU_OFFLOAD=1 -e VLLM_PLE_PACKED_TABLE_DIR=/root/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4 -e VLLM_PLE_OFFLOAD_STEP_TIMEOUT=300 -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro -e VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt -e HF_HOME=/root/.cache/huggingface -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro -v /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro -v /home/ryan/.cache/huggingface:/root/.cache/huggingface -v /home/ryan/.cache/vllm:/root/.cache/vllm -e VLLM_USE_V2_MODEL_RUNNER=1 -e VLLM_HOST_IP=127.0.0.1 -e GLOO_SOCKET_IFNAME=lo vllm/vllm-openai:qwen38-flash-next local-inference-lab/Qwen3.8-Flash-Next-NVFP4 --enable-prompt-tokens-details --served-model-name qwen3.8-flash-next --tensor-parallel-size 1 --gpu-memory-utilization 0.753 --max-num-seqs 8 --max-num-batched-tokens 8192 --max-model-len 262144 --kv-cache-dtype fp8 --mamba-ssm-cache-dtype bfloat16 --load-format safetensors --safetensors-load-strategy lazy --enable-chunked-prefill --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder --distributed-executor-backend mp --compilation-config \{\"mode\":0\,\"cudagraph_mode\":\"FULL_DECODE_ONLY\"\,\"cudagraph_capture_sizes\":\[1\,2\,3\,4\,5\,6\,7\,8\]\} --scheduling-policy priority --enable-log-requests --host 127.0.0.1 --port 18300 
+
+---- DIFF: OFFLINE HISTORICAL FIXTURE; NOT LIVE-VERIFIED  ->  the argv that runs (one arg per line) ----
+  5c5,7
+  < vllm-t58-smoke
+  ---
+  > qwen38-flash
+  > --restart
+  > no
+  63a66,69
+  > -e
+  > VLLM_HOST_IP=127.0.0.1
+  > -e
+  > GLOO_SOCKET_IFNAME=lo
+  96a103,105
+  > --scheduling-policy
+  > priority
+  > --enable-log-requests
+  100c109
+  < 8899
+  ---
+  > 18300
+
+  ok      D8 listener classifier FLAGS all 8 must-fail addresses (global IPv6, 0.0.0.0, [::], *, LAN, link-local, a lookalike)
+  ok      D8 listener classifier PASSES all 5 loopback addresses (127/8, %lo, [::1], v4-mapped)
+ARGV_JSON=["docker", "run", "-d", "--name", "qwen38-flash", "--restart", "no", "--gpus", "all", "--network", "host", "--ipc", "host", "--cap-add", "SYS_NICE", "--cap-add", "SYS_PTRACE", "--ulimit", "memlock=-1", "--ulimit", "stack=67108864", "--memory", "96g", "--memory-swap", "96g", "-e", "HF_HUB_OFFLINE=1", "-e", "TRANSFORMERS_OFFLINE=1", "-e", "VLLM_PLE_CPU_OFFLOAD=1", "-e", "VLLM_PLE_PACKED_TABLE_DIR=/root/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4", "-e", "VLLM_PLE_OFFLOAD_STEP_TIMEOUT=300", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro", "-e", "VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt", "-e", "HF_HOME=/root/.cache/huggingface", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro", "-v", "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d9d10/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro", "-v", "/home/ryan/.cache/huggingface:/root/.cache/huggingface", "-v", "/home/ryan/.cache/vllm:/root/.cache/vllm", "-e", "VLLM_USE_V2_MODEL_RUNNER=1", "-e", "VLLM_HOST_IP=127.0.0.1", "-e", "GLOO_SOCKET_IFNAME=lo", "vllm/vllm-openai:qwen38-flash-next", "local-inference-lab/Qwen3.8-Flash-Next-NVFP4", "--enable-prompt-tokens-details", "--served-model-name", "qwen3.8-flash-next", "--tensor-parallel-size", "1", "--gpu-memory-utilization", "0.753", "--max-num-seqs", "8", "--max-num-batched-tokens", "8192", "--max-model-len", "262144", "--kv-cache-dtype", "fp8", "--mamba-ssm-cache-dtype", "bfloat16", "--load-format", "safetensors", "--safetensors-load-strategy", "lazy", "--enable-chunked-prefill", "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder", "--distributed-executor-backend", "mp", "--compilation-config", "{\"mode\":0,\"cudagraph_mode\":\"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[1,2,3,4,5,6,7,8]}", "--scheduling-policy", "priority", "--enable-log-requests", "--host", "127.0.0.1", "--port", "18300"]
