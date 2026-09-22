@@ -1,0 +1,2 @@
+{"exact_target_order": "passed", "rename_idempotence": "passed", "reentry_loading_current": "waits same actor before producers", "failed_current_boot": "fails loudly, producers remain held", "interrupted_baseline_boot": "restores current then producers"}
+{"unlaunched_intent": "explicit failure, no duplicate launch"}

@@ -1,0 +1,22 @@
+{
+  "baseline": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+  "current_restore": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762",
+  "steps": [
+    "same-call clean tested HEAD/full brain/tests clean/unit-no-op/current gate",
+    "save active producer states; stop brain/perception",
+    "stop exact memwatch unit; stop current exact container",
+    "rename current retained; baseline canonical; reviewed rollback actor starts baseline with unchanged watch",
+    "run frozen144 suite engine1 + bounded10 isolated requests",
+    "finally and ExecStopPost: stop baseline/watch; rename baseline retained/current canonical; current restart=no; reviewed forward actor; policy/readiness/watch readback",
+    "restore both original producers even if one fails"
+  ],
+  "max_generation_posts": 154,
+  "model_image_mount_changes": false,
+  "boot_attempts": {
+    "baseline": 1,
+    "current_restore": 1
+  },
+  "ceiling_s": 5700,
+  "TimeoutStopSec": 1700,
+  "ExecStopPost": "direct venv python swap.py --restore --window same-path; reattach existing current actor before producer restoration"
+}

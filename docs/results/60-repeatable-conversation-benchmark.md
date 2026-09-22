@@ -97,3 +97,65 @@ repassed, and isolated offline sequence repassed. Production source/tests did
 not change, so the completed full-tree test result remains applicable; no second
 broad run was performed. The integrated track now also retains attempt/ledger
 on failure and monitors the same memory margin during streams.
+
+## Current engine: controlled measurements complete
+
+At revision86d977ff, the announced `hexapod-task60-window.service` held only
+brain/perception and ran the frozen144-request schedule, followed by6 actual
+isolated-component requests. HTTP schedule completed08:28:45Z; original
+producers restored08:28:54Z. Post-restore gate08:29:34Z passed all clauses,
+brain health statusok/warmok. Current engine remained unchanged throughout.
+Evidence: `bench/60/gx10-1/current/` (all outputs/chunks/cache/metrics/load,
+identity, pairs, summary, unit receipt and component ledger). Driver580.173.02.
+
+Counts are computed by `Counter((r['kind'],r['objective_pass']) for r in rows)`:
+96 intentional one-token warm probes;24 budget measurements,12 warm-policy
+next-turn measurements,9 fixed quality cases,3 generated-history turns. All45
+objective-scored answers passed. All144 request rows passed their individual
+load/usage/completion checks; warm length endings are explicitly expected probe
+caps, not passing quality answers. Tool-only completion is separately measured.
+
+All12 budget pairs (6 ordinary completion,6 fixed assistant-continuation)
+were excluded by the prospective stability rule. Each arm showed the cache
+trajectory9600,9600,17600 across its three warms, followed by measured17600.
+Measured prompt/cache counts matched, but the final two *warm* counts differed.
+The formal budget effect is inconclusive; no retrospective keep-rule change,
+extra warm or preferred-result retry was made. These are complete requests,
+not production request1 clause-abort/continuation or audio timings.
+
+All6 warm1-versus-warm3 pairs had matched starting cache and no exclusions.
+Three warms versus one: median next-turn first content0.873s versus4.011s;
+mean paired delta−3.142s, descriptive pair-bootstrap95% interval[−3.152,−3.134]s.
+Median completion1.556s versus4.563s; mean paired delta−3.046s.
+Median total warm work8.919s versus4.040s; mean paired extra cost+4.874s.
+Thus warm+completion work grew by1.827s on average while the following turn
+started sooner. This is six synthetic paired repeats on one engine, not a
+stable p95, audio-latency claim or batch/sequence engine comparison.
+Individual deltas and deterministic resampling are retained by analyze.py.
+
+The actual-component real-engine track passed6 gateway requests with its own
+store/onset: held warm sent0 calls while held, expiry resumed exactly once,
+onset during warm caused a local abort, foreground RunEngine completed,
+post-turn rewarm completed, and appraiser held/resumed exactly once. Its
+transport onset event precedes HTTP send, so it does **not** prove an accepted
+engine prefill was cancelled. No external tool/audio/robot effect occurred.
+`offline-reseal.json` additionally records actual Brain.reseal_history, history
+preservation and rewarm/no-op behavior with mocked counter/gateway; alignment
+and cost there are explicitly not real-engine measurements.
+
+## Retained baseline window prepared, not yet executed
+
+Exact script swap.py, dry-run swap-dry-run.json, controls swap_checks.py and
+swap-checks.jsonl are published for planning announcement. Retained baseline
+654c40bd… (batch2048/seq4) and current7908ecbe… (batch8192/seq8) are named by full
+IDs in the script. The unchanged Task59 actors and watchdog perform both boots;
+no rebuild/mount/model changes. Frozen144+at-most10 component requests repeat
+on baseline, then current is restored before original producers restart.
+
+Independent SERVICE RuntimeMax5700s, TimeoutStopSec1700s and exact ExecStopPost
+allow the bounded restoration boot. Reentry while current is loading waits
+for the same recorded actor instead of launching a duplicate; idempotent names
+are checked before rename. An intent file without a launched actor fails
+explicitly. A failed current restoration leaves producers held and reports the
+failure for active recovery; it never claims completion with an unready engine.
+No baseline execution until planning announces this tested manifest/revision.

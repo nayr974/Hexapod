@@ -1,0 +1,68 @@
+{
+  "status": "passed",
+  "result": {
+    "ran": true,
+    "ok": true,
+    "session": "task60-reseal",
+    "throttled": false,
+    "align_ms": 2,
+    "reseed": {
+      "session_id": "task60-reseal",
+      "reason": "first",
+      "turns": 2,
+      "dropped": 0,
+      "blocks_before": 0,
+      "blocks_after": 1,
+      "prefix_tokens_before": 11200,
+      "prefix_tokens_after": 12800,
+      "filler_words": 1132,
+      "scale": 1.0,
+      "at": 1790065731.0206988,
+      "layout": "per_turn",
+      "event": "history_reseed"
+    },
+    "warm": {
+      "ran": true,
+      "ok": true,
+      "session": "task60-reseal",
+      "max_tokens": 8,
+      "priority": 1,
+      "passes": [
+        {
+          "pass": 1,
+          "cached_tokens": 17600,
+          "prompt_tokens": 17617,
+          "sealed_tail": true,
+          "state": "growing"
+        },
+        {
+          "pass": 2,
+          "cached_tokens": 17600,
+          "prompt_tokens": 17617,
+          "sealed_tail": true,
+          "state": "stable"
+        }
+      ],
+      "pass_count": 2,
+      "pass_state": "stable",
+      "sealed_tail": true,
+      "tools": 0,
+      "prompt_tokens": 17617,
+      "cached_tokens": 17600,
+      "completion_tokens": 1,
+      "history_turns": 2,
+      "history_blocks": 1,
+      "system_sha": "eee0f7b225a552c5",
+      "ms": 1
+    }
+  },
+  "no_op": {
+    "ran": false,
+    "ok": false,
+    "session": "task60-reseal",
+    "throttled": false,
+    "reason": "the region is already sealed"
+  },
+  "mocked_generations": 2,
+  "counter": "offline words/.75; no real-engine alignment or speed claim"
+}

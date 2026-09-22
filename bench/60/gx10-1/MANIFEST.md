@@ -75,3 +75,17 @@ because prior boot had been stopped by unchanged watchdog. Request ceiling
 unchanged; initial attempt consumed1 of its9. Whole-request throughput retained;
 separate decode estimate is (completion_tokens-1)/(terminal-first_any), explicitly
 client-event based rather than token-aligned. No broad test rerun beside engine.
+
+Retained baseline execution: swap.py with exact tested HEAD, full clean tracked
+and brain/tests untracked checks, unchanged tested production tree, inactive
+current-window/test writers, byte-identical installed units and effective
+readback, same-call current boot gate. Independent hexapod-task60-swap.service,
+MemoryMax768M RuntimeMax5700s TimeoutStopSec1700s KillModecontrol-group;
+ExecStopPost=existing venv python + absolute swap.py --restore --window SAME.
+This longer stop allowance covers the reviewed bounded restoration boot.
+See swap-dry-run.json for full target IDs and command order; boot/KV/listener/
+policy/gate receipts are saved on both arms. Actor intent without active unit
+fails explicitly and cannot start a duplicate. Current must be ready before
+producer restoration; failed restore is an active recovery blocker, never
+silent completion. No additional generation requests: baseline144+<=10 still
+fits317 overall ceiling (current151 incl initial has now been consumed).
