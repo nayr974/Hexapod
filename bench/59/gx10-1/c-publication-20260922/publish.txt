@@ -1,0 +1,2 @@
+Publishing C at d87f380b786634cd08c4467306317189ea664351; unit-install=no-op; maxpasses1 voice-admission1
+C ready; engine boot block/lock agree; voice admission on; mic socket reconnected

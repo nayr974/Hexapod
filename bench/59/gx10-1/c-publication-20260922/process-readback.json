@@ -1,0 +1,23 @@
+{
+  "processes": [
+    {
+      "pid": 2777361,
+      "argv": [
+        "/home/ryan/Repos/Hexapod/.venv/bin/python3",
+        "/home/ryan/Repos/Hexapod/.venv/bin/brain"
+      ],
+      "settings": {
+        "BRAIN_HISTORY_MAX_BLOCKS": "8",
+        "BRAIN_PREFIX_BLOCK": "1600",
+        "BRAIN_PREFIX_WARM_MAX_PASSES": "1",
+        "BRAIN_THINKING": "0",
+        "BRAIN_VOICE_ADMISSION": "1"
+      }
+    }
+  ],
+  "changed_env_keys": [
+    "BRAIN_VOICE_ADMISSION"
+  ],
+  "engine_and_rollback": "7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762 /qwen38-flash Running=true Restart=unless-stopped Restarts=0 StartedAt=2026-09-22T07:05:41.774472116Z\n654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176 /qwen38-flash-rollback-654c40bdb5f6 Running=false Restart=unless-stopped Restarts=0 StartedAt=2026-09-21T19:14:24.176410111Z\n",
+  "watchdog": "MainPID=2757238\nActiveState=active\n"
+}

@@ -241,3 +241,34 @@ logs are under `/home/ryan/bench-archive/59/20260922T070537Z/`; bounded snapshot
 are committed, original append-only logs retained. No natural-turn wait delayed
 restoration. C is now separately announced by planning; B still awaits its own
 stage. No further engine change is planned in those brain stages.
+
+
+## C enabled independently, 2026-09-22 07:20Z
+
+After the separate planning announcement, published **C only** at
+`d87f380b786634cd08c4467306317189ea664351`, already pushed. Unit-install no-op.
+Own SERVICE `hexapod-task59-c-publish` (invocation
+`323771c6f9634636934c1c18725fa4e6`, RuntimeMaxSec150/MemoryMax256M/CPUQuota100%)
+rechecked tested hashes, clean brain/tests, sole writer ownership, exact engine
+identity, active watchdog/unless-stopped and all three quiet-gate clauses in
+the same invocation before restart. Error cutoff was the **new** engine SERVE
+2026-09-22T07:16:06.320104865Z, not the previous engine's SERVE.
+
+Parsed env changed only `BRAIN_VOICE_ADMISSION=1`; warm maxpasses remains1,
+history max_blocks8, prefix1600, thinkingoff. Original env privately backed up
+under `/home/ryan/.local/state/hexapod/task59/20260922-c/`, never sourced/printed.
+Actual brain start07:20:40Z, MainPID2777358/worker2777361. Ready07:20:45Z,
+8.032s after dispatch, mic socket open1/bytes0/frames0. New-boot block/model/lock
+verification agrees with no warnings. Voice admission enabled=true; hold/abort/
+appraiser/read-error counters0 at verification. This is enabled/readiness
+coverage, **not natural-onset or collision-prevention measurement**; no synthetic
+speech/collision was injected. B remains disabled.
+
+One startup warm, single_pass: prompt16017/cached12800/request-local uncached3217,
+completion8, wall3.392s. Aggregate window again marked uncached_clean=false;
+no performance comparison is made. Reseal retained17 entries/dropped0. Effective
+argv/env readback, before/after health, immediate gate and readings are in
+`bench/59/gx10-1/c-publication-20260922/`. The post gate passed. Engine ID,
+StartedAt07:05:41Z/restarts0/unless-stopped and watchdogPID2757238 are unchanged;
+original source remains retained stopped for rollback. B awaits a separate
+announced stage.
