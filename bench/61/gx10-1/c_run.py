@@ -20,9 +20,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 ADAPTER_PATH = ROOT / "bench/63/gx10-2/adapter.py"
 ADAPTER_SHA256 = "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc"
-BASE_URL = "http://127.0.0.1:18300/v1"
-MODEL = "tier-a"
+BASE_URL = "http://127.0.0.1:18300"
+MODEL = "qwen3.8-flash-next"
 POST_CAP = 90
+TOKENIZE_CAP = 20
 ARM_DEADLINE_S = 60.0
 RUN_DEADLINE_S = 590.0
 
@@ -70,6 +71,39 @@ class PostLedger:
         return item["number"]
 
 
+class TokenLedger:
+    KEYS = ("model", "messages", "chat_template_kwargs", "tools",
+            "continue_final_message", "add_generation_prompt")
+
+    def __init__(self, out: Path, cap: int = TOKENIZE_CAP) -> None:
+        self.path, self.cap, self.rows = out / "tokenize-tickets.jsonl", cap, []
+
+    async def count(self, arm: str, body: dict[str, Any]) -> int:
+        if len(self.rows) >= self.cap:
+            raise RuntimeError(f"tokenizer POST cap {self.cap} reached")
+        payload = {key: body[key] for key in self.KEYS if key in body}
+        item = {"number": len(self.rows) + 1, "arm": arm, "wall": time.time(),
+                "body_sha256": hashlib.sha256(json.dumps(
+                    payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
+        line = (json.dumps(item, separators=(",", ":")) + "\n").encode()
+        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.write(fd, line)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        self.rows.append(item)
+        async with httpx.AsyncClient(base_url=BASE_URL, timeout=ARM_DEADLINE_S,
+                                     trust_env=False) as client:
+            response = await asyncio.wait_for(
+                client.post("/tokenize", json=payload), ARM_DEADLINE_S)
+            response.raise_for_status()
+            count = int(response.json()["count"])
+        item["count"] = count
+        sync_write(self.path.with_suffix(".json"), self.rows)
+        return count
+
+
 def meaningful(obj: Any) -> bool:
     if not isinstance(obj, dict):
         return False
@@ -106,6 +140,7 @@ class ObservedStream(httpx.AsyncByteStream):
                     break
                 self.owner.mark(self.request, "first_bytes")
                 self.buffer += chunk
+                self.buffer = self.buffer.replace(b"\r\n", b"\n")
                 while b"\n\n" in self.buffer:
                     event, self.buffer = self.buffer.split(b"\n\n", 1)
                     for line in event.splitlines():
@@ -117,15 +152,31 @@ class ObservedStream(httpx.AsyncByteStream):
                             self.owner.mark(self.request, "normal_terminal")
                         else:
                             try:
-                                if meaningful(json.loads(data)):
+                                obj = json.loads(data)
+                                self.owner.observe(self.request, obj)
+                                if meaningful(obj):
                                     self.owner.mark(self.request, "first_content")
                             except (ValueError, UnicodeDecodeError):
                                 pass
                 self.owner.partial("stream_chunk")
                 yield chunk
+            if self.buffer.strip() and not self.terminal:
+                try:
+                    obj = json.loads(self.buffer)
+                    self.owner.observe(self.request, obj)
+                    if meaningful(obj):
+                        self.owner.mark(self.request, "first_content")
+                    self.terminal = True
+                    self.owner.mark(self.request, "normal_terminal")
+                except (ValueError, UnicodeDecodeError):
+                    self.owner.outcome(self.request, "unparsed_tail_bytes", len(self.buffer))
         except asyncio.CancelledError:
             self.owner.mark(self.request, "cancelled")
             self.owner.partial("stream_cancelled")
+            raise
+        except BaseException as exc:
+            self.owner.outcome(self.request, "stream_error", type(exc).__name__)
+            self.owner.partial("stream_error")
             raise
         finally:
             await self.aclose()
@@ -136,7 +187,7 @@ class ObservedStream(httpx.AsyncByteStream):
         self.closed = True
         await self.stream.aclose()
         if not self.terminal:
-            self.owner.mark(self.request, "cancelled")
+            self.owner.mark(self.request, "early_close")
         self.owner.mark(self.request, "stream_closed")
         self.owner.partial("stream_closed")
 
@@ -144,8 +195,13 @@ class ObservedStream(httpx.AsyncByteStream):
 class RealTransport(httpx.AsyncBaseTransport):
     """Transparent live transport with durable request and SSE witnesses."""
 
-    def __init__(self, out: Path, ledger: PostLedger) -> None:
-        self.out, self.ledger = out, ledger
+    def __init__(self, out: Path, ledger: PostLedger,
+                 token_ledger: TokenLedger | None = None,
+                 expected_tokens: int | None = None,
+                 expected_body_sha: str | None = None) -> None:
+        self.out, self.ledger, self.token_ledger = out, ledger, token_ledger
+        self.expected_tokens = expected_tokens
+        self.expected_body_sha = expected_body_sha
         self.inner = httpx.AsyncHTTPTransport(retries=0)
         self.stamps: list[Stamp] = []
         self.requests: list[dict[str, Any]] = []
@@ -153,6 +209,8 @@ class RealTransport(httpx.AsyncBaseTransport):
         self.accepted = asyncio.Event()
         self.warm_release = asyncio.Event()
         self.foreground_release = asyncio.Event()
+        self.warm_dispatched = asyncio.Event()
+        self.warm_headers = asyncio.Event()
         self.closed = False
 
     def mark(self, request: int, event: str, kind: str | None = None) -> None:
@@ -169,6 +227,28 @@ class RealTransport(httpx.AsyncBaseTransport):
             "metrics": self.metrics, "global_posts": len(self.ledger.rows),
         })
 
+    def request_row(self, request: int) -> dict[str, Any]:
+        return next(r for r in self.requests if r["request"] == request)
+
+    def outcome(self, request: int, key: str, value: Any) -> None:
+        self.request_row(request).setdefault("observed", {})[key] = value
+
+    def observe(self, request: int, obj: dict[str, Any]) -> None:
+        observed = self.request_row(request).setdefault(
+            "observed", {"content": [], "reasoning": [], "tool_calls": [],
+                         "finish_reasons": [], "usage": None})
+        for choice in obj.get("choices") or []:
+            item = choice.get("delta") or choice.get("message") or {}
+            for key in ("content", "reasoning", "reasoning_content"):
+                if item.get(key):
+                    observed["reasoning" if key != "content" else "content"].append(item[key])
+            if item.get("tool_calls"):
+                observed["tool_calls"].append(item["tool_calls"])
+            if choice.get("finish_reason") is not None:
+                observed["finish_reasons"].append(choice["finish_reason"])
+        if obj.get("usage") is not None:
+            observed["usage"] = obj["usage"]
+
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         messages = body.get("messages") or []
@@ -176,6 +256,18 @@ class RealTransport(httpx.AsyncBaseTransport):
         kind = ("foreground" if body.get("stream") and "CURRENT locker" in last
                 else "warm" if body.get("stream") else "appraiser")
         if kind == "warm" and not any(m["phase"] == "baseline" for m in self.metrics):
+            body_sha = hashlib.sha256(json.dumps(
+                body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            if self.expected_body_sha is not None and body_sha != self.expected_body_sha:
+                raise RuntimeError(
+                    f"live initial warm differs from pre-tokenized body: "
+                    f"{body_sha} != {self.expected_body_sha}")
+            if self.token_ledger is not None:
+                self.token_count = await self.token_ledger.count(self.out.name, body)
+                if self.expected_tokens is not None and self.token_count != self.expected_tokens:
+                    raise RuntimeError(
+                        f"cold-prefix token mismatch before generation: "
+                        f"{self.token_count} != {self.expected_tokens}")
             async with httpx.AsyncClient(timeout=2.0, trust_env=False) as client:
                 running, waiting, status = await scrape_metrics(client)
             self.metrics.append({"phase": "baseline", "t": time.monotonic(),
@@ -195,12 +287,17 @@ class RealTransport(httpx.AsyncBaseTransport):
                               "body_sha256": hashlib.sha256(raw).hexdigest(),
                               "body_bytes": len(raw), "body": body})
         self.mark(number, "dispatch", kind)
+        if kind == "warm" and not self.warm_dispatched.is_set():
+            self.warm_dispatched.set()
         self.partial("pre_send")
         deadline = time.monotonic() + ARM_DEADLINE_S
         response = await asyncio.wait_for(self.inner.handle_async_request(request), ARM_DEADLINE_S)
         self.mark(number, "send_complete", kind)
         self.mark(number, "headers", kind)
-        self.requests[-1]["status"] = response.status_code
+        row = self.request_row(number)
+        row["status"] = response.status_code
+        if kind == "warm" and not self.warm_headers.is_set():
+            self.warm_headers.set()
         self.partial("headers")
         return httpx.Response(response.status_code, headers=response.headers,
                               stream=ObservedStream(self, number, response.stream, deadline),
@@ -229,6 +326,67 @@ def parse_metrics(text: str) -> tuple[float, float]:
     return values["running"], values["waiting"]
 
 
+def memory_snapshot() -> dict[str, Any]:
+    fields = {line.split(":", 1)[0]: int(line.split()[1])
+              for line in Path("/proc/meminfo").read_text().splitlines()}
+    return {"wall": time.time(), "free_kib": fields["MemFree"],
+            "available_kib": fields["MemAvailable"],
+            "psi": Path("/proc/pressure/memory").read_text()}
+
+
+def public_texts() -> list[str]:
+    texts = []
+    for block in adapter.frozen_fixture()["history"].split("\n\n"):
+        for line in block.splitlines():
+            if line.startswith("Coordinator: "):
+                texts.append(line.removeprefix("Coordinator: "))
+            elif line.startswith("Assistant: "):
+                texts.append(line.removeprefix("Assistant: "))
+    return texts
+
+
+def arm_specs(run_namespace: str) -> list[tuple[int, int, bool, str, str]]:
+    rows = []
+    orders = ((True, False), (False, True)) * 3
+    arm_id = 101
+    for pair, order in enumerate(orders, 1):
+        for position, enabled in enumerate(order, 1):
+            label = f"pair-{pair:02d}-pos-{position}-{'on' if enabled else 'off'}"
+            nonce = f"TASK61 C PRIVATE CACHE NAMESPACE {run_namespace} ARM {arm_id:03d}"
+            rows.append((pair, position, enabled, label, nonce))
+            arm_id += 1
+    return rows
+
+
+async def prepare_bodies(out: Path, token_ledger: TokenLedger,
+                         specs: list[tuple[int, int, bool, str, str]]) -> dict[str, dict[str, Any]]:
+    """Build all exact arm bodies offline, then tokenize before live generation."""
+    out.mkdir()
+    prepared: dict[str, dict[str, Any]] = {}
+    for index, (_pair, _position, enabled, label, nonce) in enumerate(specs):
+        arm_out = out / label
+        arm_out.mkdir()
+        witness = adapter.WitnessTransport()
+        await adapter.one_arm(
+            arm_out, enabled=enabled, transport=witness, context_prefix=nonce,
+            base_url=BASE_URL, model=MODEL,
+            onset_to_foreground_s=3.0 if index == 0 else .1,
+            lead_tolerance_s=.15)
+        body = witness.requests[0]["body"]
+        body_sha = hashlib.sha256(json.dumps(
+            body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        count = await token_ledger.count(label, body)
+        prepared[label] = {"body_sha256": body_sha, "tokens": count,
+                           "nonce": nonce, "offline_lead_s": 3.0 if index == 0 else .1}
+    for pair in range(1, 7):
+        labels = [label for p, _pos, _enabled, label, _nonce in specs if p == pair]
+        counts = [prepared[label]["tokens"] for label in labels]
+        if counts[0] != counts[1]:
+            raise RuntimeError(f"pair {pair} cold-prefix token mismatch: {counts}")
+    sync_write(out / "prepared.json", prepared)
+    return prepared
+
+
 async def scrape_metrics(client: httpx.AsyncClient) -> tuple[float, float, int]:
     response = await client.get("http://127.0.0.1:18300/metrics")
     status = response.status_code
@@ -238,8 +396,12 @@ async def scrape_metrics(client: httpx.AsyncClient) -> tuple[float, float, int]:
 
 
 async def acceptance_waiter(transport: RealTransport) -> None:
+    await transport.warm_dispatched.wait()
+    await transport.warm_headers.wait()
     warm = next(r for r in transport.requests if r["kind"] == "warm")
     request = warm["request"]
+    if warm.get("status") != 200:
+        raise RuntimeError(f"warm HTTP status was {warm.get('status')!r}, not 200")
     async with httpx.AsyncClient(timeout=2.0, trust_env=False) as client:
         baseline = next((m for m in transport.metrics if m["phase"] == "baseline"), None)
         if baseline is None or baseline["status"] != 200 or baseline["running"] != 0 \
@@ -263,7 +425,8 @@ async def acceptance_waiter(transport: RealTransport) -> None:
             await asyncio.sleep(0.02)
 
 
-async def real_expiry_case(out: Path, ledger: PostLedger) -> dict[str, Any]:
+async def real_expiry_case(out: Path, ledger: PostLedger,
+                           transport_factory: Any = RealTransport) -> dict[str, Any]:
     """Prove one onset-deferred warm is released once after expiry."""
     from brain.app import Brain, Config
     from brain.context import ContextAssembler, HistorySource
@@ -280,7 +443,7 @@ async def real_expiry_case(out: Path, ledger: PostLedger) -> dict[str, Any]:
     writer = OnsetWriter(str(out / "onset.json"), clock=lambda: now[0])
     old = set_writer(writer)
     writer.start()
-    transport = RealTransport(out, ledger)
+    transport = transport_factory(out, ledger)
     tier = TierConfig(base_url=BASE_URL, served_model_name=MODEL)
     gateway = ModelGateway(GatewayConfig(a=tier, b=tier), transport=transport)
     brain = Brain(Config(prompts_root=str(ROOT / "prompts"), session_id="task61-c-expiry",
@@ -313,6 +476,7 @@ async def real_expiry_case(out: Path, ledger: PostLedger) -> dict[str, Any]:
                                   for m in transport.requests[0]["body"]["messages"])
             missing = [text for text in seeded if text not in rendered]
             result = {"initial": first, "resumed_requests": 1, "warm": brain.warm,
+                      "clock": "simulated post-terminal +31s; live HTTP latency",
                       "public_history_rows": len(seeded), "missing_history_rows": len(missing),
                       "deferrals": brain.warm_deferrals(), "posts": len(transport.requests),
                       "stamps": [asdict(s) for s in transport.stamps]}
@@ -338,42 +502,71 @@ async def real_expiry_case(out: Path, ledger: PostLedger) -> dict[str, Any]:
 async def run(args: argparse.Namespace) -> None:
     args.out.mkdir(parents=True, exist_ok=False)
     ledger = PostLedger(args.out)
+    token_ledger = TokenLedger(args.out)
     schedule = adapter.schedule()
     assert schedule["generation_posts"] == 73
     assert schedule["within_prospective_c_cap"] and schedule["within_global_after_b"]
     sync_write(args.out / "schedule.json", schedule)
     started = time.monotonic()
     arms: list[dict[str, Any]] = []
-    orders = ((True, False), (False, True)) * 3
     try:
+        run_namespace = hashlib.sha256(str(args.out).encode()).hexdigest()[:16]
+        specs = arm_specs(run_namespace)
+        sync_write(args.out / "namespace.json", {"run_namespace": run_namespace,
+                                                  "arms": [row[3:] for row in specs]})
+        prepared = await prepare_bodies(args.out / "preflight", token_ledger, specs)
         expiry_out = args.out / "expiry"
         expiry_out.mkdir()
         expiry = await real_expiry_case(expiry_out, ledger)
-        for pair, order in enumerate(orders, 1):
-            for position, enabled in enumerate(order, 1):
-                label = f"pair-{pair:02d}-pos-{position}-{'on' if enabled else 'off'}"
-                arm_out = args.out / label
-                arm_out.mkdir()
-                nonce = hashlib.sha256(f"task61-c:{label}".encode()).hexdigest()
-                transport = RealTransport(arm_out, ledger)
-                result = await adapter.one_arm(
-                    arm_out, enabled=enabled, transport=transport,
-                    acceptance_waiter=acceptance_waiter, base_url=BASE_URL, model=MODEL,
-                    acceptance_event="engine_acceptance", real_mode=True,
-                    acceptance_timeout_s=ARM_DEADLINE_S,
-                    foreground_timeout_s=ARM_DEADLINE_S,
-                    request_deadline_s=ARM_DEADLINE_S,
-                    context_prefix=f"TASK61 C PRIVATE CACHE NAMESPACE {nonce}",
-                    onset_to_foreground_s=3.0, lead_tolerance_s=.15,
-                )
-                result["pair"], result["position"] = pair, position
-                arms.append(result)
-                sync_write(args.out / "partial-run.json", {"arms": arms,
-                           "posts": len(ledger.rows), "elapsed_s": time.monotonic() - started})
+        for pair, position, enabled, label, nonce in specs:
+            arm_out = args.out / label
+            arm_out.mkdir()
+            transport = RealTransport(
+                arm_out, ledger,
+                expected_body_sha=prepared[label]["body_sha256"])
+            result = await adapter.one_arm(
+                arm_out, enabled=enabled, transport=transport,
+                acceptance_waiter=acceptance_waiter, base_url=BASE_URL, model=MODEL,
+                acceptance_event="engine_acceptance", real_mode=True,
+                acceptance_timeout_s=ARM_DEADLINE_S,
+                foreground_timeout_s=ARM_DEADLINE_S,
+                request_deadline_s=ARM_DEADLINE_S,
+                context_prefix=nonce,
+                onset_to_foreground_s=3.0, lead_tolerance_s=.15,
+            )
+            result["pair"], result["position"] = pair, position
+            missing_bodies = []
+            expected = public_texts()
+            for request in transport.requests:
+                if request["kind"] not in {"warm", "foreground"}:
+                    continue
+                rendered = "\n".join(str(m.get("content") or "")
+                                      for m in request["body"].get("messages", []))
+                if any(text not in rendered for text in expected):
+                    missing_bodies.append(request["request"])
+            result["context"]["every_warm_foreground_missing"] = missing_bodies
+            result["tokenize_count"] = prepared[label]["tokens"]
+            if missing_bodies:
+                raise RuntimeError(f"full context missing from requests {missing_bodies}")
+            arms.append(result)
+            sync_write(args.out / "partial-run.json", {"arms": arms,
+                       "posts": len(ledger.rows), "elapsed_s": time.monotonic() - started})
+        for pair in range(1, 7):
+            counts = [a["tokenize_count"] for a in arms if a["pair"] == pair]
+            if len(counts) != 2 or counts[0] != counts[1]:
+                raise RuntimeError(f"pair {pair} cold-prefix token mismatch: {counts}")
+        async with httpx.AsyncClient(timeout=2.0, trust_env=False) as client:
+            running, waiting, status = await scrape_metrics(client)
+        final_engine = {"status": status, "running": running, "waiting": waiting}
+        if status != 200 or running != 0 or waiting != 0:
+            raise RuntimeError(f"engine not idle after C: {final_engine}")
         receipt = {"status": "passed", "mode": "live", "adapter_sha256": ADAPTER_SHA256,
                    "elapsed_s": round(time.monotonic() - started, 3), "arms": arms,
                    "generation_posts": len(ledger.rows), "post_cap": POST_CAP,
-                   "tokenizer_posts": 0,
+                   "tokenizer_posts": len(token_ledger.rows),
+                   "pair_token_counts": [[a["tokenize_count"] for a in arms
+                                          if a["pair"] == pair] for pair in range(1, 7)],
+                   "final_engine": final_engine, "final_load": memory_snapshot(),
                    "expiry": expiry, "schedule": schedule}
         sync_write(args.out / "receipt.json", receipt)
         print(json.dumps({"status": "passed", "arms": len(arms),
