@@ -1,9 +1,11 @@
 {
-  "source": "8c93fa533112b6cb54a8c8851baa7d578c7c227c",
+  "source": "756f9f7e",
   "passed": true,
   "exit_code": 0,
-  "pytest": "5803 passed, 12 skipped, 13 deselected, 1 xfailed, 182 warnings in 200.76s (0:03:20)",
-  "unit": "hexapod-task60-tests.service",
-  "finished_utc": "2026-09-23T07:03:09Z",
-  "exclusions": "live and slow: engine/audio/Pi/dependency integration and long perception replays; not requested as offline checks"
+  "pytest": "5811 passed, 12 skipped, 13 deselected, 1 xfailed, 182 warnings in 220.64s (0:03:40)",
+  "unit": null,
+  "how": "direct foreground `uv run pytest -p no:randomly -m 'not live and not slow'`, NOT under hexapod-task60-tests.service; taken by the orchestrator, no agent running, on the exact tree content this commit holds (the three files were untracked at run time and committing changed no bytes)",
+  "finished_utc": "2026-09-23T09:15:48Z",
+  "exclusions": "live and slow: engine/audio/Pi/dependency integration and long perception replays; not requested as offline checks",
+  "note_on_the_count_line": "pyproject addopts already carries -q, so an extra -q on the command line makes -qq and SUPPRESSES the summary count line entirely. A run that prints no count is not a run that failed; drop the redundant -q."
 }
