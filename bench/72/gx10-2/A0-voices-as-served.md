@@ -1,4 +1,4 @@
-# Task 72 A.0 — chunk_size as served, 2026-09-23T01:2x–01:3xZ
+# Task 72 A.0 — chunk_size as served, 2026-09-23T08:2x-08:3xZ
 
     file    /home/ryan/repos/Hexapod/deploy/tts-qwen3-vc/voices.json
             (the container mounts this path at /config/voices.json, rw, unit:390)
@@ -46,3 +46,20 @@ arm**, not before it. That request is still a valid arm row, because
 `resolve_voice` runs before generation and the new `chunk_size` is in force for
 it. The confirmation will be quoted from arm request 1 of each arm, and the
 difference is recorded here rather than silently reinterpreted.
+
+
+---
+
+## Stamp correction, 2026-09-23T08:35Z
+
+The first version of this file and the unit header both wrote **01:31Z / 01:33Z**
+for the units-install incident and its repair. Those are **Pacific local**
+(`date` reports `-0700`), not UTC. The true stamps are **08:31:05Z** and
+**08:33:00Z**; `date -u` on this box read `2026-09-23T08:35:25Z` in the same call
+that made this correction.
+
+Caught by the planning session, from the fact that my "01:3xZ" arrived minutes
+apart from their 08:3xZ. It is the same error this task has produced twice
+already in another form: a figure correct about what it measured (the wall clock)
+and wrong about what I labelled it (a `Z` it had not earned). A bare `Z` is only
+ever this box's own `date -u`, taken in the same call as the sentence it stamps.

@@ -300,11 +300,11 @@ ExecStartPre=/usr/bin/sg docker -c '/usr/bin/docker image inspect -f "{{.Id}}" f
 #
 #    INSTALL PATH ON THIS BOX: edit THIS file and `systemctl --user daemon-reload`.
 #    The installed unit is a SYMLINK to it. Do NOT run `make units-install` here --
-#    the block at the top of this file says why, and on 2026-09-23T01:31Z I ran it
+#    the block at the top of this file says why, and on 2026-09-23T08:31Z I ran it
 #    anyway: `cp -v deploy/*.service` followed those symlinks and overwrote this
 #    overlay, tier-b-vllm's and stt-nemo-speech's with gx10-1's versions, then
 #    `sed -i` replaced the symlinks with regular files. Restored from git and
-#    relinked at 01:33Z; no service restarted and none was harmed. The warning was
+#    relinked at 08:33Z; no service restarted and none was harmed. The warning was
 #    already written here and I ran the command before reading it.
 #
 # 4. The start-order barrier, the same mechanism tier-b-vllm.service uses to

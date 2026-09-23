@@ -14,6 +14,9 @@
 #   5ae964a39fadec39141db779f5c5e4768ddd2b22 (2026-04-17), itself already
 #   carrying the build's own patches/openai_server.patch.
 #
+# WHY THIS PATCH EXISTS BUT IS NOT APPLIED AT BUILD -- the question the next
+# reader will ask first:
+#
 # WHY NOT REBUILT: Dockerfile:19-21 clones upstream with
 # ARG FASTER_QWEN3_TTS_REF=main, unpinned, and :35-40 installs torch and the
 # server deps unpinned. A rebuild would fetch today's main and today's torch --
