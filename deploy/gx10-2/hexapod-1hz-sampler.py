@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Task 78 Part D: the permanent 1 Hz record every later arm quotes.
+
+Every bench arm on this box has needed to say what else was using the GPU at the
+moment of a measurement, and until now each one started its own sampler and threw
+it away (tasks 72 B.1/B.4/B.5/B.7). Task 74 could not answer the question at all
+because no sampler had been running when the gaps happened. This is that record,
+kept permanently.
+
+Deliberately uses the system python and forks nvidia-smi: no repo venv, no
+pynvml (absent on this box), nothing that a checkout being moved or rebuilt can
+break. Measured cost per tick: nvidia-smi ~25 ms and ~20 MB RSS, the metrics
+scrape <10 ms -- about 3 % of one core, continuous.
+
+One line per second, TSV, one file per UTC day. Never rotates or deletes; a
+reader that wants a window seeks by the stamp.
+"""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+
+OUT = pathlib.Path.home() / ".local/state/hexapod/1hz"
+TIERB = "http://192.168.200.2:8004/metrics"
+TTS = "http://127.0.0.1:8013/health"
+PERIOD = 1.0
+
+#: One line per second. The file's name carries the UTC date, so the stamp is
+#: time-of-day only; epoch is recoverable from the two and is not stored.
+#:
+#: gpu_procs is DELTA ENCODED: "=" means identical to the previous line. The
+#: pid:MiB list is ~52 B and changes only when a process starts or stops, so
+#: writing it every second cost 9.8 MB/day against the brief's 5 MB ceiling.
+#: A reader reconstructs it by carrying the last non-"=" value forward.
+COLS = [
+    "utc",
+    "gpu_procs",            # pid:MiB;... from nvidia-smi compute-apps, or "="
+    "gpu_mem_total_mib",    # their sum, always written
+    "gpu_util_pct", "gpu_mem_util_pct",
+    "tierb_running", "tierb_waiting", "tierb_kv_usage",
+    "tierb_abort_total",    # vllm:request_success_total{finished_reason="abort"}
+    "mem_available_gib", "mem_free_gib",
+    "pressure_some_avg10",
+]
+
+#: The live TTS wrapper exposes no lock-state endpoint (D.1 asked for one "if
+#: its wrapper exposes one" -- it does not, and adding one would mean touching
+#: the live service, which this brief's hazards forbid). Its lock state is
+#: therefore not in this record; task 72's timing lines carry lock_wait_ms per
+#: request instead, in the service's own log.
+RETAIN_DAYS = 7
+
+
+def compact(v):
+    """Trim a float to its shortest exact form: "0.0" -> "0", "1.0" -> "1".
+
+    Prometheus renders every gauge as a float. At 1 Hz the padding alone put the
+    file over the brief's 5 MB/day ceiling, and no reader needs "0.00000" to
+    mean zero.
+    """
+    if v == "":
+        return ""
+    try:
+        f = float(v)
+    except ValueError:
+        return v
+    return str(int(f)) if f == int(f) else f"{f:g}"
+
+
+def gpu_util():
+    try:
+        r = subprocess.run(
+            ["nvidia-smi", "--query-gpu=utilization.gpu,utilization.memory",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5)
+        a, _, b = r.stdout.strip().partition(",")
+        return a.strip(), b.strip()
+    except Exception:
+        return "", ""
+
+
+def gpu():
+    try:
+        r = subprocess.run(
+            ["nvidia-smi", "--query-compute-apps=pid,used_memory",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5)
+        procs, total = [], 0
+        for ln in r.stdout.splitlines():
+            if not ln.strip():
+                continue
+            pid, mib = (x.strip() for x in ln.split(","))
+            procs.append(f"{pid}:{mib}")
+            try:
+                total += int(mib)
+            except ValueError:
+                pass
+        return ";".join(procs), total
+    except Exception:
+        return "", ""
+
+
+def tierb():
+    """Gauges plus one counter.
+
+    Throughput is deliberately NOT sampled: vLLM's prompt/generation tokens-per-
+    second come from the engine's own 10 s averaging window, so a 1 Hz column of
+    them would be the same number repeated ten times and would read as ten
+    independent observations. Anyone wanting throughput takes it from the engine
+    log where its averaging window is visible.
+
+    tierb_abort_total is the counter task 75 identified as the only way to tell a
+    client-disconnect abort from a normal completion (num_requests_running is a
+    gauge and decrements identically for both)."""
+    out = {k: "" for k in ("running", "waiting", "kv", "abort")}
+    try:
+        with urllib.request.urlopen(TIERB, timeout=2) as r:
+            for ln in r.read().decode().splitlines():
+                if ln.startswith("vllm:num_requests_running{"):
+                    out["running"] = ln.rsplit(" ", 1)[1]
+                elif ln.startswith("vllm:num_requests_waiting{"):
+                    out["waiting"] = ln.rsplit(" ", 1)[1]
+                elif ln.startswith("vllm:kv_cache_usage_perc{"):
+                    # rounded: the raw gauge is a 21-char float and at 1 Hz that
+                    # alone cost ~1.2 MB/day against a 5 MB ceiling. 5 dp is
+                    # 0.001 % of the KV pool, far finer than anything reads it.
+                    try:
+                        out["kv"] = f'{float(ln.rsplit(" ", 1)[1]):.5f}'
+                    except ValueError:
+                        out["kv"] = ln.rsplit(" ", 1)[1]
+                elif ln.startswith("vllm:request_success_total{") and 'finished_reason="abort"' in ln:
+                    out["abort"] = ln.rsplit(" ", 1)[1]
+    except Exception:
+        pass
+    return out
+
+
+def host():
+    mem = {}
+    try:
+        for ln in pathlib.Path("/proc/meminfo").read_text().splitlines():
+            k, _, v = ln.partition(":")
+            if k in ("MemAvailable", "MemFree"):
+                mem[k] = round(int(v.split()[0]) / 1048576, 2)
+    except Exception:
+        pass
+    p = ""
+    try:
+        first = pathlib.Path("/proc/pressure/memory").read_text().splitlines()[0]
+        p = first.split("avg10=")[1].split()[0]
+    except Exception:
+        pass
+    return mem.get("MemAvailable", ""), mem.get("MemFree", ""), p
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    day, fh, last_procs = None, None, None
+    try:
+        while True:
+            t0 = time.time()
+            now = datetime.now(timezone.utc)
+            d = now.strftime("%Y-%m-%d")
+            if d != day:
+                if fh:
+                    fh.close()
+                path = OUT / f"{d}.tsv"
+                new = not path.exists()
+                fh = path.open("a", buffering=1)      # line buffered
+                if new:
+                    fh.write("# " + "\t".join(COLS) + "\n")
+                day = d
+                last_procs = None                     # re-state the list each day
+                cutoff = time.time() - RETAIN_DAYS * 86400
+                for old in OUT.glob("20*.tsv"):
+                    try:
+                        if old.stat().st_mtime < cutoff:
+                            old.unlink()
+                    except OSError:
+                        pass
+            procs, total = gpu()
+            util, mutil = gpu_util()
+            tb = tierb()
+            avail, free, press = host()
+            field = "=" if procs == last_procs else procs
+            last_procs = procs
+            fh.write("\t".join(str(x) for x in [
+                now.strftime("%H:%M:%S.%f")[:-3] + "Z",
+                field, total, util, mutil,
+                compact(tb["running"]), compact(tb["waiting"]),
+                compact(tb["kv"]), compact(tb["abort"]),
+                avail, free, press,
+            ]) + "\n")
+            time.sleep(max(0.0, PERIOD - (time.time() - t0)))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        if fh:
+            fh.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

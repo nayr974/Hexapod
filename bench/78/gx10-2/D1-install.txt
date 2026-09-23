@@ -1,0 +1,23 @@
+# Task 78 D.1 — install verification, 2026-09-23T22:19:53Z
+
+Restart=always
+MainPID=2224707
+NRestarts=0
+ExecMainStartTimestamp=Wed 2026-09-23 15:19:08 PDT
+MemoryMax=268435456
+Nice=10
+IOSchedulingClass=3
+ActiveState=active
+SubState=running
+FragmentPath=/home/ryan/.config/systemd/user/hexapod-1hz.service
+
+# first lines of the day file
+# utc	gpu_procs	gpu_mem_total_mib	gpu_util_pct	gpu_mem_util_pct	tierb_running	tierb_waiting	tierb_kv_usage	tierb_abort_total	mem_available_gib	mem_free_gib	pressure_some_avg10
+22:18:37.944Z	395003:472;3048135:1305;4037165:21354;1608802:5951	29082	6	0	0	0	0	0	72.37	62.07	0.00
+22:18:38.944Z	=	29082	6	0	0	0	0	0	72.3	62.0	0.00
+
+# tick interval, last 20 rows (s)
+1.001 1.000 1.001 1.000 1.000 1.001 1.000 1.000 1.000 1.000 1.000 1.001 1.000 1.001 1.000 1.001 1.000 1.000 1.001 
+
+# measured steady-state size
+53 B/line -> 4.37 MB/day (brief limit 5)

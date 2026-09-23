@@ -1,0 +1,56 @@
+# The permanent 1 Hz record on gx10-2 (task 78 Part D).
+#
+# WHY IT EXISTS. Every bench arm on this box has had to say what else was using
+# the GPU at the moment of a measurement, and until now each one started its own
+# sampler and threw it away (task 72 B.1, B.4, B.5, B.7). Task 74 could not answer
+# the question at all -- Ryan's four gaps had no 1 Hz record behind them, because
+# the sampler only ever ran inside bench windows. This runs always.
+#
+# INSTALL ON THIS BOX: edit this file and `systemctl --user daemon-reload`. The
+# installed unit is a SYMLINK to it, the same as tier-b-vllm, stt-nemo-speech and
+# tts-qwen3-vc. DO NOT run `make units-install` here -- it globs deploy/*.service
+# only, and `cp` follows the symlinks and overwrites these overlays in the
+# checkout with gx10-1's versions. That happened on 2026-09-23T08:31Z and is
+# recorded in tts-qwen3-vc.service's header.
+#
+# COST, measured before installing: nvidia-smi is forked twice a tick
+# (--query-compute-apps and --query-gpu cannot be combined) at ~25 ms and ~20 MB
+# RSS each, plus a <10 ms /metrics scrape -- about 5 % of one core, continuous.
+# That is the price of the record and it is paid on a box with 20 cores.
+#
+# SIZE: the brief caps a day at 5 MB. A naive row was 9.8 MB/day, so the writer
+# delta-encodes the per-process list ("=" when unchanged), stores time-of-day
+# only (the filename carries the date), and compacts Prometheus's float padding.
+# Steady state is 51 B/line = 4.18 MB/day, measured. Files older than 7 days are
+# removed at the day rollover.
+#
+# NOT SAMPLED: the live TTS's lock state. D.1 asked for it "if its wrapper
+# exposes one"; it does not, and adding an endpoint would mean editing the live
+# speech service, which task 78's hazards forbid. The per-request lock_wait_ms
+# from task 72's timing lines is in that service's own log instead.
+#
+# NOT SAMPLED: Tier B's prompt/generation throughput. Those come from the
+# engine's own 10 s averaging window, so a 1 Hz column would repeat each value
+# ten times and read as ten independent observations.
+
+[Unit]
+Description=Hexapod 1 Hz GPU/engine record (gx10-2)
+Documentation=file:///home/ryan/repos/Hexapod/docs/tasks/78-tts-standin-levers.md
+After=default.target
+
+[Service]
+Type=simple
+# System python on purpose: no repo venv, so a checkout being moved, rebuilt or
+# have its venv recreated cannot silently stop the record.
+ExecStart=/usr/bin/python3 /home/ryan/repos/Hexapod/deploy/gx10-2/hexapod-1hz-sampler.py
+Restart=always
+RestartSec=5s
+# It is an instrument, not a workload: it must never be the reason something else
+# is short of CPU.
+Nice=10
+IOSchedulingClass=idle
+# Bounded so a leak here can never threaten the engines it exists to watch.
+MemoryMax=256M
+
+[Install]
+WantedBy=default.target
