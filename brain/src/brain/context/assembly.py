@@ -55,7 +55,12 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from . import bootstrap as _bootstrap
-from .align import BLOCK_TOKENS, AlignedPrefix, PrefixAligner
+from .align import (
+    BLOCK_TOKENS,
+    AlignedPrefix,
+    PrefixAligner,
+    StaleAlignmentError,
+)
 from .blocks import (
     DEFAULT_TZ,
     ROOM_BUDGET_TOKENS,
@@ -565,11 +570,52 @@ class ContextAssembler:
         Requires an alignment: the region sits on top of the aligned prefix and
         its boundary is measured from that prefix's own. Before `align()` has
         run there is nothing to sit on and this is a no-op.
+
+        Raises `StaleAlignmentError` (task 70 Part A.3) when that alignment's
+        recorded size is not what its own text counts under `count_tokens` --
+        the prefix moved and this seal would be measured from a base that no
+        longer exists. A refusal, not a `None`: `None` here means "there was
+        nothing to seal", which a caller is right to ignore, and this is the
+        one thing a caller must not ignore.
         """
         region = self.histories.get(session_id)
         if region is None or self.aligned is None or not region.entries:
             return None
         counter = count_tokens or self.count_tokens
+        # TASK 70 PART A.3, AND THIS ONE COMPARISON IS THE WHOLE FAULT.
+        # `region.seal` computes the region's size as
+        # `aligned.tokens_after - base_tokens`, a subtraction of two counts
+        # that are only comparable if they were taken of the same prompt by
+        # the same counter. `self.aligned.tokens_after` was recorded when
+        # `align()` last ran; `counter` renders the tool specs AS OF NOW
+        # (`Brain.prefix_token_counter`). Between a family landing and
+        # `realign_and_rewarm` finishing they are two different prompts, and
+        # `align()` only assigns `self.aligned` at its end, so a seal that
+        # lands inside a realign subtracts a nine-tool count from an
+        # eight-tool one and records a region 164 tokens larger than it is --
+        # for ever, because the region keeps the BYTES the alignment produced
+        # and not the target (`history.py`, `_sealed_text`).
+        #
+        # So the base is re-counted here, with the counter this seal is about
+        # to use, and a disagreement refuses the seal. Refusing rather than
+        # re-aligning: `align()` would move the prefix the brain is serving
+        # from underneath `Brain.aligned` and `Brain.aligned_tool_specs`
+        # without a re-warm, which is the same class of fault one level up.
+        # `Brain.reseal_history` and `Brain._seal_before_warm` both record the
+        # failure and keep the previous seal, and the realign that made the
+        # base stale re-seals every region itself when it settles
+        # (`Brain.realign_and_rewarm`).
+        #
+        # One extra `/tokenize` POST per seal, on the worker thread the seal
+        # already runs on, against up to ten for the alignment it guards.
+        base_now = counter(self.aligned.text)
+        if base_now != self.aligned.tokens_after:
+            raise StaleAlignmentError(
+                f"the aligned prefix counts {base_now} tokens now and was "
+                f"sealed at {self.aligned.tokens_after}: session {session_id} "
+                f"would be sealed against a base measured with another tool "
+                f"set, and would keep the difference in its bytes"
+            )
         aligner = PrefixAligner(counter, block=self.block, logger=self.log)
         reseed = region.seal(self.aligned.text, self.aligned.tokens_after, aligner)
         if reseed is not None:

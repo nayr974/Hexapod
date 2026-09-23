@@ -1457,22 +1457,6 @@ class Brain:
         # `spend_down` registers nothing and is byte for byte what it was.
         if cfg.history and cfg.history_layout == LAYOUT_PER_TURN:
             self._arm_per_turn_seal()
-        # Task 11 Part D.2: the prelude joins the stable prefix *before* it is
-        # aligned, so the padding lands after it and the whole thing caches.
-        self._render_prelude()
-        self._align()
-        # AFTER the alignment, never before: the four core families above are
-        # inside the seal `_align` just computed, and subscribing first would
-        # have each of them schedule a realign of a prefix they are already
-        # counted in. From here on a family that arrives or leaves -- which
-        # means an integration probe (`REWRITE-PLAN.md:494-496`) -- moves the
-        # prefix, and `_on_tools_changed` is what follows it.
-        with contextlib.suppress(Exception):
-            self.tools.subscribe(self._on_tools_changed)
-        self._start_views()
-
-        self.hub = Hub()
-        pacing: PacingConfig = cfg.pacing or PacingConfig()
         # Task 11 Part B, the two lines that part named: the three gates in
         # order behind the engine's `Gate` protocol, and the structural-silence
         # classifier. Every mode defaults to `shadow` -- the gate decides, the
@@ -1491,6 +1475,22 @@ class Brain:
             gateway=self.gateway,
             clock=clock,
         )
+        # TASK 70 PART A.3, why the gate stack and the `rest` family are built
+        # ABOVE `_render_prelude`/`_align` and not below them: `rest` is a tool
+        # like any other, so registering it after the alignment left the boot
+        # seal counted with eight tools and the registry rendering nine. The
+        # subscription below then scheduled a realign, and every region sealed
+        # inside that realign took its base from the EIGHT-tool measurement
+        # `self.aligned` still held -- 164 tokens of `rest`'s own spec block
+        # recorded into the region's size and never taken out again, which the
+        # boot log of 2026-09-22 carries line by line (12,728 -> 12,800 with 8
+        # on the count, 12,892 -> 14,400 with 9, and a region sealed 16,000 ->
+        # 17,600 that was worth 1,436). Built here, the boot align counts nine,
+        # `_on_tools_changed` never fires at boot, and the startup seal's base
+        # is a nine-tool count of a nine-tool prefix. Nothing below this line
+        # and above `_render_prelude` is used here: `GateStack` takes only
+        # `config`, `store`, `gateway` and the clock, all of which exist above.
+        #
         # Task 43 Part B.3: the `rest` tool, registered HERE and not in
         # `brain/tools/families.py`, because it is the one tool whose
         # capability is not the store or the gateway but the gate stack's own
@@ -1510,6 +1510,22 @@ class Brain:
             self.tool_families = list(self.tool_families) + ["rest"]
             log.info("tools: the rest family is registered (self-doze over the gate "
                      "stack's own scalar)")
+        # Task 11 Part D.2: the prelude joins the stable prefix *before* it is
+        # aligned, so the padding lands after it and the whole thing caches.
+        self._render_prelude()
+        self._align()
+        # AFTER the alignment, never before: the four core families above are
+        # inside the seal `_align` just computed, and subscribing first would
+        # have each of them schedule a realign of a prefix they are already
+        # counted in. From here on a family that arrives or leaves -- which
+        # means an integration probe (`REWRITE-PLAN.md:494-496`) -- moves the
+        # prefix, and `_on_tools_changed` is what follows it.
+        with contextlib.suppress(Exception):
+            self.tools.subscribe(self._on_tools_changed)
+        self._start_views()
+
+        self.hub = Hub()
+        pacing: PacingConfig = cfg.pacing or PacingConfig()
 
         gate_cfg = self.gates.config
         log.info(
@@ -2958,6 +2974,18 @@ class Brain:
             result["prefix_tokens_before"] = before
             result["align_ms"] = int((time.monotonic() - t0) * 1000)
             self._log_alignment("prefix REaligned")
+            # TASK 70 PART A.3, the durable half. The prefix under every
+            # history region has just moved, so every region sealed onto the
+            # old one is sealed against a base that no longer exists: its
+            # recorded size is a subtraction across two different prompts and
+            # its padding lands nowhere. Nothing said so until this line, and
+            # a region keeps the bytes it was sealed with for ever.
+            #
+            # Before the warm, never after: the warm's whole job is to put the
+            # prompt the next turn sends into Tier A's prefix cache, and until
+            # the regions are re-sealed that is not the prompt the next turn
+            # sends.
+            result["resealed"] = await self._reseal_regions(specs)
             if self.config.prefix_warm:
                 result["warm"] = await self.warm_prefix()
             result["ok"] = True
@@ -2977,6 +3005,53 @@ class Brain:
                     0.0, self.config.tool_realign_min_s)
             self.realign = result
         return result
+
+    async def _reseal_regions(self, specs: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+        """Re-seal every history region against the prefix as it stands now.
+
+        Task 70 Part A.3. Called by `realign_and_rewarm` once the new seal is
+        installed. The same two steps every other reseal path runs, with the
+        one addition a moved base needs: the old seal is dropped first
+        (`SessionHistory.invalidate_seal`), because `seal` measures the next
+        boundary from what it believes is already sealed and every one of
+        those numbers was taken above the old prefix.
+
+        `specs` is what the alignment above was counted with, so the counter
+        here renders the same tools -- which is the invariant
+        `ContextAssembler.seal_history` now refuses to seal without.
+
+        Never raises: a region that cannot be re-sealed is a region serving an
+        unsealed tail, which costs cache and not the turn, exactly as a failed
+        reseal does everywhere else in this file.
+        """
+        out: list[dict[str, Any]] = []
+        if not self.config.history or self.assembler is None:
+            return out
+        counter = self.prefix_token_counter(specs)
+        for session_id in list(self.assembler.histories):
+            region = self.assembler.histories.get(session_id)
+            if region is None or not region.entries:
+                continue
+            try:
+                region.invalidate_seal()
+                # Off the loop, like every other alignment: up to ten
+                # synchronous POSTs while the brain is serving turns.
+                reseed = await asyncio.to_thread(
+                    self.assembler.seal_history, session_id, counter)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001 - a failed reseal is not a failed realign
+                log.warning("history: session %s could not be re-sealed onto the "
+                            "realigned prefix (%s); it serves an unsealed tail "
+                            "until the next seal", session_id, exc)
+                out.append({"session": session_id,
+                            "error": f"{type(exc).__name__}: {exc}"})
+                continue
+            if reseed is None:
+                continue
+            self._record_history_row(reseed)
+            out.append(reseed.as_dict())
+        return out
 
     # ------------------------------------------------- task 13 Part E
     def _on_history_reseed(self, region: Any) -> None:

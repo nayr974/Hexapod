@@ -1537,6 +1537,32 @@ class SessionHistory:
         self._text = None
         return True
 
+    def invalidate_seal(self) -> bool:
+        """The prefix this region was sealed ONTO has moved. Drop the seal.
+
+        Task 70 Part A.3. A seal is a measurement of this region taken above
+        one particular base (`seal`'s `base_tokens`) and a set of bytes padded
+        to a boundary above it; when the base moves -- a realign after a tool
+        family lands, the 04:00 prelude rebuild -- both are wrong, and neither
+        announces it. Nothing below the region's first byte is cached any more
+        either, so there is nothing to preserve by keeping the old bytes.
+
+        The same fields `install_summary` clears, and for the same reason it
+        clears them: the next seal must render the region whole and re-measure
+        it, rather than treat what is already sealed as frozen. Returns
+        whether there was a seal to drop, so a caller can say what it did.
+        """
+        had = self.sealed_blocks > 0 or bool(self._sealed_text)
+        self._sealed_text = ""
+        self.sealed_entries = 0
+        self._seal_marks = []
+        self.sealed_blocks = 0
+        self.sealed_filler_words = 0
+        self.sealed_lines_words = 0
+        self.sealed_tokens = 0
+        self._text = None
+        return had
+
     def seal(self, base_text: str, base_tokens: int, aligner: PrefixAligner,
              *, now: float | None = None) -> HistoryReseed | None:
         """Pad the region to the next whole block against a real token count.
