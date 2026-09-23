@@ -197,10 +197,14 @@ published as the proof that it is a reconstruction.
 D.1. If arm 1 or 3 moves the outcome: history hygiene. An assistant turn
 that opens with a look-it-up promise and produced no tool call is kept
 in the ledger and the transcript as it was spoken, but is not carried
-into the model's history as a bare promise; either it is dropped from
-the folded history or it is carried with a bracketed note that no
-lookup was made (choose the one that keeps the seal stable more often,
-and say why). The rule is a constant with a test that must fail first.
+into the model's history as a bare promise. AMENDED 2026-09-23 10:04Z: it is
+CUT from the model's history, because cutting is the intervention arm 1
+measured (3/80 against 9/64); a bracketed note would be a third arm at
+n = 0 and does not inherit arm 1's result. If cutting costs seal
+stability, that cost is recorded in results 73 with its numbers (how
+often a cut moves the seal, the re-prefill it causes), not traded for a
+different intervention; the note can be its own arm another night. The
+rule is a constant with a test that must fail first.
 
 D.2. If arm 2 or 3 moves it: the system line, added at the END of the
 system prompt. The end is right because everything before the inserted
