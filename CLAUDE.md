@@ -908,7 +908,25 @@ other worker's box; a brief names the box it is for.
   five times (2026-09-11, 09-15, 09-20 07:16Z, 09-20 19:0xZ: "as I have
   consistently insisted, do not hold anything for my word, downtime is
   never a concern"; 09-23 07:0xZ: "you should have a standing order that
-  downtime is never a concern"). While he talks to the robot only when
+  downtime is never a concern"; 09-23 15:5xZ, on the body deploy to
+  the Pi: "I shouldn't need to be the one to do it and I authorize any
+  and all deploys to the robot"). A deploy of the body package to the
+  Pi is operational and is taken by the worker that holds the head
+  link, with the step line and the version named; it is not held for
+  his word. The route is the one every body version has taken (results
+  37/38/39): `make robot-build-wheel` (robot untouched), the wheel
+  copied to the Pi, `/venvs/apps_venv/bin/pip install --force-reinstall
+  --no-deps body-<ver>-py3-none-any.whl` (`--no-deps` is load-bearing on
+  a 91 percent full disk), the app stopped and started by the daemon's
+  two-call way back, `pip show body` as the check, then the app status
+  and the camera's 200. `make robot-deploy` is NOT that route: it
+  deploys RRRobot's app (`body/deploy/robot_deploy.py` line 1, wheel
+  glob `rrrobot-*.whl` at :144) with its own side effects (EOU model
+  upload, motor PID patch, CAP_SYS_NICE, camera override, Coral
+  runtime, daemon restart, a version bump); on 2026-09-23 it sat in the
+  handoff as the morning deploy line for hours because the Makefile
+  comment was read and the tool was not (the verb rule above, again).
+  While he talks to the robot only when
   directed to test (his word, 2026-09-23), a brain restart does not wait
   on his silence either; the gate's other clauses still apply. What he is asked is a design choice or a judgement
   only he can make, and a message to him never ends with an offer that

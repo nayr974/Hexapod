@@ -891,3 +891,93 @@ Elsewhere: `docs/results/72-tts-service-gap.md` and `bench/72/gx10-2/` for the
 service-side split; `bench/73/gx10-1/partB/` and `partC/` for the promise
 population and the reconstruction arms; `docs/rules/turn-latency-invariants.md`
 invariant 8b for the quoted form.
+
+---
+
+## CORRECTION, 2026-09-23 16:0xZ: the 42 are NOT text stalls
+
+Everything above about the *boundary* population stands. The **naming and the
+interpretation of the 42-pair population is wrong**, and so is the sentence
+"every audible gap in this population is a text stall" (§31, §283, §864). It is
+corrected here rather than rewritten, per this repo's own rule.
+
+### What the cause rule actually measures
+
+The rule was: a pair is a text stall when the next clause's `t_request_ms`
+delta exceeds the previous clause's `audio_seconds`. It was read as *the brain
+had no next clause to send*. On the serial path that reading is arithmetically
+impossible.
+
+    t_end_N against t_request_{N+1}, every boundary of both of Ryan's
+    2026-09-23 replies r654237e77b1a and rdc5383699a89:   0.0 to 0.4 ms apart
+
+`_run_queue` (`gateway_voice/session.py:2894`) cannot start clause N+1's
+`clause_start` until clause N's `_speak` (`:2911`) has returned, and `_speak`
+ends by awaiting `_send_frames(pcm)` and then `_send_frames(silence(pause_ms))`.
+So `t_request_{N+1}` **is** `t_end_N`. "The next request went out late" means
+"the previous clause's FRAMES took long to hand to the socket". It says nothing
+about whether text existed.
+
+### The text existed the whole time
+
+In all seven gaps of those two replies the model had finished the **entire
+reply** 14 to 51 seconds earlier; completion tokens inside every gap = 0
+because there was nothing left to generate. The engine's own log reads
+`Running: 0 reqs, Waiting: 0 reqs` across every window, prefix hit rate 89 %,
+and no ambient consumer entered any of them (the ~120.6 s warm brackets the
+15:17 gap at 15:16:13.953Z and 15:17:39.222Z without entering it).
+
+### The mechanism: the gateway was blocked writing to the Pi
+
+1.6 to 8.3 s of each gap was spent inside `await websocket.send_bytes()`. The
+tell is on the row: **`produce_ms` exceeds `audio_seconds` only on the blocked
+clauses** — 15:44 clause 9 (audio 4.32 s, produce 5.25 s) and clause 10 (10.00,
+10.75) — while ordinary clauses run well under (clause 6: 13.36, 10.08). The
+service was not slow; we were not reading it. The `async for pcm in stream`
+loop cannot pull the next chunk while blocked, so the inter-chunk receive gap
+equals the preceding chunk's send duration to the millisecond.
+
+Over 200 replies and 9,559 chunks the block is a strict function of buffer
+lead — never below ~5 s of lead, 4.1 % of chunks at 6-7 s, 21.9 % at 7-8 s,
+45.8 % at 8-9 s — with a **hard ceiling of 8.60 s across all 200 replies**,
+i.e. a bounded downstream buffer of roughly 413 KB of 24 kHz PCM. Only **13 of
+200** replies ever blocked: it takes ~30 s of speech to build the lead, so it
+is a LONG-REPLY phenomenon, which is why it never appeared before.
+
+**The class is GATEWAY SEND-BLOCKED, not TEXT STALL.**
+
+### What this does to the instrument in §6-§9
+
+The margin is `audio_N + pause_N − (t_first_chunk_{N+1} − t_first_chunk_N)`,
+and every term is production-side. **Once the gateway is more than about a
+second ahead of realtime, that quantity is not the buffer the Pi holds and
+cannot indicate an audible gap.** The 491 boundary pairs and the 42 back-
+pressure pairs are both measurements of the production pipeline, not of what
+came out of the speaker. `0/491` remains true and remains the measured record
+for what it measures; it is not evidence about what Ryan heard.
+
+At the start of the 15:44 clause-9 block the gateway had handed 47.685 s of
+PCM to the socket at wall 39.403 s, so at least **8.37 s of audio was
+downstream and unplayed**; the figure is 5.97-8.31 s at all seven gaps. For the
+speaker to have fallen silent there, something downstream would have to be
+discarding audio. That is the Pi's `ws-speak` row to answer and it is task 74's
+first question.
+
+### Two corroborations withdrawn as fitted rather than measured
+
+gx10-2's "one gap and three gaps, against the one and three Ryan reported" reads
+his *"a gap or two"* as a per-reply count, which the relay does not support; and
+its "audible threshold between 1,042 and 1,764 ms" was derived by **requiring
+those counts to match**. A threshold fitted to the answer is not a measurement,
+and the agreement was pleasing enough that it went unexamined for an hour.
+
+### And stalls do not explain "mid-sentence"
+
+Stall rate by the terminal mark of the preceding clause, over 553 in-reply
+pairs: sentence end 8.4 %, clause mark 9.5 %, **mid-sentence (no mark) 4.6 %**.
+Mid-sentence cuts stall LESS. But both replies carry boundaries with no
+punctuation at all — 145 and 150 chars in the 15:17 reply, 64/193/151/173 in
+the 15:44 — which are the cutter's character ceiling. A ceiling cut sounds
+mid-sentence because it IS, and carries the same inserted non-speech every
+boundary carries. That fits Ryan's words better than a stall does, and it is
+task 74's second question.

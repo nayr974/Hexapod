@@ -41,6 +41,56 @@ says what to change.
   token (results 69). A 60-character clause is about 15 tokens, under a
   second of decode.
 
+## REOPENED 2026-09-23 16:06Z: the population is not what the name says
+
+gx10-1's own refutation of its cause rule (task 74 first read on Ryan's
+four cases): on the serial path clause N+1's `t_request` IS clause N's
+`t_end` to within 0.4 ms (`session.py:2894` `_run_queue` -> `:2911`
+`_speak`, which returns only after `_send_frames(pcm)` and the pause),
+so "the next request went out late" means "the previous clause's frames
+took long to hand to the socket" and says nothing about text. In all
+seven gaps of Ryan's two replies the model had finished the ENTIRE
+reply 14 to 51 s earlier, completion tokens in every gap 0, the engine
+Running 0 / Waiting 0, no ambient consumer in any window (the 120.6 s
+warm bracketed the 15:17 gap without entering it). The mechanism is the
+gateway blocked in `await websocket.send_bytes()` on a bounded
+downstream buffer: the block is a strict function of buffer lead (never
+below 5 s of lead, 45.8 % of chunks at 8 to 9 s, a hard ceiling of
+8.60 s over 200 replies and 9,559 chunks, about 413 KB of 24 kHz PCM),
+13 of 200 replies ever blocked, long replies only. The tell on the row
+is `produce_ms` exceeding `audio_seconds`. So the 42 "text stall" pairs
+are BACK-PRESSURE pairs, and the 491 boundary pairs measure the
+production pipeline, not what the listener hears once the gateway is
+ahead of real time. Results 71 and invariant 8b carry dated
+corrections. Parts A to C below stand as the record of the brief as
+first written; the work is now:
+
+R.1. The Pi's own `ws-speak` rows for `r654237e77b1a` and
+`rdc5383699a89`: receive-buffer depth, player underruns, dropped speaker
+frames, `behind_ms`. No underrun while 6 to 8 s of audio was in flight
+means the back-pressure gaps were inaudible; an underrun means
+something downstream discards audio, which outranks everything else.
+
+R.2. The ceiling cut. Stall rate by the preceding clause's terminal
+mark over 553 pairs: sentence end 8.4 %, clause mark 9.5 %,
+mid-sentence 4.6 %, so stalls do not explain "mid-sentence"; but the
+15:17 reply has two boundaries with no punctuation (145, 150 chars) and
+the 15:44 reply four (64, 193, 151, 173), the cutter's character
+ceiling. A ceiling cut sounds mid-sentence because it is, and every
+boundary carries the engine's fixed per-clause audio (~0.965 s
+intercept, gx10-2 measuring it as leading and trailing silence from
+stored PCM, results 72 B.7) plus our pause. Count Ryan's boundaries by
+cutter rule since the restart, with the inserted non-speech at each
+class as sent (pause_ms) and as padded (B.7's numbers).
+
+R.3. The plan, no change made: if a ceiling cut carries about a second
+of engine silence, trim the engine's leading and trailing silence in
+the gateway before the frames go out (brain-side; `pause_ms` stays the
+only silence we insert), then raise or remove the character ceiling
+once long clauses are cheap; measured by R.2's table re-read after.
+The two trace files carrying clause text stay in the scratchpad and
+never under `bench/`.
+
 ## Goal
 
 For every stall pair, say which of the two it was, with the engine's
