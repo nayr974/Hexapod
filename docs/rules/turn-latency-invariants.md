@@ -207,10 +207,37 @@ resampler. Dividing TTS bytes at 16 kHz inflates every duration by 1.5x and make
 project made and caught only by logging `pcm_bytes` instead of inferring audio
 from a step rate. Count the bytes; do not infer the audio.
 
-SMALLER IS NOT FREE. First byte falls almost linearly with `chunk_size` (p50
-360.9 / 469.6 / 585.6 ms at 4 / 6 / 8 on gx10-2) and median cadence does not
-change (~0.69 s of wall per second of audio at every size). What falls with it is
-**slack** — the margin between a chunk's decode and the audio already delivered:
+SMALLER IS NOT FREE, AND THE ACCRUAL IS PER CHUNK_SIZE AND PER PHASE. First byte
+falls almost linearly with `chunk_size` (p50 360.9 / 469.6 / 585.6 ms at 4 / 6 / 8
+on gx10-2). **Do not read the buffer's fill rate off `decode_ms`.** `decode_ms`
+times codec-TOKEN generation only (`streaming.py:104-173`; `chunk_start` resets
+at `:173` AFTER the yield), while the waveform decode runs in the consumer
+(`model.py:994` phase 1, `:1023` phase 2) between the timing tuple's creation and
+the re-yield at `:1038`. So `decode_ms / audio_ms` is ~0.69 at every size while
+the REAL inter-chunk wall over audio is **0.962 / 0.869 / 0.827**, and the buffer
+accrues **0.038 / 0.131 / 0.173** of each chunk's audio — not a constant, and
+never 1 minus the decode ratio.
+
+The gap between them is ~90 ms per chunk, and it is PHASE-BOUND. `model.py:953-954`
+sets `context_frames = 25` and `min_calibration_frames = max(25, chunk_size)`:
+phase 1 re-decodes ALL codes so far every chunk (`:990-996`) and costs ~90 ms;
+phase 2 decodes a 25-frame sliding window at constant cost (`:1019-1025`) and
+costs ~22 ms. Phase 1 lasts `ceil(25 / chunk_size)` chunks — 7 / 5 / 4 — and the
+collapse is visible in the chunk lines at exactly k = 7 / 5 / 4. So a clause's
+first ~2.4 s accrue almost nothing at `chunk_size` 4 (+15 ms/chunk) and a great
+deal at 8 (+116 ms/chunk), while in phase 2 the two are close per second of audio.
+**The cushion difference between chunk sizes lives almost entirely in the first
+two and a half seconds of each clause.**
+
+MEASURE THE BUFFER, NOT THE CHUNK. A chunk whose wall exceeds the audio of the
+chunk before it is not what the Pi hears; the FIFO holds everything accrued so
+far. The quantity that becomes audible is the CUMULATIVE minimum: per request,
+the minimum over chunks k of (audio delivered before k) minus (wall from first
+byte to k). B.1's two per-chunk underruns re-read that way: at `chunk_size` 6 the
+buffer never drained (+56.0 ms) and the per-chunk definition overstated it; at 4
+it genuinely drained (-76.7 ms at chunk 10). Count both and say which.
+
+What also falls with `chunk_size` is **slack** — the margin between a chunk's decode and the audio already delivered:
 median 82 / 128 / 172 ms. A single slow chunk (495 ms where that arm's median was
 215) hides behind 640 ms of audio and does not hide behind 320 ms, so 4 and 6
 each produced an underrun where 8 produced none. Judge a `chunk_size` on its

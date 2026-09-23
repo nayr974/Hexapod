@@ -130,6 +130,175 @@ are kept in `B4-listening-index.json` under `three_clause_superseded`. The
 regeneration reproduced the contention (2,768 ms and 2,323 ms, both flagged not
 idle), which is what confirms the outliers were Tier B and not the TTS.
 
+## B.5: how often, at n=60 per size — and the answer is not about `chunk_size`
+
+Sixty requests each at `chunk_size` 4 and 8, the twelve clauses five times each,
+30 s apart (B.1's spacing kept deliberately: B.5 compares a distribution against
+B.1's, and changing the spacing would change the thermal and cache conditions
+under which decode happens). Same keep rule. Six rows excluded per arm for Tier B
+contention.
+
+### Underrun rate, kept rows (Tier B idle for the whole request)
+
+| chunk_size | per-chunk underruns | cumulative underruns | cumulative min p50 | p10 | min |
+|---|---|---|---|---|---|
+| 4 | **0/54** | **19/54** | +8.8 ms | −10.0 | **−26.5** |
+| 8 | **0/54** | **0/54** | +112.8 ms | +83.5 | +75.9 |
+
+**The two definitions disagree in the opposite direction from B.1, and that is
+the finding.** In B.1 the per-chunk definition flagged two underruns and the
+cumulative one confirmed only a single one — it overstated. In B.5 the per-chunk
+definition flagged **none** and the cumulative one found **nineteen** at
+`chunk_size` 4 — it understated, badly.
+
+The reason is the shallow buffer. At size 4 the cumulative level sits at +8.8 ms
+p50, so it hovers at the line; deficits far too small to trip the per-chunk test
+(no single chunk exceeds the previous chunk's 320 ms of audio) still accumulate
+past zero. **The per-chunk test can only see spikes. Slow accumulation is
+invisible to it, and slow accumulation is what a shallow buffer dies of.**
+
+### But the magnitudes are small, and a prebuffer clears them
+
+A cumulative minimum below zero means the engine fell behind a **zero-prebuffer**
+playback model. How many requests actually drain a buffer, against prebuffer
+depth:
+
+| prebuffer held before playback | size 4 drains | size 8 drains |
+|---|---|---|
+| 0 ms | 19/54 | 0/54 |
+| 10 ms | 6/54 | 0/54 |
+| 25 ms | 2/54 | 0/54 |
+| 50 ms | **0/54** | 0/54 |
+| 200 ms (the sentence pause) | **0/54** | 0/54 |
+
+Worst cumulative minimum over the whole run is **−26.5 ms** at size 4, so 26 ms
+of prebuffer clears every request in it. With the 200 ms sentence pause that
+gx10-1's model already counts, **neither size underruns at all with Tier B idle.**
+
+### What does drain the buffer: Tier B
+
+The twelve excluded rows are not a footnote. Their cumulative minima:
+
+| chunk_size | contended rows | cumulative minimum range |
+|---|---|---|
+| 4 | 6 | **−2886.7** to −7.1 ms |
+| 8 | 6 | **−1706.3** to +120.1 ms |
+
+**Tier B contention drains the buffer by seconds, at both sizes.** That is two
+orders of magnitude larger than anything `chunk_size` does, and it is not a
+`chunk_size` problem — it is two models sharing one GB10. Every per-chunk
+underrun B.5 saw, at either size, was in a contended row: 5 of 5 at size 4 and
+5 of 5 at size 8, none with Tier B idle.
+
+### First byte, both clocks
+
+| chunk_size | client p50 | p90 | p99 | max | service p50 | p90 | max |
+|---|---|---|---|---|---|---|---|
+| 4 | 354.6 | 373.7 | 444.4 | 495.0 | 351.7 | 371.4 | 492.3 |
+| 8 | 580.5 | 607.4 | 619.2 | 623.0 | 577.1 | 605.2 | 620.6 |
+
+Client minus service is ~3 ms on loopback, consistent with A.3's ~6 ms. **The
+rates gx10-1 computes must add its fabric link on top of the service figure; my
+client column does not contain that link.**
+
+The spread is tight at both sizes — p99 within 90 ms of p50 at size 4 and within
+39 ms at size 8 — which is why the first-byte tail was never the thing that made
+the gap audible.
+
+### What this means for the pick
+
+- With Tier B idle and the 200 ms pause, **neither size underruns in 54
+  requests**. The rate to state beside Ryan's ear is **0/54 at both**.
+- `chunk_size` 4 buys **226 ms** of first byte (354.6 vs 580.5 p50).
+- It costs cushion: minimum margin −26.5 ms at 4 against +75.9 ms at 8. Size 4
+  has no room for any jitter the Pi's link adds on top; size 8 has ~76 ms of it.
+  That is the trade, and it is a real one even though neither underruns here.
+- **The dominant risk at either size is Tier B contention**, which is worth more
+  attention than the choice between 4 and 8.
+
+An honest limit: n=54 per arm says nothing about events rarer than about 2 %.
+
+## Where the inter-chunk time actually goes — and why the cushion differs
+
+**`decode_ms` is not the wall time between chunks.** B.2's cadence column
+(≈0.69 at every size) is `decode_ms / audio_ms` and must be read as
+**decode-only**; it is not the rate at which the playback buffer fills. The real
+inter-chunk wall over audio is **0.962 / 0.869 / 0.827** at `chunk_size`
+4 / 6 / 8, so the buffer accrues **0.038 / 0.131 / 0.173** of each chunk's audio,
+not a constant 0.31.
+
+The difference is a per-chunk overhead of ~90 ms that sits outside `decode_ms`,
+and it is **engine-side**, not the queue and not `_to_pcm16`.
+
+### The code
+
+`streaming.py` contains no waveform decode at all — no `speech_tokenizer`, no
+vocoder, no reference to audio. Its timed region is purely talker and
+code-predictor token generation:
+
+    :104   chunk_start = time.time()
+    :158   torch.cuda.synchronize()
+    :159   chunk_decode_time = time.time() - chunk_start
+    :162   yield torch.stack(chunk_buffer), { ... 'decode_ms': chunk_decode_time*1000 ... }
+    :173   chunk_start = time.time()        <- reset AFTER the yield returns
+
+So `decode_ms` measures codec-**token** generation and excludes everything that
+happens between yields. The consumer is `model.py`'s loop, which calls
+`speech_tokenizer.decode(...)` at **`:994`** (phase 1) and **`:1023`** (phase 2)
+and only then re-yields at **`:1038`**. The timing dict is created before the
+waveform decode and handed on after it.
+
+### The proof, from B.1's own chunk lines
+
+Per-chunk overhead (inter-chunk wall minus `decode_ms`), by chunk index:
+
+| chunk_size | phase 1 | phase 2 | collapses at |
+|---|---|---|---|
+| 4 | 88–101 ms (k=1–6) | ~22 ms | k=7 |
+| 6 | 90–102 ms (k=1–4) | ~22 ms | k=5 |
+| 8 | 88–102 ms (k=1–3) | ~24 ms | k=4 |
+
+The collapse lands exactly where `model.py:953-954` predicts:
+`context_frames = 25`, `min_calibration_frames = max(25, chunk_size)`, so phase 1
+lasts `ceil(25 / chunk_size)` chunks — **7, 5, 4**. Phase 1 re-decodes **all
+codes so far** on every chunk (`:990-996`); phase 2 decodes a 25-frame sliding
+window at constant cost (`:1019-1025`). The ~90 ms is the growing re-decode; the
+~22 ms is the windowed one.
+
+Nothing in the wrapper knows what frame the decoder is on, so the phase
+transition alone rules out a consumer-side cause. No bench timing of `_to_pcm16`
+or the queue handoff was needed.
+
+### Why the buffer cannot get deep at `chunk_size` 4
+
+Accrual per chunk, by phase (**arithmetic on each arm's medians, not measured
+per-request accruals** — B.5's per-request cumulative minimum supersedes it):
+
+| | phase 1 (first ~25 frames) | phase 2 |
+|---|---|---|
+| size 4 | 320 − (215+90) = **+15 ms/chunk** | 320 − (215+22) = +83 ms/chunk |
+| size 8 | 640 − (434+90) = **+116 ms/chunk** | 640 − (434+22) = +184 ms/chunk |
+
+Over phase 1 that is **+105 ms total at size 4** (7 chunks) against **+464 ms at
+size 8** (4 chunks), for about the same 2.2–2.6 s of audio. Per second of audio
+the two are close in phase 2 (0.26 vs 0.29). **The whole cushion difference lives
+in the first two and a half seconds of a clause.**
+
+That is the mechanism behind B.1's re-read under the cumulative definition: at
+size 4 the buffer level crawled 12, 36, 48, 58, 33, 38, 115, 196, 137 and then
+went to **−77 ms** when a 495 ms chunk landed; at size 6 the same class of spike
+left **+56 ms** and never drained the buffer.
+
+### Two definitions of underrun, and how much the per-chunk one overstates
+
+* **per-chunk**: a chunk whose wall exceeds the audio of the chunk before it.
+* **cumulative**: the minimum over chunks k of (audio delivered before k) minus
+  (wall from first byte to k) — what the playback FIFO actually holds.
+
+B.1's two per-chunk underruns re-read cumulatively: size 6 clause 8 **never
+drained** (+56.0 ms), size 4 clause 9 **is a genuine underrun** (−76.7 ms at
+chunk 10). So the per-chunk definition overstated one of two. B.5 counts both.
+
 ## What Part C would be, if it is ever called
 
 Not started, per the brief. The arm would be two concurrent requests with the
@@ -150,6 +319,34 @@ lock scoped to the model call per chunk, or removed. What could go wrong:
 - **It does not address this 560 ms.** The lock costs 0.05 ms with one request in
   flight. Part C is worth doing only if the gap remains audible after a
   `chunk_size` choice, and then only for concurrency.
+
+### A second candidate, beside the lock: reach the sliding window sooner
+
+`context_frames` is a hardcoded **25** at `model.py:953`, and
+`min_calibration_frames = max(25, chunk_size)` with it. Phase 1's re-decode is
+what costs ~90 ms per chunk and what keeps the buffer shallow through the first
+~2.4 s of every clause. If the decoder reached its constant-cost window sooner,
+`chunk_size` 4 would accrue at phase 2's rate from early on and the cushion
+problem largely goes away **without giving up the 225 ms of first byte**.
+
+NOT STARTED, and it needs B.5 first: it is only worth a brief if B.5's real
+per-request cumulative minimum shows the pick would otherwise be 8 for buffer
+depth alone. What could go wrong:
+
+- **The audio may change at the phase boundary.** The comment at `model.py:949-952`
+  says the hybrid exists to avoid "boundary artifacts (pops)" while keeping decode
+  cost bounded, and 25 frames of left context is the amount chosen to do it.
+  Less context is exactly the thing that comment warns about. This is a listening
+  question for Ryan, not a number.
+- **Seed stability.** B.3 holds at three `chunk_size` values with the decode path
+  unchanged. Changing where phase 1 ends changes which decode produced which
+  samples, so B.3 would have to be repeated rather than assumed to carry over.
+- **The sliding window's memory.** Phase 2 decodes `n_new + context_frames` each
+  time. A smaller context lowers per-chunk cost but also shortens the acoustic
+  history the codec decoder sees, which is the same knob as the artifact risk
+  above seen from the other side.
+- **It is third-party code.** It would be a patch under `deploy/`, never an edit
+  in a clone or a running container, and the image pin would move with it.
 
 ## Provenance
 

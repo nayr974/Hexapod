@@ -1,0 +1,42 @@
+{
+  "4": {
+    "n_total": 60,
+    "kept": 54,
+    "excluded": 6,
+    "per_chunk_underruns": 0,
+    "cumulative_underruns": 19,
+    "worst_chunk_slack_p50": 78.5,
+    "worst_chunk_slack_p10": 62.0,
+    "worst_chunk_slack_min": 56.9,
+    "cumulative_min_p50": 8.8,
+    "cumulative_min_p10": -10.0,
+    "cumulative_min_min": -26.5,
+    "client_first_byte_p50": 354.6,
+    "client_first_byte_p90": 373.7,
+    "client_first_byte_p99": 444.4,
+    "client_first_byte_max": 495.0,
+    "service_first_chunk_p50": 351.7,
+    "service_first_chunk_p90": 371.4,
+    "service_first_chunk_max": 492.271
+  },
+  "8": {
+    "n_total": 60,
+    "kept": 54,
+    "excluded": 6,
+    "per_chunk_underruns": 0,
+    "cumulative_underruns": 0,
+    "worst_chunk_slack_p50": 183.8,
+    "worst_chunk_slack_p10": 168.4,
+    "worst_chunk_slack_min": 161.4,
+    "cumulative_min_p50": 112.8,
+    "cumulative_min_p10": 83.5,
+    "cumulative_min_min": 75.9,
+    "client_first_byte_p50": 580.5,
+    "client_first_byte_p90": 607.4,
+    "client_first_byte_p99": 619.2,
+    "client_first_byte_max": 623.0,
+    "service_first_chunk_p50": 577.1,
+    "service_first_chunk_p90": 605.2,
+    "service_first_chunk_max": 620.633
+  }
+}
