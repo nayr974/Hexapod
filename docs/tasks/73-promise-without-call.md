@@ -20,21 +20,45 @@ report of 08:1xZ ("it feels like it's failing at tool calls").
   passes at lookahead 1 and 0 and reproduces the live row only when the
   model's own script returns prose instead of a tool call.
 - The population defined by cause (assistant turns that OPEN with a
-  look-it-up promise, 144 in the store, 134 with a `tool_loop` row):
-  72 of 134 kept a call (54 %). Misses come in runs, not as independent
-  draws: 12 consecutive (2026-09-12T04:32 to 04:58Z), 9 (2026-09-12T04:59
-  to 05:01Z), 5 (tonight). All three runs are on different code.
-- The model narrates the mechanism itself. At 08:08:22Z it said,
+  look-it-up promise). AMENDED 2026-09-23 09:44Z after gx10-1's Part B
+  (dac861f2): the first figure (144/134/72, 54 %) has no recorded
+  predicate and cannot be rebuilt; the stated predicate gives 173 turns,
+  164 with a `tool_loop` row, 96 kept (59 %), and 59 % leads, published
+  with its query and run-id list under `bench/73/`. The runs of 12 and 9
+  on 2026-09-12 were the `bench19-speak` replay harness, not Ryan's
+  session; bench sessions are excluded by `session_id` from every
+  population about his turns. On `reachy` alone tonight's five is the
+  SECOND-largest live run, after a six of 2026-09-14. Misses still come
+  in runs, but the conditional rate cannot test self-imitation: a
+  burst-stratified permutation null gives p = 0.60 reachy-only and the
+  stratified odds ratio collapses from 4.2 crude to below 1. Tonight's
+  own six turns refute the aggregate at both ends (the run began with
+  zero bare promises in the region; the 08:23:35Z turn that called
+  carried three). No invariant is written from this.
+- The model narrates the state itself. At 08:08:22Z it said,
   unprompted: "I've been saying 'give me a sec' twice and coming back
-  with the same sentence both times." Its own unanswered promises were
-  in its context. The refutation names three candidates in the order
-  the data supports them: self-imitation of the unanswered promises in
-  the history; the "thinking models offline" state the model also
-  narrates; ordinary variance at a 54 % base rate.
+  with the same sentence both times," and that the thinking models were
+  offline. The second is accurate about the config: NO promise turn in
+  the store has ever run with thinking on (the flag is unrecorded before
+  2026-09-17T22:27:57Z; of 46 recorded boots one had thinking on, for 42
+  minutes, with no promise turn in it). The candidates in the order the
+  data now supports them: thinking off (untested, arm 4 is the only
+  route); the request's own shape (arm 2); ordinary variance at a 59 %
+  base rate; self-imitation last (not supported by Part B, still
+  cheap to test as arm 1).
 - The ledger cannot tell a turn where the model never asked for a tool
   from a turn where the loop was stopped from asking: `iterations 0` is
   the same row for both, and request 1's finish reason is not recorded
   on the hold path (its usage block never arrives after the abort).
+- The request bodies were never recorded: zero ledger rows match
+  `"messages"`, `"tools":`, `"system"` or `"prompt":` against positive
+  controls of thousands on the same reader, and the per-turn
+  `system_context` directive (`turns.py:34`, "model-visible, never
+  persisted") is unrecoverable. So every Part C arm is a RECONSTRUCTION
+  of the failing body, labelled so everywhere it appears, with that
+  fidelity floor named. The era split is degenerate (`brain_started`
+  rows begin 2026-09-13T23:19:51Z, 98 of 164 promise turns have no era;
+  the current era's eight promise turns are eight, never a rate).
 - Ryan's standing wish is the intelligence of the robot, not its speed,
   and he asked for "the tools fixed" before the other work continues.
   He is away until the morning; the regression test he will run is three
@@ -85,6 +109,15 @@ green on a clean tree before any restart. The restart for this part is
 folded into Part D's, unless D does not land tonight, in which case it
 is taken on its own so the morning test carries the fields.
 
+A.2. From now on every request the turn engine sends records enough
+to rebuild its body exactly, in the ledger on the run: a hash of the
+body, a hash of the system prompt, the `system_context` directive text
+(ours, not Ryan's), the tools list by name, the thinking flag and
+budget, the history turn ids and the fold state, and the sampling
+parameters. Ryan's text by length and hash only. The next reconstruction
+is then a replay. Same discipline as A.1: a test seen to fail first, the
+tree green, the restart folded into D's.
+
 ## Part B: the conditional rate (a query, not a claim)
 
 B.1. Over the 134 promise turns with a `tool_loop` row, for each turn
@@ -106,8 +139,9 @@ the last three assistant turns' opening words). Report what differs.
 
 ## Part C: the replay that changes the outcome
 
-C.1. Take the exact request body of `rcd616dccf825` (08:08:55Z, the
-promise-and-stop turn). At the quiet gate, on the engine directly (no
+C.1. RECONSTRUCT the request body of `rcd616dccf825` (08:08:55Z, the
+promise-and-stop turn) from the ledger and the code, and record what
+could not be recovered (the `system_context` directive at least). At the quiet gate, on the engine directly (no
 session, no voice), send it N = 8 times at production sampling and
 count the completions that contain a tool call versus a bare promise
 versus an answer. That is arm 0, the reproduction; if it does not
@@ -121,7 +155,10 @@ N = 8. Arm 2, the system line: the same body as arm 0 with one sentence
 added at the end of the system prompt, "When you say you will look
 something up, make the tool call in the same reply; never announce a
 lookup without calling," N = 8. Arm 3, both. Arm 4, thinking on with the
-production budget, if it was off in arm 0, N = 8.
+production budget (it was off in arm 0; it has been off for every
+promise turn in the store), N = 8. Arm 4 LEADS: run it right after arm
+0, before arms 1 to 3, because it is the only route to the candidate
+the data now puts first.
 
 C.3. The table: per arm, tool-call count, promise-only count, answer
 count, and the per-request `_count` deltas and prompt/cached tokens
@@ -158,7 +195,10 @@ not so, the change needs a reseal trigger of its own. State the prefix
 change in tokens.
 
 D.3. If only arm 4 moves it: report it and stop; the thinking budget is
-Ryan's trade (task 57) and is not changed by this brief.
+Ryan's trade (task 57) and is not changed by this brief. The results
+put the kept rate at thinking on beside the TTFT cost of thinking on
+from results 57 and 69, so he can make the trade in one read; the
+planning session puts it in his morning list as the decision it is.
 
 D.4. Whichever lands: whole-tree tests on a clean tree, the receipt,
 the gated restart announced with the commit, and one synthetic check on
@@ -169,17 +209,18 @@ the three lookups already at the top of the handoff, unchanged.
 D.5. If nothing lands tonight: results 73 says which arms were run and
 what they showed, the lookahead stays at 0, Part A's restart is taken
 on its own, and the morning test runs on the current behaviour with
-the base rate stated so a miss is read against 54 %, not against zero.
+the base rate stated so a miss is read against 59 % on the stated
+predicate, not against zero.
 
 ## Record
 
 Results in `docs/results/73-promise-without-call.md`; queries, bodies
 (with Ryan's text reduced to the promise sentence and the question
 shape), the replay script and the arm tables under `bench/73/`. Every
-count with its query. In the same push, add the finding to
-`docs/rules/turn-latency-invariants.md` as a new invariant if it is one
-(a bare promise in the history predicts the next miss), with the check
-(Part B's conditional counts) and the fix.
+count with its query. No invariant is written from Part B
+(the aggregate lift is inside the run structure and the per-turn table
+refutes it); if Part C's arm produces a mechanism, that one goes into
+`docs/rules/turn-latency-invariants.md` with its check and fix.
 
 ## Done means
 

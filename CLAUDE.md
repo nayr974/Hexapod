@@ -49,6 +49,19 @@ other worker's box; a brief names the box it is for.
   `pcm_seconds`; asking for a key that does not exist returns nothing, which
   is not the same as a field being empty). Carrying the query makes the
   fourth case impossible to send, because writing it down is reading it.
+  A base rate is published with its predicate as a query and its id
+  list, or not at all: on 2026-09-23 a "54 %" kept-call rate reached a
+  brief and a fix's reading rule from prose alone, and nine variants of
+  the stated predicate spanned 90 to 173 turns without landing on it
+  (task 73 Part B). A population that cannot be rebuilt is not a base
+  rate. And a population about Ryan's turns excludes the bench
+  sessions by `session_id` before anything is counted: the same night
+  a run-length table pooled four `bench-56` sessions with `reachy` into
+  a "50-run" that was not a run, and a brief carried two runs from the
+  `bench19-speak` replay harness as his; both by a session that had
+  quoted the grouping rule into two agent briefs the same hour, and
+  both caught only because the next agent re-derived the population
+  instead of accepting the figure.
 - When a brief cannot be completed as written, do every part that can be
   done, record what was blocked and why, and stop. Do not substitute a
   different task.
