@@ -1,0 +1,43 @@
+=== 1. what the shipped predicate would have cut, over the store ===
+    query: select text, run_id from turns where role='assistant' and text is not null
+           joined to ledger tool_loop rows on run_id (see tool_calls_map above)
+  assistant turns in the store            : 3541
+  opening with a look-it-up promise       : 173
+    CUT  (a tool_loop row, calls == 0)    : 68
+    kept (a tool_loop row, calls  > 0)    : 96
+    kept (no tool_loop row -- the None rule): 9
+
+=== 2. the 2026-09-23 `reachy` region, rebuilt through its five seals ===
+    (stub tokens -- see the fidelity note at the top of this file)
+  upto |            entries |      blocks |   region tokens |    sealed bytes | cut
+  7294 |       48 -> 48      |    2 -> 2    |   3200 -> 3200   |  13048 -> 13048  | 0
+  7296 |       50 -> 50      |    3 -> 3    |   4800 -> 4800   |  18408 -> 18408  | 0
+  7298 |       52 -> 51      |    4 -> 4    |   6400 -> 6400   |  23726 -> 23707  | 1
+  7302 |       54 -> 52      |    5 -> 5    |   8000 -> 8000   |  29026 -> 28987  | 2
+  7304 |       56 -> 54      |    6 -> 6    |   9600 -> 9600   |  34420 -> 34381  | 2
+
+=== 3. seal stability: how often a seal moved a byte the engine already held ===
+  seals taken                                   : 5
+  sealed prefixes NOT extended (uncut, control) : 0 of 4
+  sealed prefixes NOT extended (with the cut)   : 0 of 4
+  re-prefill the cut causes                     : 0 tokens
+  (Part C arm 1, the retroactive rebuild, for contrast: 4,800 tokens once)
+
+  CONTROL -- the byte-movement check is shown a case it MUST fail, because
+  a check that reads 0 and has never read anything else measures nothing.
+  Arm 1's own shape: three seals taken as they were, then the region
+  REBUILT from the rows with the promises removed, as Part C did it.
+    sealed bytes before the rebuild               : 23726
+    sealed bytes after                            : 13133
+    longest common prefix                         : 9652
+    extended rather than rewritten                : False   <-- the failure the check exists to catch
+    bytes of sealed region invalidated            : 14074
+
+=== 4. the fold-path read, timed on the live store (read-only) ===
+  promise turns in this window                  : 3 of 29 assistant rows
+  bounded scans run                             : 3
+  ledger rows examined, total                   : 9
+  wall                                          : 2.2 ms (0.7 ms per promise turn)
+  turns that pay NOTHING (text test only)       : 26
+
+  region.promises_cut: uncut 0, cut 2

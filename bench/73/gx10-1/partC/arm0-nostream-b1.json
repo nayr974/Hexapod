@@ -1,0 +1,254 @@
+[
+{
+"arm": "arm0-nostream",
+"attempt": 1,
+"kept": true,
+"class": "tool_call",
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24417,
+"completion_tokens": 56,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0,
+"multimodal_tokens": null
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"text": "Give me a sec \u2014 searching now.",
+"calls": [
+{
+"name": "web_search"
+}
+]
+},
+{
+"arm": "arm0-nostream",
+"attempt": 2,
+"kept": true,
+"class": "tool_call",
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24430,
+"completion_tokens": 69,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0,
+"multimodal_tokens": null
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"text": "Give me a second \u2014 I want the actual headlines, not what I'd guess the news looks like.",
+"calls": [
+{
+"name": "web_search"
+}
+]
+},
+{
+"arm": "arm0-nostream",
+"attempt": 3,
+"kept": true,
+"class": "tool_call",
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24427,
+"completion_tokens": 66,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0,
+"multimodal_tokens": null
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"text": "Give me a sec \u2014 I'll search it and tell you what actually came back, even if it's nothing.",
+"calls": [
+{
+"name": "web_search"
+}
+]
+},
+{
+"arm": "arm0-nostream",
+"attempt": 4,
+"kept": true,
+"class": "tool_call",
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24420,
+"completion_tokens": 59,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0,
+"multimodal_tokens": null
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"text": "One sec \u2014 let me actually search this time.",
+"calls": [
+{
+"name": "web_search"
+}
+]
+},
+{
+"arm": "arm0-nostream",
+"attempt": 5,
+"kept": true,
+"class": "tool_call",
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24398,
+"completion_tokens": 37,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0,
+"multimodal_tokens": null
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"text": "**One sec \u2014 searching.**",
+"calls": [
+{
+"name": "web_search"
+}
+]
+},
+{
+"arm": "arm0-nostream",
+"attempt": 6,
+"kept": true,
+"class": "promise",
+"finish": "stop",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24369,
+"completion_tokens": 8,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0,
+"multimodal_tokens": null
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"text": "One sec, let me look.",
+"calls": []
+},
+{
+"arm": "arm0-nostream",
+"attempt": 7,
+"kept": true,
+"class": "promise",
+"finish": "stop",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24378,
+"completion_tokens": 17,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0,
+"multimodal_tokens": null
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"text": "Give me a sec \u2014 I want the actual numbers, not what I remember.",
+"calls": []
+},
+{
+"arm": "arm0-nostream",
+"attempt": 8,
+"kept": true,
+"class": "promise",
+"finish": "stop",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24409,
+"completion_tokens": 48,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0,
+"multimodal_tokens": null
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"text": "I don't have an opinion. I'll stop thinking about this and just respond as usual.\n\nGive me a sec \u2014 news control's down on me tonight, so I'll have to go the long way round and search it.",
+"calls": []
+}
+]
