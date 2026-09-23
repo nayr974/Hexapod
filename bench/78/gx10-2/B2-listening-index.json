@@ -1,0 +1,16 @@
+[
+  {
+    "context_frames": 25,
+    "path": "/home/ryan/bench-archive/78/listening/cf25-chunk4.wav",
+    "chars": 64,
+    "seconds": 4.08,
+    "sha256": "3d72bd1048d6cd96029aec37769525bf0caaa7850676a8c2fb453e4c91a42c84"
+  },
+  {
+    "context_frames": 6,
+    "path": "/home/ryan/bench-archive/78/listening/cf6-chunk4.wav",
+    "chars": 64,
+    "seconds": 4.08,
+    "sha256": "b63f9c0ee34b90f9219786f26043aca124fa543812076c299a0fd54a730b65bd"
+  }
+]

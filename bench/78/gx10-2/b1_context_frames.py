@@ -164,4 +164,10 @@ def main():
     return 0
 
 
-sys.exit(main())
+# A bare sys.exit(main()) here ran the whole benchmark on IMPORT. On 2026-09-23
+# b2_control_and_audio.py imported start/speak/analyse from this file and thereby
+# re-ran all three arms, overwrote B1-rows.json, and consumed four minutes of a
+# called window before its own first line executed. A module another script will
+# import needs the guard.
+if __name__ == "__main__":
+    sys.exit(main())

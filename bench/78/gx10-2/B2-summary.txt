@@ -1,0 +1,22 @@
+  context_frames at chunk_size 4 — every measurement taken
+
+                              source       pacing  cf  cum_min p50  draining
+          task 72 B.5 (live service)         30 s  25          8.8     19/54
+                B.1 run 1 (stand-in) back-to-back  25        -54.8     12/12
+      run 2 (accidental replication) back-to-back  25         30.6      2/12
+              B.2 control (this run)         30 s  25         33.0      1/12
+
+                           B.1 run 1 back-to-back  12         33.5      1/12
+                               run 2 back-to-back  12         33.2      0/12
+                           B.1 run 1 back-to-back   6         34.3      0/12
+                               run 2 back-to-back   6         34.0      0/12
+
+  cf 25 excluding B.1 run 1: [30.6, 33.0] + B.5's +8.8
+  cf 12: 33.5, 33.2
+  cf  6: 34.3, 34.0
+
+  B.2 audio: 12 and 6 against 25, same clauses
+     25 chars  bytes 103680  identical@12 False  identical@6 False  max|d|@6 6512  n_diff@6 35299
+     34 chars  bytes 126720  identical@12 False  identical@6 False  max|d|@6 21344  n_diff@6 45683
+     29 chars  bytes 111360  identical@12 False  identical@6 False  max|d|@6 14304  n_diff@6 39343
+     64 chars  bytes 195840  identical@12 False  identical@6 False  max|d|@6 3008  n_diff@6 79778
