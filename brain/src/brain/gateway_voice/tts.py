@@ -50,9 +50,11 @@ import contextvars
 import dataclasses
 import datetime as _dt
 import logging
+import math
 import os
 import re
 import time
+from array import array
 from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
@@ -63,6 +65,15 @@ log = logging.getLogger(__name__)
 
 __all__ = [
     "CLAUSE_MARKS",
+    "CLAUSE_TRIM_ENV",
+    "CLAUSE_TRIM_FIELDS",
+    "CLAUSE_TRIM_FRAME_MS",
+    "CLAUSE_TRIM_HEAD_ENV",
+    "CLAUSE_TRIM_HEAD_MAX_MS",
+    "CLAUSE_TRIM_LEVEL_DBFS",
+    "CLAUSE_TRIM_POSTROLL_MS",
+    "CLAUSE_TRIM_PREROLL_MS",
+    "CLAUSE_TRIM_TAIL_MAX_MS",
     "EMIT_BOUNDARY",
     "EMIT_CLIENT",
     "EMIT_END_OF_STREAM",
@@ -80,6 +91,10 @@ __all__ = [
     "PAUSE_SENTENCE_MS",
     "CLAUSE_TEXT_MAX_CHARS",
     "SENTENCE_MARKS",
+    "TERMINAL_MARK_CLAUSE",
+    "TERMINAL_MARK_FIELD",
+    "TERMINAL_MARK_NONE",
+    "TERMINAL_MARK_SENTENCE",
     "TRACE_ENV",
     "TRACE_MAX_CHUNKS",
     "TRACE_MAX_CHUNKS_ENV",
@@ -88,12 +103,15 @@ __all__ = [
     "Clause",
     "ClauseCutter",
     "ClauseMark",
+    "ClauseSilenceTrim",
     "Qwen3TtsEngine",
     "StubTtsEngine",
     "TtsChunk",
     "TtsEngine",
     "TtsError",
     "TtsTrace",
+    "clause_trim_enabled",
+    "clause_trim_head_enabled",
     "current_clause",
     "current_trace",
     "emit_reason_of",
@@ -103,6 +121,7 @@ __all__ = [
     "open_tag_at",
     "shape_text",
     "strip_reasoning_tags",
+    "terminal_mark_class",
     "trace_enabled",
     "trace_max_chunks",
 ]
@@ -119,6 +138,15 @@ CLAUSE_MARKS = ",;:"
 #: one of these into the middle of a word except a decimal, which that function
 #: guards separately.
 _CUT_END_MARKS = SENTENCE_MARKS + CLAUSE_MARKS
+
+#: The three classes of clause boundary, as the cutter left them.
+TERMINAL_MARK_SENTENCE = "sentence"
+TERMINAL_MARK_CLAUSE = "clause"
+TERMINAL_MARK_NONE = "none"
+#: The key this class is written under, shared by the writer (`as_row`) and
+#: every reader. ONE constant, because `pcm_sec`/`pcm_seconds` and
+#: `present_duration_s`/`present_s` were both two literals that drifted.
+TERMINAL_MARK_FIELD = "terminal_mark"
 
 #: `clause_chunking.py:14,19,25` through `cortex_client.py:330-373`: the Pi's
 #: own clause policy, which the gateway now performs. "cut at `. ! ?` only;
@@ -496,6 +524,18 @@ class ClauseMark:
     #: (`BRAIN_CLAUSE_LOOKAHEAD=0`), which has no producer and no gate, and on
     #: a `tts` frame the session's own cutter never saw.
     take: TakeMark | None = None
+    #: TASK 74. Which boundary the cutter left on this clause, decided on the
+    #: UNTRUNCATED text at `clause_start` (`terminal_mark_class`). Nothing else
+    #: on the row can answer it: `text` is bounded at `CLAUSE_TEXT_MAX_CHARS`
+    #: and `pause_ms` is 0 for both a clause mark and a ceiling cut.
+    terminal_mark: str = TERMINAL_MARK_NONE
+    #: TASK 74, the clause silence trim (`ClauseSilenceTrim`). `None` -- not 0
+    #: -- on a clause no trim ran on, so "not trimmed" and "nothing to trim"
+    #: stay different answers. Written by `clause_end(trim=...)`.
+    head_trim_ms: float | None = None
+    tail_trim_ms: float | None = None
+    onset_level_db: float | None = None
+    head_trim_bounded: bool | None = None
 
     def as_row(self, sample_rate: int) -> dict[str, Any]:
         audio_s = self.bytes / (2.0 * sample_rate) if sample_rate else None
@@ -531,6 +571,12 @@ class ClauseMark:
             # it -- and a second event would have to be joined back to exactly
             # this clause of exactly this reply to say anything at all.
             "take": None if self.take is None else self.take.as_row(),
+            # TASK 74. The trim's four numbers and the cutter's boundary class,
+            # written through the same constants the readers import so no
+            # second spelling of a key can exist (`CLAUSE_TRIM_FIELDS`,
+            # `TERMINAL_MARK_FIELD`); the attribute names ARE the key names.
+            TERMINAL_MARK_FIELD: self.terminal_mark,
+            **{name: getattr(self, name) for name in CLAUSE_TRIM_FIELDS},
         }
 
 
@@ -604,6 +650,10 @@ class TtsTrace:
             text=said,
             emit_reason=str(emit_reason or EMIT_CLIENT),
             t_request_ms=self.ms(),
+            # TASK 74: on the SAME string `chars` was counted from and before
+            # `as_row` bounds `text` at `CLAUSE_TEXT_MAX_CHARS`, which is the
+            # only moment the whole clause is in hand.
+            terminal_mark=terminal_mark_class(said),
         )
         self.clauses.append(clause)
         self._clause = clause
@@ -681,12 +731,24 @@ class TtsTrace:
         if clause is not None:
             clause.t_last_sent_ms = self.ms()
 
-    def clause_end(self, *, pause_ms: int = 0, error: str | None = None) -> None:
+    def clause_end(
+        self,
+        *,
+        pause_ms: int = 0,
+        error: str | None = None,
+        trim: ClauseSilenceTrim | None = None,
+    ) -> None:
         clause = self._open()
         if clause is not None:
             clause.t_end_ms = self.ms()
             clause.pause_ms = int(pause_ms or 0)
             clause.error = error
+            if trim is not None:
+                # TASK 74. Copied field by field through the one tuple of
+                # names, so the trim, the mark and the row cannot spell any of
+                # them differently. A clause with no trim keeps its `None`s.
+                for name in CLAUSE_TRIM_FIELDS:
+                    setattr(clause, name, getattr(trim, name))
         if clause is self._clause:
             # TASK 71 FIX: only the clause the CURSOR points at closes it. A
             # concurrent producer ending its own clause must not shut the
@@ -850,6 +912,424 @@ def pause_ms_for(text: str) -> int:
     if tail[-1] in CLAUSE_MARKS:
         return PAUSE_CLAUSE_MS
     return 0
+
+
+def terminal_mark_class(text: str) -> str:
+    """Which kind of boundary this clause ended on, from its ORIGINAL text.
+
+    TASK 74. `pause_ms` cannot answer this: `PAUSE_CLAUSE_MS` is 0, so a clause
+    that ended on `,` and a clause the 200-character ceiling cut mid-phrase
+    record the same `pause_ms: 0` and are indistinguishable on the row. Nor can
+    the recorded `text`: `CLAUSE_TEXT_MAX_CHARS` bounds it at 120 characters, so
+    a clause longer than that has no trailing mark left to read. This is taken
+    from the UNTRUNCATED string, at `clause_start`, which is the one moment the
+    whole clause is in hand -- and it is what makes the trim's effect on Ryan's
+    own replies measurable by boundary kind.
+
+    Keyed exactly as `pause_ms_for` keys its pause, on the trailing mark before
+    the em-dash rewrite, so the two cannot tell different stories.
+    """
+    tail = (text or "").rstrip()
+    if not tail:
+        return TERMINAL_MARK_NONE
+    if tail[-1] in SENTENCE_MARKS:
+        return TERMINAL_MARK_SENTENCE
+    if tail[-1] in CLAUSE_MARKS:
+        return TERMINAL_MARK_CLAUSE
+    return TERMINAL_MARK_NONE
+
+
+# --------------------------------------------------------------------------
+# the clause silence trim
+# --------------------------------------------------------------------------
+#
+# TASK 74, implementing gx10-2's B.7/B.7b/B.7c/B.7d measurement of stored PCM.
+#
+# WHAT WAS MEASURED. Over ten bench clauses of 17-191 characters the engine put
+# 450-900 ms of leading silence in front of the speech (median 490, mean 546,
+# sd 133) at r = -0.455 against character count -- the 17-character clause
+# carried a 680 ms head. The tail ran about 165 ms. Two independent fits agree
+# on the fixed per-clause overhead to ten milliseconds: gx10-2's ten bench
+# clauses give `0.951 + 0.0501 x chars` (r 0.991) and our own 1,091 live
+# clauses `0.961 + 0.0573 x chars`, so ~0.95 s is fixed per clause, of which
+# ~655 ms is MEASURED silence and the rest is low-level audio at the edges.
+#
+# WHY IT MATTERS TO THE PERSON IN THE ROOM. The head is not proportional, so it
+# cannot be a synthesis cost that scales -- and when the cutter splits a long
+# sentence it lands MID-SENTENCE, which is the "about 500 ms, mid-sentence"
+# Ryan reported. The same head delays the first audible word of every reply.
+#
+# THE THREE THINGS THAT DECIDE THE DESIGN.
+#
+#   1. **Never subtract a constant.** The spread is 450-900 ms and leading text
+#      moves it (plain 480 ms, "Hey, Ryan." 600, "Ryan," 540, "So," 500, an
+#      "Okay, --" filler 990; n=1 per variant at a pinned seed, which
+#      establishes that leading text moves the head and not by how much). So
+#      the head is DETECTED per clause.
+#   2. **The quiet head is not digitally silent.** The filler's head had 3,672
+#      of its first 14,400 samples exactly zero against the plain clause's
+#      9,938. A trim keyed on exact zeros therefore behaves differently on a
+#      first clause than on a later one. This one is keyed on LEVEL.
+#   3. **Every onset is ramped.** The first frame above -40 dBFS sat at -21 to
+#      -39 dBFS and reached working level 20-40 ms later (four frames on a
+#      169-character clause). A cut AT the crossing clips the first phoneme's
+#      attack, so `CLAUSE_TRIM_PREROLL_MS` before it is kept.
+#
+# WHAT IS NOT TRIMMED. The contract's deliberate inter-clause pause
+# (`pause_ms`) is the gateway's own zeros, appended by `_send_frames` AFTER
+# this object has seen the last of the engine's bytes; it never reaches here.
+# And a clause in which no frame ever crosses the threshold is passed through
+# whole -- no onset means no speech, and so no trailing run to cut away FROM
+# something. That is also what keeps `StubTtsEngine`, which synthesises pure
+# silence, byte for byte what it was for every offline test that speaks.
+
+#: The analysis frame. 10 ms is gx10-2's own frame in B.7.
+CLAUSE_TRIM_FRAME_MS = 10
+#: **The threshold, in dBFS RMS.** Below the -40 dBFS at which gx10-2 found the
+#: first ramped frame (-21 to -39 dBFS), so the whole ramp is on the audio side
+#: of it, and well above the filler head's quiet.
+CLAUSE_TRIM_LEVEL_DBFS = -50.0
+#: Kept BEFORE the crossing: the attack straddles it (see 3 above).
+CLAUSE_TRIM_PREROLL_MS = 40
+#: Kept AFTER the last frame over the threshold, for the same reason at the
+#: other end -- a release is a ramp too.
+CLAUSE_TRIM_POSTROLL_MS = 40
+#: The head bound. The longest head measured was 990 ms; past this the clause
+#: is sent AS IT CAME and the overrun is recorded, because a trim that long is
+#: more likely to be a detector fault than a head.
+CLAUSE_TRIM_HEAD_MAX_MS = 1200
+CLAUSE_TRIM_TAIL_MAX_MS = 400
+#: The four numbers the trim writes on the clause row. Shared by the writer and
+#: every reader as ONE tuple, and the attribute names on `ClauseSilenceTrim`
+#: and `ClauseMark` are these same strings, so no third spelling exists.
+CLAUSE_TRIM_FIELDS = ("head_trim_ms", "tail_trim_ms", "onset_level_db", "head_trim_bounded")
+#: The kill switch, for the same reason the trace has one: this is the live
+#: speech path. Default ON -- the trim is the fix, not an experiment.
+CLAUSE_TRIM_ENV = "BRAIN_CLAUSE_TRIM"
+#: **The HEAD HOLD's own switch, and it is OFF by default.** The tail trim
+#: withholds nothing the socket would otherwise have had -- its window is
+#: released at the instant the engine's stream ends -- but the head trim can
+#: only work by HOLDING the clause's first chunks until the onset is found,
+#: and that changes an ordering this repo asserts as a rule:
+#: `tests/rules/test_tool_turn_lookahead.py` requires the filler clause's first
+#: PCM to reach the socket before the tool runs ("the promise being kept
+#: audible rather than the robot going quiet"), and under the hold it does not.
+#:
+#: That test's engine yields `b"\x00\x00"` and nothing else, so to a
+#: LEVEL-keyed trim its whole clause is a head and is held to the end -- which
+#: makes the failure an artefact of the harness and not of speech. But it is a
+#: rule test over a failure Ryan heard, it is not this task's to rewrite, and
+#: the reading that would settle it is of the robot, not of this box.
+#:
+#: What IS established here, by reading the Pi's own client
+#: (`RRRobot/robot/src/rrrobot/voice/cortex_client.py`): the gap the hold opens
+#: between `audio.start` and the first PCM frame is safe there. `audio.start`
+#: resets `_last_audio_t` (:549), the end watchdog only arms after `send_end()`
+#: and grants 3.0 s (10.0 s driven, :63/:67), and the speaker pump does not
+#: open a stream on `audio.start` at all -- it starts on the first chunk off
+#: `audio_chunks()` (`audio_subprocess.py:862`), so a later first chunk starts
+#: the speaker later with speech in it rather than starving one already open.
+CLAUSE_TRIM_HEAD_ENV = "BRAIN_CLAUSE_TRIM_HEAD"
+_FALSE = ("0", "false", "no", "off")
+_TRUE_WORDS = ("1", "true", "yes", "on")
+
+
+def clause_trim_enabled(env: Any = None) -> bool:
+    """`BRAIN_CLAUSE_TRIM`, read per session. On unless told otherwise."""
+    value = (env if env is not None else os.environ).get(CLAUSE_TRIM_ENV, "")
+    return str(value).strip().lower() not in _FALSE
+
+
+def clause_trim_head_enabled(env: Any = None) -> bool:
+    """`BRAIN_CLAUSE_TRIM_HEAD`. **Off** unless told otherwise; see above."""
+    value = (env if env is not None else os.environ).get(CLAUSE_TRIM_HEAD_ENV, "")
+    return str(value).strip().lower() in _TRUE_WORDS
+
+
+def _frame_dbfs(frame: bytes, floor_peak: int) -> float | None:
+    """The frame's RMS in dBFS, or `None` when it is certainly below.
+
+    **The peak is the fast path and it is exact as a rejection.** RMS never
+    exceeds peak, so a frame whose peak is at or under `floor_peak` -- the
+    sample value the threshold corresponds to -- cannot be over the threshold,
+    and `max`/`min` on an `array` are one C loop each. The per-sample square is
+    paid only by the handful of frames that survive that test, which is why
+    this costs well under a millisecond a clause on the path between the engine
+    and the socket: the head is scanned only until the onset, the middle of the
+    clause is never scanned at all, and the tail only over its last 440 ms.
+    """
+    samples = array("h")
+    samples.frombytes(frame)
+    if not samples:
+        return None
+    peak = max(max(samples), -min(samples))
+    if peak <= floor_peak:
+        return None
+    total = 0
+    for sample in samples:
+        total += sample * sample
+    rms = math.sqrt(total / len(samples))
+    if rms <= 0.0:
+        return None
+    return 20.0 * math.log10(rms / 32768.0)
+
+
+class ClauseSilenceTrim:
+    """One clause's silence trim, fed the engine's chunks in order.
+
+    `feed()` returns the pieces to send NOW -- a list, because the engine's
+    chunk boundaries are preserved through the hold and the trace records them
+    as the engine's own. `flush()` returns what the tail held back, after
+    trimming it, and must be called exactly once when the stream ends.
+
+    **THE HOLD.** The head can reach 990 ms and one chunk of the engine's body
+    at `chunk_size 8` is 640 ms of audio, so the head can span two chunks:
+    releasing the first chunk before the onset is known would send silence that
+    can no longer be taken back. So the first chunks are HELD until the onset
+    is found or the bound is reached. The hold costs nothing audible -- what is
+    held is the silence being removed -- and it moves the first audible sample
+    of the clause earlier by the whole length of the head.
+
+    **THE TAIL** is a rolling window of the last `CLAUSE_TRIM_TAIL_MAX_MS` plus
+    the post-roll; everything older is already gone. It delays nothing: the
+    window is released at `flush()`, which is the instant the engine's stream
+    ended, so the clause's last byte leaves at the same time it always did.
+    """
+
+    __slots__ = (
+        "enabled",
+        "head",
+        "head_trim_ms",
+        "tail_trim_ms",
+        "onset_level_db",
+        "head_trim_bounded",
+        "_level",
+        "_floor_peak",
+        "_frame",
+        "_bytes_per_ms",
+        "_preroll",
+        "_postroll",
+        "_head_max",
+        "_tail_max",
+        "_tail_keep",
+        "_onset",
+        "_head_done",
+        "_flushed",
+        "_head_chunks",
+        "_head_buf",
+        "_scanned",
+        "_tail",
+        "_tail_bytes",
+    )
+
+    def __init__(
+        self,
+        *,
+        sample_rate: int = TTS_SAMPLE_RATE,
+        enabled: bool = True,
+        head: bool = True,
+        level_dbfs: float = CLAUSE_TRIM_LEVEL_DBFS,
+    ) -> None:
+        rate = int(sample_rate or TTS_SAMPLE_RATE)
+        self.enabled = bool(enabled)
+        #: Hold the first chunks until the onset? With this off the clause is
+        #: never withheld: the frames are still measured, so `onset_level_db`
+        #: and the tail trim are exactly what they would be, and the head is
+        #: simply let through. `CLAUSE_TRIM_HEAD_ENV` says why that is the
+        #: deployed default.
+        self.head = bool(head)
+        self.head_trim_ms = 0.0
+        self.tail_trim_ms = 0.0
+        self.onset_level_db: float | None = None
+        self.head_trim_bounded = False
+        self._level = float(level_dbfs)
+        # The sample value the threshold is: peak at or under this cannot be
+        # RMS over it. `int()` truncates downward, so the rejection stays safe.
+        self._floor_peak = int(32768.0 * (10.0 ** (self._level / 20.0)))
+        self._bytes_per_ms = rate * 2 / 1000.0
+        self._frame = max(2, (rate * 2 * CLAUSE_TRIM_FRAME_MS // 1000) & ~1)
+        self._preroll = self._frame * (CLAUSE_TRIM_PREROLL_MS // CLAUSE_TRIM_FRAME_MS)
+        self._postroll = self._frame * (CLAUSE_TRIM_POSTROLL_MS // CLAUSE_TRIM_FRAME_MS)
+        self._head_max = self._frame * (CLAUSE_TRIM_HEAD_MAX_MS // CLAUSE_TRIM_FRAME_MS)
+        self._tail_max = self._frame * (CLAUSE_TRIM_TAIL_MAX_MS // CLAUSE_TRIM_FRAME_MS)
+        self._tail_keep = self._tail_max + self._postroll
+        self._onset = False
+        self._head_done = not (self.enabled and self.head)
+        self._flushed = False
+        self._head_chunks: list[bytes] = []
+        self._head_buf = bytearray()
+        self._scanned = 0
+        self._tail: list[bytes] = []
+        self._tail_bytes = 0
+
+    # -- the wire
+
+    def feed(self, pcm: bytes) -> list[bytes]:
+        """The pieces of `pcm` to send now; `[]` while the head is held."""
+        if not pcm:
+            return []
+        if not self.enabled:
+            return [pcm]
+        if not self._head_done:
+            self._head_chunks.append(pcm)
+            self._head_buf += pcm
+            released = self._scan_head(final=False)
+            return [] if released is None else self._tail_stage(released)
+        return self._tail_stage([pcm])
+
+    def flush(self) -> list[bytes]:
+        """Everything still held, trimmed. Idempotent, and it must be CALLED.
+
+        The hold must never be able to lose audio, so every path out of the
+        clause flushes -- including the backend-failure path, where the engine
+        raised with the head still held. Guarded rather than merely documented,
+        because a second call would otherwise re-run `_cut_tail` over an empty
+        buffer and reset `tail_trim_ms` to zero on a clause that was trimmed.
+        """
+        if not self.enabled or self._flushed:
+            return []
+        self._flushed = True
+        out: list[bytes] = []
+        if not self._head_done:
+            released = self._scan_head(final=True)
+            if released:
+                out.extend(self._tail_stage(released))
+        if not self._onset:
+            # No frame of this clause ever crossed the threshold, so there is
+            # no speech for a trailing run to trail. Pass the rest as it came.
+            rest, self._tail, self._tail_bytes = self._tail, [], 0
+            out.extend(rest)
+            return out
+        out.extend(self._cut_tail())
+        return [piece for piece in out if piece]
+
+    # -- the head
+
+    def _scan_head(self, *, final: bool) -> list[bytes] | None:
+        """Scan the held head for the onset. `None` means keep holding."""
+        frames = len(self._head_buf) // self._frame
+        while self._scanned < frames:
+            start = self._scanned * self._frame
+            frame = bytes(self._head_buf[start : start + self._frame])
+            level = _frame_dbfs(frame, self._floor_peak)
+            if level is not None and level > self._level:
+                self._onset = True
+                self.onset_level_db = round(level, 2)
+                drop = max(0, start - self._preroll)
+                self.head_trim_ms = round(drop / self._bytes_per_ms, 3)
+                return self._release_head(drop)
+            self._scanned += 1
+        if self._scanned * self._frame >= self._head_max:
+            # The bound. Send the clause as it came and record the overrun.
+            self.head_trim_bounded = True
+            return self._release_head(0)
+        if final:
+            return self._release_head(0)
+        return None
+
+    def _release_head(self, drop: int) -> list[bytes]:
+        """Let the held chunks go, less `drop` bytes off the front.
+
+        The chunks keep their own boundaries: only the first surviving one is
+        short, so the trace still records the engine's chunking.
+        """
+        self._head_done = True
+        out: list[bytes] = []
+        remaining = drop
+        for chunk in self._head_chunks:
+            if remaining >= len(chunk):
+                remaining -= len(chunk)
+                continue
+            if remaining:
+                chunk = chunk[remaining:]
+                remaining = 0
+            out.append(chunk)
+        self._head_chunks = []
+        self._head_buf = bytearray()
+        return out
+
+    # -- the tail
+
+    def _tail_stage(self, pieces: list[bytes]) -> list[bytes]:
+        """Pieces the head is done with, into the tail's rolling window.
+
+        Until the first frame crosses the threshold there is nothing for a
+        trailing run to TRAIL, so nothing is held back and each piece is
+        measured on its way past. That measurement is the only thing the head
+        hold's switch does not change: with the hold off the onset is still
+        found -- one frame scan per piece until it is -- so `onset_level_db`
+        and the tail trim read exactly what they would read with it on.
+        """
+        if self._onset:
+            return self._roll_tail(pieces)
+        out: list[bytes] = []
+        for piece in pieces:
+            if self._onset:
+                out.extend(self._roll_tail([piece]))
+                continue
+            self._sniff_onset(piece)
+            if self._onset:
+                out.extend(self._roll_tail([piece]))
+            else:
+                out.append(piece)
+        return out
+
+    def _sniff_onset(self, piece: bytes) -> None:
+        """Set `_onset` if any whole frame of `piece` crosses the threshold."""
+        for index in range(len(piece) // self._frame):
+            start = index * self._frame
+            level = _frame_dbfs(piece[start : start + self._frame], self._floor_peak)
+            if level is not None and level > self._level:
+                self._onset = True
+                if self.onset_level_db is None:
+                    self.onset_level_db = round(level, 2)
+                return
+
+    def _roll_tail(self, pieces: list[bytes]) -> list[bytes]:
+        """The tail's rolling window: everything but the last 440 ms goes now.
+
+        Byte-accurate rather than chunk-accurate ON PURPOSE. Holding whole
+        chunks would mean a 640 ms chunk waiting for a whole second one behind
+        it, so a short clause's FIRST audio would be withheld by the tail as
+        well as by the head. Cut to the byte, the hold is exactly
+        `CLAUSE_TRIM_TAIL_MAX_MS` + the post-roll and never more, whatever the
+        engine's chunking is.
+        """
+        for piece in pieces:
+            self._tail.append(piece)
+            self._tail_bytes += len(piece)
+        excess = self._tail_bytes - self._tail_keep
+        if excess <= 0:
+            return []
+        out = bytearray()
+        while excess > 0:
+            first = self._tail[0]
+            if len(first) <= excess:
+                out += first
+                excess -= len(first)
+                self._tail_bytes -= len(first)
+                self._tail.pop(0)
+            else:
+                out += first[:excess]
+                self._tail[0] = first[excess:]
+                self._tail_bytes -= excess
+                excess = 0
+        return [bytes(out)]
+
+    def _cut_tail(self) -> list[bytes]:
+        buf = b"".join(self._tail)
+        self._tail, self._tail_bytes = [], 0
+        silent = len(buf)
+        for index in range(len(buf) // self._frame):
+            end = len(buf) - index * self._frame
+            level = _frame_dbfs(buf[end - self._frame : end], self._floor_peak)
+            if level is not None and level > self._level:
+                silent = index * self._frame
+                break
+        drop = min(max(0, silent - self._postroll), self._tail_max)
+        self.tail_trim_ms = round(drop / self._bytes_per_ms, 3)
+        keep = len(buf) - drop
+        return [buf[:keep]] if keep else []
 
 
 def safe_release(buffer: str, flush: bool) -> tuple[str, str]:
