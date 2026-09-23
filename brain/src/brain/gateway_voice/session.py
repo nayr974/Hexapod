@@ -102,6 +102,7 @@ from .tts import (
     TtsEngine,
     TtsError,
     TtsTrace,
+    current_clause,
     current_trace,
     emit_reason_of,
     open_tag_at,
@@ -327,7 +328,7 @@ class _PcmItem:
     a cancelled reply has no path to the socket.
     """
 
-    __slots__ = ("kind", "epoch", "item", "pcm", "mark", "failure")
+    __slots__ = ("kind", "epoch", "item", "pcm", "mark", "failure", "hold")
 
     def __init__(
         self,
@@ -338,9 +339,14 @@ class _PcmItem:
         pcm: bytes = b"",
         mark: Any = None,
         failure: tuple[str, str, int | None] | None = None,
+        hold: _ClauseHold | None = None,
     ) -> None:
         self.kind = kind
         self.epoch = epoch
+        #: TASK 71 FIX: on a `start` record, the clause's own lane -- the
+        #: queue its chunks and its one `end` travel on. `None` on every other
+        #: kind, because every other kind is already inside a lane.
+        self.hold = hold
         #: The clause this record belongs to, on `start` and `end`: the span
         #: that dates its anchors and the trailing pause that follows it.
         self.item = item
@@ -359,6 +365,68 @@ class _PcmItem:
         #: producer those have not gone out yet. `_speak` got this ordering
         #: for free by being the only task in the pipeline.
         self.failure = failure
+
+
+class _ClauseHold:
+    """**One clause's PCM, in its own lane.** The task 71 fix, 2026-09-23.
+
+    Task 71 shipped a single FIFO between the producer and the sender, and
+    that was exact for as long as `_produce_queue` awaited clause N's whole
+    `_produce` before taking N+1: one writer, so `start`, chunks and `end`
+    could not interleave. That await is also why the lookahead never ran
+    ahead -- two engine calls never overlapped, `_ahead` never passed 1, and
+    the gate that bounds the feature never bound anything (results 71 Part C:
+    566.4 ms p50 per boundary, the serial path's own 558-576 ms band, with
+    clause N+1's request leaving 0.62 to 4.06 ms after clause N's last chunk
+    on 8 of 8 live boundaries).
+
+    Taking the await out puts two producers on the pipeline at once, and two
+    producers on ONE queue interleave: the sender reads records until an
+    `end`, so clause N+1's chunks would be sent inside clause N's span, in the
+    order the two engine streams happened to yield. So the hold becomes a
+    queue of LANES. `_pcm` carries one `start` record per clause, in take
+    order, put synchronously between the take and the spawn; each `start`
+    carries the lane its clause's chunks and its one `end` travel on. Order
+    BETWEEN clauses is fixed where the clause is taken and cannot depend on
+    which synthesis returns first; order WITHIN a clause is its own
+    producer's, as it always was.
+
+    **The byte budget is per lane, and that is not a detail.** One shared
+    budget over per-clause lanes deadlocks: clause N+1 fills the whole budget,
+    clause N's producer blocks on it, and the sender waits for clause N's next
+    chunk that nobody can put. Each lane throttles its own producer against
+    `CLAUSE_BUFFER_MAX_S`, so what this socket may hold is the lookahead's
+    clauses times that -- two of two seconds at `BRAIN_CLAUSE_LOOKAHEAD=1` --
+    and brief A.4's chain (a socket that stops reading stops the engine's HTTP
+    body) is kept per clause rather than across clauses.
+    """
+
+    __slots__ = ("epoch", "queue", "room", "bytes", "closed")
+
+    def __init__(self, epoch: int) -> None:
+        #: The cancel epoch this clause was TAKEN under -- read at the take
+        #: and not at the producer task's first step, so a cancel landing
+        #: between the two leaves a dead lane rather than a live one.
+        self.epoch = epoch
+        self.queue: asyncio.Queue[_PcmItem] = asyncio.Queue()
+        #: Set while THIS lane is under the byte budget. Its own producer
+        #: waits on it inside its `async for`, which is what keeps
+        #: `aiter_bytes` unpulled and the backpressure on the engine.
+        self.room = asyncio.Event()
+        self.room.set()
+        self.bytes = 0
+        #: An `end` record has been put: the sender will leave this clause.
+        #: The producer's `finally` and the cancel's drain both end a lane,
+        #: and exactly one `end` may be owed to a sender that is inside it.
+        self.closed = False
+
+    def drop(self) -> None:
+        """Empty this lane and release the producer waiting on its budget."""
+        while not self.queue.empty():
+            with contextlib.suppress(asyncio.QueueEmpty):
+                self.queue.get_nowait()
+        self.bytes = 0
+        self.room.set()
 
 
 class _Anchor:
@@ -528,23 +596,37 @@ class VoiceSession:
         #: The sender. `None` on the serial path (`BRAIN_CLAUSE_LOOKAHEAD=0`),
         #: where `_worker` both makes the audio and sends it.
         self._sender: asyncio.Task[None] | None = None
-        #: The hold: `_PcmItem` records from the producer to the sender. Built
-        #: with the tasks in `_start_worker`, so a socket that never speaks
-        #: allocates nothing and `None` is the honest "no hold exists".
+        #: The hold: one `start` record per clause, in take order, each
+        #: carrying its clause's own lane (`_ClauseHold`), plus the sender's
+        #: `stop` sentinel. Built with the tasks in `_start_worker`, so a
+        #: socket that never speaks allocates nothing and `None` is the honest
+        #: "no hold exists".
         self._pcm: asyncio.Queue[_PcmItem] | None = None
-        #: **Bytes of PCM in the hold right now.** The quantity brief A.2's
-        #: "zero buffered bytes" is asserted on, and the one `_hold_pcm`
-        #: throttles the producer against. Counted on the put and given back
-        #: on the get, so it is what the queue holds and not what has been
-        #: sent.
+        #: **Bytes of PCM in the hold right now**, summed over every lane. The
+        #: quantity brief A.2's "zero buffered bytes" is asserted on and the
+        #: take row reports. What THROTTLES a producer is its own lane's
+        #: `bytes` against the same budget, never this sum: see `_ClauseHold`
+        #: for the deadlock a shared budget would make. Counted on the put and
+        #: given back on the get, so it is what the hold holds and not what
+        #: has been sent.
         self._held_pcm_bytes = 0
-        #: Records in the hold, sentinel excluded. `_pcm.empty()` would count
-        #: the sentinel and leave `audio.end` owed for ever after `aclose`.
-        self._pcm_pending = 0
-        #: Set while the hold is under its byte budget; the producer waits on
-        #: it inside its `async for`, which is what keeps `aiter_bytes`
-        #: unpulled and the backpressure on the engine (brief A.4).
-        self._pcm_room: asyncio.Event | None = None
+        #: TASK 71 FIX. Clause lanes put and not yet finished by the sender,
+        #: in take order. `_pcm.empty()` cannot answer it -- the sentinel sits
+        #: in that queue and the lane the sender is inside has already left it
+        #: -- and a drain check built on it would leave `audio.end` owed for
+        #: ever after `aclose`.
+        self._holds: list[_ClauseHold] = []
+        #: The lane the sender is inside, for the one thing that needs it: the
+        #: cancel's drain puts the `end` that lets the sender leave a clause
+        #: whose records it has just taken out from under it.
+        self._sending_hold: _ClauseHold | None = None
+        #: TASK 71 FIX: **every clause synthesis alive on this socket.** A SET
+        #: because the producer no longer awaits one before taking the next,
+        #: and because `_cancel_tts` has to reach all of them: a synthesis left
+        #: running would go on pulling the TTS engine's HTTP body for a reply
+        #: that has been cancelled, and deliver its audio behind the answer to
+        #: what the person actually said.
+        self._producing: set[asyncio.Task[None]] = set()
         #: Clauses the producer has taken and the sender has not finished.
         #: The lookahead gate: the producer may hold `clause_lookahead + 1`
         #: (the one being sent, plus the ones held), and waits on
@@ -2288,8 +2370,8 @@ class VoiceSession:
             self._worker = self._spawn(self._run_queue(), "voice:tts")
             return
         self._pcm = asyncio.Queue()
-        self._pcm_room = asyncio.Event()
-        self._pcm_room.set()
+        self._holds = []
+        self._producing = set()
         self._ahead_room = asyncio.Event()
         self._ahead_room.set()
         # The sender first: the producer's very first `put` must not find an
@@ -2365,17 +2447,36 @@ class VoiceSession:
                 self._ahead += 1
                 if self._ahead > self._lookahead and self._ahead_room is not None:
                     self._ahead_room.clear()
-                # `_current` stays what it has always been: the task doing the
-                # clause in flight, and the task `_cancel_tts` cancels. A
-                # producer coroutine that owned the synthesis itself would
-                # survive `_cancel_tts` outright (brief A.2), so it owns no
-                # synthesis -- it spawns one per clause and awaits it, exactly
-                # as `_run_queue` does.
-                self._current = self._spawn(self._produce(item), "voice:clause")
-                with contextlib.suppress(asyncio.CancelledError):
-                    await self._current
-                self._current = None
-                await self._maybe_finish_turn("audio_end")
+                # **THE FIX (2026-09-23), and it is the absence of an await.**
+                # This loop used to await the clause it had just taken, which
+                # made two engine calls impossible to overlap: `_ahead` could
+                # not pass 1, `_ahead_room` was never cleared, and the gate
+                # that bounds the feature never bound anything in five nights
+                # of serving (results 71 Part C). Clause N+1's synthesis now
+                # starts while clause N is still streaming, and the
+                # `_ahead`/`_ahead_room` bound above is what limits it to one.
+                #
+                # The lane and its `start` record are made HERE, synchronously
+                # between the take and the spawn, so the hold's clause order
+                # is the TAKE order and cannot depend on which synthesis
+                # returns first (`_ClauseHold`). `_trace_clause_start` is on
+                # this side for that reason and one of its own: it spends
+                # `self._take`, and the take belongs to the clause this
+                # iteration took.
+                hold = _ClauseHold(self._cancel_epoch)
+                trace = self._trace_clause_start(item)
+                mark = trace.clauses[-1] if trace is not None and trace.clauses else None
+                self._hold_open(hold, item, mark)
+                task = self._spawn(
+                    self._produce_one(item, hold, trace, mark), "voice:clause"
+                )
+                self._producing.add(task)
+                # `_current` is no longer THE task -- there are up to
+                # `_lookahead + 1` of them -- so it is kept as the predicate
+                # every reader has ever used it as: a clause synthesis is in
+                # flight on this socket. `_produce_one` clears it when the last
+                # of them leaves, and `_cancel_tts` cancels the whole set.
+                self._current = task
         finally:
             # The sender is waiting on a queue only this loop feeds.
             if self._pcm is not None:
@@ -2388,7 +2489,44 @@ class VoiceSession:
                 return
             await self._ahead_room.wait()
 
-    async def _produce(self, item: _TtsItem) -> None:
+    async def _produce_one(
+        self,
+        item: _TtsItem,
+        hold: _ClauseHold,
+        trace: TtsTrace | None,
+        mark: Any = None,
+    ) -> None:
+        """One clause's synthesis as its own task. **One of N, not the one.**
+
+        TASK 71 FIX. The producer loop no longer awaits this, so the two
+        things it used to do on the far side of that await happen here: the
+        task takes itself out of `_producing`, and then -- and only then --
+        asks whether the reply is over. In that order, because
+        `_speech_pending` reads `_producing` and a task that asked while it
+        was still in the set would be told a clause of its own reply is in
+        flight and the reply's `audio.end` would be owed to nobody.
+
+        Nothing is asked on the cancelled path: `_cancel_tts` owns the end of
+        a reply it cancelled, and an `audio.end` from here would follow its
+        `audio.cancelled`.
+        """
+        task = asyncio.current_task()
+        try:
+            await self._produce(item, hold, trace, mark)
+        finally:
+            if task is not None:
+                self._producing.discard(task)
+            if not self._producing:
+                self._current = None
+        await self._maybe_finish_turn("audio_end")
+
+    async def _produce(
+        self,
+        item: _TtsItem,
+        hold: _ClauseHold,
+        trace: TtsTrace | None,
+        mark: Any = None,
+    ) -> None:
         """One clause's synthesis. **Not one byte of it reaches the socket.**
 
         Everything in `_speak` that MAKES audio is here and everything that
@@ -2401,16 +2539,24 @@ class VoiceSession:
         other task, so this method touches neither `_pcm_bytes` nor an anchor:
         the base is taken at the sender, on the frame actually sent.
         """
-        assert self._pcm is not None
-        epoch = self._cancel_epoch
+        epoch = hold.epoch
         # Task 19 Part B: the trace belongs to whoever resumes the engine's
-        # generator, and that is this task. `clause_start` through
-        # `chunk_received` are all on this side; `chunk_sent` is the sender's
-        # half and needs no ContextVar because it writes the mark it is handed.
-        trace = self._trace_clause_start(item)
+        # generator, and that is this task. `chunk_sent` is the sender's half
+        # and needs no ContextVar because it writes the mark it is handed.
+        # TASK 71 FIX: `current_clause` beside it, because `TtsTrace` keeps one
+        # open-clause cursor and there are now two clauses open at once -- see
+        # that ContextVar's note. `clause_start` ran in the producer loop, so
+        # the mark this task writes is handed to it rather than read off the
+        # cursor it would otherwise share with the clause behind it.
         token = current_trace.set(trace) if trace is not None else None
-        clause_mark = trace.clauses[-1] if trace is not None and trace.clauses else None
-        self._pcm_put(_PcmItem(PCM_START, epoch, item=item, mark=clause_mark))
+        # THE CLAUSE MARK IS HANDED IN, never re-read off the trace. Reading
+        # `trace.clauses[-1]` here was right while one clause was ever open and
+        # is wrong the moment one runs ahead: this task starts after the
+        # producer loop has already opened the NEXT clause, so the newest mark
+        # is the next clause's and every chunk of this one would be counted on
+        # it. Seen: clause 0 finished the reply with 0 chunks and clause 1 with
+        # 111, which is both clauses' (tests/rules/test_tts_trace.py).
+        clause_token = current_clause.set(mark)
         failure: tuple[str, str, int | None] | None = None
         try:
             stream = self.tts_engine.stream(item.text, item.instruct)
@@ -2418,7 +2564,7 @@ class VoiceSession:
                 if self._cancel_epoch != epoch or self.closed:
                     return
                 mark = trace.chunk_received(len(pcm)) if trace is not None else None
-                await self._hold_pcm(_PcmItem(PCM_CHUNK, epoch, pcm=pcm, mark=mark))
+                await self._hold_pcm(hold, _PcmItem(PCM_CHUNK, epoch, pcm=pcm, mark=mark))
         except asyncio.CancelledError:
             raise
         except TtsError as exc:
@@ -2433,29 +2579,78 @@ class VoiceSession:
                 )
             if token is not None:
                 current_trace.reset(token)
+            current_clause.reset(clause_token)
             # ALWAYS, and with `put_nowait` so it survives the cancellation
             # `_cancel_tts` raises into this task: the sender is inside this
             # clause until this record arrives, and a clause that ends without
             # one wedges it for the life of the socket.
-            self._pcm.put_nowait(_PcmItem(PCM_END, epoch, item=item, failure=failure))
-            self._pcm_pending += 1
+            self._hold_end(hold, item, failure)
 
     def _pcm_budget(self) -> int:
         """The hold's byte budget. Never 0, or the producer could not start."""
         rate = int(getattr(self.tts_engine, "sample_rate", 0) or 0)
         return max(4096, int(rate * 2 * CLAUSE_BUFFER_MAX_S))
 
-    def _pcm_put(self, rec: _PcmItem) -> None:
-        """A record into the hold, counted. The sentinel is not this reply's."""
+    def _hold_open(self, hold: _ClauseHold, item: _TtsItem, mark: Any) -> None:
+        """A clause's lane onto the hold, in take order. **Synchronous.**
+
+        Called between the take and the spawn with no await in between, so the
+        order of the `start` records is the order the clauses were taken and
+        not the order two overlapping syntheses happen to reach their first
+        chunk in.
+        """
         if self._pcm is None:
             return
-        if rec.kind != PCM_STOP:
-            self._pcm_pending += 1
-        if rec.kind == PCM_CHUNK:
-            self._held_pcm_bytes += len(rec.pcm)
-        self._pcm.put_nowait(rec)
+        self._holds.append(hold)
+        self._pcm.put_nowait(
+            _PcmItem(PCM_START, hold.epoch, item=item, mark=mark, hold=hold)
+        )
 
-    async def _hold_pcm(self, rec: _PcmItem) -> None:
+    def _hold_end(
+        self,
+        hold: _ClauseHold,
+        item: _TtsItem | None,
+        failure: tuple[str, str, int | None] | None,
+        *,
+        force: bool = False,
+    ) -> None:
+        """The one `end` a lane is owed, put once.
+
+        `force` is the cancel's drain, which has just emptied this lane -- an
+        `end` the producer had already put went out with the rest of it, and
+        the sender is inside the clause waiting for one that no longer exists.
+        """
+        if hold.closed and not force:
+            return
+        hold.closed = True
+        hold.queue.put_nowait(
+            _PcmItem(PCM_END, hold.epoch, item=item, failure=failure)
+        )
+
+    def _hold_put(self, hold: _ClauseHold, rec: _PcmItem) -> None:
+        """A chunk into its lane, counted on the lane and on the session."""
+        if rec.kind == PCM_CHUNK:
+            hold.bytes += len(rec.pcm)
+            self._held_pcm_bytes += len(rec.pcm)
+        hold.queue.put_nowait(rec)
+
+    async def _hold_get(self, hold: _ClauseHold) -> _PcmItem:
+        """One record out of a lane, giving its bytes and its room back."""
+        rec = await hold.queue.get()
+        if rec.kind == PCM_CHUNK:
+            hold.bytes = max(0, hold.bytes - len(rec.pcm))
+            self._held_pcm_bytes = max(0, self._held_pcm_bytes - len(rec.pcm))
+            if hold.bytes < self._pcm_budget():
+                hold.room.set()
+        return rec
+
+    def _hold_finished(self, hold: _ClauseHold | None) -> None:
+        """This lane is off the pipeline: the producer may take another."""
+        if hold is not None and hold in self._holds:
+            self._holds.remove(hold)
+        self._clause_done()
+
+    async def _hold_pcm(self, hold: _ClauseHold, rec: _PcmItem) -> None:
         """One chunk into the hold, blocking while the hold is full.
 
         **BRIEF A.4, and the reason this is an await and not a `put_nowait`.**
@@ -2470,19 +2665,23 @@ class VoiceSession:
 
         `clear()` then `wait()` with no await between them, so the sender's
         `set()` cannot be lost: nothing else on this loop runs in that gap.
+
+        TASK 71 FIX: the budget is read against THIS LANE's bytes. Against the
+        session's sum it would deadlock the moment the feature worked -- the
+        clause being held ahead fills the sum, the clause being SENT blocks on
+        it, and the sender waits for a chunk that nobody may put.
         """
         budget = self._pcm_budget()
         while (
-            self._held_pcm_bytes >= budget
+            hold.bytes >= budget
             and not self.closed
             and rec.epoch == self._cancel_epoch
-            and self._pcm_room is not None
         ):
-            self._pcm_room.clear()
-            await self._pcm_room.wait()
+            hold.room.clear()
+            await hold.room.wait()
         if rec.epoch != self._cancel_epoch or self.closed:
             return
-        self._pcm_put(rec)
+        self._hold_put(hold, rec)
 
     # -- TASK 71, the sender -------------------------------------------
 
@@ -2497,29 +2696,15 @@ class VoiceSession:
         """
         assert self._pcm is not None
         while not self.closed:
-            rec = await self._pcm_get()
+            rec = await self._pcm.get()
             if rec is None or rec.kind == PCM_STOP:
                 return
-            if rec.kind != PCM_START:
-                # A chunk or an end whose `start` went in `_cancel_tts`'s
+            if rec.kind != PCM_START or rec.hold is None:
+                # A record of a clause whose lane went in `_cancel_tts`'s
                 # drain. It belongs to a reply that is over.
                 continue
             await self._send_clause(rec)
             await self._maybe_finish_turn("audio_end")
-
-    async def _pcm_get(self) -> _PcmItem | None:
-        """One record out of the hold, giving its bytes and its room back."""
-        assert self._pcm is not None
-        rec = await self._pcm.get()
-        if rec is None:
-            return None
-        if rec.kind != PCM_STOP:
-            self._pcm_pending = max(0, self._pcm_pending - 1)
-        if rec.kind == PCM_CHUNK:
-            self._held_pcm_bytes = max(0, self._held_pcm_bytes - len(rec.pcm))
-            if self._held_pcm_bytes < self._pcm_budget() and self._pcm_room is not None:
-                self._pcm_room.set()
-        return rec
 
     async def _send_clause(self, start: _PcmItem) -> None:
         """One held clause onto the socket, start record to end record.
@@ -2531,7 +2716,12 @@ class VoiceSession:
         the base and that frame.
         """
         item, epoch = start.item, start.epoch
+        hold = start.hold
+        assert hold is not None
         self._sending_clause = True
+        # TASK 71 FIX: the lane the cancel's drain has to reach to let this
+        # loop out of a clause whose records it has just emptied.
+        self._sending_hold = hold
         started = False
         base = 0
         # Was this clause's reply still current when its audio came up for
@@ -2557,15 +2747,12 @@ class VoiceSession:
             self._resolve_anchors_at_start(item, base)
         failure: tuple[str, str, int | None] | None = None
         while True:
-            rec = await self._pcm_get()
-            if rec is None or rec.kind == PCM_STOP:
-                # The socket is closing under a clause in flight. Put the
-                # sentinel back for the outer loop, which owns leaving.
-                self._sending_clause = False
-                self._clause_done()
-                if self._pcm is not None:
-                    self._pcm.put_nowait(_PcmItem(PCM_STOP, self._cancel_epoch))
-                return
+            # TASK 71 FIX: this clause's own lane, and only it. The socket
+            # closing under a clause in flight no longer arrives here as the
+            # sentinel -- `aclose` cancels the reply first, and the cancel's
+            # drain puts this lane's `end` (`_hold_end(force=True)`), which is
+            # the record that lets this loop out.
+            rec = await self._hold_get(hold)
             if rec.kind == PCM_END:
                 failure = rec.failure
                 break
@@ -2596,7 +2783,8 @@ class VoiceSession:
             if item.pause_ms and started:
                 await self._send_frames(self._silence(item.pause_ms), epoch=epoch)
         self._sending_clause = False
-        self._clause_done()
+        self._sending_hold = None
+        self._hold_finished(hold)
         self.marks["last_audio"] = time.monotonic()
         if failure is not None and live:
             await self.send_error(*failure)
@@ -2644,7 +2832,7 @@ class VoiceSession:
         """
         if self._pcm is None:
             return False
-        return bool(self._sending_clause or self._held_pcm_bytes or self._pcm_pending)
+        return bool(self._sending_clause or self._held_pcm_bytes or self._holds)
 
     def _speech_pending(self) -> bool:
         """Is any of this reply's speech still anywhere in the pipeline?
@@ -2658,6 +2846,10 @@ class VoiceSession:
         """
         return (
             self._current is not None
+            # TASK 71 FIX: `_current` is the newest of up to `_lookahead + 1`
+            # syntheses and the set is the rest. Reading one of them would be
+            # the old half of the state this docstring is about.
+            or any(not task.done() for task in self._producing)
             or not self._queue.empty()
             or self._audio_pending()
         )
@@ -2673,21 +2865,31 @@ class VoiceSession:
             while not self._pcm.empty():
                 with contextlib.suppress(asyncio.QueueEmpty):
                     self._pcm.get_nowait()
-        self._pcm_pending = 0
+        # TASK 71 FIX: every lane, and the one the sender is inside is not in
+        # `_holds` any more -- it left with its `start` record. Dropping a lane
+        # also releases the producer that is blocked on its byte budget, which
+        # then returns on the epoch it was taken under.
+        lanes = list(self._holds)
+        current = self._sending_hold
+        if current is not None and current not in lanes:
+            lanes.append(current)
+        for lane in lanes:
+            lane.drop()
+        self._holds.clear()
         self._held_pcm_bytes = 0
         self._ahead = 0
         # The pending take describes a gate state this line has just reset,
         # and the clause it was taken for is not going to be synthesised.
         self._take = None
-        if self._pcm_room is not None:
-            self._pcm_room.set()
         if self._ahead_room is not None:
             self._ahead_room.set()
-        if self._sending_clause and self._pcm is not None:
+        if self._sending_clause and current is not None:
             # The sender is inside a clause whose `end` record was just taken
             # out from under it. Without one it waits for ever -- and then
-            # reads the NEXT reply's `start` as this clause's audio.
-            self._pcm_put(_PcmItem(PCM_END, self._cancel_epoch))
+            # reads the NEXT reply's `start` as this clause's audio. `force`,
+            # because the producer may already have put the `end` that the
+            # drop above threw away.
+            self._hold_end(current, None, None, force=True)
 
     async def _run_queue(self) -> None:
         """One clause at a time, in order. Only `tts_cancel` drains it.
@@ -2987,11 +3189,29 @@ class VoiceSession:
             self._driven_done = True
             if self._observer is not None:
                 self._observer.detach(self)
-        current = self._current
-        if current is not None and not current.done():
-            current.cancel()
+        # TASK 71 FIX: **N syntheses, not one.** The producer no longer awaits
+        # the clause it took, so a cancel can land with `_lookahead + 1` of
+        # them alive; one left running would go on pulling the TTS engine's
+        # HTTP body for a reply that has been cancelled and could deliver its
+        # audio after it. `_current` is the newest and `_producing` is the
+        # rest; the serial path has only `_current` and an empty set, so it
+        # cancels exactly what it always did.
+        cancelling = list(dict.fromkeys(
+            task for task in (self._current, *self._producing) if task is not None
+        ))
+        for task in cancelling:
+            if not task.done():
+                task.cancel()
+        for task in cancelling:
             with contextlib.suppress(asyncio.CancelledError, Exception):
-                await current
+                await task
+        # A task cancelled before its first step never runs its own `finally`,
+        # so the bookkeeping that clears these is not guaranteed to have run:
+        # a dead task left in either would read as a clause in flight for the
+        # life of the socket and `audio.end` would never be owed again.
+        self._producing = {task for task in self._producing if not task.done()}
+        if self._current is not None and self._current.done() and not self._producing:
+            self._current = None
         notified = bool(notify and was_speaking)
         if notified:
             await self.send(protocol.audio_cancelled())

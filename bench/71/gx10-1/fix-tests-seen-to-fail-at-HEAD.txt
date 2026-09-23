@@ -1,0 +1,172 @@
+# tests/rules/test_clause_lookahead.py, the two tests the fix adds, run against a
+# 'git archive HEAD' (cb8d436b) copy of the tree on tmpfs -- the code BEFORE the fix,
+# with PYTHONPATH shadowing the venv's editable installs (the method of task 70 and 71).
+# 2026-09-23T07:49:30Z, gx10-1. CLAUDE.md: a check is seen to fail before it is trusted.
+
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___ test_the_producer_runs_ahead_when_the_socket_drains_at_the_engines_rate ____
+
+    @asyncio_test
+    async def test_the_producer_runs_ahead_when_the_socket_drains_at_the_engines_rate():
+        """**The fix, as a sequence, at the rates the robot actually runs at.**
+    
+        Three clauses, all delivered before the first is synthesised, into a
+        socket that takes 1.49 audio seconds per wall second from an engine that
+        makes 1.4925 of them. The producer must reach clause N+1 while clause N is
+        still coming off the engine, the gate must be the thing that stops it, and
+        the hold must be holding something at a take -- the column that read 0 on
+        every live boundary.
+    
+        Against the code before the fix this fails on the first of the three:
+        clause 2's request stands after the last chunk of clause 1, because
+        `_produce_queue` awaited clause 1's whole `_produce` before it took clause
+        2 and, at these rates, that await ends exactly when the stream does.
+        """
+        events: list[tuple] = []
+        engine = PacedTts(events, rate=LIVE_ENGINE_RATE)
+        reply = Reply(trace=True, engine=engine, events=events)
+        reply.sink.rate = LIVE_SINK_RATE
+        try:
+            await reply.deliver(DELTA_ONE, DELTA_TWO, DELTA_THREE)
+            await reply.terminal()
+            await until(lambda: reply.spoken_out(), timeout_s=20.0,
+                        what=lambda: f"the reply never finished: {reply.tts.texts}")
+            assert reply.tts.texts == [CLAUSE_ONE, CLAUSE_TWO, CLAUSE_THREE], reply.tts.texts
+    
+            # 1. CLAUSE N+1'S REQUEST LEAVES WHILE CLAUSE N IS STILL STREAMING.
+            # Not "before clause N's last SENT frame", which a hold saturated by a
+            # slow sink also satisfies, but before clause N's last chunk came off
+            # the engine -- `t_last_chunk_ms`, the stamp the live rows were read
+            # against. Asserted as the order of two events on one list.
+            request_two = reply.events.index(("request", CLAUSE_TWO))
+            chunks_of_one = [
+                i for i, event in enumerate(reply.events) if event == ("chunk", CLAUSE_ONE)
+            ]
+            assert chunks_of_one, "clause 1 never produced a chunk"
+>           assert request_two < chunks_of_one[-1], (
+                f"clause 2's request stands at event {request_two} and clause 1's "
+                f"last chunk off the engine at {chunks_of_one[-1]}: the request went "
+                "out after the clause before it had finished being MADE, which is "
+                "the producer awaiting its own clause (session.py, `await "
+                "self._current`) and is what the live rows measured at +0.62 to "
+                "+4.06 ms on 8 of 8 boundaries"
+            )
+E           AssertionError: clause 2's request stands at event 49 and clause 1's last chunk off the engine at 48: the request went out after the clause before it had finished being MADE, which is the producer awaiting its own clause (session.py, `await self._current`) and is what the live rows measured at +0.62 to +4.06 ms on 8 of 8 boundaries
+E           assert 49 < 48
+
+tests/rules/test_clause_lookahead.py:1121: AssertionError
+__________ test_a_cancel_reaches_every_synthesis_not_only_the_newest ___________
+
+    @asyncio_test
+    async def test_a_cancel_reaches_every_synthesis_not_only_the_newest():
+        """**The trap the fix had to walk through, as a sequence.**
+    
+        Before 2026-09-23 the producer awaited each clause's `_produce`, so
+        `self._current` was THE synthesis and `_cancel_tts` cancelling it was
+        cancelling all of it -- the comment at that await said so in as many
+        words. The fix takes the await out, and from that moment a cancel can land
+        with `_lookahead + 1` syntheses alive. One left running would go on
+        pulling the TTS engine's HTTP body for a reply that has been cancelled and
+        could put its audio into the hold behind the answer to what the person
+        actually said.
+    
+        **`post_cancel_input_bytes == 0` does not see it**, and that is why this
+        test exists beside the three cancel tests above: a surviving producer's
+        chunks are refused by the epoch check on every record, so nothing leaks
+        onto the socket and every byte-counting assertion passes while the
+        synthesis runs on. What sees it is the ENGINE: `PacedTts` puts a `chunk`
+        event on the shared list every time it is pulled, so "the engine was still
+        being read after the cancel returned" is a fact on the same list as
+        everything else.
+    
+        Every other cancel test in this file reaches the held state through a sink
+        slower than the engine, where the clause ahead is COMPLETE and its task is
+        already gone -- so none of them can reach two live syntheses at all.
+        """
+        events: list[tuple] = []
+        # Real time, both clauses: long enough that the two streams are certainly
+        # overlapping when the cancel lands, short enough to stay a unit test.
+        engine = PacedTts(events, ttfb_s=0.02, ms_per_char=20.0, rate=1.0)
+        reply = Reply(trace=True, engine=engine, events=events)
+        reply.sink.per_frame_s = 0.001
+        try:
+            await reply.deliver(DELTA_ONE, DELTA_TWO)
+    
+            def chunks(text: str) -> int:
+                return sum(1 for event in reply.events if event == ("chunk", text))
+    
+            def interleaved() -> bool:
+                """Did a chunk of clause 1 arrive AFTER a chunk of clause 2?
+    
+                The counts cannot answer it. "Three chunks of each" is also true
+                of a pipeline that finished clause 1 and then started clause 2,
+                which is the serial behaviour this test exists to refute -- and a
+                precondition that the old code satisfies is a test that reaches
+                its assertions there and fails on whatever it touches first
+                (measured: `AttributeError: no attribute '_producing'`, which is
+                CLAUDE.md's "failed for the wrong reason", not a finding). Two
+                streams are alive at once exactly when their chunks interleave,
+                and the interleaving is on the one ordered list.
+                """
+                seen_two = False
+                for event in reply.events:
+                    if event == ("chunk", CLAUSE_TWO):
+                        seen_two = True
+                    elif seen_two and event == ("chunk", CLAUSE_ONE):
+                        return True
+                return False
+    
+>           await until(
+                lambda: interleaved() and chunks(CLAUSE_TWO) >= 3,
+                timeout_s=10.0,
+                what=lambda: (
+                    "the two clauses were never streaming at the same time: clause 1 "
+                    f"yielded {chunks(CLAUSE_ONE)} chunks and clause 2 "
+                    f"{chunks(CLAUSE_TWO)}, and no chunk of clause 1 came after a "
+                    f"chunk of clause 2 (requests={reply.tts.texts}). On the code "
+                    "before the fix the second engine call does not begin until the "
+                    "first has ended, so this state does not exist and a cancel "
+                    "never has two syntheses to reach."
+                ),
+            )
+
+tests/rules/test_clause_lookahead.py:1233: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+predicate = <function test_a_cancel_reaches_every_synthesis_not_only_the_newest.<locals>.<lambda> at 0xf2517ab60540>
+timeout_s = 10.0
+what = <function test_a_cancel_reaches_every_synthesis_not_only_the_newest.<locals>.<lambda> at 0xf2517ab605e0>
+
+    async def until(predicate, timeout_s: float = 5.0, what="") -> None:
+        """The tree's `until`, with `what` allowed to be a CALLABLE.
+    
+        It is allowed to be one because the first time these tests were run
+        against the serial code every message read `requests=[], bytes on the
+        socket=0`: an f-string argument is evaluated where the call is WRITTEN,
+        so the message reported the state before the wait rather than the state
+        that failed it, and the serial pipeline looked like a pipeline that had
+        not started. The values in a failure message are read when it fails.
+        """
+        for _ in range(int(timeout_s * 1000)):
+            if predicate():
+                return
+            await asyncio.sleep(0.001)
+        text = what() if callable(what) else what
+>       raise AssertionError(text or "the condition never became true")
+E       AssertionError: the two clauses were never streaming at the same time: clause 1 yielded 24 chunks and clause 2 25, and no chunk of clause 1 came after a chunk of clause 2 (requests=['One two three four five.', 'Six seven eight nine ten.']). On the code before the fix the second engine call does not begin until the first has ended, so this state does not exist and a cancel never has two syntheses to reach.
+
+tests/rules/test_clause_lookahead.py:349: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_clause_lookahead.py::test_the_producer_runs_ahead_when_the_socket_drains_at_the_engines_rate
+FAILED tests/rules/test_clause_lookahead.py::test_a_cancel_reaches_every_synthesis_not_only_the_newest
+2 failed, 13 deselected in 12.70s
+
+# The sequence test's other two assertions, which its first one stops short of,
+# read off bench/71/gx10-1/take_probe.py on the same copy:
+tree: /dev/shm/task71-head
+0 {'waited_on': 'neither', 'room_blocked': False, 'text_empty': False, 'ahead': 0, 'lookahead': 1, 'held_bytes': 0, 'budget_bytes': 96000, 'room_set': True, 'wait_room_ms': 0.002}
+1 {'waited_on': 'neither', 'room_blocked': False, 'text_empty': False, 'ahead': 1, 'lookahead': 1, 'held_bytes': 0, 'budget_bytes': 96000, 'room_set': True, 'wait_room_ms': 0.004}
+2 {'waited_on': 'neither', 'room_blocked': False, 'text_empty': False, 'ahead': 1, 'lookahead': 1, 'held_bytes': 0, 'budget_bytes': 96000, 'room_set': True, 'wait_room_ms': 0.003}
+room_blocked anywhere: False
+held_bytes at the takes: [0, 0, 0]

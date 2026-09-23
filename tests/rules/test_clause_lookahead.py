@@ -137,6 +137,15 @@ class Sink:
         self.total = 0
         self.hold_after: int | None = None
         self.per_frame_s = 0.0
+        #: TASK 71 FIX. Audio seconds this socket accepts per wall second, on
+        #: an ABSOLUTE clock: 1.0 is a speaker playing it and **1.49 is what
+        #: the live socket to the Pi does** (4.56 s of audio handed over in
+        #: 3.06 s on Ryan's turns of 2026-09-23 06:19Z). `per_frame_s` is the
+        #: other sink in this file and it is a delay per frame, which is a
+        #: rate only if the frames are all the same size; this one is a rate
+        #: whatever the gateway hands over. 0 leaves the sink instant.
+        self.rate = 0.0
+        self._next: float | None = None
         self.gate = asyncio.Event()
         #: Bytes taken at the instant `audio.cancelled` reached the socket.
         #: Task 67's `cancel_input_bytes`, and taken in the same place for the
@@ -153,12 +162,45 @@ class Sink:
             self.cancel_at = self.total
 
     async def bytes(self, data: bytes) -> None:
+        """**Counted where the frame is HANDED OVER, not where it lands.**
+
+        This docstring's own rule, from `cancel_at` above: "`_cancel_tts`
+        sends that frame after `_drop` is set, so a frame already inside
+        `send_bytes` is counted on this side of it". The counter used to be
+        incremented AFTER `per_frame_s`, which is the other side of it: a
+        frame handed to this sink a millisecond before the cancel was counted
+        a millisecond after the `audio.cancelled` frame and read as a byte
+        that leaked.
+
+        It never showed, because until the fix of 2026-09-23 the hold was only
+        ever full with a PRODUCER BLOCKED INSIDE IT -- `_produce_queue` awaited
+        clause N's whole synthesis, so a cancel in the held state always had a
+        live task to cancel and await, and that await is what let the pending
+        frame land before `audio.cancelled` went out. With the producer
+        running ahead the held clause is COMPLETE and no task is alive, the
+        cancel returns in 70 microseconds, and the same pre-cancel frame lands
+        after it. Measured on the fixed code: `send_bytes` entered at 2.46 ms,
+        `_cancel_tts` entered at 3.53 ms, both left at 3.60 ms.
+
+        On the wire the order is the handover order -- the frame is ahead of
+        the `audio.cancelled` in the same transport -- so this is where the
+        count belongs and the gateway sent nothing after the cancel. Nothing
+        else in this file can see the difference: every other reader of
+        `total` reads it between two sends, where the two are equal.
+        """
         if self.hold_after is not None and self.total >= self.hold_after:
             await self.gate.wait()
-        if self.per_frame_s:
-            await asyncio.sleep(self.per_frame_s)
+        if self.rate:
+            now = asyncio.get_running_loop().time()
+            if self._next is None:
+                self._next = now
+            if self._next > now:
+                await asyncio.sleep(self._next - now)
+            self._next += (len(data) / float(2 * RATE)) / self.rate
         self.total += len(data)
         self.events.append(("pcm", self.total))
+        if self.per_frame_s:
+            await asyncio.sleep(self.per_frame_s)
 
     def kinds(self) -> list[str]:
         return [str(f.get("type")) for f in self.frames]
@@ -214,12 +256,16 @@ class Reply:
     """
 
     def __init__(self, *, lookahead: int = 1, session_id: str = "reachy",
-                 run_id: str = "r71test", trace: bool = False, **stub) -> None:
+                 run_id: str = "r71test", trace: bool = False, engine=None,
+                 events: list[tuple] | None = None, **stub) -> None:
         self.session_id = session_id
         self.run_id = run_id
-        self.events: list[tuple] = []
+        # The one ordered list. An injected engine has to be given THIS list
+        # (pass it in as `events`), or its requests stand on a list nothing
+        # else writes to and every ordering assertion reads an empty one.
+        self.events: list[tuple] = [] if events is None else events
         self.sink = Sink(self.events)
-        self.tts = TracingTts(self.events, **stub)
+        self.tts = engine if engine is not None else TracingTts(self.events, **stub)
         self.rows: list[dict] = []
         self.session = VoiceSession(
             send_json=self.sink.json,
@@ -941,5 +987,299 @@ async def test_the_take_says_room_when_the_gate_holds_the_producer():
         assert third["wait_room_ms"] > 0.0, third
         assert third["wait_text_ms"] < 50.0, third
         assert third["ahead"] <= third["lookahead"], third
+    finally:
+        await reply.close()
+
+
+# --------------------------------------------------------------------------
+# 12. THE FIX (2026-09-23): the sequence at the LIVE rates
+# --------------------------------------------------------------------------
+#
+# Task 71 shipped, and the live read of Part B.2 said it did nothing: 566.4 ms
+# p50 per boundary on Ryan's turns, the serial path's own 558-576 ms band,
+# with clause N+1's TTS request leaving 0.62 to 4.06 ms after clause N's
+# `t_last_chunk_ms` on 8 of 8 boundaries and `held_bytes` 0 on every take. The
+# cause was one await: `_produce_queue` awaited the whole of clause N's
+# `_produce` before taking clause N+1, so two engine calls never overlapped,
+# `_ahead` never passed 1 and `_ahead_room` was never cleared -- the bound that
+# defines the feature had never bound anything.
+#
+# **THE SIX TESTS ABOVE DID NOT SEE IT, AND THE REASON IS THE RATES.** Every
+# one of them drives a sink that is SLOWER than the engine (`per_frame_s`
+# against a `StubTtsEngine` that yields a whole clause at once), so the hold
+# saturated at its byte budget, `_produce` blocked INSIDE the engine's stream,
+# and the producer reached clause N+1 about two seconds before clause N was
+# sent. That is a real state -- it is what a stalled Pi does -- but it is not
+# the live one. The live socket accepts audio at about 1.49x real time (4.56 s
+# handed over in 3.06 s, nine clauses, 1.47 to 1.60x) and the engine produces
+# at 1/0.67 = 1.4925x. **They are the same rate**, so the hold never fills,
+# `_produce` is never blocked on the budget, and it simply ends when the
+# stream ends -- which on that code was the instant clause N+1 was asked for.
+#
+# So this one drives both rates, at the live pair, and asserts the three
+# things the live rows could not say. Seen to fail on the code before the fix,
+# on a `git archive HEAD` copy on tmpfs, on all three.
+
+
+class PacedTts:
+    """A TTS engine with a time to first byte AND a production rate.
+
+    `StubTtsEngine` yields a whole clause the instant it is asked, which is an
+    engine of infinite speed; against it the hold always saturates and the
+    ratio that decides whether a producer can run ahead is never exercised.
+    This one yields 20 ms at a time on an absolute clock at `rate` audio
+    seconds per wall second, which is what an RTF is.
+
+    Both the request and every chunk go on the shared event list, because the
+    sequence this test is about is "clause N+1's request left WHILE clause N
+    was still streaming" and the second half of that is a chunk.
+    """
+
+    sample_rate = RATE
+
+    def __init__(self, events: list[tuple], *, ttfb_s: float = 0.15,
+                 ms_per_char: float = 20.0, rate: float = 1.0 / 0.67) -> None:
+        self.events = events
+        self.ttfb_s = ttfb_s
+        self.ms_per_char = ms_per_char
+        self.rate = float(rate)
+        self.requests: list[tuple[str, str | None]] = []
+
+    @property
+    def texts(self) -> list[str]:
+        return [text for text, _ in self.requests]
+
+    async def health(self) -> dict:
+        return {"status": "ok"}
+
+    async def stream(self, text: str, instruct: str | None = None):
+        self.requests.append((text, instruct))
+        self.events.append(("request", text))
+        await asyncio.sleep(self.ttfb_s)
+        total = int(self.sample_rate * len(text) * self.ms_per_char / 1000.0)
+        frame = max(1, self.sample_rate * 20 // 1000)
+        sent = 0
+        next_at = asyncio.get_running_loop().time()
+        while sent < total:
+            n = min(frame, total - sent)
+            next_at += (n / float(self.sample_rate)) / self.rate
+            now = asyncio.get_running_loop().time()
+            if next_at > now:
+                await asyncio.sleep(next_at - now)
+            self.events.append(("chunk", text))
+            yield b"\x00\x00" * n
+            sent += n
+
+    async def aclose(self) -> None:
+        return None
+
+
+#: The live pair, and the whole reason this test exists: a socket that accepts
+#: audio at the rate the engine makes it. Changing either of these two numbers
+#: without the other is changing what this file measures.
+LIVE_SINK_RATE = 1.49
+LIVE_ENGINE_RATE = 1.0 / 0.67
+
+
+@asyncio_test
+async def test_the_producer_runs_ahead_when_the_socket_drains_at_the_engines_rate():
+    """**The fix, as a sequence, at the rates the robot actually runs at.**
+
+    Three clauses, all delivered before the first is synthesised, into a
+    socket that takes 1.49 audio seconds per wall second from an engine that
+    makes 1.4925 of them. The producer must reach clause N+1 while clause N is
+    still coming off the engine, the gate must be the thing that stops it, and
+    the hold must be holding something at a take -- the column that read 0 on
+    every live boundary.
+
+    Against the code before the fix this fails on the first of the three:
+    clause 2's request stands after the last chunk of clause 1, because
+    `_produce_queue` awaited clause 1's whole `_produce` before it took clause
+    2 and, at these rates, that await ends exactly when the stream does.
+    """
+    events: list[tuple] = []
+    engine = PacedTts(events, rate=LIVE_ENGINE_RATE)
+    reply = Reply(trace=True, engine=engine, events=events)
+    reply.sink.rate = LIVE_SINK_RATE
+    try:
+        await reply.deliver(DELTA_ONE, DELTA_TWO, DELTA_THREE)
+        await reply.terminal()
+        await until(lambda: reply.spoken_out(), timeout_s=20.0,
+                    what=lambda: f"the reply never finished: {reply.tts.texts}")
+        assert reply.tts.texts == [CLAUSE_ONE, CLAUSE_TWO, CLAUSE_THREE], reply.tts.texts
+
+        # 1. CLAUSE N+1'S REQUEST LEAVES WHILE CLAUSE N IS STILL STREAMING.
+        # Not "before clause N's last SENT frame", which a hold saturated by a
+        # slow sink also satisfies, but before clause N's last chunk came off
+        # the engine -- `t_last_chunk_ms`, the stamp the live rows were read
+        # against. Asserted as the order of two events on one list.
+        request_two = reply.events.index(("request", CLAUSE_TWO))
+        chunks_of_one = [
+            i for i, event in enumerate(reply.events) if event == ("chunk", CLAUSE_ONE)
+        ]
+        assert chunks_of_one, "clause 1 never produced a chunk"
+        assert request_two < chunks_of_one[-1], (
+            f"clause 2's request stands at event {request_two} and clause 1's "
+            f"last chunk off the engine at {chunks_of_one[-1]}: the request went "
+            "out after the clause before it had finished being MADE, which is "
+            "the producer awaiting its own clause (session.py, `await "
+            "self._current`) and is what the live rows measured at +0.62 to "
+            "+4.06 ms on 8 of 8 boundaries"
+        )
+        # And it overlapped most of it, not merely the last chunk.
+        assert request_two < chunks_of_one[len(chunks_of_one) // 2], (
+            "clause 2 was asked for only after clause 1 was nearly made"
+        )
+
+        takes = take_rows(reply)
+        assert len(takes) == 3, takes
+        # 2. `_ahead` REACHED ITS BOUND AND THE GATE IS WHAT HELD THE PRODUCER.
+        # `room_blocked` is read on the line above the wait, so True there is
+        # `_ahead` (2) above `_lookahead` (1) -- the bound binding, which it
+        # had never done in five nights of serving. `text_empty` False beside
+        # it is what says the producer had text and was held by the gate and
+        # not by the cutter, and `room_set` True is the sender giving the slot
+        # back rather than a socket that wedged.
+        blocked = [take for take in takes if take["room_blocked"]]
+        assert blocked, (
+            "no take was ever held at the lookahead gate, so `_ahead` never "
+            f"passed `_lookahead`: {takes}"
+        )
+        for take in blocked:
+            assert take["waited_on"] == "room", take
+            assert take["text_empty"] is False, take
+            assert take["wait_room_ms"] > 0.0, take
+            assert take["room_set"] is True, take
+            assert take["ahead"] <= take["lookahead"], take
+        # 3. THE HOLD WAS HOLDING SOMETHING. The column that reads 0 on every
+        # live boundary today: a clause made and waiting behind the clause
+        # being sent is the feature, and 0 there is the feature not running.
+        held = [take["held_bytes"] for take in takes]
+        assert max(held) > 0, (
+            f"the hold was empty at every take: {held} bytes against a budget "
+            f"of {takes[0]['budget_bytes']}. Nothing was ever produced ahead, "
+            "which is the live state of 2026-09-23 06:19Z"
+        )
+        # Not a stray frame: a real clause of sound was waiting.
+        assert max(held) > FRAME_BYTES * 4, held
+    finally:
+        await reply.close()
+
+
+# --------------------------------------------------------------------------
+# 13. THE CANCEL, WITH TWO SYNTHESES ALIVE
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_a_cancel_reaches_every_synthesis_not_only_the_newest():
+    """**The trap the fix had to walk through, as a sequence.**
+
+    Before 2026-09-23 the producer awaited each clause's `_produce`, so
+    `self._current` was THE synthesis and `_cancel_tts` cancelling it was
+    cancelling all of it -- the comment at that await said so in as many
+    words. The fix takes the await out, and from that moment a cancel can land
+    with `_lookahead + 1` syntheses alive. One left running would go on
+    pulling the TTS engine's HTTP body for a reply that has been cancelled and
+    could put its audio into the hold behind the answer to what the person
+    actually said.
+
+    **`post_cancel_input_bytes == 0` does not see it**, and that is why this
+    test exists beside the three cancel tests above: a surviving producer's
+    chunks are refused by the epoch check on every record, so nothing leaks
+    onto the socket and every byte-counting assertion passes while the
+    synthesis runs on. What sees it is the ENGINE: `PacedTts` puts a `chunk`
+    event on the shared list every time it is pulled, so "the engine was still
+    being read after the cancel returned" is a fact on the same list as
+    everything else.
+
+    Every other cancel test in this file reaches the held state through a sink
+    slower than the engine, where the clause ahead is COMPLETE and its task is
+    already gone -- so none of them can reach two live syntheses at all.
+    """
+    events: list[tuple] = []
+    # Real time, both clauses: long enough that the two streams are certainly
+    # overlapping when the cancel lands, short enough to stay a unit test.
+    engine = PacedTts(events, ttfb_s=0.02, ms_per_char=20.0, rate=1.0)
+    reply = Reply(trace=True, engine=engine, events=events)
+    reply.sink.per_frame_s = 0.001
+    try:
+        await reply.deliver(DELTA_ONE, DELTA_TWO)
+
+        def chunks(text: str) -> int:
+            return sum(1 for event in reply.events if event == ("chunk", text))
+
+        def interleaved() -> bool:
+            """Did a chunk of clause 1 arrive AFTER a chunk of clause 2?
+
+            The counts cannot answer it. "Three chunks of each" is also true
+            of a pipeline that finished clause 1 and then started clause 2,
+            which is the serial behaviour this test exists to refute -- and a
+            precondition that the old code satisfies is a test that reaches
+            its assertions there and fails on whatever it touches first
+            (measured: `AttributeError: no attribute '_producing'`, which is
+            CLAUDE.md's "failed for the wrong reason", not a finding). Two
+            streams are alive at once exactly when their chunks interleave,
+            and the interleaving is on the one ordered list.
+            """
+            seen_two = False
+            for event in reply.events:
+                if event == ("chunk", CLAUSE_TWO):
+                    seen_two = True
+                elif seen_two and event == ("chunk", CLAUSE_ONE):
+                    return True
+            return False
+
+        await until(
+            lambda: interleaved() and chunks(CLAUSE_TWO) >= 3,
+            timeout_s=10.0,
+            what=lambda: (
+                "the two clauses were never streaming at the same time: clause 1 "
+                f"yielded {chunks(CLAUSE_ONE)} chunks and clause 2 "
+                f"{chunks(CLAUSE_TWO)}, and no chunk of clause 1 came after a "
+                f"chunk of clause 2 (requests={reply.tts.texts}). On the code "
+                "before the fix the second engine call does not begin until the "
+                "first has ended, so this state does not exist and a cancel "
+                "never has two syntheses to reach."
+            ),
+        )
+        # THE PRECONDITION, ASSERTED: two syntheses alive, neither finished.
+        # Through `getattr`, so a tree without the fix fails on the wait above
+        # -- the behaviour -- and never on a missing attribute.
+        producing = getattr(reply.session, "_producing", ())
+        assert len(producing) == 2, producing
+        total_chunks = int(RATE * len(CLAUSE_TWO) * 20.0 / 1000.0) // (RATE * 20 // 1000)
+        assert chunks(CLAUSE_TWO) < total_chunks, (
+            f"clause 2 had already finished streaming ({chunks(CLAUSE_TWO)} of "
+            f"{total_chunks} chunks), so its synthesis was not alive to survive"
+        )
+
+        await reply.session._cancel_tts(notify=True, reason="barge_in")
+        # Read AFTER the cancel returns: `_cancel_tts` awaits what it cancels,
+        # so a correct cancel has already stopped both engines here and the
+        # settle below can only show a synthesis that outlived it.
+        one_at_cancel, two_at_cancel = chunks(CLAUSE_ONE), chunks(CLAUSE_TWO)
+        sent_at_cancel = reply.sink.total
+        await settle()
+
+        assert chunks(CLAUSE_TWO) == two_at_cancel, (
+            f"clause 2's engine yielded {chunks(CLAUSE_TWO) - two_at_cancel} more "
+            "chunks after the cancel returned: its synthesis survived "
+            "`_cancel_tts`, which is the TTS engine's HTTP body being pulled for "
+            "a reply that has been cancelled"
+        )
+        assert chunks(CLAUSE_ONE) == one_at_cancel, "clause 1's engine ran on too"
+        assert not getattr(reply.session, "_producing", ()), (
+            f"{len(getattr(reply.session, '_producing', ()))} synthesis tasks "
+            "are still tracked after the cancel"
+        )
+        assert reply.session._current is None
+        # And the wire, which the assertions above do NOT imply.
+        assert reply.sink.cancel_at is not None, reply.sink.kinds()
+        assert reply.sink.total - reply.sink.cancel_at == 0
+        assert reply.sink.total == sent_at_cancel
+        assert reply.held_bytes() == 0
+        assert not reply.audio_pending()
+        assert not reply.session._speech_pending()
     finally:
         await reply.close()

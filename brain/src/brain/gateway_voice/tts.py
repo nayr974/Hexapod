@@ -94,6 +94,7 @@ __all__ = [
     "TtsEngine",
     "TtsError",
     "TtsTrace",
+    "current_clause",
     "current_trace",
     "emit_reason_of",
     "note_engine_first_byte",
@@ -608,11 +609,21 @@ class TtsTrace:
         self._clause = clause
         return clause
 
+    def _open(self) -> ClauseMark | None:
+        """The clause THIS task is making, or the last one opened.
+
+        TASK 71 FIX: the ContextVar first, so two overlapping syntheses write
+        their own rows; `_clause` behind it, so the serial path and any caller
+        that never sets one read exactly what they read before.
+        """
+        clause = current_clause.get()
+        return self._clause if clause is None else clause
+
     def engine_request(self) -> None:
         """The adapter has the request on the wire. `clause_start` already
         stamped this instant; the engine's own call re-stamps it so the number
         is the adapter's HTTP call and not the queue hand-off before it."""
-        clause = self._clause
+        clause = self._open()
         if clause is not None:
             clause.t_request_ms = self.ms()
 
@@ -620,7 +631,7 @@ class TtsTrace:
         """The engine's first PCM byte of the open clause, as the adapter sees
         it. Later calls in the same clause are ignored, so this is the first
         byte and not the last one."""
-        clause = self._clause
+        clause = self._open()
         if clause is not None and clause.t_engine_first_byte_ms is None:
             clause.t_engine_first_byte_ms = self.ms()
 
@@ -631,7 +642,7 @@ class TtsTrace:
         index = self.chunk_count
         self.chunk_count += 1
         self.byte_count += int(nbytes)
-        clause = self._clause
+        clause = self._open()
         if clause is not None:
             if clause.t_first_chunk_ms is None:
                 clause.t_first_chunk_ms = now
@@ -671,12 +682,16 @@ class TtsTrace:
             clause.t_last_sent_ms = self.ms()
 
     def clause_end(self, *, pause_ms: int = 0, error: str | None = None) -> None:
-        clause = self._clause
+        clause = self._open()
         if clause is not None:
             clause.t_end_ms = self.ms()
             clause.pause_ms = int(pause_ms or 0)
             clause.error = error
-        self._clause = None
+        if clause is self._clause:
+            # TASK 71 FIX: only the clause the CURSOR points at closes it. A
+            # concurrent producer ending its own clause must not shut the
+            # cursor on the clause another task is still filling.
+            self._clause = None
 
     # -- the record
 
@@ -758,6 +773,20 @@ class TtsTrace:
 #: sets it; the engine reads it. Never set by the engine itself.
 current_trace: contextvars.ContextVar[TtsTrace | None] = contextvars.ContextVar(
     "brain_tts_current_trace", default=None
+)
+
+#: TASK 71 FIX (2026-09-23). **WHICH clause of that trace this task is making.**
+#: `TtsTrace` kept one open-clause cursor (`_clause`), which was exact for as
+#: long as one clause was ever open: the serial `_speak` and task 71's first
+#: producer both awaited a clause's whole synthesis before starting the next.
+#: The fix overlaps two syntheses on one socket, and a single cursor under two
+#: writers puts clause N's chunks on clause N+1's row and ends whichever
+#: finished first -- a row that changes meaning under an unchanged name, which
+#: is the fault `docs/rules/turn-latency-invariants.md` exists to stop.
+#: `VoiceSession._produce` sets this beside `current_trace`; every cursor read
+#: prefers it and falls back to `_clause`, so the serial path is untouched.
+current_clause: contextvars.ContextVar[ClauseMark | None] = contextvars.ContextVar(
+    "brain_tts_current_clause", default=None
 )
 
 

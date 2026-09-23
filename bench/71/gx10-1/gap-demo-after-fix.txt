@@ -1,0 +1,36 @@
+# gap_demo.py against the code WITH the fix (working tree, uncommitted)
+# 2026-09-23T07:46:18Z, gx10-1. command: uv run python bench/71/gx10-1/gap_demo.py
+
+live sink 1.49x, lookahead 0 {'lookahead': 0, 'sink_rate': 1.49, 'engine_rate': 1.4925, 'requests': 5, 'boundaries': 4, 'gap_ms_median': 589.7, 'gap_ms_max': 590.0, 'sent_gap_ms_median': None, 'sent_gap_ms_max': None, 'held_bytes_max': None, 'reply_wall_s': 10.308, 'audio_s': 12.76, 'audio_s_per_wall_s': 1.238, 'arm': 'live sink 1.49x, lookahead 0'}
+live sink 1.49x, lookahead 1 {'lookahead': 1, 'sink_rate': 1.49, 'engine_rate': 1.4925, 'requests': 5, 'boundaries': 4, 'gap_ms_median': 13.1, 'gap_ms_max': 13.8, 'sent_gap_ms_median': 134.6, 'sent_gap_ms_max': 134.9, 'held_bytes_max': 95040, 'reply_wall_s': 8.551, 'audio_s': 12.76, 'audio_s_per_wall_s': 1.492, 'arm': 'live sink 1.49x, lookahead 1'}
+slow sink 1.0x, lookahead 0 {'lookahead': 0, 'sink_rate': 1.0, 'engine_rate': 1.4925, 'requests': 5, 'boundaries': 4, 'gap_ms_median': 589.5, 'gap_ms_max': 590.1, 'sent_gap_ms_median': None, 'sent_gap_ms_max': None, 'held_bytes_max': None, 'reply_wall_s': 12.741, 'audio_s': 12.76, 'audio_s_per_wall_s': 1.002, 'arm': 'slow sink 1.0x, lookahead 0'}
+slow sink 1.0x, lookahead 1 {'lookahead': 1, 'sink_rate': 1.0, 'engine_rate': 1.4925, 'requests': 5, 'boundaries': 4, 'gap_ms_median': 19.9, 'gap_ms_max': 20.4, 'sent_gap_ms_median': 200.2, 'sent_gap_ms_max': 200.8, 'held_bytes_max': 95040, 'reply_wall_s': 12.74, 'audio_s': 12.76, 'audio_s_per_wall_s': 1.002, 'arm': 'slow sink 1.0x, lookahead 1'}
+-- live sink 1.49x, lookahead 0: the producer's take, one row per clause
+    idx  waited_on  wait_room_ms  wait_text_ms  room_blk  txt_empty  ahead  look  held_b  budget_b  room_set  t_request_ms  t_first_sent_ms  t_last_sent_ms  pause_ms  gap_ms
+    0  -  -  -  -  -  -  -  -  -  -  0.006  None  None  200  None
+    1  -  -  -  -  -  -  -  -  -  -  2321.609  None  None  200  None
+    2  -  -  -  -  -  -  -  -  -  -  4465.238  None  None  200  None
+    3  -  -  -  -  -  -  -  -  -  -  6529.177  None  None  200  None
+    4  -  -  -  -  -  -  -  -  -  -  8753.449  None  None  200  None
+-- live sink 1.49x, lookahead 1: the producer's take, one row per clause
+    idx  waited_on  wait_room_ms  wait_text_ms  room_blk  txt_empty  ahead  look  held_b  budget_b  room_set  t_request_ms  t_first_sent_ms  t_last_sent_ms  pause_ms  gap_ms
+    0  neither  0.005  0.002  False  False  0  1  0  96000  True  0.037  589.116  2186.907  200  None
+    1  neither  0.001  0.001  False  False  1  1  0  96000  True  0.089  2321.498  3892.079  200  134.6
+    2  room  2321.441  0.003  True  False  1  1  95040  96000  True  2321.578  4025.752  5516.189  200  133.7
+    3  room  1704.133  0.001  True  False  1  1  79680  96000  True  4025.791  5650.728  7301.199  200  134.5
+    4  room  1624.959  0.002  True  False  1  1  73920  96000  True  5650.788  7436.059  9006.082  200  134.9
+-- slow sink 1.0x, lookahead 0: the producer's take, one row per clause
+    idx  waited_on  wait_room_ms  wait_text_ms  room_blk  txt_empty  ahead  look  held_b  budget_b  room_set  t_request_ms  t_first_sent_ms  t_last_sent_ms  pause_ms  gap_ms
+    0  -  -  -  -  -  -  -  -  -  -  0.025  None  None  200  None
+    1  -  -  -  -  -  -  -  -  -  -  3171.368  None  None  200  None
+    2  -  -  -  -  -  -  -  -  -  -  5710.623  None  None  200  None
+    3  -  -  -  -  -  -  -  -  -  -  8130.713  None  None  200  None
+    4  -  -  -  -  -  -  -  -  -  -  10790.663  None  None  200  None
+-- slow sink 1.0x, lookahead 1: the producer's take, one row per clause
+    idx  waited_on  wait_room_ms  wait_text_ms  room_blk  txt_empty  ahead  look  held_b  budget_b  room_set  t_request_ms  t_first_sent_ms  t_last_sent_ms  pause_ms  gap_ms
+    0  neither  0.002  0.001  False  False  0  1  0  96000  True  0.015  589.265  2969.772  200  None
+    1  neither  0.001  0.001  False  False  1  1  0  96000  True  0.04  3169.709  5509.555  200  199.9
+    2  room  3169.685  0.002  True  False  1  1  95040  96000  True  3169.751  5709.761  7929.529  200  200.2
+    3  room  2540.022  0.002  True  False  1  1  95040  96000  True  5709.815  8130.284  10590.052  200  200.8
+    4  room  2420.467  0.002  True  False  1  1  95040  96000  True  8130.334  10790.247  13130.332  200  200.2
+OK

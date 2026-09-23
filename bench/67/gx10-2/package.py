@@ -313,13 +313,26 @@ async def cancel_control(label,phase,*,ledger,tts,scratch):
     deadline=time.monotonic()+5.
     def held():return int(getattr(session,'_held_pcm_bytes',0) or 0)
     while time.monotonic()<deadline:
+     # `sink.raw_bytes>0` IS PART OF THE PHASE AND WAS IMPLIED BY THE OTHERS
+     # UNTIL 2026-09-23. This phase is "N+1 waiting behind clause N's FRAMES",
+     # and `expect_frame` below then requires that clause N had sent
+     # `audio.start`, so "frames are going out" has to be in the wait. It used
+     # to be free: `_sending_clause` with a non-empty hold could only happen
+     # after the sender had been writing for a while, because the hold only
+     # ever filled with a PRODUCER BLOCKED INSIDE IT (`_produce_queue` awaited
+     # clause N's whole `_produce`, so nothing was ever made ahead). With the
+     # fix of 2026-09-23 the `start` record is queued AT THE TAKE, so the
+     # sender is inside clause 0 before clause 0 has a single chunk, while
+     # clause 1's lane fills: measured `sending True, clause_index 0, held
+     # 4800, speaking False, raw_bytes 0`, and the cancel was then correctly
+     # silent (contract 4.3) against a phase that expects the frame.
      if (ledger.counts['tts']-before>=2 and getattr(session,'_sending_clause',False)
-         and session._clause_index==0 and held()>0):break
+         and session._clause_index==0 and held()>0 and sink.raw_bytes>0):break
      await asyncio.sleep(.002)
     else:raise RuntimeError('clause N+1 was never synthesised while clause N was still being sent: '
-                            'tts dispatches=%d, sending=%r, clause=%r, held=%d bytes'
+                            'tts dispatches=%d, sending=%r, clause=%r, held=%d bytes, sent=%d bytes'
                             %(ledger.counts['tts']-before,getattr(session,'_sending_clause',None),
-                              session._clause_index,held()))
+                              session._clause_index,held(),sink.raw_bytes))
     held_at_cancel=held()
     site='clause N+1 synthesised and waiting behind clause N\'s frames'
    bytes_at_cancel=sink.raw_bytes;buffered_at_cancel=sink.body.speaker.buffered_samples
