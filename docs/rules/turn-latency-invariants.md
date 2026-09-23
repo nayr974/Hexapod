@@ -62,6 +62,31 @@ column A and results 55 D7 (eos→first heard 2.71 s).
    persisting past one row. Fix (task 70): tools registered before the
    first align, every region re-sealed after any realign, a
    recorded-size against fresh-count check that refuses on mismatch.
+   *2026-09-23, taken and measured (line numbers are HEAD, after the fix;
+   the fault's own lines are `e0be9bbd^`).* The fix: the gate stack and the
+   `rest` family moved above `_render_prelude()` (`app.py:1515`) — in HEAD the
+   moved block is `app.py:1478-1492` and `:1504-1512`; `realign_and_rewarm`
+   (`app.py:2939`) now re-seals every region; and `assembly.py:611-618`
+   re-counts the base with the seal's own counter and raises
+   `StaleAlignmentError` (`align.py:467-486`) rather than sealing against the
+   stale size at `assembly.py:620`. The fault itself: `history.py:1618`
+   subtracts two counts of two different prompts and `history.py:1643` keeps
+   the bytes. Published e0be9bbd, `brain_started` **2026-09-23T04:15:59.742Z**.
+   Boot log: `prefix aligned 13019 -> 16000 (9 tool(s) counted)`, **no
+   `scheduling a realign` line**, `re-sealed (first) ... prefix 16000 ->
+   17600`. On the wire **17453 / 16000 / 1453, n 309, mean 1,030.3 ms became
+   17617 / 17600 / 17 at 237.4 ms**, three consecutive settle rows; and the
+   re-seal read landed on Ryan's own turn at **04:22:25.924Z, 19217 / 19200 /
+   17, 307.3 ms**. The 164 is `rest`'s spec block, confirmed against the
+   engine's `/tokenize` (10,796 bare, 12,728 with 8 specs, 12,892 with 9) and
+   stable across list length and system text. Caution on reading the healthy
+   families: their MEANS are dragged by rare multi-second maxima (the engine
+   serving something else), so `19217/19200/17` means 615.1 ms; the figure
+   stable across every healthy family is the **minimum, 179.9 to 230.1 ms**.
+   A twelfth group, `21617 / NULL / 21617` n 67, is aborted warms
+   (`AmbientAborted`) where cached NULL is unknown, not zero.
+   `Brain.start()` is driven by no test, so the publish was the reorder's
+   first exercise.
 4. **Under mamba `align`, a prefix caches one prefill chunk per pass.**
    A prefix longer than `--max-num-batched-tokens` needs several warms
    to cache in full (16,023 tokens: 11,200 → 15,200 → 16,000; results
@@ -101,6 +126,59 @@ column A and results 55 D7 (eos→first heard 2.71 s).
    wrongly, 37 → 34 correctly). The refit script has no `reason` filter
    (open defect). The constants are refitted whenever the model or the
    TTS changes (the code's own rule at `pacing.py:297-406`).
+   *2026-09-23, the refit on the original population* (`reason='audio_end'`,
+   n 853 against the 2026-09-11 fit's 833): **a 973.41, b 62.813, p5
+   −1,052.1, sd 654.7**, against the live 697.80 / 60.146 / −913.9 / 840.0.
+   2.0 s converts to 34 spoken characters, so the refit barely moves the
+   conversion and the scatter IMPROVES. The contaminated fit (all reasons)
+   gave 921.19 / 53.533 / −2,727.7 and 72 characters, and could not reach a
+   24-character floor from any seconds value at all — a conversion that
+   cannot reach the target from any input is not describing the voice.
+   `bench/70/gx10-1/refit_by_cause.py` reproduces both and prints the
+   population split first. **The population grows while the robot talks** —
+   `audio_end` read 853 at 03:35Z and 855 by 04:22Z, moving a 973.41 → 971.44
+   — so constants written into `pacing.py` cite the run they came from; these
+   are the 2026-09-23T03:35Z run. The conversions are stable across the drift
+   (2.0 s → 34, 24 chars → 1.37 s). And the by-value filter is not merely
+   cruder but WRONG: of the 104 rows at exactly 640.0 ms, seven are
+   `audio_end` — real syntheses the value filter deletes — while partial
+   syntheses at any other duration stay in.
+8b. **The per-clause gap IS the TTS engine's time to first byte, because
+   the clause pipeline is serial.** `_run_queue` awaits each clause's whole
+   `_speak` — engine stream exhausted and every frame handed to the socket —
+   before pulling the next (`gateway_voice/session.py:2137-2147`, the gate at
+   `:2144-2145`), so clause N+1's synthesis cannot start until N is fully
+   written. Measured over 588 boundaries on five nights: the request goes out
+   a median **0.1 ms** after the previous clause's last byte and the engine's
+   first byte arrives **574.5 ms** later; observed gap 575.3 ms. Gap ≡ TTFB,
+   the brain adds 0.1 ms, and **95.1% of boundaries already had the next
+   clause's text queued** (`put_nowait` into an unbounded queue,
+   `session.py:1628`, `:450`) — only the synthesis is missing. Across five
+   nights that is **338.0 s of 2,720.1 s of reply production, 12.4% of all
+   speaking wall time** (task 70, results 70).
+   Separately and always audible: **`PAUSE_SENTENCE_MS = 200`
+   (`gateway_voice/tts.py:111`, `PAUSE_CLAUSE_MS = 0`)** is real zero PCM
+   emitted after every sentence-ending clause (`session.py:2194`), a design
+   constant for prosody with **no env override**. It is not part of the
+   574 ms and it is heard whatever the buffer holds.
+   Caveat on how much of the 574 ms is HEARD: `t_end_ms` is "handed to the
+   socket", not "played", and the Pi normally runs a lead. Modelled over the
+   same 588 boundaries the lead runs out at **8.0%** — but that is a MODEL
+   assuming the Pi plays from the first byte with no added latency, and
+   Pi-side playback was not measured. Longer replies hurt because runs of
+   short clauses grind the lead down.
+   Before anything overlaps synthesis with playback (task 71), note what the
+   Pi actually runs, verified 2026-09-23 04:3xZ from the daemon's own API:
+   `GET /api/apps/current-app-status` → `{"info":{"name":"body",
+   "source_kind":"installed"},"state":"running"}`, and
+   `/venvs/apps_venv/lib/python3.12/site-packages/body-0.8.0.dist-info`. So
+   the live client is the in-repo **body 0.8.0**, which DOES clear its
+   speaker buffer on cancel (`body/src/body/shell/audio.py:2675`); `rrrobot`
+   is installed as the fallback but is not running. **The `session.py`
+   comments that cite `~/Repos/RRRobot/.../cortex_client.py` by line are
+   stale** — that client does not drain its queue on `audio.cancelled` and
+   would keep playing buffered audio, but it is not what is running.
+
 9. **The quiet gate is three clauses read in one call**, bounded by the
    engine's serve line: no non-terminal run, no engine-side ERROR since
    the engine last began serving (never a designed `AmbientAborted`),
@@ -181,6 +259,17 @@ once already, in the order a swap meets them.
 - The memory quantity that sees harm is `buff/cache` and the loader's
   `ms/op`, and for a container the cgroup's `anon`; `MemAvailable`
   counts reclaimable cache (CLAUDE.md).
+- A derived column aliased back onto the name it came from reorders the
+  answer silently: `SELECT substr(ts,12,12) AS ts ... ORDER BY ts DESC`
+  makes SQLite sort by the ALIAS, i.e. time-of-day across every day, and
+  it showed yesterday's rows as the newest (task 70, 2026-09-23).
+- An `HH:MM:SS` window over a container's log matches every day in it:
+  `docker logs` on an engine that has run three days answered a
+  twenty-minute question with three days of rows, and the describe count
+  came out an order of magnitude high (task 68, 2026-09-23). Anchor the
+  filter on the full timestamp.
+- `LIKE '%error%'` matches the KEY: 45 perception rows counted as errors
+  were rows holding `"error": null` (results 68).
 
 ## Where to look first when a turn is slow
 

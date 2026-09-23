@@ -1,0 +1,19 @@
+store    file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro  (read-only; PRAGMA query_only)
+filters  since=2026-09-11T19:59:58Z  min_chars=1  reason=audio_end
+
+  clause-0 rows by trace reason (the population the floor is sized from):
+    audio_end    n=  855  mean audio  3.77 s  mean chars  44.6 <- KEPT
+    tts_cancel   n=  135  mean audio  1.63 s  mean chars  48.7
+    closed       n=  121  mean audio  3.75 s  mean chars  54.8
+    barge        n=   74  mean audio  2.15 s  mean chars  43.1
+    final        n=   46  mean audio  2.50 s  mean chars  49.7
+    barge_in     n=   16  mean audio  3.35 s  mean chars  42.2
+    aborted      n=    1  mean audio  1.92 s  mean chars  65.0
+    error        n=    1  mean audio  1.84 s  mean chars  25.0
+
+  THE FIT
+  reason=audio_end                         n=  855  a=  971.44  b= 62.834  p5=  -1049.6  sd=  654.8  | 2.0 s ->  34 chars  | 24 chars -> 1.37 s
+  all reasons (contaminated -- see docstring) n= 1249  a=  920.65  b= 53.546  p5=  -2722.3  sd= 1212.5  | 2.0 s ->  71 chars  | 24 chars -> unreachable
+  2026-09-11 fit (live)                    n=  833  a=  697.80  b= 60.146  p5=   -913.9  sd=  840.0  | 2.0 s ->  37 chars  | 24 chars -> 1.17 s
+
+  Nothing here writes to the store.

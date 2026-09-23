@@ -1,0 +1,7 @@
+store    file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro  (read-only; PRAGMA query_only)
+filters  since=2026-09-21  until=2100-01-01
+
+  speaker='speaker_1'                n=  70  p50=  488.5  mean=  732.5  min=307  max=3500  <800=55
+  speaker IS NULL OR 'speaker_1'     n=  73  p50=  488.0  mean=  719.4  min=307  max=3500  <800=58
+
+  Nothing here writes to the store.
