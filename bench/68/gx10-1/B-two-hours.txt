@@ -1,0 +1,41 @@
+# Task 68 Part B — two hours under production traffic, 2026-09-23T01:02:46Z
+# samples: ~/bench-archive/68/20260922T222257Z/samples.csv (122 rows, one a minute), sha256 in B-samples.sha256
+# window 2026-09-22T22:22:57Z -> 2026-09-23T00:23:15Z, 2.00 h, requests +127 (vllm:request_success_total)
+
+## the cgroup
+  anon     8038.8 -> 9677.3 MiB   +1638.5   +817.3 MiB/h   +12.90 MiB/request
+  file     2598.9 -> 1924.0 MiB    -674.9   (page cache RECLAIMED, not the fault)
+  shmem     153.3 ->  153.8 MiB      +0.5
+  kernel    356.0 ->  359.9 MiB      +3.9
+  sock         0.0 ->    0.0 MiB      +0.0
+  current 10999.9 -> 11964.3 MiB    +964.4   (anon up, file down)
+  driver    91.63 ->  91.59 GiB      -0.04   FLAT
+
+## per process (RssAnon, MiB) -- one process carries all of it
+      pid   start      end     delta      /h     /req  cmd
+  4159982  2029.1   3685.5  +1656.3  +826.2  +13.04  VLLM::EngineCore
+  4160118  2480.0   2485.7     +5.7    +2.9   +0.04  VLLM::Worker
+  4159740  2495.0   2471.7    -23.4   -11.7   -0.18  vllm serve (API server)
+  4160333   972.0    971.8     -0.2                  multiprocessing.spawn
+  4159981     5.5      5.5     +0.0                  resource_tracker
+  4169393    57.1     57.1     +0.0                  torch_shm_manager
+  no pid appeared or disappeared in the window.
+
+## time or requests: REQUESTS, and the separation is clean
+  minutes with ZERO requests: n=49, 49.0 min, EngineCore anon   +0.0 MiB  ->   +0.0 MiB/h
+  minutes with requests:      n=72, 71.3 min, 127 requests,  +1656.3 MiB  -> +1394.0 MiB/h, +13.04 MiB/request
+  (per-minute deltas of RssAnon for the EngineCore pid against the per-minute delta of
+   vllm:request_success_total; every zero-request minute in the window, not a chosen stretch)
+
+## what this rules in and out
+  - It is not time: 49 minutes of zero-request samples moved EngineCore's anon by 0.0 MiB.
+  - It is not the mmapped PLE table: that is file-backed, and cgroup file FELL 674.9 MiB.
+  - It is not the driver or KV: driver memory was flat at 91.6 GiB across the window.
+  - It is not shmem, kernel or socket memory: all flat.
+  - It is the engine core process's own anonymous memory, 13.04 MiB per served request.
+
+## the stops, in this unit
+  At 13 MiB a request the 09:22 stop's ten-minute climb (anon 12,777 -> 13,789 MiB) is
+  about 78 requests' worth, which is the right order for a busy ten minutes.
+  The 20:05 stop had FLAT anon in its last ten minutes and MemFree simply sitting on the
+  floor -- so the two stops do not share an immediate cause, as Part A's read suggested.
