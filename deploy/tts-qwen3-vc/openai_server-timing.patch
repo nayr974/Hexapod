@@ -1,0 +1,104 @@
+# Task 72 A.1 -- make the TTS service's first-chunk latency measurable.
+#
+# THE RECORD OF THE CHANGE, NOT THE THING THAT RUNS. This is the equivalent
+# in-image edit. What actually runs is deploy/tts-qwen3-vc/run_server.py, which
+# rebinds openai_server._stream_chunks at import time; see the task 72 block in
+# that file for why. The two are kept equivalent deliberately: if the image is
+# ever rebuilt on a pinned upstream, this applies and the wrapper block can go.
+#
+# AGAINST: /app/examples/openai_server.py inside
+#   faster-qwen3-tts-dgx-spark:local-u026
+#   image id sha256:85d459f30d60f2e2ab553289500dafd3ec380a08a10ed6eafc754841dda44d16
+#   file sha256 92f9208138d47950578a6435a8edd4c97f1586c763bb23122e1b12b68cf9a8ae
+#   upstream faster-qwen3-tts 0.2.6, commit
+#   5ae964a39fadec39141db779f5c5e4768ddd2b22 (2026-04-17), itself already
+#   carrying the build's own patches/openai_server.patch.
+#
+# WHY NOT REBUILT: Dockerfile:19-21 clones upstream with
+# ARG FASTER_QWEN3_TTS_REF=main, unpinned, and :35-40 installs torch and the
+# server deps unpinned. A rebuild would fetch today's main and today's torch --
+# it would replace the engine being measured, and the voice with it, in the same
+# step meant to add a log line. Recorded here so the next person does not read
+# "local-u027 was never built" as an oversight.
+#
+# WHAT IT CHANGES (5 insertions, 1 line replaced, no behaviour):
+#   :76   a 'tts.timing' logger and a UTC ms stamp helper beside _model_lock
+#   :343  a per-request id (4 random bytes) and the accepted line, with the
+#         clause's LENGTH only -- the text is Ryan's conversation and is not logged
+#   :372  the lock wait measured on both sides of `with _model_lock`, so the
+#         wait is a number rather than the inference results 71 had to make
+#   :389  the engine's per-chunk timing dict logged instead of discarded --
+#         chunk_index, chunk_steps, prefill_ms (chunk 0), decode_ms, is_final
+#   :396  error and finished lines
+#
+# WHAT IT DOES NOT CHANGE: the lock, any default including chunk_size and
+# non_streaming_mode, the engine call's arguments, the queue/thread structure,
+# the response type or headers, or any dependency.
+#
+--- openai_server.py.orig	2026-09-23 01:30:13.729237638 -0700
++++ openai_server.py.new	2026-09-23 01:30:13.750809641 -0700
+@@ -74,6 +74,11 @@
+ SAMPLE_RATE = 24000  # updated once the model loads
+ MAX_SEQ_LEN = 4096  # CUDA graph static cache size, updated from --max-seq-len
+ _model_lock = threading.Lock()  # prevent concurrent GPU inference
++_TIMING = logging.getLogger('tts.timing')
++
++def _t_stamp():
++    from datetime import datetime, timezone
++    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+ aligner_model = None
+ 
+ def _get_aligner():
+@@ -340,6 +345,13 @@
+     Run generate_voice_clone_streaming in a background thread and yield
+     raw PCM bytes for each chunk as they arrive.
+     """
++    import secrets, time as _time
++    rid = secrets.token_hex(4)
++    t0 = _time.perf_counter()
++    _ms = lambda since: round((_time.perf_counter() - since) * 1000, 3)
++    _TIMING.info("tts.accepted rid=%s at=%s voice=%s chars=%d speed=%s",
++                 rid, _t_stamp(), voice_name, len(text or ""), speed)
++
+     q: queue.Queue = queue.Queue()
+     _DONE = object()
+ 
+@@ -369,8 +381,11 @@
+                     
+             threading.Thread(target=ffmpeg_reader, daemon=True).start()
+ 
++        t_wait = _time.perf_counter()
+         try:
+             with _model_lock:
++                _TIMING.info("tts.lock_acquired rid=%s at=%s lock_wait_ms=%s since_accept_ms=%s",
++                             rid, _t_stamp(), _ms(t_wait), _ms(t0))
+                 _seed_rng(voice_cfg.get("seed", _voice_seed(voice_name)))
+                 segments = _split_text_for_generation(text, _max_chars_per_segment())
+                 for seg in segments:
+@@ -387,6 +402,14 @@
+                         top_k=voice_cfg.get("top_k", 50),
+                         top_p=voice_cfg.get("top_p", 0.9),
+                     ):
++                        _t = _timing or {}
++                        _TIMING.info(
++                            "tts.chunk rid=%s at=%s idx=%s steps=%s prefill_ms=%s "
++                            "decode_ms=%s is_final=%s since_accept_ms=%s",
++                            rid, _t_stamp(), _t.get("chunk_index"), _t.get("chunk_steps"),
++                            round(float(_t.get("prefill_ms") or 0.0), 3),
++                            round(float(_t.get("decode_ms") or 0.0), 3),
++                            _t.get("is_final"), _ms(t0))
+                         raw = _to_pcm16(chunk)
+                         if process:
+                             process.stdin.write(raw)
+@@ -394,8 +417,11 @@
+                         else:
+                             q.put(raw)
+         except Exception as exc:
++            _TIMING.info("tts.error rid=%s at=%s type=%s since_accept_ms=%s",
++                         rid, _t_stamp(), type(exc).__name__, _ms(t0))
+             q.put(exc)
+         finally:
++            _TIMING.info("tts.finished rid=%s at=%s since_accept_ms=%s", rid, _t_stamp(), _ms(t0))
+             if process:
+                 try:
+                     process.stdin.close()

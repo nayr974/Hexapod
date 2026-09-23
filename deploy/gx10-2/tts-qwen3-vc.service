@@ -272,6 +272,41 @@ ExecStartPre=-/usr/bin/sg docker -c "/usr/bin/docker rm -f qwen3-tts-vc"
 #    here on purpose: systemd applies its own $VAR expansion to Exec lines.
 ExecStartPre=/usr/bin/sg docker -c '/usr/bin/docker image inspect -f "{{.Id}}" faster-qwen3-tts-dgx-spark:local-u026 2>/dev/null | grep -qx "sha256:85d459f30d60f2e2ab553289500dafd3ec380a08a10ed6eafc754841dda44d16" || { echo "image faster-qwen3-tts-dgx-spark:local-u026 is missing or is not sha256:85d459f3...44d16, which is THIS box build of it (gx10-1 has a different id); rebuild with the git clone + docker build --build-arg FASTER_QWEN3_TTS_REF=0.2.6 in the header of this unit; refusing to start" >&2; exit 1; }'
 
+# 3b. THE WRAPPER PIN, task 72 A.1. The image pin above fixes the ENGINE; it does
+#    not fix /config/run_server.py, which is bind-mounted rw from the repo at
+#    ExecStart and is what the container actually executes. Since task 72 that
+#    file also carries the service's only timing instrument -- it rebinds
+#    openai_server._stream_chunks to log accept, lock wait, and the engine's own
+#    per-chunk prefill_ms/decode_ms, which upstream discards at its line 379. The
+#    wrapper is therefore load-bearing for measurement as well as for the API key
+#    check, and its identity belongs beside the image id:
+#
+#      deploy/tts-qwen3-vc/run_server.py
+#      sha256 8b6a5ba7bdddaa7839e985c33d0f6bc47f779f11b05047981b70da0d51677c27
+#
+#    Not enforced by an ExecStartPre, deliberately: the key check in that file has
+#    to stay editable in an emergency without the unit refusing to start, and a
+#    bind-mounted file cannot be verified before the mount exists. The hash is
+#    here so a silent edit is visible in review, not blocked at boot.
+#
+#    NO REBUILD; local-u027 was never built. Dockerfile:19-21 clones upstream with
+#    ARG FASTER_QWEN3_TTS_REF=main, unpinned, and :35-40 installs torch and the
+#    server deps unpinned. The running image is upstream 0.2.6 at commit
+#    5ae964a39fadec39141db779f5c5e4768ddd2b22 (2026-04-17). Rebuilding to add a log
+#    line would have fetched today's main and today's torch, replacing the engine
+#    under measurement in the same step. The equivalent in-image change is committed
+#    as deploy/tts-qwen3-vc/openai_server-timing.patch for whenever the build is
+#    pinned.
+#
+#    INSTALL PATH ON THIS BOX: edit THIS file and `systemctl --user daemon-reload`.
+#    The installed unit is a SYMLINK to it. Do NOT run `make units-install` here --
+#    the block at the top of this file says why, and on 2026-09-23T01:31Z I ran it
+#    anyway: `cp -v deploy/*.service` followed those symlinks and overwrote this
+#    overlay, tier-b-vllm's and stt-nemo-speech's with gx10-1's versions, then
+#    `sed -i` replaced the symlinks with regular files. Restored from git and
+#    relinked at 01:33Z; no service restarted and none was harmed. The warning was
+#    already written here and I ran the command before reading it.
+#
 # 4. The start-order barrier, the same mechanism tier-b-vllm.service uses to
 #    wait for tier-a, pointed at Tier B on :8004. Tier B's cold start was
 #    measured at 181 s (100 s warm) after its own wait on Tier A, so the wait

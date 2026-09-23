@@ -21,6 +21,9 @@ import os
 import json
 import secrets
 import threading
+import time
+import queue
+from datetime import datetime, timezone
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -247,6 +250,173 @@ async def get_seed_sample(voice_name: str, seed: int):
     if not os.path.isfile(path):
         raise HTTPException(status_code=404, detail=f"No sample for seed {seed}")
     return FileResponse(path, media_type='audio/wav')
+
+
+# ---------------------------------------------------------------- task 72 A.1
+#
+# THE INSTRUMENT. The service recorded no timing at all: 0 of 9,669 log lines
+# carried a timestamp, and the engine's own per-chunk timing dict was unpacked
+# and thrown away one frame later -- upstream `openai_server.py:379`,
+# `for chunk, _sr, _timing in ...`. So the 560 ms inter-clause gap could only be
+# inferred from gx10-1's clock. This makes it a number on this box's own record.
+#
+# WHY THIS IS HERE AND NOT IN THE IMAGE. The brief allowed either. Rebuilding is
+# the wrong move, and not merely the expensive one:
+#
+#   Dockerfile:19-21  git clone --depth 1 --branch ${FASTER_QWEN3_TTS_REF}
+#                     with ARG FASTER_QWEN3_TTS_REF=main
+#
+# The build clones upstream `main` UNPINNED. The running image was built from
+# commit 5ae964a39fadec39141db779f5c5e4768ddd2b22 (2026-04-17), faster-qwen3-tts
+# 0.2.6; `main` has moved since. Dockerfile:35-40 installs torch, torchvision,
+# torchaudio and the server deps unpinned too. So a rebuild would not reproduce
+# the engine under test -- it would silently replace it, and the voice with it,
+# in the same step that was supposed to add a log line. A 12.7 GB rebuild that
+# changes what it measures is worse than no measurement.
+#
+# The equivalent in-image change is still written and committed, as the brief
+# asks, at deploy/tts-qwen3-vc/openai_server-timing.patch. That file is the
+# record of the change; THIS is what actually runs.
+#
+# WHY A REIMPLEMENTATION RATHER THAN A WRAPPER AROUND THE ORIGINAL. The three
+# facts wanted -- accept, lock acquisition, per-chunk timing -- happen in three
+# different places, and the lock is taken inside a producer THREAD that the
+# original starts itself. Wrapping `_model_lock` alone would time an acquisition
+# with no reliable way to say whose it was, because accepts interleave even
+# though generation does not. Copying the function lets the request id be a
+# closure variable and removes the attribution guess. Copied code normally rots
+# against upstream; here it cannot, because the unit pins the image by id
+# (tts-qwen3-vc.service:273) and the file this was copied from cannot change
+# without that pin changing first.
+#
+# `openai_server.py:522` calls `_stream_chunks` as a module global inside
+# `audio_stream()`, so rebinding the name below is enough; the endpoint, the
+# response type and the headers are untouched.
+#
+# NOT LOGGED: the text. It is Ryan's conversation. Only its length in characters.
+# NOT CHANGED: the lock, any default, the engine call's arguments, the queue and
+# thread structure, or any dependency.
+
+_TIMING = logging.getLogger('tts.timing')
+
+
+async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None):
+    """`openai_server._stream_chunks`, plus the timing it was discarding.
+
+    Structure is the original's: a producer thread fills a queue, this async
+    generator drains it. Only the logging is new.
+    """
+    rid = secrets.token_hex(4)
+    t0 = time.perf_counter()
+
+    def _stamp():
+        return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+
+    def _ms(since):
+        return round((time.perf_counter() - since) * 1000, 3)
+
+    _TIMING.info('tts.accepted rid=%s at=%s voice=%s chars=%d speed=%s',
+                 rid, _stamp(), voice_name, len(text or ''), speed)
+
+    q: queue.Queue = queue.Queue()
+    _DONE = object()
+
+    def producer():
+        process = None
+        if speed != 1.0:
+            import subprocess
+            cmd = [
+                'ffmpeg', '-y', '-loglevel', 'error',
+                '-f', 's16le', '-ar', str(openai_server.SAMPLE_RATE), '-ac', '1', '-i', 'pipe:0',
+                '-filter:a', f'atempo={speed}',
+                '-f', 's16le', '-ar', str(openai_server.SAMPLE_RATE), '-ac', '1', 'pipe:1',
+            ]
+            process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+            def ffmpeg_reader():
+                try:
+                    while True:
+                        out = process.stdout.read(4096)
+                        if not out:
+                            break
+                        q.put(out)
+                except Exception as e:
+                    q.put(e)
+                finally:
+                    q.put(_DONE)
+
+            threading.Thread(target=ffmpeg_reader, daemon=True).start()
+
+        t_wait = time.perf_counter()
+        try:
+            # The lock wait is measured on both sides of this line, so it is a
+            # number rather than the inference results 71 had to make.
+            with openai_server._model_lock:
+                _TIMING.info('tts.lock_acquired rid=%s at=%s lock_wait_ms=%s since_accept_ms=%s',
+                             rid, _stamp(), _ms(t_wait), _ms(t0))
+                openai_server._seed_rng(
+                    voice_cfg.get('seed', openai_server._voice_seed(voice_name)))
+                segments = openai_server._split_text_for_generation(
+                    text, openai_server._max_chars_per_segment())
+                for seg in segments:
+                    for chunk, _sr, _timing in openai_server.tts_model.generate_voice_clone_streaming(
+                        text=seg,
+                        language=voice_cfg.get('language', 'Auto'),
+                        ref_audio=voice_cfg.get('ref_audio'),
+                        ref_text=voice_cfg.get('ref_text', ''),
+                        chunk_size=voice_cfg.get('chunk_size', 12),
+                        instruct=openai_server._merge_instruct(voice_cfg, instruct),
+                        voice_clone_prompt=openai_server._load_voice_clone_prompt(
+                            voice_cfg, voice_name, openai_server.tts_model),
+                        non_streaming_mode=True,
+                        temperature=voice_cfg.get('temperature', 0.8),
+                        top_k=voice_cfg.get('top_k', 50),
+                        top_p=voice_cfg.get('top_p', 0.9),
+                    ):
+                        t = _timing or {}
+                        _TIMING.info(
+                            'tts.chunk rid=%s at=%s idx=%s steps=%s prefill_ms=%s '
+                            'decode_ms=%s is_final=%s since_accept_ms=%s',
+                            rid, _stamp(), t.get('chunk_index'), t.get('chunk_steps'),
+                            round(float(t.get('prefill_ms') or 0.0), 3),
+                            round(float(t.get('decode_ms') or 0.0), 3),
+                            t.get('is_final'), _ms(t0))
+                        raw = openai_server._to_pcm16(chunk)
+                        if process:
+                            process.stdin.write(raw)
+                            process.stdin.flush()
+                        else:
+                            q.put(raw)
+        except Exception as exc:
+            _TIMING.info('tts.error rid=%s at=%s type=%s since_accept_ms=%s',
+                         rid, _stamp(), type(exc).__name__, _ms(t0))
+            q.put(exc)
+        finally:
+            _TIMING.info('tts.finished rid=%s at=%s since_accept_ms=%s', rid, _stamp(), _ms(t0))
+            if process:
+                try:
+                    process.stdin.close()
+                except Exception:
+                    pass
+            else:
+                q.put(_DONE)
+
+    thread = threading.Thread(target=producer, daemon=True)
+    thread.start()
+
+    loop = asyncio.get_event_loop()
+    while True:
+        item = await loop.run_in_executor(None, q.get)
+        if item is _DONE:
+            break
+        if isinstance(item, Exception):
+            raise item
+        yield item
+
+
+# `audio_stream()` looks this name up as a module global at call time
+# (openai_server.py:522), so rebinding it is the whole installation.
+openai_server._stream_chunks = _stream_chunks_timed
 
 
 if __name__ == '__main__':
