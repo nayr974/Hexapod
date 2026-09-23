@@ -1,0 +1,13 @@
+  7,864,320 B / 2 / 24000 = 163.84 s of audio for a 65-char clause
+  at 12.5 codec steps/s that is 2048 steps
+  model.py:191  max_new_tokens: int = 2048   <- the cap, hit exactly
+
+  audio seconds produced, by arm (a 64-66 char clause is normally ~4 s):
+    lock=whole rep1: median   3.16 s  max    4.56 s  runaway(>20 s) 0/12
+    lock=whole rep2: median   3.16 s  max    4.56 s  runaway(>20 s) 0/12
+    lock= none rep1: median   4.52 s  max  163.84 s  runaway(>20 s) 2/12
+    lock= none rep2: median   4.12 s  max    6.00 s  runaway(>20 s) 0/12
+
+  every runaway request:
+    lock= none rep1 pair6a   65 chars ->  163.84 s  (2048 steps)  pair_wall 262155.9 ms
+    lock= none rep1 pair6b   64 chars ->  163.84 s  (2048 steps)  pair_wall 262155.9 ms
