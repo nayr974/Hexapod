@@ -836,6 +836,15 @@ other worker's box; a brief names the box it is for.
   ten-turn arm and task 28's Part E both lived only in chat for a day).
 - Briefs are self-contained: paths, versions, expected values with their
   source, and what "done" means.
+- An arm's n is set before the run by the effect it must be able to see
+  against its control, never by a round number, and a negative from an
+  arm that could not have confirmed is written as untested, not
+  refuted. On 2026-09-23 a brief wrote N = 8 per arm; the worker doubled
+  it and the treatment arm read 0 of 16 against a 5 of 32 control at
+  p = 0.154, which is the ceiling a true rate of ZERO could reach at
+  that n (0 of 40 is the first n that clears 0.05); the arm was extended
+  rather than read as "did not move the outcome" (task 73 Part C). The
+  power line is in the brief beside the n.
 - Review results by reading the files, then write the next brief.
 - A brief's operational verb (an install, a reload, a restart, a copy)
   is read against the target box's own files before it is written, and

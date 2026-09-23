@@ -166,6 +166,24 @@ beside each row. Cached tokens are read, because arms 1 to 4 change the
 prefix and pay a re-prefill; that cost is part of the finding for arm 1
 (history editing changes the seal) and is recorded, not hidden.
 
+C.4. AMENDED 2026-09-23 09:53Z on the first run (gx10-1): N = 8 per arm was
+a round number and could not confirm anything against the control. Arm
+0 reproduced at 5 of 32 (15.6 %; every non-call a bare promise, finish
+reason stop, 5 to 17 completion tokens against the live 15). Arm 4
+(thinking on) read 4 of 16 and is a NULL: it does not improve the kept
+rate, so D.3 is moot and there is no trade to put to Ryan. Arm 1 at 0
+of 16 (p = 0.154) is UNTESTED, not refuted, and is extended to n = 40
+with the control to 64 if cheap at the gate. The reading rule, written
+before the number arrives: 0 to 1 of 40 with the control near 5 of 32
+lands D.1 tonight; 4 of 40 or worse refutes arm 1; between is untested
+and D.5 applies with 59 % stated. The fidelity floor bounds all of it:
+the reconstruction misses at 13.5 % against the live 46.3 %, and three
+things cannot be carried (the `system_context` directive, the fold
+summary overwritten at 08:10:36Z with 310 of 577 chars surviving, the
+recall block empty against 357 chars over 3 hits); the reconstruction's
+system_sha a3f96e609ca06c1e against the recorded d4f11f8207918327 is
+published as the proof that it is a reconstruction.
+
 ## Part D: the fix, chosen by C
 
 D.1. If arm 1 or 3 moves the outcome: history hygiene. An assistant turn
