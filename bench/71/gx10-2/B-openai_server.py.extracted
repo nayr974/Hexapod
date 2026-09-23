@@ -1,0 +1,622 @@
+#!/usr/bin/env python3
+"""
+OpenAI-compatible TTS API server for faster-qwen3-tts.
+
+Exposes POST /v1/audio/speech compatible with OpenAI's TTS API, enabling
+integration with OpenWebUI, llama-swap, and other OpenAI-compatible clients.
+
+Usage:
+    pip install "faster-qwen3-tts[demo]"
+
+    # Single default voice:
+    python examples/openai_server.py \\
+        --ref-audio voice.wav --ref-text "Reference transcription" \\
+        --language English
+
+    # Multiple named voices from a JSON config:
+    python examples/openai_server.py --voices voices.json
+
+    # Custom model and port:
+    python examples/openai_server.py \\
+        --model Qwen/Qwen3-TTS-12Hz-0.6B-Base \\
+        --ref-audio voice.wav --ref-text "transcript" \\
+        --port 8000
+
+Voices config (voices.json):
+    {
+        "alloy": {"ref_audio": "voice.wav", "ref_text": "...", "language": "English"},
+        "echo":  {"ref_audio": "voice2.wav", "ref_text": "...", "language": "English"}
+    }
+
+API usage:
+    curl -s http://localhost:8000/v1/audio/speech \\
+        -H "Content-Type: application/json" \\
+        -d '{"model": "tts-1", "input": "Hello!", "voice": "alloy", "response_format": "wav"}' \\
+        --output speech.wav
+"""
+import argparse
+import asyncio
+import hashlib
+import io
+import json
+import logging
+import os
+import queue
+import re
+import struct
+import sys
+import threading
+from typing import AsyncGenerator, Optional
+
+import numpy as np
+import torch
+import uvicorn
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# ---------------------------------------------------------------------------
+# Global state
+# ---------------------------------------------------------------------------
+
+app = FastAPI(title="faster-qwen3-tts OpenAI-compatible API")
+
+tts_model = None
+voices: dict = {}
+voices_file_path: Optional[str] = None
+last_voices_mtime: float = 0.0
+default_voice: Optional[str] = None
+SAMPLE_RATE = 24000  # updated once the model loads
+MAX_SEQ_LEN = 4096  # CUDA graph static cache size, updated from --max-seq-len
+_model_lock = threading.Lock()  # prevent concurrent GPU inference
+aligner_model = None
+
+def _get_aligner():
+    global aligner_model
+    if aligner_model is None:
+        try:
+            from qwen_asr import Qwen3ForcedAligner
+            import torch
+        except ImportError:
+            raise HTTPException(status_code=500, detail="qwen-asr is not installed. Run: pip install qwen-asr")
+        logger.info("Loading Qwen3-ForcedAligner-0.6B...")
+        aligner_model = Qwen3ForcedAligner.from_pretrained(
+            "Qwen/Qwen3-ForcedAligner-0.6B", 
+            dtype=torch.bfloat16, 
+            device_map="cuda"
+        )
+        logger.info("Aligner loaded.")
+    return aligner_model
+
+
+def _voice_seed(voice_name: str) -> int:
+    """Return a stable per-voice seed derived from the voice name.
+
+    Used as the default when no explicit 'seed' is set in voices.json.
+    MD5 is used only for its stable byte output — not for security.
+    """
+    return int(hashlib.md5(voice_name.encode()).hexdigest(), 16) % (2 ** 31)
+
+
+def _seed_rng(seed: int) -> None:
+    """Seed PyTorch CPU and CUDA RNGs for reproducible sampling."""
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+
+def _merge_instruct(voice_cfg: dict, req_instruct: Optional[str]) -> Optional[str]:
+    """Combine a voice's identity instruct with a per-request delivery direction.
+
+    A voice's instruct in voices.json describes WHO is speaking; an instruct
+    sent with the request describes HOW this one line is delivered. Replacing
+    the former with the latter would re-roll the character from a few words of
+    direction, so combine them, identity first — the same rule the VoiceDesign
+    server applies.
+
+    Instructions are only followed reliably in ICL mode. The .pt prompts written
+    by extract_embeddings.py are full ICL prompts (ref codec tokens + ref_text),
+    not x-vector-only, so this path qualifies.
+    """
+    base = str(voice_cfg.get("instruct") or "").strip()
+    line = str(req_instruct or "").strip()
+    if base and line and line != base:
+        return f"{base} {line}"
+    return line or base or None
+
+
+# ---------------------------------------------------------------------------
+# Request / response models
+# ---------------------------------------------------------------------------
+
+
+class SpeechRequest(BaseModel):
+    model: str = "tts-1"
+    input: str
+    voice: str = "alloy"
+    response_format: str = "wav"  # wav | pcm | mp3 | zip
+    speed: float = 1.0           # scales audio tempo
+    instruct: Optional[str] = None  # per-line delivery direction, see _merge_instruct
+
+
+# ---------------------------------------------------------------------------
+# Text chunking for long input
+#
+# A single generate call is capped at MAX_SEQ_LEN codec tokens (the CUDA
+# graph's static cache size). Rather than raising that cache to cover the
+# longest text anyone might send — which burns VRAM permanently for every
+# request — long input is split into paragraph/sentence-sized segments that
+# each fit comfortably under the cap, generated back-to-back, and stitched
+# into one continuous stream/file.
+# ---------------------------------------------------------------------------
+
+_CODEC_HZ = 12          # talker codec frame rate (generated audio tokens/sec)
+_CHARS_PER_SEC = 15.0   # conservative estimate of spoken characters/sec
+_SEQ_LEN_SAFETY = 0.6   # stay well under the hard cap to leave room for slower speech
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+
+
+def _max_chars_per_segment() -> int:
+    budget_seconds = (MAX_SEQ_LEN * _SEQ_LEN_SAFETY) / _CODEC_HZ
+    return max(200, int(budget_seconds * _CHARS_PER_SEC))
+
+
+def _split_text_for_generation(text: str, max_chars: int) -> list:
+    """Split text into segments that each fit under max_chars.
+
+    Splits on paragraph breaks first (kept as separate segments so natural
+    pauses land there), then falls back to sentence boundaries for any
+    paragraph that alone exceeds the budget.
+    """
+    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+    if not paragraphs:
+        return [text]
+
+    segments = []
+    for para in paragraphs:
+        if len(para) <= max_chars:
+            segments.append(para)
+            continue
+        buf = ""
+        for sent in _SENTENCE_SPLIT_RE.split(para):
+            candidate = f"{buf} {sent}".strip() if buf else sent
+            if len(candidate) > max_chars and buf:
+                segments.append(buf)
+                buf = sent
+            else:
+                buf = candidate
+        if buf:
+            segments.append(buf)
+    return segments or [text]
+
+
+# ---------------------------------------------------------------------------
+# Audio helpers
+# ---------------------------------------------------------------------------
+
+
+def _to_pcm16(pcm: np.ndarray) -> bytes:
+    """Convert float32 numpy array to raw 16-bit little-endian PCM bytes."""
+    return np.clip(pcm * 32768, -32768, 32767).astype(np.int16).tobytes()
+
+
+def _wav_header(sample_rate: int, data_len: int = 0xFFFFFFFF) -> bytes:
+    """Build a WAV header.  Use data_len=0xFFFFFFFF for streaming (unknown size)."""
+    n_channels = 1
+    bits = 16
+    byte_rate = sample_rate * n_channels * bits // 8
+    block_align = n_channels * bits // 8
+    riff_size = 0xFFFFFFFF if data_len == 0xFFFFFFFF else 36 + data_len
+    buf = io.BytesIO()
+    buf.write(b"RIFF")
+    buf.write(struct.pack("<I", riff_size))
+    buf.write(b"WAVE")
+    buf.write(b"fmt ")
+    buf.write(struct.pack("<IHHIIHH", 16, 1, n_channels, sample_rate,
+                          byte_rate, block_align, bits))
+    buf.write(b"data")
+    buf.write(struct.pack("<I", data_len))
+    return buf.getvalue()
+
+
+def _to_wav_bytes(pcm: np.ndarray, sample_rate: int) -> bytes:
+    """Convert float32 numpy array to a complete WAV file in memory."""
+    raw = _to_pcm16(pcm)
+    return _wav_header(sample_rate, len(raw)) + raw
+
+
+def _to_mp3_bytes(pcm: np.ndarray, sample_rate: int) -> bytes:
+    """Convert float32 numpy array to MP3 bytes (requires pydub + ffmpeg)."""
+    try:
+        from pydub import AudioSegment
+    except ImportError:
+        raise HTTPException(
+            status_code=400,
+            detail="response_format='mp3' requires pydub: pip install pydub",
+        )
+    segment = AudioSegment(
+        _to_pcm16(pcm),
+        frame_rate=sample_rate,
+        sample_width=2,
+        channels=1,
+    )
+    buf = io.BytesIO()
+    segment.export(buf, format="mp3")
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Voice resolution
+# ---------------------------------------------------------------------------
+
+
+def resolve_voice(voice_name: str) -> dict:
+    """Return voice config dict or fall back to default, else raise 400."""
+    global voices, last_voices_mtime
+    voice_name = voice_name.strip()
+    
+    # Hot-reload voices.json if it was modified
+    if voices_file_path and os.path.exists(voices_file_path):
+        try:
+            current_mtime = os.path.getmtime(voices_file_path)
+            if current_mtime > last_voices_mtime:
+                with open(voices_file_path, "r", encoding="utf-8") as f:
+                    voices = json.load(f)
+                last_voices_mtime = current_mtime
+                logger.info("Hot-reloaded %d voices from %s", len(voices), voices_file_path)
+        except Exception as e:
+            logger.warning("Failed to hot-reload voices.json: %s", e)
+            
+    if voice_name in voices:
+        return voices[voice_name]
+    if default_voice and default_voice in voices:
+        logger.warning(
+            "Voice %r not configured; falling back to default voice %r",
+            voice_name,
+            default_voice,
+        )
+        return voices[default_voice]
+    raise HTTPException(
+        status_code=400,
+        detail=(
+            f"Voice {voice_name!r} is not configured. "
+            f"Available voices: {list(voices.keys())}"
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Streaming helper: run sync generator in a background thread
+# ---------------------------------------------------------------------------
+
+
+def _load_voice_clone_prompt(voice_cfg: dict, voice_name: str, tts_model):
+    spk_emb_path = voice_cfg.get("speaker_embeddings") or voice_cfg.get("speaker embeddings")
+    if spk_emb_path and os.path.isfile(spk_emb_path):
+        try:
+            return torch.load(spk_emb_path, map_location="cpu", weights_only=False)
+        except Exception as e:
+            logger.error("Failed to load speaker embeddings from %s: %s", spk_emb_path, e)
+            
+    # Auto-generate if missing
+    ref_audio = voice_cfg.get("ref_audio")
+    if not ref_audio or not os.path.isfile(ref_audio):
+        return None
+        
+    logger.info("Precomputing and saving speaker embedding for voice %r...", voice_name)
+    try:
+        ref_text = voice_cfg.get("ref_text", "")
+        # generate prompt using the model's built-in helper
+        prompt_items = tts_model.model.create_voice_clone_prompt(ref_audio, [ref_text])
+        vcp = tts_model.model._prompt_items_to_voice_clone_prompt(prompt_items)
+        
+        # save it to the speakers directory
+        # If the file path is already in voice_cfg but doesn't exist, use that, otherwise generate a path
+        if spk_emb_path and not os.path.exists(spk_emb_path) and spk_emb_path.endswith('.pt'):
+            pt_path = spk_emb_path
+        else:
+            pt_path = f"/config/speakers/{voice_name}.pt"
+            
+        os.makedirs(os.path.dirname(pt_path), exist_ok=True)
+        torch.save(vcp, pt_path)
+        logger.info("Saved speaker embedding to %s", pt_path)
+        
+        # update in memory so future requests skip generating
+        voice_cfg["speaker_embeddings"] = pt_path
+        
+        return vcp
+    except Exception as e:
+        logger.error("Failed to precompute speaker embedding: %s", e)
+        return None
+
+
+async def _stream_chunks(voice_cfg: dict, text: str, voice_name: str, speed: float, instruct: Optional[str] = None) -> AsyncGenerator[bytes, None]:
+    """
+    Run generate_voice_clone_streaming in a background thread and yield
+    raw PCM bytes for each chunk as they arrive.
+    """
+    q: queue.Queue = queue.Queue()
+    _DONE = object()
+
+    def producer():
+        process = None
+        if speed != 1.0:
+            import subprocess
+            cmd = [
+                "ffmpeg", "-y", "-loglevel", "error",
+                "-f", "s16le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", "pipe:0",
+                "-filter:a", f"atempo={speed}",
+                "-f", "s16le", "-ar", str(SAMPLE_RATE), "-ac", "1", "pipe:1"
+            ]
+            process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            
+            def ffmpeg_reader():
+                try:
+                    while True:
+                        out = process.stdout.read(4096)
+                        if not out:
+                            break
+                        q.put(out)
+                except Exception as e:
+                    q.put(e)
+                finally:
+                    q.put(_DONE)
+                    
+            threading.Thread(target=ffmpeg_reader, daemon=True).start()
+
+        try:
+            with _model_lock:
+                _seed_rng(voice_cfg.get("seed", _voice_seed(voice_name)))
+                segments = _split_text_for_generation(text, _max_chars_per_segment())
+                for seg in segments:
+                    for chunk, _sr, _timing in tts_model.generate_voice_clone_streaming(
+                        text=seg,
+                        language=voice_cfg.get("language", "Auto"),
+                        ref_audio=voice_cfg.get("ref_audio"),
+                        ref_text=voice_cfg.get("ref_text", ""),
+                        chunk_size=voice_cfg.get("chunk_size", 12),
+                        instruct=_merge_instruct(voice_cfg, instruct),
+                        voice_clone_prompt=_load_voice_clone_prompt(voice_cfg, voice_name, tts_model),
+                        non_streaming_mode=True,
+                        temperature=voice_cfg.get("temperature", 0.8),
+                        top_k=voice_cfg.get("top_k", 50),
+                        top_p=voice_cfg.get("top_p", 0.9),
+                    ):
+                        raw = _to_pcm16(chunk)
+                        if process:
+                            process.stdin.write(raw)
+                            process.stdin.flush()
+                        else:
+                            q.put(raw)
+        except Exception as exc:
+            q.put(exc)
+        finally:
+            if process:
+                try:
+                    process.stdin.close()
+                except Exception:
+                    pass
+            else:
+                q.put(_DONE)
+
+    thread = threading.Thread(target=producer, daemon=True)
+    thread.start()
+
+    loop = asyncio.get_event_loop()
+    while True:
+        item = await loop.run_in_executor(None, q.get)
+        if item is _DONE:
+            break
+        if isinstance(item, Exception):
+            raise item
+        yield item
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "model_loaded": tts_model is not None}
+
+
+@app.post("/v1/audio/speech")
+async def create_speech(req: SpeechRequest):
+    if tts_model is None:
+        raise HTTPException(status_code=503, detail="Model not loaded")
+    req.input = req.input.strip()
+    if not req.input:
+        raise HTTPException(status_code=400, detail="'input' text is empty")
+
+    voice_cfg = resolve_voice(req.voice)
+    fmt = req.response_format.lower()
+
+    _CONTENT_TYPES = {
+        "wav": "audio/wav",
+        "pcm": "audio/pcm",
+        "mp3": "audio/mpeg",
+        "zip": "application/zip",
+    }
+    if fmt not in _CONTENT_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"response_format {fmt!r} not supported. Use: wav, pcm, mp3, zip",
+        )
+    content_type = _CONTENT_TYPES[fmt]
+
+    # --- MP3 / ZIP: generate all audio, then encode (non-streaming) ---
+    if fmt in ("mp3", "zip"):
+        loop = asyncio.get_event_loop()
+
+        def _generate():
+            with _model_lock:
+                _seed_rng(voice_cfg.get("seed", _voice_seed(req.voice)))
+                segments = _split_text_for_generation(req.input, _max_chars_per_segment())
+                pieces = []
+                sr = SAMPLE_RATE
+                for seg in segments:
+                    audio_arrays, sr = tts_model.generate_voice_clone(
+                        text=seg,
+                        language=voice_cfg.get("language", "Auto"),
+                        ref_audio=voice_cfg.get("ref_audio"),
+                        ref_text=voice_cfg.get("ref_text", ""),
+                        instruct=_merge_instruct(voice_cfg, req.instruct),
+                        voice_clone_prompt=_load_voice_clone_prompt(voice_cfg, req.voice, tts_model),
+                        non_streaming_mode=True,
+                        temperature=voice_cfg.get("temperature", 0.8),
+                        top_k=voice_cfg.get("top_k", 50),
+                        top_p=voice_cfg.get("top_p", 0.9),
+                    )
+                    if audio_arrays:
+                        pieces.append(audio_arrays[0])
+                return pieces, sr
+
+        pieces, sr = await loop.run_in_executor(None, _generate)
+        audio = np.concatenate(pieces) if pieces else np.zeros(1, dtype=np.float32)
+        
+        if req.speed != 1.0:
+            import subprocess
+            cmd = [
+                "ffmpeg", "-y", "-loglevel", "error",
+                "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "pipe:0",
+                "-filter:a", f"atempo={req.speed}",
+                "-f", "f32le", "-ar", str(sr), "-ac", "1", "pipe:1"
+            ]
+            process = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            process.stdin.write(audio.tobytes())
+            process.stdin.close()
+            out = process.stdout.read()
+            audio = np.frombuffer(out, dtype=np.float32)
+
+        if fmt == "zip":
+            def _align():
+                aligner = _get_aligner()
+                res = aligner.align(audio=(audio, sr), text=req.input, language=voice_cfg.get("language", "Auto"))
+                import dataclasses
+                return [dataclasses.asdict(x) for x in res]
+            
+            align_data = await loop.run_in_executor(None, _align)
+            
+            import zipfile
+            mp3_bytes = _to_mp3_bytes(audio, sr)
+            zip_buf = io.BytesIO()
+            with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("audio.mp3", mp3_bytes)
+                zf.writestr("timer.json", json.dumps(align_data, ensure_ascii=False))
+                
+            return Response(content=zip_buf.getvalue(), media_type=content_type)
+
+        return Response(content=_to_mp3_bytes(audio, sr), media_type=content_type)
+
+    # --- WAV / PCM: stream chunks as they are generated ---
+    async def audio_stream():
+        if fmt == "wav":
+            yield _wav_header(SAMPLE_RATE)  # stream with unknown data length
+        async for raw_chunk in _stream_chunks(voice_cfg, req.input, req.voice, req.speed, req.instruct):
+            yield raw_chunk
+
+    return StreamingResponse(audio_stream(), media_type=content_type)
+
+
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+
+def _parse_args():
+    p = argparse.ArgumentParser(
+        description="OpenAI-compatible TTS server for faster-qwen3-tts",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=__doc__,
+    )
+    p.add_argument(
+        "--model",
+        default=os.environ.get("QWEN_TTS_MODEL", "Qwen/Qwen3-TTS-12Hz-1.7B-Base"),
+        help="HuggingFace model ID or local path (default: Qwen/Qwen3-TTS-12Hz-1.7B-Base)",
+    )
+    p.add_argument(
+        "--voices",
+        default=os.environ.get("QWEN_TTS_VOICES"),
+        metavar="FILE",
+        help="JSON file mapping voice names to {ref_audio, ref_text, language}",
+    )
+    p.add_argument(
+        "--ref-audio",
+        default=os.environ.get("QWEN_TTS_REF_AUDIO"),
+        metavar="FILE",
+        help="Reference audio file when --voices is not used",
+    )
+    p.add_argument(
+        "--ref-text",
+        default=os.environ.get("QWEN_TTS_REF_TEXT", ""),
+        help="Transcript of --ref-audio",
+    )
+    p.add_argument(
+        "--language",
+        default=os.environ.get("QWEN_TTS_LANGUAGE", "Auto"),
+        help="Target language (English, French, Auto, …) when --voices is not used",
+    )
+    p.add_argument("--host", default="0.0.0.0", help="Bind host (default: 0.0.0.0)")
+    p.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
+    p.add_argument("--device", default="cuda", help="Torch device (default: cuda)")
+    p.add_argument("--max-seq-len", type=int, default=4096, help="Max sequence length for CUDA graph static cache (default: 4096)")
+    return p.parse_args()
+
+
+def main():
+    global tts_model, voices, voices_file_path, last_voices_mtime, default_voice, SAMPLE_RATE, MAX_SEQ_LEN
+
+    args = _parse_args()
+    MAX_SEQ_LEN = args.max_seq_len
+
+    # Build voice registry
+    if args.voices:
+        voices_file_path = args.voices
+        if os.path.exists(args.voices):
+            last_voices_mtime = os.path.getmtime(args.voices)
+        with open(args.voices) as f:
+            voices = json.load(f)
+        default_voice = next(iter(voices))
+        logger.info("Loaded %d voice(s) from %s", len(voices), args.voices)
+    elif args.ref_audio:
+        voices = {
+            "default": {
+                "ref_audio": args.ref_audio,
+                "ref_text": args.ref_text,
+                "language": args.language,
+            }
+        }
+        default_voice = "default"
+        logger.info("Using single voice from --ref-audio: %s", args.ref_audio)
+    else:
+        print(
+            "ERROR: provide --ref-audio <file> or --voices <config.json>",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+
+    from faster_qwen3_tts import FasterQwen3TTS
+
+    logger.info("Loading model %s on %s …", args.model, args.device)
+    tts_model = FasterQwen3TTS.from_pretrained(
+        args.model,
+        device=args.device,
+        dtype=torch.bfloat16,
+        max_seq_len=args.max_seq_len,
+    )
+    SAMPLE_RATE = tts_model.sample_rate
+    logger.info("Model ready. Sample rate: %d Hz", SAMPLE_RATE)
+    logger.info("Server listening on http://%s:%d", args.host, args.port)
+
+    uvicorn.run(app, host=args.host, port=args.port)
+
+
+if __name__ == "__main__":
+    main()

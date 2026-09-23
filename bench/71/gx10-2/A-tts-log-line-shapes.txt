@@ -1,0 +1,12 @@
+   6475 INFO:     N.N.N.N:N - "POST /vN/audio/speech HTTP/N.N" N OK
+   2171 INFO:     N.N.N.N:N - "GET /health HTTP/N.N" N OK
+    114 Error response from daemon: No such container: qwenN-tts-vc
+     60 MemFree  N.N -> N.N GiB
+     60 fadvise DONTNEED on N files, N.N GiB of file
+     60 Cached   N.N -> N.N GiB
+     60 
+     53 sh: N: Syntax error: Unterminated quoted string
+     46 Run 'docker run --help' for more information
+     46  (exit status N))
+     28 INFO:qwen_tts.core.models.configuration_qwenN_tts:code_predictor_config is None. Initializing code_predictor model with default values
+     14 WARNING:faster_qwenN_tts.model:Could not infer sample rate from base model; defaulting to N Hz.
