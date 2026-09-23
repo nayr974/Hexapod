@@ -350,6 +350,31 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    the wrong layer.** Split by cause first, state the predicate before the
    numbers, and never clean the population by value.
 
+   **WHAT THE MARGIN CANNOT SEE, 2026-09-23 22:xxZ (task 75 Part A).** The
+   margin is `audio_N + pause_N - (t_first_chunk_{N+1} - t_first_chunk_N)`.
+   A slow FIRST BYTE on clause 0 moves `t_first_chunk_0` later, which SHRINKS
+   the gap term and **raises** the margin. So an arm that is worse for the
+   listener scores BETTER on this metric, for exactly the reason it is worse.
+   Measured: with a `perception.gist` call in flight at the first synthesis
+   request, clause 0's first byte costs **+814 ms at p50 and +2,864 ms at p90**
+   (in-flight n=12 p50 1395.5 ms against clear n=565 p50 581.6 ms), and the
+   boundary margin on the same replies reads HIGHER than the clear arm
+   (+1.32 s against +0.84 s p50). **Time-to-first-audio and the boundary margin
+   are different quantities and the second is not a proxy for the first.** A
+   harm before the robot starts speaking is invisible here by construction;
+   read `t_engine_first_byte_ms - t_request_ms` for that, and read it on
+   clause 0.
+
+   Two figures from the same read that belong with it. The exposure is **1
+   reply in 48** live, not the 1 in 17 a phase-free calculation gives: the
+   `SpeechProbe` yield already removes 64% of it, and a 400-shift permutation
+   null puts the observed 12 below all 400 shifted grids (mean 33.1). And the
+   claim that no gist starts during a reply is FALSE for **8 calls** that began
+   0.5-3.5 s into one, every one of them after the run reached FINAL while
+   `spoken_ms` showed seconds of audio still to come -- `turns` and
+   `speech_outcome` are written at FINAL, so a probe keyed on them cannot see
+   the tail of a reply.
+
    **MEASURED 2026-09-23 20:2xZ — what the head hold actually costs, and a
    term that expired.** The head hold (`BRAIN_CLAUSE_TRIM_HEAD`, live since
    19:07:21Z) drops the engine's leading silence rather than delaying speech:
