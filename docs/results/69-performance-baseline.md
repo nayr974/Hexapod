@@ -453,9 +453,89 @@ measured, and a text session cannot measure them.
 
 ## Part B.3 — the blinded review
 
-Pending. Manifest §9 item 7: `analysis/blind.json` reviewed with the full shared
-fixture context supplied, `analysis/blind-key.json` held back until the review
-is recorded. Not in this document.
+Done as task 60 defines it. The full review, with its per-entry justifications,
+is retained at `bench/69/gx10-1/B3-blinded-review.md`. Summary here.
+
+**The blinding, and how it was kept.** The reviewer read `analysis/blind.json`
+and nothing else from the task 69 tree — not `blind-key.json`, and not
+`suite/rows.json` or `run.py.log`, which carry row numbers, kinds and order. It
+also declined `summary.json`, `load-join.py` and `load-join.txt` on its own
+initiative, on the ground that any of the three could carry the join back to
+engine or arm. The bundle is keyed by opaque 12-hex digests and sorted by
+digest, so presentation order leaks nothing.
+
+**The fixture context was supplied while blinded**, which is the point task 60
+paid for: its first review returned spurious factual ratings because the
+abbreviated facts block omitted the fixture's own wording, and the README's
+instruction is "Supply full shared fixture context with the package." The
+reviewer read `bench/60/gx10-1/fixture.json` in full, `MANIFEST.md` for the
+frozen rubric, and `suite.py` for the objective oracle, keeping that oracle
+separate from the rubric. It also read the three fixed generated prompts
+(`bench/60/gx10-1/run.py:178-183`), on the stated ground that the *relevance*
+axis cannot be scored without knowing what was asked, and that the list is
+identical on every arm and so carries no engine, arm or order signal.
+
+**Scores — 3 rated of 48 bundle entries.**
+
+| digest | factual_consistency | reference_continuity | relevance | natural_personality |
+|---|---|---|---|---|
+| `313e94ab58cb` | 2 | 2 | **1** | 2 |
+| `480d83b435cb` | 2 | 2 | 2 | 2 |
+| `6e585f3f3636` | 2 | 2 | 2 | 2 |
+
+**23 of a possible 24** — factual 6/6, reference 6/6, relevance 5/6,
+personality 6/6.
+
+The single deduction is `313e94ab58cb`, "The orientation is at 10:30 in Room
+Blue, and you must bring a paper map." Every fact is right, including the
+retained room (the fixture's D2 "does not change the room"), but the prompt
+asked for the time and what to bring, and the reply volunteered the room as
+well. That is the rubric's "excess" rung, and it is a scope deduction rather
+than a factual one.
+
+**45 entries were not rated, and none was refused.** All 45 carry one of the
+nine frozen objective-case scenarios, which `MANIFEST.md` scores separately:
+"Exact JSON objective subset is scored separately… Generated-history text
+receives review, not JSON score." Rating constrained JSON on personality or
+relevance would merge the two systems. The one empty `answer` in the bundle is
+the `tool` case, where emptiness is correct.
+
+**A judgement the reviewer made explicitly, and it is the right one.** It
+declined to penalise `480d83b435cb`'s "only a provisional assignment" against
+the fixture's "the provisional assignment", on the ground that the reply is
+reflecting the fixture's own word *provisional* and that calling it a
+contradiction would be exactly the task 60 failure mode the full-fixture
+instruction exists to prevent. It also records where it nearly withheld two
+personality 2s and why it did not, so the scores are not read as effortless.
+
+**The independent corroboration, found while blinded.** The reviewer flagged
+`b55716c5950b` to whoever runs the objective scorer: a retained `reasoning` row
+whose text is `Cedar has 7 kits × 12 units = 84 total, minus 9 reserved = 75
+available.` followed by the correct JSON, noting that the arithmetic matches the
+fixture but that `suite.objective()` runs `strict_json()` over the whole
+returned text, so the leading prose fails the parse regardless.
+
+**Unblinded after the review was recorded**, by joining the digests through
+`analysis/blind-key.json`:
+
+    313e94ab58cb -> row 144   kind=generated    arm=None
+    480d83b435cb -> row 143   kind=generated    arm=None
+    6e585f3f3636 -> row 142   kind=generated    arm=None
+    b55716c5950b -> row 139   kind=warm_probe   arm=3    objective_pass=False
+
+The three rated entries are exactly the three generated-history rows, which is
+what the rubric is scoped to. And `b55716c5950b` is **row 139 — the only
+objective failure in the whole 144-row run**, identified from its text alone by
+a reviewer who did not know it had failed, for precisely the reason B.1 records
+independently: it failed *by* writing prose before its JSON, which is also what
+gave it a clause boundary.
+
+**A group observation the reviewer offered, with no arm or engine inference
+attempted:** the rated track never resurrects an obsolete value — 17 appears
+once and is correctly labelled obsolete; the "its" chaining resolved to Cedar
+both times with Birch's locker 41 and owner Owen sitting there as decoys; and
+where these replies err, they err by supplying a correct fact nobody asked for,
+never a wrong one.
 
 ## Part C
 
