@@ -37,6 +37,40 @@ drawn (different runtime), and results 56's table is cited only for
 the old engine's legs. B.3 The quality checks and the blinded review as
 Task 60 defines them, results retained failed rows included.
 
+### Part B amendments (2026-09-23 02:10Z, on gx10-1's preparation read)
+
+B.0 Task 69 has its own manifest, written under
+`bench/69/gx10-1/manifest.md` before any request and pushed: a request
+ceiling of 160 generation POSTs, a time ceiling of 90 minutes wall, the
+load exclusion rule as the harness implements it (the three counter
+deltas exactly 1 plus its five detectors, named), and the declared
+deviations from task 60's freeze (a new engine boot carrying
+`--mm-processor-cache-gb 0`, a single arm, no blind.py, a producer
+hold). Task 60's own ceiling (317 POSTs, about 301 consumed) is not
+reused. B.1's table is in results 56's format (p50 with worst and n
+kept/attempted per cell, rows tagged strict or load-annotated, a
+keep-rule exclusions row) with the leg names from the handoff's D7
+prose; "results 55 D7" above is corrected to
+`bench/55/gx10-1/D7-turn-legs-old-vs-arm2.txt`, a fixed-width artefact
+with medians only. Results 56's column A is the old engine for B.2.
+The first-token→first-clause leg is reported at whatever n the frozen
+suite yields (three of 144 rows carry a clause mark, since eight of
+nine cases demand bare JSON), labelled, with two notes on the row: the
+bench's cutter floor is 0, not the live 2.0 s, so its clause mark is
+not the live release moment; and its requests are single completions,
+so its TTFT is a single completion's, not request 1's. The suite is
+not widened. The suite opens no brain session; its `--label`
+`bench-69-<nonce>` is a prompt namespace, and isolation from the voice
+session is structural (store and onset file read-only, abort on any
+production run), stated in the results. The load column is a post-hoc
+join of the 1 Hz host file per row (available memory, peak pressure,
+the row's own running and waiting); CPU is not sampled and the absence
+is stated. The run takes an announced producer hold through task 60's
+supervised wrapper (brain and perception stopped through their units,
+restored after, states read back), after the D9 change is committed
+and after task 68's memory hour has read; Ryan is told the robot is
+down for the run's length.
+
 ## Part C: what the table says to do next
 
 One paragraph, no recommendation beyond naming the largest leg and the

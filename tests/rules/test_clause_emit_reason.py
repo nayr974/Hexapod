@@ -411,7 +411,7 @@ async def drain(session) -> None:
     # for -- and then the run's terminal would flush the same buffer instead.
     await asyncio.sleep(0)
     for _ in range(10_000):
-        if session._current is None and session._queue.empty():
+        if not session._speech_pending():
             return
         await asyncio.sleep(0.001)
 

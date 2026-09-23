@@ -1,9 +1,9 @@
 {
-  "source": "5fc77d152a94fe6019e4c39a75c9c3edff4f1841",
+  "source": "8c93fa533112b6cb54a8c8851baa7d578c7c227c",
   "passed": true,
   "exit_code": 0,
-  "pytest": "5830 passed, 13 deselected, 1 xfailed, 181 warnings in 218.33s",
+  "pytest": "5803 passed, 12 skipped, 13 deselected, 1 xfailed, 182 warnings in 200.76s (0:03:20)",
   "unit": "hexapod-task60-tests.service",
-  "finished_utc": "2026-09-22T08:05:50Z",
+  "finished_utc": "2026-09-23T07:03:09Z",
   "exclusions": "live and slow: engine/audio/Pi/dependency integration and long perception replays; not requested as offline checks"
 }

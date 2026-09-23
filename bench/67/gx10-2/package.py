@@ -170,7 +170,7 @@ class NullBackend(Backend):
 class SampleClockSink:
  """Production parser/buffer drained on absolute 16-kHz deadlines."""
  def __init__(self,label:str,scratch:Path):
-  self.label=label;self.frames=[];self.raw_bytes=0;self.gateway_done=False;self.cancelled=False;self.cancel_input_bytes=None;self.first_available_s=None;self.missing_samples=0;self.gaps_samples=[];self._gap_samples=0;self.intended_zero_samples=0;self.deadline_lag_ms=[]
+  self.label=label;self.frames=[];self.raw_bytes=0;self.gateway_done=False;self.cancelled=False;self.cancel_input_bytes=None;self.first_available_s=None;self.missing_samples=0;self.gaps_samples=[];self._gap_samples=0;self.intended_zero_samples=0;self.deadline_lag_ms=[];self.send_delay_s=0.0
   self.capture=scratch/f'{label}.pcm';self.capture.parent.mkdir(parents=True,exist_ok=True);self.capture.write_bytes(b'')
   self.body=AudioService(AudioConfig(voice_url='ws://127.0.0.1:1/v1/realtime'),Clock(),frames.BodyState(),send_frame=lambda _f:True,backend_factory=NullBackend,connect=lambda *_a,**_k:None);self.body.begin_speech(label)
  async def send_json(self,frame):
@@ -179,6 +179,14 @@ class SampleClockSink:
   if kind=='audio.cancelled':self.cancelled=True;self.cancel_input_bytes=self.raw_bytes
   self.body._on_text(json.dumps(frame).encode())
  async def send_bytes(self,pcm:bytes):
+  # TASK 71 A.6. `send_delay_s` is 0.0 for every arm and for the three phases
+  # that existed before, so their bytes and their timings are unchanged. The
+  # fourth phase sets it, because "clause N+1 synthesised and waiting" is a
+  # state that only exists while clause N is still going out: a sink that
+  # takes a whole clause faster than the engine makes the next one never
+  # holds anything, and the phase would assert post_cancel==0 of an empty
+  # buffer -- the exact failure this control's own docstring warns about.
+  if self.send_delay_s:await asyncio.sleep(self.send_delay_s)
   with self.capture.open('ab') as f:f.write(pcm)
   self.raw_bytes+=len(pcm);await asyncio.to_thread(self.body._on_pcm,pcm)
  async def pump(self,stop:asyncio.Event,started_at:float):
@@ -257,7 +265,12 @@ async def instrument_control(label,*,ledger,tts,scratch):
   with contextlib.suppress(asyncio.CancelledError):await pump
 
 async def cancel_control(label,phase,*,ledger,tts,scratch):
- """Cancel through the production path (`session._cancel_tts`) at one of three sites.
+ """Cancel through the production path (`session._cancel_tts`) at one of four sites.
+
+ TASK 71 A.6 added the fourth, 'held': clause N+1 synthesised and waiting
+ behind clause N's frames. It is the publish's precondition because it is the
+ one site the clause of lookahead creates -- audio that has been made, has no
+ task of its own left to cancel, and has not been sent.
 
  The assertion that matters is that NO PCM arrives after the cutoff. That is only
  meaningful if late PCM had a chance to arrive, so the settle wait below is part of
@@ -265,7 +278,7 @@ async def cancel_control(label,phase,*,ledger,tts,scratch):
  true of any cancel, including one that silently left a synthesis in flight.
  """
  sink=SampleClockSink(label,scratch);session=VoiceSession(send_json=sink.send_json,send_bytes=sink.send_bytes,config=VoiceConfig(),stt_engine=StubSttEngine(),tts_engine=tts,session_id=f'{SESSION}-{label}',onset=object())
- started=time.monotonic();stop=asyncio.Event();pump=asyncio.create_task(sink.pump(stop,started),name=f'task67-clock:{label}');token=CURRENT_LABEL.set(label);site=''
+ started=time.monotonic();stop=asyncio.Event();pump=asyncio.create_task(sink.pump(stop,started),name=f'task67-clock:{label}');token=CURRENT_LABEL.set(label);site='';held_at_cancel=0;held_after_cancel=0
  try:
   async with asyncio.timeout(8.):
    await session.start();session._begin_reply();session.driven=True
@@ -275,12 +288,63 @@ async def cancel_control(label,phase,*,ledger,tts,scratch):
     await session._on_delta('A complete clause handed to synthesis.')
     while sink.raw_bytes==0 and not sink.gateway_done:await asyncio.sleep(.005)
     site='synthesis dispatched, PCM arriving'
-   else:
+   elif phase=='playback':
     await session._on_delta('A complete clause handed to synthesis.')
     while not sink.body.speaker.buffered_samples:await asyncio.sleep(.005)
     site='samples buffered in the speaker'
+   else:
+    # TASK 71 A.6: **the fourth phase, and the state that could not exist
+    # before task 71.** Two clauses go in; the gateway's producer synthesises
+    # the second while the sender is still writing the first, so at the
+    # cancel there is a whole clause of sound that has been MADE, has no task
+    # of its own left alive, and has not been sent. `_cancel_tts` cancels
+    # `self._current` and only that, so this is the site where a held clause
+    # would survive the cancel and play behind the person's next words.
+    #
+    # The wait below is the phase's definition and not a settle: it holds
+    # until the ledger has TWO tts dispatches on this label, the sender is
+    # inside a clause, that clause is still clause 0, and the hold is
+    # non-empty. Cancelling before all four are true would assert
+    # post_cancel_input_bytes==0 of a buffer that was never full.
+    sink.send_delay_s=.004
+    before=ledger.counts['tts']
+    await session._on_delta('A first complete clause handed to synthesis. ')
+    await session._on_delta('A second clause synthesised behind the first.')
+    deadline=time.monotonic()+5.
+    def held():return int(getattr(session,'_held_pcm_bytes',0) or 0)
+    while time.monotonic()<deadline:
+     # `sink.raw_bytes>0` IS PART OF THE PHASE AND WAS IMPLIED BY THE OTHERS
+     # UNTIL 2026-09-23. This phase is "N+1 waiting behind clause N's FRAMES",
+     # and `expect_frame` below then requires that clause N had sent
+     # `audio.start`, so "frames are going out" has to be in the wait. It used
+     # to be free: `_sending_clause` with a non-empty hold could only happen
+     # after the sender had been writing for a while, because the hold only
+     # ever filled with a PRODUCER BLOCKED INSIDE IT (`_produce_queue` awaited
+     # clause N's whole `_produce`, so nothing was ever made ahead). With the
+     # fix of 2026-09-23 the `start` record is queued AT THE TAKE, so the
+     # sender is inside clause 0 before clause 0 has a single chunk, while
+     # clause 1's lane fills: measured `sending True, clause_index 0, held
+     # 4800, speaking False, raw_bytes 0`, and the cancel was then correctly
+     # silent (contract 4.3) against a phase that expects the frame.
+     if (ledger.counts['tts']-before>=2 and getattr(session,'_sending_clause',False)
+         and session._clause_index==0 and held()>0 and sink.raw_bytes>0):break
+     await asyncio.sleep(.002)
+    else:raise RuntimeError('clause N+1 was never synthesised while clause N was still being sent: '
+                            'tts dispatches=%d, sending=%r, clause=%r, held=%d bytes, sent=%d bytes'
+                            %(ledger.counts['tts']-before,getattr(session,'_sending_clause',None),
+                              session._clause_index,held(),sink.raw_bytes))
+    held_at_cancel=held()
+    site='clause N+1 synthesised and waiting behind clause N\'s frames'
    bytes_at_cancel=sink.raw_bytes;buffered_at_cancel=sink.body.speaker.buffered_samples
    await session._cancel_tts(notify=True,reason=f'task67-{phase}')
+   # TASK 71 A.6: read AT the cancel, not after the settle. "A cancel leaves
+   # zero buffered bytes" is a statement about the instant `_cancel_tts`
+   # returns; read 0.3 s later it is satisfied by a hold that merely drained
+   # itself afterwards, and a mutant whose cancel dropped `_drain_pcm`
+   # altogether passed the later read (its stale records were refused one by
+   # one by the sender's epoch check, so nothing leaked and the count reached
+   # zero on its own). Both properties are wanted and both are now asserted.
+   held_after_cancel=int(getattr(session,'_held_pcm_bytes',0) or 0)
    await asyncio.sleep(.3)
   rep=sink.report(started)
   # Contract 4.3 (session.py:2351-2355): `audio.cancelled` goes out ONLY if the
@@ -296,7 +360,14 @@ async def cancel_control(label,phase,*,ledger,tts,scratch):
   assert sink.cancelled==expect_frame,(phase,'cancelled_frame_seen',sink.cancelled,'expected',expect_frame)
   assert post==0,(phase,'PCM arrived after cancel',post)
   if not expect_frame:assert rep.get('pcm_input_bytes')==0,(phase,'audio started at a site that should have none',rep.get('pcm_input_bytes'))
-  return {'phase':phase,'site':site,'cancelled_frame_seen':sink.cancelled,'frame_expected':expect_frame,'frame_rule':rule,'verdict':'pass','bytes_at_cancel':bytes_at_cancel,'buffered_samples_at_cancel':buffered_at_cancel,'settle_wait_s':.3,**rep}
+  if phase=='held':
+   # The validity condition, in the row and in the assertion: a whole clause
+   # was in the hold when the cancel landed, and none of it is there after.
+   assert held_at_cancel>0,(phase,'nothing was held, so post_cancel==0 is the arithmetic of an empty buffer')
+   assert held_after_cancel==0,(phase,'bytes were still held when the cancel returned',held_after_cancel)
+   assert int(getattr(session,'_held_pcm_bytes',0) or 0)==0,(phase,'bytes are still held after the settle',getattr(session,'_held_pcm_bytes',None))
+   assert not session._audio_pending(),(phase,'the pipeline still reports audio owed after the cancel')
+  return {'phase':phase,'site':site,'cancelled_frame_seen':sink.cancelled,'frame_expected':expect_frame,'frame_rule':rule,'verdict':'pass','bytes_at_cancel':bytes_at_cancel,'buffered_samples_at_cancel':buffered_at_cancel,'held_bytes_at_cancel':held_at_cancel,'held_bytes_when_cancel_returned':held_after_cancel,'held_bytes_after_settle':int(getattr(session,'_held_pcm_bytes',0) or 0),'send_delay_s':sink.send_delay_s,'settle_wait_s':.3,**rep}
  finally:
   CURRENT_LABEL.reset(token);await session.aclose();stop.set()
   with contextlib.suppress(asyncio.CancelledError):await pump
@@ -329,7 +400,8 @@ async def run(*,offline:bool,output:Path,scratch:Path)->dict[str,Any]:
    for arm in schedule():arms.append(await run_arm(arm,ledger=ledger,tts=tts,scratch=scratch,offline=offline))
    if offline:
     controls['continuity']=await instrument_control('instrument-continuity',ledger=ledger,tts=tts,scratch=scratch);controls['delayed_chunk']=await instrument_control('instrument-delayed',ledger=ledger,tts=tts,scratch=scratch);controls['timeout']=await timeout_control(scratch)
-  for _p in ('generation','tts','playback'):controls['cancel_'+_p]=await cancel_control('cancel-'+_p,_p,ledger=ledger,tts=tts,scratch=scratch)
+  # TASK 71 A.6 adds 'held' -- clause N+1 synthesised and waiting, then cancel.
+  for _p in ('generation','tts','playback','held'):controls['cancel_'+_p]=await cancel_control('cancel-'+_p,_p,ledger=ledger,tts=tts,scratch=scratch)
   controls['orphan_tasks']={'alive_unawaited':orphan_tasks({'task67-orphan-sweep'}),'checked_after':'all arms and controls'}
  finally:await tts.aclose()
  if offline:assert controls['continuity']['largest_gap_ms']<160.;assert controls['delayed_chunk']['largest_gap_ms']>=100.

@@ -1,0 +1,19 @@
+{
+  "at": "2026-09-22T06:39:46.459900+00:00",
+  "differences": [
+    {
+      "path": "/host/OomKillDisable",
+      "expected_type": "NoneType",
+      "actual_type": "bool"
+    }
+  ],
+  "OomKillDisable": {
+    "expected": null,
+    "actual": false
+  },
+  "candidate_id": "ddf42e64067bf6cf6c4729873c3ae55dce8a35d371a81ee0cd647b6baac12ad0",
+  "outcome": "refused",
+  "reason": "stopped candidate differs from baseline outside the reviewed delta",
+  "source_recheck": "passed",
+  "source_running": true
+}

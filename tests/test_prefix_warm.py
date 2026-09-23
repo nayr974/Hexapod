@@ -32,6 +32,7 @@ the Part E numbers in `docs/results/12-brain-slice-3.md` and `bench/12/partE/`.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import pathlib
 from types import SimpleNamespace
@@ -554,6 +555,37 @@ async def test_the_startup_registrations_do_not_each_schedule_a_realign():
     brain.tools.register_family("camera", [tool("camera", family="camera")])
     assert brain.aligned is None
     assert brain._realign_task is None
+
+
+def test_every_family_this_process_registers_is_inside_the_startup_seal():
+    """**Task 70 Part A.3.** The test above asserts the property a brain with
+    no alignment has; this one asserts the ORDER `start()` puts its own
+    registrations in, which is the thing that was wrong.
+
+    `rest` (task 43 Part B.3) is a tool like any other and was registered
+    BELOW `_align`, so the boot seal was counted with eight tools while the
+    registry rendered nine (the brain's own log, 2026-09-22 02:31:56: "prefix
+    aligned 12855 -> 14400 (8 tool(s) counted)", then "family rest registered
+    ... scheduling a realign", then the same string counting 12,892 with
+    nine). The realign that followed is what every region sealed in the
+    meantime took a stale base from.
+
+    Asserted on the source because `Brain.start()` cannot be driven here: it
+    opens the store, builds the gateway and spends up to ten `/tokenize`
+    POSTs on the live engine. `tests/contract/test_console_api.py` reads
+    source for the same reason.
+    """
+    source = inspect.getsource(Brain.start)
+    rest = source.index('self.tools.register_family("rest"')
+    align = source.index("self._align()")
+    subscribe = source.index("self.tools.subscribe(self._on_tools_changed)")
+    gates = source.index("self.gates = GateStack(")
+    assert gates < rest < align, (
+        "the `rest` family is registered BEFORE the startup alignment, or the "
+        "seal is a count of a prompt this process does not send")
+    assert align < subscribe, (
+        "and the subscription stays after it, or the four core families each "
+        "schedule a realign of a prefix they are already counted in")
 
 
 def test_a_watcher_that_raises_does_not_break_the_registry():

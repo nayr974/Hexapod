@@ -1,0 +1,39 @@
+# gap_demo.py at the LIVE sink rate against the code BEFORE the fix
+# (git archive HEAD = cb8d436b) on tmpfs, PYTHONPATH-shadowed, 2026-09-23T07:45:24Z, gx10-1
+# command: PYTHONPATH=$D/brain/src:... .venv/bin/python bench/71/gx10-1/gap_demo.py
+
+live sink 1.49x, lookahead 0 {'lookahead': 0, 'sink_rate': 1.49, 'engine_rate': 1.4925, 'requests': 5, 'boundaries': 4, 'gap_ms_median': 588.8, 'gap_ms_max': 589.1, 'sent_gap_ms_median': None, 'sent_gap_ms_max': None, 'held_bytes_max': None, 'reply_wall_s': 10.305, 'audio_s': 12.76, 'sink_rate_measured': 1.238, 'arm': 'live sink 1.49x, lookahead 0'}
+live sink 1.49x, lookahead 1 {'lookahead': 1, 'sink_rate': 1.49, 'engine_rate': 1.4925, 'requests': 5, 'boundaries': 4, 'gap_ms_median': 589.5, 'gap_ms_max': 590.2, 'sent_gap_ms_median': 589.5, 'sent_gap_ms_max': 590.2, 'held_bytes_max': 0, 'reply_wall_s': 10.17, 'audio_s': 12.76, 'sink_rate_measured': 1.255, 'arm': 'live sink 1.49x, lookahead 1'}
+slow sink 1.0x, lookahead 0 {'lookahead': 0, 'sink_rate': 1.0, 'engine_rate': 1.4925, 'requests': 5, 'boundaries': 4, 'gap_ms_median': 589.8, 'gap_ms_max': 590.1, 'sent_gap_ms_median': None, 'sent_gap_ms_max': None, 'held_bytes_max': None, 'reply_wall_s': 12.741, 'audio_s': 12.76, 'sink_rate_measured': 1.002, 'arm': 'slow sink 1.0x, lookahead 0'}
+slow sink 1.0x, lookahead 1 {'lookahead': 1, 'sink_rate': 1.0, 'engine_rate': 1.4925, 'requests': 5, 'boundaries': 4, 'gap_ms_median': 19.5, 'gap_ms_max': 20.4, 'sent_gap_ms_median': 200.1, 'sent_gap_ms_max': 200.7, 'held_bytes_max': 94080, 'reply_wall_s': 12.741, 'audio_s': 12.76, 'sink_rate_measured': 1.001, 'arm': 'slow sink 1.0x, lookahead 1'}
+-- live sink 1.49x, lookahead 0: the producer's take, one row per clause
+    idx  waited_on  wait_room_ms  wait_text_ms  room_blk  txt_empty  ahead  look  held_b  budget_b  room_set  t_request_ms  t_first_sent_ms  t_last_sent_ms  pause_ms  gap_ms
+    0  -  -  -  -  -  -  -  -  -  -  0.022  None  None  200  None
+    1  -  -  -  -  -  -  -  -  -  -  2320.12  None  None  200  None
+    2  -  -  -  -  -  -  -  -  -  -  4464.029  None  None  200  None
+    3  -  -  -  -  -  -  -  -  -  -  6526.649  None  None  200  None
+    4  -  -  -  -  -  -  -  -  -  -  8750.871  None  None  200  None
+-- live sink 1.49x, lookahead 1: the producer's take, one row per clause
+    idx  waited_on  wait_room_ms  wait_text_ms  room_blk  txt_empty  ahead  look  held_b  budget_b  room_set  t_request_ms  t_first_sent_ms  t_last_sent_ms  pause_ms  gap_ms
+    0  neither  0.003  0.001  False  False  0  1  0  96000  True  0.017  588.638  2186.172  200  None
+    1  neither  0.004  0.002  False  False  1  1  0  96000  True  2184.035  2773.602  4327.52  200  587.4
+    2  neither  0.002  0.001  False  False  0  1  0  96000  True  4327.585  4917.616  6390.924  200  590.1
+    3  neither  0.001  0.001  False  False  0  1  0  96000  True  6390.965  6979.868  8614.731  200  588.9
+    4  neither  0.001  0.001  False  False  0  1  0  96000  True  8614.78  9204.947  10758.692  200  590.2
+-- slow sink 1.0x, lookahead 0: the producer's take, one row per clause
+    idx  waited_on  wait_room_ms  wait_text_ms  room_blk  txt_empty  ahead  look  held_b  budget_b  room_set  t_request_ms  t_first_sent_ms  t_last_sent_ms  pause_ms  gap_ms
+    0  -  -  -  -  -  -  -  -  -  -  0.015  None  None  200  None
+    1  -  -  -  -  -  -  -  -  -  -  3169.699  None  None  200  None
+    2  -  -  -  -  -  -  -  -  -  -  5708.887  None  None  200  None
+    3  -  -  -  -  -  -  -  -  -  -  8129.229  None  None  200  None
+    4  -  -  -  -  -  -  -  -  -  -  10789.493  None  None  200  None
+-- slow sink 1.0x, lookahead 1: the producer's take, one row per clause
+    idx  waited_on  wait_room_ms  wait_text_ms  room_blk  txt_empty  ahead  look  held_b  budget_b  room_set  t_request_ms  t_first_sent_ms  t_last_sent_ms  pause_ms  gap_ms
+    0  neither  0.002  0.001  False  False  0  1  0  96000  True  0.031  590.266  2971.04  200  None
+    1  neither  0.003  0.002  False  False  1  1  37440  96000  True  2184.82  3170.98  5511.502  200  199.9
+    2  neither  0.003  0.002  False  False  1  1  56640  96000  True  4328.191  5711.039  7931.403  200  199.5
+    3  neither  0.003  0.001  False  False  1  1  72960  96000  True  6390.653  8132.081  10590.594  200  200.7
+    4  neither  0.003  0.001  False  False  1  1  94080  96000  True  8614.354  10790.909  13131.133  200  200.3
+FAIL: at the live sink rate the lookahead arm still has a 589.5 ms gap (sent-pair 589.5 ms), and the hold's high-water mark over its takes was 0 bytes
+FAIL: nothing was ever in the hold at a take, so the producer never ran ahead -- the live state, not the fix
+FAILED

@@ -34,6 +34,22 @@ def _flag(value: str | None, default: bool) -> bool:
     return value.strip().lower() not in ("0", "false", "off", "no", "")
 
 
+def _count(value: str | None, default: int) -> int:
+    """A non-negative integer knob. Junk reads as the default, not as 0.
+
+    Task 71: `BRAIN_CLAUSE_LOOKAHEAD` is the switch back to the serial speech
+    path, so "the value could not be read" and "the operator asked for 0" must
+    not be the same outcome -- a typo that silently turned the feature off
+    would be indistinguishable from the rollback in the results.
+    """
+    if value is None:
+        return default
+    try:
+        return max(0, int(str(value).strip()))
+    except (TypeError, ValueError):
+        return default
+
+
 @dataclasses.dataclass
 class VoiceConfig:
     """The gateway's settings. Built by `brain.app` from the same env file."""
@@ -131,6 +147,22 @@ class VoiceConfig:
     tts_first_cut_min_chars: int = tts.FIRST_CUT_MIN_CHARS
     #: Task 22. The TTS engine's key. Empty means send no header.
     tts_key: str = ""
+    #: TASK 71. **Clauses of synthesis the gateway may run AHEAD of the
+    #: socket.** 1 -- the default, and what publishes -- starts clause N+1's
+    #: `tts` request as soon as its text is cut and holds the PCM it makes
+    #: until clause N's frames are gone. `BRAIN_CLAUSE_LOOKAHEAD=0` is the
+    #: serial path of every night before task 71, and it is the same CODE:
+    #: `_run_queue` and `_speak` are untouched and 0 spawns them, because a
+    #: switch back that runs a reimplementation of the old path is not a
+    #: switch back (results 70's invariant 8b is the measurement this turns
+    #: off, so the rollback has to restore the thing that was measured).
+    #:
+    #: **The name is the brief's and not `BRAIN_VOICE_*` like every other key
+    #: in this file.** Task 71 names the knob `BRAIN_CLAUSE_LOOKAHEAD`, the
+    #: results file will print that line as the way back, and a knob whose
+    #: documented name is not the name the process reads is the fault family
+    #: CLAUDE.md calls "a reader and a writer share the key as one constant".
+    clause_lookahead: int = 1
 
     @classmethod
     def from_env(cls, env: dict[str, str]) -> VoiceConfig:
@@ -188,4 +220,5 @@ class VoiceConfig:
             tts_first_cut_min_chars=int(
                 get("BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS", tts.FIRST_CUT_MIN_CHARS)
             ),
+            clause_lookahead=_count(get("BRAIN_CLAUSE_LOOKAHEAD"), 1),
         )

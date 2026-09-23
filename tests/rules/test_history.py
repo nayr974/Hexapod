@@ -1973,3 +1973,309 @@ async def test_a_fold_that_waited_for_silence_is_persisted_like_any_other(store,
     HistorySource(store).refresh(fresh)
     assert fresh.summary == region.summary
     assert fresh.deferred_silence == 0 and fresh.backstop_folds == 0
+
+
+# ==========================================================================
+# Task 70 Part A.3: the seal that landed inside a realign
+# ==========================================================================
+#
+# The fault, from the brain's own boot log of 2026-09-22 (and
+# `docs/tasks/70-tail-and-floor.md`):
+#
+#     02:31:56,045  prefix alignment: 12728 -> 12800      <- 8 tools on the count
+#     02:31:56,207  prefix aligned 12855 -> 14400 (8 tool(s) counted)
+#     02:31:56,247  tools: family rest registered ... scheduling a realign
+#     02:31:56,575  prefix alignment: 12892 -> 14400      <- the SAME string, 9 tools
+#     02:31:56,638  history: session reachy re-sealed (first) ... prefix 14400 -> 16000
+#     02:31:56,880  prefix REaligned 13019 -> 16000 (9 tool(s) counted)
+#
+# 12,892 - 12,728 = 164 is the `rest` tool's rendered spec block. The seal at
+# 56,638 subtracted a NINE-tool count (16,000) from an EIGHT-tool one
+# (14,400) and recorded a 1,600-token region that is worth 1,436 -- and the
+# region keeps the bytes, so it stayed worth 1,436 for ever. The realign that
+# followed built a true 16,000-token prefix and re-sealed nothing. On the wire:
+# 16,000 + 1,436 + 17 = 17,453 with `cached_tokens` 16,000, 1,453 tokens
+# re-prefilled on every request of that family for two days (n=295, avg TTFT
+# 1,029.6 ms, against 220-460 ms for every family whose seal is on the grid).
+#
+# Three tests, and deliberately not three predicates: the fault is in the
+# SEQUENCE (align at N tools -> a family lands -> a region is sealed before
+# the realign settles), which is what the first one drives.
+
+#: What one tool's rendered spec block costs on the count. The live number,
+#: for the `rest` family: 12,892 - 12,728 = 164 tokens.
+TOOL_TOKENS = 164
+
+
+def spec(name: str) -> dict:
+    """One rendered tool spec, in `ToolRegistry.specs`' shape."""
+    return {"type": "function",
+            "function": {"name": name, "description": f"{name} does {name} things.",
+                         "parameters": {"type": "object", "properties": {}}}}
+
+
+def tools_counter(specs=None):
+    """`tier_a_counter`'s stand-in: `stub_tokens`, plus a spec block per tool.
+
+    The count is a function of the TOOLS as well as of the text, because that
+    is the property the whole fault rests on -- this model's template renders
+    the tool definitions INSIDE the system message, so the same string counts
+    164 tokens more once one more family is registered.
+    """
+    extra = len(specs or ()) * TOOL_TOKENS
+    return lambda text: stub_tokens(text) + extra
+
+
+def _rest_tool():
+    from brain.tools.registry import Tool
+
+    async def _noop(arguments, context):  # pragma: no cover - never executed here
+        return {}
+
+    return Tool(name="rest_nap", description="rest_nap does rest_nap things.",
+                parameters={"type": "object", "properties": {}}, executor=_noop,
+                family="rest")
+
+
+def _realigning_brain(store, monkeypatch, *, layout: str = "spend_down", **cfg):
+    """A brain aligned at two tools, with a counter that can see a third.
+
+    `_brain_for_warm`'s wiring, with the one thing that file's counter cannot
+    express: `prefix_token_counter` renders the registry AS OF NOW, exactly as
+    `Brain.prefix_token_counter` does, so an alignment and a seal taken either
+    side of a registration are counts of two different prompts.
+    """
+    from brain.app import Brain, Config
+    from brain.tools import ToolRegistry
+    from brain.tools.registry import Tool
+
+    async def _noop(arguments, context):  # pragma: no cover - never executed here
+        return {}
+
+    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
+                         history_reseal_min_s=0.0, history_layout=layout, **cfg))
+    brain.store = store
+    brain.gateway = _WarmGateway()
+    brain.assembler = assembler(store, history_layout=layout,
+                                on_history_reseed=lambda r: None)
+    brain.tools = ToolRegistry()
+    for family, name in (("camera", "camera"), ("web", "web_search")):
+        brain.tools.register_family(family, [Tool(
+            name=name, description=f"{name} does {name} things.",
+            parameters={"type": "object", "properties": {}}, executor=_noop,
+            family=family)])
+    monkeypatch.setattr(
+        Brain, "prefix_token_counter",
+        lambda self, specs=None: tools_counter(
+            self.warm_tool_specs() if specs is None else specs))
+    brain._align()          # the boot alignment, two tools on the count
+    assert brain.aligned is not None and len(brain.aligned_tool_specs) == 2
+    return brain
+
+
+def _reseed_rows(store) -> list:
+    """The `history_reseed` ledger rows, as the reseal test above reads them."""
+    return [r for r in store.query("ledger", where={"source": "gateway"})
+            if (r["json"] or {}).get("event") == "history_reseed"]
+
+
+def _sealed_prompt_tokens(brain, session: str) -> int:
+    """What the ENGINE counts for that session's next request's system message.
+
+    The brain's own belief is `aligned.tokens_after + sealed_blocks * block`
+    (`assembly.build`); this is the other side of that comparison, and the two
+    disagreeing by 164 tokens is what the whole task is about.
+    """
+    prompt = brain.assembler.build(
+        "the next thing anybody says", session_id=session).messages[0]["content"]
+    return brain.prefix_token_counter()(prompt)
+
+
+@pytest.mark.asyncio
+async def test_a_region_sealed_inside_a_realign_is_not_left_on_the_old_base(
+        store, monkeypatch):
+    """**The sequence.** Align at two tools -> a family lands -> a region is
+    sealed before the realign settles -> the realign settles.
+
+    Each of those steps is already tested on its own (the alignment counts the
+    tools, `tests/test_prefix_warm.py`; a family that lands realigns, same
+    file; a reseal seals and re-warms, above). Every one of them passed while
+    the robot re-prefilled 1,453 tokens a turn for two days, because the fault
+    is in their composition: between the registration and the realign's end,
+    `self.aligned` holds a size counted with one tool set while every seal's
+    counter renders another, and the seal subtracts one from the other.
+
+    The assertion is the engine's arithmetic, not the brain's: the system
+    message the next turn sends, counted with the tools that turn sends.
+    """
+    import contextlib
+
+    brain = _realigning_brain(store, monkeypatch)
+    say(store, SESSION, "r1", "what did I just ask you", "you asked about the light")
+    brain.assembler.build("x", session_id=SESSION)
+    text_at_boot, raw_at_boot = brain.aligned.text, brain.aligned.tokens_before
+
+    # 2. The family lands -- `rest` at boot, or an integration's first
+    #    successful probe. The registry renders three tools from here; the
+    #    prefix the brain is serving was counted with two, and stays that way
+    #    until the realign this schedules has run. The throttle is what makes
+    #    that window minutes rather than milliseconds.
+    brain._realign_after = time.monotonic() + 300.0
+    brain.tools.subscribe(brain._on_tools_changed)
+    brain.tools.register_family("rest", [_rest_tool()])
+    assert brain._realign_task is not None and not brain._realign_task.done()
+
+    # 3. And the seal lands INSIDE that window, which at boot is what the
+    #    startup warm's own seal does.
+    sealed = await brain.reseal_history(SESSION, throttle=False)
+    assert not brain._realign_task.done(), "the realign is still parked in its throttle"
+    # The check of part (3), seen refusing in the composition it exists for.
+    assert sealed["ok"] is False, "a seal against a stale base is refused"
+    assert "StaleAlignmentError" in sealed["error"]
+
+    # 4. The realign settles.
+    brain._realign_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await brain._realign_task
+    brain._realign_after = 0.0
+    realign = await brain.realign_and_rewarm()
+    assert realign["ok"] is True and realign["tools"] == 3
+    # The prefix moved: the same boundary now holds 164 tokens of `rest`'s
+    # spec block, so the filler that reaches it is different text. (Whether
+    # the TOTAL moves depends on where the old count sat in its block -- on
+    # the robot it went 14,400 -> 16,000; here it does not have to, and the
+    # region below is invalidated either way, which is the point.)
+    assert brain.aligned.text != text_at_boot, "the prefix moved"
+    assert brain.aligned.tokens_before == raw_at_boot + TOOL_TOKENS, (
+        "by one rendered spec block: 12,892 - 12,728 = 164 on the robot")
+
+    # The region is sealed, onto the prefix that exists, and the two sides
+    # agree: no boot log line of this shape can be produced from here.
+    region = brain.assembler.histories[SESSION]
+    counted = _sealed_prompt_tokens(brain, SESSION)
+    assert region.sealed_blocks >= 1, "and it IS sealed"
+    assert counted % BLOCK_TOKENS == 0, (
+        f"the engine counts {counted}, which is {counted % BLOCK_TOKENS} tokens "
+        f"past a {BLOCK_TOKENS} boundary: everything after it is re-prefilled "
+        f"on every request")
+    assert counted == brain.aligned.tokens_after + region.sealed_tokens, (
+        "the brain's belief about its own prompt is the engine's count of it")
+
+
+def test_a_seal_against_a_base_counted_with_another_tool_set_refuses(store):
+    """Part (3)'s comparison, driven once against the input that must fail it.
+
+    CLAUDE.md: "a check is seen to fail before it is trusted". The input is
+    the one line of the boot log: an alignment recorded with eight tools on
+    the count, and a seal whose counter renders nine.
+    """
+    from brain.context import StaleAlignmentError
+
+    two, three = [spec("camera"), spec("web_search")], [
+        spec("camera"), spec("rest_nap"), spec("web_search")]
+    asm = assembler(store)
+    asm.align(tools_counter(two))
+    say(store, SESSION, "r1", "what did I just ask you", "you asked about the light")
+    asm.build("x", session_id=SESSION)
+    region = asm.histories[SESSION]
+
+    with pytest.raises(StaleAlignmentError) as raised:
+        asm.seal_history(SESSION, tools_counter(three))
+    assert "another tool set" in str(raised.value)
+    assert str(asm.aligned.tokens_after) in str(raised.value)
+    # Refused whole: a half-sealed region would be the same fault with a
+    # smaller number in it.
+    assert region.sealed_blocks == 0 and region.sealed_tokens == 0
+    assert region.needs_reseal, "and the region still asks to be sealed"
+
+    # ... and the same seal against the base it was actually counted with goes
+    # through. The check refuses a stale base, not every base.
+    reseed = asm.seal_history(SESSION, tools_counter(two))
+    assert reseed is not None and region.sealed_blocks == 1
+    assert tools_counter(two)(
+        asm.build("x", session_id=SESSION).messages[0]["content"]) % BLOCK_TOKENS == 0
+
+
+@pytest.mark.asyncio
+async def test_a_realign_reseals_every_region_onto_the_new_prefix(store, monkeypatch):
+    """Part (2), the durable half: any realign invalidates every region sealed
+    onto the old prefix, and until this task nothing said so.
+
+    Two sessions, both sealed correctly against the boot prefix -- so this is
+    not the race above, it is the ordinary case of a prefix that moved under
+    seals that were right when they were taken.
+    """
+    brain = _realigning_brain(store, monkeypatch)
+    say(store, SESSION, "r1", "is the kitchen light on", "the kitchen light is off")
+    say(store, PROBE, "p1", "what did I just ask you", "you asked about the light")
+    for session in (SESSION, PROBE):
+        brain.assembler.build("x", session_id=session)
+        result = await brain.reseal_history(session, throttle=False)
+        assert result["ok"] is True, "sealed against the prefix as it stood"
+        assert _sealed_prompt_tokens(brain, session) % BLOCK_TOKENS == 0
+
+    before = {s: r.reseeds for s, r in brain.assembler.histories.items()}
+    base_before, raw_before = brain.aligned.text, brain.aligned.tokens_before
+    rows_before = len(_reseed_rows(store))
+
+    # The family lands and the realign runs. (Driven directly rather than
+    # through the subscription, so the seal above is provably not inside it.)
+    brain.tools.register_family("rest", [_rest_tool()])
+    realign = await brain.realign_and_rewarm()
+
+    assert realign["ok"] is True
+    assert brain.aligned.text != base_before, "the prefix moved"
+    assert brain.aligned.tokens_before == raw_before + TOOL_TOKENS, (
+        "by one rendered spec block, which is what moved it on the robot")
+    resealed = {r["session_id"]: r for r in realign["resealed"]}
+    assert set(resealed) == {SESSION, PROBE}, "every region, not the robot's alone"
+    for session in (SESSION, PROBE):
+        region = brain.assembler.histories[session]
+        counted = _sealed_prompt_tokens(brain, session)
+        assert region.reseeds == before[session] + 1, "re-sealed exactly once"
+        assert counted % BLOCK_TOKENS == 0, (
+            f"session {session} counts {counted} against the new prefix")
+        assert counted == brain.aligned.tokens_after + region.sealed_tokens
+        # The seal is measured from the base it now sits on, and says so.
+        assert resealed[session]["prefix_tokens_after"] == counted
+
+    assert len(_reseed_rows(store)) == rows_before + 2, "one ledger row per re-seal"
+
+
+@pytest.mark.asyncio
+async def test_the_realign_reseals_the_per_turn_layout_the_robot_runs(store, monkeypatch):
+    """The same, on the layout the robot is actually on.
+
+    The tests above pin `spend_down`, as everything else in this file's early
+    sections does. `per_turn` (task 14 Part E.2, the default since) is the one
+    that keeps the region's rendered BYTES in `_sealed_text` instead of
+    re-rendering them each seal -- which is the half of task 70's fault that
+    makes it permanent -- and it carries block bookkeeping (`sealed_entries`,
+    `_seal_marks`) that the invalidation has to leave consistent or the fold
+    has nowhere to cut. A fix exercised only on the other layout is a fix
+    untested on the robot.
+    """
+    brain = _realigning_brain(store, monkeypatch, layout=LAYOUT_PER_TURN)
+    for n in (1, 2):
+        say(store, SESSION, f"pt{n}", f"question {n}", f"answer {n}")
+    brain.assembler.build("x", session_id=SESSION)
+    assert (await brain.reseal_history(SESSION, throttle=False))["ok"] is True
+    region = brain.assembler.histories[SESSION]
+    assert region._sealed_text and region.sealed_entries == len(region.entries)
+    reseeds_before = region.reseeds
+
+    brain.tools.register_family("rest", [_rest_tool()])
+    realign = await brain.realign_and_rewarm()
+
+    assert realign["ok"] is True
+    assert [r["session_id"] for r in realign["resealed"]] == [SESSION]
+    assert region.reseeds == reseeds_before + 1, "re-sealed, not left as it was"
+    counted = _sealed_prompt_tokens(brain, SESSION)
+    assert counted % BLOCK_TOKENS == 0
+    assert counted == brain.aligned.tokens_after + region.sealed_tokens
+    # And the per-turn bookkeeping is a description of the region as it is
+    # now, not a memory of the one sealed onto the old prefix.
+    assert region.sealed_entries == len(region.entries)
+    assert region._seal_marks == [len(region.entries)]
+    assert region._sealed_text in brain.assembler.build(
+        "x", session_id=SESSION).messages[0]["content"]

@@ -1,0 +1,1321 @@
+{
+  "status": "OFFLINE_QUALIFIED",
+  "offline_mock": true,
+  "comparison_arms_only": [
+    {
+      "label": "pair-01-pos-1-hold-short",
+      "pair": 1,
+      "position": 1,
+      "mode": "hold",
+      "profile": "short",
+      "run_id": "r32e4a3d8c16d",
+      "answer": "Cedar's corrected current locker assignment is number 23; its owner is Mira.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 3,
+          "body_sha256": "a2fed18004ca4fc63feb27b590b0d3b8b598a3d138f23dc2ee3fc235f01d0858",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": false,
+          "status": 200
+        },
+        {
+          "request": 2,
+          "ticket": 7,
+          "body_sha256": "8ce0cbcfa5b31acf8821f20eeefc7d866b6edb55f6468b267f9e566f7cb27f49",
+          "full_history_present": true,
+          "continue_final_message": true,
+          "tools_offered": false,
+          "status": 200
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 58,
+          "first_clause_spoken_chars": 57,
+          "first_clause_tokens": 21,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.251,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 2400,
+          "continuation_sent_ms": 254,
+          "continuation_first_delta_ms": 255,
+          "continuation_first_token_ms": 1,
+          "event": "decode_pacing",
+          "run_id": "r32e4a3d8c16d",
+          "session_id": "task66-private-gx2",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            2400
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.251,
+          "prompt_tokens": 2400,
+          "cached_tokens": 2200,
+          "completion_tokens": 3
+        }
+      ],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 20.0,
+      "pcm_input_bytes": 48000,
+      "pcm_input_samples": 24000,
+      "device_samples_written": 16000,
+      "device_samples_out": 16320,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 3344,
+      "max_clock_deadline_lag_ms": 1.902,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "45d653f26e318c0c47089535df112e68270a5da7f5db0f037f4988a675a3742a",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-01-pos-1-hold-short.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-01-pos-2-continuous-short",
+      "pair": 1,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "short",
+      "run_id": "r9e984092d15a",
+      "answer": "Cedar's corrected current locker assignment is number 23; its owner is Mira.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 13,
+          "body_sha256": "773f284fd72f000871a8bc0b197c6296930fb0604f914bfe612199e585e999c6",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": false,
+          "status": 200
+        }
+      ],
+      "pacing": [],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 20.0,
+      "pcm_input_bytes": 48000,
+      "pcm_input_samples": 24000,
+      "device_samples_written": 16000,
+      "device_samples_out": 16320,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 3344,
+      "max_clock_deadline_lag_ms": 2.961,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "45d653f26e318c0c47089535df112e68270a5da7f5db0f037f4988a675a3742a",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-01-pos-2-continuous-short.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-02-pos-1-continuous-short",
+      "pair": 2,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "short",
+      "run_id": "r84c3cca58f33",
+      "answer": "Cedar's corrected current locker assignment is number 23; its owner is Mira.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 21,
+          "body_sha256": "773f284fd72f000871a8bc0b197c6296930fb0604f914bfe612199e585e999c6",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": false,
+          "status": 200
+        }
+      ],
+      "pacing": [],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 40.0,
+      "pcm_input_bytes": 48000,
+      "pcm_input_samples": 24000,
+      "device_samples_written": 16000,
+      "device_samples_out": 16640,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        40.0
+      ],
+      "largest_gap_ms": 40.0,
+      "total_gap_ms": 40.0,
+      "intended_zero_samples_available": 3344,
+      "max_clock_deadline_lag_ms": 14.576,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "45d653f26e318c0c47089535df112e68270a5da7f5db0f037f4988a675a3742a",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-02-pos-1-continuous-short.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-02-pos-2-hold-short",
+      "pair": 2,
+      "position": 2,
+      "mode": "hold",
+      "profile": "short",
+      "run_id": "r7d5bdea36caa",
+      "answer": "Cedar's corrected current locker assignment is number 23; its owner is Mira.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 29,
+          "body_sha256": "a2fed18004ca4fc63feb27b590b0d3b8b598a3d138f23dc2ee3fc235f01d0858",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": false,
+          "status": 200
+        },
+        {
+          "request": 2,
+          "ticket": 33,
+          "body_sha256": "8ce0cbcfa5b31acf8821f20eeefc7d866b6edb55f6468b267f9e566f7cb27f49",
+          "full_history_present": true,
+          "continue_final_message": true,
+          "tools_offered": false,
+          "status": 200
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 58,
+          "first_clause_spoken_chars": 57,
+          "first_clause_tokens": 21,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.251,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 2400,
+          "continuation_sent_ms": 256,
+          "continuation_first_delta_ms": 258,
+          "continuation_first_token_ms": 2,
+          "event": "decode_pacing",
+          "run_id": "r7d5bdea36caa",
+          "session_id": "task66-private-gx2",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            2400
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.251,
+          "prompt_tokens": 2400,
+          "cached_tokens": 2200,
+          "completion_tokens": 3
+        }
+      ],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 20.0,
+      "pcm_input_bytes": 48000,
+      "pcm_input_samples": 24000,
+      "device_samples_written": 16000,
+      "device_samples_out": 16320,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 3344,
+      "max_clock_deadline_lag_ms": 9.036,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "45d653f26e318c0c47089535df112e68270a5da7f5db0f037f4988a675a3742a",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-02-pos-2-hold-short.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-03-pos-1-hold-multi",
+      "pair": 3,
+      "position": 1,
+      "mode": "hold",
+      "profile": "multi",
+      "run_id": "r5b9c127f9e06",
+      "answer": "Cedar's obsolete provisional assignment was replaced by current locker 23; Mira remains its owner despite unrelated survey records.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 39,
+          "body_sha256": "478a450d4020a9a373fdee5e83bed2906a42eb2579a01487941f0c48fa64e523",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": false,
+          "status": 200
+        },
+        {
+          "request": 2,
+          "ticket": 43,
+          "body_sha256": "52ba7597fc43f39d50bcf089cd57de38f8c5a18bf63a5865a26b3bdbef2f555a",
+          "full_history_present": true,
+          "continue_final_message": true,
+          "tools_offered": false,
+          "status": 200
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 75,
+          "first_clause_spoken_chars": 74,
+          "first_clause_tokens": 27,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.251,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 2400,
+          "continuation_sent_ms": 256,
+          "continuation_first_delta_ms": 257,
+          "continuation_first_token_ms": 1,
+          "event": "decode_pacing",
+          "run_id": "r5b9c127f9e06",
+          "session_id": "task66-private-gx2",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            2400
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.251,
+          "prompt_tokens": 2400,
+          "cached_tokens": 2200,
+          "completion_tokens": 12
+        }
+      ],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 20.0,
+      "pcm_input_bytes": 48000,
+      "pcm_input_samples": 24000,
+      "device_samples_written": 16000,
+      "device_samples_out": 16320,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 3344,
+      "max_clock_deadline_lag_ms": 8.786,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "45d653f26e318c0c47089535df112e68270a5da7f5db0f037f4988a675a3742a",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-03-pos-1-hold-multi.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-03-pos-2-continuous-multi",
+      "pair": 3,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "multi",
+      "run_id": "re90f9c993b1b",
+      "answer": "Cedar's obsolete provisional assignment was replaced by current locker 23; Mira remains its owner despite unrelated survey records.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 49,
+          "body_sha256": "71437227749e0a3333d0d7e8bc16521ff365f12b12bed1d6199d57ce9afc6762",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": false,
+          "status": 200
+        }
+      ],
+      "pacing": [],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 20.0,
+      "pcm_input_bytes": 48000,
+      "pcm_input_samples": 24000,
+      "device_samples_written": 16000,
+      "device_samples_out": 16320,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 3344,
+      "max_clock_deadline_lag_ms": 4.197,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "45d653f26e318c0c47089535df112e68270a5da7f5db0f037f4988a675a3742a",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-03-pos-2-continuous-multi.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-04-pos-1-continuous-multi",
+      "pair": 4,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "multi",
+      "run_id": "r690401145ac4",
+      "answer": "Cedar's obsolete provisional assignment was replaced by current locker 23; Mira remains its owner despite unrelated survey records.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 57,
+          "body_sha256": "71437227749e0a3333d0d7e8bc16521ff365f12b12bed1d6199d57ce9afc6762",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": false,
+          "status": 200
+        }
+      ],
+      "pacing": [],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 20.0,
+      "pcm_input_bytes": 48000,
+      "pcm_input_samples": 24000,
+      "device_samples_written": 16000,
+      "device_samples_out": 16320,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 3344,
+      "max_clock_deadline_lag_ms": 4.218,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "45d653f26e318c0c47089535df112e68270a5da7f5db0f037f4988a675a3742a",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-04-pos-1-continuous-multi.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-04-pos-2-hold-multi",
+      "pair": 4,
+      "position": 2,
+      "mode": "hold",
+      "profile": "multi",
+      "run_id": "red56df6881ac",
+      "answer": "Cedar's obsolete provisional assignment was replaced by current locker 23; Mira remains its owner despite unrelated survey records.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 65,
+          "body_sha256": "35e2fbec909f85d5a9b308862ea9777163e1af776b56057a05b4d1af70cb4b89",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": false,
+          "status": 200
+        },
+        {
+          "request": 2,
+          "ticket": 69,
+          "body_sha256": "25930f9c1c6a64dc40394a4e107cfb8bc9d349bfa918bdd52d6f3d2688496514",
+          "full_history_present": true,
+          "continue_final_message": true,
+          "tools_offered": false,
+          "status": 200
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 75,
+          "first_clause_spoken_chars": 74,
+          "first_clause_tokens": 27,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.251,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 2400,
+          "continuation_sent_ms": 257,
+          "continuation_first_delta_ms": 259,
+          "continuation_first_token_ms": 3,
+          "event": "decode_pacing",
+          "run_id": "red56df6881ac",
+          "session_id": "task66-private-gx2",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            2400
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.251,
+          "prompt_tokens": 2400,
+          "cached_tokens": 2200,
+          "completion_tokens": 12
+        }
+      ],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 20.0,
+      "pcm_input_bytes": 48000,
+      "pcm_input_samples": 24000,
+      "device_samples_written": 16000,
+      "device_samples_out": 16320,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 3344,
+      "max_clock_deadline_lag_ms": 9.507,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "45d653f26e318c0c47089535df112e68270a5da7f5db0f037f4988a675a3742a",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-04-pos-2-hold-multi.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-05-pos-1-hold-tool",
+      "pair": 5,
+      "position": 1,
+      "mode": "hold",
+      "profile": "tool",
+      "run_id": "r0e7f324f6074",
+      "answer": "I'll check the supplied record with the honest fixture lookup. Cedar's current locker is 23, and its owner is Mira.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [
+        {
+          "arguments": {
+            "project_id": "CEDAR-01"
+          },
+          "result": {
+            "project_id": "CEDAR-01",
+            "current_locker": 23,
+            "owner": "Mira"
+          }
+        }
+      ],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 75,
+          "body_sha256": "37d468407c3926e6f34d156348207c34ed2121c8574f249496376f006e286f51",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": true,
+          "status": 200
+        },
+        {
+          "request": 2,
+          "ticket": 79,
+          "body_sha256": "e3e904c72f1089742f2f3b33455e77190873660595340e1d82ffbd3b2f125f43",
+          "full_history_present": true,
+          "continue_final_message": true,
+          "tools_offered": true,
+          "status": 200
+        },
+        {
+          "request": 3,
+          "ticket": 81,
+          "body_sha256": "a1734da5441a2a8984622faa29af7080f71ac1cc346a6b05695ad9c630474b52",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": true,
+          "status": 200
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 63,
+          "first_clause_spoken_chars": 62,
+          "first_clause_tokens": 21,
+          "abort_used": true,
+          "request1_max_tokens": 96,
+          "head_end": false,
+          "hold_s": 0.251,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 2400,
+          "continuation_sent_ms": 256,
+          "continuation_first_delta_ms": 258,
+          "continuation_first_token_ms": 2,
+          "event": "decode_pacing",
+          "run_id": "r0e7f324f6074",
+          "session_id": "task66-private-gx2",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            2400
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.251,
+          "prompt_tokens": 2400,
+          "cached_tokens": 2200,
+          "completion_tokens": 13
+        }
+      ],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 40.0,
+      "pcm_input_bytes": 57600,
+      "pcm_input_samples": 28800,
+      "device_samples_written": 19200,
+      "device_samples_out": 19840,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        40.0
+      ],
+      "largest_gap_ms": 40.0,
+      "total_gap_ms": 40.0,
+      "intended_zero_samples_available": 6544,
+      "max_clock_deadline_lag_ms": 14.778,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "6a32aa0de9c36396a4080f7634422afe4d83a54d382451d9c2fa2e90b6f85ae4",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-05-pos-1-hold-tool.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-05-pos-2-continuous-tool",
+      "pair": 5,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "tool",
+      "run_id": "rc5c92b197473",
+      "answer": "I'll check the supplied record with the honest fixture lookup. Cedar's current locker is 23, and its owner is Mira.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [
+        {
+          "arguments": {
+            "project_id": "CEDAR-01"
+          },
+          "result": {
+            "project_id": "CEDAR-01",
+            "current_locker": 23,
+            "owner": "Mira"
+          }
+        }
+      ],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 87,
+          "body_sha256": "37d468407c3926e6f34d156348207c34ed2121c8574f249496376f006e286f51",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": true,
+          "status": 200
+        },
+        {
+          "request": 2,
+          "ticket": 89,
+          "body_sha256": "a1734da5441a2a8984622faa29af7080f71ac1cc346a6b05695ad9c630474b52",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": true,
+          "status": 200
+        }
+      ],
+      "pacing": [],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 40.0,
+      "pcm_input_bytes": 57600,
+      "pcm_input_samples": 28800,
+      "device_samples_written": 19200,
+      "device_samples_out": 19840,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        40.0
+      ],
+      "largest_gap_ms": 40.0,
+      "total_gap_ms": 40.0,
+      "intended_zero_samples_available": 6544,
+      "max_clock_deadline_lag_ms": 15.539,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "6a32aa0de9c36396a4080f7634422afe4d83a54d382451d9c2fa2e90b6f85ae4",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-05-pos-2-continuous-tool.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-06-pos-1-continuous-tool",
+      "pair": 6,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "tool",
+      "run_id": "rf1f5f4c17b3e",
+      "answer": "I'll check the supplied record with the honest fixture lookup. Cedar's current locker is 23, and its owner is Mira.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [
+        {
+          "arguments": {
+            "project_id": "CEDAR-01"
+          },
+          "result": {
+            "project_id": "CEDAR-01",
+            "current_locker": 23,
+            "owner": "Mira"
+          }
+        }
+      ],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 97,
+          "body_sha256": "37d468407c3926e6f34d156348207c34ed2121c8574f249496376f006e286f51",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": true,
+          "status": 200
+        },
+        {
+          "request": 2,
+          "ticket": 99,
+          "body_sha256": "a1734da5441a2a8984622faa29af7080f71ac1cc346a6b05695ad9c630474b52",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": true,
+          "status": 200
+        }
+      ],
+      "pacing": [],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 20.0,
+      "pcm_input_bytes": 57600,
+      "pcm_input_samples": 28800,
+      "device_samples_written": 19200,
+      "device_samples_out": 19520,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 6544,
+      "max_clock_deadline_lag_ms": 9.718,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "6a32aa0de9c36396a4080f7634422afe4d83a54d382451d9c2fa2e90b6f85ae4",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-06-pos-1-continuous-tool.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    {
+      "label": "pair-06-pos-2-hold-tool",
+      "pair": 6,
+      "position": 2,
+      "mode": "hold",
+      "profile": "tool",
+      "run_id": "r7f9497c9a510",
+      "answer": "I'll check the supplied record with the honest fixture lookup. Cedar's current locker is 23, and its owner is Mira.",
+      "quality": {
+        "locker_once": true,
+        "owner_once": true,
+        "no_obsolete_locker": true,
+        "tool_once": true,
+        "tool_preamble_truthful": true
+      },
+      "tool_executions": [
+        {
+          "arguments": {
+            "project_id": "CEDAR-01"
+          },
+          "result": {
+            "project_id": "CEDAR-01",
+            "current_locker": 23,
+            "owner": "Mira"
+          }
+        }
+      ],
+      "generation_requests": [
+        {
+          "request": 1,
+          "ticket": 107,
+          "body_sha256": "37d468407c3926e6f34d156348207c34ed2121c8574f249496376f006e286f51",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": true,
+          "status": 200
+        },
+        {
+          "request": 2,
+          "ticket": 111,
+          "body_sha256": "e3e904c72f1089742f2f3b33455e77190873660595340e1d82ffbd3b2f125f43",
+          "full_history_present": true,
+          "continue_final_message": true,
+          "tools_offered": true,
+          "status": 200
+        },
+        {
+          "request": 3,
+          "ticket": 113,
+          "body_sha256": "a1734da5441a2a8984622faa29af7080f71ac1cc346a6b05695ad9c630474b52",
+          "full_history_present": true,
+          "continue_final_message": false,
+          "tools_offered": true,
+          "status": 200
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 63,
+          "first_clause_spoken_chars": 62,
+          "first_clause_tokens": 21,
+          "abort_used": true,
+          "request1_max_tokens": 96,
+          "head_end": false,
+          "hold_s": 0.251,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 2400,
+          "continuation_sent_ms": 254,
+          "continuation_first_delta_ms": 256,
+          "continuation_first_token_ms": 2,
+          "event": "decode_pacing",
+          "run_id": "r7f9497c9a510",
+          "session_id": "task66-private-gx2",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            2400
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.251,
+          "prompt_tokens": 2400,
+          "cached_tokens": 2200,
+          "completion_tokens": 13
+        }
+      ],
+      "public_history_rows": 168,
+      "full_history_chars": 39527,
+      "terminal": "FINAL",
+      "first_playable_ms": 20.0,
+      "pcm_input_bytes": 57600,
+      "pcm_input_samples": 28800,
+      "device_samples_written": 19200,
+      "device_samples_out": 19520,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 6544,
+      "max_clock_deadline_lag_ms": 6.524,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "6a32aa0de9c36396a4080f7634422afe4d83a54d382451d9c2fa2e90b6f85ae4",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/pair-06-pos-2-hold-tool.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    }
+  ],
+  "synthetic_instrument_controls": {
+    "continuity": {
+      "instrument_only": true,
+      "first_playable_ms": 0.0,
+      "pcm_input_bytes": 28800,
+      "pcm_input_samples": 14400,
+      "device_samples_written": 9600,
+      "device_samples_out": 9600,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [],
+      "largest_gap_ms": 0,
+      "total_gap_ms": 0.0,
+      "intended_zero_samples_available": 3272,
+      "max_clock_deadline_lag_ms": 1.461,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "50cedcf8bbd248e6a4f0f03a3b3dcb4eccaf7c2391a5e19eca6ad67f6002ab09",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/instrument-continuity.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    "delayed_chunk": {
+      "instrument_only": true,
+      "first_playable_ms": 0.0,
+      "pcm_input_bytes": 28800,
+      "pcm_input_samples": 14400,
+      "device_samples_written": 9600,
+      "device_samples_out": 12480,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        180.0
+      ],
+      "largest_gap_ms": 180.0,
+      "total_gap_ms": 180.0,
+      "intended_zero_samples_available": 3272,
+      "max_clock_deadline_lag_ms": 1.284,
+      "terminal_frames": [
+        "audio.end"
+      ],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "50cedcf8bbd248e6a4f0f03a3b3dcb4eccaf7c2391a5e19eca6ad67f6002ab09",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/instrument-delayed.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    "timeout": {
+      "outcome": "timeout",
+      "deadline_ms": 50,
+      "elapsed_ms": 50.374,
+      "cleanup_complete": true,
+      "scope": "whole request wrapper"
+    },
+    "cancel_generation": {
+      "phase": "generation",
+      "site": "no clause dispatched to TTS yet",
+      "cancelled_frame_seen": false,
+      "frame_expected": false,
+      "frame_rule": "contract 4.3: nothing had sent audio.start, so no wire frame is correct (ambiguity 9)",
+      "verdict": "pass",
+      "bytes_at_cancel": 0,
+      "buffered_samples_at_cancel": 0,
+      "held_bytes_at_cancel": 0,
+      "held_bytes_when_cancel_returned": 0,
+      "held_bytes_after_settle": 0,
+      "send_delay_s": 0.0,
+      "settle_wait_s": 0.3,
+      "first_playable_ms": null,
+      "pcm_input_bytes": 0,
+      "pcm_input_samples": 0,
+      "device_samples_written": 0,
+      "device_samples_out": 4800,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [],
+      "largest_gap_ms": 0,
+      "total_gap_ms": 300.0,
+      "intended_zero_samples_available": 0,
+      "max_clock_deadline_lag_ms": 1.094,
+      "terminal_frames": [],
+      "cancelled": false,
+      "cancel_input_bytes": null,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/cancel-generation.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    "cancel_tts": {
+      "phase": "tts",
+      "site": "synthesis dispatched, PCM arriving",
+      "cancelled_frame_seen": true,
+      "frame_expected": true,
+      "frame_rule": "contract 4.3: the clause was already speaking, so audio.cancelled is its terminal",
+      "verdict": "pass",
+      "bytes_at_cancel": 4800,
+      "buffered_samples_at_cancel": 1600,
+      "held_bytes_at_cancel": 0,
+      "held_bytes_when_cancel_returned": 0,
+      "held_bytes_after_settle": 0,
+      "send_delay_s": 0.0,
+      "settle_wait_s": 0.3,
+      "first_playable_ms": null,
+      "pcm_input_bytes": 4800,
+      "pcm_input_samples": 2400,
+      "device_samples_written": 1600,
+      "device_samples_out": 4800,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [],
+      "largest_gap_ms": 0,
+      "total_gap_ms": 0.0,
+      "intended_zero_samples_available": 0,
+      "max_clock_deadline_lag_ms": 1.083,
+      "terminal_frames": [
+        "audio.cancelled"
+      ],
+      "cancelled": true,
+      "cancel_input_bytes": 4800,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "eb5c73ef06806f299b816ddafbbd51f21df6ed617e7fb484c533084474f554ca",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/cancel-tts.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    "cancel_playback": {
+      "phase": "playback",
+      "site": "samples buffered in the speaker",
+      "cancelled_frame_seen": true,
+      "frame_expected": true,
+      "frame_rule": "contract 4.3: the clause was already speaking, so audio.cancelled is its terminal",
+      "verdict": "pass",
+      "bytes_at_cancel": 4800,
+      "buffered_samples_at_cancel": 1600,
+      "held_bytes_at_cancel": 0,
+      "held_bytes_when_cancel_returned": 0,
+      "held_bytes_after_settle": 0,
+      "send_delay_s": 0.0,
+      "settle_wait_s": 0.3,
+      "first_playable_ms": null,
+      "pcm_input_bytes": 4800,
+      "pcm_input_samples": 2400,
+      "device_samples_written": 1600,
+      "device_samples_out": 4800,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [],
+      "largest_gap_ms": 0,
+      "total_gap_ms": 0.0,
+      "intended_zero_samples_available": 0,
+      "max_clock_deadline_lag_ms": 1.215,
+      "terminal_frames": [
+        "audio.cancelled"
+      ],
+      "cancelled": true,
+      "cancel_input_bytes": 4800,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "eb5c73ef06806f299b816ddafbbd51f21df6ed617e7fb484c533084474f554ca",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/cancel-playback.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    "cancel_held": {
+      "phase": "held",
+      "site": "clause N+1 synthesised and waiting behind clause N's frames",
+      "cancelled_frame_seen": true,
+      "frame_expected": true,
+      "frame_rule": "contract 4.3: the clause was already speaking, so audio.cancelled is its terminal",
+      "verdict": "pass",
+      "bytes_at_cancel": 3840,
+      "buffered_samples_at_cancel": 960,
+      "held_bytes_at_cancel": 14400,
+      "held_bytes_when_cancel_returned": 0,
+      "held_bytes_after_settle": 0,
+      "send_delay_s": 0.004,
+      "settle_wait_s": 0.3,
+      "first_playable_ms": null,
+      "pcm_input_bytes": 3840,
+      "pcm_input_samples": 1920,
+      "device_samples_written": 960,
+      "device_samples_out": 5120,
+      "parser_partial_underruns": 0,
+      "starvation_gaps_ms": [
+        20.0
+      ],
+      "largest_gap_ms": 20.0,
+      "total_gap_ms": 20.0,
+      "intended_zero_samples_available": 0,
+      "max_clock_deadline_lag_ms": 1.065,
+      "terminal_frames": [
+        "audio.cancelled"
+      ],
+      "cancelled": true,
+      "cancel_input_bytes": 3840,
+      "post_cancel_input_bytes": 0,
+      "capture_sha256": "c6d9c276ba8c8e93bb43080bcbf187c58ead80dfe68b2d4acde36c3576945074",
+      "capture_tmpfs": "/dev/shm/task71-67/scratch/cancel-held.pcm",
+      "gap_definition": "sample unavailability from request start through gateway completion; queued zero PCM is available intended silence; partial callback deficits count"
+    },
+    "orphan_tasks": {
+      "alive_unawaited": [],
+      "checked_after": "all arms and controls"
+    }
+  },
+  "fixture": {
+    "locker": 23,
+    "owner": "Mira",
+    "path": "bench/60/gx10-1/fixture.json",
+    "sha256": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
+    "history_chars": 39527
+  },
+  "schedule": [
+    {
+      "pair": 1,
+      "position": 1,
+      "mode": "hold",
+      "profile": "short",
+      "label": "pair-01-pos-1-hold-short"
+    },
+    {
+      "pair": 1,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "short",
+      "label": "pair-01-pos-2-continuous-short"
+    },
+    {
+      "pair": 2,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "short",
+      "label": "pair-02-pos-1-continuous-short"
+    },
+    {
+      "pair": 2,
+      "position": 2,
+      "mode": "hold",
+      "profile": "short",
+      "label": "pair-02-pos-2-hold-short"
+    },
+    {
+      "pair": 3,
+      "position": 1,
+      "mode": "hold",
+      "profile": "multi",
+      "label": "pair-03-pos-1-hold-multi"
+    },
+    {
+      "pair": 3,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "multi",
+      "label": "pair-03-pos-2-continuous-multi"
+    },
+    {
+      "pair": 4,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "multi",
+      "label": "pair-04-pos-1-continuous-multi"
+    },
+    {
+      "pair": 4,
+      "position": 2,
+      "mode": "hold",
+      "profile": "multi",
+      "label": "pair-04-pos-2-hold-multi"
+    },
+    {
+      "pair": 5,
+      "position": 1,
+      "mode": "hold",
+      "profile": "tool",
+      "label": "pair-05-pos-1-hold-tool"
+    },
+    {
+      "pair": 5,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "tool",
+      "label": "pair-05-pos-2-continuous-tool"
+    },
+    {
+      "pair": 6,
+      "position": 1,
+      "mode": "continuous",
+      "profile": "tool",
+      "label": "pair-06-pos-1-continuous-tool"
+    },
+    {
+      "pair": 6,
+      "position": 2,
+      "mode": "hold",
+      "profile": "tool",
+      "label": "pair-06-pos-2-hold-tool"
+    }
+  ],
+  "dispatch_counts": {
+    "generation": 22,
+    "tokenizer": 0,
+    "tts": 30,
+    "tts_health": 17
+  },
+  "ceilings": {
+    "generation": 120,
+    "tokenizer": 32,
+    "tts": 80,
+    "minutes": 15,
+    "whole_request_deadline_s": 60.0
+  },
+  "mock_tts_posts": 30,
+  "elapsed_s": 16.758,
+  "limitations": [
+    "software sample-clock playback does not establish physical speaker acoustics",
+    "offline mocked HTTP establishes production in-process wiring, not live model or TTS speed",
+    "synthetic timing controls are excluded from live paired comparisons"
+  ],
+  "source_sha256": {
+    "package": "5f62618781a89f340884a088fc7d677bdc3cc7a9ab8e73fbd6416d73c7ecebb3",
+    "live_entry": "1ed237b1314c7226bd4fa54b3cc50f6819975ed9d155c88554d6a88078b78a04",
+    "run_engine": "2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700",
+    "voice_session": "87979e874b6f11c322570fe8143756e9e858df52bf04a5026e14c30b5e37e40e",
+    "tts_client": "7da86826d0b3fd5e7901e0a223afe82986d3cb54481ac448c894785445e470d5",
+    "pcm_parser": "6b441ac995c9d4342b308ef588f079b4f9e92c885ee270cdb8128ce7bc18e711",
+    "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb"
+  }
+}

@@ -464,6 +464,28 @@ class AlignmentError(RuntimeError):
     would be mislabelled (loadgen returns 3 here and refuses to run)."""
 
 
+class StaleAlignmentError(AlignmentError):
+    """An `AlignedPrefix` whose recorded size is not what its text counts NOW.
+
+    Task 70 Part A.3. `AlignedPrefix.tokens_after` is a measurement of
+    `AlignedPrefix.text` taken by one counter at one instant, and a counter
+    carries the rendered tool specs (`Brain.prefix_token_counter`), so the
+    SAME text counts differently once a family arrives or leaves. Anything
+    that stacks on top of the prefix -- the history region -- subtracts that
+    recorded size from its own count to get its size, so a subtraction across
+    two tool sets records a region larger than it is and pads it to a boundary
+    the engine never sees: 1,453 tokens re-prefilled on every request of a
+    warm family, for two days, at about 677 ms a turn (the boot log of
+    2026-09-22, `docs/tasks/70-tail-and-floor.md`).
+
+    Raised rather than papered over, because the seal's own bytes are the
+    durable half: a region sealed against a base that has moved keeps those
+    bytes for ever, while a refusal costs one reseal that the next signal --
+    or `realign_and_rewarm`'s own re-seal -- takes again against a base that
+    is real.
+    """
+
+
 class PrefixAligner:
     """Pads a stable prefix until `count_tokens` reports a multiple of `block`.
 

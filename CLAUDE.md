@@ -17,6 +17,12 @@ other worker's box; a brief names the box it is for.
    expectations to verify, not facts about this box.
 3. `docs/tasks/`: the brief for the task at hand. Do the task in the brief,
    not the one you infer from the plan.
+4. `docs/rules/turn-latency-invariants.md` before any investigation of
+   the robot's turn latency or the engine's memory, and before any model
+   or engine migration: every fault found so far, its symptom in the
+   ledger or the engine's log, the check that finds it, the fix taken,
+   and the migration checklist. A new finding of that kind is added
+   there in the same push as its results file (Ryan, 2026-09-23).
 
 ## The handoff protocol
 
@@ -536,6 +542,19 @@ other worker's box; a brief names the box it is for.
   neither side had counted them (task 49 Part E, 18:44Z). A plausible
   correction from a reader who has been right all evening is still a
   claim, with a query.
+  And a population is defined by cause, never cleaned by value: on
+  2026-09-23 a refit of the first-clause conversion constants ran over
+  every clause-0 row and tripled the fit's lower tail; a suspicious
+  constant (104 rows at exactly 640 ms of audio) was excluded three
+  different ways by its value and the three agreeing was reported as
+  robustness, when the rows were cancelled and barged syntheses
+  (`reason='tts_cancel'`, `'barge'`) that the original fit had never
+  included (`reason='audio_end'`), one field away in a row already
+  printed; refitted on the original population the tail barely moved
+  (task 70 B.1). Three filters agreeing on the same contaminated
+  population is not robustness; the identity field that defines the
+  population is read first, and a script with no filter on it is the
+  defect.
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state
   that makes a repair wrong. Task 35's one-bank repair, green on its
@@ -558,6 +577,16 @@ other worker's box; a brief names the box it is for.
   file while its section was being written), each time correct in
   content and wrong in record, with no step line and under another
   commit's message (task 36 B, task 37 A).
+  The same scope forbids MEASURING: a test run or a receipt taken from
+  a tree an agent is writing to is a claim about no tree at all. On
+  2026-09-23 a whole-tree run meant to produce the wrapper's receipt
+  read 2 failed while an agent edited `session.py` one minute into it
+  (mtime inside the run's window); the two failures were structural
+  assertions about statement order in that file, and a pristine
+  `git archive HEAD` passed both (task 71). A receipt is taken on a
+  clean tree after every agent in it has finished and committed, never
+  from an archive copy either, because its job is to certify the tree
+  the wrapper will then run from.
 - Before any window on the robot, the production entry point is run
   once against the target's shape, because every test injects its own
   fake and the production path is the only one never exercised. Task
@@ -668,6 +697,17 @@ other worker's box; a brief names the box it is for.
   and held the gate shut indefinitely). A gate clause is driven once
   against a row that must open it and once against a row that must
   close it before it is trusted, like any other check.
+  And the first clause's query shape is explicit, because the prose is
+  satisfiable by two readings and only one is right: `runs` holds one
+  row per state TRANSITION, so "no non-terminal run in the window" is
+  the LATEST state per `run_id` within the window being non-terminal,
+  never a count of rows in PENDING or STREAMING, which every completed
+  run leaves behind for ever. On 2026-09-23 the wrong shape had been
+  read at every gate of the night and happened to fall in empty
+  windows each time until a 07:04Z read returned PENDING,STREAMING
+  for a run that had finished seconds later; asked correctly it read
+  0 in flight against 7,367 such rows (task 71). The same fault had
+  been fixed on the orphan check at 04:15Z and left in the gate.
 - A timestamp compared against a differently formatted literal is a
   filter that silently does not filter. The store's `ts` is ISO with a
   `T`; SQLite's `datetime('now', ...)` returns a space; the comparison
@@ -776,9 +816,12 @@ other worker's box; a brief names the box it is for.
 - Nothing operational is held for Ryan's word: a restart, a recreate, a
   rebuild, an outage of any service, a config edit on his boxes'
   gitignored env files, a secret moved out of an argv. He has said it
-  four times (2026-09-11, 09-15, 09-20 07:16Z, 09-20 19:0xZ: "as I have
+  five times (2026-09-11, 09-15, 09-20 07:16Z, 09-20 19:0xZ: "as I have
   consistently insisted, do not hold anything for my word, downtime is
-  never a concern"). What he is asked is a design choice or a judgement
+  never a concern"; 09-23 07:0xZ: "you should have a standing order that
+  downtime is never a concern"). While he talks to the robot only when
+  directed to test (his word, 2026-09-23), a brain restart does not wait
+  on his silence either; the gate's other clauses still apply. What he is asked is a design choice or a judgement
   only he can make, and a message to him never ends with an offer that
   needs his yes. The quiet gate and the announced step line stay
   because they keep measurements clean and the record honest, not to

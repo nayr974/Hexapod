@@ -1,0 +1,21 @@
+THE STATE (the socket is frozen; nothing is moving)
+  session._current         = None
+  session._queue.empty()   = True
+  held and unsent          = 95040 bytes = 1980 ms of audio
+  bytes on the socket      = 45120
+  session._speech_pending()= True
+  frames sent so far       = ['audio.start']
+
+THE TWO WAITS (timeout 1.0 s each)
+  OLD  _current is None and _queue.empty()  -> returned: DRAINED  [0.0 ms]
+  NEW  not session._speech_pending()        -> raised: the TTS queue never drained  [1063.0 ms]
+
+  the old predicate called a reply done with 1980 ms of it unsent;
+  the new predicate did not.
+
+AFTER THE SOCKET IS RELEASED (the control: the new wait must end)
+  NEW  not session._speech_pending()        -> returned: DRAINED  [128.5 ms]
+  held and unsent          = 0 bytes
+  bytes on the socket      = 160320
+
+RESULT: the new predicate is a check

@@ -98,9 +98,11 @@ from .tts import (
     EMIT_END_OF_STREAM,
     EMIT_FLUSH,
     ClauseCutter,
+    TakeMark,
     TtsEngine,
     TtsError,
     TtsTrace,
+    current_clause,
     current_trace,
     emit_reason_of,
     open_tag_at,
@@ -286,6 +288,147 @@ class _TtsItem:
         self.emit_reason = emit_reason
 
 
+#: TASK 71. The records the audio hold carries, in the order the sender sees
+#: them for one clause: one `start`, then zero or more `pcm`, then exactly one
+#: `end`. `stop` is the socket's own sentinel, put by the producer as it
+#: leaves so the sender is not left waiting on a queue nobody feeds.
+PCM_START = "start"
+PCM_CHUNK = "pcm"
+PCM_END = "end"
+PCM_STOP = "stop"
+
+#: TASK 71, brief A.4. **The hold's byte budget, in seconds of audio.** The
+#: lookahead gate bounds the hold in CLAUSES (one), and this bounds it in
+#: bytes so that a socket which stops reading reaches the engine's HTTP body
+#: without waiting for a clause boundary to do it. On a healthy socket the
+#: sender drains the hold as fast as the producer fills it and this never
+#: binds; it binds exactly when the Pi is not taking audio, which is the case
+#: it exists for. Two seconds is above any 20 ms frame loop's normal lead and
+#: far below a clause of the 200-character later cut, so the producer is
+#: stopped by the socket long before memory is a question.
+CLAUSE_BUFFER_MAX_S = 2.0
+
+
+class _PcmItem:
+    """One record on the audio hold between task 71's producer and its sender.
+
+    The clause pipeline used to be one coroutine: `_speak` read a chunk off
+    the engine and handed its frames to the socket before reading the next, so
+    "produced" and "sent" were the same instant and there was nothing to carry
+    between them. With a clause of lookahead they are different instants on
+    different tasks, and everything the sender needs about a chunk has to
+    travel with it.
+
+    **`epoch` is the cancel epoch the record was produced under, and every
+    record carries one** (brief A.2). `_cancel_tts` bumps `_cancel_epoch` and
+    empties this hold, but a record can be in the sender's hand at that
+    instant -- off the queue, not yet on the socket -- where a drain cannot
+    reach it. The sender compares this field against `_cancel_epoch` after
+    every await, and `_send_frames` compares it again per frame, so a frame of
+    a cancelled reply has no path to the socket.
+    """
+
+    __slots__ = ("kind", "epoch", "item", "pcm", "mark", "failure", "hold")
+
+    def __init__(
+        self,
+        kind: str,
+        epoch: int,
+        *,
+        item: _TtsItem | None = None,
+        pcm: bytes = b"",
+        mark: Any = None,
+        failure: tuple[str, str, int | None] | None = None,
+        hold: _ClauseHold | None = None,
+    ) -> None:
+        self.kind = kind
+        self.epoch = epoch
+        #: TASK 71 FIX: on a `start` record, the clause's own lane -- the
+        #: queue its chunks and its one `end` travel on. `None` on every other
+        #: kind, because every other kind is already inside a lane.
+        self.hold = hold
+        #: The clause this record belongs to, on `start` and `end`: the span
+        #: that dates its anchors and the trailing pause that follows it.
+        self.item = item
+        self.pcm = pcm
+        #: Task 19 Part B's trace marks, and the field is two things because
+        #: the trace has two: on a `pcm` record it is that chunk's `ChunkMark`
+        #: (made by `chunk_received` on the producer, stamped by `chunk_sent`
+        #: on the sender); on a `start` record it is the clause's `ClauseMark`,
+        #: so the sender can stamp when the clause reached the socket. Both
+        #: are `None` with `BRAIN_TTS_TRACE` off, which is every socket in
+        #: service.
+        self.mark = mark
+        #: `(code, message, status)` for a clause the engine refused, carried
+        #: to the sender rather than sent where it happened: the `error` frame
+        #: belongs AFTER the frames of the clauses before it, and on the
+        #: producer those have not gone out yet. `_speak` got this ordering
+        #: for free by being the only task in the pipeline.
+        self.failure = failure
+
+
+class _ClauseHold:
+    """**One clause's PCM, in its own lane.** The task 71 fix, 2026-09-23.
+
+    Task 71 shipped a single FIFO between the producer and the sender, and
+    that was exact for as long as `_produce_queue` awaited clause N's whole
+    `_produce` before taking N+1: one writer, so `start`, chunks and `end`
+    could not interleave. That await is also why the lookahead never ran
+    ahead -- two engine calls never overlapped, `_ahead` never passed 1, and
+    the gate that bounds the feature never bound anything (results 71 Part C:
+    566.4 ms p50 per boundary, the serial path's own 558-576 ms band, with
+    clause N+1's request leaving 0.62 to 4.06 ms after clause N's last chunk
+    on 8 of 8 live boundaries).
+
+    Taking the await out puts two producers on the pipeline at once, and two
+    producers on ONE queue interleave: the sender reads records until an
+    `end`, so clause N+1's chunks would be sent inside clause N's span, in the
+    order the two engine streams happened to yield. So the hold becomes a
+    queue of LANES. `_pcm` carries one `start` record per clause, in take
+    order, put synchronously between the take and the spawn; each `start`
+    carries the lane its clause's chunks and its one `end` travel on. Order
+    BETWEEN clauses is fixed where the clause is taken and cannot depend on
+    which synthesis returns first; order WITHIN a clause is its own
+    producer's, as it always was.
+
+    **The byte budget is per lane, and that is not a detail.** One shared
+    budget over per-clause lanes deadlocks: clause N+1 fills the whole budget,
+    clause N's producer blocks on it, and the sender waits for clause N's next
+    chunk that nobody can put. Each lane throttles its own producer against
+    `CLAUSE_BUFFER_MAX_S`, so what this socket may hold is the lookahead's
+    clauses times that -- two of two seconds at `BRAIN_CLAUSE_LOOKAHEAD=1` --
+    and brief A.4's chain (a socket that stops reading stops the engine's HTTP
+    body) is kept per clause rather than across clauses.
+    """
+
+    __slots__ = ("epoch", "queue", "room", "bytes", "closed")
+
+    def __init__(self, epoch: int) -> None:
+        #: The cancel epoch this clause was TAKEN under -- read at the take
+        #: and not at the producer task's first step, so a cancel landing
+        #: between the two leaves a dead lane rather than a live one.
+        self.epoch = epoch
+        self.queue: asyncio.Queue[_PcmItem] = asyncio.Queue()
+        #: Set while THIS lane is under the byte budget. Its own producer
+        #: waits on it inside its `async for`, which is what keeps
+        #: `aiter_bytes` unpulled and the backpressure on the engine.
+        self.room = asyncio.Event()
+        self.room.set()
+        self.bytes = 0
+        #: An `end` record has been put: the sender will leave this clause.
+        #: The producer's `finally` and the cancel's drain both end a lane,
+        #: and exactly one `end` may be owed to a sender that is inside it.
+        self.closed = False
+
+    def drop(self) -> None:
+        """Empty this lane and release the producer waiting on its budget."""
+        while not self.queue.empty():
+            with contextlib.suppress(asyncio.QueueEmpty):
+                self.queue.get_nowait()
+        self.bytes = 0
+        self.room.set()
+
+
 class _Anchor:
     """One `[EMOTION:x]` the tap handed over, waiting for its clause.
 
@@ -449,6 +592,62 @@ class VoiceSession:
         # -- TTS state (contract 4.2, 4.3, 5.4-5.6)
         self._queue: asyncio.Queue[_TtsItem | None] = asyncio.Queue()
         self._worker: asyncio.Task[None] | None = None
+        # -- TASK 71: the clause of lookahead -------------------------------
+        #: The sender. `None` on the serial path (`BRAIN_CLAUSE_LOOKAHEAD=0`),
+        #: where `_worker` both makes the audio and sends it.
+        self._sender: asyncio.Task[None] | None = None
+        #: The hold: one `start` record per clause, in take order, each
+        #: carrying its clause's own lane (`_ClauseHold`), plus the sender's
+        #: `stop` sentinel. Built with the tasks in `_start_worker`, so a
+        #: socket that never speaks allocates nothing and `None` is the honest
+        #: "no hold exists".
+        self._pcm: asyncio.Queue[_PcmItem] | None = None
+        #: **Bytes of PCM in the hold right now**, summed over every lane. The
+        #: quantity brief A.2's "zero buffered bytes" is asserted on and the
+        #: take row reports. What THROTTLES a producer is its own lane's
+        #: `bytes` against the same budget, never this sum: see `_ClauseHold`
+        #: for the deadlock a shared budget would make. Counted on the put and
+        #: given back on the get, so it is what the hold holds and not what
+        #: has been sent.
+        self._held_pcm_bytes = 0
+        #: TASK 71 FIX. Clause lanes put and not yet finished by the sender,
+        #: in take order. `_pcm.empty()` cannot answer it -- the sentinel sits
+        #: in that queue and the lane the sender is inside has already left it
+        #: -- and a drain check built on it would leave `audio.end` owed for
+        #: ever after `aclose`.
+        self._holds: list[_ClauseHold] = []
+        #: The lane the sender is inside, for the one thing that needs it: the
+        #: cancel's drain puts the `end` that lets the sender leave a clause
+        #: whose records it has just taken out from under it.
+        self._sending_hold: _ClauseHold | None = None
+        #: TASK 71 FIX: **every clause synthesis alive on this socket.** A SET
+        #: because the producer no longer awaits one before taking the next,
+        #: and because `_cancel_tts` has to reach all of them: a synthesis left
+        #: running would go on pulling the TTS engine's HTTP body for a reply
+        #: that has been cancelled, and deliver its audio behind the answer to
+        #: what the person actually said.
+        self._producing: set[asyncio.Task[None]] = set()
+        #: Clauses the producer has taken and the sender has not finished.
+        #: The lookahead gate: the producer may hold `clause_lookahead + 1`
+        #: (the one being sent, plus the ones held), and waits on
+        #: `_ahead_room` for the sender to give one back.
+        self._ahead = 0
+        self._ahead_room: asyncio.Event | None = None
+        #: TASK 71 INSTRUMENTATION. The take the producer has just made and
+        #: `_trace_clause_start` has not yet attached to a clause. It lives on
+        #: the session and not on `_TtsItem` because the take is a fact about
+        #: the PRODUCER's two lines, not about the clause the cutter wrote, and
+        #: the two are one hand-off apart: the producer takes the item, spawns
+        #: `_produce`, and that task opens the clause's trace entry. Only ever
+        #: one deep -- `_produce_queue` awaits each clause's task before it
+        #: takes the next -- so the pending take belongs to the clause about
+        #: to be opened and to no other.
+        self._take: TakeMark | None = None
+        #: The sender is inside a clause: between its `start` record and its
+        #: `end`. Part of `_audio_pending`, because a clause whose producer
+        #: task finished and whose frames are still going out is audio this
+        #: reply still owes.
+        self._sending_clause = False
         self._hold = ""  #: the word-boundary hold across `tts` frames
         self._speaking = False  #: `audio.start` seen and not yet terminated
         #: TASK 39 PART E. When `_speaking` last went False, on the monotonic
@@ -772,6 +971,13 @@ class VoiceSession:
             self._queue.put_nowait(None)
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await asyncio.wait_for(self._worker, timeout=2.0)
+        if self._sender is not None:
+            # TASK 71. The producer puts the hold's sentinel as it leaves, so
+            # this is a wait and not a cancel; `wait_for` cancels it if the
+            # sender is wedged on a socket that will not take a frame, which
+            # is the case this timeout has always been here for.
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await asyncio.wait_for(self._sender, timeout=2.0)
         if self._pump is not None:
             self._pump.cancel()
         if self._observer is not None and self._observer.speaker is self:
@@ -1624,7 +1830,7 @@ class VoiceSession:
         if self._worker is None:
             if not await self._open_tts():
                 return
-            self._worker = self._spawn(self._run_queue(), "voice:tts")
+            self._start_worker()
         self._queue.put_nowait(_TtsItem(shaped, instruct, pause, emit_reason, span))
 
     # ------------------------------------------------------ driven speech
@@ -1749,7 +1955,7 @@ class VoiceSession:
             release=self._release_anchors,
         )
         if self._worker is None:
-            self._worker = self._spawn(self._run_queue(), "voice:tts")
+            self._start_worker()
         log.info(
             "voice: socket %s attached as driven speech (reply %d on this socket)",
             self.socket_id, self._driven_replies,
@@ -2134,8 +2340,564 @@ class VoiceSession:
 
     # ----------------------------------------------------------- the queue
 
+    @property
+    def _lookahead(self) -> int:
+        """Clauses of synthesis this socket may run ahead of its socket.
+
+        `getattr` and not `self.config.clause_lookahead`: a `VoiceConfig` is
+        also built by hand in benches and tests, and a config object from
+        before task 71 must read as the serial path rather than raise.
+        """
+        return max(0, int(getattr(self.config, "clause_lookahead", 0) or 0))
+
+    def _start_worker(self) -> None:
+        """Spawn this socket's speech worker. **The branch, taken once.**
+
+        TASK 71, and the two paths are two different pieces of code on
+        purpose. `BRAIN_CLAUSE_LOOKAHEAD=0` spawns `_run_queue`, which is the
+        serial loop of every night up to 2026-09-23, unedited -- results 70's
+        invariant 8b was measured against THAT code, so a rollback that ran a
+        reimplementation of it would be a third behaviour and not a way back.
+        Anything above 0 spawns the producer and the sender.
+
+        Both spawn sites (`_enqueue` and `attach_driven`) guard on `_worker is
+        None` before calling, and this guards again: the two can race on a
+        socket that is attached while its first clause is being cut.
+        """
+        if self._worker is not None:
+            return
+        if self._lookahead <= 0:
+            self._worker = self._spawn(self._run_queue(), "voice:tts")
+            return
+        self._pcm = asyncio.Queue()
+        self._holds = []
+        self._producing = set()
+        self._ahead_room = asyncio.Event()
+        self._ahead_room.set()
+        # The sender first: the producer's very first `put` must not find an
+        # empty pipe with nobody at the other end of it.
+        self._sender = self._spawn(self._send_queue(), "voice:sender")
+        self._worker = self._spawn(self._produce_queue(), "voice:tts")
+
+    # -- TASK 71, the producer -----------------------------------------
+
+    async def _produce_queue(self) -> None:
+        """Text in, PCM into the hold, one clause ahead of the socket.
+
+        This is `_run_queue` with the sending taken out of it and a gate put
+        on the top. The gate is what makes "one clause of lookahead" a number:
+        without it the producer would synthesise every clause the cutter has
+        already handed over, which is a different feature (and a different
+        memory bill) from the one results 70 asked for.
+
+        **Both this loop and the sender call `_maybe_finish_turn`, and they
+        have to.** `_run_queue` could be the last caller by construction: it
+        cleared `_current` and asked on the next line. Here the two ends
+        finish in scheduler order -- the sender can consume a clause's `end`
+        record and ask while this loop has not yet woken to clear `_current`,
+        which reads as a clause in flight and declines the reply's
+        `audio.end`; and then nobody asks again and the Pi waits out its idle
+        backstop. So whoever is last asks, and `_speech_pending` decides.
+        (Seen, not reasoned: eleven tests across four files hung on exactly
+        this before the second call was put in.)
+        """
+        try:
+            while not self.closed:
+                # TASK 71 INSTRUMENTATION, and the only two lines this loop
+                # can block at. Which one it blocked at is the difference
+                # between "the gate's accounting is wrong" and "there was
+                # nothing to run ahead WITH", and no stamp already on the row
+                # separates them: a `t_request_ms` a millisecond after the
+                # previous clause's last sent frame is what BOTH look like.
+                # So each line's predicate is read on the line above it --
+                # exact, and not inferred from the other's clock -- and the
+                # clock is taken across each await. Three `monotonic()` calls
+                # and one small object per clause, on a path that opens an
+                # HTTP request to a speech engine.
+                t_take = time.monotonic()
+                room_blocked = self._ahead > self._lookahead
+                await self._await_lookahead_room()
+                t_room = time.monotonic()
+                text_empty = self._queue.empty()
+                item = await self._queue.get()
+                t_text = time.monotonic()
+                if item is None:
+                    return
+                if self._trace_on:
+                    # Allocated only with the knob on, as everything else in
+                    # the trace is; the three clock reads above are taken
+                    # either way so this loop's timing does not depend on it.
+                    self._take = TakeMark(
+                        wait_room_ms=(t_room - t_take) * 1000.0,
+                        wait_text_ms=(t_text - t_room) * 1000.0,
+                        room_blocked=room_blocked,
+                        text_empty=text_empty,
+                        # BEFORE the `+= 1` below: what the gate held when it
+                        # let this clause through, not what it holds now.
+                        ahead=self._ahead,
+                        lookahead=self._lookahead,
+                        held_bytes=self._held_pcm_bytes,
+                        budget_bytes=self._pcm_budget(),
+                        room_set=self._ahead_room is None or self._ahead_room.is_set(),
+                    )
+                # Still no await between the `get` and this line, so there is no
+                # instant in which the clause is in neither the text queue nor
+                # the lookahead count -- which is the window `_speech_pending`
+                # would otherwise report a drained pipeline in.
+                self._ahead += 1
+                if self._ahead > self._lookahead and self._ahead_room is not None:
+                    self._ahead_room.clear()
+                # **THE FIX (2026-09-23), and it is the absence of an await.**
+                # This loop used to await the clause it had just taken, which
+                # made two engine calls impossible to overlap: `_ahead` could
+                # not pass 1, `_ahead_room` was never cleared, and the gate
+                # that bounds the feature never bound anything in five nights
+                # of serving (results 71 Part C). Clause N+1's synthesis now
+                # starts while clause N is still streaming, and the
+                # `_ahead`/`_ahead_room` bound above is what limits it to one.
+                #
+                # The lane and its `start` record are made HERE, synchronously
+                # between the take and the spawn, so the hold's clause order
+                # is the TAKE order and cannot depend on which synthesis
+                # returns first (`_ClauseHold`). `_trace_clause_start` is on
+                # this side for that reason and one of its own: it spends
+                # `self._take`, and the take belongs to the clause this
+                # iteration took.
+                hold = _ClauseHold(self._cancel_epoch)
+                trace = self._trace_clause_start(item)
+                mark = trace.clauses[-1] if trace is not None and trace.clauses else None
+                self._hold_open(hold, item, mark)
+                task = self._spawn(
+                    self._produce_one(item, hold, trace, mark), "voice:clause"
+                )
+                self._producing.add(task)
+                # `_current` is no longer THE task -- there are up to
+                # `_lookahead + 1` of them -- so it is kept as the predicate
+                # every reader has ever used it as: a clause synthesis is in
+                # flight on this socket. `_produce_one` clears it when the last
+                # of them leaves, and `_cancel_tts` cancels the whole set.
+                self._current = task
+        finally:
+            # The sender is waiting on a queue only this loop feeds.
+            if self._pcm is not None:
+                self._pcm.put_nowait(_PcmItem(PCM_STOP, self._cancel_epoch))
+
+    async def _await_lookahead_room(self) -> None:
+        """Block until the sender has given a clause slot back."""
+        while not self.closed and self._ahead > self._lookahead:
+            if self._ahead_room is None:
+                return
+            await self._ahead_room.wait()
+
+    async def _produce_one(
+        self,
+        item: _TtsItem,
+        hold: _ClauseHold,
+        trace: TtsTrace | None,
+        mark: Any = None,
+    ) -> None:
+        """One clause's synthesis as its own task. **One of N, not the one.**
+
+        TASK 71 FIX. The producer loop no longer awaits this, so the two
+        things it used to do on the far side of that await happen here: the
+        task takes itself out of `_producing`, and then -- and only then --
+        asks whether the reply is over. In that order, because
+        `_speech_pending` reads `_producing` and a task that asked while it
+        was still in the set would be told a clause of its own reply is in
+        flight and the reply's `audio.end` would be owed to nobody.
+
+        Nothing is asked on the cancelled path: `_cancel_tts` owns the end of
+        a reply it cancelled, and an `audio.end` from here would follow its
+        `audio.cancelled`.
+        """
+        task = asyncio.current_task()
+        try:
+            await self._produce(item, hold, trace, mark)
+        finally:
+            if task is not None:
+                self._producing.discard(task)
+            if not self._producing:
+                self._current = None
+        await self._maybe_finish_turn("audio_end")
+
+    async def _produce(
+        self,
+        item: _TtsItem,
+        hold: _ClauseHold,
+        trace: TtsTrace | None,
+        mark: Any = None,
+    ) -> None:
+        """One clause's synthesis. **Not one byte of it reaches the socket.**
+
+        Everything in `_speak` that MAKES audio is here and everything that
+        SENDS it is in `_send_clause`, and the line between them is where task
+        44's guarantee had to be re-derived (brief A.3). `_speak` took
+        `_pcm_bytes // 2` on the line above the engine call and called it
+        "byte-for-byte what it will be at this clause's first `send_bytes`",
+        which was true because it was the only writer and no other task could
+        move the counter under it. A producer running ahead is exactly that
+        other task, so this method touches neither `_pcm_bytes` nor an anchor:
+        the base is taken at the sender, on the frame actually sent.
+        """
+        epoch = hold.epoch
+        # Task 19 Part B: the trace belongs to whoever resumes the engine's
+        # generator, and that is this task. `chunk_sent` is the sender's half
+        # and needs no ContextVar because it writes the mark it is handed.
+        # TASK 71 FIX: `current_clause` beside it, because `TtsTrace` keeps one
+        # open-clause cursor and there are now two clauses open at once -- see
+        # that ContextVar's note. `clause_start` ran in the producer loop, so
+        # the mark this task writes is handed to it rather than read off the
+        # cursor it would otherwise share with the clause behind it.
+        token = current_trace.set(trace) if trace is not None else None
+        # THE CLAUSE MARK IS HANDED IN, never re-read off the trace. Reading
+        # `trace.clauses[-1]` here was right while one clause was ever open and
+        # is wrong the moment one runs ahead: this task starts after the
+        # producer loop has already opened the NEXT clause, so the newest mark
+        # is the next clause's and every chunk of this one would be counted on
+        # it. Seen: clause 0 finished the reply with 0 chunks and clause 1 with
+        # 111, which is both clauses' (tests/rules/test_tts_trace.py).
+        clause_token = current_clause.set(mark)
+        failure: tuple[str, str, int | None] | None = None
+        try:
+            stream = self.tts_engine.stream(item.text, item.instruct)
+            async for pcm in stream:
+                if self._cancel_epoch != epoch or self.closed:
+                    return
+                mark = trace.chunk_received(len(pcm)) if trace is not None else None
+                await self._hold_pcm(hold, _PcmItem(PCM_CHUNK, epoch, pcm=pcm, mark=mark))
+        except asyncio.CancelledError:
+            raise
+        except TtsError as exc:
+            failure = (protocol.ERROR_TTS_BACKEND, str(exc), exc.status)
+        except Exception as exc:  # noqa: BLE001
+            failure = (protocol.ERROR_TTS_BACKEND, f"TTS failed: {exc}", None)
+        finally:
+            if trace is not None:
+                trace.clause_end(
+                    pause_ms=item.pause_ms,
+                    error=None if failure is None else failure[1],
+                )
+            if token is not None:
+                current_trace.reset(token)
+            current_clause.reset(clause_token)
+            # ALWAYS, and with `put_nowait` so it survives the cancellation
+            # `_cancel_tts` raises into this task: the sender is inside this
+            # clause until this record arrives, and a clause that ends without
+            # one wedges it for the life of the socket.
+            self._hold_end(hold, item, failure)
+
+    def _pcm_budget(self) -> int:
+        """The hold's byte budget. Never 0, or the producer could not start."""
+        rate = int(getattr(self.tts_engine, "sample_rate", 0) or 0)
+        return max(4096, int(rate * 2 * CLAUSE_BUFFER_MAX_S))
+
+    def _hold_open(self, hold: _ClauseHold, item: _TtsItem, mark: Any) -> None:
+        """A clause's lane onto the hold, in take order. **Synchronous.**
+
+        Called between the take and the spawn with no await in between, so the
+        order of the `start` records is the order the clauses were taken and
+        not the order two overlapping syntheses happen to reach their first
+        chunk in.
+        """
+        if self._pcm is None:
+            return
+        self._holds.append(hold)
+        self._pcm.put_nowait(
+            _PcmItem(PCM_START, hold.epoch, item=item, mark=mark, hold=hold)
+        )
+
+    def _hold_end(
+        self,
+        hold: _ClauseHold,
+        item: _TtsItem | None,
+        failure: tuple[str, str, int | None] | None,
+        *,
+        force: bool = False,
+    ) -> None:
+        """The one `end` a lane is owed, put once.
+
+        `force` is the cancel's drain, which has just emptied this lane -- an
+        `end` the producer had already put went out with the rest of it, and
+        the sender is inside the clause waiting for one that no longer exists.
+        """
+        if hold.closed and not force:
+            return
+        hold.closed = True
+        hold.queue.put_nowait(
+            _PcmItem(PCM_END, hold.epoch, item=item, failure=failure)
+        )
+
+    def _hold_put(self, hold: _ClauseHold, rec: _PcmItem) -> None:
+        """A chunk into its lane, counted on the lane and on the session."""
+        if rec.kind == PCM_CHUNK:
+            hold.bytes += len(rec.pcm)
+            self._held_pcm_bytes += len(rec.pcm)
+        hold.queue.put_nowait(rec)
+
+    async def _hold_get(self, hold: _ClauseHold) -> _PcmItem:
+        """One record out of a lane, giving its bytes and its room back."""
+        rec = await hold.queue.get()
+        if rec.kind == PCM_CHUNK:
+            hold.bytes = max(0, hold.bytes - len(rec.pcm))
+            self._held_pcm_bytes = max(0, self._held_pcm_bytes - len(rec.pcm))
+            if hold.bytes < self._pcm_budget():
+                hold.room.set()
+        return rec
+
+    def _hold_finished(self, hold: _ClauseHold | None) -> None:
+        """This lane is off the pipeline: the producer may take another."""
+        if hold is not None and hold in self._holds:
+            self._holds.remove(hold)
+        self._clause_done()
+
+    async def _hold_pcm(self, hold: _ClauseHold, rec: _PcmItem) -> None:
+        """One chunk into the hold, blocking while the hold is full.
+
+        **BRIEF A.4, and the reason this is an await and not a `put_nowait`.**
+        `Qwen3TtsEngine.stream` is pull-based (`tts.py:1309-1346`,
+        `aiter_bytes`), so for as long as nobody resumes the generator the
+        engine's HTTP body goes unread and the backpressure reaches the TTS
+        box. `_speak` kept that chain by sending inside its `async for`; this
+        keeps it by blocking inside the same `async for`. A socket that stops
+        reading stalls the sender, the hold fills, the producer stops pulling
+        -- and it stops within one clause, because the lookahead gate will not
+        let it open another request.
+
+        `clear()` then `wait()` with no await between them, so the sender's
+        `set()` cannot be lost: nothing else on this loop runs in that gap.
+
+        TASK 71 FIX: the budget is read against THIS LANE's bytes. Against the
+        session's sum it would deadlock the moment the feature worked -- the
+        clause being held ahead fills the sum, the clause being SENT blocks on
+        it, and the sender waits for a chunk that nobody may put.
+        """
+        budget = self._pcm_budget()
+        while (
+            hold.bytes >= budget
+            and not self.closed
+            and rec.epoch == self._cancel_epoch
+        ):
+            hold.room.clear()
+            await hold.room.wait()
+        if rec.epoch != self._cancel_epoch or self.closed:
+            return
+        self._hold_put(hold, rec)
+
+    # -- TASK 71, the sender -------------------------------------------
+
+    async def _send_queue(self) -> None:
+        """The hold to the socket, in clause order.
+
+        This is the half of `_speak` that WRITES: `_pcm_bytes`, the anchors,
+        `audio.start`, the frames, the trailing pause, `audio.end` and the
+        reply's row. It is the only writer of PCM on this socket -- the
+        sentence `_speak` used to be able to say about itself, and the
+        sentence task 44's guarantee rests on.
+        """
+        assert self._pcm is not None
+        while not self.closed:
+            rec = await self._pcm.get()
+            if rec is None or rec.kind == PCM_STOP:
+                return
+            if rec.kind != PCM_START or rec.hold is None:
+                # A record of a clause whose lane went in `_cancel_tts`'s
+                # drain. It belongs to a reply that is over.
+                continue
+            await self._send_clause(rec)
+            await self._maybe_finish_turn("audio_end")
+
+    async def _send_clause(self, start: _PcmItem) -> None:
+        """One held clause onto the socket, start record to end record.
+
+        The order of the first three statements is the whole of brief A.3 and
+        it is the order `_speak:2156-2165` had, moved to this side of the
+        engine call: the ordinal, then the anchor base, then the anchors --
+        all before the first frame of this clause and with no await between
+        the base and that frame.
+        """
+        item, epoch = start.item, start.epoch
+        hold = start.hold
+        assert hold is not None
+        self._sending_clause = True
+        # TASK 71 FIX: the lane the cancel's drain has to reach to let this
+        # loop out of a clause whose records it has just emptied.
+        self._sending_hold = hold
+        started = False
+        base = 0
+        # Was this clause's reply still current when its audio came up for
+        # sending? A cancel between its production and now makes it not.
+        live = epoch == self._cancel_epoch and not self.closed
+        if live and item is not None:
+            # As `_speak` did, and for its reason: the ordinal advances before
+            # the first byte, so "clause 2 was in flight and produced no
+            # audio" is a thing the abort row can still say. It advances HERE
+            # and not in the producer because `speaking_clause_index`
+            # (`turn/heard.py:176`) answers "which clause is the robot
+            # SPEAKING", and with lookahead the one being made is not it.
+            self._clause_index += 1
+            # TASK 44 RE-DERIVED AT THE SENDER. `_send_clause` is the only
+            # writer of `_pcm_bytes` on this socket and there is no await
+            # between this line and this clause's first `send_bytes` that can
+            # write one, so `_pcm_bytes // 2` is byte-for-byte what it will be
+            # at that send -- which is what `_speak` promised from the other
+            # side of the engine call, on a pipeline that had nothing running
+            # ahead. Taken and spent before the first frame, so the held
+            # emotion frames still go out ahead of the audio they mark.
+            base = self._pcm_bytes // 2
+            self._resolve_anchors_at_start(item, base)
+        failure: tuple[str, str, int | None] | None = None
+        while True:
+            # TASK 71 FIX: this clause's own lane, and only it. The socket
+            # closing under a clause in flight no longer arrives here as the
+            # sentinel -- `aclose` cancels the reply first, and the cancel's
+            # drain puts this lane's `end` (`_hold_end(force=True)`), which is
+            # the record that lets this loop out.
+            rec = await self._hold_get(hold)
+            if rec.kind == PCM_END:
+                failure = rec.failure
+                break
+            if rec.kind != PCM_CHUNK:
+                continue
+            if not live or rec.epoch != self._cancel_epoch or self.closed:
+                continue
+            if not started:
+                started = True
+                await self._begin_audio()
+            if self._trace is not None and start.mark is not None:
+                # Task 71's addition to task 19's trace: when this clause
+                # REACHED THE SOCKET, which with lookahead is no longer within
+                # a millisecond of when it was made. Without it the trace
+                # would go on reporting production times under a name every
+                # reading of invariant 8b takes to mean the wire.
+                self._trace.clause_first_sent(start.mark)
+            await self._send_frames(rec.pcm, epoch=epoch)
+            if self._trace is not None:
+                self._trace.chunk_sent(rec.mark)
+                if start.mark is not None:
+                    self._trace.clause_last_sent(start.mark)
+        if failure is None and live and item is not None and self._cancel_epoch == epoch:
+            # TASK 44: the clause's own bytes are final HERE -- its last frame
+            # is on the socket and the trailing pause has not been sent -- so
+            # this is where a mid-clause tag can be interpolated.
+            self._resolve_anchors_in_clause(item, base, self._pcm_bytes // 2)
+            if item.pause_ms and started:
+                await self._send_frames(self._silence(item.pause_ms), epoch=epoch)
+        self._sending_clause = False
+        self._sending_hold = None
+        self._hold_finished(hold)
+        self.marks["last_audio"] = time.monotonic()
+        if failure is not None and live:
+            await self.send_error(*failure)
+            if not started:
+                # The backend refused the clause before any PCM: no
+                # `audio.start` was sent, so no `audio.end` is owed.
+                return
+        if not live or self._cancel_epoch != epoch:
+            # `_speak` reached this point by returning out of its `async for`
+            # on the same comparison, which skipped everything below.
+            return
+        # Part D (`brain/turn/pacing.py`): the one place that knows how much
+        # of the reply has actually been handed to the speaker -- and with
+        # lookahead that is here and emphatically not where it was made.
+        progress = self._progress_if_speaker()
+        if progress is not None:
+            progress.note_spoken(item.text if item is not None else "")
+        # Task 20 Part A: `chunks` on the turn, counted where a clause
+        # boundary is visible.
+        if self._observer is not None:
+            RECORDER.note_chunk(self._observer, run_id=self._speech_run_id())
+        if started and not self.driven:
+            # Rules 7: a TTS error must still emit `audio.end`.
+            await self._end_audio()
+        elif self.driven and self._tts_failed and self._utterance_open:
+            await self._end_audio()
+
+    def _clause_done(self) -> None:
+        """A clause has left the pipeline: the producer may take another."""
+        if self._ahead > 0:
+            self._ahead -= 1
+        if self._ahead <= self._lookahead and self._ahead_room is not None:
+            self._ahead_room.set()
+
+    def _audio_pending(self) -> bool:
+        """Is audio of this reply made and not yet sent? **The new state.**
+
+        The serial path had one answer for this and `_maybe_finish_turn` read
+        it directly: `_current`, the clause task, was alive from the engine
+        call to the last frame. With lookahead the audio outlives the task
+        that made it -- a clause can be fully synthesised, its producer task
+        finished and collected, and not one of its frames on the socket.
+        `audio.end` means "the last audio chunk is out" (`_end_audio`), so the
+        drain check has to see the hold as well as the tasks.
+        """
+        if self._pcm is None:
+            return False
+        return bool(self._sending_clause or self._held_pcm_bytes or self._holds)
+
+    def _speech_pending(self) -> bool:
+        """Is any of this reply's speech still anywhere in the pipeline?
+
+        **One predicate, one reader and one writer.** `_maybe_finish_turn`
+        asks it and so does every drain helper in `tests/`, which before task
+        71 each spelled it out as `_current is None and _queue.empty()`
+        because that WAS the whole pipeline. It is not any more, and a check
+        that reads the old half of the state passes for ever (CLAUDE.md, task
+        34's `pcm_sec`); so the question is a method and the callers call it.
+        """
+        return (
+            self._current is not None
+            # TASK 71 FIX: `_current` is the newest of up to `_lookahead + 1`
+            # syntheses and the set is the rest. Reading one of them would be
+            # the old half of the state this docstring is about.
+            or any(not task.done() for task in self._producing)
+            or not self._queue.empty()
+            or self._audio_pending()
+        )
+
+    def _drain_pcm(self) -> None:
+        """Empty the hold. **Zero buffered bytes, brief A.2.**
+
+        Every record in it already carries a dead epoch, so the sender would
+        refuse them one by one; they go now so `_audio_pending` reads zero and
+        `audio.end` cannot be owed to audio nobody is going to hear.
+        """
+        if self._pcm is not None:
+            while not self._pcm.empty():
+                with contextlib.suppress(asyncio.QueueEmpty):
+                    self._pcm.get_nowait()
+        # TASK 71 FIX: every lane, and the one the sender is inside is not in
+        # `_holds` any more -- it left with its `start` record. Dropping a lane
+        # also releases the producer that is blocked on its byte budget, which
+        # then returns on the epoch it was taken under.
+        lanes = list(self._holds)
+        current = self._sending_hold
+        if current is not None and current not in lanes:
+            lanes.append(current)
+        for lane in lanes:
+            lane.drop()
+        self._holds.clear()
+        self._held_pcm_bytes = 0
+        self._ahead = 0
+        # The pending take describes a gate state this line has just reset,
+        # and the clause it was taken for is not going to be synthesised.
+        self._take = None
+        if self._ahead_room is not None:
+            self._ahead_room.set()
+        if self._sending_clause and current is not None:
+            # The sender is inside a clause whose `end` record was just taken
+            # out from under it. Without one it waits for ever -- and then
+            # reads the NEXT reply's `start` as this clause's audio. `force`,
+            # because the producer may already have put the `end` that the
+            # drop above threw away.
+            self._hold_end(current, None, None, force=True)
+
     async def _run_queue(self) -> None:
-        """One clause at a time, in order. Only `tts_cancel` drains it."""
+        """One clause at a time, in order. Only `tts_cancel` drains it.
+
+        **The serial path, and `BRAIN_CLAUSE_LOOKAHEAD=0` is the way back to
+        it.** Unchanged by task 71 on purpose: invariant 8b's 574.5 ms was
+        measured against this loop, so this is the code a rollback restores.
+        """
         while not self.closed:
             item = await self._queue.get()
             if item is None:
@@ -2248,7 +3010,12 @@ class VoiceSession:
             self._trace = TtsTrace(
                 sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000)
             )
-        self._trace.clause_start(item.text, item.emit_reason)
+        clause = self._trace.clause_start(item.text, item.emit_reason)
+        # TASK 71 INSTRUMENTATION: the producer's take of THIS clause, handed
+        # over and cleared in one statement so a serial-path clause or a
+        # second call can never inherit it. `None` on `_run_queue`'s rows,
+        # which is the honest reading: that loop has no gate to wait at.
+        clause.take, self._take = self._take, None
         return self._trace
 
     async def _begin_audio(self) -> None:
@@ -2328,13 +3095,28 @@ class VoiceSession:
         # reset the session's counters out from under this one's outcome.
         await self._leave_floor()
 
-    async def _send_frames(self, pcm: bytes) -> None:
-        """Contract 2.2: 20 ms frames; the last one may be shorter."""
+    async def _send_frames(self, pcm: bytes, *, epoch: int | None = None) -> None:
+        """Contract 2.2: 20 ms frames; the last one may be shorter.
+
+        TASK 71, brief A.2: `epoch` is the cancel epoch the audio was PRODUCED
+        under, checked per frame beside `_drop`. The serial path passes `None`
+        and behaves exactly as before, because there was nothing to check --
+        bytes were made and sent by one coroutine, so `_drop`, which
+        `_cancel_tts` sets synchronously, could not be stale by the time a
+        frame reached this loop. With a clause of lookahead the bytes outlive
+        the reply that made them and `_begin_audio` clears `_drop` for the
+        NEXT reply, so `_drop` alone would let a held frame of the cancelled
+        one out behind it.
+        """
         if self._drop or not pcm:
+            return
+        if epoch is not None and epoch != self._cancel_epoch:
             return
         size = self.tts_engine.sample_rate * 2 * protocol.TTS_FRAME_MS // 1000
         for start in range(0, len(pcm), size):
             if self._drop or self.closed:
+                return
+            if epoch is not None and epoch != self._cancel_epoch:
                 return
             frame = pcm[start : start + size]
             try:
@@ -2379,6 +3161,16 @@ class VoiceSession:
         while not self._queue.empty():
             with contextlib.suppress(asyncio.QueueEmpty):
                 self._queue.get_nowait()
+        # TASK 71, brief A.2. The audio hold between the producer and the
+        # sender, emptied here: the text queue above is what has not been
+        # synthesised and this is what has. A held clause is a whole reply's
+        # worth of sound that nothing else in this method can reach -- it is
+        # not `self._current` (its producer task has finished), it is not
+        # `_drop` (which `_begin_audio` clears for the next reply), and it is
+        # not the text queue. It is also released here rather than left to the
+        # sender's epoch check so that `_audio_pending` reads zero at once and
+        # the producer, which may be blocked on the hold's byte budget, moves.
+        self._drain_pcm()
         was_speaking = self._speaking
         self._stop_sending()
         self._utterance_open = False
@@ -2397,11 +3189,29 @@ class VoiceSession:
             self._driven_done = True
             if self._observer is not None:
                 self._observer.detach(self)
-        current = self._current
-        if current is not None and not current.done():
-            current.cancel()
+        # TASK 71 FIX: **N syntheses, not one.** The producer no longer awaits
+        # the clause it took, so a cancel can land with `_lookahead + 1` of
+        # them alive; one left running would go on pulling the TTS engine's
+        # HTTP body for a reply that has been cancelled and could deliver its
+        # audio after it. `_current` is the newest and `_producing` is the
+        # rest; the serial path has only `_current` and an empty set, so it
+        # cancels exactly what it always did.
+        cancelling = list(dict.fromkeys(
+            task for task in (self._current, *self._producing) if task is not None
+        ))
+        for task in cancelling:
+            if not task.done():
+                task.cancel()
+        for task in cancelling:
             with contextlib.suppress(asyncio.CancelledError, Exception):
-                await current
+                await task
+        # A task cancelled before its first step never runs its own `finally`,
+        # so the bookkeeping that clears these is not guaranteed to have run:
+        # a dead task left in either would read as a clause in flight for the
+        # life of the socket and `audio.end` would never be owed again.
+        self._producing = {task for task in self._producing if not task.done()}
+        if self._current is not None and self._current.done() and not self._producing:
+            self._current = None
         notified = bool(notify and was_speaking)
         if notified:
             await self.send(protocol.audio_cancelled())
@@ -3280,8 +4090,14 @@ class VoiceSession:
         the run is done AND nothing is queued AND no clause is in flight. A
         socket that is not driving turns (the Pi's per-reply TTS socket) never
         sets `_run_done`, and its row is written by `aclose`.
+
+        TASK 71, brief A.2: "no clause is in flight" is `_speech_pending` now
+        and not `_current` alone. With a clause of lookahead the last clause's
+        producer task can have finished and been collected while every byte it
+        made is still in the hold, and an `audio.end` sent there would tell
+        the Pi the reply was over with a clause of it unplayed.
         """
-        if not self._run_done or self._current is not None or not self._queue.empty():
+        if not self._run_done or self._speech_pending():
             return
         # TASK 44: the run is done, the queue is drained and no clause is in
         # flight, so `_pcm_bytes` is this reply's whole audio -- which is where

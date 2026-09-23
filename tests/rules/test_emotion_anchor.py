@@ -168,7 +168,7 @@ class Harness:
 
     async def drain(self) -> None:
         for _ in range(8000):
-            if self.session._current is None and self.session._queue.empty():
+            if not self.session._speech_pending():
                 return
             await asyncio.sleep(0.001)
         raise AssertionError("the TTS queue never drained")

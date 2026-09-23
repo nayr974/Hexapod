@@ -1,0 +1,82 @@
+FFFFFFFF.F                                                               [100%]
+=================================== FAILURES ===================================
+_____ test_the_next_clauses_request_leaves_before_this_clauses_last_frame ______
+tests/rules/test_clause_lookahead.py:379: in test_the_next_clauses_request_leaves_before_this_clauses_last_frame
+    assert request_two < last_frame_of_one, (
+E   AssertionError: clause 2's request stands at event 84 and clause 1's last frame at 73: the request went out AFTER the clause before it was written, which is the serial pipeline
+E   assert 84 < 73
+_____________ test_a_cancel_in_the_held_state_sends_no_held_frame ______________
+tests/rules/test_clause_lookahead.py:410: in test_a_cancel_in_the_held_state_sends_no_held_frame
+    reply = await held_reply()
+            ^^^^^^^^^^^^^^^^^^
+tests/rules/test_clause_lookahead.py:331: in held_reply
+    await until(
+tests/rules/test_clause_lookahead.py:293: in until
+    raise AssertionError(text or "the condition never became true")
+E   AssertionError: clause 2 was never synthesised while clause 1 was still being sent: requests=['One two three four five.', 'Six seven eight nine ten.'], bytes on the socket=160320 of clause 1's 69120 (its pause takes it to 78720). This is the serial pipeline of invariant 8b -- by the time clause 2 is asked for, clause 1 is already written, so the gap between them IS the engine's time to first byte.
+__________ test_a_barge_during_clause_n_discards_the_held_clause_too ___________
+tests/rules/test_clause_lookahead.py:462: in test_a_barge_during_clause_n_discards_the_held_clause_too
+    reply = await held_reply()
+            ^^^^^^^^^^^^^^^^^^
+tests/rules/test_clause_lookahead.py:331: in held_reply
+    await until(
+tests/rules/test_clause_lookahead.py:293: in until
+    raise AssertionError(text or "the condition never became true")
+E   AssertionError: clause 2 was never synthesised while clause 1 was still being sent: requests=['One two three four five.', 'Six seven eight nine ten.'], bytes on the socket=160320 of clause 1's 69120 (its pause takes it to 78720). This is the serial pipeline of invariant 8b -- by the time clause 2 is asked for, clause 1 is already written, so the gap between them IS the engine's time to first byte.
+_____ test_the_reply_after_a_cancel_gets_none_of_the_cancelled_ones_audio ______
+tests/rules/test_clause_lookahead.py:508: in test_the_reply_after_a_cancel_gets_none_of_the_cancelled_ones_audio
+    reply = await held_reply()
+            ^^^^^^^^^^^^^^^^^^
+tests/rules/test_clause_lookahead.py:331: in held_reply
+    await until(
+tests/rules/test_clause_lookahead.py:293: in until
+    raise AssertionError(text or "the condition never became true")
+E   AssertionError: clause 2 was never synthesised while clause 1 was still being sent: requests=['One two three four five.', 'Six seven eight nine ten.'], bytes on the socket=160320 of clause 1's 69120 (its pause takes it to 78720). This is the serial pipeline of invariant 8b -- by the time clause 2 is asked for, clause 1 is already written, so the gap between them IS the engine's time to first byte.
+________ test_the_anchor_on_a_held_clause_lands_on_its_first_sent_frame ________
+tests/rules/test_clause_lookahead.py:565: in test_the_anchor_on_a_held_clause_lands_on_its_first_sent_frame
+    reply = await held_reply(TAGGED)
+            ^^^^^^^^^^^^^^^^^^^^^^^^
+tests/rules/test_clause_lookahead.py:331: in held_reply
+    await until(
+tests/rules/test_clause_lookahead.py:293: in until
+    raise AssertionError(text or "the condition never became true")
+E   AssertionError: clause 2 was never synthesised while clause 1 was still being sent: requests=['One two three four five.', 'Six seven eight nine ten.'], bytes on the socket=160320 of clause 1's 69120 (its pause takes it to 78720). This is the serial pipeline of invariant 8b -- by the time clause 2 is asked for, clause 1 is already written, so the gap between them IS the engine's time to first byte.
+_________ test_the_anchor_on_a_held_clause_is_not_dated_at_production __________
+tests/rules/test_clause_lookahead.py:604: in test_the_anchor_on_a_held_clause_is_not_dated_at_production
+    reply = await held_reply(TAGGED)
+            ^^^^^^^^^^^^^^^^^^^^^^^^
+tests/rules/test_clause_lookahead.py:331: in held_reply
+    await until(
+tests/rules/test_clause_lookahead.py:293: in until
+    raise AssertionError(text or "the condition never became true")
+E   AssertionError: clause 2 was never synthesised while clause 1 was still being sent: requests=['One two three four five.', 'Six seven eight nine ten.'], bytes on the socket=160320 of clause 1's 69120 (its pause takes it to 78720). This is the serial pipeline of invariant 8b -- by the time clause 2 is asked for, clause 1 is already written, so the gap between them IS the engine's time to first byte.
+___________ test_audio_end_waits_for_the_hold_not_only_for_the_task ____________
+tests/rules/test_clause_lookahead.py:642: in test_audio_end_waits_for_the_hold_not_only_for_the_task
+    reply = await held_reply()
+            ^^^^^^^^^^^^^^^^^^
+tests/rules/test_clause_lookahead.py:331: in held_reply
+    await until(
+tests/rules/test_clause_lookahead.py:293: in until
+    raise AssertionError(text or "the condition never became true")
+E   AssertionError: clause 2 was never synthesised while clause 1 was still being sent: requests=['One two three four five.', 'Six seven eight nine ten.'], bytes on the socket=160320 of clause 1's 69120 (its pause takes it to 78720). This is the serial pipeline of invariant 8b -- by the time clause 2 is asked for, clause 1 is already written, so the gap between them IS the engine's time to first byte.
+_____________ test_a_socket_that_stops_reading_stops_the_producer ______________
+tests/rules/test_clause_lookahead.py:702: in test_a_socket_that_stops_reading_stops_the_producer
+    await until(
+tests/rules/test_clause_lookahead.py:293: in until
+    raise AssertionError(text or "the condition never became true")
+E   AssertionError: the producer never reached the second clause: the socket stopped after 960 bytes and the pipeline stopped with it, requests=['One two three four five.']. On the serial path that is the whole behaviour -- there is nothing to run ahead, so there is nothing for backpressure to reach.
+___________________ test_the_knob_reads_off_the_environment ____________________
+tests/rules/test_clause_lookahead.py:782: in test_the_knob_reads_off_the_environment
+    assert VoiceConfig().clause_lookahead == 1
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'VoiceConfig' object has no attribute 'clause_lookahead'
+=========================== short test summary info ============================
+FAILED tests/rules/test_clause_lookahead.py::test_the_next_clauses_request_leaves_before_this_clauses_last_frame
+FAILED tests/rules/test_clause_lookahead.py::test_a_cancel_in_the_held_state_sends_no_held_frame
+FAILED tests/rules/test_clause_lookahead.py::test_a_barge_during_clause_n_discards_the_held_clause_too
+FAILED tests/rules/test_clause_lookahead.py::test_the_reply_after_a_cancel_gets_none_of_the_cancelled_ones_audio
+FAILED tests/rules/test_clause_lookahead.py::test_the_anchor_on_a_held_clause_lands_on_its_first_sent_frame
+FAILED tests/rules/test_clause_lookahead.py::test_the_anchor_on_a_held_clause_is_not_dated_at_production
+FAILED tests/rules/test_clause_lookahead.py::test_audio_end_waits_for_the_hold_not_only_for_the_task
+FAILED tests/rules/test_clause_lookahead.py::test_a_socket_that_stops_reading_stops_the_producer
+FAILED tests/rules/test_clause_lookahead.py::test_the_knob_reads_off_the_environment

@@ -1,0 +1,352 @@
+{
+  "schema": 1,
+  "owner_host": "gx10-1",
+  "source_id": "654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176",
+  "source_behavior_sha256": "a16ae0666bfa10ad7061071b52927080d2b6836f836ca6c202d335f793e3b6f7",
+  "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+  "image_config_sha256": "0e97d633b773f2ab22cdd9e44bfbece17ebee3547293a191e672ff3b6cd603b1",
+  "stage": "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8",
+  "memwatch": "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/memwatch.sh",
+  "candidate_name": "qwen38-flash-d9d10-654c40bdb5f6",
+  "payload": {
+    "Hostname": "gx10-1",
+    "Domainname": "",
+    "User": "",
+    "AttachStdin": false,
+    "AttachStdout": false,
+    "AttachStderr": false,
+    "Tty": false,
+    "OpenStdin": false,
+    "StdinOnce": false,
+    "Env": [
+      "VLLM_PLE_CPU_OFFLOAD=1",
+      "VLLM_PLE_PACKED_TABLE_DIR=/root/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4",
+      "VLLM_PLE_OFFLOAD_STEP_TIMEOUT=300",
+      "VLLM_MTP_DRAFT_VOCAB=/root/draft_vocab.txt",
+      "HF_HOME=/root/.cache/huggingface",
+      "VLLM_USE_V2_MODEL_RUNNER=1",
+      "VLLM_HOST_IP=127.0.0.1",
+      "GLOO_SOCKET_IFNAME=lo",
+      "HF_HUB_OFFLINE=1",
+      "TRANSFORMERS_OFFLINE=1"
+    ],
+    "Cmd": [
+      "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+      "--enable-prompt-tokens-details",
+      "--served-model-name",
+      "qwen3.8-flash-next",
+      "--tensor-parallel-size",
+      "1",
+      "--gpu-memory-utilization",
+      "0.753",
+      "--max-num-seqs",
+      "8",
+      "--max-num-batched-tokens",
+      "8192",
+      "--max-model-len",
+      "262144",
+      "--kv-cache-dtype",
+      "fp8",
+      "--mamba-ssm-cache-dtype",
+      "bfloat16",
+      "--load-format",
+      "safetensors",
+      "--safetensors-load-strategy",
+      "lazy",
+      "--enable-chunked-prefill",
+      "--reasoning-parser",
+      "qwen3",
+      "--enable-auto-tool-choice",
+      "--tool-call-parser",
+      "qwen3_coder",
+      "--distributed-executor-backend",
+      "mp",
+      "--compilation-config",
+      "{\"mode\":0,\"cudagraph_mode\":\"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[1,2,3,4,5,6,7,8]}",
+      "--scheduling-policy",
+      "priority",
+      "--enable-log-requests",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "18300"
+    ],
+    "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "Volumes": null,
+    "WorkingDir": "/vllm-workspace",
+    "Entrypoint": [
+      "vllm",
+      "serve"
+    ],
+    "Labels": {
+      "ai.vllm.build.commit": "unknown",
+      "ai.vllm.build.pipeline": "local",
+      "ai.vllm.build.url": "",
+      "ai.vllm.image.tag": "local/vllm-openai:dev",
+      "maintainer": "NVIDIA CORPORATION <cudatools@nvidia.com>",
+      "org.opencontainers.image.ref.name": "ubuntu",
+      "org.opencontainers.image.revision": "unknown",
+      "org.opencontainers.image.source": "https://github.com/vllm-project/vllm",
+      "org.opencontainers.image.url": "",
+      "org.opencontainers.image.version": "local/vllm-openai:dev"
+    },
+    "HostConfig": {
+      "Binds": [
+        "/home/ryan/.cache/huggingface:/root/.cache/huggingface",
+        "/home/ryan/.cache/vllm:/root/.cache/vllm",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro"
+      ],
+      "ContainerIDFile": "",
+      "LogConfig": {
+        "Type": "json-file",
+        "Config": {}
+      },
+      "NetworkMode": "host",
+      "PortBindings": {},
+      "RestartPolicy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      },
+      "AutoRemove": false,
+      "VolumeDriver": "",
+      "VolumesFrom": null,
+      "ConsoleSize": [
+        0,
+        0
+      ],
+      "CapAdd": [
+        "CAP_SYS_NICE",
+        "CAP_SYS_PTRACE"
+      ],
+      "CapDrop": null,
+      "CgroupnsMode": "private",
+      "Dns": null,
+      "DnsOptions": [],
+      "DnsSearch": [],
+      "ExtraHosts": null,
+      "GroupAdd": null,
+      "IpcMode": "host",
+      "Cgroup": "",
+      "Links": null,
+      "OomScoreAdj": 0,
+      "PidMode": "",
+      "Privileged": false,
+      "PublishAllPorts": false,
+      "ReadonlyRootfs": false,
+      "SecurityOpt": [
+        "label=disable"
+      ],
+      "UTSMode": "",
+      "UsernsMode": "",
+      "ShmSize": 67108864,
+      "Runtime": "runc",
+      "Isolation": "",
+      "CpuShares": 0,
+      "Memory": 103079215104,
+      "NanoCpus": 0,
+      "CgroupParent": "",
+      "BlkioWeight": 0,
+      "BlkioWeightDevice": [],
+      "BlkioDeviceReadBps": [],
+      "BlkioDeviceWriteBps": [],
+      "BlkioDeviceReadIOps": [],
+      "BlkioDeviceWriteIOps": [],
+      "CpuPeriod": 0,
+      "CpuQuota": 0,
+      "CpuRealtimePeriod": 0,
+      "CpuRealtimeRuntime": 0,
+      "CpusetCpus": "",
+      "CpusetMems": "",
+      "Devices": [],
+      "DeviceCgroupRules": null,
+      "DeviceRequests": [
+        {
+          "Driver": "",
+          "Count": -1,
+          "DeviceIDs": null,
+          "Capabilities": [
+            [
+              "gpu"
+            ]
+          ],
+          "Options": {}
+        }
+      ],
+      "MemoryReservation": 0,
+      "MemorySwap": 103079215104,
+      "MemorySwappiness": null,
+      "OomKillDisable": null,
+      "PidsLimit": null,
+      "Ulimits": [
+        {
+          "Name": "memlock",
+          "Hard": -1,
+          "Soft": -1
+        },
+        {
+          "Name": "stack",
+          "Hard": 67108864,
+          "Soft": 67108864
+        }
+      ],
+      "CpuCount": 0,
+      "CpuPercent": 0,
+      "IOMaximumIOps": 0,
+      "IOMaximumBandwidth": 0,
+      "MaskedPaths": [
+        "/proc/acpi",
+        "/proc/asound",
+        "/proc/interrupts",
+        "/proc/kcore",
+        "/proc/keys",
+        "/proc/latency_stats",
+        "/proc/sched_debug",
+        "/proc/scsi",
+        "/proc/timer_list",
+        "/proc/timer_stats",
+        "/sys/devices/virtual/powercap",
+        "/sys/firmware"
+      ],
+      "ReadonlyPaths": [
+        "/proc/bus",
+        "/proc/fs",
+        "/proc/irq",
+        "/proc/sys",
+        "/proc/sysrq-trigger"
+      ]
+    }
+  },
+  "expected_block": 1600,
+  "note": "owner-local capture; no deployment/quality/performance claim",
+  "files": {
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/qsa_ops_patched.py": [
+      66306,
+      13923688,
+      41424,
+      1790018063267081726,
+      "0669d6334f58a624c89c15f3e46c90f28e59b0b913507101dec1c5765e3c3b12"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/worker.py": [
+      66306,
+      13923701,
+      33504,
+      1790018063551775640,
+      "b9919f4c42ede71ba0582f8fe40cd905d848547c9135bca7fdbb72c0cbf43cf0"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/draft_vocab_en_code_47k.txt": [
+      66306,
+      13923666,
+      274530,
+      1789666478000000000,
+      "20e36b6e8eae2598019298959a578ef8adc2948bbed7189e43a8da9b9d84a0b1"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_layer_patched.py": [
+      66306,
+      13923683,
+      70704,
+      1790018063075261263,
+      "f43070c8d43180abb8bdc4e22691ce6c7bc940e7a13b69b0b031e1995e6d9a6f"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/mtp_patched.py": [
+      66306,
+      13923691,
+      20850,
+      1790018063338475241,
+      "8da66d9f48bd93c935d74e2635c45483dc999c87b94bc4ce828e727eb1713349"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/modelopt_patched.py": [
+      66306,
+      13923685,
+      97410,
+      1790018063134825382,
+      "2ad524d557971518564cc3de8e4630b0a822199ad7c45a442ca9a5874c82c8fb"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/qsa_nvidia_patched.py": [
+      66306,
+      13923689,
+      19672,
+      1790018063268654613,
+      "ee5de40742ad48a6064ea24b99a285ff69c47d57bbb170f57c4eef71567a1df3"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/protocol.py": [
+      66306,
+      13923698,
+      1386,
+      1790018063551104069,
+      "cf64579ca3cf1daa9ff617a1a8c4690e0db2d1d7412a74e3b8b32629492a05da"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/ple_offload_layer.py": [
+      66306,
+      13923699,
+      9910,
+      1790018063551261685,
+      "8a0906467764b3fc9b88badedafdecb85880360f5380e314c1f3e6194bdd2df4"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/connector.py": [
+      66306,
+      13923700,
+      20215,
+      1790018063551477286,
+      "9ca076235bb523128ea774215e2d6a42d1a6bfe45ffa3c91323b08dc99814979"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/memwatch.sh": [
+      66306,
+      13923667,
+      7794,
+      1789666478000000000,
+      "7c090fbc35575a4b49d79f17e91bbac6d058d7d7d46c1a57a0b7eda959a1fde7"
+    ],
+    "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/.t58-stage": [
+      66306,
+      13923680,
+      157,
+      1790018062579161712,
+      "e5151e12f3eac6b04234a556440c14ef6f3c854e94762e5098ff2c6656e84d44"
+    ],
+    "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/refs/main": [
+      66306,
+      11147078,
+      40,
+      1790012792395694633,
+      "03ff5c45ce2c84a4a6f199d3e2738298425806feb934d7f48fbdf9a82f6725d1"
+    ],
+    "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/config.json": [
+      66306,
+      11147010,
+      109919,
+      1790012550668434912,
+      "b1ecb2697178111fb10b73354a681d10884c19ecd830af1073ea93d2a09a5358"
+    ],
+    "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/chat_template.jinja": [
+      66306,
+      11147009,
+      8952,
+      1790012550657125702,
+      "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041"
+    ],
+    "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/tokenizer_config.json": [
+      66306,
+      11147072,
+      17928,
+      1790012651812257382,
+      "b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27"
+    ],
+    "/home/ryan/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8": [
+      66306,
+      12339292,
+      28800138240,
+      1790012769853226512,
+      "STAT_ONLY_NOT_REHASHED"
+    ]
+  },
+  "captured_utc": "2026-09-22T06:31:58Z"
+}

@@ -1,0 +1,65 @@
+== the run ==
+rows 144  first 2026-09-23T02:25:50.606783+00:00  last 2026-09-23T02:31:44.122115+00:00
+suite span s 353.515
+
+== the keep rule (manifest s3) ==
+rows with queue/prefill/inference/success deltas each exactly 1: 144/144
+rows with a non-empty exclusions list: 0
+rows with non-zero before.running / before.waiting: 0
+rows with non-zero after.running / after.waiting: 0
+rows with a num_preemptions_total delta: 0
+
+== the host sampler ==
+samples 339 over 355.132 s -> mean gap 1.0507 s (min 1.000, median 1.054, max 1.123)
+MemAvailable GiB over the window: min 17.32 max 17.56
+MemFree GiB min 2.67
+peak `some avg10` over every sample: 0.0
+rows whose window contains no sample: 6 [16, 36, 52, 84, 96, 110]
+
+== pending->first token, one-token warm rows (completion_tokens==1) ==
+   1,375 uncached  868.3 (882.4; 30/30)  uncached seen [1374, 1375, 1378]  load {'min_avail_gib': 17.37, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 6, 'running': [0.0], 'waiting': [0.0]}
+   2,975 uncached  1,663.1 (1,684.4; 30/30)  uncached seen [2974, 2975, 2978]  load {'min_avail_gib': 17.36, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 0, 'running': [0.0], 'waiting': [0.0]}
+   9,375 uncached  4,653.9 (4,878.7; 36/36)  uncached seen [9374, 9375, 9378]  load {'min_avail_gib': 17.32, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 0, 'running': [0.0], 'waiting': [0.0]}
+   18964 uncached  row 1 (remember) 9,209.1 ms (1/1)  load {'min_avail_gib': 17.43, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 0, 'running': [0.0], 'waiting': [0.0]}
+   19231 uncached  row 8 (tool) 9,466.6 ms (1/1)  load {'min_avail_gib': 17.39, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 0, 'running': [0.0], 'waiting': [0.0]}
+
+== a single completion's TTFT, by row kind ==
+  quality     1,109.8 (9,466.6; 9/9)  uncached 103-19231  load {'min_avail_gib': 17.33, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 0, 'running': [0.0], 'waiting': [0.0]}
+  budget      875.6 (913.4; 24/24)  uncached 1375-1378  load {'min_avail_gib': 17.38, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 0, 'running': [0.0], 'waiting': [0.0]}
+  warm_probe  1,271.8 (1,681.6; 12/12)  uncached 1374-2974  load {'min_avail_gib': 17.47, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 0, 'running': [0.0], 'waiting': [0.0]}
+  generated   1,674.9 (4,661.5; 3/3)  uncached 1442-9358  load {'min_avail_gib': 17.52, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 0, 'running': [0.0], 'waiting': [0.0]}
+
+== first token -> first clause (the substitute leg) ==
+  692.9 (1,229.6; 3/144)   load {'min_avail_gib': 17.39, 'peak_some_avg10': 0.0, 'rows_with_no_sample': 0, 'running': [0.0], 'waiting': [0.0]}
+   row   5 quality     documents  objective_pass=True completion_tokens=64 first_any=858.2 first_clause=2,087.8
+   row 139 warm_probe  reasoning  objective_pass=False completion_tokens=43 first_any=867.5 first_clause=1,560.4
+   row 144 generated   generated  objective_pass=None completion_tokens=23 first_any=895.4 first_clause=1,447.2
+
+== decode tok/s (decode_tokens_per_second_estimate, completions >= 8 tokens) ==
+  all kinds  25.47 (23.91; 48/48)
+  quality    25.31 (25.13; 9/9)
+  budget     25.80 (23.91; 24/24)
+  warm_probe 25.43 (24.91; 12/12)
+  generated  25.10 (25.05; 3/3)
+
+== total_ms, whole request ==
+  quality    1,741.9 (10,384.1; 9/9)
+  budget     1,357.2 (1,423.7; 24/24)
+  warm_probe 2,220.4 (2,553.2; 12/12)
+  generated  2,431.8 (5,260.4; 3/3)
+
+== the prefill rate, from the three one-token bands' medians ==
+  1375 -> 2975: +1600 tokens in +794.8 ms = 2,013 tok/s  (1.000 blocks of 1,600)
+  2975 -> 9375: +6400 tokens in +2990.8 ms = 2,140 tok/s  (4.000 blocks of 1,600)
+  least squares over those three medians: TTFT_ms = 237.9 + 0.47152 x uncached  (2,121 tok/s, fixed cost 237.9 ms)
+  held out of the fit, predicted vs actual:
+    row 1 uncached 18,964: actual 9,209.1 ms, predicted 9,179.7 ms, ratio 1.003
+    row 8 uncached 19,231: actual 9,466.6 ms, predicted 9,305.6 ms, ratio 1.017
+
+== block 1,600, corroborated by the rows themselves ==
+  distinct cached_tokens: [0, 9600, 12800, 16000, 17600, 19200]
+  every value a whole multiple of 1,600: True -> [0, 6, 8, 10, 11, 12] blocks
+
+== objective_pass ==
+  Counter({('warm', None): 96, ('budget', True): 24, ('warm_probe', True): 11, ('quality', True): 9, ('generated', None): 3, ('warm_probe', False): 1})
+  rows failing objective_pass that are not one-token probes: [(139, 'warm_probe', 'reasoning')]

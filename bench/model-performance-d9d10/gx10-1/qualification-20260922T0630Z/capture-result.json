@@ -1,0 +1,15 @@
+{
+  "at": "2026-09-22T06:31:58.087269+00:00",
+  "command": [
+    "python3",
+    "/home/ryan/Repos/Hexapod/deploy/model-performance-d9d10/live_plan.py",
+    "capture",
+    "--expected-image",
+    "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/model-performance-d9d10/gx10-1/qualification-20260922T0630Z/plan.json"
+  ],
+  "exit_code": 0,
+  "stdout": "Captured allowlisted plan; source ID 654c40bdb5f6dd08c98ee9ccc7ea47a26829d29e91898c0de1d67a84eadfb176; no stage writes.\n",
+  "stderr": ""
+}

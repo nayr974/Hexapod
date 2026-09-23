@@ -126,7 +126,7 @@ def dropped_rows(store) -> list[dict]:
 
 async def drain(session: VoiceSession, timeout_s: float = 10.0) -> None:
     for _ in range(int(timeout_s * 1000)):
-        if session._current is None and session._queue.empty():
+        if not session._speech_pending():
             return
         await asyncio.sleep(0.001)
     raise AssertionError("the TTS queue never drained")
