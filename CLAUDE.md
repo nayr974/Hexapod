@@ -434,7 +434,13 @@ other worker's box; a brief names the box it is for.
   `release=event` had been on through all three of the day's restarts;
   found only when the running process was asked (task 74, 19:5xZ).
   A restart's step line prints the knobs the new process is running
-  with.
+  with. And a row that REPORTS a mode is not evidence the mode took
+  effect: the same night `decode_pacing` read `hold_release_mode:
+  event` on arms where the event waiter had been dropped by an ack
+  handler's reset (`gateway_voice/driven.py:435`) and the hold had
+  degraded to poll (task 74 Part H). A mode is proved by the quantity
+  it changes (there, `hold_s` 0.135 under event against 0.251 under
+  poll), never by its own label.
 - The quiet gate and `git status` are read in the same call as the
   restart whenever an agent is live in the tree, because a restart
   publishes the disk and an agent may write a line between the gate
