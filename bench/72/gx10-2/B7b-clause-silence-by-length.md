@@ -146,3 +146,65 @@ clause, with the 30–50 ms pre-roll the ramped onsets require.
 
 PCM under `~/bench-archive/72/b7c/`, sha256 in `B7c-rows.json`. Script
 `b7c_leading_text.py`. Nothing of Ryan's is in it — the filler text is mine.
+
+---
+
+# B.7d — the openings that actually occur: the head moves, the rate does not separate
+
+Four requests, 16:15:15Z–16:15:28Z, `chunk_size` 8, PCM kept, all Tier B idle.
+B.7c's variants (whitespace, em dash, ellipsis) occur **0 of 1,091 times** in
+Ryan's traffic per gx10-1, so they stand only as bounds on the head; these are
+the shapes that open his replies.
+
+| variant | chars | audio | head −50 | vs plain | voiced | rate (ch/s) | vs plain |
+|---|---|---|---|---|---|---|---|
+| plain | 66 | 3.52 s | 480 ms | — | 2.89 s | 22.84 | — |
+| greeting-led `"Hey, Ryan. …"` | 77 | 5.04 s | **600 ms** | **+120** | 4.27 s | 18.03 | −4.81 |
+| name-led `"Ryan, …"` | 72 | 4.24 s | 540 ms | +60 | 3.59 s | 20.06 | −2.78 |
+| connective-led `"So, …"` | 70 | 4.72 s | 500 ms | +20 | 4.05 s | 17.28 | −5.56 |
+
+## The head: yes, and it is about half the effect
+
+A greeting adds **+120 ms** to the head, a bare name +60, a connective +20. So
+the opening does move it, in the order gx10-1 predicted, and a greeting-led
+clause 0 against a connective-led later clause is a **+100 ms** difference from
+this cause alone.
+
+That is **part** of the 236 ms, not all of it. The rest is elsewhere, and B.7b
+already showed the head varies 450–900 ms clause to clause at constant text
+shape, so some of a 236 ms average difference is simply that variance.
+
+## The rate: THE HYPOTHESIS IS NOT REPRODUCED, and my measure cannot settle it
+
+Clause 0 was expected to be **steeper per character** — articulation, not
+silence. The rate does fall for every leading phrase, but **the connective falls
+furthest (−5.56 ch/s), and connectives are what LATER clauses open with.** If the
+effect were about first-clause articulation, the greeting should lead and the
+connective should not.
+
+So on this evidence the rate effect is **not clause-0-specific**: any short
+leading phrase followed by a comma slows the whole utterance.
+
+And my measure cannot tell you why, which is the honest limit. `chars_per_voiced_s`
+counts everything between the leading and trailing silence as voiced, so **the
+pause after the comma is inside the denominator**. A leading phrase adds a
+mid-clause pause, and that alone lowers the rate without any change in
+articulation speed. Separating the two needs pause detection inside the
+utterance, which I have not done.
+
+The comparison is also confounded by length: the variants are 70–77 chars against
+plain's 66, so they are not the same sentence with a different opening, they are
+longer sentences. A clean test would hold total length constant.
+
+## What this leaves for the trim
+
+Unchanged, and slightly widened: the head now spans **450–990 ms** across B.7b,
+B.7c and B.7d. A greeting-led first clause sits at 600 ms, comfortably inside
+that. The bound and the method stand — **detect the onset per clause, 30–50 ms
+pre-roll, never a fixed subtraction**.
+
+n = 1 per variant, pinned seed: reproducible, not a distribution.
+
+PCM under `~/bench-archive/72/b7d/`, sha256 in `B7d-rows.json`, script
+`b7d_opening_shapes.py`. Ryan's name appears in the bench text because the shape
+under test is a name-led opening; none of his conversation is in these files.

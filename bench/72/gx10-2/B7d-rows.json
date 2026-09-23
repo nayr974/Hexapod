@@ -1,0 +1,90 @@
+[
+  {
+    "variant": "plain",
+    "text_chars": 66,
+    "audio_s": 3.52,
+    "lead_ms_50": 480,
+    "trail_ms_50": 150,
+    "lead_ms_40": 480,
+    "voiced_s": 2.89,
+    "chars_per_voiced_s": 22.84,
+    "exact_zero_first600ms": 9938,
+    "onset_first50ms_db": [
+      -37.8,
+      -37.6,
+      -15.9,
+      -17.8,
+      -19.1
+    ],
+    "first_byte_ms": 530.7,
+    "tierb_idle": true,
+    "wav": "/home/ryan/bench-archive/72/b7d/b7d-plain.wav",
+    "sha256": "ba1b773ac4acd39b244fe168cf684fd3dd9488ae247965483baa99552fb1103a"
+  },
+  {
+    "variant": "greeting-led",
+    "text_chars": 77,
+    "audio_s": 5.04,
+    "lead_ms_50": 600,
+    "trail_ms_50": 170,
+    "lead_ms_40": 620,
+    "voiced_s": 4.27,
+    "chars_per_voiced_s": 18.03,
+    "exact_zero_first600ms": 3380,
+    "onset_first50ms_db": [
+      -38.5,
+      -37.7,
+      -36.4,
+      -37.0,
+      -25.9
+    ],
+    "first_byte_ms": 524.9,
+    "tierb_idle": true,
+    "wav": "/home/ryan/bench-archive/72/b7d/b7d-greeting-led.wav",
+    "sha256": "a78d5fa22e5eb93e52082a71528e7dc601c39304495305feeb8a18306601de59"
+  },
+  {
+    "variant": "name-led",
+    "text_chars": 72,
+    "audio_s": 4.24,
+    "lead_ms_50": 540,
+    "trail_ms_50": 110,
+    "lead_ms_40": 540,
+    "voiced_s": 3.59,
+    "chars_per_voiced_s": 20.06,
+    "exact_zero_first600ms": 10675,
+    "onset_first50ms_db": [
+      -32.7,
+      -23.9,
+      -19.8,
+      -16.7,
+      -15.8
+    ],
+    "first_byte_ms": 528.0,
+    "tierb_idle": true,
+    "wav": "/home/ryan/bench-archive/72/b7d/b7d-name-led.wav",
+    "sha256": "2a90628ec5c527c9afcfcc5d781fe79292ebac1f5324e077aa4bf8b96f40e602"
+  },
+  {
+    "variant": "connective-led",
+    "text_chars": 70,
+    "audio_s": 4.72,
+    "lead_ms_50": 500,
+    "trail_ms_50": 170,
+    "lead_ms_40": 510,
+    "voiced_s": 4.05,
+    "chars_per_voiced_s": 17.28,
+    "exact_zero_first600ms": 9848,
+    "onset_first50ms_db": [
+      -33.0,
+      -32.4,
+      -29.3,
+      -30.1,
+      -30.3
+    ],
+    "first_byte_ms": 527.6,
+    "tierb_idle": true,
+    "wav": "/home/ryan/bench-archive/72/b7d/b7d-connective-led.wav",
+    "sha256": "686ff4fe6c7ea3463bf7728ce98d8fd300e0592459d62b85cbb474e3647f658c"
+  }
+]
