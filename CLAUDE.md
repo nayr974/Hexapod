@@ -813,6 +813,17 @@ other worker's box; a brief names the box it is for.
 - Briefs are self-contained: paths, versions, expected values with their
   source, and what "done" means.
 - Review results by reading the files, then write the next brief.
+- A brief's operational verb (an install, a reload, a restart, a copy)
+  is read against the target box's own files before it is written, and
+  a verb that is right on one box is named as that box's. On 2026-09-23
+  a brief for gx10-2 said "`make units-install` or the equivalent"; on
+  gx10-2 the installed units are symlinks into `deploy/gx10-2/`, the
+  target's own unit header (lines 11-26) forbids that command for that
+  reason, and the worker ran it before reading that far: `cp` followed
+  the links and overwrote three overlays in the checkout with gx10-1's
+  units, restored from git two minutes later with nothing restarted
+  (task 72 A.2). "Or the equivalent" delegated the reading to the box
+  that would pay for it.
 - Nothing operational is held for Ryan's word: a restart, a recreate, a
   rebuild, an outage of any service, a config edit on his boxes'
   gitignored env files, a secret moved out of an argv. He has said it
