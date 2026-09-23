@@ -115,6 +115,31 @@ class Turn:
     #: turn (`engine._merge_locked`). 0 on every turn that is not a
     #: continuation; the run of eight would reach 7.
     merged_fragments: int = 0
+    #: TASK 73 PART A.2. **Is `system_context` OURS, or is it his?**
+    #:
+    #: The `turn_request` ledger row records enough to rebuild the request's
+    #: body exactly, and `system_context` is the one part of that body which
+    #: is "model-visible, never persisted" (line 34 above) -- the permanent
+    #: fidelity floor under every reconstruction of a failing turn. Recording
+    #: it verbatim removes the floor, and the privacy rule (CLAUDE.md, the
+    #: secrets bullet) says his text is recorded as a LENGTH AND A HASH and
+    #: never as text.
+    #:
+    #: The five setters are not all ours, so the engine cannot decide this
+    #: and the submitter says. `mind_loop/deliver.py:643` composes the inner
+    #: voice's grounding block, which renders `- Ryan: <his turn>` lines
+    #: straight out of the `turns` table; `body/server.py:517` takes a
+    #: directive off the wire and cannot know what is in it.
+    #: `mind_loop/presence.py:466` passes a wake directive this repo wrote.
+    #:
+    #: **False is the safe default and it is the brief's own tie-break**: "if
+    #: you are unsure whether a field is his or ours, treat it as his". With
+    #: it False the row still carries `directive_chars` and `directive_sha`,
+    #: so "there was no directive" and "there was this one" are both readable
+    #: and only the bytes are withheld. Nothing sets it True today; the
+    #: setters above are each one keyword away from doing so and which of
+    #: them may is the launching session's call, not this agent's.
+    system_context_ours: bool = False
 
     @property
     def priority(self) -> int:
@@ -239,6 +264,44 @@ class Run:
     #: `tool_loop` ledger row, so "the model asked and the wire cut it" is a
     #: thing a query can find.
     tool_truncated: int = 0
+    #: TASK 73 PART A.1, FIELD 1. Every `ToolCallDelta` this turn's requests
+    #: produced, counted where `_consume` first sees one -- BEFORE the
+    #: `if run.tool_specs:` that decides whether it is executed or thrown
+    #: away -- and how many of them were thrown away.
+    #:
+    #: THE FIELD EXISTS BECAUSE `iterations 0, calls 0` IS THE SAME ROW FOR
+    #: TWO OPPOSITE TURNS: one where the model never asked for a tool, and
+    #: one where it asked and this engine dropped the ask. Five of Ryan's
+    #: lookup questions on 2026-09-23 read `tools_offered 9, iterations 0,
+    #: calls 0, ms 0` and the ledger cannot say which they were.
+    #: `tool_deltas_seen == 0` is now "it never asked", full stop.
+    #:
+    #: `tool_deltas_dropped` counts the `else` branch of `_consume` -- a call
+    #: that arrived while `run.tool_specs` was falsy, which is the tool
+    #: loop's final tools-free request and Tier A's invented calls on a turn
+    #: that offered nothing. A counter incremented inside the `if` instead
+    #: reads 0 for a delta that arrived and was discarded, which is the exact
+    #: state these two exist to tell apart. Both ledger-only, `tool_loop` row.
+    tool_deltas_seen: int = 0
+    tool_deltas_dropped: int = 0
+    #: TASK 73 PART A.1, FIELD 2. The FIRST request of this turn as the wire
+    #: ended it, or `aborted:<reason>` when this engine closed the stream
+    #: itself. `first_clause_hold` aborts request 1 at the clause boundary,
+    #: so on that path there is no `finish_reason` chunk to read and the
+    #: engine is the only witness; on every other path the value comes off
+    #: the gateway's own ledger row through `TurnRequest.ledger_extra`, which
+    #: is resolved at row time, inside `stream_turn`'s `finally`, and costs
+    #: the request no round trip at all.
+    #:
+    #: `None` is "nobody recorded why", which is NOT `stop`. Ledger only, on
+    #: the `tool_loop` row.
+    request1_finish_reason: str | None = None
+    #: TASK 73 PART A.2. How many requests this turn has sent, counted at the
+    #: two builders (`_burst_request`, `_request_for`) and used as the
+    #: `turn_request` row's `request_index`. `Run.bursts` cannot serve: the
+    #: continuous path never increments it, so the tool loop's post-tool
+    #: passes would every one of them be request 0.
+    requests_sent: int = 0
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

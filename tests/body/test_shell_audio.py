@@ -977,6 +977,69 @@ def test_the_ack_length_check_is_seen_to_fail() -> None:
     assert seconds > sfxmod.ACK_MAX_S
 
 
+def _measure_clip(pcm: bytes, rate: int = sfxmod.DEFAULT_RATE) -> tuple[float, float]:
+    """`(seconds, peak as a fraction of full scale)` off the rendered bytes."""
+    got = array_module.array("h")
+    got.frombytes(pcm)
+    peak = max((abs(v) for v in got), default=0) / sfxmod.FULL_SCALE
+    return len(got) / rate, peak
+
+
+def test_the_tool_cue_is_inside_the_envelope_of_the_sound_it_replaced() -> None:
+    """RYAN, 2026-09-23: "the tool call worked, but did not play the sound".
+
+    The cue that replaced the old app's five floppy-seek bursts rendered at
+    0.030 s and 0.0995 full scale against their 0.360-0.640 s at 0.2510 --
+    12-21x shorter and ~8 dB quieter, then multiplied by the body's 0.75
+    output gain, which is about -22 dBFS for thirty milliseconds. The bound
+    below is the OLD APP'S OWN ENVELOPE, not a new aesthetic: parity with the
+    sound he already knows, with `TOOL_PEAK` as the knob if his room wants
+    another level.
+
+    SEEN TO FAIL against the unfixed bank, on the duration line first.
+    """
+    banks = sfxmod.SfxBanks()
+    clips = banks.banks["tool"]
+    assert len(clips) == 5, "the old app's five variants, and the random pick"
+    for index, clip in enumerate(clips):
+        seconds, peak = _measure_clip(clip)
+        assert sfxmod.TOOL_MIN_S <= seconds <= sfxmod.TOOL_MAX_S, (
+            f"tool variant {index} is {seconds:.3f}s; the sound it replaced is "
+            f"0.360-0.640s and the cue has to be in that envelope to be heard"
+        )
+        assert peak >= sfxmod.ACK_PEAK, (
+            f"tool variant {index} peaks at {peak:.4f} full scale, under the "
+            f"ack's {sfxmod.ACK_PEAK}; the tool cue is the one sound that "
+            "plays UNDER a thinking loop and it cannot be the quietest"
+        )
+
+
+def test_the_tool_cue_is_a_burst_of_ticks_and_not_one_tone() -> None:
+    """The docstring's honesty, asserted: a floppy seek is a rapid stutter.
+
+    "Five short ticks" described a bank of ONE 30 ms tick each. Count the
+    silent gaps between ticks off the PCM: a burst has several, a single tone
+    has none. This is also what keeps the clip synthesised-not-sampled --
+    arithmetic anyone can read, no licence claim, no blob (module docstring).
+    """
+    banks = sfxmod.SfxBanks()
+    for index, clip in enumerate(banks.banks["tool"]):
+        got = array_module.array("h")
+        got.frombytes(clip)
+        gaps, run = 0, 0
+        for value in got:
+            if value == 0:
+                run += 1
+            else:
+                if run >= int(0.010 * sfxmod.DEFAULT_RATE):
+                    gaps += 1
+                run = 0
+        assert gaps >= 4, (
+            f"tool variant {index} has {gaps} silent gaps; the cue is a burst "
+            "of ticks, not a single tone"
+        )
+
+
 def test_sfx_is_gated_on_beeps_at_the_play_site() -> None:
     """Contract 4.7: `beeps` is "the gate on `sfx`", and putting it on the
     BODY means "a body that reconnected to a brain that forgot still cannot
@@ -2723,6 +2786,73 @@ def test_the_run_start_flush_drops_queued_filler_and_never_queued_speech() -> No
     service.speaker.write(silence(8_000))
     assert service.speaker.drop_filler() == 8_000
     assert service.speaker.buffered_samples == 1_600
+
+
+def test_a_one_shot_cue_survives_the_run_start_flush_and_the_loop_does_not() -> None:
+    """THE PRE-SPEECH DELETION, and the ordering that makes it the common case.
+
+    A tool cue reaches `_on_sfx` and is written as FILLER, because `write`'s
+    `speech` defaults False and that default is right (a new call site that
+    forgets the flag should be flushable). The model, though, usually calls
+    its tool BEFORE it speaks: the cue is queued, `audio.start` arrives, and
+    `_flush_filler` deletes it -- deterministically, every time, with the
+    `sfx_played` counter already incremented. Zero such journal lines since
+    2026-09-22 says the ordering has not happened yet, not that it is safe.
+
+    `speech=True` is the wrong lever: that flag means the reply's own audio,
+    it is what the first-speech stamp is taken on, and a cue wearing it would
+    stamp `first_speech_out` on a beep. So a one-shot cue is its own third
+    category -- kept by the flush, still not speech.
+
+    The LOOP must still be flushed by the same call, and it is: that flush is
+    what stops the thinking blips running under the reply.
+    """
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r1")
+    service.speaker.write(silence(16_000))  # the thinking loop's blips
+    service.speaker.write(silence(8_000), cue=True)  # the tool cue, 0.5 s
+
+    service._on_audio_start({"sample_rate": 24000})
+
+    assert service.filler_samples_flushed == 16_000, "the loop was not flushed"
+    assert service.speaker.buffered_samples == 8_000, (
+        "the tool cue was deleted before it could play"
+    )
+    # A first-speech stamp on a beep would make the instrument read the cue as
+    # the reply, so the cue stays out of the one flag that means speech.
+    service.speaker.pull(8_000)
+    assert service.speaker.first_speech_out is None
+
+    # THE PAIRED MUST-DROP: a barge clears everything, cue included. `clear`
+    # is the interrupt; `drop_filler` is the tidy-up, and only one of them is
+    # allowed to eat a queued cue.
+    service.speaker.write(silence(8_000), cue=True)
+    service.speaker.clear()
+    assert service.speaker.buffered_samples == 0
+
+
+def test_the_tool_cue_written_by_on_sfx_is_the_kind_the_flush_keeps() -> None:
+    """The same fact through the production entry point rather than `write`.
+
+    A test that only drives `SpeakerBuffer.write(cue=True)` proves the FIFO
+    can keep a cue, not that `_on_sfx` asks it to -- which is the half that
+    was wrong.
+    """
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r1")
+    service._on_sfx({"type": "sfx", "bank": "tool", "cue": 0})
+    for thread in list(service._threads):
+        thread.join(timeout=2.0)
+    queued = service.speaker.buffered_samples
+    assert queued > 0, "the cue never reached the speaker"
+
+    service._on_audio_start({"sample_rate": 24000})
+    assert service.speaker.buffered_samples == queued, (
+        "the tool cue was flushed by the reply it was supposed to precede"
+    )
+    assert service.filler_samples_flushed == 0
 
 
 def test_a_filler_stop_flushes_what_the_loop_left_queued() -> None:

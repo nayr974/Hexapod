@@ -163,10 +163,18 @@ import dataclasses
 import datetime
 import logging
 import math
+import re
 import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from ..row_keys import (
+    TOOL_LOOP_CALLS,
+    TOOL_LOOP_EVENT,
+    TOOL_LOOP_EVENT_KEY,
+    TOOL_LOOP_RUN_ID,
+    TOOL_LOOP_SOURCE,
+)
 from .align import ALIGN_HEAD, AlignedPrefix, PrefixAligner, align_filler
 from .blocks import WORDS_PER_TOKEN
 
@@ -546,6 +554,120 @@ def _clip(text: str, limit: int = HISTORY_TURN_CHARS) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+# =====================================================================
+# TASK 73 D.1: THE BARE PROMISE, AND WHY IT IS CUT FROM THE FOLD
+# =====================================================================
+#
+# On 2026-09-23 between 08:07:09Z and 08:16:34Z the robot answered five of
+# Ryan's lookup questions with a promise -- "Give me a sec, let me pull it
+# properly" -- and made no tool call. At 08:08:22Z it narrated the mechanism
+# itself, unprompted: "I've been saying 'give me a sec' twice and coming back
+# with the same sentence both times." Its own unanswered promises were in its
+# context, in this region, and it was imitating them.
+#
+# Part C measured the intervention on a reconstruction of the failing request,
+# sent to the engine directly. Cutting the bare-promise turns out of the
+# folded history took the announce-without-calling rate from 14.1 % (9/64) to
+# 3.8 % (3/80), Fisher two-sided p = 0.0341. That is the whole warrant for
+# this code and it is the only intervention here: the bracketed-note variant
+# ("[no lookup was made]") was never measured and is not built.
+#
+# WHAT IS AND IS NOT CHANGED. The turn stays in `turns` exactly as spoken and
+# in the ledger exactly as written. Ryan's record of what his robot said is
+# not edited. The ONLY thing that changes is whether the line is carried into
+# the MODEL's folded history, which is a rendering of that record and not the
+# record. `SessionHistory.promises_cut` counts what was left out and
+# `/health.history` publishes it, so the omission is visible from outside the
+# process rather than silent.
+#
+# THE PREDICATE IS NOT INVENTED HERE. It is the one that defines the measured
+# population, published and runnable at
+# `bench/73/gx10-1/partB/b1_promise.py` (`TAG`, `VERBS`, `RE_TIME`,
+# `RE_INTENT`, `strip_tags`, `is_promise`), copied shape for shape.
+# `tests/rules/test_promise_history_cut.py` holds this module's answer and
+# that script's answer equal over the full 173-turn population CSV, because
+# Part B's own finding was that an unreproducible predicate is not a
+# population, and a second silently-different predicate here would make the
+# 3.8 % figure a claim about code that does not exist.
+
+#: Leading cues are peeled so that "[EMOTION:thinking] Let me look at ..."
+#: still counts as OPENING with a promise. `b1_promise.TAG`.
+_PROMISE_TAG = re.compile(r'^(?:\s*\[[A-Z_]+:[^\]]*\]\s*)+')
+
+#: `b1_promise.VERBS`.
+_PROMISE_VERBS = (
+    r"(look|check|pull|search|find|dig|read|grab|see|ground|fetch|retrieve"
+    r"|take a look|have a look|go look|go and look)")
+
+#: (A) the turn buys time without naming the act. `b1_promise.RE_TIME`.
+_PROMISE_TIME = re.compile(
+    r"^(?:(?:give me|gimme) (?:a )?(?:sec|second|moment|minute)"
+    r"|one sec(?:ond)?|hang on|hold on|two secs|checking\b)", re.I)
+
+#: (B) the turn states the intent to go and look. `b1_promise.RE_INTENT`.
+_PROMISE_INTENT = re.compile(
+    r"^(?:let me|lemme|i'?ll|i am going to|i'?m going to|i'?m gonna"
+    r"|gonna|going to)\s+"
+    r"(?:actually\s+|just\s+|quickly\s+|really\s+|go\s+|properly\s+)*"
+    + _PROMISE_VERBS, re.I)
+
+
+def strip_promise_tags(text: str) -> str:
+    """`b1_promise.strip_tags`: peel every leading `[TAG:value]` cue."""
+    prev, stripped = None, text.lstrip()
+    while prev != stripped:
+        prev = stripped
+        stripped = _PROMISE_TAG.sub("", stripped).lstrip()
+    return stripped.strip()
+
+
+def opens_with_promise(text: str | None) -> bool:
+    """`b1_promise.is_promise`: does this turn OPEN with a look-it-up promise.
+
+    Opens, not contains. A turn that answers and then offers to check further
+    is not this population; the population is turns whose FIRST clause is the
+    promise, because that is the shape the model imitates.
+    """
+    if not text:
+        return False
+    stripped = strip_promise_tags(text)
+    return bool(_PROMISE_TIME.match(stripped) or _PROMISE_INTENT.match(stripped))
+
+
+def is_bare_promise(text: str | None, tool_calls: int | None) -> bool:
+    """A promise that produced no tool call -- the turn D.1 does not carry.
+
+    `tool_calls` is the run's `tool_loop.calls` total, or **None when no
+    `tool_loop` row was found for the run at all**, and the None case is the
+    one that decides the sign of every error this predicate can make.
+
+      * `None` -> NOT a bare promise. No row is not evidence of no call. A
+        store read that failed, a ledger row outside the scan window, a
+        `HistorySource` a caller did not give the map to, and the nine
+        2026-09-06 promise turns from before the tool loop existed all arrive
+        here as None, and every one of them must leave the turn in the
+        history. Cutting on absent evidence loses a real turn out of the
+        robot's memory for ever; failing to cut leaves today's behaviour,
+        which is the thing being improved and not a thing being broken.
+      * `> 0` -> NOT a bare promise. **THIS IS THE CASE A NAIVE
+        IMPLEMENTATION GETS WRONG**, and there is a live instance of it: turn
+        7301 of 2026-09-23T08:07:41Z opens "[EMOTION:thinking] Give me a sec
+        — I want to get the actual details right" AND its run
+        `r61021f07214f` reads `calls 1`. A cut on the promise text alone
+        deletes that turn. Part C's arm 1, the arm that measured the effect,
+        dropped rows 7298 and 7302 and kept 7301.
+      * `0` -> a bare promise. The loop ran, the model was offered tools, and
+        it announced a lookup it did not make.
+
+    This is `b1_promise`'s `kept` with its `None` folded in on the safe side:
+    `kept is True` -> carried, `kept is False` -> cut, `kept is None` (no
+    `tool_loop` row) -> carried.
+    """
+    if tool_calls is None or tool_calls > 0:
+        return False
+    return opens_with_promise(text)
+
+
 def row_epoch(row: Mapping[str, Any], now: float | None = None) -> float:
     """A `turns` row's own wall clock, for the silence timer. Task 18 Part E.
 
@@ -571,6 +693,34 @@ def row_epoch(row: Mapping[str, Any], now: float | None = None) -> float:
     if stamp.tzinfo is None:
         stamp = stamp.replace(tzinfo=datetime.UTC)
     return min(at, stamp.timestamp())
+
+
+def _iso_minus(stamp: str, seconds: float) -> str | None:
+    """`stamp` less `seconds`, in the store's OWN `ts` spelling. Task 73 D.1.
+
+    The comparison this feeds is a string comparison inside SQLite, so the
+    cutoff has to be built in the same alphabet as the column: ISO-8601 with
+    a `T`, microseconds, and a trailing `Z`. `datetime('now','-30 seconds')`
+    returns a SPACE where the store writes a `T`, and `T` sorts above a
+    space, so a cutoff built that way filters nothing it is meant to filter
+    -- 63 rows in a window that held none (task 39, 2026-09-15 06:10Z).
+
+    `None` for a stamp this cannot parse, which the caller reads as "no
+    window, no row, carry the turn".
+    """
+    text = str(stamp or "").strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        at = datetime.datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=datetime.UTC)
+    lo = (at - datetime.timedelta(seconds=seconds)).astimezone(datetime.UTC)
+    return lo.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 def summary_messages(region_text: str, *, lines: int = DEFAULT_SUMMARY_LINES,
@@ -818,6 +968,13 @@ class SessionHistory:
         self.scale = 1.0
         self.reseeds = 0
         self.dropped = 0
+        #: TASK 73 D.1. Bare-promise turns this region did not carry into the
+        #: fold -- `is_bare_promise` above. Counted rather than merely done,
+        #: and published on `/health.history`, because a turn left out of the
+        #: model's history is an omission a reader outside the process has no
+        #: other way to see. It is NOT `dropped`: `dropped` is the ceiling
+        #: shedding its oldest entries and is a capacity number.
+        self.promises_cut = 0
         #: Task 14 Part E.2, `per_turn` only: the summary block that replaced
         #: the sealed blocks at the ceiling, its words (counted inside
         #: `lines_words`, so the filler bookkeeping needs no second case), and
@@ -916,6 +1073,7 @@ class SessionHistory:
         self.sealed_at = None
         self.reseeds = 0
         self.dropped = 0
+        self.promises_cut = 0
         self.summary = ""
         self.summary_words = 0
         self.summary_at = None
@@ -938,7 +1096,8 @@ class SessionHistory:
         self._seal_marks = []
         self._text = None
 
-    def append_rows(self, rows: Sequence[Mapping[str, Any]]) -> int:
+    def append_rows(self, rows: Sequence[Mapping[str, Any]],
+                    *, tool_calls_by_run: Mapping[str, int] | None = None) -> int:
         """Take `turns` rows in id order; return how many entries were added.
 
         A run's rows are held back until its assistant row lands, so a turn
@@ -946,8 +1105,27 @@ class SessionHistory:
         A run that never wrote an assistant row -- the superseded-merge abort
         of rules section 5 -- is flushed as it stands the moment a later run
         appears, so one missing reply cannot wedge the region forever.
+
+        TASK 73 D.1. `tool_calls_by_run` maps `run_id` to that run's
+        `tool_loop.calls` total, and an assistant row whose run is in the map
+        with a zero, whose text opens with a look-it-up promise, is not
+        carried (`is_bare_promise`). A run ABSENT from the map is carried:
+        see that function for why the absence must fall on that side.
+        `HistorySource.refresh` builds the map; a caller that passes none
+        cuts nothing, which is this method's pre-D.1 behaviour exactly.
+
+        The cut happens HERE, at ingest, and that is what keeps the seal
+        still. The entry never enters `entries`, so it is never rendered into
+        `_sealed_text` and no byte the engine already holds moves; the region
+        simply carries one line fewer into the block it is filling. Editing
+        an ALREADY-SEALED region would be the expensive shape -- Part C's arm
+        1 rebuilt the region with the rows removed and its first request read
+        `cached 19200` against a 24 000-token seal, 4 800 tokens re-prefilled
+        -- and this path never does that. Measured in
+        `tests/rules/test_promise_history_cut.py`.
         """
         added = 0
+        calls = tool_calls_by_run or {}
         for row in rows:
             row_id = int(row.get("id") or 0)
             if row_id <= self.last_row_id or row_id <= self.boundary_seq:
@@ -962,11 +1140,26 @@ class SessionHistory:
                 added += self._flush_pending()
                 self._pending_run = run
             entry = self._entry(row_id, run, role, row)
-            if entry is None:
-                continue
-            self._pending.append(entry)
+            if (entry is not None and role == "assistant"
+                    and is_bare_promise(row.get("text"),
+                                        calls.get(run) if run else None)):
+                # Task 73 D.1. Left out of the MODEL's history and out of
+                # nothing else: the `turns` row and every ledger row of this
+                # run are untouched, and the transcript reads as it was
+                # spoken. The user turn it answered is NOT cut -- Part C's
+                # arm 1 dropped rows 7298 and 7302 and kept 7297 and 7300 --
+                # so the question stays and only the empty promise goes.
+                self.promises_cut += 1
+                entry = None
+            if entry is not None:
+                self._pending.append(entry)
             if role == "assistant":
-                # Terminal: the pair is complete and joins the region.
+                # Terminal: the pair is complete and joins the region. This
+                # runs whether or not the entry was kept: a cut promise is
+                # still a terminal turn, so the user row it holds pending must
+                # still flush and the silence timer must still arm. (Before
+                # D.1 the only `entry is None` was an empty user row, which
+                # never reached this branch, and `continue` was safe.)
                 added += self._flush_pending()
                 self._pending_run = None
                 # Task 18 Part E: the silence timer arms on every terminal
@@ -1678,6 +1871,8 @@ class SessionHistory:
             "sealed_at": self.sealed_at,
             "reseeds": self.reseeds,
             "dropped": self.dropped,
+            # Task 73 D.1: bare-promise turns this region did not carry.
+            "promises_cut": self.promises_cut,
             "filler_words": self.filler_words,
             "max_blocks": self.max_blocks,
             "boundary_seq": self.boundary_seq,
@@ -1849,5 +2044,107 @@ class HistorySource:
             self.log.debug("history: turns unreadable for %s", history.session_id,
                            exc_info=True)
             return 0
-        return history.append_rows(rows)
+        return history.append_rows(rows,
+                                   tool_calls_by_run=self.tool_calls_by_run(rows))
+
+    # -- task 73 D.1 -------------------------------------------------------
+    #: How far BEFORE an assistant turn's own `ts` the `tool_loop` row for its
+    #: run is looked for. The two rows are written in the same `_finalize`
+    #: pass -- `_record_tool_loop` runs in the `finally` of `_stream`'s tool
+    #: loop and the `turns` row is appended after `_stream` returns -- so the
+    #: ledger row is always stamped at or before the turn row. Measured over
+    #: every assistant turn in the store that has one (3,393 pairs): the
+    #: ledger row lands between 41 ms before the turn row and exactly on it.
+    #: Thirty seconds is that worst case times 730.
+    #:
+    #:     with l as (select json_extract(json,'$.run_id') r, ts from ledger
+    #:                where source='gateway'
+    #:                  and json_extract(json,'$.event')='tool_loop')
+    #:     select count(*), min(round((julianday(l.ts)-julianday(t.ts))*86400,3)),
+    #:            max(round((julianday(l.ts)-julianday(t.ts))*86400,3))
+    #:     from turns t join l on l.r=t.run_id where t.role='assistant';
+    #:     -> 3393|-0.041|0.0
+    TOOL_LOOP_WINDOW_S = 30.0
+
+    #: The row ceiling on one scan. `store.query` takes one operator per
+    #: column, so the window is opened with `ts >= lo` and closed in python
+    #: on the turn's own `ts`; this is what stops a pathological burst from
+    #: making the read unbounded. Measured over the 934 assistant turns since
+    #: 2026-09-15: the busiest 30 s window before any of them held 207
+    #: `source='gateway'` rows, mean 55.
+    TOOL_LOOP_SCAN_ROWS = 512
+
+    def tool_calls_by_run(
+        self, rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+        """`run_id -> tool_loop.calls`, for the promise turns among `rows`.
+
+        TASK 73 D.1, and the reason this read is cheap enough to sit on the
+        fold path: it runs at all only for an assistant row that OPENS with a
+        look-it-up promise, which is about ten turns a day in this store (173
+        in seventeen days), and for each of those it is one indexed range
+        scan over `ledger_source_ts` bounded at `TOOL_LOOP_SCAN_ROWS`. An
+        ordinary refresh does no work here beyond the text test.
+
+        WHY THE LEDGER AND NOT THE `tool_calls` TABLE, which is indexed on
+        `run_id` and would need no window. `tool_calls` holds one row per
+        EXECUTED call and the `tool_loop` row counts the calls the model
+        ASKED for, and over the 173 promise turns the two disagree on four --
+        r95c15181e8f8, rc71ec1c8a25e, r538444ed39a5, r1004186b0dad -- every
+        one a turn that kept its call and has no `tool_calls` row. Reading
+        the cheaper table would cut four real turns out of the robot's
+        memory, and `calls` is also the exact field
+        `bench/73/gx10-1/partB/b1_promise.py` defines the measured population
+        by. Same field, or the 3.8 % is about a different population.
+
+        A store error is swallowed and the map comes back short, which by
+        `is_bare_promise`'s None rule means nothing is cut. A history read
+        costs a memory, never a turn -- the same contract `refresh` keeps.
+        """
+        wanted: dict[str, str] = {}
+        for row in rows:
+            if row.get("role") != "assistant":
+                continue
+            run = row.get("run_id")
+            if not run or not opens_with_promise(row.get("text")):
+                continue
+            stamp = str(row.get("ts") or "")
+            if stamp:
+                wanted[str(run)] = stamp
+        found: dict[str, int] = {}
+        for run, stamp in wanted.items():
+            row = self._tool_loop_row(run, stamp)
+            if row is not None:
+                try:
+                    found[run] = int(row.get(TOOL_LOOP_CALLS) or 0)
+                except (TypeError, ValueError):
+                    continue
+        return found
+
+    def _tool_loop_row(self, run_id: str, turn_ts: str) -> Mapping[str, Any] | None:
+        """The `tool_loop` ledger row for one run, or None."""
+        since = _iso_minus(turn_ts, self.TOOL_LOOP_WINDOW_S)
+        if since is None:
+            return None
+        try:
+            rows = self.store.query(
+                "ledger",
+                where={"source": TOOL_LOOP_SOURCE, "ts": {">=": since}},
+                order="id asc", limit=self.TOOL_LOOP_SCAN_ROWS,
+            )
+        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+            self.log.debug("history: ledger unreadable for run %s", run_id,
+                           exc_info=True)
+            return None
+        for row in rows:
+            if str(row.get("ts") or "") > turn_ts:
+                # Past the turn's own stamp: the row cannot be this run's,
+                # because the engine writes it before the `turns` row.
+                break
+            record = row.get("json")
+            if not isinstance(record, Mapping):
+                continue
+            if (record.get(TOOL_LOOP_EVENT_KEY) == TOOL_LOOP_EVENT
+                    and str(record.get(TOOL_LOOP_RUN_ID) or "") == run_id):
+                return record
+        return None
 

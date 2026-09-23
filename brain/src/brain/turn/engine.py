@@ -101,6 +101,13 @@ from ..gateway import (
     TurnRequest,
     UsageDelta,
 )
+from ..row_keys import (
+    TOOL_LOOP_CALLS,
+    TOOL_LOOP_EVENT,
+    TOOL_LOOP_EVENT_KEY,
+    TOOL_LOOP_RUN_ID,
+    TOOL_LOOP_SOURCE,
+)
 from ..tools import ToolContext, error_result, parse_arguments
 from ..tools import enrolment as _enrolment
 from . import binder as _binder
@@ -495,6 +502,16 @@ class RunEngine:
         tools: Any = None,
         max_tool_iterations: int = MAX_TOOL_ITERATIONS,
         face_binder: Any = None,
+        # TASK 73 PART A.2. One `turn_request` ledger row per request this
+        # engine sends, carrying enough to rebuild that request's body
+        # exactly (`turn/rows.py:build_turn_request_row`). ON by default,
+        # because the thing it ends -- "the request bodies were never
+        # recorded", so a failing turn can only be RECONSTRUCTED -- is a
+        # permanent cost and the row is one `INSERT` on a path that already
+        # takes the store lock mid-stream (`_append_run_row` on the first
+        # delta). The knob is here so an operator can take it off without an
+        # edit if a turn is ever seen to wait on it.
+        record_requests: bool = True,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -517,6 +534,7 @@ class RunEngine:
         self.stall_timeout_s = stall_timeout_s
         self.queue_age_cap_s = queue_age_cap_s
         self.coalesce_max_chars = coalesce_max_chars
+        self.record_requests = bool(record_requests)
         self.merge_window_s = merge_window_s
         self.merge_max_chars = merge_max_chars
         self.writer = writer
@@ -2814,6 +2832,16 @@ class RunEngine:
             run.first_clause_spoken_chars = spoken_len(clause, head=True)
             run.first_clause_tokens = produced
             run.abort_used = aborted
+            if aborted:
+                # TASK 73 A.1 FIELD 2, the hold path's half. The stream was
+                # closed by THIS engine on the delta that completed the first
+                # clause, so vLLM never sent a `finish_reason` chunk and
+                # there is nothing on the wire to read: the turn engine is
+                # the only witness to why request 1 ended, and this is what
+                # it saw. Written over whatever the probe found, because an
+                # abort is not a finish and a `stop` from a truncated stream
+                # would be the more confident wrong answer.
+                run.request1_finish_reason = turn_rows.FINISH_ABORTED_FIRST_CLAUSE
             budget -= produced
             # An aborted request 1 is never "the model stopped": the engine was
             # cut off mid-reply, and its usage block never arrived, so
@@ -3172,6 +3200,14 @@ class RunEngine:
             self._emit_delta(session, run, text)
             return text
         if isinstance(delta, ToolCallDelta):
+            # TASK 73 A.1 FIELD 1, AND THE COUNTER IS HERE AND NOT THREE
+            # LINES DOWN ON PURPOSE. `iterations 0, calls 0` is the same
+            # `tool_loop` row for a turn the model never asked a tool of and
+            # a turn whose ask this engine threw away, and the `else` below
+            # is where the throwing away happens. A counter inside the `if
+            # run.tool_specs:` would read 0 for both, which is the ambiguity
+            # rather than the instrument.
+            run.tool_deltas_seen += 1
             # The frame goes to the body BEFORE execution, so the console's
             # chip shows while the tool runs (`engine.py:1207-1209`, contract
             # 4.4; `args` is the one-line preview, never the payload).
@@ -3197,6 +3233,7 @@ class RunEngine:
                 # are RRRobot copies that tell the model it has tools this brain
                 # does not have yet. Nothing to execute, so it is logged and the
                 # frame stands.
+                run.tool_deltas_dropped += 1
                 log.warning(
                     "run %s: the model called %r but this request offered no tools "
                     "(an empty registry, or the tool loop's final tools-free turn)",
@@ -3443,7 +3480,8 @@ class RunEngine:
         messages = list(base)
         if text_so_far:
             messages.append({"role": "assistant", "content": text_so_far})
-        return TurnRequest(
+        run.requests_sent += 1
+        request = TurnRequest(
             tier=self.tier,
             priority=self._wire_priority(run),
             deadline_s=self.deadline_s,
@@ -3453,6 +3491,7 @@ class RunEngine:
             tools=run.tool_specs,
             max_tokens=max_tokens,
             continue_final_message=bool(text_so_far),
+            ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={
                 "consumer": "turn",
                 "run_id": run.run_id,
@@ -3460,6 +3499,8 @@ class RunEngine:
                 "burst": str(run.bursts + 1),
             },
         )
+        self._record_request(run, request, run.requests_sent)
+        return request
 
     def _request_for(self, run: Run) -> TurnRequest:
         # Contract 3.1: a model-visible per-turn directive, never persisted.
@@ -3470,7 +3511,8 @@ class RunEngine:
         # the section is charged to the tail budget and lands after the
         # aligned prefix, where it cannot disturb a cached block (task 10
         # Part A.1).
-        return TurnRequest(
+        run.requests_sent += 1
+        request = TurnRequest(
             tier=self.tier,
             priority=self._wire_priority(run),
             deadline_s=self.deadline_s,
@@ -3479,8 +3521,141 @@ class RunEngine:
             messages=self._messages_for(run),
             tools=run.tool_specs,
             max_tokens=self.max_tokens,
+            ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id},
         )
+        self._record_request(run, request, run.requests_sent)
+        return request
+
+    # ------------------------------------------ task 73 Part A: the record
+
+    def _finish_probe(self, run: Run, index: int) -> Any:
+        """Request 1's own finish reason, off the gateway's own ledger row.
+
+        TASK 73 A.1 FIELD 2, AND WHY IT IS NOT DERIVED. The engine can guess:
+        a `ToolCallDelta` arrived so it must have been `tool_calls`,
+        `produced >= take` so it must have been `length`. Both are arithmetic
+        wearing a label, and `produced` is itself an ESTIMATE whenever the
+        usage block did not arrive (`_one_request`, "charge an estimate so
+        the budget still moves"). The gateway has the real string on
+        `_Call.finish` and puts it on the row it writes in `stream_turn`'s
+        `finally`; `ledger_extra` is the hook that hands a caller that row,
+        at row time, after the last chunk, at the cost of one function call
+        and NO round trip. This is that hook used as a read.
+
+        Only request 1 carries the probe -- that is the request the hold path
+        aborts and the one whose finish reason the ledger has never had. It
+        returns `None`, so the gateway's own row shape is unchanged: nothing
+        is added to it and nothing can collide with a declared column.
+        """
+        if index != 1:
+            return None
+
+        def probe(row: Any) -> None:
+            if run.request1_finish_reason is None:
+                run.request1_finish_reason = getattr(row, "finish_reason", None)
+            return None
+
+        return probe
+
+    def _history_region(self, session_id: str) -> Any:
+        """This session's folded history region, or `None`.
+
+        `.get`, never `session_history()`: an instrument must not CREATE the
+        region for a session that has none, or the reading changes the thing
+        read.
+        """
+        histories = getattr(self.assembler, "histories", None)
+        if not isinstance(histories, Mapping):
+            return None
+        return histories.get(session_id)
+
+    def _fold_state(self, region: Any) -> dict[str, Any]:
+        """The region's state at the instant this request went out.
+
+        Read through `getattr` with a default, one name at a time, because
+        this runs on the turn path and a history implementation that has
+        moved on must cost the row a null, never the turn an exception.
+        """
+        if region is None:
+            return {}
+        names = ("sealed_blocks", "max_blocks", "sealed_tokens", "lines_words",
+                 "summary_words", "summaries", "summarised", "reseeds", "dropped",
+                 "scale", "last_row_id", "boundary_seq", "layout", "at_ceiling",
+                 "at_backstop")
+        state: dict[str, Any] = {}
+        for name in names:
+            try:
+                value = getattr(region, name, None)
+            except Exception:  # noqa: BLE001 - a property that raises is a null
+                value = None
+            if isinstance(value, bool | int | float | str) or value is None:
+                state[name] = value
+        return state
+
+    def _record_request(self, run: Run, request: TurnRequest, index: int) -> None:
+        """One `turn_request` ledger row: enough to rebuild this body exactly.
+
+        TASK 73 PART A.2. Part B of this task established that **the request
+        bodies were never recorded** -- zero ledger rows in the whole store
+        match `"messages"`, `"tools":`, `"system"` or `"prompt":`, against
+        positive controls of 3,616 and 19,623 on the same reader -- so Part C
+        had to RECONSTRUCT the request that failed instead of replaying it,
+        and `turns.py:34`'s "model-visible, never persisted" directive is a
+        floor no reconstruction can get under. This row is that floor removed
+        for every request after it.
+
+        THE PRIVACY RULE IS ENFORCED IN THE BUILDER, NOT HERE, and it is
+        absolute: his text is a length and a hash. `messages` never carries
+        content, the system message is `row_keys.system_sha` (the same one
+        recipe the gateway's own row uses, so the two are joinable), and the
+        directive's bytes ride only when the submitter has said they are ours
+        (`Turn.system_context_ours`, False by default).
+
+        IT IS THE SAME COST AS EVERY OTHER PER-TURN ROW THIS ENGINE WRITES.
+        One `store.append`, synchronous, exactly as `_record_pacing`,
+        `_record_recall` and `_record_tool_loop` are -- and the turn path
+        already takes that lock mid-stream, in `_consume`, on the first delta
+        (`_append_run_row(run, RunState.STREAMING)`). It cannot raise into
+        the turn: the whole body is one `try`, and a failure costs the row
+        and nothing else. It can be taken off with `record_requests=False`.
+        """
+        if not self.record_requests or self.store is None:
+            # `store=None` is a real construction (`tests/test_prefix_warm.py`
+            # builds one), and an instrument must not fill that engine's log
+            # with its own tracebacks.
+            return
+        try:
+            region = self._history_region(run.session_id)
+            entries = list(getattr(region, "entries", ()) or ())
+            row = turn_rows.build_turn_request_row(
+                run_id=run.run_id,
+                session_id=run.session_id,
+                request_index=index,
+                tier=str(request.tier),
+                messages=request.messages,
+                tools=request.tools,
+                max_tokens=request.max_tokens,
+                temperature=request.temperature,
+                stop=request.stop,
+                priority=request.priority,
+                thinking=bool(request.thinking),
+                thinking_budget=request.thinking_budget,
+                continue_final_message=bool(request.continue_final_message),
+                directive=run.turn.system_context,
+                directive_is_ours=bool(
+                    getattr(run.turn, "system_context_ours", False)),
+                history_row_ids=[
+                    int(getattr(e, "row_id", 0) or 0) for e in entries],
+                history_run_ids=[getattr(e, "run_id", None) for e in entries],
+                fold=self._fold_state(region),
+            )
+            self.store.append(
+                "ledger", {"source": "gateway", "json": row}, writer=self.writer
+            )
+        except Exception:
+            log.exception("the turn_request ledger row for %s was not stored",
+                          run.run_id)
 
     def _messages_for(self, run: Run) -> list[dict[str, Any]]:
         """The turn's messages, the prefix the paced path reuses every burst.
@@ -3799,24 +3974,49 @@ class RunEngine:
              "tools_offered": 6, "iterations": 2, "calls": 3, "ms": 812,
              "cap_hit": false, "final_no_tools": false, "truncated": 0,
              "max_iterations": 8}
+
+        TASK 73 PART A.1 ADDS THE THREE FIELDS THE REFUTATION NAMED, because
+        the row above cannot tell two opposite turns apart. On 2026-09-23
+        five of Ryan's lookup questions were answered with a promise and no
+        call, and every one of them reads `tools_offered 9, iterations 0,
+        calls 0, ms 0` -- the same row a turn would write if the model HAD
+        asked and this engine had dropped the ask, and the same row whether
+        request 1 ended in `stop`, in `length`, or under the hold path's
+        abort. The three keys are `rows.TOOL_DELTAS_SEEN`,
+        `rows.TOOL_DELTAS_DROPPED` and `rows.REQUEST1_FINISH_REASON`, spelled
+        once each in `turn/rows.py` so a reader cannot name a key this writer
+        does not write.
         """
         try:
             self.store.append(
                 "ledger",
                 {
-                    "source": "gateway",
+                    # TASK 73 D.1 GAVE THIS ROW A READER INSIDE THE BRAIN.
+                    # `context/history.py:HistorySource._tool_loop_row` asks
+                    # it one question -- did this run call a tool -- to decide
+                    # whether a promise turn is carried into the fold. The
+                    # four names that reader selects on are spelled here from
+                    # `row_keys` and nowhere else, because a reader and a
+                    # writer share the key as one constant, never as two
+                    # strings (`pcm_sec`/`pcm_seconds`,
+                    # `present_duration_s`/`present_s`). The rest of the row
+                    # has no reader outside a query and keeps its literals.
+                    "source": TOOL_LOOP_SOURCE,
                     "json": {
-                        "event": "tool_loop",
-                        "run_id": run.run_id,
+                        TOOL_LOOP_EVENT_KEY: TOOL_LOOP_EVENT,
+                        TOOL_LOOP_RUN_ID: run.run_id,
                         "session_id": run.session_id,
                         "tools_offered": run.tools_offered,
                         "iterations": run.tool_iterations,
-                        "calls": run.tool_calls_made,
+                        TOOL_LOOP_CALLS: run.tool_calls_made,
                         "ms": run.tool_ms,
                         "cap_hit": bool(run.tool_cap_hit),
                         "final_no_tools": bool(run.tool_final_no_tools),
                         "truncated": run.tool_truncated,
                         "max_iterations": self.max_tool_iterations,
+                        turn_rows.TOOL_DELTAS_SEEN: run.tool_deltas_seen,
+                        turn_rows.TOOL_DELTAS_DROPPED: run.tool_deltas_dropped,
+                        turn_rows.REQUEST1_FINISH_REASON: run.request1_finish_reason,
                     },
                 },
                 writer=self.writer,

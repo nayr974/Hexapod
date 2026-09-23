@@ -831,18 +831,32 @@ class SpeakerBuffer:
         self.prefill_samples = int(rate * prefill_ms / 1000.0)
         self._reprime_after_cbs = max(1, int(rate * REPRIME_IDLE_S / blocksize))
         self._cond = threading.Condition()
-        #: `(chunk, offset, is_speech)`. THE THIRD FIELD IS THE WHOLE OF THE
-        #: FILLER FLUSH. `docs/rules/body-audio.md` section 14 carries the old
-        #: app's flush with its safety argument -- "on the running->stopped
-        #: transition the speaker buffer holds only thinking ambient, never
-        #: speech. Clearing it there is therefore safe" -- and its port note:
-        #: "separate them and this flush eats a reply". The port could not
-        #: prove that mutual exclusion on a socket the gateway drives, so the
-        #: flush was dropped and the queued blips came back
+        #: `(chunk, offset, is_speech, is_cue)`. THE THIRD FIELD IS THE WHOLE
+        #: OF THE FILLER FLUSH. `docs/rules/body-audio.md` section 14 carries
+        #: the old app's flush with its safety argument -- "on the
+        #: running->stopped transition the speaker buffer holds only thinking
+        #: ambient, never speech. Clearing it there is therefore safe" -- and
+        #: its port note: "separate them and this flush eats a reply". The
+        #: port could not prove that mutual exclusion on a socket the gateway
+        #: drives, so the flush was dropped and the queued blips came back
         #: (`docs/rules/body-audio.md:302`). Tagging the chunk makes the proof
         #: unnecessary rather than hard: `drop_filler` cannot reach a speech
         #: chunk, so there is no exclusion left to violate.
-        self._pending: deque[tuple[bytes, int, bool]] = deque()
+        #:
+        #: THE FOURTH FIELD IS THE ONE-SHOT CUE (2026-09-23). Filler is two
+        #: different things wearing one flag: the thinking LOOP, which must be
+        #: flushed or it plays under the reply, and a one-shot CUE from a bank
+        #: (`tool`, and any other `sfx` frame that is not a loop), which has
+        #: no reason to be deleted by the reply it was sent to precede. With
+        #: one flag the cue was collateral: the model's usual ordering is to
+        #: call its tool BEFORE it speaks, so the cue was queued and then
+        #: deterministically dropped by the `audio.start` flush, counted as
+        #: played and never heard. `speech` is not the lever -- that flag
+        #: means the reply's own audio and is what the first-speech stamp is
+        #: taken on, so a cue wearing it would stamp a beep as the reply -- so
+        #: the cue is its own narrow third category: kept by `drop_filler`,
+        #: dropped by `clear` like everything else, never speech.
+        self._pending: deque[tuple[bytes, int, bool, bool]] = deque()
         self._buffered = 0
         self._priming = True
         self._silent_cbs = 0
@@ -877,6 +891,7 @@ class SpeakerBuffer:
         *,
         timeout: float | None = None,
         speech: bool = False,
+        cue: bool = False,
         filler_gen: int | None = None,
     ) -> bool:
         """Block above the high-water mark. False if the buffer was cleared.
@@ -886,6 +901,17 @@ class SpeakerBuffer:
         taken on. Everything else -- the sfx banks, the thinking intro and its
         loop -- is filler, and the DEFAULT is filler because a new call site
         that forgets the flag should be flushable, not unflushable.
+
+        `cue=True` marks a ONE-SHOT clip from a bank: still not speech, still
+        no stamp, still dropped by `clear()` -- but kept by `drop_filler`,
+        because the flush exists to stop the thinking LOOP playing under the
+        reply and a cue is not a loop. The tool cue is the case: it is issued
+        before the reply by the ordering the model usually takes, so under one
+        flag it was queued and then deleted by the `audio.start` flush every
+        time. It is exempt from `filler_gen` for the same reason -- that
+        generation is how the loop learns to stop, and a cue has nothing to
+        stop. See `_pending`'s comment for why `speech=True` is the wrong
+        lever here.
 
         `filler_gen` closes the last race in the flush. The thinking loop
         reads `filler_clears` BEFORE it decides to write; if a flush lands in
@@ -908,7 +934,7 @@ class SpeakerBuffer:
                 not self._closed
                 and self._buffered >= self.high_water_samples
                 and self.clears == generation
-                and (speech or self.filler_clears == filler_generation)
+                and (speech or cue or self.filler_clears == filler_generation)
             ):
                 remaining = None if deadline is None else deadline - time.monotonic()
                 if remaining is not None and remaining <= 0:
@@ -916,9 +942,9 @@ class SpeakerBuffer:
                 self._cond.wait(remaining if remaining is not None else 0.25)
             if self._closed or self.clears != generation:
                 return False
-            if not speech and self.filler_clears != filler_generation:
+            if not speech and not cue and self.filler_clears != filler_generation:
                 return False
-            self._pending.append((pcm, 0, speech))
+            self._pending.append((pcm, 0, speech, cue))
             self._buffered += len(pcm) // 2
             self.samples_written += len(pcm) // 2
             return True
@@ -950,7 +976,14 @@ class SpeakerBuffer:
             self._cond.notify_all()
 
     def drop_filler(self) -> int:
-        """Drop every QUEUED FILLER sample. Returns how many. Never speech.
+        """Drop every QUEUED LOOP sample. Returns how many. Never speech.
+
+        AND NEVER A ONE-SHOT CUE (2026-09-23). `_pending`'s fourth field says
+        why: the flush's job is the thinking loop, and a `tool` cue queued
+        ahead of the reply it announces is not what this is for. The cost is
+        named rather than hidden -- the reply now waits behind at most one
+        cue, which for the `tool` bank is 0.39 to 0.54 s -- and a barge still
+        takes everything, because that is `clear()`.
 
         THE SEAM, AND WHY IT IS THIS ONE. Filler and speech share one FIFO
         (`_on_pcm` and the sfx writers both call `write`), so the old app's
@@ -974,11 +1007,11 @@ class SpeakerBuffer:
         block skipping, and a buffer taken to zero has no lead left.
         """
         with self._cond:
-            kept: deque[tuple[bytes, int, bool]] = deque()
+            kept: deque[tuple[bytes, int, bool, bool]] = deque()
             dropped = 0
-            for chunk, offset, is_speech in self._pending:
-                if is_speech:
-                    kept.append((chunk, offset, is_speech))
+            for chunk, offset, is_speech, is_cue in self._pending:
+                if is_speech or is_cue:
+                    kept.append((chunk, offset, is_speech, is_cue))
                 else:
                     dropped += (len(chunk) - offset) // 2
             if not dropped:
@@ -1026,7 +1059,7 @@ class SpeakerBuffer:
                     return b"\x00" * need
                 self._priming = False
             while self._pending and len(out) < need:
-                chunk, offset, is_speech = self._pending[0]
+                chunk, offset, is_speech, is_cue = self._pending[0]
                 take = min(need - len(out), len(chunk) - offset)
                 if (
                     take
@@ -1047,7 +1080,7 @@ class SpeakerBuffer:
                 if offset + take >= len(chunk):
                     self._pending.popleft()
                 else:
-                    self._pending[0] = (chunk, offset + take, is_speech)
+                    self._pending[0] = (chunk, offset + take, is_speech, is_cue)
                 self._buffered -= take // 2
             written = len(out)
             if 0 < written < need:
@@ -3060,11 +3093,14 @@ class AudioService:
                 # THE RUNNING->STOPPED TRANSITION, which is the transition the
                 # old app flushed on and the one `docs/rules/body-audio.md`
                 # section 14 carries. Only when there WAS a loop: a `stop` for
-                # a bank nothing is looping is not a transition, and flushing
-                # on it would drop a one-shot cue from another bank that is
-                # legitimately queued. `_flush_filler` cannot reach speech, so
-                # the exclusion argument section 14 attaches to the old
-                # `speaker.clear()` is not needed here.
+                # a bank nothing is looping is not a transition, and a flush
+                # with nothing to flush is a counter moving for nothing. (The
+                # one-shot cue this guard used to be the only protection for
+                # is now safe either way: since 2026-09-23 `drop_filler` keeps
+                # a `cue` chunk, so a stray `stop` cannot eat a queued `tool`
+                # clip.) `_flush_filler` cannot reach speech, so the exclusion
+                # argument section 14 attaches to the old `speaker.clear()` is
+                # not needed here.
                 self._flush_filler(f"{bank} stop")
             return
         if not self.state.beeps_enabled:
@@ -3085,7 +3121,14 @@ class AudioService:
         if not clip:
             return
         self.sfx_played += 1
-        self._spawn("body-sfx", lambda: self.speaker.write(clip, timeout=1.0))
+        # `cue=True`: a ONE-SHOT clip, not the loop. Without it this write is
+        # ordinary filler, and the `audio.start` flush deletes it whenever the
+        # model calls its tool before it speaks -- which is the common
+        # ordering, and would leave `sfx_played` counting a sound nobody heard
+        # (`SpeakerBuffer._pending`, and `write`'s `cue` argument).
+        self._spawn(
+            "body-sfx", lambda: self.speaker.write(clip, timeout=1.0, cue=True)
+        )
 
     def _start_thinking_loop(self, bank: str) -> None:
         """The loop whose cadence is the speaker, never a timer (Part D.5).

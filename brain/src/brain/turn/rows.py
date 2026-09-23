@@ -39,7 +39,12 @@ WHAT EACH ONE CLOSES, AND WHAT IT WAS BEFORE (results 48 Part A / A.2):
 
 from __future__ import annotations
 
+import hashlib
+import json
+from collections.abc import Mapping, Sequence
 from typing import Any
+
+from ..row_keys import SYSTEM_SHA_CHARS, system_sha
 
 #: The four event names. One constant each, mirrored in `brain/row_keys.py`.
 SPEECH_CANCELLED_EVENT = "speech_cancelled"
@@ -268,14 +273,293 @@ def build_turn_admitted_row(
 
 
 __all__ = [
+    "FINISH_ABORTED_FIRST_CLAUSE",
     "QUEUED_DROPPED_EVENT",
+    "REQUEST1_FINISH_REASON",
     "SPEECH_CANCELLED_EVENT",
+    "TOOL_DELTAS_DROPPED",
+    "TOOL_DELTAS_SEEN",
     "TURN_ADMITTED_EVENT",
     "TURN_COALESCED_EVENT",
     "TURN_MERGED_EVENT",
+    "TURN_REQUEST_EVENT",
+    "TURN_REQUEST_WRITES",
+    "body_sha",
     "build_queued_dropped_row",
     "build_speech_cancelled_row",
     "build_turn_admitted_row",
     "build_turn_coalesced_row",
     "build_turn_merged_row",
+    "build_turn_request_row",
+    "digest",
 ]
+
+
+# =====================================================================
+# TASK 73 PART A: the two fields the refutation named, and the request
+# record that makes the next reconstruction a replay.
+# =====================================================================
+#
+# A.1. The ledger could not tell a turn where the model NEVER ASKED for a
+# tool from a turn where the loop was STOPPED FROM ASKING: `iterations 0,
+# calls 0` is the same row for both, and on the `first_clause_hold` path
+# request 1 is aborted at the clause boundary, so its usage block never
+# arrives and its finish reason is lost. Five of Ryan's lookup questions on
+# 2026-09-23 08:07-08:16Z answered with a promise and no call, and the rows
+# (`tools_offered 9, iterations 0, calls 0, ms 0`) cannot say which of the
+# two shapes each one was.
+#
+# A.2. `docs/results/73` Part B established that THE REQUEST BODIES WERE
+# NEVER RECORDED: zero ledger rows match `"messages"`, `"tools":`,
+# `"system"` or `"prompt":` (positive controls on the same reader, 3,616 and
+# 19,623). So Part C had to RECONSTRUCT the failing request instead of
+# replaying it, and the reconstruction has a permanent fidelity floor --
+# `turns.py:34`'s per-turn `system_context` directive is "model-visible,
+# never persisted". `build_turn_request_row` is that floor removed.
+#
+# THE PRIVACY RULE, WHICH IS THE SAME ONE THE TTS TIMING LINES AND THE CLIP
+# LEDGER FOLLOW (CLAUDE.md, the secrets bullet). Where the text is RYAN'S --
+# his turns, the conversation, recall content -- the row carries a LENGTH
+# and a HASH and never the text. Where it is OURS -- the tool names, the
+# per-turn directive when its author says it is ours -- the text may be
+# recorded. The system message is his by this rule even though most of its
+# bytes are ours, because the history region and the recall block are inside
+# it; it is hashed with `row_keys.system_sha`, the same one recipe the
+# gateway's own row uses, so the two are comparable.
+
+#: A.1 FIELD 1, ON THE `tool_loop` ROW. How many `ToolCallDelta`s reached
+#: `engine._consume` in this turn AT ALL, and how many of those were thrown
+#: away because `run.tool_specs` was falsy at the moment they landed (the
+#: tool loop's final tools-free request, or a Tier A invention on a turn
+#: that offered nothing -- `_consume`'s `else` branch).
+#:
+#: **THE DROPPED COUNT IS THE WHOLE POINT AND IT IS THE ONE A NAIVE
+#: IMPLEMENTATION GETS WRONG.** A counter incremented inside
+#: `if run.tool_specs:` reads 0 for a delta that arrived and was discarded,
+#: which is exactly the state it exists to distinguish from "no delta ever
+#: came". `seen` is incremented at the TOP of the branch, before the test.
+#:
+#: `seen == 0` with `tools_offered > 0` is "the model never asked". `seen >
+#: calls` is "it asked and something here did not carry the ask".
+TOOL_DELTAS_SEEN = "tool_deltas_seen"
+TOOL_DELTAS_DROPPED = "tool_deltas_dropped"
+
+#: A.1 FIELD 2, ON THE `tool_loop` ROW. The FIRST request of the turn, as
+#: the wire ended it: `stop`, `length`, `tool_calls`, whatever else the
+#: engine says -- or `aborted:<reason>` when this engine closed the stream
+#: itself, which on the hold path it does at the first clause boundary.
+#:
+#: `None` means no finish reason was in hand: a provider that sent none, a
+#: gateway double that does not resolve `ledger_extra`, or a turn that never
+#: issued a request. `None` is NOT `stop`; a reader must be able to tell
+#: "the model stopped" from "nobody recorded why it stopped", which is the
+#: precise ambiguity this field was added to end.
+REQUEST1_FINISH_REASON = "request1_finish_reason"
+
+#: The abort's own reason, spelled once. `first_clause_hold` closes request
+#: 1's HTTP stream on the delta that completes the first clause
+#: (`engine._one_request`, `stop_at_first_clause`), and a closed stream is a
+#: disconnected client -- there is no `finish_reason` chunk to read, because
+#: the engine never sent one. The turn engine is the only witness and this
+#: is what it saw.
+FINISH_ABORTED_FIRST_CLAUSE = "aborted:first_clause"
+
+#: A.2. One row per request the turn engine sends, `source='gateway'`, on
+#: the same `run_id` as the turn's other rows.
+TURN_REQUEST_EVENT = "turn_request"
+
+#: Every key `build_turn_request_row` writes. A reader names one of these or
+#: it names nothing -- `pcm_sec`/`pcm_seconds` and
+#: `present_duration_s`/`present_s` were both a reader and a writer each
+#: spelling their own string.
+TURN_REQUEST_WRITES = frozenset({
+    "event", "run_id", "session_id", "request_index", "tier", "body_sha",
+    "system_sha", "directive", "directive_chars", "directive_sha",
+    "tools", "tool_count", "thinking", "thinking_budget", "max_tokens",
+    "temperature", "continue_final_message", "stop", "priority",
+    "messages", "history_row_ids", "history_run_ids", "fold",
+})
+
+
+def digest(text: object) -> str | None:
+    """`SYSTEM_SHA_CHARS` hex of the SHA-256 of `text`. `None` for `None`.
+
+    The same width as `row_keys.SYSTEM_SHA` for the same reason: 64 bits is
+    past collision at the handful of distinct strings this brain renders in
+    a day, and sixteen characters is a thing a person compares by eye.
+
+    `None` in is `None` out, and that is not the hash of the empty string: a
+    request that carried no directive did not render one, and a reader must
+    be able to tell that from one that rendered nothing.
+    """
+    if text is None:
+        return None
+    if not isinstance(text, str):
+        text = json.dumps(text, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:SYSTEM_SHA_CHARS]
+
+
+def _message_digest(message: Any) -> dict[str, Any]:
+    """One message as role, length and hash. **Never its text.**
+
+    This is the privacy rule at the only place it can be enforced: the
+    engine cannot know which message is Ryan's and which is ours, so every
+    message is treated as his. `chars` is the rendered length -- the
+    `json.dumps` length for the content-parts (image) shape, so an image
+    turn is a number rather than an exception.
+    """
+    role = (message.get("role") if isinstance(message, Mapping)
+            else getattr(message, "role", None))
+    content = (message.get("content") if isinstance(message, Mapping)
+               else getattr(message, "content", None))
+    if content is None:
+        rendered = ""
+    elif isinstance(content, str):
+        rendered = content
+    else:
+        rendered = json.dumps(content, sort_keys=True, ensure_ascii=False, default=str)
+    return {"role": role, "chars": len(rendered), "sha": digest(rendered)}
+
+
+def body_sha(
+    *,
+    tier: str,
+    messages: Any,
+    tools: Any,
+    max_tokens: int | None,
+    temperature: float | None,
+    stop: Any,
+    priority: int,
+    thinking: bool,
+    thinking_budget: int | None,
+    continue_final_message: bool,
+) -> str:
+    """The fingerprint of the WHOLE request body, not just its system half.
+
+    `gateway._body` is a pure function of `(TierConfig, TurnRequest,
+    stream)`, so these fields plus the tier are the body: a rebuild that
+    hashes to this value IS the request, and one that does not is a
+    reconstruction that has not been checked. That check is the difference
+    between Part C replaying the failing request and Part C guessing at it.
+
+    `model` and `stream` are left out deliberately -- they come from the
+    tier config and the call site, not from the turn -- and `tier` is on the
+    row so the config can be named.
+    """
+    payload = {
+        "tier": tier,
+        "messages": list(messages or ()),
+        "tools": list(tools or ()),
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "stop": list(stop or ()),
+        "priority": priority,
+        "thinking": bool(thinking),
+        "thinking_budget": thinking_budget,
+        "continue_final_message": bool(continue_final_message),
+    }
+    blob = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:SYSTEM_SHA_CHARS]
+
+
+def build_turn_request_row(
+    *,
+    run_id: str,
+    session_id: str,
+    request_index: int,
+    tier: str,
+    messages: Any,
+    tools: Any,
+    max_tokens: int | None,
+    temperature: float | None,
+    stop: Any,
+    priority: int,
+    thinking: bool,
+    thinking_budget: int | None,
+    continue_final_message: bool,
+    directive: str | None,
+    directive_is_ours: bool,
+    history_row_ids: Sequence[int] = (),
+    history_run_ids: Sequence[str | None] = (),
+    fold: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Enough to rebuild this request's body exactly, and nothing else.
+
+    WHAT A REBUILD NEEDS, AND WHY EACH ONE IS HERE:
+
+      `body_sha`      the check. A reconstruction either hashes to this or
+                      it is not the request.
+      `system_sha`    `row_keys.system_sha(messages, tools)`, the SAME
+                      recipe the gateway's own row uses, so a turn's row and
+                      its call's row are comparable without a second hash.
+      `directive`     the per-turn `system_context`. `turns.py:34` calls it
+                      "model-visible, never persisted" and that sentence is
+                      the fidelity floor this field removes -- **when it is
+                      ours**. See `directive_is_ours`.
+      `tools`         the NAMES, in the order they were offered. Ours, so
+                      verbatim. The full definitions are the registry's and
+                      are rebuilt from it; the names plus `tool_count` are
+                      what says which registry state this request saw.
+      the flags       `thinking`, `thinking_budget`, `max_tokens`,
+                      `temperature`, `stop`, `priority`,
+                      `continue_final_message` -- every other field
+                      `gateway._body` reads.
+      `messages`      role, length and hash per message, in order. His text,
+                      so never the text. It is what lets a rebuild be
+                      checked message by message rather than only in total.
+      the history     `history_row_ids` are `turns.id`, the ids the folded
+                      history region replayed, and `fold` is the region's
+                      state at the moment this request went out. Together
+                      they say WHICH turns the model was looking at, which
+                      is the question Part B's conditional counts ask.
+
+    `directive_is_ours` IS A JUDGEMENT THE ENGINE CANNOT MAKE AND SO IS
+    PASSED IN. `system_context` is set from five places today and they are
+    not all ours: `mind_loop/deliver.py:643` builds the inner voice's
+    grounding block, which renders `- Ryan: <his turn>` lines straight out
+    of the `turns` table, and `body/server.py:517` takes one off the wire.
+    So the default is FALSE -- length and hash only -- which is the brief's
+    own tie-break ("if you are unsure whether a field is his or ours, treat
+    it as his"). A submitter that knows its directive is machine-composed
+    says so and gets the text.
+    """
+    return {
+        "event": TURN_REQUEST_EVENT,
+        "run_id": run_id,
+        "session_id": session_id,
+        "request_index": int(request_index),
+        "tier": str(tier),
+        "body_sha": body_sha(
+            tier=tier, messages=messages, tools=tools, max_tokens=max_tokens,
+            temperature=temperature, stop=stop, priority=priority,
+            thinking=thinking, thinking_budget=thinking_budget,
+            continue_final_message=continue_final_message,
+        ),
+        "system_sha": system_sha(messages, tools),
+        "directive": directive if (directive_is_ours and directive) else None,
+        "directive_chars": 0 if not directive else len(directive),
+        "directive_sha": digest(directive),
+        "tools": [_spec_name(spec) for spec in (tools or ())],
+        "tool_count": len(list(tools or ())),
+        "thinking": bool(thinking),
+        "thinking_budget": thinking_budget,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "continue_final_message": bool(continue_final_message),
+        "stop": list(stop or ()),
+        "priority": int(priority),
+        "messages": [_message_digest(m) for m in (messages or ())],
+        "history_row_ids": [int(i) for i in history_row_ids],
+        "history_run_ids": list(history_run_ids),
+        "fold": dict(fold or {}),
+    }
+
+
+def _spec_name(spec: Any) -> str | None:
+    """The function name out of an OpenAI tool definition."""
+    if not isinstance(spec, Mapping):
+        return None
+    function = spec.get("function")
+    if isinstance(function, Mapping):
+        return function.get("name")
+    return spec.get("name")

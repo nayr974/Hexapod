@@ -48,6 +48,7 @@ from brain.turn.pacing import (
     DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL,
     DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR,
 )
+from brain.turn.rows import TURN_REQUEST_EVENT
 
 #: Not a module-level mark: this file has synchronous unit tests over
 #: `pacing.py` beside the engine's async ones, and `asyncio_mode = "strict"`
@@ -470,9 +471,25 @@ async def test_paced_degrades_to_continuous_without_a_progress_hook(store, clock
     assert gateway.requests[0].continue_final_message is False
     assert gateway.requests[0].max_tokens == 512, "the reply cap, not the burst size"
     assert sink.reply() == "The whole reply in one go."
-    # TASK 48 PART B: `turn_admitted` rides this source on every turn now.
-    assert [r for r in store.query("ledger", where={"source": "gateway"})
-            if r["json"].get("event") != "turn_admitted"] == []
+    # NO `decode_pacing` ROW ON THIS PATH -- ASSERTED AS THE EXACT SET OF
+    # EVENTS, NOT AS A FILTER. The claim is "the continuous path writes
+    # nothing of this module's on the shared `source='gateway'` ledger", and
+    # a test narrowed to `event == "decode_pacing"` would go on passing while
+    # any number of new row types appeared beside it. So every event this
+    # path writes is named, and a sixth kind fails here and gets read.
+    #
+    #   `turn_admitted`  task 48 Part B: every admitted turn writes one (the
+    #                    commit time and `n_present` the user turn row has
+    #                    nowhere to put).
+    #   `turn_request`   task 73 Part A.2: one per request the turn engine
+    #                    sends, carrying enough to rebuild that request's
+    #                    body exactly. The continuous path sends one request,
+    #                    so there is one row -- and it is EXPECTED in a
+    #                    pacing test because the record is per REQUEST, not
+    #                    per pacing mode.
+    assert {r["json"].get("event")
+            for r in store.query("ledger", where={"source": "gateway"})} == {
+        "turn_admitted", TURN_REQUEST_EVENT}
 
 
 @asyncio_test
@@ -541,9 +558,25 @@ async def test_the_knob_off_is_the_continuous_path_unchanged(store, clock, pacin
     assert gateway.opened == 1, "off is one request"
     assert gateway.requests[0].continue_final_message is False
     assert gateway.requests[0].max_tokens == 512
-    # TASK 48 PART B: `turn_admitted` rides this source on every turn now.
-    assert [r for r in store.query("ledger", where={"source": "gateway"})
-            if r["json"].get("event") != "turn_admitted"] == []
+    # NO `decode_pacing` ROW ON THIS PATH -- ASSERTED AS THE EXACT SET OF
+    # EVENTS, NOT AS A FILTER. The claim is "the continuous path writes
+    # nothing of this module's on the shared `source='gateway'` ledger", and
+    # a test narrowed to `event == "decode_pacing"` would go on passing while
+    # any number of new row types appeared beside it. So every event this
+    # path writes is named, and a sixth kind fails here and gets read.
+    #
+    #   `turn_admitted`  task 48 Part B: every admitted turn writes one (the
+    #                    commit time and `n_present` the user turn row has
+    #                    nowhere to put).
+    #   `turn_request`   task 73 Part A.2: one per request the turn engine
+    #                    sends, carrying enough to rebuild that request's
+    #                    body exactly. The continuous path sends one request,
+    #                    so there is one row -- and it is EXPECTED in a
+    #                    pacing test because the record is per REQUEST, not
+    #                    per pacing mode.
+    assert {r["json"].get("event")
+            for r in store.query("ledger", where={"source": "gateway"})} == {
+        "turn_admitted", TURN_REQUEST_EVENT}
 
 
 @asyncio_test

@@ -121,6 +121,27 @@ ACK_MAX_S = 0.25
 #: after the user-requested bump 0.10 -> 0.18.
 ACK_PEAK = 0.18
 
+#: THE TOOL CUE'S ENVELOPE, and it is the OLD APP'S, measured, not invented.
+#: Ryan, 2026-09-23: "the tool call worked, but did not play the sound effect."
+#: The bank he could not hear was five clips of 0.030 s at 0.0995 full scale;
+#: the sound it replaced -- `RRRobot robot/src/rrrobot/audio/filler_sounds.py`,
+#: `_TOOL_SAMPLES_B64`, five floppy-drive seek bursts -- decodes to 0.360,
+#: 0.640, 0.380, 0.360 and 0.360 s, every one of them peaking at 0.2510 (read
+#: off the blob on gx10-1, 2026-09-23). So the cue was 12-21x shorter and
+#: about 8 dB quieter than the thing it stood in for, and then the body's
+#: output `Gain` of 0.75 takes it to roughly -22 dBFS for thirty milliseconds:
+#: a sound that plays, is counted, and is not heard.
+#:
+#: These three numbers are the envelope a test asserts the rendered bytes
+#: into. `TOOL_PEAK` is the LEVEL KNOB and the one judgement here that is
+#: Ryan's: 0.25 is parity with the sound he already knows, chosen rather than
+#: a new aesthetic invented by a session that cannot hear his room. It is
+#: above `ACK_PEAK` on purpose -- the ack plays into silence before the reply,
+#: and the tool cue is the one clip that plays UNDER a thinking loop.
+TOOL_MIN_S = 0.30
+TOOL_MAX_S = 0.64
+TOOL_PEAK = 0.25
+
 
 def _envelope(n: int, attack: int, release: int) -> list[float]:
     """A linear attack and release, so no clip starts or ends on a click.
@@ -138,11 +159,28 @@ def _envelope(n: int, attack: int, release: int) -> list[float]:
     return env
 
 
-def _tone(freq_hz: float, seconds: float, peak: float, rate: int) -> list[float]:
-    """One sine burst in [-1, 1], enveloped. The only oscillator in the file."""
+def _tone(
+    freq_hz: float,
+    seconds: float,
+    peak: float,
+    rate: int,
+    *,
+    attack_s: float = 0.004,
+    release_s: float = 0.010,
+) -> list[float]:
+    """One sine burst in [-1, 1], enveloped. The only oscillator in the file.
+
+    `attack_s` and `release_s` are arguments for the tool cue's ticks and for
+    nothing else, with the defaults every other bank was rendered at. A 10 ms
+    tick under the 4/10 ms default never reaches `peak` at all -- the attack
+    and the release overlap and the envelope tops out near 0.57 -- so a bank
+    whose level is asserted against a constant has to be able to say how fast
+    its own ticks open and close. The shape is unchanged: linear both ends,
+    no clip starting or ending on a click.
+    """
     n = max(1, int(seconds * rate))
-    attack = max(1, int(0.004 * rate))
-    release = max(1, int(0.010 * rate))
+    attack = max(1, int(attack_s * rate))
+    release = max(1, int(release_s * rate))
     env = _envelope(n, attack, release)
     step = 2.0 * math.pi * freq_hz / rate
     return [peak * env[i] * math.sin(step * i) for i in range(n)]
@@ -317,21 +355,64 @@ class SfxBanks:
 
     @staticmethod
     def _tool_bank(vol: float, rate: int) -> list[bytes]:
-        """The tool tick: five short ticks, synthesised, not the floppy clips.
+        """The tool cue: five variants, each a BURST of 8-11 ticks. MEASURED.
 
-        The old app's five 3.5-inch drive seek bursts are a recording embedded
-        as base64 for a reason section 17 shows is false. These are square-ish
-        clicks at descending pitches -- a UI tick, deliberately mechanical,
-        deliberately short, and mixed OVER the thinking loop by the caller
-        (`audio.py`), which is the behaviour that matters.
+        Rendered at 16 kHz, `vol` 1.0, and asserted by
+        `test_the_tool_cue_is_inside_the_envelope_of_the_sound_it_replaced`:
+        **0.392, 0.445, 0.522, 0.541 and 0.447 s, every one peaking at 0.2500
+        full scale**
+        (`TOOL_PEAK`), against the old app's 0.360-0.640 s at 0.2510.
+
+        SET AGAINST THE OLD APP'S ENVELOPE, and that is the whole design.
+        What was here before was five clips of 0.030 s at 0.0995 -- 12 to 21
+        times shorter and about 8 dB quieter than the five floppy-drive seek
+        bursts it stood in for -- which is why Ryan reported on 2026-09-23
+        that "the tool call worked, but did not play the sound effect". It did
+        play. Through the body's 0.75 output gain it was about -22 dBFS for
+        thirty milliseconds, under a thinking loop, and there is no level at
+        which that is a cue.
+
+        WHY A BURST AND NOT ONE LONGER TONE. A 3.5-inch drive seeking is a
+        rapid stutter of clicks, not a beep, and the old docstring's "five
+        short ticks" described five CLIPS of one tick each. Several ticks per
+        variant is the honest shape of the thing being imitated, and it keeps
+        the property the module docstring wanted: synthesised, deterministic,
+        inspectable as arithmetic, with no 60 kB of someone else's base64 and
+        no licence claim this session cannot check.
+
+        The numbers are bounded by construction rather than by luck: 8 to 11
+        ticks, each 9-13 ms on and 30-42 ms off, plus a 20 ms settling click,
+        so the shortest possible variant is 0.332 s and the longest 0.625 s --
+        inside `TOOL_MIN_S`/`TOOL_MAX_S` for every draw the seeded `Random`
+        can make, not merely for the five it happens to make today.
         """
         clips = []
         rng = random.Random(0x7001)
         for _ in range(5):
             base = rng.uniform(1400.0, 2100.0)
-            body_ = _tone(base, 0.012, 0.12 * vol, rate)
-            tail = _tone(base * 0.6, 0.018, 0.06 * vol, rate)
-            clips.append(_to_pcm16(body_ + tail))
+            samples: list[float] = []
+            ticks = rng.randint(8, 11)
+            for index in range(ticks):
+                # Descending, like a head stepping out across the platter, and
+                # jittered so no two ticks ring at exactly one pitch.
+                freq = base * (1.0 - 0.04 * index) * rng.uniform(0.94, 1.06)
+                samples += _tone(
+                    freq,
+                    rng.uniform(0.009, 0.013),
+                    TOOL_PEAK * vol,
+                    rate,
+                    attack_s=0.0008,
+                    release_s=0.0025,
+                )
+                samples += _silence(rng.uniform(0.030, 0.042), rate)
+            # The settle: one lower, softer click, so the burst ENDS rather
+            # than stops. `_envelope`'s release already keeps it off the
+            # click, this keeps it off the cliff.
+            samples += _tone(
+                base * 0.55, 0.020, 0.6 * TOOL_PEAK * vol, rate,
+                attack_s=0.002, release_s=0.008,
+            )
+            clips.append(_to_pcm16(samples))
         return clips
 
     @staticmethod
