@@ -71,6 +71,12 @@ CLAUSE_TWO = shape_text("Six seven eight nine ten.")
 #: and has to be dated against audio that was made a clause early.
 TAGGED = (DELTA_ONE, "[EMOTION:curious]" + DELTA_TWO)
 
+#: A third clause, for the one state two cannot reach: with one clause of
+#: lookahead the gate only SHUTS on the second take (`_ahead` 2 > 1), so the
+#: producer can only be found waiting at `_await_lookahead_room` on the third.
+DELTA_THREE = "Eleven twelve thirteen fourteen fifteen."
+CLAUSE_THREE = shape_text(DELTA_THREE)
+
 
 def clause_bytes(text: str) -> int:
     """What `StubTtsEngine.stream` produces for one clause, in bytes."""
@@ -208,7 +214,7 @@ class Reply:
     """
 
     def __init__(self, *, lookahead: int = 1, session_id: str = "reachy",
-                 run_id: str = "r71test", **stub) -> None:
+                 run_id: str = "r71test", trace: bool = False, **stub) -> None:
         self.session_id = session_id
         self.run_id = run_id
         self.events: list[tuple] = []
@@ -223,6 +229,10 @@ class Reply:
             tts_engine=self.tts,
             ledger=self.rows.append,
             session_id=session_id,
+            # Off by default, as it is on a socket without `BRAIN_TTS_TRACE=1`.
+            # The three tests at the foot of this file turn it on, because the
+            # producer's take record rides the `tts_trace` row.
+            trace=trace,
         )
         self.session.driven = True
         self.session._turn_run_id = run_id
@@ -786,3 +796,150 @@ def test_the_knob_reads_off_the_environment():
     assert VoiceConfig.from_env({"BRAIN_CLAUSE_LOOKAHEAD": " 1 "}).clause_lookahead == 1
     assert VoiceConfig.from_env({"BRAIN_CLAUSE_LOOKAHEAD": "-3"}).clause_lookahead == 0
     assert VoiceConfig.from_env({"BRAIN_CLAUSE_LOOKAHEAD": "yes"}).clause_lookahead == 1
+
+
+# --------------------------------------------------------------------------
+# 9-11. the take record: WHICH of the producer's two lines it waited at
+# --------------------------------------------------------------------------
+#
+# Task 71 shipped and the gap did not close: 566.4 ms p50 per boundary on
+# Ryan's own turns, which is the serial path's 558-576 ms, with every clause's
+# request leaving 0.4 to 1.9 ms after the previous clause's last sent frame,
+# 8 of 8. That single number is what BOTH failures look like. `_produce_queue`
+# blocks at exactly two lines -- `_await_lookahead_room()` (no ROOM: the gate's
+# accounting is wrong) and `_queue.get()` (no TEXT: the cutter had nothing to
+# give, and the boundary is decode-bound rather than TTS-bound) -- and the
+# fix lives in a different file depending on which.
+#
+# THE INSTRUMENT IS SEEN TO REPORT EACH OF ITS THREE ANSWERS. The offline
+# harness (`bench/71/gx10-1/gap_demo.py`) reaches only `neither`, because it
+# hands the session one whole clause per `_on_delta` and its text queue is
+# never empty; an instrument only ever seen to print one of its values is the
+# non-discriminating reader of CLAUDE.md, and a live row saying `text` would
+# be read off an instrument nobody had watched say it. So each of the three
+# cases below is built to produce ONE label and asserts the other two are
+# absent from it.
+
+
+def take_rows(reply: Reply) -> list[dict | None]:
+    """Each clause's `take` record, off this reply's own `tts_trace` row.
+
+    Read from the LEDGER row and not from `session._trace`, because the ledger
+    row is what the live path writes and what the two readings are compared
+    across; a test that read the object would pass with the record never
+    reaching a row.
+    """
+    for row in reply.rows:
+        if isinstance(row, dict) and row.get("event") == "tts_trace":
+            return [clause.get("take") for clause in row.get("clauses", [])]
+    raise AssertionError(
+        "no tts_trace row was written: events="
+        f"{[r.get('event') for r in reply.rows if isinstance(r, dict)]}"
+    )
+
+
+@asyncio_test
+async def test_the_take_says_neither_when_the_text_is_queued_and_the_gate_open():
+    """The harness's own case, in the suite: nothing held the producer.
+
+    Both deltas are delivered before the first clause is synthesised, so the
+    text queue is never empty and one clause of lookahead never shuts the
+    gate. This is the row shape `gap_demo.py` prints, and the control for the
+    two below.
+    """
+    reply = await held_reply(trace=True)
+    try:
+        await reply.terminal()
+        await until(lambda: reply.spoken_out(),
+                    what="the reply never finished sending")
+        takes = take_rows(reply)
+        assert len(takes) == 2, takes
+        for index, take in enumerate(takes):
+            assert take is not None, f"clause {index} carried no take record"
+            assert take["waited_on"] == "neither", (take, index)
+            assert take["room_blocked"] is False and take["text_empty"] is False
+            assert take["wait_room_ms"] < 50.0 and take["wait_text_ms"] < 50.0
+            assert take["lookahead"] == 1
+            assert take["budget_bytes"] == 2 * RATE * 2  # CLAUSE_BUFFER_MAX_S
+    finally:
+        await reply.close()
+
+
+@asyncio_test
+async def test_the_take_says_text_when_the_cutter_has_released_nothing_yet():
+    """**The decode-bound case.** The producer is at `_queue.get()`.
+
+    Clause 1 is delivered, synthesised and going out; clause 2 does not exist
+    yet, which is what the cutter under `first_clause_hold` does to a producer
+    when the model is still decoding. The gate is wide open the whole time
+    (`_ahead` 1, `_lookahead` 1), so a row like this says the lookahead had
+    nothing to run ahead WITH -- and that no accounting fix in `_ahead` can
+    close the boundary it belongs to.
+    """
+    reply = Reply(trace=True)
+    reply.sink.per_frame_s = 0.001
+    try:
+        await reply.deliver(DELTA_ONE)
+        await until(lambda: len(reply.tts.texts) >= 1,
+                    what="clause 1 was never asked for")
+        # The producer is now blocked at `_queue.get()`. `settle` is the wait
+        # being measured: the assertion below is on ITS length, so a take that
+        # merely reported a label would not pass it.
+        await settle(0.25)
+        await reply.deliver(DELTA_TWO)
+        await reply.terminal()
+        await until(lambda: reply.spoken_out(),
+                    what="the reply never finished sending")
+
+        takes = take_rows(reply)
+        assert len(takes) == 2, takes
+        assert takes[0]["waited_on"] == "neither", takes[0]
+        second = takes[1]
+        assert second["waited_on"] == "text", second
+        assert second["text_empty"] is True and second["room_blocked"] is False
+        assert second["wait_text_ms"] >= 200.0, second
+        assert second["wait_room_ms"] < 50.0, second
+        # The gate was open and the hold was not full: nothing but the absent
+        # text held this clause.
+        assert second["ahead"] <= second["lookahead"], second
+        assert second["room_set"] is True, second
+    finally:
+        await reply.close()
+
+
+@asyncio_test
+async def test_the_take_says_room_when_the_gate_holds_the_producer():
+    """**The gate case.** The producer is at `_await_lookahead_room()`.
+
+    Three clauses delivered at once and a socket that takes them at 1 ms a
+    frame: the producer takes clause 1 (`_ahead` 1), takes clause 2 (`_ahead`
+    2, above the lookahead, so `_ahead_room` clears) and is held there until
+    the sender finishes clause 1 and `_clause_done` gives the slot back. The
+    text for clause 3 is in the queue the whole time, so `text_empty` is False
+    and the wait is the gate's alone.
+
+    `ahead` reads 1 and not 2 on that row on purpose: `room_blocked` is the
+    predicate on the line ABOVE the wait and `ahead` is the count AFTER it,
+    which is the pair that says the gate shut and then opened.
+    """
+    reply = Reply(trace=True)
+    reply.sink.per_frame_s = 0.001
+    try:
+        await reply.deliver(DELTA_ONE, DELTA_TWO, DELTA_THREE)
+        await reply.terminal()
+        await until(lambda: reply.spoken_out(),
+                    what=lambda: f"the reply never finished: {reply.tts.texts}")
+        assert reply.tts.texts == [CLAUSE_ONE, CLAUSE_TWO, CLAUSE_THREE], reply.tts.texts
+
+        takes = take_rows(reply)
+        assert len(takes) == 3, takes
+        assert takes[0]["waited_on"] == "neither", takes[0]
+        assert takes[1]["waited_on"] == "neither", takes[1]
+        third = takes[2]
+        assert third["waited_on"] == "room", third
+        assert third["room_blocked"] is True and third["text_empty"] is False
+        assert third["wait_room_ms"] > 0.0, third
+        assert third["wait_text_ms"] < 50.0, third
+        assert third["ahead"] <= third["lookahead"], third
+    finally:
+        await reply.close()

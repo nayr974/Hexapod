@@ -379,6 +379,81 @@ class ChunkMark:
         return [self.index, self.bytes, self.t_chunk_received_ms, self.t_sent_to_pi_ms]
 
 
+#: TASK 71'S ONE QUESTION, and the reason it needs an instrument at all.
+#: `session._produce_queue` can block at exactly two lines before it owns a
+#: clause -- `_await_lookahead_room()` (no ROOM: the gate holds it) and
+#: `_queue.get()` (no TEXT: the cutter has released nothing yet) -- and the
+#: rows of 2026-09-23 cannot tell them apart. A `t_request_ms` 0.4 ms after
+#: the previous clause's `t_last_sent_ms` reads the same whether the item had
+#: been sitting in the queue for a second or arrived at that instant, which is
+#: also why results 70's "95.1 % of boundaries had the text already queued" is
+#: an inference off the serial path and not a reading of one.
+#:
+#: BOTH WAITS ARE MEASURED AND NEITHER IS INFERRED FROM THE OTHER: the
+#: predicate at each line is read before that line's await (`room_blocked`,
+#: `text_empty` -- exact, not a clock), and the clock is taken across each
+#: await (`wait_room_ms`, `wait_text_ms`). `waited_on` is a PROPERTY of the
+#: two predicates and not a third stored field, so the label and the
+#: arithmetic cannot tell two different stories about one take (CLAUDE.md:
+#: "`chars` and `text` cannot tell two different stories about the same
+#: clause"). The rest is the gate's whole state at the instant of the take,
+#: so a row that waited at `room` can be read against `_ahead` and the hold
+#: without joining anything.
+@dataclasses.dataclass
+class TakeMark:
+    """How the producer came by this clause: which line it waited at, and how long."""
+
+    #: Across `await self._await_lookahead_room()`.
+    wait_room_ms: float = 0.0
+    #: Across `await self._queue.get()`, taken after the room wait returned.
+    wait_text_ms: float = 0.0
+    #: `self._ahead > self._lookahead` read on the line above the room await:
+    #: the gate was shut and the producer had to wait on `_ahead_room`.
+    room_blocked: bool = False
+    #: `self._queue.empty()` read on the line above the `get`: there was no
+    #: clause to take and the producer had to wait for the cutter.
+    text_empty: bool = False
+    #: `_ahead` BEFORE this clause is counted into it, and `_lookahead`.
+    ahead: int = 0
+    lookahead: int = 0
+    #: The hold at the take: `_held_pcm_bytes` against `_pcm_budget()`.
+    held_bytes: int = 0
+    budget_bytes: int = 0
+    #: Was `_ahead_room` set (the gate open) at the take? True on a socket
+    #: that has no gate object at all, which is the same "nothing held it".
+    room_set: bool = True
+
+    @property
+    def waited_on(self) -> str:
+        """`room`, `text`, `both` or `neither`, from the two predicates alone.
+
+        `both` is not a fourth case: it is the gate blocking and the queue
+        being empty by the time the gate opened. The two `wait_*_ms` fields
+        say what each of the two cost.
+        """
+        if self.room_blocked and self.text_empty:
+            return "both"
+        if self.room_blocked:
+            return "room"
+        if self.text_empty:
+            return "text"
+        return "neither"
+
+    def as_row(self) -> dict[str, Any]:
+        return {
+            "waited_on": self.waited_on,
+            "wait_room_ms": round(float(self.wait_room_ms), 3),
+            "wait_text_ms": round(float(self.wait_text_ms), 3),
+            "room_blocked": bool(self.room_blocked),
+            "text_empty": bool(self.text_empty),
+            "ahead": int(self.ahead),
+            "lookahead": int(self.lookahead),
+            "held_bytes": int(self.held_bytes),
+            "budget_bytes": int(self.budget_bytes),
+            "room_set": bool(self.room_set),
+        }
+
+
 @dataclasses.dataclass
 class ClauseMark:
     """One TTS request: one clause, one engine call, its own first byte."""
@@ -414,6 +489,12 @@ class ClauseMark:
     bytes: int = 0
     pause_ms: int = 0
     error: str | None = None
+    #: TASK 71 INSTRUMENTATION. How the producer came by this clause: the
+    #: record above, attached by `_trace_clause_start` from the take that
+    #: `_produce_queue` had just made. `None` on the serial path
+    #: (`BRAIN_CLAUSE_LOOKAHEAD=0`), which has no producer and no gate, and on
+    #: a `tts` frame the session's own cutter never saw.
+    take: TakeMark | None = None
 
     def as_row(self, sample_rate: int) -> dict[str, Any]:
         audio_s = self.bytes / (2.0 * sample_rate) if sample_rate else None
@@ -443,6 +524,12 @@ class ClauseMark:
             "audio_seconds": None if audio_s is None else round(audio_s, 4),
             "produce_ms": produce_ms,
             "error": self.error,
+            # TASK 71: on the clause row and not in a ledger event of its own,
+            # because the question is read BESIDE `t_request_ms` and the
+            # previous clause's `t_last_sent_ms` -- the two numbers that made
+            # it -- and a second event would have to be joined back to exactly
+            # this clause of exactly this reply to say anything at all.
+            "take": None if self.take is None else self.take.as_row(),
         }
 
 

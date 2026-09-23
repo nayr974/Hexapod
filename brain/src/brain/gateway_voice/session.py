@@ -98,6 +98,7 @@ from .tts import (
     EMIT_END_OF_STREAM,
     EMIT_FLUSH,
     ClauseCutter,
+    TakeMark,
     TtsEngine,
     TtsError,
     TtsTrace,
@@ -550,6 +551,16 @@ class VoiceSession:
         #: `_ahead_room` for the sender to give one back.
         self._ahead = 0
         self._ahead_room: asyncio.Event | None = None
+        #: TASK 71 INSTRUMENTATION. The take the producer has just made and
+        #: `_trace_clause_start` has not yet attached to a clause. It lives on
+        #: the session and not on `_TtsItem` because the take is a fact about
+        #: the PRODUCER's two lines, not about the clause the cutter wrote, and
+        #: the two are one hand-off apart: the producer takes the item, spawns
+        #: `_produce`, and that task opens the clause's trace entry. Only ever
+        #: one deep -- `_produce_queue` awaits each clause's task before it
+        #: takes the next -- so the pending take belongs to the clause about
+        #: to be opened and to no other.
+        self._take: TakeMark | None = None
         #: The sender is inside a clause: between its `start` record and its
         #: `end`. Part of `_audio_pending`, because a clause whose producer
         #: task finished and whose frames are still going out is audio this
@@ -2310,11 +2321,44 @@ class VoiceSession:
         """
         try:
             while not self.closed:
+                # TASK 71 INSTRUMENTATION, and the only two lines this loop
+                # can block at. Which one it blocked at is the difference
+                # between "the gate's accounting is wrong" and "there was
+                # nothing to run ahead WITH", and no stamp already on the row
+                # separates them: a `t_request_ms` a millisecond after the
+                # previous clause's last sent frame is what BOTH look like.
+                # So each line's predicate is read on the line above it --
+                # exact, and not inferred from the other's clock -- and the
+                # clock is taken across each await. Three `monotonic()` calls
+                # and one small object per clause, on a path that opens an
+                # HTTP request to a speech engine.
+                t_take = time.monotonic()
+                room_blocked = self._ahead > self._lookahead
                 await self._await_lookahead_room()
+                t_room = time.monotonic()
+                text_empty = self._queue.empty()
                 item = await self._queue.get()
+                t_text = time.monotonic()
                 if item is None:
                     return
-                # No await between the `get` and this line, so there is no
+                if self._trace_on:
+                    # Allocated only with the knob on, as everything else in
+                    # the trace is; the three clock reads above are taken
+                    # either way so this loop's timing does not depend on it.
+                    self._take = TakeMark(
+                        wait_room_ms=(t_room - t_take) * 1000.0,
+                        wait_text_ms=(t_text - t_room) * 1000.0,
+                        room_blocked=room_blocked,
+                        text_empty=text_empty,
+                        # BEFORE the `+= 1` below: what the gate held when it
+                        # let this clause through, not what it holds now.
+                        ahead=self._ahead,
+                        lookahead=self._lookahead,
+                        held_bytes=self._held_pcm_bytes,
+                        budget_bytes=self._pcm_budget(),
+                        room_set=self._ahead_room is None or self._ahead_room.is_set(),
+                    )
+                # Still no await between the `get` and this line, so there is no
                 # instant in which the clause is in neither the text queue nor
                 # the lookahead count -- which is the window `_speech_pending`
                 # would otherwise report a drained pipeline in.
@@ -2632,6 +2676,9 @@ class VoiceSession:
         self._pcm_pending = 0
         self._held_pcm_bytes = 0
         self._ahead = 0
+        # The pending take describes a gate state this line has just reset,
+        # and the clause it was taken for is not going to be synthesised.
+        self._take = None
         if self._pcm_room is not None:
             self._pcm_room.set()
         if self._ahead_room is not None:
@@ -2761,7 +2808,12 @@ class VoiceSession:
             self._trace = TtsTrace(
                 sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000)
             )
-        self._trace.clause_start(item.text, item.emit_reason)
+        clause = self._trace.clause_start(item.text, item.emit_reason)
+        # TASK 71 INSTRUMENTATION: the producer's take of THIS clause, handed
+        # over and cleared in one statement so a serial-path clause or a
+        # second call can never inherit it. `None` on `_run_queue`'s rows,
+        # which is the honest reading: that loop has no gate to wait at.
+        clause.take, self._take = self._take, None
         return self._trace
 
     async def _begin_audio(self) -> None:

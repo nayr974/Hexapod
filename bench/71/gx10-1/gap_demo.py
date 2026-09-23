@@ -35,6 +35,20 @@ at the engine's time to first byte, this file is not measuring invariant 8b's
 quantity and neither arm means anything. `main` asserts that before it
 asserts anything about the fix.
 
+**THE TAKE TABLE (2026-09-23).** With the feature live the measured
+per-boundary gap was 566.4 ms p50 -- the serial path's number -- and every
+clause's request went out 0.4 to 1.9 ms after the previous clause's last sent
+frame, which is what a producer that never ran ahead looks like AND what a
+producer with nothing to run ahead with looks like. `_produce_queue` can block
+at exactly two lines, `_await_lookahead_room()` (no ROOM) and `_queue.get()`
+(no TEXT), so each arm below now prints one row per clause saying which line
+it waited at and for how long at each, read off the same `tts_trace` ledger
+payload the robot writes. This file's own divergence from the live path is
+that it calls `_on_delta` once per whole clause, so its text queue is never
+empty: the lookahead arm here should wait at `neither` or briefly at `room`,
+and a live row waiting at `text` would mean the boundary is decode-bound and
+there was nothing to run ahead with.
+
 Run (no network, no engine, nothing installed):
 
     uv run python bench/71/gx10-1/gap_demo.py
@@ -141,6 +155,14 @@ def clause_bytes(text: str, ms_per_char: float) -> int:
 async def arm(lookahead: int, ttfb_s: float, clauses: list[str]) -> dict:
     sink = RealTimeSink()
     tts = TtfbTts(ttfb_s)
+    #: THE CONTROL FOR THE LIVE ROWS. `trace=True` plus a list for a ledger is
+    #: the same `tts_trace` payload `_finish_turn` writes to the store on the
+    #: robot -- the same builder, the same clause dicts, the same `take`
+    #: record from the same three lines of `_produce_queue`. Nothing here
+    #: re-implements the instrument, because an instrument re-implemented for
+    #: the harness would be a third behaviour and could not be read beside
+    #: the live rows at all.
+    ledger_rows: list = []
     try:
         config = VoiceConfig(clause_lookahead=lookahead)
     except TypeError:  # a tree without task 71: the serial path is all there is
@@ -148,6 +170,7 @@ async def arm(lookahead: int, ttfb_s: float, clauses: list[str]) -> dict:
     session = VoiceSession(
         send_json=sink.json, send_bytes=sink.bytes, config=config,
         stt_engine=StubSttEngine(), tts_engine=tts, session_id="task71-gap",
+        ledger=ledger_rows.append, trace=True,
     )
     session.driven = True
     session._turn_run_id = "r71gap"
@@ -164,6 +187,16 @@ async def arm(lookahead: int, ttfb_s: float, clauses: list[str]) -> dict:
             raise RuntimeError("the reply never ended")
     finally:
         await session.aclose()
+
+    # The clause rows of this arm's `tts_trace` payload, in order. The take
+    # record is `null` on the serial arm's rows: `_run_queue` has no producer
+    # and no gate, so there is no line for it to have waited at.
+    trace_clauses = [
+        clause
+        for row in ledger_rows
+        if isinstance(row, dict) and row.get("event") == "tts_trace"
+        for clause in row.get("clauses", [])
+    ]
 
     # Each clause's boundary: the last frame at or below its own byte total,
     # and the first frame past it. `_send_clause` sends the trailing pause
@@ -182,12 +215,63 @@ async def arm(lookahead: int, ttfb_s: float, clauses: list[str]) -> dict:
     return {
         "lookahead": lookahead,
         "requests": len(tts.requests),
+        "clause_rows": trace_clauses,
         "boundaries": len(gaps),
         "gap_ms_median": round(statistics.median(gaps), 1) if gaps else None,
         "gap_ms_max": round(max(gaps), 1) if gaps else None,
         "reply_wall_s": round(sink.sends[-1][0] - sink.sends[0][0], 3) if sink.sends else None,
         "audio_s": round(sink.total / (2.0 * RATE), 3),
     }
+
+
+def print_takes(name: str, row: dict) -> None:
+    """One line per clause: where the producer waited, and what it found.
+
+    The same fields as the live rows, in the same order, so a live
+    `tts_trace` row and this table are read side by side without a mapping.
+    `gap_ms` is the previous clause's `t_last_sent_ms` to this one's
+    `t_first_sent_ms`, which is how the live rows are read -- and it carries
+    the previous clause's `pause_ms` inside it, because `_send_clause` sends
+    the trailing silence AFTER the last chunk that stamped `t_last_sent_ms`.
+    `pause_ms` is therefore printed beside it rather than subtracted: the
+    arms' own gap figures above are taken from the sink's byte stream, where
+    the pause is part of the audio and not part of the hole.
+
+    The serial arm's rows print `-` for the take and `None` for both sent
+    stamps: `_run_queue` has no producer to wait anywhere, and task 71 put
+    `clause_first_sent`/`clause_last_sent` in `_send_clause`, which only the
+    lookahead path has. That is the control for reading a live row: a live
+    row with no `take` was produced by the serial loop.
+    """
+    print(f"-- {name}: the producer's take, one row per clause")
+    print("    " + "  ".join((
+        "idx", "waited_on", "wait_room_ms", "wait_text_ms", "room_blk", "txt_empty",
+        "ahead", "look", "held_b", "budget_b", "room_set",
+        "t_request_ms", "t_first_sent_ms", "t_last_sent_ms", "pause_ms", "gap_ms",
+    )))
+    prev_last_sent = None
+    for clause in row.get("clause_rows", []):
+        take = clause.get("take")
+        gap = (
+            None
+            if prev_last_sent is None or clause.get("t_first_sent_ms") is None
+            else round(clause["t_first_sent_ms"] - prev_last_sent, 1)
+        )
+        fields = (
+            [clause.get("index"), "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"]
+            if take is None
+            else [
+                clause.get("index"), take["waited_on"], take["wait_room_ms"],
+                take["wait_text_ms"], take["room_blocked"], take["text_empty"],
+                take["ahead"], take["lookahead"], take["held_bytes"],
+                take["budget_bytes"], take["room_set"],
+            ]
+        )
+        fields += [clause.get("t_request_ms"), clause.get("t_first_sent_ms"),
+                   clause.get("t_last_sent_ms"), clause.get("pause_ms"), gap]
+        print("    " + "  ".join(str(f) for f in fields))
+        if clause.get("t_last_sent_ms") is not None:
+            prev_last_sent = clause["t_last_sent_ms"]
 
 
 async def main() -> int:
@@ -201,7 +285,10 @@ async def main() -> int:
     serial = await arm(0, args.ttfb, clauses)
     ahead = await arm(1, args.ttfb, clauses)
     for row in (serial, ahead):
-        print(("serial  " if row["lookahead"] == 0 else "lookahead"), row)
+        summary = {k: v for k, v in row.items() if k != "clause_rows"}
+        print(("serial  " if row["lookahead"] == 0 else "lookahead"), summary)
+    for name, row in (("serial", serial), ("lookahead", ahead)):
+        print_takes(name, row)
 
     ok = True
     if serial["gap_ms_median"] is None or ahead["gap_ms_median"] is None:
