@@ -374,14 +374,23 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
                         top_p=voice_cfg.get('top_p', 0.9),
                     ):
                         t = _timing or {}
+                        raw = openai_server._to_pcm16(chunk)
+                        # pcm_bytes and audio_ms are the instrument's own, not the
+                        # engine's: task 72 A.3 found one request's 39 steps yielding
+                        # 4.680 s, i.e. 960 ms per 8-step chunk, where the brief and
+                        # the task 70 ledger both say 640 ms. Steps alone cannot
+                        # settle that, and Part B's cadence is defined as wall time
+                        # per chunk against THE AUDIO IN IT, so the audio has to be
+                        # counted here rather than inferred from a step rate.
                         _TIMING.info(
                             'tts.chunk rid=%s at=%s idx=%s steps=%s prefill_ms=%s '
-                            'decode_ms=%s is_final=%s since_accept_ms=%s',
+                            'decode_ms=%s pcm_bytes=%s audio_ms=%s is_final=%s '
+                            'since_accept_ms=%s',
                             rid, _stamp(), t.get('chunk_index'), t.get('chunk_steps'),
                             round(float(t.get('prefill_ms') or 0.0), 3),
                             round(float(t.get('decode_ms') or 0.0), 3),
+                            len(raw), round(len(raw) / 2 / openai_server.SAMPLE_RATE * 1000, 1),
                             t.get('is_final'), _ms(t0))
-                        raw = openai_server._to_pcm16(chunk)
                         if process:
                             process.stdin.write(raw)
                             process.stdin.flush()

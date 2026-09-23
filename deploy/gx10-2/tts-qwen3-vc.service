@@ -282,7 +282,7 @@ ExecStartPre=/usr/bin/sg docker -c '/usr/bin/docker image inspect -f "{{.Id}}" f
 #    check, and its identity belongs beside the image id:
 #
 #      deploy/tts-qwen3-vc/run_server.py
-#      sha256 8b6a5ba7bdddaa7839e985c33d0f6bc47f779f11b05047981b70da0d51677c27
+#      sha256 7d75dd925cdc9736a2191ce74167715899c0154538fbfb139a9c3dc01f7cce66
 #
 #    Not enforced by an ExecStartPre, deliberately: the key check in that file has
 #    to stay editable in an emergency without the unit refusing to start, and a

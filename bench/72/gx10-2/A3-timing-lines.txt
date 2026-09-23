@@ -1,0 +1,16 @@
+INFO:tts.timing:tts.accepted rid=bb06c833 at=2026-09-23T08:41:22.287Z voice=ref_voice chars=47 speed=1.0
+INFO:tts.timing:tts.lock_acquired rid=bb06c833 at=2026-09-23T08:41:22.288Z lock_wait_ms=0.036 since_accept_ms=0.947
+INFO:tts.timing:tts.chunk rid=bb06c833 at=2026-09-23T08:41:24.283Z idx=0 steps=8 prefill_ms=31.775 decode_ms=432.895 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1996.693
+INFO:tts.timing:tts.chunk rid=bb06c833 at=2026-09-23T08:41:24.814Z idx=1 steps=8 prefill_ms=0.0 decode_ms=435.441 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2527.532
+INFO:tts.timing:tts.chunk rid=bb06c833 at=2026-09-23T08:41:25.362Z idx=2 steps=8 prefill_ms=0.0 decode_ms=426.924 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3075.546
+INFO:tts.timing:tts.chunk rid=bb06c833 at=2026-09-23T08:41:25.896Z idx=3 steps=8 prefill_ms=0.0 decode_ms=435.482 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3608.784
+INFO:tts.timing:tts.chunk rid=bb06c833 at=2026-09-23T08:41:26.351Z idx=4 steps=7 prefill_ms=0.0 decode_ms=381.064 pcm_bytes=26880 audio_ms=560.0 is_final=True since_accept_ms=4064.315
+INFO:tts.timing:tts.finished rid=bb06c833 at=2026-09-23T08:41:26.351Z since_accept_ms=4064.735
+INFO:tts.timing:tts.accepted rid=8a8b78b4 at=2026-09-23T08:42:07.390Z voice=ref_voice chars=47 speed=1.0
+INFO:tts.timing:tts.lock_acquired rid=8a8b78b4 at=2026-09-23T08:42:07.391Z lock_wait_ms=0.05 since_accept_ms=0.414
+INFO:tts.timing:tts.chunk rid=8a8b78b4 at=2026-09-23T08:42:07.947Z idx=0 steps=8 prefill_ms=28.703 decode_ms=436.947 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=557.125
+INFO:tts.timing:tts.chunk rid=8a8b78b4 at=2026-09-23T08:42:08.477Z idx=1 steps=8 prefill_ms=0.0 decode_ms=433.743 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1086.514
+INFO:tts.timing:tts.chunk rid=8a8b78b4 at=2026-09-23T08:42:09.039Z idx=2 steps=8 prefill_ms=0.0 decode_ms=470.351 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1648.984
+INFO:tts.timing:tts.chunk rid=8a8b78b4 at=2026-09-23T08:42:09.576Z idx=3 steps=8 prefill_ms=0.0 decode_ms=432.048 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2185.395
+INFO:tts.timing:tts.chunk rid=8a8b78b4 at=2026-09-23T08:42:09.977Z idx=4 steps=7 prefill_ms=0.0 decode_ms=378.096 pcm_bytes=26880 audio_ms=560.0 is_final=True since_accept_ms=2586.824
+INFO:tts.timing:tts.finished rid=8a8b78b4 at=2026-09-23T08:42:09.977Z since_accept_ms=2587.108
