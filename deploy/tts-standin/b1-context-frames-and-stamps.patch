@@ -1,0 +1,101 @@
+--- deploy/tts-standin/model_orig.py	2026-09-07 00:08:27.000000000 -0700
++++ deploy/tts-standin/model_patched.py	2026-09-23 15:26:13.769604173 -0700
+@@ -5,6 +5,8 @@
+ CUDA graphs for 6-10x speedup.
+ """
+ import logging
++import os
++import time as _t78_time
+ from pathlib import Path
+ from typing import Any, Dict, Generator, List, Optional, Tuple, Union
+ 
+@@ -14,6 +16,30 @@
+ 
+ from .utils import suppress_flash_attn_warning
+ 
++# --- task 78 Part B: stand-in only, never the live container -------------------
++# Two things, both driven from the environment so ONE patched file serves every
++# arm and the default is byte-identical behaviour to the image:
++#
++#   TTS_CONTEXT_FRAMES   the decoder's sliding-window context (default 25, the
++#                        image's value). Results 72 B.7: phase 1 re-decodes all
++#                        codes so far at ~90 ms a chunk and lasts
++#                        ceil(context_frames / chunk_size) chunks, so this is
++#                        what governs how long the buffer stays shallow.
++#   TTS_T78_STAMPS       when "1", log the two spans that task 78 A.1 left
++#                        unaccounted -- prompt construction and the chunk-0
++#                        waveform decode -- which together are that 111 ms.
++#
++# Both default OFF/unchanged so an accidental mount cannot alter the audio.
++_T78_LOG = logging.getLogger("tts.t78")
++_T78_STAMPS = os.environ.get("TTS_T78_STAMPS", "") == "1"
++
++
++def _t78_context_frames(default=25):
++    try:
++        return int(os.environ.get("TTS_CONTEXT_FRAMES", default))
++    except ValueError:
++        return default
++
+ logger = logging.getLogger(__name__)
+ 
+ 
+@@ -521,6 +547,7 @@
+         instruct_ids=None,
+     ):
+         """Local copy of upstream talker input building for qwen-tts main repo."""
++        _t78_pb0 = _t78_time.perf_counter()
+         talker_input_embeds = [[] for _ in range(len(input_ids))]
+ 
+         voice_clone_spk_embeds = None
+@@ -731,6 +758,9 @@
+         padded_hiddens[padding_mask] = pad_embedding_vector
+         trailing_text_hiddens = padded_hiddens
+ 
++        if _T78_STAMPS:
++            _T78_LOG.info("t78.prompt_build_ms=%.3f",
++                          (_t78_time.perf_counter() - _t78_pb0) * 1000)
+         return talker_input_embeds, talker_attention_mask, trailing_text_hiddens, tts_pad_embed
+ 
+     @torch.inference_mode()
+@@ -950,7 +980,7 @@
+         # 1. Accumulated decode for early chunks (correct, calibrates samples_per_frame)
+         # 2. Sliding window with 25-frame left context once calibrated (constant cost)
+         # This avoids boundary artifacts (pops) while keeping decode cost bounded.
+-        context_frames = 25
++        context_frames = _t78_context_frames(25)
+         min_calibration_frames = max(context_frames, chunk_size)
+         all_codes = []
+         prev_gen_audio_len = 0  # tracks position within the generated (non-ref) audio
+@@ -991,9 +1021,13 @@
+                     codes_input = torch.cat([ref_codes.to(all_flat.device), all_flat], dim=0)
+                 else:
+                     codes_input = all_flat
++                _t78_wd0 = _t78_time.perf_counter()
+                 audio_list, sr = speech_tokenizer.decode(
+                     {"audio_codes": codes_input.unsqueeze(0)}
+                 )
++                if _T78_STAMPS:
++                    _T78_LOG.info("t78.waveform_decode_ms=%.3f n_total=%d phase=1",
++                                  (_t78_time.perf_counter() - _t78_wd0) * 1000, n_total)
+                 audio = audio_list[0]
+                 if hasattr(audio, 'cpu'):
+                     audio = audio.flatten().cpu().numpy()
+@@ -1164,7 +1198,7 @@
+ 
+         speech_tokenizer = m.speech_tokenizer
+ 
+-        context_frames = 25
++        context_frames = _t78_context_frames(25)
+         min_calibration_frames = max(context_frames, chunk_size)
+         all_codes = []
+         prev_audio_len = 0
+@@ -1343,7 +1377,7 @@
+ 
+         speech_tokenizer = m.speech_tokenizer
+ 
+-        context_frames = 25
++        context_frames = _t78_context_frames(25)
+         min_calibration_frames = max(context_frames, chunk_size)
+         all_codes = []
+         prev_audio_len = 0
