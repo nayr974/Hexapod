@@ -1,0 +1,277 @@
+[
+{
+"ms": 3520.8,
+"text": "",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news September 23 2026\", \"max_results\": 8}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24397,
+"total_tokens": 24469,
+"completion_tokens": 72,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 20
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm4",
+"attempt": 1,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 1846.8,
+"text": "\n\nI\u2019ll look up the latest BC election coverage.",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 24397,
+"total_tokens": 24430,
+"completion_tokens": 33,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 20
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm4",
+"attempt": 2,
+"class": "answer",
+"kept": true
+},
+{
+"ms": 3604.6,
+"text": "\n\nLet me look.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news September 2026\", \"max_results\": 6}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24397,
+"total_tokens": 24471,
+"completion_tokens": 74,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 20
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm4",
+"attempt": 3,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 3858.7,
+"text": "\n\nOn it \u2014 give me a moment to see what's actually out there.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"BC election news British Columbia\", \"max_results\": 8}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24397,
+"total_tokens": 24477,
+"completion_tokens": 80,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 20
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm4",
+"attempt": 4,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 3462.7,
+"text": "\n\nLet me look that up.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news\", \"max_results\": 6}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24397,
+"total_tokens": 24467,
+"completion_tokens": 70,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 20
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm4",
+"attempt": 5,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 3950.4,
+"text": "\n\nLet me check what's going on with the BC election.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news 2026\", \"max_results\": 6}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24397,
+"total_tokens": 24478,
+"completion_tokens": 81,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 20
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm4",
+"attempt": 6,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 3383.2,
+"text": "",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news 2026\", \"max_results\": 6}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24397,
+"total_tokens": 24465,
+"completion_tokens": 68,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 20
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm4",
+"attempt": 7,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 3695.6,
+"text": "\n\nLet me check the wire.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news September 2026\", \"max_results\": 6}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24397,
+"total_tokens": 24473,
+"completion_tokens": 76,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 20
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm4",
+"attempt": 8,
+"class": "tool_call",
+"kept": true
+}
+]

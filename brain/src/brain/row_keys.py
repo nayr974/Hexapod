@@ -130,6 +130,7 @@ __all__ = [
     "BODY_GESTURE_EVENT",
     "BODY_EMOTION_EVENT",
     "BODY_REST_EVENT",
+    "BODY_SFX_EVENT",
     "POSE_MOVING",
     "POSE_PITCH_DEG",
     "POSE_RECEIVED_AT",
@@ -340,6 +341,13 @@ __all__ = [
     "CUT_CLIENT_MSG_ID",
     "CUT_REASON",
     "WAKE",
+    "TOOL_LOOP_SOURCE",
+    "TOOL_LOOP_EVENT",
+    "TOOL_LOOP_EVENT_KEY",
+    "TOOL_LOOP_RUN_ID",
+    "TOOL_LOOP_CALLS",
+    "TOOL_LOOP_WRITES",
+    "TOOL_LOOP_READS",
     "Surface",
 ]
 
@@ -1364,10 +1372,79 @@ BODY_EMOTION_EVENT = "body.emotion"
 #: event rows in one query. It wears `gateway` and the `body.` prefix for the
 #: reason written above `BODY_POSE_EVENT`.
 BODY_REST_EVENT = "body.rest"
+#: TASK 73, 2026-09-23. One row per `sfx` frame the brain SENDS
+#: (`brain/body/sfx.py:SfxTap._write_row`): `bank`, `variant`, `stop`,
+#: `run_id`, `session_id` and the frame's own wire stamp. Written because the
+#: sfx tap had no sink at all -- the only record of a cue was an in-memory
+#: counter a restart wipes, so "did the robot chirp for that tool call, and
+#: when" was an hour of reading on the night the tool cue was found inaudible.
+#: It carries `run_id` and joins to `runs` on that column, exactly as
+#: `BODY_EMOTION_EVENT` does and for the reason written there.
+BODY_SFX_EVENT = "body.sfx"
 
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
-    BODY_EMOTION_EVENT, BODY_REST_EVENT,
+    BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT,
+})
+
+# =====================================================================
+# TASK 73 D.1: the `tool_loop` row, named once for its READER
+# =====================================================================
+#
+# The turn engine has written this row since task 12 Part B
+# (`brain/turn/engine.py:_record_tool_loop`) and until D.1 nothing outside
+# that process read it. D.1 gives it a reader INSIDE the brain -- the history
+# fold (`brain/context/history.py:HistorySource.tool_calls_by_run`), which
+# asks one question of it: did this run make a tool call at all.
+#
+# WHY THE KEYS LIVE HERE AND NOT IN `brain/turn/rows.py`, WHICH IS WHERE THE
+# ROW'S OTHER KEYS LIVE (`TOOL_DELTAS_SEEN` and friends, task 73 A.1).
+# `brain.turn` imports `brain.context` (`turn/engine.py:93`); the reverse is
+# a cycle, so `context/history.py` cannot import `turn/rows.py`. `row_keys`
+# is the module both may import and is exactly what it exists for: "a reader
+# and a writer share the key as one constant, never as two strings".
+#
+# NOT in `LINTED_EVENTS`, deliberately. The lint fires on every occurrence of
+# a declared name in the tree, and `"tool_loop"` appears as a literal in the
+# bench scripts and result documents of tasks 71 and 73, which are a record
+# and are not edited to suit a lint.
+
+#: `ledger.source` the row is written under. The turn engine's own writer
+#: label, shared with every other row `RunEngine` writes.
+TOOL_LOOP_SOURCE = "gateway"
+
+#: The `json` key that carries the event name, and the name itself. One row
+#: per turn that was OFFERED tools.
+TOOL_LOOP_EVENT_KEY = "event"
+TOOL_LOOP_EVENT = "tool_loop"
+
+#: `json.run_id`. The join to `turns.run_id`, which is how the fold finds the
+#: row for an assistant turn it is about to carry.
+TOOL_LOOP_RUN_ID = "run_id"
+
+#: `json.calls`. `run.tool_calls_made`: the number of individual tool calls
+#: the model asked for across every iteration of the loop, counted at the
+#: moment the ask arrived and not at the moment the tool returned. This is
+#: the field `bench/73/gx10-1/partB/b1_promise.py` defines `kept` by
+#: (`sum(r["calls"] for r in rows) > 0`), and D.1 reuses it rather than
+#: `tool_calls` rows: over the 173 promise turns in the store the two
+#: disagree on 4, every one of them a turn that DID keep its call and has no
+#: `tool_calls` row, and a disagreement in that direction cuts a real turn
+#: out of the robot's memory.
+TOOL_LOOP_CALLS = "calls"
+
+#: Every key `RunEngine._record_tool_loop` writes, so a reader names one of
+#: these or it names nothing -- the `pcm_sec`/`pcm_seconds` shape.
+TOOL_LOOP_WRITES: frozenset[str] = frozenset({
+    "event", "run_id", "session_id", "tools_offered", "iterations", "calls",
+    "ms", "cap_hit", "final_no_tools", "truncated", "max_iterations",
+    "tool_deltas_seen", "tool_deltas_dropped", "request1_finish_reason",
+})
+
+#: What the history fold reads off the row. A strict subset of the writes,
+#: asserted as one in `tests/rules/test_promise_history_cut.py`.
+TOOL_LOOP_READS: frozenset[str] = frozenset({
+    TOOL_LOOP_EVENT_KEY, TOOL_LOOP_RUN_ID, TOOL_LOOP_CALLS,
 })
 
 # =====================================================================

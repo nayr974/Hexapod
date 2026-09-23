@@ -91,7 +91,16 @@ other worker's box; a brief names the box it is for.
   records the LENGTH of the text it handled, never the text. The TTS
   timing lines (task 72) and the clip ledger both carry chars, not
   content; a request's text is his conversation and stays in the
-  brain's own store.
+  brain's own store. And a brief's assertion that a field is ours
+  does not make it ours: on 2026-09-23 a brief said the per-turn
+  `system_context` directive was "ours, not Ryan's, record it verbatim",
+  and on the inner voice's path (`deliver.py:528-543`, passed at `:643`)
+  it renders his own turns quoted; the agent checked instead of
+  complying and recorded chars and sha with the bytes behind a
+  per-setter flag that defaults off (task 73 A.2). The precedence is the
+  privacy rule's tie-break: unsure whether a field is his or ours means
+  his, over any brief; bytes travel only behind an explicit flag the
+  setter's own reading justifies.
 - A server a bench or a task brings up binds to the one address its
   consumer is on, never `0.0.0.0`, and a script written for the other
   box is still a server: on 2026-09-19 gx10-1 bound its own payload

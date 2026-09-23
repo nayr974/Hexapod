@@ -33,6 +33,7 @@ from brain.context.emotion_tags import (
 from brain.gateway import TextDelta
 from brain.store import Store
 from brain.turn import ManualClock, RunEngine, Turn
+from brain.turn.rows import TURN_REQUEST_EVENT
 
 # --------------------------------------------------------------------------
 # 1. the bare cue: `[thinking]` and its family
@@ -233,13 +234,15 @@ def _run_one(store: Store, parts: list[str]) -> list[dict]:
 
     asyncio.run(go())
     rows = store.query("ledger", order="id asc")
-    # TASK 48 PART B: every admitted turn now writes a `turn_admitted`
-    # row on this same source (the commit time and `n_present` the user
-    # turn row has nowhere to put). It is not this module's row and is
-    # filtered out here rather than making "no row" mean "one row".
-    return [row["json"] for row in rows
-            if row["source"] == "gateway"
-            and row["json"].get("event") != "turn_admitted"]
+    # EVERY `source='gateway'` EVENT, UNFILTERED, AND THE CALLER NAMES THE
+    # WHOLE SET. Other instruments ride this source -- task 48 Part B's
+    # `turn_admitted` on every admitted turn, task 73 Part A.2's
+    # `turn_request` once per request the turn engine sends -- and this
+    # helper used to drop them, which turned "no row" into "no row of mine"
+    # and would have let a seventh instrument land here unread. The callers
+    # assert the exact set instead, so a new row type fails a test rather
+    # than passing through a filter.
+    return [row["json"] for row in rows if row["source"] == "gateway"]
 
 
 def test_the_run_engine_records_stripped_cues_in_the_ledger(tmp_path) -> None:
@@ -248,17 +251,30 @@ def test_the_run_engine_records_stripped_cues_in_the_ledger(tmp_path) -> None:
     source `gateway`. One row per reply that carried a cue."""
     with Store.open(tmp_path / "hexapod.db") as store:
         events = _run_one(store, ["SAY: [thinking] ", "Sure, I can do that."])
-    assert len(events) == 1
-    assert events[0]["event"] == "stripped_cues"
-    assert events[0]["cues"] == ["SAY:", "[thinking]"]
-    assert events[0]["session_id"] == "reachy"
-    assert events[0]["run_id"]
+    # The whole of what this turn wrote on the shared source, named.
+    # `turn_request` is this engine's per-REQUEST body record (task 73 Part
+    # A.2) and rides every turn, cue or no cue; `turn_admitted` is task 48
+    # Part B's. Neither is this module's, and both are named rather than
+    # filtered so a new one cannot arrive unnoticed.
+    assert {e["event"] for e in events} == {
+        "turn_admitted", TURN_REQUEST_EVENT, "stripped_cues"}
+    cues = [e for e in events if e["event"] == "stripped_cues"]
+    assert len(cues) == 1
+    assert cues[0]["cues"] == ["SAY:", "[thinking]"]
+    assert cues[0]["session_id"] == "reachy"
+    assert cues[0]["run_id"]
 
 
 def test_a_clean_reply_writes_no_ledger_row(tmp_path) -> None:
     """No row for a reply the prompt got right, so the count is the signal."""
     with Store.open(tmp_path / "hexapod.db") as store:
-        assert _run_one(store, ["[EMOTION:happy] Sure, I can do that."]) == []
+        events = _run_one(store, ["[EMOTION:happy] Sure, I can do that."])
+    # NO `stripped_cues` ROW, and nothing unexpected either: the set is
+    # exactly the two instruments that ride every turn. Written as an
+    # equality and not as `"stripped_cues" not in ...` for the same reason
+    # as above -- "the count is the signal" only holds while the population
+    # this reads is known.
+    assert {e["event"] for e in events} == {"turn_admitted", TURN_REQUEST_EVENT}
 
 
 def test_the_assistant_turn_keeps_the_reply_verbatim(tmp_path) -> None:

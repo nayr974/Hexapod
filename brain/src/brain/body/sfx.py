@@ -179,6 +179,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
 
+from ..row_keys import BODY_SFX_EVENT, EVENT
 from . import v2
 
 log = logging.getLogger(__name__)
@@ -267,8 +268,15 @@ class SfxTap:
         *,
         delay_s: float = THINKING_DELAY_S,
         max_sessions: int = MAX_LIVE_SESSIONS,
+        ledger: Callable[[dict[str, Any]], Any] | None = None,
     ) -> None:
         self.downstream = downstream
+        #: One `body.sfx` row per frame SENT. `None` is a tap with no store
+        #: behind it -- every test that is not about the record, and a brain
+        #: assembled without one -- and it costs the counters below nothing.
+        self.ledger = ledger
+        self.rows = 0
+        self.row_errors = 0
         self.delay_s = float(delay_s)
         self.max_sessions = max_sessions
         self._waits: OrderedDict[str, _Wait] = OrderedDict()
@@ -342,6 +350,12 @@ class SfxTap:
             "ack_suppressed_speaking": self.ack_suppressed_speaking,
             "ack_suppressed_clobbered": self.ack_suppressed_clobbered,
             "speaking": self.speaking,
+            #: The record's own health. `rows` below the frames sent, or
+            #: `row_errors` off zero, means the ledger is not the instrument
+            #: it claims to be -- which is the failure a missing instrument
+            #: cannot report about itself.
+            "rows": self.rows,
+            "row_errors": self.row_errors,
         }
 
     def note_speech(self, active: bool, reason: str = "") -> None:
@@ -397,9 +411,25 @@ class SfxTap:
             return
 
         if kind == "tool_call":
-            # Tool START. `_on_sfx` writes one clip; if the wait loop is
-            # running the shell's speaker mixes them, which is the old app's
-            # "the ambient keeps flowing underneath" (rules 14).
+            # Tool START. `_on_sfx` writes one clip -- and THE SHELL'S SPEAKER
+            # DOES NOT MIX. This comment said it did ("the old app's 'the
+            # ambient keeps flowing underneath'") and that was never true of
+            # this body: `SpeakerBuffer` is one serial FIFO shared by speech
+            # and filler, as `drop_filler`'s own docstring says ("Filler and
+            # speech share one FIFO"). Nothing is summed; `pull` hands the
+            # device whole chunks in the order they were written.
+            #
+            # THE CONSEQUENCE, which is the half nobody carried across. The
+            # module docstring's argument at :118-121 -- the clip is over
+            # before the reply's first PCM -- is true of the ACK because the
+            # ack PRECEDES the reply. A tool cue has no such property: a call
+            # made mid-reply is queued BEHIND whatever speech is already in
+            # the FIFO, so it plays in the pause after the sentence rather
+            # than at the call (on the night this was found, ~1.4 s behind).
+            # A cue sent BEFORE the reply is the other ordering and it is the
+            # common one; that path needed the body's `cue=True`, or the
+            # run-start filler flush deleted the clip outright
+            # (`body/shell/audio.py`, `SpeakerBuffer._pending`, 2026-09-23).
             self.tool_sent += 1
             self._send(session_id, TOOL_BANK, run_id=run_id or None)
             return
@@ -536,8 +566,54 @@ class SfxTap:
         `build_sfx` refuses a bank outside `v2.SFX_BANKS`, so the two names
         this module holds are checked against the body's asset list by
         `tests/rules/test_body_sfx.py` rather than by the robot's silence.
+
+        AND ONE LEDGER ROW PER FRAME (2026-09-23):
+
+            select ts, json from ledger
+             where source='gateway' and writer='brain.body'
+               and json_extract(json, '$.event') = 'body.sfx'
+
+        Until this line the only record of a cue was `snapshot()`'s in-memory
+        counters, which a brain restart wipes -- so "did the robot chirp for
+        that tool call, and when" was an hour of reading rather than a query,
+        which is exactly what it cost on 2026-09-23. The row is written AFTER
+        the frame is on the broadcast, never before, and it cannot fail the
+        send: `_write_row` swallows and counts. `frame_ts` is the stamp that
+        went out on the wire; the store stamps the row's own `ts` column as it
+        writes, so there is no second clock read and no third spelling of the
+        same instant. `variant` is `None` and stays `None` -- the body's
+        `pick()` is unseeded on purpose and the brain does not know which clip
+        played; recording the absence is the honest field.
         """
-        self.downstream(session_id, v2.build_sfx(bank, run_id=run_id, stop=stop))
+        frame = v2.build_sfx(bank, run_id=run_id, stop=stop)
+        self.downstream(session_id, frame)
+        self._write_row(session_id, frame)
+
+    def _write_row(self, session_id: str, frame: Frame) -> None:
+        """The record. Never raises, never blocks on anything but the store.
+
+        The tap is in the broadcast chain (emotion -> sfx -> look -> console),
+        so this is deliberately four dict lookups and one append: the same
+        shape and the same sink `emotion.py:_write_row` uses, which is a
+        synchronous SQLite insert under the store's own lock. A record is
+        never worth a reply, so the failure path is a counter and a log line.
+        """
+        if self.ledger is None:
+            return
+        try:
+            self.ledger({
+                EVENT: BODY_SFX_EVENT,
+                "session_id": session_id,
+                "run_id": frame.get("run_id"),
+                "bank": frame.get("bank"),
+                "variant": frame.get("cue"),
+                "stop": bool(frame.get("stop")),
+                "frame_ts": frame.get("ts"),
+            })
+            self.rows += 1
+        except Exception:  # noqa: BLE001 - the instrument never stops the robot
+            self.row_errors += 1
+            log.exception("sfx: the body.sfx row could not be written")
 
 
 def _person_cut_it_off(frame: Frame) -> bool:

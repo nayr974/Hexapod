@@ -184,6 +184,22 @@ back, concatenated with the measured gaps as silence) as WAV under
 and a one-line index the planning session can hand him. Quality is his
 judgement, not a number here.
 
+B.5 (added 2026-09-23 10:05Z after B.1 to B.4, 5d46608b): the pick turns on how
+often a decode spike underruns, and twelve clauses cannot rate it (one
+underrun each at 4 and 6, both single spikes of about 495 ms against
+medians near 215 and 326, late in long clauses; none at 8 because 640 ms
+of audio hides a spike that 320 ms does not). Sixty requests each at
+chunk_size 4 and 8 (6 if cheap), production-length clauses, the same
+keep rule on Tier B's 1 Hz record; per request the worst chunk's wall
+time against the audio before it (signed slack at the worst chunk).
+Table per size: fraction of requests with any underrun, worst-chunk
+slack p50 / p90 / min, contended rows excluded with the count. Restore
+8 and confirm by sha256. The listening set is not rebuilt. The reading
+rule, written before the number: if underruns at 4 occur at a rate Ryan
+would hear in ordinary use (state the rate and the clause lengths it
+hits), the pick is 8 or 6 and the flat 106 ms setup is the next brief;
+if rare, the pick is Ryan's by ear from B.4 with the rate beside it.
+
 ## Part C: the lock (held; not started without a further brief)
 
 Only if Part B's best value leaves the gap audible on gx10-1's Pi-buffer

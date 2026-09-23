@@ -33,6 +33,7 @@ from typing import Any
 
 import jsonschema
 import pytest
+from body.shell import audio as body_audio
 from body.shell import sfx as body_sfx
 from brain.body import Hub, v2
 from brain.body import sfx as brain_sfx
@@ -40,6 +41,8 @@ from brain.console import EventBus, mount_console
 from brain.store import Store
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+
+from brain import row_keys as bk
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 V2_SCHEMA = json.loads(
@@ -180,6 +183,99 @@ def test_the_loop_bank_is_ambient_and_that_is_the_old_apps_choice() -> None:
 # ==========================================================================
 # 2. THE TAP: the frame is built and sent on the chosen events
 # ==========================================================================
+
+
+def test_the_shells_speaker_does_not_mix_and_the_record_no_longer_says_it_does(
+) -> None:
+    """A FALSE RECORDED BELIEF, corrected against the code it describes.
+
+    `brain/body/sfx.py`'s `tool_call` branch said: "`_on_sfx` writes one clip;
+    if the wait loop is running the shell's speaker mixes them, which is the
+    old app's 'the ambient keeps flowing underneath'". **The shell's speaker
+    does not mix.** `SpeakerBuffer` is one serial FIFO shared by speech and
+    filler -- `drop_filler`'s own docstring says so ("Filler and speech share
+    one FIFO") -- and `pull` hands the device whole chunks in order.
+
+    The consequence is the one nobody carried across: the module's OTHER
+    argument (`:118-121`, the ack is over before the reply's first PCM) is
+    true of the ack because the ack PRECEDES the reply. A tool cue issued
+    DURING speech has no such property: it is queued behind whatever speech is
+    already in the FIFO, and lands in the pause after the sentence instead of
+    at the call. 1.4 s of queued reply is 1.4 s late, measured here off the
+    buffer rather than argued.
+    """
+    buf = body_audio.SpeakerBuffer(rate=16_000, prefill_ms=0.0)
+    speech = b"\x11\x11" * 22_400          # 1.4 s of the reply, already queued
+    cue = b"\x22\x22" * 6_400              # 0.4 s tool cue, issued during it
+    buf.write(speech, speech=True)
+    buf.write(cue, cue=True)
+
+    heard = buf.pull(22_400)
+    assert heard == speech, (
+        "a mixing speaker would have the cue audible inside the sentence; "
+        "this one plays the sentence first, whole"
+    )
+    assert buf.pull(6_400) == cue, "the cue lands 1.4 s late, in the pause"
+
+    source = pathlib.Path(brain_sfx.__file__).read_text("utf-8")
+    assert "speaker mixes them" not in source, (
+        "the tool_call comment still records mixing the shell does not do"
+    )
+    assert "queued BEHIND" in source, (
+        "the correction has to name the consequence, not just delete the claim"
+    )
+
+
+def test_every_sfx_frame_sent_leaves_a_ledger_row() -> None:
+    """THE INSTRUMENT THAT WAS NOT THERE.
+
+    Until now the only record of a cue was `snapshot()`'s in-memory counters,
+    which a brain restart wipes: "did the robot chirp for that tool call, and
+    when" was an agent-hour of reading, not a query. The emotion tap's row
+    (`brain/app.py:1590`) is the shape copied here -- a `gateway` ledger row
+    under the `body.` prefix, carrying `run_id`, which joins to `runs`.
+    """
+    sink = Sink()
+    rows: list[dict] = []
+    tap = brain_sfx.sfx_tap(sink, ledger=rows.append)
+    tap("reachy", {"type": "tool_call", "run_id": RUN_1, "name": "weather", "args": "-"})
+
+    frames = sink.sfx()
+    assert len(frames) == 1
+    assert len(rows) == 1, "one frame sent, one row"
+    row = rows[0]
+    assert row[bk.EVENT] == bk.BODY_SFX_EVENT
+    assert row["bank"] == brain_sfx.TOOL_BANK
+    assert row["run_id"] == RUN_1
+    assert row["session_id"] == "reachy"
+    assert row["stop"] is False
+    # The variant is the BODY's unseeded pick, so the brain records that it
+    # chose none rather than recording a number it does not have.
+    assert row["variant"] is None
+    # The stamp is the one that went out on the wire, not a second clock read.
+    assert row["frame_ts"] == frames[0]["ts"]
+    assert tap.snapshot()["rows"] == 1
+    assert tap.snapshot()["row_errors"] == 0
+
+
+def test_a_ledger_that_raises_never_costs_a_frame() -> None:
+    """The tap sits in the broadcast chain: a record is never worth a reply.
+
+    `emotion.py:_write_row`'s rule, applied to the same kind of sink. Seen to
+    fire, not merely written: the sink below raises on every call.
+    """
+    sink = Sink()
+
+    def angry(_row: dict) -> None:
+        raise RuntimeError("the store is down")
+
+    tap = brain_sfx.sfx_tap(sink, ledger=angry)
+    tap("reachy", {"type": "tool_call", "run_id": RUN_1, "name": "weather", "args": "-"})
+
+    assert len(sink.sfx()) == 1, "the chirp still went out"
+    assert sink.kinds() == ["tool_call", "sfx"], "the reply still went out first"
+    assert tap.snapshot()["row_errors"] == 1
+    assert tap.snapshot()["rows"] == 0
 
 
 def test_a_tool_call_sends_one_chirp() -> None:

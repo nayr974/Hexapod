@@ -1573,7 +1573,19 @@ class Brain:
         # too, and so a `look_at` never passes through the sfx watch: the order
         # here is the order the frames are decided in, and each wrapper sees
         # only what the one inside it emitted.
-        self.sfx = body_sfx.sfx_tap(self.look_at)
+        #
+        # TASK 73, 2026-09-23: and one `body.sfx` ledger row per frame it
+        # sends. The tap had no sink at all, so every cue this brain has ever
+        # ordered left nothing behind but a counter a restart wipes. Same sink
+        # and same shape as `emotion_ledger` below, written after the frame is
+        # on the broadcast and unable to fail the send (`_write_row`).
+        def sfx_ledger(row: dict[str, Any]) -> Any:
+            return self.store.append(
+                "ledger", {"source": TELEMETRY_SOURCE, "json": dict(row)},
+                writer=TELEMETRY_WRITER,
+            )
+
+        self.sfx = body_sfx.sfx_tap(self.look_at, ledger=sfx_ledger)
         # TASK 40 PART F: `[EMOTION:x]` -> one `emotion` frame per tag. The
         # third watcher of the same broadcast and the last one out, so its
         # frames reach the console's event bus like the other two, and so the

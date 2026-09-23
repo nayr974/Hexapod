@@ -1,0 +1,317 @@
+[
+{
+"ms": 6440.9,
+"text": "Give me a sec \u2014 let me actually search it this time.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news September 2026\"}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24410,
+"completion_tokens": 49,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 16000.0
+},
+"clean": true,
+"arm": "arm0",
+"attempt": 1,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 3747.5,
+"text": "One sec \u2014 digging that up.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news September 2026\", \"max_results\": 8}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24416,
+"completion_tokens": 55,
+"prompt_tokens_details": {
+"cached_tokens": 22400,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 2.0,
+"p_cnt": 2.0,
+"i_cnt": 2.0,
+"success": 2.0,
+"ptc": 43200.0
+},
+"clean": false,
+"arm": "arm0",
+"attempt": 2,
+"class": "tool_call",
+"kept": false
+},
+{
+"ms": 3046.0,
+"text": "Give me a second \u2014 my web searching's been unreliable tonight, so I'll tell you straight if it comes back empty.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news September 2026\"}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24422,
+"completion_tokens": 61,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm0",
+"attempt": 3,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 2750.1,
+"text": "One moment \u2014 let me see what's actually out there.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news\", \"max_results\": 6}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24415,
+"completion_tokens": 54,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm0",
+"attempt": 4,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 2781.3,
+"text": "One sec, digging for it.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news September 2026\", \"max_results\": 8}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24416,
+"completion_tokens": 55,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm0",
+"attempt": 5,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 2359.1,
+"text": "One moment \u2014 checking what's actually out there.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"BC election news September 2026\"}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24406,
+"completion_tokens": 45,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm0",
+"attempt": 6,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 2273.4,
+"text": "One sec, looking it up.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"British Columbia election news September 2026\"}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24404,
+"completion_tokens": 43,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm0",
+"attempt": 7,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 2094.9,
+"text": "Let me look.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"BC election news September 2026\"}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24400,
+"completion_tokens": 39,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm0",
+"attempt": 8,
+"class": "tool_call",
+"kept": true
+},
+{
+"ms": 3046.0,
+"text": "Give me a moment \u2014 I'll see what's actually out there about the BC election.\n\n",
+"calls": [
+{
+"name": "web_search",
+"args": "{\"query\": \"BC election news British Columbia\", \"max_results\": 6}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 24361,
+"total_tokens": 24422,
+"completion_tokens": 61,
+"prompt_tokens_details": {
+"cached_tokens": 24000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 24000.0
+},
+"clean": true,
+"arm": "arm0",
+"attempt": 9,
+"class": "tool_call",
+"kept": true
+}
+]

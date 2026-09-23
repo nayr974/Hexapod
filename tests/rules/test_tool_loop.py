@@ -607,6 +607,21 @@ async def test_one_tool_loop_ledger_row_per_turn_that_was_offered_tools(store, c
         # with `arguments` that would not parse (task 12 Part E, turn 6).
         "truncated": 0,
         "max_iterations": 8,
+        # TASK 73 PART A.1, the two fields the refutation named. `iterations
+        # 0, calls 0` was the same row for a turn the model never asked a tool
+        # of and a turn whose ask this engine dropped, and request 1's finish
+        # reason was lost on the hold path (its usage block never arrives
+        # after the abort). Each is driven in
+        # `tests/rules/test_promise_without_call_record.py`; they appear here
+        # because this assertion is exact, and a key added to the writer has
+        # to fail it rather than pass silently.
+        #
+        # `None` is "a scripted gateway resolves no `ledger_extra`", the same
+        # reading a provider that sends no finish reason leaves behind -- and
+        # it is not `stop`.
+        "tool_deltas_seen": 1,
+        "tool_deltas_dropped": 0,
+        "request1_finish_reason": None,
     }
 
 
