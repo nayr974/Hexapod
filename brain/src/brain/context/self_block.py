@@ -13,26 +13,56 @@ placeholder `self.*` keys that nothing wrote. Part A gives five of those lines
 a real writer, so this module reads the mind's own rows first and falls back to
 the placeholder key:
 
-| §6 | line | first source | fallback |
-|---|---|---|---|
-| 1 | the mood line | `mind.mood.mood_line` | `self.mood` |
-| 2 | `Stance:` | `mind.mood.stance.line` | `self.stance` |
-| 3 | `Needs:` | `mind.route.need_bands` (Part C writes it) | `self.needs` |
-| 4 | `Body:` | `mind.soma.vitals[*].line` | `self.soma` |
-| 5 | `Rest:` | `state.rest` (`brain.turn.gates`, its sole writer) | -- |
-| 6 | `Overheard nearby ...` | `self.overheard` | -- |
-| 7 | the taste line | `mind.taste.line` | `self.taste` |
-| 8 | the concept line | `mind.taste.concept_line` | `self.concept` |
-| 9 | `Lately:` | `self.lately` | -- |
-| 10 | `Realign:` | `self.realign` | -- |
-| 11 | the goal line | `self.goal` | -- |
-| 13 | `Holding an intent:` | `mind.route_intents_durable.intents` | `self.intent` |
-| 14 | `With you:` | `self.with_you` | -- |
-| -- | the integration status lines | `state.integration.*` | -- |
+| §6 | line | source |
+|---|---|---|
+| 1 | the mood line | `mind.mood.mood_line` |
+| 2 | `Stance:` | `mind.mood.stance.line` |
+| 3 | `Needs:` | `mind.need_lane.bands` / `mind.route.need_bands` |
+| 4 | `Body:` | `mind.soma.vitals[*].line` |
+| 5 | `Rest:` | `state.rest` (`brain.turn.gates`, its sole writer) |
+| 7 | the taste line | `mind.taste.line` |
+| 8 | the concept line | `mind.taste.concept_line` |
+| 13 | `Holding an intent:` | `mind.route_intents_durable.intents` |
+| -- | the integration status lines | `state.integration.*` |
 
 §6 line 12 (the question on your mind) has no source in this slice: it reads
 `curiosities.json`, which is task 15, and it shares line 11's reach-out gate.
 It is left out rather than faked, and it takes line 11's slot when it arrives.
+
+**TASK 77 PART B: THE `self.*` TIER IS GONE, AND SO ARE THE FIVE LINES THAT
+HAD NO OTHER SOURCE.** Task 11 shipped thirteen `self.*` `state` keys as
+placeholders and task 14 gave five of them a real writer. The other eight
+never got one -- and on gx10-1 they were not empty, they were **bench fixture
+rows**: every `state.self.*` row in the live store is written by
+`bench.11.partD.fixture`, `updated_at` 2026-09-06T20:44:06Z, unchanged for
+seventeen days. The Self block put them in front of the model on every turn as
+live facts about itself, and the model spoke them back to Ryan as its own --
+"the kitchen light thing again", "a delivery at two", "the Reich record is
+still open", "the left front knee servo is running warm". Ryan's rule for this
+task: *the model is told nothing about its own state that the brain has not
+verified that turn, or within a bounded time before it.* A row nothing has
+written since a bench run fails that at both ends, so:
+
+* the fallback read is removed from lines 1, 2, 3, 4, 7, 8 and 13 -- each has
+  a real `mind.*` writer and simply renders nothing when that row is absent;
+* lines **6 (Overheard), 9 (Lately), 10 (Realign), 11 (the goal line) and 14
+  (With you)** are removed entirely, because a `self.*` row was their ONLY
+  source. They come back with their writer, not before. What each needs:
+
+  * **6 Overheard** -- the floor gate's ring (`brain/turn/gates.py`, its
+    `{ts, speaker, text}` entries) written to a `state` row this block reads.
+  * **9 Lately** -- task 15's `episodic.json` lately line.
+  * **10 Realign** -- task 15's `reflection.json.realign` note. The <= 10-day
+    age gate was already written here and goes with the line.
+  * **11 the goal line** -- task 15, plus Part C's reach-out gate. Nothing has
+    ever written `proactivity.reach_out`, which this module's own `_goal`
+    docstring already said.
+  * **14 With you** -- perception's roster half (Phase 4) and task 15's
+    ritual clauses.
+
+`brain/context/blocks.py:SELF_LINES` drops the same keys from the read set, so
+`LiveBlockSource.self_block` no longer fetches a fixture row at all and
+`SELF.md` stops printing one.
 
 **No import edge onto `mind`.** `brain` does not depend on `mind`
 (`brain/pyproject.toml`), and this module does not import it: it reads the
@@ -67,7 +97,6 @@ from .blocks import (
     DEFAULT_TZ,
     INTEGRATION_LINES,
     INTEGRATION_PREFIX,
-    REALIGN_MAX_DAYS,
     SOMA_FRESH_S,
     _text,
     as_epoch,
@@ -124,11 +153,6 @@ GROGGY_S = 90.0
 #: §6 line 5's middle band: "heavy-lidded (depth >= 0.5)".
 REST_HEAVY_DEPTH = 0.5
 
-#: §6 line 6: entries <= 90 s, "last 3 x 60 chars".
-OVERHEARD_FRESH_S = 90.0
-OVERHEARD_MAX = 3
-OVERHEARD_CHARS = 60
-
 #: §6 line 13: `<what[:90]>`.
 INTENT_CHARS = 90
 
@@ -140,11 +164,9 @@ QUIET_START, QUIET_END = 23, 8
 
 #: §6 line 4's tail, verbatim.
 BODY_SUFFIX = " — worth mentioning if it feels honest to."
-#: §6 line 6's prefix, verbatim.
-OVERHEARD_PREFIX = "Overheard nearby (not addressed to you):"
 #: §6 line 13's tail, verbatim.
 INTENT_SUFFIX = " — gently follow up if the moment fits."
-#: The separator §6 writes between two items on one line (lines 3, 6, 14).
+#: The separator §6 writes between two items on one line (line 3).
 JOIN = " · "
 
 
@@ -186,11 +208,9 @@ def _mood(ctx: Ctx) -> str:
     still the mood the robot was last in.
     """
     row = ctx.row(MOOD_KEY)
-    if row is not None:
-        line = _text(row.get("mood_line"))
-        if line:
-            return line
-    return _text(ctx.raw("self.mood"))
+    if row is None:
+        return ""
+    return _text(row.get("mood_line"))
 
 
 def _stance(ctx: Ctx) -> str:
@@ -205,7 +225,6 @@ def _stance(ctx: Ctx) -> str:
         stance = row.get("stance")
         if isinstance(stance, Mapping):
             line = _text(stance.get("line"))
-    line = line or _text(ctx.raw("self.stance"))
     return f"Stance: {line}" if line else ""
 
 
@@ -221,8 +240,7 @@ def _needs(ctx: Ctx) -> str:
         if bands is not None:
             break
     if bands is None:
-        line = _text(ctx.raw("self.needs"))
-        return f"Needs: {line}" if line else ""
+        return ""
     lanes = list(LANES) + sorted(k for k in bands if k not in LANES)
     high = [lane for lane in lanes if str(bands.get(lane) or "").lower() == "high"]
     if high:
@@ -246,9 +264,6 @@ def _body(ctx: Ctx) -> str:
     if not ctx.soma_enabled:
         return ""
     row = ctx.row(SOMA_KEY)
-    fallback = ctx.raw("self.soma")
-    if row is None and isinstance(fallback, Mapping):
-        row = fallback
     if row is None:
         return ""
     seen = as_epoch(_field(row, "updated", "ts", "updated_at", "last_seen"))
@@ -313,39 +328,6 @@ def _rest(ctx: Ctx) -> str:
     return ""
 
 
-def _overheard(ctx: Ctx) -> str:
-    """§6 line 6: `Overheard nearby (not addressed to you): "..." · "..."`,
-    "entries <= 90 s", "last 3 x 60 chars".
-
-    The prefix is the line's whole point: the floor gate let these through
-    *without* a reply, and the model has to be told they were not addressed to
-    it. Entries may be strings or the floor ring's `{ts, speaker, text}`
-    mappings (`brain/turn/gates.py:857`); an entry with no `ts` is kept,
-    because the ring itself is bounded and a missing stamp is not evidence of
-    age.
-    """
-    value = ctx.raw("self.overheard")
-    items: Sequence[Any]
-    if isinstance(value, str):
-        items = [value]
-    elif isinstance(value, Sequence):
-        items = list(value)
-    else:
-        return ""
-    kept: list[str] = []
-    for item in items:
-        seen = as_epoch(item.get("ts")) if isinstance(item, Mapping) else None
-        if seen is not None and (ctx.now - seen) > OVERHEARD_FRESH_S:
-            continue
-        text = _text(item)
-        if text:
-            kept.append(text[:OVERHEARD_CHARS])
-    kept = kept[-OVERHEARD_MAX:]
-    if not kept:
-        return ""
-    return OVERHEARD_PREFIX + " " + JOIN.join(f'"{text}"' for text in kept)
-
-
 def _taste(ctx: Ctx) -> str:
     """§6 line 7: the taste line, bare, "non-empty".
 
@@ -353,54 +335,14 @@ def _taste(ctx: Ctx) -> str:
     ("Taste: you're drawn to ... · you're cool on ...").
     """
     row = ctx.row(TASTE_KEY)
-    if row is not None:
-        line = _text(row.get("line"))
-        if line:
-            return line
-    return _text(ctx.raw("self.taste"))
+    return _text(row.get("line")) if row is not None else ""
 
 
 def _concept(ctx: Ctx) -> str:
     """§6 line 8: the concept line, bare, "non-empty" (rule 120's second
     line: "Kinds of moments you've come to feel — ...")."""
     row = ctx.row(TASTE_KEY)
-    if row is not None:
-        line = _text(row.get("concept_line"))
-        if line:
-            return line
-    return _text(ctx.raw("self.concept"))
-
-
-def _lately(ctx: Ctx) -> str:
-    """§6 line 9: `Lately: <lately_line>`, from `episodic.json` -- task 15."""
-    line = _text(ctx.raw("self.lately"))
-    return f"Lately: {line}" if line else ""
-
-
-def _realign(ctx: Ctx) -> str:
-    """§6 line 10: `Realign: <text>`, "a `reflection.json.realign` note
-    <= 10 days old; `notable` first; one" -- the note's writer is task 15, the
-    age gate is here."""
-    value = ctx.raw("self.realign")
-    if value is None:
-        return ""
-    seen = as_epoch(_field(value, "ts", "at", "updated_at"))
-    if seen is None or (ctx.now - seen) > REALIGN_MAX_DAYS * 86_400:
-        return ""
-    line = _text(value)
-    return f"Realign: {line}" if line else ""
-
-
-def _goal(ctx: Ctx) -> str:
-    """§6 line 11: `<goal_line>[ — a good moment to share if it fits]`, bare.
-
-    The suffix is the reach-out gate's ("cooled" > 20 h, not quiet, > 1,800 s
-    since the last social beat, fail CLOSED on a missing budget). Nothing
-    writes `proactivity.reach_out` in this slice, so the gate would be closed
-    on every turn and the suffix never printed; it is left to Part C, which
-    owns the proposal path the gate exists to meter, along with §6 line 12.
-    """
-    return _text(ctx.raw("self.goal"))
+    return _text(row.get("concept_line")) if row is not None else ""
 
 
 def _intent(ctx: Ctx) -> str:
@@ -433,35 +375,21 @@ def _intent(ctx: Ctx) -> str:
                 when = f" ({when})" if when else ""
                 return (f"Holding an intent: {who} said they'd "
                         f"{what[:INTENT_CHARS]}{when}{INTENT_SUFFIX}")
-    line = _text(ctx.raw("self.intent"))
-    return f"Holding an intent: {line}" if line else ""
-
-
-def _with_you(ctx: Ctx) -> str:
-    """§6 line 14: `With you: <display>...`, "room usable" -- the roster half
-    is perception's (Phase 4) and the ritual clauses are task 15's; the line
-    prints whatever its row holds."""
-    line = _text(ctx.raw("self.with_you"))
-    return f"With you: {line}" if line else ""
+    return ""
 
 
 #: The order is §6's, top to bottom, and it is a priority order: the budget in
 #: `blocks.render_self` drops whole lines from the end
 #: (`docs/rules/brain-core.md` section 8's port note, D13).
 LINES: tuple[LineSpec, ...] = (
-    LineSpec("mood", "§6 line 1", (MOOD_KEY, "self.mood"), _mood),
-    LineSpec("stance", "§6 line 2", (MOOD_KEY, "self.stance"), _stance),
-    LineSpec("needs", "§6 line 3", (*NEED_KEYS, "self.needs"), _needs),
-    LineSpec("body", "§6 line 4", (SOMA_KEY, "self.soma"), _body),
+    LineSpec("mood", "§6 line 1", (MOOD_KEY,), _mood),
+    LineSpec("stance", "§6 line 2", (MOOD_KEY,), _stance),
+    LineSpec("needs", "§6 line 3", NEED_KEYS, _needs),
+    LineSpec("body", "§6 line 4", (SOMA_KEY,), _body),
     LineSpec("rest", "§6 line 5", (REST_KEY,), _rest),
-    LineSpec("overheard", "§6 line 6", ("self.overheard",), _overheard),
-    LineSpec("taste", "§6 line 7", (TASTE_KEY, "self.taste"), _taste),
-    LineSpec("concept", "§6 line 8", (TASTE_KEY, "self.concept"), _concept),
-    LineSpec("lately", "§6 line 9", ("self.lately",), _lately),
-    LineSpec("realign", "§6 line 10", ("self.realign",), _realign),
-    LineSpec("goal", "§6 line 11", ("self.goal",), _goal),
-    LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY, "self.intent"), _intent),
-    LineSpec("with_you", "§6 line 14", ("self.with_you",), _with_you),
+    LineSpec("taste", "§6 line 7", (TASTE_KEY,), _taste),
+    LineSpec("concept", "§6 line 8", (TASTE_KEY,), _concept),
+    LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY,), _intent),
 )
 
 

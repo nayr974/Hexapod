@@ -1,35 +1,40 @@
-"""The filler sounds: synthesised at boot, in the standard library, no asset.
+"""The filler sounds: eight banks synthesised at boot, and one that is a record.
 
-WHY THERE IS NO AUDIO FILE ANYWHERE IN THIS PACKAGE
+WHERE EACH SOUND COMES FROM
 
   Part A's extraction corrected the brief's premise
   (`docs/rules/body-audio.md` section 13): the deployed app ships no sound
-  files either. Every beep, chirp and thinking blip is rendered in numpy at
+  FILES either. Every beep, chirp and thinking blip is rendered in numpy at
   subprocess start -- "Pure numpy -- building all variants together costs
   <50 ms and lives entirely in this subprocess"
   (`audio_subprocess.py:1493-1494`) -- and the only recorded clip, the tool
   chirp, is a zlib+base64 string literal inside `audio/filler_sounds.py`.
 
-  Its stated reason is FALSE and section 17 records the check: the comment
-  says "this wheel build declares no package_data ... verified:
-  prompts/default.txt is absent from the deployed wheel"
-  (`filler_sounds.py:146-150`), but `robot/pyproject.toml:120` declares
-  `rrrobot = ["prompts/*.txt", ...]` and `rrrobot/prompts/default.txt` IS in
-  wheels 0.2.565 and 0.2.566. So "a resource file does not travel" is not a
-  reason for anything here.
+  This module is the same shape. Eight banks are SYNTHESISED here with
+  `math`, `array` and `random`, for a reason of this package's own: `body` is
+  stdlib-only and `dependencies = []`, so there is no numpy to synthesise
+  with, and these clips are built straight to int16 little-endian bytes --
+  which is exactly what the speaker stream and the wire want, so nothing
+  converts anything.
 
-  This module therefore SYNTHESISES, and declares no asset -- for two
-  reasons of its own, neither of them the false one:
+  The ninth, the TOOL CUE, is the old app's recording, ported whole in task
+  77: five 3.5-inch floppy-drive seeks from a freesound.org release under
+  CC0, embedded as int16 PCM in `sfx_tool_pcm.py` beside this file. That
+  module's docstring carries the provenance, the licence and the two things
+  the old app's comment got right and wrong; `_tool_bank` below is the only
+  code that reads it.
 
-    * `body` is stdlib-only and `dependencies = []`. There is no numpy to
-      synthesise WITH, so every clip below is built with `math`, `array` and
-      `random`, as int16 little-endian bytes -- which is also exactly what
-      the speaker stream and the wire want, so nothing converts anything.
-    * The tool chirp in the old app is five real floppy-drive recordings
-      (freesound.org, CC0). Copying 60 kB of base64 out of a read-only
-      checkout into this repo would carry a licence claim this session
-      cannot check and a blob no test can read. A synthesised tick costs
-      nothing, is deterministic, and is inspectable as arithmetic.
+  WHY 0.8.1 SYNTHESISED IT, AND WHY THAT WAS THE WRONG CALL. This file used
+  to argue that "copying 60 kB of base64 out of a read-only checkout into
+  this repo would carry a licence claim this session cannot check and a blob
+  no test can read". The first half was a real constraint honestly stated and
+  is now DISCHARGED: `filler_sounds.py:143-145` says the recording is
+  freesound.org CC0, task 77 read it, and CC0 needs no attribution. The
+  second half was simply false -- a test reads the blob fine, and two of them
+  now do. What 0.8.1 shipped instead matched the sound's ENVELOPE with a
+  tick burst, which is why Ryan's next report was "the tool sound worked, but
+  it's not the 'disk drive sound' that should have been ported from the old
+  app". An envelope is not a sound.
 
   What is CARRIED from section 13, with its reason:
 
@@ -81,6 +86,8 @@ import array
 import math
 import random
 
+from . import sfx_tool_pcm
+
 #: The speaker's rate, and therefore the banks'. 16 kHz is the robot's native
 #: capture rate and the rate the old app opens both streams at
 #: (`audio/io.py`, `audio_subprocess.py:127`). Passed in rather than assumed
@@ -121,24 +128,30 @@ ACK_MAX_S = 0.25
 #: after the user-requested bump 0.10 -> 0.18.
 ACK_PEAK = 0.18
 
-#: THE TOOL CUE'S ENVELOPE, and it is the OLD APP'S, measured, not invented.
-#: Ryan, 2026-09-23: "the tool call worked, but did not play the sound effect."
-#: The bank he could not hear was five clips of 0.030 s at 0.0995 full scale;
-#: the sound it replaced -- `RRRobot robot/src/rrrobot/audio/filler_sounds.py`,
-#: `_TOOL_SAMPLES_B64`, five floppy-drive seek bursts -- decodes to 0.360,
-#: 0.640, 0.380, 0.360 and 0.360 s, every one of them peaking at 0.2510 (read
-#: off the blob on gx10-1, 2026-09-23). So the cue was 12-21x shorter and
-#: about 8 dB quieter than the thing it stood in for, and then the body's
-#: output `Gain` of 0.75 takes it to roughly -22 dBFS for thirty milliseconds:
-#: a sound that plays, is counted, and is not heard.
+#: THE TOOL CUE'S BOUNDS, and they are the OLD APP'S RECORDING'S, measured.
+#: Ryan, 2026-09-23, twice. First: "the tool call worked, but did not play the
+#: sound effect" -- the bank he could not hear was five clips of 0.030 s at
+#: 0.0995 full scale, 12-21x shorter and ~8 dB quieter than what it stood in
+#: for, which through the body's 0.75 output `Gain` is about -22 dBFS for
+#: thirty milliseconds: a sound that plays, is counted, and is not heard.
+#: Then, of 0.8.1's fix: "the tool sound worked, but it's not the 'disk drive
+#: sound' that should have been ported from the old app." 0.8.1 matched these
+#: numbers with a synthesis; task 77 ported the sound.
 #:
-#: These three numbers are the envelope a test asserts the rendered bytes
-#: into. `TOOL_PEAK` is the LEVEL KNOB and the one judgement here that is
-#: Ryan's: 0.25 is parity with the sound he already knows, chosen rather than
-#: a new aesthetic invented by a session that cannot hear his room. It is
-#: above `ACK_PEAK` on purpose -- the ack plays into silence before the reply,
-#: and the tool cue is the one clip that plays UNDER a thinking loop.
-TOOL_MIN_S = 0.30
+#: So these are now a RANGE THE RECORDING ITSELF SITS IN, not a target
+#: something else is shaped to: `sfx_tool_pcm.CLIP_LENGTHS` is 0.380, 0.640,
+#: 0.380, 0.360 and 0.360 s at 16 kHz, read off the blob on gx10-1 2026-09-23
+#: and identical to what results 73 measured off the old app.
+#:
+#: `TOOL_PEAK` is the LEVEL KNOB and the one judgement here that is Ryan's.
+#: The recording's own peak is 0.25098 (`sfx_tool_pcm.SOURCE_PEAK`) and
+#: `_tool_bank` normalises to this number, so 0.25 is parity with the sound he
+#: already knows to within one int16 step, and turning this knob moves the
+#: whole cue without touching the samples. It is above `ACK_PEAK` on purpose:
+#: the ack plays into silence before the reply, and the tool cue is the one
+#: clip that INTERRUPTS the ambient thinking loop (one serial FIFO -- the old
+#: app's "mixed over the loop" is not true here and was not ported).
+TOOL_MIN_S = 0.36
 TOOL_MAX_S = 0.64
 TOOL_PEAK = 0.25
 
@@ -188,6 +201,32 @@ def _tone(
 
 def _silence(seconds: float, rate: int) -> list[float]:
     return [0.0] * max(0, int(seconds * rate))
+
+
+def _resample(samples, src_rate: int, dst_rate: int):
+    """Linear interpolation between two rates. Identity when they are equal.
+
+    Exists for `_tool_bank` and for nothing else: every other bank is
+    SYNTHESISED at whatever rate it is asked for, and only a recording has a
+    rate of its own to disagree with the speaker's. `DEFAULT_RATE` equals
+    `sfx_tool_pcm.SOURCE_RATE`, so the robot takes the first branch and the
+    samples reach the speaker untouched; a body with another speaker gets an
+    honest resample rather than the same bytes played at the wrong speed.
+    """
+    if dst_rate == src_rate or not samples:
+        return samples
+    count = max(1, int(round(len(samples) * dst_rate / src_rate)))
+    if count == 1:
+        return [float(samples[0])]
+    step = (len(samples) - 1) / (count - 1)
+    out = []
+    for index in range(count):
+        position = index * step
+        left = int(position)
+        right = min(left + 1, len(samples) - 1)
+        frac = position - left
+        out.append(samples[left] + (samples[right] - samples[left]) * frac)
+    return out
 
 
 def _to_pcm16(samples: list[float]) -> bytes:
@@ -355,64 +394,55 @@ class SfxBanks:
 
     @staticmethod
     def _tool_bank(vol: float, rate: int) -> list[bytes]:
-        """The tool cue: five variants, each a BURST of 8-11 ticks. MEASURED.
+        """The tool cue: the old app's five floppy-drive seeks, ported whole.
 
-        Rendered at 16 kHz, `vol` 1.0, and asserted by
-        `test_the_tool_cue_is_inside_the_envelope_of_the_sound_it_replaced`:
-        **0.392, 0.445, 0.522, 0.541 and 0.447 s, every one peaking at 0.2500
-        full scale**
-        (`TOOL_PEAK`), against the old app's 0.360-0.640 s at 0.2510.
+        THE ONLY BANK IN THIS FILE THAT IS NOT SYNTHESISED, and the only one
+        that could not be. Ryan, 2026-09-23, on 0.8.1: "the tool sound
+        worked, but it's not the 'disk drive sound' that should have been
+        ported from the old app." 0.8.1 rendered five tick bursts inside the
+        recording's envelope -- right length, right level, right shape on a
+        plot, and not the sound he asked for. The samples now come from
+        `sfx_tool_pcm.decode_tool_pcm()`: a freesound.org CC0 recording of
+        3.5-inch seeks, embedded as int16 PCM, provenance and licence in that
+        module's docstring (`filler_sounds.py:143-145`).
 
-        SET AGAINST THE OLD APP'S ENVELOPE, and that is the whole design.
-        What was here before was five clips of 0.030 s at 0.0995 -- 12 to 21
-        times shorter and about 8 dB quieter than the five floppy-drive seek
-        bursts it stood in for -- which is why Ryan reported on 2026-09-23
-        that "the tool call worked, but did not play the sound effect". It did
-        play. Through the body's 0.75 output gain it was about -22 dBFS for
-        thirty milliseconds, under a thinking loop, and there is no level at
-        which that is a cue.
+        WHAT THIS FUNCTION DOES TO THEM IS ONE MULTIPLY, and that is the
+        design. The recording peaks at `sfx_tool_pcm.SOURCE_PEAK` (0.25098);
+        every sample is scaled by `TOOL_PEAK / SOURCE_PEAK`, then by the
+        family `vol`. So `TOOL_PEAK` still means "peak full scale" and is
+        still Ryan's knob, the default 0.25 is parity with the old app to
+        within one int16 step, and nothing else is done to the audio --
+        no envelope, no filter, no trim. A test re-derives that multiply from
+        the decode and compares sample for sample, which is what makes "this
+        is the port and not something like it" a check rather than a claim.
 
-        WHY A BURST AND NOT ONE LONGER TONE. A 3.5-inch drive seeking is a
-        rapid stutter of clicks, not a beep, and the old docstring's "five
-        short ticks" described five CLIPS of one tick each. Several ticks per
-        variant is the honest shape of the thing being imitated, and it keeps
-        the property the module docstring wanted: synthesised, deterministic,
-        inspectable as arithmetic, with no 60 kB of someone else's base64 and
-        no licence claim this session cannot check.
+        THE RESAMPLE IS FOR A SPEAKER THIS ROBOT DOES NOT HAVE. The clips are
+        stored at `sfx_tool_pcm.SOURCE_RATE`, which is `DEFAULT_RATE`, which
+        is what the robot opens, so the common path takes the identity branch
+        and copies the recording. A body at another rate gets linear
+        interpolation rather than a reinterpretation of the bytes; it is the
+        one place resampling could hide, so it is named.
 
-        The numbers are bounded by construction rather than by luck: 8 to 11
-        ticks, each 9-13 ms on and 30-42 ms off, plus a 20 ms settling click,
-        so the shortest possible variant is 0.332 s and the longest 0.625 s --
-        inside `TOOL_MIN_S`/`TOOL_MAX_S` for every draw the seeded `Random`
-        can make, not merely for the five it happens to make today.
+        COST: about 34,000 samples of pure-Python multiply per render, ~25 ms
+        on gx10-1, against the ~30 ms `set_scales` already spends on the other
+        eight banks. It is still nowhere near an output callback -- see
+        `set_scales` on who may call it.
         """
+        gain = (TOOL_PEAK / sfx_tool_pcm.SOURCE_PEAK) * vol
         clips = []
-        rng = random.Random(0x7001)
-        for _ in range(5):
-            base = rng.uniform(1400.0, 2100.0)
-            samples: list[float] = []
-            ticks = rng.randint(8, 11)
-            for index in range(ticks):
-                # Descending, like a head stepping out across the platter, and
-                # jittered so no two ticks ring at exactly one pitch.
-                freq = base * (1.0 - 0.04 * index) * rng.uniform(0.94, 1.06)
-                samples += _tone(
-                    freq,
-                    rng.uniform(0.009, 0.013),
-                    TOOL_PEAK * vol,
-                    rate,
-                    attack_s=0.0008,
-                    release_s=0.0025,
-                )
-                samples += _silence(rng.uniform(0.030, 0.042), rate)
-            # The settle: one lower, softer click, so the burst ENDS rather
-            # than stops. `_envelope`'s release already keeps it off the
-            # click, this keeps it off the cliff.
-            samples += _tone(
-                base * 0.55, 0.020, 0.6 * TOOL_PEAK * vol, rate,
-                attack_s=0.002, release_s=0.008,
-            )
-            clips.append(_to_pcm16(samples))
+        for pcm in sfx_tool_pcm.decode_tool_pcm():
+            samples = _resample(pcm, sfx_tool_pcm.SOURCE_RATE, rate)
+            out = array.array("h")
+            for value in samples:
+                scaled = int(round(value * gain))
+                if scaled > FULL_SCALE:
+                    scaled = FULL_SCALE
+                elif scaled < -FULL_SCALE:
+                    scaled = -FULL_SCALE
+                out.append(scaled)
+            if array.array("h", [1]).tobytes()[0] == 0:  # big-endian host
+                out.byteswap()
+            clips.append(out.tobytes())
         return clips
 
     @staticmethod

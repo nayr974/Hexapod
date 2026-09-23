@@ -985,59 +985,198 @@ def _measure_clip(pcm: bytes, rate: int = sfxmod.DEFAULT_RATE) -> tuple[float, f
     return len(got) / rate, peak
 
 
-def test_the_tool_cue_is_inside_the_envelope_of_the_sound_it_replaced() -> None:
+def test_the_tool_cues_durations_and_peak_are_the_old_apps_five_seeks() -> None:
     """RYAN, 2026-09-23: "the tool call worked, but did not play the sound".
 
-    The cue that replaced the old app's five floppy-seek bursts rendered at
-    0.030 s and 0.0995 full scale against their 0.360-0.640 s at 0.2510 --
-    12-21x shorter and ~8 dB quieter, then multiplied by the body's 0.75
-    output gain, which is about -22 dBFS for thirty milliseconds. The bound
-    below is the OLD APP'S OWN ENVELOPE, not a new aesthetic: parity with the
-    sound he already knows, with `TOOL_PEAK` as the knob if his room wants
-    another level.
+    Written for 0.8.1 as an ENVELOPE -- anything between `TOOL_MIN_S` and
+    `TOOL_MAX_S`, peak at least the ack's -- because what it replaced was a
+    bank of 0.030 s clips at 0.0995 full scale, 12-21x shorter and ~8 dB
+    quieter than the five floppy-drive seeks it stood in for, which through
+    the body's 0.75 output gain is about -22 dBFS for thirty milliseconds:
+    a sound that plays, is counted, and is not heard.
 
-    SEEN TO FAIL against the unfixed bank, on the duration line first.
+    TIGHTENED BY TASK 77, because the cue is now the recording and not
+    something inside its envelope: the durations are the five seeks' OWN --
+    0.380, 0.640, 0.380, 0.360 and 0.360 s, in that order -- and the peak is
+    `TOOL_PEAK` itself, within the one int16 step the scaling rounds by.
+    `TOOL_PEAK` stays Ryan's knob: change it and this test follows it, which
+    is the point of re-deriving the bound from the constant.
+
+    SEEN TO FAIL against 0.8.1's synthesised bank, on the first duration:
+    "tool variant 0 runs 0.392s; seek 0 of the recording is 0.380s".
     """
+    from body.shell import sfx_tool_pcm
+
     banks = sfxmod.SfxBanks()
     clips = banks.banks["tool"]
     assert len(clips) == 5, "the old app's five variants, and the random pick"
+    want = [n / sfx_tool_pcm.SOURCE_RATE for n in sfx_tool_pcm.CLIP_LENGTHS]
+    assert min(want) >= sfxmod.TOOL_MIN_S and max(want) <= sfxmod.TOOL_MAX_S
+    step = 1.0 / sfxmod.FULL_SCALE
     for index, clip in enumerate(clips):
         seconds, peak = _measure_clip(clip)
-        assert sfxmod.TOOL_MIN_S <= seconds <= sfxmod.TOOL_MAX_S, (
-            f"tool variant {index} is {seconds:.3f}s; the sound it replaced is "
-            f"0.360-0.640s and the cue has to be in that envelope to be heard"
+        assert abs(seconds - want[index]) < 1e-9, (
+            f"tool variant {index} runs {seconds:.3f}s; seek {index} of the "
+            f"recording is {want[index]:.3f}s"
+        )
+        assert abs(peak - sfxmod.TOOL_PEAK) <= step, (
+            f"tool variant {index} peaks at {peak:.4f} full scale, not "
+            f"`TOOL_PEAK` {sfxmod.TOOL_PEAK}; the recording's own 0.2510 is "
+            "normalised to the knob so the knob still means what it says"
         )
         assert peak >= sfxmod.ACK_PEAK, (
             f"tool variant {index} peaks at {peak:.4f} full scale, under the "
             f"ack's {sfxmod.ACK_PEAK}; the tool cue is the one sound that "
-            "plays UNDER a thinking loop and it cannot be the quietest"
+            "interrupts a thinking loop and it cannot be the quietest"
         )
 
 
-def test_the_tool_cue_is_a_burst_of_ticks_and_not_one_tone() -> None:
-    """The docstring's honesty, asserted: a floppy seek is a rapid stutter.
+def test_the_tool_bank_is_the_old_apps_recording_sample_for_sample() -> None:
+    """RYAN, 2026-09-23: "the tool sound worked, but it's not the 'disk drive
+    sound' that should have been ported from the old app."
 
-    "Five short ticks" described a bank of ONE 30 ms tick each. Count the
-    silent gaps between ticks off the PCM: a burst has several, a single tone
-    has none. This is also what keeps the clip synthesised-not-sampled --
-    arithmetic anyone can read, no licence claim, no blob (module docstring).
+    0.8.1 matched the ENVELOPE of the old app's cue with a synthesised tick
+    burst -- right length, right level, wrong sound. This asserts the thing
+    he actually asked for: that the clips in the bank ARE the five
+    floppy-drive seeks, not something shaped like them. Two halves, and a
+    synthesis fails both:
+
+      * the embedded payload decodes to exactly the source's samples --
+        five clips of (6080, 10240, 6080, 5760, 5760) at a peak of 8224,
+        and a sha256 over the concatenated int16 that no other audio has;
+      * every byte the bank hands the speaker is that recording multiplied
+        by one number, `TOOL_PEAK / SOURCE_PEAK`, re-derived here from the
+        decode rather than read off the bank.
+
+    SEEN TO FAIL against 0.8.1's `_tool_bank`, on the second half's first
+    line: "tool variant 0 is 6274 samples, the recording is 6080" -- the
+    synthesis drew its own lengths from a seeded `Random` inside the
+    envelope, so it could not be the recording even by accident.
     """
+    import hashlib
+
+    from body.shell import sfx_tool_pcm
+
+    clips = sfx_tool_pcm.decode_tool_pcm()
+    assert tuple(len(c) for c in clips) == sfx_tool_pcm.CLIP_LENGTHS
+    assert [max(max(c), -min(c)) for c in clips] == [
+        sfx_tool_pcm.SOURCE_PEAK_INT16
+    ] * 5, "the recording's own level, identical in all five seeks"
+    digest = hashlib.sha256(b"".join(c.tobytes() for c in clips)).hexdigest()
+    assert digest == sfx_tool_pcm.PCM_SHA256, (
+        f"the embedded PCM hashes to {digest}, not the old app's "
+        f"{sfx_tool_pcm.PCM_SHA256}; this is no longer that recording"
+    )
+
+    gain = sfxmod.TOOL_PEAK / sfx_tool_pcm.SOURCE_PEAK
+    banks = sfxmod.SfxBanks()
+    rendered = banks.banks["tool"]
+    assert len(rendered) == len(clips)
+    for index, (pcm, source) in enumerate(zip(rendered, clips, strict=True)):
+        got = array_module.array("h")
+        got.frombytes(pcm)
+        assert len(got) == len(source), (
+            f"tool variant {index} is {len(got)} samples, the recording is "
+            f"{len(source)}"
+        )
+        for position, (value, sample) in enumerate(
+            zip(got, source, strict=True)
+        ):
+            want = int(round(sample * gain))
+            assert value == want, (
+                f"tool variant {index} sample {position} is {value}, the "
+                f"recording scaled is {want}; the bank is not the port"
+            )
+
+
+def test_the_tool_cue_is_a_recording_and_an_oscillator_cannot_fake_it()\
+        -> None:
+    """The property that separates a seek from a synthesis, off the BYTES.
+
+    This is the check that would have caught 0.8.1 without anyone hearing
+    it, and it does not depend on the digest above -- a re-level, a resample
+    or a re-trim of the same recording still passes it, a tone generator
+    still fails it. A 3.5-inch head stepping is broadband and aperiodic; an
+    oscillator bank is neither:
+
+      * PEAK AUTOCORRELATION over lags 3-400, on the mean-removed clip. A
+        sine burst correlates with itself at its own period. Measured: the
+        recording 0.459-0.549, 0.8.1's tick bursts 0.838-0.908, a pure tone
+        0.995.
+      * SPECTRAL FLATNESS, the geometric over the arithmetic mean of the
+        power spectrum. Measured: the recording 0.019-0.038, 0.8.1's bursts
+        0.000069-0.000191 -- two orders of magnitude, so the bound is not a
+        near thing.
+
+    REPLACES `test_the_tool_cue_is_a_burst_of_ticks_and_not_one_tone`, whose
+    premise task 77 overturned: it counted runs of EXACT ZERO between ticks
+    and required four of them per clip, which is a property only a
+    synthesiser has. The recording has no digital silence in it at all (6 to
+    18 zero samples in a clip, no run near 10 ms), so that test now fails on
+    the ported sound, and the thing it was defending -- "the cue is a burst,
+    not a single tone" -- is what the two bounds below say properly.
+
+    SEEN TO FAIL against 0.8.1's `_tool_bank`: "tool variant 0 peaks at 0.906
+    autocorrelation ... that is an oscillator, not a drive seeking".
+    """
+    numpy = pytest.importorskip("numpy")
+
     banks = sfxmod.SfxBanks()
     for index, clip in enumerate(banks.banks["tool"]):
         got = array_module.array("h")
         got.frombytes(clip)
-        gaps, run = 0, 0
-        for value in got:
-            if value == 0:
-                run += 1
-            else:
-                if run >= int(0.010 * sfxmod.DEFAULT_RATE):
-                    gaps += 1
-                run = 0
-        assert gaps >= 4, (
-            f"tool variant {index} has {gaps} silent gaps; the cue is a burst "
-            "of ticks, not a single tone"
+        samples = numpy.asarray(got, dtype=numpy.float64)
+        samples = samples - samples.mean()
+        correlation = numpy.correlate(samples, samples, mode="full")[
+            len(samples) - 1:
+        ]
+        correlation = correlation / correlation[0]
+        peak = float(numpy.max(numpy.abs(correlation[3:400])))
+        assert peak < 0.70, (
+            f"tool variant {index} peaks at {peak:.3f} autocorrelation over "
+            "lags 3-400; that is an oscillator, not a drive seeking (the "
+            "recording measures 0.46-0.55, a synthesised tick burst 0.84+)"
         )
+        spectrum = (
+            numpy.abs(numpy.fft.rfft(samples * numpy.hanning(len(samples))))
+            ** 2
+        ) + 1e-20
+        flatness = float(
+            numpy.exp(numpy.mean(numpy.log(spectrum))) / numpy.mean(spectrum)
+        )
+        assert flatness > 0.005, (
+            f"tool variant {index} has spectral flatness {flatness:.6f}; the "
+            "recording measures 0.019-0.038 and a tone bank 0.0002, so this "
+            "is a synthesis wearing the right envelope"
+        )
+
+
+def test_the_tool_bank_keeps_five_variants_and_the_random_pick() -> None:
+    """The old app's `build_tool_chirp_bank` + `pick`, both halves carried.
+
+    Five clips because the recording holds five distinct seeks, and the pick
+    is UNSEEDED so repeated tool calls vary -- "a random variant per call so
+    repeated tool calls vary" (`filler_sounds.py:152`). A named variant still
+    wraps with `%` rather than raising (19.5).
+
+    SEEN TO FAIL with the bank truncated to its first clip: "the five seeks
+    of the recording, and 1 of them is not five".
+    """
+    banks = sfxmod.SfxBanks()
+    clips = banks.banks["tool"]
+    assert len(clips) == 5, (
+        f"the five seeks of the recording, and {len(clips)} of them is not "
+        "five"
+    )
+    assert len(set(clips)) == 5, "five DISTINCT seeks, not one repeated"
+
+    seen = {banks.pick("tool") for _ in range(400)}
+    assert len(seen) == 5, (
+        f"400 unseeded picks landed on {len(seen)} of 5 clips; the pick is "
+        "random per call, not fixed at render"
+    )
+    for variant in range(12):
+        assert banks.pick("tool", variant) is clips[variant % 5]
 
 
 def test_sfx_is_gated_on_beeps_at_the_play_site() -> None:

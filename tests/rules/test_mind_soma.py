@@ -126,10 +126,8 @@ def test_mind_probe_is_a_read_only_self_probe():
     The probe is driven with a stub runner here; nothing in this test shells
     out.
     """
-    assert vitals.MIND_UNITS == (
-        "tier-a-vllm.service", "tier-b-vllm.service",
-        "tts-qwen3-vc.service", "stt-nemo-speech.service",
-    )
+    units = ("tier-a-vllm.service", "tier-b-vllm.service",
+             "tts-qwen3-vc.service", "stt-nemo-speech.service")
     calls = []
 
     def runner(unit):
@@ -137,7 +135,7 @@ def test_mind_probe_is_a_read_only_self_probe():
         return "active" if unit != "tts-qwen3-vc.service" else "failed"
 
     clock = iter([0.0, 1.0, 100.0])
-    probe = vitals.MindProbe(runner=runner, clock=lambda: next(clock))
+    probe = vitals.MindProbe(units, runner=runner, clock=lambda: next(clock))
     first = probe()
     assert first.status == "bad"
     assert "tts-qwen3-vc" in first.reason
@@ -146,8 +144,60 @@ def test_mind_probe_is_a_read_only_self_probe():
     probe()                          # past the cache: probed again
     assert len(calls) == 8
 
-    assert vitals.MindProbe(runner=lambda unit: None, clock=lambda: 0.0)().status == "unknown"
-    assert vitals.MindProbe(runner=lambda unit: "active", clock=lambda: 0.0)().status == "ok"
+    assert vitals.MindProbe(
+        units, runner=lambda unit: None, clock=lambda: 0.0)().status == "unknown"
+    assert vitals.MindProbe(
+        units, runner=lambda unit: "active", clock=lambda: 0.0)().status == "ok"
+
+
+def test_the_mind_probe_reads_nothing_by_default_and_so_claims_nothing():
+    """TASK 77 PART B: the four units `MIND_UNITS` used to name are not what
+    the brain talks to on gx10-1.
+
+    Tier A is the `qwen38-flash` container on `BRAIN_TIER_A_URL`
+    (127.0.0.1:18300); Tier B, TTS and STT are on **gx10-2**
+    (`BRAIN_TIER_B_URL`, `BRAIN_VOICE_TTS_URL`, `BRAIN_VOICE_STT_URL` all
+    192.168.200.2, units under `deploy/gx10-2/`). The local units are
+    installed, disabled and dead, so the probe returned
+    `bad, "unreachable: tier-a-vllm, tier-b-vllm, tts-qwen3-vc,
+    stt-nemo-speech"` on every tick from 2026-09-07 to 2026-09-23 and the Self
+    block's `Body:` line told the model its thinking was offline on turns the
+    engine was serving.
+
+    A probe with nothing to read says `unknown` -- **not** `ok`, which is what
+    the loop returned when it was handed an empty tuple, and not `bad`.
+    """
+    assert vitals.MIND_UNITS == ()
+    reading = vitals.MindProbe(clock=lambda: 0.0)()
+    assert reading.status == "unknown"
+    assert "unreachable" not in reading.reason
+    assert reading.reason == "no engine units are probed on this box"
+
+
+def test_a_vital_the_probe_cannot_read_writes_no_body_line(store):
+    """The stale case, end to end: an `unknown` mind vital contributes no
+    `line`, so nothing about the engines reaches the model.
+
+    Rule 94: "the Body line exists iff the vital is degraded". Before task 77
+    the same tick wrote
+    `line = "Part of my thinking is offline (unreachable: ...), a day now."`
+    and `brain/context/self_block.py:_body` put it in front of the model.
+    """
+    reading = vitals.MindProbe(clock=lambda: 0.0)()
+    now = AT
+    for _ in range(4):
+        readings = {name: Reading("ok") for name in vitals.VITALS}
+        readings["mind"] = reading
+        state = soma.tick(
+            store, now,
+            inputs=soma.SomaInputs(readings=readings),
+            intent=soma.Intent(True, AT),
+        )
+        now += TICK
+    mind_vital = state["vitals"]["mind"]
+    assert mind_vital["status"] == "unknown"
+    assert mind_vital["line"] is None
+    assert not state.get("line")
 
 
 @pytest.mark.parametrize(

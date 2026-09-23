@@ -827,32 +827,31 @@ INTEGRATION_LINES: tuple[tuple[str, str], ...] = (
 #: question, Holding an intent, With you". Order is priority order:
 #: `_cap_lines` drops from the end.
 #:
-#: A line can have two keys: the `mind.*` row Part A's engines write, and the
-#: `self.*` placeholder task 11 shipped, which is still read so the block
-#: degrades to exactly today's content on a store with no mind rows in it.
-#: Two keys are neither: `state.rest` is the rest gate's own row, frozen in
+#: **TASK 77 PART B REMOVED THE `self.*` TIER FROM THIS TUPLE.** Task 11
+#: shipped thirteen `self.*` placeholder keys as a second source per line. On
+#: gx10-1 every one of them is a **bench fixture row** -- writer
+#: `bench.11.partD.fixture`, `updated_at` 2026-09-06T20:44:06Z, never rewritten
+#: -- and because this tuple is the read set, the block handed them to the
+#: model as live self-knowledge on every turn for seventeen days ("the kitchen
+#: light again", "a delivery at the door around two", "Still turning over the
+#: Reich record from last night", "the left front knee servo is running warm").
+#: Ryan's rule for task 77: nothing about its own state reaches the model that
+#: the brain has not verified this turn or within a bounded time before it. A
+#: key with no writer cannot satisfy that, so it is not read.
+#: `brain/context/self_block.py` carries the per-line consequences and the
+#: wiring each removed line needs before it comes back.
+#:
+#: `state.rest` is the rest gate's own row, frozen in
 #: `docs/contracts/store.md` with `brain.turn.gates` as its sole writer, and
 #: `INTEGRATION_LINES` is task 12 Part D's, appended last.
 SELF_LINES: tuple[tuple[str, str], ...] = (
     ("mind.mood", "Mood and stance"),     # §6 lines 1-2, `mind.mood`
-    ("self.mood", ""),
-    ("self.stance", "Stance"),
     ("mind.need_lane", "Need lane"),      # §6 line 3, the lane election (Part C)
     ("mind.route", "Route"),
-    ("self.needs", "Needs"),
     ("mind.soma", "Body"),                # §6 line 4, `mind.soma`
-    ("self.soma", "Body"),
     ("rest", "Rest"),                     # §6 line 5, `state.rest`
-    ("self.overheard", "Overheard"),
     ("mind.taste", "Taste"),              # §6 lines 7-8, `mind.taste`
-    ("self.taste", ""),
-    ("self.concept", ""),
-    ("self.lately", "Lately"),
-    ("self.realign", "Realign"),
-    ("self.goal", "Goal"),
     ("mind.route_intents_durable", "Holding an intent"),  # §6 line 13
-    ("self.intent", "Holding an intent"),
-    ("self.with_you", "With you"),
     *INTEGRATION_LINES,
 )
 

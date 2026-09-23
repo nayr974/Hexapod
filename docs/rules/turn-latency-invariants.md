@@ -350,6 +350,55 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    the wrong layer.** Split by cause first, state the predicate before the
    numbers, and never clean the population by value.
 
+   **WHAT THE MARGIN CANNOT SEE, 2026-09-23 22:xxZ (task 75 Part A).** The
+   margin is `audio_N + pause_N - (t_first_chunk_{N+1} - t_first_chunk_N)`.
+   A slow FIRST BYTE on clause 0 moves `t_first_chunk_0` later, which SHRINKS
+   the gap term and **raises** the margin. So an arm that is worse for the
+   listener scores BETTER on this metric, for exactly the reason it is worse.
+   Measured: with a `perception.gist` call in flight at the first synthesis
+   request, clause 0's first byte costs **+814 ms at p50 and +2,864 ms at p90**
+   (in-flight n=12 p50 1395.5 ms against clear n=565 p50 581.6 ms), and the
+   boundary margin on the same replies reads HIGHER than the clear arm
+   (+1.32 s against +0.84 s p50). **Time-to-first-audio and the boundary margin
+   are different quantities and the second is not a proxy for the first.** A
+   harm before the robot starts speaking is invisible here by construction;
+   read `t_engine_first_byte_ms - t_request_ms` for that, and read it on
+   clause 0.
+
+   Two figures from the same read that belong with it. The exposure is **1
+   reply in 48** live, not the 1 in 17 a phase-free calculation gives: the
+   `SpeechProbe` yield already removes 64% of it, and a 400-shift permutation
+   null puts the observed 12 below all 400 shifted grids (mean 33.1). And the
+   claim that no gist starts during a reply is FALSE for **8 calls** that began
+   0.5-3.5 s into one, every one of them after the run reached FINAL while
+   `spoken_ms` showed seconds of audio still to come -- `turns` and
+   `speech_outcome` are written at FINAL, so a probe keyed on them cannot see
+   the tail of a reply.
+
+   **MEASURED 2026-09-23 20:2xZ — what the head hold actually costs, and a
+   term that expired.** The head hold (`BRAIN_CLAUSE_TRIM_HEAD`, live since
+   19:07:21Z) drops the engine's leading silence rather than delaying speech:
+   over 11 arms at the live knob state every audible sample produced was
+   delivered (102,313 in, 102,313 out), and the filler alone produced 27,009
+   audible samples and the socket received 27,009. **The hold changes the byte
+   count, not the sound.** Its only measured cost on sound is **14 ms** on the
+   first audible frame, and **19.8 ms** (474 samples, under one TTS frame) of
+   audible tail lost on a cancel that lands past the onset — a cancel on which
+   the reply is meant to stop anyway. A cancel while the head is genuinely held
+   loses nothing: zero audible samples are produced or delivered, head on or
+   off.
+
+   **A TERM THAT EXPIRED AND WAS QUOTED ANYWAY.** Margins for the tool-boundary
+   ordering were computed with a 616 ms first-PCM term that carried the trim's
+   440 ms TAIL WINDOW. Commit 46a72742 removed that window ("the tail is not
+   trimmed by holding") an hour before the figure was last relayed. Only the
+   head's 440 ms of audio is held now, 295 ms of wall, so **every margin
+   computed off 616 was short by 176 ms** and the reasoned "−52 ms inversion"
+   was in fact **+228 ms** at the worst measured corner. A constant that
+   survives the commit which invalidates it is the same fault family as a
+   population cleaned by value: re-derive a margin after any change to the
+   thing it measures.
+
    **CORRECTED 2026-09-23 16:0xZ — the 42 are NOT text stalls.** The cause rule
    ("the next clause's `t_request` delta exceeds the previous clause's
    `audio_seconds`") measures the PREVIOUS CLAUSE'S SEND TIME, not text. On the

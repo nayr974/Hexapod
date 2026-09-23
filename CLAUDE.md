@@ -164,6 +164,25 @@ other worker's box; a brief names the box it is for.
   put in a peer message: both boxes derive it from a value they already
   share, or Ryan places it.
 - Do not delete data, models, or caches you did not create in the task.
+  When a removal IS authorised, the set of what stays is computed from
+  what the running code actually IMPORTS, read from its source, never
+  from what it declares: on 2026-09-23 an orphan sweep of the Pi's app
+  venv rooted its closure on declared dependencies, and `body`
+  deliberately declares none (results 39's packaging rule), so
+  `sounddevice`, the robot's audio, fell outside the closure and was
+  removed; the running process held the deleted inodes open, so
+  nothing failed until it would have on the next reboot, with the
+  fallback app already gone by the same session's hand; caught by the
+  worker's own re-check of the imports it had listed an hour earlier,
+  reinstalled from the local cache before that was cleared too, and
+  the app restarted deliberately to prove the venv rather than leave a
+  latent failure for an unwatched reboot (task 76). A closure over
+  declared dependencies is not a closure over imports, and a package
+  that declares none is exactly the case where they differ. And a
+  `du` that returns a short list is checked path by name before its
+  absence is believed: the same sweep's `du -shx ~/.cache/*` hit its
+  timeout mid-walk and showed 147M with no uv or pip entries where
+  3.7G sat.
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified
   pool with no separate VRAM; the engine holds about 84 GiB and only
@@ -406,7 +425,22 @@ other worker's box; a brief names the box it is for.
   engine's own start line as the second witness, and `systemctl --user
   show` rather than the file; a reload happens because the content
   changed, never because the warning appeared, and is not skipped
-  because it did not.
+  because it did not. And a knob's state is read from the RUNNING
+  PROCESS (its environ, its boot line, its /health), never from a
+  brief, a default, or an agent that could not read the env file: on
+  2026-09-23 a harness agent wrote "both knobs are off today" about
+  `BRAIN_CLAUSE_TRIM_HEAD` and `BRAIN_FIRST_CLAUSE_RELEASE`, the worker
+  relayed it as a fact, the planning session carried it, and
+  `release=event` had been on through all three of the day's restarts;
+  found only when the running process was asked (task 74, 19:5xZ).
+  A restart's step line prints the knobs the new process is running
+  with. And a row that REPORTS a mode is not evidence the mode took
+  effect: the same night `decode_pacing` read `hold_release_mode:
+  event` on arms where the event waiter had been dropped by an ack
+  handler's reset (`gateway_voice/driven.py:435`) and the hold had
+  degraded to poll (task 74 Part H). A mode is proved by the quantity
+  it changes (there, `hold_s` 0.135 under event against 0.251 under
+  poll), never by its own label.
 - The quiet gate and `git status` are read in the same call as the
   restart whenever an agent is live in the tree, because a restart
   publishes the disk and an agent may write a line between the gate

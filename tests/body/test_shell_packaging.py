@@ -479,3 +479,67 @@ def test_the_daemons_custom_app_url_probe_finds_nothing_to_break_on() -> None:
     text = (PKG / "main.py").read_text(encoding="utf-8")
     pattern = r'custom_app_url\s*(?::\s*[^=]+)?\s*=\s*["\']([^"\']+)["\']'
     assert re.search(pattern, text) is None
+
+
+def test_the_tool_cues_pcm_is_inside_the_BUILT_wheel() -> None:
+    """The one packaging claim `sfx_tool_pcm.py` makes, checked on the artefact.
+
+    That module embeds 78 kB of base64 in a `.py` instead of shipping a `.wav`
+    beside it, and its whole argument is that a string literal travels and a
+    data file does not always travel. The old app's author learned that from a
+    deployed wheel with `prompts/default.txt` absent from it and `prompts.py`
+    silently falling back to an inline prompt; `body/pyproject.toml` declares
+    no package data either, so the same hole is open here.
+
+    So this does not read the source tree, which would prove nothing about
+    what the robot installs. It BUILDS the wheel and looks inside it: the
+    module is a member, and the base64 the module holds is present in the
+    member's bytes, whole. That is the artefact `pip install
+    --force-reinstall --no-deps` puts in `/venvs/apps_venv`.
+
+    SEEN TO FAIL by pointing the same assertions at the 0.8.1 wheel, which has
+    no `body/shell/sfx_tool_pcm.py` member at all:
+    "body-0.8.1-py3-none-any.whl has no body/shell/sfx_tool_pcm.py".
+    """
+    import shutil
+    import subprocess
+    import tempfile
+    import zipfile
+
+    uv = shutil.which("uv")
+    if uv is None:  # pragma: no cover -- gx10-1 and the robot both have it
+        pytest.skip("uv is not on PATH, so there is no wheel to look inside")
+
+    from body.shell import sfx_tool_pcm
+
+    member = "body/shell/sfx_tool_pcm.py"
+    with tempfile.TemporaryDirectory() as out:
+        built = subprocess.run(
+            [uv, "build", "--wheel", "--out-dir", out, str(REPO / "body")],
+            capture_output=True, text=True, timeout=300,
+        )
+        assert built.returncode == 0, built.stderr
+        wheels = sorted(pathlib.Path(out).glob("body-*.whl"))
+        assert len(wheels) == 1, wheels
+        wheel = wheels[0]
+        with zipfile.ZipFile(wheel) as zf:
+            names = zf.namelist()
+            assert member in names, f"{wheel.name} has no {member}"
+            source = zf.read(member).decode("utf-8")
+
+    # The literal itself, not just the module: a wheel carrying the file with
+    # the payload stripped or truncated would pass the membership check.
+    blob = sfx_tool_pcm.TOOL_SAMPLES_B64
+    lines = source.splitlines()
+    first = lines.index("TOOL_SAMPLES_B64 = (") + 1
+    last = lines.index(")", first)
+    stripped = "".join(line.strip().strip('"') for line in lines[first:last])
+    assert blob in stripped, (
+        f"{member} is in the wheel but the {len(blob)}-character payload is "
+        "not whole inside it; the cue would decode to nothing on the robot"
+    )
+    # And it still decodes there to the five seeks.
+    namespace: dict[str, object] = {}
+    exec(compile(source, member, "exec"), namespace)  # noqa: S102
+    clips = namespace["decode_tool_pcm"]()
+    assert tuple(len(c) for c in clips) == sfx_tool_pcm.CLIP_LENGTHS

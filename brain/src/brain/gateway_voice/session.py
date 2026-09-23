@@ -97,11 +97,15 @@ from .tts import (
     EMIT_CLIENT,
     EMIT_END_OF_STREAM,
     EMIT_FLUSH,
+    TTS_SAMPLE_RATE,
     ClauseCutter,
+    ClauseSilenceTrim,
     TakeMark,
     TtsEngine,
     TtsError,
     TtsTrace,
+    clause_trim_enabled,
+    clause_trim_head_enabled,
     current_clause,
     current_trace,
     emit_reason_of,
@@ -260,7 +264,7 @@ def _dropped(outcome: Any) -> bool:
 class _TtsItem:
     """One accepted `tts` clause on its way through the sequential queue."""
 
-    __slots__ = ("text", "instruct", "pause_ms", "emit_reason",
+    __slots__ = ("text", "instruct", "pause_ms", "pause_applied_ms", "emit_reason",
                  "span_start", "span_end")
 
     def __init__(
@@ -274,6 +278,17 @@ class _TtsItem:
         self.text = text
         self.instruct = instruct
         self.pause_ms = pause_ms
+        #: TASK 74b. **What is actually appended after this clause**, once the
+        #: trim has measured the silence the clause already ended in
+        #: (`ClauseSilenceTrim.pause_after`). It rides the item because on the
+        #: lookahead path the measurement is taken in the PRODUCER, which owns
+        #: the trim, and the zeros are sent by the SENDER, which owns the
+        #: socket -- two tasks and one clause. Set before the producer puts
+        #: this clause's `end` record, which is the record the sender is
+        #: waiting on, so the sender cannot read it early. `None` means no
+        #: pause was ever decided (nothing produced, or the backend failed),
+        #: and the contract's `pause_ms` stands.
+        self.pause_applied_ms: int | None = None
         #: TASK 44: where this clause sits on the reply's SPOKEN character
         #: axis -- the axis `body/emotion.py` reports a tag's offset on. It
         #: rides the queue for `emit_reason`'s reason and one of its own: the
@@ -810,6 +825,16 @@ class VoiceSession:
         #: and every line below that touches it is one `is not None`.
         self._trace_on = trace_enabled() if trace is None else bool(trace)
         self._trace: TtsTrace | None = None
+        #: TASK 74: the clause silence trim, read once per socket like the
+        #: trace's knob. ON unless `BRAIN_CLAUSE_TRIM` says otherwise -- it is
+        #: the fix for the ~480 ms of engine silence at every clause head, not
+        #: an experiment -- and the knob exists because this is the live
+        #: speech path and a kill switch here must not need an edit.
+        self._clause_trim_on = clause_trim_enabled()
+        #: The HEAD HOLD, separately and OFF by default -- see
+        #: `CLAUSE_TRIM_HEAD_ENV` for the rule test it moves and for the
+        #: reading of the Pi's client that says the hold itself is safe there.
+        self._clause_trim_head = clause_trim_head_enabled()
         #: The row's own per-turn state, reset with `marks`.
         self._pcm_bytes = 0  #: bytes of PCM actually handed to `send_bytes`
         #: Task 30 Part B.3's follow-up: which clause of this reply is in
@@ -2558,24 +2583,55 @@ class VoiceSession:
         # 111, which is both clauses' (tests/rules/test_tts_trace.py).
         clause_token = current_clause.set(mark)
         failure: tuple[str, str, int | None] | None = None
+        # TASK 74: the clause silence trim, between the engine and the hold.
+        # Per clause, because what it detects is per clause.
+        trim = self._clause_trim()
         try:
             stream = self.tts_engine.stream(item.text, item.instruct)
+            opened = False
             async for pcm in stream:
                 if self._cancel_epoch != epoch or self.closed:
                     return
-                mark = trace.chunk_received(len(pcm)) if trace is not None else None
-                await self._hold_pcm(hold, _PcmItem(PCM_CHUNK, epoch, pcm=pcm, mark=mark))
+                pieces = trim.feed(pcm)
+                if not opened:
+                    opened = True
+                    if not pieces:
+                        # The head is held and the sender has nothing to open
+                        # the audio on. One empty record, once, does that --
+                        # see the sender's note on it.
+                        await self._hold_pcm(
+                            hold, _PcmItem(PCM_CHUNK, epoch, pcm=b"", mark=None)
+                        )
+                for piece in pieces:
+                    mark = trace.chunk_received(len(piece)) if trace is not None else None
+                    await self._hold_pcm(
+                        hold, _PcmItem(PCM_CHUNK, epoch, pcm=piece, mark=mark)
+                    )
+            await self._flush_trim_to_hold(trim, hold, trace, epoch)
+            # TASK 74b: decided HERE, where the trim is, and read by the
+            # sender off the item. On the failure paths below it is left
+            # `None`: the sender sends no pause after a clause that failed,
+            # so a number there would be a record of zeros nobody played.
+            self._pause_after(trim, item)
         except asyncio.CancelledError:
             raise
         except TtsError as exc:
+            # TASK 74: the flush is on THIS path too. The engine can fail with
+            # the head still held, and audio the hold is holding is audio the
+            # socket has not had: without this the clause's first chunks are
+            # lost and, with them, the `audio.start` that makes the `audio.end`
+            # owed (`test_a_backend_failure_is_on_the_clause_...`).
+            await self._flush_trim_to_hold(trim, hold, trace, epoch)
             failure = (protocol.ERROR_TTS_BACKEND, str(exc), exc.status)
         except Exception as exc:  # noqa: BLE001
+            await self._flush_trim_to_hold(trim, hold, trace, epoch)
             failure = (protocol.ERROR_TTS_BACKEND, f"TTS failed: {exc}", None)
         finally:
             if trace is not None:
                 trace.clause_end(
                     pause_ms=item.pause_ms,
                     error=None if failure is None else failure[1],
+                    trim=trim,
                 )
             if token is not None:
                 current_trace.reset(token)
@@ -2763,6 +2819,17 @@ class VoiceSession:
             if not started:
                 started = True
                 await self._begin_audio()
+            if not rec.pcm:
+                # TASK 74: the OPEN-ONLY record. The producer puts one when the
+                # engine's first chunk produced no output because the silence
+                # trim is still holding the head, so `audio.start` keeps
+                # exactly the timing it always had -- the Pi opens its playback
+                # stream when it did before, and what changes is that the first
+                # bytes to follow it are speech instead of the engine's leading
+                # silence. It carries no bytes and no mark, so nothing below
+                # it may run: `clause_first_sent` on it would report the wire
+                # as having the clause 480 ms before the wire had any of it.
+                continue
             if self._trace is not None and start.mark is not None:
                 # Task 71's addition to task 19's trace: when this clause
                 # REACHED THE SOCKET, which with lookahead is no longer within
@@ -2780,8 +2847,13 @@ class VoiceSession:
             # is on the socket and the trailing pause has not been sent -- so
             # this is where a mid-clause tag can be interpolated.
             self._resolve_anchors_in_clause(item, base, self._pcm_bytes // 2)
-            if item.pause_ms and started:
-                await self._send_frames(self._silence(item.pause_ms), epoch=epoch)
+            # TASK 74b: what the PRODUCER decided, on the item. `None` only
+            # where nothing measured it, and then the contract's own pause
+            # stands -- the sender never re-derives it, because the trim that
+            # made the reading belongs to the other task.
+            pause = item.pause_ms if item.pause_applied_ms is None else item.pause_applied_ms
+            if pause and started:
+                await self._send_frames(self._silence(pause), epoch=epoch)
         self._sending_clause = False
         self._sending_hold = None
         self._hold_finished(hold)
@@ -2932,32 +3004,50 @@ class VoiceSession:
         trace = self._trace_clause_start(item)
         token = current_trace.set(trace) if trace is not None else None
         failure: str | None = None
+        # TASK 74: the clause silence trim, between the engine and the socket.
+        trim = self._clause_trim()
         try:
             stream = self.tts_engine.stream(item.text, item.instruct)
             async for pcm in stream:
                 if self._cancel_epoch != epoch or self.closed:
                     return
-                mark = trace.chunk_received(len(pcm)) if trace is not None else None
                 if not started:
+                    # TASK 74: on the ENGINE's chunk and not on the trim's
+                    # output, for the reason in the sender's `not rec.pcm`
+                    # note: `audio.start` keeps the timing it always had.
                     started = True
                     await self._begin_audio()
-                await self._send_frames(pcm)
-                if trace is not None:
-                    # After the chunk's 20 ms frames have gone to `send_bytes`:
-                    # what the gateway handed the socket, which is the point the
-                    # Pi's own arrival is measured against.
-                    trace.chunk_sent(mark)
+                for piece in trim.feed(pcm):
+                    await self._send_trimmed(piece, trace)
+            # The head, if this clause was short enough to still be inside
+            # it, and the tail's MEASUREMENT. BEFORE the anchors below and
+            # before the trailing pause, because both of those read
+            # `_pcm_bytes` as the clause's final count, and because the pause
+            # is now decided by what the measurement found.
+            await self._flush_trim(trim, trace, epoch)
             # TASK 44: the clause's own bytes are final HERE -- the stream is
             # exhausted and the trailing pause has not been sent -- so this is
             # where a mid-clause tag can be interpolated. See
             # `_resolve_anchors_in_clause`: it is the one approximate step.
             self._resolve_anchors_in_clause(item, base, self._pcm_bytes // 2)
-            if item.pause_ms and started and self._cancel_epoch == epoch:
-                await self._send_frames(self._silence(item.pause_ms))
+            # TASK 74b: `pause_ms` less the silence the clause already ended
+            # in. The trim never touches these zeros -- they are the gateway's
+            # own and the boundary the Pi hears is still the contract's -- but
+            # there is no reason to play 200 ms of silence after a clause that
+            # just played 165 ms of it, and paying for the tail HERE is what
+            # lets every byte of the clause itself go out unheld.
+            pause = self._pause_after(trim, item)
+            if pause and started and self._cancel_epoch == epoch:
+                await self._send_frames(self._silence(pause))
         except asyncio.CancelledError:
             raise
         except TtsError as exc:
             failure = str(exc)
+            # TASK 74: flushed BEFORE the error frame and before the `started`
+            # test below, so the wire order is unchanged (audio.start, the
+            # clause's bytes, then the error) and a clause that produced audio
+            # is still owed its `audio.end`.
+            await self._flush_trim(trim, trace, epoch)
             await self.send_error(protocol.ERROR_TTS_BACKEND, str(exc), exc.status)
             if not started:
                 # The backend refused the clause before any PCM: no
@@ -2965,13 +3055,14 @@ class VoiceSession:
                 return
         except Exception as exc:  # noqa: BLE001
             failure = f"TTS failed: {exc}"
+            await self._flush_trim(trim, trace, epoch)
             await self.send_error(protocol.ERROR_TTS_BACKEND, f"TTS failed: {exc}")
             if not started:
                 return
         finally:
             self.marks["last_audio"] = time.monotonic()
             if trace is not None:
-                trace.clause_end(pause_ms=item.pause_ms, error=failure)
+                trace.clause_end(pause_ms=item.pause_ms, error=failure, trim=trim)
             if token is not None:
                 current_trace.reset(token)
         # Part D (`brain/turn/pacing.py`): this is the one place that knows
@@ -3129,6 +3220,73 @@ class VoiceSession:
 
     def _silence(self, ms: int) -> bytes:
         return b"\x00\x00" * int(self.tts_engine.sample_rate * ms / 1000)
+
+    def _clause_trim(self) -> ClauseSilenceTrim:
+        """TASK 74: one trim per clause, at this engine's rate.
+
+        Per clause and never shared, because it carries that clause's onset,
+        its held head and its four recorded numbers; two clauses of one reply
+        overlap on the lookahead path and a shared one would mix them.
+        """
+        rate = int(getattr(self.tts_engine, "sample_rate", 0) or TTS_SAMPLE_RATE)
+        return ClauseSilenceTrim(
+            sample_rate=rate, enabled=self._clause_trim_on, head=self._clause_trim_head
+        )
+
+    async def _flush_trim(
+        self, trim: ClauseSilenceTrim, trace: TtsTrace | None, epoch: int
+    ) -> None:
+        """What the trim still holds, to the socket. Serial path.
+
+        Only ever the HEAD: the tail is measured at `flush()` and never held,
+        so on a clause with a body this sends nothing and merely takes the
+        reading. `flush()` is idempotent, so the three call sites -- the
+        stream ending, and each of the two ways it can fail -- cannot
+        double-count, and the reading is taken once.
+        """
+        if self._cancel_epoch != epoch or self.closed:
+            return
+        for piece in trim.flush():
+            await self._send_trimmed(piece, trace)
+
+    def _pause_after(self, trim: ClauseSilenceTrim, item: _TtsItem) -> int:
+        """The pause this clause is still owed, recorded on the item.
+
+        One call site's worth of arithmetic in one place, because the number
+        is WRITTEN on two paths (the serial one sends it itself, the producer
+        leaves it for the sender) and READ on three (both of those and the
+        clause row through `clause_end(trim=...)`). `trim.pause_after` holds
+        the rule; this is only where the item learns it.
+        """
+        applied = trim.pause_after(item.pause_ms)
+        item.pause_applied_ms = applied
+        return applied
+
+    async def _flush_trim_to_hold(
+        self, trim: ClauseSilenceTrim, hold: _ClauseHold, trace: TtsTrace | None, epoch: int
+    ) -> None:
+        """The same, into this clause's lane on the hold. Producer path."""
+        if self._cancel_epoch != epoch or self.closed:
+            return
+        for piece in trim.flush():
+            mark = trace.chunk_received(len(piece)) if trace is not None else None
+            await self._hold_pcm(hold, _PcmItem(PCM_CHUNK, epoch, pcm=piece, mark=mark))
+
+    async def _send_trimmed(self, piece: bytes, trace: TtsTrace | None) -> None:
+        """One trimmed piece to the socket on the serial path.
+
+        The trace's chunk is the piece the trim LET OUT, so `bytes` on the row
+        stays what the socket was given (`test_the_bytes_traced_are_the_bytes_
+        the_socket_was_given`), and the engine's own chunk boundaries survive
+        the hold, so the per-chunk record is still the engine's chunking.
+        """
+        mark = trace.chunk_received(len(piece)) if trace is not None else None
+        await self._send_frames(piece)
+        if trace is not None:
+            # After the piece's 20 ms frames have gone to `send_bytes`: what
+            # the gateway handed the socket, which is the point the Pi's own
+            # arrival is measured against.
+            trace.chunk_sent(mark)
 
     async def _cancel_tts(self, *, notify: bool, reason: str = "tts_cancel") -> None:
         """Contract 4.3: drop in-flight PCM, drain the queue, cancel the clause.

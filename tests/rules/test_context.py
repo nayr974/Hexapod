@@ -1175,48 +1175,47 @@ SELF_NOW = ROOM_NOW + 40_000
 
 
 def self_rows(now: float = SELF_NOW) -> dict:
-    """One row per line kind, in the rules' order. These are the `self.*`
-    placeholder rows task 11 shipped and nothing writes yet -- the block reads
-    task 14 Part A's `mind.*` rows first and falls back to these, so this
-    fixture is also the "no mind rows in the store" case."""
+    """One row per line kind that still has a source, in the rules' order.
+
+    TASK 77 PART B removed the `self.*` placeholder tier: every one of those
+    rows in gx10-1's live store was written by `bench.11.partD.fixture` and
+    had not been touched since 2026-09-06, and the block was rendering them to
+    the model as live self-knowledge. What is left is the rows task 14 Part A's
+    engines actually write, plus `state.rest`.
+    """
     return {
-        "self.mood": "Settled, a little curious.",
-        "self.stance": "listening",
-        "self.needs": "nothing urgent",
-        "self.soma": {"ts": _iso(now, 60), "text": "nominal"},
+        "mind.mood": {
+            "ts": now,
+            "mood_line": "Settled, a little curious.",
+            "stance": {"line": "listening"},
+        },
+        "mind.need_lane": {"ts": now, "bands": {"connection": "high"}},
+        "mind.soma": {"updated": now - 60,
+                      "vitals": {"disk": {"line": "The disk is filling up."}}},
         "rest": {"w": 0.32, "resting": False, "depth": 0.6, "ts": _iso(now, 30)},
-        "self.overheard": ["the kitchen light again", "a delivery at two"],
-        "self.taste": "Still on the Reich record.",
-        "self.concept": "How a room sounds when it is empty.",
-        "self.lately": "three days of short conversations",
-        "self.realign": {"ts": _iso(now, 2 * 86_400), "text": "answer shorter"},
-        "self.goal": "You've been wondering whether the light thing was resolved.",
-        "self.intent": "ask about the delivery",
-        "self.with_you": "Ryan, 20 minutes",
+        "mind.taste": {"line": "Still on the Reich record.",
+                       "concept_line": "How a room sounds when it is empty."},
+        "mind.route_intents_durable": {"intents": [
+            {"ts": now - 600, "speaker": "Ryan", "intent": "ask about the delivery",
+             "when_hint": "tomorrow", "status": "open"}]},
     }
 
 
 def test_self_block_lines_are_the_rules_order():
-    """`mind-inner-voice.md` section 6, rows 1-14, and section 8's one-line
-    form of the same order: "mood line, Stance, Needs, Body ..., Rest,
-    Overheard, taste line, concept line, Lately, Realign, goal / question,
-    Holding an intent, With you"."""
+    """`mind-inner-voice.md` section 6 and section 8's one-line form of the
+    same order, less the five kinds TASK 77 PART B removed (6 Overheard, 9
+    Lately, 10 Realign, 11 the goal line, 14 With you -- a bench fixture row
+    was the only source any of them had)."""
     block = render_self(self_rows(), now=SELF_NOW, budget=None)
     lines = block.splitlines()
     assert lines[0] == "## Self (live)"
     assert lines[1] == "Settled, a little curious."          # the bare mood line
     assert [line.split(":")[0] for line in lines[2:5]] == ["Stance", "Needs", "Body"]
     assert lines[5] == "Rest: heavy-lidded."                 # section 6 line 5's bands
-    assert lines[6].startswith('Overheard nearby (not addressed to you): '
-                               '"the kitchen light again" · "a delivery')
-    assert lines[7] == "Still on the Reich record."          # the bare taste line
-    assert lines[8] == "How a room sounds when it is empty."  # the bare concept line
-    assert lines[9] == "Lately: three days of short conversations"
-    assert lines[10] == "Realign: answer shorter"
-    # section 6 line 11 is the goal line bare -- it carries no label of its own
-    assert lines[11] == "You've been wondering whether the light thing was resolved."
-    assert [line.split(":")[0] for line in lines[12:]] == \
-        ["Holding an intent", "With you"]
+    assert lines[6] == "Still on the Reich record."          # the bare taste line
+    assert lines[7] == "How a room sounds when it is empty."  # the bare concept line
+    assert lines[8].split(":")[0] == "Holding an intent"
+    assert len(lines) == 9
 
 
 def test_self_block_is_budgeted_and_drops_from_the_end_of_the_order():
@@ -1227,33 +1226,37 @@ def test_self_block_is_budgeted_and_drops_from_the_end_of_the_order():
     cut = render_self(self_rows(), now=SELF_NOW, budget=60, count_tokens=stub_tokens)
     assert stub_tokens(whole) > 60 >= stub_tokens(cut)
     assert cut.splitlines() == whole.splitlines()[:len(cut.splitlines())]
-    assert "With you" not in cut and "Settled, a little curious." in cut
+    assert "Holding an intent" not in cut and "Settled, a little curious." in cut
     # nothing is cut mid-word: every kept line is a whole line of the original
     assert all(line in whole.splitlines() for line in cut.splitlines())
     assert stub_tokens(render_self(self_rows(), now=SELF_NOW,
                                    count_tokens=stub_tokens)) <= SELF_BUDGET_TOKENS
 
 
-def test_self_block_withholds_a_stale_soma_and_an_old_realign():
-    """Two lines carry a freshness rule of their own (rules section 8):
+def test_self_block_withholds_a_stale_soma():
+    """The Body line carries a freshness rule of its own (rules section 8):
     "never speak a stale `degraded` through a dead soma-tick -- the 06-23
-    scar" (1,500 s), and realign notes "<= 10 days"."""
+    scar" (1,500 s)."""
     rows = self_rows()
-    rows["self.soma"] = {"ts": _iso(SELF_NOW, SOMA_FRESH_S + 60), "text": "degraded"}
-    rows["self.realign"] = {"ts": _iso(SELF_NOW, 11 * 86_400), "text": "answer shorter"}
+    rows["mind.soma"] = {"updated": SELF_NOW - (SOMA_FRESH_S + 60),
+                         "vitals": {"disk": {"line": "degraded"}}}
     block = render_self(rows, now=SELF_NOW, budget=None)
     assert "degraded" not in block and "Body:" not in block
-    assert "Realign" not in block
-    # the knob, and the same rows inside their windows
+    # the knob, and the same row inside its window
     assert "Body:" not in render_self(self_rows(), now=SELF_NOW, budget=None,
                                       soma_enabled=False)
-    assert "Body: nominal" in render_self(self_rows(), now=SELF_NOW, budget=None)
+    assert "Body: The disk is filling up." in render_self(
+        self_rows(), now=SELF_NOW, budget=None)
 
 
 def test_a_missing_state_row_is_an_absent_line_not_a_placeholder():
-    block = render_self({"self.mood": "Quiet."}, now=SELF_NOW, budget=None)
+    block = render_self({"mind.mood": {"ts": SELF_NOW, "mood_line": "Quiet."}},
+                        now=SELF_NOW, budget=None)
     assert block == "## Self (live)\nQuiet."
     assert render_self({}, now=SELF_NOW) == ""
+    # TASK 77 PART B: a bench fixture row is not a source at all
+    assert render_self({"self.mood": "Quiet.", "self.with_you": "Ryan"},
+                       now=SELF_NOW, budget=None) == ""
 
 
 # -- the live blocks in the tail -------------------------------------------
@@ -1670,9 +1673,10 @@ def test_self_md_and_room_md_appear_after_a_state_write(tmp_path):
     assert views.self_path.is_file() and views.room_path.is_file()
     assert "camera_ok: True" in views.room_path.read_text()
 
-    store.set("state", "self.mood", {"json": "Settled."}, writer="brain.mind")
+    store.set("state", "mind.mood", {"json": {"ts": SELF_NOW, "mood_line": "Settled."}},
+              writer="mind.mood")
     assert "Settled." in views.self_path.read_text()
-    assert "`state.self.mood`" in views.self_path.read_text()
+    assert "`state.mind.mood`" in views.self_path.read_text()
     # the whole roster, even when the block would withhold it: the file is for
     # a person debugging perception, and the ghost is the evidence
     store.set("state", "room_now", {"json": room_row(camera_ok=False)},

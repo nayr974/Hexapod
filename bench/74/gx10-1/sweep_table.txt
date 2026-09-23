@@ -1,0 +1,38 @@
+cancel     at     head  |   prod_B prod_aud |   sink_B sink_aud | aud_lost |   1stPCM 1stSOUND | frames
+-------------------------------------------------------------------------------------------------------
+tts_cancel None   True  |   148080    57845 |   128640    57845 |        0 |   0.4563   0.4701 | audio.start,audio.end
+tts_cancel None   False |   148080    57845 |   149760    57845 |        0 |    0.135   0.4571 | audio.start,audio.end
+tts_cancel 0.1    True  |        0        0 |        0        0 |        0 |     None     None | 
+tts_cancel 0.1    False |        0        0 |        0        0 |        0 |     None     None | 
+tts_cancel 0.2    True  |     4800        0 |        0        0 |        0 |     None     None | audio.start,audio.cancelled
+tts_cancel 0.2    False |     4800        0 |     4800        0 |        0 |   0.1347     None | audio.start,audio.cancelled
+tts_cancel 0.3    True  |    12480        0 |        0        0 |        0 |     None     None | audio.start,audio.cancelled
+tts_cancel 0.3    False |    12480        0 |    12480        0 |        0 |   0.1346     None | audio.start,audio.cancelled
+tts_cancel 0.35   True  |    16320        0 |        0        0 |        0 |     None     None | audio.start,audio.cancelled
+tts_cancel 0.35   False |    16320        0 |    16320        0 |        0 |    0.135     None | audio.start,audio.cancelled
+tts_cancel 0.4    True  |    19200        0 |        0        0 |        0 |     None     None | audio.start,audio.cancelled
+tts_cancel 0.4    False |    19200        0 |    19200        0 |        0 |   0.1349     None | audio.start,audio.cancelled
+tts_cancel 0.5    True  |    26880     1866 |     4800     1392 |      474 |   0.4562   0.4708 | audio.start,audio.cancelled
+tts_cancel 0.5    False |    26880     1866 |    26880     1866 |        0 |   0.1378   0.4591 | audio.start,audio.cancelled
+tts_cancel 0.7    True  |    41280     8982 |    19200     8508 |      474 |   0.4564   0.4709 | audio.start,audio.cancelled
+tts_cancel 0.7    False |    41280     8982 |    41280     8982 |        0 |    0.135   0.4561 | audio.start,audio.cancelled
+tts_cancel 1.0    True  |    62400    19419 |    40320    18945 |      474 |   0.4568   0.4713 | audio.start,audio.cancelled
+tts_cancel 1.0    False |    62400    19419 |    62400    19419 |        0 |   0.1348   0.4563 | audio.start,audio.cancelled
+barge      None   True  |   148080    57845 |   128640    57845 |        0 |    0.457   0.4708 | audio.start,audio.end
+barge      None   False |   148080    57845 |   149760    57845 |        0 |   0.1347   0.4565 | audio.start,audio.end
+barge      0.1    True  |        0        0 |        0        0 |        0 |     None     None | 
+barge      0.1    False |        0        0 |        0        0 |        0 |     None     None | 
+barge      0.2    True  |     4800        0 |        0        0 |        0 |     None     None | audio.start,audio.cancelled
+barge      0.2    False |     4800        0 |     4800        0 |        0 |   0.1348     None | audio.start,audio.cancelled
+barge      0.3    True  |    12480        0 |        0        0 |        0 |     None     None | audio.start,audio.cancelled
+barge      0.3    False |    12480        0 |    12480        0 |        0 |   0.1348     None | audio.start,audio.cancelled
+barge      0.35   True  |    16320        0 |        0        0 |        0 |     None     None | audio.start,audio.cancelled
+barge      0.35   False |    16320        0 |    16320        0 |        0 |   0.1347     None | audio.start,audio.cancelled
+barge      0.4    True  |    19200        0 |        0        0 |        0 |     None     None | audio.start,audio.cancelled
+barge      0.4    False |    19200        0 |    19200        0 |        0 |   0.1347     None | audio.start,audio.cancelled
+barge      0.5    True  |    26880     1866 |     4800     1392 |      474 |   0.4569   0.4715 | audio.start,audio.cancelled
+barge      0.5    False |    26880     1866 |    26880     1866 |        0 |   0.1351   0.4564 | audio.start,audio.cancelled
+barge      0.7    True  |    41280     8982 |    19200     8508 |      474 |   0.4561   0.4707 | audio.start,audio.cancelled
+barge      0.7    False |    41280     8982 |    41280     8982 |        0 |   0.1351   0.4565 | audio.start,audio.cancelled
+barge      1.0    True  |    62400    19419 |    40320    18945 |      474 |    0.457   0.4714 | audio.start,audio.cancelled
+barge      1.0    False |    62400    19419 |    62400    19419 |        0 |   0.1347   0.4567 | audio.start,audio.cancelled

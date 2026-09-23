@@ -26,8 +26,6 @@ from typing import Any
 from brain.context.blocks import SELF_HEADER, SELF_LINES, render_self
 from brain.context.self_block import (
     LINES,
-    OVERHEARD_CHARS,
-    OVERHEARD_MAX,
     REST_FRESH_S,
     SOMA_FRESH_S,
     VITALS,
@@ -126,23 +124,31 @@ def rest_row(*, age_s: float = 20.0, **over: Any) -> dict[str, Any]:
     return row
 
 
-def placeholder_rows() -> dict[str, Any]:
-    """The `self.*` rows task 11 shipped, which nothing writes yet. They are
-    what the block degrades to on a store with no `mind.*` rows in it."""
+def fixture_rows() -> dict[str, Any]:
+    """The `state.self.*` rows as gx10-1's live store actually held them on
+    2026-09-23: writer `bench.11.partD.fixture`, `updated_at`
+    2026-09-06T20:44:06Z, seventeen days untouched.
+
+    Verbatim from the store, because the point of the test below is that this
+    exact text was in front of the model on every turn and came back out of
+    its mouth as fact.
+    """
     return {
-        "self.mood": "Settled, a little curious.",
-        "self.stance": "listening",
-        "self.needs": "nothing urgent",
-        "self.soma": {"ts": _iso(NOW, 60), "text": "nominal"},
-        "rest": rest_row(resting=True, w=0.1, depth=0.8),
-        "self.overheard": ["the kitchen light again", "a delivery at two"],
-        "self.taste": "Still on the Reich record.",
-        "self.concept": "How a room sounds when it is empty.",
-        "self.lately": "three days of short conversations",
-        "self.realign": {"ts": _iso(NOW, 2 * 86_400), "text": "answer shorter"},
-        "self.goal": "You've been wondering whether the light thing was resolved.",
-        "self.intent": "ask about the delivery",
-        "self.with_you": "Ryan, 20 minutes",
+        "self.mood": "Settled and a little curious; the afternoon has been quiet.",
+        "self.stance": "listening, not filling the silence",
+        "self.needs": "nothing urgent; the left front knee servo is running warm",
+        "self.soma": {"ts": _iso(NOW, 60),
+                      "text": "nominal; knee servo 47 C, battery 78 %"},
+        "self.overheard": ["something about the kitchen light again",
+                           "a delivery at the door around two"],
+        "self.taste": "Still turning over the Reich record from last night.",
+        "self.concept": "Thinking about how a room sounds different when it is empty.",
+        "self.lately": "three days of short conversations, mostly about the house",
+        "self.realign": {"ts": _iso(NOW, 2 * 86_400),
+                         "text": "answer shorter; the long replies are landing as lectures"},
+        "self.goal": "whether the kitchen light thing was ever actually resolved",
+        "self.intent": "ask about the delivery when there is a gap",
+        "self.with_you": "Ryan, about 20 minutes",
     }
 
 
@@ -153,16 +159,8 @@ def mind_rows() -> dict[str, Any]:
         "mind.need_lane": need_row(),
         "mind.soma": soma_row(),
         "rest": rest_row(resting=True, w=0.1, depth=0.62),
-        "self.overheard": [
-            {"ts": NOW - 30, "speaker": "Ryan", "text": "the kitchen light again"},
-            {"ts": NOW - 12, "speaker": "unknown", "text": "a delivery at two"},
-        ],
         "mind.taste": taste_row(),
-        "self.lately": "three days of short conversations",
-        "self.realign": {"ts": _iso(NOW, 2 * 86_400), "text": "answer shorter"},
-        "self.goal": "You've been wondering whether the light thing was resolved.",
         "mind.route_intents_durable": durable_row(),
-        "self.with_you": "Ryan, 20 minutes",
     }
 
 
@@ -172,11 +170,11 @@ def lines(rows: dict[str, Any], *, now: float = NOW, **kw: Any) -> list[str]:
 
 # -- the block ---------------------------------------------------------------
 def test_the_order_is_section_sixes_order():
-    """§6's table, rows 1-14 in order, then task 12 Part D's integration lines.
+    """§6's order, then task 12 Part D's integration lines.
 
-    Line 12 (the question) has no source in this slice and line 11's reach-out
-    suffix has no gate; both are Part C's and task 15's, so twelve of the
-    fourteen kinds render here.
+    Line 12 (the question) has no source in this slice. Lines 6, 9, 10, 11 and
+    14 were removed by TASK 77 PART B -- a `self.*` bench fixture row was their
+    only source -- so eight of the fourteen kinds render here.
     """
     rows = mind_rows()
     rows["integration.roon"] = {"name": "roon", "reachable": False,
@@ -189,21 +187,15 @@ def test_the_order_is_section_sixes_order():
         "Body: The disk is filling up; about 20 GB left."
         " — worth mentioning if it feels honest to.",                  # 4
         "Rest: dozing.",                                               # 5
-        'Overheard nearby (not addressed to you): "the kitchen light again"'
-        ' · "a delivery at two"',                                      # 6
         "Taste: you're drawn to Steve Reich, long walks"
         " · you're cool on small talk",                                # 7
         "Kinds of moments you've come to feel — drawn to: quiet mornings",  # 8
-        "Lately: three days of short conversations",                   # 9
-        "Realign: answer shorter",                                     # 10
-        "You've been wondering whether the light thing was resolved.",  # 11
         "Holding an intent: Ryan said they'd swap the disk (tomorrow)"
         " — gently follow up if the moment fits.",                     # 13
-        "With you: Ryan, 20 minutes",                                  # 14
         "Music control is unavailable.",                               # task 12 D
     ]
     assert [spec.section for spec in LINES] == [
-        f"§6 line {n}" for n in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14)
+        f"§6 line {n}" for n in (1, 2, 3, 4, 5, 7, 8, 13)
     ]
 
 
@@ -220,32 +212,32 @@ def test_every_key_a_line_reads_is_in_the_read_set():
 def test_a_block_with_no_rows_is_empty_and_one_row_is_one_line():
     assert compose({}, now=NOW) == []
     assert render_self({}, now=NOW) == ""
-    assert render_self({"self.mood": "Quiet."}, now=NOW, budget=None) == \
-        SELF_HEADER + "\nQuiet."
+    one = mood_row(mood_line="Quiet.", stance={"vector": {}, "bands": {}, "line": ""})
+    assert render_self({"mind.mood": one},
+                       now=NOW, budget=None) == SELF_HEADER + "\nQuiet."
 
 
-def test_no_mind_rows_degrades_to_the_placeholder_block():
-    """The brief's condition: "keep behaviour identical when no mind rows exist
-    yet: the block must degrade to today's content". Every `self.*` row task 11
-    shipped still produces its line, in the same order, with no `mind.*` row in
-    the store at all."""
-    got = lines(placeholder_rows())
-    assert got == [
-        "Settled, a little curious.",
-        "Stance: listening",
-        "Needs: nothing urgent",
-        "Body: nominal — worth mentioning if it feels honest to.",
-        "Rest: dozing.",
-        'Overheard nearby (not addressed to you): "the kitchen light again"'
-        ' · "a delivery at two"',
-        "Still on the Reich record.",
-        "How a room sounds when it is empty.",
-        "Lately: three days of short conversations",
-        "Realign: answer shorter",
-        "You've been wondering whether the light thing was resolved.",
-        "Holding an intent: ask about the delivery",
-        "With you: Ryan, 20 minutes",
-    ]
+def test_the_bench_fixture_rows_render_nothing_at_all():
+    """TASK 77 PART B, and the fault this task exists for.
+
+    Ryan, 2026-09-23: "the robot consistently complains that its functions are
+    down"; separately, that it keeps bringing up a kitchen light and a two
+    o'clock delivery. Every `state.self.*` row in gx10-1's live store is
+    written by `bench.11.partD.fixture` and has not been touched since
+    2026-09-06T20:44:06Z, and the Self block was rendering them as live
+    self-knowledge on every turn -- so the robot told him about a knee servo
+    running warm, a Reich record and a delivery at the door, none of which had
+    ever happened to it.
+
+    Ryan's rule: nothing about its own state reaches the model that the brain
+    has not verified this turn or in a bounded time before it. A row with no
+    writer can never satisfy that, so it is not read and not rendered. The
+    whole fixture set, handed straight in, must produce an empty block.
+    """
+    assert compose(fixture_rows(), now=NOW) == []
+    assert render_self(fixture_rows(), now=NOW) == ""
+    # and the read set `LiveBlockSource.self_block` fetches names none of them
+    assert not [key for key, _ in SELF_LINES if key.startswith("self.")]
 
 
 def test_a_row_that_cannot_be_rendered_costs_one_line_not_the_block():
@@ -259,7 +251,7 @@ def test_a_row_that_cannot_be_rendered_costs_one_line_not_the_block():
     rows["mind.mood"] = Hostile()
     got = lines(rows)
     assert not any(line.startswith("Mood:") or line.startswith("Stance:") for line in got)
-    assert "Rest: dozing." in got and len(got) >= 9
+    assert "Rest: dozing." in got and len(got) >= 5
 
 
 # -- line 1, the mood line ---------------------------------------------------
@@ -267,10 +259,10 @@ def test_the_mood_line_comes_from_the_mind_row_then_the_placeholder():
     """§6 line 1, source `mood.json.mood_line` -- rule 70's line, which
     `mind.mood.tick` writes ready to print."""
     assert lines({"mind.mood": mood_row()})[0] == "Mood: content, energy moderate (leaning happy)"
-    assert lines({"self.mood": "Quiet."}) == ["Quiet."]
-    # the mind row wins, and an empty one falls through rather than blanking
-    both = {"mind.mood": mood_row(mood_line=""), "self.mood": "Quiet."}
-    assert lines(both)[0] == "Quiet."
+    # no row, and an empty line on the row, are both simply no line
+    assert lines({}) == []
+    assert lines({"mind.mood": mood_row(mood_line="")}) == \
+        ["Stance: lean in a little; be warm"]
 
 
 # -- line 2, Stance ----------------------------------------------------------
@@ -279,7 +271,6 @@ def test_the_stance_line_is_the_vectors_own_line_when_it_is_non_empty():
     assert lines({"mind.mood": mood_row()})[1] == "Stance: lean in a little; be warm"
     quiet = mood_row(stance={"vector": {}, "bands": {}, "line": ""})
     assert lines({"mind.mood": quiet}) == ["Mood: content, energy moderate (leaning happy)"]
-    assert lines({"self.stance": "listening"}) == ["Stance: listening"]
 
 
 # -- line 3, Needs -----------------------------------------------------------
@@ -309,8 +300,6 @@ def test_the_need_lane_line_is_absent_until_part_c_writes_the_row():
         ["Needs: connection"]
     both = {"mind.need_lane": need_row(), "mind.route": {"need_bands": {"growth": "high"}}}
     assert lines(both) == ["Needs: connection"]
-    # the placeholder still renders when no lane row exists
-    assert lines({"self.needs": "nothing urgent"}) == ["Needs: nothing urgent"]
 
 
 # -- line 4, Body ------------------------------------------------------------
@@ -357,23 +346,6 @@ def test_rest_is_withheld_when_the_row_is_stale_or_the_gate_is_off():
     assert lines({"rest": rest_row(resting=True, ts=None)}) == []
 
 
-# -- line 6, Overheard -------------------------------------------------------
-def test_overheard_says_it_was_not_addressed_to_you_and_keeps_the_last_three():
-    """§6 line 6: `Overheard nearby (not addressed to you): "..." · "..."`,
-    "last 3 x 60 chars", entries <= 90 s. The prefix is the line's point: the
-    floor gate let these through *without* a reply."""
-    ring = [{"ts": NOW - 10, "text": f"line {i}"} for i in range(5)]
-    text = lines({"self.overheard": ring})[0]
-    assert text.startswith("Overheard nearby (not addressed to you): ")
-    assert text.count(" · ") == OVERHEARD_MAX - 1 and "line 4" in text and "line 1" not in text
-    long = [{"ts": NOW - 10, "text": "x" * 200}]
-    assert lines({"self.overheard": long})[0].count("x") == OVERHEARD_CHARS
-    stale = [{"ts": NOW - 600, "text": "old"}, {"ts": NOW - 10, "text": "new"}]
-    assert lines({"self.overheard": stale}) == [
-        'Overheard nearby (not addressed to you): "new"']
-    assert lines({"self.overheard": []}) == []
-
-
 # -- lines 7 and 8, taste and concept ----------------------------------------
 def test_the_taste_and_concept_lines_are_rule_120s_two_precomputed_lines():
     """§6 lines 7 and 8, both bare and both "non-empty". `mind.taste` writes
@@ -381,23 +353,7 @@ def test_the_taste_and_concept_lines_are_rule_120s_two_precomputed_lines():
     got = lines({"mind.taste": taste_row()})
     assert got == [taste_row()["line"], taste_row()["concept_line"]]
     assert lines({"mind.taste": {"line": "", "concept_line": ""}}) == []
-    assert lines({"self.taste": "a", "self.concept": "b"}) == ["a", "b"]
-
-
-# -- lines 9, 10, 11 ---------------------------------------------------------
-def test_lately_realign_and_the_goal_line():
-    """§6 line 9 `Lately:`, line 10 `Realign:` (<= 10 days), line 11 the goal
-    line bare -- §6 gives it no label, only an optional reach-out suffix that
-    needs a gate this slice does not have."""
-    rows = {"self.lately": "three quiet days",
-            "self.realign": {"ts": _iso(NOW, 9 * 86_400), "text": "answer shorter"},
-            "self.goal": "You've been wondering about the light."}
-    assert lines(rows) == ["Lately: three quiet days", "Realign: answer shorter",
-                           "You've been wondering about the light."]
-    rows["self.realign"] = {"ts": _iso(NOW, 11 * 86_400), "text": "answer shorter"}
-    assert "Realign: answer shorter" not in lines(rows)
-    rows["self.realign"] = {"text": "answer shorter"}          # no stamp is not fresh
-    assert "Realign: answer shorter" not in lines(rows)
+    assert lines({}) == []
 
 
 # -- line 13, Holding an intent ----------------------------------------------
@@ -413,24 +369,16 @@ def test_the_intent_line_is_the_oldest_open_durable_intent():
                          "when_hint": "", "status": "open"}]}
     text = lines({"mind.route_intents_durable": long})[0]
     assert "y" * 90 in text and "y" * 91 not in text
-    assert lines({"self.intent": "ask about the delivery"}) == [
-        "Holding an intent: ask about the delivery"]
+    assert lines({}) == []
 
 
 def test_the_intent_line_is_withheld_in_quiet_hours():
     """§6 line 13 is emitted "not quiet"; rule 106's canonical window is
     23..08, wrap-aware ("some used the wrap-only form ... silently zeroed the
     social/restless drives", 2026-06-22)."""
-    rows = {"mind.route_intents_durable": durable_row(), "self.intent": "ask about it"}
+    rows = {"mind.route_intents_durable": durable_row()}
     assert lines(rows, now=NIGHT) == []
     assert lines(rows) != []
-
-
-# -- line 14, With you -------------------------------------------------------
-def test_with_you_prints_its_row():
-    """§6 line 14: the roster half is perception's (Phase 4) and the ritual
-    clauses are task 15's; the block prints the row it is given."""
-    assert lines({"self.with_you": "Ryan (probably)"}) == ["With you: Ryan (probably)"]
 
 
 # -- after §6: task 12 Part D ------------------------------------------------

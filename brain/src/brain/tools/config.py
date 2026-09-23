@@ -191,6 +191,27 @@ DEFAULT_WEB_MAX_RESULTS = 5
 #: is the other copy of this value and pins it explicitly.
 DEFAULT_MEMORY_LEDGER_SOURCE = "memory"
 
+#: TASK 77 PART C. `brain.app.Config.session_id`'s own default, repeated here
+#: because `ToolsConfig.from_env` reads the environment on its own and must
+#: land on the same answer the app does.
+DEFAULT_SESSION_ID = "reachy"
+#: The inner voice's session is the live one plus this suffix
+#: (`brain/mind_loop/deliver.py:PROPOSER_SESSION`, "reachy-iv"). It is the
+#: robot thinking to itself about its own day, so its memories are its own.
+INNER_VOICE_SUFFIX = "-iv"
+
+
+def memory_sessions(session_id: str) -> tuple[str, ...]:
+    """The sessions whose memory writes are the robot's own life.
+
+    The live conversation and its inner voice, and nothing else. See
+    `ToolsConfig.memory_sessions` for why this is an allow-list.
+    """
+    live = (session_id or "").strip()
+    if not live:
+        return ()
+    return (live, live + INNER_VOICE_SUFFIX)
+
 #: Task 32 Part B.1. `enrol_face` reads `faces.json` -- the document
 #: `perception/faces_feed.py` writes atomically every tick -- to find the single
 #: attentive unknown it is being asked to name. Empty means "the same default
@@ -307,6 +328,31 @@ class ToolsConfig:
 
     # -- memory ------------------------------------------------------------
     memory_ledger_source: str = DEFAULT_MEMORY_LEDGER_SOURCE
+    #: TASK 77 PART C. **The sessions whose memory writes are the robot's.**
+    #:
+    #: `remember_fact`, `note_curiosity` and `mark_moment` write durable rows
+    #: -- a keyed `state` row for the first two, a recallable `ledger` row for
+    #: all three -- and until this field existed they wrote them for whoever
+    #: called them, including a bench harness. 13 of the 69 memory-tool ledger
+    #: rows in gx10-1's store were written by probe sessions (`parte-probe`,
+    #: `history-probe`, `partE-baseline`, `ceiling-4`, `per-turn-8`,
+    #: `per-turn-8b`, `t22-probe`, `bench19-speak`, `bench-73-d4-111722`) and
+    #: two of them -- `partE-baseline`, 2026-09-06T21:27:40Z -- are the
+    #: kitchen light and the 2 pm delivery Ryan is still being told about
+    #: seventeen days later. One of them, from `t22-probe`, is a false durable
+    #: fact about him.
+    #:
+    #: The list is an ALLOW-list and not a bench blocklist on purpose: the
+    #: probe session names in that store are `t22-probe`, `fold-probe`,
+    #: `per-turn-8b`, `ceiling-4`, `bench19-speak`, `partE-baseline` and a
+    #: dozen more, and no prefix rule covers them. What *is* nameable is the
+    #: robot's own life: `BRAIN_SESSION_ID` (the live conversation) and its
+    #: inner voice, `<session>-iv` (`mind_loop/deliver.py:PROPOSER_SESSION`).
+    #: Anything else is a harness and its memories are not the robot's.
+    #:
+    #: Empty means "no scope configured", which admits every session -- the
+    #: behaviour before this task, and what a test that does not care gets.
+    memory_sessions: tuple[str, ...] = ()
 
     # -- enrolment ---------------------------------------------------------
     enrolment_faces_path: str = DEFAULT_ENROLMENT_FACES_PATH
@@ -393,6 +439,7 @@ class ToolsConfig:
                 low=1.0,
             ),
             token=get("BRAIN_TOKEN") or "",
+            memory_sessions=memory_sessions(get("BRAIN_SESSION_ID") or DEFAULT_SESSION_ID),
         )
 
     @classmethod
@@ -410,4 +457,12 @@ class ToolsConfig:
         token = getattr(config, "token", None) or resolved.token or ""
         if token != resolved.token:
             resolved = dataclasses.replace(resolved, token=token)
+        # TASK 77 PART C: the app's own `session_id` wins, the same way `token`
+        # does -- `brain.app.Config` has already read `BRAIN_SESSION_ID` and a
+        # `ToolsConfig` built from a bare environment would not have.
+        session = getattr(config, "session_id", None)
+        if session:
+            sessions = memory_sessions(str(session))
+            if sessions != resolved.memory_sessions:
+                resolved = dataclasses.replace(resolved, memory_sessions=sessions)
         return resolved

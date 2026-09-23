@@ -106,8 +106,11 @@ through them, so say a short line first ("let me take a look").
 
 **Do not call it to decorate an answer.** Not to confirm something the Room
 model already tells you, not because a reply would sound better with a detail
-in it, and not on an abstract turn. "Is the kitchen light on?" is a question
-about the room model and about the lights, not a reason to look.
+in it, and not on an abstract turn. "Is the lighthouse lamp on?" is a question
+about the room model and about the lights, not a reason to look. (The
+lamp is an example, not a fixture of this house: a real-sounding object
+named here was once taken as a fact about the room and talked about for
+days.)
 
 `detail: true` looks with the larger model and is slower. Reserve it for
 "read that", "what does this label say", and looking closely at something

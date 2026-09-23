@@ -1,0 +1,1712 @@
+[
+ {
+  "arm": "LIVE head=1 event ttft=0.563 la=1 live-socket",
+  "error": null,
+  "lookahead": 1,
+  "sink_rate": 1.49,
+  "trim_head": true,
+  "ttft_s": 0.563,
+  "release": "event",
+  "req1_ttft_s": 0.0,
+  "t_audio_start": 0.1353,
+  "t_first_pcm": 0.4571,
+  "t_first_audible": 0.4717,
+  "t_requests": [
+   0.0005,
+   0.2517,
+   0.8675
+  ],
+  "t_tool_ran": 0.816,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.1353,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.0059,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 1.5081,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 1.9252,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 2.5561,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [
+   {
+    "text": "Give me a sec, let me actually pul",
+    "t_in": 0.0009,
+    "t_out": 1.3736,
+    "bytes": 66240,
+    "audible": 27009
+   },
+   {
+    "text": "I Got it this time.",
+    "t_in": 1.3736,
+    "t_out": 1.7904,
+    "bytes": 29760,
+    "audible": 8982
+   },
+   {
+    "text": "Here is what is actually out there",
+    "t_in": 1.7904,
+    "t_out": 2.4213,
+    "bytes": 45120,
+    "audible": 16573
+   },
+   {
+    "text": "An election was called for the twe",
+    "t_in": 2.4213,
+    "t_out": 3.3336,
+    "bytes": 65280,
+    "audible": 26535
+   },
+   {
+    "text": "Two years early, so the writs are ",
+    "t_in": 3.3336,
+    "t_out": 4.1528,
+    "bytes": 58560,
+    "audible": 23214
+   }
+  ],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.251,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "event",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 252,
+    "continuation_first_delta_ms": 815,
+    "continuation_first_token_ms": 564,
+    "event": "decode_pacing",
+    "run_id": "r2a1fe705d87c",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.251,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "r2a1fe705d87c",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 51,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "LIVE head=1 event ttft=0.977 la=1 live-socket",
+  "error": null,
+  "lookahead": 1,
+  "sink_rate": 1.49,
+  "trim_head": true,
+  "ttft_s": 0.977,
+  "release": "event",
+  "req1_ttft_s": 0.0,
+  "t_audio_start": 0.1353,
+  "t_first_pcm": 0.4581,
+  "t_first_audible": 0.472,
+  "t_requests": [
+   0.0005,
+   0.2511,
+   1.281
+  ],
+  "t_tool_ran": 1.2301,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.1352,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.4175,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 1.5114,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 2.2258,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 2.556,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [
+   {
+    "text": "Give me a sec, let me actually pul",
+    "t_in": 0.0008,
+    "t_out": 1.3764,
+    "bytes": 66240,
+    "audible": 27009
+   },
+   {
+    "text": "I Got it this time.",
+    "t_in": 1.3764,
+    "t_out": 2.0912,
+    "bytes": 29760,
+    "audible": 8982
+   },
+   {
+    "text": "Here is what is actually out there",
+    "t_in": 2.0912,
+    "t_out": 2.4216,
+    "bytes": 45120,
+    "audible": 16573
+   },
+   {
+    "text": "An election was called for the twe",
+    "t_in": 2.4216,
+    "t_out": 3.3951,
+    "bytes": 65280,
+    "audible": 26535
+   },
+   {
+    "text": "Two years early, so the writs are ",
+    "t_in": 3.3951,
+    "t_out": 4.154,
+    "bytes": 58560,
+    "audible": 23214
+   }
+  ],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.25,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "event",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 251,
+    "continuation_first_delta_ms": 1230,
+    "continuation_first_token_ms": 979,
+    "event": "decode_pacing",
+    "run_id": "rb942f5d94379",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.25,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "rb942f5d94379",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 50,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "LIVE head=1 event ttft=0.563 la=1 slow-sink",
+  "error": null,
+  "lookahead": 1,
+  "sink_rate": 1.0,
+  "trim_head": true,
+  "ttft_s": 0.563,
+  "release": "event",
+  "req1_ttft_s": 0.0,
+  "t_audio_start": 0.1367,
+  "t_first_pcm": 0.4597,
+  "t_first_audible": 0.4816,
+  "t_requests": [
+   0.0013,
+   0.2525,
+   0.8683
+  ],
+  "t_tool_ran": 0.8173,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.1366,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.0055,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 1.9603,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 2.5791,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 3.5196,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [
+   {
+    "text": "Give me a sec, let me actually pul",
+    "t_in": 0.0019,
+    "t_out": 1.8254,
+    "bytes": 66240,
+    "audible": 27009
+   },
+   {
+    "text": "I Got it this time.",
+    "t_in": 1.8255,
+    "t_out": 2.4448,
+    "bytes": 29760,
+    "audible": 8982
+   },
+   {
+    "text": "Here is what is actually out there",
+    "t_in": 2.4448,
+    "t_out": 3.3856,
+    "bytes": 45120,
+    "audible": 16573
+   },
+   {
+    "text": "An election was called for the twe",
+    "t_in": 3.3856,
+    "t_out": 4.7459,
+    "bytes": 65280,
+    "audible": 26535
+   },
+   {
+    "text": "Two years early, so the writs are ",
+    "t_in": 4.746,
+    "t_out": 5.967,
+    "bytes": 58560,
+    "audible": 23214
+   }
+  ],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.25,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "event",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 252,
+    "continuation_first_delta_ms": 817,
+    "continuation_first_token_ms": 565,
+    "event": "decode_pacing",
+    "run_id": "r05d4e301316e",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.25,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "r05d4e301316e",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 50,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "LIVE head=1 event ttft=0.977 la=1 slow-sink",
+  "error": null,
+  "lookahead": 1,
+  "sink_rate": 1.0,
+  "trim_head": true,
+  "ttft_s": 0.977,
+  "release": "event",
+  "req1_ttft_s": 0.0,
+  "t_audio_start": 0.1358,
+  "t_first_pcm": 0.4579,
+  "t_first_audible": 0.4785,
+  "t_requests": [
+   0.0005,
+   0.2512,
+   1.2805
+  ],
+  "t_tool_ran": 1.2287,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.1357,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.4169,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 1.9585,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 2.5778,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 3.5187,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [
+   {
+    "text": "Give me a sec, let me actually pul",
+    "t_in": 0.0009,
+    "t_out": 1.8237,
+    "bytes": 66240,
+    "audible": 27009
+   },
+   {
+    "text": "I Got it this time.",
+    "t_in": 1.8237,
+    "t_out": 2.443,
+    "bytes": 29760,
+    "audible": 8982
+   },
+   {
+    "text": "Here is what is actually out there",
+    "t_in": 2.443,
+    "t_out": 3.3835,
+    "bytes": 45120,
+    "audible": 16573
+   },
+   {
+    "text": "An election was called for the twe",
+    "t_in": 3.3835,
+    "t_out": 4.7433,
+    "bytes": 65280,
+    "audible": 26535
+   },
+   {
+    "text": "Two years early, so the writs are ",
+    "t_in": 4.7433,
+    "t_out": 5.9643,
+    "bytes": 58560,
+    "audible": 23214
+   }
+  ],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.25,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "event",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 251,
+    "continuation_first_delta_ms": 1228,
+    "continuation_first_token_ms": 977,
+    "event": "decode_pacing",
+    "run_id": "r411f77855587",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.25,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "r411f77855587",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 51,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "LIVE head=1 event ttft=0.563 la=0 live-socket",
+  "error": null,
+  "lookahead": 0,
+  "sink_rate": 1.49,
+  "trim_head": true,
+  "ttft_s": 0.563,
+  "release": "event",
+  "req1_ttft_s": 0.0,
+  "t_audio_start": 0.1365,
+  "t_first_pcm": 0.4589,
+  "t_first_audible": 0.4732,
+  "t_requests": [
+   0.0009,
+   0.2524,
+   0.8683
+  ],
+  "t_tool_ran": 0.8165,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.1365,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.51,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 2.319,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 3.3416,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 4.6463,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.251,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "event",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 252,
+    "continuation_first_delta_ms": 816,
+    "continuation_first_token_ms": 564,
+    "event": "decode_pacing",
+    "run_id": "r2e60ffbc29e8",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.251,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "r2e60ffbc29e8",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 51,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "LIVE head=1 event ttft=0.977 la=0 live-socket",
+  "error": null,
+  "lookahead": 0,
+  "sink_rate": 1.49,
+  "trim_head": true,
+  "ttft_s": 0.977,
+  "release": "event",
+  "req1_ttft_s": 0.0,
+  "t_audio_start": 0.1363,
+  "t_first_pcm": 0.4582,
+  "t_first_audible": 0.4726,
+  "t_requests": [
+   0.0009,
+   0.2519,
+   1.2807
+  ],
+  "t_tool_ran": 1.2295,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.1363,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.5106,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 2.3189,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 3.3425,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 4.6478,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.25,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "event",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 252,
+    "continuation_first_delta_ms": 1229,
+    "continuation_first_token_ms": 977,
+    "event": "decode_pacing",
+    "run_id": "ra7f9737f2092",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.25,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "ra7f9737f2092",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 50,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "CTRL head=0 event ttft=0.563 la=1 live-socket",
+  "error": null,
+  "lookahead": 1,
+  "sink_rate": 1.49,
+  "trim_head": false,
+  "ttft_s": 0.563,
+  "release": "event",
+  "req1_ttft_s": 0.0,
+  "t_audio_start": 0.1361,
+  "t_first_pcm": 0.1362,
+  "t_first_audible": 0.4576,
+  "t_requests": [
+   0.0007,
+   0.2522,
+   0.8673
+  ],
+  "t_tool_ran": 0.8163,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.136,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.0029,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 1.4839,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 2.1942,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 3.1205,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [
+   {
+    "text": "Give me a sec, let me actually pul",
+    "t_in": 0.001,
+    "t_out": 1.3487,
+    "bytes": 87360,
+    "audible": 27009
+   },
+   {
+    "text": "I Got it this time.",
+    "t_in": 1.3487,
+    "t_out": 2.0594,
+    "bytes": 50880,
+    "audible": 8982
+   },
+   {
+    "text": "Here is what is actually out there",
+    "t_in": 2.0594,
+    "t_out": 2.9854,
+    "bytes": 66240,
+    "audible": 16573
+   },
+   {
+    "text": "An election was called for the twe",
+    "t_in": 2.9854,
+    "t_out": 4.1938,
+    "bytes": 86400,
+    "audible": 26535
+   },
+   {
+    "text": "Two years early, so the writs are ",
+    "t_in": 4.1938,
+    "t_out": 5.3076,
+    "bytes": 79680,
+    "audible": 23214
+   }
+  ],
+  "sink_total_bytes": 370560,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.251,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "event",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 252,
+    "continuation_first_delta_ms": 816,
+    "continuation_first_token_ms": 564,
+    "event": "decode_pacing",
+    "run_id": "r39233002980b",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.251,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "r39233002980b",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 50,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "R1 head=1 event ttft=0.563 la=1 req1=0.30",
+  "error": null,
+  "lookahead": 1,
+  "sink_rate": 1.49,
+  "trim_head": true,
+  "ttft_s": 0.563,
+  "release": "event",
+  "req1_ttft_s": 0.3,
+  "t_audio_start": 0.436,
+  "t_first_pcm": 0.7578,
+  "t_first_audible": 0.7721,
+  "t_requests": [
+   0.0005,
+   0.4363,
+   1.0513
+  ],
+  "t_tool_ran": 1.0001,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.4359,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.4876,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 1.8086,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 2.2977,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 2.8571,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [
+   {
+    "text": "Give me a sec, let me actually pul",
+    "t_in": 0.3013,
+    "t_out": 1.6742,
+    "bytes": 66240,
+    "audible": 27009
+   },
+   {
+    "text": "I Got it this time.",
+    "t_in": 1.6742,
+    "t_out": 2.1621,
+    "bytes": 29760,
+    "audible": 8982
+   },
+   {
+    "text": "Here is what is actually out there",
+    "t_in": 2.1621,
+    "t_out": 2.7224,
+    "bytes": 45120,
+    "audible": 16573
+   },
+   {
+    "text": "An election was called for the twe",
+    "t_in": 2.7224,
+    "t_out": 3.6341,
+    "bytes": 65280,
+    "audible": 26535
+   },
+   {
+    "text": "Two years early, so the writs are ",
+    "t_in": 3.6341,
+    "t_out": 4.4527,
+    "bytes": 58560,
+    "audible": 23214
+   }
+  ],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.135,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "event",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 436,
+    "continuation_first_delta_ms": 1000,
+    "continuation_first_token_ms": 564,
+    "event": "decode_pacing",
+    "run_id": "r0c15d4f46e6a",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.135,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "r0c15d4f46e6a",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 51,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "R1 head=1 poll  ttft=0.563 la=1 req1=0.30",
+  "error": null,
+  "lookahead": 1,
+  "sink_rate": 1.49,
+  "trim_head": true,
+  "ttft_s": 0.563,
+  "release": "poll",
+  "req1_ttft_s": 0.3,
+  "t_audio_start": 0.4364,
+  "t_first_pcm": 0.7576,
+  "t_first_audible": 0.772,
+  "t_requests": [
+   0.0006,
+   0.5528,
+   1.1696
+  ],
+  "t_tool_ran": 1.1181,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.4363,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.6077,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 1.8098,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 2.4162,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 2.8564,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [
+   {
+    "text": "Give me a sec, let me actually pul",
+    "t_in": 0.3014,
+    "t_out": 1.6751,
+    "bytes": 66240,
+    "audible": 27009
+   },
+   {
+    "text": "I Got it this time.",
+    "t_in": 1.6751,
+    "t_out": 2.281,
+    "bytes": 29760,
+    "audible": 8982
+   },
+   {
+    "text": "Here is what is actually out there",
+    "t_in": 2.281,
+    "t_out": 2.7216,
+    "bytes": 45120,
+    "audible": 16573
+   },
+   {
+    "text": "An election was called for the twe",
+    "t_in": 2.7216,
+    "t_out": 3.6336,
+    "bytes": 65280,
+    "audible": 26535
+   },
+   {
+    "text": "Two years early, so the writs are ",
+    "t_in": 3.6336,
+    "t_out": 4.4542,
+    "bytes": 58560,
+    "audible": 23214
+   }
+  ],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.251,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "poll",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 553,
+    "continuation_first_delta_ms": 1118,
+    "continuation_first_token_ms": 565,
+    "event": "decode_pacing",
+    "run_id": "r7392d6471ba4",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.251,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "r7392d6471ba4",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 51,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "R1 head=1 event ttft=0.977 la=1 req1=0.30",
+  "error": null,
+  "lookahead": 1,
+  "sink_rate": 1.49,
+  "trim_head": true,
+  "ttft_s": 0.977,
+  "release": "event",
+  "req1_ttft_s": 0.3,
+  "t_audio_start": 0.4368,
+  "t_first_pcm": 0.7591,
+  "t_first_audible": 0.7736,
+  "t_requests": [
+   0.0009,
+   0.4372,
+   1.4662
+  ],
+  "t_tool_ran": 1.4152,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.4367,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.9047,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 1.9049,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 2.7125,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 2.9257,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [
+   {
+    "text": "Give me a sec, let me actually pul",
+    "t_in": 0.302,
+    "t_out": 1.6769,
+    "bytes": 66240,
+    "audible": 27009
+   },
+   {
+    "text": "I Got it this time.",
+    "t_in": 1.768,
+    "t_out": 2.5773,
+    "bytes": 29760,
+    "audible": 8982
+   },
+   {
+    "text": "Here is what is actually out there",
+    "t_in": 2.5773,
+    "t_out": 2.791,
+    "bytes": 45120,
+    "audible": 16573
+   },
+   {
+    "text": "An election was called for the twe",
+    "t_in": 2.791,
+    "t_out": 3.8827,
+    "bytes": 65280,
+    "audible": 26535
+   },
+   {
+    "text": "Two years early, so the writs are ",
+    "t_in": 3.8827,
+    "t_out": 4.4547,
+    "bytes": 58560,
+    "audible": 23214
+   }
+  ],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.135,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "event",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 437,
+    "continuation_first_delta_ms": 1415,
+    "continuation_first_token_ms": 978,
+    "event": "decode_pacing",
+    "run_id": "r0a165b48a95c",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.135,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "r0a165b48a95c",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 50,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ },
+ {
+  "arm": "CTRL head=1 poll  ttft=0.563 la=1 live-socket",
+  "error": null,
+  "lookahead": 1,
+  "sink_rate": 1.49,
+  "trim_head": true,
+  "ttft_s": 0.563,
+  "release": "poll",
+  "req1_ttft_s": 0.0,
+  "t_audio_start": 0.1361,
+  "t_first_pcm": 0.4573,
+  "t_first_audible": 0.4718,
+  "t_requests": [
+   0.0009,
+   0.2532,
+   0.8686
+  ],
+  "t_tool_ran": 0.8171,
+  "tool_calls": [
+   "weather"
+  ],
+  "tts_requests": [
+   "Give me a sec, let me actually pul",
+   "I Got it this time.",
+   "Here is what is actually out there",
+   "An election was called for the twe",
+   "Two years early, so the writs are "
+  ],
+  "produced": [
+   {
+    "bytes": 85680,
+    "audible": 27009,
+    "t_first": 0.136,
+    "text": "Give me a sec, let me actually pul"
+   },
+   {
+    "bytes": 49200,
+    "audible": 8982,
+    "t_first": 1.0056,
+    "text": "I Got it this time."
+   },
+   {
+    "bytes": 64560,
+    "audible": 16573,
+    "t_first": 1.5093,
+    "text": "Here is what is actually out there"
+   },
+   {
+    "bytes": 84720,
+    "audible": 26535,
+    "t_first": 1.9262,
+    "text": "An election was called for the twe"
+   },
+   {
+    "bytes": 78000,
+    "audible": 23214,
+    "t_first": 2.5563,
+    "text": "Two years early, so the writs are "
+   }
+  ],
+  "clauses": [
+   {
+    "text": "Give me a sec, let me actually pul",
+    "t_in": 0.0013,
+    "t_out": 1.3742,
+    "bytes": 66240,
+    "audible": 27009
+   },
+   {
+    "text": "I Got it this time.",
+    "t_in": 1.3742,
+    "t_out": 1.7908,
+    "bytes": 29760,
+    "audible": 8982
+   },
+   {
+    "text": "Here is what is actually out there",
+    "t_in": 1.7908,
+    "t_out": 2.4214,
+    "bytes": 45120,
+    "audible": 16573
+   },
+   {
+    "text": "An election was called for the twe",
+    "t_in": 2.4215,
+    "t_out": 3.3337,
+    "bytes": 65280,
+    "audible": 26535
+   },
+   {
+    "text": "Two years early, so the writs are ",
+    "t_in": 3.3337,
+    "t_out": 4.1538,
+    "bytes": 58560,
+    "audible": 23214
+   }
+  ],
+  "sink_total_bytes": 264960,
+  "sink_audible_samples": 102313,
+  "sink_peak": 4306,
+  "cancels": [],
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "order_tts1_lt_tool": true,
+  "order_frame1_lt_tool": true,
+  "order_pcm1_lt_tool": true,
+  "speech_cancelled_rows": [],
+  "pacing_rows": [
+   {
+    "requests": 2,
+    "first_clause_chars": 58,
+    "first_clause_spoken_chars": 57,
+    "first_clause_tokens": 19,
+    "abort_used": true,
+    "request1_max_tokens": 512,
+    "head_end": false,
+    "hold_s": 0.252,
+    "hold_release": "audio_sent",
+    "hold_release_mode": "poll",
+    "hold_max_s": 4.0,
+    "continuation_prompt_tokens": 10,
+    "continuation_sent_ms": 253,
+    "continuation_first_delta_ms": 817,
+    "continuation_first_token_ms": 564,
+    "event": "decode_pacing",
+    "run_id": "rf6ba6224414f",
+    "session_id": "reachy",
+    "mode": "first_clause_hold",
+    "bursts": 2,
+    "burst_tokens": 40,
+    "first_burst_tokens": 24,
+    "prompt_tokens_per_burst": [
+     0,
+     10
+    ],
+    "buffer_s": 6.0,
+    "chars_per_s": 15.0,
+    "wait_s": 0.252,
+    "prompt_tokens": 10,
+    "cached_tokens": 0,
+    "completion_tokens": 5
+   }
+  ],
+  "tool_loop": {
+   "event": "tool_loop",
+   "run_id": "rf6ba6224414f",
+   "session_id": "reachy",
+   "tools_offered": 1,
+   "iterations": 1,
+   "calls": 1,
+   "ms": 51,
+   "cap_hit": false,
+   "final_no_tools": false,
+   "truncated": 0,
+   "max_iterations": 8,
+   "tool_deltas_seen": 1,
+   "tool_deltas_dropped": 0,
+   "request1_finish_reason": "aborted:first_clause"
+  }
+ }
+]
