@@ -140,9 +140,22 @@ lookup was made (choose the one that keeps the seal stable more often,
 and say why). The rule is a constant with a test that must fail first.
 
 D.2. If arm 2 or 3 moves it: the system line, added at the END of the
-system prompt so the sealed prefix is not re-prefilled from the top
-(BRAIN_PREFIX_BLOCK 1600, the seal rule of task 70 A.3 applies; state
-the prefix change in tokens and the one-time re-prefill cost).
+system prompt. The end is right because everything before the inserted
+sentence stays byte-identical, so the system prompt's own prefix-cache
+blocks survive the deploy instead of every session paying a full
+recompute; it is NOT because the seal holds. The seal is re-taken per
+process: `seal()` takes `base_tokens` from the live aligned prefix
+(assembly.py:620), a fresh process takes the "first" branch
+(history.py:1595), and assembly.py:616-618 refuses a base measured with
+a different tool set (gx10-1, 09:2xZ; amended 2026-09-23 09:22Z). So the
+change ships with the restart it needs anyway, and the cost is a
+one-time prefix-cache invalidation for every session on deploy: name it
+in results 73 so the first post-deploy turn's cached_tokens is not read
+as a regression. Part D's FIRST read, before arm 2's fix is written: a
+fresh process rebuilds the region at `sealed_blocks == 0` rather than
+restoring a persisted seal; arm 2's safety rests on that, and if it is
+not so, the change needs a reseal trigger of its own. State the prefix
+change in tokens.
 
 D.3. If only arm 4 moves it: report it and stop; the thinking budget is
 Ryan's trade (task 57) and is not changed by this brief.
