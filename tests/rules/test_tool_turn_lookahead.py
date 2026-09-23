@@ -58,6 +58,7 @@ from brain.gateway_voice.driven import RunObservers
 from brain.gateway_voice.playback import PLAYBACK
 from brain.gateway_voice.session import VoiceSession
 from brain.gateway_voice.tts import (
+    CLAUSE_TRIM_ENV,
     CLAUSE_TRIM_HEAD_ENV,
     CLAUSE_TRIM_LEVEL_DBFS,
     TTS_FRAME_MS,
@@ -128,6 +129,10 @@ ONSET_RAMP_MS = 30
 #: `RATE` into whole cycles, so the table below loops phase-continuously.
 TONE_HZ = 140
 TONE_PEAK = 0.2
+#: The sample value `CLAUSE_TRIM_LEVEL_DBFS` corresponds to, so "audible" in
+#: this file means audible TO THE TRIM: one threshold, read from the
+#: production constant, for the sink below and for section 1's peak assertion.
+TRIM_FLOOR_PEAK = int(32768.0 * 10.0 ** (CLAUSE_TRIM_LEVEL_DBFS / 20.0))
 
 #: One second of that tone, built once. Per-sample trigonometry on the path
 #: between a paced engine and a paced sink would be the harness spending the
@@ -245,6 +250,16 @@ class RealTimeSink:
         self.rate = float(rate)
         self.frames: list[dict] = []
         self.total = 0
+        #: **When the gateway handed over the clause's first PCM**, and when it
+        #: handed over the first PCM WITH SPEECH IN IT -- both on the monotonic
+        #: clock and BEFORE this sink's own pacing sleep, so they are arrivals
+        #: at the socket rather than at the speaker. Section 4 reads them.
+        #: The second is the one the person in the room hears, and it is the
+        #: one the rolling tail window used to move: a clause's leading
+        #: silence goes out promptly and the ONSET arrives 440 ms of audio
+        #: late, which is the same delay heard a different way.
+        self.first_pcm_at: float | None = None
+        self.first_audible_at: float | None = None
         #: The largest sample the socket was ever given. It exists so the
         #: file can assert that what reached the wire was AUDIO -- the whole
         #: of the fault this harness had, and one an edit could reintroduce
@@ -257,6 +272,14 @@ class RealTimeSink:
         self.events.append(("frame", str(frame.get("type"))))
 
     async def bytes(self, data: bytes) -> None:
+        now_wall = time.monotonic()
+        if self.first_pcm_at is None:
+            self.first_pcm_at = now_wall
+        if self.first_audible_at is None and any(data):
+            samples = array("h")
+            samples.frombytes(data)
+            if max(max(samples), -min(samples)) > TRIM_FLOOR_PEAK:
+                self.first_audible_at = now_wall
         now = asyncio.get_running_loop().time()
         if self._next is None:
             self._next = now
@@ -572,7 +595,7 @@ async def test_a_tool_turn_still_calls_its_tool_with_one_clause_of_lookahead(
         # corresponds to, so this reads as the trim reads: a socket given
         # nothing but the old `b"\x00\x00"` fails here rather than passing
         # the sequence above on silence the trim never had to look at.
-        assert turn.sink.peak > int(32768.0 * 10.0 ** (CLAUSE_TRIM_LEVEL_DBFS / 20.0)), (
+        assert turn.sink.peak > TRIM_FLOOR_PEAK, (
             "the socket was given silence, so the trim was bypassed: peak=%d"
             % (turn.sink.peak,)
         )
@@ -682,3 +705,100 @@ async def test_a_second_tool_turn_on_the_same_socket_still_calls(tmp_path):
         assert not turn.session._speech_pending()
     finally:
         await turn.close()
+
+# --------------------------------------------------------------------------
+# 4. the trim costs the first byte NOTHING
+# --------------------------------------------------------------------------
+
+
+#: One clause, short, over the same engine as section 1. Short because this
+#: section times the FIRST byte and nothing after it: the clause's length
+#: changes how long the arm runs and not what it measures.
+FIRST_BYTE_CLAUSE = "Hello there."
+
+
+async def first_pcm_seconds(monkeypatch, *, trim: bool) -> tuple[float, float, int]:
+    """(first PCM, first AUDIBLE PCM, total bytes) for one clause.
+
+    The two times are wall seconds from the `tts` frame; the bytes are what
+    the socket was given. The engine is section 1's (480 ms silent head,
+    ramped onset, a tone, 165 ms tail) at its real rate, and the head hold is
+    pinned OFF -- the deployed state, so what is compared is the TRIM against
+    no trim and not the head hold against itself.
+    """
+    monkeypatch.setenv(CLAUSE_TRIM_ENV, "1" if trim else "0")
+    monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, "0")
+    events: list[tuple] = []
+    tts = TtfbTts(events)
+    sink = RealTimeSink(events)
+    session = VoiceSession(
+        send_json=sink.json,
+        send_bytes=sink.bytes,
+        config=VoiceConfig(clause_lookahead=1),
+        stt_engine=StubSttEngine(),
+        tts_engine=tts,
+    )
+    started = time.monotonic()
+    await session.on_tts({"type": "tts", "text": FIRST_BYTE_CLAUSE, "flush": True})
+    for _ in range(4000):
+        if not session._speech_pending():
+            break
+        await asyncio.sleep(0.001)
+    else:
+        raise AssertionError("the clause never left the pipeline")
+    session._finish_turn("audio_end")
+    assert sink.first_pcm_at is not None, "the socket was given no PCM at all"
+    assert sink.first_audible_at is not None, "the socket was given no speech at all"
+    return (
+        sink.first_pcm_at - started,
+        sink.first_audible_at - started,
+        sink.total,
+    )
+
+
+@asyncio_test
+async def test_the_trim_delays_the_first_audio_by_no_more_than_one_frame(monkeypatch):
+    """**The regression test for the whole fault.**
+
+    The trim's first shape (173c4b4e) held a rolling 440 ms window --
+    `CLAUSE_TRIM_TAIL_MAX_MS` plus the post-roll -- so that it could cut the
+    clause's trailing silence at the end. A rolling window delays EVERY byte
+    that passes through it, not only the last ones, and 440 ms of audio at
+    this engine's 1.4925x is ~295 ms of wall clock. So the tail cost ~295 ms
+    at every clause to buy ~165 ms of removed silence, which is a design fault
+    and not a tuning one: the delay is heard at the start of every clause and
+    the silence it bought is heard only at the end of one.
+
+    **WHICH BYTE IT MOVED, measured rather than assumed, because the two
+    readings of "first PCM" disagree here.** With the head hold off -- the
+    deployed state -- the clause's own 480 ms of leading silence goes straight
+    out and FILLS the window on its way past, so the first BYTE left on time
+    (0.135 s either way, against the trim off) and it was the ONSET that
+    arrived 440 ms of audio late: 0.714 s with the trim on against 0.456 s
+    with it off, 258 ms, on the arm this function drives. What the person in
+    the room waits for is the first sound, not the first frame of silence, so
+    that is the assertion that carries; the first byte is asserted beside it
+    so that neither reading can regress unnoticed.
+
+    Silence is silence, so the tail is no longer HELD FOR: every byte goes the
+    instant it arrives and the trailing run is measured off what was already
+    sent, then subtracted from the pause that follows it.
+    """
+    off_first, off_audible, off_bytes = await first_pcm_seconds(monkeypatch, trim=False)
+    on_first, on_audible, on_bytes = await first_pcm_seconds(monkeypatch, trim=True)
+
+    assert on_audible <= off_audible + FRAME_S, (
+        f"the trim delays the first SOUND: {on_audible:.3f} s with it on against "
+        f"{off_audible:.3f} s with it off, "
+        f"{(on_audible - off_audible) * 1000:.0f} ms of added latency on every clause"
+    )
+    assert on_first <= off_first + FRAME_S, (
+        f"the trim delays the first byte: {on_first:.3f} s against {off_first:.3f} s"
+    )
+    # ...and it is the PAUSE that pays for the tail, not the audio: with the
+    # head hold off the clause's own bytes are now a pass-through, so the only
+    # difference on the socket is the 165 ms of measured tail taken off the
+    # 200 ms sentence pause behind it.
+    assert off_bytes - on_bytes == RATE * 2 * TAIL_SILENCE_MS // 1000, (
+        f"trim off {off_bytes} bytes, trim on {on_bytes}"
+    )

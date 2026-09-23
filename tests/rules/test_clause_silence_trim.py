@@ -8,7 +8,8 @@ What that measurement found, and why each test below exists:
   characters the leading silence ran 450-900 ms (median 490, mean 546, sd 133)
   at r = -0.455 against character count -- the 17-character clause carried a
   680 ms head. So the trim is DETECTED per clause and a constant is never
-  subtracted: `test_a_zero_head_and_a_tail_are_trimmed_to_the_onset`.
+  subtracted: `test_a_zero_head_is_cut_to_the_onset_and_the_tail_is_only_
+  measured`.
 * **The head's quiet is not digital silence.** The "Okay, --" filler's 990 ms
   head had 3,672 of its first 14,400 samples exactly zero against 9,938 for the
   plain clause, so a trim keyed on exact zeros trims a first clause and a later
@@ -26,6 +27,19 @@ The bound and the pass-through are the two shapes that must not be touched at
 all: a clause whose head runs past `CLAUSE_TRIM_HEAD_MAX_MS` goes out as it
 came in with the overrun RECORDED, and a clause that starts on its first
 sample comes out byte for byte.
+
+**THE TAIL IS NO LONGER CUT, AND NOTHING IS HELD FOR IT.** The first shape of
+this trim held a rolling 440 ms window so that it could cut the trailing
+silence off the end of the clause, which delayed every byte by the width of
+the window -- 440 ms of audio, 295 ms of wall clock at the engine's rate and
+258 ms measured end to end in `tests/rules/test_tool_turn_lookahead.py`, on
+the first SOUND of every clause -- to buy back ~165 ms of silence at the end
+of one. Silence is silence, so the tail is SWAPPED FOR THE PAUSE
+instead: every byte leaves the instant it arrives, the trailing run is
+measured off what has already been sent, and the gateway appends `pause_ms -
+tail_ms` of its own zeros rather than `pause_ms`. The last section of this
+file is that trade, including the half of it that costs something -- a ceiling
+cut asks for no pause, so it has nothing to subtract from and keeps its tail.
 """
 
 from __future__ import annotations
@@ -42,7 +56,6 @@ from brain.gateway_voice.tts import (
     CLAUSE_TRIM_HEAD_ENV,
     CLAUSE_TRIM_HEAD_MAX_MS,
     CLAUSE_TRIM_LEVEL_DBFS,
-    CLAUSE_TRIM_POSTROLL_MS,
     CLAUSE_TRIM_PREROLL_MS,
     CLAUSE_TRIM_TAIL_MAX_MS,
     PAUSE_SENTENCE_MS,
@@ -90,10 +103,11 @@ FILLER = 33
 #: The ramp's foot: below the threshold but not zero, so a cut at the crossing
 #: would be visible as its absence.
 RAMP = 60
-#: A 165 ms trailing run, read back in whole 10 ms frames from the end: the
-#: frame that straddles the last speech sample counts as audio, so sixteen
-#: frames of silence are found, not sixteen and a half.
-TAIL_FOUND_MS = 160
+#: gx10-2's measured trailing run, and the tail of every clause built below.
+#: It is measured exactly, not to the frame below: the run is counted forward
+#: on the clause's own 10 ms grid, and 480 + 300 ms of head and body puts the
+#: silence on a frame boundary, so 165 ms reads as 165.
+TAIL_MS = 165
 
 
 def feed_all(trim: ClauseSilenceTrim, pcm: bytes, chunk_ms: float = CHUNK_MS) -> bytes:
@@ -117,9 +131,15 @@ def new_trim() -> ClauseSilenceTrim:
 # --------------------------------------------------------------------------
 
 
-def test_a_zero_head_and_a_tail_are_trimmed_to_the_onset() -> None:
-    """gx10-2's median clause: a 480 ms head and a 165 ms tail."""
-    head, body, tail = quiet(480), quiet(300, SPEECH), quiet(165)
+def test_a_zero_head_is_cut_to_the_onset_and_the_tail_is_only_measured() -> None:
+    """gx10-2's median clause: a 480 ms head and a 165 ms tail.
+
+    The head is CUT -- it is still inside the trim when the decision is made.
+    The tail is MEASURED and left exactly where it is, because by the time its
+    last byte exists the first of it is already on the socket; what the
+    measurement buys is a shorter pause after it, not a shorter clause.
+    """
+    head, body, tail = quiet(480), quiet(300, SPEECH), quiet(TAIL_MS)
     trim = new_trim()
     out = feed_all(trim, head + body + tail)
 
@@ -127,21 +147,13 @@ def test_a_zero_head_and_a_tail_are_trimmed_to_the_onset() -> None:
     assert trim.head_trim_ms == pytest.approx(480 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
     assert trim.head_trim_bounded is False
     assert trim.onset_level_db == pytest.approx(dbfs(SPEECH), abs=0.5)
+    assert trim.tail_ms == pytest.approx(TAIL_MS, abs=0.5)
 
-    # The tail is measured in whole 10 ms frames back from the END, so a 165 ms
-    # run reads as sixteen silent frames plus a seventeenth that straddles the
-    # last of the speech and is therefore audio: 160 ms of silence found, 40 ms
-    # of post-roll kept, 120 ms cut. The 5 ms the quantisation leaves behind is
-    # the price of never cutting into a frame that holds any speech at all.
-    assert trim.tail_trim_ms == pytest.approx(TAIL_FOUND_MS - CLAUSE_TRIM_POSTROLL_MS, abs=0.5)
-
-    # What survives is pre-roll + speech + what the post-roll and the frame
-    # quantisation leave of the tail, in that order.
-    kept_tail = 165 - (TAIL_FOUND_MS - CLAUSE_TRIM_POSTROLL_MS)
-    assert len(out) == ms_bytes(CLAUSE_TRIM_PREROLL_MS + 300 + kept_tail)
+    # What survives is pre-roll + speech + THE WHOLE TAIL, in that order.
+    assert len(out) == ms_bytes(CLAUSE_TRIM_PREROLL_MS + 300 + TAIL_MS)
     assert out[: ms_bytes(CLAUSE_TRIM_PREROLL_MS)] == quiet(CLAUSE_TRIM_PREROLL_MS)
     assert out[ms_bytes(CLAUSE_TRIM_PREROLL_MS) : ms_bytes(CLAUSE_TRIM_PREROLL_MS + 300)] == body
-    assert out[ms_bytes(CLAUSE_TRIM_PREROLL_MS + 300) :] == quiet(kept_tail)
+    assert out[ms_bytes(CLAUSE_TRIM_PREROLL_MS + 300) :] == tail
 
 
 # --------------------------------------------------------------------------
@@ -182,7 +194,7 @@ def test_a_clause_with_no_head_passes_through_unchanged() -> None:
 
     assert out == pcm
     assert trim.head_trim_ms == 0.0
-    assert trim.tail_trim_ms == 0.0
+    assert trim.tail_ms == 0.0
     assert trim.head_trim_bounded is False
 
 
@@ -262,17 +274,23 @@ def test_the_terminal_mark_is_decided_on_the_untruncated_text() -> None:
     assert row["pause_ms"] == 0
 
 
-def test_the_trim_writes_its_four_fields_on_the_clause_row() -> None:
+def test_the_trim_writes_its_five_fields_on_the_clause_row() -> None:
+    """And `pause_applied_ms` sits BESIDE `pause_ms`, not over it: the row
+    says what the contract asked for and what was actually played, so a
+    reading of a boundary can tell the two apart."""
     trim = new_trim()
-    feed_all(trim, quiet(480) + quiet(300, SPEECH) + quiet(165))
+    feed_all(trim, quiet(480) + quiet(300, SPEECH) + quiet(TAIL_MS))
+    trim.pause_after(PAUSE_SENTENCE_MS)
     trace = TtsTrace()
     trace.clause_start("Hello there.")
-    trace.clause_end(pause_ms=200, trim=trim)
+    trace.clause_end(pause_ms=PAUSE_SENTENCE_MS, trim=trim)
     row = trace.clauses[0].as_row(RATE)
 
     assert set(CLAUSE_TRIM_FIELDS) <= set(row)
     assert row["head_trim_ms"] == pytest.approx(440, abs=0.5)
-    assert row["tail_trim_ms"] == pytest.approx(120, abs=0.5)
+    assert row["tail_ms"] == pytest.approx(TAIL_MS, abs=0.5)
+    assert row["pause_ms"] == PAUSE_SENTENCE_MS
+    assert row["pause_applied_ms"] == PAUSE_SENTENCE_MS - TAIL_MS
     assert row["onset_level_db"] == pytest.approx(dbfs(SPEECH), abs=0.5)
     assert row["head_trim_bounded"] is False
 
@@ -285,7 +303,8 @@ def test_a_clause_row_with_no_trim_carries_the_fields_as_nulls() -> None:
     trace.clause_end(pause_ms=200)
     row = trace.clauses[0].as_row(RATE)
     assert row["head_trim_ms"] is None
-    assert row["tail_trim_ms"] is None
+    assert row["tail_ms"] is None
+    assert row["pause_applied_ms"] is None
     assert row["onset_level_db"] is None
     assert row["head_trim_bounded"] is None
 
@@ -305,7 +324,11 @@ def test_a_clause_that_never_crosses_the_threshold_is_never_tail_trimmed() -> No
     pcm = quiet(360)
     trim = new_trim()
     assert feed_all(trim, pcm) == pcm
-    assert trim.tail_trim_ms == 0.0
+    # Zero, not 360: a clause that is all silence has no trailing run, so the
+    # pause after it is the contract's own and `StubTtsEngine`'s clauses keep
+    # every boundary they ever had.
+    assert trim.tail_ms == 0.0
+    assert trim.pause_after(PAUSE_SENTENCE_MS) == PAUSE_SENTENCE_MS
     assert trim.head_trim_ms == 0.0
 
 
@@ -329,26 +352,39 @@ def test_a_head_spanning_two_chunks_is_held_across_both() -> None:
     assert trim.head_trim_ms == pytest.approx(700 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
     out = b"".join(b"".join(p) for p in pieces) + b"".join(trim.flush())
     assert out == pcm[ms_bytes(700 - CLAUSE_TRIM_PREROLL_MS) :]
-    assert trim.tail_trim_ms == 0.0
+    assert trim.tail_ms == 0.0
 
 
-def test_the_tail_never_holds_more_than_its_own_window() -> None:
-    """Whatever the engine's chunking, the tail withholds at most
-    `CLAUSE_TRIM_TAIL_MAX_MS` + the post-roll -- so a short clause's FIRST
-    audio is never waiting on a second chunk behind it."""
+def test_the_tail_holds_nothing_back_at_all() -> None:
+    """**The unit-level statement of the fault this design replaces.**
+
+    The rolling window held `CLAUSE_TRIM_TAIL_MAX_MS` + a post-roll of every
+    chunk that passed it, which is 440 ms of added latency on the first sound
+    of every clause. Now a chunk in is the same chunk out, whole, and the only
+    thing kept is a copy of it for the measurement at the end.
+    """
     trim = ClauseSilenceTrim(sample_rate=RATE, head=False)
-    step = ms_bytes(CHUNK_MS)
-    out = trim.feed(quiet(CHUNK_MS, SPEECH))
-    held = step - sum(len(p) for p in out)
-    assert held == ms_bytes(CLAUSE_TRIM_TAIL_MAX_MS + CLAUSE_TRIM_POSTROLL_MS)
+    chunk = quiet(CHUNK_MS, SPEECH)
+    assert trim.feed(chunk) == [chunk]
+    second = quiet(CHUNK_MS, SPEECH)
+    assert trim.feed(second) == [second]
+    # ...and the bound is on the MEASUREMENT, which is all it bounds now.
+    assert trim.flush() == []
+    assert trim.tail_ms == 0.0
+    tail = ClauseSilenceTrim(sample_rate=RATE, head=False)
+    feed_all(tail, quiet(300, SPEECH) + quiet(CLAUSE_TRIM_TAIL_MAX_MS + 200))
+    assert tail.tail_ms == pytest.approx(CLAUSE_TRIM_TAIL_MAX_MS, abs=0.5)
 
 
 def test_the_trim_disabled_is_a_pass_through() -> None:
     trim = ClauseSilenceTrim(sample_rate=RATE, enabled=False)
-    pcm = quiet(480) + quiet(300, SPEECH) + quiet(165)
+    pcm = quiet(480) + quiet(300, SPEECH) + quiet(TAIL_MS)
     assert feed_all(trim, pcm) == pcm
     assert trim.head_trim_ms == 0.0
-    assert trim.tail_trim_ms == 0.0
+    # `None`, not 0.0: nothing was measured, which is why the pause is
+    # returned whole. The two answers are different and the row keeps them so.
+    assert trim.tail_ms is None
+    assert trim.pause_after(PAUSE_SENTENCE_MS) == PAUSE_SENTENCE_MS
 
 
 # --------------------------------------------------------------------------
@@ -434,30 +470,32 @@ async def speak_one(engine: ShapedTtsEngine, lookahead: int, rows: list) -> Send
 #: serial path kept as the way back. Both wire the trim, so both are driven.
 @pytest.mark.parametrize("lookahead", [1, 0])
 @pytest.mark.asyncio
-async def test_over_the_gateway_the_head_goes_and_the_pause_survives(
+async def test_over_the_gateway_the_head_goes_and_the_pause_absorbs_the_tail(
     lookahead: int, monkeypatch
 ) -> None:
-    """The socket gets the trimmed clause and then the WHOLE 200 ms pause.
+    """The socket gets the head-trimmed clause, whole, and then 35 ms.
 
     The contract's inter-clause pause is the gateway's own zeros, appended
     after the engine's last byte by `_send_frames(self._silence(...))`, so it
-    never passes through the trim -- and a trim that reached it would eat the
-    boundary the Pi hears between clauses.
+    never passes THROUGH the trim -- but it is what pays for the tail: the
+    clause ended in 165 ms of silence, so 35 ms of the 200 is still owed and
+    the boundary the Pi hears is the same length it always was. Both paths,
+    because the measurement is taken on one task and spent on the other.
     """
     monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, "1")
-    pcm = quiet(480) + quiet(300, SPEECH) + quiet(165)
+    pcm = quiet(480) + quiet(300, SPEECH) + quiet(TAIL_MS)
     rows: list = []
     sends = await speak_one(ShapedTtsEngine(pcm), lookahead, rows)
 
-    kept_tail = 165 - (TAIL_FOUND_MS - CLAUSE_TRIM_POSTROLL_MS)
-    trimmed = pcm[ms_bytes(480 - CLAUSE_TRIM_PREROLL_MS) : len(pcm) - ms_bytes(165 - kept_tail)]
-    pause = quiet(PAUSE_SENTENCE_MS)
+    trimmed = pcm[ms_bytes(480 - CLAUSE_TRIM_PREROLL_MS) :]
+    pause = quiet(PAUSE_SENTENCE_MS - TAIL_MS)
     assert b"".join(sends.binary) == trimmed + pause
 
     trace = [row for row in rows if row.get("event") == TTS_TRACE_EVENT][0]
     clause = trace["clauses"][0]
     assert clause["head_trim_ms"] == pytest.approx(440, abs=0.5)
-    assert clause["tail_trim_ms"] == pytest.approx(120, abs=0.5)
+    assert clause["tail_ms"] == pytest.approx(TAIL_MS, abs=0.5)
+    assert clause["pause_applied_ms"] == PAUSE_SENTENCE_MS - TAIL_MS
     assert clause["terminal_mark"] == TERMINAL_MARK_SENTENCE
     assert clause["pause_ms"] == PAUSE_SENTENCE_MS
     # The trace counts the bytes the SOCKET was given, the pause excluded --
@@ -521,41 +559,109 @@ def test_the_head_hold_is_off_unless_the_environment_says_on(monkeypatch) -> Non
         assert clause_trim_head_enabled() is False
 
 
-def test_with_the_hold_off_nothing_is_withheld_and_the_tail_is_still_cut() -> None:
+def test_with_the_hold_off_nothing_is_withheld_and_the_tail_is_still_measured() -> None:
     """**The half that ships.** Every chunk leaves as it arrives -- the pieces
-    out are the chunks in, in the same order, until the tail's window -- and
-    the trailing silence is still cut, because the onset is still MEASURED."""
+    out are the chunks in, in the same order and whole -- and the trailing
+    silence is still MEASURED, because the onset is still measured."""
     trim = ClauseSilenceTrim(sample_rate=RATE, head=False)
-    head, body, tail = quiet(480), quiet(300, SPEECH), quiet(165)
+    head, body, tail = quiet(480), quiet(300, SPEECH), quiet(TAIL_MS)
     step = ms_bytes(CHUNK_MS)
     pcm = head + body + tail
     first: list[bytes] = []
     for start in range(0, len(pcm), step):
         first.append(bytes(b"".join(trim.feed(pcm[start : start + step]))))
 
-    # The first chunk is let straight out but for the tail's own window:
-    # nothing waits on a chunk behind it.
-    assert first[0] == pcm[: step - ms_bytes(CLAUSE_TRIM_TAIL_MAX_MS + CLAUSE_TRIM_POSTROLL_MS)]
+    # Every chunk straight out, byte for byte: nothing waits on anything.
+    assert first[0] == pcm[:step]
+    assert b"".join(first) == pcm
     assert trim.head_trim_ms == 0.0
     assert trim.head_trim_bounded is False
-    # ...and the onset was still measured, so the tail is still cut.
+    # ...and the onset was still measured, so the tail is still read.
     assert trim.onset_level_db == pytest.approx(dbfs(SPEECH), abs=0.5)
     out = b"".join(first) + b"".join(trim.flush())
-    assert trim.tail_trim_ms == pytest.approx(TAIL_FOUND_MS - CLAUSE_TRIM_POSTROLL_MS, abs=0.5)
-    assert out == pcm[: len(pcm) - ms_bytes(trim.tail_trim_ms)]
+    assert trim.tail_ms == pytest.approx(TAIL_MS, abs=0.5)
+    assert out == pcm
 
 
 @pytest.mark.parametrize("lookahead", [1, 0])
 @pytest.mark.asyncio
-async def test_over_the_gateway_the_default_holds_nothing_back(lookahead: int) -> None:
+async def test_over_the_gateway_the_default_holds_nothing_back(
+    lookahead: int, monkeypatch
+) -> None:
     """The same clause over the gateway with the environment as deployed: the
-    head is untouched, the tail is cut, and the pause still survives."""
-    pcm = quiet(480) + quiet(300, SPEECH) + quiet(165)
+    clause goes out byte for byte and only the pause is shorter.
+
+    **The knob is PINNED here and not inherited.** This test and the one above
+    are what make this file readable as the canary for the deployed state, and
+    a test that asserts "the default" while reading whatever the shell exports
+    cannot tell the default from the shell: run under
+    `BRAIN_CLAUSE_TRIM_HEAD=1` these two failed, which is the one state in
+    which somebody is most likely to be running them.
+    """
+    monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, "0")
+    pcm = quiet(480) + quiet(300, SPEECH) + quiet(TAIL_MS)
     rows: list = []
     sends = await speak_one(ShapedTtsEngine(pcm), lookahead, rows)
 
-    cut = TAIL_FOUND_MS - CLAUSE_TRIM_POSTROLL_MS
-    assert b"".join(sends.binary) == pcm[: len(pcm) - ms_bytes(cut)] + quiet(PAUSE_SENTENCE_MS)
+    assert b"".join(sends.binary) == pcm + quiet(PAUSE_SENTENCE_MS - TAIL_MS)
     clause = [row for row in rows if row.get("event") == TTS_TRACE_EVENT][0]["clauses"][0]
     assert clause["head_trim_ms"] == 0.0
-    assert clause["tail_trim_ms"] == pytest.approx(cut, abs=0.5)
+    assert clause["tail_ms"] == pytest.approx(TAIL_MS, abs=0.5)
+    assert clause["pause_applied_ms"] == PAUSE_SENTENCE_MS - TAIL_MS
+
+
+# --------------------------------------------------------------------------
+# the tail is SWAPPED FOR THE PAUSE, never held for
+# --------------------------------------------------------------------------
+
+
+def test_a_tail_shorter_than_the_pause_is_taken_off_it() -> None:
+    """The median clause: a 165 ms tail and a 200 ms sentence pause.
+
+    Nothing is held and nothing is cut. The trailing run is measured off what
+    has ALREADY BEEN SENT and the gateway appends 35 ms of its own zeros
+    instead of 200, so the total silence at the boundary is what it always
+    was and not one byte of it was waited for.
+    """
+    trim = ClauseSilenceTrim(sample_rate=RATE, head=False)
+    pcm = quiet(480) + quiet(300, SPEECH) + quiet(165)
+    out = feed_all(trim, pcm)
+
+    assert trim.tail_ms == pytest.approx(165, abs=0.5)
+    assert trim.pause_after(PAUSE_SENTENCE_MS) == 35
+    assert trim.pause_applied_ms == 35
+    assert len(out) == len(pcm)
+    assert out == pcm
+
+
+def test_a_ceiling_cut_keeps_its_tail_and_that_is_the_price() -> None:
+    """**The half of this trade that costs something, asserted not described.**
+
+    `PAUSE_CLAUSE_MS` is 0, so a ceiling cut -- the cutter breaking a long
+    sentence mid-way -- asks for no pause at all and there is nothing to take
+    the tail off. The clause's own 165 ms therefore stays on the wire, where
+    the rolling window would have cut it. It is the deliberate cost of not
+    holding: 165 ms of silence at a mid-sentence cut, against 295 ms of delay
+    at the start of every clause in the reply.
+    """
+    trim = ClauseSilenceTrim(sample_rate=RATE, head=False)
+    pcm = quiet(480) + quiet(300, SPEECH) + quiet(TAIL_MS)
+    out = feed_all(trim, pcm)
+
+    assert trim.tail_ms == pytest.approx(TAIL_MS, abs=0.5)
+    assert trim.pause_after(0) == 0
+    assert out == pcm
+
+
+def test_a_tail_longer_than_the_pause_appends_nothing_and_is_not_cut() -> None:
+    """A 300 ms tail against a 200 ms pause: the pause goes to zero and the
+    tail STAYS. The audio is already on the wire by then -- that is the cost
+    of not holding it, and it is the deliberate half of the trade."""
+    trim = ClauseSilenceTrim(sample_rate=RATE, head=False)
+    pcm = quiet(480) + quiet(300, SPEECH) + quiet(300)
+    out = feed_all(trim, pcm)
+
+    assert trim.tail_ms == pytest.approx(300, abs=0.5)
+    assert trim.pause_after(PAUSE_SENTENCE_MS) == 0
+    assert len(out) == len(pcm)
+    assert out == pcm

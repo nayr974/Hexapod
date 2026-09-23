@@ -264,7 +264,7 @@ def _dropped(outcome: Any) -> bool:
 class _TtsItem:
     """One accepted `tts` clause on its way through the sequential queue."""
 
-    __slots__ = ("text", "instruct", "pause_ms", "emit_reason",
+    __slots__ = ("text", "instruct", "pause_ms", "pause_applied_ms", "emit_reason",
                  "span_start", "span_end")
 
     def __init__(
@@ -278,6 +278,17 @@ class _TtsItem:
         self.text = text
         self.instruct = instruct
         self.pause_ms = pause_ms
+        #: TASK 74b. **What is actually appended after this clause**, once the
+        #: trim has measured the silence the clause already ended in
+        #: (`ClauseSilenceTrim.pause_after`). It rides the item because on the
+        #: lookahead path the measurement is taken in the PRODUCER, which owns
+        #: the trim, and the zeros are sent by the SENDER, which owns the
+        #: socket -- two tasks and one clause. Set before the producer puts
+        #: this clause's `end` record, which is the record the sender is
+        #: waiting on, so the sender cannot read it early. `None` means no
+        #: pause was ever decided (nothing produced, or the backend failed),
+        #: and the contract's `pause_ms` stands.
+        self.pause_applied_ms: int | None = None
         #: TASK 44: where this clause sits on the reply's SPOKEN character
         #: axis -- the axis `body/emotion.py` reports a tag's offset on. It
         #: rides the queue for `emit_reason`'s reason and one of its own: the
@@ -2597,6 +2608,11 @@ class VoiceSession:
                         hold, _PcmItem(PCM_CHUNK, epoch, pcm=piece, mark=mark)
                     )
             await self._flush_trim_to_hold(trim, hold, trace, epoch)
+            # TASK 74b: decided HERE, where the trim is, and read by the
+            # sender off the item. On the failure paths below it is left
+            # `None`: the sender sends no pause after a clause that failed,
+            # so a number there would be a record of zeros nobody played.
+            self._pause_after(trim, item)
         except asyncio.CancelledError:
             raise
         except TtsError as exc:
@@ -2831,8 +2847,13 @@ class VoiceSession:
             # is on the socket and the trailing pause has not been sent -- so
             # this is where a mid-clause tag can be interpolated.
             self._resolve_anchors_in_clause(item, base, self._pcm_bytes // 2)
-            if item.pause_ms and started:
-                await self._send_frames(self._silence(item.pause_ms), epoch=epoch)
+            # TASK 74b: what the PRODUCER decided, on the item. `None` only
+            # where nothing measured it, and then the contract's own pause
+            # stands -- the sender never re-derives it, because the trim that
+            # made the reading belongs to the other task.
+            pause = item.pause_ms if item.pause_applied_ms is None else item.pause_applied_ms
+            if pause and started:
+                await self._send_frames(self._silence(pause), epoch=epoch)
         self._sending_clause = False
         self._sending_hold = None
         self._hold_finished(hold)
@@ -2998,18 +3019,26 @@ class VoiceSession:
                     await self._begin_audio()
                 for piece in trim.feed(pcm):
                     await self._send_trimmed(piece, trace)
-            # The tail's window, released at the instant the engine's stream
-            # ended. BEFORE the anchors below and before the trailing pause,
-            # because both of those read `_pcm_bytes` as the clause's final
-            # count and this is the last of the clause's own audio.
+            # The head, if this clause was short enough to still be inside
+            # it, and the tail's MEASUREMENT. BEFORE the anchors below and
+            # before the trailing pause, because both of those read
+            # `_pcm_bytes` as the clause's final count, and because the pause
+            # is now decided by what the measurement found.
             await self._flush_trim(trim, trace, epoch)
             # TASK 44: the clause's own bytes are final HERE -- the stream is
             # exhausted and the trailing pause has not been sent -- so this is
             # where a mid-clause tag can be interpolated. See
             # `_resolve_anchors_in_clause`: it is the one approximate step.
             self._resolve_anchors_in_clause(item, base, self._pcm_bytes // 2)
-            if item.pause_ms and started and self._cancel_epoch == epoch:
-                await self._send_frames(self._silence(item.pause_ms))
+            # TASK 74b: `pause_ms` less the silence the clause already ended
+            # in. The trim never touches these zeros -- they are the gateway's
+            # own and the boundary the Pi hears is still the contract's -- but
+            # there is no reason to play 200 ms of silence after a clause that
+            # just played 165 ms of it, and paying for the tail HERE is what
+            # lets every byte of the clause itself go out unheld.
+            pause = self._pause_after(trim, item)
+            if pause and started and self._cancel_epoch == epoch:
+                await self._send_frames(self._silence(pause))
         except asyncio.CancelledError:
             raise
         except TtsError as exc:
@@ -3209,13 +3238,29 @@ class VoiceSession:
     ) -> None:
         """What the trim still holds, to the socket. Serial path.
 
-        `flush()` is idempotent, so the three call sites -- the stream ending,
-        and each of the two ways it can fail -- cannot double-count.
+        Only ever the HEAD: the tail is measured at `flush()` and never held,
+        so on a clause with a body this sends nothing and merely takes the
+        reading. `flush()` is idempotent, so the three call sites -- the
+        stream ending, and each of the two ways it can fail -- cannot
+        double-count, and the reading is taken once.
         """
         if self._cancel_epoch != epoch or self.closed:
             return
         for piece in trim.flush():
             await self._send_trimmed(piece, trace)
+
+    def _pause_after(self, trim: ClauseSilenceTrim, item: _TtsItem) -> int:
+        """The pause this clause is still owed, recorded on the item.
+
+        One call site's worth of arithmetic in one place, because the number
+        is WRITTEN on two paths (the serial one sends it itself, the producer
+        leaves it for the sender) and READ on three (both of those and the
+        clause row through `clause_end(trim=...)`). `trim.pause_after` holds
+        the rule; this is only where the item learns it.
+        """
+        applied = trim.pause_after(item.pause_ms)
+        item.pause_applied_ms = applied
+        return applied
 
     async def _flush_trim_to_hold(
         self, trim: ClauseSilenceTrim, hold: _ClauseHold, trace: TtsTrace | None, epoch: int

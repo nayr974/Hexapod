@@ -71,7 +71,6 @@ __all__ = [
     "CLAUSE_TRIM_HEAD_ENV",
     "CLAUSE_TRIM_HEAD_MAX_MS",
     "CLAUSE_TRIM_LEVEL_DBFS",
-    "CLAUSE_TRIM_POSTROLL_MS",
     "CLAUSE_TRIM_PREROLL_MS",
     "CLAUSE_TRIM_TAIL_MAX_MS",
     "EMIT_BOUNDARY",
@@ -533,7 +532,15 @@ class ClauseMark:
     #: -- on a clause no trim ran on, so "not trimmed" and "nothing to trim"
     #: stay different answers. Written by `clause_end(trim=...)`.
     head_trim_ms: float | None = None
-    tail_trim_ms: float | None = None
+    #: **The trailing silent run, MEASURED and not cut** -- see the tail's own
+    #: note on `ClauseSilenceTrim`. `pause_applied_ms` is the gateway's own
+    #: zeros actually appended after this clause, which is `pause_ms` less
+    #: `tail_ms`: the contract's pause is what was ASKED for and stays on the
+    #: row beside what was SPENT, so a reading of the boundary can tell the
+    #: two apart. `None` on a clause whose pause was never decided -- a
+    #: backend failure ends the clause without one.
+    tail_ms: float | None = None
+    pause_applied_ms: int | None = None
     onset_level_db: float | None = None
     head_trim_bounded: bool | None = None
 
@@ -571,7 +578,7 @@ class ClauseMark:
             # it -- and a second event would have to be joined back to exactly
             # this clause of exactly this reply to say anything at all.
             "take": None if self.take is None else self.take.as_row(),
-            # TASK 74. The trim's four numbers and the cutter's boundary class,
+            # TASK 74. The trim's five numbers and the cutter's boundary class,
             # written through the same constants the readers import so no
             # second spelling of a key can exist (`CLAUSE_TRIM_FIELDS`,
             # `TERMINAL_MARK_FIELD`); the attribute names ARE the key names.
@@ -975,13 +982,19 @@ def terminal_mark_class(text: str) -> str:
 #      169-character clause). A cut AT the crossing clips the first phoneme's
 #      attack, so `CLAUSE_TRIM_PREROLL_MS` before it is kept.
 #
-# WHAT IS NOT TRIMMED. The contract's deliberate inter-clause pause
+# WHAT IS NOT CUT, AND WHAT PAYS FOR THE TAIL INSTEAD. The engine's bytes are
+# cut only at the HEAD. The contract's deliberate inter-clause pause
 # (`pause_ms`) is the gateway's own zeros, appended by `_send_frames` AFTER
-# this object has seen the last of the engine's bytes; it never reaches here.
+# this object has seen the last of the engine's bytes, and it never passes
+# through here -- but it is now SHORTENED by what this object measured, which
+# is the whole of the tail's fix: silence is silence, so a clause that already
+# ended in 165 ms of it is owed 35 ms of pause and not 200. Nothing is held
+# for and nothing is cut, so no byte of speech is ever delayed to buy it.
 # And a clause in which no frame ever crosses the threshold is passed through
-# whole -- no onset means no speech, and so no trailing run to cut away FROM
-# something. That is also what keeps `StubTtsEngine`, which synthesises pure
-# silence, byte for byte what it was for every offline test that speaks.
+# whole with a tail of zero -- no onset means no speech, and so no trailing
+# run to trail anything. That is what keeps `StubTtsEngine`, which synthesises
+# pure silence, byte for byte and pause for pause what it was for every
+# offline test that speaks.
 
 #: The analysis frame. 10 ms is gx10-2's own frame in B.7.
 CLAUSE_TRIM_FRAME_MS = 10
@@ -991,24 +1004,38 @@ CLAUSE_TRIM_FRAME_MS = 10
 CLAUSE_TRIM_LEVEL_DBFS = -50.0
 #: Kept BEFORE the crossing: the attack straddles it (see 3 above).
 CLAUSE_TRIM_PREROLL_MS = 40
-#: Kept AFTER the last frame over the threshold, for the same reason at the
-#: other end -- a release is a ramp too.
-CLAUSE_TRIM_POSTROLL_MS = 40
 #: The head bound. The longest head measured was 990 ms; past this the clause
 #: is sent AS IT CAME and the overrun is recorded, because a trim that long is
 #: more likely to be a detector fault than a head.
 CLAUSE_TRIM_HEAD_MAX_MS = 1200
+#: **The bound on the MEASURED tail**, and no longer a bound on anything held:
+#: the trailing run is read off what the socket already has and subtracted
+#: from the pause that follows, so this caps how much of a pause a clause can
+#: be credited with having already played. The measured tail ran ~165 ms; a
+#: run four times that is more likely to be a detector fault than a tail, and
+#: past it the pause is shortened by 400 ms and no more.
+#:
+#: **There is no post-roll any more.** One existed to keep 40 ms of the
+#: release ramp when the tail was CUT; nothing is cut now, so nothing has to
+#: be protected from the cut, and a constant that no arithmetic applies is a
+#: label rather than a number.
 CLAUSE_TRIM_TAIL_MAX_MS = 400
-#: The four numbers the trim writes on the clause row. Shared by the writer and
+#: The five numbers the trim writes on the clause row. Shared by the writer and
 #: every reader as ONE tuple, and the attribute names on `ClauseSilenceTrim`
 #: and `ClauseMark` are these same strings, so no third spelling exists.
-CLAUSE_TRIM_FIELDS = ("head_trim_ms", "tail_trim_ms", "onset_level_db", "head_trim_bounded")
+CLAUSE_TRIM_FIELDS = (
+    "head_trim_ms",
+    "tail_ms",
+    "pause_applied_ms",
+    "onset_level_db",
+    "head_trim_bounded",
+)
 #: The kill switch, for the same reason the trace has one: this is the live
 #: speech path. Default ON -- the trim is the fix, not an experiment.
 CLAUSE_TRIM_ENV = "BRAIN_CLAUSE_TRIM"
-#: **The HEAD HOLD's own switch, and it is OFF by default.** The tail trim
-#: withholds nothing the socket would otherwise have had -- its window is
-#: released at the instant the engine's stream ends -- but the head trim can
+#: **The HEAD HOLD's own switch, and it is OFF by default.** The tail costs
+#: nothing at all now -- it is measured off what has already gone, never held
+#: for (see `ClauseSilenceTrim`) -- but the head trim can
 #: only work by HOLDING the clause's first chunks until the onset is found,
 #: and that changes an ordering this repo asserts as a rule:
 #: `tests/rules/test_tool_turn_lookahead.py` requires the filler clause's first
@@ -1056,7 +1083,8 @@ def _frame_dbfs(frame: bytes, floor_peak: int) -> float | None:
     paid only by the handful of frames that survive that test, which is why
     this costs well under a millisecond a clause on the path between the engine
     and the socket: the head is scanned only until the onset, the middle of the
-    clause is never scanned at all, and the tail only over its last 440 ms.
+    clause is never scanned at all, and the trailing run is scanned once, at
+    the end, over the last `CLAUSE_TRIM_TAIL_MAX_MS` and no more.
     """
     samples = array("h")
     samples.frombytes(frame)
@@ -1079,28 +1107,63 @@ class ClauseSilenceTrim:
 
     `feed()` returns the pieces to send NOW -- a list, because the engine's
     chunk boundaries are preserved through the hold and the trace records them
-    as the engine's own. `flush()` returns what the tail held back, after
-    trimming it, and must be called exactly once when the stream ends.
+    as the engine's own. `flush()` returns what the HEAD still holds and must
+    be called exactly once when the stream ends; it is also where the trailing
+    run is measured. `pause_after()` then says how much of the contract's
+    pause is still owed.
 
-    **THE HOLD.** The head can reach 990 ms and one chunk of the engine's body
-    at `chunk_size 8` is 640 ms of audio, so the head can span two chunks:
+    **THE HEAD IS HELD.** It can reach 990 ms and one chunk of the engine's
+    body at `chunk_size 8` is 640 ms of audio, so the head can span two chunks:
     releasing the first chunk before the onset is known would send silence that
     can no longer be taken back. So the first chunks are HELD until the onset
     is found or the bound is reached. The hold costs nothing audible -- what is
     held is the silence being removed -- and it moves the first audible sample
     of the clause earlier by the whole length of the head.
 
-    **THE TAIL** is a rolling window of the last `CLAUSE_TRIM_TAIL_MAX_MS` plus
-    the post-roll; everything older is already gone. It delays nothing: the
-    window is released at `flush()`, which is the instant the engine's stream
-    ended, so the clause's last byte leaves at the same time it always did.
+    **THE TAIL IS NOT HELD, AND THIS IS THE CORRECTION OF 173c4b4e.** The tail
+    began as a rolling window of the last 440 ms, released at `flush()`, and
+    the note above it said it delayed nothing because the clause's last byte
+    left at the same instant it always had. That was true of the LAST byte and
+    false of every other one: a rolling window delays each byte by the whole
+    window, so the first SOUND of a clause arrived 440 ms of audio late --
+    295 ms of wall clock at the engine's 1.4925x, and 258 ms measured end to
+    end on `tests/rules/test_tool_turn_lookahead.py`'s sequence harness (first
+    audible PCM at the socket, 0.714 s with the trim on against 0.456 s with
+    it off) -- to buy back ~165 ms of silence nobody was waiting on. A cost at
+    the start of every clause for a saving at the end of one.
+
+    **WHICH byte it delayed depended on the head hold**, which is why the
+    window could look free. With the hold off the clause's own leading silence
+    goes straight out and fills the window on its way past, so the FIRST byte
+    left on time and only the onset was late; with the hold on, the head is
+    dropped and the window then fills with speech, so the first byte was the
+    late one. Either way the person in the room waits the same 295 ms for the
+    first sound, which is the reading that matters and the one the test above
+    takes.
+
+    So silence is SWAPPED FOR THE PAUSE instead of held for. Every byte goes
+    out the instant it arrives; the last `CLAUSE_TRIM_TAIL_MAX_MS` of what has
+    ALREADY BEEN SENT are mirrored (a copy of bytes the socket has, not a hold
+    on bytes it has not); at `flush()` the trailing silent run in that mirror
+    is measured as `tail_ms`; and the gateway then appends `pause_ms -
+    tail_ms` of its own zeros rather than `pause_ms`. A sentence boundary
+    (pause 200) with the median 130 ms tail appends 70 ms and the total
+    silence at the boundary is what it always was.
+
+    **A CEILING CUT KEEPS ITS TAIL.** `PAUSE_CLAUSE_MS` is 0 and a ceiling cut
+    asks for no pause at all, so there is nothing to subtract from and the
+    clause's own 165 ms stays on the wire. That is the price of not holding,
+    it is paid at a boundary that is mid-sentence rather than between
+    sentences, and it is deliberate: 165 ms of silence heard once at a cut is
+    cheaper than 295 ms of delay heard at the start of every clause.
     """
 
     __slots__ = (
         "enabled",
         "head",
         "head_trim_ms",
-        "tail_trim_ms",
+        "tail_ms",
+        "pause_applied_ms",
         "onset_level_db",
         "head_trim_bounded",
         "_level",
@@ -1108,18 +1171,16 @@ class ClauseSilenceTrim:
         "_frame",
         "_bytes_per_ms",
         "_preroll",
-        "_postroll",
         "_head_max",
         "_tail_max",
-        "_tail_keep",
         "_onset",
         "_head_done",
         "_flushed",
         "_head_chunks",
         "_head_buf",
         "_scanned",
-        "_tail",
-        "_tail_bytes",
+        "_mirror",
+        "_mirror_keep",
     )
 
     def __init__(
@@ -1139,7 +1200,16 @@ class ClauseSilenceTrim:
         #: deployed default.
         self.head = bool(head)
         self.head_trim_ms = 0.0
-        self.tail_trim_ms = 0.0
+        #: **The trailing silent run, measured at `flush()` off bytes already
+        #: sent.** `None` until it has been measured, which is not the same
+        #: answer as 0.0: a clause the trim never ran on, or one cancelled
+        #: before its stream ended, has no reading, while a clause that ended
+        #: on speech has a reading of nothing.
+        self.tail_ms: float | None = None
+        #: What `pause_after()` last decided, for the clause row. `None` until
+        #: a pause is decided at all -- a backend failure ends the clause
+        #: without one.
+        self.pause_applied_ms: int | None = None
         self.onset_level_db: float | None = None
         self.head_trim_bounded = False
         self._level = float(level_dbfs)
@@ -1149,23 +1219,31 @@ class ClauseSilenceTrim:
         self._bytes_per_ms = rate * 2 / 1000.0
         self._frame = max(2, (rate * 2 * CLAUSE_TRIM_FRAME_MS // 1000) & ~1)
         self._preroll = self._frame * (CLAUSE_TRIM_PREROLL_MS // CLAUSE_TRIM_FRAME_MS)
-        self._postroll = self._frame * (CLAUSE_TRIM_POSTROLL_MS // CLAUSE_TRIM_FRAME_MS)
         self._head_max = self._frame * (CLAUSE_TRIM_HEAD_MAX_MS // CLAUSE_TRIM_FRAME_MS)
         self._tail_max = self._frame * (CLAUSE_TRIM_TAIL_MAX_MS // CLAUSE_TRIM_FRAME_MS)
-        self._tail_keep = self._tail_max + self._postroll
+        #: The mirror is one frame longer than the longest measurable run, so
+        #: a run AT the bound still has the frame of speech before it inside
+        #: the window to be bounded against.
+        self._mirror_keep = self._tail_max + self._frame
         self._onset = False
         self._head_done = not (self.enabled and self.head)
         self._flushed = False
         self._head_chunks: list[bytes] = []
         self._head_buf = bytearray()
         self._scanned = 0
-        self._tail: list[bytes] = []
-        self._tail_bytes = 0
+        #: **A copy of the last bytes already SENT**, never a hold on bytes
+        #: not yet sent. Bounded at `_mirror_keep` -- about 20 kB at 24 kHz --
+        #: and read once, at `flush()`.
+        self._mirror = bytearray()
 
     # -- the wire
 
     def feed(self, pcm: bytes) -> list[bytes]:
-        """The pieces of `pcm` to send now; `[]` while the head is held."""
+        """The pieces of `pcm` to send now; `[]` only while the HEAD is held.
+
+        Past the head this returns the chunk it was given, every time and
+        whole. Nothing here withholds a byte for the tail's sake.
+        """
         if not pcm:
             return []
         if not self.enabled:
@@ -1174,17 +1252,23 @@ class ClauseSilenceTrim:
             self._head_chunks.append(pcm)
             self._head_buf += pcm
             released = self._scan_head(final=False)
-            return [] if released is None else self._tail_stage(released)
-        return self._tail_stage([pcm])
+            return [] if released is None else self._pass(released)
+        return self._pass([pcm])
 
     def flush(self) -> list[bytes]:
-        """Everything still held, trimmed. Idempotent, and it must be CALLED.
+        """What the HEAD still holds, and the tail's measurement.
 
-        The hold must never be able to lose audio, so every path out of the
-        clause flushes -- including the backend-failure path, where the engine
-        raised with the head still held. Guarded rather than merely documented,
-        because a second call would otherwise re-run `_cut_tail` over an empty
-        buffer and reset `tail_trim_ms` to zero on a clause that was trimmed.
+        Idempotent, and it must be CALLED: the head hold must never be able to
+        lose audio, so every path out of the clause flushes -- including the
+        backend-failure path, where the engine raised with the head still
+        held. Guarded rather than merely documented, because a second call
+        would otherwise re-measure an emptied mirror and reset `tail_ms` to
+        zero on a clause that had a tail.
+
+        **Nothing is released here for the tail's sake**, because nothing was
+        held for it: what this returns is the head, on the two paths that can
+        still be holding one (a clause shorter than its own head, and a clause
+        whose engine raised inside it).
         """
         if not self.enabled or self._flushed:
             return []
@@ -1193,15 +1277,33 @@ class ClauseSilenceTrim:
         if not self._head_done:
             released = self._scan_head(final=True)
             if released:
-                out.extend(self._tail_stage(released))
-        if not self._onset:
-            # No frame of this clause ever crossed the threshold, so there is
-            # no speech for a trailing run to trail. Pass the rest as it came.
-            rest, self._tail, self._tail_bytes = self._tail, [], 0
-            out.extend(rest)
-            return out
-        out.extend(self._cut_tail())
+                out.extend(self._pass(released))
+        # No frame of this clause ever crossed the threshold: no speech, so no
+        # trailing run to trail anything, and a reading of zero rather than of
+        # the whole clause. This is what keeps a synthetic silent clause --
+        # `StubTtsEngine`'s whole output -- owed its whole pause.
+        self.tail_ms = self._measure_tail() if self._onset else 0.0
+        self._mirror = bytearray()
         return [piece for piece in out if piece]
+
+    def pause_after(self, pause_ms: int) -> int:
+        """**The gateway's own zeros still owed after this clause, in ms.**
+
+        `max(0, pause_ms - tail_ms)`: the clause has already played `tail_ms`
+        of silence, so that much of the contract's pause is spent. A tail
+        longer than the pause takes it to zero and no further -- the audio is
+        on the wire and cannot be shortened from here, which is the ceiling
+        cut's case and the deliberate cost of not holding.
+
+        With no measurement (the trim off, or a clause cancelled before its
+        stream ended) the pause is returned untouched: a reading that was
+        never taken shortens nothing.
+        """
+        pause = int(pause_ms or 0)
+        tail = self.tail_ms
+        applied = pause if tail is None else max(0, pause - int(round(tail)))
+        self.pause_applied_ms = applied
+        return applied
 
     # -- the head
 
@@ -1248,31 +1350,24 @@ class ClauseSilenceTrim:
         self._head_buf = bytearray()
         return out
 
-    # -- the tail
+    # -- the tail: measured, never held
 
-    def _tail_stage(self, pieces: list[bytes]) -> list[bytes]:
-        """Pieces the head is done with, into the tail's rolling window.
+    def _pass(self, pieces: list[bytes]) -> list[bytes]:
+        """Pieces the head is done with: measured on the way past, and PASSED.
 
-        Until the first frame crosses the threshold there is nothing for a
-        trailing run to TRAIL, so nothing is held back and each piece is
-        measured on its way past. That measurement is the only thing the head
-        hold's switch does not change: with the hold off the onset is still
-        found -- one frame scan per piece until it is -- so `onset_level_db`
-        and the tail trim read exactly what they would read with it on.
+        The two readings taken here cost nothing to the wire. The onset is
+        sniffed one frame at a time until it is found, which is the only thing
+        the head hold's switch does not change -- with the hold off the onset
+        is still MEASURED, so `onset_level_db` and the tail read exactly what
+        they would read with it on. And every byte is mirrored, so that the
+        trailing run can be measured at the end off bytes the socket already
+        has rather than off bytes withheld from it.
         """
-        if self._onset:
-            return self._roll_tail(pieces)
-        out: list[bytes] = []
         for piece in pieces:
-            if self._onset:
-                out.extend(self._roll_tail([piece]))
-                continue
-            self._sniff_onset(piece)
-            if self._onset:
-                out.extend(self._roll_tail([piece]))
-            else:
-                out.append(piece)
-        return out
+            if not self._onset:
+                self._sniff_onset(piece)
+            self._mirror_add(piece)
+        return pieces
 
     def _sniff_onset(self, piece: bytes) -> None:
         """Set `_onset` if any whole frame of `piece` crosses the threshold."""
@@ -1285,51 +1380,47 @@ class ClauseSilenceTrim:
                     self.onset_level_db = round(level, 2)
                 return
 
-    def _roll_tail(self, pieces: list[bytes]) -> list[bytes]:
-        """The tail's rolling window: everything but the last 440 ms goes now.
+    def _mirror_add(self, piece: bytes) -> None:
+        """Keep a copy of the last `_mirror_keep` bytes SENT. Never a hold.
 
-        Byte-accurate rather than chunk-accurate ON PURPOSE. Holding whole
-        chunks would mean a 640 ms chunk waiting for a whole second one behind
-        it, so a short clause's FIRST audio would be withheld by the tail as
-        well as by the head. Cut to the byte, the hold is exactly
-        `CLAUSE_TRIM_TAIL_MAX_MS` + the post-roll and never more, whatever the
-        engine's chunking is.
+        Trimmed in whole frames only, so the mirror's first byte stays on the
+        frame grid this clause's stream started on and `_measure_tail` below
+        counts the same frames the head scan did. A frame grid that shifted
+        with the mirror would quantise the tail differently on every clause.
         """
-        for piece in pieces:
-            self._tail.append(piece)
-            self._tail_bytes += len(piece)
-        excess = self._tail_bytes - self._tail_keep
-        if excess <= 0:
-            return []
-        out = bytearray()
-        while excess > 0:
-            first = self._tail[0]
-            if len(first) <= excess:
-                out += first
-                excess -= len(first)
-                self._tail_bytes -= len(first)
-                self._tail.pop(0)
-            else:
-                out += first[:excess]
-                self._tail[0] = first[excess:]
-                self._tail_bytes -= excess
-                excess = 0
-        return [bytes(out)]
+        self._mirror += piece
+        excess = len(self._mirror) - self._mirror_keep
+        if excess >= self._frame:
+            del self._mirror[: (excess // self._frame) * self._frame]
 
-    def _cut_tail(self) -> list[bytes]:
-        buf = b"".join(self._tail)
-        self._tail, self._tail_bytes = [], 0
-        silent = len(buf)
-        for index in range(len(buf) // self._frame):
-            end = len(buf) - index * self._frame
-            level = _frame_dbfs(buf[end - self._frame : end], self._floor_peak)
+    def _measure_tail(self) -> float:
+        """The trailing silent run of what was already sent, in ms.
+
+        Forward over the mirror on the stream's own frame grid, remembering
+        where the last frame with anything in it ENDED; the run is everything
+        after that. Forward rather than backwards from the end (which is what
+        the cutting version did) because the grid then belongs to the clause
+        instead of to wherever the clause happened to stop: a 165 ms run after
+        a body that ends on a frame boundary reads as 165 and not as 160 plus
+        a straddling frame's worth of rounding. The last frame may be short --
+        it is measured as it is, since a partial frame of silence is silence.
+
+        Bounded at `CLAUSE_TRIM_TAIL_MAX_MS`, which is also the reason the
+        mirror is only that long: a run past the bound is reported at the
+        bound whether or not the rest of it is still in the window.
+        """
+        buf = bytes(self._mirror)
+        last_loud = 0
+        for start in range(0, len(buf), self._frame):
+            frame = buf[start : start + self._frame]
+            # `array('h')` needs whole samples; an odd-length final piece
+            # would otherwise raise on the one frame it lands in.
+            usable = len(frame) & ~1
+            level = _frame_dbfs(frame[:usable], self._floor_peak) if usable else None
             if level is not None and level > self._level:
-                silent = index * self._frame
-                break
-        drop = min(max(0, silent - self._postroll), self._tail_max)
-        self.tail_trim_ms = round(drop / self._bytes_per_ms, 3)
-        keep = len(buf) - drop
-        return [buf[:keep]] if keep else []
+                last_loud = start + len(frame)
+        run = min(len(buf) - last_loud, self._tail_max)
+        return round(run / self._bytes_per_ms, 3)
 
 
 def safe_release(buffer: str, flush: bool) -> tuple[str, str]:
