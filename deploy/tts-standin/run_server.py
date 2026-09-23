@@ -20,6 +20,7 @@ import sys
 import os
 import json
 import secrets
+import itertools
 import threading
 import time
 import queue
@@ -322,6 +323,7 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
     _DONE = object()
 
     def producer():
+        _GRAPH_RID.rid = rid
         process = None
         if speed != 1.0:
             import subprocess
@@ -349,10 +351,41 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
 
         t_wait = time.perf_counter()
         t_setup_logged = [False]
+
+        # --- task 78 Part C: the lock, measured --------------------------------
+        # TTS_LOCK_MODE selects how _model_lock is held. Default "whole" is the
+        # upstream behaviour byte for byte; the other two exist only on the
+        # stand-in and only inside a called window.
+        #
+        #   whole  (default)  held across the entire generation, as upstream
+        #   none              not taken at all
+        #
+        # "SCOPED PER CHUNK" IS NOT OFFERED, and the reason is a finding rather
+        # than an omission. The GPU work happens INSIDE the engine's generator
+        # (`generate_voice_clone_streaming`), which this wrapper drives but
+        # cannot re-enter: by the time a chunk is yielded the compute for it is
+        # already done. Anything the wrapper brackets is the handoff --
+        # `_to_pcm16` and a queue put -- so a "chunk" mode here would serialise
+        # microseconds of memcpy while leaving every model step concurrent, and
+        # would report a lock that was not doing its job as a lock that was
+        # scoped. Real per-chunk scoping needs the lock inside model.py's decode
+        # loop, which is a further patch to model_patched.py and is not made.
+        #
+        # The lock's own comment upstream is "prevent concurrent GPU inference",
+        # so "none" is doing exactly the thing it exists to stop. That is the
+        # measurement: what concurrency buys, and what it costs.
+        _mode = os.environ.get("TTS_LOCK_MODE", "whole")
+
+        class _NoLock:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+
+        _outer = openai_server._model_lock if _mode == "whole" else _NoLock()
+
         try:
             # The lock wait is measured on both sides of this line, so it is a
             # number rather than the inference results 71 had to make.
-            with openai_server._model_lock:
+            with _outer:
                 _TIMING.info('tts.lock_acquired rid=%s at=%s lock_wait_ms=%s since_accept_ms=%s',
                              rid, _stamp(), _ms(t_wait), _ms(t0))
                 # --- task 78 A.1: split the ~106 ms "setup before generation" ---
@@ -455,6 +488,64 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
 
 # `audio_stream()` looks this name up as a module global at call time
 # (openai_server.py:522), so rebinding it is the whole installation.
+
+# --- task 78 Part C follow-up: the graph-sharing probe ----------------------
+# Part C left one 262 s pair unexplained. The cause is structural and was read
+# from the image on 2026-09-23: there is ONE model per process (openai_server.py
+# :69, loaded :608) holding ONE PredictorGraph and ONE TalkerGraph (model.py:146,
+# :156, stored :40), and BOTH carry mutable state that every request writes --
+# input_buf, static_cache and output_tokens at predictor_graph.py:70, :61, :71,
+# and the talker's static_cache at talker_graph.py:43, wiped by prefill_kv at
+# :158, which streaming.py:92 calls at the START of every request.
+#
+# So a second request beginning mid-decode wipes the first request's talker KV
+# cache. This hook exists to MEASURE that interleaving rather than infer it from
+# a runaway: it tags each shared-graph mutation with the rid that caused it and
+# a process-wide sequence number, and records object identity so "same object"
+# is shown and not assumed. Every wrapper calls straight through -- it changes
+# no behaviour, and is off unless TTS_GRAPH_TRACE=1.
+_GRAPH_RID = threading.local()
+
+
+def _gstamp():
+    # _stamp() is nested inside _stream_chunks_timed and not
+    # reachable here; same format so both log families sort together.
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+
+
+def _graph_rid():
+    return getattr(_GRAPH_RID, 'rid', '-')
+
+
+def _install_graph_trace():
+    from faster_qwen3_tts import predictor_graph as _pg
+    from faster_qwen3_tts import talker_graph as _tg
+
+    _seq = itertools.count(1)
+    _pg_run = _pg.PredictorGraph.run
+    _tg_prefill = _tg.TalkerGraph.prefill_kv
+
+    def run(self, pred_input):
+        _TIMING.info('graph.pred_run rid=%s seq=%s obj=%s buf=%s out=%s at=%s',
+                     _graph_rid(), next(_seq), hex(id(self)),
+                     hex(id(self.input_buf)), hex(id(self.output_tokens)), _gstamp())
+        return _pg_run(self, pred_input)
+
+    def prefill_kv(self, past_key_values):
+        # This is the wipe. talker_graph.py:158 resets the shared StaticCache.
+        _TIMING.info('graph.talker_wipe rid=%s seq=%s obj=%s cache=%s at=%s',
+                     _graph_rid(), next(_seq), hex(id(self)),
+                     hex(id(self.static_cache)), _gstamp())
+        return _tg_prefill(self, past_key_values)
+
+    _pg.PredictorGraph.run = run
+    _tg.TalkerGraph.prefill_kv = prefill_kv
+    _TIMING.info('graph.trace installed at=%s', _gstamp())
+
+
+if os.environ.get('TTS_GRAPH_TRACE') == '1':
+    _install_graph_trace()
+
 openai_server._stream_chunks = _stream_chunks_timed
 
 

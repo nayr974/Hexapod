@@ -242,12 +242,30 @@ effect is total, not partial.**
 The follow-up named in the plan — a per-request generator seed — was not tested;
 whether the engine exposes one is unread.
 
-### One pair took 262 seconds
+### One pair took 262 seconds — and both requests hit the cap exactly
 
 `lock=none` rep 1, pair 6: **262,155.9 ms** of wall for a pair whose siblings took
-4–11 s. Not reproduced in rep 2 (max 9,365.6 ms). One occurrence in 24 concurrent
-requests, cause unknown. Concurrent generation on this engine has a tail that
-serial generation does not, and 12 pairs is not enough to characterise it.
+4–11 s. Not reproduced in rep 2 (max 9,365.6 ms). Two runaway requests in 24
+concurrent; zero in 24 serialised.
+
+Both requests produced **7,864,320 B = 163.84 s of audio = exactly 2,048 codec
+steps**, which is `max_new_tokens` (`model.py:191`), for clauses of 65 and 64
+characters that normally render in ~4 s. The engine never emitted EOS.
+Full arm-by-arm figures in `bench/78/gx10-2/C2-runaway-analysis.txt`.
+
+```
+lock=whole rep1/rep2:  median 3.16 s  max   4.56 s  runaway(>20 s) 0/12, 0/12
+lock= none rep1:       median 4.52 s  max 163.84 s  runaway(>20 s) 2/12
+lock= none rep2:       median 4.12 s  max   6.00 s  runaway(>20 s) 0/12
+```
+
+**The cause first written here was wrong, and C.3 below corrects it.** The
+original attribution was mutual RNG corruption — each request calling
+`torch.manual_seed` mid-flight under the other, degenerating the token stream so
+EOS is never sampled. That effect is real (`_seed_rng` is called inside the lock
+at `openai_server.py:374`, so `lock=none` does let two requests reset one global
+stream), but it is not the leading mechanism. The shared **talker KV cache wipe**
+is, and C.3 measured it directly.
 
 ### A measurement of mine that is invalid, and should not be used
 
@@ -275,6 +293,192 @@ scoped. Real per-chunk scoping needs the lock inside `model.py`'s decode loop,
 which is a further patch and was not made. The wrapper's own comment records
 this.
 
+### Why the lock cannot be narrowed at all
+
+Read on 2026-09-23 23:5xZ while writing the Part C follow-up patch, from the same
+image (package at `/app/faster_qwen3_tts`, server at `/app/examples/openai_server.py`).
+This is the cause the sections above were missing, and it retires the follow-up.
+
+**The whole-generation `_model_lock` is load-bearing.** It is not a conservative
+choice: it is the only thing making the CUDA graphs safe.
+
+There is one model in the process and one set of graphs. `tts_model` is a module
+global (`openai_server.py:69`) loaded once at `:608`; `PredictorGraph` and
+`TalkerGraph` are built once inside that load (`model.py:146`, `:156`) and stored
+on the model (`model.py:40`). Every request is handed the same two objects. The
+comment on the lock itself (`openai_server.py:76`) says "prevent concurrent GPU
+inference".
+
+Those objects own mutable state that every request writes:
+
+- `PredictorGraph.run()` (`predictor_graph.py:205-214`) is
+  `self.input_buf.copy_(pred_input)` -> `self.static_cache.reset()` ->
+  `self.graph.replay()` -> `return self.output_tokens.clone()`. Each is a single
+  shared tensor: `static_cache` `:61`, `input_buf` `:70`, `output_tokens` `:71`.
+- `TalkerGraph` holds one `static_cache` (`talker_graph.py:43`), and
+  `prefill_kv()` wipes it at `:158`. `streaming.py:92` calls `prefill_kv` at the
+  **start of every request**.
+
+So concurrent requests do not merely share an RNG stream. B's
+`input_buf.copy_()` can land between A's copy and A's replay, so A replays B's
+input; B's `static_cache.reset()` wipes the predictor cache mid-step; and B
+merely *starting* wipes the talker KV cache — the whole autoregressive state of
+A's in-flight decode — at `streaming.py:92`.
+
+### The follow-up patch this killed, and why it looked right
+
+The planned fix was per-request `torch.Generator` objects plus a per-step
+host-side reseed, with the lock narrowed to the `(reseed, replay)` pair. Two
+supporting reads were correct and are worth keeping:
+
+- The 15 residual codebooks sample **inside** the captured graph —
+  `sample_logits` at `predictor_graph.py:132` and `:158`, both inside `_full_loop`
+  (`:115`), which is exactly the capture body (`:196-197`); `run()` is
+  replay-only (`:213`) with no fallback path. It really samples: `do_sample=True`,
+  `top_k=50`, `temperature=0.9`, hardcoded at `model.py:152`. The talker graph
+  captures `_decode_step()` only and contains no sampling. `streaming.py`'s four
+  sites (`:82`, `:144`, `:249`, `:315`) are plain Python, outside any capture.
+- A host-side reseed **does** reach a captured graph. Probed directly in
+  PyTorch (no engine, no GPU window): capture a graph containing
+  `torch.multinomial`, replay six times, reseed, replay six more —
+
+  ```
+  seed 1234, run A: [21, 40, 49, 2, 5, 40]
+  seed 1234, run B: [21, 40, 49, 2, 5, 40]
+  seed 9999      : [26, 15, 1, 0, 7, 28]
+  ```
+
+  The graph reads the **default** generator's state, each replay advances it, and
+  a reseed between replays takes effect. This is also why serial renders are
+  byte-identical today: the wrapper's per-request `_seed_rng`
+  (`openai_server.py:106-110`) reseeds the default generator, and that reaches the
+  graph.
+
+Both reads are sound. The patch built on them is not, because RNG was never the
+whole problem: per-request generators and per-step reseeds leave the shared
+buffers and the two shared KV caches untouched. `lock=sampling-pair` would narrow
+the lock to microseconds around the one operation that most needs the whole
+generation held — **it would look like a working fix and produce corruption.** The
+patch was not built and nothing was run.
+
+### C.3 — the interleaving, measured
+
+Run 2026-09-23 23:54:37Z, window opened by the planning session, one `lock=none`
+pair on the stand-in with `TTS_GRAPH_TRACE=1`
+(`bench/78/gx10-2/c3_graph_sharing.py`, rows in `C3-graph-sharing.json`). The
+structural read above was an inference; this arm measures it.
+
+The test does not use wall clocks. The trace tags every shared-graph mutation
+with the rid that caused it and a **process-wide `seq`** from a single
+`itertools.count` shared by both threads — a true total order over the shared
+object's mutations, needing no clock alignment.
+
+Three expectations were registered in the script before it ran: identical object
+ids across rids, at least one rid's wipe falling strictly inside another's decode
+(and a non-overlapping pair counting as a **null**, not a refutation), and
+termination reported rather than predicted.
+
+**One object, shared by every request:**
+
+```
+distinct PredictorGraph objects seen: 1  ['0xe9e7e2829880']
+distinct input_buf tensors seen:      1
+distinct talker StaticCache objects:  1
+```
+
+**The wipe lands inside the other request's decode:**
+
+```
+rid        pred_run seq range      steps   talker_wipe seq
+-          2..13                    12     1          <- startup warmup, no rid
+8b3e4d59   15..68                   54     14         <- serial A
+a10abdaa   70..138                  69     69         <- serial B
+5917d5c8   140..319                 93     139        <- concurrent A
+4c0ad9bd   146..318                 86     144        <- concurrent B
+
+YES: rid 4c0ad9bd wiped the shared talker cache at seq 144,
+     inside rid 5917d5c8's decode (seq 140..319)
+```
+
+The two concurrent rids interleave step-for-step on the same object (140..319
+against 146..318), and B's wipe at seq 144 falls four steps into A's decode. The
+inference is now a measurement.
+
+### What the corruption actually does: it makes generation run LONG
+
+This was not predicted and is the sharpest result of the arm. Neither concurrent
+render reproduced its serial one — expected — but they were also **longer**:
+
+| | serial | concurrent | growth |
+|---|---|---|---|
+| A | 207,360 B / 4.32 s / 54 steps | 357,120 B / 7.44 s / 93 steps | **+3.12 s, +39 steps** |
+| B | 264,960 B / 5.52 s / 69 steps | 330,240 B / 6.88 s / 86 steps | **+1.36 s, +17 steps** |
+
+Audio length is exactly `steps x 80 ms` in all four cases, so the extra bytes are
+**extra generated steps**, not a decode artifact. A request whose talker KV cache
+is wiped mid-decode does not fail or stop — it keeps generating, having lost the
+state that would have brought it to EOS.
+
+That gives the 262 s pair its mechanism. Those two requests were already known to
+have hit `max_new_tokens=2048` exactly; what was missing was why generation
+failed to terminate. C.3 shows the failure mode directly: **a request whose
+talker cache is wiped mid-decode keeps generating past where it should stop.**
+Here it overran by 39 and 17 steps; a wipe landing at a worse moment overruns to
+the 2,048-step cap.
+
+This supersedes the RNG explanation written when the 262 s pair was first
+analysed. Both requests running away to the *identical* byte count was read then
+as mutual corruption of one shared RNG stream; it is better explained by both
+losing the same shared KV cache and both running to the same hard cap. The RNG
+interleaving is real and still costs reproducibility — it is why no concurrent
+render reproduces — but it is not what makes generation run long.
+
+**What is still inference:** the 262 s pair itself was not instrumented (its
+container is gone), so the wipe was not observed for *that* pair. C.3 observed
+the wipe, the overrun, and their co-occurrence in a fresh pair.
+
+### And the concurrency bought almost nothing
+
+Serial total 11,804.7 ms against a concurrent pair wall of 10,962.6 ms: **842 ms
+saved, 7 percent** — while both outputs were corrupted and both ran seconds long.
+That is the whole case against this route in one line.
+
+### Conclusion: the lookahead cannot gain inside this process
+
+**The brain's clause lookahead cannot gain from concurrent TTS requests against
+this engine as built.** Not because concurrency is slow here — it saved 842 ms on
+the pair — but because it is unsafe: the requests share one model's mutable state
+and corrupt each other, and the corruption shows up as seconds of extra audio
+rather than as an error anyone would notice.
+
+The whole-generation `_model_lock` is not a conservative default to be tuned. It
+is the thing that makes the CUDA graphs safe. Every narrower lock this task
+considered — `per-chunk`, then `sampling-pair` — removes that safety while still
+looking like a lock, and would have produced numbers describing corruption.
+
+**Results 71's park therefore closes for the single-process case:** no gain is
+available there and none should be sought.
+
+### The one structural route that remains, named but not recommended
+
+Real concurrency needs a second set of weights, graphs and caches — in practice
+**a second TTS process**: another container from the same image on its own port,
+with the brain alternating clauses between the two. It is named here so the
+option is on the record, not because it is advised.
+
+What it would cost, from what this task already measured: **~5.6 GiB of GPU
+memory** for the second process (the stand-in's own footprint), plus compute
+contention — the two TTS processes would contend with each other and with Tier B
+on one device, so the second process's clause does not run free; it runs against
+whatever headroom the 1 Hz record shows at that moment.
+
+What it would buy is **not measured and must not be assumed**. Alternating
+clauses overlaps one clause's generation with the next, which is worth at most
+one clause's latency per turn, and only when the brain is far enough ahead to
+have the next clause ready. Whether that is worth 5.6 GiB and the contention is a
+decision for Ryan on a later brief with both sides measured. Nothing here
+recommends it.
+
 ## Task 80 — the head-trim corpus
 
 42 clauses, 19–213 characters, `chunk_size` 8, pinned seed, rendered on the
@@ -299,7 +503,10 @@ openings.
 ## Provenance
 
 Stand-in config `deploy/tts-standin/` (own `voices.json`, own wrapper). Patches:
-`a1-setup-timing.patch` (33 added, 3 removed, against the live wrapper) and
+`a1-setup-timing.patch` (104 added, 3 removed, against the live wrapper — the
+name is from A.1 but it now carries all three stand-in-only wrapper changes: the
+A.1 setup stamps, `TTS_LOCK_MODE`, and C.3's `TTS_GRAPH_TRACE`; regenerated with
+real `diff -u` and verified to apply cleanly to the live wrapper) and
 `b1-context-frames-and-stamps.patch` (38 added, 4 removed, against
 `model_orig.py`, the image's file, sha256 `8447b40d9ae98991…`, both tracked).
 Both env-driven with defaults byte-identical to the image, verified in the image
@@ -309,6 +516,11 @@ before use.
 no check, so a loopback-only bench service needs none. An earlier attempt to pass
 the live key was refused by the permission classifier as credential leakage; the
 refusal was correct and is recorded as the system working.
+
+`TTS_GRAPH_TRACE` is off unless set to `1` and every hook calls straight
+through, so the default stand-in behaviour is unchanged; the hooks were verified
+inside the image (import-check, both classes patched, rebind intact) before the
+arm ran.
 
 Scripts and tables under `bench/78/gx10-2/`; PCM under `~/bench-archive/78/`.
 The live `voices.json` was never touched and still reads `chunk_size` 8, sha256
