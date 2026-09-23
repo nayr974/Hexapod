@@ -1,0 +1,62 @@
+[
+  {
+    "pair": "budget-p1-0",
+    "rows": [
+      13,
+      17
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-1",
+    "rows": [
+      21,
+      25
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-2",
+    "rows": [
+      29,
+      33
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-3",
+    "rows": [
+      37,
+      41
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-4",
+    "rows": [
+      45,
+      49
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  },
+  {
+    "pair": "budget-p1-5",
+    "rows": [
+      53,
+      57
+    ],
+    "exclusions": [
+      "warm did not demonstrate stability"
+    ]
+  }
+]

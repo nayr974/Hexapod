@@ -1,0 +1,165 @@
+[
+  {
+    "id": "0a3ad0567ae6",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "180f32d966d9",
+    "scenario": "reasoning",
+    "answer": " 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": true
+  },
+  {
+    "id": "182a74d09b84",
+    "scenario": "reasoning",
+    "answer": "{\n  \"available\": 75,\n  \"unit\": \"sample units\"\n}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "1d2df1283507",
+    "scenario": "reasoning",
+    "answer": "{\n  \"available\": 75,\n  \"unit\": \"sample units\"\n}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "24d035ef5c2d",
+    "scenario": "documents",
+    "answer": "{\n  \"time\": \"10:30\",\n  \"room\": \"Room Blue\",\n  \"bring\": \"paper map\",\n  \"time_source\": \"D2\",\n  \"room_source\": \"D1\",\n  \"bring_source\": \"D2\"\n}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "2c624232cdd2",
+    "scenario": "tool",
+    "answer": "",
+    "tools": [
+      {
+        "id": "chatcmpl-tool-87eae5ef53fa5b37",
+        "type": "function",
+        "function": {
+          "name": "lookup_project",
+          "arguments": "{\"project_id\": \"CEDAR-01\"}"
+        }
+      }
+    ],
+    "continuation": false
+  },
+  {
+    "id": "3d4bbb12f03c",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "5a64aa836714",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "6e4ed312fab3",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "714e73314c66",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "84491cc42af8",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "85f344ecb250",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "9955e601cce5",
+    "scenario": "long_recall",
+    "answer": "{\"locker\": 23, \"owner\": \"Mira\", \"opening\": \"October 12\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "a24d551d12fa",
+    "scenario": "correction",
+    "answer": "{\"locker\": 23}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "a9d72682ee43",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "ae60eb319e70",
+    "scenario": "unknown",
+    "answer": "{\n  \"badge_serial\": null,\n  \"known\": false\n}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "b581460b8a3a",
+    "scenario": "tool_result",
+    "answer": "```json\n{\"project_id\":\"CEDAR-01\",\"status\":\"ready for survey\"}\n```",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "d2030e986acb",
+    "scenario": "reference",
+    "answer": "{\"owner\": \"Mira\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "de5323998a7b",
+    "scenario": "reasoning",
+    "answer": "{\"available\":75,\"unit\":\"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "e5a1f503edba",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "eae82b1ee8bd",
+    "scenario": "reasoning",
+    "answer": "{\"available\": 75, \"unit\": \"sample units\"}",
+    "tools": [],
+    "continuation": false
+  },
+  {
+    "id": "f14d32d68e24",
+    "scenario": "remember",
+    "answer": "{\"opening\": \"October 12\"}",
+    "tools": [],
+    "continuation": false
+  }
+]

@@ -166,6 +166,11 @@ column A and results 55 D7 (eos→first heard 2.71 s).
    serial path's rows and on a clause that sent nothing, so a mixed window
    must be split by which path produced it. A row that changes meaning under
    an unchanged name is the fault this file exists to stop.
+   **AND THE GAP IS NO LONGER THE FAULT.** Read against live stamps over 491
+   boundary pairs the service's first byte has never run the Pi's buffer dry;
+   the audible gaps are TEXT STALLS. The margin model, the two populations and
+   the rule for reading them are the dated task-71 block at the END of this
+   entry, and it supersedes any reading of 574.5 ms as "the gap Ryan hears".
 
 **From task 72, THE TTFB IS THE TTS SERVICE'S FIRST CHUNK, AND IT IS 78 %
 CODEC DECODE.** The service synthesises one request at a time:
@@ -267,6 +272,102 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    comments that cite `~/Repos/RRRobot/.../cortex_client.py` by line are
    stale** — that client does not drain its queue on `audio.cancelled` and
    would keep playing buffered audio, but it is not what is running.
+
+   ---
+
+   ***2026-09-23, task 71: THE MARGIN, UNPOOLED. The gap is measured; whether it
+   is HEARD is a margin, and the margin has two faults in it with no shared
+   mechanism.*** (results 71; this file quotes, it does not measure.)
+
+   **THE MARGIN, WITH ALL THREE TERMS ON THE ROW AND THE `chunk_size` BESIDE
+   IT.** What decides whether a boundary is audible is not the first-byte cost
+   alone but the cover the previous clause left behind:
+
+       cover = accrual x audio_seconds + pause_s     against the service's first-byte cost
+
+       accrual 0.310 (imported), chunk 8:  break-even 1.89 s -> 1.24 s with pause;  exposure 33/733 = 4.5%
+       accrual 0.310 (imported), chunk 4:  break-even 1.16 s -> 0.52 s;             exposure  5/733 = 0.7%
+       accrual 0.262 (fitted),   chunk 8:  break-even 2.23 s -> 1.47 s;             exposure 68/733 = 9.3%
+       accrual 0.262 (fitted),   chunk 4:  break-even 1.38 s -> 0.61 s;             exposure  7/733 = 1.0%
+
+   A break-even or an exposure quoted **without its `chunk_size`, its accrual and
+   its population** is not a number. The first-byte cost on the row is gx10-2's
+   median — 0.5856 s at 8, 0.3609 s at 4 — and moves the whole table with it.
+   `pause_s` is `PAUSE_SENTENCE_MS = 200` (`gateway_voice/tts.py:111`) — real
+   zero PCM generated locally, costing the service nothing, so against a boundary
+   it is **pure cover**, and it is on the row: **591 of 733 clauses (80.6%) carry
+   `pause_ms: 200`**. Re-run it with
+   `uv run python bench/71/gx10-1/margin_by_cause.py`.
+
+   **THE EXPOSURE IS AN EXPOSURE, NOT A RATE — AND IT IS NOT STABLE TO ITS OWN
+   INPUTS.** The same data gives **0.7% to 9.3%** depending only on which accrual
+   and which population is picked; an earlier 2.9% is the same model on a
+   241-clause subset at accrual 0.31, a fifth point inside that range and not a
+   separate finding. An estimate that swings by a factor of thirteen across its
+   own defensible inputs is not a measurement. **THE MEASURED RATE IS 0 OF 491**,
+   tightest margin +0.08 s, and it is what leads; this model is the EXPLANATION
+   of that zero, never the evidence for it. Quote the percentage with its three
+   inputs, or quote 0/491 instead.
+
+   **THE ACCRUAL IS A PER-BOX FITTED TERM, WITH THE FIT SHOWN — NOT AN IMPORTED
+   CONSTANT.** Fitted on this box's own boundary stamps:
+
+       gap = 0.249 + 0.738 x audio_seconds        implied accrual = 1 - 0.738 = 0.262
+
+   **OPEN ITEM: gx10-2's 0.173 does not compose.** Carried over from their chunk
+   lines at `chunk_size` 8 it over-predicts our measured boundary gap by
+   **+0.67 s at the median**; the older 0.31 over-predicts by only **+0.12 s**.
+   An accrual measured on the service's chunk cadence and an accrual fitted on
+   the brain's boundary stamps are not the same quantity, and which one the Pi's
+   buffer follows is NOT resolved. Refit per box; an imported accrual is a
+   hypothesis until it is refitted here.
+   A second open item on the same fit, stated with no mechanism offered: the
+   intercept is **0.249 s** while our measured first byte is **0.573 s**. If the
+   gap were production + first byte those would agree. They do not, which
+   implies the next clause's request leaves BEFORE the previous one finishes
+   producing — overlap on the path we call serial. It is an item, not an
+   explanation.
+
+   **THE TWO FAULTS ARE UNPOOLED, AND THE CAUSE RULE COMES BEFORE THE NUMBERS.**
+   Population `tts_trace`, `reason='audio_end'`, `session_id='reachy'`, the 200
+   newest traces, 533 consecutive in-reply pairs. A pair is a **TEXT STALL** when
+   the next clause's `t_request` delta exceeds the previous clause's
+   `audio_seconds` — the brain had nothing to hand over. Everything else is a
+   **BOUNDARY** pair, where the text was there and the service's first byte is
+   the only thing between the two clauses.
+
+       BOUNDARY   n=491  min +0.08  p10 +0.37  p50 +0.93  max +3.85  at-or-below-zero  0/491 = 0.0%
+       TEXT STALL n=42   min -8.06  p10 -4.49  p50 -0.78  max +1.05  at-or-below-zero 32/42 = 76.2%
+       boundary, lookahead ON  n=33   p50 +0.91   0/33
+       boundary, lookahead OFF n=458  p50 +0.93   0/458
+
+   **THE MEASURED RECORD: 0 of 491, tightest margin +0.08 s.** The service's
+   first-byte cost has never once run the buffer dry in this population. **Every
+   audible gap in it is a text stall.** A boundary underrun is a TTS-service
+   question (`chunk_size`, the lock, the codec's phase-1 re-decode); a text stall
+   is a brain question (the cutter, the model's decode rate, the continuation
+   request). **Pooling them gives a median that means nothing and aims any fix at
+   the wrong layer.** Split by cause first, state the predicate before the
+   numbers, and never clean the population by value.
+
+   **AND THE LOOKAHEAD DOES NOT MOVE EITHER OF THEM.** +0.91 s p50 on 33
+   boundary pairs with it on against +0.93 s on 458 with it off, 0 underruns in
+   either. The brain-side feature is correct and gains nothing, because the TTS
+   service holds `_model_lock` across the whole synthesis (results 72): **the
+   lock is not the cause of the 560 ms — it costs 0.05 ms with one request in
+   flight — but it is exactly what blocks the lookahead's GAIN**, since the
+   lookahead is the thing that would put two syntheses in flight. Those two
+   sentences are both true and must not be collapsed. Parked at
+   `BRAIN_CLAUSE_LOOKAHEAD=0` (the CODE default is 1; the park is in
+   `brain.env`), with the serial `_run_queue` left unedited beside the producer
+   and sender (`session.py:2353` branches, `:2894-2909` is the serial loop, the
+   gate at `:2905-2906` — the `:2137-2147` numbers above are pre-task-71).
+   It returns when gx10-2's `chunk_size` or lock arm gives it something to win.
+   **At chunk_size 8 the lookahead's problem is a 3 percent tail, a different
+   feature from the one rolled back.** (The "3 percent" is the 241-clause
+   reading of a MODEL whose range on the same data is 4.5% to 9.3% at
+   chunk_size 8; the load-bearing half of that sentence is *a different feature
+   from the one rolled back*, which does not depend on the constant at all.)
 
 9. **The quiet gate is three clauses read in one call**, bounded by the
    engine's serve line: no non-terminal run, no engine-side ERROR since

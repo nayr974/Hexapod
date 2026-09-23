@@ -1,0 +1,134 @@
+[
+  {
+    "id": "f14d32d68e24",
+    "number": 1,
+    "arm": null,
+    "kind": "quality"
+  },
+  {
+    "id": "a24d551d12fa",
+    "number": 2,
+    "arm": null,
+    "kind": "quality"
+  },
+  {
+    "id": "d2030e986acb",
+    "number": 3,
+    "arm": null,
+    "kind": "quality"
+  },
+  {
+    "id": "de5323998a7b",
+    "number": 4,
+    "arm": null,
+    "kind": "quality"
+  },
+  {
+    "id": "24d035ef5c2d",
+    "number": 5,
+    "arm": null,
+    "kind": "quality"
+  },
+  {
+    "id": "ae60eb319e70",
+    "number": 6,
+    "arm": null,
+    "kind": "quality"
+  },
+  {
+    "id": "9955e601cce5",
+    "number": 7,
+    "arm": null,
+    "kind": "quality"
+  },
+  {
+    "id": "2c624232cdd2",
+    "number": 8,
+    "arm": null,
+    "kind": "quality"
+  },
+  {
+    "id": "b581460b8a3a",
+    "number": 9,
+    "arm": null,
+    "kind": "quality"
+  },
+  {
+    "id": "85f344ecb250",
+    "number": 13,
+    "arm": "present",
+    "kind": "budget"
+  },
+  {
+    "id": "6e4ed312fab3",
+    "number": 17,
+    "arm": "absent",
+    "kind": "budget"
+  },
+  {
+    "id": "1d2df1283507",
+    "number": 21,
+    "arm": "absent",
+    "kind": "budget"
+  },
+  {
+    "id": "e5a1f503edba",
+    "number": 25,
+    "arm": "present",
+    "kind": "budget"
+  },
+  {
+    "id": "5a64aa836714",
+    "number": 29,
+    "arm": "present",
+    "kind": "budget"
+  },
+  {
+    "id": "eae82b1ee8bd",
+    "number": 33,
+    "arm": "absent",
+    "kind": "budget"
+  },
+  {
+    "id": "a9d72682ee43",
+    "number": 37,
+    "arm": "absent",
+    "kind": "budget"
+  },
+  {
+    "id": "84491cc42af8",
+    "number": 41,
+    "arm": "present",
+    "kind": "budget"
+  },
+  {
+    "id": "182a74d09b84",
+    "number": 45,
+    "arm": "present",
+    "kind": "budget"
+  },
+  {
+    "id": "0a3ad0567ae6",
+    "number": 49,
+    "arm": "absent",
+    "kind": "budget"
+  },
+  {
+    "id": "3d4bbb12f03c",
+    "number": 53,
+    "arm": "absent",
+    "kind": "budget"
+  },
+  {
+    "id": "714e73314c66",
+    "number": 57,
+    "arm": "present",
+    "kind": "budget"
+  },
+  {
+    "id": "180f32d966d9",
+    "number": 61,
+    "arm": "present",
+    "kind": "budget"
+  }
+]
