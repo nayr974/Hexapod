@@ -1,0 +1,174 @@
+=== 1. THE SUITE PUBLISHES the runtime directory's state file
+[leak] mode=publish XDG_RUNTIME_DIR=/dev/shm/hexapod-71 target=/dev/shm/hexapod-71/hexapod/speech-onset.json pid=941749
+[leak] published /dev/shm/hexapod-71/hexapod/speech-onset.json: {"version":1,"busy":false,"seq":0,"pid":941749,"reason":"writer_start","first_voiced_wall":null,"open_wall":null,"written_wall":1790145701.194202,"deadline_wall":null,"session_id":null,"run_id":null}
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_nothing_here_ever_published_the_runtime_directory_state_file _______
+
+    def test_nothing_here_ever_published_the_runtime_directory_state_file():
+        """THE GUARD, as a test rather than as a step in a report.
+    
+        `tests/conftest.py:32-48` points `BRAIN_SPEECH_ONSET_PATH` and
+        `PERCEPTION_SEV_ONSET_PATH` at this run's own temp root, and every path in
+        this file comes from `tmp_path`. If either stopped being true the suite
+        would publish `$XDG_RUNTIME_DIR/hexapod/speech-onset.json` and hold or
+        abort the robot's real describes, so the guard is asserted where a reader
+        of the file will see it.
+    
+        WHY THIS IS NOT "THAT FILE DOES NOT EXIST". The live robot writes that
+        file at its own boot. Mere absence therefore cannot tell the suite's
+        publish from the robot's, and is red on precisely the box the guard is
+        for -- one with the brain up. So the file is checked by AUTHORSHIP
+        instead: production's own document carries the writing process's `pid`
+        (`OnsetWriter._object_locked`), production's own reader hands it back, and
+        what this run must never be is that author.
+    
+        NOR IS IT "the redirect target is empty". The redirect exists so that the
+        suite CAN publish -- `tests/rules/test_playback_gates.py` drives the real
+        `speech_onset` writer singleton and does publish, seven times, to the temp
+        root. Asserting the absence of that file would be asserting against the
+        design. What must hold of it is where it is, which is the second block.
+    
+        The three ways this fails, and all three are the fault it is here for:
+    
+          * either end is unset -- the writer singleton would be built from the
+            environment and publish the runtime directory's file;
+          * either end points into `$XDG_RUNTIME_DIR` -- same publish, by a
+            redirect that redirects nowhere;
+          * the runtime directory's file exists and THIS process wrote it -- the
+            publish already happened.
+    
+        Its limit, stated rather than hidden: authorship is a pid, so a publish by
+        a subprocess of this run would read as another process's. Every writer the
+        suite builds is in-process, which is what the first two blocks are for.
+        """
+        live = brain_default_state_path()
+        assert live == perception_default_state_path(), (
+            "the two packages disagree about where the live state file is, so "
+            "neither end of the redirect can be checked against it")
+    
+        runtime = os.environ.get("XDG_RUNTIME_DIR")
+        for name in (BRAIN_ONSET_PATH_ENV, SEV_ONSET_PATH_ENV):
+            value = os.environ.get(name)
+            assert value, (
+                f"{name} is unset: this run's writer would be built from the "
+                f"environment and publish {live}")
+            assert value != live, f"{name} points at the live state file {live}"
+            if runtime:
+                assert not os.path.abspath(value).startswith(
+                    os.path.join(os.path.abspath(runtime), "")), (
+                    f"{name} is {value}, inside the runtime directory {runtime}: "
+                    f"a redirect that redirects nowhere")
+    
+        if not os.path.exists(live):
+            return          # nothing published it; there is nothing to attribute
+    
+        state = OnsetReader(live).read()
+        assert state.pid, (
+            f"a speech-onset state exists at {live} that production's own reader "
+            f"cannot attribute (reason {state.reason!r}): it cannot be shown to "
+            f"be the robot's rather than this run's")
+>       assert state.pid != os.getpid(), (
+            f"THIS pytest process (pid {os.getpid()}) published the live "
+            f"speech-onset state at {live} -- busy={state.busy}, "
+            f"reason={state.reason!r}, seq={state.seq!r}. A suite run beside the "
+            f"robot would hold or abort Ryan's real describes")
+E       AssertionError: THIS pytest process (pid 941749) published the live speech-onset state at /dev/shm/hexapod-71/hexapod/speech-onset.json -- busy=False, reason='quiet', seq=0. A suite run beside the robot would hold or abort Ryan's real describes
+E       assert 941749 != 941749
+E        +  where 941749 = OnsetState(busy=False, reason='quiet', seq=0, pid=941749, first_voiced_wall=None, open_wall=None, written_wall=1790145701.194202, deadline_wall=None, session_id=None, run_id=None, read_us=28.496142476797104, onset_to_read_ms=None).pid
+E        +  and   941749 = <built-in function getpid>()
+E        +    where <built-in function getpid> = os.getpid
+
+tests/rules/test_sev_speech_onset.py:1058: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_sev_speech_onset.py::test_nothing_here_ever_published_the_runtime_directory_state_file
+1 failed in 0.21s
+EXIT=1
+
+=== 2. REMOVE it and run the same command again
+ls: cannot access '/dev/shm/hexapod-71/hexapod/speech-onset.json': No such file or directory
+[leak] mode=clean XDG_RUNTIME_DIR=/dev/shm/hexapod-71 target=/dev/shm/hexapod-71/hexapod/speech-onset.json pid=941776
+.                                                                        [100%]
+1 passed in 0.20s
+EXIT=0
+
+=== 3. the other leg: a redirect pointing INSIDE the runtime directory
+[leak] mode=inside XDG_RUNTIME_DIR=/dev/shm/hexapod-71 target=/dev/shm/hexapod-71/hexapod/speech-onset.json pid=941799
+[leak] BRAIN_SPEECH_ONSET_PATH=/dev/shm/hexapod-71/hexapod/x.json
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_nothing_here_ever_published_the_runtime_directory_state_file _______
+
+    def test_nothing_here_ever_published_the_runtime_directory_state_file():
+        """THE GUARD, as a test rather than as a step in a report.
+    
+        `tests/conftest.py:32-48` points `BRAIN_SPEECH_ONSET_PATH` and
+        `PERCEPTION_SEV_ONSET_PATH` at this run's own temp root, and every path in
+        this file comes from `tmp_path`. If either stopped being true the suite
+        would publish `$XDG_RUNTIME_DIR/hexapod/speech-onset.json` and hold or
+        abort the robot's real describes, so the guard is asserted where a reader
+        of the file will see it.
+    
+        WHY THIS IS NOT "THAT FILE DOES NOT EXIST". The live robot writes that
+        file at its own boot. Mere absence therefore cannot tell the suite's
+        publish from the robot's, and is red on precisely the box the guard is
+        for -- one with the brain up. So the file is checked by AUTHORSHIP
+        instead: production's own document carries the writing process's `pid`
+        (`OnsetWriter._object_locked`), production's own reader hands it back, and
+        what this run must never be is that author.
+    
+        NOR IS IT "the redirect target is empty". The redirect exists so that the
+        suite CAN publish -- `tests/rules/test_playback_gates.py` drives the real
+        `speech_onset` writer singleton and does publish, seven times, to the temp
+        root. Asserting the absence of that file would be asserting against the
+        design. What must hold of it is where it is, which is the second block.
+    
+        The three ways this fails, and all three are the fault it is here for:
+    
+          * either end is unset -- the writer singleton would be built from the
+            environment and publish the runtime directory's file;
+          * either end points into `$XDG_RUNTIME_DIR` -- same publish, by a
+            redirect that redirects nowhere;
+          * the runtime directory's file exists and THIS process wrote it -- the
+            publish already happened.
+    
+        Its limit, stated rather than hidden: authorship is a pid, so a publish by
+        a subprocess of this run would read as another process's. Every writer the
+        suite builds is in-process, which is what the first two blocks are for.
+        """
+        live = brain_default_state_path()
+        assert live == perception_default_state_path(), (
+            "the two packages disagree about where the live state file is, so "
+            "neither end of the redirect can be checked against it")
+    
+        runtime = os.environ.get("XDG_RUNTIME_DIR")
+        for name in (BRAIN_ONSET_PATH_ENV, SEV_ONSET_PATH_ENV):
+            value = os.environ.get(name)
+            assert value, (
+                f"{name} is unset: this run's writer would be built from the "
+                f"environment and publish {live}")
+            assert value != live, f"{name} points at the live state file {live}"
+            if runtime:
+>               assert not os.path.abspath(value).startswith(
+                    os.path.join(os.path.abspath(runtime), "")), (
+                    f"{name} is {value}, inside the runtime directory {runtime}: "
+                    f"a redirect that redirects nowhere")
+E               AssertionError: BRAIN_SPEECH_ONSET_PATH is /dev/shm/hexapod-71/hexapod/x.json, inside the runtime directory /dev/shm/hexapod-71: a redirect that redirects nowhere
+E               assert not True
+E                +  where True = <built-in method startswith of str object at 0xf12a54cd2420>('/dev/shm/hexapod-71/')
+E                +    where <built-in method startswith of str object at 0xf12a54cd2420> = '/dev/shm/hexapod-71/hexapod/x.json'.startswith
+E                +      where '/dev/shm/hexapod-71/hexapod/x.json' = <function abspath at 0xf12a8ac116c0>('/dev/shm/hexapod-71/hexapod/x.json')
+E                +        where <function abspath at 0xf12a8ac116c0> = <module 'posixpath' (frozen)>.abspath
+E                +          where <module 'posixpath' (frozen)> = os.path
+E                +    and   '/dev/shm/hexapod-71/' = <function join at 0xf12a8ac10f40>('/dev/shm/hexapod-71', '')
+E                +      where <function join at 0xf12a8ac10f40> = <module 'posixpath' (frozen)>.join
+E                +        where <module 'posixpath' (frozen)> = os.path
+E                +      and   '/dev/shm/hexapod-71' = <function abspath at 0xf12a8ac116c0>('/dev/shm/hexapod-71')
+E                +        where <function abspath at 0xf12a8ac116c0> = <module 'posixpath' (frozen)>.abspath
+E                +          where <module 'posixpath' (frozen)> = os.path
+
+tests/rules/test_sev_speech_onset.py:1045: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_sev_speech_onset.py::test_nothing_here_ever_published_the_runtime_directory_state_file
+1 failed in 0.22s
+EXIT=1

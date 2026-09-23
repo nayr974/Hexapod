@@ -51,7 +51,11 @@ import time
 
 import pytest
 from brain.row_keys import ONSET_FILENAME
-from brain.speech_onset import OnsetWriter
+from brain.speech_onset import (
+    PATH_ENV as BRAIN_ONSET_PATH_ENV,
+    OnsetWriter,
+    default_state_path as brain_default_state_path,
+)
 from perception.row_keys import (
     ONSET_BUSY,
     ONSET_FIRST_VOICED_WALL,
@@ -72,13 +76,19 @@ from perception.sev import (
     DROP_HELD,
     HOLD_AT_ASSEMBLE,
     HOLD_AT_SEND,
+    ONSET_PATH_ENV as SEV_ONSET_PATH_ENV,
     ONSET_WATCH_S,
     DescribeAborted,
     MotionScore,
     SevStage,
     TierAClient,
 )
-from perception.speech_onset import NOT_BUSY_OFF, OnsetReader, OnsetState
+from perception.speech_onset import (
+    NOT_BUSY_OFF,
+    OnsetReader,
+    OnsetState,
+    default_state_path as perception_default_state_path,
+)
 
 HAVE_CV2 = importlib.util.find_spec("cv2") is not None
 needs_cv2 = pytest.mark.skipif(
@@ -982,18 +992,72 @@ def test_an_onset_state_off_carries_a_reason_a_row_can_print():
                         "onset_to_read_ms", "read_us"}
 
 
-def test_nothing_here_ever_touched_the_live_state_file():
+def test_nothing_here_ever_published_the_runtime_directory_state_file():
     """THE GUARD, as a test rather than as a step in a report.
 
-    `tests/conftest.py` redirects both ends, and every path in this file comes
-    from `tmp_path`. If either ever stopped being true, the suite would hold
-    or abort the robot's real describes, so the absence is asserted where a
-    reader of the file will see it.
+    `tests/conftest.py:32-48` points `BRAIN_SPEECH_ONSET_PATH` and
+    `PERCEPTION_SEV_ONSET_PATH` at this run's own temp root, and every path in
+    this file comes from `tmp_path`. If either stopped being true the suite
+    would publish `$XDG_RUNTIME_DIR/hexapod/speech-onset.json` and hold or
+    abort the robot's real describes, so the guard is asserted where a reader
+    of the file will see it.
+
+    WHY THIS IS NOT "THAT FILE DOES NOT EXIST". The live robot writes that
+    file at its own boot. Mere absence therefore cannot tell the suite's
+    publish from the robot's, and is red on precisely the box the guard is
+    for -- one with the brain up. So the file is checked by AUTHORSHIP
+    instead: production's own document carries the writing process's `pid`
+    (`OnsetWriter._object_locked`), production's own reader hands it back, and
+    what this run must never be is that author.
+
+    NOR IS IT "the redirect target is empty". The redirect exists so that the
+    suite CAN publish -- `tests/rules/test_playback_gates.py` drives the real
+    `speech_onset` writer singleton and does publish, seven times, to the temp
+    root. Asserting the absence of that file would be asserting against the
+    design. What must hold of it is where it is, which is the second block.
+
+    The three ways this fails, and all three are the fault it is here for:
+
+      * either end is unset -- the writer singleton would be built from the
+        environment and publish the runtime directory's file;
+      * either end points into `$XDG_RUNTIME_DIR` -- same publish, by a
+        redirect that redirects nowhere;
+      * the runtime directory's file exists and THIS process wrote it -- the
+        publish already happened.
+
+    Its limit, stated rather than hidden: authorship is a pid, so a publish by
+    a subprocess of this run would read as another process's. Every writer the
+    suite builds is in-process, which is what the first two blocks are for.
     """
+    live = brain_default_state_path()
+    assert live == perception_default_state_path(), (
+        "the two packages disagree about where the live state file is, so "
+        "neither end of the redirect can be checked against it")
+
     runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if not runtime:                     # pragma: no cover - not this box
-        pytest.skip("no XDG_RUNTIME_DIR: there is no live state file to guard")
-    live = os.path.join(runtime, "hexapod", ONSET_FILENAME)
-    assert not os.path.exists(live), (
-        f"the suite published the LIVE speech-onset state at {live}")
+    for name in (BRAIN_ONSET_PATH_ENV, SEV_ONSET_PATH_ENV):
+        value = os.environ.get(name)
+        assert value, (
+            f"{name} is unset: this run's writer would be built from the "
+            f"environment and publish {live}")
+        assert value != live, f"{name} points at the live state file {live}"
+        if runtime:
+            assert not os.path.abspath(value).startswith(
+                os.path.join(os.path.abspath(runtime), "")), (
+                f"{name} is {value}, inside the runtime directory {runtime}: "
+                f"a redirect that redirects nowhere")
+
+    if not os.path.exists(live):
+        return          # nothing published it; there is nothing to attribute
+
+    state = OnsetReader(live).read()
+    assert state.pid, (
+        f"a speech-onset state exists at {live} that production's own reader "
+        f"cannot attribute (reason {state.reason!r}): it cannot be shown to "
+        f"be the robot's rather than this run's")
+    assert state.pid != os.getpid(), (
+        f"THIS pytest process (pid {os.getpid()}) published the live "
+        f"speech-onset state at {live} -- busy={state.busy}, "
+        f"reason={state.reason!r}, seq={state.seq!r}. A suite run beside the "
+        f"robot would hold or abort Ryan's real describes")
     assert socket.gethostname(), "a host with a runtime dir is the box we mean"
