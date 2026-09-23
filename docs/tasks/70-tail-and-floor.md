@@ -35,6 +35,30 @@ after (the query), TTFT beside it, and the suite's prefill bands
 unchanged (the suite has no such tail; it is the control that the rate
 did not move). A rise in the seal's size is a cost the file states.
 
+### Part A amendment (2026-09-23 03:42Z, on A.1/A.2)
+
+A.1 read Ryan's first request at p50 488.5 uncached tokens (61 of 486
+his, about 292 ours on the decomposed turn: ## Now 24, room + self +
+recall 430, his words 15, the template 17; residual 0), so the tail is
+worth about 230 ms a turn, and found a larger cost that is entirely
+ours: the sealed prefix renders to 17,436 tokens and the engine caches
+16,000, so 1,436 stable tokens are re-prefilled on every request (35
+consecutive warms 17,453 / 16,000 / 1,453 at 980.8 ms; on boots where
+the seal lands on the grid the warm reads uncached 17). A.3 is therefore
+the seal alignment: why the seal lands off the 1,600 grid on some boots
+(the `rest` tool family registered after the first align with a realign
+scheduled is the thread), with file:line; the fix that the seal always
+lands on the engine's block boundary after the last registration; the
+acceptance the warm at uncached 17 on this boot's prompt and across a
+re-seal; one publish with the suite as the rate control and his turns'
+first-request uncached and TTFT before and after; the 164-token pad to
+the next boundary the interim if the mechanism is not fixed cleanly.
+A.3b, a second publish only if A.3's read leaves the budget: ## Now and
+recall's per-line stamps coarsened or moved to the tail's end, the
+room block's "seen N s ago" bucketed so ## Self can be reused. Items:
+TAIL_BUDGET_TOKENS is a word count (no count_tokens on the assembler,
+app.py:1433-1453) against the engine's token count.
+
 ## Part B: the floor
 
 B.1 The refit of the conversion constants by the code's own read-only

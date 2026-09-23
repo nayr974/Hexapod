@@ -569,6 +569,17 @@ is not limiting. Continuous generation against the hold (Task 67, now
 qualified offline) is third, and MTP is not indicated by these rows. Nothing
 here is a recommendation to change the model or the engine; both stay.
 
+[Correction 2026-09-23 03:42Z, planning session: "roughly 1,900 uncached tokens"
+above was wrong. Task 70 A.1 read Ryan's 64 genuine voice turns since
+2026-09-21: the first request's uncached count is p50 488.5, mean 713.1,
+min 307, max 3,500, 51 of 64 under 800, so about 468 ms at the median
+on this fit, and the whole per-turn tail is worth about 230 ms. The
+larger cost past the seal is the seal itself landing off the engine's
+1,600-token grid on some boots (sealed prefix 17,436, cached 16,000,
+1,436 stable tokens re-prefilled on every request, about 677 ms), which
+task 70 A.3 now addresses first. The order of the two changes stands;
+the first change's target is the alignment, not the tail's content.]
+
 ---
 
 ## Also recorded
