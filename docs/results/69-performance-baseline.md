@@ -459,8 +459,26 @@ is recorded. Not in this document.
 
 ## Part C
 
-Pending — Ryan's judgement, to be written by him; this file deliberately stops
-before it.
+Written by the planning session 2026-09-23 02:52Z, one paragraph as the brief asks;
+Ryan's judgement on it is his and follows separately.
+
+The largest leg this suite can measure is prefill, and it is a rate with a
+fixed cost: TTFT = 237.9 ms + 0.4715 ms per uncached token (2,121 tok/s),
+fitted on three bands and predicting the two held-out cold rows within
+1.7 percent. On that line a voice turn's first request, which Part A's
+ledger read puts at roughly 1,900 uncached tokens after an aligned seal
+(the last exchange, the dynamic block and the turn's own text), costs about
+1.1 s before its first token, against 238 ms if nothing were uncached. So
+the brief that moves the most is the one that shrinks the first request's
+uncached count: the tail's composition measured segment by segment from the
+prompt builder (task 57 Part B's unmeasured half; which of the ~1,900 tokens
+are Ryan's and which are ours to seal or to move above the seal), then the
+seal moved to cover them. The second leg is Part A's decode-to-first-clause
+at 645 ms median on his turns, which the 1.2 s floor arm addresses and which
+this suite cannot see (three clause marks in 144 rows). Decode at 25.5 tok/s
+is not limiting. Continuous generation against the hold (Task 67, now
+qualified offline) is third, and MTP is not indicated by these rows. Nothing
+here is a recommendation to change the model or the engine; both stay.
 
 ---
 
