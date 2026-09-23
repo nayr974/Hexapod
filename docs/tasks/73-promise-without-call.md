@@ -1,0 +1,176 @@
+# Task 73: the robot promises to look something up and does not call the tool (gx10-1)
+
+Box: **gx10-1**. Written 2026-09-23 by the planning session from
+`bench/71/gx10-1/item3-tool-turn-refutation.md` (033748fd) and Ryan's
+report of 08:1xZ ("it feels like it's failing at tool calls").
+
+## What is known
+
+- On 2026-09-23 between 08:07:09Z and 08:16:34Z the robot answered five
+  of Ryan's lookup questions with a promise ("Give me a sec, let me pull
+  it properly") and made no tool call: `tool_loop` rows with
+  `tools_offered 9, iterations 0, calls 0, ms 0`. The row for
+  `rcd616dccf825` (08:08:55Z) reads `requests 1, abort_used false`: the
+  model emitted its promise and then end-of-sequence, fifteen tokens in,
+  in the FIRST request. No continuation existed to lose.
+- The clause lookahead (task 71) is refuted as the cause: the request
+  path under `brain/src/brain/turn/` is byte-identical across the task
+  71 commits, no cancel site sits at a tool boundary, and a sequence
+  test that drives the real engine, registry, hub and voice session
+  passes at lookahead 1 and 0 and reproduces the live row only when the
+  model's own script returns prose instead of a tool call.
+- The population defined by cause (assistant turns that OPEN with a
+  look-it-up promise, 144 in the store, 134 with a `tool_loop` row):
+  72 of 134 kept a call (54 %). Misses come in runs, not as independent
+  draws: 12 consecutive (2026-09-12T04:32 to 04:58Z), 9 (2026-09-12T04:59
+  to 05:01Z), 5 (tonight). All three runs are on different code.
+- The model narrates the mechanism itself. At 08:08:22Z it said,
+  unprompted: "I've been saying 'give me a sec' twice and coming back
+  with the same sentence both times." Its own unanswered promises were
+  in its context. The refutation names three candidates in the order
+  the data supports them: self-imitation of the unanswered promises in
+  the history; the "thinking models offline" state the model also
+  narrates; ordinary variance at a 54 % base rate.
+- The ledger cannot tell a turn where the model never asked for a tool
+  from a turn where the loop was stopped from asking: `iterations 0` is
+  the same row for both, and request 1's finish reason is not recorded
+  on the hold path (its usage block never arrives after the abort).
+- Ryan's standing wish is the intelligence of the robot, not its speed,
+  and he asked for "the tools fixed" before the other work continues.
+  He is away until the morning; the regression test he will run is three
+  lookups in one sitting (handoff, 08:30Z).
+
+## Goal
+
+Find why the model stops at the promise, with a test that changes the
+outcome and not only correlates with it, and fix the turn path so a
+promise to look something up is followed by the call, in a form Ryan can
+regress in the morning. The lookahead stays at 0 throughout; this brief
+does not touch `gateway_voice/`.
+
+## Hazards carried into this brief
+
+- The robot's live session is Ryan's conversation. Nothing here sends a
+  turn to it. Replays go to the engine directly on a bench session the
+  Pi does not speak, or to `/v1/chat/completions` with no session at
+  all; never through the voice gateway, so nothing is synthesised and
+  gx10-2's TTS window is not disturbed.
+- Every engine-side row carries the engine's own `_count` counter deltas
+  (queue, prefill, inference) and is kept only when each is exactly 1;
+  the engine serves about two background requests a minute (gist, SEV,
+  warm, appraiser, inner voice) that the `runs` table cannot see.
+- A replay runs at the three-clause quiet gate (latest state per run_id
+  non-terminal: none; no engine-side ERROR since the serve line;
+  `/v1/models` 200), read in the same call as the first request. Ryan
+  is away, so his silence is not the gate; the clauses are.
+- A restart is a publish: whole-tree tests on a clean tree with every
+  agent finished, `git status` clean under `brain/` and `tests/`, the
+  step line naming the commit; the gate read in the same call. A
+  receipt is not taken from a tree an agent is writing to.
+- No `docker exec` on the engine; no bulk write to the NVMe while the
+  engine serves; the scratchpad's `du` read at the close.
+- The request text of Ryan's turns is his; it is read on this box and
+  quoted into results only as far as the finding needs (the promise
+  sentence and the question shape), never wholesale.
+
+## Part A: two ledger fields (no request cost)
+
+A.1. Record on the `tool_loop` row (or a sibling row on the same run)
+whether any `ToolCallDelta` arrived in the turn at all, including one
+dropped for a falsy `tool_specs`, and request 1's own finish reason on
+the hold path (`stop`, `length`, `tool_calls`, or `aborted` with the
+abort's reason). Both are already in hand at the sites that see them;
+no new request. A test per field seen to fail first; the whole tree
+green on a clean tree before any restart. The restart for this part is
+folded into Part D's, unless D does not land tonight, in which case it
+is taken on its own so the morning test carries the fields.
+
+## Part B: the conditional rate (a query, not a claim)
+
+B.1. Over the 134 promise turns with a `tool_loop` row, for each turn
+read the assistant turns that were IN ITS CONTEXT (the history the
+request carried, or the ledger's previous assistant turns of the same
+session inside the fold budget) and classify the most recent prior
+promise turn as kept or missed. Report the four counts: kept-after-kept,
+missed-after-kept, kept-after-missed, missed-after-missed, with the
+query. If the miss rate after a miss is far above the miss rate after a
+kept call, self-imitation is supported; if not, it is not, and Part C
+tests the other candidates first. Do the same split by whether thinking
+was on for the request and by engine era (the serve line the turn fell
+under), with the queries.
+
+B.2. For the five turns of tonight and the 04:26:05Z turn that kept its
+call, diff the request bodies field by field (system prompt bytes,
+tools list, thinking flag, sampling, history length in turns and tokens,
+the last three assistant turns' opening words). Report what differs.
+
+## Part C: the replay that changes the outcome
+
+C.1. Take the exact request body of `rcd616dccf825` (08:08:55Z, the
+promise-and-stop turn). At the quiet gate, on the engine directly (no
+session, no voice), send it N = 8 times at production sampling and
+count the completions that contain a tool call versus a bare promise
+versus an answer. That is arm 0, the reproduction; if it does not
+reproduce (most completions call), say so and the remaining arms are
+still run but the finding is variance.
+
+C.2. Arm 1, self-imitation: the same body with the unanswered promise
+turns removed from the history (the assistant turns that open with a
+promise and were followed by no tool result), nothing else changed,
+N = 8. Arm 2, the system line: the same body as arm 0 with one sentence
+added at the end of the system prompt, "When you say you will look
+something up, make the tool call in the same reply; never announce a
+lookup without calling," N = 8. Arm 3, both. Arm 4, thinking on with the
+production budget, if it was off in arm 0, N = 8.
+
+C.3. The table: per arm, tool-call count, promise-only count, answer
+count, and the per-request `_count` deltas and prompt/cached tokens
+beside each row. Cached tokens are read, because arms 1 to 4 change the
+prefix and pay a re-prefill; that cost is part of the finding for arm 1
+(history editing changes the seal) and is recorded, not hidden.
+
+## Part D: the fix, chosen by C
+
+D.1. If arm 1 or 3 moves the outcome: history hygiene. An assistant turn
+that opens with a look-it-up promise and produced no tool call is kept
+in the ledger and the transcript as it was spoken, but is not carried
+into the model's history as a bare promise; either it is dropped from
+the folded history or it is carried with a bracketed note that no
+lookup was made (choose the one that keeps the seal stable more often,
+and say why). The rule is a constant with a test that must fail first.
+
+D.2. If arm 2 or 3 moves it: the system line, added at the END of the
+system prompt so the sealed prefix is not re-prefilled from the top
+(BRAIN_PREFIX_BLOCK 1600, the seal rule of task 70 A.3 applies; state
+the prefix change in tokens and the one-time re-prefill cost).
+
+D.3. If only arm 4 moves it: report it and stop; the thinking budget is
+Ryan's trade (task 57) and is not changed by this brief.
+
+D.4. Whichever lands: whole-tree tests on a clean tree, the receipt,
+the gated restart announced with the commit, and one synthetic check on
+a bench session that a lookup question produces `calls >= 1` on the
+live code, read from its row. Then the morning question for Ryan is
+the three lookups already at the top of the handoff, unchanged.
+
+D.5. If nothing lands tonight: results 73 says which arms were run and
+what they showed, the lookahead stays at 0, Part A's restart is taken
+on its own, and the morning test runs on the current behaviour with
+the base rate stated so a miss is read against 54 %, not against zero.
+
+## Record
+
+Results in `docs/results/73-promise-without-call.md`; queries, bodies
+(with Ryan's text reduced to the promise sentence and the question
+shape), the replay script and the arm tables under `bench/73/`. Every
+count with its query. In the same push, add the finding to
+`docs/rules/turn-latency-invariants.md` as a new invariant if it is one
+(a bare promise in the history predicts the next miss), with the check
+(Part B's conditional counts) and the fix.
+
+## Done means
+
+A.1 fields live or scheduled with the morning restart; B.1 and B.2
+tables with queries; C.1 to C.3 arm table with counters; D landed and
+proven on a synthetic lookup, or D.5 written. Anything blocked is
+recorded with why, and the brief stops there.
