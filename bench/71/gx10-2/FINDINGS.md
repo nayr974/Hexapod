@@ -165,3 +165,147 @@ then removed. Line numbers above are that file's own.
 Unit read at `/home/ryan/.config/systemd/user/tts-qwen3-vc.service`.
 Log read at `/home/ryan/.local/state/hexapod/log/tts-qwen3-vc.log`, 9669 lines.
 No request was sent to the service and no service was restarted.
+
+---
+
+# Addition, 2026-09-23: what `non_streaming_mode=True` actually gates
+
+**Short answer: it is not a streaming switch, and arm (A) of the proposed fix
+rests on a false premise. The path is ALREADY streaming.** With the flag `True`
+the engine does **not** generate the whole segment's codes before yielding — it
+yields every `chunk_size` codec steps as it decodes, exactly as it does with the
+flag `False`.
+
+Read read-only from the pinned image by `docker create` + `docker cp` (no
+`docker exec` on the serving container), package `/app/faster_qwen3_tts`, 128 KB,
+9 Python files, removed from /dev/shm after.
+
+## What the flag gates: text-feeding layout, not output batching
+
+`model.py:775`, the parameter's own docstring:
+
+    non_streaming_mode: Match upstream text-feeding layout.
+
+It is consumed in two places, both of which build the **talker input embedding**
+before any decoding starts:
+
+* `model.py:639` — ICL path, passed into `m.generate_icl_prompt(...)`.
+* `model.py:653-685` — non-ICL path:
+
+```python
+if non_streaming_mode:
+    talker_input_embed = talker_input_embed[:, :-1]
+    talker_input_embed = torch.cat([...whole text projected up front...,
+                                    tts_eos_embed], dim=1) + ...
+    trailing_text_hidden = tts_pad_embed
+```
+
+With the flag `True` the **entire text** is projected into the prompt up front
+and the trailing text hidden becomes a pad. With it `False` the text is fed
+progressively as decoding proceeds. Either way the decode loop downstream is the
+same loop and yields on the same schedule.
+
+Resolution of `None` is at `model.py:85-91` — `None` means "the method-specific
+upstream default", which is `True` for `generate_voice_clone_streaming`
+(`model.py:480`) and `False` for other entry points (`model.py:401`). The server
+passes `True` explicitly, which is the streaming method's own default anyway.
+
+## The yield is incremental, and here is the loop
+
+`model.py:980` drives the decode:
+
+```python
+for codec_chunk, timing in stream_fn(**stream_kwargs):
+```
+
+where `stream_fn` is `fast_generate_streaming` (`streaming.py:19`), a generator.
+Its own contract, `streaming.py:40-42`:
+
+    Yields (codec_chunk, timing_info) tuples every chunk_size steps.
+    The final chunk may be shorter than chunk_size.
+
+and the yield sits **inside the decode loop** (`streaming.py:99`, "=== DECODE
+LOOP — yield chunks ==="), at `streaming.py:157`:
+
+```python
+if len(chunk_buffer) >= chunk_size:
+    torch.cuda.synchronize()
+    chunk_decode_time = time.time() - chunk_start
+    yield torch.stack(chunk_buffer), {...}
+```
+
+So the first audio leaves the engine after the first `chunk_size` codec steps,
+not after the segment.
+
+## What `chunk_size: 12` means
+
+`model.py:893` and `:907`, the engine's own words:
+
+    tuples every chunk_size codec steps (~chunk_size/12 seconds of audio)
+    chunk_size: Codec steps per chunk (12 = ~1 second)
+
+So **codec steps**, and the configured 12 is about **one second of audio per
+chunk**. `voices.json` does not override it (`voice_cfg.get("chunk_size", 12)`,
+`openai_server.py:382`), so 12 is live.
+
+`model.py:953-954` sets `context_frames = 25` and
+`min_calibration_frames = max(context_frames, chunk_size)` = 25. That governs
+when `samples_per_frame` calibrates and when the decoder switches from
+accumulated decode to a 25-frame sliding window — it does **not** delay the first
+yield, which happens in both phases at `model.py:1038`.
+
+## What this means for the fix brief
+
+The ~560 ms is not whole-segment generation. It is the cost of producing and
+decoding the **first chunk**: one prefill plus 12 codec steps plus that chunk's
+codec decode. So:
+
+* **Arm (A) as written has nothing to turn on.** Streaming mode is already in
+  effect; setting `non_streaming_mode=False` would change the text-feeding
+  layout, which is a voice-output change (the ICL/prompt construction differs),
+  not a latency lever, and it is the case the engine's defaults call non-default
+  for this entry point.
+* **The lever that does exist is `chunk_size`.** First-chunk latency scales with
+  it: at 12 the engine buffers ~1 s of audio before the first yield. Lowering it
+  (say to 4, ~330 ms) should cut first-chunk latency roughly proportionally, at
+  the cost of more codec-decode calls per second and more sliding-window decodes.
+  It is a per-voice value in `voices.json` read at `openai_server.py:382`, so it
+  is reachable without touching the lock and without a second GPU stream — which
+  is the property arm (A) was wanted for.
+* It changes audio only by chunk boundary placement, not by prompt construction,
+  so it is the cheaper thing to put in front of Ryan's listening set.
+
+**Not measured here.** No request was sent and no timing was taken; the above is
+what the code does, not what it costs on this box. The chunk_size claim is a
+proportionality argument from the engine's own contract, and it needs the bench
+session to become a number.
+
+## The measurement already exists and is being thrown away
+
+The `timing` dict the server discards at `openai_server.py:379` is populated at
+`streaming.py:162-169`:
+
+```python
+yield torch.stack(chunk_buffer), {
+    'chunk_index': chunk_count,
+    'chunk_steps': len(chunk_buffer),
+    'prefill_ms': t_prefill * 1000 if chunk_count == 0 else 0,
+    'decode_ms': chunk_decode_time * 1000,
+    'total_steps_so_far': total_steps,
+    'is_final': False,
+}
+```
+
+`prefill_ms` on chunk 0 and `decode_ms` per chunk are exactly the split the
+~560 ms needs. Nothing has to be added to the engine to measure it — only the
+server has to stop dropping the value it is already handed. That is one line in
+the same patch, and it makes both arms measurable from the service side rather
+than inferred from gx10-1's clock.
+
+## Provenance
+
+`docker create` + `docker cp` of `/app/faster_qwen3_tts` from
+`faster-qwen3-tts-dgx-spark:local-u026`, the stopped helper container removed
+immediately; the serving container was not exec'd into, not stopped, and not sent
+a request. Package 128 KB, 9 files. `streaming.py` kept here as
+`C-engine-streaming.py.extracted`. Line numbers cited are that package's own.
