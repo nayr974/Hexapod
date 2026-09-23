@@ -1,0 +1,22 @@
+{
+  "live_plan.py": {
+    "expected": "bcc9fe83d43e4e3980b40b84aa229dcf06cb6be7dc0431ffbab69139ed5c3f92",
+    "actual": "bcc9fe83d43e4e3980b40b84aa229dcf06cb6be7dc0431ffbab69139ed5c3f92"
+  },
+  "boot_actor.py": {
+    "expected": "8ea67705103716e4c206c850a2e043be11ad573d0b4aeffb4dde9429bd2bd44a",
+    "actual": "8ea67705103716e4c206c850a2e043be11ad573d0b4aeffb4dde9429bd2bd44a"
+  },
+  "check_live.py": {
+    "expected": "2b6a89d4a3aa4c6f690431c38aabc48a3cef85615a88f7cbafc5221d3296a730",
+    "actual": "2b6a89d4a3aa4c6f690431c38aabc48a3cef85615a88f7cbafc5221d3296a730"
+  },
+  "OPERATIONAL.md": {
+    "expected": "77c0e14d66c9e64b65c1aa25da6cf8e464fd8bb49d9729f47a465302bb3ae36d",
+    "actual": "77c0e14d66c9e64b65c1aa25da6cf8e464fd8bb49d9729f47a465302bb3ae36d"
+  },
+  "README.md": {
+    "expected": "8f6cea30b6b3e9221126d6b66e516ed973a8d5d612746d4045070af08ae63dd2",
+    "actual": "8f6cea30b6b3e9221126d6b66e516ed973a8d5d612746d4045070af08ae63dd2"
+  }
+}

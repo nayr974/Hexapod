@@ -1,0 +1,15 @@
+{
+  "at": "2026-09-22T06:45:13.378949+00:00",
+  "command": [
+    "python3",
+    "/home/ryan/Repos/Hexapod/deploy/model-performance-d9d10/live_plan.py",
+    "create-stopped",
+    "--plan",
+    "/home/ryan/Repos/Hexapod/bench/model-performance-d9d10/gx10-1/qualification-20260922T0630Z/plan.json",
+    "--receipt",
+    "/home/ryan/Repos/Hexapod/bench/model-performance-d9d10/gx10-1/qualification-20260922T0630Z/candidate-reviewed.json"
+  ],
+  "exit_code": 0,
+  "stdout": "Stopped candidate verified: 7908ecbe0d0a4f2c7c8dfc4282b9711f6f830a2a51228571abe0b53147a43762; no engine started.\n",
+  "stderr": ""
+}

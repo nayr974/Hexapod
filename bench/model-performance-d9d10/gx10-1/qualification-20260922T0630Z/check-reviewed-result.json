@@ -1,0 +1,15 @@
+{
+  "at": "2026-09-22T06:45:40.289971+00:00",
+  "command": [
+    "python3",
+    "/home/ryan/Repos/Hexapod/deploy/model-performance-d9d10/live_plan.py",
+    "check-stopped",
+    "--plan",
+    "/home/ryan/Repos/Hexapod/bench/model-performance-d9d10/gx10-1/qualification-20260922T0630Z/plan.json",
+    "--receipt",
+    "/home/ryan/Repos/Hexapod/bench/model-performance-d9d10/gx10-1/qualification-20260922T0630Z/candidate-reviewed.json"
+  ],
+  "exit_code": 0,
+  "stdout": "Stopped candidate and unchanged mounted files verified.\n",
+  "stderr": ""
+}

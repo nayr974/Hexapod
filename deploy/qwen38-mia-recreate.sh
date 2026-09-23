@@ -109,7 +109,7 @@
 #   Stated for the operator; this file itself never calls pgrep/pkill.
 #
 # =====================================================================
-# THE DEVIATIONS -- D1 TO D8, AND NOTHING ELSE ON THE ARGV
+# THE DEVIATIONS -- D1 TO D9, AND NOTHING ELSE ON THE ARGV
 # =====================================================================
 # D1  BIND: loopback only, 127.0.0.1:18300.  The brain's BRAIN_TIER_A_URL
 #     is http://127.0.0.1:18300.  MiaAI writes --network host with
@@ -290,6 +290,42 @@
 #     MiaAI's tree at e74e7af returns nothing (2026-09-21).  The image's
 #     own vLLM was not read; if the post-boot read flags a listener anyway,
 #     that is where to look next.
+# D9  --mm-processor-cache-gb 0 (ADDED).  Same mechanism and position as D4
+#     and D5: start.sh:726's EXTRA_VLLM_ARGS slot on the written command,
+#     after --compilation-config and before --host.  ON by default;
+#     D9_MM_CACHE=0 drops it, loudly, and the 4 GiB default is back.
+#     NUMBERING, SO THE TWO SCHEMES ARE NOT CONFUSED LATER: planning called
+#     this one "D11", which is deploy/qwen38-exl3-recreate.sh's sequence (it
+#     runs to 16).  THIS file's deviations are D1..D8, so here it is D9.
+#     One flag, two numbers.
+#     WHAT IT IS: vLLM's multimodal PROCESSOR cache defaults to 4 GiB
+#     (vllm/config/multimodal.py:152, `mm_processor_cache_gb: float =
+#     Field(default=4, ge=0)`), registered as a CLI flag at
+#     vllm/engine/arg_utils.py:1312 and inherited by AsyncEngineArgs, so it
+#     is available on `vllm serve` and not only on the offline LLM class.
+#     0 IS LEGAL AND DISABLES IT: vllm/multimodal/registry.py:285-286
+#     returns None when mm_processor_cache_gb <= 0, so NEITHER cache is
+#     constructed; upstream's own docstring says "Set to `0` to disable this
+#     cache completely" (vllm/config/multimodal.py:160).  EngineCore holds
+#     it (vllm/v1/engine/core.py:179-181) and inserts every image request
+#     into it at core.py:977-979.  It is keyed by a CONTENT HASH of the
+#     image, so a camera frame -- which never repeats -- can never hit it.
+#     MEASURED ON THIS CONTAINER, not reasoned from the design:
+#       * `MM cache hit rate: 0.0%` in 4,085 of 4,085 log samples -- the
+#         cache has never produced a single hit in this engine's lifetime,
+#         while retaining up to 4 GiB of EngineCore HOST memory;
+#       * EngineCore's RssAnon grows 24,484 kB per describe and never
+#         returns it, while the API server allocates the same per request
+#         and frees back to the exact kilobyte.
+#     So the flag costs nothing measurable here and removes the retention.
+#     WHY THE ARGV: there is NO environment variable for this in this build
+#     -- the only VLLM_MM_* in vllm/envs.py is VLLM_MM_HASHER_ALGORITHM --
+#     so the knob has to go on the argv or not at all.
+#     NOT VERIFIED: that this image's own vLLM (0.1.dev20073+g8e685d198)
+#     accepts the flag; the line numbers above are the vllm 0.28.0 tree on
+#     this box, the image's own was not read (that needs a docker cp, not
+#     taken).  The boot's argparse is the first read, and D9_MM_CACHE=0 is
+#     the stated fallback, as D4_LOG_REQUESTS=0 and D5_PRIORITY=0 are.
 #
 # EVERYTHING ELSE IS AS gx10-2 SERVED IT, and the transform ASSERTS it on
 # the written command (refusing in a real run): image
@@ -539,10 +575,11 @@ MEM_SERVED=96g            # int(0.753 x 121.63 + HOST_SLACK_GIB 5)
 D4_LOG_REQUESTS="${D4_LOG_REQUESTS:-1}"
 D5_PRIORITY="${D5_PRIORITY:-1}"
 D8_LOOPBACK_INTERNAL="${D8_LOOPBACK_INTERNAL:-1}"         # D8: ON by default; 0 = the escape hatch
+D9_MM_CACHE="${D9_MM_CACHE:-1}"                           # D9 (planning's "D11"): ON by default; 0 = the escape hatch
 D8_ENVS=(VLLM_HOST_IP=127.0.0.1 GLOO_SOCKET_IFNAME=lo)   # D8: exactly these, in this order
 D8_SHOW='-e VLLM_HOST_IP=127.0.0.1 -e GLOO_SOCKET_IFNAME=lo'
 D8_KNOBS_RE='^(VLLM_HOST_IP|GLOO_SOCKET_IFNAME|VLLM_LOOPBACK_IP|TP_SOCKET_IFNAME)='
-for v in D4_LOG_REQUESTS D5_PRIORITY D8_LOOPBACK_INTERNAL; do
+for v in D4_LOG_REQUESTS D5_PRIORITY D8_LOOPBACK_INTERNAL D9_MM_CACHE; do
   case "${!v}" in 0|1) ;; *) echo "!! $v must be 0 or 1 (got '${!v}')" >&2; exit 2 ;; esac
 done
 
@@ -604,7 +641,7 @@ parse_written() {  # <file>
 }
 
 # =====================================================================
-# THE TRANSFORM -- D1, D3, D4, D5, D6, D8 applied; D2 and D4's half checked
+# THE TRANSFORM -- D1, D3, D4, D5, D6, D8, D9 applied; D2 and D4's half checked
 # =====================================================================
 RUN=(); OLD_NAME=""; OLD_HOST=""; OLD_PORT=""; NET=""
 transform() {
@@ -638,18 +675,19 @@ transform() {
         --host)
           OLD_HOST="${WRITTEN[$((i+1))]}"
           case "$OLD_HOST" in 0.0.0.0|127.0.0.1) ;; *) die "unexpected --host '$OLD_HOST' in the written command" ;; esac
-          # D5 then D4, at start.sh:726's EXTRA_VLLM_ARGS position: after
-          # --compilation-config, before --host.
+          # D5 then D4 then D9, at start.sh:726's EXTRA_VLLM_ARGS position:
+          # after --compilation-config, before --host.
           if [ "$D5_PRIORITY" = 1 ]; then RUN+=(--scheduling-policy priority); fi
           if [ "$D4_LOG_REQUESTS" = 1 ]; then RUN+=(--enable-log-requests); fi
+          if [ "$D9_MM_CACHE" = 1 ]; then RUN+=(--mm-processor-cache-gb 0); fi
           RUN+=(--host "$BIND_ADDR")            # D1
           i=$((i+2)); continue ;;
         --port)
           OLD_PORT="${WRITTEN[$((i+1))]}"
           RUN+=(--port "$HOST_PORT")            # D1
           i=$((i+2)); continue ;;
-        --scheduling-policy|--scheduling-policy=*|--enable-log-requests)
-          die "the written command already carries $a (EXTRA_VLLM_ARGS set?); D4/D5 would double it" ;;
+        --scheduling-policy|--scheduling-policy=*|--enable-log-requests|--mm-processor-cache-gb|--mm-processor-cache-gb=*)
+          die "the written command already carries $a (EXTRA_VLLM_ARGS set?); D4/D5/D9 would double it" ;;
       esac
       RUN+=("$a")
     fi
@@ -748,6 +786,8 @@ invariants() {
   else note "D4 --enable-log-requests DROPPED by D4_LOG_REQUESTS=0 -- the fallback, SAY SO"; fi
   if [ "$D5_PRIORITY" = 1 ]; then v="$(flag_val --scheduling-policy engine || true)"; [ "$v" = priority ] && ok "D5 --scheduling-policy priority (added)" || fail "D5 missing"
   else note "D5 --scheduling-policy DROPPED by D5_PRIORITY=0 -- the fallback, SAY SO"; fi
+  if [ "$D9_MM_CACHE" = 1 ]; then v="$(flag_val --mm-processor-cache-gb engine || true)"; [ "$v" = 0 ] && ok "D9 --mm-processor-cache-gb 0 (added; the 4 GiB default retained EngineCore host memory for a cache measured at 0.0% hits in 4,085 of 4,085 samples)" || fail "D9 --mm-processor-cache-gb is '$v', expected 0"
+  else note "D9 --mm-processor-cache-gb DROPPED by D9_MM_CACHE=0 -- the 4 GiB EngineCore cache is BACK, SAY SO"; fi
   # D8: the socket-address knobs anywhere in the argv must be EXACTLY
   # D8_ENVS (on) -- each as an `-e` pair, in order, once -- or NONE (off).
   local d8_have d8_want d8_pairs=0 x
@@ -1096,6 +1136,7 @@ echo "  --name $OLD_NAME -> $NAME (D3);  --restart no added (D6)"
 echo "  --host $OLD_HOST -> $BIND_ADDR, --port $OLD_PORT -> $HOST_PORT (D1; --network host kept, so no -p)"
 [ "$D5_PRIORITY" = 1 ] && echo "  --scheduling-policy priority added before --host (D5; start.sh:726's EXTRA_VLLM_ARGS slot)"
 [ "$D4_LOG_REQUESTS" = 1 ] && echo "  --enable-log-requests added before --host (D4; same slot)"
+[ "$D9_MM_CACHE" = 1 ] && echo "  --mm-processor-cache-gb 0 added before --host (D9; same slot.  Planning called it \"D11\" -- that is the EXL3 recipe's numbering)"
 echo "  --served-model-name and --enable-prompt-tokens-details: start.sh's own, checked (D2, D4)"
 if [ "$D8_LOOPBACK_INTERNAL" = 1 ]; then echo "  $D8_SHOW added just before the image (D8: internal sockets off the global IPv6; the post-boot read proves it)"
 else echo "  !! D8 OFF (D8_LOOPBACK_INTERNAL=0): no $D8_SHOW -- the internal-listener exposure is REPRODUCED"; fi
@@ -1123,7 +1164,7 @@ print(f"  MemTotal {mt:.2f} GiB, checkpoint {ck:.2f} GiB, wish {wish:.2f} vs cap
 PY
 echo
 
-echo "---- argv invariants (as gx10-2 served it + D1-D8) ----"
+echo "---- argv invariants (as gx10-2 served it + D1-D9) ----"
 invariants
 d8_selftest
 echo
