@@ -1,0 +1,7 @@
+# The stand-in's reference audio and precomputed speaker embedding are byte
+# copies of deploy/tts-qwen3-vc/voice.wav and speakers/ref_voice.pt. They are
+# recreated by the setup step, not tracked, so the repo does not carry 500 KB of
+# duplicated binary. voices.json and run_server.py ARE tracked: they are what
+# differs between the stand-in and the live service.
+voice.wav
+speakers/

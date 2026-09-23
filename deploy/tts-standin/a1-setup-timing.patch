@@ -1,0 +1,65 @@
+--- deploy/tts-qwen3-vc/run_server.py	2026-09-23 01:40:30.345475919 -0700
++++ deploy/tts-standin/run_server.py	2026-09-23 15:21:10.149354852 -0700
+@@ -348,16 +348,39 @@
+             threading.Thread(target=ffmpeg_reader, daemon=True).start()
+ 
+         t_wait = time.perf_counter()
++        t_setup_logged = [False]
+         try:
+             # The lock wait is measured on both sides of this line, so it is a
+             # number rather than the inference results 71 had to make.
+             with openai_server._model_lock:
+                 _TIMING.info('tts.lock_acquired rid=%s at=%s lock_wait_ms=%s since_accept_ms=%s',
+                              rid, _stamp(), _ms(t_wait), _ms(t0))
++                # --- task 78 A.1: split the ~106 ms "setup before generation" ---
++                # Results 72 B.1 measured 105.8-110.4 ms between lock acquisition
++                # and the first codec chunk, flat at every chunk_size. These three
++                # calls are all of it. Timed in place, with the call sites and
++                # call COUNTS unchanged: _load_voice_clone_prompt is evaluated
++                # inside the generate() argument list once per segment, and
++                # hoisting it to time it would itself be the A.2 change.
++                _t = time.perf_counter()
+                 openai_server._seed_rng(
+                     voice_cfg.get('seed', openai_server._voice_seed(voice_name)))
++                _seed_ms = round((time.perf_counter() - _t) * 1000, 3)
++                _t = time.perf_counter()
+                 segments = openai_server._split_text_for_generation(
+                     text, openai_server._max_chars_per_segment())
++                _split_ms = round((time.perf_counter() - _t) * 1000, 3)
++                _vcp_ms = [0.0]
++                _vcp_calls = [0]
++
++                def _timed_vcp():
++                    _s = time.perf_counter()
++                    v = openai_server._load_voice_clone_prompt(
++                        voice_cfg, voice_name, openai_server.tts_model)
++                    _vcp_ms[0] += (time.perf_counter() - _s) * 1000
++                    _vcp_calls[0] += 1
++                    return v
++
+                 for seg in segments:
+                     for chunk, _sr, _timing in openai_server.tts_model.generate_voice_clone_streaming(
+                         text=seg,
+@@ -366,13 +389,20 @@
+                         ref_text=voice_cfg.get('ref_text', ''),
+                         chunk_size=voice_cfg.get('chunk_size', 12),
+                         instruct=openai_server._merge_instruct(voice_cfg, instruct),
+-                        voice_clone_prompt=openai_server._load_voice_clone_prompt(
+-                            voice_cfg, voice_name, openai_server.tts_model),
++                        voice_clone_prompt=_timed_vcp(),
+                         non_streaming_mode=True,
+                         temperature=voice_cfg.get('temperature', 0.8),
+                         top_k=voice_cfg.get('top_k', 50),
+                         top_p=voice_cfg.get('top_p', 0.9),
+                     ):
++                        if t_setup_logged[0] is False:
++                            t_setup_logged[0] = True
++                            _TIMING.info(
++                                'tts.setup rid=%s at=%s seed_ms=%s split_ms=%s '
++                                'vcp_ms=%s vcp_calls=%s segments=%s total_ms=%s',
++                                rid, _stamp(), _seed_ms, _split_ms,
++                                round(_vcp_ms[0], 3), _vcp_calls[0], len(segments),
++                                round(_seed_ms + _split_ms + _vcp_ms[0], 3))
+                         t = _timing or {}
+                         raw = openai_server._to_pcm16(chunk)
+                         # pcm_bytes and audio_ms are the instrument's own, not the
