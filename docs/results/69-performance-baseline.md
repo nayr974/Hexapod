@@ -350,9 +350,18 @@ recorded because they are surprising, not because they bear on any row:
   suite's growth.
 - **It did not repeat.** Over the following ten minutes, 02:32:46Z to
   02:42:16Z, with both producers back up and taking their ordinary background
-  traffic, `rss_anon_kB` moved by **4 kB in total** (one sample of +4, the rest
-  0). Whatever the step was, it was a one-off and not a per-request retention
-  under production load.
+  traffic, `rss_anon_kB` moved by **8 kB in total** — two samples of +4 kB, at
+  02:33:16Z and 02:40:46Z, and zero on every other sample. Whatever the step
+  was, it was a one-off and not a per-request retention under production load.
+
+  > *Corrected 2026-09-23 03:2xZ, before this line had been read by anyone but
+  > its writer.* This first said "4 kB in total (one sample of +4, the rest 0)".
+  > There are two such samples, not one. The query that settles it:
+  > `awk -F, 'NR>1 && $1>="2026-09-23T02:32:46Z" && $1<="2026-09-23T02:42:16Z"
+  > && $5>0' ~/bench-archive/68/d9-20260923T015415Z/d9.csv` returns both rows.
+  > The conclusion is unaffected — 8 kB over ten minutes under production load
+  > is the same finding as 4 — but the file said one sample and the evidence
+  > says two.
 
 ### The integration pass
 
