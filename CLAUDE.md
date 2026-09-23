@@ -577,6 +577,16 @@ other worker's box; a brief names the box it is for.
   file while its section was being written), each time correct in
   content and wrong in record, with no step line and under another
   commit's message (task 36 B, task 37 A).
+  The same scope forbids MEASURING: a test run or a receipt taken from
+  a tree an agent is writing to is a claim about no tree at all. On
+  2026-09-23 a whole-tree run meant to produce the wrapper's receipt
+  read 2 failed while an agent edited `session.py` one minute into it
+  (mtime inside the run's window); the two failures were structural
+  assertions about statement order in that file, and a pristine
+  `git archive HEAD` passed both (task 71). A receipt is taken on a
+  clean tree after every agent in it has finished and committed, never
+  from an archive copy either, because its job is to certify the tree
+  the wrapper will then run from.
 - Before any window on the robot, the production entry point is run
   once against the target's shape, because every test injects its own
   fake and the production path is the only one never exercised. Task
