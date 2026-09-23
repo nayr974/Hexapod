@@ -91,6 +91,16 @@ CANCEL_MARKERS = ("cancel", "abort", "barge", "closed", "interrupt")
 BROKEN_TERMINALS = ("aborted", "error")
 
 
+#: TASK 75 PART B.2: the event on the stamp row below.
+LEDGER_EVENT = "speech_outcome_set"
+
+#: The `ledger.source` it goes under. `gateway`, because that is what the
+#: writer IS -- the gateway's own knowledge of what became of a reply's audio
+#: -- and because `recall.LEDGER_SOURCES` does not include it, so these rows
+#: can never be retrieved into the model's context as a memory.
+LEDGER_SOURCE = "gateway"
+
+
 class StoreLike(Protocol):
     def query(self, table: str, where: dict | None = ..., order: str | None = ...,
               limit: int | None = ...) -> list[dict[str, Any]]: ...
@@ -377,6 +387,57 @@ class SpeechOutcomeRecorder:
         store.set_speech_outcome(
             turn_id, outcome=outcome, spoken_ms=spoken_ms, chunks=chunks, writer=self._writer
         )
+        self._stamp(store, turn_id, run_id, outcome, spoken_ms, chunks, why, terminal)
+
+    def _stamp(self, store: Any, turn_id: int, run_id: str, outcome: str,
+               spoken_ms: int | None, chunks: int | None, why: str,
+               terminal: str) -> None:
+        """TASK 75 PART B.2: every write to the column, as a ledger row.
+
+        WHY IT EXISTS. `set_speech_outcome` is a bare UPDATE and `turns` has no
+        `updated_at`, so the column records its LAST value and nothing else --
+        not when it was written, not how many times, and not by which of the
+        recorder's three entry points. Task 75 Part A could not decide from the
+        store whether `gist.SpeechProbe`'s third leg had failed or the outcome
+        had legitimately already been set, because the row could not tell it;
+        the answer had to be reconstructed from `tts_trace` stamps.
+
+        It is the fault this row makes impossible, and it is a real one: a
+        driven reply's first PCM chunk arrives 0.41 to 0.59 s AFTER the run's
+        terminal, so `note_run_end` fires with `audio_open` False and writes
+        `silent` on a reply that has not made a sound -- and then `audio.end`
+        overwrites it with `spoken` seconds later. One column, two writes,
+        and until now the first one left no trace at all. Both are rows here.
+
+        A LEDGER ROW AND NOT AN `updated_at` COLUMN. A column is a migration
+        on `turns`, which every view, the console and the corpus read, and it
+        would still record only the LAST write -- which is exactly the thing
+        that was missing. Two rows for two writes is the smaller change and
+        the bigger answer.
+
+        NEVER RAISES, and never the reply's text: the row carries ids, the
+        outcome and the milliseconds, in the same discipline as every other
+        row in this gateway.
+        """
+        try:
+            append = getattr(store, "append", None)
+            if not callable(append):
+                return
+            append("ledger", {"source": LEDGER_SOURCE, "json": {
+                "event": LEDGER_EVENT,
+                "turn_id": int(turn_id),
+                "run_id": run_id,
+                "outcome": outcome,
+                "spoken_ms": spoken_ms,
+                "chunks": chunks,
+                # Which entry point wrote it, so "a reply that finished" and
+                # "a terminal with no audio open" are distinguishable without
+                # reading this file.
+                "why": why,
+                "terminal": terminal or None,
+            }}, writer=self._writer)
+        except Exception:  # noqa: BLE001 - a stamp never breaks a reply
+            log.exception("speech outcome: stamping turn %s failed", turn_id)
 
     @staticmethod
     def _turn_for(store: StoreLike, run_id: str) -> int | None:

@@ -845,3 +845,75 @@ async def test_a_cancelled_reply_carries_the_audio_it_managed_to_send(store, mon
     assert row["spoken_ms"] == sent_bytes * 1000 // (24_000 * 2)
     await session.aclose()
     assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "cut"
+
+
+# ======================================================================
+# TASK 75 PART B.2 -- every write to the column leaves a row
+# ======================================================================
+
+
+def _stamps(store):
+    from brain.mind_loop.speech_outcome import LEDGER_EVENT
+    return [r["json"] for r in store.query("ledger", where={"source": "gateway"},
+                                           order="id asc")
+            if r["json"].get("event") == LEDGER_EVENT]
+
+
+def test_every_write_to_speech_outcome_leaves_a_stamp(store):
+    """`set_speech_outcome` is a bare UPDATE and `turns` has no `updated_at`,
+    so the column records its LAST value and nothing else. Task 75 Part A
+    could not decide from the store whether the gist probe's third leg had
+    failed or the outcome had legitimately already been set."""
+    turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                     "text": "hello", "run_id": "rs"}, writer="brain.turn")
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    observer = _Observer("rs", spoken=90, emitted=90)
+    recorder.note_audio(observer, True, "audio.start")
+    recorder.note_audio(observer, False, "audio.end", spoken_ms=4_200)
+    rows = _stamps(store)
+    assert len(rows) == 1
+    assert rows[0]["turn_id"] == turn_id
+    assert rows[0]["run_id"] == "rs"
+    assert rows[0]["outcome"] == "spoken"
+    assert rows[0]["spoken_ms"] == 4_200
+    assert rows[0]["why"] == "audio.end"
+    assert "text" not in rows[0], "a row carries the length, never the words"
+
+
+def test_the_two_writes_of_one_reply_are_two_rows(store):
+    """**THE FAULT THE STAMP MAKES VISIBLE, AS A FIXTURE.**
+
+    On the live driven path the reply's first PCM chunk arrives 0.41 to 0.59 s
+    AFTER the run's terminal (task 75 Part B, all eight of Part A's calls). So
+    `driven.RunObserver.on_frame`'s terminal branch runs with `audio_open`
+    False, `note_run_end` writes `silent` on a reply that has not made a
+    sound, `audio.start` clears the recorder's `marked` flag, and `audio.end`
+    overwrites the column with `spoken` seconds later.
+
+    Until this row existed the first write left NO TRACE AT ALL: the column
+    showed `spoken` and nothing said it had ever been anything else, which is
+    why the gist's third leg could not be exonerated or convicted from the
+    store. Both writes are rows now, and the order is the record.
+    """
+    turn_id = store.append("turns", {"session_id": "s", "role": "assistant",
+                                     "text": "a lamp and a desk", "run_id": "r8"},
+                           writer="brain.turn")
+    recorder = SpeechOutcomeRecorder(store, writer="test")
+    observer = _Observer("r8", spoken=0, emitted=120)
+
+    # The run terminates BEFORE any audio: this is the live order.
+    recorder.note_run_end(observer, "final")
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "silent"
+
+    # ... and the audio starts half a second later and runs for seconds.
+    recorder.note_audio(observer, True, "audio.start")
+    observer.progress.spoken_chars = 120
+    recorder.note_audio(observer, False, "audio.end", spoken_ms=7_800)
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "spoken"
+
+    rows = _stamps(store)
+    assert [r["outcome"] for r in rows] == ["silent", "spoken"], (
+        "the column was written twice and the ledger says so")
+    assert rows[0]["terminal"] == "final", "the first write was the terminal's"
+    assert rows[0]["spoken_ms"] is None
+    assert rows[1]["spoken_ms"] == 7_800

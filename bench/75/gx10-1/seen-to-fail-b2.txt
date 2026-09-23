@@ -1,0 +1,175 @@
+# Task 75 Part B.2: the sequence test seen to FAIL on the pre-fix third leg
+#
+# Tree: fca272ff, with perception/src/perception/gist.py at HEAD and only the
+# two new reason constants added, so the new tests reach their assertions
+# instead of dying on an AttributeError. Command and date below.
+#
+#   uv run pytest -p no:randomly tests/rules/test_perception_gist_yield.py \
+#       -k 'sequence or still_coming'
+# run at 2026-09-23T22:31:31Z on gx10-1
+
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+__________ test_a_turn_marked_spoken_while_the_audio_is_still_coming ___________
+
+    def test_a_turn_marked_spoken_while_the_audio_is_still_coming():
+        """**THE EIGHT CALLS, AS A FIXTURE.** Task 75 Part A/B, `bench/75/gx10-1/`.
+    
+        The rows are the live ones' shape: the run is FINAL, its assistant turn
+        already carries `speech_outcome='spoken'` -- written by
+        `mind_loop/speech_outcome.note_run_end` at the terminal, 0.41 to 0.59 s
+        BEFORE the reply's first PCM chunk existed -- and the gateway is still
+        making audio. The old third leg read that column and let the call through
+        on all eight. This asserts the new leg does not, and it fails on the code
+        of `fca272ff` with `handoffs == 1`.
+        """
+        store = _Store(runs=[_run_row(1, "FINAL", 0.0)],
+                       turns=[_turn_row(10, "spoken", 0.0)],
+                       state=[_speaking_row(True)])
+        stage, _ = _gist(lambda: 0.0, _Client(), store, start=False)
+        stage(_slot())
+>       assert stage.counters.handoffs == 0, (
+            "a turn marked spoken is not a reply that has been spoken")
+E       AssertionError: a turn marked spoken is not a reply that has been spoken
+E       assert 1 == 0
+E        +  where 1 = GistCounters(ticks=1, handoffs=1, skipped_cadence=0, skipped_stale=0, skipped_inflight=0, skipped_idle=0, ok=0, failed...ed': 0, 'run_streaming': 0, 'reply_speaking': 0, 'reply_unspoken': 0, 'store_unreadable': 0}, encode_ms=[], call_ms=[]).handoffs
+E        +    where GistCounters(ticks=1, handoffs=1, skipped_cadence=0, skipped_stale=0, skipped_inflight=0, skipped_idle=0, ok=0, failed...ed': 0, 'run_streaming': 0, 'reply_speaking': 0, 'reply_unspoken': 0, 'store_unreadable': 0}, encode_ms=[], call_ms=[]) = <perception.gist.GistStage object at 0xea5fdfebdeb0>.counters
+
+tests/rules/test_perception_gist_yield.py:273: AssertionError
+____ test_the_sequence_a_reply_outlives_its_run_and_the_grid_does_not_shift ____
+
+    def test_the_sequence_a_reply_outlives_its_run_and_the_grid_does_not_shift():
+        """**THE FIXTURE IS THE EIGHT CALLS, WALKED AS A SEQUENCE.**
+    
+        CLAUDE.md: "A test per guard cannot see a fault in their composition,
+        because each mutant removes one guard from a harness that hands it the
+        state it wants... Test the sequence, not the predicates." Every one of the
+        eight live calls happened in a state NO single-predicate test builds: the
+        run already terminal, the turn row already written and already carrying an
+        outcome, and the audio still being made. So the clock is walked once
+        through the whole of one reply.
+    
+        The timeline, with the live numbers beside it (`bench/75/gx10-1/`):
+    
+            t=0     quiet          slot due    -> the call goes
+            t=55    reply admitted, run STREAMING, first clause enqueued
+            t=60    slot due       -> SKIPPED, `run_streaming` (leg 2)
+            t=62    run FINAL; `note_run_end` marks the turn `spoken` 0.5 s
+                    before the first PCM chunk exists; audio still to come
+            t=120   slot due       -> SKIPPED, `reply_speaking` (leg 3)
+                    **this is the instant the eight calls went out**
+            t=125   audio ends; the gateway writes the falling edge
+            t=180   slot due       -> the call goes
+    
+        AND THE GRID IS NOT SHIFTED BY THE WAIT. `_skip_slot` advances the
+        deadline by exactly one period, so the two calls are 180 s apart -- three
+        whole periods -- and not 60 s after the reply happened to end. The live
+        data says the same thing from the other side: every gap of 70 s or more
+        between `gist_call` rows is an exact multiple of 60.
+    
+        SEEN TO FAIL on `fca272ff`: at t=120 the old third leg read
+        `turns.speech_outcome = 'spoken'`, answered not-busy, and the call went
+        out -- `assert handoffs == 1` fails with `2`, and `by_reason` carries no
+        `reply_speaking` because the reason did not exist.
+        """
+        now = [0.0]
+        store = _Store(runs=[], turns=[], state=[])
+        stage, _ = _gist(lambda: now[0], _Client(), store, start=False)
+    
+        def tick(at):
+            now[0] = at
+            stage(_slot())
+            # The worker thread is not running in this fixture (`start=False`), so
+            # the hand-off it would consume is cleared here. Left in place it would
+            # make every later slot `skipped_inflight` and the sequence would pass
+            # for the wrong reason.
+            stage._pending = None
+    
+        handoffs = []
+    
+        # t=0 -- nothing has ever spoken. The call goes.
+        tick(0.0)
+        assert stage.counters.handoffs == 1
+        handoffs.append(0.0)
+    
+        # t=55 -- Ryan's turn is admitted and the first clause reaches the TTS
+        # worker. `runs` says STREAMING and the gateway's row says busy.
+        store.runs = [_run_row(1, "PENDING", 55.0), _run_row(2, "STREAMING", 55.6)]
+        store.state = [_speaking_row(True, at=55.6)]
+    
+        # t=60 -- the slot is due and leg 2 takes it.
+        tick(60.0)
+        assert stage.counters.handoffs == 1
+        assert stage.counters.by_reason[gist_mod.REASON_STREAMING] == 1
+    
+        # t=62 -- generation ends. The turn row is written AND already carries an
+        # outcome, because `note_run_end` fires at the terminal with `audio_open`
+        # still False: the first PCM chunk is 0.41 to 0.59 s away. The audio is
+        # not started, let alone finished.
+        store.runs.append(_run_row(3, "FINAL", 62.0))
+        store.turns = [_turn_row(10, "spoken", 62.0)]
+    
+        # t=120 -- the slot is due. Legs 1 and 2 are clear: the run's newest row is
+        # FINAL. THIS is where the eight calls went out.
+        tick(120.0)
+>       assert stage.counters.handoffs == 1, (
+            "a gist call must not start while the gateway still has audio to make")
+E       AssertionError: a gist call must not start while the gateway still has audio to make
+E       assert 2 == 1
+E        +  where 2 = GistCounters(ticks=3, handoffs=2, skipped_cadence=0, skipped_stale=0, skipped_inflight=0, skipped_idle=0, ok=0, failed...ed': 0, 'run_streaming': 1, 'reply_speaking': 0, 'reply_unspoken': 0, 'store_unreadable': 0}, encode_ms=[], call_ms=[]).handoffs
+E        +    where GistCounters(ticks=3, handoffs=2, skipped_cadence=0, skipped_stale=0, skipped_inflight=0, skipped_idle=0, ok=0, failed...ed': 0, 'run_streaming': 1, 'reply_speaking': 0, 'reply_unspoken': 0, 'store_unreadable': 0}, encode_ms=[], call_ms=[]) = <perception.gist.GistStage object at 0xea5fdeddf170>.counters
+
+tests/rules/test_perception_gist_yield.py:645: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_gist_yield.py::test_a_turn_marked_spoken_while_the_audio_is_still_coming
+FAILED tests/rules/test_perception_gist_yield.py::test_the_sequence_a_reply_outlives_its_run_and_the_grid_does_not_shift
+2 failed, 19 deselected in 0.32s
+
+================================================================
+# Task 75 Part B.1: the abort tests seen to FAIL on the pre-fix gist.py
+#
+# perception/src/perception/gist.py restored to HEAD (fca272ff); the rest
+# of the tree as built. run at 2026-09-23T22:36:49Z on gx10-1
+#   uv run pytest -p no:randomly tests/rules/test_perception_gist_yield.py \
+#       -k 'abort or aborted'
+
+    
+          * the abort calls `shutdown(SHUT_RDWR)` -- a FIN on the wire -- and not
+            `close()`, which would drop the descriptor under the thread inside
+            `getresponse()` and could hand the number straight back out;
+          * `complete()` still closes the connection in its `finally`.
+    
+        Read rather than run because dialling a socket here would be a request to
+        an engine, which this brief forbids; `sev.TierAClient.abort` is the same
+        primitive already in service.
+        """
+        import inspect
+    
+>       src = inspect.getsource(gist_mod.TierBClient.abort)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: type object 'TierBClient' has no attribute 'abort'
+
+tests/rules/test_perception_gist_yield.py:839: AttributeError
+____ test_an_abort_aimed_at_a_returned_call_is_not_charged_to_the_next_one _____
+
+    def test_an_abort_aimed_at_a_returned_call_is_not_charged_to_the_next_one():
+        """The token discipline, on the real client and not a stub.
+    
+        `_aborted_token` is set by `abort()` and compared in `complete()`'s
+        `except`. A call that has already returned clears `_token`, so a late
+        abort finds none, counts `aborts_missed`, and the NEXT call -- whose token
+        is a fresh object -- cannot be turned into a `GistAborted` by it.
+        """
+        client = gist_mod.TierBClient(url="http://127.0.0.1:1/v1", key="", model="m")
+>       assert client.abort() is False, "nothing in flight"
+               ^^^^^^^^^^^^
+E       AttributeError: 'TierBClient' object has no attribute 'abort'
+
+tests/rules/test_perception_gist_yield.py:856: AttributeError
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_gist_yield.py::test_a_call_in_flight_is_aborted_when_he_begins_to_speak
+FAILED tests/rules/test_perception_gist_yield.py::test_the_aborted_slot_is_skipped_and_the_grid_does_not_shift
+FAILED tests/rules/test_perception_gist_yield.py::test_an_abort_that_finds_no_call_is_counted_and_not_a_crash
+FAILED tests/rules/test_perception_gist_yield.py::test_the_abort_seam_is_a_socket_shutdown_and_the_close_is_what_aborts
+FAILED tests/rules/test_perception_gist_yield.py::test_an_abort_aimed_at_a_returned_call_is_not_charged_to_the_next_one
+5 failed, 21 deselected in 0.25s

@@ -85,9 +85,23 @@ engine (`192.168.200.2:8013`) are **the same box**, and for the 3.9 s p50 (8.2 s
 max) of a call the TTS is sharing gx10-2 with it.
 
 So the cadence slot now **yields**: no call starts while a run is speaking or
-queued (`SpeechProbe`). A call already in flight is NOT cancelled -- the cost of
-a yield is at most one call, which is the call that was already running when the
-person started talking.
+queued (`SpeechProbe`).
+
+TASK 75 (2026-09-23) CHANGED BOTH HALVES OF THAT SENTENCE.
+
+* **Part B.2, the yield's third leg.** It asked `turns.speech_outcome`, which
+  is an annotation on a turn and not the speech pipeline's state, and on the
+  live driven path it is written at the RUN's terminal -- 0.41 to 0.59 s
+  before the reply's first PCM chunk exists. Eight calls started 0.35 to
+  3.42 s inside a reply with up to 9.7 s of audio still to produce. The leg
+  now reads the gateway's own `state.voice.speaking` row, which carries
+  `VoiceSession._speech_pending()`.
+* **Part B.1, the call already in flight.** It used not to be cancelled --
+  "the cost of a yield is at most one call". Part A measured what that call
+  costs Ryan's first clause (+814 ms) and the ruling of 2026-09-19 allows a
+  voice turn to cancel ambient work to avoid a delay of a second or more, so
+  an in-flight call is now ABORTED at voice onset (`GistStage.abort_for_voice`)
+  and its slot is skipped, never retried.
 
 And results 33 A.3.5 found the other half: 869 calls in a day, zero failures,
 median cadence 60.1 s -- **and not one ledger row**. All of that had to be
@@ -104,6 +118,7 @@ import base64
 import json
 import logging
 import os
+import socket as socketlib
 import threading
 import time
 from collections import deque
@@ -111,6 +126,19 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from .speech_onset import OnsetReader, OnsetState
+from .row_keys import (
+    SPEAKING_BUSY,
+    SPEAKING_DEADLINE_WALL,
+    SPEAKING_PID,
+    SPEAKING_RUN_ID,
+    SPEAKING_SCHEMA,
+    SPEAKING_SEQ,
+    SPEAKING_SESSION_ID,
+    SPEAKING_STATE_KEY,
+    SPEAKING_VERSION,
+    SPEAKING_WRITTEN_WALL,
+)
 from .ingest_head import (
     RUN_LIVE,
     RUN_LOOKBACK_S,
@@ -177,10 +205,19 @@ PRIORITY = 1
 #: NULL forever -- `SELECT COUNT(*) FROM turns WHERE role='assistant' AND
 #: speech_outcome IS NULL` -> 1516) suppresses at most two 60 s slots, each of
 #: which writes its own `gist_skipped` row naming the turn.
+#:
+#: TASK 75 PART B.2: **this is no longer a query window.** The third leg does
+#: not read `turns` any more (see `SpeechProbe`), so nothing here is compared
+#: against 120 s. The measurement above is kept because it is what
+#: `brain.speaking_state.CEILING_S` (180 s) is sized from -- that p95 of 30.4 s
+#: and that max of 123.14 s are the quantity a ceiling on a busy row must
+#: clear -- and because the next reader of this file will otherwise re-derive
+#: it. Nothing reads the constant.
 UNSPOKEN_GRACE_S = 120.0
 
-#: Assistant turns read per check. The window is `UNSPOKEN_GRACE_S` wide; the
-#: busiest minute this store has ever had is nowhere near twenty replies.
+#: Assistant turns read per check, when there was such a check. TASK 75 PART
+#: B.2 removed the read; kept for the same reason as `UNSPOKEN_GRACE_S`, and
+#: read by nothing.
 TURN_ROWS_LIMIT = 20
 
 #: The skip reasons, one constant each. These are the `reason` on the
@@ -188,9 +225,43 @@ TURN_ROWS_LIMIT = 20
 #: row, so a reader grepping for one finds the other.
 REASON_QUEUED = "run_queued"
 REASON_STREAMING = "run_streaming"
+#: HISTORIC, and still exported because 270 `gist_skipped` rows on this box
+#: carry it (2026-09-14T02:21:14.367Z to 2026-09-23T19:52:43.050Z). It is what
+#: the third leg said while that leg read `turns.speech_outcome`; nothing
+#: writes it any more. Task 75 Part B.2 replaced the leg -- see
+#: `REASON_SPEAKING` and `row_keys.SPEAKING_STATE_KEY`.
 REASON_UNSPOKEN = "reply_unspoken"
+
+#: The third leg's reason since task 75 Part B.2: the gateway's own
+#: `state.voice.speaking` row says this reply still has audio to make.
+REASON_SPEAKING = "reply_speaking"
 REASON_UNREADABLE = "store_unreadable"
-SKIP_REASONS = (REASON_QUEUED, REASON_STREAMING, REASON_UNSPOKEN, REASON_UNREADABLE)
+#: TASK 75 PART B.1: the in-flight call's own reason, on a `gist_call` row
+#: and not a `gist_skipped` one -- the slot WAS taken and a request WAS sent,
+#: and a row that said "skipped" would make the cadence unreadable. It is the
+#: same designed-abort vocabulary the quiet gate already excludes from
+#: engine-side errors (CLAUDE.md: "`AmbientAborted ... aborted_for_voice` is
+#: the priority system working").
+REASON_ABORTED_VOICE = "aborted_for_voice"
+
+SKIP_REASONS = (REASON_QUEUED, REASON_STREAMING, REASON_SPEAKING,
+                REASON_UNSPOKEN, REASON_UNREADABLE)
+
+#: How often the watcher re-reads the onset channel while a call is in flight.
+#: The same 50 ms `sev.ONSET_WATCH_S` uses, and for the same reason: an onset
+#: is acted on within one period plus one ~9 us tmpfs read
+#: (`bench/54/gx10-1/B/read-cost.txt`), and the tick's own 14 Hz (71 ms) is
+#: slower than that before any of its jitter. Not imported from `sev`, which
+#: imports THIS module.
+ONSET_WATCH_S = 0.05
+
+#: The onset file's path, and the switch. `sev.ONSET_PATH_ENV` is SEV's own
+#: (`PERCEPTION_SEV_ONSET_PATH`) and is deliberately NOT reused: the two
+#: stages read the same channel but are switched on independently, and one
+#: env name for two consumers is how a box ends up with a stage nobody meant
+#: to disable. Unset, `OnsetReader` finds the default path itself.
+ONSET_PATH_ENV = "PERCEPTION_GIST_ONSET_PATH"
+ONSET_ENV = "PERCEPTION_GIST_ABORT_ON_VOICE"
 
 #: The two ledger events. Exported so a test, a console view and a query all
 #: spell them the same way.
@@ -233,6 +304,103 @@ def _env(*names: str, default: str = "") -> str:
     return default
 
 
+#: The verdicts `speaking_verdict` returns on the `detail` of a not-busy read,
+#: so a reader of a `gist_skipped` row -- or of `describe()` -- can tell "the
+#: gateway says it is quiet" from "there is no gateway".
+SPEAKING_NO_ROW = "no_row"
+SPEAKING_SCHEMA_UNKNOWN = "schema"
+SPEAKING_EXPIRED = "ceiling"
+SPEAKING_WRITER_GONE = "writer_gone"
+SPEAKING_QUIET = "quiet"
+SPEAKING_SPEAKING = "speaking"
+
+
+def _writer_alive(pid: Any) -> bool:
+    """`os.kill(pid, 0)`. EPERM means the process EXISTS and is not ours.
+
+    Spelled the same way `speech_onset._pid_alive` spells it, and for the same
+    reason: reading EPERM as "gone" would fail in the direction that happens to
+    be safe here, and a wrong reading that happens to be safe is how a check
+    stops measuring anything.
+    """
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return True
+    return True
+
+
+def speaking_verdict(row: Any, now: float) -> tuple[bool, dict[str, Any]]:
+    """Is the gateway still making audio? `state.voice.speaking`, read once.
+
+    TASK 75 PART B.2. The row is `brain.speaking_state.SpeakingWriter`'s and
+    carries `VoiceSession._speech_pending()` -- the gateway's own predicate for
+    "is any of this reply's speech still anywhere in the pipeline", which is
+    the one `_maybe_finish_turn` turns on. Nothing here recomputes it and
+    nothing here reads `turns` or `speech_outcome`: that column is an
+    annotation on a turn, written at the RUN's terminal by `note_run_end` on
+    the live driven path, 0.41 to 0.59 s before the reply's first PCM chunk
+    exists, and reading it as "the audio has ended" is what let eight Tier B
+    calls start inside eight of Ryan's replies (task 75 Part A/B).
+
+    EVERY UNKNOWN IS NOT BUSY, and the ceiling is what makes that safe in the
+    other direction: a gateway killed mid-reply never writes its falling edge,
+    and `_skip_slot` has no starvation floor, so a row that could stay busy
+    for ever would silence the scene gist for ever. A missing row (no brain,
+    or a brain that has not spoken since it started), an unrecognised schema,
+    a row past `deadline_wall`, a busy row with NO deadline at all, and a busy
+    row whose writer PID is gone all read not busy, each with its own verdict
+    on the row.
+
+    A store read that RAISES is NOT one of these: that is handled by the
+    caller and stays `REASON_UNREADABLE`, "unknown is not quiet", because a
+    socket that will not answer is a different fact from an absent claim.
+    """
+    if not isinstance(row, dict):
+        return False, {"verdict": SPEAKING_NO_ROW}
+    state = row.get("json")
+    if isinstance(state, str):
+        # The `model_gateway` trap's shape (CLAUDE.md, task 72 addendum): a
+        # json column that arrives as a STRING. `Store.query` decodes it, but
+        # a client that hands back the raw column must not read as quiet.
+        try:
+            state = json.loads(state)
+        except Exception:  # noqa: BLE001
+            return False, {"verdict": SPEAKING_SCHEMA_UNKNOWN}
+    if not isinstance(state, dict) or state.get(SPEAKING_VERSION) != SPEAKING_SCHEMA:
+        return False, {"verdict": SPEAKING_SCHEMA_UNKNOWN}
+    detail = {"verdict": SPEAKING_SPEAKING,
+              "seq": state.get(SPEAKING_SEQ),
+              "pid": state.get(SPEAKING_PID),
+              "session_id": state.get(SPEAKING_SESSION_ID),
+              "run_id": state.get(SPEAKING_RUN_ID),
+              "written_wall": state.get(SPEAKING_WRITTEN_WALL),
+              "deadline_wall": state.get(SPEAKING_DEADLINE_WALL),
+              "updated_at": row.get("updated_at")}
+    if not state.get(SPEAKING_BUSY):
+        return False, {**detail, "verdict": SPEAKING_QUIET}
+    deadline = state.get(SPEAKING_DEADLINE_WALL)
+    try:
+        expired = deadline is None or float(now) >= float(deadline)
+    except (TypeError, ValueError):
+        expired = True
+    if expired:
+        return False, {**detail, "verdict": SPEAKING_EXPIRED}
+    if not _writer_alive(state.get(SPEAKING_PID)):
+        return False, {**detail, "verdict": SPEAKING_WRITER_GONE}
+    return True, detail
+
+
 class SpeechProbe:
     """"Is a run speaking or queued?", answered from the store's own rows.
 
@@ -251,10 +419,29 @@ class SpeechProbe:
          Yielding only at STREAMING would yield too late to matter.
       2. **generating** -- newest row `STREAMING`. Audio is being produced
          clause by clause; this is the window A.3.6 measured the collapse in.
-      3. **still being spoken** -- the run has reached a terminal state but its
-         assistant `turns` row still has `speech_outcome` NULL and is younger
-         than `UNSPOKEN_GRACE_S`. FINAL is the end of *generation*; the audio
-         runs on for a measured p50 of 9.3 s and a p95 of 30.4 s after it.
+      3. **still being spoken** -- the gateway's own `state.voice.speaking`
+         row (`row_keys.SPEAKING_STATE_KEY`) says this reply still has audio
+         to make. FINAL is the end of *generation*; the audio runs on for a
+         measured p50 of 9.3 s and a p95 of 30.4 s after it.
+
+         **TASK 75 PART B.2 REPLACED THIS LEG, AND THE OLD ONE WAS WRONG.** It
+         used to ask `turns.speech_outcome IS NULL`. That column is not the
+         speech pipeline's state: it is an annotation written by
+         `mind_loop/speech_outcome.py`, and on the live driven path the
+         reply's FIRST PCM chunk arrives **0.41 to 0.59 s after the run's
+         terminal** (task 75 Part B, all eight of Part A's calls). So
+         `driven.RunObserver.on_frame`'s terminal branch finds `audio_open`
+         False, calls `note_run_end`, and writes `speech_outcome='silent'` on
+         a reply that has not made a sound. `audio.start` clears the
+         recorder's in-memory `marked` flag half a second later so `audio.end`
+         will write again -- but the COLUMN is non-NULL for the whole of the
+         audio in between, and this leg read that as "already spoken". Eight
+         gist calls started 0.35 to 3.42 s inside a reply with 0.7 to 9.7 s of
+         audio still to produce. `bench/75/gx10-1/` holds the queries.
+
+         The new leg reads what the gateway itself turns on
+         (`VoiceSession._speech_pending`) and never `turns`. Its failure
+         directions are in `speaking_verdict`.
 
     THE BUG THIS DOES NOT COPY. `StoreIdleProbe.idle()` asks the same question
     as `query("runs", where={"state": ["PENDING", "STREAMING"]}, order="id
@@ -281,12 +468,10 @@ class SpeechProbe:
 
     def __init__(self, query: Callable[..., list[dict]], *,
                  now: Callable[[], float] = time.time,
-                 lookback_s: float = RUN_LOOKBACK_S,
-                 grace_s: float = UNSPOKEN_GRACE_S) -> None:
+                 lookback_s: float = RUN_LOOKBACK_S) -> None:
         self._query = query
         self._now = now
         self.lookback_s = float(lookback_s)
-        self.grace_s = float(grace_s)
         self.reads = 0
         self.read_errors = 0
 
@@ -315,29 +500,25 @@ class SpeechProbe:
                                       "session_id": row.get("session_id"),
                                       "ts": row.get("ts")}
         try:
-            turns = self._query("turns",
-                                where={"role": "assistant",
-                                       "ts": {">=": _iso(now - self.grace_s)}},
-                                order="id desc", limit=TURN_ROWS_LIMIT) or []
-        except Exception as exc:  # noqa: BLE001
+            rows = self._query("state", where={"key": SPEAKING_STATE_KEY},
+                               limit=1) or []
+        except Exception as exc:  # noqa: BLE001 -- a read that RAISES is busy
             self.read_errors += 1
-            return True, REASON_UNREADABLE, {"table": "turns",
+            return True, REASON_UNREADABLE, {"table": "state",
+                                             "key": SPEAKING_STATE_KEY,
                                              "error": f"{type(exc).__name__}: {exc}"}
-        for row in turns:
-            if row.get("speech_outcome") is None:
-                return True, REASON_UNSPOKEN, {"turn_id": row.get("id"),
-                                               "run_id": row.get("run_id"),
-                                               "session_id": row.get("session_id"),
-                                               "ts": row.get("ts")}
+        busy, detail = speaking_verdict(rows[0] if rows else None, now)
+        if busy:
+            return True, REASON_SPEAKING, detail
         return False, "", {}
 
     def describe(self) -> dict[str, Any]:
         return {"enabled": True, "lookback_s": self.lookback_s,
-                "grace_s": self.grace_s,
+                "state_key": SPEAKING_STATE_KEY,
                 "rule": ("no gist call starts while a run's newest `runs` row is "
-                         "PENDING or STREAMING, or an assistant `turns` row has "
-                         "no `speech_outcome` and is younger than grace_s; every "
-                         "session, no exemption"),
+                         "PENDING or STREAMING, or the gateway's own "
+                         "`state.voice.speaking` row says this reply still has "
+                         "audio to make; every session, no exemption"),
                 "reads": self.reads, "read_errors": self.read_errors}
 
 
@@ -360,6 +541,13 @@ class GistResult:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     error: str | None = None
+    #: TASK 75 PART B.1. `aborted` is a DESIGNED end, never a failure, and it
+    #: is a field rather than an error string so no reader has to parse one.
+    aborted: bool = False
+    #: The onset that caused it plus the abort's own timing, or None. The row
+    #: this lands on is the only record of the abort that exists on this box
+    #: -- see `TierBClient.abort` on what the engine does and does not count.
+    abort: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -372,6 +560,8 @@ class GistResult:
             "frame": (list(self.frame_wh) if self.frame_wh else None),
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
+            "aborted": self.aborted,
+            "abort": self.abort,
         }
 
 
@@ -393,6 +583,13 @@ class GistCounters:
     # `describe()` flattens it to `skipped_<reason>` keys, pre-seeded at 0 so a
     # reason that has not fired is a zero on the row rather than a missing key.
     skipped_speech: int = 0
+    #: TASK 75 PART B.1: calls ended on purpose because Ryan began to speak.
+    #: SEPARATE FROM `failed`, which is the fault surface: an abort is the
+    #: priority system working and must never read as a broken engine.
+    aborted: int = 0
+    aborts_missed: int = 0
+    onset_reads: int = 0
+    onset_busy: int = 0
     yield_checks: int = 0
     yield_errors: int = 0
     rows_written: int = 0
@@ -454,6 +651,18 @@ def describe_messages(jpeg: bytes) -> list[dict[str, Any]]:
     ]
 
 
+class GistAborted(Exception):
+    """TASK 75 PART B.1: this call's socket was shut down on purpose.
+
+    IT IS NOT A FAILURE AND MUST NEVER BE COUNTED AS ONE -- the same sentence
+    `sev.DescribeAborted` carries, and for the same reason. `complete()`
+    raises into the same `except Exception` as a real engine failure, and that
+    handler sets `error`, increments `counters.failed` and writes `ok: false`
+    on the row. Without this type every abort would read as a broken Tier B,
+    and the better the feature worked the more broken the engine would look.
+    """
+
+
 class TierBClient:
     """One `POST /v1/chat/completions`, stdlib only.
 
@@ -469,6 +678,82 @@ class TierBClient:
         self.model = model or _env("PERCEPTION_GIST_MODEL", "BRAIN_TIER_B_MODEL",
                                    default="tier-b")
         self.timeout_s = timeout_s
+        # -- TASK 75 PART B.1: THE CANCEL SEAM ---------------------------
+        #: `conn` was a method local, exactly as `sev.TierAClient`'s was before
+        #: task 54 Part B.3, so nothing outside `complete()` could reach the
+        #: socket and a call in flight ran to completion whatever happened in
+        #: the room. It is published here, under this lock, and cleared in the
+        #: same `finally` that closes it.
+        self._abort_lock = threading.Lock()
+        self._conn: Any = None
+        #: Identity of the call whose socket is published, and of the call an
+        #: `abort()` was aimed at. Comparing the two is what makes "I shut this
+        #: socket down" different from "the engine died" -- without it every
+        #: abort counts `failed` and reads as a Tier B fault.
+        self._token: object | None = None
+        self._aborted_token: object | None = None
+        self.aborts = 0
+        self.aborts_missed = 0
+
+    def abort(self) -> bool:
+        """Shut the in-flight POST's socket down. Returns whether it hit one.
+
+        `shutdown(SHUT_RDWR)` and NOT `close()`, because this runs on a
+        different thread from the one inside `getresponse()`: `close()` would
+        drop the file descriptor under the reader and the next `open` could be
+        handed the same number, while `shutdown` leaves the descriptor alive
+        and makes the read return. It is the primitive
+        `bench/50/gx10-1/partC/abortC5.py:174-183` used and
+        `sev.TierAClient.abort` already runs in service, so it is proven on
+        this box; the `finally` in `complete()` still does the `close()`.
+
+        THE CLOSE IS WHAT THE ENGINE SEES, and it is the whole mechanism: a
+        FIN on the connection is uvicorn's `http.disconnect`, which is what
+        `with_cancellation` (gx10-2's read of vLLM 0.28.0:
+        `chat_completion/api_router.py:51`, `serve/utils/api_utils.py:36-93`)
+        races the handler against; `AsyncLLM` then calls `abort(request_id)`.
+        Merely stopping reading the response would abort nothing.
+
+        WHAT THE ENGINE RECORDS OF IT IS AN OPEN QUESTION ON THIS BOX, AND
+        THIS DOCSTRING IS NOT THE PLACE IT GETS SETTLED. Results 54 A.4 found
+        `vllm:request_success_total{finished_reason="abort"}` is NOT
+        incremented on an aborted request, "because `AsyncLLM.abort` pops the
+        output processor's state before telling the core", and that finding is
+        quoted in `sev.TierAClient.abort` against gx10-1's Tier A. Task 75's
+        coordination message names the same counter on gx10-2's Tier B as the
+        verification instrument with a clean 0.0 baseline. The two cannot both
+        be right for the same code path, and the row below is written so the
+        question is answerable either way: every abort carries `started_at`,
+        the wall instant of the shutdown and the elapsed milliseconds, so a
+        `/metrics` read taken on the other box can be bracketed against one
+        named call instead of a window.
+        """
+        with self._abort_lock:
+            conn = self._conn
+            token = self._token
+            if conn is None or token is None:
+                self.aborts_missed += 1
+                return False
+            sock = getattr(conn, "sock", None)
+            if sock is None:
+                # Dialled but no socket yet. The call is marked aborted anyway:
+                # `complete()` checks the token on every failure, so a raise
+                # from the dial is attributed correctly, and a call that goes
+                # on to succeed simply never looks at it again.
+                self._aborted_token = token
+                self.aborts += 1
+                return False
+            self._aborted_token = token
+            self.aborts += 1
+        try:
+            sock.shutdown(socketlib.SHUT_RDWR)
+        except OSError:
+            # The socket closed itself between the read above and here, which
+            # is the call finishing on its own. Not an error, and the token is
+            # already set, so `complete()` will still call it an abort if it
+            # raises -- which it will not, because it has already returned.
+            return False
+        return True
 
     def complete(self, messages: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
         import http.client
@@ -485,6 +770,9 @@ class TierBClient:
         if self.key:
             headers["Authorization"] = f"Bearer {self.key}"
         conn = http.client.HTTPConnection(host, port, timeout=self.timeout_s)
+        token = object()
+        with self._abort_lock:
+            self._conn, self._token, self._aborted_token = conn, token, None
         try:
             conn.request("POST", "/v1/chat/completions", body=body, headers=headers)
             response = conn.getresponse()
@@ -492,7 +780,22 @@ class TierBClient:
             if response.status != 200:
                 raise RuntimeError(f"tier b returned HTTP {response.status}: "
                                    f"{payload[:200].decode('utf-8', 'replace')}")
+        except Exception:
+            # THE BRANCH THE WHOLE ABORT PATH RESTS ON. An aborted call raises
+            # an ordinary socket error, indistinguishable BY TYPE from a dead
+            # engine; without this every abort would reach the failure surface
+            # and `calls_failed` would count the feature working. The token
+            # says which call the abort was aimed at, so a late abort cannot be
+            # charged to the next call.
+            with self._abort_lock:
+                aborted = self._aborted_token is token
+            if aborted:
+                raise GistAborted("the gist call's socket was shut down for voice") from None
+            raise
         finally:
+            with self._abort_lock:
+                if self._token is token:
+                    self._conn, self._token = None, None
             conn.close()
         data = json.loads(payload)
         text = (data["choices"][0]["message"].get("content") or "").strip()
@@ -514,7 +817,9 @@ class GistStage:
                  every_s: float = GIST_EVERY_S, max_age_s: float = GIST_MAX_AGE_S,
                  active_only: bool = ACTIVE_ONLY, start: bool = True,
                  store: Any = None, wall: Callable[[], float] = time.time,
-                 speech: Any = None, yield_to_speech: bool = True) -> None:
+                 speech: Any = None, yield_to_speech: bool = True,
+                 onset: Any = None, onset_enabled: bool = True,
+                 onset_watch_s: float = ONSET_WATCH_S) -> None:
         self.faces = faces
         self.persons = persons
         self.client = client if client is not None else TierBClient()
@@ -558,6 +863,32 @@ class GistStage:
         self._lock = threading.Lock()
         self._pending: tuple[Any, str, str | None] | None = None
         self._in_flight = False
+        # -- TASK 75 PART B.1: the onset channel and THE THIRD THREAD -------
+        #: The SAME channel SEV reads (`speech_onset.OnsetReader`, task 54
+        #: Part B): the gateway writes it at `vad.py:278`, the instant the VAD
+        #: opens, which is the onset signal on the brain's side. A second
+        #: reader and not a second call into SEV's, because `OnsetReader`
+        #: counts its reads under its own lock per instance and two stages
+        #: sharing one would make either stage's read rate a function of the
+        #: other's -- the pooled-population fault, in an instrument.
+        #:
+        #: Its direction is the fail-open one and that is right here too: a
+        #: missing file means no gateway, and a gist that cannot be aborted is
+        #: the behaviour of every day before this one.
+        if onset is not None:
+            self.onset: Any = onset
+        elif onset_enabled:
+            self.onset = OnsetReader(os.environ.get(ONSET_PATH_ENV) or None)
+        else:
+            self.onset = OnsetReader(enabled=False)
+        self.onset_watch_s = max(0.005, float(onset_watch_s))
+        self._onset_lock = threading.Lock()
+        #: The call in flight, or None. Read and cleared under `_flight_lock`,
+        #: which is what stops an abort aimed at call N landing on call N+1.
+        self._flight: dict[str, Any] | None = None
+        self._flight_lock = threading.Lock()
+        self._watch_wake = threading.Event()
+        self._watcher: threading.Thread | None = None
         self._rows: deque[dict[str, Any]] = deque()
         self._rows_lock = threading.Lock()
         self._event = threading.Event()
@@ -567,6 +898,15 @@ class GistStage:
             self._thread = threading.Thread(target=self._run, name="perception-gist",
                                             daemon=True)
             self._thread.start()
+            # It watches ONLY while a call is in flight -- idle it blocks on an
+            # Event and reads nothing -- so its cost is one ~9 us tmpfs read
+            # per `onset_watch_s` for the 3.9 s a call lasts, and nothing at
+            # all for the other 56 seconds of the minute.
+            if getattr(self.onset, "enabled", True) and self.client is not None:
+                self._watcher = threading.Thread(target=self._watch,
+                                                 name="perception-gist-onset",
+                                                 daemon=True)
+                self._watcher.start()
 
     # ---- the stage ---------------------------------------------------
 
@@ -781,6 +1121,57 @@ class GistStage:
             "chars": len(result.text),
             "error": result.error,
             "every_s": self.every_s,
+            # TASK 75 PART B.1. `reason` is on the row so a reader grepping
+            # `aborted_for_voice` finds it here as well as in the quiet gate's
+            # exclusion list, and `abort` carries the instant and the elapsed
+            # milliseconds a `/metrics` read on the other box is bracketed
+            # against. `ok` is false on an aborted call and `error` is None:
+            # the call produced nothing AND nothing was wrong.
+            "aborted": result.aborted,
+            "reason": REASON_ABORTED_VOICE if result.aborted else None,
+            "abort": result.abort,
+        }
+
+    def _abort_block(self, result: GistResult) -> dict[str, Any]:
+        """What the `/metrics` read on the other box is bracketed against.
+
+        THE REASON IT IS THIS AND NOT A COUNT. gx10-2 cannot be read from
+        here, and results 54 A.4 and task 75's coordination message disagree
+        about whether the engine increments
+        `vllm:request_success_total{finished_reason="abort"}` at all. So the
+        row carries the abort as a NAMED EVENT with both ends of its window --
+        the wall instant the request went out and the wall instant its socket
+        was shut down -- and a `/metrics` read taken either side of those two
+        stamps settles the question against one call instead of a window full
+        of them.
+        """
+        flight = None
+        with self._flight_lock:
+            if self._flight is not None:
+                flight = dict(self._flight)
+        abort_at = None if flight is None else flight.get("abort_at")
+        return {
+            "reason": REASON_ABORTED_VOICE,
+            "started_at": result.started_at,
+            "abort_at": None if abort_at is None else _iso(abort_at),
+            "elapsed_ms": round(result.call_ms, 3),
+            "jpeg_bytes": result.jpeg_bytes,
+            "client_aborts": getattr(self.client, "aborts", None),
+            "onset": None if flight is None else flight.get("onset"),
+            # RESULTS 54 PART D, MEASURED: `finished_reason="abort"` stayed
+            # at 0.0 for an abort the engine demonstrably performed (it
+            # dropped the request 114 ms after the shutdown), because the
+            # whole FINISHED-request surface skips an aborted request. The
+            # instrument that does move is the gap between an ITERATION-level
+            # observation and a finished-request one, and it is a lower bound
+            # blind to an abort that lands before a first token.
+            "metrics_note": ("the engine's own record is not readable from "
+                             "gx10-1. Do NOT use finished_reason=abort: "
+                             "results 54 Part D measured it at 0.0 across a "
+                             "confirmed abort. Read "
+                             "time_to_first_token_seconds_count minus "
+                             "request_queue_time_seconds_count, engine idle at "
+                             "both scrapes, bracketed on started_at/abort_at"),
         }
 
     def _room_active(self) -> bool:
@@ -790,6 +1181,98 @@ class GistStage:
             return int(self.persons.snapshot(self._clock()).get("n_present") or 0) > 0
         except Exception:  # noqa: BLE001
             return True
+
+    # ---- TASK 75 PART B.1: the onset read, the watch and the abort -----
+
+    def _onset_read(self) -> OnsetState:
+        """One read of the gateway's voice-busy state. Never raises.
+
+        `OnsetReader.read` resolves every unknown to NOT BUSY and says which
+        unknown on the state; the reasons are in `speech_onset`'s header. The
+        counters are taken under a lock because two threads reach this -- the
+        watcher and `abort_for_voice` when something else calls it -- and
+        `c.onset_reads += 1` is a read-modify-write that loses increments when
+        they interleave. An instrument that silently under-counts is worse
+        than no instrument (`sev._onset_read`, same sentence, same reason).
+        """
+        c = self.counters
+        state = self.onset.read()
+        with self._onset_lock:
+            c.onset_reads += 1
+            if state.busy:
+                c.onset_busy += 1
+        return state
+
+    def _watch(self) -> None:
+        """THE WATCHER. A third thread, and it reads nothing while idle.
+
+        WHY A WATCHER AND NOT THE TICK. The tick runs at 14 Hz (71 ms) before
+        any of its own jitter and already counts `overruns`; the watcher polls
+        at `onset_watch_s` (50 ms) only for the 3.9 s p50 a call lasts, so an
+        onset is acted on within one period plus one ~9 us tmpfs read and
+        never later. It is `sev._watch`'s loop, deliberately the same shape.
+
+        WHY NOT THE FILE'S MTIME: the mtime says the state CHANGED, and the
+        rewrite that CLEARS the state changes it too. The object's own `busy`
+        is the fact, and reading it costs the same syscall as stat-ing it.
+        """
+        while not self._stopping:
+            self._watch_wake.wait(timeout=1.0)
+            self._watch_wake.clear()
+            while not self._stopping:
+                with self._flight_lock:
+                    flight = self._flight
+                if flight is None:
+                    break
+                state = self._onset_read()
+                if state.busy:
+                    self.abort_for_voice(state, flight=flight)
+                    break
+                time.sleep(self.onset_watch_s)
+
+    def abort_for_voice(self, state: OnsetState | None = None, *,
+                        flight: dict[str, Any] | None = None) -> bool:
+        """He has begun to speak: end the call in flight. Returns whether it hit.
+
+        Ryan's ruling of 2026-09-19 is what authorises it: "a voice turn may
+        cancel a describe or a decode to avoid a delay of a second or more;
+        event loss is acceptable; the bound is a turn delayed under 1 s". Part
+        A measured the delay this one causes at +814 ms on his first clause.
+
+        THE ABORT IS TAKEN UNDER `_flight_lock` AND THE FLIGHT IS CHECKED FOR
+        IDENTITY FIRST. Without that there is a window -- the worker finishing
+        this call, clearing the flight and starting the next one between the
+        read and the `abort()` -- in which the shutdown would land on an
+        innocent call. It is microseconds wide against a worker that must
+        encode a JPEG to reach it, so it would never be SEEN; it would simply
+        be wrong. The client's token is the second belt: an abort aimed at a
+        call that has already returned finds no socket and counts
+        `aborts_missed`.
+
+        THE SLOT IS NOT RETRIED. `__call__` advanced `_next_slot_at` by one
+        period when it handed the job over, and nothing here touches it, so
+        the grid is exactly where it was: the next call is on the minute and
+        no burst follows a reply. That is `_skip_slot`'s rule applied to a
+        slot that was taken rather than skipped, and
+        `tests/rules/test_perception_gist_yield.py` asserts the deadline is
+        untouched across an abort.
+        """
+        with self._flight_lock:
+            current = self._flight
+            if current is None or (flight is not None and current is not flight):
+                self.counters.aborts_missed += 1
+                return False
+            current["aborted"] = True
+            current["abort_at"] = self._wall()
+            current["onset"] = None if state is None else state.as_row()
+            hit = self.client.abort()
+        if not hit:
+            # The call had no socket to shut down -- it had not dialled, or it
+            # had already returned. The flight is still marked, because
+            # `complete()` checks the client's token on every failure and a
+            # call that goes on to succeed simply never looks at it again.
+            self.counters.aborts_missed += 1
+        return hit
 
     # ---- the worker --------------------------------------------------
 
@@ -819,6 +1302,13 @@ class GistStage:
             result.jpeg_bytes = len(jpeg)
             result.started_at = _iso(self._wall())
             t1 = time.perf_counter()
+            # TASK 75 PART B.1: the call is published for the watcher HERE,
+            # after the encode and before the POST, so the window the watcher
+            # can abort in is exactly the window the request is on the wire.
+            with self._flight_lock:
+                self._flight = flight = {"started_at": result.started_at,
+                                         "t1": t1, "aborted": False}
+            self._watch_wake.set()
             text, usage = self.client.complete(describe_messages(jpeg))
             result.call_ms = (time.perf_counter() - t1) * 1000.0
             result.text = text
@@ -827,9 +1317,25 @@ class GistStage:
             result.ok = bool(text)
             if not text:
                 result.error = "tier b returned an empty description"
+        except GistAborted:
+            # TASK 75 PART B.1. A DESIGNED END, NOT A FAILURE: `error` stays
+            # None and `counters.failed` is untouched, so the fault surface
+            # reads the engine and not the feature. `_do`'s `ok` is already
+            # False -- the call produced no description, which is true.
+            result.aborted = True
+            result.call_ms = (time.perf_counter() - t1) * 1000.0
+            result.abort = self._abort_block(result)
+            log.info("perception.gist: %s -- %s", REASON_ABORTED_VOICE,
+                     json.dumps(result.abort, default=str))
         except Exception as exc:  # noqa: BLE001 -- a blind gist is a fact, never a crash
             result.error = f"{type(exc).__name__}: {exc}"
             log.warning("perception.gist: %s", result.error)
+        finally:
+            # Cleared under the lock the abort takes, so a watcher that has
+            # read the flight cannot have it swapped underneath: see
+            # `abort_for_voice`.
+            with self._flight_lock:
+                self._flight = None
         self.counters.encode_ms.append(result.encode_ms)
         if result.call_ms:
             self.counters.call_ms.append(result.call_ms)
@@ -838,6 +1344,8 @@ class GistStage:
             self.counters.ok += 1
             self.last_good = result
             self.last_good_at = self._clock()
+        elif result.aborted:
+            self.counters.aborted += 1
         else:
             self.counters.failed += 1
         # THE WHOLE ROW, NOT A PREFIX. The first Part D cell logged this
@@ -883,6 +1391,23 @@ class GistStage:
                      "640 px, q85, max_tokens 220), fed the tick's decoded frame; "
                      "priority 1 (ambient), not the tool's 0"),
             "client": self.client.describe(),
+            # TASK 75 PART B.1: the abort's own surface. "The reason is on
+            # `describe()`, never inferred" -- the same rule the yield's
+            # `_yield_off_why` keeps two lines below.
+            "abort_on_voice": {
+                "enabled": bool(getattr(self.onset, "enabled", False)),
+                "watch_s": self.onset_watch_s,
+                "watching": self._watcher is not None,
+                "reason": REASON_ABORTED_VOICE,
+                "rule": ("a call in flight is ended when the gateway's onset "
+                         "channel says he has begun to speak; the slot is NOT "
+                         "retried and the 60 s grid is untouched"),
+                "onset": self.onset.describe() if hasattr(self.onset, "describe") else None,
+                "aborted": c.aborted,
+                "aborts_missed": c.aborts_missed,
+                "onset_reads": c.onset_reads,
+                "onset_busy": c.onset_busy,
+            },
             "yield": self.yield_describe(),
             "ledger": {"writer": GIST_WRITER, "events": [ROW_CALL, ROW_SKIPPED],
                        "text_on_the_row": False,
@@ -938,6 +1463,13 @@ class GistStage:
     def close(self) -> None:
         self._stopping = True
         self._event.set()
+        # TASK 75 PART B.1: the watcher blocks on its own Event with a 1.0 s
+        # timeout, so it would leave on its own; waking it makes `close()`
+        # bounded by the join below and not by that timeout.
+        self._watch_wake.set()
+        watcher = self._watcher
+        if watcher is not None and watcher.is_alive():
+            watcher.join(timeout=2.0)
         thread = self._thread
         if thread is not None and thread.is_alive():
             thread.join(timeout=2.0)
@@ -960,9 +1492,15 @@ __all__ = [
     "ACTIVE_ONLY", "DEADLINE_S", "DESCRIBE_SYSTEM", "GIST_EVERY_S",
     "GIST_MAX_AGE_S", "GIST_WRITER", "JPEG_QUALITY", "MAX_PX", "MAX_TOKENS",
     "PRIORITY", "QUESTION", "REASON_QUEUED", "REASON_STREAMING",
-    "REASON_UNREADABLE", "REASON_UNSPOKEN", "ROWS_MAX", "ROW_CALL",
+    "GistAborted", "ONSET_ENV", "ONSET_PATH_ENV", "ONSET_WATCH_S",
+    "REASON_ABORTED_VOICE",
+    "REASON_SPEAKING", "REASON_UNREADABLE", "REASON_UNSPOKEN", "ROWS_MAX",
+    "ROW_CALL",
     "ROW_SKIPPED", "RUN_LIVE", "RUN_LOOKBACK_S", "RUN_TERMINAL",
     "SKIP_REASONS", "TURN_ROWS_LIMIT", "UNSPOKEN_GRACE_S",
+    "SPEAKING_EXPIRED", "SPEAKING_NO_ROW", "SPEAKING_QUIET",
+    "SPEAKING_SCHEMA_UNKNOWN", "SPEAKING_SPEAKING", "SPEAKING_WRITER_GONE",
     "GistCounters", "GistResult", "GistStage", "SpeechProbe", "TierBClient",
+    "speaking_verdict",
     "describe_messages", "downscale_jpeg",
 ]

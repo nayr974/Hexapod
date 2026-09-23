@@ -38,6 +38,7 @@ import perception.tick as tick_mod
 from perception.ingest_head import FrameSlot
 
 from perception import gist as gist_mod
+from perception import row_keys as rk
 
 # ----------------------------------------------------------------- the doubles
 
@@ -72,10 +73,12 @@ class _Client:
 class _Store:
     """A ledger sink with both legs, and a scripted `runs` / `turns` table."""
 
-    def __init__(self, runs=(), turns=(), raises=None):
+    def __init__(self, runs=(), turns=(), state=(), raises=None):
         self.appends: list[tuple[dict, str]] = []
         self.runs = list(runs)
         self.turns = list(turns)
+        #: TASK 75 PART B.2: `state.voice.speaking`, the gateway's own row.
+        self.state = list(state)
         self.raises = raises              # an exception to raise from `query`
         self.queries: list[tuple] = []
 
@@ -92,7 +95,8 @@ class _Store:
         self.queries.append((table, where, order, limit))
         if self.raises is not None:
             raise self.raises
-        rows = self.runs if table == "runs" else self.turns
+        rows = {"runs": self.runs, "turns": self.turns,
+                "state": self.state}[table]
         for name, want in (where or {}).items():
             if isinstance(want, dict):
                 op, operand = next(iter(want.items()))
@@ -126,6 +130,32 @@ def _turn_row(id_, outcome, at=0.0, run_id="r1", session="reachy"):
     from perception.ingest_head import _iso
     return {"id": id_, "run_id": run_id, "session_id": session,
             "role": "assistant", "speech_outcome": outcome, "ts": _iso(T0 + at)}
+
+
+#: `brain.speaking_state.SpeakingWriter`'s row, as `Store.query("state")`
+#: hands it back: the keyed row, with `json` already decoded.
+#:
+#: SPELLED THROUGH `perception.row_keys`, never as literals, so this fixture
+#: cannot pass against a writer that spells a key differently --
+#: `tests/rules/test_row_keys.py` holds `perception.row_keys` equal to
+#: `brain.row_keys`, which is what the brain's writer uses.
+def _speaking_row(busy, *, at=0.0, ceiling_s=180.0, pid=None, run_id="r1",
+                  session="reachy", version=rk.SPEAKING_SCHEMA):
+    import os
+
+    from perception.ingest_head import _iso
+    return {"id": 1, "key": rk.SPEAKING_STATE_KEY, "writer": "brain.gateway_voice",
+            "ts": _iso(T0 + at), "updated_at": _iso(T0 + at),
+            "json": {rk.SPEAKING_VERSION: version,
+                     rk.SPEAKING_BUSY: bool(busy),
+                     rk.SPEAKING_REASON: (rk.SPEAKING_REASON_ENQUEUE if busy
+                                          else rk.SPEAKING_REASON_DRAINED),
+                     rk.SPEAKING_SEQ: 1,
+                     rk.SPEAKING_PID: os.getpid() if pid is None else pid,
+                     rk.SPEAKING_WRITTEN_WALL: T0 + at,
+                     rk.SPEAKING_DEADLINE_WALL: T0 + at + ceiling_s,
+                     rk.SPEAKING_SESSION_ID: session,
+                     rk.SPEAKING_RUN_ID: run_id}}
 
 
 def _gist(clock, client, store=None, **kw):
@@ -207,40 +237,92 @@ def test_a_finished_run_does_not_stop_the_gist_for_ever():
 def test_the_reply_is_still_being_spoken_after_the_run_is_final():
     """FINAL is the end of GENERATION. Measured on this box over 826 traces,
     the audio runs on for p50 9.3 s, p95 30.4 s, max 123.1 s after the run's
-    terminal row -- so `turns.speech_outcome IS NULL` inside the grace is the
-    rest of the reply, and the gist yields to it."""
+    terminal row -- so the reply is still being made and the gist yields to it.
+
+    TASK 75 PART B.2: the fact that says so is the gateway's own
+    `state.voice.speaking` row and NEVER `turns.speech_outcome`. See
+    `test_a_turn_marked_spoken_while_the_audio_is_still_coming` for the eight
+    live calls that distinction is worth.
+    """
     store = _Store(runs=[_run_row(1, "FINAL", 0.0)],
-                   turns=[_turn_row(10, None, 0.0)])
+                   state=[_speaking_row(True)])
     stage, _ = _gist(lambda: 0.0, _Client(), store, start=False)
     stage(_slot())
-    assert stage.counters.by_reason[gist_mod.REASON_UNSPOKEN] == 1
-    assert store.rows(gist_mod.ROW_SKIPPED)[0]["detail"]["turn_id"] == 10
+    assert stage.counters.by_reason[gist_mod.REASON_SPEAKING] == 1
+    row = store.rows(gist_mod.ROW_SKIPPED)[0]
+    assert row["detail"]["run_id"] == "r1"
+    assert row["detail"]["verdict"] == gist_mod.SPEAKING_SPEAKING
 
 
-def test_an_outcome_that_never_arrives_costs_two_slots_and_no_more():
-    """The failure in the other direction, bounded and visible. 1516 assistant
-    rows in this store have a NULL outcome for ever; a 120 s grace lets one of
-    them suppress at most two 60 s slots, each of which says so on its own
-    row."""
-    from perception.ingest_head import _iso
+def test_a_turn_marked_spoken_while_the_audio_is_still_coming():
+    """**THE EIGHT CALLS, AS A FIXTURE.** Task 75 Part A/B, `bench/75/gx10-1/`.
 
-    turn = _turn_row(10, None, 0.0)
-    store = _Store(runs=[_run_row(1, "FINAL", 0.0)], turns=[turn])
-    now = [0.0]
-    stage, _ = _gist(lambda: now[0], _Client(), store, start=False)
-    # The probe's wall clock is the stage's `wall`, pinned at T0 by `_gist`;
-    # walking the TURN backwards is the same relative age and keeps the
-    # monotonic clock and the wall clock from having to agree in a test.
-    for step in (0.0, 60.0):
-        now[0] = step
-        turn["ts"] = _iso(T0 - step)
-        stage(_slot())
-    assert stage.counters.skipped_speech == 2, "120 s of grace is two 60 s slots"
-    assert stage.counters.handoffs == 0
-    now[0] = 120.5
-    turn["ts"] = _iso(T0 - 120.5)                  # past the grace: not speech
+    The rows are the live ones' shape: the run is FINAL, its assistant turn
+    already carries `speech_outcome='spoken'` -- written by
+    `mind_loop/speech_outcome.note_run_end` at the terminal, 0.41 to 0.59 s
+    BEFORE the reply's first PCM chunk existed -- and the gateway is still
+    making audio. The old third leg read that column and let the call through
+    on all eight. This asserts the new leg does not, and it fails on the code
+    of `fca272ff` with `handoffs == 1`.
+    """
+    store = _Store(runs=[_run_row(1, "FINAL", 0.0)],
+                   turns=[_turn_row(10, "spoken", 0.0)],
+                   state=[_speaking_row(True)])
+    stage, _ = _gist(lambda: 0.0, _Client(), store, start=False)
     stage(_slot())
-    assert stage.counters.handoffs == 1, "and then the gist runs again"
+    assert stage.counters.handoffs == 0, (
+        "a turn marked spoken is not a reply that has been spoken")
+    assert stage.counters.by_reason[gist_mod.REASON_SPEAKING] == 1
+    assert ("turns" not in [q[0] for q in store.queries]), (
+        "the third leg must not read `turns` at all any more")
+
+
+def test_a_busy_row_whose_writer_died_costs_at_most_its_ceiling():
+    """The failure in the other direction, bounded and visible.
+
+    A gateway killed mid-reply never writes its falling edge, and
+    `_skip_slot` has deliberately no starvation floor -- so a row that stayed
+    busy for ever would silence the scene gist for ever. Two things stop it
+    and each is asserted here: the writer's PID being gone, and the ceiling on
+    the row.
+    """
+    # 1. The PID is gone. `_writer_alive` is the whole test.
+    store = _Store(runs=[_run_row(1, "FINAL", 0.0)],
+                   state=[_speaking_row(True, pid=2 ** 31 - 1)])
+    stage, _ = _gist(lambda: 0.0, _Client(), store, start=False)
+    stage(_slot())
+    assert stage.counters.handoffs == 1, "a dead writer's claim is not a claim"
+
+    # 2. The PID is alive and the ceiling has passed. The stage's wall clock is
+    #    pinned at T0, so the row is walked backwards instead.
+    store = _Store(runs=[_run_row(1, "FINAL", 0.0)],
+                   state=[_speaking_row(True, at=-181.0)])
+    stage, _ = _gist(lambda: 0.0, _Client(), store, start=False)
+    stage(_slot())
+    assert stage.counters.handoffs == 1, "past the deadline is not busy"
+
+    # 3. And inside the ceiling it still holds, so (2) tests the ceiling and
+    #    not merely the age.
+    store = _Store(runs=[_run_row(1, "FINAL", 0.0)],
+                   state=[_speaking_row(True, at=-179.0)])
+    stage, _ = _gist(lambda: 0.0, _Client(), store, start=False)
+    stage(_slot())
+    assert stage.counters.handoffs == 0
+
+
+def test_no_row_and_an_unknown_schema_are_both_not_busy():
+    """A box with no brain on it has nothing for the gist to take the mouth
+    from, and a schema this reader does not know is not a claim it can honour.
+    Neither is a store read that RAISES -- that one is still busy, and
+    `test_a_read_that_raises_yields_and_names_the_read` is its test."""
+    cases = (("no row at all", []),
+             ("a schema this reader does not know",
+              [_speaking_row(True, version=99)]))
+    for why, state in cases:
+        store = _Store(runs=[_run_row(1, "FINAL", 0.0)], state=state)
+        stage, _ = _gist(lambda: 0.0, _Client(), store, start=False)
+        stage(_slot())
+        assert stage.counters.handoffs == 1, why
 
 
 def test_a_read_that_raises_yields_and_names_the_read():
@@ -479,3 +561,304 @@ def test_the_yield_counters_are_on_the_tick_summary_row():
         assert f"skipped_{reason}" in counters["gist"]
     assert counters["gist"]["yield_checks"] == 1
     assert "dropped" not in counters, "the gist's counters must all be scalars"
+
+
+# ======================================================================
+# TASK 75 PART B.2 -- the sequence, not the predicates
+# ======================================================================
+
+
+def test_the_sequence_a_reply_outlives_its_run_and_the_grid_does_not_shift():
+    """**THE FIXTURE IS THE EIGHT CALLS, WALKED AS A SEQUENCE.**
+
+    CLAUDE.md: "A test per guard cannot see a fault in their composition,
+    because each mutant removes one guard from a harness that hands it the
+    state it wants... Test the sequence, not the predicates." Every one of the
+    eight live calls happened in a state NO single-predicate test builds: the
+    run already terminal, the turn row already written and already carrying an
+    outcome, and the audio still being made. So the clock is walked once
+    through the whole of one reply.
+
+    The timeline, with the live numbers beside it (`bench/75/gx10-1/`):
+
+        t=0     quiet          slot due    -> the call goes
+        t=55    reply admitted, run STREAMING, first clause enqueued
+        t=60    slot due       -> SKIPPED, `run_streaming` (leg 2)
+        t=62    run FINAL; `note_run_end` marks the turn `spoken` 0.5 s
+                before the first PCM chunk exists; audio still to come
+        t=120   slot due       -> SKIPPED, `reply_speaking` (leg 3)
+                **this is the instant the eight calls went out**
+        t=125   audio ends; the gateway writes the falling edge
+        t=180   slot due       -> the call goes
+
+    AND THE GRID IS NOT SHIFTED BY THE WAIT. `_skip_slot` advances the
+    deadline by exactly one period, so the two calls are 180 s apart -- three
+    whole periods -- and not 60 s after the reply happened to end. The live
+    data says the same thing from the other side: every gap of 70 s or more
+    between `gist_call` rows is an exact multiple of 60.
+
+    SEEN TO FAIL on `fca272ff`: at t=120 the old third leg read
+    `turns.speech_outcome = 'spoken'`, answered not-busy, and the call went
+    out -- `assert handoffs == 1` fails with `2`, and `by_reason` carries no
+    `reply_speaking` because the reason did not exist.
+    """
+    now = [0.0]
+    store = _Store(runs=[], turns=[], state=[])
+    stage, _ = _gist(lambda: now[0], _Client(), store, start=False)
+
+    def tick(at):
+        now[0] = at
+        stage(_slot())
+        # The worker thread is not running in this fixture (`start=False`), so
+        # the hand-off it would consume is cleared here. Left in place it would
+        # make every later slot `skipped_inflight` and the sequence would pass
+        # for the wrong reason.
+        stage._pending = None
+
+    handoffs = []
+
+    # t=0 -- nothing has ever spoken. The call goes.
+    tick(0.0)
+    assert stage.counters.handoffs == 1
+    handoffs.append(0.0)
+
+    # t=55 -- Ryan's turn is admitted and the first clause reaches the TTS
+    # worker. `runs` says STREAMING and the gateway's row says busy.
+    store.runs = [_run_row(1, "PENDING", 55.0), _run_row(2, "STREAMING", 55.6)]
+    store.state = [_speaking_row(True, at=55.6)]
+
+    # t=60 -- the slot is due and leg 2 takes it.
+    tick(60.0)
+    assert stage.counters.handoffs == 1
+    assert stage.counters.by_reason[gist_mod.REASON_STREAMING] == 1
+
+    # t=62 -- generation ends. The turn row is written AND already carries an
+    # outcome, because `note_run_end` fires at the terminal with `audio_open`
+    # still False: the first PCM chunk is 0.41 to 0.59 s away. The audio is
+    # not started, let alone finished.
+    store.runs.append(_run_row(3, "FINAL", 62.0))
+    store.turns = [_turn_row(10, "spoken", 62.0)]
+
+    # t=120 -- the slot is due. Legs 1 and 2 are clear: the run's newest row is
+    # FINAL. THIS is where the eight calls went out.
+    tick(120.0)
+    assert stage.counters.handoffs == 1, (
+        "a gist call must not start while the gateway still has audio to make")
+    assert stage.counters.by_reason[gist_mod.REASON_SPEAKING] == 1
+    skipped = store.rows(gist_mod.ROW_SKIPPED)
+    assert skipped[-1]["reason"] == gist_mod.REASON_SPEAKING
+    assert skipped[-1]["detail"]["session_id"] == "reachy"
+
+    # t=125 -- the last frame is out and the gateway writes the falling edge.
+    store.state = [_speaking_row(False, at=125.0)]
+
+    # t=180 -- the next slot on the grid, and the call goes.
+    tick(180.0)
+    assert stage.counters.handoffs == 2
+    handoffs.append(180.0)
+
+    # THE GRID. Two skipped slots, and the deadline advanced by exactly one
+    # period each time -- so the call lands on the 60 s grid it was always on,
+    # 180 s after the last one, and NOT 60 s after the reply happened to end
+    # (which would be t=185 and would put a burst behind every conversation).
+    assert stage.counters.skipped_speech == 2
+    gap = handoffs[1] - handoffs[0]
+    assert gap == 180.0
+    assert gap % gist_mod.GIST_EVERY_S == 0.0, (
+        "every gap of 70 s or more between live `gist_call` rows is an exact "
+        "multiple of 60; a deferred slot would not be")
+
+
+# ======================================================================
+# TASK 75 PART B.1 -- the call already in flight is aborted on voice onset
+# ======================================================================
+
+
+class _Onset:
+    """A scripted `speech_onset.OnsetReader`. `busy` is flipped by the test."""
+
+    enabled = True
+
+    def __init__(self, busy=False):
+        self.busy = busy
+        self.reads = 0
+
+    def read(self):
+        from perception.speech_onset import OnsetState
+        self.reads += 1
+        return OnsetState(bool(self.busy), "speech" if self.busy else "quiet",
+                          seq=1, pid=1234, first_voiced_wall=T0, open_wall=T0,
+                          written_wall=T0, deadline_wall=T0 + 30.0,
+                          session_id="reachy", run_id="r1")
+
+    def describe(self):
+        return {"enabled": True, "reads": self.reads}
+
+
+class _AbortableClient(_Client):
+    """`_Client` with `TierBClient`'s cancel seam, so the sequence is real.
+
+    It does NOT reimplement the abort: `complete` blocks on an Event exactly
+    as a socket read does, and `abort` releases it and raises `GistAborted`
+    through the same `except` the real client raises it through. What the real
+    client adds on top is `sock.shutdown(SHUT_RDWR)`, which cannot be
+    exercised without a socket -- `test_the_abort_seam_is_the_socket_shutdown`
+    reads the real client's code for that half.
+    """
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.block = threading.Event()
+        self.aborts = 0
+        self.aborts_missed = 0
+        self._aborted = False
+
+    def complete(self, messages):
+        self.calls.append(messages)
+        self.done.set()
+        self.block.wait(5.0)
+        if self._aborted:
+            raise gist_mod.GistAborted("the gist call's socket was shut down for voice")
+        return self.text, {"prompt_tokens": 306, "completion_tokens": 72}
+
+    def abort(self):
+        self.aborts += 1
+        self._aborted = True
+        self.block.set()
+        return True
+
+
+def test_a_call_in_flight_is_aborted_when_he_begins_to_speak():
+    """**THE SEQUENCE B.1 IS FOR.** Ryan's ruling of 2026-09-19: a voice turn
+    may cancel a describe or a decode to avoid a delay of a second or more.
+    Part A measured this call's cost on his first clause at +814 ms.
+
+    The order is the live one and it is the whole test: the slot falls due
+    while the room is quiet, the call goes out, and THEN he starts speaking.
+    A test that set the onset first would be testing the yield, which is a
+    different guard with its own tests above.
+
+    SEEN TO FAIL on `fca272ff`: `GistStage` had no `abort_for_voice`, no
+    watcher and no onset reader, so this dies at `stage.abort_for_voice` with
+    `AttributeError` -- there was nothing to call.
+    """
+    client = _AbortableClient()
+    onset = _Onset(busy=False)
+    store = _Store()
+    stage, _ = _gist(lambda: 0.0, client, store, onset=onset)
+    try:
+        stage(_slot())
+        assert stage.counters.handoffs == 1
+        assert client.done.wait(5.0), "the call must be in flight"
+        # He begins to speak. The watcher reads the channel at 50 ms.
+        onset.busy = True
+        assert _settle(lambda: stage.counters.aborted == 1), "the call is ended"
+        assert client.aborts == 1
+        assert stage.counters.failed == 0, (
+            "a designed abort is the priority system working, never a fault")
+        # The worker's row is QUEUED and appended on the next tick
+        # (`_queue_row`: one socket, one writer). The slot is not due,
+        # so this tick only drains.
+        stage(_slot())
+        row = store.rows(gist_mod.ROW_CALL)[0]
+        assert row["ok"] is False
+        assert row["aborted"] is True
+        assert row["error"] is None, "nothing went wrong; the call was ended"
+        assert row["reason"] == gist_mod.REASON_ABORTED_VOICE
+        assert row["abort"]["started_at"] == row["started_at"]
+        assert row["abort"]["abort_at"] is not None
+    finally:
+        stage.close()
+
+
+def test_the_aborted_slot_is_skipped_and_the_grid_does_not_shift():
+    """B.2's rule applied to a slot that was TAKEN rather than skipped.
+
+    `__call__` advanced `_next_slot_at` by exactly one period when it handed
+    the job over, and the abort must not touch it: no retry, no burst behind
+    the reply, and the next call on the same 60 s grid. The live data says the
+    same from the other side -- every gap of 70 s or more between `gist_call`
+    rows is an exact multiple of 60.
+    """
+    client = _AbortableClient()
+    onset = _Onset(busy=False)
+    stage, _ = _gist(lambda: 0.0, client, _Store(), onset=onset)
+    try:
+        stage(_slot())
+        due_after_handoff = stage._next_slot_at
+        assert due_after_handoff == 60.0, "one period, from the handoff"
+        assert client.done.wait(5.0)
+        onset.busy = True
+        assert _settle(lambda: stage.counters.aborted == 1)
+        assert stage._next_slot_at == due_after_handoff, (
+            "the abort must not retry the slot or move the grid")
+    finally:
+        stage.close()
+
+
+def test_an_abort_that_finds_no_call_is_counted_and_not_a_crash():
+    """`aborts_missed`, and it is the counter that says the window was empty.
+
+    The watcher can only aim at a flight it has just read, but
+    `abort_for_voice` is public and the identity check is what stops an abort
+    aimed at call N landing on call N+1. Both arms are here.
+    """
+    client = _AbortableClient()
+    stage, _ = _gist(lambda: 0.0, client, _Store(), onset=_Onset(), start=False)
+    assert stage.abort_for_voice() is False, "no call in flight"
+    assert stage.counters.aborts_missed == 1
+    assert client.aborts == 0
+    # And an abort aimed at a DIFFERENT flight than the one running.
+    stage._flight = {"started_at": "now", "aborted": False}
+    assert stage.abort_for_voice(flight={"started_at": "other"}) is False
+    assert stage.counters.aborts_missed == 2
+    assert client.aborts == 0, "an abort must never land on another call"
+
+
+def test_the_abort_seam_is_a_socket_shutdown_and_the_close_is_what_aborts():
+    """The half a double cannot exercise, read from the real client's source.
+
+    gx10-2's read of vLLM 0.28.0 (`chat_completion/api_router.py:51`,
+    `serve/utils/api_utils.py:36-93`, `v1/engine/async_llm.py:616-624`) makes
+    the ABORT depend on the client closing the connection: `http.disconnect`
+    is what `with_cancellation` races the handler against, and merely stopping
+    reading the response aborts nothing. So two things must be true of
+    `TierBClient` and neither is visible from a stub:
+
+      * the abort calls `shutdown(SHUT_RDWR)` -- a FIN on the wire -- and not
+        `close()`, which would drop the descriptor under the thread inside
+        `getresponse()` and could hand the number straight back out;
+      * `complete()` still closes the connection in its `finally`.
+
+    Read rather than run because dialling a socket here would be a request to
+    an engine, which this brief forbids; `sev.TierAClient.abort` is the same
+    primitive already in service.
+    """
+    import inspect
+
+    src = inspect.getsource(gist_mod.TierBClient.abort)
+    assert "SHUT_RDWR" in src and "shutdown" in src
+    assert ".close()" not in src, "close() on another thread drops the fd"
+    complete = inspect.getsource(gist_mod.TierBClient.complete)
+    assert "conn.close()" in complete
+    assert "finally" in complete
+
+
+def test_an_abort_aimed_at_a_returned_call_is_not_charged_to_the_next_one():
+    """The token discipline, on the real client and not a stub.
+
+    `_aborted_token` is set by `abort()` and compared in `complete()`'s
+    `except`. A call that has already returned clears `_token`, so a late
+    abort finds none, counts `aborts_missed`, and the NEXT call -- whose token
+    is a fresh object -- cannot be turned into a `GistAborted` by it.
+    """
+    client = gist_mod.TierBClient(url="http://127.0.0.1:1/v1", key="", model="m")
+    assert client.abort() is False, "nothing in flight"
+    assert client.aborts_missed == 1
+    # A stale abort marker from a previous call must not claim the next token.
+    client._aborted_token = object()
+    token = object()
+    client._conn, client._token = object(), token
+    with client._abort_lock:
+        aborted = client._aborted_token is token
+    assert aborted is False

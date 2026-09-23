@@ -1356,6 +1356,14 @@ class Brain:
         from .mind_loop.speech_outcome import RECORDER
 
         RECORDER.bind(self.store)
+        # TASK 75 PART B.2: the same wire, for the state row perception's scene
+        # gist yields on. Without this bind `SpeakingWriter.note` is a no-op,
+        # `state.voice.speaking` never appears, and the gist reads a missing
+        # row as NOT BUSY -- which is the pre-task-75 behaviour, not a new
+        # failure, and is why the no-op is silent rather than loud.
+        from .speaking_state import WRITER as SPEAKING_WRITER
+
+        SPEAKING_WRITER.bind(self.store)
         if self.store.current_session_id() is None:
             # First boot: open the day so `state.session_id` exists and the
             # 04:00 boundary has a previous session to name.

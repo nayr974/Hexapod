@@ -68,6 +68,22 @@ __all__ = [
     "ONSET_SESSION_ID",
     "ONSET_VERSION",
     "ONSET_WRITTEN_WALL",
+    "SPEAKING_BUSY",
+    "SPEAKING_DEADLINE_WALL",
+    "SPEAKING_KEYS",
+    "SPEAKING_PID",
+    "SPEAKING_REASON",
+    "SPEAKING_REASON_CANCELLED",
+    "SPEAKING_REASON_CLOSED",
+    "SPEAKING_REASON_DRAINED",
+    "SPEAKING_REASON_ENQUEUE",
+    "SPEAKING_RUN_ID",
+    "SPEAKING_SCHEMA",
+    "SPEAKING_SEQ",
+    "SPEAKING_SESSION_ID",
+    "SPEAKING_STATE_KEY",
+    "SPEAKING_VERSION",
+    "SPEAKING_WRITTEN_WALL",
     "SEV_ABORTED",
     "SEV_HELD",
     "ADMITTED_TS",
@@ -572,6 +588,95 @@ ONSET_KEYS: frozenset[str] = frozenset({
     ONSET_VERSION, ONSET_BUSY, ONSET_FIRST_VOICED_WALL, ONSET_OPEN_WALL,
     ONSET_WRITTEN_WALL, ONSET_PID, ONSET_DEADLINE_WALL, ONSET_SEQ,
     ONSET_SESSION_ID, ONSET_RUN_ID, ONSET_REASON,
+})
+
+
+# =====================================================================
+# `state.voice.speaking` -- TASK 75 PART B.2: THE ROBOT'S OWN SPEECH,
+# PUBLISHED SO A SECOND PROCESS CAN SEE IT
+# =====================================================================
+
+#: WHY THIS EXISTS. `gist.SpeechProbe`'s third leg asked "has this reply's
+#: audio ended?" of `turns.speech_outcome`, and that column is not the speech
+#: pipeline's state -- it is an ANNOTATION ON A TURN, written by
+#: `mind_loop/speech_outcome.py`. On the live driven path the first PCM chunk
+#: of a reply arrives 0.41 to 0.59 s AFTER the run's terminal (measured on the
+#: eight calls of task 75 Part A), so `driven.RunObserver.on_frame`'s terminal
+#: branch finds `audio_open` False, calls `RECORDER.note_run_end`, and writes
+#: `speech_outcome = 'silent'` on a reply that has not made a sound yet. The
+#: column is non-NULL for the whole of the audio that follows -- until
+#: `audio.end` overwrites it with `spoken` -- and the probe read that as
+#: "already spoken" and let a 3.9 s Tier B call start inside the reply. Eight
+#: times between 2026-09-14 and 2026-09-21; `bench/75/gx10-1/` has the queries.
+#:
+#: So the signal is the SPEECH PIPELINE'S OWN, and never `turns`: the voice
+#: session publishes `VoiceSession._speech_pending()` -- "is any of this
+#: reply's speech still anywhere in the pipeline", `session.py:1209`, the one
+#: predicate `_maybe_finish_turn` itself turns on -- as one `state` row.
+#:
+#: WHY THE KEYS ARE HERE. The writer is `brain` and the reader is
+#: `perception`, which may not import each other, so this block is written
+#: twice and `tests/rules/test_row_keys.py` holds the two copies equal.
+SPEAKING_STATE_KEY = "voice.speaking"
+
+#: The row's schema. A reader that does not recognise the number reads NOT
+#: BUSY -- see `SPEAKING_BUSY`.
+SPEAKING_VERSION = "version"
+SPEAKING_SCHEMA = 1
+
+#: True from the first clause handed to the TTS worker (`session.py:_enqueue`)
+#: until the reply has drained out of the pipeline -- no clause task in
+#: flight, no queued text, no held PCM (`_speech_pending`) -- or the reply is
+#: cancelled, or the socket closes, or `SPEAKING_DEADLINE_WALL` passes.
+#:
+#: THE ASYMMETRY, AND IT IS THE OPPOSITE OF `ONSET_BUSY`'S. Here BUSY is the
+#: claim that costs nothing to honour (one 60 s gist slot, which is skipped
+#: and never retried) and NOT BUSY is the claim that costs the robot's mouth.
+#: But the row is still only ever a claim about a LIVE gateway: a missing row,
+#: an unknown schema, a row whose deadline has passed or whose writer PID is
+#: gone all read NOT BUSY, because a box with no brain on it has nothing for
+#: the gist to take the mouth from, and a row that could park the gist for
+#: ever is the one failure this channel must not have. A store read that
+#: RAISES is unchanged and still reads busy (`gist.REASON_UNREADABLE`): that
+#: is a socket that will not answer, not an absent claim.
+SPEAKING_BUSY = "busy"
+
+#: Which edge wrote this row. One of the four `SPEAKING_REASON_*` below, so a
+#: reader of one row can tell a drained reply from a cancelled one.
+SPEAKING_REASON = "reason"
+SPEAKING_REASON_ENQUEUE = "clause_enqueued"
+SPEAKING_REASON_DRAINED = "reply_drained"
+SPEAKING_REASON_CANCELLED = "reply_cancelled"
+SPEAKING_REASON_CLOSED = "socket_closed"
+
+#: Monotonically increasing per writer, so two reads can be told apart even
+#: when they carry the same `busy`.
+SPEAKING_SEQ = "seq"
+
+#: The writing process, and when it wrote. Together they are the staleness
+#: test, asymmetric like everything else here: it can only ever turn busy
+#: into not busy.
+SPEAKING_PID = "pid"
+SPEAKING_WRITTEN_WALL = "written_wall"
+
+#: THE MANDATORY CEILING, as a wall-clock instant, so it is enforced entirely
+#: on the READ side and needs no timer and no live writer. Past this instant
+#: the row reads not busy whatever `busy` says. It exists because a gateway
+#: killed mid-reply never writes its falling edge, and a row that stays busy
+#: for ever would silence the scene gist for ever -- `gist.py`'s own words,
+#: "there is deliberately no starvation floor".
+SPEAKING_DEADLINE_WALL = "deadline_wall"
+
+#: The session and the run whose speech this is, for the `gist_skipped` row.
+#: NO SESSION IS EXEMPT -- `gist.SpeechProbe`'s header says why -- so these
+#: are recorded and never filtered on.
+SPEAKING_SESSION_ID = "session_id"
+SPEAKING_RUN_ID = "run_id"
+
+SPEAKING_KEYS: frozenset[str] = frozenset({
+    SPEAKING_VERSION, SPEAKING_BUSY, SPEAKING_REASON, SPEAKING_SEQ,
+    SPEAKING_PID, SPEAKING_WRITTEN_WALL, SPEAKING_DEADLINE_WALL,
+    SPEAKING_SESSION_ID, SPEAKING_RUN_ID,
 })
 
 ROOM_STATE_KEY = "room_now"

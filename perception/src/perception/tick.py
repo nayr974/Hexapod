@@ -1102,6 +1102,7 @@ def build_stages(
     from .faces_feed import FacesFeed
     from .faces_stage import FaceStage
     from .gaze import GazeStage, open_sink
+    from .gist import ONSET_ENV as GIST_ONSET_ENV
     from .gist import GistStage, TierBClient
     from .objects import ObjectsStage
     from .people import PersonsStage
@@ -1228,8 +1229,15 @@ def build_stages(
             # not yield, and says so on `describe()["yield"]`). `wall` is the
             # replay's clock as well as the deployed one, so a replay's skip
             # rows are dated by the recording and not by today.
+            # TASK 75 PART B.1: the abort on voice onset, switched here and
+            # on by default. `gist.ONSET_ENV` is the gist's own knob and NOT
+            # SEV's `PERCEPTION_SEV_ONSET`: the two stages read one channel
+            # and are switched independently, so one env name for two
+            # consumers is how a box ends up with a stage nobody meant to
+            # disable.
             gist = GistStage(faces, client=client, persons=persons, clock=clock,
-                             store=sink, wall=wall)
+                             store=sink, wall=wall,
+                             onset_enabled=_env_on(GIST_ONSET_ENV, True))
             gist_record = {"attached": True, **gist.describe()}
         else:
             gist_record = {"attached": False,
