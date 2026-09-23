@@ -320,9 +320,41 @@ CURIOSITY_PARAMETERS: Mapping[str, Any] = {
 }
 
 
+#: TASK 77 PART C. What a memory tool answers a session that is not the
+#: robot's own. It is a refusal, not a silent drop: the model called the tool
+#: and must be told the call did not land, the same way `enrol_face`'s refusals
+#: are told (`brain/turn/engine.py`, "a refused write is a fact").
+NOT_MY_SESSION = ("this session is a test harness, not my life -- "
+                  "nothing written here becomes a memory")
+
+
 def build(config: ToolsConfig) -> list[Tool]:
-    """The memory family: `remember_fact`, `mark_moment`, `note_curiosity`."""
+    """The memory family: `remember_fact`, `mark_moment`, `note_curiosity`.
+
+    **TASK 77 PART C: a memory write is scoped to the robot's own sessions.**
+    `config.memory_sessions` is the allow-list -- the live conversation and its
+    inner voice -- and a call from anything else is REFUSED rather than tagged.
+
+    *Refused, not tagged, and the reason is what tagging would have to
+    promise.* A tag is only worth writing if every reader filters on it, and
+    these rows have five readers: `ledger_fts` recall
+    (`brain/context/recall.py`), `mind/people.py`, `mind/curiosity.py`,
+    `mind/residents.py` (which has already re-written two of the bench
+    curiosity rows under its own name, so the bench provenance is gone from
+    the `state` row entirely) and `mind/episodic.py`. Getting a tag right in
+    all five, forever, is five chances to leak; not writing the row is none.
+    Nothing legitimate is lost: a bench session exercises the tool's schema,
+    its timing and its refusals, and a refusal exercises all three. The
+    thirteen rows already in the store stay -- deleting memory is Ryan's call.
+    """
     source = config.memory_ledger_source
+    #: Empty is "no scope configured": every session may write, which is what
+    #: every caller got before this task and what a test that does not care
+    #: about sessions wants.
+    sessions = tuple(config.memory_sessions or ())
+
+    def _mine(ctx: Any) -> bool:
+        return not sessions or str(getattr(ctx, "session_id", "") or "") in sessions
 
     def _base(ctx: Any, event: str) -> dict[str, Any]:
         return {
@@ -335,6 +367,10 @@ def build(config: ToolsConfig) -> list[Tool]:
     async def remember_fact(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         if ctx.store is None:
             return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            log.info("remember_fact: refused, session %r is not the robot's "
+                     "(task 77 Part C)", getattr(ctx, "session_id", None))
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
         try:
             _unknown(arguments, REMEMBER_PARAMETERS["properties"])
             who = _text(arguments, "who")
@@ -382,6 +418,10 @@ def build(config: ToolsConfig) -> list[Tool]:
     async def mark_moment(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         if ctx.store is None:
             return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            log.info("mark_moment: refused, session %r is not the robot's "
+                     "(task 77 Part C)", getattr(ctx, "session_id", None))
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
         try:
             _unknown(arguments, MARK_PARAMETERS["properties"])
             moment = _text(arguments, "moment")
@@ -403,6 +443,10 @@ def build(config: ToolsConfig) -> list[Tool]:
     async def note_curiosity(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
         if ctx.store is None:
             return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            log.info("note_curiosity: refused, session %r is not the robot's "
+                     "(task 77 Part C)", getattr(ctx, "session_id", None))
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
         try:
             _unknown(arguments, CURIOSITY_PARAMETERS["properties"])
             question = _text(arguments, "question")

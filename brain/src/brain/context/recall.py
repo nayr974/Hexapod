@@ -545,9 +545,22 @@ def _scope_to_session(
             log.warning("recall: the session scope over ledger failed", exc_info=True)
     out: dict[tuple[str, int], Hit] = {}
     for key, hit in hits.items():
-        if hit.source_table == "turns" and hit.source_id not in kept_turns:
-            continue
-        if hit.source_table == "ledger" and hit.source_id not in kept_ledger:
+        if hit.source_table == "turns":
+            if hit.source_id not in kept_turns:
+                continue
+        elif hit.source_table == "ledger":
+            if hit.source_id not in kept_ledger:
+                continue
+        else:
+            # TASK 77 PART C: default deny. The two legs above are the only
+            # tables this function knows how to ask "whose conversation is
+            # this?" about, and an `embeddings` row can name any source table
+            # (`write_embeddings_for`'s argument is a string). A hit from a
+            # table the scope cannot vouch for is dropped, for the reason this
+            # function already gives for a failed read: "a leak is worse than
+            # a miss". Teaching the scope a new table is what admits it.
+            log.warning("recall: a hit from %r cannot be scoped to a session "
+                        "and was dropped", hit.source_table)
             continue
         out[key] = hit
     return out

@@ -53,14 +53,43 @@ MIND_TIMEOUT_S = 6.0
 
 #: Rule 77, re-derived. "cortex is the GX10 itself in the rewrite" (port note),
 #: and 6.4: "the 'mind' vital becomes a self-probe of the brain's own engines".
-#: These are the four units in `deploy/` that the brain talks to; `brain.service`
-#: itself is not among them, because a dead brain writes no soma row at all.
-MIND_UNITS = (
-    "tier-a-vllm.service",
-    "tier-b-vllm.service",
-    "tts-qwen3-vc.service",
-    "stt-nemo-speech.service",
-)
+#:
+#: **EMPTY SINCE TASK 77 PART B, AND THE REASON IS THE WHOLE POINT OF THE
+#: FIELD.** This tuple used to name four units --
+#: ``tier-a-vllm.service``, ``tier-b-vllm.service``, ``tts-qwen3-vc.service``
+#: and ``stt-nemo-speech.service`` -- and on gx10-1 not one of them has been
+#: the thing the brain talks to since 2026-09-07:
+#:
+#: * Tier A is the ``qwen38-flash`` container on ``127.0.0.1:18300``
+#:   (`BRAIN_TIER_A_URL`); the unit is still installed, `disabled`, and dead
+#:   (its log stops 2026-09-08).
+#: * Tier B, TTS and STT run on **gx10-2** -- `BRAIN_TIER_B_URL`
+#:   ``192.168.200.2:8004``, `BRAIN_VOICE_TTS_URL` ``192.168.200.2:8013``,
+#:   `BRAIN_VOICE_STT_URL` ``ws://192.168.200.2:18801``. `deploy/gx10-2/`
+#:   holds their units. The copies under `deploy/` are gx10-1's leftovers and
+#:   can never be active here.
+#:
+#: So the probe read four local units that were dead by construction and the
+#: vital reported ``bad`` on every tick for sixteen days. Its line --
+#: "Part of my thinking is offline (unreachable: tier-a-vllm, tier-b-vllm,
+#: tts-qwen3-vc, stt-nemo-speech), ... now." -- went into the Self block of
+#: every turn, and the model narrated it to Ryan as "my eyes and ears have
+#: been out since yesterday morning" while STT was transcribing him, Tier A
+#: was serving the turn and TTS was speaking the sentence.
+#:
+#: The read was never wrong about systemd. It was pointed at the wrong things,
+#: which is a check that cannot be right on this box, so the vital is
+#: `unknown` here and says nothing until it is wired to what the brain
+#: actually talks to. **The wiring it needs** (task 77 item): probe the four
+#: endpoints the brain is configured with, or -- better, and what Ryan's rule
+#: asks for -- read the brain's own per-turn outcomes, which verify three of
+#: the four inside the turn itself (a served `runs` row is Tier A, a
+#: `turns.source = 'voice'` row is STT, a `speech_outcome = 'spoken'` row is
+#: TTS).
+#:
+#: A box whose engines really are systemd units passes them in: the machinery
+#: below is unchanged and correct, it just has nothing to read by default.
+MIND_UNITS: tuple[str, ...] = ()
 #: The probe is a subprocess, and soma ticks every 10 min while a consumer may
 #: read more often; one cached answer per this many seconds is plenty and keeps
 #: `systemctl` off the critical path.
@@ -229,6 +258,13 @@ class MindProbe:
         return reading
 
     def _probe(self) -> Reading:
+        if not self.units:
+            # TASK 77 PART B: no units, no claim. An empty probe used to fall
+            # through the loop and return `ok, "engines up"`, which is the same
+            # fault as the one `MIND_UNITS` carried, pointing the other way: a
+            # reading nothing produced. "A beat never speaks a precision it did
+            # not measure" (`soma.coarse`), and a status is a measurement too.
+            return Reading("unknown", "no engine units are probed on this box")
         started = time.monotonic()
         down: list[str] = []
         for unit in self.units:

@@ -31,6 +31,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import pathlib
+import time
 
 import pytest
 from brain.context import ContextAssembler, LiveBlockSource
@@ -124,6 +125,17 @@ def wired(tmp_path):
     """The brain's own wiring, minus uvicorn: store, assembler, gates, engine."""
     with Store.open(tmp_path / "hexapod.db") as store:
         write_fixture_rows(store)
+        # TASK 77 PART B: the `## Self (live)` block used to come out of
+        # `bench/11/partD/fixture_rows.py`'s `self.*` placeholder rows, which
+        # is exactly the fault that task found on the robot -- those rows were
+        # live in gx10-1's store, seventeen days old, and the model was reading
+        # them as its own state. The block now reads only rows an engine
+        # writes, so this fixture writes one.
+        store.set("state", "mind.mood",
+                  {"json": {"ts": time.time(),
+                            "mood_line": "Mood: content, energy moderate",
+                            "stance": {"line": "lean in a little; be warm"}}},
+                  writer="mind.mood")
         gateway = WiredGateway(store)
         assembler = ContextAssembler(REPO / "prompts", live=LiveBlockSource(store))
         gates = GateStack(config=GateConfig(), store=store, gateway=gateway)

@@ -485,3 +485,61 @@ def test_empty_text_writes_no_embedding(tmp_path, embedder):
             st, "turns", turn_id, "   ", embed=lambda t: embedder.encode([t])[0]
         ) is None
         assert st.query("embeddings") == []
+
+
+# -- task 77 Part C: bench traffic never becomes a memory ---------------------
+
+
+def test_a_bench_sessions_memory_row_is_not_recallable(store, embedder):
+    """TASK 77 PART C, the second half of the fix.
+
+    The write guard (`brain/tools/memory.py`) stops new ones; this is what
+    neutralises the thirteen already in gx10-1's store. Two of them are
+    `partE-baseline`'s `note_curiosity` calls of 2026-09-06T21:27:40Z -- the
+    kitchen light and the two o'clock delivery Ryan is still being told about.
+
+    The rule itself is not new (D-E4, task 13 E.14, `_scope_to_session`); this
+    pins it to the row shape the memory tools actually write, by the session
+    names that are actually in the store.
+    """
+    query = "the kitchen light and the delivery at the door and the knee servo"
+    bench_ids = set()
+    for session, question in (
+        ("partE-baseline", "is there any way for me to sense the kitchen light"),
+        ("partE-baseline", "who was the 2pm delivery at the door for"),
+        ("history-probe", "my left front knee servo has been running warm"),
+    ):
+        bench_ids.add(int(store.append(
+            "ledger",
+            {"source": "memory",
+             "json": {"event": "note_curiosity", "session_id": session,
+                      "question": question}},
+            writer="brain.tools.memory")))
+
+    scoped = recall(store, query, embed=None, session_id="reachy")
+    assert not (bench_ids & {h.source_id for h in scoped.hits
+                             if h.source_table == "ledger"})
+
+    # the positive control: without the scope the same query finds them, so the
+    # miss above is the rule working and not a dead query
+    unscoped = recall(store, query, embed=None, session_id=None)
+    assert bench_ids & {h.source_id for h in unscoped.hits
+                        if h.source_table == "ledger"}
+
+
+def test_a_hit_from_a_table_the_scope_cannot_vouch_for_is_dropped(store, embedder):
+    """TASK 77 PART C: default deny. `_scope_to_session` knows how to ask
+    `turns` and `ledger` whose conversation a row belongs to and nothing else,
+    and `write_embeddings_for` takes the source table as a string -- so an
+    `embeddings` row naming any other table used to pass the scope untouched.
+    """
+    from brain.context.recall import _scope_to_session
+
+    hits = {
+        ("state", 1): Hit(source_table="state", source_id=1,
+                          text="the kitchen light", score=1.0, legs=("vec",)),
+        ("turns", 1): Hit(source_table="turns", source_id=1,
+                          text="a real turn", score=1.0, legs=("vec",)),
+    }
+    kept = _scope_to_session(store, hits, "s1")
+    assert set(kept) == {("turns", 1)}

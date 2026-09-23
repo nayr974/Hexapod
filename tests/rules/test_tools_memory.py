@@ -249,7 +249,8 @@ async def test_a_store_that_refuses_the_write_is_a_result_body(store):
             raise OSError("database is locked")
 
     result = await tools()["remember_fact"].executor(
-        {"who": "ryan", "fact": "x"}, ToolContext(store=Broken())
+        {"who": "ryan", "fact": "x"},
+        ToolContext(store=Broken(), session_id="reachy"),
     )
     assert result["ok"] is False
     assert "could not remember that" in result["error"]
@@ -431,3 +432,59 @@ async def test_the_free_text_fields_are_clipped(store):
     )
     payload = store.get("state", result["key"])["json"]
     assert len(payload["fact"]) == memory_tool.MAX_TEXT
+
+
+# --------------------------------------------------------------------------
+# task 77 Part C: a memory write belongs to the robot's own sessions
+# --------------------------------------------------------------------------
+@pytest.mark.parametrize("name", ["remember_fact", "note_curiosity", "mark_moment"])
+async def test_a_bench_session_cannot_write_a_memory(store, name):
+    """TASK 77 PART C. Ryan, 2026-09-23: the robot keeps bringing up a kitchen
+    light and a two o'clock delivery.
+
+    Both come from **bench sessions**. `partE-baseline`, 2026-09-06T21:27:40Z,
+    made two `note_curiosity` calls -- "Is there any way for me to sense or
+    control the kitchen light ...?" and "Who was the ~2pm delivery at the door
+    for ...?" -- and each wrote a keyed `state` row that `mind.residents` has
+    been maintaining ever since. Thirteen of the sixty-nine memory-tool ledger
+    rows in gx10-1's store are from harness sessions, including one false
+    durable fact about Ryan written by `t22-probe`.
+
+    A harness is not the robot's life. The write is refused and **nothing**
+    lands -- no `state` row and no `ledger` row, so nothing becomes recallable
+    and nothing reaches the mind engines.
+    """
+    arguments = {
+        "remember_fact": {"who": "ryan", "fact": "The kitchen light is on."},
+        "note_curiosity": {"question": "Is the kitchen light on?"},
+        "mark_moment": {"moment": "A delivery at the door around two."},
+    }[name]
+    bench = ToolContext(store=store, session_id="partE-baseline", run_id="r58aa5c3fce69")
+    result = await tools()[name].executor(arguments, bench)
+    assert result["ok"] is False
+    assert result["status"] == "refused"
+    assert "not my life" in result["error"]
+    # nothing recallable, nothing durable
+    assert ledger_rows(store) == []
+    assert [r["key"] for r in store.query("state")
+            if r["key"] != "schema_version"] == []
+
+    # and the same call on the robot's own session, and its inner voice, lands
+    for session in ("reachy", "reachy-iv"):
+        ok = await tools()[name].executor(
+            arguments, ToolContext(store=store, session_id=session, run_id="run-7"))
+        assert ok["ok"] is True, session
+    assert len(ledger_rows(store)) == 2
+
+
+async def test_an_unscoped_tools_config_admits_every_session(store):
+    """The field is empty by default (`ToolsConfig.memory_sessions`), which is
+    what every caller got before task 77 and what a test that does not care
+    about sessions wants. Only a config that names the robot's sessions --
+    which `from_env` and `resolve` both build -- turns the guard on."""
+    unscoped = {tool.name: tool
+                for tool in memory_tool.build(ToolsConfig())}
+    result = await unscoped["remember_fact"].executor(
+        {"who": "ryan", "fact": "x"},
+        ToolContext(store=store, session_id="partE-baseline", run_id="r1"))
+    assert result["ok"] is True
