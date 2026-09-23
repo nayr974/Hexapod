@@ -492,6 +492,12 @@ Cutting bare-promise turns out of the folded history took it to **3 of 80,
 3.8 %**, Fisher p = 0.034 — which licenses task 73's D.1 and does not license
 calling it a measured fix of the live fault: the reconstruction under-produces
 the failure by a factor of three (the live population misses 46.3 %), and
+*[CORRECTED 2026-09-23 16:4xZ: 46.3 % is 62 of 134, derived from the brief's
+predicate, which results 73 Part B established cannot be rebuilt. On the
+REPRODUCIBLE predicate the live miss rate is 68 of 164 = 41.5 %, cross-checked
+against `bench/73/gx10-1/partB/promise-turns.csv`. The factor-of-three bound
+holds on either (41.5/14.1 = 2.9; 46.3/14.1 = 3.3); the figure carried here was
+the one Part B had already shown to be unrebuildable, and I quoted it all day.]*
 `system_sha` `a3f96e609ca06c1e` against the recorded `d4f11f8207918327` is the
 instrument that proves it is a reconstruction. **Arms 2, 3 and 4 remain at
 n = 16 and are untested at that power, not refuted.**
