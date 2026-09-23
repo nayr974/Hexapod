@@ -205,10 +205,96 @@ that runs when nobody asked, inside someone's window.
 
 ---
 
-## Part C — not run
+## Part C — the lock buys determinism and costs concurrency
 
-The lock under two concurrent requests, from results 72's Part C plan. Worth
-running; held for a window while Ryan is away, for the +145 ms reason above.
+Two requests in flight at once, six clause pairs, each arm **replicated** per the
+rule this task produced. `chunk_size` 4, stand-in only, Ryan away.
+
+| arm | faster of pair, p50 | slower of pair, p50 | spread |
+|---|---|---|---|
+| lock=whole rep 1 | 363.9 ms | **3876.0 ms** | 3512 |
+| lock=whole rep 2 | 349.0 ms | **3149.2 ms** | 2800 |
+| lock=none rep 1 | 683.0 ms | **838.9 ms** | **156** |
+| lock=none rep 2 | 584.6 ms | **717.0 ms** | **132** |
+
+**The lock is exactly what stops the brain's lookahead from gaining.** With it,
+the second request of a pair waits the first's whole synthesis — ~3.5 s. Without
+it, both are speaking inside a second. That answers the question results 71
+parked: **yes, clause lookahead can gain, and only removing this lock lets it.**
+
+The cost in first byte is real but small: a request alone gets ~350 ms, and two
+concurrent requests each get ~600–690 ms. Each pays roughly double, and the
+second clause stops paying 3.5 s.
+
+### And it destroys reproducibility, completely
+
+| | identical to the serial render | identical across replicates |
+|---|---|---|
+| lock=whole | **12 / 12** | **12 / 12** |
+| lock=none | **0 / 12** | **0 / 12** |
+
+Every concurrent render differs from its serial counterpart *and* from its own
+repeat. This is the predicted `_seed_rng` interleaving: the seed is set inside
+the lock immediately after acquisition, so with no lock two requests interleave
+their seeding and neither is reproducible. **The prediction was right and the
+effect is total, not partial.**
+
+The follow-up named in the plan — a per-request generator seed — was not tested;
+whether the engine exposes one is unread.
+
+### One pair took 262 seconds
+
+`lock=none` rep 1, pair 6: **262,155.9 ms** of wall for a pair whose siblings took
+4–11 s. Not reproduced in rep 2 (max 9,365.6 ms). One occurrence in 24 concurrent
+requests, cause unknown. Concurrent generation on this engine has a tail that
+serial generation does not, and 12 pairs is not enough to characterise it.
+
+### A measurement of mine that is invalid, and should not be used
+
+The `cumulative_min_ms` column in `C-rows.json` is **meaningless for the
+`lock=none` arms**. It is derived by parsing the container log after each
+request, and my parser does not filter by request id — under concurrency the two
+requests' chunk lines interleave, so the buffer arithmetic runs over a mixture of
+both. That is where the absurd values come from (+9,678, +5,840 ms of "cushion").
+
+The client-side figures above are unaffected: `first_byte_ms` and the audio
+sha256 are measured per connection and per payload. The `lock=whole` cumulative
+values are also sound, since the lock serialises the log. **A per-rid filter is
+the fix and the container is gone, so it needs a re-run if the cushion under
+concurrency is wanted.**
+
+### Per-chunk scoping was not an arm, and that is a finding
+
+The brief asked for the lock "scoped per chunk, then removed". **Scoped per chunk
+is not implementable from the wrapper.** The GPU work happens inside the engine's
+generator; by the time a chunk is yielded its compute is done. Anything the
+wrapper can bracket is the handoff — `_to_pcm16` and a queue put — so a "chunk"
+mode here would serialise microseconds of memcpy while leaving every model step
+concurrent, and would report a lock that was not doing its job as a lock that was
+scoped. Real per-chunk scoping needs the lock inside `model.py`'s decode loop,
+which is a further patch and was not made. The wrapper's own comment records
+this.
+
+## Task 80 — the head-trim corpus
+
+42 clauses, 19–213 characters, `chunk_size` 8, pinned seed, rendered on the
+stand-in in the same window. 192.5 s of audio, 9.0 MB under
+`~/bench-archive/80/`; index with chars, opening class, sha256, duration, lead at
+−50 and −40, the first frame above −40 and the first 50 ms of speech in
+`bench/80/gx10-2/index.json`.
+
+| opening class | n | lead −50 | median |
+|---|---|---|---|
+| soft (h/f/s/sh/th/wh) | 35 | 330–710 ms | 520 |
+| filler + dash | 4 | 540–1100 ms | 550 |
+| plain declarative | 3 | 450–1110 ms | 720 |
+| **all** | **42** | **330–1110 ms** | **530** |
+
+The full range is **330–1110 ms**, wider at both ends than B.7b/c/d's 450–990.
+**A trim designed to the earlier bound would clip the 330 ms cases.** The three
+plain controls are too few to read as a class — one of them is the 1110 ms
+maximum — and that is a limit of this corpus, not a finding about plain
+openings.
 
 ## Provenance
 

@@ -1,0 +1,18 @@
+  Part C: two requests in flight, six pairs, each arm replicated
+
+  lock=whole rep1: faster-of-pair p50   363.9  slower-of-pair p50  3876.0  spread  3512.1
+                 pair wall p50   6884.8 ms  max   10062.5
+  lock=whole rep2: faster-of-pair p50   349.0  slower-of-pair p50  3149.2  spread  2800.1
+                 pair wall p50   5770.0 ms  max    7139.9
+  lock= none rep1: faster-of-pair p50   683.0  slower-of-pair p50   838.9  spread   155.9
+                 pair wall p50   8019.0 ms  max  262155.9
+  lock= none rep2: faster-of-pair p50   584.6  slower-of-pair p50   717.0  spread   132.4
+                 pair wall p50   6581.9 ms  max    9365.6
+
+  audio against the serial render (lock=whole, one at a time):
+    lock=whole: identical 12, differing  0
+    lock= none: identical  0, differing 12
+
+  reproducibility within a mode (same clause, rep1 vs rep2 sha):
+    lock=whole: 12/12 identical across replicates
+    lock= none: 0/12 identical across replicates

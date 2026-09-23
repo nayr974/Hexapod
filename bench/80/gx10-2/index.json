@@ -1,0 +1,800 @@
+[
+  {
+    "i": 1,
+    "chars": 25,
+    "opening_class": "soft",
+    "first_word": "here's",
+    "path": "/home/ryan/bench-archive/80/t80-001-025chars.wav",
+    "sha256": "56e4cbe2b3978e8e37ea3d365188f15e7776ceb8d6e41ce828bc4122809f47d8",
+    "seconds": 1.6,
+    "lead_ms_50": 530,
+    "lead_ms_40": 560,
+    "first_frame_above_-40_ms": 560,
+    "onset_first50ms_db": [
+      -39.5,
+      -40.2,
+      -38.1,
+      -36.4,
+      -22.0
+    ]
+  },
+  {
+    "i": 2,
+    "chars": 22,
+    "opening_class": "soft",
+    "first_word": "fair",
+    "path": "/home/ryan/bench-archive/80/t80-002-022chars.wav",
+    "sha256": "b4f9940bb269921a1f4895dbdf50c86995513836d4d4316501f7d83d7e2b8907",
+    "seconds": 2.32,
+    "lead_ms_50": 570,
+    "lead_ms_40": 590,
+    "first_frame_above_-40_ms": 590,
+    "onset_first50ms_db": [
+      -37.7,
+      -42.3,
+      -23.2,
+      -19.2,
+      -17.7
+    ]
+  },
+  {
+    "i": 3,
+    "chars": 22,
+    "opening_class": "soft",
+    "first_word": "sure",
+    "path": "/home/ryan/bench-archive/80/t80-003-022chars.wav",
+    "sha256": "b252b1d4b4df2f1fee6b74afe4fc991accfcbfadb812741efaae3bded54d77a3",
+    "seconds": 2.0,
+    "lead_ms_50": 330,
+    "lead_ms_40": 340,
+    "first_frame_above_-40_ms": 340,
+    "onset_first50ms_db": [
+      -39.2,
+      -38.9,
+      -31.4,
+      -26.5,
+      -22.6
+    ]
+  },
+  {
+    "i": 4,
+    "chars": 25,
+    "opening_class": "soft",
+    "first_word": "thanks",
+    "path": "/home/ryan/bench-archive/80/t80-004-025chars.wav",
+    "sha256": "984f6625dbcea0b058c4189c400ae967a8c9d209ffac7545332ece3ba035c2d4",
+    "seconds": 1.6,
+    "lead_ms_50": 480,
+    "lead_ms_40": 490,
+    "first_frame_above_-40_ms": 490,
+    "onset_first50ms_db": [
+      -39.5,
+      -34.4,
+      -16.6,
+      -14.6,
+      -15.4
+    ]
+  },
+  {
+    "i": 5,
+    "chars": 19,
+    "opening_class": "soft",
+    "first_word": "well",
+    "path": "/home/ryan/bench-archive/80/t80-005-019chars.wav",
+    "sha256": "2deecfe14476f38cd2919a9080aa072bb9f7f653fcccef626d00b836a00ec608",
+    "seconds": 2.32,
+    "lead_ms_50": 710,
+    "lead_ms_40": 710,
+    "first_frame_above_-40_ms": 710,
+    "onset_first50ms_db": [
+      -28.7,
+      -24.9,
+      -24.0,
+      -25.4,
+      -25.9
+    ]
+  },
+  {
+    "i": 6,
+    "chars": 29,
+    "opening_class": "soft",
+    "first_word": "hmm",
+    "path": "/home/ryan/bench-archive/80/t80-006-029chars.wav",
+    "sha256": "4bfcce93f871dd3c9ad409b7fd537460d6a2a35c7b72fe5c7480a1eef364f215",
+    "seconds": 2.96,
+    "lead_ms_50": 570,
+    "lead_ms_40": 600,
+    "first_frame_above_-40_ms": 600,
+    "onset_first50ms_db": [
+      -39.5,
+      -23.0,
+      -18.6,
+      -17.8,
+      -18.0
+    ]
+  },
+  {
+    "i": 7,
+    "chars": 28,
+    "opening_class": "soft",
+    "first_word": "so",
+    "path": "/home/ryan/bench-archive/80/t80-007-028chars.wav",
+    "sha256": "8c687ea1efd2c63704828594c88904490bdd51c1d3e724b254dcdb67709090f8",
+    "seconds": 2.4,
+    "lead_ms_50": 670,
+    "lead_ms_40": 680,
+    "first_frame_above_-40_ms": 680,
+    "onset_first50ms_db": [
+      -39.1,
+      -34.7,
+      -33.6,
+      -31.9,
+      -31.6
+    ]
+  },
+  {
+    "i": 8,
+    "chars": 24,
+    "opening_class": "plain",
+    "first_word": "okay",
+    "path": "/home/ryan/bench-archive/80/t80-008-024chars.wav",
+    "sha256": "532a9975e1f5181b66a71864bdfe5e8348d3a1577bb3d851d78caad6cf28d0cd",
+    "seconds": 3.2,
+    "lead_ms_50": 1110,
+    "lead_ms_40": 1110,
+    "first_frame_above_-40_ms": 1110,
+    "onset_first50ms_db": [
+      -29.1,
+      -21.3,
+      -16.3,
+      -13.8,
+      -14.1
+    ]
+  },
+  {
+    "i": 9,
+    "chars": 24,
+    "opening_class": "soft",
+    "first_word": "sure",
+    "path": "/home/ryan/bench-archive/80/t80-009-024chars.wav",
+    "sha256": "1b43ba35d56e4bfb0a112e18f9558a5e8130acd6241e97a840b959e88deaf7c6",
+    "seconds": 2.4,
+    "lead_ms_50": 490,
+    "lead_ms_40": 510,
+    "first_frame_above_-40_ms": 510,
+    "onset_first50ms_db": [
+      -39.5,
+      -36.0,
+      -32.9,
+      -31.2,
+      -30.2
+    ]
+  },
+  {
+    "i": 10,
+    "chars": 25,
+    "opening_class": "soft",
+    "first_word": "thanks",
+    "path": "/home/ryan/bench-archive/80/t80-010-025chars.wav",
+    "sha256": "5d1d62c28720ae03ade533749f657ea1d97d5b25d765aad2d76632c56f589a39",
+    "seconds": 2.4,
+    "lead_ms_50": 500,
+    "lead_ms_40": 530,
+    "first_frame_above_-40_ms": 530,
+    "onset_first50ms_db": [
+      -18.8,
+      -16.4,
+      -16.2,
+      -16.3,
+      -17.1
+    ]
+  },
+  {
+    "i": 11,
+    "chars": 41,
+    "opening_class": "soft",
+    "first_word": "here's",
+    "path": "/home/ryan/bench-archive/80/t80-011-041chars.wav",
+    "sha256": "078717abe31d32b290fd58870b870d5c514d6c74753263d850fac65e883ff72f",
+    "seconds": 2.32,
+    "lead_ms_50": 520,
+    "lead_ms_40": 540,
+    "first_frame_above_-40_ms": 540,
+    "onset_first50ms_db": [
+      -39.7,
+      -39.6,
+      -42.2,
+      -20.0,
+      -17.2
+    ]
+  },
+  {
+    "i": 12,
+    "chars": 47,
+    "opening_class": "soft",
+    "first_word": "fair",
+    "path": "/home/ryan/bench-archive/80/t80-012-047chars.wav",
+    "sha256": "a90138493e1bde217e8508be841a5a4d9aefb333e7a816c96d2c026067de6fd7",
+    "seconds": 3.44,
+    "lead_ms_50": 510,
+    "lead_ms_40": 560,
+    "first_frame_above_-40_ms": 560,
+    "onset_first50ms_db": [
+      -39.2,
+      -37.1,
+      -35.9,
+      -29.1,
+      -20.0
+    ]
+  },
+  {
+    "i": 13,
+    "chars": 56,
+    "opening_class": "soft",
+    "first_word": "whatever",
+    "path": "/home/ryan/bench-archive/80/t80-013-056chars.wav",
+    "sha256": "87a38eb0769fc286c0350d8739cdd106a4fe9df0c7c36a671255ce53aaa9cd4b",
+    "seconds": 3.68,
+    "lead_ms_50": 540,
+    "lead_ms_40": 550,
+    "first_frame_above_-40_ms": 550,
+    "onset_first50ms_db": [
+      -31.6,
+      -20.2,
+      -18.1,
+      -16.0,
+      -14.8
+    ]
+  },
+  {
+    "i": 14,
+    "chars": 59,
+    "opening_class": "soft",
+    "first_word": "so",
+    "path": "/home/ryan/bench-archive/80/t80-014-059chars.wav",
+    "sha256": "24405bb2cd76d9c2cd4286cde7eccbdab05cc277076a66871c20a2fe927cf11d",
+    "seconds": 4.72,
+    "lead_ms_50": 500,
+    "lead_ms_40": 510,
+    "first_frame_above_-40_ms": 510,
+    "onset_first50ms_db": [
+      -36.6,
+      -38.4,
+      -34.2,
+      -33.4,
+      -30.9
+    ]
+  },
+  {
+    "i": 15,
+    "chars": 57,
+    "opening_class": "soft",
+    "first_word": "hmm",
+    "path": "/home/ryan/bench-archive/80/t80-015-057chars.wav",
+    "sha256": "801cdc8229551d92b8403966047f5aad44886387bb9c362be36b069eaea5852b",
+    "seconds": 5.12,
+    "lead_ms_50": 570,
+    "lead_ms_40": 610,
+    "first_frame_above_-40_ms": 610,
+    "onset_first50ms_db": [
+      -27.2,
+      -17.4,
+      -15.7,
+      -15.8,
+      -16.2
+    ]
+  },
+  {
+    "i": 16,
+    "chars": 53,
+    "opening_class": "soft",
+    "first_word": "shall",
+    "path": "/home/ryan/bench-archive/80/t80-016-053chars.wav",
+    "sha256": "cd2dbf4d709a2aef37dcb2fe0c9b6edf19e68bae46fe2ce6df36933c4ad7a4dc",
+    "seconds": 3.6,
+    "lead_ms_50": 500,
+    "lead_ms_40": 510,
+    "first_frame_above_-40_ms": 510,
+    "onset_first50ms_db": [
+      -34.5,
+      -30.5,
+      -28.2,
+      -26.0,
+      -26.7
+    ]
+  },
+  {
+    "i": 17,
+    "chars": 65,
+    "opening_class": "soft",
+    "first_word": "think",
+    "path": "/home/ryan/bench-archive/80/t80-017-065chars.wav",
+    "sha256": "712a6d3206b55b21b01b9f25bfce36862d29980099cb2d9a35e42222c58263f5",
+    "seconds": 5.12,
+    "lead_ms_50": 550,
+    "lead_ms_40": 570,
+    "first_frame_above_-40_ms": 570,
+    "onset_first50ms_db": [
+      -24.5,
+      -22.0,
+      -22.7,
+      -23.7,
+      -24.3
+    ]
+  },
+  {
+    "i": 18,
+    "chars": 63,
+    "opening_class": "soft",
+    "first_word": "well",
+    "path": "/home/ryan/bench-archive/80/t80-018-063chars.wav",
+    "sha256": "e09f541af0ee11e6a41813cf3f6d38f8533746314180ff83ae7d7c75eb7bb1d9",
+    "seconds": 4.0,
+    "lead_ms_50": 540,
+    "lead_ms_40": 550,
+    "first_frame_above_-40_ms": 550,
+    "onset_first50ms_db": [
+      -26.7,
+      -23.0,
+      -18.8,
+      -16.0,
+      -13.5
+    ]
+  },
+  {
+    "i": 19,
+    "chars": 64,
+    "opening_class": "soft",
+    "first_word": "here's",
+    "path": "/home/ryan/bench-archive/80/t80-019-064chars.wav",
+    "sha256": "d6773d6c572fe85eb8ca5d589f46d4f321f0b79d2b76e99b4d0b35991362fef8",
+    "seconds": 4.72,
+    "lead_ms_50": 530,
+    "lead_ms_40": 580,
+    "first_frame_above_-40_ms": 580,
+    "onset_first50ms_db": [
+      -39.2,
+      -34.7,
+      -21.4,
+      -18.6,
+      -18.2
+    ]
+  },
+  {
+    "i": 20,
+    "chars": 71,
+    "opening_class": "filler-dash",
+    "first_word": "okay",
+    "path": "/home/ryan/bench-archive/80/t80-020-071chars.wav",
+    "sha256": "dc2a99a59d4ee1aa1e42958a84c1750f83362807d8e84d0007d63a5217c8baaa",
+    "seconds": 5.2,
+    "lead_ms_50": 540,
+    "lead_ms_40": 540,
+    "first_frame_above_-40_ms": 540,
+    "onset_first50ms_db": [
+      -34.5,
+      -15.1,
+      -11.1,
+      -11.0,
+      -11.4
+    ]
+  },
+  {
+    "i": 21,
+    "chars": 72,
+    "opening_class": "soft",
+    "first_word": "sure",
+    "path": "/home/ryan/bench-archive/80/t80-021-072chars.wav",
+    "sha256": "3fe1badfb2cedda7d5b2b67da2a99cee8818f6b1467fbcd05a72eff228f0bcb1",
+    "seconds": 5.2,
+    "lead_ms_50": 500,
+    "lead_ms_40": 500,
+    "first_frame_above_-40_ms": 500,
+    "onset_first50ms_db": [
+      -39.9,
+      -36.2,
+      -33.2,
+      -30.7,
+      -29.9
+    ]
+  },
+  {
+    "i": 22,
+    "chars": 74,
+    "opening_class": "soft",
+    "first_word": "thanks",
+    "path": "/home/ryan/bench-archive/80/t80-022-074chars.wav",
+    "sha256": "6655b1caed3396af706369bc9b6898c2dff7c29ffdc2353a0c142d6a4fed173e",
+    "seconds": 4.08,
+    "lead_ms_50": 500,
+    "lead_ms_40": 530,
+    "first_frame_above_-40_ms": 530,
+    "onset_first50ms_db": [
+      -18.9,
+      -16.5,
+      -16.2,
+      -17.8,
+      -19.1
+    ]
+  },
+  {
+    "i": 23,
+    "chars": 75,
+    "opening_class": "filler-dash",
+    "first_word": "fair",
+    "path": "/home/ryan/bench-archive/80/t80-023-075chars.wav",
+    "sha256": "1eb3d45afbfa8020979379fa7532ce6d8fe7995b813cb940b246d8aaa5955a98",
+    "seconds": 4.32,
+    "lead_ms_50": 560,
+    "lead_ms_40": 580,
+    "first_frame_above_-40_ms": 580,
+    "onset_first50ms_db": [
+      -38.3,
+      -39.4,
+      -26.4,
+      -18.1,
+      -17.2
+    ]
+  },
+  {
+    "i": 24,
+    "chars": 77,
+    "opening_class": "soft",
+    "first_word": "whether",
+    "path": "/home/ryan/bench-archive/80/t80-024-077chars.wav",
+    "sha256": "e3762a7bc19095c86331b2ec8b825f9125065d22baaa89736bc176921a1f71a8",
+    "seconds": 5.36,
+    "lead_ms_50": 500,
+    "lead_ms_40": 500,
+    "first_frame_above_-40_ms": 500,
+    "onset_first50ms_db": [
+      -38.7,
+      -35.1,
+      -33.5,
+      -32.4,
+      -30.4
+    ]
+  },
+  {
+    "i": 25,
+    "chars": 78,
+    "opening_class": "soft",
+    "first_word": "so",
+    "path": "/home/ryan/bench-archive/80/t80-025-078chars.wav",
+    "sha256": "fdb2fb1fa3591f29e64b06400c95c4a58435fd0359ff4d2c080fff9f07b2edc8",
+    "seconds": 5.36,
+    "lead_ms_50": 500,
+    "lead_ms_40": 510,
+    "first_frame_above_-40_ms": 510,
+    "onset_first50ms_db": [
+      -34.3,
+      -32.1,
+      -28.7,
+      -30.5,
+      -30.5
+    ]
+  },
+  {
+    "i": 26,
+    "chars": 73,
+    "opening_class": "soft",
+    "first_word": "hmm",
+    "path": "/home/ryan/bench-archive/80/t80-026-073chars.wav",
+    "sha256": "201acb25788b75c3029e90ba38c1d78a66167fb91dd6f82b0e7c2bd18328f97b",
+    "seconds": 4.8,
+    "lead_ms_50": 530,
+    "lead_ms_40": 580,
+    "first_frame_above_-40_ms": 580,
+    "onset_first50ms_db": [
+      -28.8,
+      -28.0,
+      -28.4,
+      -28.8,
+      -28.8
+    ]
+  },
+  {
+    "i": 27,
+    "chars": 74,
+    "opening_class": "soft",
+    "first_word": "shall",
+    "path": "/home/ryan/bench-archive/80/t80-027-074chars.wav",
+    "sha256": "966a9178f6f1146a29e5371f53b5195a0b4a5f5a84c129ea031a892032ba428a",
+    "seconds": 4.24,
+    "lead_ms_50": 370,
+    "lead_ms_40": 380,
+    "first_frame_above_-40_ms": 380,
+    "onset_first50ms_db": [
+      -38.4,
+      -33.9,
+      -34.6,
+      -32.5,
+      -30.5
+    ]
+  },
+  {
+    "i": 28,
+    "chars": 75,
+    "opening_class": "soft",
+    "first_word": "here's",
+    "path": "/home/ryan/bench-archive/80/t80-028-075chars.wav",
+    "sha256": "4b91806303dd809c5d3d4329660453cd395a3849626590f320c176ec2e337978",
+    "seconds": 5.12,
+    "lead_ms_50": 520,
+    "lead_ms_40": 540,
+    "first_frame_above_-40_ms": 540,
+    "onset_first50ms_db": [
+      -39.5,
+      -40.6,
+      -42.2,
+      -22.3,
+      -16.0
+    ]
+  },
+  {
+    "i": 29,
+    "chars": 82,
+    "opening_class": "soft",
+    "first_word": "well",
+    "path": "/home/ryan/bench-archive/80/t80-029-082chars.wav",
+    "sha256": "845766c31ecae24e1ccbfc5e004672de1fbebd8d81ca6d64af95f1b4d23e48e4",
+    "seconds": 4.8,
+    "lead_ms_50": 540,
+    "lead_ms_40": 550,
+    "first_frame_above_-40_ms": 550,
+    "onset_first50ms_db": [
+      -27.8,
+      -22.4,
+      -18.1,
+      -15.9,
+      -12.7
+    ]
+  },
+  {
+    "i": 30,
+    "chars": 82,
+    "opening_class": "filler-dash",
+    "first_word": "thanks",
+    "path": "/home/ryan/bench-archive/80/t80-030-082chars.wav",
+    "sha256": "3823adb8ed8d45c0cd4dd40cc4f7c9fb2cbf70f68268299ee3b8083550652f7b",
+    "seconds": 5.12,
+    "lead_ms_50": 540,
+    "lead_ms_40": 550,
+    "first_frame_above_-40_ms": 550,
+    "onset_first50ms_db": [
+      -25.0,
+      -13.3,
+      -12.2,
+      -12.0,
+      -12.6
+    ]
+  },
+  {
+    "i": 31,
+    "chars": 79,
+    "opening_class": "soft",
+    "first_word": "fair",
+    "path": "/home/ryan/bench-archive/80/t80-031-079chars.wav",
+    "sha256": "dd6affd43dde2808f076052f797c0a144e62fde18b8a7e49c7028efc7536f1f7",
+    "seconds": 5.52,
+    "lead_ms_50": 560,
+    "lead_ms_40": 600,
+    "first_frame_above_-40_ms": 600,
+    "onset_first50ms_db": [
+      -25.5,
+      -19.8,
+      -17.8,
+      -16.9,
+      -16.5
+    ]
+  },
+  {
+    "i": 32,
+    "chars": 25,
+    "opening_class": "soft",
+    "first_word": "the",
+    "path": "/home/ryan/bench-archive/80/t80-032-025chars.wav",
+    "sha256": "8addb5531c789448ad75bc7b3f6dd4fb54fcc01d646f253473837d6229c3e1cf",
+    "seconds": 2.16,
+    "lead_ms_50": 680,
+    "lead_ms_40": 690,
+    "first_frame_above_-40_ms": 690,
+    "onset_first50ms_db": [
+      -27.3,
+      -21.2,
+      -20.5,
+      -21.1,
+      -29.6
+    ]
+  },
+  {
+    "i": 33,
+    "chars": 34,
+    "opening_class": "plain",
+    "first_word": "i",
+    "path": "/home/ryan/bench-archive/80/t80-033-034chars.wav",
+    "sha256": "6cef446a7563e6ced45a38e20d5f7939c5ba241e0b99033bed737314fdef0b14",
+    "seconds": 2.64,
+    "lead_ms_50": 450,
+    "lead_ms_40": 450,
+    "first_frame_above_-40_ms": 450,
+    "onset_first50ms_db": [
+      -27.7,
+      -22.6,
+      -18.5,
+      -19.4,
+      -19.2
+    ]
+  },
+  {
+    "i": 34,
+    "chars": 35,
+    "opening_class": "plain",
+    "first_word": "your",
+    "path": "/home/ryan/bench-archive/80/t80-034-035chars.wav",
+    "sha256": "980050764ae90591632c4b0ed74a6ce7eb6d8b02e1e3a1676b37bb86adc8a4a0",
+    "seconds": 2.56,
+    "lead_ms_50": 720,
+    "lead_ms_40": 720,
+    "first_frame_above_-40_ms": 720,
+    "onset_first50ms_db": [
+      -33.9,
+      -22.9,
+      -20.2,
+      -18.5,
+      -17.4
+    ]
+  },
+  {
+    "i": 35,
+    "chars": 50,
+    "opening_class": "soft",
+    "first_word": "there",
+    "path": "/home/ryan/bench-archive/80/t80-035-050chars.wav",
+    "sha256": "c70ef44590f9fe0cb14d1b13c3adb2b8e781eabccd4304dd0ae4b2309399d195",
+    "seconds": 3.12,
+    "lead_ms_50": 680,
+    "lead_ms_40": 690,
+    "first_frame_above_-40_ms": 690,
+    "onset_first50ms_db": [
+      -37.3,
+      -24.6,
+      -20.1,
+      -19.7,
+      -19.4
+    ]
+  },
+  {
+    "i": 36,
+    "chars": 65,
+    "opening_class": "soft",
+    "first_word": "the",
+    "path": "/home/ryan/bench-archive/80/t80-036-065chars.wav",
+    "sha256": "10f87feeb922a5bee9054112549940d3238593ab8f5626833a387b3cc40678f6",
+    "seconds": 4.56,
+    "lead_ms_50": 490,
+    "lead_ms_40": 510,
+    "first_frame_above_-40_ms": 510,
+    "onset_first50ms_db": [
+      -22.0,
+      -17.8,
+      -18.1,
+      -19.3,
+      -20.7
+    ]
+  },
+  {
+    "i": 37,
+    "chars": 125,
+    "opening_class": "filler-dash",
+    "first_word": "okay",
+    "path": "/home/ryan/bench-archive/80/t80-037-125chars.wav",
+    "sha256": "b8d5a36df042ba2fee889ba2edd84c20549ef876eb43f250e5e79f715ca3c281",
+    "seconds": 9.04,
+    "lead_ms_50": 1100,
+    "lead_ms_40": 1100,
+    "first_frame_above_-40_ms": 1100,
+    "onset_first50ms_db": [
+      -19.3,
+      -16.9,
+      -17.5,
+      -17.4,
+      -17.5
+    ]
+  },
+  {
+    "i": 38,
+    "chars": 138,
+    "opening_class": "soft",
+    "first_word": "here's",
+    "path": "/home/ryan/bench-archive/80/t80-038-138chars.wav",
+    "sha256": "1405f3a8f971982b23bcb69531c275bfcab79eb5d4e0819b5e9a3bb6f668d7c6",
+    "seconds": 8.8,
+    "lead_ms_50": 540,
+    "lead_ms_40": 590,
+    "first_frame_above_-40_ms": 590,
+    "onset_first50ms_db": [
+      -35.7,
+      -21.5,
+      -18.9,
+      -18.9,
+      -19.9
+    ]
+  },
+  {
+    "i": 39,
+    "chars": 144,
+    "opening_class": "soft",
+    "first_word": "so",
+    "path": "/home/ryan/bench-archive/80/t80-039-144chars.wav",
+    "sha256": "7834697315cde592255722627194dbacc7409050f043acd696cb18ac16182903",
+    "seconds": 8.88,
+    "lead_ms_50": 500,
+    "lead_ms_40": 510,
+    "first_frame_above_-40_ms": 510,
+    "onset_first50ms_db": [
+      -34.0,
+      -33.3,
+      -30.4,
+      -30.5,
+      -30.0
+    ]
+  },
+  {
+    "i": 40,
+    "chars": 147,
+    "opening_class": "soft",
+    "first_word": "well",
+    "path": "/home/ryan/bench-archive/80/t80-040-147chars.wav",
+    "sha256": "4462d7d4fe2d97fcac3509f9bb4b04faab48725680a498a17e17b8d8e419643c",
+    "seconds": 8.08,
+    "lead_ms_50": 510,
+    "lead_ms_40": 510,
+    "first_frame_above_-40_ms": 510,
+    "onset_first50ms_db": [
+      -37.0,
+      -33.9,
+      -32.0,
+      -30.4,
+      -25.6
+    ]
+  },
+  {
+    "i": 41,
+    "chars": 169,
+    "opening_class": "soft",
+    "first_word": "whether",
+    "path": "/home/ryan/bench-archive/80/t80-041-169chars.wav",
+    "sha256": "a1f8bbd38516ae3bff5ad7a7c1596bc5bf10d7fb4e5e09295152cd6a9f6185ca",
+    "seconds": 10.56,
+    "lead_ms_50": 500,
+    "lead_ms_40": 500,
+    "first_frame_above_-40_ms": 500,
+    "onset_first50ms_db": [
+      -28.8,
+      -22.1,
+      -18.8,
+      -17.9,
+      -17.0
+    ]
+  },
+  {
+    "i": 42,
+    "chars": 213,
+    "opening_class": "soft",
+    "first_word": "so",
+    "path": "/home/ryan/bench-archive/80/t80-042-213chars.wav",
+    "sha256": "58ed1e79afa2f2dc5433e2c8639ef25b5b966def34d800ea065d973d23e9f9db",
+    "seconds": 13.04,
+    "lead_ms_50": 500,
+    "lead_ms_40": 520,
+    "first_frame_above_-40_ms": 520,
+    "onset_first50ms_db": [
+      -36.9,
+      -31.9,
+      -29.8,
+      -28.9,
+      -26.9
+    ]
+  }
+]

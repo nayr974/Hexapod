@@ -1,0 +1,12 @@
+[
+  {
+    "lock_mode": "whole",
+    "identical_to_serial": 12,
+    "differing": 0
+  },
+  {
+    "lock_mode": "none",
+    "identical_to_serial": 0,
+    "differing": 12
+  }
+]
