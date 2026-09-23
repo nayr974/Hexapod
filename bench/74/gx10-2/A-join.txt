@@ -1,0 +1,30 @@
+TASK 74 — TTS service behaviour around gx10-1's four gap stamps
+Join: symmetric +/- 5 s on the ACCEPT stamp (the boxes skew by up to ~2.9 s, not constantly)
+No 1 Hz record exists for these windows -- none was running. Tier B's own
+loggers.py:310 lines (10 s averages) are used instead and labelled as such.
+
+==============================================================================================================
+2026-09-23T15:17:35Z   clause 9 -> 10
+window 15:17:30.000Z .. 15:17:40.000Z
+
+  rid 71da59a2  accepted 2026-09-23T15:17:30.662Z  chars 90  lock_wait 0.018 ms
+    first chunk 597.6 ms   prefill 29.8   chunk0 decode 475.9
+    chunks 8  steps 8  audio/chunk 640.0 ms
+    worst inter-chunk wall/audio 0.857 at chunk 3
+    cumulative buffer minimum 119.9 ms
+
+  Tier B (10 s averages, NOT a 1 Hz record):
+    15:17:45Z  prompt  55.1 tok/s  gen   5.7 tok/s  Running 1  Waiting 0
+==============================================================================================================
+2026-09-23T15:44:04Z   clauses 9->10, 10->11, 12->13 of one reply
+window 15:43:59.000Z .. 15:44:09.000Z
+
+  rid 65f5f66f  accepted 2026-09-23T15:44:01.155Z  chars 41  lock_wait 0.055 ms
+    first chunk 589.0 ms   prefill 31.0   chunk0 decode 433.0
+    chunks 6  steps 8  audio/chunk 640.0 ms
+    worst inter-chunk wall/audio 0.897 at chunk 2
+    cumulative buffer minimum 105.8 ms
+
+  Tier B (10 s averages, NOT a 1 Hz record):
+    15:44:15Z  prompt  11.6 tok/s  gen   1.8 tok/s  Running 0  Waiting 0
+==============================================================================================================

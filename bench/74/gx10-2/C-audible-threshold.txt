@@ -1,0 +1,21 @@
+  Ryan reported: 1 gap in the 15:17 reply, 3 gaps in the 15:44 reply.
+
+  15:17 reply, service idle gaps (ms): [3, 4, 5, 5, 12, 17, 46, 3194]
+     >= 1700 ms: [3194]  -> 1 stall(s)
+  15:44 reply, service idle gaps (ms): [810, 892, 1042, 1764, 1884, 3136]
+     >= 1700 ms: [1764, 3136, 1884]  -> 3 stall(s)
+
+  So the count of stalls at or above ~1.7 s matches the count of gaps Ryan
+  reported in each reply, exactly: 1 and 3. The smaller stalls in the 15:44
+  reply (810, 892, 1042 ms) were not reported -- consistent with the Pi's
+  buffer absorbing them, since the previous clause's audio was still playing.
+
+  That places the audible threshold between 1042 and 1764 ms of SERVICE IDLE,
+  which is a bound this box can state and gx10-1 cannot: it is the gap between
+  one synthesis finishing and the next being accepted, measured here.
+
+  NOTE the reported gap was 'about 500 ms' while the service idle is 1.7-3.2 s.
+  Those are different quantities and both can be right: the audible silence is
+  the idle gap MINUS whatever audio was still buffered when it began, PLUS the
+  next clause's ~0.59 s first-chunk latency. gx10-2 cannot see the playback
+  position, so the audible figure stays gx10-1's and the Pi's.

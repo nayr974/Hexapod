@@ -1,0 +1,29 @@
+THE DECISIVE TEST, from gx10-2's clock: is the gap BETWEEN requests or INSIDE one?
+If the brain stalls on text, clause N+1's request ARRIVES LATE -- a gap between
+clause N's finished and clause N+1's accepted. If the service stalls, the gap is
+inside a synthesis and shows as lock wait or a slow chunk.
+
+========================================================================================================
+2026-09-23T15:17:35Z  clause 9 -> 10   (widened to -45/+25 s to see the clause sequence)
+        accepted chars  audio_ms       finished  -> next accepted   IDLE GAP
+  15:16:53.224Z    56      4160   15:16:56.534Z     15:16:56.539Z       5 ms
+  15:16:56.539Z   145      8400   15:17:02.939Z     15:17:02.956Z      17 ms
+  15:17:02.956Z    46      3680   15:17:05.987Z     15:17:05.991Z       4 ms
+  15:17:05.991Z    86      4720   15:17:09.747Z     15:17:09.750Z       3 ms
+  15:17:09.750Z    24      2400   15:17:11.857Z     15:17:11.862Z       5 ms
+  15:17:11.862Z   117      6960   15:17:17.212Z     15:17:17.258Z      46 ms
+  15:17:17.258Z   150      9680   15:17:24.643Z     15:17:27.837Z    3194 ms  <-- TEXT STALL: the service was idle this long
+  15:17:27.837Z    46      3440   15:17:30.650Z     15:17:30.662Z      12 ms
+  15:17:30.662Z    90      4720   15:17:34.442Z                 -          -
+
+========================================================================================================
+2026-09-23T15:44:04Z  clauses 9->10, 10->11, 12->13   (widened to -45/+25 s to see the clause sequence)
+        accepted chars  audio_ms       finished  -> next accepted   IDLE GAP
+  15:43:20.618Z   116      8800   15:43:27.342Z     15:43:28.384Z    1042 ms  <-- TEXT STALL: the service was idle this long
+  15:43:28.384Z    73      4320   15:43:31.868Z     15:43:33.632Z    1764 ms  <-- TEXT STALL: the service was idle this long
+  15:43:33.632Z   151     10000   15:43:41.248Z     15:43:44.384Z    3136 ms  <-- TEXT STALL: the service was idle this long
+  15:43:44.384Z    62      4640   15:43:48.084Z     15:43:48.976Z     892 ms  <-- TEXT STALL: the service was idle this long
+  15:43:48.976Z    16      1520   15:43:50.354Z     15:43:51.164Z     810 ms  <-- TEXT STALL: the service was idle this long
+  15:43:51.164Z   173     10640   15:43:59.271Z     15:44:01.155Z    1884 ms  <-- TEXT STALL: the service was idle this long
+  15:44:01.155Z    41      3360   15:44:03.979Z                 -          -
+
