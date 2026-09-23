@@ -63,7 +63,12 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from .. import speech_onset
+from .. import speaking_state, speech_onset
+from ..row_keys import (
+    SPEAKING_REASON_CANCELLED,
+    SPEAKING_REASON_DRAINED,
+    SPEAKING_REASON_ENQUEUE,
+)
 from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
 from ..turn import rows as turn_rows
@@ -516,6 +521,7 @@ class VoiceSession:
         hallucination_filter: HallucinationFilter | None = None,
         trace: bool | None = None,
         onset: Any = None,
+        speaking: Any = None,
     ) -> None:
         self.config = config
         self._send_json = send_json
@@ -601,6 +607,15 @@ class VoiceSession:
         #: other, and the state says which session it was. Results 33 A.3.6
         #: run 8 is what an exemption cost the last time one was written.
         self._onset = onset if onset is not None else speech_onset.writer()
+        #: TASK 75 PART B.2: the other half of the same idea and the same
+        #: injection. `speech_onset` says "the PERSON has begun to speak" and
+        #: deliberately stops at the run's terminal; this says "the ROBOT still
+        #: has audio to make", which is the window that starves the TTS when a
+        #: 3.9 s Tier B call lands in it. Process-wide for the reason the onset
+        #: writer is: the Pi opens one socket per reply, so a per-socket writer
+        #: would race the next reply's rising edge against the last one's fall.
+        self._speaking_state = (speaking if speaking is not None
+                                else speaking_state.writer())
         if vad is not None and hasattr(vad, "on_onset"):
             vad.on_onset = self._note_onset
 
@@ -1857,6 +1872,11 @@ class VoiceSession:
                 return
             self._start_worker()
         self._queue.put_nowait(_TtsItem(shaped, instruct, pause, emit_reason, span))
+        # TASK 75 PART B.2: the rising edge of `_speech_pending`, taken here
+        # because this is the ONE place text enters the queue -- before the
+        # first engine request, so the gist yields for the whole synthesis and
+        # not merely for the part of it that has already made a sound.
+        self._note_speaking(True, SPEAKING_REASON_ENQUEUE)
 
     # ------------------------------------------------------ driven speech
 
@@ -2906,6 +2926,29 @@ class VoiceSession:
             return False
         return bool(self._sending_clause or self._held_pcm_bytes or self._holds)
 
+    def _note_speaking(self, busy: bool, reason: str) -> None:
+        """Publish `_speech_pending`'s value for the other process. Task 75 B.2.
+
+        Called at the three edges the session already owns -- the clause handed
+        to the worker, the reply drained, the reply cancelled -- and nowhere
+        else. It does NOT recompute the predicate: a second reading of "is the
+        robot speaking" is the two-spellings fault CLAUDE.md names, and the
+        falling edge is taken where `_maybe_finish_turn` has already decided
+        the reply is over.
+
+        Never raises and never awaits: `SpeakingWriter.note` swallows, and the
+        store write under it is synchronous, the same bargain `body/telemetry`
+        makes from this loop on every pose frame.
+        """
+        writer = getattr(self, "_speaking_state", None)
+        if writer is None:
+            return
+        try:
+            writer.note(busy, reason, session_id=self.session_id,
+                        run_id=self._speech_run_id())
+        except Exception:  # noqa: BLE001 - the record never breaks a reply
+            log.exception("voice: noting the speaking state failed")
+
     def _speech_pending(self) -> bool:
         """Is any of this reply's speech still anywhere in the pipeline?
 
@@ -3404,6 +3447,10 @@ class VoiceSession:
         # has gone. `aclose` calls this unconditionally, which is what keeps a
         # dropped socket from muting the session.
         await self._leave_floor()
+        # TASK 75 PART B.2: a cancelled reply makes no more audio, and its
+        # `_finish_turn` may be a whole run terminal away. Taken after the
+        # drain so the row cannot say quiet while a lane is still sending.
+        self._note_speaking(False, SPEAKING_REASON_CANCELLED)
 
     def _stop_sending(self) -> None:
         """The gateway stopped sending PCM. **Not the end of playback.**
@@ -4497,6 +4544,10 @@ class VoiceSession:
         means nothing happened on this socket, and nothing is written.
         """
         reason, self._end_reason = self._end_reason or reason, None
+        # TASK 75 PART B.2: the falling edge. Here and not in
+        # `_maybe_finish_turn`, because `aclose` and the undriven path reach
+        # the end of a reply through this method and not through that one.
+        self._note_speaking(False, SPEAKING_REASON_DRAINED)
         # TASK 44. Read BEFORE `marks` is taken, because it adds one.
         heard = self._heard_block(self._turn_run_id or self._audio_run_id)
         marks, self.marks = self.marks, {}

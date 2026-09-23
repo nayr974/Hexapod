@@ -1,0 +1,71 @@
+# Task 75 Part B, gx10-1: the outputs of the five read-only queries beside this file
+# Store: /home/ryan/.local/share/hexapod/hexapod.db (opened mode=ro)
+# Run at 2026-09-23T22:43:50Z on gx10-1
+
+== partB_skip_reasons.py ==
+reply_unspoken         270  first 2026-09-14T02:21:14.367Z  last 2026-09-23T19:52:43.050Z
+run_streaming          112  first 2026-09-14T02:20:14.345Z  last 2026-09-23T20:34:45.612Z
+run_queued              30  first 2026-09-13T23:36:54.063Z  last 2026-09-23T15:16:44.893Z
+
+gist_call rows: (13208, '2026-09-13T23:15:54.814Z', '2026-09-23T22:42:57.047Z')
+
+== partB_handoff_to_post.py ==
+started_at                 json.ts (handoff)           started-handoff s
+2026-09-14T02:59:18.461Z   2026-09-14T02:59:18.457Z                0.004
+2026-09-14T06:40:04.670Z   2026-09-14T06:40:04.665Z                0.005
+2026-09-14T08:10:27.224Z   2026-09-14T08:10:27.221Z                0.003
+2026-09-14T15:46:25.239Z   2026-09-14T15:46:25.236Z                0.003
+2026-09-16T03:24:16.147Z   2026-09-16T03:24:16.143Z                0.004
+2026-09-18T20:02:06.703Z   2026-09-18T20:02:06.701Z                0.002
+2026-09-20T20:46:30.895Z   2026-09-20T20:46:30.891Z                0.004
+2026-09-21T22:11:26.056Z   2026-09-21T22:11:26.051Z                0.005
+
+ALL 13208 gist_call rows: started_at - handoff_ts  p50 0.003s p95 0.006s max 0.037s  >1s: 0
+
+== partB_audio_end_vs_gist.py ==
+gist_start                 run             reason     t0_ts                      audio_end                    gist-t0  end-gist clauses driven ledger.ts                 
+2026-09-14T02:59:18.461Z   ra86f3bcc073c   audio_end  2026-09-14T02:59:17.935Z   2026-09-14T02:59:28.114Z       0.526     9.654       2   True 2026-09-14T02:59:28.117Z  
+2026-09-14T06:40:04.670Z   r218f83b7e048   audio_end  2026-09-14T06:40:03.361Z   2026-09-14T06:40:06.233Z       1.309     1.563       1   True 2026-09-14T06:40:06.235Z  
+2026-09-14T08:10:27.224Z   r27c6c19315ac   audio_end  2026-09-14T08:10:26.047Z   2026-09-14T08:10:35.632Z       1.177     8.409       2   True 2026-09-14T08:10:35.634Z  
+2026-09-14T15:46:25.239Z   r2744f071bde9   audio_end  2026-09-14T15:46:22.068Z   2026-09-14T15:46:25.971Z       3.171     0.733       1   True 2026-09-14T15:46:25.974Z  
+2026-09-16T03:24:16.147Z   rf0747dfd2bf2   audio_end  2026-09-16T03:24:13.107Z   2026-09-16T03:24:17.268Z       3.040     1.122       1   True 2026-09-16T03:24:17.271Z  
+2026-09-18T20:02:06.703Z   r6a6fd78a0a0d   audio_end  2026-09-18T20:02:06.104Z   2026-09-18T20:02:09.682Z       0.599     2.980       1   True 2026-09-18T20:02:09.685Z  
+2026-09-20T20:46:30.895Z   r1165ecb351a6   audio_end  2026-09-20T20:46:27.438Z   2026-09-20T20:46:33.384Z       3.457     2.490       1   True 2026-09-20T20:46:33.388Z  
+2026-09-21T22:11:26.056Z   rb56a15040c46   audio_end  2026-09-21T22:11:23.868Z   2026-09-21T22:11:28.606Z       2.188     2.551       1   True 2026-09-21T22:11:28.612Z  
+
+== partB_first_chunk_vs_final.py ==
+run             FINAL          audio.start(est)  gist_start      start-FINAL  gist-FINAL  audio_started_before_FINAL
+ra86f3bcc073c   02:59:18.115   02:59:18.525      02:59:18.461         +0.410      +0.346                       False
+r218f83b7e048   06:40:03.353   06:40:03.938      06:40:04.670         +0.586      +1.317                       False
+r27c6c19315ac   08:10:26.143   08:10:26.624      08:10:27.224         +0.482      +1.081                       False
+r2744f071bde9   15:46:22.108   15:46:22.690      15:46:25.239         +0.582      +3.131                       False
+rf0747dfd2bf2   03:24:13.167   03:24:13.682      03:24:16.147         +0.515      +2.980                       False
+r6a6fd78a0a0d   20:02:06.101   20:02:06.673      20:02:06.703         +0.572      +0.602                       False
+r1165ecb351a6   20:46:27.480   20:46:28.047      20:46:30.895         +0.567      +3.415                       False
+rb56a15040c46   22:11:23.937   22:11:24.407      22:11:26.056         +0.471      +2.119                       False
+
+== partB_replay_probe.py ==
+2026-09-14T02:59:18.461Z: legs1/2 clear; turns in grace=1 null_outcome_now=0
+     id=5007 ts=2026-09-14T02:59:18.115Z run=ra86f3bcc073c outcome=spoken spoken_ms=7800 session=reachy
+2026-09-14T06:40:04.670Z: legs1/2 clear; turns in grace=8 null_outcome_now=0
+     id=5207 ts=2026-09-14T06:40:03.352Z run=r218f83b7e048 outcome=spoken spoken_ms=2600 session=reachy
+     id=5205 ts=2026-09-14T06:40:01.863Z run=re516a338d6e6 outcome=cancelled spoken_ms=0 session=reachy
+     id=5202 ts=2026-09-14T06:39:39.927Z run=r153fb6eac57f outcome=spoken spoken_ms=2040 session=reachy
+2026-09-14T08:10:27.224Z: legs1/2 clear; turns in grace=5 null_outcome_now=0
+     id=5217 ts=2026-09-14T08:10:26.142Z run=r27c6c19315ac outcome=spoken spoken_ms=6920 session=reachy
+     id=5215 ts=2026-09-14T08:10:08.903Z run=rcfd1eef46301 outcome=spoken spoken_ms=11440 session=reachy
+     id=5213 ts=2026-09-14T08:09:47.611Z run=r6911a4a1be1a outcome=spoken spoken_ms=15200 session=reachy
+2026-09-14T15:46:25.239Z: legs1/2 clear; turns in grace=3 null_outcome_now=0
+     id=5235 ts=2026-09-14T15:46:22.108Z run=r2744f071bde9 outcome=spoken spoken_ms=4440 session=reachy
+     id=5233 ts=2026-09-14T15:46:05.709Z run=r73246f094957 outcome=spoken spoken_ms=1560 session=reachy
+     id=5231 ts=2026-09-14T15:45:57.636Z run=r41f60a5adc55 outcome=spoken spoken_ms=4840 session=reachy
+2026-09-16T03:24:16.147Z: legs1/2 clear; turns in grace=1 null_outcome_now=0
+     id=5944 ts=2026-09-16T03:24:13.165Z run=rf0747dfd2bf2 outcome=spoken spoken_ms=4680 session=reachy
+2026-09-18T20:02:06.703Z: legs1/2 clear; turns in grace=1 null_outcome_now=0
+     id=6426 ts=2026-09-18T20:02:06.100Z run=r6a6fd78a0a0d outcome=spoken spoken_ms=2680 session=reachy
+2026-09-20T20:46:30.895Z: legs1/2 clear; turns in grace=3 null_outcome_now=0
+     id=6876 ts=2026-09-20T20:46:27.479Z run=r1165ecb351a6 outcome=spoken spoken_ms=6040 session=reachy
+     id=6874 ts=2026-09-20T20:46:13.342Z run=rec267e484d31 outcome=spoken spoken_ms=6160 session=reachy
+     id=6872 ts=2026-09-20T20:46:04.642Z run=r0295357b87e2 outcome=spoken spoken_ms=1000 session=reachy
+2026-09-21T22:11:26.056Z: legs1/2 clear; turns in grace=1 null_outcome_now=0
+     id=7165 ts=2026-09-21T22:11:23.936Z run=rb56a15040c46 outcome=spoken spoken_ms=4760 session=reachy
