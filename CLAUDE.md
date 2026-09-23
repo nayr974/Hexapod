@@ -853,7 +853,14 @@ other worker's box; a brief names the box it is for.
   three-fold fix); against a 5 of 32 control no refutation is reachable
   at n = 40 at any k, and the cheap lever is the control's n, not the
   arm's (gx10-1, 2026-09-23 09:5xZ, corrected before the number
-  arrived, which is the whole value of writing the rule first).
+  arrived, which is the whole value of writing the rule first). And
+  where to spend the next requests: extend the CONTROL while the
+  treatment arm is at zero, extend the TREATMENT arm the moment it is
+  not (the Part C agent's rule, after 32 extra control sends moved p by
+  +0.0025 and doubling the arm moved it from 0.082 to 0.034). An
+  extension taken after an interim look is a two-stage design and its
+  nominal p is reported as nominal, with the boundary it clears and the
+  one it does not.
 - Review results by reading the files, then write the next brief.
 - A brief's operational verb (an install, a reload, a restart, a copy)
   is read against the target box's own files before it is written, and
