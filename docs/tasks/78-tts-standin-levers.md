@@ -56,6 +56,18 @@ A.3. The gain expected is up to ~100 ms off every clause's first byte
 and every reply's first audio; state it as measured, p50 and p90, on
 the stand-in against the stand-in without the cache, same clauses.
 
+A.1 RESULT (2026-09-23 22:26Z, 31c2907e): the premise was false. The three
+steps total 1.1 ms p50 (`_seed_rng` 0.445, the split 0.010, the
+voice-clone prompt load 0.619, because the wrapper precomputes the
+embedding to `/config/speakers/ref_voice.pt` at startup), and the ~111
+ms is UNACCOUNTED engine work on chunk 0: the phase-1 waveform decode
+(results 72 B.7, `model.py:994`) plus the prompt construction
+(`model.py:576-734`). B.1's "setup" figure was flat across chunk sizes
+because it is a per-chunk cost on a chunk every size has. A.2 and A.3
+are NOT built. The decomposition of the 111 ms into prompt construction
+and waveform decode is folded into Part B's patch (stamps in the
+stand-in's copy of `model.py`).
+
 ## Part B: the calibration lever at chunk_size 4
 
 Results 72 B.5/B.7: at chunk_size 4 the first byte is 226 ms sooner
