@@ -350,6 +350,23 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    the wrong layer.** Split by cause first, state the predicate before the
    numbers, and never clean the population by value.
 
+   **CORRECTED 2026-09-23 16:0xZ — the 42 are NOT text stalls.** The cause rule
+   ("the next clause's `t_request` delta exceeds the previous clause's
+   `audio_seconds`") measures the PREVIOUS CLAUSE'S SEND TIME, not text. On the
+   serial path `t_request_{N+1}` IS `t_end_N` (0.0-0.4 ms apart on every
+   boundary of two live replies): `_run_queue` (`session.py:2894`) cannot start
+   clause N+1 until clause N's `_speak` (`:2911`) returns, and `_speak` ends
+   awaiting `_send_frames`. In all seven measured gaps the model had finished
+   the whole reply 14-51 s earlier, completion tokens in the gap were 0, and the
+   engine read Running 0 / Waiting 0. The mechanism is the gateway blocked in
+   `await websocket.send_bytes()` on a bounded downstream buffer (~8.6 s ceiling
+   over 200 replies, 13 of 200, long replies only); the tell is `produce_ms`
+   exceeding `audio_seconds` on the blocked clause. The class is **GATEWAY
+   SEND-BLOCKED**. Consequence for this invariant: the margin's terms are all
+   production-side, so **once the gateway runs ahead of realtime the margin is
+   not the Pi's buffer and cannot indicate an audible gap** — `0/491` is a
+   measurement of the production pipeline, not of what a listener heard.
+
    **AND THE LOOKAHEAD DOES NOT MOVE EITHER OF THEM.** +0.91 s p50 on 33
    boundary pairs with it on against +0.93 s on 458 with it off, 0 underruns in
    either. The brain-side feature is correct and gains nothing, because the TTS
