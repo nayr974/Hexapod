@@ -156,6 +156,17 @@ column A and results 55 D7 (eos→first heard 2.71 s).
    `session.py:1628`, `:450`) — only the synthesis is missing. Across five
    nights that is **338.0 s of 2,720.1 s of reply production, 12.4% of all
    speaking wall time** (task 70, results 70).
+   **From task 71, READ THE GAP OFF THE SENT PAIR, NOT `t_end_ms`.** With a
+   clause of lookahead the producer runs ahead of the sender, so `t_end_ms`
+   and `t_first_chunk_ms` become PRODUCTION stamps while the wire is
+   elsewhere; reading a boundary off them would report the overlap as if it
+   were the gap. `tts_trace`'s clause entries carry `t_first_sent_ms` and
+   `t_last_sent_ms`, set by the sender, and **the per-boundary gap is clause
+   N's `t_last_sent_ms` to N+1's `t_first_sent_ms`**. They are `None` on the
+   serial path's rows and on a clause that sent nothing, so a mixed window
+   must be split by which path produced it. A row that changes meaning under
+   an unchanged name is the fault this file exists to stop.
+
    Separately and always audible: **`PAUSE_SENTENCE_MS = 200`
    (`gateway_voice/tts.py:111`, `PAUSE_CLAUSE_MS = 0`)** is real zero PCM
    emitted after every sentence-ending clause (`session.py:2194`), a design

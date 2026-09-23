@@ -398,6 +398,17 @@ class ClauseMark:
     t_engine_first_byte_ms: float | None = None
     t_first_chunk_ms: float | None = None
     t_last_chunk_ms: float | None = None
+    #: TASK 71. When this clause's FIRST and LAST frames reached `send_bytes`.
+    #: Before the clause of lookahead these were within a chunk of
+    #: `t_first_chunk_ms` and `t_end_ms` and nobody needed them; with a
+    #: producer running ahead, every other stamp on this row is a production
+    #: time and these two are the only ones on the wire's side of the split.
+    #: Invariant 8b's per-boundary gap is clause N's `t_last_sent_ms` to
+    #: N+1's `t_first_sent_ms`, and reading it off `t_end_ms` instead would
+    #: report the overlap as if it were the gap. `None` on the serial path's
+    #: rows and on a clause that sent nothing.
+    t_first_sent_ms: float | None = None
+    t_last_sent_ms: float | None = None
     t_end_ms: float | None = None
     chunks: int = 0
     bytes: int = 0
@@ -423,6 +434,8 @@ class ClauseMark:
             "t_engine_first_byte_ms": self.t_engine_first_byte_ms,
             "t_first_chunk_ms": self.t_first_chunk_ms,
             "t_last_chunk_ms": self.t_last_chunk_ms,
+            "t_first_sent_ms": self.t_first_sent_ms,
+            "t_last_sent_ms": self.t_last_sent_ms,
             "t_end_ms": self.t_end_ms,
             "chunks": self.chunks,
             "bytes": self.bytes,
@@ -552,6 +565,23 @@ class TtsTrace:
         self.t_last_sent_ms = now
         if mark is not None:
             mark.t_sent_to_pi_ms = now
+
+    def clause_first_sent(self, clause: ClauseMark | None) -> None:
+        """TASK 71: this clause's first frame is going to `send_bytes`.
+
+        Takes the `ClauseMark` rather than reading `self._clause`, because
+        with a clause of lookahead the open clause is the one being MADE and
+        this is about the one being SENT -- two different clauses, which is
+        the whole point of the feature. Later calls in the same clause are
+        ignored, so this is the first frame and not the last one.
+        """
+        if clause is not None and clause.t_first_sent_ms is None:
+            clause.t_first_sent_ms = self.ms()
+
+    def clause_last_sent(self, clause: ClauseMark | None) -> None:
+        """TASK 71: the most recent frame of this clause, on every chunk."""
+        if clause is not None:
+            clause.t_last_sent_ms = self.ms()
 
     def clause_end(self, *, pause_ms: int = 0, error: str | None = None) -> None:
         clause = self._clause

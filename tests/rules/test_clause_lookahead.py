@@ -1,0 +1,788 @@
+"""**One clause of lookahead: the synthesis of N+1 overlaps the sending of N.**
+
+Task 71 Part A, and what it implements is results 70's measurement, carried in
+`docs/rules/turn-latency-invariants.md` as invariant 8b: the clause pipeline
+was strictly serial, `_run_queue` awaited each clause's whole `_speak` before
+pulling the next, and so the per-boundary gap WAS the TTS engine's time to
+first byte. Over 588 boundaries on five nights the next clause's request went
+out a median 0.1 ms after the previous clause's last byte and the engine's
+first byte came back 574.5 ms later -- 338.0 s of 2,720.1 s of reply
+production, 12.4 % of all speaking wall time, with 95.1 % of those boundaries
+already holding the next clause's TEXT. Only the synthesis was missing.
+
+WHAT EACH TEST HERE IS AND IS NOT. Every one of the six is a SEQUENCE test, in
+CLAUDE.md's sense: it drives a state ORDER through the production path and
+asserts on what happened in what order, rather than poking one predicate with
+the state that predicate wants. That is why the TTS stub's requests and the
+socket's frames go on ONE list (`events`) and not two -- the interleaving is
+the measurement, and two lists cannot show an interleaving. It is also why the
+preconditions are assertions: five of the six are ABOUT a state that the
+serial pipeline cannot reach (a clause synthesised and waiting behind another
+clause's frames), so a test that quietly skipped when it could not reach that
+state would pass for ever on the code it exists to refute.
+
+EACH OF THE SIX WAS SEEN TO FAIL against the serial code before it was
+trusted, on a reverted copy of this tree on tmpfs -- the method task 70 used,
+and CLAUDE.md's "a check is seen to fail before it is trusted". The failure
+text of each is in `docs/results/71-clause-lookahead.md`. So that those runs
+fail on BEHAVIOUR and not on an `AttributeError`, every new attribute of the
+session is read here through `getattr(..., default)`: a tree without task 71
+then fails on "the next clause's request never went out while this one was
+still sending", which is the finding, instead of on a missing field, which is
+not.
+
+`test_the_serial_path_is_still_there` is the control and the switch back
+(`BRAIN_CLAUSE_LOOKAHEAD=0`, Part B.1). It is the one test in this file that
+passes both ways, and it is supposed to: it asserts the behaviour the other
+six refute.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+from brain.body import emotion as body_emotion
+from brain.gateway_voice import StubSttEngine, StubTtsEngine, VoiceConfig
+from brain.gateway_voice.anchors import ANCHORS
+from brain.gateway_voice.playback import PLAYBACK
+from brain.gateway_voice.session import VoiceSession
+from brain.gateway_voice.tts import pause_ms_for, shape_text
+
+asyncio_test = pytest.mark.asyncio
+
+RATE = 24000
+MS_PER_CHAR = 60.0
+#: One 20 ms frame at `RATE`, in bytes -- `_send_frames`' own arithmetic.
+FRAME_BYTES = RATE * 2 * 20 // 1000
+
+#: Two clauses the driven cutter emits as two clauses, pinned by an assertion
+#: in every test that uses them rather than assumed: the cutter is untouched by
+#: task 71 and a change in it must break these loudly, not silently re-shape
+#: what they measure.
+DELTA_ONE = "One two three four five. "
+DELTA_TWO = "Six seven eight nine ten."
+CLAUSE_ONE = shape_text("One two three four five.")
+CLAUSE_TWO = shape_text("Six seven eight nine ten.")
+
+#: The same pair with an `[EMOTION:curious]` standing at clause two's first
+#: character. The tag is stripped from the spoken text before the cutter sees
+#: it, so the clauses are the same two; what changes is that one tag is held
+#: and has to be dated against audio that was made a clause early.
+TAGGED = (DELTA_ONE, "[EMOTION:curious]" + DELTA_TWO)
+
+
+def clause_bytes(text: str) -> int:
+    """What `StubTtsEngine.stream` produces for one clause, in bytes."""
+    return 2 * int(RATE * len(text) * MS_PER_CHAR / 1000.0)
+
+
+def silence_bytes(ms: int) -> int:
+    """What `VoiceSession._silence(ms)` produces, in bytes."""
+    return 2 * int(RATE * ms / 1000.0)
+
+
+#: Clause one's own audio, and then the same with the sentence pause that
+#: `_send_clause` sends behind it. Two numbers because "the current clause's
+#: last frame" is the first of them and the next clause's anchor base is the
+#: second, and a test that used one for the other would be asserting the
+#: pause's 200 ms twice.
+ONE_BYTES = clause_bytes(CLAUSE_ONE)
+ONE_TOTAL = ONE_BYTES + silence_bytes(pause_ms_for(DELTA_ONE))
+
+
+def config_for(lookahead: int) -> VoiceConfig:
+    """A `VoiceConfig` with the knob set, on a tree that has the knob.
+
+    **The fallback is what makes the reverted-copy run worth running.** A tree
+    without task 71 has no `clause_lookahead` and exactly one pipeline, the
+    serial one; building the config anyway lets these tests RUN there and fail
+    on the behaviour they are about. Raising instead -- which this helper did
+    when it was first written -- made all eight fail with "no such keyword",
+    which proves the knob is absent and says nothing whatever about the gap
+    between clauses. A check that fails for the wrong reason has not been seen
+    to fail (CLAUDE.md).
+    """
+    try:
+        return VoiceConfig(clause_lookahead=lookahead)
+    except TypeError:
+        return VoiceConfig()
+
+
+class Sink:
+    """The socket. **JSON frames and PCM frames on one ordered list.**
+
+    Every other voice test in this tree keeps `frames` and `binary` in two
+    lists, which is enough when the question is "what was sent". The question
+    here is "what was sent BEFORE what", and across the two kinds, so the
+    order goes in `events` as it happens: `("request", text)` from the engine,
+    `("pcm", running_total)` from this sink, `("frame", type)` from the JSON
+    side.
+
+    `hold_after` stops the socket dead once that many bytes have been taken,
+    which is the stalled Pi of brief A.4; `per_frame_s` makes it merely slow,
+    which is what holds a clause on the wire long enough for the clause behind
+    it to be synthesised.
+    """
+
+    def __init__(self, events: list[tuple]) -> None:
+        self.events = events
+        self.frames: list[dict] = []
+        self.total = 0
+        self.hold_after: int | None = None
+        self.per_frame_s = 0.0
+        self.gate = asyncio.Event()
+        #: Bytes taken at the instant `audio.cancelled` reached the socket.
+        #: Task 67's `cancel_input_bytes`, and taken in the same place for the
+        #: same reason: `_cancel_tts` sends that frame after `_drop` is set,
+        #: so a frame already inside `send_bytes` is counted on this side of
+        #: it and `total - cancel_at` is exactly what leaked afterwards.
+        self.cancel_at: int | None = None
+
+    async def json(self, frame) -> None:
+        kind = str(frame.get("type"))
+        self.frames.append(frame)
+        self.events.append(("frame", kind))
+        if kind == "audio.cancelled" and self.cancel_at is None:
+            self.cancel_at = self.total
+
+    async def bytes(self, data: bytes) -> None:
+        if self.hold_after is not None and self.total >= self.hold_after:
+            await self.gate.wait()
+        if self.per_frame_s:
+            await asyncio.sleep(self.per_frame_s)
+        self.total += len(data)
+        self.events.append(("pcm", self.total))
+
+    def kinds(self) -> list[str]:
+        return [str(f.get("type")) for f in self.frames]
+
+    def release(self) -> None:
+        self.gate.set()
+
+
+class TracingTts:
+    """`StubTtsEngine` with the instant its request leaves on the shared list.
+
+    The event is appended inside `stream`'s body, so it fires when the
+    generator is first pulled -- which is when `_produce` (or `_speak`) has
+    actually asked the engine for this clause, and not when the coroutine
+    object was made.
+    """
+
+    def __init__(self, events: list[tuple], **kwargs) -> None:
+        self.inner = StubTtsEngine(sample_rate=RATE, ms_per_char=MS_PER_CHAR, **kwargs)
+        self.events = events
+
+    @property
+    def sample_rate(self) -> int:
+        return self.inner.sample_rate
+
+    @property
+    def requests(self) -> list[tuple[str, str | None]]:
+        return self.inner.requests
+
+    @property
+    def texts(self) -> list[str]:
+        return [text for text, _ in self.inner.requests]
+
+    async def health(self) -> dict:
+        return await self.inner.health()
+
+    async def stream(self, text: str, instruct: str | None = None):
+        self.events.append(("request", text))
+        async for chunk in self.inner.stream(text, instruct):
+            yield chunk
+
+    async def aclose(self) -> None:
+        await self.inner.aclose()
+
+
+class Reply:
+    """A driven `VoiceSession` speaking one reply, with the emotion tap wired.
+
+    The same shape as task 44's harness in `test_emotion_anchor.py` -- the tap
+    runs synchronously inside `broadcast` as the engine publishes the delta and
+    the speaking socket sees the same delta later, which is the order that
+    decides whether a tag is in time for its own clause.
+    """
+
+    def __init__(self, *, lookahead: int = 1, session_id: str = "reachy",
+                 run_id: str = "r71test", **stub) -> None:
+        self.session_id = session_id
+        self.run_id = run_id
+        self.events: list[tuple] = []
+        self.sink = Sink(self.events)
+        self.tts = TracingTts(self.events, **stub)
+        self.rows: list[dict] = []
+        self.session = VoiceSession(
+            send_json=self.sink.json,
+            send_bytes=self.sink.bytes,
+            config=config_for(lookahead),
+            stt_engine=StubSttEngine(),
+            tts_engine=self.tts,
+            ledger=self.rows.append,
+            session_id=session_id,
+        )
+        self.session.driven = True
+        self.session._turn_run_id = run_id
+        self.emitted: list[tuple[dict, int]] = []
+        self.tap = body_emotion.emotion_tap(self._downstream, anchor=ANCHORS.offer)
+        ANCHORS.attach(session_id, self.session._offer_anchor)
+
+    def _downstream(self, session_id: str, frame: dict) -> None:
+        if frame.get("type") == "emotion":
+            self.emitted.append((frame, self.sink.total))
+
+    async def deliver(self, *deltas: str) -> None:
+        """The engine publishes each delta; the speaking socket then gets it.
+
+        **No drain between them**, unlike task 44's harness. Waiting for the
+        pipeline to empty after every delta is what makes the serial and the
+        overlapped pipeline indistinguishable: the overlap this file is about
+        happens exactly in the window a drain closes.
+        """
+        for text in deltas:
+            self.tap(self.session_id,
+                     {"type": "assistant_delta", "run_id": self.run_id, "text": text})
+            await self.session._on_delta(text)
+
+    async def terminal(self, state: str = "final") -> None:
+        self.tap(self.session_id,
+                 {"type": "run_state", "run_id": self.run_id, "state": state})
+        await self.session._on_terminal(state)
+
+    # -- the state this file is about -----------------------------------
+
+    def held_bytes(self) -> int:
+        """Bytes of PCM made and not yet sent. 0 on a tree without task 71."""
+        return int(getattr(self.session, "_held_pcm_bytes", 0) or 0)
+
+    def audio_pending(self) -> bool:
+        pending = getattr(self.session, "_audio_pending", None)
+        return bool(pending()) if callable(pending) else False
+
+    def spoken_out(self) -> bool:
+        """Is every clause of this reply off the pipeline and on the socket?"""
+        pending = getattr(self.session, "_speech_pending", None)
+        if callable(pending):
+            return not pending()
+        return self.session._current is None and self.session._queue.empty()
+
+    async def close(self) -> None:
+        self.sink.release()
+        ANCHORS.detach(self.session_id, self.session._offer_anchor)
+        await self.session.aclose()
+
+
+async def until(predicate, timeout_s: float = 5.0, what="") -> None:
+    """The tree's `until`, with `what` allowed to be a CALLABLE.
+
+    It is allowed to be one because the first time these tests were run
+    against the serial code every message read `requests=[], bytes on the
+    socket=0`: an f-string argument is evaluated where the call is WRITTEN,
+    so the message reported the state before the wait rather than the state
+    that failed it, and the serial pipeline looked like a pipeline that had
+    not started. The values in a failure message are read when it fails.
+    """
+    for _ in range(int(timeout_s * 1000)):
+        if predicate():
+            return
+        await asyncio.sleep(0.001)
+    text = what() if callable(what) else what
+    raise AssertionError(text or "the condition never became true")
+
+
+async def settle(seconds: float = 0.3) -> None:
+    """Task 67's settle, and its reason: an assertion that nothing MORE
+    arrived is only a measurement if something more had the time to."""
+    await asyncio.sleep(seconds)
+
+
+def sent_at(events: list[tuple], index: int) -> int:
+    """PCM bytes on the socket at `events[index]`."""
+    for kind, value in reversed(events[:index]):
+        if kind == "pcm":
+            return int(value)
+    return 0
+
+
+@pytest.fixture(autouse=True)
+def _clean_registries():
+    ANCHORS.clear()
+    PLAYBACK.clear()
+    yield
+    ANCHORS.clear()
+    PLAYBACK.clear()
+
+
+async def held_reply(deltas: tuple[str, ...] = (DELTA_ONE, DELTA_TWO), **kwargs) -> Reply:
+    """Two clauses, a slow socket, driven to the held state and asserted there.
+
+    THE PRECONDITION IS THE POINT. "Clause N+1 synthesised and waiting behind
+    clause N's frames" is the state the serial pipeline cannot produce, so
+    every test that is about it starts by asserting it was reached -- and the
+    assertion below is the one that fails, first and by name, on a tree
+    without task 71.
+    """
+    reply = Reply(**kwargs)
+    reply.sink.per_frame_s = 0.001
+    await reply.deliver(*deltas)
+    await until(
+        # `0 <` as well as `< ONE_BYTES`: the held state this file is about is
+        # clause N SOUNDING while N+1 waits, and a hold reached before the
+        # first frame of N left would make "the barge during clause N's
+        # playback" a barge during silence.
+        lambda: len(reply.tts.texts) >= 2 and 0 < reply.sink.total < ONE_BYTES,
+        what=lambda: (
+            "clause 2 was never synthesised while clause 1 was still being sent: "
+            f"requests={reply.tts.texts}, bytes on the socket={reply.sink.total} "
+            f"of clause 1's {ONE_BYTES} (its pause takes it to {ONE_TOTAL}). This "
+            "is the serial pipeline of invariant 8b -- by the time clause 2 is "
+            "asked for, clause 1 is already written, so the gap between them IS "
+            "the engine's time to first byte."
+        ),
+    )
+    assert reply.tts.texts == [CLAUSE_ONE, CLAUSE_TWO], reply.tts.texts
+    return reply
+
+
+# --------------------------------------------------------------------------
+# 1. the next clause's TTS request leaves before the current clause's last
+#    frame is sent
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_the_next_clauses_request_leaves_before_this_clauses_last_frame():
+    """**The finding, inverted.** Invariant 8b measured 0.1 ms AFTER; this is
+    the same instant measured before.
+
+    The assertion is on the ORDER of two events on one list, not on a pair of
+    timestamps: `("request", clause two)` stands earlier in `events` than the
+    `("pcm", ...)` that carries clause one's last byte. A wall-clock
+    comparison would be the same claim with a race in it.
+    """
+    reply = Reply()
+    reply.sink.per_frame_s = 0.001
+    try:
+        await reply.deliver(DELTA_ONE, DELTA_TWO)
+        await reply.terminal()
+        await until(lambda: reply.spoken_out() and reply.sink.total >= ONE_TOTAL,
+                    what="the reply never finished sending")
+
+        assert reply.tts.texts == [CLAUSE_ONE, CLAUSE_TWO], reply.tts.texts
+        request_two = reply.events.index(("request", CLAUSE_TWO))
+        last_frame_of_one = reply.events.index(("pcm", ONE_BYTES))
+        sent_then = sent_at(reply.events, request_two)
+
+        assert request_two < last_frame_of_one, (
+            f"clause 2's request stands at event {request_two} and clause 1's "
+            f"last frame at {last_frame_of_one}: the request went out AFTER the "
+            "clause before it was written, which is the serial pipeline"
+        )
+        # Not merely a frame early: most of clause one was still unsent. The
+        # margin is what turns into the 574.5 ms that used to be silence.
+        assert sent_then < ONE_BYTES // 2, (
+            f"{sent_then} of clause 1's {ONE_BYTES} bytes were already on the "
+            "socket when clause 2 was asked for"
+        )
+    finally:
+        await reply.close()
+
+
+# --------------------------------------------------------------------------
+# 2. a cancel during the held state sends no held frame and leaves zero
+#    buffered bytes
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_a_cancel_in_the_held_state_sends_no_held_frame():
+    """**`post_cancel_input_bytes == 0` with a clause in the hold.**
+
+    Task 67's assertion, at the site task 67 could not build: a whole clause
+    of sound, made and waiting, with no task of its own left alive to cancel.
+    `_cancel_tts` cancels `self._current` and only that; the hold is reached
+    by the epoch on every record and by the drain in `_drain_pcm`, and this is
+    the test that says so.
+    """
+    reply = await held_reply()
+    try:
+        held_before = reply.held_bytes()
+        await reply.session._cancel_tts(notify=True, reason="test_cancel")
+        # READ AT THE CANCEL, not after the settle. "Leaves zero buffered
+        # bytes" is a statement about the instant `_cancel_tts` returns; read
+        # later it is also satisfied by a hold that drained itself afterwards.
+        # A mutant whose cancel dropped `_drain_pcm` entirely passed the later
+        # read -- its stale records were refused one at a time by the sender's
+        # epoch check, so nothing leaked and the count fell to zero on its own.
+        # Both properties are wanted; they are two assertions.
+        held_when_returned = reply.held_bytes()
+        assert reply.sink.cancel_at is not None, (
+            "no audio.cancelled frame: the reply was not speaking when it was "
+            f"cancelled, frames={reply.sink.kinds()}"
+        )
+        await settle()
+
+        post = reply.sink.total - reply.sink.cancel_at
+        assert post == 0, f"{post} bytes of PCM reached the socket after the cancel"
+        assert held_when_returned == 0, (
+            f"{held_when_returned} bytes were still buffered when the cancel returned"
+        )
+        assert reply.held_bytes() == 0, (
+            f"{reply.held_bytes()} bytes are still buffered after the settle"
+        )
+        assert not reply.audio_pending(), "the pipeline still reports audio owed"
+        # The hold really did hold a clause: otherwise "zero after" is the
+        # arithmetic of an empty buffer and says nothing (CLAUDE.md, the
+        # checker that reads a key the writer does not use).
+        assert held_before > 0, "nothing was in the hold, so nothing was dropped"
+        # And clause 2 never made a sound.
+        assert reply.sink.total < ONE_TOTAL + clause_bytes(CLAUSE_TWO)
+    finally:
+        await reply.close()
+
+
+# --------------------------------------------------------------------------
+# 3. a barge-in during clause N's playback with N+1 synthesised discards both
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_a_barge_during_clause_n_discards_the_held_clause_too():
+    """Both clauses go, and the socket is left able to speak the next reply.
+
+    The barge is driven the way task 67's harness drives it -- through the
+    production `_cancel_tts`, which is what `_abort_for_barge` calls -- and the
+    reason one cancel has to reach two clauses is that with lookahead the
+    person is interrupting sound that has not been made yet as well as sound
+    that has.
+    """
+    reply = await held_reply()
+    try:
+        mid_clause_one = reply.sink.total
+        assert 0 < mid_clause_one < ONE_BYTES, (
+            f"clause 1 was not mid-flight at the barge: {mid_clause_one} bytes"
+        )
+        await reply.session._cancel_tts(notify=True, reason="barge_in")
+        await settle()
+
+        assert reply.sink.cancel_at is not None
+        assert reply.sink.total - reply.sink.cancel_at == 0
+        # Clause 1 was cut where it stood -- not run to its end -- and clause
+        # 2 never started. One cancel, both clauses.
+        assert reply.sink.total < ONE_BYTES, (
+            f"clause 1 finished anyway: {reply.sink.total} of {ONE_BYTES}"
+        )
+        assert reply.held_bytes() == 0
+        assert reply.session._queue.empty()
+        assert "audio.end" not in reply.sink.kinds(), (
+            "a barged reply ended with audio.end instead of audio.cancelled"
+        )
+        # Task 39 Part F.1: the socket is not silenced for good by a barge.
+        assert reply.session._reply_in_progress() is False
+    finally:
+        await reply.close()
+
+
+@asyncio_test
+async def test_the_reply_after_a_cancel_gets_none_of_the_cancelled_ones_audio():
+    """**The sequence the cancel epoch is actually for**, and the one three
+    mutants walked through untouched before it was written.
+
+    `_drop` is what stops a frame the instant a cancel lands, and while the
+    socket stays silent it is sufficient on its own -- which is why a cancel
+    test that stops at the cancel cannot see whether the epoch works. But
+    `_begin_audio` clears `_drop` for the NEXT reply (`session.py`, "the drop
+    is per reply"), and with a clause of lookahead the previous reply's sound
+    can still be sitting in the hold when that happens. From there a held
+    clause of the barged answer plays underneath the answer to what the person
+    actually said, which is the fault this whole guard exists to prevent and
+    is not a state any earlier test could reach.
+
+    So: hold a clause, barge, then speak a second reply on the same socket and
+    count. The bytes after the cancel must be the second reply's own, to the
+    byte -- not one frame of the first.
+    """
+    reply = await held_reply()
+    try:
+        await reply.session._cancel_tts(notify=True, reason="barge_in")
+        at_cancel = reply.sink.total
+        assert reply.session._drop is True, "the cancel did not set _drop"
+
+        # The person's next turn, on the same socket. `_begin_reply` is the
+        # one reset (task 39 Part F.1) and `_begin_audio` will clear `_drop`
+        # behind it.
+        reply.session._begin_reply()
+        reply.session.driven = True
+        reply.session._turn_run_id = "r71test-second"
+        reply.run_id = "r71test-second"
+        second = "Now something completely different."
+        await reply.deliver(second)
+        await reply.terminal()
+        await until(lambda: reply.spoken_out(), what="the second reply never drained")
+
+        assert reply.session._drop is False, (
+            "the second reply never cleared _drop, so this test did not reach "
+            "the state it is about"
+        )
+        shaped = shape_text(second)
+        assert reply.tts.texts == [CLAUSE_ONE, CLAUSE_TWO, shaped], reply.tts.texts
+        expected = clause_bytes(shaped) + silence_bytes(pause_ms_for(second))
+        assert reply.sink.total - at_cancel == expected, (
+            f"{reply.sink.total - at_cancel} bytes were sent after the cancel and "
+            f"the second reply is {expected}: the difference is the cancelled "
+            "reply's held clause, played under the answer to the next question"
+        )
+    finally:
+        await reply.close()
+
+
+# --------------------------------------------------------------------------
+# 4. the emote anchor on a held clause lands on its first sent frame
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_the_anchor_on_a_held_clause_lands_on_its_first_sent_frame():
+    """**Brief A.3: task 44's guarantee, re-derived at the SENDER.**
+
+    `_speak` took `_pcm_bytes // 2` on the line above the engine call and
+    called it byte-for-byte what it would be at the clause's first
+    `send_bytes`. That was true because one coroutine both made the audio and
+    sent it. A producer running ahead is a second thing in the pipeline, and
+    an anchor bound where the audio is MADE would be dated against whatever
+    the sender happened to have written by then -- somewhere in the middle of
+    the clause BEFORE it, which is the several-seconds-early emote task 44 was
+    written to end.
+
+    So the anchor for a clause that was synthesised while another clause was
+    playing must still date to the sum of the clauses before it, pause
+    included, and must still go out on that clause's first frame and not one
+    byte later.
+    """
+    reply = await held_reply(TAGGED)
+    try:
+        await reply.terminal()
+        await until(lambda: reply.spoken_out(), what="the reply never drained")
+
+        assert len(reply.emitted) == 1, [f for f, _ in reply.emitted]
+        frame, pcm_at_emit = reply.emitted[0]
+        assert frame["tag"] == "curious"
+        # Where it was dated: the whole of clause one, its sentence pause
+        # included, because `_silence` goes out through `_send_frames` and the
+        # same counter.
+        assert frame["anchor_samples"] == ONE_TOTAL // 2, (
+            f"anchor at {frame['anchor_samples']} samples, clause 1 + pause is "
+            f"{ONE_TOTAL // 2}"
+        )
+        # And WHEN it was sent: on clause two's first frame. Not before (which
+        # would be an anchor bound at production, against a counter still
+        # inside clause one) and not after.
+        assert pcm_at_emit == ONE_TOTAL, (
+            f"the frame went out at {pcm_at_emit} bytes, clause 2's first frame "
+            f"is at {ONE_TOTAL}"
+        )
+        # The clause it marks was already made when its frame went out -- the
+        # state that did not exist before task 71, restated as arithmetic.
+        assert reply.sink.total >= ONE_TOTAL + clause_bytes(CLAUSE_TWO)
+    finally:
+        await reply.close()
+
+
+@asyncio_test
+async def test_the_anchor_on_a_held_clause_is_not_dated_at_production():
+    """The same tag, and the number a production-side binding would give.
+
+    Named separately because it is the fault, not the fix: if the base were
+    taken where the clause is synthesised, the anchor would carry whatever
+    `_pcm_bytes` read mid-clause-one. This asserts the emitted value is NOT
+    that -- and that the two are far enough apart for the difference to be
+    heard, rather than merely different.
+    """
+    reply = await held_reply(TAGGED)
+    try:
+        produced_at = reply.sink.total
+        await reply.terminal()
+        await until(lambda: reply.spoken_out(), what="the reply never drained")
+
+        anchored = reply.emitted[0][0]["anchor_samples"]
+        assert anchored != produced_at // 2
+        assert anchored == ONE_TOTAL // 2
+        # The gap between the two, in samples of real speech.
+        assert ONE_TOTAL // 2 - produced_at // 2 > RATE // 10, (
+            "clause 1 was nearly finished when clause 2 was made, so this test "
+            "cannot tell a sender-bound anchor from a producer-bound one"
+        )
+    finally:
+        await reply.close()
+
+
+# --------------------------------------------------------------------------
+# 5. `audio.end` is not sent while the queue is non-empty
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_audio_end_waits_for_the_hold_not_only_for_the_task():
+    """**The drain check, taught the new state** (brief A.2).
+
+    `_maybe_finish_turn` used to ask `_current is not None or not
+    _queue.empty()`, and that was the whole pipeline: a clause was in flight
+    exactly while its task was alive. With lookahead the last clause's
+    producer task can be finished and collected while every byte it made is
+    still in the hold, and an `audio.end` sent there tells the Pi the reply is
+    over with a clause of it unplayed -- which the Pi answers by ending the
+    run, because it counts one `audio.end` per `tts` request it sent.
+
+    The sequence driven here is exactly that state: run terminal in, text
+    queue empty, no clause task alive, audio still held.
+    """
+    reply = await held_reply()
+    try:
+        await reply.terminal()
+        await until(
+            lambda: (reply.session._run_done
+                     and reply.session._current is None
+                     and reply.session._queue.empty()
+                     and reply.audio_pending()),
+            what=lambda: (
+                "the pipeline never held audio with its text queue empty and no "
+                "clause task alive -- the state the old drain check could not "
+                f"see, and the state this test is about. held={reply.held_bytes()} "
+                f"bytes, run_done={reply.session._run_done}, "
+                f"sent={reply.sink.total}"
+            ),
+        )
+        assert "audio.end" not in reply.sink.kinds(), (
+            "audio.end went out with a clause still in the hold; frames="
+            f"{reply.sink.kinds()}, held={reply.held_bytes()} bytes"
+        )
+
+        await until(lambda: reply.spoken_out(), what="the reply never drained")
+        await until(lambda: "audio.end" in reply.sink.kinds(),
+                    what="audio.end never went out at all")
+        # And it came last: after every byte of both clauses.
+        end_at = reply.events.index(("frame", "audio.end"))
+        assert sent_at(reply.events, end_at) == reply.sink.total
+        assert reply.sink.total == ONE_TOTAL + clause_bytes(CLAUSE_TWO) + silence_bytes(
+            pause_ms_for(DELTA_TWO)
+        )
+    finally:
+        await reply.close()
+
+
+# --------------------------------------------------------------------------
+# 6. a socket that stops reading stops the producer within one clause
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_a_socket_that_stops_reading_stops_the_producer():
+    """**Brief A.4: the backpressure chain, kept.**
+
+    `Qwen3TtsEngine.stream` is pull-based (`tts.py`, `aiter_bytes`), so for as
+    long as nobody resumes the generator the engine's HTTP body goes unread
+    and the stall reaches the TTS box. `_speak` kept that chain by sending
+    inside its `async for`; the producer keeps it by blocking inside the same
+    `async for`, on the hold's byte budget and then on the lookahead gate.
+
+    Four clauses are offered to a socket that takes one frame and then stops.
+    Exactly two requests may leave: the clause being sent, and the one clause
+    of lookahead. A third would mean the gateway synthesising into memory
+    against a robot that is not playing anything.
+    """
+    reply = Reply()
+    reply.sink.hold_after = FRAME_BYTES
+    try:
+        await reply.deliver(DELTA_ONE, DELTA_TWO,
+                            "Eleven twelve thirteen fourteen. ",
+                            "Fifteen sixteen seventeen eighteen.")
+        await until(
+            lambda: len(reply.tts.texts) >= 2,
+            what=lambda: (
+                "the producer never reached the second clause: the socket "
+                f"stopped after {reply.sink.total} bytes and the pipeline "
+                f"stopped with it, requests={reply.tts.texts}. On the serial "
+                "path that is the whole behaviour -- there is nothing to run "
+                "ahead, so there is nothing for backpressure to reach."
+            ),
+        )
+        await settle()
+
+        assert len(reply.tts.texts) == 2, (
+            f"{len(reply.tts.texts)} TTS requests left for a socket that stopped "
+            f"reading after {FRAME_BYTES} bytes: {reply.tts.texts}"
+        )
+        assert reply.sink.total == FRAME_BYTES
+        # The producer is stopped, not spinning: the hold stopped growing.
+        held = reply.held_bytes()
+        await settle(0.2)
+        assert reply.held_bytes() == held
+        # And the text it has not synthesised is still queued, not dropped.
+        assert not reply.session._queue.empty()
+
+        # It is a stall and not a wedge: the socket reads again and the reply
+        # finishes. (A backpressure that could not be released would be a
+        # worse fault than the gap it was built to close.)
+        reply.sink.release()
+        await reply.terminal()
+        await until(lambda: reply.spoken_out(), timeout_s=10.0,
+                    what="the reply never resumed after the socket read again")
+        assert len(reply.tts.texts) == 4
+    finally:
+        await reply.close()
+
+
+# --------------------------------------------------------------------------
+# the control: the switch back (Part B.1), and the knob itself
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_the_serial_path_is_still_there_at_lookahead_zero():
+    """**`BRAIN_CLAUSE_LOOKAHEAD=0` is the pipeline of invariant 8b.**
+
+    The one test in this file that passes both ways, and it has to: it asserts
+    what the other six refute. Clause 2's request does not leave until clause
+    1's last frame is on the socket -- the 0.1 ms of results 70, from this
+    side.
+    """
+    reply = Reply(lookahead=0)
+    reply.sink.per_frame_s = 0.001
+    try:
+        await reply.deliver(DELTA_ONE, DELTA_TWO)
+        await reply.terminal()
+        await until(lambda: reply.spoken_out() and reply.sink.total >= ONE_TOTAL,
+                    what="the reply never finished sending")
+
+        assert reply.tts.texts == [CLAUSE_ONE, CLAUSE_TWO], reply.tts.texts
+        request_two = reply.events.index(("request", CLAUSE_TWO))
+        last_frame_of_one = reply.events.index(("pcm", ONE_BYTES))
+        assert request_two > last_frame_of_one, (
+            "clause 2 was asked for before clause 1 was written: the lookahead "
+            "path ran with the knob at 0"
+        )
+        # The whole clause, its pause included, was out before the next request.
+        assert sent_at(reply.events, request_two) == ONE_TOTAL
+        assert reply.held_bytes() == 0, "the serial path allocated a hold"
+    finally:
+        await reply.close()
+
+
+def test_the_knob_reads_off_the_environment():
+    """`BRAIN_CLAUSE_LOOKAHEAD`, by the name the results file will print.
+
+    CLAUDE.md's rule about a reader and a writer sharing one key: the switch
+    back is only a switch back if the name in the rollback line is the name
+    the process reads. Junk reads as the default and NOT as 0, so a typo
+    cannot look like the rollback.
+    """
+    assert VoiceConfig().clause_lookahead == 1
+    assert VoiceConfig.from_env({}).clause_lookahead == 1
+    assert VoiceConfig.from_env({"BRAIN_CLAUSE_LOOKAHEAD": "0"}).clause_lookahead == 0
+    assert VoiceConfig.from_env({"BRAIN_CLAUSE_LOOKAHEAD": "2"}).clause_lookahead == 2
+    assert VoiceConfig.from_env({"BRAIN_CLAUSE_LOOKAHEAD": " 1 "}).clause_lookahead == 1
+    assert VoiceConfig.from_env({"BRAIN_CLAUSE_LOOKAHEAD": "-3"}).clause_lookahead == 0
+    assert VoiceConfig.from_env({"BRAIN_CLAUSE_LOOKAHEAD": "yes"}).clause_lookahead == 1
