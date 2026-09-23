@@ -74,6 +74,11 @@ other worker's box; a brief names the box it is for.
   Ryan. The brief marks them. Record what the box reports before and after.
 - Secrets go in `.env` files that are gitignored. Never commit a token, an
   API key, or a private URL. Check `git status` before every push.
+  The same discipline for Ryan's words: a service log or a ledger row
+  records the LENGTH of the text it handled, never the text. The TTS
+  timing lines (task 72) and the clip ledger both carry chars, not
+  content; a request's text is his conversation and stays in the
+  brain's own store.
 - A server a bench or a task brings up binds to the one address its
   consumer is on, never `0.0.0.0`, and a script written for the other
   box is still a server: on 2026-09-19 gx10-1 bound its own payload
@@ -420,7 +425,13 @@ other worker's box; a brief names the box it is for.
   a hold arm where the clip ran, rejected nothing for a night, and
   was struck once as "non-discriminating" before the parser was
   read (task 50 Part H, 23:17Z). Metric names are matched exactly,
-  and a constant is chased before it is filed as a null result. The
+  and a constant is chased before it is filed as a null result. A
+  reader that returns zero is shown a window it must find rows in
+  before its zero is believed: on 2026-09-23 a json.loads reader over
+  `brain.log`, which is plain text, returned 0 rows for an outage
+  window and would have returned 0 for every window; caught only
+  because the slice was checked to cover the window at all, and
+  re-taken with a text reader (task 71, 08:4xZ). The
   same for a decisive negative that arrives on the first attempt:
   on 2026-09-19 the first tensor comparison of task 50 R3 sliced from
   the pixel key to end of file, which is the tensor only when that
