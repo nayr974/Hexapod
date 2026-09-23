@@ -407,6 +407,153 @@ the robot's own speech. Keeping it off the GPU while the robot is speaking is
 worth more than any value of `chunk_size`, and it has a fixed phase in the minute,
 which is a handle.
 
+## B.7 — every clause begins with ~480 ms of generated silence
+
+Measured on the stored listening PCM, 10 ms frames, RMS in dBFS, 24 kHz mono
+(`openai_server.py:74`, `SAMPLE_RATE = 24000`), at **−50 and −40 dBFS**.
+
+| file | dur | chars | lead −50 | trail −50 | lead −40 | trail −40 |
+|---|---|---|---|---|---|---|
+| chunk4-single.wav | 3.52 s | 66 | **480 ms** | 150 | **480 ms** | 160 |
+| chunk6-single.wav | 3.52 s | 66 | **480 ms** | 150 | **480 ms** | 160 |
+| chunk8-single.wav | 3.52 s | 66 | **480 ms** | 150 | **480 ms** | 160 |
+
+Identical at both thresholds means true silence, not quiet audio. The three files
+are **not** byte-identical to each other (chunk size moves the decode
+boundaries), yet the silence structure matches to the frame — a generation-side
+constant rather than an artifact of one render.
+
+**So a clause boundary carries ~630 ms of engine silence even with a perfect
+pipeline** (150 trailing + 480 leading), before any service idle or the ~0.59 s
+first chunk. A cutter that cuts at its character ceiling lands mid-sentence, and
+the listener hears that 480 ms there.
+
+**It is generated, not a leaked reference tail.** The suspect was `model.py:1007`,
+which cuts the reference audio *proportionally* — an under-cut would leave the
+reference's tail at every clause head. Ruled out by measurement:
+`deploy/tts-qwen3-vc/voice.wav` has only **20 ms** of trailing silence below
+−50 dBFS. The head is also very deep, −91 to −102 dBFS, with **9,938 of 14,400
+samples exactly zero** in the first 600 ms. 480 ms at 12.5 frames/s is 6 codec
+frames.
+
+No fixed frame count in `faster_qwen3_tts` accounts for it. `_warmup`
+(`:176-184`) is per-process CUDA-graph capture; `pad_sequence` (`:706-732`) and
+`[codec_pad_id]*(text_len+1)` (`:669`) are *input* embedding construction, not
+emitted audio. `generate_icl_prompt` is not in this package — it is a method on
+the underlying transformers model — and is the one place not read.
+
+Detail: `bench/72/gx10-2/B7-clause-silence.md`,
+`B7-silence-measurements.txt`.
+
+## B.7b — the head is constant, not proportional
+
+Twelve clauses, **17–191 characters** (11.2×), `chunk_size` 8, ten kept after the
+Tier B keep rule.
+
+| | |
+|---|---|
+| chars range | 17 → 191 (**11.2×**) |
+| leading silence | 450 → 900 ms (**2.0×**), median **490**, mean 546, sd 133 |
+| correlation with chars | **r = −0.455** |
+| trailing silence | 40 → 320 ms, median **165**, r = −0.397 |
+
+An 11.2× range in text gives a 2.0× range in the head, and the correlation is
+**negative** — the 17-character clause had one of the longest heads at 680 ms.
+**The head is a property of generation, not of text length.** B.7's 480 ms at
+64–66 chars was the median, not a coincidence of that length.
+
+### An independent confirmation of gx10-1's fit
+
+    gx10-2, 10 bench clauses    audio_s = 0.951 + 0.05014 x chars   (r = +0.991)
+    gx10-1, 1,091 live clauses  audio_s = 0.961 + 0.0573  x chars
+
+**The intercepts agree to 10 ms** from two entirely different measurement paths.
+The slopes differ, as content and pacing would make them; the intercept is the
+part that transfers. Measured head + tail here is 490 + 165 = **655 ms** against
+the 951 ms intercept; the remaining ~300 ms is **not** decomposed and should not
+be assumed to be more silence.
+
+### The onset is ramped, not abrupt
+
+First five 10 ms frames at or above −40 dBFS climb in every case: the first frame
+is typically −21 to −39 dBFS and working level arrives 20–40 ms later. The
+169-char clause took **four frames**; the 88-char one sat at −37 for two before
+jumping. **A trim cutting at the −40 crossing clips the first phoneme's attack**;
+30–50 ms of pre-roll covers every onset measured.
+
+Detail: `bench/72/gx10-2/B7b-clause-silence-by-length.md`, `B7b-rows.json`.
+
+## B.7c — a leading filler doubles the head; whitespace does nothing
+
+Same 66-character clause, four variants, `chunk_size` 8, all Tier B idle.
+
+| variant | chars | audio | head −50 | vs plain | tail −50 | zeros in first 600 ms |
+|---|---|---|---|---|---|---|
+| plain | 66 | 3.52 s | 480 ms | — | 150 | 9,938 / 14,400 |
+| leading space + newline | 68 | 3.52 s | **480 ms** | **+0** | 150 | 9,938 / 14,400 |
+| `"Okay, — "` filler | 74 | 5.04 s | **990 ms** | **+510** | 70 | **3,672 / 14,400** |
+| trailing ellipsis | 66 | 3.44 s | 490 ms | +10 | 60 | 9,897 / 14,400 |
+
+Whitespace is stripped before generation — the space-and-newline render is
+identical to plain in *every* measure including the exact-zero count.
+
+**The filler's head is quiet but not silent.** 990 ms of head with only 3,672 of
+14,400 samples exactly zero, against 9,938 for plain. The filler does not extend
+the same silence; it puts something in it. Not identified. **A trim keyed on
+−50 dBFS treats the two alike; one keyed on exact zeros would not**, and would
+therefore behave differently on first clauses than on later ones.
+
+**n = 1 per variant** — reproducible at the pinned seed (B.3), not a
+distribution. gx10-1 reports whitespace, em dashes and trailing ellipses occur
+**0 of 1,091 times** in live traffic, so these bound the head and do not explain
+the first-clause penalty.
+
+Detail: `bench/72/gx10-2/B7c-rows.json`, script `b7c_leading_text.py`.
+
+## B.7d — the openings that do occur: the head moves, the rate does not separate
+
+| variant | chars | audio | head −50 | vs plain | voiced | rate (ch/s) | vs plain |
+|---|---|---|---|---|---|---|---|
+| plain | 66 | 3.52 s | 480 ms | — | 2.89 s | 22.84 | — |
+| greeting-led `"Hey, Ryan. …"` | 77 | 5.04 s | **600 ms** | **+120** | 4.27 s | 18.03 | −4.81 |
+| name-led `"Ryan, …"` | 72 | 4.24 s | 540 ms | +60 | 3.59 s | 20.06 | −2.78 |
+| connective-led `"So, …"` | 70 | 4.72 s | 500 ms | +20 | 4.05 s | **17.28** | **−5.56** |
+
+**The head moves with the opening**, in the predicted order: a greeting-led
+clause 0 against a connective-led later clause differs by ~100 ms from this cause
+alone. That is *part* of gx10-1's 236 ms first-clause penalty, not all of it —
+B.7b showed the head varies 450–900 ms at constant text shape, so some of a
+236 ms average is that variance.
+
+**The "steeper per character" premise is NOT reproduced.** The rate falls for
+every leading phrase, but the **connective falls furthest**, and connectives open
+*later* clauses. If this were first-clause articulation the ordering would be
+reversed.
+
+And the measure cannot settle it: `chars_per_voiced_s` counts everything between
+the leading and trailing silence as voiced, so **the comma's pause is inside the
+denominator** — a leading phrase adds a mid-clause pause and lowers the rate with
+no change in articulation speed. The test is also confounded by length (70–77
+chars against plain's 66). Separating them needs pause detection inside the
+utterance, not done.
+
+**n = 1 per variant.**
+
+Detail: `bench/72/gx10-2/B7d-rows.json`, script `b7d_opening_shapes.py`.
+
+## What B.7–B.7d bound for a head trim
+
+- The head spans **450–990 ms** across everything measured. **A fixed subtraction
+  cannot work** in either direction: trim 480 and the 990 ms case keeps half a
+  second; trim 600 and the 450 ms cases lose real audio.
+- Every onset is **ramped**. Cut at the −40 crossing and the first phoneme's
+  attack goes; **30–50 ms of pre-roll** covers every onset measured.
+- **Detect per clause on level, not exact zeros** — the filler's head is quiet
+  without being digitally silent.
+
+PCM under `~/bench-archive/72/listening/`, `/b7b/`, `/b7c/`, `/b7d/`; indices and
+rows under `bench/72/gx10-2/`.
+
 ## What Part C would be, if it is ever called
 
 Not started, per the brief. The arm would be two concurrent requests with the
