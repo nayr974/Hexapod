@@ -3,6 +3,14 @@
 Box: **gx10-1**. Raw under `bench/74/gx10-1/`. HEAD `46a72742`, working tree
 otherwise clean. Written 2026-09-23 20:2xZ (`date -u`, this box).
 
+Parts J to M added **2026-09-23 23:27:01Z** (`date -u`, this box) at HEAD
+`9bad59b9`. Their source line numbers are at `9bad59b9`, where `tts.py` is
+byte-identical to `46a72742` and `session.py` has moved by 15 lines above the
+cited one (`git diff --stat 46a72742 9bad59b9 -- <the four files>`, this box).
+Their measurements are the working session's, taken at the stamps each section
+names; where a literal query is not carried here, the figure is attributed
+rather than given a command it did not come from.
+
 ## Part A — the text stall was not a text stall
 
 The brief `docs/tasks/74-text-stall.md` was written to characterise 42 "text
@@ -44,6 +52,13 @@ production pipeline and is **not** evidence about what a listener heard.
 
 `docs/tasks/74-text-stall.md`'s Parts B and C remain unwritten by the decision
 above, not by omission.
+
+**Parts J to M follow Part H** and are the evening's other half: J the three
+trim states and the regression at 18:05, **K the head trim's retraction** —
+the section that matters most, and a retraction of my own change — L the
+character ceiling's read (the brief's R.3) and the pick of 120, and M the
+boundary table by terminal mark (the brief's R.2). Part H's arms read a state
+the live brain left at 22:52:13Z; K says so in its own words.
 
 ---
 
@@ -281,3 +296,287 @@ on a loaded box; it passed 3 of 3 in isolation and passed in the clean run.
 
 Nothing was restarted, nothing was sent to any engine, brain, TTS, the Pi or
 gx10-2, and nothing is committed.
+
+---
+
+## Part J — the three trim states of 2026-09-23, and the regression I shipped at 18:05
+
+The clause silence trim reached the live brain three times in five and a half
+hours and was retracted in part twice more. Part H reads the state the evening
+ended in and says nothing about how it got there; this is the sequence, because
+the first of the three was a **latency regression of my own**.
+
+| state live | commit | what was live |
+|------------|--------|----------------|
+| `18:05:18Z` | `21d6232a` | tail trimmed **by holding**, head off — **a regression** |
+| `19:07:21Z` | `173c4b4e` | head hold ON, tail still by holding |
+| `19:43:20Z` | `46a72742` | head ON, tail by **pause subtraction** |
+| `22:52:13Z` | env only | head **OFF** again — the retraction, Part K |
+| `23:15:26Z` | env only | first-clause ceiling **70 → 120**, Part L |
+
+The state stamps are the working session's, taken as each state went live. The
+three commits landed 20 to 30 s before their states — `18:04:51Z`, `19:06:52Z`,
+`19:43:03Z` (`git log --format='%H %cI %s' -1 <sha>`, this box, 2026-09-23T23:27:01Z) — and
+the difference is the restart that published each one.
+
+**The 18:05 state was a regression I shipped.** `_roll_tail` held a **rolling**
+440 ms window: to know whether the last 440 ms of what it had was silence, it
+kept the last 440 ms of *everything*, so every byte of the clause left the
+gateway 440 ms of audio late — speech included. A trim whose whole purpose is
+to take silence away was adding delay to sound.
+
+Measured on the harness at the next state (`173c4b4e`, "the tail trim's own
+cost, measured"; the figures are the working session's, taken at that stamp):
+first **audible** byte at **0.456 s** with the trim off against **0.714 s**
+with it on — **258 ms of added latency**. My own arithmetic had said 295 ms,
+which is that same 440 ms window through the same conversion H.1 uses (440 ms
+of audio at 1.4925x); the measurement landed 37 ms under the prediction, and
+the sign was never in question. The arithmetic was not what was wrong with the
+change — the design was.
+
+Fixed at `46a72742`: the tail is not held for, it is **subtracted from the
+pause**. `flush()` measures the trailing silent run over bytes the socket
+**already has** and appends `max(0, pause_ms − tail_ms)`, so knowing the tail
+costs nothing, because it is known after the fact rather than waited for. H.1
+is the same change read from the test file; Part M's `applied` column is this
+arithmetic on tonight's clauses.
+
+---
+
+## Part K — the head trim is OFF again: it was cutting into the first word
+
+**This is a retraction of my own change**, and after Part A it is the most
+important thing in this file. The head hold went live at 19:07:21Z, and it was
+wrong for the clauses Ryan's robot actually speaks.
+
+**The report that opened it was his ear.** Ryan reported *"a lot of small gaps
+in the audio playback"*, and that words sounded clipped.
+
+Measured over the 27 clauses spoken since 19:07Z (the working session's
+figures, taken at the retraction):
+
+```
+head_trim_ms                p50  610      p90 1010      MAX 1100 ms
+the engine's real heads     450-900,  median 490,  MAX 990 ms   (gx10-2, from stored PCM)
+
+4 of 27 trims EXCEEDED 990 ms — longer than the longest head silence that exists
+12 of 27 onsets landed within 5 dB of the -50 dBFS floor (min -49.0, p50 -44.3)
+```
+
+The engine's own head figures are gx10-2's, measured from stored PCM. The
+brief attributes them to "results 72 B.7" (`docs/tasks/74-text-stall.md:79-82`);
+this box's copy of `docs/results/72-tts-service-gap.md` carries no section by
+that name, so they are cited here as the working session's figures from
+gx10-2's measurement, and their home in a results file is owed.
+
+Two faults with one symptom:
+
+* **A trim past the silence is a trim into the first word.** The longest head
+  the engine produces is 990 ms and the median is 490; the median trim was 610
+  and four trims were longer than the longest head that exists. What those
+  trims took past the silence was the beginning of a word. That is the clipping
+  Ryan heard, and it is not recoverable downstream — the bytes were never sent.
+* **An onset detected barely above the floor is a late onset.** Twelve of the
+  27 first-loud frames were within 5 dB of the `CLAUSE_TRIM_LEVEL_DBFS` floor
+  (−50 dBFS), the quietest at −49.0. A soft start ramps up through the floor,
+  so the frame the detector calls the onset is not where the word begins, and
+  the trim's 40 ms of pre-roll does not cover a ramp that began below the floor
+  before it. The threshold and the pre-roll were chosen against a synthetic
+  clause shape, not against his.
+
+**Turned off at 22:52:13Z** (env only). **Ryan then reported "my last few turns
+have been good with no gaps" — his ear is the confirmation**, the same
+instrument that found it, and the only one in this whole file that was
+measuring what a listener hears.
+
+**What the retraction costs.** The ~390 to 990 ms of first-audio gain the head
+hold was buying is given back, and it stays given back until the design is
+re-derived — threshold, pre-roll and an upper bound on the trim — on clauses
+shaped like the ones he gets. That is **task 80**, and it is not this file's to
+settle. Part H's arms stand as a reading of the state at the time they were
+taken, and the live brain is no longer in that state: `BRAIN_CLAUSE_TRIM_HEAD`
+is 0 from 22:52:13Z.
+
+### K.1 — the apostrophe hypothesis, refuted from the cutter's source
+
+The hypothesis on the table was that the cutter was breaking clauses on
+apostrophes. It cannot: no apostrophe is in any mark set the cutter reads
+(source at `9bad59b9`, `sed -n '133,134p;221p'
+brain/src/brain/gateway_voice/tts.py`, this box, 2026-09-23T23:27:01Z):
+
+```
+tts.py:133   SENTENCE_MARKS      = ".!?…"
+tts.py:134   CLAUSE_MARKS        = ",;:"
+tts.py:221   FIRST_CLAUSE_MARKS  = CLAUSE_MARKS + "—–―"   (em, en, horizontal dash)
+```
+
+`FIRST_CLAUSE_MARKS` adds only the three dashes. And **zero of the six
+boundaries in question ended in an apostrophe** (the working session's read of
+the rows). Two of the six *looked* mid-word in the record and were
+`text_truncated` rows — the recorded text stops at `CLAUSE_TEXT_MAX_CHARS`,
+which is not where the clause stopped. That trap is measured in L.5.
+
+---
+
+## Part L — the ceiling read (brief R.3), and why 120
+
+R.3 asked whether the first-clause character ceiling should be raised "once
+long clauses are cheap". The read is that long clauses were already cheap, and
+that the ceiling was firing on one clause 0 in five.
+
+### L.1 — the length term is flat, and the speaker never starves
+
+The working session's read over the ledger's clause rows (figures taken at the
+stamp; the queries are the working session's):
+
+```
+clause-0 first byte vs length    n=1478   mean 784.6 ms   slope -0.37 ms/char   r = -0.0097
+group means                      short (<30 ch)  786.8 | mid (30-55)  792.7 | long (>=56)  771.0 ms
+```
+
+A slope of −0.37 ms per character at r = −0.0097 is no relationship at all, and
+the three group means differ by 22 ms across a spread of characters that more
+than doubles. **A longer first clause does not cost first audio.** The first
+byte is the engine's fixed per-clause cost and the length term is lost in it.
+
+```
+clause 0            1660 rows, forced 298 (18.0 %), of which MID-SENTENCE 182 (61 %)
+forced rate         first ceiling (70)  298/1493 = 20.0 %  |  later ceiling (200)  29/2898 = 1.0 %
+production rate     0.912x realtime over 5034 clauses
+```
+
+The two forced-rate denominators are the working session's two populations as
+labelled (all clause-0 rows, and clause-0 rows with the first ceiling in
+force); they are not the same population and are not reconciled here.
+
+**One clause 0 in five was cut by the ceiling, and three in five of those cuts
+landed mid-sentence.** That is what "the robot sounds like it stops mid-thought"
+was. And the speaker cannot starve behind a longer clause 0: production runs at
+**0.912x realtime** over 5034 clauses, so the gateway produces audio faster
+than it is spoken and a clause 0 that takes longer to cut is spent out of a
+lead, not out of the listener's silence.
+
+### L.2 — the live window was [37, 70], 33 characters wide
+
+`FIRST_CUT_MIN_CHARS = 0` in source (`tts.py:217`), which reads as "no floor".
+It was not 0 live. `BRAIN_FIRST_CLAUSE_MIN_S=2.0` is converted to **37 spoken
+characters** by `Pacing.first_clause_min_chars` (`pacing.py:545`, whose own
+docstring does the arithmetic: `(2000 − (697.80 − 913.9)) / 60.146 = 36.85`,
+rounded up), and that floor is `max()`-ed against the session's own on the path
+`session.py:1236` → `pacing.py:633` (`return max(session_min_chars,
+self.first_clause_min_chars)`). Line numbers at `9bad59b9`.
+
+So the cutter's live search window for clause 0 was **[37, 70] — 33 characters
+wide**, not [0, 70]. A sentence mark had to fall inside 33 characters or the
+ceiling fired, which is why a 20 % forced rate was possible at all. **None of
+that interaction is visible from `tts.py`**, where both constants read 0 and 70.
+
+**The general form, which outlives this ceiling: a constant's live value is the
+one after every knob that touches it, not the one in the file.** It is the
+running-process rule (`CLAUSE_TRIM_HEAD`, 19:5xZ, same night) with the env
+variable one call further away — here the env variable does not even name the
+constant it moves.
+
+### L.3 — Ryan picked 120, and 120 is not a round number
+
+Set as `BRAIN_VOICE_TTS_FIRST_CUT_CHARS=120` at 23:15:26Z, env only: the knob
+was already plumbed (`config.py:212`, `get("BRAIN_VOICE_TTS_FIRST_CUT_CHARS",
+tts.FIRST_CUT_MAX_CHARS)`), and the 70 it defaults to is only a default
+(`tts.py:155`). No code changed.
+
+* **What it buys:** ~92 % of the sentences the ceiling had been splitting now
+  fit under it (the working session's read of the same rows as L.1).
+* **What it costs:** ~**125 ms** of mean first audio on the ~1 reply in 6 where
+  it still fires — 6.46 ms/char × ~19 extra characters. Against L.1's flat
+  slope this is the cutter waiting for more text, not the engine charging for
+  it, and against 0.912x realtime it is spent out of the lead.
+* **Why exactly 120:** it is `CLAUSE_TEXT_MAX_CHARS` (`tts.py:603`), the bound
+  on the `text` the ledger records (`tts.py:559-560`). Above 120, clause 0
+  becomes `text_truncated`-able, and the invariant stated in that constant's own
+  docstring — "120 characters is over the first cut's own ceiling (70), so
+  clause 0 ... is always whole" (`tts.py:598-603`) — retires **silently**, with
+  every downstream reader of clause-0 text quietly becoming a reader of a
+  prefix. 120 is the largest ceiling that keeps that sentence true. A ceiling
+  of 150 would have bought a few more sentences and paid for them in L.5's
+  currency.
+* **`LATER_CUT_MAX_CHARS` 200 is untouched** (`tts.py:156`): it fires on 1.0 %
+  of later clauses, and when it fires `_forced` finds a comma.
+
+### L.4 — a false premise in my own brief, corrected
+
+I asked whether the ceiling should "prefer the nearest earlier word boundary".
+**It already does, and has.** `_forced` (`tts.py:1900-1943`) takes the last
+`,;:` in the window that is followed by whitespace and not inside brackets, and
+failing that the last space; both exits end the cut on a whole word by
+construction. `safe_release` (`tts.py:1426`) holds a trailing partial word
+besides.
+
+The defect is a different thing wearing the same description: the cut lands
+**mid-sentence at a clean word boundary**. The words are whole and the thought
+is not, which is what a listener hears and what no word-boundary rule can fix.
+A question built on a premise the source refutes cannot be answered by a
+measurement — the answer would have been "yes, and it changes nothing".
+
+### L.5 — the truncation trap, measured rather than argued
+
+The same `CLAUSE_TEXT_MAX_CHARS` bound is a trap for anyone reading the last
+character of a recorded clause to decide how it ended. Measured on tonight's 87
+clause rows (the working session's read):
+
+```
+text[-1] reader       reports 19 'none'
+recorded terminal_mark         3 'none'
+                               ^ a 6.3x OVERCOUNT of exactly the class the read is about
+every one of the 16 errors is a truncated row; on untruncated rows the two agree 71/71
+```
+
+The arithmetic closes: 19 − 3 = 16, which is exactly tonight's truncated count,
+and 87 − 16 = 71, exactly the rows on which the two readings agree. The reader
+is not noisy; it is wrong on precisely the rows whose text was cut and right on
+every other one.
+
+```
+truncated clause rows    all history   376 of 6,765  (5.6 %)
+                         tonight         16 of 87    (18.4 %)
+```
+
+**This is the fault that produced the unearned-pause finding retracted this
+morning**, now with a number on it. A reader that is right 71 times out of 71
+on the rows it can see and silently wrong on 5.6 % of history is the shape that
+reaches a results file: the error rate is low enough to look like noise and
+concentrated enough to invent a class. The terminal mark is recorded on the row
+(Part M); it is never re-derived from the text.
+
+---
+
+## Part M — the boundary table by terminal mark (brief R.2), tonight
+
+All 87 clauses of tonight's driven sockets, grouped by the **recorded**
+`terminal_mark` (the working session's read, taken at the stamp). `chars` is
+min/mean/max of the full character count, `audio` the mean audio seconds,
+`pause` the nominal `pause_ms` for the class, `applied` the mean pause actually
+appended after Part J's tail subtraction, `tail` the mean measured trailing
+silence, and `truncated` the count of `text_truncated` rows.
+
+| terminal mark | n | chars min/mean/max | audio | pause | applied | tail | truncated |
+|---------------|---|--------------------|-------|-------|---------|------|-----------|
+| sentence | 72 | 5 / 68.2 / 178 | 4.53 s | 200 ms | 44.6 ms | 187.6 ms | 14 |
+| clause   | 12 | 6 / 64.0 / 189 | 4.40 s |   0 ms |  0.0 ms | 138.0 ms |  2 |
+| none     |  3 | 60 / 62.3 / 64 | 5.01 s |   0 ms |  0.0 ms |  73.3 ms |  0 |
+
+Three things the table settles:
+
+* **The pause subtraction is working and is not merely 200 − 187.6.** The mean
+  applied pause on sentence ends is 44.6 ms where the means alone would predict
+  12.4, because the subtraction is `max(0, pause − tail)` clamped **per
+  clause**: clauses whose tail exceeds 200 ms contribute 0 rather than a
+  negative, so the mean of the clamped quantity sits above the clamp of the
+  means. Reading 44.6 against 12.4 as a discrepancy would be reading Jensen's
+  inequality as a fault.
+* **`none` is three rows, not nineteen.** L.5's reader would have called 19 of
+  these 87 clauses unterminated — 16 truncated rows wearing a `none` that the
+  recording never claimed. The real mid-sentence population tonight is three
+  clauses, and none of the three was truncated.
+* **14 + 2 + 0 = 16**, tonight's truncated count from L.5, and it sits almost
+  entirely in the sentence class — the longest clauses are the ones the 120-char
+  record bound cuts.
