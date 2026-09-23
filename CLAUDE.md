@@ -844,7 +844,16 @@ other worker's box; a brief names the box it is for.
   p = 0.154, which is the ceiling a true rate of ZERO could reach at
   that n (0 of 40 is the first n that clears 0.05); the arm was extended
   rather than read as "did not move the outcome" (task 73 Part C). The
-  power line is in the brief beside the n.
+  power line is in the brief beside the n. One level up, the same
+  fault: a pre-registered reading rule states, for each band, the test
+  or interval that puts a result in it, or the bands are round numbers
+  wearing the authority of a decision procedure. The first rule for
+  that arm called 1 of 40 a landing (p = 0.082) and 4 of 40 a
+  refutation (its 95 % interval, 2.8 to 23.7 %, still contains a
+  three-fold fix); against a 5 of 32 control no refutation is reachable
+  at n = 40 at any k, and the cheap lever is the control's n, not the
+  arm's (gx10-1, 2026-09-23 09:5xZ, corrected before the number
+  arrived, which is the whole value of writing the rule first).
 - Review results by reading the files, then write the next brief.
 - A brief's operational verb (an install, a reload, a restart, a copy)
   is read against the target box's own files before it is written, and

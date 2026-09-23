@@ -174,9 +174,17 @@ reason stop, 5 to 17 completion tokens against the live 15). Arm 4
 rate, so D.3 is moot and there is no trade to put to Ryan. Arm 1 at 0
 of 16 (p = 0.154) is UNTESTED, not refuted, and is extended to n = 40
 with the control to 64 if cheap at the gate. The reading rule, written
-before the number arrives: 0 to 1 of 40 with the control near 5 of 32
-lands D.1 tonight; 4 of 40 or worse refutes arm 1; between is untested
-and D.5 applies with 59 % stated. The fidelity floor bounds all of it:
+before the number arrives and CORRECTED before it arrived (gx10-1,
+09:5xZ; the first version called 1/40 a landing at p = 0.082 and 4/40
+a refutation whose interval still held a three-fold fix): 0 of 40
+lands D.1 (Fisher p = 0.014 against 5 of 32); 1 to 3 of 40 is a
+positive direction, not significant: D.5, recorded as untested with a
+direction and the n it would need; 4 or more of 40 is no effect
+detected at this power: D.5, explicitly not a refutation; a refutation
+is not reachable tonight at any k against a control this wide
+(5 of 32 is 5.3 to 32.8 %), and results 73 says so. The control goes
+to 64 in preference to arm requests beyond 40 (0 of 32 against 10 of
+64 reaches p = 0.028). The fidelity floor bounds all of it:
 the reconstruction misses at 13.5 % against the live 46.3 %, and three
 things cannot be carried (the `system_context` directive, the fold
 summary overwritten at 08:10:36Z with 310 of 577 chars surviving, the
