@@ -134,7 +134,7 @@ async def speak(session: VoiceSession, *clauses: str) -> None:
     for clause in clauses:
         await session.on_tts({"type": "tts", "text": clause, "flush": True})
     for _ in range(4000):
-        if session._current is None and session._queue.empty():
+        if not session._speech_pending():
             return
         await asyncio.sleep(0.001)
     raise AssertionError("the TTS queue never drained")

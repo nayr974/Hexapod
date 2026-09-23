@@ -2950,7 +2950,7 @@ async def clauses_spoken(session, observer, text, *, run_id="rbca4b25d2703"):
     await observer.on_frame({"type": "assistant_delta", "run_id": run_id, "text": text})
     await observer.on_frame({"type": "run_state", "run_id": run_id, "state": "final"})
     for _ in range(10_000):
-        if session._current is None and session._queue.empty():
+        if not session._speech_pending():
             break
         await asyncio.sleep(0.001)
     await session.aclose()
