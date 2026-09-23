@@ -51,6 +51,26 @@ the emit_reason mix (boundary, head_end, forced), clause 0's audio
 length, against Part A of results 69; and the blinded review for the
 opening's quality, since a shorter first clause is a quality question.
 
+### Part B amendment (2026-09-23 03:25Z, on B.1's first refit)
+
+The raw refit on 1,247 clause-0 rows read a = 921.19, b = 53.533,
+p5 = −2,743.7 against the live 697.80 / 60.146 / −913.9, which would move
+the 2.0 s floor from 37 to 72 spoken characters and make a 1.2 s arm
+57, longer than today's floor; the p5 tripled while the p50 moved
+little, so the tail may be set by degenerate rows (results 69 saw a
+clause 0 with 0.0 s of audio). B.1 therefore runs in two steps: the
+clause-0 rows at and around the p5 rank read for audio_seconds, chars
+and emit_reason; then the refit re-run with a declared exclusion
+filter written into results 70 before the numbers (an audio_seconds
+floor, or an emit_reason meaning no audio, as the read supports), both
+fits side by side with n, sd, p5 and the 2.0 s conversion under each.
+The constants that apply are the clean fit's. B.2's arm is defined by
+its character floor, not its seconds: a first clause near 24 spoken
+characters, two thirds of today's 37, with BRAIN_FIRST_CLAUSE_MIN_S set
+to whatever seconds give that under the applied constants, the
+arithmetic in the file. A seconds value that lengthens the opening is
+not the arm.
+
 ## Part C
 
 One paragraph: what each change bought on his turns, what it cost, and
