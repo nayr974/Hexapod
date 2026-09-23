@@ -71,6 +71,16 @@ to whatever seconds give that under the applied constants, the
 arithmetic in the file. A seconds value that lengthens the opening is
 not the arm.
 
+[Corrected 2026-09-23 03:30Z: the raw refit's population was every clause-0
+row including cancelled and barged syntheses (`reason` tts_cancel,
+barge, closed); the original fit's population is `reason='audio_end'`
+only, and on it the refit reads a 973.41, b 62.813, p5 −1,052.1 (n 853,
+sd 655) against the live 697.80 / 60.146 / −913.9, so the 2.0 s floor
+moves 37 → 34, not 72. B.1 and B.2 go as one publish: those constants
+with BRAIN_FIRST_CLAUSE_MIN_S=1.37 (24 spoken characters under them;
+the brief's 1.2 gave 24 under the old), the floor stated 37 → 24. The
+refit script's missing `reason` filter is the defect recorded.]
+
 ## Part C
 
 One paragraph: what each change bought on his turns, what it cost, and

@@ -536,6 +536,19 @@ other worker's box; a brief names the box it is for.
   neither side had counted them (task 49 Part E, 18:44Z). A plausible
   correction from a reader who has been right all evening is still a
   claim, with a query.
+  And a population is defined by cause, never cleaned by value: on
+  2026-09-23 a refit of the first-clause conversion constants ran over
+  every clause-0 row and tripled the fit's lower tail; a suspicious
+  constant (104 rows at exactly 640 ms of audio) was excluded three
+  different ways by its value and the three agreeing was reported as
+  robustness, when the rows were cancelled and barged syntheses
+  (`reason='tts_cancel'`, `'barge'`) that the original fit had never
+  included (`reason='audio_end'`), one field away in a row already
+  printed; refitted on the original population the tail barely moved
+  (task 70 B.1). Three filters agreeing on the same contaminated
+  population is not robustness; the identity field that defines the
+  population is read first, and a script with no filter on it is the
+  defect.
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state
   that makes a repair wrong. Task 35's one-bank repair, green on its
