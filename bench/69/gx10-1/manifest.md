@@ -167,8 +167,22 @@ this suite.
 
 ## 6. The load columns
 
+**AMENDED 2026-09-23 ~02:50Z, after the run, from the run's own data.** This
+section called `load.json` "the 1 Hz host sample file". Measured, it is
+**339 samples over 355.132 s — a mean gap of 1.0507 s, about 0.95 Hz**
+(min 1.000, median 1.054, max 1.123). The consequence is recorded in
+results 69 rather than hidden: **six rows have no load sample at all**
+(rows 16, 36, 52, 84, 96, 110, all one-token warms whose `total_ms` of
+849.3–883.0 ms is shorter than the sampler's gap), so their load cells are
+**empty, not zero**. Across the 138 rows that do have samples the join
+window holds a median of 2 samples, and `some avg10` is itself a 10 s
+trailing mean, so the per-row load column is a coarse instrument. It did
+not matter for this run — peak `some avg10` was 0.00 on every one of the
+339 samples and every row was strict — but the description was wrong and
+a later run under real load would be misled by it.
+
 **Per row, by post-hoc join** over evidence the run already retains: for
-each row, join the 1 Hz host sample file on `utc` across
+each row, join the host sample file on `utc` across
 `[row.utc, row.utc + total_ms]` and emit minimum available memory, peak
 memory pressure (`some avg10`), and the row's own `before.running` and
 `before.waiting`. This is analysis over retained evidence: it changes no
