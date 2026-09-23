@@ -17,6 +17,12 @@ other worker's box; a brief names the box it is for.
    expectations to verify, not facts about this box.
 3. `docs/tasks/`: the brief for the task at hand. Do the task in the brief,
    not the one you infer from the plan.
+4. `docs/rules/turn-latency-invariants.md` before any investigation of
+   the robot's turn latency or the engine's memory, and before any model
+   or engine migration: every fault found so far, its symptom in the
+   ledger or the engine's log, the check that finds it, the fix taken,
+   and the migration checklist. A new finding of that kind is added
+   there in the same push as its results file (Ryan, 2026-09-23).
 
 ## The handoff protocol
 
