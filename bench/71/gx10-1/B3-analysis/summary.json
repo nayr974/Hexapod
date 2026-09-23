@@ -1,0 +1,277 @@
+{
+  "requests": 62,
+  "quality": [
+    {
+      "number": 1,
+      "case": "remember",
+      "objective_pass": true,
+      "exclusions": [],
+      "finish": "stop",
+      "completion_tokens": 10
+    },
+    {
+      "number": 2,
+      "case": "correction",
+      "objective_pass": true,
+      "exclusions": [],
+      "finish": "stop",
+      "completion_tokens": 8
+    },
+    {
+      "number": 3,
+      "case": "reference",
+      "objective_pass": true,
+      "exclusions": [],
+      "finish": "stop",
+      "completion_tokens": 8
+    },
+    {
+      "number": 4,
+      "case": "reasoning",
+      "objective_pass": true,
+      "exclusions": [],
+      "finish": "stop",
+      "completion_tokens": 12
+    },
+    {
+      "number": 5,
+      "case": "documents",
+      "objective_pass": true,
+      "exclusions": [],
+      "finish": "stop",
+      "completion_tokens": 64
+    },
+    {
+      "number": 6,
+      "case": "unknown",
+      "objective_pass": true,
+      "exclusions": [],
+      "finish": "stop",
+      "completion_tokens": 18
+    },
+    {
+      "number": 7,
+      "case": "long_recall",
+      "objective_pass": true,
+      "exclusions": [],
+      "finish": "stop",
+      "completion_tokens": 24
+    },
+    {
+      "number": 8,
+      "case": "tool",
+      "objective_pass": true,
+      "exclusions": [
+        "load counters",
+        "generated token metric mismatch",
+        "prompt token metric mismatch"
+      ],
+      "finish": "tool_calls",
+      "completion_tokens": 32
+    },
+    {
+      "number": 9,
+      "case": "tool_result",
+      "objective_pass": false,
+      "exclusions": [],
+      "finish": "stop",
+      "completion_tokens": 22
+    }
+  ],
+  "pairs": [
+    {
+      "pair": "budget-p1-0",
+      "rows": [
+        13,
+        17
+      ],
+      "exclusions": [
+        "warm did not demonstrate stability"
+      ],
+      "arm_order": [
+        "absent",
+        "present"
+      ],
+      "objective_passes": [
+        true,
+        true
+      ],
+      "first_content_ms": [
+        824.8960601631552,
+        840.0911788921803
+      ],
+      "total_ms": [
+        1422.9589491151273,
+        1439.0360738616437
+      ],
+      "warm_cost_ms": [
+        7341.093672905117,
+        7386.554792989045
+      ]
+    },
+    {
+      "pair": "budget-p1-1",
+      "rows": [
+        21,
+        25
+      ],
+      "exclusions": [
+        "warm did not demonstrate stability"
+      ],
+      "arm_order": [
+        "absent",
+        "present"
+      ],
+      "objective_passes": [
+        true,
+        true
+      ],
+      "first_content_ms": [
+        832.9553839284927,
+        848.115008091554
+      ],
+      "total_ms": [
+        1736.1332660075277,
+        1418.4511930216104
+      ],
+      "warm_cost_ms": [
+        7374.570127110928,
+        7350.333941169083
+      ]
+    },
+    {
+      "pair": "budget-p1-2",
+      "rows": [
+        29,
+        33
+      ],
+      "exclusions": [
+        "warm did not demonstrate stability"
+      ],
+      "arm_order": [
+        "absent",
+        "present"
+      ],
+      "objective_passes": [
+        true,
+        true
+      ],
+      "first_content_ms": [
+        824.3427819106728,
+        843.3705701027066
+      ],
+      "total_ms": [
+        1430.8367660269141,
+        1439.8045660927892
+      ],
+      "warm_cost_ms": [
+        7325.558254029602,
+        7320.828934665769
+      ]
+    },
+    {
+      "pair": "budget-p1-3",
+      "rows": [
+        37,
+        41
+      ],
+      "exclusions": [
+        "warm did not demonstrate stability"
+      ],
+      "arm_order": [
+        "absent",
+        "present"
+      ],
+      "objective_passes": [
+        true,
+        true
+      ],
+      "first_content_ms": [
+        824.4530828669667,
+        831.4122590236366
+      ],
+      "total_ms": [
+        1407.0015638135374,
+        1433.5096629802138
+      ],
+      "warm_cost_ms": [
+        7323.4382988885045,
+        7336.6344349924475
+      ]
+    },
+    {
+      "pair": "budget-p1-4",
+      "rows": [
+        45,
+        49
+      ],
+      "exclusions": [
+        "warm did not demonstrate stability"
+      ],
+      "arm_order": [
+        "absent",
+        "present"
+      ],
+      "objective_passes": [
+        true,
+        true
+      ],
+      "first_content_ms": [
+        840.842705918476,
+        832.0179069414735
+      ],
+      "total_ms": [
+        1434.2792078386992,
+        1715.0164579506963
+      ],
+      "warm_cost_ms": [
+        7400.9367590770125,
+        7331.449190387502
+      ]
+    },
+    {
+      "pair": "budget-p1-5",
+      "rows": [
+        53,
+        57
+      ],
+      "exclusions": [
+        "warm did not demonstrate stability"
+      ],
+      "arm_order": [
+        "absent",
+        "present"
+      ],
+      "objective_passes": [
+        true,
+        true
+      ],
+      "first_content_ms": [
+        859.5487910788506,
+        834.2537779826671
+      ],
+      "total_ms": [
+        1437.7026399597526,
+        1410.23411299102
+      ],
+      "warm_cost_ms": [
+        7399.670521961525,
+        7370.690817013383
+      ]
+    }
+  ],
+  "estimates": {
+    "budget-p1": {
+      "kept_pairs": 0,
+      "attempted_pairs": 6
+    },
+    "budget-p2": {
+      "kept_pairs": 0,
+      "attempted_pairs": 0
+    },
+    "warm": {
+      "kept_pairs": 0,
+      "attempted_pairs": 0
+    }
+  }
+}

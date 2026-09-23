@@ -1,0 +1,58 @@
+task69 rows 62   task71-B.3 rows 62
+
+=== pending->first token, the 96 one-token warm rows, by uncached band [strict] ===
+pending->first token, 1,375 uncached                       | 69: 868.3 (874.8; 13/13)         | 71B3: 822.8 (935.5; 13/13)         | dp50 -45.5 ms (-5.2%)
+pending->first token, 2,975 uncached                       | 69: 1660.4 (1669.0; 13/13)       | 71B3: 1673.9 (1778.9; 13/13)       | dp50 +13.4 ms (+0.8%)
+pending->first token, 9,375 uncached                       | 69: 4645.8 (4878.7; 14/14)       | 71B3: 4866.2 (4962.6; 13/14)       | dp50 +220.4 ms (+4.7%)
+
+=== a single completion's TTFT, by row kind [strict] ===
+single completion TTFT, quality rows                       | 69: 1109.8 (9466.6; 9/9)         | 71B3: 915.4 (9686.7; 8/9)          | dp50 -194.4 ms (-17.5%)
+single completion TTFT, budget rows                        | 69: 863.3 (875.8; 13/13)         | 71B3: 834.3 (971.3; 13/13)         | dp50 -29.0 ms (-3.4%)
+single completion TTFT, warm_probe rows                    | 69: — (—; 0/0)                   | 71B3: — (—; 0/0)                   | dp50 
+single completion TTFT, generated rows                     | 69: — (—; 0/0)                   | 71B3: — (—; 0/0)                   | dp50 
+
+=== total_ms by row kind [strict] ===
+total_ms, quality rows                                     | 69: 1741.9 (10384.1; 9/9)        | 71B3: 1518.1 (10056.3; 8/9)        | dp50 -223.8 ms (-12.8%)
+total_ms, budget rows                                      | 69: 1416.5 (1423.7; 13/13)       | 71B3: 1433.5 (1736.1; 13/13)       | dp50 +17.0 ms (+1.2%)
+total_ms, warm_probe rows                                  | 69: — (—; 0/0)                   | 71B3: — (—; 0/0)                   | dp50 
+total_ms, generated rows                                   | 69: — (—; 0/0)                   | 71B3: — (—; 0/0)                   | dp50 
+
+=== decode tok/s, completions >= 8 tokens [strict] (worst = min) ===
+  69: p50 25.37 (min 23.91; 22/22)
+  71B3: p50 23.69 (min 23.08; 21/22)
+
+=== the cold rows (cached_tokens == 0) ===
+  69: row1 unc=18964 ttft=9209.1 excl=[], row8 unc=19231 ttft=9466.6 excl=[]
+  71B3: row1 unc=18973 ttft=9686.7 excl=[], row8 unc=19240 ttft=10117.9 excl=['load counters', 'generated token metric mismatch', 'prompt token metric mismatch']
+
+=== cached_tokens alphabet (block corroboration) ===
+  69: [0, 9600, 12800, 16000, 17600, 19200]  -> blocks of 1600: [0.0, 6.0, 8.0, 10.0, 11.0, 12.0]
+  71B3: [0, 9600, 12800, 16000, 17600, 19200]  -> blocks of 1600: [0.0, 6.0, 8.0, 10.0, 11.0, 12.0]
+
+=== keep rule ===
+  69: deltas all exactly 1 on 62/62; rows with non-empty exclusions 0; before.running|waiting nonzero 0; after.running|waiting nonzero 0; preemption deltas 0
+  71B3: deltas all exactly 1 on 61/62; rows with non-empty exclusions 2; before.running|waiting nonzero 0; after.running|waiting nonzero 1; preemption deltas 0
+      row 8 kind=quality case=tool exclusions=['load counters', 'generated token metric mismatch', 'prompt token metric mismatch']
+      row 62 kind=warm case=reasoning exclusions=['load at completion', 'generated token metric mismatch', 'prompt token metric mismatch']
+
+=== objective verdicts ===
+  69: {('quality', True): 9, ('warm', None): 40, ('budget', True): 13}
+  71B3: {('quality', True): 8, ('quality', False): 1, ('warm', None): 40, ('budget', True): 13}
+
+=== TOOL LOOP: the tool-call rows, argument-for-argument ===
+  69 row8 case=tool finish=tool_calls first_tool_ms=9466.6 pass=True tools=[{"id": "chatcmpl-tool-93464c0c8f7fb789", "type": "function", "function": {"name": "lookup_project", "arguments": "{\"project_id\": \"CEDAR-01\"}"}}] text=""
+  69 row9 case=tool_result finish=stop first_tool_ms=None pass=True tools=[] text="{\"project_id\":\"CEDAR-01\",\"status\":\"ready for survey\"}"
+  71B3 row8 case=tool finish=tool_calls first_tool_ms=10117.9 pass=True tools=[{"id": "chatcmpl-tool-87eae5ef53fa5b37", "type": "function", "function": {"name": "lookup_project", "arguments": "{\"project_id\": \"CEDAR-01\"}"}}] text=""
+  71B3 row9 case=tool_result finish=stop first_tool_ms=None pass=False tools=[] text="```json\n{\"project_id\":\"CEDAR-01\",\"status\":\"ready for survey\"}\n```"
+
+=== TERMINAL DELIVERY: stream termination on every row ===
+  69: done=True on 62/62; finish reasons {'stop': 21, 'tool_calls': 1, 'length': 40}; usage present on 62/62; 'incomplete completion' exclusions 0; 'empty stream' exclusions 0
+  71B3: done=True on 62/62; finish reasons {'stop': 21, 'tool_calls': 1, 'length': 40}; usage present on 62/62; 'incomplete completion' exclusions 0; 'empty stream' exclusions 0
+
+=== pair-level ===
+  69: 18 pairs, 12 excluded
+      reasons: {"warm did not demonstrate stability": 12}
+  71B3: 6 pairs, 6 excluded
+      reasons: {"warm did not demonstrate stability": 6}
+
+=== generated-track text equality between the two runs ===

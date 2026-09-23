@@ -1,0 +1,101 @@
+Task 71 B.3 -- why the run aborted, and what the ambient consumer is.
+Taken 2026-09-23T11:45:39Z on gx10-1's own clock.
+
+THE TRAP, live. CLAUDE.md records that model_gateway rows hold `json` as a
+JSON-ENCODED STRING, so a direct json_extract returns NULL on every one of them.
+Both forms below were run over the SAME window, which provably holds rows:
+  WRONG   : SELECT count(*) FROM ledger WHERE writer='model_gateway' AND json_extract(json,'$.tier')='a' AND ts>=?
+           -> 0   <- a FALSE ZERO, not an absence
+  CORRECT : SELECT count(*) FROM ledger WHERE writer='model_gateway' AND json_extract(coalesce(json_extract(json,'$'),json),'$.tier')='a' AND ts>=?
+           -> 54
+
+THE CONSUMER. Every tier-a request this engine took while the suite ran is the
+brain's own PERIODIC WARM (tags.consumer='warm', periodic=1, priority 1). It is
+not perception: perception.gist rows in the same window carry tier='b', and Tier B
+is served off-box (tier-b-vllm.service on gx10-1 is inactive/dead).
+
+QUERY: SELECT ts, json_extract(coalesce(json_extract(json,'$'),json),'$.tags.consumer'), json_extract(coalesce(json_extract(json,'$'),json),'$.periodic'), json_extract(coalesce(json_extract(json,'$'),json),'$.ttft_ms'), json_extract(coalesce(json_extract(json,'$'),json),'$.uncached'), json_extract(coalesce(json_extract(json,'$'),json),'$.uncached_clean') FROM ledger WHERE writer='model_gateway' AND json_extract(coalesce(json_extract(json,'$'),json),'$.tier')='a' AND ts>=? ORDER BY id
+  param 2026-09-23T10:15:00Z
+
+ts                           consumer   per     ttft_ms  uncach  clean
+2026-09-23T10:15:52.125Z     warm       1         255.8      17      1
+2026-09-23T10:17:52.731Z     warm       1         229.5      17      1
+2026-09-23T10:19:53.368Z     warm       1         262.7      17      1
+2026-09-23T10:21:53.963Z     warm       1         220.5      17      1
+2026-09-23T10:23:54.512Z     warm       1         213.1      17      1
+2026-09-23T10:25:55.073Z     warm       1         221.0      17      1
+2026-09-23T10:27:55.689Z     warm       1         220.6      17      1
+2026-09-23T10:29:56.313Z     warm       1         256.0      17      1
+2026-09-23T10:31:56.892Z     warm       1         213.8      17      1
+2026-09-23T10:33:57.467Z     warm       1         245.5      17      1
+2026-09-23T10:35:57.899Z     warm       1         251.7      17      1
+2026-09-23T10:37:58.465Z     warm       1         217.2      17      1
+2026-09-23T10:39:59.101Z     warm       1         218.2      17      1
+2026-09-23T10:41:59.689Z     warm       1         218.8      17      1
+2026-09-23T10:44:00.263Z     warm       1         233.0      17      1
+2026-09-23T10:46:00.864Z     warm       1         257.4      17      1
+2026-09-23T10:48:01.447Z     warm       1         221.2      17      1
+2026-09-23T10:50:01.992Z     warm       1         272.9      17      1
+2026-09-23T10:52:02.557Z     warm       1         233.4      17      1
+2026-09-23T10:54:03.131Z     warm       1         220.0      17      1
+2026-09-23T10:56:03.603Z     warm       1         221.6      17      1
+2026-09-23T10:58:04.228Z     warm       1         227.6      17      1
+2026-09-23T11:00:09.502Z     warm       0        8744.5   17634      0
+2026-09-23T11:00:09.581Z     warm       1        4965.7    1634      0
+2026-09-23T11:00:10.064Z     warm       0         236.9      17      1
+2026-09-23T11:00:10.589Z     warm       0         212.9      17      1
+2026-09-23T11:01:36.161Z     warm       0         226.1      17      1
+2026-09-23T11:01:36.683Z     warm       0         216.0      17      1
+2026-09-23T11:03:41.215Z     warm       1         214.5      17      1
+2026-09-23T11:05:41.854Z     warm       1         259.8      17      1
+2026-09-23T11:07:42.440Z     warm       1         222.0      17      1
+2026-09-23T11:09:43.055Z     warm       1         250.9      17      1
+2026-09-23T11:11:43.655Z     warm       1             -      17      1
+2026-09-23T11:13:44.284Z     warm       1         249.6      17      1
+2026-09-23T11:15:44.832Z     warm       1         261.1      17      1
+2026-09-23T11:17:24.717Z     turn       None      452.1    None   None
+2026-09-23T11:17:28.706Z     turn       None      677.7    None   None
+2026-09-23T11:17:37.665Z     turn       None     1588.9    None   None
+2026-09-23T11:17:39.946Z     turn       None     1620.7    None   None
+2026-09-23T11:17:41.499Z     warm       0         967.3    1617      1
+2026-09-23T11:17:42.866Z     warm       0        1051.7    1617      1
+2026-09-23T11:19:45.431Z     warm       1         216.3      17      1
+2026-09-23T11:21:45.972Z     warm       1         211.6      17      1
+2026-09-23T11:23:46.564Z     warm       1         217.1      17      1
+2026-09-23T11:25:47.173Z     warm       1         240.4      17      1
+2026-09-23T11:27:47.699Z     warm       1         206.5      17      1
+2026-09-23T11:29:48.258Z     warm       1         210.8      17      1
+2026-09-23T11:31:48.859Z     warm       1         253.6      17      1
+2026-09-23T11:33:49.443Z     warm       1         221.5      17      1
+2026-09-23T11:35:49.977Z     warm       1         209.1      17      1
+2026-09-23T11:37:50.585Z     warm       1         251.3      17      1
+2026-09-23T11:39:51.309Z     warm       1         300.2      17      1   <== INSIDE THE SUITE'S WINDOW
+2026-09-23T11:41:55.743Z     warm       1        4046.7    9404      0   <== INSIDE THE SUITE'S WINDOW
+2026-09-23T11:43:56.325Z     warm       1         224.8      17      1
+
+Periodic-warm cadence: 40 consecutive gaps between 100 and 200 s,
+  min 120.4s  median 120.6s  max 125.4s  -- a metronome at ~120.6 s.
+
+CONSEQUENCE FOR THE SUITE. The suite keeps the engine continuously busy (62 POSTs
+in 164 s), so the relevant quantity is NOT 'P(engine busy at an instant)' but
+'P(a periodic warm arrives during the run)', which for a 380 s 144-row run is
+about 3 arrivals and therefore ~1. Both warms that fell inside this run's window
+hit it: 11:39:51.309Z contaminated row 8 (the `tool` case -- counter deltas != 1)
+and 11:41:55.743Z was still running at row 63's admission, which is the abort.
+A retry would abort at the next warm. The producer hold is not optional here.
+
+MY OWN INSTRUMENT ERROR, recorded. Before launching I sampled the engine's
+num_requests_running/waiting at 0.4 s spacing for 90 s and read 1 busy sample in
+222, calling it a duty cycle of 0.0045 and predicting 0.65 expected collisions
+over 144 admissions, i.e. roughly even odds. That was wrong twice over: a single
+busy sample bounds a request's DURATION only from below, and the duty-cycle model
+is the wrong model for a harness that occupies the engine continuously. The
+measured collision rate was 2 in 62 admissions. The ledger's own cadence column,
+which was available before the run, was the right instrument and I did not use it.
+
+THE COST THE RUN IMPOSED ON THE LIVE WARM, and its recovery. The warm at
+11:41:55.743Z read ttft 4046.7 ms with uncached 9404 and uncached_clean=0, against
+206-300 ms and uncached 17 on every other periodic warm of the hour: the suite's
+62 requests evicted about 9,387 tokens of the warm's prefix from the engine's
+prefix cache. The NEXT cycle, 11:43:56.325Z, read ttft 224.8 ms, uncached 17,
+clean=1. The harm was one warm cycle and it recovered without intervention.
