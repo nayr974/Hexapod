@@ -823,7 +823,11 @@ other worker's box; a brief names the box it is for.
   the links and overwrote three overlays in the checkout with gx10-1's
   units, restored from git two minutes later with nothing restarted
   (task 72 A.2). "Or the equivalent" delegated the reading to the box
-  that would pay for it.
+  that would pay for it. The worker's half of the same rule: when a
+  file warns about a command, the warning is read before the command
+  runs, not after it fails; that header did not just forbid the verb,
+  it predicted the mechanism, and the file was open in the same minute
+  the Makefile was consulted instead (gx10-2's own words, 08:4xZ).
 - Nothing operational is held for Ryan's word: a restart, a recreate, a
   rebuild, an outage of any service, a config edit on his boxes'
   gitignored env files, a secret moved out of an argv. He has said it
