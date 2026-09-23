@@ -1,0 +1,105 @@
+Task 67 -- finish Task66 production-path qualification, gx10-2.
+
+STATUS: OFFLINE_QUALIFIED. Offline only. No live call, no service change, no
+cross-box change. Tier B, STT and TTS untouched and active throughout.
+
+WHAT TASK 66 WAS BLOCKED ON, AND WHY
+  bench/66/gx10-2/evidence/exact-offline-report.json (retained, unmodified):
+    AssertionError len(transport.requests) >= 2, arm pair-01-pos-1-hold-short,
+    observed_generation_requests 1.
+  Cause: the harness built the private RunEngine with no speech_progress. The
+  production comment says exactly what that does -- app.py:1618-1622, "a session
+  with nothing attached reads as None and the paced mode degrades to continuous
+  for that turn". The hold never issued a continuation, and the failure surfaced
+  forty lines later as a missing request rather than at the missing hook.
+
+THE FIX (three lines, bench/66 -> bench/67 diff)
+  1. from brain.turn import PROGRESS, ...
+  2. RunEngine(..., speech_progress=PROGRESS.get, ...)   -- the same bound lazy
+     lookup production passes at app.py:1623.
+  3. An assertion immediately after session.start() that PROGRESS.get(SESSION)
+     is not None. RunObservers.acquire runs inside start() (session.py:735) and
+     attaches the buffer (driven.py:149); the brief requires the wiring to come
+     after acquisition, so the ordering is now a checked fact rather than an
+     assumption about call order.
+
+TWO FURTHER DEFECTS THE FIX EXPOSED (neither reachable while holds were dead)
+  A. Mock continuation fidelity. The mock replayed a hardcoded tail on the
+     continuation request. That is only correct if the hold cuts exactly where
+     the tail begins. With holds working the cut landed on a 9-char emit
+     boundary and the tail re-emitted a fragment:
+       "...locker 23; Mira rMira remains its owner..."
+     engine.py:3445 puts the exact prefix in the continuation request as the
+     final assistant message and sets continue_final_message; vLLM continues
+     from it and emits only the remainder. The mock now reads that prefix and
+     returns whole[len(prefix):], and raises if the prefix is not a prefix of
+     the scripted reply rather than splicing anyway.
+     NOTE: harness fidelity, NOT a production defect. Nothing in brain/ or body/
+     was modified in this task.
+  B. live_entry.py read report["controls"]; package.py writes
+     "synthetic_instrument_controls". Pre-existing, never reached, because every
+     earlier run died inside run_arm before a report existed. The receipt itself
+     was always written correctly at package.py:280.
+
+TWO REQUIREMENTS THE BRIEF NAMES THAT THE ENTRY DID NOT COVER
+  Cancellation was never exercised: all twelve arms reported cancelled=false and
+  the controls were continuity, delayed_chunk, timeout. Task 66's coverage line
+  "generation, TTS, and software-playback cancellation" came from offline_entry.py,
+  a DIFFERENT entry; the brief requires the same entry to reach it. There was also
+  no orphan-task check of any kind.
+  Added: cancel_control at three sites through the production path
+  (session._cancel_tts), and an orphan sweep after all arms and controls.
+
+RESULT
+  12 arms, fixed six-pair schedule, both positions, temperature zero.
+    every hold arm       2 generation requests (3 with the tool round-trip)
+                         continuation_sent_ms 254-255, terminal FINAL
+    every continuous arm 1 request (2 with tool), no continuation
+    every arm            locker "23" once, "mira" once -- the discardable mock
+                         tail absent from stored and spoken text
+  controls
+    continuity      largest gap 0 ms      (bound < 160)
+    delayed_chunk   largest gap 180 ms    (bound >= 100)
+    timeout         outcome timeout, 50.6 ms against a 50 ms deadline,
+                    cleanup_complete, scope "whole request wrapper"
+    cancel_generation  no frame, 0 PCM ever, 0 after cancel
+    cancel_tts         audio.cancelled, 2880 B at cancel, 0 after
+    cancel_playback    audio.cancelled, 3840 B at cancel, 0 after
+    orphan_tasks       alive_unawaited []
+
+  ON cancel_generation SHOWING NO FRAME -- THIS IS THE CONTRACT, NOT A MISS.
+  session.py:2351-2355: "audio.cancelled goes out only if the interrupted clause
+  had already sent audio.start; queued clauses vanish with no message
+  (ambiguity 9)", and notified = bool(notify and was_speaking). Nothing was
+  speaking, so silence is correct. Because "cancelled_frame_seen: false" in a
+  receipt is exactly the figure a later reader misreads as a fault, each row now
+  carries frame_expected, frame_rule citing the contract, and a verdict, and the
+  control ASSERTS the per-site expectation.
+
+  The settle_wait_s: 0.3 in each cancel row is part of the measurement, not
+  politeness. Without waiting after the cancel, post_cancel_input_bytes == 0
+  would be trivially true of any cancel, including one that left a synthesis in
+  flight. The validity condition is in the row.
+
+NEGATIVE CONTROL -- the new assertions were proved to bite, not assumed to.
+  A mutated copy claiming the tts site should emit no frame was run at the same
+  tree depth and failed:
+    AssertionError: ('tts', 'cancelled_frame_seen', True, 'expected', False)
+    exit 1
+  The copy was deleted; it is not in the tree. A first attempt at this control
+  was run from /dev/shm and died on a missing fixture because ROOT is
+  parents[3]; that run proved nothing and was discarded rather than reported.
+
+CEILINGS AND LIMITS HONOURED
+  ulimit -v 524288 (512 MiB), OPENBLAS/OMP/MKL/NUMEXPR_NUM_THREADS=1,
+  TASK66_OFFLINE_LIVE=1, output and scratch on /dev/shm. No PCM under bench/:
+  captures stayed on tmpfs and the receipt carries capture_sha256 and the tmpfs
+  path instead. Dispatch ledger fsynced before forwarding, 30 KB, committed.
+
+NOT DONE, DELIBERATELY
+  No live call, no model request, no service touched, no supervisor change.
+  GX1 owns the live window; this receipt is input to that review, not a
+  substitute for it. MTP remains out of scope. bench/55 and bench/65 untouched,
+  including 22 modified and 7 untracked bench/65 files belonging to another
+  agent, which were backed up before this session synced the repo and are not
+  part of this commit.
