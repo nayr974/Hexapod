@@ -760,6 +760,22 @@ other worker's box; a brief names the box it is for.
   earlier; re-run over the true window every absence held and three
   counts rose. The window's start is read from the record that made
   it true, never assumed (task 40, 2026-09-17 17:29Z).
+  Three ledger traps found 2026-09-23 (task 72 addendum), separated
+  because they share a symptom: (1) 28,041 rows (5.2 %), ALL from
+  writer `model_gateway`, hold `json` as a JSON-encoded STRING, so
+  `json_extract(json,'$.x')` is NULL on every one of them silently;
+  unwrap once with `json_extract(json,'$')`, idempotent on the rest;
+  (2) `tool_loop`, `decode_pacing` and `tts_trace` rows are NOT
+  double-encoded and `json_extract(json,'$.ts')` is NULL on them
+  because `ts` is the column, not a key; (3) the two boxes' clocks are
+  skewed by up to about 3 s and not by a constant, so a cross-box join
+  is symmetric, never one-sided (a backward-only join found 9 of 14
+  matches, the symmetric one 14 of 14). And a periodic job's phase past
+  the minute is not a property of the job: the perception gist runs
+  free on the monotonic clock, drifts about 3.5 s an hour and re-anchors
+  on every restart, so a guard that dodges a clock window is wrong by
+  the next day; a hold or an abort is by STATE (a synthesis in flight,
+  a run speaking), never by phase.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
