@@ -167,6 +167,57 @@ column A and results 55 D7 (eos→first heard 2.71 s).
    must be split by which path produced it. A row that changes meaning under
    an unchanged name is the fault this file exists to stop.
 
+**From task 72, THE TTFB IS THE TTS SERVICE'S FIRST CHUNK, AND IT IS 78 %
+CODEC DECODE.** The service synthesises one request at a time:
+`openai_server.py:76` defines `_model_lock = threading.Lock()  # prevent
+concurrent GPU inference` and the PCM streaming path holds it across the entire
+generation loop (`:373`, inside the producer thread started at `:407`). A clause
+sent early gets its headers at once and its audio one first-chunk latency after
+the previous clause's producer releases the lock — which is why lookahead on the
+brain side changed nothing.
+
+The first chunk costs **prefill + `chunk_size` codec steps + that chunk's
+decode**. Measured on gx10-2, warm, one request in flight, `chunk_size` 8: setup
+before generation 91.5 ms (16 %), prefill 28.7 ms (5 %), chunk-0 decode 436.9 ms
+(**78 %**), first chunk at 557.1 ms, client first byte 563.0 ms — against
+gx10-1's 559.3-595.2 ms from the other end. **The lock costs 0.05 ms with one
+request in flight**, so `chunk_size` is the lever on this number and the lock is
+a question about CONCURRENCY only.
+
+`chunk_size` lives per voice in `deploy/tts-qwen3-vc/voices.json`, read at
+`openai_server.py:382` with a default of 12, hot-reloaded on mtime by
+`resolve_voice()` (`:258-273`) **per request** — so a change takes effect on the
+next request and the `Hot-reloaded` line appears ON that request, never before
+it. It is **8** in service: 8 steps, 640 ms of audio per chunk at 24 kHz.
+
+THE CHECKS. The service's own timing lines (task 72 A.1, from
+`deploy/tts-qwen3-vc/run_server.py`, which rebinds
+`openai_server._stream_chunks`): `tts.accepted`, `tts.lock_acquired` with
+`lock_wait_ms`, one `tts.chunk` per chunk carrying `prefill_ms`, `decode_ms`,
+`pcm_bytes`, `audio_ms`, and `tts.finished`. Without them the service records no
+time at all — uvicorn's default access line has no time field, and the engine's
+own per-chunk timing dict was being discarded at `openai_server.py:379`. Two
+source ports alternating in that access log is the second check: the client is
+not serialising, the service is.
+
+THE TRAP IN THE NUMBERS. **The TTS stream is 24 kHz** (`openai_server.py:74`,
+`SAMPLE_RATE = 24000`), while the body's sample-clock sink is 16 kHz after the
+resampler. Dividing TTS bytes at 16 kHz inflates every duration by 1.5x and makes
+640 ms chunks read as 960 ms and 12.5 steps/s read as 8.33 — an error this
+project made and caught only by logging `pcm_bytes` instead of inferring audio
+from a step rate. Count the bytes; do not infer the audio.
+
+SMALLER IS NOT FREE. First byte falls almost linearly with `chunk_size` (p50
+360.9 / 469.6 / 585.6 ms at 4 / 6 / 8 on gx10-2) and median cadence does not
+change (~0.69 s of wall per second of audio at every size). What falls with it is
+**slack** — the margin between a chunk's decode and the audio already delivered:
+median 82 / 128 / 172 ms. A single slow chunk (495 ms where that arm's median was
+215) hides behind 640 ms of audio and does not hide behind 320 ms, so 4 and 6
+each produced an underrun where 8 produced none. Judge a `chunk_size` on its
+worst chunk, not its median. `setup before generation` is FLAT in absolute terms
+(~106-110 ms at every size), so its share grows as the chunk falls: 30 % of
+first-chunk cost at 4 against 19 % at 8 (results 72).
+
    Separately and always audible: **`PAUSE_SENTENCE_MS = 200`
    (`gateway_voice/tts.py:111`, `PAUSE_CLAUSE_MS = 0`)** is real zero PCM
    emitted after every sentence-ending clause (`session.py:2194`), a design

@@ -1,0 +1,113 @@
+[
+  {
+    "chunk_size": 4,
+    "single": {
+      "path": "/home/ryan/bench-archive/72/listening/chunk4-single.wav",
+      "sha256": "bb082c52f58f8e31bd24e2ca7df5d2041176830d3bb78debf3d714b2817b38a1",
+      "seconds": 3.52,
+      "clause": "I checked the back room and everything there is where you left it."
+    },
+    "three_clause_superseded": {
+      "path": "/home/ryan/bench-archive/72/listening/chunk4-three-clause.wav",
+      "sha256": "37d29cc3203dd759c732b965023ed43c043cc1e947a6750b9db4195c1340bf5d",
+      "seconds": 16.188,
+      "measured_gaps_ms": [
+        344.3,
+        2803.5,
+        344.8
+      ]
+    },
+    "three_clause": {
+      "chunk_size": 4,
+      "path": "/home/ryan/bench-archive/72/listening/chunk4-three-clause.wav",
+      "sha256": "332356d36d448fe3909f375b41ece5c0faa6fcdb28478738af9af52c42407e73",
+      "seconds": 13.762,
+      "gap_used_ms": 360.9,
+      "gap_basis": "p50 first byte of that arm's kept B.1 rows",
+      "per_request_first_byte_ms": [
+        2768.3,
+        366.9,
+        364.0
+      ],
+      "per_request_tierb_idle": [
+        false,
+        true,
+        true
+      ]
+    }
+  },
+  {
+    "chunk_size": 6,
+    "single": {
+      "path": "/home/ryan/bench-archive/72/listening/chunk6-single.wav",
+      "sha256": "6de36526b46ca86b81a4129feddeac42f20609a2ee85a311a452721b54b2f56c",
+      "seconds": 3.52,
+      "clause": "I checked the back room and everything there is where you left it."
+    },
+    "three_clause_superseded": {
+      "path": "/home/ryan/bench-archive/72/listening/chunk6-three-clause.wav",
+      "sha256": "9a4c9583b02310b9f73159996554618d61c21f45c45b04f34cf62e3879b30a81",
+      "seconds": 14.015,
+      "measured_gaps_ms": [
+        456.3,
+        499.3,
+        476.0
+      ]
+    },
+    "three_clause": {
+      "chunk_size": 6,
+      "path": "/home/ryan/bench-archive/72/listening/chunk6-three-clause.wav",
+      "sha256": "af46fea068b5b1a24b0ebbc5bdaa43b43c9211e7ceaeda3fe1d2830690769dd3",
+      "seconds": 13.979,
+      "gap_used_ms": 469.6,
+      "gap_basis": "p50 first byte of that arm's kept B.1 rows",
+      "per_request_first_byte_ms": [
+        479.9,
+        491.1,
+        476.5
+      ],
+      "per_request_tierb_idle": [
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  {
+    "chunk_size": 8,
+    "single": {
+      "path": "/home/ryan/bench-archive/72/listening/chunk8-single.wav",
+      "sha256": "ba1b773ac4acd39b244fe168cf684fd3dd9488ae247965483baa99552fb1103a",
+      "seconds": 3.52,
+      "clause": "I checked the back room and everything there is where you left it."
+    },
+    "three_clause_superseded": {
+      "path": "/home/ryan/bench-archive/72/listening/chunk8-three-clause.wav",
+      "sha256": "364f53a7264cb7395804d88f44ac482bddd36929b0634905dc26d068aa9bfb19",
+      "seconds": 17.088,
+      "measured_gaps_ms": [
+        568.4,
+        3448.4,
+        600.1
+      ]
+    },
+    "three_clause": {
+      "chunk_size": 8,
+      "path": "/home/ryan/bench-archive/72/listening/chunk8-three-clause.wav",
+      "sha256": "788ddd3e9b42adffe4a5489e1f5a768618f068495a6ee2124c1b319df07c639c",
+      "seconds": 14.211,
+      "gap_used_ms": 585.6,
+      "gap_basis": "p50 first byte of that arm's kept B.1 rows",
+      "per_request_first_byte_ms": [
+        596.1,
+        2323.3,
+        567.4
+      ],
+      "per_request_tierb_idle": [
+        true,
+        false,
+        true
+      ]
+    }
+  }
+]

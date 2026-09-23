@@ -1,0 +1,32 @@
+[
+  {
+    "chunk_size": 4,
+    "clause": "I can carry the smaller crate but the tall one needs both of us.",
+    "sha256": [
+      "af1d1235136939334db75cdc2e77fe518a8bc178a9e06367d5d8e53119501f35",
+      "af1d1235136939334db75cdc2e77fe518a8bc178a9e06367d5d8e53119501f35",
+      "af1d1235136939334db75cdc2e77fe518a8bc178a9e06367d5d8e53119501f35"
+    ],
+    "identical": true
+  },
+  {
+    "chunk_size": 6,
+    "clause": "I can carry the smaller crate but the tall one needs both of us.",
+    "sha256": [
+      "5d1dbdd08a4e252949acdff6da922734c3161f0fec02e46bbeed074e31c96332",
+      "5d1dbdd08a4e252949acdff6da922734c3161f0fec02e46bbeed074e31c96332",
+      "5d1dbdd08a4e252949acdff6da922734c3161f0fec02e46bbeed074e31c96332"
+    ],
+    "identical": true
+  },
+  {
+    "chunk_size": 8,
+    "clause": "I can carry the smaller crate but the tall one needs both of us.",
+    "sha256": [
+      "c0f5569510d7f2057b975dbfd6b7bb0a0a5ad24d0da442ed8149eb141e50a963",
+      "c0f5569510d7f2057b975dbfd6b7bb0a0a5ad24d0da442ed8149eb141e50a963",
+      "c0f5569510d7f2057b975dbfd6b7bb0a0a5ad24d0da442ed8149eb141e50a963"
+    ],
+    "identical": true
+  }
+]
