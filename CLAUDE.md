@@ -912,7 +912,16 @@ other worker's box; a brief names the box it is for.
   three-fold fix); against a 5 of 32 control no refutation is reachable
   at n = 40 at any k, and the cheap lever is the control's n, not the
   arm's (gx10-1, 2026-09-23 09:5xZ, corrected before the number
-  arrived, which is the whole value of writing the rule first). And
+  arrived, which is the whole value of writing the rule first). And a
+  lever's FIRST arm is replicated before it is reported: on 2026-09-23
+  a decoder constant read "12 of 12 requests draining at the default,
+  0 of 12 at the change" on a fresh container's first arm, and only an
+  accidental re-run (a script imported without a `__main__` guard
+  re-executed all three arms minutes later) showed the default at +33
+  ms like every other setting; the finding would otherwise have gone
+  up as a working lever (task 78 B.1/B.2). A single arm on a freshly
+  started process is a hypothesis about that process's warm-up until a
+  second arm agrees. And
   where to spend the next requests: extend the CONTROL while the
   treatment arm is at zero, extend the TREATMENT arm the moment it is
   not (the Part C agent's rule, after 32 extra control sends moved p by
