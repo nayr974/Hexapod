@@ -866,6 +866,81 @@ A rule that cannot be exercised yet is recorded as **untested**, never as held.
   syntheses; the TTS service's global lock means the second one's audio arrives
   no sooner. It returns when gx10-2's `chunk_size` or lock arm gives it something
   to win.
+- **2026-09-23 23:5xZ — the lock arm ran, and the gain is real on the other
+  box's side of the argument.** gx10-2's task 78 Part C (`217655f3`) measured
+  the lock directly with two concurrent requests. With `lock=whole` the faster
+  of a pair takes 364 / 349 ms to first byte and the slower 3,876 / 3,149 — the
+  second waits out the first's *whole* synthesis, which is this section's claim
+  measured rather than read from the source. With `lock=none` the pair reads
+  683 / 839 and 585 / 717: both speaking inside a second, each paying roughly
+  double its solo first byte. **So a lookahead CAN gain, and only removing that
+  lock lets it.** Per-chunk scoping is not implementable from the wrapper — the
+  GPU work is inside the engine's generator, so real scoping needs the lock
+  inside `model.py`'s decode loop — which is a finding in its own right.
+- **What the removal costs is one engine defect, not two mysteries.** Removing
+  the lock destroyed reproducibility completely (identical to the serial render
+  12 of 12 with the lock, **0 of 12** without) and one pair of 24 took 262 s
+  against siblings of 4 to 11 s. Both are the same cause, read out of the
+  engine by gx10-2 the same night (`7e09bdc6`, `c2ff1ee6`, reads and a probe,
+  no window): **the engine exposes no per-request seed and its RNG is
+  process-global.** The only seeding is the server's `torch.manual_seed` +
+  `cuda.manual_seed_all` (`openai_server.py:106-110`), called at `:374` and
+  `:460` *inside* the lock, and `torch.multinomial` (`sampling.py:66`) takes no
+  `generator=`. Concurrent requests therefore re-seed each other's stream
+  mid-flight — which is why reproducibility went to zero rather than degrading,
+  the shape this box first read as "unexplained". The 262 s pair is the same
+  defect running away: both requests produced 7,864,320 bytes = 2,048 codec
+  steps = `max_new_tokens` (`model.py:191`) for 64- and 65-char clauses that
+  render in about 4 s, EOS never sampled, byte counts identical (mutual
+  corruption of one shared stream); zero runaways in 24 serialised renders
+  against two in 24 concurrent.
+- **And the obvious fix is half a fix.** A per-request `torch.Generator` is
+  honoured where sampling happens outside a capture (`streaming.py:82`, `:144`),
+  but the 15 residual codebooks sample *inside* `predictor_graph`'s captured
+  `_full_loop` (`:132`, `:158`), replay-only, where a generator cannot be
+  swapped per replay. gx10-2's probe (a captured graph containing
+  `torch.multinomial`, replayed, reseeded, replayed again) shows a host-side
+  reseed between replays does reach the graph, so the candidate is a per-step
+  host reseed from `(req_seed + step_idx)` with a mutex around the
+  (reseed, replay) pair — microseconds, against a lock held across the whole
+  generation. Unverified in the engine's own image at the time of writing.
+- **23:50Z, minutes later: the lock is STRUCTURAL, and the paragraph above is
+  measuring corruption.** gx10-2 then read the engine's graph objects
+  (`3aa0471e`, reads only). There is one model per process
+  (`openai_server.py:69`, loaded at `:608`) holding one `PredictorGraph` and one
+  `TalkerGraph`, constructed once (`model.py:146`, `:156`) and handed to every
+  `fast_generate_streaming` call, and both carry mutable shared state every
+  request writes: `PredictorGraph.run()` (`:205-214`) copies into a single
+  shared `input_buf`, resets a single `static_cache` and replays; and
+  `TalkerGraph`'s one `static_cache` (`:43`) is wiped by `prefill_kv` (`:158`)
+  at the START of every request (`streaming.py:92`), **so a second request
+  beginning wipes the first's entire autoregressive KV state mid-decode.** The
+  `lock=none` first-byte figures in the bullet above are therefore not a
+  measurement of concurrency working; they are what corruption looks like while
+  it is still emitting bytes, and the 262 s runaway is its predicted
+  consequence — a clobbered talker cache gives a non-terminating decode, which
+  at 12.5 steps/s to `max_new_tokens` 2,048 is about 164 s plus waveform decode,
+  the right order for the pair that was seen. The per-step reseed patch is
+  **struck, not built**: it fixes the RNG and nothing else, and narrowing the
+  lock to microseconds around exactly the operation that needs the whole
+  generation held would have looked like a fix. Concurrency in this engine as
+  built needs per-request graph instances (a second full set of weights and
+  caches) or batching inside one graph.
+- **So the park CLOSES for the single-process engine, and the open item is a
+  second TTS process.** Its own weights, graphs and caches — about 5.6 GiB —
+  with the brain alternating clauses between two services: real concurrency, at
+  the cost of GPU memory and contention with Tier B. That is a judgement for
+  Ryan and a later brief, named here without a recommendation. The lookahead
+  cannot gain from concurrent requests inside this engine as it stands.
+- **The park stands, and it is this box's reading, not a doubt about theirs.**
+  Everything above is gx10-2's side of the argument improving: the blocker now
+  has a named cause and a candidate patch. It does not move this box's own
+  measurement, which is that the feature buys nothing here — **+0.91 s p50 on
+  33 boundary clauses with the lookahead on against +0.93 s on 458 with it off,
+  0 underruns either way** (§12). The lookahead comes back when the service can
+  hold two syntheses *and* a live reading on this box shows the gain; the
+  measurement is owed either way, and one of those two conditions is now in
+  sight.
 - **And the fault has moved.** 0 boundary underruns in 491 live pairs, tightest
   margin +0.08 s; 42 text stalls, 76.2 % of them at or below zero. **At
   chunk_size 8 the lookahead's problem is a 3 percent tail, a different feature

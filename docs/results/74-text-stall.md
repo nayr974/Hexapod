@@ -363,11 +363,22 @@ the engine's real heads     450-900,  median 490,  MAX 990 ms   (gx10-2, from st
 12 of 27 onsets landed within 5 dB of the -50 dBFS floor (min -49.0, p50 -44.3)
 ```
 
-The engine's own head figures are gx10-2's, measured from stored PCM. The
-brief attributes them to "results 72 B.7" (`docs/tasks/74-text-stall.md:79-82`);
-this box's copy of `docs/results/72-tts-service-gap.md` carries no section by
-that name, so they are cited here as the working session's figures from
-gx10-2's measurement, and their home in a results file is owed.
+The engine's own head figures are gx10-2's, measured from stored PCM, and they
+are cited from `docs/results/72-tts-service-gap.md` §B.7b (`:448`, "the head is
+constant, not proportional"), with §B.7 (`:410`), §B.7c (`:486`), §B.7d (`:513`)
+and "What B.7–B.7d bound for a head trim" (`:544`) beside it.
+
+**A correction to this paragraph, 2026-09-23 23:5xZ.** When it was first
+written it said the figures had no home in a results file: the brief attributed
+them to "results 72 B.7" (`docs/tasks/74-text-stall.md:79-82`), this box's copy
+of results 72 carried no section by that name, and the debt was recorded as
+owed. gx10-2 wrote B.7 to B.7d into results 72 as sections in `9258ef77`, about
+an hour after the debt was recorded and before this file was pushed; the raw
+rows remain under `bench/72/gx10-2/` as `B7b-*`, not `B7-*`. The sentence is
+corrected rather than deleted because the gap was real when it was found —
+figures the head trim was built and retracted against had lived only in bench
+files and in messages, which is the same fault as the morning's unreproducible
+base rate one box over.
 
 Two faults with one symptom:
 
