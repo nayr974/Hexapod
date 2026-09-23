@@ -44,8 +44,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import time
+from array import array
 
 import pytest
 from brain.body import Hub
@@ -55,7 +57,11 @@ from brain.gateway_voice.anchors import ANCHORS
 from brain.gateway_voice.driven import RunObservers
 from brain.gateway_voice.playback import PLAYBACK
 from brain.gateway_voice.session import VoiceSession
-from brain.gateway_voice.tts import TTS_FRAME_MS
+from brain.gateway_voice.tts import (
+    CLAUSE_TRIM_HEAD_ENV,
+    CLAUSE_TRIM_LEVEL_DBFS,
+    TTS_FRAME_MS,
+)
 from brain.store import Store
 from brain.tools import Tool, ToolRegistry
 from brain.turn import RunEngine, Turn
@@ -104,24 +110,91 @@ def words(text: str) -> list[TextDelta]:
     return [TextDelta(text=w) for w in re.findall(r"\s*\S+|\s+", text)]
 
 
+#: **The clause's own shape**, from gx10-2's measurement of stored Qwen3-TTS
+#: PCM -- the measurement `ClauseSilenceTrim` was built on (21d6232a): about
+#: 480 ms of TRUE silence before the first speech sample of every clause and
+#: about 165 ms after the last, constant rather than proportional.
+HEAD_SILENCE_MS = 480
+TAIL_SILENCE_MS = 165
+#: **Every real onset is ramped, never a step.** gx10-2 measured the first
+#: 10 ms frame over -40 dBFS at -21 to -39 dBFS, reaching working level 20-40
+#: ms later; the trim keeps 40 ms of pre-roll *because* of that attack. A
+#: 30 ms ramp puts the first frame at about -31 dBFS -- inside the measured
+#: band, and well over the trim's -50 dBFS threshold, so the onset is found on
+#: the frame it really starts on.
+ONSET_RAMP_MS = 30
+#: Working level: a 140 Hz tone at 0.2 of full scale is -17 dBFS RMS, the
+#: level of the stored clauses the trim's numbers came from. 140 Hz divides
+#: `RATE` into whole cycles, so the table below loops phase-continuously.
+TONE_HZ = 140
+TONE_PEAK = 0.2
+
+#: One second of that tone, built once. Per-sample trigonometry on the path
+#: between a paced engine and a paced sink would be the harness spending the
+#: wall clock it is measuring.
+_TONE = array(
+    "h",
+    (
+        int(32767 * TONE_PEAK * math.sin(2.0 * math.pi * TONE_HZ * i / RATE))
+        for i in range(RATE)
+    ),
+)
+
+
+def clause_pcm(start: int, count: int, *, head: int, body: int, ramp: int) -> bytes:
+    """`count` samples of one clause, from absolute sample `start`.
+
+    Silence, then a ramped onset, then the tone at working level, then
+    silence -- the shape of the thing, not merely the byte count of it.
+    """
+    out = array("h")
+    for i in range(start, start + count):
+        j = i - head
+        if j < 0 or j >= body:
+            out.append(0)
+            continue
+        value = _TONE[j % len(_TONE)]
+        if j < ramp:
+            value = int(value * (j + 1) / ramp)
+        out.append(value)
+    return out.tobytes()
+
+
 class TtfbTts:
-    """A TTS engine with a time to first byte **and a production rate**.
+    """A TTS engine with a time to first byte, a production rate **and a level**.
 
     `bench/71/gx10-1/gap_demo.py`'s engine, and its docstring's warning is why
     the rate is here: without it the stub is infinitely fast, the hold
     saturates against any sink, and the producer blocks inside the stream --
     which is the state that made an offline harness report a working lookahead
     while the live one held nothing at all.
+
+    **AND WHY THE AUDIO IS AUDIO.** This engine used to yield `b"\\x00\\x00"`
+    -- digital silence at the right rate and the right length. The clause
+    silence trim (21d6232a) is keyed on LEVEL, not on zeros, exactly because
+    gx10-2 found the real head is QUIET rather than digitally silent, so to
+    the trim this harness's whole clause read as one long silent head: with
+    `BRAIN_CLAUSE_TRIM_HEAD=1` the head hold held the filler to its bound and
+    the first PCM landed after the tool ran. That is a fault in the stand-in,
+    not in the trim -- a dry run has to exercise the same modality as the real
+    payload, and a stand-in that cannot fail the way the real one can is not
+    one. So the clause now has the engine's measured shape, silent head
+    included, and the sequence below is proved THROUGH the trim rather than
+    around it.
     """
 
     sample_rate = RATE
 
     def __init__(self, events: list[tuple], *, ttfb_s: float = TTFB_S,
-                 ms_per_char: float = MS_PER_CHAR, rate: float = ENGINE_RATE) -> None:
+                 ms_per_char: float = MS_PER_CHAR, rate: float = ENGINE_RATE,
+                 head_silence_ms: int = HEAD_SILENCE_MS,
+                 tail_silence_ms: int = TAIL_SILENCE_MS) -> None:
         self.events = events
         self.ttfb_s = ttfb_s
         self.ms_per_char = ms_per_char
         self.rate = float(rate)
+        self.head_silence_ms = int(head_silence_ms)
+        self.tail_silence_ms = int(tail_silence_ms)
         self.requests: list[str] = []
 
     async def health(self) -> dict:
@@ -133,7 +206,15 @@ class TtfbTts:
         self.requests.append(text)
         self.events.append(("tts_request", text))
         await asyncio.sleep(self.ttfb_s)
-        total = int(self.sample_rate * len(text) * self.ms_per_char / 1000.0)
+        # The spoken length is `ms_per_char` as it always was; the head and
+        # the tail are ADDED to it, because on the robot they are added too --
+        # the engine emits them on top of the speech, which is why the trim
+        # can take them off without taking a syllable with them.
+        head = int(self.sample_rate * self.head_silence_ms / 1000.0)
+        body = int(self.sample_rate * len(text) * self.ms_per_char / 1000.0)
+        tail = int(self.sample_rate * self.tail_silence_ms / 1000.0)
+        ramp = max(1, int(self.sample_rate * ONSET_RAMP_MS / 1000.0))
+        total = head + body + tail
         frame = max(1, self.sample_rate * TTS_FRAME_MS // 1000)
         sent = 0
         next_at = time.monotonic()
@@ -144,7 +225,7 @@ class TtfbTts:
                 now = time.monotonic()
                 if next_at > now:
                     await asyncio.sleep(next_at - now)
-            yield b"\x00\x00" * n
+            yield clause_pcm(sent, n, head=head, body=body, ramp=ramp)
             sent += n
 
     async def aclose(self) -> None:
@@ -164,6 +245,11 @@ class RealTimeSink:
         self.rate = float(rate)
         self.frames: list[dict] = []
         self.total = 0
+        #: The largest sample the socket was ever given. It exists so the
+        #: file can assert that what reached the wire was AUDIO -- the whole
+        #: of the fault this harness had, and one an edit could reintroduce
+        #: without any assertion below noticing.
+        self.peak = 0
         self._next: float | None = None
 
     async def json(self, frame) -> None:
@@ -178,10 +264,57 @@ class RealTimeSink:
             await asyncio.sleep(self._next - now)
         self._next += FRAME_S * (len(data) / FRAME_BYTES) / self.rate
         self.total += len(data)
+        if self.peak == 0 and any(data):
+            samples = array("h")
+            samples.frombytes(data)
+            self.peak = max(max(samples), -min(samples))
         self.events.append(("pcm", self.total))
 
     def kinds(self) -> list[str]:
         return [str(f.get("type")) for f in self.frames]
+
+
+#: **The continuation's time to first delta, and it is NOT scaled.** Task 65's
+#: final supervised live window, `docs/results/65-continuation-and-clause-
+#: benchmarks.md:16`: "the elapsed time from sending that continuation to its
+#: first delta was 901, 977 and 981 ms (median 977 ms)", on all three
+#: multi-profile hold arms that aborted request 1 at a clause boundary -- this
+#: exact path, at 19.2k prompt tokens with 17.6k cached. The live production
+#: figures either side of it are request 2 TTFT p50 **0.563 s** and **0.690 s**
+#: (`bench/12/release/decision.txt:15`, two builds, not an A/B).
+#:
+#: **The margin, so a reader can check it rather than take it.** The first PCM
+#: of the filler cannot leave before the engine has made the clause's silent
+#: head AND the trim's tail window: (480 + 440) ms of audio at the engine's
+#: 1.4925x is 616 ms after its first byte. The tool cannot run before the
+#: hold's poll fires and the continuation answers: live 0.213 s (p50, `docs/
+#: results/12-brain-slice-3.md:2270`) + TTFT. Across the WHOLE measured TTFT
+#: range, 0.563 to 0.981 s, the first PCM still precedes the tool live, by 160
+#: to 580 ms. The ordering this file asserts is not a near thing live, and it
+#: is not decided by which end of the range is used here.
+#:
+#: **The corner it IS a near thing in, stated rather than left to be found.**
+#: That margin is the poll release's p50. `BRAIN_FIRST_CLAUSE_RELEASE=event`
+#: submits the continuation on the mark instead (p50 0.001 s,
+#: `bench/12/release/decision.txt:6-11`), which takes 212 ms off it -- so with
+#: the head hold ON, the event release, and a continuation at the fast end of
+#: the measured range, the tool would reach the registry BEFORE the filler's
+#: first byte reached the socket. Two knobs, both off today, and the arms
+#: below drive only the first of them.
+#:
+#: **Why this one is at its live value while the engine's clock above is at a
+#: third of it.** The engine's `TTFB_S` cancels out of the sequence under test:
+#: it delays the first PCM and the tool boundary equally. What does not cancel
+#: is a race between two ABSOLUTE constants -- the clause silence trim's
+#: window (`CLAUSE_TRIM_TAIL_MAX_MS` + the post-roll, 440 ms of audio held
+#: before the socket sees the first byte past the onset) and the pacing hold's
+#: poll (`PACING_POLL_S`, 0.25 s) plus this. Both live in production code and
+#: neither scales with a test's clock, so scaling the third term is the one
+#: compression that would decide the assertion by arithmetic instead of by the
+#: pipeline. A model that answers the continuation instantly is the same fault
+#: as an engine of infinite speed, on the other side of the same turn, and it
+#: is the fault that made this file fail with `BRAIN_CLAUSE_TRIM_HEAD=1`.
+CONTINUATION_TTFT_S = 0.977
 
 
 class ScriptedGateway:
@@ -190,20 +323,32 @@ class ScriptedGateway:
     `script[k]` is the deltas the k-th `stream_turn` yields. A float in a pass
     is a sleep, which is how request 1 is made to outlive its own abort: the
     engine goes on holding the stream open until the brain closes it.
+
+    **The continuation prefills.** `ttft_s` is spent before the first delta of
+    the request that carries `continue_final_message` -- the one the hold
+    releases and the one that asks for the tool. Requests 1 and 3 keep a
+    time to first delta of zero: the tree has no published figure for them,
+    and neither sits inside the ordering under test (request 1 is upstream of
+    every event in it, request 3 is downstream of the tool).
     """
 
-    def __init__(self, script, events: list[tuple]) -> None:
+    def __init__(self, script, events: list[tuple], *,
+                 ttft_s: float = CONTINUATION_TTFT_S) -> None:
         self.script = [list(p) for p in script]
         self.events = events
+        self.ttft_s = float(ttft_s)
         self.requests: list[object] = []
 
     def stream_turn(self, req):
         self.requests.append(req)
         index = min(len(self.requests) - 1, len(self.script) - 1)
         self.events.append(("model_request", len(self.requests)))
-        return self._run(self.script[index] if self.script else [])
+        ttft = self.ttft_s if getattr(req, "continue_final_message", False) else 0.0
+        return self._run(self.script[index] if self.script else [], ttft)
 
-    async def _run(self, deltas):
+    async def _run(self, deltas, ttft_s: float = 0.0):
+        if ttft_s > 0:
+            await asyncio.sleep(ttft_s)
         for delta in deltas:
             if isinstance(delta, float):
                 await asyncio.sleep(delta)
@@ -218,7 +363,8 @@ class ScriptedGateway:
 class ToolTurn:
     """One tool turn: a real engine, a real hub, a real driven session."""
 
-    def __init__(self, tmp_path, *, lookahead: int, sink_rate: float) -> None:
+    def __init__(self, tmp_path, *, lookahead: int, sink_rate: float,
+                 trim_head: bool | None = None, monkeypatch=None) -> None:
         self.events: list[tuple] = []
         self.tool_calls: list[str] = []
         self.hub = Hub()
@@ -226,6 +372,13 @@ class ToolTurn:
         self.tts = TtfbTts(self.events)
         self.sink = RealTimeSink(self.events, rate=sink_rate)
         self.rows: list[dict] = []
+        if trim_head is not None:
+            # The session reads this knob ONCE, in its constructor
+            # (`session.py:826`), so it is pinned here and not in a test body.
+            # Pinned rather than inherited, so the arms below prove the
+            # sequence in both states whatever the ambient environment says.
+            assert monkeypatch is not None, "pinning the knob needs monkeypatch"
+            monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, "1" if trim_head else "0")
         self.session = VoiceSession(
             send_json=self.sink.json,
             send_bytes=self.sink.bytes,
@@ -339,12 +492,13 @@ def _clean_registries():
 # --------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("trim_head", [True, False], ids=["head-hold", "no-head-hold"])
 @pytest.mark.parametrize(
     "sink_rate", [LIVE_SINK_RATE, SLOW_SINK_RATE], ids=["live-socket", "slow-sink"]
 )
 @asyncio_test
 async def test_a_tool_turn_still_calls_its_tool_with_one_clause_of_lookahead(
-    tmp_path, sink_rate
+    tmp_path, monkeypatch, sink_rate, trim_head
 ):
     """**The live failure, driven. It does not happen.**
 
@@ -354,8 +508,32 @@ async def test_a_tool_turn_still_calls_its_tool_with_one_clause_of_lookahead(
     continuation that asks for a tool, the tool, the rest of the reply -- with
     the lookahead on, the engine producing at its RTF and the socket draining
     at the live rate. The row reads `iterations 1, calls 1`.
+
+    **Both states of `BRAIN_CLAUSE_TRIM_HEAD`**, because the first PCM's
+    arrival is what the head hold moves: with it on the clause's 480 ms silent
+    head is withheld and dropped, so what reaches the socket first is the
+    onset itself rather than silence. The promise stays audible before the
+    tool either way -- which is what the trim is FOR, and it is only provable
+    at all because this harness's clause has a level.
+
+    **WHAT DECIDES IT, now that the clause is audio.** With the head hold OFF
+    the leading silence goes straight out, so the first PCM is at the engine's
+    first byte as it always was. With it ON nothing leaves until the onset is
+    found (480 ms of audio) AND the trim's tail window has filled (a further
+    `CLAUSE_TRIM_TAIL_MAX_MS` + post-roll = 440 ms, which the tail trim holds
+    on EVERY clause with an onset, head knob or no head knob -- with the head
+    hold off it is the leading silence that fills it). 920 ms of audio at
+    1.4925x is 616 ms of wall clock, against a tool boundary that is the
+    hold's poll plus the continuation's own time to first delta. Both sides
+    are measured; see `CONTINUATION_TTFT_S`.
     """
-    turn = ToolTurn(tmp_path, lookahead=1, sink_rate=sink_rate)
+    turn = ToolTurn(
+        tmp_path,
+        lookahead=1,
+        sink_rate=sink_rate,
+        trim_head=trim_head,
+        monkeypatch=monkeypatch,
+    )
     await turn.start()
     try:
         await turn.run()
@@ -389,6 +567,15 @@ async def test_a_tool_turn_still_calls_its_tool_with_one_clause_of_lookahead(
         spoken = " ".join(turn.tts.requests[1:])
         assert "twenty fourth of October" in spoken, spoken
         assert turn.sink.total > 0
+
+        # AND WHAT WENT OUT WAS AUDIO. The sample the trim's own threshold
+        # corresponds to, so this reads as the trim reads: a socket given
+        # nothing but the old `b"\x00\x00"` fails here rather than passing
+        # the sequence above on silence the trim never had to look at.
+        assert turn.sink.peak > int(32768.0 * 10.0 ** (CLAUSE_TRIM_LEVEL_DBFS / 20.0)), (
+            "the socket was given silence, so the trim was bypassed: peak=%d"
+            % (turn.sink.peak,)
+        )
     finally:
         await turn.close()
 
