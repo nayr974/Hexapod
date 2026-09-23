@@ -425,7 +425,16 @@ other worker's box; a brief names the box it is for.
   engine's own start line as the second witness, and `systemctl --user
   show` rather than the file; a reload happens because the content
   changed, never because the warning appeared, and is not skipped
-  because it did not.
+  because it did not. And a knob's state is read from the RUNNING
+  PROCESS (its environ, its boot line, its /health), never from a
+  brief, a default, or an agent that could not read the env file: on
+  2026-09-23 a harness agent wrote "both knobs are off today" about
+  `BRAIN_CLAUSE_TRIM_HEAD` and `BRAIN_FIRST_CLAUSE_RELEASE`, the worker
+  relayed it as a fact, the planning session carried it, and
+  `release=event` had been on through all three of the day's restarts;
+  found only when the running process was asked (task 74, 19:5xZ).
+  A restart's step line prints the knobs the new process is running
+  with.
 - The quiet gate and `git status` are read in the same call as the
   restart whenever an agent is live in the tree, because a restart
   publishes the disk and an agent may write a line between the gate
