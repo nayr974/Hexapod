@@ -309,3 +309,53 @@ than inferred from gx10-1's clock.
 immediately; the serving container was not exec'd into, not stopped, and not sent
 a request. Package 128 KB, 9 files. `streaming.py` kept here as
 `C-engine-streaming.py.extracted`. Line numbers cited are that package's own.
+
+---
+
+# Correction, 2026-09-23: chunk_size is 8, not 12
+
+**The addition above says "voices.json does not override it, so 12 is live."
+That is wrong, and I did not check it before writing it.**
+
+`deploy/tts-qwen3-vc/voices.json`, which the unit mounts at `/config/voices.json`
+(unit line 390, rw) and the server hot-reloads on mtime, sets:
+
+```json
+"ref_voice": {
+  ...
+  "chunk_size": 8,
+  "seed": 1234,
+  ...
+}
+```
+
+So `voice_cfg.get("chunk_size", 12)` at `openai_server.py:382` returns **8**. The
+live chunk is 8 codec steps, about **0.67 s** of audio, not 12 steps and ~1 s.
+
+**How the error was made, because the shape of it matters more than the number.**
+I read the default in the code and inferred the file from it. The line I wrote —
+"voices.json does not override it" — was a claim about a file I had listed but
+never opened. It is the same failure as reading a `docker images` SIZE as disk
+use, or a warning string as a hardware fact: correct about what I actually read
+(the default), wrong about what I took it to describe (the live value).
+
+Planning corrected it with two independent checks I should have made myself:
+results 06 Part C chose 8 deliberately (4 gave 0.348 s first audio standalone
+against 0.792 s at 12, and 8 was the only value that held cadence under that
+day's load), and the task 70 ledger holds 104 cancelled syntheses at exactly
+640 ms of audio — one chunk at 8.
+
+**What this does and does not change above.**
+
+Unchanged: `non_streaming_mode` gates text-feeding layout and not output
+batching; the yield is incremental at `streaming.py:157`; arm (A) still has
+nothing to turn on; the discarded `timing` dict still carries `prefill_ms` and
+`decode_ms`.
+
+Changed: the headroom in the chunk_size lever is **smaller than I implied**. I
+argued 12 -> 4 as a roughly proportional cut. The real move is 8 -> 4, and
+results 06 Part C already measured both ends of it standalone (0.792 s at 12,
+0.348 s at 4) and already rejected 4 under load for cadence. So the lever is
+real but it is narrower than my note suggested, and it has been tried before
+against a constraint my note did not know about. The bench window has to weigh
+cadence, not just first-chunk latency.
