@@ -111,10 +111,16 @@ is taken on its own so the morning test carries the fields.
 
 A.2. From now on every request the turn engine sends records enough
 to rebuild its body exactly, in the ledger on the run: a hash of the
-body, a hash of the system prompt, the `system_context` directive text
-(ours, not Ryan's), the tools list by name, the thinking flag and
-budget, the history turn ids and the fold state, and the sampling
-parameters. Ryan's text by length and hash only. The next reconstruction
+body, a hash of the system prompt, the `system_context` directive by
+chars and sha (CORRECTED 2026-09-23 10:28Z: the first wording said the
+directive was "ours, not Ryan's, record it verbatim", and that is false
+on the proposer path, where `deliver.py:528-543` renders his own turns
+into the grounding block passed at `:643`; the bytes ride only behind
+`Turn.system_context_ours=True`, per setter, default False, nothing set
+tonight; presence.py:466 is the one setter that is safely ours), the
+tools list by name, the thinking flag and budget, the history turn ids
+and the fold state, and the sampling parameters. Ryan's text by length
+and hash only. The next reconstruction
 is then a replay. Same discipline as A.1: a test seen to fail first, the
 tree green, the restart folded into D's.
 
