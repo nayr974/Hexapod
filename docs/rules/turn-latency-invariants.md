@@ -212,6 +212,41 @@ resampler. Dividing TTS bytes at 16 kHz inflates every duration by 1.5x and make
 project made and caught only by logging `pcm_bytes` instead of inferring audio
 from a step rate. Count the bytes; do not infer the audio.
 
+**From task 78, `context_frames` IS A NULL AND THE "SETUP" WAS NEVER SETUP.**
+Two things results 72 left open are now closed, both negative.
+
+The ~106 ms of "setup before generation" (results 72 B.1) is **not** the seed,
+the text split or the voice-clone prompt load: those total **1.1 ms**, the prompt
+load being 0.619 ms because the wrapper precomputes the embedding to a `.pt` at
+startup. It is the **chunk-0 waveform decode**, 88.8 ms, plus 2-4 ms of prompt
+construction, with ~19 ms unattributed — the same consumer-side decode this
+section describes above. That B.1 measured it FLAT across every `chunk_size` was
+the clue: a per-chunk cost on a chunk that exists at every size looks exactly
+like that. There is nothing to cache.
+
+And `context_frames` (`model.py:953`) does **not** move the cumulative buffer
+minimum. At `chunk_size` 4 the values 25, 12 and 6 all read ≈ **+33 ms**, twice
+each. An earlier arm reading 12/12 draining at 25 was one anomalous first arm on
+a freshly started container; pacing and the second container were both eliminated
+as explanations. It changes the waveform substantially (peak sample differences
+of 21,344 of 32,768 full scale, same byte length) and buys nothing, so it belongs
+in no design.
+
+**A LEVER'S FIRST ARM IS REPLICATED BEFORE IT IS REPORTED.** The 12/12 figure was
+caught only because a missing `__main__` guard made a second script re-run all
+three arms on import, producing an unrequested replication minutes later on the
+same box. A correct import would have published a decoder constant as a working
+lever on the strength of one arm. A module another script imports carries a
+`__main__` guard; a benchmark that runs on import runs when nobody asked, inside
+someone's window.
+
+**A STAND-IN ON THE SHARED GPU COSTS THE LIVE VOICE.** Measured 2026-09-23: the
+stand-in's model load ran the device at 89-96 % for about twelve seconds, and
+Ryan's three clauses inside it cost **+145 ms** of first-chunk latency each
+(710.5, 710.1, 697.7 ms against a 557-563 ms warm baseline) while `lock_wait_ms`
+stayed at 0.013-0.075 — separate containers do not share `_model_lock`, only the
+device. A bench container's START is the expensive moment, not its requests.
+
 SMALLER IS NOT FREE, AND THE ACCRUAL IS PER CHUNK_SIZE AND PER PHASE. First byte
 falls almost linearly with `chunk_size` (p50 360.9 / 469.6 / 585.6 ms at 4 / 6 / 8
 on gx10-2). **Do not read the buffer's fill rate off `decode_ms`.** `decode_ms`
