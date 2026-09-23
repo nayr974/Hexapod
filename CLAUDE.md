@@ -697,6 +697,17 @@ other worker's box; a brief names the box it is for.
   and held the gate shut indefinitely). A gate clause is driven once
   against a row that must open it and once against a row that must
   close it before it is trusted, like any other check.
+  And the first clause's query shape is explicit, because the prose is
+  satisfiable by two readings and only one is right: `runs` holds one
+  row per state TRANSITION, so "no non-terminal run in the window" is
+  the LATEST state per `run_id` within the window being non-terminal,
+  never a count of rows in PENDING or STREAMING, which every completed
+  run leaves behind for ever. On 2026-09-23 the wrong shape had been
+  read at every gate of the night and happened to fall in empty
+  windows each time until a 07:04Z read returned PENDING,STREAMING
+  for a run that had finished seconds later; asked correctly it read
+  0 in flight against 7,367 such rows (task 71). The same fault had
+  been fixed on the orphan check at 04:15Z and left in the gate.
 - A timestamp compared against a differently formatted literal is a
   filter that silently does not filter. The store's `ts` is ISO with a
   `T`; SQLite's `datetime('now', ...)` returns a space; the comparison
