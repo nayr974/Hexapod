@@ -191,10 +191,31 @@ look for a column that is deliberately absent.
 **There is no session id to set.** The suite posts directly to
 `http://127.0.0.1:18300/v1/chat/completions` and never opens a brain
 session, so "its own text session" is not a settable thing. The namespace
-is the label, **`bench-69-<nonce>`**, injected into the system prompt after
-the immutable bootstrap and before history (`suite.py:54-55`), giving each
-run a fresh prefix-cache namespace. A unique label is used for every run
-on a boot.
+is the label, injected into the system prompt after the immutable
+bootstrap and before history (`suite.py:54-55`), giving each run a fresh
+prefix-cache namespace. A unique label is used for every run on a boot.
+
+**AMENDED 2026-09-23 ~02:26Z, before any request was sent.** This section
+first said the label would be `bench-69-<nonce>`. It is **`engine0`**.
+Task 60's supervised wrapper `window.py` hardcodes `--label engine0`
+(`window.py:40`, `window.py:76`), and planning's ruling is to run Part B
+*through that wrapper*, because it is what carries the producer hold with
+its saved states, its `finally` restoration, its independent
+`ExecStopPost` fallback and its readback asserts. Changing the label would
+mean editing task 60's frozen wrapper, which is a freeze change taken for
+cosmetic reasons, so it is **declined**.
+
+The uniqueness requirement is still met: the README's concern is a label
+unique *per boot*, and no run has used `engine0` on this boot (the engine
+served at 01:53:06Z and this is its first suite run), so the prefix-cache
+namespace is fresh. The label is recorded here rather than silently
+diverging from a frozen document.
+
+The wrapper's own ceilings sit **inside** this manifest's: it plans a
+154-generation ceiling and a 2,100 s hold against §2's 160 and 90 minutes,
+so §2 remains the binding limit and is not relaxed. The wrapper also runs
+an isolated integration pass against the real engine after the suite; its
+requests count against §2's 160 and are reported.
 
 **Isolation from `reachy` and `reachy-iv` is structural, not nominal**, and
 this is written here because a reader looking for a guarded session name
