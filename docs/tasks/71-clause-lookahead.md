@@ -76,6 +76,34 @@ suite's replies do not speak but the tool loop and terminal delivery
 must be unchanged. B.4 Ryan's judgement, asked once in his words: do
 the pauses he heard remain.
 
+## Part C: the fix in place (added 2026-09-23 06:37Z on Ryan's words "instead of abandoning the lookahead, should we fix it?")
+
+The live read of B.2 on Ryan's turns at 06:19 to 06:20Z was negative: the
+lookahead path ran (the sent pair non-None on every clause) and the gap
+did not close (566.4 ms p50, n 8, against the five-night 558 to 576),
+because the producer never ran ahead: clause N+1's TTS request left 0.4
+to 1.9 ms after clause N's last sent frame on eight of eight boundaries
+and nothing was ever held, while the engine's RTF is 0.67 (it can get
+ahead) and the offline harness, driving the same real session with
+clauses that also exceed the byte budget, read 20.4 ms. The lookahead
+stays live at its default (its behaviour is identical to serial and the
+cancel paths passed the harness and mutants); the rollback is cancelled.
+C.1 A scoped commit instrumenting the gate: one row per producer
+decision at `_await_lookahead_room` (`session.py:2342`) and per
+`_clause_done` (`:2585-2587`) with the clause index, `_ahead`,
+`_lookahead`, `_ahead_room`'s state, the bytes held, the byte budget's
+reading, the reason the producer waited and for how long; the same rows
+in the harness; the boot line printing the pipeline setting beside
+decode_pacing; the whole tree's tests; the publish at the gate,
+announced. C.2 The read: on his next turns, the row that says why the
+producer waited at the first boundary when `_ahead` should be 1
+against `_lookahead` 1; the harness run with identical instrumentation
+beside it; the divergence is the cause. C.3 The fix as its own scoped
+commit with a sequence test reproducing the live coupling (the
+producer must not wait on the sender's clause-done when room exists),
+seen to fail on the current code; the publish; the same live read
+against the 558 to 576 band; then B.2 to B.4 as written.
+
 ## Out of scope
 
 The 70-character ceiling and sentence-only cuts (only if this does not
