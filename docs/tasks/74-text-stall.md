@@ -86,7 +86,16 @@ A.3. The classification, one row per pair: ENGINE-BUSY (an ambient
 request prefilled or decoded in the window while the voice request
 waited), MODEL-PAUSE (the voice request was the only work and its
 tokens came slowly or not at all), TOOL (the gap is the tool's ms plus
-a normal continuation), THIRD (does not fit; rows attached). Counts with
+a normal continuation), TTS-STARVED (added 2026-09-23 11:16Z from results
+72 B.5: on gx10-2 a Tier B request on the same GPU drained the speech
+buffer by up to -2.9 s at chunk_size 4 and -1.7 s at 8, two orders of
+magnitude past anything the chunk size does, and Tier B's live load is
+the brain's own ambient traffic; decided by gx10-2's TTS timing lines
+for the window, lock wait and chunk cadence, and by which consumer of
+ours had a Tier B request in flight, from the brain's ledger; note this
+class shows in the brain's stamps as a slow first byte or slow chunks,
+not as a late t_request, so it is a check on the BOUNDARY population
+too, not only the stall one), THIRD (does not fit; rows attached). Counts with
 the query. The 8.58 s zero-call stall and the 10.65 s one are walked
 through in full in the results as the two worked examples.
 
