@@ -16,14 +16,26 @@ played (variants, gain, duration). Results 73 measured five variants of
 0.360 to 0.640 s at 0.2510 full scale; body 0.8.1's cue matched the
 envelope with a synthesised tick, not the sound.
 
-A.2. Port the sound itself. If it is a recording, it is Ryan's own
-asset from his own app, and it ships inside the `body` package as data
-(he has asked for it by name; the "licence, inspectability" reason in
-`_tool_bank`'s docstring applied to third-party recordings and does
-not apply to his own). If it is synthesised, port the synthesis. The
-bank keeps five variants and the random pick; `TOOL_PEAK` stays his
-knob. Render `bench/77/gx10-1/sfx/tool-ported.wav` beside the 0.8.1
-clip so he can hear both.
+A.2. Port the sound itself. CORRECTED 2026-09-23 17:39Z (gx10-1): it is
+NOT Ryan's own recording; `filler_sounds.py:143-145` in the old app
+says it is a freesound.org CC0 recording of 3.5-inch floppy-drive
+seeks, trimmed to five seeks, resampled to 16 kHz, ~0.25 peak,
+embedded as zlib+base64 int16 PCM. So the licence line in
+`body/shell/sfx.py` did apply and this morning's provenance refusal
+was correct on its facts; the port is clean because CC0 needs no
+attribution, not because of ownership. Results 77 says CC0, cites
+`filler_sounds.py:143-145`, and carries the freesound.org origin. Two
+constraints from the same comment: (1) EMBED the PCM in a `.py`, never
+a package-data file: the old app's author verified a resource file
+does not ship in a wheel that declares no package_data
+(`prompts/default.txt` was absent from the deployed wheel), and our
+`body` wheel has the same property; (2) the comment's claim that the
+clip is "mixed over the ambient thinking loop" is FALSE on the shell
+(one serial FIFO, corrected in 0.8.1), so the port carries the audio
+and not the assumption. The bank keeps five variants and the random
+pick; `TOOL_PEAK` stays his knob. Render
+`bench/77/gx10-1/sfx/tool-ported.wav` beside the 0.8.1 clip so he can
+hear both.
 
 A.3. The pre-speech flush and the ledger row from 0.8.1 stay. Tests
 seen to fail first; version 0.8.2; the deploy by the route in CLAUDE.md
