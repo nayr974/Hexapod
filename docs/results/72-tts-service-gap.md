@@ -299,6 +299,114 @@ B.1's two per-chunk underruns re-read cumulatively: size 6 clause 8 **never
 drained** (+56.0 ms), size 4 clause 9 **is a genuine underrun** (−76.7 ms at
 chunk 10). So the per-chunk definition overstated one of two. B.5 counts both.
 
+## B.6: what starved the twelve — a once-a-minute ambient request on Tier B
+
+Read-only, no window needed, no request sent. Sources: the twelve contended B.5
+rows joined to their accept stamps from the service's own timing lines, this
+box's 1 Hz record, and Tier B's `loggers.py:310` throughput lines.
+
+### What Tier B was doing
+
+| | |
+|---|---|
+| minutes with Tier B work, 09:50–11:15Z | **85 of 85 (100 %)** |
+| interval between them | **1.00 min**, min 1.00, max 1.02 |
+| prompt throughput | **30.6 tok/s in 82 of 85**, 51.4–51.5 in the other 3 |
+| implied prompt size | **~306 tokens**, identical every time (~515 for the three) |
+| generation throughput | 3.8–16.9 tok/s (~38–169 output tokens) |
+| GPU time per minute, inferred | **~3 s** |
+| Ryan | away for all of it |
+
+The prompt figure being *identical* to a decimal place in 82 of 85 samples is the
+tell: this is one consumer sending a fixed-size prompt on a timer, not varied
+traffic. The three larger samples are a second, rarer consumer.
+
+**A correction to my first reading.** I initially took the ~5-minute spacing of my
+own contended rows for Tier B's cadence. It is not. That spacing is the rate at
+which my 30 s-spaced requests happened to *collide*; Tier B's own cadence is once
+a minute, all night, with nobody talking to the robot.
+
+### And it fires at a fixed phase of the minute
+
+| accept second within the minute | contended | idle |
+|---|---|---|
+| 0–9 | 0 | 22 |
+| 10–19 | 0 | 21 |
+| 20–29 | 10 | 10 |
+| 30–39 | 2 | 17 |
+| 40–49 | 0 | 23 |
+| 50–59 | 0 | 15 |
+
+All twelve contended accepts fall in **23.6–30.9 s**. Tier B's throughput line is
+logged at `:33`–`:34` and averages the preceding 10 s, so the work lands in the
+`:23`–`:33` window — and every starved synthesis began inside it, while no idle
+one did. The collision is not random; it has a phase.
+
+### The twelve, with Tier B beside each
+
+Full table in `bench/72/gx10-2/B6-contended-rows.txt`. Summary:
+
+| # | chunk_size | accepted (UTC) | first byte | cumulative min | Tier B in the enclosing window |
+|---|---|---|---|---|---|
+| 1 | 4 | 10:11:25.455Z | 2984.4 | **−2886.7** | p=30.6 g=9.1 R=1 kv=0.6 % |
+| 2 | 4 | 10:16:27.896Z | 1432.2 | −7.1 | p=30.6 g=5.6 |
+| 3 | 4 | 10:21:26.726Z | 2979.6 | −922.6 | p=30.6 g=6.6 |
+| 4 | 4 | 10:25:23.631Z | 363.7 | −235.9 | p=30.6 g=8.0 |
+| 5 | 4 | 10:31:27.279Z | 2977.6 | −1262.8 | p=30.6 g=6.7 |
+| 6 | 4 | 10:36:27.680Z | 2973.8 | −652.7 | p=30.6 g=5.9 |
+| 7 | 8 | 10:41:27.620Z | 1116.0 | **−1706.3** | p=30.6 g=6.3 R=1 kv=0.6 % |
+| 8 | 8 | 10:46:26.735Z | 612.2 | −944.4 | p=30.6 g=8.2 |
+| 9 | 8 | 10:52:29.211Z | 2693.6 | +120.1 | p=30.6 g=5.3 |
+| 10 | 8 | 10:58:30.903Z | 3450.2 | −343.7 | p=30.6 g=8.6 R=1 kv=0.6 % |
+| 11 | 8 | 11:03:26.958Z | 562.4 | +113.1 | p=30.6 g=6.4 |
+| 12 | 8 | 11:09:27.755Z | 609.2 | −396.0 | p=30.6 g=5.5 |
+
+The two contended rows of the B.4 rebuild fit the same pattern exactly:
+
+| | accepted (UTC) | first byte | second within minute |
+|---|---|---|---|
+| chunk_size 4, request 1 | 09:56:26.050Z | 2768.3 ms | 26.1 |
+| chunk_size 8, request 2 | 10:00:26.823Z | 2323.3 ms | 26.8 |
+
+Note rows 4, 9 and 11: a normal first byte (363.7, 2693.6 with a good cumulative
+minimum, 562.4) can coincide with Tier B work without being starved, and row 2's
+1432 ms cost only −7.1 ms of buffer. Overlap is necessary, not sufficient — what
+matters is where in the synthesis the contention lands.
+
+### WHICH CONSUMER SENT IT IS NOT RECOVERABLE FROM THIS BOX
+
+Asked for, and I cannot supply it. Tier B logs **no per-request detail at all**:
+zero occurrences of `Added request`, `Received request`, `Finished request` or
+`request_id` in 13.7 MB of log. The only per-request line is uvicorn's default
+access line, which carries no timestamp and no identity beyond
+`192.168.200.1:<ephemeral port>` — gx10-1's fabric address, the same for every
+consumer. The model tag is a single `tier-b` for all of them. `/metrics` is
+current-value gauges, so it cannot be read retrospectively.
+
+So "the appraiser, the tower, the inner voice, a describe" cannot be
+distinguished here. What would settle it, in order of cost:
+
+1. **gx10-1's own client-side log** — it knows which consumer it dispatched and
+   when. The accept stamps above are precise to the millisecond, so a join on
+   time would be unambiguous.
+2. A per-consumer tag on the request that Tier B logs — e.g. distinct
+   `served_model_name` aliases, or vLLM's request-id logging enabled.
+3. Failing both, the ~306-token prompt and once-a-minute cadence are a
+   fingerprint gx10-1 should be able to match against its own schedulers without
+   any change here.
+
+I would rather hand over an unambiguous timestamp list than guess at a consumer
+from a token count.
+
+### Why this outranks the `chunk_size` pick
+
+A starved synthesis costs up to **2.9 s** of buffer. The entire spread between
+`chunk_size` 4 and 8 is about **100 ms** of cushion. The ambient load is running
+once a minute with nobody in the room, and in live use it would be competing with
+the robot's own speech. Keeping it off the GPU while the robot is speaking is
+worth more than any value of `chunk_size`, and it has a fixed phase in the minute,
+which is a handle.
+
 ## What Part C would be, if it is ever called
 
 Not started, per the brief. The arm would be two concurrent requests with the
