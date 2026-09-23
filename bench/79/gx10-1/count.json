@@ -1,0 +1,138 @@
+{
+ "exact": {
+  "stamp_rows": 6,
+  "window": [
+   "2026-09-23T22:52:41.475Z",
+   "2026-09-23T22:56:44.538Z"
+  ],
+  "replies_stamped": 6,
+  "terminal_writes": 0,
+  "lies": [],
+  "cross_check": {
+   "note": "the six stamped replies, as the reconstruction sees them",
+   "rows": [
+    {
+     "run_id": "r824d6f37440b",
+     "terminal_to_first_pcm_s": -6.186,
+     "audio_open_at_terminal_from_another_reply": false,
+     "reason": "barge"
+    },
+    {
+     "run_id": "r34f1660061de",
+     "terminal_to_first_pcm_s": -3.397,
+     "audio_open_at_terminal_from_another_reply": false,
+     "reason": "audio_end"
+    },
+    {
+     "run_id": "r50a76fe733bb",
+     "terminal_to_first_pcm_s": -3.9,
+     "audio_open_at_terminal_from_another_reply": false,
+     "reason": "audio_end"
+    },
+    {
+     "run_id": "r997e56649d8d",
+     "terminal_to_first_pcm_s": -5.613,
+     "audio_open_at_terminal_from_another_reply": false,
+     "reason": "audio_end"
+    },
+    {
+     "run_id": "r9acd4d2ac49e",
+     "terminal_to_first_pcm_s": -28.412,
+     "audio_open_at_terminal_from_another_reply": false,
+     "reason": "barge"
+    },
+    {
+     "run_id": "r8e13150fb8d2",
+     "terminal_to_first_pcm_s": -21.686,
+     "audio_open_at_terminal_from_another_reply": false,
+     "reason": "audio_end"
+    }
+   ]
+  }
+ },
+ "reconstructed": {
+  "live": {
+   "label": "session_id = 'reachy' (Ryan's)",
+   "driven_replies_with_a_trace_and_a_terminal": 1760,
+   "terminal_before_first_pcm": 254,
+   "share": 0.1443,
+   "first_pcm_after_terminal_s": {
+    "min": 0.171,
+    "p50": 0.567,
+    "max": 6.508
+   },
+   "silent_held_s": {
+    "min": 0.213,
+    "p50": 2.359,
+    "p95": 6.726,
+    "max": 20.349,
+    "total_s": 763.2
+   },
+   "ended_by_cancel_not_audio_end": {
+    "n": 45,
+    "outcomes": [
+     "cancelled",
+     "cut"
+    ]
+   },
+   "terminal_inside_another_replys_audio": 2,
+   "outcomes_of_the_lied_about": {
+    "None": 3,
+    "cancelled": 35,
+    "cut": 12,
+    "spoken": 204
+   },
+   "window": [
+    "2026-09-07T10:19:44.810Z",
+    "2026-09-23T22:55:50.669Z"
+   ]
+  },
+  "bench": {
+   "label": "every other session (bench harnesses)",
+   "driven_replies_with_a_trace_and_a_terminal": 46,
+   "terminal_before_first_pcm": 10,
+   "share": 0.2174,
+   "first_pcm_after_terminal_s": {
+    "min": 0.594,
+    "p50": 2.121,
+    "max": 45.923
+   },
+   "silent_held_s": {
+    "min": 1.048,
+    "p50": 4.466,
+    "p95": 63.202,
+    "max": 72.716,
+    "total_s": 213.9
+   },
+   "ended_by_cancel_not_audio_end": {
+    "n": 5,
+    "outcomes": [
+     "cancelled",
+     "cut"
+    ]
+   },
+   "terminal_inside_another_replys_audio": 5,
+   "outcomes_of_the_lied_about": {
+    "cancelled": 2,
+    "cut": 3,
+    "spoken": 5
+   },
+   "window": [
+    "2026-09-07T15:02:50.166Z",
+    "2026-09-12T04:13:58.045Z"
+   ]
+  }
+ },
+ "control": {
+  "tts_trace_rows_total": 1939,
+  "tts_trace_driven_with_terminal": 1806,
+  "runs_terminal_rows": 3825,
+  "assistant_turns_with_a_run": 3585,
+  "assistant_turns_spoken": 1157,
+  "assistant_turns_silent": 54,
+  "first_and_last_trace": [
+   "2026-09-07T10:18:27.575Z",
+   "2026-09-23T22:56:44.583Z"
+  ]
+ }
+}

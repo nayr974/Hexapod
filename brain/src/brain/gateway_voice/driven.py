@@ -65,7 +65,7 @@ import logging
 from collections.abc import Callable
 from typing import Any, Protocol
 
-from ..mind_loop.speech_outcome import RECORDER
+from ..mind_loop.speech_outcome import BROKEN_TERMINALS, RECORDER
 from . import floor
 
 log = logging.getLogger(__name__)
@@ -351,6 +351,11 @@ class RunObserver:
                     await sink.on_run_text(text)
         elif kind == "run_state":
             self.done = str(frame.get("state") or "")
+            # `aborted` / `error`: the reply ended badly rather than having
+            # nothing to say. The recorder owns the word and this reads its
+            # constant, so the two files cannot drift on which terminals are
+            # broken (`speech_outcome.BROKEN_TERMINALS`).
+            broken = any(b in self.done.lower() for b in BROKEN_TERMINALS)
             if self.done == "aborted" and self._is_barge(frame.get("reason")):
                 # **Task 30 Part C item 2, and the one barge path.** The Pi's
                 # barge-in, as it delivers it today, is `chat.abort` followed by
@@ -372,16 +377,119 @@ class RunObserver:
                 # audio open the hold is the audio's to release, because
                 # `final` lands seconds before the last frame does.
                 self._speech(False, f"terminal {self.done}")
-                # Task 20 Part A: a reply nothing ever spoke. Without this the
-                # turn's `speech_outcome` stays NULL, which reads as "never
-                # reached the gateway" rather than "reached it and made no
-                # sound". A run whose audio opened is `note_audio`'s and this
-                # is a no-op for it.
-                # Ruling 1: keyed on the run this terminal is for, which
-                # `on_frame` has already checked is this observer's current one.
-                RECORDER.note_run_end(self, self.done, run_id=str(run_id))
+                if broken:
+                    # TASK 79 keeps this case exactly where it was: BEFORE the
+                    # sinks. A reply the engine abandoned is not "audio not
+                    # yet" -- the socket's `on_run_end` cancels it on the next
+                    # line and nothing of it will ever be spoken -- and the
+                    # write has to be this one, because the socket's own path
+                    # ends with `classify`, whose `CANCEL_MARKERS` do not
+                    # contain "error": a reply that made no sound at all would
+                    # come out `'spoken'`. Seen, not reasoned -- it is what the
+                    # `error` half of the broken-terminal test caught when this
+                    # call was deferred with the rest.
+                    RECORDER.note_run_end(self, self.done, run_id=str(run_id))
             for sink in list(self._sinks):
                 await sink.on_run_end(self.done)
+            # TASK 79: for every other terminal the outcome write comes AFTER
+            # the sinks have been given it, and only when no speech is pending.
+            #
+            # **`audio_open` could not tell "no audio" from "audio NOT YET".**
+            # On the live driven path the reply's first PCM arrives 0.41 to
+            # 0.59 s after this frame (task 75 Part B, all eight of Part A's
+            # calls), so this arm fired on a reply about to speak for seconds
+            # and `_write`'s terminal branch wrote `'silent'` -- overwritten by
+            # `audio.end` 0.7 to 9.7 s later, and never overwritten at all if
+            # the audio was cut off. That is the lie task 18's digest exists to
+            # remove, told about the reply while it was being spoken.
+            #
+            # **Why below the sink loop.** `on_run_end` is where a driven
+            # socket flushes its cutter (`session.py:_on_terminal`), so a short
+            # reply whose text never reached the cutter's first-cut floor has
+            # NOTHING pending until this loop has run -- and then has a clause
+            # in flight. Asked above the loop the predicate would answer "no
+            # speech pending" on exactly the replies that are about to speak.
+            # The call itself is unchanged, and so is its run keying (ruling 1).
+            #
+            # Task 20 Part A still holds for what is left: a reply nothing ever
+            # spoke must not stay NULL, which reads as "never reached the
+            # gateway" rather than "reached it and made no sound". A run whose
+            # audio opened is `note_audio`'s, and this is a no-op for it -- as
+            # it is for a reply whose socket has already written the mark on
+            # this very pass (`_cancel_tts`'s `note_cancelled` for a broken
+            # terminal, `_end_audio`'s `audio.end` for a reply with nothing to
+            # say).
+            #
+            # **FAIL TO NULL, NEVER TO SILENT** -- `is False`, not `not`. An
+            # unreadable predicate (a sink that raises, a sink that cannot be
+            # asked, a writer gone) returns None and nothing is written. This
+            # is the OPPOSITE default from task 75's `speaking_verdict`, which
+            # treats a missing row as NOT busy, and the asymmetry is
+            # deliberate: there a missing row costs a gist call, here it costs
+            # the truth about a reply -- and costs it permanently, because a
+            # `'silent'` written over a reply whose `audio.end` never arrives
+            # is never corrected.
+            if not self.audio_open and not broken and self._pending_speech() is False:
+                RECORDER.note_run_end(self, self.done, run_id=str(run_id))
+
+    def _pending_speech(self) -> bool | None:
+        """**Is any of this reply's speech still anywhere in the pipeline?**
+
+        True yes, False no, **None the question could not be asked** -- and the
+        three are not two. Task 79.
+
+        ONE SOURCE OF TRUTH, READ AND NOT REIMPLEMENTED.
+        `VoiceSession._speech_pending` (`gateway_voice/session.py:2952`) is the
+        predicate `_maybe_finish_turn` itself turns on: a clause task in
+        flight, a producer task not done, queued text, or PCM made and not yet
+        sent. Spelling it a second time here is the two-readings fault
+        CLAUDE.md names (task 34's `pcm_sec` against `pcm_seconds`), so the
+        sockets are ASKED. It is a plain read of four attributes, takes no lock
+        and awaits nothing -- the rule every probe in this gateway keeps -- so
+        it is safe to call from this frame handler.
+
+        **The in-process predicate and not `state.voice.speaking`.** Task 75
+        Part B publishes the same predicate to that row for the OTHER process
+        (`brain/speaking_state.py`), and three things make the row the wrong
+        instrument here. It is written only on a CHANGE, by a process-wide
+        writer, so mid-reply it may name an earlier run than this terminal's.
+        Its documented reading rule is the opposite of the one below -- a
+        missing row reads NOT busy, which is precisely the `silent` this fix
+        removes. And it cannot separate "no socket is attached" from "the row
+        is not there", which is the difference between a reply that must be
+        recorded `silent` and one that must be left NULL. The sink list
+        separates them by construction.
+
+        WITH NO SINK ATTACHED THIS IS FALSE, NOT UNKNOWN. Nothing on this
+        session can speak the reply -- only `attach_driven` attaches a sink,
+        and the `?speak=0` harness socket never sends a driven `tts` request --
+        so the terminal is the only word there will ever be on it, and `silent`
+        is that word. A sink that is attached but cannot answer is the other
+        case, and it is None.
+
+        EVERY SINK, NOT ONLY THIS RUN'S. Reply *n*'s socket is still draining
+        when run *n+1* is acked (`_begin`), and its `_speech_pending` is True
+        while it drains; that reads as "speech is pending on this session", so
+        *n+1*'s terminal writes nothing and its turn stays NULL until its own
+        audio ends. NULL is "not yet known", which is exactly right for a run
+        whose reply has not been spoken yet.
+        """
+        sinks = list(self._sinks)
+        if not sinks:
+            return False
+        unknown = False
+        for sink in sinks:
+            ask = getattr(sink, "_speech_pending", None)
+            if not callable(ask):
+                unknown = True
+                continue
+            try:
+                if ask():
+                    return True
+            except Exception:  # noqa: BLE001 - a sink that raises is unreadable
+                log.exception("voice: asking a sink whether speech is pending failed")
+                unknown = True
+        return None if unknown else False
 
     @staticmethod
     def _is_barge(reason: Any) -> bool:

@@ -917,3 +917,225 @@ def test_the_two_writes_of_one_reply_are_two_rows(store):
     assert rows[0]["terminal"] == "final", "the first write was the terminal's"
     assert rows[0]["spoken_ms"] is None
     assert rows[1]["spoken_ms"] == 7_800
+
+
+# ======================================================================
+# TASK 79 -- a reply is not recorded `silent` while its audio is in flight
+# ======================================================================
+#
+# `driven.py`'s terminal guard was `if not self.audio_open:`, and `audio_open`
+# cannot tell "no audio" from "audio NOT YET". On the live driven path the
+# reply's first PCM arrives 0.41 to 0.59 s AFTER the run's terminal (task 75
+# Part B, all eight of Part A's calls), so the guard fired on a reply about to
+# speak for seconds, `_write`'s terminal arm took the non-broken branch, and
+# the column read `'silent'` until `audio.end` overwrote it 0.7 to 9.7 s later
+# -- permanently if `audio.end` never came. The predicate is now
+# `VoiceSession._speech_pending()`, read from the sockets themselves, and a
+# terminal with speech still pending writes NOTHING: NULL already means
+# "reached the gateway, outcome not yet known".
+
+
+@pytest.mark.asyncio
+async def test_a_reply_still_being_spoken_is_not_recorded_silent(store, monkeypatch):
+    """**THE SEQUENCE.** FINAL lands, the audio is still in the pipeline, and
+    the column must not say the reply made no sound; when the audio ends it
+    says `spoken`.
+
+    The terminal is delivered while the first clause's synthesis is in flight
+    -- the live order, and the preconditions are asserted rather than assumed,
+    because a test that sends the terminal after the PCM has gone out would
+    pass on the old guard too.
+    """
+    bind_recorder(monkeypatch, store)
+    turn_id = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                     "text": "a", "run_id": "r79"}, writer="brain.turn")
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    session = driven_socket(observer, tts=StubTtsEngine(delay_s=0.05))
+    await observer.on_frame({"type": "user_message_ack", "run_id": "r79"})
+    await session.attach_driven()
+    await observer.on_frame({
+        "type": "assistant_delta", "run_id": "r79",
+        "text": "The light moves across the sill. It only ever goes one way. "
+                "I notice it once it has gone.",
+    })
+
+    # The live shape: the run terminates BEFORE one frame of PCM is out.
+    assert not observer.audio_open, "no audio has opened yet, or this is not the fault"
+    assert session._speech_pending(), "the reply's speech must still be pending"
+    await observer.on_frame({"type": "run_state", "run_id": "r79", "state": "final"})
+
+    outcome = store.query("turns", where={"id": turn_id})[0]["speech_outcome"]
+    assert outcome is None, (
+        f"a reply whose audio is in flight was recorded {outcome!r}; "
+        "NULL is 'outcome not yet known' and this one is not known yet"
+    )
+
+    await drain(session)
+    for _ in range(10_000):
+        if store.query("turns", where={"id": turn_id})[0]["speech_outcome"]:
+            break
+        await asyncio.sleep(0.001)
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "spoken"
+    # And the column was written ONCE: the `silent` write is gone, not hidden.
+    assert [r["outcome"] for r in _stamps(store)] == ["spoken"]
+
+
+@pytest.mark.asyncio
+async def test_a_terminal_with_no_speaker_attached_is_still_silent(store, monkeypatch):
+    """**UNCHANGED CASE.** A reply nothing will ever speak is `silent`, not
+    NULL -- the measurement harness's `?speak=0` socket when the Pi is not
+    there, and a tag-only reply. No sink is attached to the observer, so the
+    predicate is not unreadable: nothing is pending because nothing could be.
+    """
+    bind_recorder(monkeypatch, store)
+    turn_id = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                     "text": "*waves*", "run_id": "r79b"},
+                           writer="brain.turn")
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    # A `?speak=0` socket never becomes a sink: only `attach_driven` attaches
+    # one, and that socket sends no driven `tts` request.
+    assert observer._sinks == []
+    await observer.on_frame({"type": "user_message_ack", "run_id": "r79b"})
+    await observer.on_frame({"type": "assistant_delta", "run_id": "r79b",
+                             "text": "*waves*"})
+    await observer.on_frame({"type": "run_state", "run_id": "r79b", "state": "final"})
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "silent"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", ["aborted", "error"])
+async def test_a_broken_terminal_is_still_cancelled(store, monkeypatch, state):
+    """**UNCHANGED CASE.** A reply the engine abandoned is `cancelled`, both
+    with a socket speaking it and with none attached at all. With a socket, the
+    write is `_cancel_tts`'s `note_cancelled`; with none, it is the terminal's.
+    """
+    bind_recorder(monkeypatch, store)
+    lone = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                  "text": "a", "run_id": f"r79c-{state}"},
+                        writer="brain.turn")
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    await observer.on_frame({"type": "user_message_ack", "run_id": f"r79c-{state}"})
+    await observer.on_frame({"type": "run_state", "run_id": f"r79c-{state}",
+                             "state": state})
+    assert store.query("turns", where={"id": lone})[0]["speech_outcome"] == "cancelled"
+
+    spoken = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                    "text": "a", "run_id": f"r79d-{state}"},
+                          writer="brain.turn")
+    session = driven_socket(observer, tts=StubTtsEngine(delay_s=0.05))
+    await observer.on_frame({"type": "user_message_ack", "run_id": f"r79d-{state}"})
+    await session.attach_driven()
+    await observer.on_frame({"type": "assistant_delta", "run_id": f"r79d-{state}",
+                             "text": "The light moves across the sill. It only "
+                                     "ever goes one way."})
+    assert session._speech_pending(), "the reply must be in flight when it breaks"
+    await observer.on_frame({"type": "run_state", "run_id": f"r79d-{state}",
+                             "state": state})
+    assert store.query("turns", where={"id": spoken})[0]["speech_outcome"] == "cancelled"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("how", ["raises", "missing"])
+async def test_an_unreadable_pending_read_writes_nothing(store, monkeypatch, how):
+    """**FAIL TO NULL, NEVER TO SILENT.** A sink that cannot answer "is this
+    reply's speech still pending" leaves the column NULL.
+
+    This is the OPPOSITE default from task 75's `speaking_verdict`, which reads
+    a missing row as NOT busy. There a missing row costs one gist call; here it
+    costs the truth about a reply, and the column keeps `'silent'` for ever if
+    `audio.end` never arrives.
+    """
+    bind_recorder(monkeypatch, store)
+    turn_id = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                     "text": "a", "run_id": f"r79e-{how}"},
+                           writer="brain.turn")
+
+    class _Unreadable:
+        """A sink that is attached and cannot be asked."""
+
+        def __init__(self) -> None:
+            self.ended: list[str] = []
+
+        async def on_run_text(self, text: str) -> None:
+            return None
+
+        async def on_run_end(self, state: str) -> None:
+            self.ended.append(state)
+
+        if how == "raises":
+            def _speech_pending(self) -> bool:
+                raise RuntimeError("the writer is gone")
+
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    sink = _Unreadable()
+    await observer.on_frame({"type": "user_message_ack", "run_id": f"r79e-{how}"})
+    await observer.attach(sink)
+    assert observer._sinks == [sink]
+    await observer.on_frame({"type": "assistant_delta", "run_id": f"r79e-{how}",
+                             "text": "The light moves across the sill."})
+    await observer.on_frame({"type": "run_state", "run_id": f"r79e-{how}",
+                             "state": "final"})
+
+    assert sink.ended == ["final"], "the sink still got its terminal"
+    outcome = store.query("turns", where={"id": turn_id})[0]["speech_outcome"]
+    assert outcome is None, (
+        f"an unreadable predicate wrote {outcome!r}; it must write nothing")
+    assert _stamps(store) == []
+
+
+@pytest.mark.asyncio
+async def test_a_short_reply_cut_only_at_the_terminal_is_not_recorded_silent(
+    store, monkeypatch
+):
+    """**WHY THE WRITE IS BELOW THE SINK LOOP**, as a fixture.
+
+    A reply too short for the cutter's first-cut floor has NOT ONE character in
+    the queue when the terminal arrives: `session._on_terminal` is what flushes
+    the cutter, and that runs inside `sink.on_run_end`. Asked before the sinks,
+    `_speech_pending` answers "nothing pending" on exactly the replies that are
+    about to speak -- the old guard's fault with a new predicate -- so the
+    write is taken after them.
+
+    The precondition is asserted: if the cutter ever emits this text early the
+    test is no longer about the case it was written for.
+    """
+    bind_recorder(monkeypatch, store)
+    turn_id = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                     "text": "Yes.", "run_id": "r79f"},
+                           writer="brain.turn")
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    session = driven_socket(observer, tts=StubTtsEngine(delay_s=0.05))
+    # The live first-cut floor, which the offline default does not carry: on
+    # the robot `BRAIN_FIRST_CLAUSE_MIN_S=2.0` converts to 37 characters at
+    # `pacing.py:545` and is `max()`-ed in at `session.py:1236`, so a reply
+    # shorter than that is held whole until the cutter is flushed (CLAUDE.md,
+    # task 74 R.3).
+    session.config.tts_first_cut_min_chars = 37
+    await observer.on_frame({"type": "user_message_ack", "run_id": "r79f"})
+    await session.attach_driven()
+    await observer.on_frame({"type": "assistant_delta", "run_id": "r79f",
+                             "text": "Yes."})
+    assert not session._speech_pending(), (
+        "the cutter must still be holding this reply, or this test is not "
+        "about the flush at the terminal"
+    )
+    assert not observer.audio_open
+
+    await observer.on_frame({"type": "run_state", "run_id": "r79f", "state": "final"})
+    outcome = store.query("turns", where={"id": turn_id})[0]["speech_outcome"]
+    assert outcome is None, (
+        f"a reply flushed by its own terminal was recorded {outcome!r} before "
+        "it had made a sound")
+
+    await drain(session)
+    for _ in range(10_000):
+        if store.query("turns", where={"id": turn_id})[0]["speech_outcome"]:
+            break
+        await asyncio.sleep(0.001)
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "spoken"
+    assert [r["outcome"] for r in _stamps(store)] == ["spoken"]

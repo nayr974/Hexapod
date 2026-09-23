@@ -278,6 +278,19 @@ class SpeechOutcomeRecorder:
 
         A run whose audio DID open is not this method's business: `note_audio`
         owns it, so this is a no-op rather than a second write.
+
+        **TASK 79: the caller's guard is no longer `audio_open` alone.** That
+        flag cannot tell "no audio" from "audio not yet", and the live driven
+        path is exactly "not yet": the reply's first PCM arrives 0.41 to 0.59 s
+        AFTER the terminal, so this method was called on replies about to speak
+        for seconds and wrote `'silent'` over them until `audio.end` corrected
+        it -- or for ever, if it never came. The call site now asks the sockets
+        themselves whether any of the reply's speech is still pending
+        (`driven.RunObserver._pending_speech`, which reads
+        `VoiceSession._speech_pending`) and calls this only when the answer is
+        a definite no. Nothing in this method changed, and nothing in it should
+        have: it was right about the case it was given and wrong about which
+        cases it was given.
         """
         try:
             rid = self._run_id(observer, run_id)
