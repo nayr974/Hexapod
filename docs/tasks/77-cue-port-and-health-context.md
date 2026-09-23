@@ -68,6 +68,37 @@ B.4. Whole-tree receipt, one gated restart, then read his next turns
 for the complaint's absence (the phrases from B.1) and for the block's
 content beside the actual service states, with the query.
 
+## Part C (added 2026-09-23 20:48Z): the kitchen light, and bench sessions seeding memory
+
+C.1. The seed is fixed at e9e30ce7: `prompts/TOOLS.md:109` named "the
+kitchen light" as an example and the model took it as a fact about the
+house from 2026-09-06T16:08Z, then invented a companion "delivery at the
+front door at 2:00pm" (first seen 2026-09-07T02:59Z, in no prompt) and
+carried the pair for 17 days. Neither is in any fold summary. The change
+goes live at this brief's brain restart (a static bootstrap file; state
+the one-time system-prompt re-prefill in the results so the first
+turn's `cached_tokens` is not read as a regression). Add a rule test
+over `prompts/` that no static bootstrap example names a plausible
+household object (a short word list: light, lamp, door, delivery,
+kitchen, and the like; "lighthouse lamp" allowed), seen to fail on the
+old line.
+
+C.2. The memory store holds `note_curiosity` and `remember_fact` rows
+written from BENCH sessions (`partE-baseline` 2026-09-06T21:27Z,
+`per-turn-8b` 22:31Z), and recall reads them. Memory writes
+(`remember_fact`, `note_curiosity`, the mind_loop's appraisal rows)
+refuse or tag a non-`reachy` session, and recall excludes non-`reachy`
+rows by `session_id`; a test seen to fail first on a bench-session
+write. The existing bench-written rows are listed in the results with
+their content shape and LEFT IN PLACE for Ryan's word; deleting memory
+is his.
+
+C.3. The exact path from those rows into recent request bodies (the
+`recall` rows' hits joined to `turn_request`) is a read for the results,
+not a blocker. After the restart, his next replies are read for either
+phrase; Ryan's own correction ("It's not the kitchen light") sits in the
+history and helps it fade.
+
 ## Record
 
 `docs/results/77-cue-port-and-health-context.md`; the block quotes
