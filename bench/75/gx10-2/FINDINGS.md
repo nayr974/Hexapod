@@ -118,3 +118,67 @@ whether it did.
 I have also not measured how much GPU time is reclaimed. The abort frees the
 scheduler slot; how much of the 814 ms p50 penalty that recovers is Part B's
 measurement, not this one.
+
+---
+
+# CORRECTION, 2026-09-24: the counter I named does not move
+
+**`vllm:request_success_total{finished_reason="abort"}` never increments on a
+client disconnect. The verification handle above is wrong and should not be used.**
+
+Results 54:459-476 had already established this before I wrote the section above,
+and I did not read it. Confirmed first-hand against the venv this box runs:
+
+    async_llm.py:757   all_request_ids = self.output_processor.abort_requests(...)
+    async_llm.py:758   await self.engine_core.abort_requests_async(all_request_ids)
+
+The output processor's state is popped at `:757` **before** the engine core is
+told at `:758`. When the core's outputs come back,
+`output_processor.py:630-633` finds `req_state is None` and `continue`s —
+*"Ignore output for already-aborted request."* — and the `IterationStats` update
+sits at `:636`, after the skip. The aborted request is never seen by the
+finished-request accounting at all.
+
+Results 54 Part D measured it: an abort the engine demonstrably performed (the
+occupancy poll went `running 2.0 → 1.0` 114 ms after `socket.shutdown`) left
+`abort` at **0.0 → 0.0** while `stop` moved by 2 in the same window, so the
+metric was live and simply blind. Its access log recorded the aborted connection
+as `200 OK`, 1.46 s later, indistinguishable from a completed request.
+
+## The instrument that does move
+
+    vllm:time_to_first_token_seconds_count
+  − vllm:request_queue_time_seconds_count
+
+A TTFT observation that never became a finished request. On this box now:
+3,615 − 3,613 = **2**.
+
+Two conditions, both of which change what it means:
+
+- **Read it with the engine idle at both scrapes** (`num_requests_running` and
+  `num_requests_waiting` both 0), or an in-flight request inflates it.
+- **It is a LOWER BOUND.** An abort *before* the first token leaves no trace in
+  any counter — no TTFT observation to strand. Results 54's own test was
+  constructed to abort *after* three content deltas precisely because that is
+  the case this counter can see.
+
+## Both are now in the 1 Hz record
+
+`hexapod-1hz` already scrapes `/metrics` once a tick, so this costs nothing
+extra. `tierb_abort_total` is replaced by `tierb_ttft_count` and
+`tierb_ttft_minus_queue`, with `tierb_running`/`tierb_waiting` on the same row
+supplying the idleness condition. 54 B/line, 4.43 MB/day, still inside the 5 MB
+cap.
+
+The columns changed mid-file at 23:24Z; today's file carries a note and a second
+header at the change, since rows before it have the old 12th column and rows
+after have 13.
+
+## Why I got it wrong
+
+I read the code path that *calls* `abort` and stopped there, without following
+what the abort does to the stats. The counter exists, is registered, and is
+exported with a plausible label — everything except incrementing. And results 54
+had the answer already: a claim about this box's instruments should be checked
+against the results file that measured them before it is published, which is the
+repo's own rule and I did not follow it.

@@ -42,7 +42,8 @@ COLS = [
     "gpu_mem_total_mib",    # their sum, always written
     "gpu_util_pct", "gpu_mem_util_pct",
     "tierb_running", "tierb_waiting", "tierb_kv_usage",
-    "tierb_abort_total",    # vllm:request_success_total{finished_reason="abort"}
+    "tierb_ttft_count",     # vllm:time_to_first_token_seconds_count
+    "tierb_ttft_minus_queue",  # minus request_queue_time_seconds_count
     "mem_available_gib", "mem_free_gib",
     "pressure_some_avg10",
 ]
@@ -113,10 +114,23 @@ def tierb():
     independent observations. Anyone wanting throughput takes it from the engine
     log where its averaging window is visible.
 
-    tierb_abort_total is the counter task 75 identified as the only way to tell a
-    client-disconnect abort from a normal completion (num_requests_running is a
-    gauge and decrements identically for both)."""
-    out = {k: "" for k in ("running", "waiting", "kv", "abort")}
+    CORRECTED 2026-09-24: task 75 named
+    request_success_total{finished_reason="abort"} as the abort witness. It is
+    not -- results 54:459-476 and the code confirm it NEVER increments on a
+    client disconnect, because AsyncLLM.abort pops the output processor's state
+    (async_llm.py:757) BEFORE telling the engine core (:758), so process_outputs
+    finds req_state None and `continue`s (output_processor.py:631-633) ahead of
+    the IterationStats update at :636. Results 54 measured it staying at 0.0 for
+    an abort the engine demonstrably performed.
+
+    What DOES move is time_to_first_token_seconds_count minus
+    request_queue_time_seconds_count: a TTFT observation that never became a
+    finished request. Both come from the scrape already being made, so this costs
+    nothing extra. Its blind spot is an abort BEFORE the first token, which
+    leaves no trace at all, so the delta is a LOWER BOUND and is only meaningful
+    read with the engine idle at both scrapes -- which the running/waiting
+    columns on the same row supply."""
+    out = {k: "" for k in ("running", "waiting", "kv", "ttft", "queue")}
     try:
         with urllib.request.urlopen(TIERB, timeout=2) as r:
             for ln in r.read().decode().splitlines():
@@ -132,8 +146,10 @@ def tierb():
                         out["kv"] = f'{float(ln.rsplit(" ", 1)[1]):.5f}'
                     except ValueError:
                         out["kv"] = ln.rsplit(" ", 1)[1]
-                elif ln.startswith("vllm:request_success_total{") and 'finished_reason="abort"' in ln:
-                    out["abort"] = ln.rsplit(" ", 1)[1]
+                elif ln.startswith("vllm:time_to_first_token_seconds_count{"):
+                    out["ttft"] = ln.rsplit(" ", 1)[1]
+                elif ln.startswith("vllm:request_queue_time_seconds_count{"):
+                    out["queue"] = ln.rsplit(" ", 1)[1]
     except Exception:
         pass
     return out
@@ -192,7 +208,9 @@ def main():
                 now.strftime("%H:%M:%S.%f")[:-3] + "Z",
                 field, total, util, mutil,
                 compact(tb["running"]), compact(tb["waiting"]),
-                compact(tb["kv"]), compact(tb["abort"]),
+                compact(tb["ttft"]),
+                (compact(str(float(tb["ttft"]) - float(tb["queue"])))
+                 if tb["ttft"] and tb["queue"] else ""),
                 avail, free, press,
             ]) + "\n")
             time.sleep(max(0.0, PERIOD - (time.time() - t0)))
