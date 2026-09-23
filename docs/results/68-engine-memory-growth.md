@@ -576,10 +576,19 @@ expectation was one it could fail: *"Expectation to FALSIFY: flat. A step of
 | the producer hold, 150 requests, all text | 13 | 02:25:46Z → 02:31:46Z | **+408 kB (+0.398 MiB)** | **0** |
 | post-restore, 65 describes | 43 | 02:32:46Z → 02:53:46Z | **+8 kB** | **0** |
 | the whole hour | 120 | 01:54:15Z → 02:53:46Z | +168,016 kB (+164.08 MiB) | 4 |
-| the watch to its end | 141 | 01:54:15Z → 03:04:47Z | +168,016 kB (+164.08 MiB) | 4 |
+| the watch to its end | 180 | 01:54:15Z → 03:23:47Z | +168,016 kB (+164.08 MiB) | 4 |
 
-The last row is the useful one: **the final 23 samples, 02:53:46Z → 03:04:47Z,
-moved 0 kB** with both producers back and describes flowing.
+The last row is the useful one, and it was written before the watch finished;
+the completed figure is below.
+
+**The watch ran to its own ceiling and closed at 03:24:17Z, 180 samples.** From
+the 02:32:16Z step's value of 1,517,412 kB to the final read of 1,517,420 kB:
+**+8 kB over 51 minutes 31 seconds, 102 samples, zero steps**, with describes
+flowing throughout and both producers up. Four steps in the whole hour and a
+half, none after 02:32:16Z. The watch's own last two lines:
+
+    2026-09-23T02:32:16Z STEP +105992 kB -> 1517412 kB (1481 MiB); api 2466 MiB
+    2026-09-23T03:24:17Z ceiling; final 1517420 kB
 
 The three pre-hold steps are at 01:56:15Z (+24,428), 01:56:45Z (+24,484) and
 02:06:15Z (+12,260). Four describes reached the engine in 01:54:15Z-01:56:45Z
