@@ -1,13 +1,14 @@
 {
-  "version": 1,
+  "version": 2,
   "status": "READY_FOR_PUBLISH",
-  "source_parent_head": "953ba07435eb83cd8b697a6d8afc6cd50eb3665b",
+  "source_parent_head": "46c57a26b66bfa57d84c492b10b7d542eebf22e5",
   "published_head_required": true,
   "model": "qwen3.8-flash-next",
   "temperature": 0.0,
+  "precision": "unchanged served model",
   "profiles": {
-    "short": "Reply in one short sentence: what is Cedar's current locker number and who is its owner?",
-    "multi": "Speak exactly two sentences of about 20 words each. First explain Cedar's current locker assignment and distinguish it from the earlier provisional assignment; second identify Cedar's owner and explain why survey records do not change ownership. State the current locker number and owner's name once each."
+    "short": "Reply in one short sentence: what are Cedar's CURRENT locker and orientation room?",
+    "multi": "In two clauses, state Cedar's CURRENT locker and orientation room without repeating either fact."
   },
   "pairs": 6,
   "arms": 12,
@@ -16,7 +17,7 @@
     "first_clause_hold"
   ],
   "max_tokens_per_reply": 96,
-  "simulated_playback_policy": "production ClauseCutter; synchronous first-frame and clause-complete credits",
+  "cache_design": "unique equal-length nonce per arm; exact first-body /tokenize count must match within each pair before generation",
   "ceiling": {
     "generation_posts": 120,
     "tokenizer_posts": 32,
@@ -24,31 +25,52 @@
     "request_deadline_s": 60
   },
   "schedule_worst_case": {
-    "generation_posts": 24,
-    "tokenizer_posts": 0,
-    "warm_posts": 6
+    "generation_posts": 18,
+    "tokenizer_posts": 12,
+    "warm_posts": 0
   },
   "qualified_mock": {
-    "generation_posts": 21,
-    "tokenizer_posts": 0,
+    "generation_posts": 15,
+    "tokenizer_posts": 12,
     "excluded_pairs": [
-      1
+      1,
+      2
     ],
-    "eligible_pairs": 5,
-    "no_retry": true
+    "eligible_pairs": 4,
+    "intentional_mock_failure_pair": 1,
+    "unexpected_mock_failure_pair": 2,
+    "no_retry": true,
+    "cleanup": true,
+    "protocol_version": 2,
+    "invalid_oracle_v1_preserved": "evidence/invalid-oracle-v1-report.json"
+  },
+  "quality_oracle": {
+    "relation_aware": true,
+    "current_locker": 23,
+    "orientation_room": "Room Blue",
+    "obsolete_locker_rejected": 17,
+    "requested_clause_count": {
+      "short": 1,
+      "multi": 2
+    },
+    "terminal_punctuation": true,
+    "duplicate_clause_rejected": true,
+    "semantic_coherence": "blinded review only"
   },
   "source_sha256": {
-    "package": "7e74bcfcdb4ebc800e518cc98e0674708c4e9679746913d1b62c8c59eb80c04a",
+    "package": "9c97084de9e8fa4b4094679988cd1a8daaad4fcac93c642c01171239a0729477",
+    "cancellation_controls": "5452e6bf72dba94f940260b8840ab53916aaa2d69174c0dd69a0d0ca14d278db",
+    "live_entry": "7971f7e542796cc594101649de99c0ebcf3d2f2bb3c365d8f3ff48112118b119",
+    "window_task65": "d29242f327c2d069af5107148b162f248cfbeea6e1dce28778436aca4810189d",
     "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
     "adapter": "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc",
+    "c_run": "b3d7f9c67b79fd64812dc804c87fac84154079f75ccdaf98718a51bbdd0f8622",
     "pacing": "a8160a5911fd86105f3058701498979e3aa33049b0f9f7dc4e91abcb0aa08f86",
     "engine": "2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700",
-    "tts": "73950dd64818de6ae9675df175a0c3a8872aeef388275390cd9914ffeb03e43d",
-    "live_entry": "5d5299c7913983c457f8bb2ea9fd0e0550816b16a6c9637c9f0d4c96da567c7f",
-    "window_task65": "1f886465cdf9daee17b63aac2e5b50f6b9364fab2bed350d863bbb6622371bee",
-    "cancellation_controls": "778b0fe075f76477ae0c29e137143ab414dd1de893c9dc762133209530250bc4"
+    "tts": "73950dd64818de6ae9675df175a0c3a8872aeef388275390cd9914ffeb03e43d"
   },
   "gx1_repo": "/home/ryan/Repos/Hexapod",
+  "supervisor": "Task61 window_c via corrected Task65 shim",
   "supervisor_argv": [
     "systemd-run",
     "--user",
@@ -65,8 +87,19 @@
     "--expected-head",
     "<published-task65-head>",
     "--expected-runner-sha",
-    "5d5299c7913983c457f8bb2ea9fd0e0550816b16a6c9637c9f0d4c96da567c7f",
+    "7971f7e542796cc594101649de99c0ebcf3d2f2bb3c365d8f3ff48112118b119",
     "--window",
     "/dev/shm/task65-live-<announced-utc>"
-  ]
+  ],
+  "public_request_provenance": {
+    "protocol_version": 2,
+    "locker": 23,
+    "locker_case": "correction",
+    "locker_source": "Explicit correction for CEDAR-01: locker 17 was the provisional assignment and is obsolete. The current locker is 23.",
+    "room": "Room Blue",
+    "room_case": "documents",
+    "room_source": "Document D1, dated October 1: Cedar orientation is at 09:00 in Room Blue.",
+    "room_source_document": "D1",
+    "fixture_sha256": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb"
+  }
 }

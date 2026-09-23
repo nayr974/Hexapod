@@ -4,19 +4,27 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import sys
 from pathlib import Path
 
-ROOT = Path("/home/ryan/Repos/Hexapod")
+ROOT = (
+    Path(__file__).resolve().parents[3]
+    if os.environ.get("TASK65_OFFLINE_LIVE") == "1"
+    else Path("/home/ryan/Repos/Hexapod")
+)
 FILES = {
     "bench/65/gx10-2/package.py": (
-        "7e74bcfcdb4ebc800e518cc98e0674708c4e9679746913d1b62c8c59eb80c04a"
+        "9c97084de9e8fa4b4094679988cd1a8daaad4fcac93c642c01171239a0729477"
     ),
     "bench/65/gx10-2/cancellation_controls.py": (
-        "778b0fe075f76477ae0c29e137143ab414dd1de893c9dc762133209530250bc4"
+        "5452e6bf72dba94f940260b8840ab53916aaa2d69174c0dd69a0d0ca14d278db"
     ),
     "bench/63/gx10-2/adapter.py": (
         "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc"
+    ),
+    "bench/61/gx10-1/c_run.py": (
+        "b3d7f9c67b79fd64812dc804c87fac84154079f75ccdaf98718a51bbdd0f8622"
     ),
     "brain/src/brain/turn/pacing.py": (
         "a8160a5911fd86105f3058701498979e3aa33049b0f9f7dc4e91abcb0aa08f86"

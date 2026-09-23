@@ -1,0 +1,110 @@
+{
+  "1": [
+    {
+      "arm": "pair-01-pos-1-hold-short",
+      "pair": 1,
+      "position": 1,
+      "nonce": "TASK65 COLD MATCHED P01 X1",
+      "token_count": 1701,
+      "token_payload_sha256": "26c85a8f67404b601f35b29da65d28964f62ba574851d701fc19ad625e5588e5"
+    },
+    {
+      "arm": "pair-01-pos-2-continuous-short",
+      "pair": 1,
+      "position": 2,
+      "nonce": "TASK65 COLD MATCHED P01 X2",
+      "token_count": 1701,
+      "token_payload_sha256": "2b7f34211b2acf42187449b9d00b4ddb523ab76e9e160bf2658fc4fd5afb96ef"
+    }
+  ],
+  "2": [
+    {
+      "arm": "pair-02-pos-1-continuous-short",
+      "pair": 2,
+      "position": 1,
+      "nonce": "TASK65 COLD MATCHED P02 X1",
+      "token_count": 1701,
+      "token_payload_sha256": "54aa182ad31365d2899927916185fcba8f18be61537663ecf3bd999d9676319e"
+    },
+    {
+      "arm": "pair-02-pos-2-hold-short",
+      "pair": 2,
+      "position": 2,
+      "nonce": "TASK65 COLD MATCHED P02 X2",
+      "token_count": 1701,
+      "token_payload_sha256": "7de543ee62a9ced3fec88c79624af55e9218264a25c5dfbcc2cf6368e291c10e"
+    }
+  ],
+  "3": [
+    {
+      "arm": "pair-03-pos-1-hold-short",
+      "pair": 3,
+      "position": 1,
+      "nonce": "TASK65 COLD MATCHED P03 X1",
+      "token_count": 1701,
+      "token_payload_sha256": "e4881982ed947cc61d98d9ba72f88c0f1b4f8dde6cfa73558018c4891a04f133"
+    },
+    {
+      "arm": "pair-03-pos-2-continuous-short",
+      "pair": 3,
+      "position": 2,
+      "nonce": "TASK65 COLD MATCHED P03 X2",
+      "token_count": 1701,
+      "token_payload_sha256": "71165beab347ab8912eac751e090c6d25ec6da80dc29f25995254d11ab2886ad"
+    }
+  ],
+  "4": [
+    {
+      "arm": "pair-04-pos-1-continuous-multi",
+      "pair": 4,
+      "position": 1,
+      "nonce": "TASK65 COLD MATCHED P04 X1",
+      "token_count": 1703,
+      "token_payload_sha256": "72be534c866a83427bfcc624f4eb78938fa00d628f45ff7e6f76deb75b680298"
+    },
+    {
+      "arm": "pair-04-pos-2-hold-multi",
+      "pair": 4,
+      "position": 2,
+      "nonce": "TASK65 COLD MATCHED P04 X2",
+      "token_count": 1703,
+      "token_payload_sha256": "9a1eb36836c9df98009fd8da13de489e8e7132055357aec6aaedc2461ad0bd02"
+    }
+  ],
+  "5": [
+    {
+      "arm": "pair-05-pos-1-hold-multi",
+      "pair": 5,
+      "position": 1,
+      "nonce": "TASK65 COLD MATCHED P05 X1",
+      "token_count": 1703,
+      "token_payload_sha256": "af50703925bf1ec45911e433dc842a99a36599a649c95959786b9d9eb128172d"
+    },
+    {
+      "arm": "pair-05-pos-2-continuous-multi",
+      "pair": 5,
+      "position": 2,
+      "nonce": "TASK65 COLD MATCHED P05 X2",
+      "token_count": 1703,
+      "token_payload_sha256": "16d6a8a36199d9aab130331c35274517cb33849cc22458ca8c59046e359aa3ba"
+    }
+  ],
+  "6": [
+    {
+      "arm": "pair-06-pos-1-continuous-multi",
+      "pair": 6,
+      "position": 1,
+      "nonce": "TASK65 COLD MATCHED P06 X1",
+      "token_count": 1703,
+      "token_payload_sha256": "fdb9354b09d4078dcb60cdb9a0ec8756eed1bad2d6312791f9d729a3d9493f2e"
+    },
+    {
+      "arm": "pair-06-pos-2-hold-multi",
+      "pair": 6,
+      "position": 2,
+      "nonce": "TASK65 COLD MATCHED P06 X2",
+      "token_count": 1703,
+      "token_payload_sha256": "808c08486cc3b3e58857db9a09e43f4c51674b0fa079433df88a0971c119d3f4"
+    }
+  ]
+}

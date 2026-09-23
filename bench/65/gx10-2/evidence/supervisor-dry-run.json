@@ -16,13 +16,23 @@
     "--expected-head",
     "<published-task65-head>",
     "--expected-runner-sha",
-    "5d5299c7913983c457f8bb2ea9fd0e0550816b16a6c9637c9f0d4c96da567c7f",
+    "7971f7e542796cc594101649de99c0ebcf3d2f2bb3c365d8f3ff48112118b119",
     "--window",
     "/dev/shm/task65-live-<announced-utc>"
   ],
   "measurement_ceiling_s": 900,
   "unit_ceiling_s": 960,
+  "timeout_stop_s": 240,
   "request_deadline_s": 60,
+  "memory_max_mib": 768,
+  "expected_cgroup_unit": "hexapod-task61-c.service",
+  "source_parent_inserted_before_import": true,
+  "mock_env_refusal": {
+    "exit_code": 1,
+    "message": "mock mode forbidden in GX1 supervisor"
+  },
+  "mapped_gx2_import_control": "Task61 window_c imported with SOURCE.parent on sys.path",
+  "all_mapped_paths_exist": true,
   "independent_exec_stop_post": true,
   "published_head_placeholder_must_equal_checked_out_commit": true
 }

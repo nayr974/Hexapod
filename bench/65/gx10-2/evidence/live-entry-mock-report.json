@@ -1,4 +1,5 @@
 {
+  "protocol_version": 2,
   "status": "READY_FOR_PUBLISH",
   "offline_mock": true,
   "simulated_playback_only": true,
@@ -8,64 +9,72 @@
       "position": 1,
       "mode": "hold",
       "profile": "short",
-      "fail_quality": true,
       "label": "pair-01-pos-1-hold-short",
+      "nonce": "TASK65 COLD MATCHED P01 X1",
       "public_history_rows": 168,
-      "answer": "The locker is 23.",
+      "answer": "Cedar's current locker is 23.",
       "errors": [
-        "quality mismatch"
+        "required facts mismatch"
       ],
       "requests": 1,
-      "request_hashes": [
-        "196dec27fe4489c719afb4e7213ee5d2cdf1e6572cb01b651fa095d9a962a3ae"
-      ],
-      "request_prompt_hashes": [
-        "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1"
-      ],
-      "request_observations": [
+      "request_evidence": [
         {
-          "dispatch": 1,
-          "ticket": 7,
-          "body_sha256": "196dec27fe4489c719afb4e7213ee5d2cdf1e6572cb01b651fa095d9a962a3ae",
-          "prompt_sha256": "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23."
+          "request": 1,
+          "ticket": 1,
+          "body_sha256": "52c0e22361f5e60dfda5f90449a9657364d6b90d276e9cb42d7958e221a794f6",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.741799174,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "Cedar's current locker is 23.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
           ],
-          "first_content_ms": 0.154,
-          "finish_reason": "stop",
-          "usage": {
+          "terminal_usage": {
             "prompt_tokens": 1701,
-            "completion_tokens": 4,
+            "completion_tokens": 7,
             "prompt_tokens_details": {
               "cached_tokens": 0
             }
           },
-          "done_ms": 0.328
+          "mock_failure": "intentional_mock_quality_failure",
+          "token_gate": {
+            "arm": "pair-01-pos-1-hold-short",
+            "pair": 1,
+            "position": 1,
+            "nonce": "TASK65 COLD MATCHED P01 X1",
+            "token_count": 1701,
+            "token_payload_sha256": "26c85a8f67404b601f35b29da65d28964f62ba574851d701fc19ad625e5588e5"
+          }
         }
+      ],
+      "request_hashes": [
+        "52c0e22361f5e60dfda5f90449a9657364d6b90d276e9cb42d7958e221a794f6"
       ],
       "gateway_ledger": [
         {
-          "ts": "2026-09-22T17:26:34.549+00:00",
+          "ts": "2026-09-22T18:41:31.027+00:00",
           "method": "stream_turn",
           "tier": "a",
           "priority": 0,
           "prefix_id": null,
           "deadline_s": 60.0,
-          "ttft_ms": 3.111,
-          "total_ms": 3.275,
+          "ttft_ms": 3.817,
+          "total_ms": 4.278,
           "prompt_tokens": 1701,
           "cached_tokens": 0,
-          "completion_tokens": 4,
+          "completion_tokens": 7,
           "reasoning_tokens": null,
           "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
+          "system_sha": "97baa95922469947",
           "error": null,
           "error_message": null,
           "tags": {
             "consumer": "turn",
-            "run_id": "rc3fcf7b8ae65",
+            "run_id": "r583b2f19ed03",
             "session": "task65-private",
             "burst": "1"
           }
@@ -74,9 +83,9 @@
       "pacing": [
         {
           "requests": 1,
-          "first_clause_chars": 17,
-          "first_clause_spoken_chars": 17,
-          "first_clause_tokens": 4,
+          "first_clause_chars": 29,
+          "first_clause_spoken_chars": 29,
+          "first_clause_tokens": 7,
           "abort_used": false,
           "request1_max_tokens": 40,
           "head_end": false,
@@ -89,7 +98,7 @@
           "continuation_first_delta_ms": null,
           "continuation_first_token_ms": null,
           "event": "decode_pacing",
-          "run_id": "rc3fcf7b8ae65",
+          "run_id": "r583b2f19ed03",
           "session_id": "task65-private",
           "mode": "first_clause_hold",
           "bursts": 1,
@@ -103,19 +112,19 @@
           "wait_s": 0.0,
           "prompt_tokens": 1701,
           "cached_tokens": 0,
-          "completion_tokens": 4
+          "completion_tokens": 7
         }
       ],
       "simulated_playback": [
         {
           "type": "user_message_ack",
           "client_msg_id": null,
-          "run_id": "rc3fcf7b8ae65"
+          "run_id": "r583b2f19ed03"
         },
         {
           "type": "user_message",
-          "run_id": "rc3fcf7b8ae65",
-          "text": "Reply in one short sentence: what locker number and badge color were stated?",
+          "run_id": "r583b2f19ed03",
+          "text": "Reply in one short sentence: what are Cedar's CURRENT locker and orientation room?",
           "speaker": null,
           "label": null,
           "seq": 1,
@@ -125,1656 +134,92 @@
         },
         {
           "type": "simulated_playback",
-          "text": "The locker is 23.",
+          "text": "Cedar's current locker is 23.",
           "reason": "boundary"
         },
         {
           "type": "run_state",
-          "run_id": "rc3fcf7b8ae65",
+          "run_id": "r583b2f19ed03",
           "state": "final",
           "reason": ""
         }
       ],
       "terminal": "FINAL",
-      "token_positions": null,
       "cleanup": {
         "transport_closed": true,
         "engine_active_run": null
       },
-      "excluded": "quality mismatch"
+      "excluded": "required facts mismatch"
     },
     {
       "pair": 1,
       "position": 2,
       "mode": "continuous",
       "profile": "short",
-      "fail_quality": false,
       "label": "pair-01-pos-2-continuous-short",
+      "nonce": "TASK65 COLD MATCHED P01 X2",
       "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue.",
+      "answer": "Cedar's current locker is 23 and its orientation room is Room Blue.",
       "errors": [],
       "requests": 1,
-      "request_hashes": [
-        "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed"
-      ],
-      "request_prompt_hashes": [
-        "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1"
-      ],
-      "request_observations": [
+      "request_evidence": [
         {
-          "dispatch": 1,
-          "ticket": 8,
-          "body_sha256": "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed",
-          "prompt_sha256": "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue."
-          ],
-          "first_content_ms": 0.15,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1701,
-            "completion_tokens": 9,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            }
-          },
-          "done_ms": 0.383
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.574+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 3.146,
-          "total_ms": 3.384,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 9,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "rf032d5453473",
-            "session": "task65-private"
-          }
-        }
-      ],
-      "pacing": [],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "rf032d5453473"
-        },
-        {
-          "type": "user_message",
-          "run_id": "rf032d5453473",
-          "text": "Reply in one short sentence: what locker number and badge color were stated?",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "rf032d5453473",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 2,
-      "position": 1,
-      "mode": "continuous",
-      "profile": "short",
-      "fail_quality": false,
-      "label": "pair-02-pos-1-continuous-short",
-      "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue.",
-      "errors": [],
-      "requests": 1,
-      "request_hashes": [
-        "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed"
-      ],
-      "request_prompt_hashes": [
-        "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 9,
-          "body_sha256": "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed",
-          "prompt_sha256": "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue."
-          ],
-          "first_content_ms": 0.138,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1701,
-            "completion_tokens": 9,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            }
-          },
-          "done_ms": 0.356
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.599+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 3.041,
-          "total_ms": 3.265,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 9,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "r25835f22c583",
-            "session": "task65-private"
-          }
-        }
-      ],
-      "pacing": [],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "r25835f22c583"
-        },
-        {
-          "type": "user_message",
-          "run_id": "r25835f22c583",
-          "text": "Reply in one short sentence: what locker number and badge color were stated?",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "r25835f22c583",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 2,
-      "position": 2,
-      "mode": "hold",
-      "profile": "short",
-      "fail_quality": false,
-      "label": "pair-02-pos-2-hold-short",
-      "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue.",
-      "errors": [],
-      "requests": 1,
-      "request_hashes": [
-        "196dec27fe4489c719afb4e7213ee5d2cdf1e6572cb01b651fa095d9a962a3ae"
-      ],
-      "request_prompt_hashes": [
-        "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 10,
-          "body_sha256": "196dec27fe4489c719afb4e7213ee5d2cdf1e6572cb01b651fa095d9a962a3ae",
-          "prompt_sha256": "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue."
-          ],
-          "first_content_ms": 0.132,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1701,
-            "completion_tokens": 9,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            }
-          },
-          "done_ms": 0.357
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.624+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 2.985,
-          "total_ms": 3.215,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 9,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "rdac2e2218077",
-            "session": "task65-private",
-            "burst": "1"
-          }
-        }
-      ],
-      "pacing": [
-        {
-          "requests": 1,
-          "first_clause_chars": 39,
-          "first_clause_spoken_chars": 39,
-          "first_clause_tokens": 9,
-          "abort_used": false,
-          "request1_max_tokens": 40,
-          "head_end": false,
-          "hold_s": 0.0,
-          "hold_release": "",
-          "hold_release_mode": "event",
-          "hold_max_s": 4.0,
-          "continuation_prompt_tokens": null,
-          "continuation_sent_ms": null,
-          "continuation_first_delta_ms": null,
-          "continuation_first_token_ms": null,
-          "event": "decode_pacing",
-          "run_id": "rdac2e2218077",
-          "session_id": "task65-private",
-          "mode": "first_clause_hold",
-          "bursts": 1,
-          "burst_tokens": 40,
-          "first_burst_tokens": 24,
-          "prompt_tokens_per_burst": [
-            1701
-          ],
-          "buffer_s": 6.0,
-          "chars_per_s": 15.0,
-          "wait_s": 0.0,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 9
-        }
-      ],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "rdac2e2218077"
-        },
-        {
-          "type": "user_message",
-          "run_id": "rdac2e2218077",
-          "text": "Reply in one short sentence: what locker number and badge color were stated?",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "rdac2e2218077",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 3,
-      "position": 1,
-      "mode": "hold",
-      "profile": "short",
-      "fail_quality": false,
-      "label": "pair-03-pos-1-hold-short",
-      "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue.",
-      "errors": [],
-      "requests": 1,
-      "request_hashes": [
-        "196dec27fe4489c719afb4e7213ee5d2cdf1e6572cb01b651fa095d9a962a3ae"
-      ],
-      "request_prompt_hashes": [
-        "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 11,
-          "body_sha256": "196dec27fe4489c719afb4e7213ee5d2cdf1e6572cb01b651fa095d9a962a3ae",
-          "prompt_sha256": "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue."
-          ],
-          "first_content_ms": 0.149,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1701,
-            "completion_tokens": 9,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            }
-          },
-          "done_ms": 0.375
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.648+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 3.063,
-          "total_ms": 3.294,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 9,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "r61f7b759f873",
-            "session": "task65-private",
-            "burst": "1"
-          }
-        }
-      ],
-      "pacing": [
-        {
-          "requests": 1,
-          "first_clause_chars": 39,
-          "first_clause_spoken_chars": 39,
-          "first_clause_tokens": 9,
-          "abort_used": false,
-          "request1_max_tokens": 40,
-          "head_end": false,
-          "hold_s": 0.0,
-          "hold_release": "",
-          "hold_release_mode": "event",
-          "hold_max_s": 4.0,
-          "continuation_prompt_tokens": null,
-          "continuation_sent_ms": null,
-          "continuation_first_delta_ms": null,
-          "continuation_first_token_ms": null,
-          "event": "decode_pacing",
-          "run_id": "r61f7b759f873",
-          "session_id": "task65-private",
-          "mode": "first_clause_hold",
-          "bursts": 1,
-          "burst_tokens": 40,
-          "first_burst_tokens": 24,
-          "prompt_tokens_per_burst": [
-            1701
-          ],
-          "buffer_s": 6.0,
-          "chars_per_s": 15.0,
-          "wait_s": 0.0,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 9
-        }
-      ],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "r61f7b759f873"
-        },
-        {
-          "type": "user_message",
-          "run_id": "r61f7b759f873",
-          "text": "Reply in one short sentence: what locker number and badge color were stated?",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "r61f7b759f873",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 3,
-      "position": 2,
-      "mode": "continuous",
-      "profile": "short",
-      "fail_quality": false,
-      "label": "pair-03-pos-2-continuous-short",
-      "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue.",
-      "errors": [],
-      "requests": 1,
-      "request_hashes": [
-        "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed"
-      ],
-      "request_prompt_hashes": [
-        "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 12,
-          "body_sha256": "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed",
-          "prompt_sha256": "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue."
-          ],
-          "first_content_ms": 0.144,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1701,
-            "completion_tokens": 9,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            }
-          },
-          "done_ms": 0.375
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.673+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 2.979,
-          "total_ms": 3.214,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 9,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "r0c1e2a9ae823",
-            "session": "task65-private"
-          }
-        }
-      ],
-      "pacing": [],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "r0c1e2a9ae823"
-        },
-        {
-          "type": "user_message",
-          "run_id": "r0c1e2a9ae823",
-          "text": "Reply in one short sentence: what locker number and badge color were stated?",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "r0c1e2a9ae823",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 4,
-      "position": 1,
-      "mode": "continuous",
-      "profile": "multi",
-      "fail_quality": false,
-      "label": "pair-04-pos-1-continuous-multi",
-      "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue, with nothing repeated.",
-      "errors": [],
-      "requests": 1,
-      "request_hashes": [
-        "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914"
-      ],
-      "request_prompt_hashes": [
-        "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 13,
-          "body_sha256": "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914",
-          "prompt_sha256": "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue, with",
-            " nothing re",
-            "peated."
-          ],
-          "first_content_ms": 0.134,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1701,
-            "completion_tokens": 15,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            }
-          },
-          "done_ms": 0.424
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.697+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 2.967,
-          "total_ms": 3.262,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 15,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "r082a6fb9b9f1",
-            "session": "task65-private"
-          }
-        }
-      ],
-      "pacing": [],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "r082a6fb9b9f1"
-        },
-        {
-          "type": "user_message",
-          "run_id": "r082a6fb9b9f1",
-          "text": "In two clauses, recall the locker number and badge color without repeating either.",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue,",
-          "reason": "boundary"
-        },
-        {
-          "type": "simulated_playback",
-          "text": "with nothing repeated.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "r082a6fb9b9f1",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 4,
-      "position": 2,
-      "mode": "hold",
-      "profile": "multi",
-      "fail_quality": false,
-      "label": "pair-04-pos-2-hold-multi",
-      "public_history_rows": 168,
-      "answer": "I remember the locker is 23 and badge is blue, with nothing repeated.",
-      "errors": [],
-      "requests": 2,
-      "request_hashes": [
-        "5deb2c3b6caa0824f8bbe344e73807854566fe72e7076bffd692b8a6938382b5",
-        "d3eaaee6d21fffc25cd06c7b60cb8688eda3bcda679f874712b9be534d35fcf2"
-      ],
-      "request_prompt_hashes": [
-        "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-        "ad951ce3ae9ac320610bade3d5f5920616be87107c06c70ab3ff9f472efbeb6a"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 14,
-          "body_sha256": "5deb2c3b6caa0824f8bbe344e73807854566fe72e7076bffd692b8a6938382b5",
-          "prompt_sha256": "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-          "status": 200,
-          "content": [
-            "I remember the locker is 23 and badge is blue, "
-          ],
-          "first_content_ms": 0.161
-        },
-        {
-          "dispatch": 2,
-          "ticket": 15,
-          "body_sha256": "d3eaaee6d21fffc25cd06c7b60cb8688eda3bcda679f874712b9be534d35fcf2",
-          "prompt_sha256": "ad951ce3ae9ac320610bade3d5f5920616be87107c06c70ab3ff9f472efbeb6a",
-          "status": 200,
-          "content": [
-            "with nothin",
-            "g repeated."
-          ],
-          "first_content_ms": 0.097,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1702,
-            "completion_tokens": 5,
-            "prompt_tokens_details": {
-              "cached_tokens": 1600
-            }
-          },
-          "done_ms": 0.194
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.721+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 2.995,
-          "total_ms": 3.097,
-          "prompt_tokens": null,
-          "cached_tokens": null,
-          "completion_tokens": null,
-          "reasoning_tokens": null,
-          "finish_reason": null,
-          "system_sha": "422d7e2eb7341c2c",
-          "error": "GeneratorExit",
-          "error_message": "",
-          "tags": {
-            "consumer": "turn",
-            "run_id": "rd7735b398fa6",
-            "session": "task65-private",
-            "burst": "1"
-          }
-        },
-        {
-          "ts": "2026-09-22T17:26:34.724+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 2.859,
-          "total_ms": 2.962,
-          "prompt_tokens": 1702,
-          "cached_tokens": 1600,
-          "completion_tokens": 5,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "rd7735b398fa6",
-            "session": "task65-private",
-            "burst": "2"
-          }
-        }
-      ],
-      "pacing": [
-        {
-          "requests": 2,
-          "first_clause_chars": 47,
-          "first_clause_spoken_chars": 46,
-          "first_clause_tokens": 15,
-          "abort_used": true,
-          "request1_max_tokens": 40,
-          "head_end": false,
-          "hold_s": 0.0,
-          "hold_release": "audio_sent",
-          "hold_release_mode": "event",
-          "hold_max_s": 4.0,
-          "continuation_prompt_tokens": 1702,
-          "continuation_sent_ms": 5,
-          "continuation_first_delta_ms": 8,
-          "continuation_first_token_ms": 3,
-          "event": "decode_pacing",
-          "run_id": "rd7735b398fa6",
-          "session_id": "task65-private",
-          "mode": "first_clause_hold",
-          "bursts": 2,
-          "burst_tokens": 40,
-          "first_burst_tokens": 24,
-          "prompt_tokens_per_burst": [
-            0,
-            1702
-          ],
-          "buffer_s": 6.0,
-          "chars_per_s": 15.0,
-          "wait_s": 0.0,
-          "prompt_tokens": 1702,
-          "cached_tokens": 1600,
-          "completion_tokens": 5
-        }
-      ],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "rd7735b398fa6"
-        },
-        {
-          "type": "user_message",
-          "run_id": "rd7735b398fa6",
-          "text": "In two clauses, recall the locker number and badge color without repeating either.",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "I remember the locker is 23 and badge is blue,",
-          "reason": "boundary"
-        },
-        {
-          "type": "simulated_playback",
-          "text": "with nothing repeated.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "rd7735b398fa6",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 5,
-      "position": 1,
-      "mode": "hold",
-      "profile": "multi",
-      "fail_quality": false,
-      "label": "pair-05-pos-1-hold-multi",
-      "public_history_rows": 168,
-      "answer": "I remember the locker is 23 and badge is blue, with nothing repeated.",
-      "errors": [],
-      "requests": 2,
-      "request_hashes": [
-        "5deb2c3b6caa0824f8bbe344e73807854566fe72e7076bffd692b8a6938382b5",
-        "d3eaaee6d21fffc25cd06c7b60cb8688eda3bcda679f874712b9be534d35fcf2"
-      ],
-      "request_prompt_hashes": [
-        "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-        "ad951ce3ae9ac320610bade3d5f5920616be87107c06c70ab3ff9f472efbeb6a"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 16,
-          "body_sha256": "5deb2c3b6caa0824f8bbe344e73807854566fe72e7076bffd692b8a6938382b5",
-          "prompt_sha256": "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-          "status": 200,
-          "content": [
-            "I remember the locker is 23 and badge is blue, "
-          ],
-          "first_content_ms": 0.182
-        },
-        {
-          "dispatch": 2,
-          "ticket": 17,
-          "body_sha256": "d3eaaee6d21fffc25cd06c7b60cb8688eda3bcda679f874712b9be534d35fcf2",
-          "prompt_sha256": "ad951ce3ae9ac320610bade3d5f5920616be87107c06c70ab3ff9f472efbeb6a",
-          "status": 200,
-          "content": [
-            "with nothin",
-            "g repeated."
-          ],
-          "first_content_ms": 0.092,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1702,
-            "completion_tokens": 5,
-            "prompt_tokens_details": {
-              "cached_tokens": 1600
-            }
-          },
-          "done_ms": 0.203
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.749+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 3.041,
-          "total_ms": 3.14,
-          "prompt_tokens": null,
-          "cached_tokens": null,
-          "completion_tokens": null,
-          "reasoning_tokens": null,
-          "finish_reason": null,
-          "system_sha": "422d7e2eb7341c2c",
-          "error": "GeneratorExit",
-          "error_message": "",
-          "tags": {
-            "consumer": "turn",
-            "run_id": "rc7881adeb62d",
-            "session": "task65-private",
-            "burst": "1"
-          }
-        },
-        {
-          "ts": "2026-09-22T17:26:34.752+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 2.814,
-          "total_ms": 2.931,
-          "prompt_tokens": 1702,
-          "cached_tokens": 1600,
-          "completion_tokens": 5,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "rc7881adeb62d",
-            "session": "task65-private",
-            "burst": "2"
-          }
-        }
-      ],
-      "pacing": [
-        {
-          "requests": 2,
-          "first_clause_chars": 47,
-          "first_clause_spoken_chars": 46,
-          "first_clause_tokens": 15,
-          "abort_used": true,
-          "request1_max_tokens": 40,
-          "head_end": false,
-          "hold_s": 0.0,
-          "hold_release": "audio_sent",
-          "hold_release_mode": "event",
-          "hold_max_s": 4.0,
-          "continuation_prompt_tokens": 1702,
-          "continuation_sent_ms": 5,
-          "continuation_first_delta_ms": 8,
-          "continuation_first_token_ms": 3,
-          "event": "decode_pacing",
-          "run_id": "rc7881adeb62d",
-          "session_id": "task65-private",
-          "mode": "first_clause_hold",
-          "bursts": 2,
-          "burst_tokens": 40,
-          "first_burst_tokens": 24,
-          "prompt_tokens_per_burst": [
-            0,
-            1702
-          ],
-          "buffer_s": 6.0,
-          "chars_per_s": 15.0,
-          "wait_s": 0.0,
-          "prompt_tokens": 1702,
-          "cached_tokens": 1600,
-          "completion_tokens": 5
-        }
-      ],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "rc7881adeb62d"
-        },
-        {
-          "type": "user_message",
-          "run_id": "rc7881adeb62d",
-          "text": "In two clauses, recall the locker number and badge color without repeating either.",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "I remember the locker is 23 and badge is blue,",
-          "reason": "boundary"
-        },
-        {
-          "type": "simulated_playback",
-          "text": "with nothing repeated.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "rc7881adeb62d",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 5,
-      "position": 2,
-      "mode": "continuous",
-      "profile": "multi",
-      "fail_quality": false,
-      "label": "pair-05-pos-2-continuous-multi",
-      "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue, with nothing repeated.",
-      "errors": [],
-      "requests": 1,
-      "request_hashes": [
-        "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914"
-      ],
-      "request_prompt_hashes": [
-        "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 18,
-          "body_sha256": "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914",
-          "prompt_sha256": "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue, with",
-            " nothing re",
-            "peated."
-          ],
-          "first_content_ms": 0.198,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1701,
-            "completion_tokens": 15,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            }
-          },
-          "done_ms": 0.461
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.776+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 3.041,
-          "total_ms": 3.309,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 15,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "r81c36b7462f3",
-            "session": "task65-private"
-          }
-        }
-      ],
-      "pacing": [],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "r81c36b7462f3"
-        },
-        {
-          "type": "user_message",
-          "run_id": "r81c36b7462f3",
-          "text": "In two clauses, recall the locker number and badge color without repeating either.",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue,",
-          "reason": "boundary"
-        },
-        {
-          "type": "simulated_playback",
-          "text": "with nothing repeated.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "r81c36b7462f3",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 6,
-      "position": 1,
-      "mode": "continuous",
-      "profile": "multi",
-      "fail_quality": false,
-      "label": "pair-06-pos-1-continuous-multi",
-      "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue, with nothing repeated.",
-      "errors": [],
-      "requests": 1,
-      "request_hashes": [
-        "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914"
-      ],
-      "request_prompt_hashes": [
-        "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 19,
-          "body_sha256": "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914",
-          "prompt_sha256": "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue, with",
-            " nothing re",
-            "peated."
-          ],
-          "first_content_ms": 0.157,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1701,
-            "completion_tokens": 15,
-            "prompt_tokens_details": {
-              "cached_tokens": 0
-            }
-          },
-          "done_ms": 0.388
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.802+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 3.005,
-          "total_ms": 3.241,
-          "prompt_tokens": 1701,
-          "cached_tokens": 0,
-          "completion_tokens": 15,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "rb163355c77a7",
-            "session": "task65-private"
-          }
-        }
-      ],
-      "pacing": [],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "rb163355c77a7"
-        },
-        {
-          "type": "user_message",
-          "run_id": "rb163355c77a7",
-          "text": "In two clauses, recall the locker number and badge color without repeating either.",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue,",
-          "reason": "boundary"
-        },
-        {
-          "type": "simulated_playback",
-          "text": "with nothing repeated.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "rb163355c77a7",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 6,
-      "position": 2,
-      "mode": "hold",
-      "profile": "multi",
-      "fail_quality": false,
-      "label": "pair-06-pos-2-hold-multi",
-      "public_history_rows": 168,
-      "answer": "I remember the locker is 23 and badge is blue, with nothing repeated.",
-      "errors": [],
-      "requests": 2,
-      "request_hashes": [
-        "5deb2c3b6caa0824f8bbe344e73807854566fe72e7076bffd692b8a6938382b5",
-        "d3eaaee6d21fffc25cd06c7b60cb8688eda3bcda679f874712b9be534d35fcf2"
-      ],
-      "request_prompt_hashes": [
-        "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-        "ad951ce3ae9ac320610bade3d5f5920616be87107c06c70ab3ff9f472efbeb6a"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 20,
-          "body_sha256": "5deb2c3b6caa0824f8bbe344e73807854566fe72e7076bffd692b8a6938382b5",
-          "prompt_sha256": "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-          "status": 200,
-          "content": [
-            "I remember the locker is 23 and badge is blue, "
-          ],
-          "first_content_ms": 0.162
-        },
-        {
-          "dispatch": 2,
-          "ticket": 21,
-          "body_sha256": "d3eaaee6d21fffc25cd06c7b60cb8688eda3bcda679f874712b9be534d35fcf2",
-          "prompt_sha256": "ad951ce3ae9ac320610bade3d5f5920616be87107c06c70ab3ff9f472efbeb6a",
-          "status": 200,
-          "content": [
-            "with nothin",
-            "g repeated."
-          ],
-          "first_content_ms": 0.092,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1702,
-            "completion_tokens": 5,
-            "prompt_tokens_details": {
-              "cached_tokens": 1600
-            }
-          },
-          "done_ms": 0.179
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.826+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 3.01,
-          "total_ms": 3.123,
-          "prompt_tokens": null,
-          "cached_tokens": null,
-          "completion_tokens": null,
-          "reasoning_tokens": null,
-          "finish_reason": null,
-          "system_sha": "422d7e2eb7341c2c",
-          "error": "GeneratorExit",
-          "error_message": "",
-          "tags": {
-            "consumer": "turn",
-            "run_id": "r25377f3ce995",
-            "session": "task65-private",
-            "burst": "1"
-          }
-        },
-        {
-          "ts": "2026-09-22T17:26:34.829+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 2.859,
-          "total_ms": 2.951,
-          "prompt_tokens": 1702,
-          "cached_tokens": 1600,
-          "completion_tokens": 5,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "r25377f3ce995",
-            "session": "task65-private",
-            "burst": "2"
-          }
-        }
-      ],
-      "pacing": [
-        {
-          "requests": 2,
-          "first_clause_chars": 47,
-          "first_clause_spoken_chars": 46,
-          "first_clause_tokens": 15,
-          "abort_used": true,
-          "request1_max_tokens": 40,
-          "head_end": false,
-          "hold_s": 0.0,
-          "hold_release": "audio_sent",
-          "hold_release_mode": "event",
-          "hold_max_s": 4.0,
-          "continuation_prompt_tokens": 1702,
-          "continuation_sent_ms": 5,
-          "continuation_first_delta_ms": 8,
-          "continuation_first_token_ms": 3,
-          "event": "decode_pacing",
-          "run_id": "r25377f3ce995",
-          "session_id": "task65-private",
-          "mode": "first_clause_hold",
-          "bursts": 2,
-          "burst_tokens": 40,
-          "first_burst_tokens": 24,
-          "prompt_tokens_per_burst": [
-            0,
-            1702
-          ],
-          "buffer_s": 6.0,
-          "chars_per_s": 15.0,
-          "wait_s": 0.0,
-          "prompt_tokens": 1702,
-          "cached_tokens": 1600,
-          "completion_tokens": 5
-        }
-      ],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "r25377f3ce995"
-        },
-        {
-          "type": "user_message",
-          "run_id": "r25377f3ce995",
-          "text": "In two clauses, recall the locker number and badge color without repeating either.",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "I remember the locker is 23 and badge is blue,",
-          "reason": "boundary"
-        },
-        {
-          "type": "simulated_playback",
-          "text": "with nothing repeated.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "r25377f3ce995",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    }
-  ],
-  "preparations": [
-    {
-      "pair": 0,
-      "position": 1,
-      "mode": "continuous",
-      "profile": "short",
-      "fail_quality": false,
-      "label": "pair-00-pos-1-continuous-short",
-      "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue.",
-      "errors": [],
-      "requests": 1,
-      "request_hashes": [
-        "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed"
-      ],
-      "request_prompt_hashes": [
-        "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
-          "ticket": 1,
-          "body_sha256": "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed",
-          "prompt_sha256": "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue."
-          ],
-          "first_content_ms": 0.296,
-          "finish_reason": "stop",
-          "usage": {
-            "prompt_tokens": 1701,
-            "completion_tokens": 9,
-            "prompt_tokens_details": {
-              "cached_tokens": 1600
-            }
-          },
-          "done_ms": 0.518
-        }
-      ],
-      "gateway_ledger": [
-        {
-          "ts": "2026-09-22T17:26:34.400+00:00",
-          "method": "stream_turn",
-          "tier": "a",
-          "priority": 0,
-          "prefix_id": null,
-          "deadline_s": 60.0,
-          "ttft_ms": 3.591,
-          "total_ms": 3.817,
-          "prompt_tokens": 1701,
-          "cached_tokens": 1600,
-          "completion_tokens": 9,
-          "reasoning_tokens": null,
-          "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
-          "error": null,
-          "error_message": null,
-          "tags": {
-            "consumer": "turn",
-            "run_id": "rb71dbe86ba9b",
-            "session": "task65-private"
-          }
-        }
-      ],
-      "pacing": [],
-      "simulated_playback": [
-        {
-          "type": "user_message_ack",
-          "client_msg_id": null,
-          "run_id": "rb71dbe86ba9b"
-        },
-        {
-          "type": "user_message",
-          "run_id": "rb71dbe86ba9b",
-          "text": "Reply in one short sentence: what locker number and badge color were stated?",
-          "speaker": null,
-          "label": null,
-          "seq": 1,
-          "via": "voice",
-          "trigger": "voice",
-          "client_msg_id": null
-        },
-        {
-          "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue.",
-          "reason": "boundary"
-        },
-        {
-          "type": "run_state",
-          "run_id": "rb71dbe86ba9b",
-          "state": "final",
-          "reason": ""
-        }
-      ],
-      "terminal": "FINAL",
-      "token_positions": null,
-      "cleanup": {
-        "transport_closed": true,
-        "engine_active_run": null
-      }
-    },
-    {
-      "pair": 0,
-      "position": 2,
-      "mode": "continuous",
-      "profile": "short",
-      "fail_quality": false,
-      "label": "pair-00-pos-2-continuous-short",
-      "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue.",
-      "errors": [],
-      "requests": 1,
-      "request_hashes": [
-        "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed"
-      ],
-      "request_prompt_hashes": [
-        "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1"
-      ],
-      "request_observations": [
-        {
-          "dispatch": 1,
+          "request": 1,
           "ticket": 2,
-          "body_sha256": "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed",
-          "prompt_sha256": "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue."
+          "body_sha256": "fee82148321c07fab543a4dc8cb03fad3b6277bb03c04d35c58d555b17e75006",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.7740557,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
           ],
-          "first_content_ms": 0.191,
-          "finish_reason": "stop",
-          "usage": {
+          "terminal_usage": {
             "prompt_tokens": 1701,
-            "completion_tokens": 9,
+            "completion_tokens": 16,
             "prompt_tokens_details": {
-              "cached_tokens": 1600
+              "cached_tokens": 0
             }
           },
-          "done_ms": 0.428
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-01-pos-2-continuous-short",
+            "pair": 1,
+            "position": 2,
+            "nonce": "TASK65 COLD MATCHED P01 X2",
+            "token_count": 1701,
+            "token_payload_sha256": "2b7f34211b2acf42187449b9d00b4ddb523ab76e9e160bf2658fc4fd5afb96ef"
+          }
         }
+      ],
+      "request_hashes": [
+        "fee82148321c07fab543a4dc8cb03fad3b6277bb03c04d35c58d555b17e75006"
       ],
       "gateway_ledger": [
         {
-          "ts": "2026-09-22T17:26:34.425+00:00",
+          "ts": "2026-09-22T18:41:31.059+00:00",
           "method": "stream_turn",
           "tier": "a",
           "priority": 0,
           "prefix_id": null,
           "deadline_s": 60.0,
-          "ttft_ms": 3.613,
-          "total_ms": 3.86,
+          "ttft_ms": 3.839,
+          "total_ms": 4.654,
           "prompt_tokens": 1701,
-          "cached_tokens": 1600,
-          "completion_tokens": 9,
+          "cached_tokens": 0,
+          "completion_tokens": 16,
           "reasoning_tokens": null,
           "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
+          "system_sha": "22863fcbf930f0fb",
           "error": null,
           "error_message": null,
           "tags": {
             "consumer": "turn",
-            "run_id": "rf14788b23482",
+            "run_id": "r30ca0a5b5d98",
             "session": "task65-private"
           }
         }
@@ -1784,12 +229,12 @@
         {
           "type": "user_message_ack",
           "client_msg_id": null,
-          "run_id": "rf14788b23482"
+          "run_id": "r30ca0a5b5d98"
         },
         {
           "type": "user_message",
-          "run_id": "rf14788b23482",
-          "text": "Reply in one short sentence: what locker number and badge color were stated?",
+          "run_id": "r30ca0a5b5d98",
+          "text": "Reply in one short sentence: what are Cedar's CURRENT locker and orientation room?",
           "speaker": null,
           "label": null,
           "seq": 1,
@@ -1799,86 +244,91 @@
         },
         {
           "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue.",
+          "text": "Cedar's current locker is 23 and its orientation room is Room Blue.",
           "reason": "boundary"
         },
         {
           "type": "run_state",
-          "run_id": "rf14788b23482",
+          "run_id": "r30ca0a5b5d98",
           "state": "final",
           "reason": ""
         }
       ],
       "terminal": "FINAL",
-      "token_positions": null,
       "cleanup": {
         "transport_closed": true,
         "engine_active_run": null
       }
     },
     {
-      "pair": 0,
-      "position": 3,
+      "pair": 2,
+      "position": 1,
       "mode": "continuous",
       "profile": "short",
-      "fail_quality": false,
-      "label": "pair-00-pos-3-continuous-short",
+      "label": "pair-02-pos-1-continuous-short",
+      "nonce": "TASK65 COLD MATCHED P02 X1",
       "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue.",
+      "answer": "Cedar's current locker is 23 and its orientation room is Room Blue.",
       "errors": [],
       "requests": 1,
-      "request_hashes": [
-        "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed"
-      ],
-      "request_prompt_hashes": [
-        "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1"
-      ],
-      "request_observations": [
+      "request_evidence": [
         {
-          "dispatch": 1,
+          "request": 1,
           "ticket": 3,
-          "body_sha256": "05203d9977ee2f45c07ab0303bc460a6953f57f3722bc4436a0454158dc363ed",
-          "prompt_sha256": "ad40b7b552f45836bb866e728816f8e384d051f2832844389791a41b49c4e6b1",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue."
+          "body_sha256": "9612d3379795f4f433da172694d6bf14beab4f5f5e02092e897615d6652d3876",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.802294742,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
           ],
-          "first_content_ms": 0.133,
-          "finish_reason": "stop",
-          "usage": {
+          "terminal_usage": {
             "prompt_tokens": 1701,
-            "completion_tokens": 9,
+            "completion_tokens": 16,
             "prompt_tokens_details": {
-              "cached_tokens": 1600
+              "cached_tokens": 0
             }
           },
-          "done_ms": 0.362
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-02-pos-1-continuous-short",
+            "pair": 2,
+            "position": 1,
+            "nonce": "TASK65 COLD MATCHED P02 X1",
+            "token_count": 1701,
+            "token_payload_sha256": "54aa182ad31365d2899927916185fcba8f18be61537663ecf3bd999d9676319e"
+          }
         }
+      ],
+      "request_hashes": [
+        "9612d3379795f4f433da172694d6bf14beab4f5f5e02092e897615d6652d3876"
       ],
       "gateway_ledger": [
         {
-          "ts": "2026-09-22T17:26:34.450+00:00",
+          "ts": "2026-09-22T18:41:31.087+00:00",
           "method": "stream_turn",
           "tier": "a",
           "priority": 0,
           "prefix_id": null,
           "deadline_s": 60.0,
-          "ttft_ms": 3.264,
-          "total_ms": 3.499,
+          "ttft_ms": 4.031,
+          "total_ms": 4.732,
           "prompt_tokens": 1701,
-          "cached_tokens": 1600,
-          "completion_tokens": 9,
+          "cached_tokens": 0,
+          "completion_tokens": 16,
           "reasoning_tokens": null,
           "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
+          "system_sha": "6ff8687884b521ae",
           "error": null,
           "error_message": null,
           "tags": {
             "consumer": "turn",
-            "run_id": "r0d4bbb6b6bb2",
+            "run_id": "rc07b5b7a8c23",
             "session": "task65-private"
           }
         }
@@ -1888,12 +338,12 @@
         {
           "type": "user_message_ack",
           "client_msg_id": null,
-          "run_id": "r0d4bbb6b6bb2"
+          "run_id": "rc07b5b7a8c23"
         },
         {
           "type": "user_message",
-          "run_id": "r0d4bbb6b6bb2",
-          "text": "Reply in one short sentence: what locker number and badge color were stated?",
+          "run_id": "rc07b5b7a8c23",
+          "text": "Reply in one short sentence: what are Cedar's CURRENT locker and orientation room?",
           "speaker": null,
           "label": null,
           "seq": 1,
@@ -1903,88 +353,491 @@
         },
         {
           "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue.",
+          "text": "Cedar's current locker is 23 and its orientation room is Room Blue.",
           "reason": "boundary"
         },
         {
           "type": "run_state",
-          "run_id": "r0d4bbb6b6bb2",
+          "run_id": "rc07b5b7a8c23",
           "state": "final",
           "reason": ""
         }
       ],
       "terminal": "FINAL",
-      "token_positions": null,
       "cleanup": {
         "transport_closed": true,
         "engine_active_run": null
       }
     },
     {
-      "pair": 0,
+      "pair": 2,
+      "position": 2,
+      "mode": "hold",
+      "profile": "short",
+      "label": "pair-02-pos-2-hold-short",
+      "nonce": "TASK65 COLD MATCHED P02 X2",
+      "public_history_rows": 168,
+      "answer": "Cedar's current locker is 23.",
+      "errors": [
+        "required facts mismatch"
+      ],
+      "requests": 1,
+      "request_evidence": [
+        {
+          "request": 1,
+          "ticket": 4,
+          "body_sha256": "4858600758bfa88470cfefccef51513a2edc22babe7f554c0c86208d6424cb3b",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.830144793,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "Cedar's current locker is 23.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
+          ],
+          "terminal_usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 7,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "mock_failure": "unexpected_mock_quality_failure",
+          "token_gate": {
+            "arm": "pair-02-pos-2-hold-short",
+            "pair": 2,
+            "position": 2,
+            "nonce": "TASK65 COLD MATCHED P02 X2",
+            "token_count": 1701,
+            "token_payload_sha256": "7de543ee62a9ced3fec88c79624af55e9218264a25c5dfbcc2cf6368e291c10e"
+          }
+        }
+      ],
+      "request_hashes": [
+        "4858600758bfa88470cfefccef51513a2edc22babe7f554c0c86208d6424cb3b"
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T18:41:31.115+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.701,
+          "total_ms": 4.139,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 7,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "00f3199521960164",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r03955a42974d",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 1,
+          "first_clause_chars": 29,
+          "first_clause_spoken_chars": 29,
+          "first_clause_tokens": 7,
+          "abort_used": false,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": null,
+          "continuation_sent_ms": null,
+          "continuation_first_delta_ms": null,
+          "continuation_first_token_ms": null,
+          "event": "decode_pacing",
+          "run_id": "r03955a42974d",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 1,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            1701
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 7
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r03955a42974d"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r03955a42974d",
+          "text": "Reply in one short sentence: what are Cedar's CURRENT locker and orientation room?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's current locker is 23.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r03955a42974d",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      },
+      "excluded": "required facts mismatch"
+    },
+    {
+      "pair": 3,
+      "position": 1,
+      "mode": "hold",
+      "profile": "short",
+      "label": "pair-03-pos-1-hold-short",
+      "nonce": "TASK65 COLD MATCHED P03 X1",
+      "public_history_rows": 168,
+      "answer": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "errors": [],
+      "requests": 1,
+      "request_evidence": [
+        {
+          "request": 1,
+          "ticket": 5,
+          "body_sha256": "593625ba1362e54f45ea8d852e8a441c7ae1828c3bf784b09aaefb625ad73853",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.857524412,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
+          ],
+          "terminal_usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 16,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-03-pos-1-hold-short",
+            "pair": 3,
+            "position": 1,
+            "nonce": "TASK65 COLD MATCHED P03 X1",
+            "token_count": 1701,
+            "token_payload_sha256": "e4881982ed947cc61d98d9ba72f88c0f1b4f8dde6cfa73558018c4891a04f133"
+          }
+        }
+      ],
+      "request_hashes": [
+        "593625ba1362e54f45ea8d852e8a441c7ae1828c3bf784b09aaefb625ad73853"
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T18:41:31.143+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.455,
+          "total_ms": 4.237,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 16,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "5edb6a5b7c1f50cb",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r153aa74f21f4",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 1,
+          "first_clause_chars": 67,
+          "first_clause_spoken_chars": 67,
+          "first_clause_tokens": 16,
+          "abort_used": false,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": null,
+          "continuation_sent_ms": null,
+          "continuation_first_delta_ms": null,
+          "continuation_first_token_ms": null,
+          "event": "decode_pacing",
+          "run_id": "r153aa74f21f4",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 1,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            1701
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 16
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r153aa74f21f4"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r153aa74f21f4",
+          "text": "Reply in one short sentence: what are Cedar's CURRENT locker and orientation room?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r153aa74f21f4",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 3,
+      "position": 2,
+      "mode": "continuous",
+      "profile": "short",
+      "label": "pair-03-pos-2-continuous-short",
+      "nonce": "TASK65 COLD MATCHED P03 X2",
+      "public_history_rows": 168,
+      "answer": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "errors": [],
+      "requests": 1,
+      "request_evidence": [
+        {
+          "request": 1,
+          "ticket": 6,
+          "body_sha256": "55a63953938e9d0ef7ab2bff255c25135681ff3af48b16b9a7c11e64dd0b2d33",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.885093023,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
+          ],
+          "terminal_usage": {
+            "prompt_tokens": 1701,
+            "completion_tokens": 16,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            }
+          },
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-03-pos-2-continuous-short",
+            "pair": 3,
+            "position": 2,
+            "nonce": "TASK65 COLD MATCHED P03 X2",
+            "token_count": 1701,
+            "token_payload_sha256": "71165beab347ab8912eac751e090c6d25ec6da80dc29f25995254d11ab2886ad"
+          }
+        }
+      ],
+      "request_hashes": [
+        "55a63953938e9d0ef7ab2bff255c25135681ff3af48b16b9a7c11e64dd0b2d33"
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T18:41:31.170+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 4.074,
+          "total_ms": 4.755,
+          "prompt_tokens": 1701,
+          "cached_tokens": 0,
+          "completion_tokens": 16,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "30237d19742229b0",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r7afd2ae77b50",
+            "session": "task65-private"
+          }
+        }
+      ],
+      "pacing": [],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r7afd2ae77b50"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r7afd2ae77b50",
+          "text": "Reply in one short sentence: what are Cedar's CURRENT locker and orientation room?",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r7afd2ae77b50",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 4,
       "position": 1,
       "mode": "continuous",
       "profile": "multi",
-      "fail_quality": false,
-      "label": "pair-00-pos-1-continuous-multi",
+      "label": "pair-04-pos-1-continuous-multi",
+      "nonce": "TASK65 COLD MATCHED P04 X1",
       "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue, with nothing repeated.",
+      "answer": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
       "errors": [],
       "requests": 1,
-      "request_hashes": [
-        "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914"
-      ],
-      "request_prompt_hashes": [
-        "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443"
-      ],
-      "request_observations": [
+      "request_evidence": [
         {
-          "dispatch": 1,
-          "ticket": 4,
-          "body_sha256": "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914",
-          "prompt_sha256": "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue, with",
-            " nothing re",
-            "peated."
+          "request": 1,
+          "ticket": 7,
+          "body_sha256": "fff10698a0798c0ad5a5dce5d327a1feacf9df22906eaead31d7433a617b3221",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.913533313,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
           ],
-          "first_content_ms": 0.136,
-          "finish_reason": "stop",
-          "usage": {
+          "terminal_usage": {
             "prompt_tokens": 1701,
-            "completion_tokens": 15,
+            "completion_tokens": 26,
             "prompt_tokens_details": {
-              "cached_tokens": 1600
+              "cached_tokens": 0
             }
           },
-          "done_ms": 0.424
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-04-pos-1-continuous-multi",
+            "pair": 4,
+            "position": 1,
+            "nonce": "TASK65 COLD MATCHED P04 X1",
+            "token_count": 1703,
+            "token_payload_sha256": "72be534c866a83427bfcc624f4eb78938fa00d628f45ff7e6f76deb75b680298"
+          }
         }
+      ],
+      "request_hashes": [
+        "fff10698a0798c0ad5a5dce5d327a1feacf9df22906eaead31d7433a617b3221"
       ],
       "gateway_ledger": [
         {
-          "ts": "2026-09-22T17:26:34.475+00:00",
+          "ts": "2026-09-22T18:41:31.199+00:00",
           "method": "stream_turn",
           "tier": "a",
           "priority": 0,
           "prefix_id": null,
           "deadline_s": 60.0,
-          "ttft_ms": 3.107,
-          "total_ms": 3.399,
+          "ttft_ms": 3.72,
+          "total_ms": 4.666,
           "prompt_tokens": 1701,
-          "cached_tokens": 1600,
-          "completion_tokens": 15,
+          "cached_tokens": 0,
+          "completion_tokens": 26,
           "reasoning_tokens": null,
           "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
+          "system_sha": "a3eb7f768f562913",
           "error": null,
           "error_message": null,
           "tags": {
             "consumer": "turn",
-            "run_id": "rb94122885937",
+            "run_id": "r3b4157f36fb2",
             "session": "task65-private"
           }
         }
@@ -1994,12 +847,12 @@
         {
           "type": "user_message_ack",
           "client_msg_id": null,
-          "run_id": "rb94122885937"
+          "run_id": "r3b4157f36fb2"
         },
         {
           "type": "user_message",
-          "run_id": "rb94122885937",
-          "text": "In two clauses, recall the locker number and badge color without repeating either.",
+          "run_id": "r3b4157f36fb2",
+          "text": "In two clauses, state Cedar's CURRENT locker and orientation room without repeating either fact.",
           "speaker": null,
           "label": null,
           "seq": 1,
@@ -2009,93 +862,480 @@
         },
         {
           "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue,",
+          "text": "Cedar's corrected current equipment locker is now number 23,",
           "reason": "boundary"
         },
         {
           "type": "simulated_playback",
-          "text": "with nothing repeated.",
+          "text": "and its orientation room remains Room Blue.",
           "reason": "boundary"
         },
         {
           "type": "run_state",
-          "run_id": "rb94122885937",
+          "run_id": "r3b4157f36fb2",
           "state": "final",
           "reason": ""
         }
       ],
       "terminal": "FINAL",
-      "token_positions": null,
       "cleanup": {
         "transport_closed": true,
         "engine_active_run": null
       }
     },
     {
-      "pair": 0,
+      "pair": 4,
+      "position": 2,
+      "mode": "hold",
+      "profile": "multi",
+      "label": "pair-04-pos-2-hold-multi",
+      "nonce": "TASK65 COLD MATCHED P04 X2",
+      "public_history_rows": 168,
+      "answer": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "errors": [],
+      "requests": 2,
+      "request_evidence": [
+        {
+          "request": 1,
+          "ticket": 8,
+          "body_sha256": "2967f5aaca9391f413ccb291027fc7ce456b6d22daf9574ee521fe45939b6dcf",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.941546771,
+          "normal_terminal": false,
+          "early_close": true,
+          "stream_closed": true,
+          "partial_content": "Cedar's corrected current equipment locker is now number 23, ",
+          "discarded_output": "plus an intentionally discarded tail.",
+          "discarded_unobserved": false,
+          "finish_reasons": [],
+          "terminal_usage": null,
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-04-pos-2-hold-multi",
+            "pair": 4,
+            "position": 2,
+            "nonce": "TASK65 COLD MATCHED P04 X2",
+            "token_count": 1703,
+            "token_payload_sha256": "9a1eb36836c9df98009fd8da13de489e8e7132055357aec6aaedc2461ad0bd02"
+          }
+        },
+        {
+          "request": 2,
+          "ticket": 9,
+          "body_sha256": "8f8f0fe505206163886f3a9d3b7a0d2e2f18c71b604a63472882464f8481c74d",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.944765888,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "and its orientation room remains Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
+          ],
+          "terminal_usage": {
+            "prompt_tokens": 1702,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "mock_failure": null,
+          "token_gate": null
+        }
+      ],
+      "request_hashes": [
+        "2967f5aaca9391f413ccb291027fc7ce456b6d22daf9574ee521fe45939b6dcf",
+        "8f8f0fe505206163886f3a9d3b7a0d2e2f18c71b604a63472882464f8481c74d"
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T18:41:31.226+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.659,
+          "total_ms": 3.812,
+          "prompt_tokens": null,
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "finish_reason": null,
+          "system_sha": "864641ff338aa55f",
+          "error": "GeneratorExit",
+          "error_message": "",
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r08fd13726eb3",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        },
+        {
+          "ts": "2026-09-22T18:41:31.230+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 2.958,
+          "total_ms": 3.524,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "864641ff338aa55f",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r08fd13726eb3",
+            "session": "task65-private",
+            "burst": "2"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 61,
+          "first_clause_spoken_chars": 60,
+          "first_clause_tokens": 20,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 1702,
+          "continuation_sent_ms": 6,
+          "continuation_first_delta_ms": 9,
+          "continuation_first_token_ms": 3,
+          "event": "decode_pacing",
+          "run_id": "r08fd13726eb3",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            1702
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 10
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r08fd13726eb3"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r08fd13726eb3",
+          "text": "In two clauses, state Cedar's CURRENT locker and orientation room without repeating either fact.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's corrected current equipment locker is now number 23,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "and its orientation room remains Room Blue.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r08fd13726eb3",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 5,
+      "position": 1,
+      "mode": "hold",
+      "profile": "multi",
+      "label": "pair-05-pos-1-hold-multi",
+      "nonce": "TASK65 COLD MATCHED P05 X1",
+      "public_history_rows": 168,
+      "answer": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "errors": [],
+      "requests": 2,
+      "request_evidence": [
+        {
+          "request": 1,
+          "ticket": 10,
+          "body_sha256": "d35560b8d5107eee3aa530cb798c5a227069d6c9bc0ad5b8c3f6bdeb3180ed3d",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.972075923,
+          "normal_terminal": false,
+          "early_close": true,
+          "stream_closed": true,
+          "partial_content": "Cedar's corrected current equipment locker is now number 23, ",
+          "discarded_output": "plus an intentionally discarded tail.",
+          "discarded_unobserved": false,
+          "finish_reasons": [],
+          "terminal_usage": null,
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-05-pos-1-hold-multi",
+            "pair": 5,
+            "position": 1,
+            "nonce": "TASK65 COLD MATCHED P05 X1",
+            "token_count": 1703,
+            "token_payload_sha256": "af50703925bf1ec45911e433dc842a99a36599a649c95959786b9d9eb128172d"
+          }
+        },
+        {
+          "request": 2,
+          "ticket": 11,
+          "body_sha256": "33857a62ed70aa426b39c9b402ee60ad6a925970bbab65fb195df7b94790f7b5",
+          "deadline_s": 60.0,
+          "first_content_t": 1090543.975346383,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "and its orientation room remains Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
+          ],
+          "terminal_usage": {
+            "prompt_tokens": 1702,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "mock_failure": null,
+          "token_gate": null
+        }
+      ],
+      "request_hashes": [
+        "d35560b8d5107eee3aa530cb798c5a227069d6c9bc0ad5b8c3f6bdeb3180ed3d",
+        "33857a62ed70aa426b39c9b402ee60ad6a925970bbab65fb195df7b94790f7b5"
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T18:41:31.257+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.659,
+          "total_ms": 3.94,
+          "prompt_tokens": null,
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "finish_reason": null,
+          "system_sha": "3ebebcf424b6870c",
+          "error": "GeneratorExit",
+          "error_message": "",
+          "tags": {
+            "consumer": "turn",
+            "run_id": "rb3733b07b1e1",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        },
+        {
+          "ts": "2026-09-22T18:41:31.260+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 2.87,
+          "total_ms": 3.482,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "3ebebcf424b6870c",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "rb3733b07b1e1",
+            "session": "task65-private",
+            "burst": "2"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 61,
+          "first_clause_spoken_chars": 60,
+          "first_clause_tokens": 20,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 1702,
+          "continuation_sent_ms": 6,
+          "continuation_first_delta_ms": 9,
+          "continuation_first_token_ms": 3,
+          "event": "decode_pacing",
+          "run_id": "rb3733b07b1e1",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            1702
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 10
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "rb3733b07b1e1"
+        },
+        {
+          "type": "user_message",
+          "run_id": "rb3733b07b1e1",
+          "text": "In two clauses, state Cedar's CURRENT locker and orientation room without repeating either fact.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's corrected current equipment locker is now number 23,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "and its orientation room remains Room Blue.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "rb3733b07b1e1",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 5,
       "position": 2,
       "mode": "continuous",
       "profile": "multi",
-      "fail_quality": false,
-      "label": "pair-00-pos-2-continuous-multi",
+      "label": "pair-05-pos-2-continuous-multi",
+      "nonce": "TASK65 COLD MATCHED P05 X2",
       "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue, with nothing repeated.",
+      "answer": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
       "errors": [],
       "requests": 1,
-      "request_hashes": [
-        "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914"
-      ],
-      "request_prompt_hashes": [
-        "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443"
-      ],
-      "request_observations": [
+      "request_evidence": [
         {
-          "dispatch": 1,
-          "ticket": 5,
-          "body_sha256": "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914",
-          "prompt_sha256": "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue, with",
-            " nothing re",
-            "peated."
+          "request": 1,
+          "ticket": 12,
+          "body_sha256": "25c1805feab1a294aca040fd16fbaa92331423cc1ddb6d629fcb31f8646e8799",
+          "deadline_s": 60.0,
+          "first_content_t": 1090544.003196898,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
           ],
-          "first_content_ms": 0.157,
-          "finish_reason": "stop",
-          "usage": {
+          "terminal_usage": {
             "prompt_tokens": 1701,
-            "completion_tokens": 15,
+            "completion_tokens": 26,
             "prompt_tokens_details": {
-              "cached_tokens": 1600
+              "cached_tokens": 0
             }
           },
-          "done_ms": 0.399
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-05-pos-2-continuous-multi",
+            "pair": 5,
+            "position": 2,
+            "nonce": "TASK65 COLD MATCHED P05 X2",
+            "token_count": 1703,
+            "token_payload_sha256": "16d6a8a36199d9aab130331c35274517cb33849cc22458ca8c59046e359aa3ba"
+          }
         }
+      ],
+      "request_hashes": [
+        "25c1805feab1a294aca040fd16fbaa92331423cc1ddb6d629fcb31f8646e8799"
       ],
       "gateway_ledger": [
         {
-          "ts": "2026-09-22T17:26:34.500+00:00",
+          "ts": "2026-09-22T18:41:31.289+00:00",
           "method": "stream_turn",
           "tier": "a",
           "priority": 0,
           "prefix_id": null,
           "deadline_s": 60.0,
-          "ttft_ms": 3.1,
-          "total_ms": 3.347,
+          "ttft_ms": 3.703,
+          "total_ms": 4.986,
           "prompt_tokens": 1701,
-          "cached_tokens": 1600,
-          "completion_tokens": 15,
+          "cached_tokens": 0,
+          "completion_tokens": 26,
           "reasoning_tokens": null,
           "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
+          "system_sha": "babf8c05ea879472",
           "error": null,
           "error_message": null,
           "tags": {
             "consumer": "turn",
-            "run_id": "re382da540687",
+            "run_id": "rb801c004fdab",
             "session": "task65-private"
           }
         }
@@ -2105,12 +1345,12 @@
         {
           "type": "user_message_ack",
           "client_msg_id": null,
-          "run_id": "re382da540687"
+          "run_id": "rb801c004fdab"
         },
         {
           "type": "user_message",
-          "run_id": "re382da540687",
-          "text": "In two clauses, recall the locker number and badge color without repeating either.",
+          "run_id": "rb801c004fdab",
+          "text": "In two clauses, state Cedar's CURRENT locker and orientation room without repeating either fact.",
           "speaker": null,
           "label": null,
           "seq": 1,
@@ -2120,93 +1360,96 @@
         },
         {
           "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue,",
+          "text": "Cedar's corrected current equipment locker is now number 23,",
           "reason": "boundary"
         },
         {
           "type": "simulated_playback",
-          "text": "with nothing repeated.",
+          "text": "and its orientation room remains Room Blue.",
           "reason": "boundary"
         },
         {
           "type": "run_state",
-          "run_id": "re382da540687",
+          "run_id": "rb801c004fdab",
           "state": "final",
           "reason": ""
         }
       ],
       "terminal": "FINAL",
-      "token_positions": null,
       "cleanup": {
         "transport_closed": true,
         "engine_active_run": null
       }
     },
     {
-      "pair": 0,
-      "position": 3,
+      "pair": 6,
+      "position": 1,
       "mode": "continuous",
       "profile": "multi",
-      "fail_quality": false,
-      "label": "pair-00-pos-3-continuous-multi",
+      "label": "pair-06-pos-1-continuous-multi",
+      "nonce": "TASK65 COLD MATCHED P06 X1",
       "public_history_rows": 168,
-      "answer": "The locker is 23 and the badge is blue, with nothing repeated.",
+      "answer": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
       "errors": [],
       "requests": 1,
-      "request_hashes": [
-        "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914"
-      ],
-      "request_prompt_hashes": [
-        "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443"
-      ],
-      "request_observations": [
+      "request_evidence": [
         {
-          "dispatch": 1,
-          "ticket": 6,
-          "body_sha256": "e9731c660278c7f3ce2cda3e8b61267d699c03379295dc0b414c43b0e3f91914",
-          "prompt_sha256": "aa584065959ba343df82e3c5e06a0c62c8450298628cfe5ae02147d715adc443",
-          "status": 200,
-          "content": [
-            "The locker ",
-            "is 23 and t",
-            "he badge is",
-            " blue, with",
-            " nothing re",
-            "peated."
+          "request": 1,
+          "ticket": 13,
+          "body_sha256": "a5e8f6a26bbf0cc4ec0bf23c35dde5785f33a914935900c9c2cb75dc13dc8374",
+          "deadline_s": 60.0,
+          "first_content_t": 1090544.0313633,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
           ],
-          "first_content_ms": 0.155,
-          "finish_reason": "stop",
-          "usage": {
+          "terminal_usage": {
             "prompt_tokens": 1701,
-            "completion_tokens": 15,
+            "completion_tokens": 26,
             "prompt_tokens_details": {
-              "cached_tokens": 1600
+              "cached_tokens": 0
             }
           },
-          "done_ms": 0.385
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-06-pos-1-continuous-multi",
+            "pair": 6,
+            "position": 1,
+            "nonce": "TASK65 COLD MATCHED P06 X1",
+            "token_count": 1703,
+            "token_payload_sha256": "fdb9354b09d4078dcb60cdb9a0ec8756eed1bad2d6312791f9d729a3d9493f2e"
+          }
         }
+      ],
+      "request_hashes": [
+        "a5e8f6a26bbf0cc4ec0bf23c35dde5785f33a914935900c9c2cb75dc13dc8374"
       ],
       "gateway_ledger": [
         {
-          "ts": "2026-09-22T17:26:34.525+00:00",
+          "ts": "2026-09-22T18:41:31.316+00:00",
           "method": "stream_turn",
           "tier": "a",
           "priority": 0,
           "prefix_id": null,
           "deadline_s": 60.0,
-          "ttft_ms": 2.973,
-          "total_ms": 3.207,
+          "ttft_ms": 3.801,
+          "total_ms": 4.653,
           "prompt_tokens": 1701,
-          "cached_tokens": 1600,
-          "completion_tokens": 15,
+          "cached_tokens": 0,
+          "completion_tokens": 26,
           "reasoning_tokens": null,
           "finish_reason": "stop",
-          "system_sha": "422d7e2eb7341c2c",
+          "system_sha": "6443d3d80aa09f82",
           "error": null,
           "error_message": null,
           "tags": {
             "consumer": "turn",
-            "run_id": "rce4678677ac9",
+            "run_id": "r7739752f8ae3",
             "session": "task65-private"
           }
         }
@@ -2216,12 +1459,12 @@
         {
           "type": "user_message_ack",
           "client_msg_id": null,
-          "run_id": "rce4678677ac9"
+          "run_id": "r7739752f8ae3"
         },
         {
           "type": "user_message",
-          "run_id": "rce4678677ac9",
-          "text": "In two clauses, recall the locker number and badge color without repeating either.",
+          "run_id": "r7739752f8ae3",
+          "text": "In two clauses, state Cedar's CURRENT locker and orientation room without repeating either fact.",
           "speaker": null,
           "label": null,
           "seq": 1,
@@ -2231,23 +1474,214 @@
         },
         {
           "type": "simulated_playback",
-          "text": "The locker is 23 and the badge is blue,",
+          "text": "Cedar's corrected current equipment locker is now number 23,",
           "reason": "boundary"
         },
         {
           "type": "simulated_playback",
-          "text": "with nothing repeated.",
+          "text": "and its orientation room remains Room Blue.",
           "reason": "boundary"
         },
         {
           "type": "run_state",
-          "run_id": "rce4678677ac9",
+          "run_id": "r7739752f8ae3",
           "state": "final",
           "reason": ""
         }
       ],
       "terminal": "FINAL",
-      "token_positions": null,
+      "cleanup": {
+        "transport_closed": true,
+        "engine_active_run": null
+      }
+    },
+    {
+      "pair": 6,
+      "position": 2,
+      "mode": "hold",
+      "profile": "multi",
+      "label": "pair-06-pos-2-hold-multi",
+      "nonce": "TASK65 COLD MATCHED P06 X2",
+      "public_history_rows": 168,
+      "answer": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "errors": [],
+      "requests": 2,
+      "request_evidence": [
+        {
+          "request": 1,
+          "ticket": 14,
+          "body_sha256": "3face20b5732ffadbc5636bdabf693e5f43cf438444e54d6aa3ffbf4f519c592",
+          "deadline_s": 60.0,
+          "first_content_t": 1090544.059689974,
+          "normal_terminal": false,
+          "early_close": true,
+          "stream_closed": true,
+          "partial_content": "Cedar's corrected current equipment locker is now number 23, ",
+          "discarded_output": "plus an intentionally discarded tail.",
+          "discarded_unobserved": false,
+          "finish_reasons": [],
+          "terminal_usage": null,
+          "mock_failure": null,
+          "token_gate": {
+            "arm": "pair-06-pos-2-hold-multi",
+            "pair": 6,
+            "position": 2,
+            "nonce": "TASK65 COLD MATCHED P06 X2",
+            "token_count": 1703,
+            "token_payload_sha256": "808c08486cc3b3e58857db9a09e43f4c51674b0fa079433df88a0971c119d3f4"
+          }
+        },
+        {
+          "request": 2,
+          "ticket": 15,
+          "body_sha256": "3c3e56258affdd85b98ddcc4a6c90212a15fe912373a34f54ae484a50b60e6e0",
+          "deadline_s": 60.0,
+          "first_content_t": 1090544.062787315,
+          "normal_terminal": true,
+          "early_close": false,
+          "stream_closed": true,
+          "partial_content": "and its orientation room remains Room Blue.",
+          "discarded_output": "",
+          "discarded_unobserved": false,
+          "finish_reasons": [
+            "stop"
+          ],
+          "terminal_usage": {
+            "prompt_tokens": 1702,
+            "completion_tokens": 10,
+            "prompt_tokens_details": {
+              "cached_tokens": 1600
+            }
+          },
+          "mock_failure": null,
+          "token_gate": null
+        }
+      ],
+      "request_hashes": [
+        "3face20b5732ffadbc5636bdabf693e5f43cf438444e54d6aa3ffbf4f519c592",
+        "3c3e56258affdd85b98ddcc4a6c90212a15fe912373a34f54ae484a50b60e6e0"
+      ],
+      "gateway_ledger": [
+        {
+          "ts": "2026-09-22T18:41:31.344+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 3.811,
+          "total_ms": 3.96,
+          "prompt_tokens": null,
+          "cached_tokens": null,
+          "completion_tokens": null,
+          "reasoning_tokens": null,
+          "finish_reason": null,
+          "system_sha": "953eb9d8a8eee82e",
+          "error": "GeneratorExit",
+          "error_message": "",
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r3910a48b63a5",
+            "session": "task65-private",
+            "burst": "1"
+          }
+        },
+        {
+          "ts": "2026-09-22T18:41:31.348+00:00",
+          "method": "stream_turn",
+          "tier": "a",
+          "priority": 0,
+          "prefix_id": null,
+          "deadline_s": 60.0,
+          "ttft_ms": 2.844,
+          "total_ms": 3.416,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 10,
+          "reasoning_tokens": null,
+          "finish_reason": "stop",
+          "system_sha": "953eb9d8a8eee82e",
+          "error": null,
+          "error_message": null,
+          "tags": {
+            "consumer": "turn",
+            "run_id": "r3910a48b63a5",
+            "session": "task65-private",
+            "burst": "2"
+          }
+        }
+      ],
+      "pacing": [
+        {
+          "requests": 2,
+          "first_clause_chars": 61,
+          "first_clause_spoken_chars": 60,
+          "first_clause_tokens": 20,
+          "abort_used": true,
+          "request1_max_tokens": 40,
+          "head_end": false,
+          "hold_s": 0.0,
+          "hold_release": "audio_sent",
+          "hold_release_mode": "event",
+          "hold_max_s": 4.0,
+          "continuation_prompt_tokens": 1702,
+          "continuation_sent_ms": 6,
+          "continuation_first_delta_ms": 9,
+          "continuation_first_token_ms": 3,
+          "event": "decode_pacing",
+          "run_id": "r3910a48b63a5",
+          "session_id": "task65-private",
+          "mode": "first_clause_hold",
+          "bursts": 2,
+          "burst_tokens": 40,
+          "first_burst_tokens": 24,
+          "prompt_tokens_per_burst": [
+            0,
+            1702
+          ],
+          "buffer_s": 6.0,
+          "chars_per_s": 15.0,
+          "wait_s": 0.0,
+          "prompt_tokens": 1702,
+          "cached_tokens": 1600,
+          "completion_tokens": 10
+        }
+      ],
+      "simulated_playback": [
+        {
+          "type": "user_message_ack",
+          "client_msg_id": null,
+          "run_id": "r3910a48b63a5"
+        },
+        {
+          "type": "user_message",
+          "run_id": "r3910a48b63a5",
+          "text": "In two clauses, state Cedar's CURRENT locker and orientation room without repeating either fact.",
+          "speaker": null,
+          "label": null,
+          "seq": 1,
+          "via": "voice",
+          "trigger": "voice",
+          "client_msg_id": null
+        },
+        {
+          "type": "simulated_playback",
+          "text": "Cedar's corrected current equipment locker is now number 23,",
+          "reason": "boundary"
+        },
+        {
+          "type": "simulated_playback",
+          "text": "and its orientation room remains Room Blue.",
+          "reason": "boundary"
+        },
+        {
+          "type": "run_state",
+          "run_id": "r3910a48b63a5",
+          "state": "final",
+          "reason": ""
+        }
+      ],
+      "terminal": "FINAL",
       "cleanup": {
         "transport_closed": true,
         "engine_active_run": null
@@ -2255,21 +1689,179 @@
     }
   ],
   "excluded_pairs": [
-    1
+    1,
+    2
   ],
-  "eligible_pairs": 5,
-  "generation_posts": 21,
-  "tokenizer_posts": 0,
+  "eligible_pairs": 4,
+  "generation_posts": 15,
+  "tokenizer_posts": 12,
+  "pair_token_gate": {
+    "1": [
+      {
+        "arm": "pair-01-pos-1-hold-short",
+        "pair": 1,
+        "position": 1,
+        "nonce": "TASK65 COLD MATCHED P01 X1",
+        "token_count": 1701,
+        "token_payload_sha256": "26c85a8f67404b601f35b29da65d28964f62ba574851d701fc19ad625e5588e5"
+      },
+      {
+        "arm": "pair-01-pos-2-continuous-short",
+        "pair": 1,
+        "position": 2,
+        "nonce": "TASK65 COLD MATCHED P01 X2",
+        "token_count": 1701,
+        "token_payload_sha256": "2b7f34211b2acf42187449b9d00b4ddb523ab76e9e160bf2658fc4fd5afb96ef"
+      }
+    ],
+    "2": [
+      {
+        "arm": "pair-02-pos-1-continuous-short",
+        "pair": 2,
+        "position": 1,
+        "nonce": "TASK65 COLD MATCHED P02 X1",
+        "token_count": 1701,
+        "token_payload_sha256": "54aa182ad31365d2899927916185fcba8f18be61537663ecf3bd999d9676319e"
+      },
+      {
+        "arm": "pair-02-pos-2-hold-short",
+        "pair": 2,
+        "position": 2,
+        "nonce": "TASK65 COLD MATCHED P02 X2",
+        "token_count": 1701,
+        "token_payload_sha256": "7de543ee62a9ced3fec88c79624af55e9218264a25c5dfbcc2cf6368e291c10e"
+      }
+    ],
+    "3": [
+      {
+        "arm": "pair-03-pos-1-hold-short",
+        "pair": 3,
+        "position": 1,
+        "nonce": "TASK65 COLD MATCHED P03 X1",
+        "token_count": 1701,
+        "token_payload_sha256": "e4881982ed947cc61d98d9ba72f88c0f1b4f8dde6cfa73558018c4891a04f133"
+      },
+      {
+        "arm": "pair-03-pos-2-continuous-short",
+        "pair": 3,
+        "position": 2,
+        "nonce": "TASK65 COLD MATCHED P03 X2",
+        "token_count": 1701,
+        "token_payload_sha256": "71165beab347ab8912eac751e090c6d25ec6da80dc29f25995254d11ab2886ad"
+      }
+    ],
+    "4": [
+      {
+        "arm": "pair-04-pos-1-continuous-multi",
+        "pair": 4,
+        "position": 1,
+        "nonce": "TASK65 COLD MATCHED P04 X1",
+        "token_count": 1703,
+        "token_payload_sha256": "72be534c866a83427bfcc624f4eb78938fa00d628f45ff7e6f76deb75b680298"
+      },
+      {
+        "arm": "pair-04-pos-2-hold-multi",
+        "pair": 4,
+        "position": 2,
+        "nonce": "TASK65 COLD MATCHED P04 X2",
+        "token_count": 1703,
+        "token_payload_sha256": "9a1eb36836c9df98009fd8da13de489e8e7132055357aec6aaedc2461ad0bd02"
+      }
+    ],
+    "5": [
+      {
+        "arm": "pair-05-pos-1-hold-multi",
+        "pair": 5,
+        "position": 1,
+        "nonce": "TASK65 COLD MATCHED P05 X1",
+        "token_count": 1703,
+        "token_payload_sha256": "af50703925bf1ec45911e433dc842a99a36599a649c95959786b9d9eb128172d"
+      },
+      {
+        "arm": "pair-05-pos-2-continuous-multi",
+        "pair": 5,
+        "position": 2,
+        "nonce": "TASK65 COLD MATCHED P05 X2",
+        "token_count": 1703,
+        "token_payload_sha256": "16d6a8a36199d9aab130331c35274517cb33849cc22458ca8c59046e359aa3ba"
+      }
+    ],
+    "6": [
+      {
+        "arm": "pair-06-pos-1-continuous-multi",
+        "pair": 6,
+        "position": 1,
+        "nonce": "TASK65 COLD MATCHED P06 X1",
+        "token_count": 1703,
+        "token_payload_sha256": "fdb9354b09d4078dcb60cdb9a0ec8756eed1bad2d6312791f9d729a3d9493f2e"
+      },
+      {
+        "arm": "pair-06-pos-2-hold-multi",
+        "pair": 6,
+        "position": 2,
+        "nonce": "TASK65 COLD MATCHED P06 X2",
+        "token_count": 1703,
+        "token_payload_sha256": "808c08486cc3b3e58857db9a09e43f4c51674b0fa079433df88a0971c119d3f4"
+      }
+    ]
+  },
+  "public_request_provenance": {
+    "protocol_version": 2,
+    "locker": 23,
+    "locker_case": "correction",
+    "locker_source": "Explicit correction for CEDAR-01: locker 17 was the provisional assignment and is obsolete. The current locker is 23.",
+    "room": "Room Blue",
+    "room_case": "documents",
+    "room_source": "Document D1, dated October 1: Cedar orientation is at 09:00 in Room Blue.",
+    "room_source_document": "D1",
+    "fixture_sha256": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb"
+  },
+  "negative_controls": {
+    "status": "passed",
+    "checks": {
+      "aggregate_generation_cap_pre_forward": true,
+      "pair_token_mismatch_rejected": true,
+      "whole_request_deadline_closes_stream": true,
+      "live_schedule_has_no_required_failure": true,
+      "ordinary_quality_failure_is_classified": true,
+      "old_badge_blue_oracle_incorrectly_rejects_source_supported_unknown": true,
+      "fixture_provenance_derives_locker_and_room": true
+    },
+    "deadline_events": [
+      "stream_error:TimeoutError",
+      "stream_error",
+      "early_close",
+      "stream_closed",
+      "stream_closed"
+    ],
+    "invalid_old_oracle_example": {
+      "answer": "Cedar's current locker is 23; no badge color was supplied.",
+      "fixture_support": "badge color is not supplied; badge serial is unknown",
+      "old_oracle_result": "rejected for missing fabricated blue",
+      "classification": "INVALID_ORACLE"
+    },
+    "fixture_provenance": {
+      "protocol_version": 2,
+      "locker": 23,
+      "locker_case": "correction",
+      "locker_source": "Explicit correction for CEDAR-01: locker 17 was the provisional assignment and is obsolete. The current locker is 23.",
+      "room": "Room Blue",
+      "room_case": "documents",
+      "room_source": "Document D1, dated October 1: Cedar orientation is at 09:00 in Room Blue.",
+      "room_source_document": "D1",
+      "fixture_sha256": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb"
+    }
+  },
   "no_retry": true,
   "cutter_replay": [
     {
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "The locker is 23.",
-      "release_text": "The locker is 23. ",
+      "input": "Cedar's current locker is 23.",
+      "release_text": "Cedar's current locker is 23. ",
       "tail": "trailing",
-      "release_char": 18,
+      "release_char": 30,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2277,10 +1869,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
+      "input": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "release_text": "Cedar's current locker is 23 and its orientation room is Room Blue. ",
       "tail": "trailing",
-      "release_char": 40,
+      "release_char": 68,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2288,10 +1880,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
+      "input": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "release_text": "Cedar's current locker is 23 and its orientation room is Room Blue. ",
       "tail": "trailing",
-      "release_char": 40,
+      "release_char": 68,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2299,10 +1891,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
+      "input": "Cedar's current locker is 23.",
+      "release_text": "Cedar's current locker is 23. ",
       "tail": "trailing",
-      "release_char": 40,
+      "release_char": 30,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2310,10 +1902,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
+      "input": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "release_text": "Cedar's current locker is 23 and its orientation room is Room Blue. ",
       "tail": "trailing",
-      "release_char": 40,
+      "release_char": 68,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2321,10 +1913,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
+      "input": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "release_text": "Cedar's current locker is 23 and its orientation room is Room Blue. ",
       "tail": "trailing",
-      "release_char": 40,
+      "release_char": 68,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2332,10 +1924,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "The locker is 23 and the badge is blue, with nothing repeated.",
-      "release_text": "The locker is 23 and the badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 40,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2343,10 +1935,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "I remember the locker is 23 and badge is blue, with nothing repeated.",
-      "release_text": "I remember the locker is 23 and badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 47,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2354,10 +1946,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "I remember the locker is 23 and badge is blue, with nothing repeated.",
-      "release_text": "I remember the locker is 23 and badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 47,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2365,10 +1957,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "The locker is 23 and the badge is blue, with nothing repeated.",
-      "release_text": "The locker is 23 and the badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 40,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2376,10 +1968,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "The locker is 23 and the badge is blue, with nothing repeated.",
-      "release_text": "The locker is 23 and the badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 40,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2387,10 +1979,10 @@
       "source": "saved_arm",
       "threshold": "baseline",
       "first_min_chars": 0,
-      "input": "I remember the locker is 23 and badge is blue, with nothing repeated.",
-      "release_text": "I remember the locker is 23 and badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 47,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2442,9 +2034,9 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "The locker is 23.",
+      "input": "Cedar's current locker is 23.",
       "release_text": "",
-      "tail": "The locker is 23. trailing",
+      "tail": "Cedar's current locker is 23. trailing",
       "release_char": null,
       "token_position": null,
       "broken_phrase": false
@@ -2453,10 +2045,10 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
+      "input": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "release_text": "Cedar's current locker is 23 and its orientation room is Room Blue. ",
       "tail": "trailing",
-      "release_char": 40,
+      "release_char": 68,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2464,10 +2056,10 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
+      "input": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "release_text": "Cedar's current locker is 23 and its orientation room is Room Blue. ",
       "tail": "trailing",
-      "release_char": 40,
+      "release_char": 68,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2475,10 +2067,21 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
+      "input": "Cedar's current locker is 23.",
+      "release_text": "",
+      "tail": "Cedar's current locker is 23. trailing",
+      "release_char": null,
+      "token_position": null,
+      "broken_phrase": false
+    },
+    {
+      "source": "saved_arm",
+      "threshold": "candidate_2s",
+      "first_min_chars": 37,
+      "input": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "release_text": "Cedar's current locker is 23 and its orientation room is Room Blue. ",
       "tail": "trailing",
-      "release_char": 40,
+      "release_char": 68,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2486,10 +2089,10 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
+      "input": "Cedar's current locker is 23 and its orientation room is Room Blue.",
+      "release_text": "Cedar's current locker is 23 and its orientation room is Room Blue. ",
       "tail": "trailing",
-      "release_char": 40,
+      "release_char": 68,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2497,10 +2100,10 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "The locker is 23 and the badge is blue.",
-      "release_text": "The locker is 23 and the badge is blue. ",
-      "tail": "trailing",
-      "release_char": 40,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2508,10 +2111,10 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "The locker is 23 and the badge is blue, with nothing repeated.",
-      "release_text": "The locker is 23 and the badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 40,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2519,10 +2122,10 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "I remember the locker is 23 and badge is blue, with nothing repeated.",
-      "release_text": "I remember the locker is 23 and badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 47,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2530,10 +2133,10 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "I remember the locker is 23 and badge is blue, with nothing repeated.",
-      "release_text": "I remember the locker is 23 and badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 47,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2541,10 +2144,10 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "The locker is 23 and the badge is blue, with nothing repeated.",
-      "release_text": "The locker is 23 and the badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 40,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2552,21 +2155,10 @@
       "source": "saved_arm",
       "threshold": "candidate_2s",
       "first_min_chars": 37,
-      "input": "The locker is 23 and the badge is blue, with nothing repeated.",
-      "release_text": "The locker is 23 and the badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 40,
-      "token_position": null,
-      "broken_phrase": false
-    },
-    {
-      "source": "saved_arm",
-      "threshold": "candidate_2s",
-      "first_min_chars": 37,
-      "input": "I remember the locker is 23 and badge is blue, with nothing repeated.",
-      "release_text": "I remember the locker is 23 and badge is blue, ",
-      "tail": "with nothing repeated. trailing",
-      "release_char": 47,
+      "input": "Cedar's corrected current equipment locker is now number 23, and its orientation room remains Room Blue.",
+      "release_text": "Cedar's corrected current equipment locker is now number 23, ",
+      "tail": "and its orientation room remains Room Blue. trailing",
+      "release_char": 61,
       "token_position": null,
       "broken_phrase": false
     },
@@ -2620,7 +2212,7 @@
       "arm": "pair-01-pos-1-hold-short",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "a01ed9e114eab6257fdcb1e956414f3d47cd9e9a494a82cbf56d1ac4c60d1ae4",
+      "stable_prefix_sha256": "3e12bdf20fa5311bbd82bf688d6dd91c566db53c9cef6e76d0d838fcb4fea775",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2628,7 +2220,7 @@
       "arm": "pair-01-pos-2-continuous-short",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "e8814c5f9fa462f29023dc3d8a625ef3f4c6b6869a25942dc60bc912c45e3db4",
+      "stable_prefix_sha256": "f8b8c87b9e0f57cd79a282ea1b85036bdb2f21efc8d04c71a3af12cc166d5560",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2636,7 +2228,7 @@
       "arm": "pair-02-pos-1-continuous-short",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "e8814c5f9fa462f29023dc3d8a625ef3f4c6b6869a25942dc60bc912c45e3db4",
+      "stable_prefix_sha256": "2e4b04ab3e4deae297bb3a38a441268ee5ec606335b5412e167470d778e21659",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2644,7 +2236,7 @@
       "arm": "pair-02-pos-2-hold-short",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "a01ed9e114eab6257fdcb1e956414f3d47cd9e9a494a82cbf56d1ac4c60d1ae4",
+      "stable_prefix_sha256": "5b378fd071afe9ce657062b8305aa8666462077a74ccba5b09171fb1d85bf2be",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2652,7 +2244,7 @@
       "arm": "pair-03-pos-1-hold-short",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "a01ed9e114eab6257fdcb1e956414f3d47cd9e9a494a82cbf56d1ac4c60d1ae4",
+      "stable_prefix_sha256": "50090fa70de0326d23f04e0550f345bb850d1991f2e881d3089834b559e09a7d",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2660,7 +2252,7 @@
       "arm": "pair-03-pos-2-continuous-short",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "e8814c5f9fa462f29023dc3d8a625ef3f4c6b6869a25942dc60bc912c45e3db4",
+      "stable_prefix_sha256": "0c50b1cb5f59ace6bb7f17779064ee43ea2480694d240135a3e412db5b3dc632",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2668,7 +2260,7 @@
       "arm": "pair-04-pos-1-continuous-multi",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "27b34078493023796d9a525b3d323d30a3354421e6fcdba640f864f76f0332a9",
+      "stable_prefix_sha256": "9a35d351a4437b3aef2b72eef4b33034969e57b61d8761b6f54bd2a6b08d9402",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2676,7 +2268,7 @@
       "arm": "pair-04-pos-2-hold-multi",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "bdbcfc239b5a5fb038cd3202acb32e84be2023958cdb8bc4e2014869f61a3604",
+      "stable_prefix_sha256": "a3b2c5302506f461dfe9c2538300d1dcdf0d357e9208f9229348f66550b3a25f",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2692,7 +2284,7 @@
       "arm": "pair-05-pos-1-hold-multi",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "bdbcfc239b5a5fb038cd3202acb32e84be2023958cdb8bc4e2014869f61a3604",
+      "stable_prefix_sha256": "c668828506561fae213193e2f07a69e1912214b23e4d194ab948d9eb0ae5a9dd",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2708,7 +2300,7 @@
       "arm": "pair-05-pos-2-continuous-multi",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "27b34078493023796d9a525b3d323d30a3354421e6fcdba640f864f76f0332a9",
+      "stable_prefix_sha256": "f5ac2c24f374630dc9d03aa0263b7f9f0586331ae44e32838db066197e6d7c63",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2716,7 +2308,7 @@
       "arm": "pair-06-pos-1-continuous-multi",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "27b34078493023796d9a525b3d323d30a3354421e6fcdba640f864f76f0332a9",
+      "stable_prefix_sha256": "c876cab6aa45d1a9e39300c3e0df2ca0d5e7b1d4185b795b6ccce08996dc818f",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2724,7 +2316,7 @@
       "arm": "pair-06-pos-2-hold-multi",
       "request": 1,
       "first_differing_character": null,
-      "stable_prefix_sha256": "bdbcfc239b5a5fb038cd3202acb32e84be2023958cdb8bc4e2014869f61a3604",
+      "stable_prefix_sha256": "4fd119065004b6f76a715ae6373fc26f59e37b01bdcd45c784ae3f29c583e682",
       "token_position": null,
       "intended_change": "arm/session nonce and user profile"
     },
@@ -2738,9 +2330,10 @@
     }
   ],
   "source_sha256": {
-    "package": "8bffe86dd7b381749165b2279e216282db076f51c5f5e9c81b37aeb520434d72",
+    "package": "9c97084de9e8fa4b4094679988cd1a8daaad4fcac93c642c01171239a0729477",
     "fixture": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb",
     "adapter": "041d90651a0565921ea5198d114b7022633b1dc079231ab34e4e637927d3a6cc",
+    "c_run": "b3d7f9c67b79fd64812dc804c87fac84154079f75ccdaf98718a51bbdd0f8622",
     "pacing": "a8160a5911fd86105f3058701498979e3aa33049b0f9f7dc4e91abcb0aa08f86",
     "engine": "2413c254e06547b71b8cd98b8e1f6a68b36ef4b10cd2d6d6e72ab60a7447e700",
     "tts": "73950dd64818de6ae9675df175a0c3a8872aeef388275390cd9914ffeb03e43d"
@@ -2748,6 +2341,7 @@
   "limitations": [
     "simulated playback cannot establish acoustic quality or first-heard latency",
     "offline mock outputs cannot establish model quality or performance",
-    "token positions remain null until the real tokenizer is called on GX1"
+    "mock tokenizer counts establish wiring only; GX1 must use the real tokenizer",
+    "coherence automation is limited to required facts, requested clause count, and nonduplication; semantic coherence remains blinded review"
   ]
 }

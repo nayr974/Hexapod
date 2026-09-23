@@ -1,0 +1,36 @@
+{
+  "status": "passed",
+  "checks": {
+    "aggregate_generation_cap_pre_forward": true,
+    "pair_token_mismatch_rejected": true,
+    "whole_request_deadline_closes_stream": true,
+    "live_schedule_has_no_required_failure": true,
+    "ordinary_quality_failure_is_classified": true,
+    "old_badge_blue_oracle_incorrectly_rejects_source_supported_unknown": true,
+    "fixture_provenance_derives_locker_and_room": true
+  },
+  "deadline_events": [
+    "stream_error:TimeoutError",
+    "stream_error",
+    "early_close",
+    "stream_closed",
+    "stream_closed"
+  ],
+  "invalid_old_oracle_example": {
+    "answer": "Cedar's current locker is 23; no badge color was supplied.",
+    "fixture_support": "badge color is not supplied; badge serial is unknown",
+    "old_oracle_result": "rejected for missing fabricated blue",
+    "classification": "INVALID_ORACLE"
+  },
+  "fixture_provenance": {
+    "protocol_version": 2,
+    "locker": 23,
+    "locker_case": "correction",
+    "locker_source": "Explicit correction for CEDAR-01: locker 17 was the provisional assignment and is obsolete. The current locker is 23.",
+    "room": "Room Blue",
+    "room_case": "documents",
+    "room_source": "Document D1, dated October 1: Cedar orientation is at 09:00 in Room Blue.",
+    "room_source_document": "D1",
+    "fixture_sha256": "079aa4141b556cf01badb8b5f19e38b28463488b16106ea2f5e8b8ca4a2eb9eb"
+  }
+}

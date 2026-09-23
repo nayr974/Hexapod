@@ -11,6 +11,7 @@ ROOT = Path("/home/ryan/Repos/Hexapod")
 SOURCE = ROOT / "bench/61/gx10-1/window_c.py"
 RUNNER = ROOT / "bench/65/gx10-2/live_entry.py"
 
+assert "TASK65_OFFLINE_LIVE" not in os.environ, "mock mode forbidden in GX1 supervisor"
 sys.path.insert(0, str(SOURCE.parent))
 spec = importlib.util.spec_from_file_location("task65_window_c", SOURCE)
 assert spec and spec.loader
@@ -21,22 +22,5 @@ window.RUNNER = RUNNER
 window.MEASURE_CEILING_S = 900
 
 
-def task65_plan() -> dict:
-    plan = original_plan()
-    plan.update(
-        runner=str(RUNNER.relative_to(ROOT)),
-        generation_post_ceiling=120,
-        tokenizer_post_ceiling=32,
-        measure_ceiling_s=900,
-        unit_ceiling_s=960,
-    )
-    return plan
-
-
-original_plan = window.plan
-window.plan = task65_plan
-
-
 if __name__ == "__main__":
-    assert "TASK65_OFFLINE_LIVE" not in os.environ
     window.main()

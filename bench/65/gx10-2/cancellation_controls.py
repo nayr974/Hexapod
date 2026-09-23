@@ -11,7 +11,7 @@ from brain.gateway import TextDelta, UsageDelta
 from brain.store import Store
 from brain.turn import PacingConfig, RunEngine, SpeechProgress, Turn
 
-OPENING = "I remember the locker is 23 and badge is blue, and here is more. "
+OPENING = "Cedar's corrected current locker is now number 23, and here is more. "
 
 
 class Gateway:
@@ -76,9 +76,7 @@ async def case(root: Path, phase: str) -> dict:
             store=store,
             gateway=gateway,
             broadcast=sink,
-            pacing=PacingConfig(
-                mode="first_clause_hold", hold_max_s=60.0, hold_release="event"
-            ),
+            pacing=PacingConfig(mode="first_clause_hold", hold_max_s=60.0, hold_release="event"),
             speech_progress=lambda _session: progress,
         )
         run_id, _ = await engine.submit(Turn(text="control", session_id="reachy"))
