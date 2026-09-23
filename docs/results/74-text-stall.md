@@ -3,12 +3,47 @@
 Box: **gx10-1**. Raw under `bench/74/gx10-1/`. HEAD `46a72742`, working tree
 otherwise clean. Written 2026-09-23 20:2xZ (`date -u`, this box).
 
-**READ THIS BEFORE APPENDING.** The brief `docs/tasks/74-text-stall.md` is the
-text-stall investigation, Parts A to C; **none of it is written here yet**. The
-planning session's handoff routes the head trim's effect on first audible
-speech "into results 74 and invariants 8b" (2026-09-23 16:11Z entry), and this
-file was opened by that half of it. Part A to C belong to the brief's own
-worker and go above or below this section untouched.
+## Part A — the text stall was not a text stall
+
+The brief `docs/tasks/74-text-stall.md` was written to characterise 42 "text
+stalls" and four that Ryan heard. **Its population is misnamed and its premise
+is refuted.** That correction is recorded in full in results 71 (dated
+2026-09-23 16:0xZ) and in invariant 8b; the short form, because a results file
+should not make its reader chase a correction in another file:
+
+The cause rule was "the next clause's `t_request` delta exceeds the previous
+clause's `audio_seconds`", read as *the brain had no next clause to send*. On
+the serial path that reading is arithmetically impossible: `t_request_{N+1}`
+**is** `t_end_N`, 0.0 to 0.4 ms apart on every boundary of both of Ryan's
+2026-09-23 replies, because `_run_queue` (`gateway_voice/session.py:2894`)
+cannot start clause N+1 until clause N's `_speak` (`:2911`) returns and
+`_speak` ends awaiting `_send_frames`. The rule measures the PREVIOUS CLAUSE'S
+SEND TIME and says nothing about text.
+
+In all seven measured gaps the model had finished the **entire reply** 14 to
+51 seconds earlier, completion tokens inside every gap were 0, the engine read
+`Running: 0 reqs, Waiting: 0 reqs`, and no ambient consumer entered any
+window. The mechanism is the gateway blocked in `await
+websocket.send_bytes()` on a bounded downstream buffer — an 8.60 s ceiling
+across 200 replies, only 13 of 200 ever reaching it because it takes ~30 s of
+speech to build the lead. The tell is on the row: `produce_ms` exceeds
+`audio_seconds` **only** on the blocked clauses.
+
+**The class is GATEWAY SEND-BLOCKED, not TEXT STALL.** Parts B and C of the
+brief are not run, and should not be run as written: they would characterise a
+population whose name is wrong.
+
+**And the consequence for the instrument, which outlives the brief.** Every
+term of the task 71 margin (`audio_N + pause_N − (t_first_chunk_{N+1} −
+t_first_chunk_N)`) is production-side. Once the gateway runs more than about a
+second ahead of realtime, that quantity is not the buffer the Pi holds and
+cannot indicate an audible gap. `0/491` stays true as a measurement of the
+production pipeline and is **not** evidence about what a listener heard.
+
+## Part H is below, and it is the head hold's own reading
+
+`docs/tasks/74-text-stall.md`'s Parts B and C remain unwritten by the decision
+above, not by omission.
 
 ---
 
