@@ -93,3 +93,56 @@ Nothing of Ryan's is in these files — the clauses are a purpose-built bench se
 The 12 clauses span 17–191 rather than the 16–173 named in the brief; that range
 came from Ryan's own clauses in the 15:44 reply, and I built a bench set covering
 it rather than using his text.
+
+---
+
+# B.7c — the position effect is TEXT-DRIVEN, and it is the filler, not the whitespace
+
+Four requests, 16:13:18Z–16:13:29Z, same 66-character clause, `chunk_size` 8,
+PCM kept, all four Tier B idle.
+
+| variant | chars | audio | head −50 | vs plain | tail −50 | zeros in first 600 ms |
+|---|---|---|---|---|---|---|
+| plain | 66 | 3.52 s | 480 ms | — | 150 | 9938 / 14400 |
+| leading space + newline | 68 | 3.52 s | **480 ms** | **+0** | 150 | 9938 / 14400 |
+| `"Okay, — "` filler + em dash | 74 | 5.04 s | **990 ms** | **+510** | 70 | **3672 / 14400** |
+| trailing ellipsis | 66 | 3.44 s | 490 ms | +10 | 60 | 9897 / 14400 |
+
+**A leading filler roughly doubles the head. Leading whitespace does nothing at
+all** — the space-and-newline render is identical to plain in every measure
+including the exact-zero count, so whitespace is stripped before generation.
+
+So gx10-1's 236 ms first-clause penalty **is the text**, and the engine's
+apparent "knowledge of position" is just the different words a first clause
+carries. Direction and order of magnitude agree: one filler+dash opening costs
++510 ms here, and a live mix of openings — some plain, some filled — would
+average to something smaller, which 236 ms is.
+
+### One thing in that row is not what it looks like
+
+The filler variant's head is 990 ms **but only 3,672 of its first 14,400 samples
+are exactly zero**, against 9,938 for plain. Its head is *quiet* (below −50 dBFS)
+without being digital silence — there is a low-level signal there that plain does
+not have. So the filler does not simply extend the same silence; it puts
+something in it. I have not identified what, and a trim keyed on −50 dBFS would
+treat the two the same while a trim keyed on exact zeros would not.
+
+### Limits
+
+**n = 1 per variant.** These are single renders at a pinned seed, so they are
+reproducible (B.3) but they are not a distribution. The +510 ms is one
+observation of one filler; it establishes that leading text moves the head, not
+by how much on average.
+
+The ellipsis moved nothing meaningful (+10 ms head, and the tail fell 150 → 60 ms,
+which is the direction an ellipsis rendering as a trailing pause would *not* go).
+
+### For the trim
+
+The trim's bound must cover the larger head: **450 to 990 ms** across everything
+measured in B.7b and B.7c. That is a 2.2× range, and it reinforces B.7b's
+conclusion — a fixed subtraction cannot work, the onset has to be detected per
+clause, with the 30–50 ms pre-roll the ramped onsets require.
+
+PCM under `~/bench-archive/72/b7c/`, sha256 in `B7c-rows.json`. Script
+`b7c_leading_text.py`. Nothing of Ryan's is in it — the filler text is mine.

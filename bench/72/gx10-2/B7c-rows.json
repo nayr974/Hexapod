@@ -1,0 +1,90 @@
+[
+  {
+    "variant": "plain",
+    "chars": 66,
+    "repr": "'I checked the back room '",
+    "audio_s": 3.52,
+    "lead_ms_50": 480,
+    "trail_ms_50": 150,
+    "lead_ms_40": 480,
+    "trail_ms_40": 160,
+    "exact_zero_first600ms": 9938,
+    "onset_first50ms_db": [
+      -37.8,
+      -37.6,
+      -15.9,
+      -17.8,
+      -19.1
+    ],
+    "first_byte_ms": 538.2,
+    "tierb_idle": true,
+    "wav": "/home/ryan/bench-archive/72/b7c/b7c-plain.wav",
+    "sha256": "ba1b773ac4acd39b244fe168cf684fd3dd9488ae247965483baa99552fb1103a"
+  },
+  {
+    "variant": "leading-space-nl",
+    "chars": 68,
+    "repr": "' \\nI checked the back roo'",
+    "audio_s": 3.52,
+    "lead_ms_50": 480,
+    "trail_ms_50": 150,
+    "lead_ms_40": 480,
+    "trail_ms_40": 160,
+    "exact_zero_first600ms": 9938,
+    "onset_first50ms_db": [
+      -37.8,
+      -37.6,
+      -15.9,
+      -17.8,
+      -19.1
+    ],
+    "first_byte_ms": 540.8,
+    "tierb_idle": true,
+    "wav": "/home/ryan/bench-archive/72/b7c/b7c-leading-space-nl.wav",
+    "sha256": "ba1b773ac4acd39b244fe168cf684fd3dd9488ae247965483baa99552fb1103a"
+  },
+  {
+    "variant": "filler-emdash",
+    "chars": 74,
+    "repr": "'Okay, \u2014 I checked the ba'",
+    "audio_s": 5.04,
+    "lead_ms_50": 990,
+    "trail_ms_50": 70,
+    "lead_ms_40": 990,
+    "trail_ms_40": 80,
+    "exact_zero_first600ms": 3672,
+    "onset_first50ms_db": [
+      -36.3,
+      -47.7,
+      -33.7,
+      -26.8,
+      -20.6
+    ],
+    "first_byte_ms": 530.1,
+    "tierb_idle": true,
+    "wav": "/home/ryan/bench-archive/72/b7c/b7c-filler-emdash.wav",
+    "sha256": "24a81cea4f51475686fc0888d0965eff2bab9c57eac64cfb0f3c0db912a24e70"
+  },
+  {
+    "variant": "trailing-ellipsis",
+    "chars": 66,
+    "repr": "'I checked the back room '",
+    "audio_s": 3.44,
+    "lead_ms_50": 490,
+    "trail_ms_50": 60,
+    "lead_ms_40": 530,
+    "trail_ms_40": 70,
+    "exact_zero_first600ms": 9897,
+    "onset_first50ms_db": [
+      -22.9,
+      -19.7,
+      -17.9,
+      -19.3,
+      -21.4
+    ],
+    "first_byte_ms": 531.0,
+    "tierb_idle": true,
+    "wav": "/home/ryan/bench-archive/72/b7c/b7c-trailing-ellipsis.wav",
+    "sha256": "660b6c73c849a138d80b35821e2385691a943f45cc6e6b8f9f64e0abe7541bb5"
+  }
+]
