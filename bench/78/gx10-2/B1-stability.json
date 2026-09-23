@@ -1,0 +1,29 @@
+[
+  {
+    "context_frames": 25,
+    "identical": true,
+    "sha256": [
+      "af1d1235136939334db75cdc2e77fe518a8bc178a9e06367d5d8e53119501f35",
+      "af1d1235136939334db75cdc2e77fe518a8bc178a9e06367d5d8e53119501f35",
+      "af1d1235136939334db75cdc2e77fe518a8bc178a9e06367d5d8e53119501f35"
+    ]
+  },
+  {
+    "context_frames": 12,
+    "identical": true,
+    "sha256": [
+      "6f0ebd824c0edd8d2d54ec791eb5443f20c95d91f6bef547c600d5931b2ae804",
+      "6f0ebd824c0edd8d2d54ec791eb5443f20c95d91f6bef547c600d5931b2ae804",
+      "6f0ebd824c0edd8d2d54ec791eb5443f20c95d91f6bef547c600d5931b2ae804"
+    ]
+  },
+  {
+    "context_frames": 6,
+    "identical": true,
+    "sha256": [
+      "879464d4a63f8049c3ed0886054c626cdedfe504edfe1091fa2c8bba8518acdc",
+      "879464d4a63f8049c3ed0886054c626cdedfe504edfe1091fa2c8bba8518acdc",
+      "879464d4a63f8049c3ed0886054c626cdedfe504edfe1091fa2c8bba8518acdc"
+    ]
+  }
+]

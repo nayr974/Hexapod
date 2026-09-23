@@ -1,0 +1,12 @@
+  Part B: context_frames at chunk_size 4, twelve clauses per arm
+
+   cf   n | first byte p50     p90 | cum_min p50       min |  wd0 p50 prompt p50 |  cum<0
+   25  12 |          374.1   935.3 |       -54.8   -2822.7 |     88.8        3.7 |     12
+   12  11 |          334.6   351.9 |        34.0    -514.3 |     79.0        2.0 |      1
+      (1 row(s) dropped as contended: first byte > 3x arm median)
+    6  12 |          345.0   352.0 |        34.3      29.6 |     81.7        2.4 |      0
+
+  A.1's 111 ms, decomposed (kept rows):
+    cf 25: chunk-0 waveform decode   88.8 ms + prompt build   3.7 ms =   92.5 ms
+    cf 12: chunk-0 waveform decode   79.0 ms + prompt build   2.0 ms =   81.0 ms
+    cf  6: chunk-0 waveform decode   81.7 ms + prompt build   2.4 ms =   84.1 ms
