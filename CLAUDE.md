@@ -805,9 +805,12 @@ other worker's box; a brief names the box it is for.
 - Nothing operational is held for Ryan's word: a restart, a recreate, a
   rebuild, an outage of any service, a config edit on his boxes'
   gitignored env files, a secret moved out of an argv. He has said it
-  four times (2026-09-11, 09-15, 09-20 07:16Z, 09-20 19:0xZ: "as I have
+  five times (2026-09-11, 09-15, 09-20 07:16Z, 09-20 19:0xZ: "as I have
   consistently insisted, do not hold anything for my word, downtime is
-  never a concern"). What he is asked is a design choice or a judgement
+  never a concern"; 09-23 07:0xZ: "you should have a standing order that
+  downtime is never a concern"). While he talks to the robot only when
+  directed to test (his word, 2026-09-23), a brain restart does not wait
+  on his silence either; the gate's other clauses still apply. What he is asked is a design choice or a judgement
   only he can make, and a message to him never ends with an offer that
   needs his yes. The quiet gate and the announced step line stay
   because they keep measurements clean and the record honest, not to
