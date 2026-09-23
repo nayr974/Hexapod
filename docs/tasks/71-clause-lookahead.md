@@ -104,6 +104,33 @@ producer must not wait on the sender's clause-done when room exists),
 seen to fail on the current code; the publish; the same live read
 against the 558 to 576 band; then B.2 to B.4 as written.
 
+### Part C amendment (2026-09-23 06:59Z): the cause, and the fix's commit
+
+Found from data already on disk before the instrumentation was
+published: `_produce_queue` awaits the whole of clause N's `_produce`
+(`session.py:2376`, `await self._current`) before it takes clause N+1,
+so two engine calls never overlap; clause N+1's request leaves 0.62 to
+4.06 ms after clause N's last chunk on all eight live boundaries. The
+hold never fills because the live socket accepts at about 1.49× real
+time, the same rate the engine produces (1/0.67), so `_produce` is
+never blocked on the budget and simply ends when the stream ends. The
+offline harness's sink took 20 ms per 20 ms (1.0×, slower than the
+engine), so its hold saturated at the budget, `_produce` blocked inside
+the stream, and clause N+1's request left two seconds early: the
+harness's sink rate was the variable. The fix: the producer spawns
+N+1's synthesis while N is still streaming, and the existing
+`_ahead`/`_ahead_room` bound limits it to one. Requirements on the
+fix's commit: the harness's sink set to the live rate so it reproduces
+the live state (held bytes about 0) before the fix, the sequence test
+written against that sink (failing on the current code, passing on the
+fixed one: N+1's request leaving while N streams, `_ahead` 1 with room,
+held bytes non-zero), the 1.0× sink kept as a second arm; the cancel,
+barge-in and drain tests and the harness's fourth phase re-run on the
+fixed code, since the hold is now genuinely non-empty live. One
+publish carries the instrumentation and the fix. Prediction for the
+live read: the sent-pair gap at the boundaries after the first well
+under the 558 to 576 band; the first boundary still pays one TTFB.
+
 ## Out of scope
 
 The 70-character ceiling and sentence-only cuts (only if this does not
