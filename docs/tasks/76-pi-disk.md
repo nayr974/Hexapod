@@ -43,9 +43,25 @@ untouched are listed separately as routine.
 B.2. The line Ryan would say to approve the "safe" set, in plain words,
 with the commands that would run, and the free space expected after.
 
+B.3. APPROVED 2026-09-23 16:50Z, Ryan verbatim: "we can definitely remove the
+old rrrobot app at this point." After A.3 has shown what the RRRobot
+app and its models occupy and that body 0.8.1 references none of it
+(the EOU model, the Coral runtime, any shared path under `/venvs` or
+the daemon's app directory), remove it: by the daemon's own uninstall
+or app-removal route if one exists (results 09 and 37 record how apps
+are installed; use the mirror of that, never `rm` on a guess),
+otherwise by removing exactly the entries A.3 attributed to it. Record
+`df` before and after, the list of what was removed with sizes, and
+the daemon's app list afterwards showing `body` as the only app and
+running. The way back for the Pi's app is then body 0.8.0's wheel
+only; the fallback app is gone by his decision and results 76 says so.
+The RRRobot source clone under `~/Repos` on gx10-1 is not touched. The
+other candidates in B.1 still wait for his word on the list.
+
 ## Record
 
 `docs/results/76-pi-disk.md`; the `du` tables under `bench/76/`. No
-file on the Pi is created, moved or removed by this brief. Done means
+file on the Pi is created, moved or removed by this brief except the
+RRRobot app under B.3, on Ryan's word. Done means
 A.1 to A.3 and B.1 to B.2 written; anything the read-only path cannot
 see is named as such.
