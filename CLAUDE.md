@@ -440,7 +440,15 @@ other worker's box; a brief names the box it is for.
   handler's reset (`gateway_voice/driven.py:435`) and the hold had
   degraded to poll (task 74 Part H). A mode is proved by the quantity
   it changes (there, `hold_s` 0.135 under event against 0.251 under
-  poll), never by its own label.
+  poll), never by its own label. And a constant's live value is the one
+  after every knob that touches it, not the one in the file:
+  `FIRST_CUT_MIN_CHARS = 0` in source was a live floor of 37 spoken
+  characters, because `BRAIN_FIRST_CLAUSE_MIN_S=2.0` converts to
+  characters at `pacing.py:545` and is `max()`-ed in at
+  `session.py:1236`, so the first clause's window was [37, 70], 33
+  characters wide, which is why the 70-char ceiling fired on 18 percent
+  of replies and put 182 of 199 mid-sentence openings on the record
+  (task 74 R.3, 2026-09-23). A window is stated as its live bounds.
 - The quiet gate and `git status` are read in the same call as the
   restart whenever an agent is live in the tree, because a restart
   publishes the disk and an agent may write a line between the gate
