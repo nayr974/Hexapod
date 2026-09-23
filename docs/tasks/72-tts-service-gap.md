@@ -121,8 +121,16 @@ way the image id does.
 
 A.2. Build `faster-qwen3-tts-dgx-spark:local-u027` (or keep u026 with
 the wrapper route), update the pin in `deploy/gx10-2/tts-qwen3-vc.service`
-and the header's build facts, `make units-install` or the equivalent, and
-show `systemctl --user show tts-qwen3-vc` for the settings after install.
+and the header's build facts, then `systemctl --user daemon-reload` and
+show `systemctl --user show tts-qwen3-vc` for the settings after it.
+On gx10-2 the installed units ARE symlinks into `deploy/gx10-2/`, so the
+install step is editing that file and reloading; there is no copy step.
+`make units-install` is NOT run on this box: it globs `deploy/*.service`
+and `cp` follows the symlinks, overwriting the overlays in the checkout
+with gx10-1's units (the header of `deploy/gx10-2/tts-qwen3-vc.service`
+lines 11-26 says so; this brief's first wording named that verb anyway
+and gx10-2 ran it at 08:3xZ on 2026-09-23 and restored from git two
+minutes later, nothing restarted; amended 2026-09-23 08:35Z).
 The restart waits on the planning session's word that the gx10-1
 experiment is done (hazards above). Announce it with a step line.
 
