@@ -49,6 +49,19 @@ other worker's box; a brief names the box it is for.
   `pcm_seconds`; asking for a key that does not exist returns nothing, which
   is not the same as a field being empty). Carrying the query makes the
   fourth case impossible to send, because writing it down is reading it.
+  A base rate is published with its predicate as a query and its id
+  list, or not at all: on 2026-09-23 a "54 %" kept-call rate reached a
+  brief and a fix's reading rule from prose alone, and nine variants of
+  the stated predicate spanned 90 to 173 turns without landing on it
+  (task 73 Part B). A population that cannot be rebuilt is not a base
+  rate. And a population about Ryan's turns excludes the bench
+  sessions by `session_id` before anything is counted: the same night
+  a run-length table pooled four `bench-56` sessions with `reachy` into
+  a "50-run" that was not a run, and a brief carried two runs from the
+  `bench19-speak` replay harness as his; both by a session that had
+  quoted the grouping rule into two agent briefs the same hour, and
+  both caught only because the next agent re-derived the population
+  instead of accepting the figure.
 - When a brief cannot be completed as written, do every part that can be
   done, record what was blocked and why, and stop. Do not substitute a
   different task.
@@ -74,6 +87,11 @@ other worker's box; a brief names the box it is for.
   Ryan. The brief marks them. Record what the box reports before and after.
 - Secrets go in `.env` files that are gitignored. Never commit a token, an
   API key, or a private URL. Check `git status` before every push.
+  The same discipline for Ryan's words: a service log or a ledger row
+  records the LENGTH of the text it handled, never the text. The TTS
+  timing lines (task 72) and the clip ledger both carry chars, not
+  content; a request's text is his conversation and stays in the
+  brain's own store.
 - A server a bench or a task brings up binds to the one address its
   consumer is on, never `0.0.0.0`, and a script written for the other
   box is still a server: on 2026-09-19 gx10-1 bound its own payload
@@ -420,7 +438,13 @@ other worker's box; a brief names the box it is for.
   a hold arm where the clip ran, rejected nothing for a night, and
   was struck once as "non-discriminating" before the parser was
   read (task 50 Part H, 23:17Z). Metric names are matched exactly,
-  and a constant is chased before it is filed as a null result. The
+  and a constant is chased before it is filed as a null result. A
+  reader that returns zero is shown a window it must find rows in
+  before its zero is believed: on 2026-09-23 a json.loads reader over
+  `brain.log`, which is plain text, returned 0 rows for an outage
+  window and would have returned 0 for every window; caught only
+  because the slice was checked to cover the window at all, and
+  re-taken with a text reader (task 71, 08:4xZ). The
   same for a decisive negative that arrives on the first attempt:
   on 2026-09-19 the first tensor comparison of task 50 R3 sliced from
   the pixel key to end of file, which is the tensor only when that
@@ -812,6 +836,31 @@ other worker's box; a brief names the box it is for.
   ten-turn arm and task 28's Part E both lived only in chat for a day).
 - Briefs are self-contained: paths, versions, expected values with their
   source, and what "done" means.
+- An arm's n is set before the run by the effect it must be able to see
+  against its control, never by a round number, and a negative from an
+  arm that could not have confirmed is written as untested, not
+  refuted. On 2026-09-23 a brief wrote N = 8 per arm; the worker doubled
+  it and the treatment arm read 0 of 16 against a 5 of 32 control at
+  p = 0.154, which is the ceiling a true rate of ZERO could reach at
+  that n (0 of 40 is the first n that clears 0.05); the arm was extended
+  rather than read as "did not move the outcome" (task 73 Part C). The
+  power line is in the brief beside the n. One level up, the same
+  fault: a pre-registered reading rule states, for each band, the test
+  or interval that puts a result in it, or the bands are round numbers
+  wearing the authority of a decision procedure. The first rule for
+  that arm called 1 of 40 a landing (p = 0.082) and 4 of 40 a
+  refutation (its 95 % interval, 2.8 to 23.7 %, still contains a
+  three-fold fix); against a 5 of 32 control no refutation is reachable
+  at n = 40 at any k, and the cheap lever is the control's n, not the
+  arm's (gx10-1, 2026-09-23 09:5xZ, corrected before the number
+  arrived, which is the whole value of writing the rule first). And
+  where to spend the next requests: extend the CONTROL while the
+  treatment arm is at zero, extend the TREATMENT arm the moment it is
+  not (the Part C agent's rule, after 32 extra control sends moved p by
+  +0.0025 and doubling the arm moved it from 0.082 to 0.034). An
+  extension taken after an interim look is a two-stage design and its
+  nominal p is reported as nominal, with the boundary it clears and the
+  one it does not.
 - Review results by reading the files, then write the next brief.
 - A brief's operational verb (an install, a reload, a restart, a copy)
   is read against the target box's own files before it is written, and
