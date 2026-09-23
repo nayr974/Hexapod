@@ -89,6 +89,33 @@ yield would have prevented had the reply been visible earlier (none, by
 construction; state it so the next reader does not propose the yield
 again).
 
+## Part A result and two amendments (2026-09-23 22:15Z)
+
+A.2's stop condition is NOT met (fca272ff): in-flight clause-0 first
+byte p50 1,395.5 ms against 581.6 clear (+814 ms; p90 +2,864; n 12
+against 565; three re-derivations; matched sign test p 4.9e-4; the
+power line written first: MDE 264 ms, the effect three times it). The
+margin cannot see it (a slow first byte raises the margin), recorded
+in 8b. Amendments: (1) the live exposure is 1 in 48, not 1 in 15; the
+phase-free 1 in 17 is reproduced by a 400-shift permutation null and
+the `SpeechProbe` yield already removes 64 percent of it; (2) "no gist
+starts during a reply" is FALSE: eight calls started 0.5 to 3.5 s into
+a reply after its run reached FINAL with seconds of audio still to
+speak, because the probe's third leg keys on `turns` and
+`speech_outcome`, which are written at FINAL. So Part B has two
+pieces: B.1 the abort on onset (held until gx10-2 answers whether Tier
+B's vLLM aborts a running request on client disconnect), and B.2 a
+gist must not START while the robot still has audio to speak, keyed on
+the speech pipeline's own state (in-flight clauses or the last
+`tts_trace` not yet at `audio_end`), never `turns` or
+`speech_outcome`; if no such signal crosses the perception/brain
+process boundary today, name the smallest one that would rather than
+invent a proxy; the eight after-FINAL calls are the fixture; the wait
+must not shift the grid. The `speech_outcome` stamp (an `updated_at`
+or a ledger row) goes in if small, else an item. All 12 in-flight
+replies predate the head trim; B.4's re-read groups on
+`head_trim_ms is None`.
+
 ## Part B: cancel the in-flight gist on voice onset (only if A shows harm)
 
 B.1. When a voice run is admitted on a session with a voice socket (the
