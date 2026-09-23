@@ -39,3 +39,54 @@
   about 78 requests' worth, which is the right order for a busy ten minutes.
   The 20:05 stop had FLAT anon in its last ten minutes and MemFree simply sitting on the
   floor -- so the two stops do not share an immediate cause, as Part A's read suggested.
+
+## CORRECTION AND EXTENSION, 2026-09-23 01:05Z — the growth is BURSTY, and "13.04 MiB/request" is an average over a shape that is not uniform
+
+Reading the same rows per minute rather than end to end:
+
+```
+last minute with growth   row 27  2026-09-22T22:49:15Z   EngineCore 3685.4 MiB, 113 requests so far
+window end                row 121 2026-09-23T00:23:15Z   EngineCore 3685.5 MiB, 160 requests
+  -> the first 26 minutes / 80 requests carried +1656.3 MiB (+20.70 MiB/request)
+  -> the next  94 minutes / 47 requests carried    +0.06 MiB
+```
+
+**So it is not a smooth per-request cost.** 98 of 121 minutes moved nothing at
+all, including minutes that prefilled 71,197 uncached tokens and served 49
+requests. 23 minutes carried all of it.
+
+**And it does not stay flat.** A spot sample at 01:05:24Z, 42 minutes after the
+window closed: EngineCore **3685.5 -> 4414.7 MiB** (+729.2) over **51** further
+requests. So the 94-minute plateau was a pause, not saturation, and the
+long-run average over 22:22Z->01:05Z is **~13.4 MiB/request, ~877 MiB/h**,
+which is the figure that matters for the floor.
+
+### What the samples can no longer decide
+
+Neither request count nor uncached tokens explains WHICH minutes grow:
+
+```
+minutes with NO growth: n=98  requests 49  uncached tokens  71,197
+minutes with growth:    n=23  requests 78  uncached tokens 174,477   anon +1656.0 MiB
+```
+
+Concurrency is the obvious next candidate (an allocator high-water mark grows
+with simultaneous buffers, not cumulative work), but **the `running` gauge is
+sampled once a minute at the row's instant and read 0 during the largest growth
+minute of the window.** It cannot see a burst between samples. **That is an
+instrument limit, not evidence against concurrency.**
+
+### Established / not established
+
+Established: the growth is `VLLM::EngineCore`'s anonymous memory; it moves only
+when requests are served (49 zero-request minutes, +0.0 MiB); it is not the
+mmapped PLE table (file-backed, and `file` fell 674.9 MiB), not driver memory
+(flat at 91.6 GiB), not shmem, kernel or socket memory; no engine process
+appeared or exited; it is never freed (0 minutes fell by more than 1 MiB).
+
+Not established: which per-request path allocates it, and whether it is
+concurrency-shaped or content-shaped. D.1's arithmetic rules out one candidate:
+a whole recurrent state per request is **56.11 MiB** at bfloat16 (SSM
+48x128x128 per layer x 36 linear-attention layers = 54.00 MiB, plus 2.11 MiB of
+conv window), or 112.22 MiB at the config's float32 — **4.3x and 8.6x the
+measured 13.04**, so a retained per-request copy of the full state is not it.
