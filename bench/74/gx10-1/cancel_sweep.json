@@ -1,0 +1,1194 @@
+[
+ {
+  "head": true,
+  "cancel_at": null,
+  "reason": "tts_cancel",
+  "produced_bytes": 148080,
+  "produced_audible": 57845,
+  "sink_bytes": 128640,
+  "sink_audible": 57845,
+  "first_pcm": 0.4563,
+  "first_audible": 0.4701,
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 2.2473,
+    "sink_audible": 57845,
+    "sink_bytes": 128640
+   }
+  ],
+  "cancel_rows": []
+ },
+ {
+  "head": false,
+  "cancel_at": null,
+  "reason": "tts_cancel",
+  "produced_bytes": 148080,
+  "produced_audible": 57845,
+  "sink_bytes": 149760,
+  "sink_audible": 57845,
+  "first_pcm": 0.135,
+  "first_audible": 0.4571,
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 2.221,
+    "sink_audible": 57845,
+    "sink_bytes": 149760
+   }
+  ],
+  "cancel_rows": []
+ },
+ {
+  "head": true,
+  "cancel_at": 0.1,
+  "reason": "tts_cancel",
+  "produced_bytes": 0,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.1002,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.1004,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '2d19f398', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': False, 'notified': False, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '2d19f398', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'last_audio', 'anchor_ts': '2026-09-23T20"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.1,
+  "reason": "tts_cancel",
+  "produced_bytes": 0,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.1004,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.1005,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': 'e2ed22ee', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': False, 'notified': False, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': 'e2ed22ee', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'last_audio', 'anchor_ts': '2026-09-23T20"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.2,
+  "reason": "tts_cancel",
+  "produced_bytes": 4800,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.2021,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.2023,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': 'b42e2eda', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': 'b42e2eda', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.2,
+  "reason": "tts_cancel",
+  "produced_bytes": 4800,
+  "produced_audible": 0,
+  "sink_bytes": 4800,
+  "sink_audible": 0,
+  "first_pcm": 0.1347,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.2005,
+    "sink_audible": 0,
+    "sink_bytes": 4800
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.2007,
+    "sink_audible": 0,
+    "sink_bytes": 4800
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '8dd70add', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '8dd70add', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.3,
+  "reason": "tts_cancel",
+  "produced_bytes": 12480,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.3003,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.3005,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': 'b8a2c83b', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': 'b8a2c83b', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.3,
+  "reason": "tts_cancel",
+  "produced_bytes": 12480,
+  "produced_audible": 0,
+  "sink_bytes": 12480,
+  "sink_audible": 0,
+  "first_pcm": 0.1346,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.301,
+    "sink_audible": 0,
+    "sink_bytes": 12480
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.3012,
+    "sink_audible": 0,
+    "sink_bytes": 12480
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': 'ae0b7989', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': 'ae0b7989', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.35,
+  "reason": "tts_cancel",
+  "produced_bytes": 16320,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.3502,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.3504,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '20ced580', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '20ced580', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.35,
+  "reason": "tts_cancel",
+  "produced_bytes": 16320,
+  "produced_audible": 0,
+  "sink_bytes": 16320,
+  "sink_audible": 0,
+  "first_pcm": 0.135,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.3507,
+    "sink_audible": 0,
+    "sink_bytes": 16320
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.3509,
+    "sink_audible": 0,
+    "sink_bytes": 16320
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '32042c95', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '32042c95', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.4,
+  "reason": "tts_cancel",
+  "produced_bytes": 19200,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.4002,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.4004,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '8c3999ea', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '8c3999ea', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.4,
+  "reason": "tts_cancel",
+  "produced_bytes": 19200,
+  "produced_audible": 0,
+  "sink_bytes": 19200,
+  "sink_audible": 0,
+  "first_pcm": 0.1349,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.4007,
+    "sink_audible": 0,
+    "sink_bytes": 19200
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.4012,
+    "sink_audible": 0,
+    "sink_bytes": 19200
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': 'fd0e0bfa', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': 'fd0e0bfa', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.5,
+  "reason": "tts_cancel",
+  "produced_bytes": 26880,
+  "produced_audible": 1866,
+  "sink_bytes": 4800,
+  "sink_audible": 1392,
+  "first_pcm": 0.4562,
+  "first_audible": 0.4708,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.5009,
+    "sink_audible": 1392,
+    "sink_bytes": 3840
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.5118,
+    "sink_audible": 1392,
+    "sink_bytes": 4800
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '37b9904f', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '37b9904f', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.5,
+  "reason": "tts_cancel",
+  "produced_bytes": 26880,
+  "produced_audible": 1866,
+  "sink_bytes": 26880,
+  "sink_audible": 1866,
+  "first_pcm": 0.1378,
+  "first_audible": 0.4591,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.5008,
+    "sink_audible": 1866,
+    "sink_bytes": 25920
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.5012,
+    "sink_audible": 1866,
+    "sink_bytes": 26880
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '3db7deb3', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '3db7deb3', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.7,
+  "reason": "tts_cancel",
+  "produced_bytes": 41280,
+  "produced_audible": 8982,
+  "sink_bytes": 19200,
+  "sink_audible": 8508,
+  "first_pcm": 0.4564,
+  "first_audible": 0.4709,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.7003,
+    "sink_audible": 8508,
+    "sink_bytes": 18240
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.7132,
+    "sink_audible": 8508,
+    "sink_bytes": 19200
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '9a60bee1', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '9a60bee1', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.7,
+  "reason": "tts_cancel",
+  "produced_bytes": 41280,
+  "produced_audible": 8982,
+  "sink_bytes": 41280,
+  "sink_audible": 8982,
+  "first_pcm": 0.135,
+  "first_audible": 0.4561,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 0.7001,
+    "sink_audible": 8982,
+    "sink_bytes": 41280
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.7003,
+    "sink_audible": 8982,
+    "sink_bytes": 41280
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '2aa949a6', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '2aa949a6', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 1.0,
+  "reason": "tts_cancel",
+  "produced_bytes": 62400,
+  "produced_audible": 19419,
+  "sink_bytes": 40320,
+  "sink_audible": 18945,
+  "first_pcm": 0.4568,
+  "first_audible": 0.4713,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 1.0004,
+    "sink_audible": 18945,
+    "sink_bytes": 39360
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 1.0089,
+    "sink_audible": 18945,
+    "sink_bytes": 40320
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '4f272fb3', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '4f272fb3', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 1.0,
+  "reason": "tts_cancel",
+  "produced_bytes": 62400,
+  "produced_audible": 19419,
+  "sink_bytes": 62400,
+  "sink_audible": 19419,
+  "first_pcm": 0.1348,
+  "first_audible": 0.4563,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": true,
+    "t": 1.0012,
+    "sink_audible": 19419,
+    "sink_bytes": 62400
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 1.0014,
+    "sink_audible": 19419,
+    "sink_bytes": 62400
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '4e936281', 'reason': 'tts_cancel', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}",
+   "{'event': 'turn_marks', 'run_id': None, 'session_id': 'reachy', 'socket_id': '4e936281', 'client_msg_id': None, 'reason': 'tts_cancel', 'drive': False, 'driven': False, 'anchor': 'first_audio', 'anchor_ts': '2026-09-23T2"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": null,
+  "reason": "barge",
+  "produced_bytes": 148080,
+  "produced_audible": 57845,
+  "sink_bytes": 128640,
+  "sink_audible": 57845,
+  "first_pcm": 0.457,
+  "first_audible": 0.4708,
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 2.2463,
+    "sink_audible": 57845,
+    "sink_bytes": 128640
+   }
+  ],
+  "cancel_rows": []
+ },
+ {
+  "head": false,
+  "cancel_at": null,
+  "reason": "barge",
+  "produced_bytes": 148080,
+  "produced_audible": 57845,
+  "sink_bytes": 149760,
+  "sink_audible": 57845,
+  "first_pcm": 0.1347,
+  "first_audible": 0.4565,
+  "frames": [
+   "audio.start",
+   "audio.end"
+  ],
+  "cancels": [
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 2.2211,
+    "sink_audible": 57845,
+    "sink_bytes": 149760
+   }
+  ],
+  "cancel_rows": []
+ },
+ {
+  "head": true,
+  "cancel_at": 0.1,
+  "reason": "barge",
+  "produced_bytes": 0,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.1007,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.1012,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': 'b520edf8', 'reason': 'barge_in', 'driven': False, 'was_speaking': False, 'notified': False, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.1,
+  "reason": "barge",
+  "produced_bytes": 0,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.1003,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.1004,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '0c37a67b', 'reason': 'barge_in', 'driven': False, 'was_speaking': False, 'notified': False, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.2,
+  "reason": "barge",
+  "produced_bytes": 4800,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.2009,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.2014,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '88a11183', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.2,
+  "reason": "barge",
+  "produced_bytes": 4800,
+  "produced_audible": 0,
+  "sink_bytes": 4800,
+  "sink_audible": 0,
+  "first_pcm": 0.1348,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.2007,
+    "sink_audible": 0,
+    "sink_bytes": 4800
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.2012,
+    "sink_audible": 0,
+    "sink_bytes": 4800
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '8c20d930', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.3,
+  "reason": "barge",
+  "produced_bytes": 12480,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.3007,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.3008,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '2aa3e73b', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.3,
+  "reason": "barge",
+  "produced_bytes": 12480,
+  "produced_audible": 0,
+  "sink_bytes": 12480,
+  "sink_audible": 0,
+  "first_pcm": 0.1348,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.3005,
+    "sink_audible": 0,
+    "sink_bytes": 12480
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.3007,
+    "sink_audible": 0,
+    "sink_bytes": 12480
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '2bbb2c7f', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.35,
+  "reason": "barge",
+  "produced_bytes": 16320,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.3502,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.3505,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '9704df50', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.35,
+  "reason": "barge",
+  "produced_bytes": 16320,
+  "produced_audible": 0,
+  "sink_bytes": 16320,
+  "sink_audible": 0,
+  "first_pcm": 0.1347,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.3503,
+    "sink_audible": 0,
+    "sink_bytes": 16320
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.3507,
+    "sink_audible": 0,
+    "sink_bytes": 16320
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '7f182dfe', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.4,
+  "reason": "barge",
+  "produced_bytes": 19200,
+  "produced_audible": 0,
+  "sink_bytes": 0,
+  "sink_audible": 0,
+  "first_pcm": null,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.4011,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.4015,
+    "sink_audible": 0,
+    "sink_bytes": 0
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': 'b5848706', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.4,
+  "reason": "barge",
+  "produced_bytes": 19200,
+  "produced_audible": 0,
+  "sink_bytes": 19200,
+  "sink_audible": 0,
+  "first_pcm": 0.1347,
+  "first_audible": null,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.4007,
+    "sink_audible": 0,
+    "sink_bytes": 19200
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.401,
+    "sink_audible": 0,
+    "sink_bytes": 19200
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '44a1edda', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.5,
+  "reason": "barge",
+  "produced_bytes": 26880,
+  "produced_audible": 1866,
+  "sink_bytes": 4800,
+  "sink_audible": 1392,
+  "first_pcm": 0.4569,
+  "first_audible": 0.4715,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.5009,
+    "sink_audible": 1392,
+    "sink_bytes": 3840
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.5114,
+    "sink_audible": 1392,
+    "sink_bytes": 4800
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': 'ed6f45e8', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.5,
+  "reason": "barge",
+  "produced_bytes": 26880,
+  "produced_audible": 1866,
+  "sink_bytes": 26880,
+  "sink_audible": 1866,
+  "first_pcm": 0.1351,
+  "first_audible": 0.4564,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.5009,
+    "sink_audible": 1866,
+    "sink_bytes": 26880
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.5011,
+    "sink_audible": 1866,
+    "sink_bytes": 26880
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '4b5fd8ed', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 0.7,
+  "reason": "barge",
+  "produced_bytes": 41280,
+  "produced_audible": 8982,
+  "sink_bytes": 19200,
+  "sink_audible": 8508,
+  "first_pcm": 0.4561,
+  "first_audible": 0.4707,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.7011,
+    "sink_audible": 8508,
+    "sink_bytes": 18240
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.7118,
+    "sink_audible": 8508,
+    "sink_bytes": 19200
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '66a7a460', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 0.7,
+  "reason": "barge",
+  "produced_bytes": 41280,
+  "produced_audible": 8982,
+  "sink_bytes": 41280,
+  "sink_audible": 8982,
+  "first_pcm": 0.1351,
+  "first_audible": 0.4565,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 0.701,
+    "sink_audible": 8982,
+    "sink_bytes": 41280
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 0.7011,
+    "sink_audible": 8982,
+    "sink_bytes": 41280
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '36645660', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": true,
+  "cancel_at": 1.0,
+  "reason": "barge",
+  "produced_bytes": 62400,
+  "produced_audible": 19419,
+  "sink_bytes": 40320,
+  "sink_audible": 18945,
+  "first_pcm": 0.457,
+  "first_audible": 0.4714,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 1.001,
+    "sink_audible": 18945,
+    "sink_bytes": 39360
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 1.0098,
+    "sink_audible": 18945,
+    "sink_bytes": 40320
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': 'bf58e3a0', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ },
+ {
+  "head": false,
+  "cancel_at": 1.0,
+  "reason": "barge",
+  "produced_bytes": 62400,
+  "produced_audible": 19419,
+  "sink_bytes": 62400,
+  "sink_audible": 19419,
+  "first_pcm": 0.1347,
+  "first_audible": 0.4567,
+  "frames": [
+   "audio.start",
+   "audio.cancelled"
+  ],
+  "cancels": [
+   {
+    "reason": "barge_in",
+    "notify": true,
+    "t": 1.0011,
+    "sink_audible": 19419,
+    "sink_bytes": 62400
+   },
+   {
+    "reason": "tts_cancel",
+    "notify": false,
+    "t": 1.0014,
+    "sink_audible": 19419,
+    "sink_bytes": 62400
+   }
+  ],
+  "cancel_rows": [
+   "{'event': 'speech_cancelled', 'session_id': 'reachy', 'run_id': None, 'socket_id': '652ef754', 'reason': 'barge_in', 'driven': False, 'was_speaking': True, 'notified': True, 'queue_depth': 0, 'unspoken_chars': 0}"
+  ]
+ }
+]

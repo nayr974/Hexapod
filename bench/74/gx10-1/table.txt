@@ -1,0 +1,13 @@
+arm                                        hold_s a.start  1stPCM 1stSOUND    tool margin_ms  aud_in  aud_out canc   ord   loop
+-------------------------------------------------------------------------------------------------------------------------------
+LIVE head=1 event ttft=0.563 la=1 live-socket  0.251  0.1353  0.4571   0.4717  0.8160       344  102313   102313    0  True (1, 1)
+LIVE head=1 event ttft=0.977 la=1 live-socket   0.25  0.1353  0.4581   0.4720  1.2301       758  102313   102313    0  True (1, 1)
+LIVE head=1 event ttft=0.563 la=1 slow-sink   0.25  0.1367  0.4597   0.4816  0.8173       336  102313   102313    0  True (1, 1)
+LIVE head=1 event ttft=0.977 la=1 slow-sink   0.25  0.1358  0.4579   0.4785  1.2287       750  102313   102313    0  True (1, 1)
+LIVE head=1 event ttft=0.563 la=0 live-socket  0.251  0.1365  0.4589   0.4732  0.8165       343  102313   102313    0  True (1, 1)
+LIVE head=1 event ttft=0.977 la=0 live-socket   0.25  0.1363  0.4582   0.4726  1.2295       757  102313   102313    0  True (1, 1)
+CTRL head=0 event ttft=0.563 la=1 live-socket  0.251  0.1361  0.1362   0.4576  0.8163       359  102313   102313    0  True (1, 1)
+R1 head=1 event ttft=0.563 la=1 req1=0.30   0.135  0.4360  0.7578   0.7721  1.0001       228  102313   102313    0  True (1, 1)
+R1 head=1 poll  ttft=0.563 la=1 req1=0.30   0.251  0.4364  0.7576   0.7720  1.1181       346  102313   102313    0  True (1, 1)
+R1 head=1 event ttft=0.977 la=1 req1=0.30   0.135  0.4368  0.7591   0.7736  1.4152       642  102313   102313    0  True (1, 1)
+CTRL head=1 poll  ttft=0.563 la=1 live-socket  0.252  0.1361  0.4573   0.4718  0.8171       345  102313   102313    0  True (1, 1)

@@ -66,7 +66,14 @@ from brain.gateway_voice.tts import (
 from brain.store import Store
 from brain.tools import Tool, ToolRegistry
 from brain.turn import RunEngine, Turn
-from brain.turn.pacing import MODE_FIRST_CLAUSE_HOLD, PROGRESS, PacingConfig
+from brain.turn.engine import PACING_POLL_S
+from brain.turn.pacing import (
+    MODE_FIRST_CLAUSE_HOLD,
+    PROGRESS,
+    RELEASE_EVENT,
+    RELEASE_POLL,
+    PacingConfig,
+)
 
 asyncio_test = pytest.mark.asyncio
 
@@ -165,6 +172,17 @@ def clause_pcm(start: int, count: int, *, head: int, body: int, ramp: int) -> by
     return out.tobytes()
 
 
+def audible_samples(samples: array) -> int:
+    """How many of `samples` are over the trim's own threshold.
+
+    One threshold for the engine's side and the socket's side, read from
+    `CLAUSE_TRIM_LEVEL_DBFS` like `TRIM_FLOOR_PEAK` above, so "the sound the
+    engine made" and "the sound the socket got" are the same quantity counted
+    twice rather than two quantities that happen to agree.
+    """
+    return sum(1 for v in samples if v > TRIM_FLOOR_PEAK or v < -TRIM_FLOOR_PEAK)
+
+
 class TtfbTts:
     """A TTS engine with a time to first byte, a production rate **and a level**.
 
@@ -201,6 +219,9 @@ class TtfbTts:
         self.head_silence_ms = int(head_silence_ms)
         self.tail_silence_ms = int(tail_silence_ms)
         self.requests: list[str] = []
+        #: Audible samples handed OUT of this engine, one entry per request,
+        #: parallel to `requests`. The other half of section 5's ledger.
+        self.produced_audible: list[int] = []
 
     async def health(self) -> dict:
         return {"status": "ok"}
@@ -209,6 +230,8 @@ class TtfbTts:
         # Inside the body, so it fires when the producer actually pulls the
         # generator and not when the coroutine object was made.
         self.requests.append(text)
+        self.produced_audible.append(0)
+        mine = len(self.produced_audible) - 1
         self.events.append(("tts_request", text))
         await asyncio.sleep(self.ttfb_s)
         # The spoken length is `ms_per_char` as it always was; the head and
@@ -230,7 +253,11 @@ class TtfbTts:
                 now = time.monotonic()
                 if next_at > now:
                     await asyncio.sleep(next_at - now)
-            yield clause_pcm(sent, n, head=head, body=body, ramp=ramp)
+            piece = clause_pcm(sent, n, head=head, body=body, ramp=ramp)
+            made = array("h")
+            made.frombytes(piece)
+            self.produced_audible[mine] += audible_samples(made)
+            yield piece
             sent += n
 
     async def aclose(self) -> None:
@@ -265,6 +292,13 @@ class RealTimeSink:
         #: of the fault this harness had, and one an edit could reintroduce
         #: without any assertion below noticing.
         self.peak = 0
+        #: **How much SOUND the socket was given**, in samples over the trim's
+        #: own threshold. The byte total above counts silence too, and silence
+        #: is exactly what the head hold drops on purpose, so a "was anything
+        #: lost?" question asked in bytes cannot be answered. Asked in audible
+        #: samples it can: section 5 compares this against what the engine
+        #: PRODUCED and the two are equal or a syllable went missing.
+        self.audible = 0
         self._next: float | None = None
 
     async def json(self, frame) -> None:
@@ -275,10 +309,13 @@ class RealTimeSink:
         now_wall = time.monotonic()
         if self.first_pcm_at is None:
             self.first_pcm_at = now_wall
-        if self.first_audible_at is None and any(data):
+        if any(data):
             samples = array("h")
             samples.frombytes(data)
-            if max(max(samples), -min(samples)) > TRIM_FLOOR_PEAK:
+            self.audible += audible_samples(samples)
+            if self.first_audible_at is None and (
+                max(max(samples), -min(samples)) > TRIM_FLOOR_PEAK
+            ):
                 self.first_audible_at = now_wall
         now = asyncio.get_running_loop().time()
         if self._next is None:
@@ -306,24 +343,42 @@ class RealTimeSink:
 #: figures either side of it are request 2 TTFT p50 **0.563 s** and **0.690 s**
 #: (`bench/12/release/decision.txt:15`, two builds, not an A/B).
 #:
-#: **The margin, so a reader can check it rather than take it.** The first PCM
-#: of the filler cannot leave before the engine has made the clause's silent
-#: head AND the trim's tail window: (480 + 440) ms of audio at the engine's
-#: 1.4925x is 616 ms after its first byte. The tool cannot run before the
-#: hold's poll fires and the continuation answers: live 0.213 s (p50, `docs/
-#: results/12-brain-slice-3.md:2270`) + TTFT. Across the WHOLE measured TTFT
-#: range, 0.563 to 0.981 s, the first PCM still precedes the tool live, by 160
-#: to 580 ms. The ordering this file asserts is not a near thing live, and it
-#: is not decided by which end of the range is used here.
+#: **The margin, so a reader can check it rather than take it.** With the head
+#: hold ON the first PCM of the filler cannot leave before the engine has made
+#: the clause's silent head, less the trim's 40 ms of pre-roll: 440 ms of audio
+#: at the engine's 1.4925x is **295 ms** after its first byte. The tool cannot
+#: run before the hold releases and the continuation answers.
 #:
-#: **The corner it IS a near thing in, stated rather than left to be found.**
-#: That margin is the poll release's p50. `BRAIN_FIRST_CLAUSE_RELEASE=event`
-#: submits the continuation on the mark instead (p50 0.001 s,
-#: `bench/12/release/decision.txt:6-11`), which takes 212 ms off it -- so with
-#: the head hold ON, the event release, and a continuation at the fast end of
-#: the measured range, the tool would reach the registry BEFORE the filler's
-#: first byte reached the socket. Two knobs, both off today, and the arms
-#: below drive only the first of them.
+#: **THAT NUMBER WAS 616 ms IN THIS DOCSTRING UNTIL 2026-09-23, AND THE 176 ms
+#: THE CORRECTION ADDS ARE THE WHOLE OF THE SUPPOSED RACE.** It carried the
+#: trim's 440 ms tail window as a second term, and the tail window was removed
+#: at `46a72742` -- "the tail is not trimmed by holding: the pause pays for it
+#: instead". Nothing is held for the tail any more (`tts.py`,
+#: `ClauseSilenceTrim`: "every byte goes out the instant it arrives"), so the
+#: head is the only hold left and the sum was one release behind the code it
+#: described. Every margin computed off 616 is short by 176 ms.
+#:
+#: **The corner that was thought to be a near thing, and measured is not.**
+#: `BRAIN_FIRST_CLAUSE_RELEASE=event` submits the continuation on the audio
+#: mark instead of up to `PACING_POLL_S` after it (p50 0.001 s against 0.213,
+#: `bench/12/release/decision.txt:6-11`), which is 212 ms off the tool's side
+#: of the race; and the mark it waits on is `audio.start`, which the head hold
+#: does NOT move (`session.py`, the OPEN-ONLY record: the producer puts a
+#: bytes-less chunk when the trim is still holding the head, precisely so
+#: `audio.start` keeps the timing it always had). So at the live state -- both
+#: knobs on -- the fast corner was reasoned to be about -52 ms, the filler's
+#: first PCM arriving AFTER the tool. **Driven, it is +358 ms the other way**,
+#: because of the 176 ms above and because the event release still leaves the
+#: tool the continuation's whole TTFT to wait out. Section 5 is that
+#: measurement, and it asserts the SOUND rather than the ordering.
+#:
+#: **Both knobs are ON in the live brain** (pid 2550066's environ, read
+#: 2026-09-23: `BRAIN_CLAUSE_TRIM_HEAD=1`, `BRAIN_FIRST_CLAUSE_RELEASE=event`,
+#: `BRAIN_CLAUSE_LOOKAHEAD=0`). This docstring said "two knobs, both off
+#: today" while the head hold had been on since 19:07:21Z the evening before;
+#: it was a claim about a file the writer could not read, and it is why a
+#: section that DRIVES the live state is now in this file rather than a
+#: paragraph that reasons about it.
 #:
 #: **Why this one is at its live value while the engine's clock above is at a
 #: third of it.** The engine's `TTFB_S` cancels out of the sequence under test:
@@ -356,17 +411,42 @@ class ScriptedGateway:
     """
 
     def __init__(self, script, events: list[tuple], *,
-                 ttft_s: float = CONTINUATION_TTFT_S) -> None:
+                 ttft_s: float = CONTINUATION_TTFT_S,
+                 req1_ttft_s: float = 0.0) -> None:
         self.script = [list(p) for p in script]
         self.events = events
         self.ttft_s = float(ttft_s)
+        #: **Request 1's own time to first delta, and section 5 needs it
+        #: non-zero to drive `BRAIN_FIRST_CLAUSE_RELEASE=event` AT ALL.**
+        #:
+        #: The driven run observer resets the session's `SpeechProgress` on
+        #: `user_message_ack` (`gateway_voice/driven.py:435`), and a reset
+        #: drops the first-audio waiters. With request 1 answering in zero
+        #: time the engine's deltas, the abort and the hold all run inside one
+        #: scheduling step, so the hold registers its waiter BEFORE the hub's
+        #: pump has delivered the ack -- and the reset 2 ms later throws that
+        #: waiter away. The hold then falls back to polling while the ledger
+        #: row still reads `hold_release_mode: event`, which is a knob that
+        #: reads on and behaves off. Measured 2026-09-23: with request 1 at
+        #: zero the hold is 0.251 s in BOTH modes; with request 1 at 0.30 s
+        #: the ack is long past, the waiter survives, and the hold is 0.135 s
+        #: under `event` against 0.251 under `poll`.
+        #:
+        #: Live this cannot happen -- the ack goes out at the top of the turn
+        #: and request 1 costs hundreds of milliseconds -- so it is the stub's
+        #: fault, in the family this file's own header names: an engine of
+        #: infinite speed makes a feature look like whatever the scheduler
+        #: happened to do. Sections 1 to 4 keep zero because none of them
+        #: turns the knob on.
+        self.req1_ttft_s = float(req1_ttft_s)
         self.requests: list[object] = []
 
     def stream_turn(self, req):
         self.requests.append(req)
         index = min(len(self.requests) - 1, len(self.script) - 1)
         self.events.append(("model_request", len(self.requests)))
-        ttft = self.ttft_s if getattr(req, "continue_final_message", False) else 0.0
+        continuation = bool(getattr(req, "continue_final_message", False))
+        ttft = self.ttft_s if continuation else self.req1_ttft_s
         return self._run(self.script[index] if self.script else [], ttft)
 
     async def _run(self, deltas, ttft_s: float = 0.0):
@@ -387,9 +467,16 @@ class ToolTurn:
     """One tool turn: a real engine, a real hub, a real driven session."""
 
     def __init__(self, tmp_path, *, lookahead: int, sink_rate: float,
-                 trim_head: bool | None = None, monkeypatch=None) -> None:
+                 trim_head: bool | None = None, monkeypatch=None,
+                 release: str = RELEASE_POLL,
+                 ttft_s: float = CONTINUATION_TTFT_S,
+                 req1_ttft_s: float = 0.0) -> None:
         self.events: list[tuple] = []
         self.tool_calls: list[str] = []
+        #: When the tool's executor ran, on the monotonic clock. The events
+        #: list ORDERS it against the socket; this DATES it, so an arm can
+        #: report a margin in milliseconds and not only a verdict.
+        self.tool_at: float | None = None
         self.hub = Hub()
         self.observers = RunObservers(self.hub)
         self.tts = TtfbTts(self.events)
@@ -426,6 +513,8 @@ class ToolTurn:
                 words(" " + TAIL),
             ],
             self.events,
+            ttft_s=ttft_s,
+            req1_ttft_s=req1_ttft_s,
         )
         self.store = Store.open(tmp_path / "hexapod.db")
         self.engine = RunEngine(
@@ -433,13 +522,20 @@ class ToolTurn:
             gateway=self.gateway,
             broadcast=self.hub.broadcast,
             tools=ToolRegistry([self._tool()]),
-            pacing=PacingConfig(mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=4.0),
+            # `release` is `BRAIN_FIRST_CLAUSE_RELEASE`, and passing it here
+            # rather than through the environment IS that knob: `from_env`
+            # reads the variable into this one field and nothing else
+            # (`brain/turn/pacing.py:728-730`).
+            pacing=PacingConfig(
+                mode=MODE_FIRST_CLAUSE_HOLD, hold_max_s=4.0, hold_release=release
+            ),
             speech_progress=PROGRESS.get,
         )
 
     def _tool(self) -> Tool:
         async def weather(args, ctx):
             self.tool_calls.append("weather")
+            self.tool_at = time.monotonic()
             self.events.append(("tool_ran", len(self.tool_calls)))
             await asyncio.sleep(0.05)
             return "nineteen degrees, wind from the north"
@@ -483,6 +579,17 @@ class ToolTurn:
         loop = [r for r in rows if r.get("event") == "tool_loop"]
         assert len(loop) == 1, "exactly one tool_loop row per turn: %r" % (loop,)
         return loop[0]
+
+    def pacing_row(self) -> dict:
+        """The turn's one `decode_pacing` row: what the HOLD did."""
+        rows = [
+            json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in self.store.query("ledger", order="id asc")
+            if r["source"] == "gateway"
+        ]
+        paced = [r for r in rows if r.get("event") == "decode_pacing"]
+        assert len(paced) == 1, "one decode_pacing row per turn: %r" % (paced,)
+        return paced[0]
 
     def index_of(self, kind: str, nth: int = 1) -> int:
         seen = 0
@@ -545,10 +652,11 @@ async def test_a_tool_turn_still_calls_its_tool_with_one_clause_of_lookahead(
     found (480 ms of audio) AND the trim's tail window has filled (a further
     `CLAUSE_TRIM_TAIL_MAX_MS` + post-roll = 440 ms, which the tail trim holds
     on EVERY clause with an onset, head knob or no head knob -- with the head
-    hold off it is the leading silence that fills it). 920 ms of audio at
-    1.4925x is 616 ms of wall clock, against a tool boundary that is the
-    hold's poll plus the continuation's own time to first delta. Both sides
-    are measured; see `CONTINUATION_TTFT_S`.
+    hold off it is the leading silence that fills it). **That second term is
+    gone**: `46a72742` stopped holding for the tail, so the head's 440 ms are
+    the whole of it -- 295 ms of wall clock against a tool boundary that is
+    the hold's release plus the continuation's own time to first delta. Both
+    sides are measured; see `CONTINUATION_TTFT_S` and section 5.
     """
     turn = ToolTurn(
         tmp_path,
@@ -802,3 +910,153 @@ async def test_the_trim_delays_the_first_audio_by_no_more_than_one_frame(monkeyp
     assert off_bytes - on_bytes == RATE * 2 * TAIL_SILENCE_MS // 1000, (
         f"trim off {off_bytes} bytes, trim on {on_bytes}"
     )
+
+
+# --------------------------------------------------------------------------
+# 5. THE LIVE STATE: is the filler's SOUND ever lost?
+# --------------------------------------------------------------------------
+
+
+#: The two ends of the continuation's measured time to first delta, driven as
+#: two arms rather than averaged into one. The fast end is the corner the
+#: ordering was reasoned to invert in, so it is the arm that has to exist;
+#: the median is beside it so a pass at the fast end cannot be a fluke of
+#: the only value the file ever used.
+LIVE_TTFT_FAST_S = 0.563
+LIVE_TTFT_MEDIAN_S = CONTINUATION_TTFT_S
+#: **Request 1 has to cost something for `release=event` to be on at all.**
+#: `ScriptedGateway.req1_ttft_s` has the whole of why; 0.30 s is enough for
+#: the run's `user_message_ack` to be delivered and its `SpeechProgress.reset`
+#: spent before the hold arms, which is the live order and the only order in
+#: which the knob under test is the knob being driven. Measured with it:
+#: `hold_s` 0.135 s under `event` against 0.251 under `poll`.
+LIVE_REQUEST1_TTFT_S = 0.30
+
+
+@pytest.mark.parametrize(
+    "ttft_s", [LIVE_TTFT_FAST_S, LIVE_TTFT_MEDIAN_S], ids=["ttft-fast", "ttft-median"]
+)
+@asyncio_test
+async def test_the_filler_is_heard_whole_at_the_live_state(
+    tmp_path, monkeypatch, ttft_s
+):
+    """**The live brain's own state: head hold ON, `release=event`.**
+
+    Sections 1 to 4 drive the head hold in both states and the SHIPPED poll
+    release. The robot runs neither combination: pid 2550066's environ has
+    `BRAIN_CLAUSE_TRIM_HEAD=1` and `BRAIN_FIRST_CLAUSE_RELEASE=event`
+    together, and together they were reasoned -- on this file's own arithmetic
+    -- to put the tool ahead of the filler's first PCM at the fast end of the
+    measured TTFT range. See `CONTINUATION_TTFT_S`: the arithmetic carried a
+    tail window `46a72742` had already removed.
+
+    **THE ASSERTION IS THE SOUND, AND THAT IS THE POINT OF THE SECTION.**
+    Section 1 asserts an ORDERING -- first PCM before `tool_ran` -- and an
+    ordering is stricter than the harm. The head hold does not delay the first
+    non-silent frame; it drops the silence BEFORE it, so the tool starting a
+    few tens of milliseconds earlier could cost nothing audible even if the
+    ordering inverted. What would be a real fault is the filler's sound being
+    LOST: held bytes discarded by a cancel at the tool boundary, so the robot
+    promises to look something up and then goes silent on the promise. So this
+    section counts sound in and sound out and requires them equal, and asks
+    for the ordering afterwards, as a second and weaker question.
+
+    Measured here (live socket, one clause of lookahead, request 1 at
+    `LIVE_REQUEST1_TTFT_S` so the event release really fires, 2026-09-23;
+    seconds from `engine.submit`):
+
+    | TTFT    | `audio.start` | first PCM | first SOUND | `tool_ran` | margin  |
+    |---------|---------------|-----------|-------------|------------|---------|
+    | 0.563 s | 0.436 s       | 0.759 s   | 0.773 s     | 1.001 s    | +228 ms |
+    | 0.977 s | 0.437 s       | 0.761 s   | 0.775 s     | 1.416 s    | +642 ms |
+
+    `hold_s` 0.135 s on both -- the hold released on the audio mark, not on a
+    poll -- and every audible sample the engine made reached the socket in
+    both, with no `_cancel_tts` and no `audio.cancelled`. The reasoned figure
+    for the first row was **-52 ms**; the tool boundary is not a cancel
+    (section 2 says why, structurally) and the head hold is not a way to lose
+    a clause.
+    """
+    turn = ToolTurn(
+        tmp_path,
+        lookahead=1,
+        sink_rate=LIVE_SINK_RATE,
+        trim_head=True,
+        monkeypatch=monkeypatch,
+        release=RELEASE_EVENT,
+        ttft_s=ttft_s,
+        req1_ttft_s=LIVE_REQUEST1_TTFT_S,
+    )
+    await turn.start()
+    try:
+        await turn.run()
+
+        # The turn itself still worked, so the rest is about audio and not
+        # about a turn that fell over before it made any.
+        assert turn.tool_calls == ["weather"]
+        row = turn.tool_loop_row()
+        assert (row["iterations"], row["calls"]) == (1, 1), row
+
+        # 0. AND THE KNOB UNDER TEST WAS ON. A `hold_release_mode` of
+        #    `event` in the row is what the config SAID; `hold_s` under one
+        #    poll interval is what the hold DID. Both, because the harness
+        #    has already been seen to record the first while doing the second
+        #    (`ScriptedGateway.req1_ttft_s`): an arm that quietly polls is not
+        #    an arm at the live state, and nothing else in this test would
+        #    notice -- the margins only get wider when the tool comes later.
+        paced = turn.pacing_row()
+        assert paced["hold_release_mode"] == RELEASE_EVENT, paced
+        assert paced["hold_release"] == "audio_sent", paced
+        assert paced["hold_s"] < PACING_POLL_S, (
+            "the hold released on a poll, not on the audio mark: hold_s=%.3f s "
+            "against a %.2f s poll -- this arm is not driving `release=event`"
+            % (paced["hold_s"], PACING_POLL_S)
+        )
+
+        # 1. NOTHING CANCELLED. `_cancel_tts` writes a `speech_cancelled` row
+        #    on EVERY cancel including the ones that send no frame (task 48
+        #    Part B instrument 1), so this reads the cancels that happened and
+        #    not merely the ones the wire would have shown.
+        # `ledger=` takes the row the builder returns, a plain dict
+        # (`turn/rows.py:80`), not the store's `{source, json}` envelope that
+        # `tool_loop_row` above unwraps.
+        cancelled = [
+            r for r in turn.rows
+            if isinstance(r, dict) and r.get("event") == "speech_cancelled"
+        ]
+        assert cancelled == [], (
+            "something cancelled the reply on a tool turn: %r" % (cancelled,)
+        )
+        assert "audio.cancelled" not in turn.sink.kinds(), turn.sink.kinds()
+
+        # 2. THE FILLER'S SOUND WAS HEARD, ALL OF IT. Counted in samples over
+        #    the trim's own threshold, so the head hold's dropped silence and
+        #    the pause subtraction -- both of which move the BYTE count, and
+        #    are meant to -- cannot hide a lost syllable or invent one.
+        assert turn.sink.audible == sum(turn.tts.produced_audible), (
+            "sound was lost between the engine and the socket: the engine made "
+            "%d audible samples (%r) and the socket was given %d"
+            % (
+                sum(turn.tts.produced_audible),
+                turn.tts.produced_audible,
+                turn.sink.audible,
+            )
+        )
+        assert turn.tts.produced_audible[0] > 0, "the filler made no sound at all"
+
+        # 3. AND IT WAS HEARD BEFORE THE TOOL RAN. The weaker question, asked
+        #    last and on the SOUND rather than on the first frame: the promise
+        #    is audible before the robot goes to work, which is what the
+        #    person in the room is owed.
+        assert turn.sink.first_audible_at is not None
+        assert turn.tool_at is not None
+        margin_ms = (turn.tool_at - turn.sink.first_audible_at) * 1000.0
+        assert margin_ms > 0, (
+            "the tool ran %.0f ms before the filler was audible at the socket "
+            "(ttft %.3f s)" % (-margin_ms, ttft_s)
+        )
+        # The ordering section 1 asserts, restated at the live state so that a
+        # regression in it is visible here too and not only in the sequence.
+        assert turn.index_of("pcm", 1) < turn.index_of("tool_ran")
+    finally:
+        await turn.close()
