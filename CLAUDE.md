@@ -440,7 +440,20 @@ other worker's box; a brief names the box it is for.
   handler's reset (`gateway_voice/driven.py:435`) and the hold had
   degraded to poll (task 74 Part H). A mode is proved by the quantity
   it changes (there, `hold_s` 0.135 under event against 0.251 under
-  poll), never by its own label. And a constant's live value is the one
+  poll), never by its own label. The same for a counter named as a
+  verification instrument: it is read in `docs/results/` for whether it
+  has ever been seen to move, before it is named. On 2026-09-23
+  `vllm:request_success_total{finished_reason="abort"}` was named as
+  the proof of a client-disconnect abort and relayed across two
+  sessions into a brief, and results 54 had already measured it 0.0 to
+  0.0 across an abort the engine performed (the output processor pops
+  the request's state at `async_llm.py:757` before the stats update at
+  `output_processor.py:636`, so the counter is registered, exported
+  and never incremented); the instrument that moves is
+  `time_to_first_token_seconds_count` minus
+  `request_queue_time_seconds_count` with the engine idle at both
+  scrapes, a LOWER bound blind to an abort before the first token
+  (task 75 B.4, gx10-2's correction 2baf92c9). And a constant's live value is the one
   after every knob that touches it, not the one in the file:
   `FIRST_CUT_MIN_CHARS = 0` in source was a live floor of 37 spoken
   characters, because `BRAIN_FIRST_CLAUSE_MIN_S=2.0` converts to
