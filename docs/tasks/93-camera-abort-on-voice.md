@@ -53,6 +53,18 @@ B.3. The whole tree's tests, a gated restart, the step line, and the
 result read on Ryan's next camera turns; the first-audio cost on a turn
 following a look, before and after, from the ledger.
 
+## Part C: the barge's missing clock (added 2026-09-24 07:2xZ)
+
+C.1. Task 83 A named the onset-to-silent span as unmeasured, and gx10-1's
+07:18Z read of Ryan's two interruptions found why it still is:
+`_cancel_run` stamps no clock. Stamp the barge decision and the cancel
+frame's send on the brain's clock on the run's own row, so that with the
+arrival of the Pi's `cancelled` speaker_report the span from Ryan's onset
+to the device falling silent is computable (brain-clock ends only; the
+Pi's stamps never subtracted). A test that both stamps land on a barge
+sequence and are absent on an uninterrupted reply. Rides this task's
+restart.
+
 ## Record
 
 `docs/results/93-camera-abort-on-voice.md`; a line in
