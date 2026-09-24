@@ -1,0 +1,43 @@
+{
+  "sha256_16": "3833d22d5f5ca8f6",
+  "sample_rate": 24000,
+  "channels": 1,
+  "duration_s": 9.68,
+  "frame_ms": 10,
+  "peak_db": -11.8,
+  "lead_ms_50": 80,
+  "trail_ms_50": 20,
+  "lead_ms_40": 100,
+  "trail_ms_40": 40,
+  "onset_first50ms_db": [
+    -45.6,
+    -40.7,
+    -39.8,
+    -38.0,
+    -22.6
+  ],
+  "internal_pauses": [
+    {
+      "start_s": 0.82,
+      "ms": 270
+    },
+    {
+      "start_s": 2.68,
+      "ms": 640
+    },
+    {
+      "start_s": 5.14,
+      "ms": 780
+    },
+    {
+      "start_s": 6.01,
+      "ms": 500
+    },
+    {
+      "start_s": 7.94,
+      "ms": 470
+    }
+  ],
+  "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
+  "ref_text_chars": 142
+}
