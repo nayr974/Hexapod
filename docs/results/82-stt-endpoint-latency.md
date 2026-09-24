@@ -180,7 +180,52 @@ wall clock. Each partial's lag is its arrival minus the `end` of the last
 of `doorway`) is charged against the previous word, never the one it does not
 yet hold.
 
-### The measured lag is ~100 ms, not 136
+### RETRACTED: the ~100 ms figure below is invalid
+
+**Added 2026-09-24 04:0xZ, same night.** The lag below is measured against the
+ASR's own word `end` times, and those times are **systematically late**, by more
+than the quantity being measured. The number must not be used.
+
+Found while reading the reference clip for task 85: the ASR placed the clip's
+last word ending at **9.920 s in a 9.680 s file** — impossible for a correct
+alignment. Checked against B.5's own twelve: the ASR's last-word end is later
+than the audio's measured end-of-speech in **12 of 12**, median 180 ms, and in
+5 of 12 it lands past the file's duration.
+
+Then measured against a **constructed ground truth** — three words rendered
+separately and joined by exactly 600 ms of digital silence, so the boundaries
+are known by construction rather than by an ASR:
+
+```
+word       asr start->end    truth start->end   start err   end err
+Alpha      0.480 -> 0.640    0.000 -> 0.480      +480 ms    +160 ms
+Bravo      1.520 -> 2.000    1.080 -> 1.700      +440 ms    +300 ms
+Charlie    2.640 -> 2.880    2.300 -> 2.790      +340 ms     +90 ms
+```
+
+Every start and every end runs late, ends by **+90 to +300 ms**. Since the lag
+is `arrival − word_end`, a word_end that late makes every lag that much **too
+small**. The p50 of 100.8 ms is at best a lower bound and is not a measurement
+of the partial lag.
+
+**This also retracts my explanation of the negative last partials.** I wrote
+that the `completed` event's alignment is computed with the whole utterance in
+hand while the streaming hypothesis was not. That was a plausible story I had
+no evidence for. The negatives are simply the same bias: word ends placed after
+the text arrived.
+
+**What survives, because it never used the alignment:** `commit_to_final_ms`,
+`full_text_to_commit_ms` and the 8-of-12 count are all wall stamps and text
+comparisons on this box. The replication table below stands; only the lag falls.
+
+**What it would take to measure properly:** ground-truth word boundaries, which
+the constructed-silence method above provides but which are not natural speech.
+Against natural speech, this box has no independent audio clock — the only one
+available is the ASR's, and it is biased by more than the quantity. So **the
+partial lag is not measurable here**, and neither the 136 ms nor my 100 ms
+should be budgeted with.
+
+### The retracted measurement, kept for the record
 
 | | n | p50 | p90 | max |
 |---|---|---|---|---|
@@ -221,8 +266,9 @@ stamps on this box.
 The same eight reach full text and the same four do not. The server's share and
 the ceiling gap are now replicated measurements, not single observations.
 
-**So the number to budget with is ~100 ms, not 136**, and it is quantised to
-the measurement's 20 ms frame period.
+**No number to budget with comes out of this.** The 136 ms had stale
+provenance and my 100 ms rests on a biased clock; both are unusable, and the
+correct statement is that the partial lag is unmeasured on this box.
 
 ## Part A — the live number from the brain's side (gx10-1's read, OPEN)
 
@@ -236,7 +282,7 @@ What Part A has to supply, and what this task has already pinned down for it:
 |---|---|---|
 | `commit_to_final_ms` — the server's reply | **gx10-2, done** | **41 ms**, flat |
 | the floor under any earlier commit — the last word's arrival | **gx10-2, done** | **~60 ms after end of speech**, and *not available at all* for 4 of 12 (replicated, B.5) |
-| the partial lag behind the audio it covers | **gx10-2, done (B.5)** | **~100 ms p50**, not the quoted 136 ms |
+| the partial lag behind the audio it covers | **gx10-2, NOT MEASURABLE** | retracted — the only audio clock available is the ASR's own word times, biased +90 to +300 ms (B.5) |
 | `eos_to_commit_ms` — the brain's decision to commit | **gx10-1, open** | — |
 | `eos_to_final_ms` on real turns — whether it crosses the brief's 300 ms | **gx10-1, open** | — |
 
