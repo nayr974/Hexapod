@@ -167,6 +167,21 @@ carried by the persona and history, not by the model's English.
 
 ### 1.5 The odd phrases (added 2026-09-24 07:xxZ on Ryan's follow-up)
 
+> **CORRECTION 2026-09-24 07:1xZ (planning session, from gx10-1's read of
+> the live store).** The counts in this section are over the REPO CORPUS
+> of 1.1, 84 percent of which is one enrolment replay (bench/32, 33,
+> 2026-09-12), and they are NOT the rate on Ryan's own conversation. On
+> the store's `turns` table (`session_id='reachy'`, `role='assistant'`,
+> 2,878 replies; counts only): "my face stack" 0 in any session ever,
+> "make it stick" 1, "provisional" 2, "written down as a guess" 1,
+> "properly" 64 (2.2 percent; 109 across all sessions). So O1 to O8 are
+> a property of the enrolment scenario's prompts and replays, not of what
+> he hears; O17 ("properly") is the one family of that group that
+> survives on his traffic. The planning session relayed these counts to
+> gx10-1 and to Ryan without 1.1's caveat; that relay was wrong. The live
+> base rate for all 31 O-markers is gx10-1's read (task 94), and it, not
+> this table, sets the bench's before-arm targets.
+
 Ryan, verbatim: *"the style doesn't come across as especially casual and
 conversational, and it uses odd phrases often that I've never heard anybody
 use before."* This inventory is the phrases themselves: from the hand-read
