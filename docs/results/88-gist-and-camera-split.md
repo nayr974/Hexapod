@@ -82,3 +82,79 @@ curl -s http://192.168.200.2:8004/metrics
 ~/.local/state/hexapod/1hz/2026-09-24.tsv         # tierb_ttft_count, positional field 8
 bench/88/gx10-2/tierb_gist_window.py              # the window arithmetic and its limits
 ```
+
+## gx10-2: the post-change read, 2026-09-24 16:31Z
+
+Baseline `bench/88/gx10-2/tierb-snapshot-20260924T082547Z-POSTCHANGE-BASELINE.json`,
+taken 65 s after gx10-1's perception restart at **08:24:42Z**. Window
+08:25:47Z → 16:31:47Z, **522 requests** — the brief asked for about 200.
+
+| | pre-change (results 72 B.8, 05:00→06:32Z) | post-change (522 requests) | |
+|---|---|---|---|
+| completion tokens / request | 72.7 | **21.8** | **−70 %** |
+| e2e / request | 3.661 s | **1.130 s** | **−2.53 s** |
+| decode / request | 3.561 s | 1.030 s | |
+| prefill / request | 0.082 s | 0.083 s | unchanged |
+| prompt tokens / request | 300.6 | 339.3 | **+38.7 — confounded, see below** |
+
+```
+finished  stop 522   length 0   abort 0   error 0
+ttft_count - queue_count = 0      (the abort floor; a lower bound, not a rate)
+```
+
+### The cap never cut a sentence
+
+**`finished_reason="length"` is 0 across all 522 requests.** That is the failure
+the task 88 brief names for `GIST_MAX_TOKENS=60`, and it has not occurred once.
+The model is stopping on its own at ~22 tokens, well inside the ceiling.
+
+### What the 2.53 seconds is
+
+Almost entirely decode: 3.561 s → 1.030 s. Prefill did not move (0.082 → 0.083),
+which is what results 72 B.8 predicted — prefill was 2.2 % of the call and the
+prompt is not where the time was. **The one-sentence gist removed 50.9
+completion tokens per request, and at the 20.4 tok/s decode rate B.8 measured
+that is 2.49 s of the 2.53 s observed.** The arithmetic closes.
+
+### The prompt figure is CONFOUNDED BY MY OWN CHANGES, and cannot be attributed
+
+The brief expected the prompt to shrink. The mean **rose** by 38.7 tokens — and
+that is not evidence the gist prompt grew, because **this window is not
+comparable to B.8's on the prompt axis**:
+
+- `73023f38`, `954fac48`, `2e540980` and `fe8dca1a` are all ancestors of
+  `85de190c`, the **08:12:27Z** restart tree — verified with
+  `git merge-base --is-ancestor`.
+- Those commits **lengthened two of the three prompts**: `INTENT_SYSTEM` is now
+  **245 tokens** (it gained the negative-case lead and the negation clause) and
+  preoccupation's `SYSTEM` is **226** (it gained the empty-first default and
+  the shapes that do not earn a concern).
+- B.8's 05:00→06:32Z window predates all of that; this window follows it.
+
+So the mean mixes a **shorter gist prompt** with **two longer mind prompts**,
+and `/metrics` has no per-consumer breakdown to separate them. **The prompt
+shrinkage the brief asks for is not measurable from these counters**, and the
++38.7 must not be read as the gist's doing. Measuring it needs either a
+per-consumer counter or a window in which only the gist changed — neither of
+which exists now.
+
+The completion-token and e2e figures are **not** affected by this: the mind
+consumers' completion lengths were not changed by those commits, and the 2.53 s
+closes against the gist's own token drop.
+
+### Aborts cannot be named
+
+`request_success_total{finished_reason="abort"}` reads 0 and always will:
+`abort_requests` pops the request's state at `async_llm.py:757` before the core
+is told at `:758`, so `output_processor.py:631-633` returns early and the stats
+at `:636` are never reached (results 54; results 78's dated correction). The
+`ttft_count − queue_count` floor is also 0, which says only that **no abort
+occurred after a first token** — an abort before the first token leaves no
+trace in either counter. The aborted-for-voice gist calls the brief asks about
+remain invisible from Tier B's side.
+
+### One correction to my own earlier note
+
+The 06:32Z snapshot is marked void in its own file: the perception unit had not
+restarted, so 06:18:32Z was never a change boundary. This read uses the
+08:25:47Z baseline only.
