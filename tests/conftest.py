@@ -1,6 +1,6 @@
 """Shared pytest configuration for the Hexapod test tree.
 
-Two pieces of wiring live here because more than one test directory needs
+Three pieces of wiring live here because more than one test directory needs
 them.
 
 The first is where the replay corpora live.
@@ -12,14 +12,24 @@ makes that corpus the replay harness's oracle.
 
 The second is where the tests marked `live` write what they measured: one
 directory per pytest run under ``bench/08/live/``, see ``live_out_dir``.
+
+The third is the no-outbound-sockets guard of task 97 D.3, at the bottom of
+this file: the suite may not open a TCP connection unless the test is marked
+`live` or is in ``NET_ALLOWLIST`` with its reason, and even then only to a
+loopback port this same process has itself bound. ``OFFLINE_TIER_A`` lives
+there too -- what an offline test pins ``Config.tier_a_url`` to, so a bare
+``Config()`` stops dialling the engine's default port.
 """
 
 from __future__ import annotations
 
 import datetime
+import ipaddress
 import os
 import pathlib
+import socket
 import tempfile
+import threading
 
 import pytest
 
@@ -46,6 +56,20 @@ def pytest_configure(config: pytest.Config) -> None:
         root = pathlib.Path(tempfile.mkdtemp(prefix="hexapod-onset-"))
         os.environ["BRAIN_SPEECH_ONSET_PATH"] = str(root / "speech-onset.json")
         os.environ["PERCEPTION_SEV_ONSET_PATH"] = str(root / "speech-onset.json")
+
+    # TASK 97 D.3, at the bottom of this file: install the outbound-socket
+    # guard for the whole session, here and not in a fixture, so a connection
+    # opened while a test module is IMPORTED is caught as well.
+    socket.socket.connect = _guarded_connect
+    socket.socket.connect_ex = _guarded_connect_ex
+    socket.socket.bind = _guarded_bind
+
+
+def pytest_unconfigure(config: pytest.Config) -> None:
+    """Put the real socket methods back (task 97 D.3)."""
+    socket.socket.connect = _real_connect
+    socket.socket.connect_ex = _real_connect_ex
+    socket.socket.bind = _real_bind
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -134,3 +158,411 @@ def _empty_speech_floor():
     FLOOR.clear()
     yield
     FLOOR.clear()
+
+
+# ---------------------------------------------------------------------------
+# TASK 97 D.3: the suite opens no outbound sockets.
+# ---------------------------------------------------------------------------
+#
+# WHY. `tests/test_prefix_warm.py::test_the_deferred_warm_is_issued_once_when_
+# the_last_chunk_is_out` builds `Brain(Config(prompts_root=...))`, so
+# `tier_a_url` takes the dataclass default `DEFAULT_TIER_A_URL =
+# "http://127.0.0.1:8000"` (`brain/src/brain/app.py:199`), and the warm's
+# prefix-cache probe (`app.py:2280`, through `asyncio.to_thread`) opened a
+# real TCP connection to loopback:8000 on every run of an offline unit test.
+# It cost 3.0 to 3.3 ms of connection refusal because gx10-1's engine is on
+# host networking at 11000 and nothing listens on 8000. Bring any engine up on
+# 8000 and that offline unit test becomes a `/metrics` scrape of a live vLLM
+# under load, inside its own 1.0 s budget. CLAUDE.md's rule for the shape: a
+# default that selects a pipeline is a fixture, not a default.
+#
+# MECHANISM. `socket.socket.connect` and `.connect_ex` are patched for the
+# whole session in `pytest_configure`, not per test in a fixture, so a
+# connection opened while a module is being IMPORTED is caught too -- a fixture
+# has not run yet at import time, and that is exactly when a module-level
+# client would dial. `socket.socket.bind` is patched with them, and refuses
+# nothing: it only records which local addresses this process took, which is
+# what tells a test's own server from somebody else's (see `_bound` below).
+#
+# WHAT IT MUST NOT BREAK, and does not:
+#   * AF_UNIX. `tests/body/motion/test_coral_tracker.py` and
+#     `tests/body/test_shell_journal.py` drive real unix sockets, and
+#     production's store socket is one (`BRAIN_STORE_SOCKET=
+#     /run/user/1000/hexapod/store.sock`). Only AF_INET and AF_INET6 are
+#     checked; every other family passes untouched.
+#   * `socket.socketpair()`, which asyncio's selector loop uses for its self
+#     pipe: it is a socketpair(2) syscall and never calls `connect`.
+#   * subprocesses, which talk over pipes, and anything in another process --
+#     this patch is this interpreter's only.
+#   * name resolution: `getaddrinfo` is C and opens no Python socket. A test
+#     may still resolve a name; it may not connect to the result.
+
+
+#: What an OFFLINE test pins `Config.tier_a_url` to.
+#:
+#: A bare `Config()` takes `DEFAULT_TIER_A_URL = "http://127.0.0.1:8000"`
+#: (`brain/src/brain/app.py:199`), and the warm's prefix-cache probe then opens
+#: a real TCP connection to loopback 8000 on every run (`app.py:2280`, through
+#: `asyncio.to_thread`). An empty string makes `Brain._prefix_cache_totals`
+#: return None at its first line -- which is exactly what the refused
+#: connection produced anyway, at the cost of a real dial at whatever is on
+#: 8000. `tests/test_prefix_warm_periodic.py` already used this shape for its
+#: FakeBrain (`SimpleNamespace(tier_a_url="")`), so it is the tree's own idiom.
+#:
+#: 57 tests across seven files were found dialling 127.0.0.1:8000 this way --
+#: 183 connections in one whole-tree run -- by the audit below. The brief for
+#: task 97 D.3 had named one of them.
+OFFLINE_TIER_A = ""
+
+
+#: Tests that deliberately open a LOCAL SERVER, or dial a port chosen to be
+#: dead. The key is a path relative to the repository root (the whole file) or
+#: a full nodeid (one test); the value is the reason, which is the point of the
+#: entry. Built by running the tree under `HEXAPOD_TEST_NET_AUDIT=1` and
+#: reading what it reported -- not by guessing, and not by allowlisting
+#: whatever went red.
+#:
+#: An entry is NOT a blanket pass. An allowlisted test may reach LOOPBACK only,
+#: and only an address this process itself BOUND during this run (see
+#: `_bound_here`) or one of `_DEAD_PORTS`. A live engine's port can never be
+#: either, so an allowlisted file still cannot scrape Tier A on 8000 -- which
+#: matters, because several of these files contain both kinds of test.
+NET_ALLOWLIST: dict[str, str] = {
+    "tests/contract/test_model_gateway.py":
+        "Stub Tier A and Tier B engines: two uvicorn servers on ephemeral "
+        "loopback ports, driven over real HTTP because the gateway's contract "
+        "is an HTTP contract. Two tests also dial a port they have just freed, "
+        "to see TierUnavailable raised inside the connect timeout.",
+    "tests/contract/test_console_api.py":
+        "The SSE stream tests need a real server: `TestClient` cannot hold a "
+        "streaming response open across a heartbeat, so these six run uvicorn "
+        "on an ephemeral loopback port and read the stream with httpx.",
+    "tests/body/test_shell_wsclient.py":
+        "The hand-rolled RFC 6455 client against a real `websockets` server on "
+        "loopback -- the file exists precisely because a protocol nobody has "
+        "run against a foreign peer is an untested rule (CLAUDE.md). Six tests, "
+        "not only the end-to-end one.",
+    "tests/body/test_shell_http.py":
+        "The shell's own `http.server` surface: the tests bind it on loopback "
+        "and fetch /status, /healthz and /camera/latest.jpg over real HTTP. "
+        "Two also connect AFTER the stop, to prove every bound address closed.",
+    "tests/body/test_shell_gains.py":
+        "The gains block on the shell's own /status, read over the shell's "
+        "real HTTP server (the wiring is the thing under test).",
+    "tests/body/test_shell_camera.py":
+        "The shell's 503-until-the-first-frame answer, read over its own "
+        "HTTP server.",
+    "tests/body/test_shell_no_exit.py":
+        "The body must come up and stay up with no brain: the assertion is "
+        "that its own HTTP surface still answers, which means connecting to it.",
+    "tests/body/test_shell_wayback_and_config.py":
+        "A stub Pi daemon on an ephemeral loopback port for the two-call way "
+        "back, plus 127.0.0.1:9 for 'a daemon that is not answering is a "
+        "result, not an exception'.",
+    "tests/body/test_shell_audio.py":
+        "A real websocket server standing in for the voice gateway, for the "
+        "backoff tests -- `test_the_deployed_backoff_is_seen_to_fail_on_this_"
+        "input` is a seen-to-fail receipt and needs a peer that really accepts "
+        "and closes.",
+    "tests/rules/test_sev_speech_onset.py":
+        "A local HTTP server standing in for the body, so an abort mid-flight "
+        "is a real socket being torn down rather than a mocked exception.",
+    "tests/rules/test_context.py":
+        "Two of these read a block size off a local /metrics server they start "
+        "themselves; two more dial 127.0.0.1:1 to exercise 'no engine and no "
+        "log'. The file's `live` tests reach Tier A under their own marker, "
+        "not under this entry.",
+    "tests/rules/test_brain_started_row.py::"
+    "test_engine_identity_on_a_dead_port_is_a_dict_not_an_exception":
+        "Dials 127.0.0.1:1 on purpose: the engine identity read on a dead port "
+        "must be a dict and not an exception. The port is the test.",
+    "tests/rules/test_yield.py":
+        "Four tests point the gateway at 127.0.0.1:9 as a deliberately dead "
+        "tier. Note that this entry does NOT cover the two tests in the same "
+        "file that reached 127.0.0.1:8000 -- those were the defect and were "
+        "fixed, and the allowlist could not have covered them anyway.",
+    "tests/test_no_outbound_sockets.py::test_an_allowlisted_test_reaches_its_own_server":
+        "The guard's own allowlist path, driven. Nodeid-granular on purpose: "
+        "every other test in that file is still blocked, which is what proves "
+        "the granularity works.",
+    "tests/test_no_outbound_sockets.py::"
+    "test_even_an_allowlisted_test_cannot_reach_the_engines_port":
+        "Allowlisted, and still refused 127.0.0.1:8000. The receipt that an "
+        "entry is not a blanket pass.",
+}
+
+def _is_loopback(host: str) -> bool:
+    """Is `host` on this machine's loopback interface?
+
+    The WHOLE of 127.0.0.0/8, not just 127.0.0.1: `tests/body/test_shell_http.py`
+    binds the shell's surface on 127.0.0.1 AND 127.0.0.2 to prove a multi-address
+    bind, and a first cut of this guard that compared against a set of literal
+    addresses refused all three of those tests (2026-09-24, found by the whole
+    tree, which is why a guard is run against the whole tree). `connect` is
+    reached after `getaddrinfo`, so a host name has already become a numeric
+    address by the time it gets here.
+    """
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:  # pragma: no cover - a name connect() would reject anyway
+        return False
+
+#: The suite's designated dead ports, for the tests whose subject IS a refused
+#: connection. 1 and 9 are both privileged, so nothing the brain, perception,
+#: the voice gateway or an engine runs as can be listening there; 9 is discard
+#: and 1 is tcpmux. Both are already in use as that idiom in the tree
+#: (`tests/rules/test_yield.py`, `tests/rules/test_brain_started_row.py`).
+#: Open to an allowlisted test only -- the entry is still where the reason is.
+_DEAD_PORTS = frozenset({1, 9})
+
+#: Ports a REAL service of ours uses on this box, named so the refusal message
+#: can say which one. Diagnostic only: the rules below refuse every port this
+#: process did not bind, and these are exactly the ports it cannot bind.
+_KNOWN_SERVICE_PORTS = {
+    8000: "DEFAULT_TIER_A_URL, the brain's Tier A",
+    8004: "DEFAULT_TIER_B_URL, the brain's Tier B",
+    11000: "the engine container on gx10-1 today (host networking)",
+}
+
+#: `HEXAPOD_TEST_NET_AUDIT=1` records every outbound connection and blocks
+#: nothing. It is how `NET_ALLOWLIST` was built (run the tree once, read the
+#: table the terminal summary prints), and how to rebuild it as the suite grows.
+_AUDIT = bool(os.environ.get("HEXAPOD_TEST_NET_AUDIT"))
+
+#: Re-entrant, because `_guard` holds it while calling `_bound_here`, which
+#: takes it too. It was a plain `Lock` for one run and the audit deadlocked on
+#: its first outbound connection -- the guard's own "seen to fail" receipt.
+_net_lock = threading.RLock()
+#: Every local address this process has successfully BOUND during this run,
+#: with "*" for a wildcard bind.
+#:
+#: This, and not "is a socket still listening there", is the enforcement
+#: signal, because a successful bind is already the proof we want: the kernel
+#: refuses a bind on a port another process holds, so if this pytest process
+#: bound 127.0.0.1:P then no engine, brain or gateway was on P at that moment.
+#: The liveness version was tried first and cannot work: uvloop creates a real
+#: `socket.socket`, binds it, hands the fd to libuv and DROPS the Python object
+#: (`server.sockets` reads `uvloop.loop.PseudoSocket`), so every uvicorn server
+#: in the suite -- 87 connections across `test_model_gateway` and
+#: `test_console_api` -- read as "nothing is listening here" (measured,
+#: 2026-09-24). A rule with a blind spot that size gets worked around, and a
+#: guard that is worked around is not a guard.
+_bound: set[tuple[str, int]] = set()
+#: Set by `pytest_runtest_protocol` so setup, call and teardown all see it.
+_current_item: object | None = None
+#: The last test to have run, kept so a connection opened by a LEAKED thread
+#: after its test finished still names the test that leaked it -- which is the
+#: defect family task 97 was opened for.
+_last_item: object | None = None
+#: Audit rows: (nodeid, host, port, bound_here).
+_audit_rows: list[tuple[str, str, int, bool]] = []
+
+_real_connect = socket.socket.connect
+_real_connect_ex = socket.socket.connect_ex
+_real_bind = socket.socket.bind
+
+
+class OutboundSocketBlocked(BaseException):
+    """A test tried to open a TCP connection the suite does not allow.
+
+    `BaseException` and not `Exception`, deliberately. The code under test is
+    full of probes that swallow a connection failure BY DESIGN: the very
+    method this guard was written for ends `except Exception: return None`
+    with the comment "a probe never costs a warm"
+    (`brain/src/brain/app.py:_prefix_cache_totals`), and every gateway call has
+    an `httpx.ConnectError` path. A guard raised as an `OSError` would be
+    caught by exactly the code it exists to catch and could never be seen to
+    fail, which CLAUDE.md forbids. pytest's own `Skipped` and `Failed` are
+    `BaseException` for the same reason.
+    """
+
+
+def _is_inet(sock: socket.socket) -> bool:
+    try:
+        return sock.family in (socket.AF_INET, socket.AF_INET6)
+    except Exception:  # noqa: BLE001 - a detached or closed socket
+        return False
+
+
+def _peer(address) -> tuple[str, int] | None:
+    """`(host, port)` out of an AF_INET or AF_INET6 sockaddr, or None."""
+    if not isinstance(address, (tuple, list)) or len(address) < 2:
+        return None
+    host, port = address[0], address[1]
+    if not isinstance(host, str) or not isinstance(port, int):
+        return None
+    return host, port
+
+
+def _bound_here(host: str, port: int) -> bool:
+    """Did THIS process bind that port at any point in this run?
+
+    The whole strength of the guard is in this question. See `_bound` above for
+    why a successful bind is the proof, and why liveness is not available.
+
+    Matched on the PORT for any loopback address, not on the exact pair.
+    `tests/body/test_shell_http.py::test_the_required_address_failing_is_still_
+    fatal_to_the_surface` binds 127.0.0.1:P with one shell and then asserts
+    that a second shell, whose bind on 127.0.0.1:P failed, did NOT leave
+    127.0.0.2:P listening -- so the address it connects to is precisely one
+    this process never bound, and that is the assertion. Binding 127.0.0.1:P
+    already proves nothing held 0.0.0.0:P, and nothing of ours binds a
+    127.0.0.x that is not .1, so the loosening costs nothing real.
+    """
+    with _net_lock:
+        if (host, port) in _bound or ("*", port) in _bound:
+            return True
+        if _is_loopback(host):
+            return any(p == port and (h == "*" or _is_loopback(h))
+                       for h, p in _bound)
+    return False
+
+
+def _entry(item) -> tuple[str, str] | None:
+    """The allowlist entry covering `item`, as `(key, reason)`, or None."""
+    if item is None:
+        return None
+    nodeid = item.nodeid
+    if nodeid in NET_ALLOWLIST:
+        return nodeid, NET_ALLOWLIST[nodeid]
+    path = nodeid.split("::", 1)[0]
+    if path in NET_ALLOWLIST:
+        return path, NET_ALLOWLIST[path]
+    return None
+
+
+def _refuse(item, host: str, port: int) -> None:
+    if item is not None:
+        who = item.nodeid
+    elif _last_item is not None:
+        who = (f"a thread still running after {_last_item.nodeid} finished "
+               "(nothing is between tests here, so this is a leak)")
+    else:
+        who = "<import or collection, before any test ran>"
+    service = _KNOWN_SERVICE_PORTS.get(port)
+    if not _is_loopback(host):
+        clause = (f"{host} is not loopback. Nothing in this suite talks off "
+                  "this box; a unit test that does is reaching a real service.")
+    elif service is not None:
+        clause = (f"Port {port} is {service}. This is the exact hazard the "
+                  "guard exists for: today the connection is refused in about "
+                  "3 ms because nothing happens to be there, and the day an "
+                  "engine is brought up on it this offline unit test becomes a "
+                  "scrape of a live vLLM under load, inside its own budget.")
+    elif not _bound_here(host, port):
+        clause = (f"This pytest process never bound {host}:{port}, so the "
+                  "connection would reach whatever else on the box is there -- "
+                  "and on gx10-1 that is the robot's own services.")
+    elif _entry(item) is None:
+        clause = (f"This process DID bind {host}:{port}, so the server is very "
+                  "likely this test's own -- but the test is not in "
+                  "NET_ALLOWLIST, and the allowlist is where it says so.")
+    else:  # pragma: no cover - the allow path returned before this
+        clause = "Refused."
+    raise OutboundSocketBlocked(
+        f"{who} tried to open a socket to {host}:{port}.\n"
+        f"\n{clause}\n"
+        "\nThe suite blocks outbound sockets (task 97 D.3, tests/conftest.py)."
+        "\n\n  * If the test deliberately starts a LOCAL SERVER and talks to "
+        "it, add\n    its path or nodeid to NET_ALLOWLIST in "
+        "tests/conftest.py WITH THE REASON.\n"
+        "  * If it needs a running engine, mark it `live`; it will then skip "
+        "itself\n    when the engine is down, which is the contract that "
+        "marker already has.\n"
+        "  * Otherwise the connection is the defect, not the inconvenience. "
+        "Find the\n    address in the config it came from and pin it out: a "
+        "bare `Config()` takes\n    DEFAULT_TIER_A_URL "
+        "('http://127.0.0.1:8000'), so `Config(tier_a_url=\"\")`\n"
+        "    is usually the whole fix. Or stub the client "
+        "(`httpx.MockTransport`).\n"
+        "\nRun the tree with HEXAPOD_TEST_NET_AUDIT=1 to see every outbound "
+        "connection\nit attempts, blocking none of them.\n"
+    )
+
+
+def _guard(sock: socket.socket, address) -> None:
+    if not _is_inet(sock):
+        return
+    peer = _peer(address)
+    if peer is None:
+        return
+    host, port = peer
+    item = _current_item
+    if _AUDIT:
+        with _net_lock:
+            _audit_rows.append((
+                item.nodeid if item is not None else "<import or collection>",
+                host, port, _bound_here(host, port)))
+        return
+    if item is not None and item.get_closest_marker("live") is not None:
+        # The `live` marker IS an allowlist entry, with its reason in
+        # pyproject.toml: "needs a running Tier A or Tier B on loopback; skips
+        # when down". Reaching the engine is the whole point of these six.
+        return
+    if _is_loopback(host) and _entry(item) is not None:
+        if port in _DEAD_PORTS or _bound_here(host, port):
+            return
+    _refuse(item, host, port)
+
+
+def _guarded_connect(self, address):
+    _guard(self, address)
+    return _real_connect(self, address)
+
+
+def _guarded_connect_ex(self, address):
+    _guard(self, address)
+    return _real_connect_ex(self, address)
+
+
+def _guarded_bind(self, address):
+    """Record what this process bound. Never refuses: binding is not reaching.
+
+    Recorded AFTER the real bind, so an address only counts once the kernel
+    has agreed no one else holds it -- which is the property `_bound_here`
+    rests on.
+    """
+    result = _real_bind(self, address)
+    if _is_inet(self):
+        try:
+            name = self.getsockname()
+        except OSError:  # pragma: no cover - the socket died under us
+            return result
+        peer = _peer(name)
+        if peer is not None:
+            host, port = peer
+            if host in ("0.0.0.0", "::", ""):
+                host = "*"
+            with _net_lock:
+                _bound.add((host, port))
+    return result
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_protocol(item, nextitem):
+    """Name the running test to the guard, for setup and teardown as well."""
+    global _current_item, _last_item
+    _current_item = item
+    try:
+        yield
+    finally:
+        _current_item = None
+        _last_item = item
+
+
+def pytest_terminal_summary(terminalreporter) -> None:
+    """In audit mode, print every outbound connection the run attempted."""
+    if not _AUDIT:
+        return
+    terminalreporter.write_sep("=", "outbound sockets (HEXAPOD_TEST_NET_AUDIT)")
+    with _net_lock:
+        rows = list(_audit_rows)
+    if not rows:
+        terminalreporter.write_line("none")
+        return
+    seen: dict[tuple[str, str, int, bool], int] = {}
+    for row in rows:
+        seen[row] = seen.get(row, 0) + 1
+    for (nodeid, host, port, bound), n in sorted(seen.items()):
+        flag = "bound-here" if bound else "NOT-BOUND-HERE"
+        terminalreporter.write_line(f"{n:5d}x {flag:15s} {host}:{port}  {nodeid}")

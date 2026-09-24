@@ -8,6 +8,8 @@ from brain.context import ContextAssembler
 from brain.gateway import UsageDelta
 from brain.speech_onset import OnsetWriter, set_writer
 
+from tests.conftest import OFFLINE_TIER_A
+
 
 @pytest.fixture
 def onset(tmp_path):
@@ -39,7 +41,7 @@ class Gateway:
 
 def brain(gateway):
     root = Path(__file__).resolve().parents[1] / 'prompts'
-    obj = Brain(Config(prompts_root=str(root)))
+    obj = Brain(Config(prompts_root=str(root), tier_a_url=OFFLINE_TIER_A))
     obj.assembler = ContextAssembler(root)
     obj.gateway = gateway
     return obj

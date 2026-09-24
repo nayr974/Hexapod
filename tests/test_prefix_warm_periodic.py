@@ -54,6 +54,8 @@ from brain.row_keys import (
 )
 from brain.turn.engine import RunEngine
 
+from tests.conftest import OFFLINE_TIER_A
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
 #: The night's own numbers, so a row read in a failure message is recognisable.
@@ -792,7 +794,8 @@ async def test_the_real_warm_stamps_the_field_the_interval_guard_reads():
             yield UsageDelta(prompt_tokens=PROMPT_TOKENS,
                              cached_tokens=CACHED_TOKENS, completion_tokens=3)
 
-    brain = Brain(Config(prompts_root=str(REPO / "prompts")))
+    brain = Brain(Config(prompts_root=str(REPO / "prompts"),
+                         tier_a_url=OFFLINE_TIER_A))
     brain.assembler = ContextAssembler(REPO / "prompts")
     brain.gateway = Gateway()
 

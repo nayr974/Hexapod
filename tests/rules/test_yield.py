@@ -42,6 +42,8 @@ from brain.turn import Admission, ManualClock, RunEngine, Turn
 from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
 from mind.common import iso
 
+from tests.conftest import OFFLINE_TIER_A
+
 pytestmark = pytest.mark.asyncio
 
 NOW = 1_788_000_000.0
@@ -851,7 +853,8 @@ def warming_brain(gateway, hold):
     from brain.app import Brain, Config
     from brain.context import ContextAssembler
 
-    brain = Brain(Config(prompts_root=str(REPO / "prompts")))
+    brain = Brain(Config(prompts_root=str(REPO / "prompts"),
+                         tier_a_url=OFFLINE_TIER_A))
     brain.assembler = ContextAssembler(REPO / "prompts")
     brain.gateway = gateway
     brain.scheduler = SimpleNamespace(speech_hold=hold)

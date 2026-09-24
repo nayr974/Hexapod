@@ -37,6 +37,8 @@ from brain.context import (
 )
 from brain.store import Store
 
+from tests.conftest import OFFLINE_TIER_A
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 SESSION = "reachy"
@@ -556,7 +558,7 @@ class _WarmGateway:
 async def test_the_brain_reseals_rewarms_and_writes_one_ledger_row(store, monkeypatch):
     from brain.app import Brain, Config
 
-    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
+    brain = Brain(Config(prompts_root=str(PROMPTS), tier_a_url=OFFLINE_TIER_A, session_id=SESSION,
                          history_reseal_min_s=0.0, history_layout="spend_down"))
     brain.store = store
     brain.gateway = _WarmGateway()
@@ -596,7 +598,7 @@ async def test_the_brain_reseals_rewarms_and_writes_one_ledger_row(store, monkey
 async def test_a_reseal_with_nothing_to_do_costs_no_warm(store, monkeypatch):
     from brain.app import Brain, Config
 
-    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
+    brain = Brain(Config(prompts_root=str(PROMPTS), tier_a_url=OFFLINE_TIER_A, session_id=SESSION,
                          history_layout="spend_down"))
     brain.store = store
     brain.gateway = _WarmGateway()
@@ -612,7 +614,7 @@ async def test_a_reseal_with_nothing_to_do_costs_no_warm(store, monkeypatch):
 def test_history_off_sends_the_prompt_this_brain_sent_before(store):
     from brain.app import Brain, Config
 
-    brain = Brain(Config(prompts_root=str(PROMPTS), history=False))
+    brain = Brain(Config(prompts_root=str(PROMPTS), tier_a_url=OFFLINE_TIER_A, history=False))
     assert brain.config.history is False
     # `start()` hands the assembler `history=None` in that case, which is what
     # `assembler(None)` is here.
@@ -646,7 +648,7 @@ def _brain_for_warm(store, monkeypatch, *, live_hook: bool = False, **cfg):
     """
     from brain.app import Brain, Config
 
-    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
+    brain = Brain(Config(prompts_root=str(PROMPTS), tier_a_url=OFFLINE_TIER_A, session_id=SESSION,
                          history_reseal_min_s=0.0, history_layout="spend_down", **cfg))
     brain.store = store
     brain.gateway = _WarmGateway()
@@ -1060,7 +1062,7 @@ def _per_turn_brain(store, monkeypatch, **cfg):
     # branches of the ruling get their own tests, with their own knobs, in
     # section "the deferred fold" below.
     cfg.setdefault("history_fold_silence_s", 0.0)
-    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
+    brain = Brain(Config(prompts_root=str(PROMPTS), tier_a_url=OFFLINE_TIER_A, session_id=SESSION,
                          history_reseal_min_s=30.0, history_layout=LAYOUT_PER_TURN,
                          **cfg))
     brain.store = store
@@ -2052,7 +2054,7 @@ def _realigning_brain(store, monkeypatch, *, layout: str = "spend_down", **cfg):
     async def _noop(arguments, context):  # pragma: no cover - never executed here
         return {}
 
-    brain = Brain(Config(prompts_root=str(PROMPTS), session_id=SESSION,
+    brain = Brain(Config(prompts_root=str(PROMPTS), tier_a_url=OFFLINE_TIER_A, session_id=SESSION,
                          history_reseal_min_s=0.0, history_layout=layout, **cfg))
     brain.store = store
     brain.gateway = _WarmGateway()

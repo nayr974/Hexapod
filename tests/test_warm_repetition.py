@@ -6,6 +6,8 @@ from brain.app import Brain, Config
 from brain.context import ContextAssembler
 from brain.gateway import UsageDelta
 
+from tests.conftest import OFFLINE_TIER_A
+
 
 class Gateway:
     def __init__(self, cached):
@@ -26,7 +28,7 @@ class Gateway:
 ])
 async def test_resealed_warm_stops_only_on_observed_progress(values, passes, status):
     root = Path(__file__).resolve().parents[1] / 'prompts'
-    obj = Brain(Config(prompts_root=str(root)))
+    obj = Brain(Config(prompts_root=str(root), tier_a_url=OFFLINE_TIER_A))
     obj.assembler = ContextAssembler(root)
     obj.gateway = Gateway(values)
     result = await obj.warm_prefix(repeat=True)
@@ -54,7 +56,7 @@ async def test_shape_fallback_is_real_bounded_and_never_false_success(
             value = len(self.requests) * 800 if fail_at == 3 else 1600
             yield UsageDelta(prompt_tokens=4817, cached_tokens=value, completion_tokens=1)
     root = Path(__file__).resolve().parents[1] / 'prompts'
-    obj = Brain(Config(prompts_root=str(root)))
+    obj = Brain(Config(prompts_root=str(root), tier_a_url=OFFLINE_TIER_A))
     obj.assembler = ContextAssembler(root)
     obj.gateway = Refusal([])
     result = await obj.warm_prefix(repeat=repeat)
@@ -70,7 +72,7 @@ async def test_shape_fallback_is_real_bounded_and_never_false_success(
 @pytest.mark.asyncio
 async def test_cache_regression_is_distinct_from_stable():
     root = Path(__file__).resolve().parents[1] / 'prompts'
-    obj = Brain(Config(prompts_root=str(root)))
+    obj = Brain(Config(prompts_root=str(root), tier_a_url=OFFLINE_TIER_A))
     obj.assembler = ContextAssembler(root)
     obj.gateway = Gateway([3200, 1600])
     result = await obj.warm_prefix(repeat=True)
@@ -97,7 +99,8 @@ async def test_single_pass_rollback_keeps_warming_and_original_shape_fallback(re
                 raise EngineError('shape', tier='a', status_code=400, body='refused')
             yield UsageDelta(prompt_tokens=1617, cached_tokens=1600, completion_tokens=1)
     root = Path(__file__).resolve().parents[1] / 'prompts'
-    obj = Brain(Config(prompts_root=str(root), prefix_warm_max_passes=1))
+    obj = Brain(Config(prompts_root=str(root), prefix_warm_max_passes=1,
+                       tier_a_url=OFFLINE_TIER_A))
     obj.assembler = ContextAssembler(root)
     obj.gateway = Rollback([])
     result = await obj.warm_prefix(repeat=True)

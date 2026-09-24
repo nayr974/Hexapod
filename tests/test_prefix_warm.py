@@ -49,6 +49,8 @@ from brain.tools import ToolRegistry
 from brain.tools.registry import Tool
 from brain.turn.engine import RunEngine
 
+from tests.conftest import OFFLINE_TIER_A
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 
 
@@ -94,6 +96,7 @@ class WarmGateway:
 
 
 def brain_with(gateway: WarmGateway, **cfg) -> Brain:
+    cfg.setdefault("tier_a_url", OFFLINE_TIER_A)
     brain = Brain(Config(prompts_root=str(REPO / "prompts"), **cfg))
     brain.assembler = ContextAssembler(REPO / "prompts")
     brain.gateway = gateway
@@ -816,9 +819,22 @@ def tokenize_stub(monkeypatch, bodies: list[dict]) -> None:
     )
 
 
+#: Task 97 D.3: the one shape in this file that cannot take `OFFLINE_TIER_A`.
+#: `thinking_brain` aligns through the REAL `tier_a_counter`, and `Brain.start`
+#: leaves `aligned` at None when there is no Tier A URL at all, so an empty
+#: string turns the alignment tests into no-ops that still pass their first
+#: assertion. The counter here runs against `tokenize_stub`'s
+#: `httpx.MockTransport`, which resolves nothing and opens no socket, so the
+#: URL only has to be a URL. It is deliberately NOT loopback: if the stub is
+#: ever removed, the guard refuses it by the non-loopback rule rather than
+#: letting it dial something real.
+STUB_TIER_A = "http://tier-a.test"
+
+
 def thinking_brain(monkeypatch, bodies: list[dict], **cfg) -> Brain:
     """A brain aligned through the REAL `tier_a_counter`, against that stub."""
     tokenize_stub(monkeypatch, bodies)
+    cfg.setdefault("tier_a_url", STUB_TIER_A)
     brain = brain_with(WarmGateway(), **cfg)
     brain.tools = registry_out_of_order()
     brain.block_size = BlockSize(BLOCK, "env", "the live block, for the arithmetic")

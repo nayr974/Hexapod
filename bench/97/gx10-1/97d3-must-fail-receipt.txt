@@ -1,0 +1,179 @@
+TASK 97 D.3 -- the guard driven against a test built to open a socket.
+gx10-1, 2026-09-24T23:19:38Z. Throwaway file tests/test_zz_throwaway_socket.py,
+removed after this run; the permanent version is tests/test_no_outbound_sockets.py.
+
+$ uv run pytest tests/test_no_outbound_sockets.py tests/test_zz_throwaway_socket.py -q
+
+........FF.                                                              [100%]
+=================================== FAILURES ===================================
+_________________ test_this_test_opens_an_outbound_connection __________________
+
+    def test_this_test_opens_an_outbound_connection() -> None:
+>       socket.create_connection(("127.0.0.1", 8000), timeout=0.5)
+
+tests/test_zz_throwaway_socket.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/socket.py:850: in create_connection
+    sock.connect(sa)
+tests/conftest.py:463: in _guarded_connect
+    _guard(self, address)
+tests/conftest.py:459: in _guard
+    _refuse(item, host, port)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+item = <Function test_this_test_opens_an_outbound_connection>
+host = '127.0.0.1', port = 8000
+
+    def _refuse(item, host: str, port: int) -> None:
+        if item is not None:
+            who = item.nodeid
+        elif _last_item is not None:
+            who = (f"a thread still running after {_last_item.nodeid} finished "
+                   "(nothing is between tests here, so this is a leak)")
+        else:
+            who = "<import or collection, before any test ran>"
+        service = _KNOWN_SERVICE_PORTS.get(port)
+        if host not in _LOOPBACK_HOSTS:
+            clause = (f"{host} is not loopback. Nothing in this suite talks off "
+                      "this box; a unit test that does is reaching a real service.")
+        elif service is not None:
+            clause = (f"Port {port} is {service}. This is the exact hazard the "
+                      "guard exists for: today the connection is refused in about "
+                      "3 ms because nothing happens to be there, and the day an "
+                      "engine is brought up on it this offline unit test becomes a "
+                      "scrape of a live vLLM under load, inside its own budget.")
+        elif not _bound_here(host, port):
+            clause = (f"This pytest process never bound {host}:{port}, so the "
+                      "connection would reach whatever else on the box is there -- "
+                      "and on gx10-1 that is the robot's own services.")
+        elif _entry(item) is None:
+            clause = (f"This process DID bind {host}:{port}, so the server is very "
+                      "likely this test's own -- but the test is not in "
+                      "NET_ALLOWLIST, and the allowlist is where it says so.")
+        else:  # pragma: no cover - the allow path returned before this
+            clause = "Refused."
+>       raise OutboundSocketBlocked(
+            f"{who} tried to open a socket to {host}:{port}.\n"
+            f"\n{clause}\n"
+            "\nThe suite blocks outbound sockets (task 97 D.3, tests/conftest.py)."
+            "\n\n  * If the test deliberately starts a LOCAL SERVER and talks to "
+            "it, add\n    its path or nodeid to NET_ALLOWLIST in "
+            "tests/conftest.py WITH THE REASON.\n"
+            "  * If it needs a running engine, mark it `live`; it will then skip "
+            "itself\n    when the engine is down, which is the contract that "
+            "marker already has.\n"
+            "  * Otherwise the connection is the defect, not the inconvenience. "
+            "Find the\n    address in the config it came from and pin it out: a "
+            "bare `Config()` takes\n    DEFAULT_TIER_A_URL "
+            "('http://127.0.0.1:8000'), so `Config(tier_a_url=\"\")`\n"
+            "    is usually the whole fix. Or stub the client "
+            "(`httpx.MockTransport`).\n"
+            "\nRun the tree with HEXAPOD_TEST_NET_AUDIT=1 to see every outbound "
+            "connection\nit attempts, blocking none of them.\n"
+        )
+E       tests.conftest.OutboundSocketBlocked: tests/test_zz_throwaway_socket.py::test_this_test_opens_an_outbound_connection tried to open a socket to 127.0.0.1:8000.
+E       
+E       Port 8000 is DEFAULT_TIER_A_URL, the brain's Tier A. This is the exact hazard the guard exists for: today the connection is refused in about 3 ms because nothing happens to be there, and the day an engine is brought up on it this offline unit test becomes a scrape of a live vLLM under load, inside its own budget.
+E       
+E       The suite blocks outbound sockets (task 97 D.3, tests/conftest.py).
+E       
+E         * If the test deliberately starts a LOCAL SERVER and talks to it, add
+E           its path or nodeid to NET_ALLOWLIST in tests/conftest.py WITH THE REASON.
+E         * If it needs a running engine, mark it `live`; it will then skip itself
+E           when the engine is down, which is the contract that marker already has.
+E         * Otherwise the connection is the defect, not the inconvenience. Find the
+E           address in the config it came from and pin it out: a bare `Config()` takes
+E           DEFAULT_TIER_A_URL ('http://127.0.0.1:8000'), so `Config(tier_a_url="")`
+E           is usually the whole fix. Or stub the client (`httpx.MockTransport`).
+E       
+E       Run the tree with HEXAPOD_TEST_NET_AUDIT=1 to see every outbound connection
+E       it attempts, blocking none of them.
+
+tests/conftest.py:416: OutboundSocketBlocked
+____________________ test_this_test_dials_a_remote_address _____________________
+
+    def test_this_test_dials_a_remote_address() -> None:
+>       socket.create_connection(("1.1.1.1", 443), timeout=0.5)
+
+tests/test_zz_throwaway_socket.py:11: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/socket.py:850: in create_connection
+    sock.connect(sa)
+tests/conftest.py:463: in _guarded_connect
+    _guard(self, address)
+tests/conftest.py:459: in _guard
+    _refuse(item, host, port)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+item = <Function test_this_test_dials_a_remote_address>, host = '1.1.1.1'
+port = 443
+
+    def _refuse(item, host: str, port: int) -> None:
+        if item is not None:
+            who = item.nodeid
+        elif _last_item is not None:
+            who = (f"a thread still running after {_last_item.nodeid} finished "
+                   "(nothing is between tests here, so this is a leak)")
+        else:
+            who = "<import or collection, before any test ran>"
+        service = _KNOWN_SERVICE_PORTS.get(port)
+        if host not in _LOOPBACK_HOSTS:
+            clause = (f"{host} is not loopback. Nothing in this suite talks off "
+                      "this box; a unit test that does is reaching a real service.")
+        elif service is not None:
+            clause = (f"Port {port} is {service}. This is the exact hazard the "
+                      "guard exists for: today the connection is refused in about "
+                      "3 ms because nothing happens to be there, and the day an "
+                      "engine is brought up on it this offline unit test becomes a "
+                      "scrape of a live vLLM under load, inside its own budget.")
+        elif not _bound_here(host, port):
+            clause = (f"This pytest process never bound {host}:{port}, so the "
+                      "connection would reach whatever else on the box is there -- "
+                      "and on gx10-1 that is the robot's own services.")
+        elif _entry(item) is None:
+            clause = (f"This process DID bind {host}:{port}, so the server is very "
+                      "likely this test's own -- but the test is not in "
+                      "NET_ALLOWLIST, and the allowlist is where it says so.")
+        else:  # pragma: no cover - the allow path returned before this
+            clause = "Refused."
+>       raise OutboundSocketBlocked(
+            f"{who} tried to open a socket to {host}:{port}.\n"
+            f"\n{clause}\n"
+            "\nThe suite blocks outbound sockets (task 97 D.3, tests/conftest.py)."
+            "\n\n  * If the test deliberately starts a LOCAL SERVER and talks to "
+            "it, add\n    its path or nodeid to NET_ALLOWLIST in "
+            "tests/conftest.py WITH THE REASON.\n"
+            "  * If it needs a running engine, mark it `live`; it will then skip "
+            "itself\n    when the engine is down, which is the contract that "
+            "marker already has.\n"
+            "  * Otherwise the connection is the defect, not the inconvenience. "
+            "Find the\n    address in the config it came from and pin it out: a "
+            "bare `Config()` takes\n    DEFAULT_TIER_A_URL "
+            "('http://127.0.0.1:8000'), so `Config(tier_a_url=\"\")`\n"
+            "    is usually the whole fix. Or stub the client "
+            "(`httpx.MockTransport`).\n"
+            "\nRun the tree with HEXAPOD_TEST_NET_AUDIT=1 to see every outbound "
+            "connection\nit attempts, blocking none of them.\n"
+        )
+E       tests.conftest.OutboundSocketBlocked: tests/test_zz_throwaway_socket.py::test_this_test_dials_a_remote_address tried to open a socket to 1.1.1.1:443.
+E       
+E       1.1.1.1 is not loopback. Nothing in this suite talks off this box; a unit test that does is reaching a real service.
+E       
+E       The suite blocks outbound sockets (task 97 D.3, tests/conftest.py).
+E       
+E         * If the test deliberately starts a LOCAL SERVER and talks to it, add
+E           its path or nodeid to NET_ALLOWLIST in tests/conftest.py WITH THE REASON.
+E         * If it needs a running engine, mark it `live`; it will then skip itself
+E           when the engine is down, which is the contract that marker already has.
+E         * Otherwise the connection is the defect, not the inconvenience. Find the
+E           address in the config it came from and pin it out: a bare `Config()` takes
+E           DEFAULT_TIER_A_URL ('http://127.0.0.1:8000'), so `Config(tier_a_url="")`
+E           is usually the whole fix. Or stub the client (`httpx.MockTransport`).
+E       
+E       Run the tree with HEXAPOD_TEST_NET_AUDIT=1 to see every outbound connection
+E       it attempts, blocking none of them.
+
+tests/conftest.py:416: OutboundSocketBlocked
+=========================== short test summary info ============================
+FAILED tests/test_zz_throwaway_socket.py::test_this_test_opens_an_outbound_connection
+FAILED tests/test_zz_throwaway_socket.py::test_this_test_dials_a_remote_address
