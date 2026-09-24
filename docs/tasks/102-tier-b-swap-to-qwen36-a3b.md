@@ -58,6 +58,23 @@ A.3. `deploy/models.lock` gains the 35B checkpoint's 19 entries (task 99
 F.2 verified them); `deploy/models.md` records the model, revision, image
 and build.
 
+A.4. (Added 23:56Z.) The one edit the swap additionally needs, named:
+`tts-qwen3-vc.service:213` `Requires=tier-b-vllm.service` must point at
+the successor unit (or at a shared alias both units provide), or TTS
+holds the old unit up; the edit is part of Part B, made by the parser
+route with a backup and reversed with the way back. `Requires=docker.service`
+is not expressible from a `--user` unit (systemd-analyze rejected it);
+`After=` only, as TTS does. Part A landed at bbc2dce0 / 62f0cd47, inert:
+the unit installed and verified, not enabled; check-models.sh reads 18/18
+on the new label and STT's label still 20/20.
+
+B.0. THE SWAP WAITS FOR RYAN'S OWN WORD in gx10-2's terminal (as the 4B
+load, the deletion and the push did). The planning session had said
+"nothing swaps tonight" and then ordered Part B on the standing order;
+gx10-2 held, rightly: a Tier B model change is a design decision, the
+35B has never run beside STT and TTS, and the trial day should start
+when Ryan is there to hear it. A relayed word is not the approval.
+
 ## Part B: the swap (gx10-2, announced)
 
 B.1. Step line to the planning session (units, expected length ~5 min of
