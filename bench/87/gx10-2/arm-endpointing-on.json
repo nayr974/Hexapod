@@ -1,0 +1,151 @@
+{
+  "arm": "endpointing-on",
+  "url": "ws://127.0.0.1:18802/v1/realtime",
+  "rows": [
+    {
+      "n_partials": 4,
+      "reached_full_text": false,
+      "commit_to_final_ms": 41.6,
+      "full_text_to_commit_ms": null,
+      "wer": 0.0,
+      "hyp": "Move forward three steps and then stop.",
+      "last_partial": "Move forward three steps and then",
+      "id": "u01",
+      "words": 7
+    },
+    {
+      "n_partials": 7,
+      "reached_full_text": true,
+      "commit_to_final_ms": 40.3,
+      "full_text_to_commit_ms": 141.4,
+      "wer": 0.0,
+      "hyp": "What is the battery level right now?",
+      "last_partial": "What is the battery level right now",
+      "id": "u02",
+      "words": 7
+    },
+    {
+      "n_partials": 6,
+      "reached_full_text": false,
+      "commit_to_final_ms": 41.0,
+      "full_text_to_commit_ms": null,
+      "wer": 0.0,
+      "hyp": "Turn to your left and look at the doorway.",
+      "last_partial": "Turn to your left and look at the door",
+      "id": "u03",
+      "words": 9
+    },
+    {
+      "n_partials": 7,
+      "reached_full_text": true,
+      "commit_to_final_ms": 41.0,
+      "full_text_to_commit_ms": 59.9,
+      "wer": 0.0,
+      "hyp": "Tell me what you can see in front of you.",
+      "last_partial": "Tell me what you can see in front of you",
+      "id": "u04",
+      "words": 10
+    },
+    {
+      "n_partials": 11,
+      "reached_full_text": true,
+      "commit_to_final_ms": 56.3,
+      "full_text_to_commit_ms": 39.1,
+      "wer": 0.0,
+      "hyp": "Please wait here until I come back from the other room.",
+      "last_partial": "Please wait here until I come back from the other room",
+      "id": "u05",
+      "words": 11
+    },
+    {
+      "n_partials": 9,
+      "reached_full_text": true,
+      "commit_to_final_ms": 40.7,
+      "full_text_to_commit_ms": 59.1,
+      "wer": 0.0,
+      "hyp": "How long have you been running since the last restart?",
+      "last_partial": "How long have you been running since the last restart",
+      "id": "u06",
+      "words": 10
+    },
+    {
+      "n_partials": 12,
+      "reached_full_text": true,
+      "commit_to_final_ms": 41.6,
+      "full_text_to_commit_ms": 59.9,
+      "wer": 0.0,
+      "hyp": "Set the walking speed to slow and keep it there for now.",
+      "last_partial": "Set the walking speed to slow and keep it there for now",
+      "id": "u07",
+      "words": 12
+    },
+    {
+      "n_partials": 12,
+      "reached_full_text": true,
+      "commit_to_final_ms": 40.4,
+      "full_text_to_commit_ms": 379.2,
+      "wer": 0.0,
+      "hyp": "Is there anything blocking the path ahead of you at the moment?",
+      "last_partial": "Is there anything blocking the path ahead of you at the moment",
+      "id": "u08",
+      "words": 12
+    },
+    {
+      "n_partials": 1,
+      "reached_full_text": false,
+      "commit_to_final_ms": 41.7,
+      "full_text_to_commit_ms": null,
+      "wer": 0.0,
+      "hyp": "Stand up",
+      "last_partial": "Stand",
+      "id": "u09",
+      "words": 2
+    },
+    {
+      "n_partials": 10,
+      "reached_full_text": false,
+      "commit_to_final_ms": 40.6,
+      "full_text_to_commit_ms": null,
+      "wer": 0.0,
+      "hyp": "Report your current position and the heading you are facing.",
+      "last_partial": "Report your current position and the heading you are",
+      "id": "u10",
+      "words": 10
+    },
+    {
+      "n_partials": 13,
+      "reached_full_text": true,
+      "commit_to_final_ms": 41.1,
+      "full_text_to_commit_ms": 219.5,
+      "wer": 0.0,
+      "hyp": "If the floor is uneven, take shorter steps and keep your balance.",
+      "last_partial": "If the floor is uneven, take shorter steps and keep your balance",
+      "id": "u11",
+      "words": 12
+    },
+    {
+      "n_partials": 13,
+      "reached_full_text": true,
+      "commit_to_final_ms": 41.8,
+      "full_text_to_commit_ms": 139.7,
+      "wer": 0.0,
+      "hyp": "I would like you to follow me down the hallway and wait by the stairs.",
+      "last_partial": "I would like you to follow me down the hallway and wait by the stairs",
+      "id": "u12",
+      "words": 15
+    },
+    {
+      "n_partials": 1,
+      "reached_full_text": false,
+      "commit_to_final_ms": -1320.0,
+      "full_text_to_commit_ms": null,
+      "wer": 0.6667,
+      "hyp": "Alpha. Brav",
+      "last_partial": "Alpha",
+      "gt_partial_lag_ms": [
+        181.5
+      ],
+      "id": "ground-truth"
+    }
+  ]
+}

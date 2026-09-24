@@ -512,6 +512,39 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    the engine last began serving (never a designed `AmbientAborted`),
    and the engine answering `/v1/models` (CLAUDE.md).
 
+10. **The STT's endpointing stays off, and `chunk_size` is not a knob.**
+    `--asr.endpointing.enable=false` in `deploy/stt-nemo-speech.service` is
+    load-bearing: with it on, the recogniser finalises at the **first** internal
+    pause. Measured on a clip whose content is known by construction (three
+    words separated by 600 ms of silence): `Alpha Bravo Charlie` at WER
+    **0.000** with it off, `Alpha. Brav` at WER **0.667** with it on — cut
+    mid-word, third word lost (results 87 arm 5). Task 04 Part E reached the
+    same conclusion from the other direction. `--asr.streaming.chunk_size` is
+    accepted by the argument parser and **has no effect at all** — 0.08 and 1.0
+    both leave the engine at `step=160ms` (results 87 arm 4); the step is
+    `(center + right) × 80 ms` and nothing else. Symptom of getting this wrong:
+    sentences truncated at a breath, or a "chunk size" experiment that returns a
+    clean null. Check: the recogniser's creation line, printed on the first
+    request, reads `left=70 center=1 right=1 attention=72 step=160ms`; and a
+    stream of speech followed by silence with **no commit** returns no final.
+
+11. **Transcription's share of the turn is the brain's commit decision, not the
+    STT.** The service's reply to `commit` is a constant **~41 ms** (results 82
+    B.2 and B.5, and results 87 arm 1 — three independent runs across two
+    processes), with WER 0.000 on the bench set. The final comes back only in
+    reply to `input_audio_buffer.commit` (`stt.py:18-21`), so end-of-speech to
+    final is `eos_to_commit_ms` + ~41 ms, and the first term is the brain's
+    endpointer. **That term is still unmeasured** — it lives in the ledger's
+    per-turn marks (`gateway_voice/marks.py:95-108`) on whichever box runs the
+    brain, and results 82's Part A is open pending gx10-1's read. Do not budget
+    the 0.015 s or the 0.136 s from `stt.py:43-44`: the first is refuted by the
+    41 ms, the second has stale provenance and the attempt to replace it was
+    retracted. A **lower bound** on what a faster endpointer could buy is the
+    ledger's `eos_to_commit_ms` minus ~60 ms, and only for the two-thirds of
+    utterances whose partials carry the complete text — for the other third the
+    last word is not in the partials at all (results 87: the same four of twelve
+    at every setting tested).
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any

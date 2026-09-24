@@ -156,15 +156,123 @@ the lookahead being paid for.
 Both ran with Tier B mostly idle and no memory pressure, so neither arm's
 figures are contention artefacts.
 
+## Arm 4 — `chunk_size` is inert on this build
+
+**No comparison numbers are reported for this arm, because it measured nothing.**
+
+`chunk_size=0.08`, right context 1, warmed and the recogniser's creation line
+read before anything else:
+
+```
+arm 4   left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+control left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+```
+
+Byte-identical. To separate "inert" from "clamped to a valid range", the arm was
+re-run at **`chunk_size=1.0`** — 12.5× the default:
+
+```
+chunk_size=1.0  left=70 center=1 right=1 attention=72 encoder-frames step=160ms
+```
+
+Also identical. **`--asr.streaming.chunk_size` is accepted by the argument
+parser and has no effect on this build.** The step is set by
+`step = (center + right) × 80 ms` and nothing else. Running the twelve would
+have produced a clean null that looked like "chunk size does not matter", which
+is a different and much stronger claim than the true one.
+
+## Arm 5 — endpointing on: invisible on the twelve, destructive on the clip
+
+`--asr.endpointing.enable=true` is the **only** endpointing key the binary
+accepts; `asr.endpointing.silence_ms`, `.timeout_ms`, `.ms`, `.stop_ms`,
+`.start_ms`, `.threshold` and `.min_silence_ms` are all rejected as unknown
+options.
+
+**This arm cannot be verified from the creation line** — it reports
+left/center/right/step and says nothing about endpointing. So it was verified
+behaviourally (`bench/87/gx10-2/endpointing_probe.py`): stream one utterance,
+then 4 s of silence, and **send no commit**.
+
+```
+u04: 2.48 s audio (eos 2.38 s) + 4.00 s silence, NO commit sent
+FINAL WITHOUT COMMIT at 3.24 s (+0.86 s vs end of speech) -> endpointing ACTIVE
+  transcript: 'Tell me what you can see in front of you.'
+```
+
+So it works, and on a clean utterance it finalises ~0.86 s after end of speech
+with a correct transcript.
+
+**On the twelve it changed nothing:** 4/12 missing (`u01`, `u03`, `u09`,
+`u10`), WER 0.000, `commit_to_final` ~41 ms — identical to the control. Their
+trailing silence is 0.06–0.30 s, far too little to trigger it, so the twelve are
+*blind* to this setting.
+
+**The constructed clip is what exposed it**, and the result is the argument for
+leaving endpointing off:
+
+| arm | transcript of the clip | WER |
+|---|---|---|
+| control | `Alpha Bravo Charlie` | **0.000** |
+| endpointing on | `Alpha. Brav` | **0.667** |
+
+Endpointing fired at the **first** 600 ms gap, cut the utterance mid-word, and
+lost the third word entirely. Task 04 Part E rejected endpointing on the grounds
+that it "fires 1.2 to 5.9 s *before* end of speech and doubles WER"; that
+finding is now reproduced directly on this box, against a clip whose true
+content is known by construction.
+
+## The arms together
+
+| arm | applied config verified | missing last word | clip WER |
+|---|---|---|---|
+| right context 0 | `right=0 step=80ms` | 4 / 12 | 0.000 |
+| **right context 1 (control, = live)** | `right=1 step=160ms` | **4 / 12** | **0.000** |
+| right context 2 | `right=2 step=240ms` | 3 / 12 | 0.000 |
+| chunk_size 0.08 | **unchanged — inert** | not run | — |
+| endpointing on | behavioural probe | 4 / 12 | **0.667** |
+
+## The plain statement
+
+**The last word that only the final carries is the model's, not the live
+settings'.**
+
+`u01`, `u03` and `u09` fail at every right context, with endpointing on and
+off. The only setting that touched the fraction moved it by **one utterance**,
+at double the lookahead — and `u10`, the one it recovered, is the least
+consistent of the four. Nothing available on this build fixes the other three.
+
+Two of the four knobs the brief hoped to test turned out not to be knobs:
+`chunk_size` does nothing, and endpointing is not a partial-timing setting but
+an utterance-terminating one that is **actively harmful** at internal pauses.
+
+The live configuration is therefore **correct as it stands**, and for a reason
+now measured here rather than inherited: right context 1 is as good as 0 or 2
+for this effect, and endpointing off is what keeps a pause from truncating a
+sentence.
+
 ## Next
 
-Right context is largely excluded. Remaining: **chunk 0.08** (with the startup
-line read first, since `chunk_size` may be inert) and **endpointing on**. Each
-needs its own window.
+All five arms are done. What remains open is **why** `u01`, `u03` and `u09`
+behave this way — a property of the recogniser that no exposed setting reaches.
+Answering it would need a different model or a build with more of its streaming
+configuration exposed, neither of which is a bench arm.
 
 ## Provenance
 
 `bench/87/gx10-2/`: `standin.py`, `run_arm.py`, `build_ground_truth.py`,
-`gt-index.json`, `arm-rc1-control.json`. Utterances are results 82's twelve
+`endpointing_probe.py`, `onehz_span.py`, `gt-index.json`, and
+`arm-rc1-control.json`, `arm-rc2.json`, `arm-rc0.json`,
+`arm-endpointing-on.json`.
+
+**1 Hz record beside every arm** (`onehz_span.py`, read positionally):
+
+| arm | samples | Tier B busy | GPU util max | pressure |
+|---|---|---|---|---|
+| rc2 | 154 | 7.1 % | 96 % | 0.00 |
+| rc0 | 153 | 5.2 % | 96 % | 0.00 |
+| endpointing on | 165 | 6.7 % | 96 % | 0.00 |
+
+No arm ran under memory pressure and none under heavy Tier B load, so none of
+these figures is a contention artefact. Utterances are results 82's twelve
 (`bench/82/gx10-2/B1-index.json`); the fixture is
 `~/bench-archive/87/gt-alpha-bravo-charlie.wav`, sha256 `c3dfed358f87…`.
