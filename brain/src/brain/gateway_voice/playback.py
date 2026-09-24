@@ -365,11 +365,20 @@ class PlaybackTracker:
         self._at = time.monotonic() if now is None else float(now)
         self._frames += 1
         run_id = frame.get("run_id")
-        if run_id != self._last_run_id:
+        # TASK 95 (2): a frame that OMITS the run says nothing about which run
+        # it belongs to. Treating that absence as a change did two wrong things
+        # at once -- it discarded the running reply's first-sound stamp, and it
+        # recorded the next stamp against no run at all, which is what the
+        # guard in `first_sound` was then asked to sort out. An omitted run is
+        # now carried on the last one actually seen, and only a DIFFERENT run
+        # resets the stamp.
+        if run_id is None:
+            run_id = self._last_run_id
+        elif run_id != self._last_run_id:
             # A new reply's position stream. The previous run's first sound
             # belongs to the previous run and is not carried forward.
             self._first_sound = None
-        self._last_run_id = run_id
+            self._last_run_id = run_id
         self._note_first_sound(frame, run_id, self._at)
 
     def _note_first_sound(
@@ -437,7 +446,17 @@ class PlaybackTracker:
         found = self._first_sound
         if found is None or run_id is None:
             return None
-        if found.run_id and str(run_id) != found.run_id:
+        # TASK 95, and the bug the docstring above already describes without
+        # catching. The old test was `if found.run_id and ...`, which
+        # SHORT-CIRCUITS when the stamp has no run at all: a run-less stamp was
+        # handed to every caller, so the mic socket's row -- written first, and
+        # carrying the true `speech_end` -- was differenced against whichever
+        # reply the tracker happened to hold. gx10-1's 07:04Z read found
+        # `eos_to_first_heard_ms` NEGATIVE on 300 of the 303 rows that carry it,
+        # p50 -26,723 ms and worst -8.3e6 ms, unchanged in the six days since
+        # the field appeared. Task 44's fix covered a MISMATCHED run; this is a
+        # MISSING one, and "absent, never wrong" has to mean both.
+        if str(run_id) != (found.run_id or ""):
             return None
         return found
 
