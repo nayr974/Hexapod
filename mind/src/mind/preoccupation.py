@@ -92,14 +92,48 @@ TIMEOUT_S = 20.0
 ARM_ABOUT = "ryan"
 ARM_PERSON = "ryan"
 
+#: TASK 90. The old prompt asked for "ONE thing that is still unresolved" and
+#: mentioned the empty answer last, as a fallback. Results 89 measured the
+#: consequence: a concern came back on 12 of 12 bundles, including three whose
+#: thread was resolved in a beat the concern itself cited, two that were inner
+#: voice only, and one that was pure noise. gx10-1's B.5 read found the same
+#: shape live -- 452 accepted against 77 rejected all-time over 529 passes,
+#: with `fewer than two beats resolve` the ONLY rejection reason ever recorded.
+#: The faculty does not decline.
+#:
+#: This version puts the empty answer FIRST, as the default, and names what
+#: does not earn a concern. Measured on task 90's tuning set and then once on a
+#: held-out set, with IDENTICAL results on both -- unresolved threads found 5/6,
+#: resolved-thread concerns 1/3, quiet bundles declined 2/3, all twelve within
+#: twenty words, all cited ids known, watch terms grounded 6/6. Strictly better
+#: than the old prompt on every criterion and equal on none it worsened.
+#:
+#: IT DOES NOT REACH THE BAR. Draft 5.3 wants 3/3 on resolved bundles (hard)
+#: and 3/3 on quiet ones; this is 1/3 and 2/3. The apply-side gates that get
+#: resolved to 2/3 and quiet to 3/3 cost unresolved (5/6 -> 4/6) and grounded
+#: terms (6/6 -> 4/6), so they are a TRADE rather than a fix and are not landed
+#: here -- results 90 carries the numbers for that decision.
+#:
+#: No example below is a line from either scored set, or a sentence that could
+#: be something the people here said.
 SYSTEM = (
     "You are the part of a robot's mind that keeps returning to something. You "
     "are given numbered beats: things the people here said or did, moments the "
-    "robot marked, and how it has been feeling. Answer with ONE thing that is "
-    "still unresolved -- a concern, in a sentence of at most twenty words -- "
+    "robot marked, and how it has been feeling.\n"
+    "EMPTY IS THE DEFAULT ANSWER. Most sets of beats carry nothing worth being "
+    "preoccupied by; when that is so, answer with an empty concern and no beat "
+    "ids.\n"
+    "Do NOT raise a concern when:\n"
+    "- a later beat resolves the thread (it was mended, refilled, closed, "
+    "answered) -- a resolved thread is finished, say nothing about it;\n"
+    "- the beats are unrelated to one another;\n"
+    "- the thread appears only in your own inner voice, with nothing lived or "
+    "sensed behind it.\n"
+    "Raise a concern only when two or more beats from outside your own inner "
+    "voice point at the same unfinished thing. Then answer with ONE thing that "
+    "is still unresolved -- a concern, in a sentence of at most twenty words -- "
     "the ids of the beats it rests on, and up to four watch terms taken from "
-    "those beats. Cite at least two ids, and only ids you were given. If "
-    "nothing is unresolved, answer with an empty concern."
+    "those beats. Cite at least two ids, and only ids you were given."
 )
 
 SCHEMA: dict[str, Any] = {
