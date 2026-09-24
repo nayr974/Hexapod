@@ -884,6 +884,18 @@ other worker's box; a brief names the box it is for.
   (task 89 B.5, gx10-1's read). A windowed count is checked against its
   all-time control in the same call; equal is the instrument, not the
   answer.
+- A cumulative counter or histogram has no window without a snapshot at
+  the boundary, so a change whose effect is to be read from an engine's
+  `/metrics` is preceded by a full scrape stored beside the change (the
+  snapshot IS the instrument; a later scrape minus it is the post-change
+  window). On 2026-09-24 the gist's new 60-token ceiling went live at
+  06:18:32Z on an engine that had run since 09-21, no snapshot existed,
+  and no per-request figure was reportable; the unit's periodic
+  throughput line was tried as a substitute and overstated a known
+  counter delta by 2.13x on prompt tokens (it sums every pid the
+  append-only log has seen, and its average does not cover the irregular
+  gap it is multiplied by). A log's rate line is not an integrable
+  quantity; the counters are (task 88, gx10-2's read, dd7ca4e4).
   opposite sign: an absence claim ("this never happened while X was
   true") is only as strong as its window, and a cutoff later than X's
   real start is weaker evidence, not safer. On 2026-09-17 results 40
