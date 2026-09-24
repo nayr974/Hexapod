@@ -188,3 +188,32 @@ G.4. gx10-2's Claude session was lost with the desktop; this task
 resumes when Ryan re-establishes it. `bench/99/gx10-2/standin_27b.sh`
 sits uncommitted on the box and is committed as the record of the first
 attempt with a header saying what it did.
+
+
+## Part G, amended 2026-09-24 18:0xZ from gx10-2's reads (28899012, 5b5c72de, 2ffe425d, 86bcb136)
+
+- G.3 is STRUCK: vLLM 0.28's NVFP4 paths keep the weights packed and
+  process only scales; there is no BF16-sized transient to disable, and
+  the load strategy flag is a no-op on local nvme. What took the box was
+  a 42.4 GiB HOST-memory phase in 18 s after the weights were resident
+  (the profiling forward pass with four images, compile, graph capture
+  or fork are the candidates); it is named only by one load in an
+  outage with the vLLM log on disk, never from timing.
+- Attribution: the brief's design (no watchdog) and gx10-2's arithmetic
+  (computed from weight size where results 55:759 held the measured
+  signature and results 58:543 the memwatch precedent) share the
+  incident; the earlier line that it was "not your arithmetic" is
+  withdrawn at gx10-2's request.
+- G.1's gate must read `LoadState` before `ActiveState` and refuse on a
+  unit name that does not resolve; its first version guessed names on
+  the wrong bus, read "not active" as clear, and started the 27B beside
+  the live engines (stopped within seconds, no harm). Both refusals are
+  driven.
+- D.5's 4B stand-in is a load of a KNOWN shape (three prior loads on
+  this box in the 1 Hz record): it runs under the watchdog beside the
+  live engines at the quiet gate, after gx10-2 reads the prior loads'
+  MemAvailable dip from the record and states the headroom. The
+  announced outage is for the 27B (and any first load of the 35B-A3B).
+- Disk: F.1 finds no room under the 100 GB margin; the decision (a
+  removal of DeepSeek-V4-Flash or Flash-Next, or a smaller margin) is
+  Ryan's, nothing deleted.

@@ -353,8 +353,15 @@ other worker's box; a brief names the box it is for.
   box wedged (ping and TCP accept alive, no userspace answer, ssh banner
   timeouts) until Ryan power-cycled it at 17:34Z, the robot mute from
   16:42Z (task 99 Part A, `bench/99/gx10-2/standin_27b.sh`; the planning
-  session's brief). The vLLM compressed-tensors path builds a transient
-  of roughly the model's BF16 size on load; the family is the download
+  session's brief). CORRECTED the same day by gx10-2's read: the weights
+  fit (22.6 GiB on the GPU in four seconds, 1.2 percent off the
+  prediction) and the kill was a 42.4 GiB HOST-memory phase in 18 s
+  after they were resident, with vLLM's NVFP4 paths keeping the weights
+  packed; the phase is unnamed until a load with its log on disk
+  (profiling pass, compile, graph capture and fork are the candidates),
+  and results 55:759 had recorded the identical signature on gx10-1
+  three days earlier with a memwatch already in use (results 58:543).
+  The family is the download
   rule's (what a thing must TOUCH to get there, not what it will hold),
   and the box has no separate VRAM to hide the difference in. Two rules
   from it: a
@@ -365,6 +372,13 @@ other worker's box; a brief names the box it is for.
   whose transient is unknown is taken in an ANNOUNCED OUTAGE with the
   live engines it competes with stopped, never beside them, so the worst
   case is a planned silence and not a wedged box.
+  And a gate that checks units by name reads `LoadState` before
+  `ActiveState` and refuses on a name that does not resolve: the first
+  outage gate on gx10-2 guessed unit names on the system bus (the real
+  ones are `--user` units), every probe answered "not active", the
+  gate read that as clear and started the 27B beside the live engines
+  (stopped within seconds); "I could not find it" and "it is not
+  running" are different answers (task 99 G.1, 2026-09-24).
 - Third-party clones under `~/Repos` (`RRRobot`, `qwen3.8-Flash-DGX`,
   any other upstream checkout) are read-only. A change we need in one
   lives in this repo as a patch file under `deploy/` applied at image
