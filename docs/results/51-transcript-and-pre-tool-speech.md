@@ -126,7 +126,11 @@ gates speech on tool completion.**
 
 ## The measurement
 
-`r8e90d718c26f`, *"What am I doing right now, Rich?"*, one `camera` call:
+`r8e90d718c26f`, a 33-character question of his asking what he is doing —
+**the verbatim quote reduced to its shape on 2026-09-24**, because a live
+voice turn is his conversation and the privacy rule keeps its LENGTH, not its
+words (his rulings and authorisations to this session stay verbatim; the
+distinction is who the sentence was addressed to) — one `camera` call:
 
 | event | from first delta |
 |---|---|

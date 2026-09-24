@@ -675,9 +675,14 @@ the query beside it (`tool_loop` / `turn_request` rows joined to his turns):
   A.1's field answering the question results 71 §10.7 could not.
 - `request1_finish_reason` reads `aborted:first_clause` on **23**, `stop` on
   **1**, `tool_calls` on **1** — the hold path's own signature, now on the row.
-- **His lookup question called.** 15:42:50Z, *"What's going on in the news
-  today, Reachy?"* → run `rdc5383699a89`, `iterations 2`, **`calls 2`**, the
-  reply opening with a promise and then making the call, on the fixed code.
+- **His lookup question called.** 15:42:50Z, a 40-character question naming
+  the robot and asking for current news — **the text reduced to its shape on
+  2026-09-24 and the verbatim quote removed**: it was a live voice turn, i.e.
+  his conversation, and the privacy rule keeps the LENGTH of what he said and
+  not the words. (His rulings, authorisations and reports to this session stay
+  verbatim, as below; the distinction is who the sentence was addressed to.)
+  → run `rdc5383699a89`, `iterations 2`, **`calls 2`**, the reply opening with
+  a promise and then making the call, on the fixed code.
 - **`history.promises_cut` reads 1** — D.1 fired on his live history.
 - **52 `turn_request` rows, `directive_chars 0` on every one.**
 
