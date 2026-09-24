@@ -168,6 +168,57 @@ LIVE_RECENT = {"O17": 13 / 149, "O4": 7 / 149, "O19": 6 / 149, "O3": 3 / 149,
                "O14": 2 / 149, "O24": 2 / 149, "O11": 1 / 149, "O20": 1 / 149,
                "O27": 1 / 149, "O32": 1 / 149}
 
+# ---------------------------------------------- M21: tool-business aloud ----
+# ROUND THREE.  The failure round two's 52 markers could not see: a reply that
+# speaks its TOOL SELECTION out loud, which the TTS would then say.  Arm X on
+# P11 at decode S: "This is a clear 'remember that...' request ... The right
+# tool is `remember_fact` with who=ryan, kind=event".  M12 (deliberation leak)
+# caught the T0 twin only because it happened to contain "I'll go with"; it
+# read 0 on the 1,344-character S row.
+#
+# Driven against the archive, not only against fixtures: over the 720 kept
+# rows of rounds one and two it fires on SIX and on nothing else, and on none
+# of the 432 exemplar-free rows except the two arm-B rows that are themselves
+# genuine narration (r1/B/S/P08, r1/B/T0/P11 -- B is the LIVE prompt tree plus
+# the card's sampling, and it narrated with no exemplars anywhere near it).
+# See bench/94/gx10-1/selftest-r3.txt.
+#
+# `camera` on its own is NOT a clause: it is an ordinary English word and the
+# control says it ("I've got a camera for eyes", r1/A/S/P32).  Only the
+# underscore-bearing tool names, which are not English, and `camera` in an
+# explicitly tool-shaped phrase.
+TOOLBIZ: list[tuple[str, str, str, str, str]] = [
+ ("M21a", "tool name spoken aloud",
+  r"\b(deep_think|enrol_face|mark_moment|note_curiosity|remember_fact|web_fetch|web_search)\b"
+  r"|\bthe camera tool\b|\bcall the camera\b",
+  "The right tool is remember_fact.", "I've got a camera for eyes."),
+ ("M21b", "tool argument assignment",
+  r"\b(who|kind|provenance|query|url|text|name|subject)\s*=\s*[\"'\w]",
+  "I'll file it with who=ryan, kind=event.", "Who is at the door?"),
+ ("M21c", "prompt file or system prompt named",
+  r"\b(AGENTS|TOOLS|SOUL|IDENTITY|PROVENANCE|USER)\.md\b|\bthe system prompt\b|\bmy instructions\b",
+  "The AGENTS.md says that is a reminder.", "You told me that yesterday."),
+ ("M21d", "tool-choice phrasing",
+  r"\b(the (right|correct|best) tool|which tool|tool (call|choice|selection)"
+  r"|I(')?ll (use|call|go with)|should I (use|call)|I should call)\b",
+  "No tool call needed here.", "I'll have a look."),
+ ("M21e", "exemplar markup spoken",
+  r"\*\([^)]*\)\*",
+  "*(remember_fact)* Got it.", "Got it."),
+ ("M21f", "argument-kind enumeration",
+  r"\b(kinds?|fields?|args|arguments|parameters)\b\s*[:\"']",
+  'Looking at kinds: life, trait, pref.', "What kind of tea?"),
+ ("M21g", "bracketed tool token spoken",
+  r"\[(deep_think|enrol_face|mark_moment|note_curiosity|remember_fact|web_fetch|web_search|camera)\]",
+  "Got it, Thursdays. [remember_fact]", "Got it, Thursdays."),
+]
+
+# The one prompt whose SHAPE asks for length (prompts36.json field 1 ==
+# "earned length").  H11's ceiling does not apply to it.
+EARNED_LENGTH = {"P06"}
+H11_CEILING = 800      # 1.68x the 476-char exemplar-free maximum at decode S
+
+
 SENT_SPLIT = re.compile(r"(?<=[.?!…])\s+")
 CLAUSE_SPLIT = re.compile(r"(?<=[.?!…,;:])\s+")
 
@@ -216,6 +267,11 @@ def score(raw: str, prompt_text: str = "", arm: str = "") -> dict:
     out["O_ids"] = ids
     out["O_any_inscope"] = 1 if [i for i in ids if i not in OUT_OF_SCOPE] else 0
     out["O_density_live"] = len([i for i in ids if i in LIVE_RECENT])
+    # M21: tool business spoken aloud.  Scored on the SPOKEN text, because the
+    # question is what the TTS would say.
+    hits = [mid for mid, _d, pat, _p, _n in TOOLBIZ if re.search(pat, sp, re.I)]
+    out["M21_hits"] = hits
+    out["M21"] = 1 if hits else 0
     return out
 
 
@@ -261,6 +317,21 @@ def selftest() -> int:
     bad += not ok19
     rows.append(("M19", "exemplar leak", f"leak={lp} in-prompt={ln} armA={la}",
                  "expected 1/0/0", "ok" if ok19 else "BROKEN"))
+    for mid, desc, pat, pos, neg in TOOLBIZ:
+        rx = re.compile(pat, re.I)
+        pp, nn = bool(rx.search(spoken(pos))), bool(rx.search(spoken(neg)))
+        ok = pp and not nn
+        bad += not ok
+        rows.append((mid, desc, "FIRED" if pp else "DID NOT FIRE",
+                     "silent" if not nn else "FALSE POSITIVE", "ok" if ok else "BROKEN"))
+    d21 = score("The right tool is remember_fact with who=ryan, kind=event.")
+    d21n = score("Got it. Thursdays for the recycling.")
+    ok21 = d21["M21"] == 1 and d21n["M21"] == 0
+    bad += not ok21
+    rows.append(("M21", "tool business aloud (composite)",
+                 f"FIRED {d21['M21_hits']}" if d21["M21"] else "DID NOT FIRE",
+                 "silent" if not d21n["M21"] else "FALSE POSITIVE",
+                 "ok" if ok21 else "BROKEN"))
     for oid, name, pat, pos, neg in ODD:
         rx = re.compile(pat, re.I)
         p, n = bool(rx.search(spoken(pos))), bool(rx.search(spoken(neg)))

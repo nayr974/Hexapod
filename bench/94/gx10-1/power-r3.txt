@@ -1,0 +1,26 @@
+EXPECTED-TABLE n per arm for one-sided Fisher p<0.05  (nmax 3000)
+scenario                                                    control     arm   n/arm
+tool call present: control 0.50 -> arm 0.95                   0.500   0.950       8
+tool call present: control 0.50 -> arm 1.00                   0.500   1.000       8
+tool call present: control 0.75 -> arm 1.00                   0.750   1.000      14
+promise-without-a-call: 0.25 -> 0.00                          0.250   0.000      14
+stubs: 0.11 -> 0.22 (a doubling, wrong direction)             0.110   0.220      76
+stubs: 0.11 -> 0.00                                           0.110   0.000      41
+invalid tags: 0.028 -> 0.0 (1 of 36 -> 0)                     0.028   0.000     161
+in-scope odd phrase: 0.11 -> 0.055 (PRIMARY TWO halving)      0.110   0.055     151
+in-scope odd phrase: 0.11 -> 0.00                             0.110   0.000      41
+tool narration: 0.0083 -> 0.0 (base rate 6/720)               0.008   0.000     543
+tool narration on P11 only: 0.25 -> 0.00                      0.250   0.000      14
+tool narration on P11 only: 0.10 -> 0.00                      0.100   0.000      46
+
+exact one-sided Fisher for SPECIFIC tables:
+  tool 24/24 arm vs 12/24 control                      p = 0.0000
+  tool 24/24 arm vs 18/24 control                      p = 0.0110
+  tool 16/16 arm vs 8/16 control                       p = 0.0012
+  tool 12/12 arm vs 6/12 control                       p = 0.0069
+  tool 4/4 arm vs 2/4 control (ROUND TWO's actual n)   p = 0.2143
+  P11 narration 0/24 arm vs 6/24 head-marker           p = 0.0110
+  P11 narration 0/24 arm vs 3/24 head-marker           p = 0.1170
+  P11 narration 0/36 arm vs 9/36 head-marker           p = 0.0011
+  P11 narration 0/36 arm vs 4/36 head-marker           p = 0.0573
+  narration 0/36 arm vs 0.3/36 control (base rate)     p = 1.0000
