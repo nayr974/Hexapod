@@ -854,3 +854,95 @@ No load has completed on this box. **There is still no 27B or 35B-A3B
 measurement of speed or quality here** — Parts B, C and D remain unrun for
 both, and F.3 with them. What this window establishes is why they do not start
 and which single flag is worth the next attempt.
+
+---
+
+# Window 3, 20:14–20:27Z: the documented flag works, and the cost does not move
+
+Three arms, three kills, **eight loads across three windows and not one has
+served a request**. This window's value is a chain of eliminations ending in a
+number that refuses to move.
+
+| # | arm | flags beyond the original | killed at |
+|---|---|---|---|
+| 6 | 27B | `image:1, video:0`, seqs 2, `--skip-mm-profiling` | 15.82 GiB |
+| 7 | 35B-A3B | `--skip-mm-profiling`, util 0.35 | 15.80 GiB |
+| 8 | 27B | arm 6 **+ `--max-num-batched-tokens 2048`** | 15.87 GiB |
+
+## The flag does what it says, and it is not enough
+
+Arm 6's log carries *"Skipping memory profiling for multimodal encoder and
+encoder cache."* — `--skip-mm-profiling` worked exactly as documented. The load
+died anyway, ~73 GiB in 24 s, with `torch.compile` at **0.41 s** from cache and
+the GPU flat at 23,029 MiB. **With multimodal profiling skipped entirely, the
+language-backbone profile alone still takes the box down.** The encoder is
+exonerated.
+
+Arm 7 put the remaining question to a 3B-active MoE and it died identically. A
+disjunction registered before that run — *survive and the term is the dense
+backbone; die and the term is the batch width* — resolved to the second.
+
+## Arm 8 tested the batch width, and the flag was applied
+
+vLLM's own `non-default args` line records `'max_num_batched_tokens': 2048` and
+`'skip_mm_profiling': True`, so this is **not** another arm 2: the dial was
+genuinely turned, from the 16384 a VL model's embedding size forces down to
+vLLM's own default. It died at 15.87 GiB.
+
+## The number that will not move
+
+Host memory consumed in the final phase, per arm:
+
+```
+27B original          89.1 GiB      27B video:0            72.4 GiB
+35B-A3B               68.3          27B skip-mm            73.3
+27B image:1 seqs 2    98.6          35B skip-mm            78.2
+27B image:0           95.5          27B batch 2048         73.8
+```
+
+**`--max-num-batched-tokens 2048` moved it by 0.5 GiB against `skip-mm` alone.**
+Across dense and MoE, cached and cold compile, four multimodal configurations,
+a model length cut 4×, the encoder profile removed outright and the batch width
+cut 8×, the cost stays between 68 and 99 GiB. Every flag vLLM exposes for this
+has now been turned and the number has not responded to any of them.
+
+## The lead that is not tonight's
+
+Both checkpoints are **hybrid Mamba** models:
+
+```
+config.py:605     "Mamba cache mode is set to 'align' for
+                   Qwen3_5ForConditionalGeneration by default when prefix
+                   caching is enabled"
+interface.py:911  "Setting attention block size to 1568 tokens to ensure that
+                   attention page size is >= mamba page size."
+interface.py:935  "Padding mamba page size by 0.13% ..."
+```
+
+Mamba state is allocated per sequence at state width, not per token, which is
+why a batch-width cut would not touch it — and it is allocated around the point
+every one of these loads dies. **This is a hypothesis from two log lines and
+nothing more.** No arm tested it, `--mamba-cache-mode` was never set, and it is
+recorded as the next brief's starting point rather than as a finding.
+
+Planning's instruction was to stop if arm 8 died with the same signature,
+because the remaining dial is the engine itself. It did, and the loads stopped.
+
+## The watchdog, after eight
+
+Eight consecutive kills: **25.45, 15.83, 15.93, 15.25, 15.52, ~15.5, 15.82,
+15.80, 15.87 GiB** — two on pressure, six on the floor, **no wedge**, the box
+back to 110–115 GiB within seconds every time. Against the morning it was
+written for: 0.23 GiB, 54 minutes mute, a power cycle.
+
+The one design choice that earned itself is the one I twice argued against:
+keeping **both** thresholds. Pressure caught the two loads whose collapse was
+slow enough to build an average; the floor caught the six that fell too fast
+for `avg10` to register, three of them with pressure never exceeding 2.35.
+
+## Still nothing served
+
+Parts B, C and D remain unrun for both models, and F.3 with them. The Part B
+harness exists and is verified (`bench/99/gx10-2/partb.py`: five shapes, every
+prompt and ceiling imported from the module that ships it, streaming for true
+TTFT, synthetic 640 px q85 frame) and has never had an endpoint to talk to.
