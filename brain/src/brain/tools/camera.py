@@ -191,7 +191,16 @@ PLACEHOLDER = "Let me take a look."
 #: roster is withheld." -- so this is a condition it can check, not a number
 #: it has to keep. Part E is the reason the prohibition is in the text: the
 #: camera was called unprompted on 4 of 10 turns, including for "is the
-#: kitchen light on?", which is a room-model question and not a look.
+#: kitchen light on right now?", which is a room-model question and not a
+#: look. **That is a QUOTED RECORD of a real bench call and is kept verbatim
+#: for that reason** (`docs/results/12-brain-slice-3.md:1921`, the
+#: `parte-homeassistant` turn). **It is not an example to copy (2026-09-24):**
+#: the repo's example fixture is the **lighthouse lamp**, because task 77
+#: found a real-sounding household fixture named in a prompt was taken for a
+#: fact about the room and talked about for days -- `prompts/TOOLS.md:118-122`
+#: carries the convention with that parenthesis, and
+#: `tests/rules/test_prompt_examples.py` guards it. The guard scans only
+#: `prompts/*.md`, so it cannot reach this file or the tool spec below.
 #: **TASK 88 B.1 added the two sentences about what comes back and how long it
 #: takes.** `docs/rules/tools.md` T8's rule is that a description which no
 #: longer matches the result is a lie to the model, and B.1 changed the result:

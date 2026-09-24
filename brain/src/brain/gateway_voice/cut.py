@@ -8,6 +8,18 @@ is 352.0 ms -- the VAD window itself and not a millisecond more -- and across
 356 turns **not one shows a second of trailing silence**. The STT is still
 emitting words when the commit goes out.
 
+**THE WINDOW IN THAT SENTENCE IS HISTORY (2026-09-24).** Ryan raised
+`BRAIN_VOICE_MIN_SILENCE_S` from 0.35 to 0.5 on 2026-09-24 -- "yes .5 sounds
+good, I was going to bring that up actually" -- after this instrument's own
+reading that he was still speaking when the robot committed on **at least
+9.8 % of turns (31 of 316, 26 of them still voiced at the last frame of the
+window, so a floor)**, `bench/83/gx10-1/in-flight.md:296-318`. The live path
+label is `silence:0.50` and the live window is **511.977 ms**, one measured
+reading on the `turn_marks` row stamped **2026-09-24T05:57:48.708Z, n = 1**
+(the VAD's 512-sample window rounds 0.5 s up to 8,192 samples). Results 47's
+finding is unchanged in kind -- the commit still lands inside speech -- and
+only the number it was measured at has moved.
+
 But **the cut itself has never been measured.** Partials are retained nowhere:
 `turn_end.py:313-330` keeps `latest_text` and a word high-water mark, and
 `:527-541` clears both on every `_reset_turn`. So no row on disk says how many

@@ -515,6 +515,12 @@ They cost time; they belong in the record so they cost it once.
 * **`tts_trace` rows are NOT double-encoded.** `model_gateway`'s 28,041 rows
   are; a reader that applies `json.loads` twice by habit gets a `str` back
   here and fails in a way that looks like missing data.
+  **(Correction, 2026-09-24: 28,041 is not a constant. The same count
+  read 29,514 on 2026-09-24 and rises while that source writes. And
+  `json_type(json_extract(json,'$'))` is not the control for this shape
+  -- it unwraps the string first and answers `object` either way; the
+  control is `json_type(json)` directly, `text` on a double-encoded row
+  and `object` on a sound one.)**
 * **`runs` holds one row per state TRANSITION.** A terminal is `MIN(ts)` per
   `run_id` per state group, never `SELECT ... WHERE state='FINAL'` alone.
 * **History had to come from traces at all** because `set_speech_outcome` is a

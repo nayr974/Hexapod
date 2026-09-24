@@ -39,8 +39,36 @@ this way.
 of speech and doubles WER). Nothing here ever emits an `eou_hint`;
 `turn_end.NoLearnedEou` is the vote and it says "no signal".
 
-Latency to budget with, measured in Part B under the full live load: partial
-lag 0.136 s p50 behind the audio it covers, final **0.015 s** after `commit`.
+Latency to budget with. **TASK 09 PART B'S TWO FIGURES ARE BOTH STRUCK
+(2026-09-24).** They read: "measured in Part B under the full live load:
+partial lag 0.136 s p50 behind the audio it covers, final **0.015 s** after
+`commit`." Neither is the number to budget with any more.
+
+* **`commit` -> final: 46.5 ms p50, 93.6 ms p90, n = 5,093.** Ryan's own
+  turns, read off `turn_marks` on 2026-09-24 --  `session_id='reachy'`,
+  `anchor='speech_end'`, `reason='final'`, `drive=0`
+  (`bench/82/gx10-1/a1_distributions.txt:130-145`, task 82 Part A). gx10-2's
+  bench measured the same span at **41.0 ms p50 / 41.5 p90** over twelve
+  clean renders (`docs/results/82-stt-endpoint-latency.md:97`). The struck
+  0.015 s is three times under both and was never reconciled with either.
+
+* **The partial lag is UNMEASURED.** The 0.136 s has stale provenance, and
+  the ~100 ms that was offered to replace it was RETRACTED: it measured the
+  lag against the ASR's own word-end times, which run +90 to +300 ms late, so
+  the instrument used the system under test as its own clock
+  (`docs/results/82-stt-endpoint-latency.md:169-302`, B.5 -- "the partial lag
+  is not measurable here", and the summary row "retracted"). No figure for it
+  exists on either box.
+
+**TWO QUESTIONS, AND THEY MUST NEVER BE DIFFERENCED.** The partial lag is an
+**STT service latency** -- how far behind the audio the words arrive. The
+silence wait (`turn_end.VAD_MIN_SILENCE_S`) is a **turn-boundary decision** --
+how long a pause has to last before it is taken for the end of a turn. A
+pause is not necessarily the end of a sentence, so the second is not the first
+with slack in it and subtracting one from the other answers nothing. In
+particular: the 9.8 % of turns on which Ryan was still speaking after the
+commit (31 of 316, `bench/83/gx10-1/in-flight.md:296-318`) is **not** time
+spent waiting for words that had already arrived.
 """
 
 from __future__ import annotations

@@ -271,9 +271,24 @@ class BodyTelemetry:
              (`POSE_TS` is `"ts"` and the three older rows above do exactly
              that; this one does not, and the difference is deliberate.)
           2. **No double encoding.** `_append` hands the store a dict and the
-             store encodes it once. 28,041 `model_gateway` rows are a
-             JSON-encoded *string* and every `json_extract` over them is
-             silently NULL; nothing here builds a string.
+             store encodes it once. `model_gateway` rows are a JSON-encoded
+             *string* and every `json_extract` over them is silently NULL;
+             nothing here builds a string.
+
+             **THE COUNT IS NOT A CONSTANT (2026-09-24).** It read 28,041 when
+             this was written; a read on 2026-09-24 returned **29,514**, and
+             it rises for as long as that source keeps writing. Quote it with
+             its date or do not quote it.
+
+             **AND `json_type(json_extract(json,'$'))` IS NOT THE CONTROL FOR
+             THIS SHAPE.** `json_extract(json,'$')` unwraps the encoded string
+             first, so it returns `object` for the broken rows and for the
+             healthy ones alike and can never tell them apart. The control is
+             **`json_type(json)`** directly: `text` on a double-encoded row,
+             `object` on a sound one. On 2026-09-24 that query over
+             `source='model_gateway'` returned exactly one group --
+             `('text', 'object', 29514)` -- the two columns disagreeing being
+             the whole finding.
           3. **No cross-box arithmetic.** The two boxes' clocks are skewed by
              up to ~3 s and the Pi runs BST while this box runs UTC, so
              `frame_ts` (the Pi's) and the row's `ts` column (this box's) are

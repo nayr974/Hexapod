@@ -77,6 +77,26 @@ __all__ = [
 #: Rules 1: code default 0.60, live `.env` 0.35, and the brief pins the
 #: documented 0.35 ("the deployment runs 0.35 via .env -- a deliberate
 #: snappiness choice that accepts the miscut risk", `config.py:84-91`).
+#:
+#: **THE LIVE VALUE IS NO LONGER 0.35 (2026-09-24).** Ryan raised it to 0.5
+#: that day -- "yes .5 sounds good, I was going to bring that up actually" --
+#: after a measurement that he was **still speaking when the robot committed
+#: on at least 9.8 % of turns: 31 of 316, with 26 of those 31 still voiced at
+#: the last frame of the 0.5 s post-commit window, so 9.8 % is a floor and not
+#: a rate** (`bench/83/gx10-1/in-flight.md:296-318`; the control, the same
+#: predicate on the 0.5 s BEFORE the commit, found 279 of 318 = 87.7 %).
+#: `BRAIN_VOICE_MIN_SILENCE_S=0.5` is in the live brain's environ. The
+#: constant below is the code default the knob falls back to and is left
+#: alone on purpose -- reading it is not reading the deployment.
+#:
+#: **What the new window actually costs, as ONE measured reading with its
+#: stamp and not as a distribution: `eos -> commit` = 511.977 ms, on the
+#: `turn_marks` row stamped 2026-09-24T05:57:48.708Z, n = 1.** The VAD's
+#: 512-sample window rounds 0.5 s up to 8,192 samples, which is the whole of
+#: the 11.977 ms. It is written this way because the change waited for a real
+#: turn rather than being asserted from the knob. (Seven further turns by
+#: 2026-09-24T07:17:31Z have since read 511.946-511.983 ms, confirming the
+#: reading; the single stamped row above is still what it was written from.)
 VAD_MIN_SILENCE_S = 0.35
 #: Rules 1: the minimum-turn guard. "a soft first word + a brief thinking-pause
 #: commits as its own sub-second turn, which the offline rescorer commonly

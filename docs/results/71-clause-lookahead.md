@@ -851,6 +851,12 @@ A rule that cannot be exercised yet is recorded as **untested**, never as held.
 - **Body 0.8.1's audible cue is committed but NOT DEPLOYED to the Pi.** The
   deploy is `make robot-deploy DRY=1` then `make robot-deploy`; the rollback is
   `make robot-rollback`. It is Ryan's to take.
+  - **Correction, 2026-09-24: that is RRRobot's deploy, not the body's.**
+    `make robot-deploy` runs `body/deploy/robot_deploy.py`, which globs
+    `rrrobot-*.whl` (:144) and carries RRRobot's own side effects. The body's
+    route is `uv build body --wheel -o body/env/wheels`, the wheel copied to
+    the Pi, `pip install --force-reinstall --no-deps`, and the daemon's
+    two-call stop/start (`CLAUDE.md:1085-1104`, corrected 2026-09-24).
 
 ## 17. Where this leaves the lookahead
 

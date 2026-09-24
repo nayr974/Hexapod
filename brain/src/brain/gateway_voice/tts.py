@@ -152,6 +152,16 @@ TERMINAL_MARK_FIELD = "terminal_mark"
 #: force a cut at 70 chars for the first frame or 200 chars thereafter,
 #: falling back to comma, then word boundary". 6.1 adds the first-audio rule:
 #: "the gateway cuts on the first clause boundary, not the first sentence".
+#:
+#: **THE FIRST-CUT CEILING BELOW IS A CODE DEFAULT AND IS NOT WHAT RUNS
+#: (2026-09-24).** `BRAIN_VOICE_TTS_FIRST_CUT_CHARS` overrides it
+#: (`gateway_voice/config.py:202-204`) and the live brain carries **120** in
+#: its environ, read off the running process on 2026-09-24. So the live first
+#: cut window is **120 chars**, not the 70 below. The knob is the thing to
+#: read; this constant is only its fallback, and it is deliberately unchanged
+#: so the two never quietly agree by accident.
+#: `BRAIN_VOICE_TTS_LATER_CUT_CHARS` was unset on that same read, so the 200
+#: below is live.
 FIRST_CUT_MAX_CHARS = 70
 LATER_CUT_MAX_CHARS = 200
 
@@ -971,14 +981,52 @@ CLAUSE_TRIM_ENV = "BRAIN_CLAUSE_TRIM"
 #: rule test over a failure Ryan heard, it is not this task's to rewrite, and
 #: the reading that would settle it is of the robot, not of this box.
 #:
-#: What IS established here, by reading the Pi's own client
+#: **THE CLIENT THIS WAS ESTABLISHED AGAINST IS NOT THE ONE THAT RUNS, AND
+#: THE CONCLUSION DOES NOT SURVIVE THE MOVE (2026-09-24).**
+#:
+#: What it said, kept because it carries the argument: "What IS established
+#: here, by reading the Pi's own client
 #: (`RRRobot/robot/src/rrrobot/voice/cortex_client.py`): the gap the hold opens
 #: between `audio.start` and the first PCM frame is safe there. `audio.start`
 #: resets `_last_audio_t` (:549), the end watchdog only arms after `send_end()`
 #: and grants 3.0 s (10.0 s driven, :63/:67), and the speaker pump does not
 #: open a stream on `audio.start` at all -- it starts on the first chunk off
 #: `audio_chunks()` (`audio_subprocess.py:862`), so a later first chunk starts
-#: the speaker later with speech in it rather than starving one already open.
+#: the speaker later with speech in it rather than starving one already open."
+#:
+#: **The Pi has run `body` since task 37 and the RRRobot app was removed from
+#: it entirely on Ryan's word**, so none of the above is evidence about the
+#: client that is on the other end of this socket. Re-read against
+#: `body/src/body/shell/audio.py`, it comes out HALF true:
+#:
+#:   * **The TIMERS do tolerate the gap.** `_on_audio_start` stamps
+#:     `run.last_audio_mono` and sets `run.started = True` (:2988-2991), and
+#:     the end backstop fires only on `clock.mono() - run.last_audio_mono >
+#:     END_IDLE_GRACE_S`, which is **10.0 s** in driven mode (:337, the test
+#:     at :3534-3543). `CLAUSE_TRIM_HEAD_MAX_MS` is 1.2 s, eight seconds
+#:     inside it. `UNSTARTED_RUN_DEADLINE_S` (15.0 s, :377) bounds ATTACH to
+#:     `audio.start`, not `audio.start` to first PCM, and `started` is true by
+#:     then, so the hold cannot trip that one either.
+#:
+#:   * **The SPEAKER half does not carry, and is the opposite shape.** This
+#:     body does not open a stream per reply: `AudioBackend.start` opens one
+#:     `sd.RawOutputStream` for the life of the process (:770-781) and the
+#:     thinking/filler loop is already feeding it. `_on_audio_start` then
+#:     calls `_flush_filler("audio.start")` (:2999), which deterministically
+#:     drops the queued filler. So the hold's gap lands on a device that is
+#:     ALREADY OPEN and has just had its filler taken away -- starving one
+#:     already open, which is exactly the case the old client did not have.
+#:     Worse for the reading: `SpeakerBuffer.pull` zero-fills a wholly empty
+#:     block and counts it as a SILENT CALLBACK rather than an underrun, on
+#:     purpose (:1311-1330, "the zero-fill below is a SILENT CALLBACK, not an
+#:     underrun"), so the counters would not register the gap at all. Only the
+#:     one partial block at its edge would.
+#:
+#: **So the safety of the hold is UNESTABLISHED for the current client.** It
+#: is not refuted either -- 1.2 s of added silence between the flush and the
+#: first PCM may well be inaudible against the clause it buys. What is owed is
+#: a reading of the robot with the hold on, and nothing above should be read
+#: as clearance to turn it on without one.
 CLAUSE_TRIM_HEAD_ENV = "BRAIN_CLAUSE_TRIM_HEAD"
 _FALSE = ("0", "false", "no", "off")
 _TRUE_WORDS = ("1", "true", "yes", "on")

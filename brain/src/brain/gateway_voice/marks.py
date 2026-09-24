@@ -30,9 +30,19 @@ timestamp. The anchor is the turn's end of speech, in this order:
    to hear first (`turn_end.py:355-372` logs exactly this quantity). This is
    the true end of speech and it exists only when VAD is running.
 2. `commit` -- the endpointer's decision to finalise, which is end of speech
-   **plus** the VAD hold (0.35 s in service, `min_silence_s`). Task 09
-   subtracted that hold by hand to get its EOS column; a row anchored here
-   says so in `anchor`, and every chain number is that much short.
+   **plus** the VAD hold (`min_silence_s`). Task 09 subtracted that hold by
+   hand to get its EOS column; a row anchored here says so in `anchor`, and
+   every chain number is that much short.
+
+   **THE HOLD IS NO LONGER 0.35 s (2026-09-24).** Ryan raised
+   `BRAIN_VOICE_MIN_SILENCE_S` to 0.5 that day after the measurement that he
+   was still speaking at the commit on at least 9.8 % of turns
+   (`bench/83/gx10-1/in-flight.md:296-318`). As one measured reading with its
+   stamp, not a distribution: `eos -> commit` = **511.977 ms** on the
+   `turn_marks` row at **2026-09-24T05:57:48.708Z, n = 1** -- the VAD's
+   512-sample window rounds 0.5 s up to 8,192 samples. So a row anchored at
+   `commit` is short by ~512 ms after that instant and by ~352 ms before it,
+   and which one applies is read off the row's own `ts`.
 3. the earliest mark present, for a socket that never carried a turn (the
    Pi's per-reply TTS socket: `first_audio` and `last_audio` and nothing else).
 

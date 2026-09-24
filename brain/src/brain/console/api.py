@@ -1945,15 +1945,49 @@ async def _robot_action(
         }
 
     if action == "deploy":
+        # **THE `use:` LINE BELOW NAMES THE WRONG TARGET (2026-09-24).**
+        # `make robot-deploy` deploys RRRobot's app, not the body:
+        # `body/deploy/robot_deploy.py` line 1, wheel glob `rrrobot-*.whl` at
+        # :144, with its own side effects (EOU model upload, motor PID patch,
+        # CAP_SYS_NICE, camera override, Coral runtime, daemon restart, a
+        # version bump). `make robot-build-wheel` is wrong the same way -- its
+        # comment says "the Pi wheel" and its target builds RRRobot's wheel
+        # from `~/Repos/RRRobot/robot` (`robot_deploy.py:166-188`).
+        # The body's route, the one every body version has taken (results
+        # 37/38/39) and the one CLAUDE.md was corrected to on 2026-09-24
+        # (`CLAUDE.md:1085-1104`): `uv build body --wheel -o body/env/wheels`,
+        # the wheel copied to the Pi, `/venvs/apps_venv/bin/pip install
+        # --force-reinstall --no-deps body-<ver>-py3-none-any.whl` (`--no-deps`
+        # is load-bearing on a 91 % full disk), the app stopped and started by
+        # the daemon's two-call way back, `pip show body` as the check.
         raise ConsoleError(
             501,
             "deploy is not driven from the console on this box",
             {
                 "why": (
-                    "the robot deploy is an SSH build-and-install against the Pi "
-                    "(body/deploy/robot_deploy.py), minutes long and interactive"
+                    "the robot deploy is a build-and-install over ssh against "
+                    "the Pi, minutes long and interactive"
                 ),
-                "use": "make robot-deploy DRY=1, then make robot-deploy",
+                # CORRECTED 2026-09-24. This said `make robot-deploy`, which
+                # deploys RRROBOT's app, not the body package -- with its own
+                # side effects (EOU model upload, motor PID patch,
+                # CAP_SYS_NICE, camera override, Coral runtime, daemon
+                # restart, a version bump). `make robot-build-wheel` is wrong
+                # the same way: it builds RRRobot's wheel from
+                # ~/Repos/RRRobot/robot. An operator following this payload
+                # would have put the wrong app on the robot, which is why this
+                # is corrected as a hazard and not left as prose. The route is
+                # CLAUDE.md's, and results 40:1607-1614 had recorded the
+                # Makefile's comments as misleading before it reached there.
+                "use": (
+                    "uv build body --wheel -o body/env/wheels, copy the wheel "
+                    "to the Pi, /venvs/apps_venv/bin/pip install "
+                    "--force-reinstall --no-deps body-<ver>-py3-none-any.whl "
+                    "(--no-deps is load-bearing on a full SD card), then the "
+                    "daemon's two-call way back: stop-current-app, poll "
+                    "current-app-status until it is stopped, start-app/body, "
+                    "confirm running, then pip show body and the camera's 200"
+                ),
             },
         )
 

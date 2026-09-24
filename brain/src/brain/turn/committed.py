@@ -42,6 +42,16 @@ import time
 #: every one of those and far inside the 11.4 s p25 gap between one commit and
 #: the next speech start (results 48 Part A, n=135 pairs). It is a staleness
 #: guard, not a matching window.
+#:
+#: **(2026-09-24: the 352 ms is history and the bound is untouched by its
+#: replacement.** Ryan raised `BRAIN_VOICE_MIN_SILENCE_S` from 0.35 to 0.5
+#: that day, and `eos -> commit` now measures **511.977 ms** -- one reading,
+#: on the `turn_marks` row stamped 2026-09-24T05:57:48.708Z, n = 1, the VAD's
+#: 512-sample window rounding 0.5 s up to 8,192 samples. The `commit -> final`
+#: term has moved too: **46.5 ms p50 / 93.6 p90 over n = 5,093** of Ryan's own
+#: turns, `bench/82/gx10-1/a1_distributions.txt:130-145`, against the ~118 ms
+#: the results-47 figure implied. Both corrections make the sum ~0.6 s, still
+#: an order inside 5 s, so the argument for the bound is unchanged.**
 MAX_AGE_S: float = 5.0
 
 

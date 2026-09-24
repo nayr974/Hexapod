@@ -2689,17 +2689,34 @@ class VoiceSession:
     async def _cancel_tts(self, *, notify: bool, reason: str = "tts_cancel") -> None:
         """Contract 4.3: drop in-flight PCM, drain the queue, cancel the clause.
 
+        **WHOSE DROP IS WHOSE (named 2026-09-24).** The line above is the
+        BRAIN's half and used to be read as though it were the Pi's, which is
+        how the bytes between the two came to have no owner at all.
+
+        * **The brain drops what it has not yet written to the socket.** The
+          clause in flight is cancelled, `_drop` gates every frame still to be
+          sent until the next `audio.start` (`:523`), and the queued clauses
+          are drained. None of that can reach a byte already on the wire.
+        * **The Pi drops what the device has not yet played.**
+          `body/src/body/shell/audio.py` `_cancel_run` -> `speaker.clear()`.
+        * **Between the two sit the bytes in flight, and until body 0.8.4 they
+          were PLAYED** (task 83 A.4, `bench/83/gx10-1/in-flight.md`). Before
+          that version `_on_pcm` wrote to the speaker with no `timeout`, so the
+          one thread that reads this FIFO socket parked above the high-water
+          mark and could not reach the `barge_in` frame that would have
+          released it; it woke as the device drained, read the next PCM message
+          -- still ahead of the cancel -- played it, and repeated at 1x until
+          the audio queued ahead of the cancel ran out. That is the 3-5 s Ryan
+          heard, established on the live socket's `rwnd_limited:90816ms(85.8%)`
+          and two barges that each cleared 48,071 samples against a
+          48,000-sample cap. 0.8.4 bounds the handoff; a Pi older than 0.8.4
+          on the other end still plays them.
+
         `audio.cancelled` goes out only if the interrupted clause had already
         sent `audio.start`; queued clauses vanish with no message (ambiguity 9).
         """
         self._cancel_epoch += 1
         self._drop = True
-        # TASK 83 PART B: the Pi drops its speaker buffer on the cancel
-        # (`body/src/body/shell/audio.py` `_cancel_run` -> `speaker.clear()`),
-        # so the audio the pacer's clock is still counting is never going to
-        # be played. Left standing, it would hold back the first frames of the
-        # NEXT reply by up to the bound -- pacing an empty speaker against a
-        # ghost -- which is the one thing the bound must never do.
         # TASK 83 PART B: the Pi drops its speaker buffer on the cancel
         # (`body/src/body/shell/audio.py` `_cancel_run` -> `speaker.clear()`),
         # so the audio the pacer's clock is still counting is never going to

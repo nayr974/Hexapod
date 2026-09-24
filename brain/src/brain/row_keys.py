@@ -1274,7 +1274,16 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
 #: established that the gateway commits while speech is still present -- 91 %
 #: of Ryan's turns end on the `silence:0.35` path, `eos -> commit` is 352.0 ms
 #: (the window itself), and across 356 turns not one shows a second of
-#: trailing silence. But **the cut has never been measured**: partials are
+#: trailing silence. **(2026-09-24: the window is no longer 0.35 s. Ryan
+#: raised `BRAIN_VOICE_MIN_SILENCE_S` to 0.5 that day on this instrument's own
+#: reading -- still speaking at the commit on at least 9.8 % of turns, 31 of
+#: 316, 26 of them still voiced at the window's last frame, so a floor,
+#: `bench/83/gx10-1/in-flight.md:296-318`. The live path label is
+#: `silence:0.50` and the live window measured 511.977 ms on the `turn_marks`
+#: row stamped 2026-09-24T05:57:48.708Z, n = 1 -- the VAD's 512-sample window
+#: rounds 0.5 s up to 8,192 samples. The 352.0 ms above is the window this row
+#: was designed against and is kept for that reason.)**
+#: But **the cut has never been measured**: partials are
 #: retained nowhere (`turn_end.py:313-330` keeps `latest_text` and a word
 #: count and `:527-541` clears both per turn), so nothing on disk says how
 #: many words the commit cut off. And two causes remain indistinguishable --
