@@ -128,7 +128,7 @@ either way. Ten calls, two arms, no more; the frames stay under
 `/dev/shm` and are removed at the close; no description text leaves the
 box (chars and tokens in the results).
 
-B.4. Ship the detailed prompt on the default tier (b) with `EXPECTED_S`
+B.4. (SUPERSEDED 2026-09-24 06:3xZ: Ryan, "I thought we weren't going with a small model"; the camera tool's default tier becomes Tier A by BRAIN_CAMERA_TIER=a in brain.env at task 91's restart; B.3's two-tier measurement still runs for the record.) Ship the detailed prompt on the default tier (b) with `EXPECTED_S`
 set to the measured Tier B look p50 and the model-facing texts saying
 so, riding the brain restart task 84 Part B is waiting on. Then the
 choice that is Ryan's, put to him in the morning in plain words with
