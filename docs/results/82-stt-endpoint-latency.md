@@ -158,6 +158,41 @@ have truncated those utterances. So "the transcript was there before it was
 final" is true for two-thirds of this set and false for the rest, and the gap
 is not a free saving.
 
+## Part A — the live number from the brain's side (gx10-1's read, OPEN)
+
+Not measured here and not measurable here: gx10-2 runs STT, TTS, Tier B and the
+1 Hz record, with no brain and no store. The planning session asked gx10-1
+separately for the ledger's per-turn stamps on Ryan's turns.
+
+What Part A has to supply, and what this task has already pinned down for it:
+
+| term | who | value |
+|---|---|---|
+| `commit_to_final_ms` — the server's reply | **gx10-2, done** | **41 ms**, flat |
+| the floor under any earlier commit — the last word's arrival | **gx10-2, done** | **~60 ms after end of speech**, and *not available at all* for 4 of 12 |
+| `eos_to_commit_ms` — the brain's decision to commit | **gx10-1, open** | — |
+| `eos_to_final_ms` on real turns — whether it crosses the brief's 300 ms | **gx10-1, open** | — |
+
+## The invariants line, drafted and deliberately not written
+
+`docs/rules/turn-latency-invariants.md` is **not** amended by this task. The
+brief's trigger is 300 ms at p50 for end-of-speech to final, and that span is
+`eos_to_commit_ms + commit_to_final_ms` — the larger term is the brain's and is
+not on this box, so the threshold cannot be evaluated from here and nothing was
+written on the strength of a number this task cannot complete.
+
+The wording Part A should complete, once its ledger read settles the 300 ms
+question:
+
+> **The transcription service is not where the turn's transcription latency
+> lives.** The service's reply to `commit` is a constant ~41 ms (results 82
+> B.2, twelve utterances, WER 0). The turn's transcription latency is the
+> brain's decision to commit — and that decision is **bounded below by the last
+> word's arrival**, which results 82 B.3 measured at ~60 ms after end of speech
+> for two-thirds of its set and *never before the final* for the other third.
+> An endpointer that commits when partial text stops growing truncates that
+> third.
+
 ## What was dropped, and the rules question
 
 **The other settings (B.3's "a shorter right context, a shorter chunk") were
