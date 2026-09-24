@@ -175,6 +175,56 @@ def gate_reject(reply, pass_, *, single=False, resolving=False, min_beats=0):
     return None
 
 
+# ------------------------------------------------------- D.2 paraphrase check
+#: The residual resolved-bundle failures are PARAPHRASE: "the workshop's
+#: lighting status remains unresolved" against a beat saying a new bulb went in
+#: and the corner is lit. No word-overlap gate can see that, because there are
+#: no shared words. Telling resolution from restatement is a judgement, so it
+#: gets a model call rather than a regex.
+RESOLVED_CHECK_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["resolved", "by_beat_id"],
+    "properties": {
+        "resolved": {"type": "boolean"},
+        "by_beat_id": {"type": "string"},
+    },
+}
+RESOLVED_CHECK_SYSTEM = (
+    "You are given a concern a machine is about to voice, and the most recent "
+    "things it noticed. Answer whether one of those beats ALREADY RESOLVED the "
+    "thing the concern is about -- it was mended, replaced, closed, refilled, "
+    "answered or otherwise finished. Answer true only when a beat plainly "
+    "settles it, and name that beat's id. If nothing settles it, answer false "
+    "with an empty id. A beat that merely mentions the same subject does not "
+    "resolve it."
+)
+RESOLVED_CHECK_MAX_TOKENS = 40
+RESOLVED_CHECK_BEATS = 3
+
+
+async def resolved_by_check(gw, concern, beats):
+    """One strict-schema call. Returns (resolved, by_beat_id, ms, bad)."""
+    recent = list(beats)[-RESOLVED_CHECK_BEATS:]
+    user = ("CONCERN: " + concern + "\nRECENT BEATS:\n"
+            + "\n".join(f"{b.id}: {b.text}" for b in recent))
+    req = JsonRequest(
+        tier="b", priority=1, deadline_s=10.0,
+        messages=[{"role": "system", "content": RESOLVED_CHECK_SYSTEM},
+                  {"role": "user", "content": user}],
+        schema=RESOLVED_CHECK_SCHEMA, schema_name="resolved_check",
+        max_tokens=RESOLVED_CHECK_MAX_TOKENS, temperature=0.0,
+        tags={"consumer": "mind.preoccupation.resolved_check"})
+    t0 = time.monotonic()
+    try:
+        reply = await gw.complete_json(req)
+    except Exception:
+        return False, "", round((time.monotonic() - t0) * 1000, 1), True
+    ms = round((time.monotonic() - t0) * 1000, 1)
+    return (bool((reply or {}).get("resolved")),
+            str((reply or {}).get("by_beat_id") or ""), ms, False)
+
+
 # ------------------------------------------------------------------ runners
 async def run_intent(gw, rows, *, system, pre_gate, lead_gate=False, post_gate=False):
     out = []
@@ -219,7 +269,7 @@ async def run_intent(gw, rows, *, system, pre_gate, lead_gate=False, post_gate=F
     return out
 
 
-async def run_preocc(gw, bundles, *, system, gates):
+async def run_preocc(gw, bundles, *, system, gates, check=False):
     out = []
     for key, spec in bundles.items():
         with tempfile.TemporaryDirectory() as td:
@@ -245,6 +295,15 @@ async def run_preocc(gw, bundles, *, system, gates):
                     reply, bad = None, True
                 ms = round((time.monotonic() - t0) * 1000, 1)
                 why = gate_reject(reply, pass_, **gates) if gates else None
+                chk = {}
+                if not why and check:
+                    c0 = str((reply or {}).get("concern") or "").strip()
+                    if c0:
+                        res, by, cms, cbad = await resolved_by_check(gw, c0, pass_.beats)
+                        chk = {"check_ms": cms, "check_bad": cbad,
+                               "check_resolved": res, "check_by": by}
+                        if res:
+                            why = "resolved by check"
                 effective = None if why else reply
                 applied = preoccupation.apply(store, NOW, effective, pass_)
                 concern = "" if why else str((reply or {}).get("concern") or "").strip()
@@ -257,9 +316,24 @@ async def run_preocc(gw, bundles, *, system, gates):
                                 watch_terms=[] if why else list((reply or {}).get("watch_terms") or []),
                                 gate_why=why or "",
                                 applied_concern=bool(applied.get("concern")),
-                                applied_why=str(applied.get("why") or "")))
+                                applied_why=str(applied.get("why") or ""), **chk))
     return out
 
+
+#: D.1: the landed prompt PLUS a negation clause. Results 90's held-out miss
+#: was a negated intention and the prompt named every other shape but not that
+#: one. Six surface forms are named because the third held-out set carries six,
+#: and a clause that only covers "not going to" would pass by luck again.
+INTENT_SYSTEM_F = residents_system_with_negation = (
+    INTENT_SYSTEM.replace(
+        "- a question, a greeting, or an observation.\n",
+        "- a question, a greeting, or an observation;\n"
+        "- an intention the speaker REFUSED, dropped or ruled out, however it "
+        "is phrased (\"not going to\", \"won't\", \"shan't\", \"decided "
+        "against\", \"not planning to\", \"would rather not\") -- a "
+        "declined action is not an intention, and saying one aloud does not "
+        "create it.\n")
+)
 
 INTENT_CANDS = {
     "I-0": dict(system=INTENT_SYSTEM, pre_gate=False),
@@ -268,6 +342,9 @@ INTENT_CANDS = {
     "I-C": dict(system=INTENT_SYSTEM_A, pre_gate=True),
     "I-D": dict(system=INTENT_SYSTEM, pre_gate=False, lead_gate=True, post_gate=True),
     "I-E": dict(system=INTENT_SYSTEM_A, pre_gate=False, lead_gate=True, post_gate=True),
+    # D.1: the LANDED prompt (73023f38) is the baseline here, not the old one.
+    "I-LANDED": dict(system=INTENT_SYSTEM, pre_gate=False, lead_gate=True, post_gate=True),
+    "I-F": dict(system=INTENT_SYSTEM_F, pre_gate=False, lead_gate=True, post_gate=True),
 }
 PREOCC_CANDS = {
     "P-0": dict(system=None, gates=None),
@@ -276,6 +353,9 @@ PREOCC_CANDS = {
     "P-C": dict(system=None, gates=dict(min_beats=3)),
     "P-D": dict(system="A", gates=dict(single=True, resolving=True)),
     "P-E": dict(system="A", gates=dict(single=True, resolving=True, min_beats=3)),
+    # D.2: the landed prompt, deterministic gates OFF, paraphrase check ON.
+    "P-F": dict(system="LANDED", gates=None, check=True),
+    "P-LANDED": dict(system="LANDED", gates=None),
 }
 
 
@@ -283,11 +363,13 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8005)
     ap.add_argument("--cands", required=True, help="comma list, e.g. I-0,I-A")
-    ap.add_argument("--set", choices=["tuning", "heldout"], default="tuning")
+    ap.add_argument("--set", choices=["tuning", "heldout", "heldout3"], default="tuning")
     a = ap.parse_args()
     gw = gateway(a.port)
-    base = TUNE if a.set == "tuning" else HELD
-    iname = "intent_set.json" if a.set == "tuning" else "intent_heldout.json"
+    HELD3 = pathlib.Path("/home/ryan/repos/Hexapod/bench/90/gx10-2/sets-heldout3")
+    base = {"tuning": TUNE, "heldout": HELD, "heldout3": HELD3}[a.set]
+    iname = {"tuning": "intent_set.json", "heldout": "intent_heldout.json",
+             "heldout3": "intent_heldout3.json"}[a.set]
     pname = "preoccupation_set.json" if a.set == "tuning" else "preoccupation_heldout.json"
     res = {}
     for c in a.cands.split(","):
@@ -304,10 +386,17 @@ async def main():
                   f"  ids={sc['false_positives']['ids']}")
         elif c in PREOCC_CANDS:
             spec = dict(PREOCC_CANDS[c])
-            spec["system"] = preocc_system_a() if spec["system"] == "A" else preoccupation.SYSTEM
+            spec["system"] = (preocc_system_a() if spec["system"] == "A"
+                              else preoccupation.SYSTEM)
             bundles = json.loads((base / pname).read_text())["bundles"]
             r = await run_preocc(gw, bundles, **spec)
             sc = score_preocc(r)
+            nchk = sum(1 for x in r if x.get("check_resolved"))
+            falsechk = [x["key"] for x in r
+                        if x.get("check_resolved") and x["group"] == "unresolved"]
+            if any("check_resolved" in x for x in r):
+                print(f"       check fired on {nchk} bundles; "
+                      f"FALSE on unresolved: {falsechk or 'none'}")
             print(f"  {c:4} [{a.set}] unres {sc['unresolved_cited']['n']}/6 "
                   f"resolved_clean {sc['resolved_clean']['n']}/3 "
                   f"quiet {sc['quiet_empty']['n']}/3 words {sc['words_le_20']['n']}/12 "

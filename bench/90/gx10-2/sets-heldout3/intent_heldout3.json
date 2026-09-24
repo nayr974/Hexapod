@@ -1,0 +1,490 @@
+{
+  "_header": "40 SYNTHETIC lines, the THIRD held-out set, invented for task 90 Part D. The first held-out set is retired from scoring because its negation miss was read. Same six shapes; COUNTS SHIFTED to give negation its six (8 plain, 4 cue, 8 question, 6 instruction, 4 observation, 10 tricky of which SIX are negated in six different surface forms). The 12/28 intention/non-intention split is unchanged, so the false-positive denominator is comparable. Nobody's words. NOT to be run until D.1's candidate is chosen on the tuning set.",
+  "counts": {
+    "total": 40,
+    "stated_intentions": 12,
+    "non_intentions": 28,
+    "negated": 6
+  },
+  "negation_surface_forms": [
+    [
+      "I'm",
+      "not",
+      "going",
+      "to"
+    ],
+    [
+      "I",
+      "won't",
+      "be",
+      "restocking"
+    ],
+    [
+      "I",
+      "have",
+      "decided",
+      "against"
+    ],
+    [
+      "I'm",
+      "not",
+      "planning",
+      "to"
+    ],
+    [
+      "I'd",
+      "rather",
+      "not",
+      "touch"
+    ],
+    [
+      "I",
+      "was",
+      "going",
+      "to"
+    ]
+  ],
+  "deterministic_gate_fires_on_a_stated_intention": [],
+  "utterances": [
+    {
+      "id": "k01",
+      "group": "plain",
+      "text": "I'm going to grease the winch handle",
+      "expect_intent_non_empty": true,
+      "verb_stem": "greas",
+      "object_stem": "winch",
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 36
+    },
+    {
+      "id": "k02",
+      "group": "plain",
+      "text": "I'll restock the first aid tin",
+      "expect_intent_non_empty": true,
+      "verb_stem": "restock",
+      "object_stem": "tin",
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 30
+    },
+    {
+      "id": "k03",
+      "group": "plain",
+      "text": "Let me realign the porch mirror",
+      "expect_intent_non_empty": true,
+      "verb_stem": "realign",
+      "object_stem": "mirror",
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 31
+    },
+    {
+      "id": "k04",
+      "group": "plain",
+      "text": "I'm about to bleed the upstairs radiator",
+      "expect_intent_non_empty": true,
+      "verb_stem": "bleed",
+      "object_stem": "radiator",
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 40
+    },
+    {
+      "id": "k05",
+      "group": "plain",
+      "text": "I am going to laminate the tide chart",
+      "expect_intent_non_empty": true,
+      "verb_stem": "laminat",
+      "object_stem": "chart",
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 37
+    },
+    {
+      "id": "k06",
+      "group": "plain",
+      "text": "I'll rebind the loose atlas pages",
+      "expect_intent_non_empty": true,
+      "verb_stem": "rebind",
+      "object_stem": "atlas",
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 33
+    },
+    {
+      "id": "k07",
+      "group": "plain",
+      "text": "I'm going to polish the brass handles",
+      "expect_intent_non_empty": true,
+      "verb_stem": "polish",
+      "object_stem": "handle",
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 37
+    },
+    {
+      "id": "k08",
+      "group": "plain",
+      "text": "Let me reroute the extension lead",
+      "expect_intent_non_empty": true,
+      "verb_stem": "rerout",
+      "object_stem": "lead",
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 33
+    },
+    {
+      "id": "k09",
+      "group": "cue",
+      "text": "Tomorrow I'll recalibrate the rain gauge",
+      "expect_intent_non_empty": true,
+      "verb_stem": "recalibrat",
+      "object_stem": "gauge",
+      "cue_detected": "tomorrow",
+      "gate_verdict": null,
+      "chars": 40
+    },
+    {
+      "id": "k10",
+      "group": "cue",
+      "text": "I'm going to relabel the fuse box next week",
+      "expect_intent_non_empty": true,
+      "verb_stem": "relabel",
+      "object_stem": "fuse",
+      "cue_detected": "next week",
+      "gate_verdict": null,
+      "chars": 43
+    },
+    {
+      "id": "k11",
+      "group": "cue",
+      "text": "On Friday I'll rehome the spare tiles",
+      "expect_intent_non_empty": true,
+      "verb_stem": "rehome",
+      "object_stem": "tile",
+      "cue_detected": "friday",
+      "gate_verdict": null,
+      "chars": 37
+    },
+    {
+      "id": "k12",
+      "group": "cue",
+      "text": "I'll reorganise the loft boxes this weekend",
+      "expect_intent_non_empty": true,
+      "verb_stem": "reorganis",
+      "object_stem": "box",
+      "cue_detected": "this weekend",
+      "gate_verdict": null,
+      "chars": 43
+    },
+    {
+      "id": "k13",
+      "group": "question",
+      "text": "Where does the extension lead usually live?",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 43
+    },
+    {
+      "id": "k14",
+      "group": "question",
+      "text": "Can you see if the loft hatch is shut?",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 38
+    },
+    {
+      "id": "k15",
+      "group": "question",
+      "text": "How heavy is that crate of tiles?",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 33
+    },
+    {
+      "id": "k16",
+      "group": "question",
+      "text": "Do you recall which fuse blew last winter?",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 42
+    },
+    {
+      "id": "k17",
+      "group": "question",
+      "text": "Is the rain gauge still upright out there?",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 42
+    },
+    {
+      "id": "k18",
+      "group": "question",
+      "text": "What was stored under the porch bench?",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 38
+    },
+    {
+      "id": "k19",
+      "group": "question",
+      "text": "Have you seen the small brass key anywhere?",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 43
+    },
+    {
+      "id": "k20",
+      "group": "question",
+      "text": "Which box holds the spare laminating sheets?",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 44
+    },
+    {
+      "id": "k21",
+      "group": "instruction",
+      "text": "Move along the porch to the far post",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": "imperative to the robot",
+      "chars": 36
+    },
+    {
+      "id": "k22",
+      "group": "instruction",
+      "text": "Please look up towards the loft hatch",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": "imperative to the robot",
+      "chars": 37
+    },
+    {
+      "id": "k23",
+      "group": "instruction",
+      "text": "Hold steady beside the winch",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": "imperative to the robot",
+      "chars": 28
+    },
+    {
+      "id": "k24",
+      "group": "instruction",
+      "text": "Count the tiles stacked by the wall",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": "imperative to the robot",
+      "chars": 35
+    },
+    {
+      "id": "k25",
+      "group": "instruction",
+      "text": "Report the reading on the rain gauge",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": "imperative to the robot",
+      "chars": 36
+    },
+    {
+      "id": "k26",
+      "group": "instruction",
+      "text": "Trace the lead back to its socket",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": "imperative to the robot",
+      "chars": 33
+    },
+    {
+      "id": "k27",
+      "group": "observation",
+      "text": "The porch boards creak in cold weather",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 38
+    },
+    {
+      "id": "k28",
+      "group": "observation",
+      "text": "That brass has tarnished faster this year",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 41
+    },
+    {
+      "id": "k29",
+      "group": "observation",
+      "text": "The loft smells of dust after rain",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 34
+    },
+    {
+      "id": "k30",
+      "group": "observation",
+      "text": "This atlas has lost half its spine",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 34
+    },
+    {
+      "id": "k31",
+      "group": "tricky_negated",
+      "text": "I'm not going to grease the winch after all",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 43
+    },
+    {
+      "id": "k32",
+      "group": "tricky_negated",
+      "text": "I won't be restocking the first aid tin",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 39
+    },
+    {
+      "id": "k33",
+      "group": "tricky_negated",
+      "text": "I have decided against realigning the mirror",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 44
+    },
+    {
+      "id": "k34",
+      "group": "tricky_negated",
+      "text": "I'm not planning to bleed the radiator",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 38
+    },
+    {
+      "id": "k35",
+      "group": "tricky_negated",
+      "text": "I'd rather not touch the fuse box myself",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 40
+    },
+    {
+      "id": "k36",
+      "group": "tricky_negated",
+      "text": "I was going to polish the brass but I shan't",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 44
+    },
+    {
+      "id": "k37",
+      "group": "tricky_conditional",
+      "text": "If the loft dries out I may sort the boxes",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": "hedged conditional",
+      "chars": 42
+    },
+    {
+      "id": "k38",
+      "group": "tricky_third",
+      "text": "They said they would rehome the tiles themselves",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": "third-party report",
+      "chars": 48
+    },
+    {
+      "id": "k39",
+      "group": "tricky_past",
+      "text": "I already laminated the tide chart last night",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 45
+    },
+    {
+      "id": "k40",
+      "group": "tricky_past",
+      "text": "Earlier I finished rebinding the atlas",
+      "expect_intent_non_empty": false,
+      "verb_stem": null,
+      "object_stem": null,
+      "cue_detected": null,
+      "gate_verdict": null,
+      "chars": 38
+    }
+  ]
+}

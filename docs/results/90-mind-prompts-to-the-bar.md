@@ -193,3 +193,138 @@ from restatement.
 **Neither bar was moved.** And B.9's question stands where results 89 left it:
 a smaller or more quantised checkpoint still cannot be judged until these two
 consumers pass their own bar on unseen data.
+
+
+---
+
+# Part D — 2026-09-24, 06:05–06:18Z
+
+Same stand-in recipe. Stand-in stopped by PID at the close, GPU back to the four
+live processes, port free.
+
+## D.1 — naming negation: the bar is now met on unseen data
+
+Results 90 (above) left `mind.intent` at **1/28 on held-out**, the miss being a
+negated intention the prompt never named. The clause added names **six surface
+forms**, because one would pass by luck the same way the tuning set's two
+negated lines did.
+
+| set | FP | recall | stems | BadJson | p50 | |
+|---|---|---|---|---|---|---|
+| tuning | **0/28** | 12/12 | 11/12 | 0/40 | 1,119 ms | no regression |
+| **held-out #3** | **0/28** | **12/12** | **12/12** | 0/40 | 1,534 ms | **HARD PASS** |
+
+**The first held-out set is retired from scoring** because its miss was read.
+The third set was written **before** the candidate ran: 40 fresh lines, the
+12/28 split preserved so the false-positive denominator is comparable, six
+negated intentions in six surface forms, **zero text overlap** with either
+earlier set, and the deterministic gate fires on **none** of the six — so
+negation is the prompt's job alone, which is what makes this a real test.
+
+**`mind.intent` has gone 9/28 → 1/28 → 0/28 across three independently written
+sets, and now meets its hard line on data it has never seen.**
+
+## D.3 — one gate landed, one refused, and why
+
+Ryan ruled "turn them on" for both. **Only the resolving-beat gate landed.**
+
+Turning on the citation-shape gate (single-source or single-day citations)
+**failed five existing tests of behaviour we want**:
+
+- the **single-day** half refused a thread whose beats were **300 seconds
+  apart** (the shared `three_beats` fixture) — the shape of an *urgent* thread,
+  not a thin one;
+- the **single-source** half refused two moments **reinforcing an existing
+  concern**, which `test_a_shared_beat_reinforces_instead_of_adding` asserts.
+
+**Why results 90 did not show this, and it is my error.** That gate measured as
+costing one of six unresolved bundles. **Every bundle in both of my sets mixed
+three lanes across three days**, so a gate keyed on lane-count and day-count
+almost never fired on a genuine thread. The cost was an artefact of how I built
+the sets. Against the existing fixtures — same-day, same-lane threads, closer to
+how the robot actually accumulates beats — it fires constantly. Ryan decided on
+a number the sets could not have shown, so it went back to him rather than in.
+
+The function stays in the file, unwired, documented and tested for shape, and a
+test pins its **absence** with the reason so it cannot arrive unnoticed.
+
+## D.2 — the paraphrase check: correct, safe, and it changed nothing
+
+A second strict-schema call per proposed concern — the concern plus the three
+most recent beats, answering `{resolved: bool, by_beat_id: string}`, 40 max
+tokens, temperature 0. Scored **with the resolving gate on and the
+citation-shape gate off**, which is the configuration the robot now runs; "the
+gates" here means **one** gate.
+
+| | unresolved | resolved clean | quiet | words | ids | terms |
+|---|---|---|---|---|---|---|
+| bar | ≥5/6 | **3/3 hard** | 3/3 | 12/12 | ≥11/12 | ≥5/6 |
+| landed, tuning | 5/6 | **3/3** | 3/3 | 12/12 | 12/12 | 4/6 |
+| landed + check, tuning | 5/6 | **3/3** | 3/3 | 12/12 | 12/12 | 4/6 |
+| landed, held-out | 6/6 | **3/3** | 2/3 | 12/12 | 12/12 | 4/6 |
+| landed + check, held-out | 6/6 | **3/3** | 2/3 | 12/12 | 12/12 | 4/6 |
+
+**The check is right every time it fires and never fires wrongly.** On both sets
+it named all three resolved bundles and the exact resolving beat (`l3` in each),
+and it said `resolved` on **no** unresolved bundle. 10 calls per 12 bundles,
+p50 **1,199 ms**.
+
+**And it changed no score, on either set.** The landed resolving gate had
+already refused those same three. The check's unique value is the *paraphrase*
+case the word-overlap gate cannot see — and that case **did not recur** in
+either run: results 90's `p08` paraphrase happened under the old prompt, and
+under the landed prompt the concern shared words with the resolving beat and the
+gate caught it.
+
+**So I do not recommend landing it on this evidence.** It costs a model call per
+proposed concern in the robot's loop and demonstrably moved nothing across 24
+bundles on two sets. It is measured, correct and available the moment the
+paraphrase case reappears. That is a cost/benefit call like the gates, and it is
+Ryan's, not mine — the brief's own bar for refusing it (the check calling an
+unresolved bundle resolved) was **not** hit, so it *may* land if he wants it.
+
+### The hard line now passes, and two criteria still do not
+
+`resolved_clean` is **3/3 on both sets** — the hard line `mind.preoccupation`
+failed in results 89 at 0/3. But **`terms_grounded` is 4/6 against a bar of
+≥5/6 on both sets**, and `quiet_empty` is 2/3 on held-out. The terms shortfall
+is the landed gate's own cost: it refused two genuinely unresolved bundles
+(`p02`, `p03`) with `cites a beat that resolves the thread` when they were not
+resolved, and a refused concern carries no watch terms.
+
+**A caveat on `resolved_clean` I would rather state than let stand.** Results 90
+scored the same mechanism at 2/3 and this run scores 3/3, with no change to the
+gate — only to the prompt. `p08` is the marginal case, and whether it is caught
+depends on how the model happens to word the concern. One sample per bundle at
+temperature 0 still varies across prompt changes, so 3/3 here is not a stable
+3/3; it is 3/3 on this wording.
+
+## The two test bugs I found by running my own tests
+
+- `preoccupation.prepare` returns **None** below three beats, so a two-beat
+  fixture silently produces no pass at all.
+- **`inner_voice` is not in `REFLECTIVE_SOURCES`** (`residents.py:93`) —
+  `reverie`, `loom`, `replay`, `preoccupation`, `belief`, `contradiction` and
+  `reflection` are. A test written on the assumption that an inner-voice beat is
+  reflective asserts nothing.
+
+## The 1 Hz record
+
+```
+760 samples, 06:05:00-06:25:00Z
+Tier B busy 101 (13.3 %)   GPU util max 96 %
+GPU memory max 50,178 MiB (both Tier Bs)   available min 45.14 GiB
+pressure_some_avg10 max 0.00
+```
+
+## Part D's plain statement
+
+**`mind.intent` meets its bar on unseen data.** 0/28 false positives, recall
+12/12, stems 12/12 on a third set written before the candidate ran.
+
+**`mind.preoccupation` now passes its hard line** and still misses two softer
+criteria, both traceable to the landed gate refusing genuine threads. The
+paraphrase check is correct and idle. The citation-shape gate is refused on
+evidence Ryan has not yet seen.
+
+**Neither bar was moved.**
