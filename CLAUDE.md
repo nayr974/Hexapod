@@ -522,7 +522,16 @@ other worker's box; a brief names the box it is for.
   socket ever detached and a closed one went on being offered its
   session's tags; the sibling registry two files away used `==`
   (task 44, d7379d5). When two registries do one job, the second is
-  read against the first. And a reading that is constant across arms
+  read against the first.
+  A third of that family, 2026-09-24: a guard written as `if found.run_id
+  and str(run_id) != found.run_id: return None` cannot fire when the
+  tracked value is None, so a playback stamp recorded with no run was
+  handed to every asker and `eos_to_first_heard_ms` read negative on 300
+  of 303 rows (p50 −26.7 s, worst −2.3 h) for six days after the guard
+  meant to fix it shipped with a comment ending "absent, never wrong"
+  (task 95 Part A, `playback.py:436-441`). A guard against a mismatch is
+  driven once with the field MISSING as well as once with it wrong; a
+  truthiness test on the thing being compared is the shape to look for. And a reading that is constant across arms
   in which the measured thing demonstrably changed is a broken
   reader, not agreement: on 2026-09-19 a keep-rule clause matched
   `vllm:mm_cache_hits` by prefix, which also took the `_created`
