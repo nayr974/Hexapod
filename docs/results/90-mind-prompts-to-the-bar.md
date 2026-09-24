@@ -199,6 +199,16 @@ consumers pass their own bar on unseen data.
 
 # Part D — 2026-09-24, 06:05–06:18Z
 
+## Landed commits
+
+| what | commit | scope |
+|---|---|---|
+| D.3 the resolving-beat gate (one of Ryan's two) | **`fe8dca1a`** | `preoccupation.py`, its test |
+| D.1 the negation clause | **`2e540980`** | `residents.py`, its test |
+| Part D of this file | `7036fff0` | — |
+
+D.2's paraphrase check is **not** landed; see D.2 below.
+
 Same stand-in recipe. Stand-in stopped by PID at the close, GPU back to the four
 live processes, port free.
 
