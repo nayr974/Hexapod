@@ -698,7 +698,17 @@ other worker's box; a brief names the box it is for.
   against was 15,200 and the warm cached exactly 15,200, so no block
   was missed and the two terms were produced by nothing in the system
   (task 46 Part Q, 01:49Z). A split is checked against the quantity it
-  claims to split before it is called a mechanism. And a correction is
+  claims to split before it is called a mechanism.
+  And a grep for one spelling of a name is not a search for the name: on
+  2026-09-24 an agent reported "no test asserts the string" after
+  grepping `robot-deploy`, and the test asserted `robot_deploy.py`, one
+  separator apart, so a hazard correction broke a contract test that had
+  been holding the hazard in place; the checker had also run the file
+  that looked relevant instead of the whole tree (gx10-1, 08:12Z). A name
+  is searched in every spelling it takes (path, target, module, env key),
+  and a behaviour change is verified by the whole tree before it is
+  called safe.
+  And a correction is
   checked like the claim it corrects: on 2026-09-19 the planning
   session objected that an engine's idle reading across a stall was
   two samples ten seconds apart and could hide a prefill, the worker
