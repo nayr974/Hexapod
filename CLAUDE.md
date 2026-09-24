@@ -162,7 +162,17 @@ other worker's box; a brief names the box it is for.
   the session transcript; the key had to be rotated on both boxes
   (task 54, 19:12Z). A secret that must move between the boxes is not
   put in a peer message: both boxes derive it from a value they already
-  share, or Ryan places it.
+  share, or Ryan places it. The same hazard through `/proc`: an agent told
+  to read a knob from a running process's environ reads that ONE name
+  and prints only it, and for a secret the value is matched, never
+  printed. On 2026-09-24 a brief said "read the knob from
+  /proc/PID/environ" without a filter, the agent read the whole
+  environ, and the brain's voice-service key printed into its
+  transcript (self-reported, 0 files, 0 commits, nothing sent;
+  `BRAIN_TIER_B_KEY`, `BRAIN_VOICE_STT_KEY`, `BRAIN_TOKEN`,
+  `BRAIN_VOICE_TOKEN` and `CONSOLE_TOKEN` sit in the same environ and
+  could have printed the same way). Every brief that sends an agent at
+  an environ carries this line.
 - Do not delete data, models, or caches you did not create in the task.
   When a removal IS authorised, the set of what stays is computed from
   what the running code actually IMPORTS, read from its source, never
