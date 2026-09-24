@@ -416,6 +416,14 @@ harness.
   gist loses no model-visible content. The camera tool shares the same
   prompt verbatim; the brief that adopts a shorter gist names whether
   the tool diverges or changes with it.
+- RESOLVED 2026-09-24 05:0xZ by Ryan: the coupling in 5.1 is resolved by
+  divergence. His words: "I think the camera tool should return a much
+  more detailed description." and "otherwise the persistant scene gist
+  is fine if shorter is useful". Task 88 (`docs/tasks/88-gist-and-camera-split.md`)
+  gives the gist its own one-sentence prompt and the camera tool a full
+  description; the bar in 5.1 then scores the gist's prompt and the
+  camera tool's separately, and 5.6 item 2 gains a latency clause the
+  task measures on both tiers.
 - The bar itself (24 frames with cards, 40 utterances, 12 bundles, a
   stand-in engine, Ryan's blind read) is a proposal for a brief; the
   capture session for the frames is Ryan's fifteen minutes.
