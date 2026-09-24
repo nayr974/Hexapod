@@ -587,3 +587,88 @@ box survives. This load is authorised *because* it stays above 30, so falling
 under 30 means it is no longer behaving like the shape that was authorised, and
 that — not survival — is the thing worth killing on. It still leaves 14.95 GiB
 below the worst observed, about six seconds at phase 3's rate.
+
+---
+
+# F.2 (2026-09-24): the disk freed on Ryan's word, and the 35B-A3B fetched
+
+## The deletion
+
+F.1 concluded no candidate fit, because the 100 GB margin alone exceeded the
+free space. That was put to Ryan, and he answered in his own terminal —
+**"delete deepseek if you need my approval"** — after planning had relayed the
+same intent earlier. The relay was not treated as the approval; his own word
+was. This is recorded because the ordering is the point: a peer session cannot
+authorise an irreversible delete of data a worker did not create, and this
+worker held a 166.9 GB removal for about half an hour rather than act on
+hearsay.
+
+Removed: `models--deepseek-ai--DeepSeek-V4-Flash-0731`, one path, one snapshot
+(`7872f01b…`), **166.9 GB**. Nothing else was touched.
+
+```
+df BEFORE   free  88.8 GB (82.7 GiB)   90 % used
+df AFTER    free 255.7 GB (238.2 GiB)  72 % used
+```
+
+Kept and verified present afterwards, as planning specified: Flash-Next
+(`models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4`, 99 G) and the small
+`models--drowzeys--keys-DeepSeekV4-Flash-GA-0731-…` variant (12 K).
+
+**Two repo scripts reference the removed path** —
+`bench/17/partD/verify_checkpoint.py` and `bench/25/verify_anchor_invariant.py`.
+Noted, **not repaired**, per planning. Also flagged to Ryan before he decided:
+the checkpoint had been read on **2026-09-23**, the day before, which sits
+oddly beside "we do not plan to use it at this time". He decided with that in
+front of him.
+
+## The download
+
+`bench/99/gx10-2/download_35b.sh`, run as the transient `--user` unit
+`hexapod-99-download` — its own cgroup, its own log at
+`~/.local/state/hexapod/log/99-download-35b.log`, not a harness background
+task.
+
+**Which of F.1's three, and why.** F.1 deliberately chose none — it reported
+that all three failed the margin. With the room freed all three fit, so the
+choice was made here:
+
+> **`unsloth/Qwen3.6-35B-A3B-NVFP4` @ `739af1e7aac3`**, 26.5 GB, 6 shards,
+> largest 5.0 GB, `quant_method: compressed-tensors`.
+
+- **compressed-tensors is the loader G.3 actually read.** Neither its linear
+  nor its MoE NVFP4 path dequantises to BF16; weights stay packed. nvidia's
+  copy is `quant_method: modelopt` — a different loader whose transient nobody
+  here has measured. After 16:41Z, the verified path wins over the 3 GB saving.
+- **Largest shard 5.0 GB against nvidia's single 10.0 GB.** The working set is
+  workers × largest file, so nvidia's shape costs twice as much per worker, and
+  CLAUDE.md records that a stopped `hf` download does not resume: every stop
+  pays its in-flight bytes twice.
+- Qwen's FP8 copy (37.5 GB) is the fallback if compressed-tensors turns out not
+  to serve this architecture.
+
+**Workers chosen for the disk, not the link:** 4 × 5.0 GB = 20 GB working set,
++ 26.5 GB final = 46.5 GB, which clears the 100 GB margin against 255.7 GB free
+with ~109 GB to spare. 8 would also have cleared it; the margin is the point and
+the link was not the bottleneck.
+
+**Result: rc=0** in about four minutes (18:51:46 → 18:55:51Z).
+
+```
+df BEFORE   free 255.7 GB
+df AFTER    free 229.3 GB   (used 75 %)
+```
+
+Verified against the Hub manifest rather than assumed: snapshot
+`739af1e7aac320af1682ed1e0cce369af4c5265d`, **6 safetensors shards totalling
+26.5 GB**, 18 local files against the API's 19, **zero `.incomplete` files
+left**. The single absent file is `.gitattributes`, which `hf download`
+excludes by design — checked rather than waved past, because an unexplained
+file-count gap is exactly the shape of this task's other errors.
+
+## What has NOT happened
+
+**Nothing has been loaded.** F.2 is a download. The 35B-A3B's first load, like
+the 27B's second attempt, waits for the announced outage of Part G with vLLM's
+log captured to disk from the first line. Neither is tonight unless Ryan opens
+the window.
