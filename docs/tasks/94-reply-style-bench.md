@@ -102,3 +102,30 @@ samples the draft counted stay where they are. `bench/94/` under 5 MB.
 `docs/results/94-reply-style-bench.md`; the sampling finding into
 `docs/rules/turn-latency-invariants.md`'s migration checklist (a new
 engine's generation_config is read against the mode we run).
+
+## Amendment 2026-09-24 07:0xZ: the target, in Ryan's words
+
+Ryan, verbatim, after reading the summary: "In any case, the style
+doesn't come across as especially casual and conversational, and it uses
+odd phrases often that I've never heard anybody use before."
+
+So the bar the bench scores against is those two things, not only the
+draft's markers:
+
+- The draft gains a section 1.5 (the odd-phrase inventory: unusual
+  collocations, coined idioms, literary words in casual talk,
+  Briticisms odd to a North American ear, recurring tics, each with a
+  count and its likely source) and a regex list for them; B.2 scores
+  that list as markers alongside the 21, each driven to a built failure
+  first. Arm D's style block is the REVISED 4.2 text (DOs for casual
+  North American household talk: common words, contractions, short
+  sentences, the way people answer in a kitchen; the top odd phrases as
+  don'ts), still near 250 tokens.
+- Arm E (the exemplar exchanges) matters more than the ranking implied,
+  because idiom is shown more than told; keep it as its own arm.
+- Ryan's blind read (5.6) asks two questions per pair: which sounds more
+  like a person talking, and does either contain a phrase he has never
+  heard anyone say. The pre-registered pass line for the second: the
+  winning arm is flagged on no more than a quarter of the pairs where
+  baseline is flagged.
+- The style block still lands only after he reads it (C.2).
