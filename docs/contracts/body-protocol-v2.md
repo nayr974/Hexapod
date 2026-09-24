@@ -37,6 +37,26 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-09-24 — `speaker_report` added (section 3.11).** Task 80, body 0.8.3.
+  The eleventh body-to-brain frame, and the first frame added since the freeze
+  rather than a field. ONE record per reply at the instant the device finishes
+  playing it, keyed by `run_id`, carrying the receive buffer's depth, the
+  underruns, the dropped samples and how far behind the stream the speaker was
+  — all as **deltas over that reply**.
+
+  **The gap it closes.** On 2026-09-23 the question "did the Pi underrun during
+  Ryan's replies" could not be answered for a single past reply. The only
+  instrument was `SpeakerBuffer.detail()`'s cumulative counters on `/status`:
+  650 underruns over ~119.6 h, about 5.4 an hour, with no run id and no
+  timestamp on any of them, and no log line at the increment at all. A journal
+  search found one false positive, and its absence proved nothing.
+
+  **It is additive and the rollback depends on that.** body 0.8.2 is the way
+  back and never sends it; a brain that receives none must behave exactly as it
+  did, and a conformance test asserts that rather than the prose promising it.
+  A 0.8.3 body against an older brain is safe by invariant 12 — the frame falls
+  through the dispatcher and nothing breaks.
+
 * **2026-09-18 — `emotion.anchor_samples` added (optional, section 4.12), and
   `playback.first_speech_sample`, `buffered_samples_at_start` and `device_rate`
   (optional, section 3.8).** Task 44. Ryan,
@@ -365,8 +385,10 @@ opposite of what gaze is for.
 
 ## 3. Frames, body to brain
 
-Ten frames. `type` is required for dispatch; every other field is optional
-with the default shown; unknown fields are ignored.
+Eleven frames. `type` is required for dispatch; every other field is optional
+with the default shown; unknown fields are ignored. Ten of them are the
+freeze's; `speaker_report` is the eleventh and was added 2026-09-24 (3.11,
+CHANGE-LOG).
 
 ### 3.1 `chat.send`
 
@@ -667,6 +689,55 @@ Four rules, each of which is a test:
    raises. `acknowledged` means the SDK call returned — it is not a claim
    that a servo moved, and it is spelled `acknowledged` for that reason.
 4. **A reader never derives health from it.** `motion` says the state.
+
+---
+
+### 3.11 `speaker_report`
+
+```json
+{"type": "speaker_report", "ts": "…", "run_id": "r3f9a1c2d4e5b",
+ "buffered_max": 8192, "buffered_end": 118, "underruns": 0,
+ "filler_dropped_samples": 0, "cleared_samples": 0, "clears": 0,
+ "behind_ms": 412.0, "device_rate": 16000, "end_reason": "drained"}
+```
+
+**Added 2026-09-24 (body 0.8.3; see the CHANGE-LOG).** ONE record per
+reply, sent at the instant the DEVICE has finished playing it — the same
+instant the `playback` `end` frame goes, from the same place in the body, with
+the same `run_id` in hand.
+
+**Why it exists.** `playback` (3.8) is lossy by declaration (2.6, invariant 18)
+and arrives several times a second; its consumer is a live gate and the brain
+drops it. `status.audio_detail` (3.10) carries the speaker's counters, but they
+are **lifetime totals with no `run_id` and no time on them** — `underruns` read
+24 on the live robot on 2026-09-24 and 650 over the preceding ~119.6 h — so
+"did the speaker starve while *this* reply was playing" is unanswerable for
+every reply that has already finished. This frame is the record: the brain
+writes one `ledger` row per reply, keyed by `run_id`, which joins `runs` and
+`tts_trace` on the column those tables already have.
+
+**Every count is a DELTA over this reply, never a lifetime total.** The body
+takes one reading of the speaker's counters at `audio.start` (after the filler
+flush) and one at the end, and sends the difference. A frame carrying the
+lifetime total under one reply's `run_id` would repeat the exact fault the
+lifetime counters already have.
+
+| field | meaning |
+| --- | --- |
+| `run_id` | the reply, and the join. `null` for a reply the body attached to without one (invariant 11) — joinable to nothing, and says so |
+| `buffered_max` | the receive buffer's high-water mark during this reply, on `device_rate`. Reset after the run-start filler flush, so it is this reply's own backlog and not a restatement of `playback.buffered_samples_at_start` |
+| `buffered_end` | the buffer's depth when the device finished, on `device_rate` |
+| `underruns` | partial fills of the output callback during this reply. A **fully empty** fill is a silent callback — pre-first-write, post-barge, end-of-tail — and is deliberately not one |
+| `filler_dropped_samples` | samples the run-start filler flush threw away, on `device_rate`. Never speech, by construction |
+| `cleared_samples`, `clears` | what a buffer clear threw away and how often it fired. **This is the drop that can take speech**: a barge-in, or a write failed by a generation bump. The size and the count are both here because the count alone cannot tell a barge at the first word from one at the last |
+| `behind_ms` | wall milliseconds between the gateway finishing **sending** (`audio.end`) and the device finishing **playing**: the backlog the speaker still had when the stream stopped. Both instants are the body's own monotonic clock, so the brain/robot skew (~3 s) and the Pi's BST against the brain's UTC do not enter it. Quantised by the body's 0.1 s position poll |
+| `device_rate` | the rate every sample count here is in — the **speaker's** (16000), never the gateway's `sample_rate` of 24000 |
+| `end_reason` | `drained` (the speaker really emptied; `behind_ms` is a measurement) or `deadline` (the drain deadline fired on a device that stopped consuming; `behind_ms` is a **lower bound**) |
+
+**Additive, and the rollback depends on it.** body 0.8.2 is the way back and
+never sends this frame. A brain must therefore treat its absence as ordinary:
+no row, no warning, and nothing it derives is missing. That is a conformance
+test (section 9), not a promise.
 
 ---
 
@@ -1567,8 +1638,8 @@ drives:
 
 | side | module | role |
 |---|---|---|
-| brain | `brain/body/v2.py` | builders for the fourteen outbound frames, the parser for the ten inbound ones, and `reaches_robot_socket()` |
-| body | `body/src/body/frames.py` | builders for the ten inbound frames and `BodyState`, the parser for the fourteen outbound ones |
+| brain | `brain/body/v2.py` | builders for the fourteen outbound frames, the parser for the eleven inbound ones, and `reaches_robot_socket()` |
+| body | `body/src/body/frames.py` | builders for the eleven inbound frames and `BodyState`, the parser for the fourteen outbound ones |
 
 Neither module is imported by anything that runs today: `brain/body/__init__.py`
 does not list `v2`, and the `body` package has no entry point. Adding them

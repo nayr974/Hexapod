@@ -147,6 +147,7 @@ __all__ = [
     "BODY_EMOTION_EVENT",
     "BODY_REST_EVENT",
     "BODY_SFX_EVENT",
+    "BODY_SPEAKER_EVENT",
     "POSE_MOVING",
     "POSE_PITCH_DEG",
     "POSE_RECEIVED_AT",
@@ -1486,10 +1487,24 @@ BODY_REST_EVENT = "body.rest"
 #: It carries `run_id` and joins to `runs` on that column, exactly as
 #: `BODY_EMOTION_EVENT` does and for the reason written there.
 BODY_SFX_EVENT = "body.sfx"
+#: TASK 80, 2026-09-24. One row per REPLY, from the body's `speaker_report`
+#: frame (contract 3.11): the receive buffer's depth, the underruns, the
+#: samples dropped and how far behind the stream the speaker was, all as
+#: DELTAS over that reply. It carries `run_id` and joins to `runs` and
+#: `tts_trace` on that column, exactly as `BODY_SFX_EVENT` and
+#: `BODY_EMOTION_EVENT` do and for the reason written there.
+#:
+#: WHAT IT REPLACES AS THE INSTRUMENT. Until it existed the only speaker
+#: evidence was `status.audio_detail`'s cumulative counters -- 650 underruns
+#: over ~119.6 h with no run id and no timestamp on any of them -- so "did the
+#: Pi underrun during his replies" could not be answered for a single past
+#: reply (2026-09-23). It wears `gateway` and the `body.` prefix for the
+#: reason written above `BODY_POSE_EVENT`.
+BODY_SPEAKER_EVENT = "body.speaker"
 
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
-    BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT,
+    BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
 })
 
 # =====================================================================

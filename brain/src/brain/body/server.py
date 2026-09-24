@@ -82,16 +82,25 @@ DEFAULT_SESSION_ID = "reachy"
 #: `app.py:342-345`: accept, then close with this code, sending no frame.
 UNAUTHORIZED_CLOSE_CODE = 4401
 
-#: Contract 3.5-3.7: the three body-to-brain frames slice 2 produces, and the
-#: `BodyTelemetry` method each one reaches. A dict rather than three `elif`
-#: branches so the dispatcher and the sink cannot drift: every name here is
-#: asserted to exist on the real class by `tests/rules/test_body_telemetry.py`,
-#: which is the same argument the row-keys modules make about a reader naming
-#: a key no writer writes.
+#: Contract 3.5-3.7 and 3.11: the body-to-brain frames that become store rows,
+#: and the `BodyTelemetry` method each one reaches. A dict rather than four
+#: `elif` branches so the dispatcher and the sink cannot drift: every name here
+#: is asserted to exist on the real class by
+#: `tests/rules/test_body_telemetry.py`, which is the same argument the
+#: row-keys modules make about a reader naming a key no writer writes.
+#:
+#: `speaker_report` joined on 2026-09-24 (body 0.8.3, contract 3.11) and it is the
+#: FOURTH entry rather than a branch of its own for exactly that reason: the
+#: `elif kind in BODY_TELEMETRY_FRAMES` arm below already parses, re-attaches
+#: `ts` and calls the sink with `session_id`, and a record frame needs nothing
+#: else. A shell that never sends it -- body 0.8.2, the rollback -- falls
+#: through every arm of the dispatcher to nothing, which is the behaviour the
+#: contract promises and `tests/rules/test_body_telemetry.py` asserts.
 BODY_TELEMETRY_FRAMES: dict[str, str] = {
     "pose": "pose",
     "touch": "touch",
     "imu_event": "imu_event",
+    "speaker_report": "speaker_report",
 }
 
 

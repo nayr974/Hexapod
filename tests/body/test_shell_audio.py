@@ -33,7 +33,9 @@ from __future__ import annotations
 
 import array as array_module
 import ast
+import datetime as _dt
 import json
+import logging
 import sys
 import threading
 import time
@@ -59,10 +61,18 @@ TS_FOR_VOLUME = "2026-09-15T12:00:00.000Z"
 
 
 class FakeClock:
-    """A monotonic clock a test advances by hand."""
+    """A monotonic clock a test advances by hand.
 
-    def __init__(self, start: float = 1000.0) -> None:
+    `iso_at` is `shell/clock.py:Clock.iso_at`'s seam, kept here so the underrun
+    line can be asserted with a real stamp on it: the real one derives the wall
+    time from the monotonic instant it is handed, and returns **None** when the
+    Pi's clock is not synced, which is a case the line has to survive.
+    `synced=False` is how a test asks for that case.
+    """
+
+    def __init__(self, start: float = 1000.0, *, synced: bool = True) -> None:
         self.t = start
+        self.synced = synced
 
     def mono(self) -> float:
         return self.t
@@ -72,6 +82,16 @@ class FakeClock:
 
     def advance(self, dt: float) -> None:
         self.t += dt
+
+    def iso_at(self, mono_s: float) -> str | None:
+        if not self.synced:
+            return None
+        # A fixed, arbitrary epoch so the STAMP is deterministic and the
+        # monotonic instant is still what it is derived from.
+        return frames.iso_ms(
+            _dt.datetime(2026, 9, 24, 0, 0, 0, tzinfo=_dt.UTC)
+            + _dt.timedelta(seconds=mono_s - 1000.0)
+        )
 
 
 class FakeSocket:
@@ -1603,6 +1623,281 @@ def test_a_clear_re_arms_the_cushion() -> None:
     assert buffer_._priming is False
     buffer_.clear()
     assert buffer_._priming is True
+
+
+
+# ===========================================================================
+# I.1 The underrun line and the per-reply speaker record -- body 0.8.3
+# ===========================================================================
+
+
+def _underrun_lines(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records
+            if r.name == "body.audio" and "speaker underrun" in r.getMessage()]
+
+
+def test_the_underrun_line_fires_on_a_partial_fill_and_on_neither_other_fill(caplog) -> None:
+    """THE SEQUENCE, not three predicates.
+
+    A test per branch cannot see a fault in their composition (CLAUDE.md, the
+    periodic-warm mutants of 2026-09-19), and here the composition is the whole
+    claim: the three fills happen to ONE buffer in one order, and the line has
+    to appear at exactly one of them. The zero fill is the one that matters --
+    `io.py:412-418`, carried at `pull`'s own comment: "A fully-empty buffer
+    (`written == 0`) is silence-by-design (pre-first-write, post-interrupt, or
+    end-of-utterance tail)". A line there would make every reply's tail, every
+    barge and every pre-first-chunk gap read as a fault in the journal.
+    """
+    clock = FakeClock()
+    buffer_ = audiomod.SpeakerBuffer(16000, prefill_ms=0.0, clock=clock)
+    with caplog.at_level(logging.WARNING, logger="body.audio"):
+        # 1. ZERO fill: nothing queued at all. A silent callback, not an underrun.
+        assert buffer_.pull(512) == b"\x00" * 1024
+        assert buffer_.underruns == 0
+        assert _underrun_lines(caplog) == [], "a silent callback is not an underrun"
+
+        # 2. FULL fill: the device got everything it asked for.
+        buffer_.write(silence(4000))
+        for _ in range(6):
+            buffer_.pull(512)
+        assert buffer_.underruns == 0
+        assert _underrun_lines(caplog) == [], "a full fill is not an underrun"
+
+        # 3. PARTIAL fill: 4000 - 6*512 = 928 left, so 512 asked and 512 given,
+        #    then 416 asked for 512 -- the one fill that is an underrun.
+        buffer_.pull(512)
+        assert buffer_.buffered_samples == 416
+        clock.advance(audiomod.UNDERRUN_LOG_PERIOD_S + 1.0)
+        buffer_.pull(512)
+        assert buffer_.underruns == 1
+        lines = _underrun_lines(caplog)
+        assert len(lines) == 1, lines
+
+        # 4. and the zero fill that FOLLOWS an underrun is still not one.
+        clock.advance(audiomod.UNDERRUN_LOG_PERIOD_S + 1.0)
+        buffer_.pull(512)
+        assert buffer_.underruns == 1
+        assert len(_underrun_lines(caplog)) == 1
+
+
+def test_the_underrun_line_carries_a_stamp_the_brains_ledger_can_be_joined_on(caplog) -> None:
+    """Every field the line exists for, and the ISO stamp DERIVED FROM THE
+    MONOTONIC CLOCK (`shell/clock.py:Clock.iso_at`) rather than spelled a
+    second way. Before this line the only speaker evidence was
+    `SpeakerBuffer.detail()`'s cumulative counters, which carry no time and no
+    run, so no past underrun could be placed against a reply at all."""
+    clock = FakeClock()
+    buffer_ = audiomod.SpeakerBuffer(16000, prefill_ms=0.0, clock=clock)
+    with caplog.at_level(logging.WARNING, logger="body.audio"):
+        buffer_.write(silence(100))
+        buffer_.pull(512)
+    line = _underrun_lines(caplog)[0]
+    assert "wall=2026-09-24T00:00:00.000Z" in line, line
+    assert "mono_s=1000.000000" in line
+    assert "n=1" in line                     # the ordinal, after the increment
+    assert "since_last=0" in line
+    assert "need=512" in line and "wrote=100" in line
+    assert "buffered=0" in line
+
+
+def test_an_unsynced_pi_clock_says_so_rather_than_printing_a_plausible_lie(caplog) -> None:
+    """`shell/clock.py`: the Pi has no RTC and for the first minutes of every
+    boot its wall clock is hours in the past WITHOUT LOOKING WRONG (a +5 h 21 m
+    step was measured). `Clock.iso_at` returns None there, and the line prints
+    `unsynced` and keeps `mono_s`, which is true whatever the wall clock says.
+    """
+    clock = FakeClock(synced=False)
+    buffer_ = audiomod.SpeakerBuffer(16000, prefill_ms=0.0, clock=clock)
+    with caplog.at_level(logging.WARNING, logger="body.audio"):
+        buffer_.write(silence(100))
+        buffer_.pull(512)
+    line = _underrun_lines(caplog)[0]
+    assert "wall=unsynced" in line, line
+    assert "mono_s=1000.000000" in line
+
+
+def test_the_rate_limit_actually_limits_and_the_storms_size_survives_it(caplog) -> None:
+    """Driven with a storm and the lines are COUNTED.
+
+    200 partial fills inside one period is ~6.4 s of real underrunning at the
+    512-sample block. Unlimited that is 200 journal lines; the cap makes it
+    one, and `since_last` on the next line is what stops the cap losing the
+    storm. The budget is on `UNDERRUN_LOG_PERIOD_S` and the disk it protects
+    is the robot's ~56 %-full SD card.
+    """
+    clock = FakeClock()
+    buffer_ = audiomod.SpeakerBuffer(16000, prefill_ms=0.0, clock=clock)
+    with caplog.at_level(logging.WARNING, logger="body.audio"):
+        for _ in range(200):
+            buffer_.write(silence(10))
+            buffer_.pull(512)
+            clock.advance(0.032)          # one block at 16 kHz: 6.4 s in all
+        assert buffer_.underruns == 200
+        lines = _underrun_lines(caplog)
+        assert len(lines) == 2, (
+            "6.4 s of storm at a 5.0 s period is the first line plus one more, "
+            f"not {len(lines)}"
+        )
+        assert "n=1" in lines[0] and "since_last=0" in lines[0]
+        # 5.0 s / 0.032 s = 156.25, so the first pull at or past the period is
+        # the 158th underrun, and it carries the 156 the cap suppressed.
+        assert "n=158" in lines[1] and "since_last=156" in lines[1], lines[1]
+
+
+def _speaker_records(service) -> list[dict]:
+    return [f for f in service.sent if f.get("type") == "speaker_report"]
+
+
+def _play_out(service, blocks: int = 64, blocksize: int = 512) -> None:
+    """Drain the speaker the way the device does, a block at a time."""
+    for _ in range(blocks):
+        if service.speaker.buffered_samples <= 0:
+            break
+        service.speaker.pull(blocksize)
+
+
+def test_two_replies_in_a_row_and_the_second_record_carries_none_of_the_first() -> None:
+    """THE SEQUENCE THIS FRAME EXISTS FOR, and the one thing that can silently
+    break it.
+
+    Every counter on `SpeakerBuffer` is a LIFETIME counter -- `/status` read
+    `underruns: 24` on the live robot on 2026-09-24 -- and a per-reply row
+    built from one would say "this reply underran 24 times" to every future
+    reader of the table. So this drives TWO replies through the real service:
+    the first underruns and has filler flushed out from under it, the second
+    does neither, and the second record must read zero on both. Two tests, one
+    per reply, could not see a delta that was never taken.
+    """
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+
+    # --- reply 1: queued behind thinking filler, and it underruns -----------
+    service.begin_speech("r1")
+    service.speaker.write(silence(2000))            # the thinking loop's blips
+    service._on_audio_start({"sample_rate": 24000})
+    assert service.speaker.detail()["filler_dropped_samples"] == 2000
+    service._on_pcm(silence(4800))                  # 3200 samples at 16 kHz
+    _play_out(service)                              # drains, ending on a partial
+    assert service.speaker.underruns == 1
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.4)
+    service._tick_playback()
+
+    first = _speaker_records(service)
+    assert len(first) == 1, "one record per reply, at the end of its audio"
+    assert first[0]["run_id"] == "r1"
+    assert first[0]["underruns"] == 1
+    assert first[0]["filler_dropped_samples"] == 2000
+    assert first[0]["buffered_max"] == 3200, (
+        "the peak is reset AFTER the flush, so it is this reply's own backlog "
+        "and not the 2000 samples of filler it was queued behind"
+    )
+    assert first[0]["buffered_end"] == 0
+    assert first[0]["behind_ms"] == 400.0
+    assert first[0]["end_reason"] == "drained"
+    assert first[0]["device_rate"] == 16000
+
+    # --- reply 2: no filler, no underrun ------------------------------------
+    service.begin_speech("r2")
+    service._on_audio_start({"sample_rate": 24000})
+    service._on_pcm(silence(4800))
+    for _ in range(6):                              # 6 * 512 = 3072 of 3200
+        service.speaker.pull(512)
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+
+    records = _speaker_records(service)
+    assert len(records) == 2
+    second = records[1]
+    assert second["run_id"] == "r2"
+    assert second["underruns"] == 0, (
+        "the lifetime counter is 1 here; a record carrying it would attribute "
+        "reply 1's underrun to reply 2"
+    )
+    assert second["filler_dropped_samples"] == 0
+    assert second["cleared_samples"] == 0
+    assert second["buffered_max"] == 3200
+    assert second["buffered_end"] == 128       # 3200 - 3072, under the floor
+    assert second["behind_ms"] == 100.0
+    # and the lifetime counters themselves were never reset by any of it
+    assert service.speaker.underruns == 1
+
+
+def test_the_record_reports_the_speech_a_barge_took_and_says_it_was_speech() -> None:
+    """The drop counter choice, asserted rather than only argued.
+
+    `filler_dropped_samples` can never be speech -- `drop_filler` walks the
+    deque and keeps every speech chunk. `clear()` is the one that CAN, and it
+    is what a barge-in runs. A record that carried only the filler number
+    would report the one kind of drop the listener was always going to miss
+    and stay silent about the kind they were not.
+    """
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r9")
+    service._on_audio_start({"sample_rate": 24000})
+    service._on_pcm(silence(48000))              # 32000 samples of speech
+    service.speaker.pull(512)
+    service.speaker.clear()                      # the barge
+    assert service.speaker.detail()["cleared_samples"] == 32000 - 512
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.2)
+    service._tick_playback()
+
+    record = _speaker_records(service)[0]
+    assert record["clears"] == 1
+    assert record["cleared_samples"] == 32000 - 512
+    assert record["filler_dropped_samples"] == 0, (
+        "none of that was filler, and the filler counter must not absorb it"
+    )
+
+
+def test_a_device_that_stops_consuming_is_a_bound_and_the_record_says_so() -> None:
+    """`end_reason` is on the frame because `behind_ms` means two different
+    things. On the deadline branch the speaker never emptied, so the number is
+    a lower bound; a row that did not carry which branch it came from would be
+    read as a measurement."""
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r4")
+    service._on_audio_start({"sample_rate": 24000})
+    service._on_pcm(silence(48000))
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(audiomod.DRAIN_DEADLINE_S + 0.1)
+    service._tick_playback()
+
+    record = _speaker_records(service)[0]
+    assert record["end_reason"] == "deadline"
+    assert record["buffered_end"] == 32000, "nothing was ever played out"
+    assert record["behind_ms"] == pytest.approx(5100.0)
+
+
+def test_a_run_that_never_started_sends_no_record_rather_than_a_lifetime_total() -> None:
+    """A run with no `audio.start` has no reading to difference against. The
+    honest answer is no row; the tempting one is the process's lifetime
+    totals under this reply's `run_id`, which is the exact fault the lifetime
+    counters already have."""
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+    # A lifetime underrun exists before this run: 1400 samples clears the
+    # service's 80 ms prefill cushion, then the third block runs it short.
+    service.speaker.write(silence(1400))
+    for _ in range(3):
+        service.speaker.pull(512)
+    assert service.speaker.underruns == 1
+    service.begin_speech("r7")
+    run = service._current_run()
+    assert run.start_mark is None
+    run.started, run.ended, run.ended_at = True, True, clock.mono()
+    clock.advance(1.0)
+    service._tick_playback()
+    assert [f for f in service.sent if f.get("state") == "end"], "the end frame still goes"
+    assert _speaker_records(service) == []
 
 
 # ===========================================================================

@@ -58,11 +58,26 @@ THE THREE FAILURES WRITTEN DOWN IN ADVANCE (brief D.8), AND WHERE EACH IS ANSWER
      resetting.
   3. **The playback position is an app-buffer depth.** `pushed - buffered`
      counts a sample played the instant PortAudio copies it out of the deque,
-     while it is still in the ring and the 256 ms ALSA dmix buffer, and the
-     app's own 50 ms estimate of that gap is ~5x low. Answered by
+     while it is still in the ring and in the ALSA output buffer, and the
+     app's own 50 ms estimate of that gap is low. Answered by
      `DevicePosition`, which reads the callback's `outputBufferDacTime` --
      doing on the speaker what `io.py:110-116` already argues for on the mic
      and never applied.
+
+     THE 256 ms FIGURE WAS CORRECTED ON 2026-09-24 (body 0.8.3).
+     Every version of this argument before that date said "the 256 ms ALSA
+     dmix buffer", taken from `patch_asoundrc.py:54-55`'s `buffer_size 4096`
+     at 16 kHz. THE RUNNING APP DOES NOT READ 256 ms. `/status` on the live
+     robot reports `audio_detail.backend.output_latency_s = 0.064` (read
+     2026-09-24T00:0xZ, `curl -s http://192.168.88.2:8765/status`) -- 64 ms,
+     which is `4096 / 4` frames or `buffer_size 1024`, a quarter of the
+     claim. **The argument is unchanged and the number is a quarter of what
+     it said**: the app-buffer model still over-claims by the whole device
+     depth, and 64 ms of over-claim is still a judgement error nothing logs.
+     `DevicePosition.played_samples` never used the figure -- it reads the
+     device -- so no behaviour moves with this correction; three docstrings
+     do. See `DevicePosition`'s own note for what the reading does and does
+     not settle about the asoundrc patch.
 
 THE MUTE (Part D.5, section 20.1)
 
@@ -191,6 +206,27 @@ DEFAULT_VOLUME_LEVEL = frames.DEFAULT_VOLUME_LEVEL
 #: naive per-segment prefill was the Phase-3 boundary-gap bug" (`io.py:295-301`).
 #: 0.4 s of fully-silent callbacks, counted as callbacks.
 REPRIME_IDLE_S = 0.4
+
+#: TASK 80, body 0.8.3. How often the partial-fill branch of
+#: `SpeakerBuffer.pull` may put a line in the journal. ONE LINE PER FIVE
+#: SECONDS PER BUFFER, and the number is a disk budget, not a taste:
+#:
+#:   * The line fires INSIDE PortAudio's output callback, under the buffer's
+#:     own condition lock. An underrun storm is a 31 Hz event (512 samples at
+#:     16 kHz), so an unlimited line would be ~112,000 lines an hour, and
+#:     `docs/rules/body-camera.md` s5 records what that costs on this robot:
+#:     a camera that logged one line per retry "grew stderr.log to 624 MB".
+#:     The SD card is ~56 % full. 5 s caps this at 720 lines an hour.
+#:   * Nothing is lost by the cap. `SpeakerBuffer.underruns` is never
+#:     throttled -- it is the lifetime counter `/status` publishes -- and the
+#:     line carries `since_last`, how many underruns were suppressed since the
+#:     previous line, so a storm's SIZE is on the line that does print. The
+#:     rule is `link.py:StatusEmitter`'s: the first event arrives at once,
+#:     every one after it rides the period, and the count rides on a field.
+#:
+#: The first underrun of a process always logs (`_underrun_logged_mono` starts
+#: at -inf), which is the half of the rule that makes the period safe.
+UNDERRUN_LOG_PERIOD_S = 5.0
 
 #: Rules section 5, re-derived and kept as a CAP, not as a position. The old
 #: app used it for both: the estimate was "the smaller of two bounds: (a)
@@ -614,9 +650,31 @@ class PortAudioBackend(Backend):  # pragma: no cover -- no sound card on gx10-1
     The ALSA aliases are named in config, never hard-coded: `.asoundrc` is
     written by the SDK (`reachy_mini.media.audio_utils.write_asoundrc_to_home`)
     and patched out of band by `robot/tools/patch_asoundrc.py`, which is the
-    file that sets the 256 ms playback dmix buffer `DevicePosition` exists
-    for. Whether that patch is still applied on the robot is 19.7's open
-    question and the first window reads `/etc/asound.conf` to answer it.
+    file that sets the playback dmix buffer `DevicePosition` exists for.
+
+    HOW DEEP THAT BUFFER IS, CORRECTED 2026-09-24 (body 0.8.3). This
+    sentence said "the 256 ms playback dmix buffer" until that date, from
+    `patch_asoundrc.py:54-55`'s `buffer_size 4096` read at 16 kHz. The app
+    itself reads **0.064 s**: `/status` on the live robot reports
+    `audio_detail.backend.output_latency_s = 0.064` (2026-09-24T00:0xZ),
+    which is `output_latency_s()` below, which is PortAudio's own
+    `stream.latency` for the stream this class opened. 64 ms, not 256 ms.
+
+    WHAT THAT READING SETTLES, AND WHAT IT DOES NOT. 19.7's open question is
+    whether `patch_asoundrc.py` is still applied on the robot, and **this
+    reading does not answer it.** `output_latency_s` is what PortAudio
+    reports for the stream that was opened; it is the sum of that stream's
+    own period and buffer negotiation and says nothing directly about which
+    `buffer_size` line is in the file. What it DOES settle is the number this
+    docstring is entitled to use: the depth the running app sees is 64 ms,
+    so every argument here that was sized on 256 ms was sized on a figure the
+    app does not read. Three readings would close 19.7 and none of them can
+    be taken from this box: `cat /etc/asound.conf` and `cat ~/.asoundrc` on
+    the Pi (which `buffer_size` is actually in force), and
+    `ssh pollen@10.0.0.43 'cat /proc/asound/card*/pcm*p/sub0/hw_params'`
+    while the app is speaking (the period and buffer ALSA actually granted).
+    All three need a shell on the robot, which this session did not have and
+    did not take. **Unresolved, and that is the honest state of it.**
     """
 
     def __init__(
@@ -788,6 +846,37 @@ _BIG_ENDIAN = array.array("h", [1]).tobytes()[0] == 0
 # ---------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class SpeakerMark:
+    """One atomic reading of the speaker's counters, taken to be DIFFERENCED.
+
+    TASK 80, body 0.8.3. Every counter on `SpeakerBuffer` is a LIFETIME
+    counter -- `underruns` read 24 on the live robot's `/status` at
+    2026-09-24T00:0xZ and 650 over ~119.6 h the night before -- and a lifetime
+    counter cannot answer "did THIS reply underrun". The answer is a
+    difference of two readings, so the readings are an object: taken once
+    under the buffer's own lock, at the start of a reply and at its end, and
+    subtracted. Taking the fields one at a time instead would read `underruns`
+    from one callback and `samples_out` from the next, which is `DevicePosition
+    ._block`'s argument about a torn set, on a set that is differenced.
+
+    `peak_buffered` is NOT a lifetime counter and is not differenced: it is a
+    running maximum that `mark(reset_peak=True)` restarts, because a maximum
+    has no meaningful difference. The reply's peak is the peak since its own
+    reset.
+    """
+
+    underruns: int
+    clears: int
+    cleared_samples: int
+    filler_clears: int
+    filler_dropped_samples: int
+    samples_out: int
+    samples_written: int
+    buffered: int
+    peak_buffered: int
+
+
 class SpeakerBuffer:
     """The pending audio, the prefill cushion, and the interrupt.
 
@@ -825,8 +914,20 @@ class SpeakerBuffer:
     """
 
     def __init__(self, rate: int = SPEAKER_RATE, *, high_water_s: float = SPEAKER_HIGH_WATER_S,
-                 prefill_ms: float = PREFILL_MS, blocksize: int = BLOCKSIZE) -> None:
+                 prefill_ms: float = PREFILL_MS, blocksize: int = BLOCKSIZE,
+                 clock=None) -> None:
         self.rate = rate
+        #: TASK 80. `shell/clock.py`'s `Clock`, or None in a test that does not
+        #: care. It is here for ONE reason: the underrun line's timestamp. The
+        #: monotonic clock is what this module measures with everywhere else,
+        #: and the ISO stamp is derived from it through `Clock.iso_at`, which
+        #: returns None when the wall clock is not synced -- the Pi has no RTC
+        #: and is hours in the past for the first minutes of every boot
+        #: (`shell/clock.py`'s module docstring). So the line carries BOTH: the
+        #: ISO stamp for joining against the brain's ledger, and `mono_s`,
+        #: which is true whatever the wall clock says. A body given no clock
+        #: logs `wall` as `unsynced` and loses nothing else.
+        self._clock = clock
         self.high_water_samples = int(rate * high_water_s)
         self.prefill_samples = int(rate * prefill_ms / 1000.0)
         self._reprime_after_cbs = max(1, int(rate * REPRIME_IDLE_S / blocksize))
@@ -882,6 +983,24 @@ class SpeakerBuffer:
         self.first_speech_out: int | None = None
         self._stamp_armed = False
         self._closed = False
+        #: TASK 80. How many samples `clear()` has thrown away, ever. `clears`
+        #: counts the EVENTS and has since Part D; this counts the AUDIO, and
+        #: it is the only drop counter in this class that can have taken
+        #: SPEECH with it (`drop_filler` cannot, by construction). A per-reply
+        #: record that reported only `filler_dropped_samples` would report the
+        #: one kind of drop the listener was never going to hear.
+        self.cleared_samples = 0
+        #: TASK 80. The high-water mark of `_buffered` since the last
+        #: `mark(reset_peak=True)`. Raised in `write()` and nowhere else,
+        #: because `write` is the only method that RAISES `_buffered` -- `pull`
+        #: and the two drops only lower it -- so one comparison under a lock
+        #: the writer already holds is the whole of it.
+        self.peak_buffered = 0
+        #: TASK 80, the underrun line's rate limit. `-inf` so the FIRST
+        #: underrun of a process always logs; see `UNDERRUN_LOG_PERIOD_S`.
+        self._underrun_logged_mono = float("-inf")
+        #: Underruns since the last line that printed. Rides on the next one.
+        self._underruns_since_log = 0
 
     # -- the producer side --------------------------------------------------
 
@@ -947,6 +1066,10 @@ class SpeakerBuffer:
             self._pending.append((pcm, 0, speech, cue))
             self._buffered += len(pcm) // 2
             self.samples_written += len(pcm) // 2
+            # TASK 80. The ONE place `_buffered` rises, so the one place the
+            # per-reply peak can move. Under the lock the writer already holds.
+            if self._buffered > self.peak_buffered:
+                self.peak_buffered = self._buffered
             return True
 
     def clear(self) -> None:
@@ -964,6 +1087,9 @@ class SpeakerBuffer:
         """
         with self._cond:
             self._pending.clear()
+            # TASK 80. Counted BEFORE the zeroing, because after it there is
+            # nothing left to count. This is the drop that can take speech.
+            self.cleared_samples += self._buffered
             self._buffered = 0
             self._priming = True
             self._silent_cbs = 0
@@ -1086,6 +1212,13 @@ class SpeakerBuffer:
             if 0 < written < need:
                 # `io.py:445-452`: only a PARTIAL fill is an underrun.
                 self.underruns += 1
+                # TASK 80, body 0.8.3, and it is INSIDE this branch on purpose:
+                # the zero-fill below is a SILENT CALLBACK, not an underrun
+                # (`io.py:412-418`, and the comment one line up), so a line
+                # there would make the pre-first-write silence, the post-barge
+                # silence and every end-of-utterance tail read as a fault.
+                # Rate-limited; `UNDERRUN_LOG_PERIOD_S` carries the budget.
+                self._note_underrun(need // 2, written // 2)
             if written == 0:
                 self._silent_cbs += 1
                 if self._silent_cbs >= self._reprime_after_cbs:
@@ -1102,6 +1235,98 @@ class SpeakerBuffer:
             self.samples_out += frames_n
             return bytes(out)
 
+    def _note_underrun(self, need_samples: int, written_samples: int) -> None:
+        """One journal line for a partial fill, at most one per period.
+
+        CALLED WITH `self._cond` HELD, from PortAudio's output callback. The
+        cost of that is one `log.warning` -- at most one every
+        `UNDERRUN_LOG_PERIOD_S` -- inside the window a `write()` may be
+        waiting on, and it is paid deliberately: the buffer is already
+        starving when this runs, so the thing being delayed is a write into a
+        buffer that has nothing to play anyway.
+
+        WHAT IS ON THE LINE, AND WHY EACH FIELD IS THERE. The question this
+        exists to answer is "did the Pi underrun while it was speaking to
+        Ryan, and where in the brain's ledger does that moment sit" -- which
+        `SpeakerBuffer.detail()`'s cumulative counters cannot answer for any
+        past reply, because they carry no time and no run.
+
+          `wall`        the ISO-8601-with-Z stamp, DERIVED FROM THE MONOTONIC
+                        clock through `Clock.iso_at` -- the same spelling
+                        `body.frames.iso_ms` puts on every frame, so a reader
+                        can sort this line into the ledger's rows directly.
+                        `unsynced` when the Pi has not synced its clock, which
+                        is a reading and not a gap.
+          `mono_s`      the monotonic instant. True even when `wall` is not.
+          `n`           the underrun's ORDINAL, after the increment, so a line
+                        joins to `/status`'s lifetime `underruns`.
+          `since_last`  how many underruns the rate limit suppressed since the
+                        previous line. This is what stops the cap losing a
+                        storm's size.
+          `need`/`wrote` samples asked for by the device and samples there
+                        were. `need - wrote` is the silence the listener got.
+          `buffered`    what was left in the queue: zero means the producer is
+                        behind, non-zero means a chunk boundary was hit.
+
+        No f-string and no formatting is done unless the line will actually
+        print: everything below the period check is `log.warning`'s own lazy
+        `%` interpolation, which the logging module skips when the level is
+        off. The one allocation on the hot path is the integer compare.
+        """
+        self._underruns_since_log += 1
+        mono = self._clock.mono() if self._clock is not None else time.monotonic()
+        if mono - self._underrun_logged_mono < UNDERRUN_LOG_PERIOD_S:
+            return
+        suppressed = self._underruns_since_log - 1
+        self._underrun_logged_mono = mono
+        self._underruns_since_log = 0
+        wall = None
+        if self._clock is not None:
+            try:
+                wall = self._clock.iso_at(mono)
+            except AttributeError:  # pragma: no cover -- a clock without iso_at
+                wall = None
+        log.warning(
+            "speaker underrun wall=%s mono_s=%.6f n=%d since_last=%d "
+            "need=%d wrote=%d buffered=%d (partial fill; a zero fill is a "
+            "silent callback and is not counted)",
+            wall or "unsynced", mono, self.underruns, suppressed,
+            need_samples, written_samples, self._buffered,
+        )
+
+    def reset_peak(self) -> int:
+        """Restart the per-reply high-water mark at the CURRENT depth.
+
+        Separate from `mark()` and called at a different instant, which is the
+        whole reason it is its own method. `_on_audio_start` takes its mark
+        BEFORE the run-start filler flush -- the flush is dropping filler ON
+        BEHALF OF THIS REPLY and belongs in this reply's
+        `filler_dropped_samples` -- and resets the peak AFTER it, because
+        before the flush the depth is whatever the thinking loop had queued,
+        up to the 3.0 s high-water mark. That number is already reported once,
+        as `playback.buffered_samples_at_start`; letting it seed this peak
+        would make every reply's maximum a restatement of the filler it was
+        queued behind rather than a measurement of its own backlog.
+        """
+        with self._cond:
+            self.peak_buffered = self._buffered
+            return self.peak_buffered
+
+    def mark(self) -> SpeakerMark:
+        """One atomic reading of every counter. See `SpeakerMark`."""
+        with self._cond:
+            return SpeakerMark(
+                underruns=self.underruns,
+                clears=self.clears,
+                cleared_samples=self.cleared_samples,
+                filler_clears=self.filler_clears,
+                filler_dropped_samples=self.filler_dropped_samples,
+                samples_out=self.samples_out,
+                samples_written=self.samples_written,
+                buffered=self._buffered,
+                peak_buffered=self.peak_buffered,
+            )
+
     @property
     def buffered_samples(self) -> int:
         with self._cond:
@@ -1117,6 +1342,10 @@ class SpeakerBuffer:
                 "clears": self.clears,
                 "filler_clears": self.filler_clears,
                 "filler_dropped_samples": self.filler_dropped_samples,
+                # TASK 80. Beside `clears`, which counts the events: this
+                # counts the AUDIO those events threw away, speech included.
+                "cleared_samples": self.cleared_samples,
+                "peak_buffered": self.peak_buffered,
                 "first_speech_out": self.first_speech_out,
                 "priming": self._priming,
                 "high_water_samples": self.high_water_samples,
@@ -1286,11 +1515,23 @@ class DevicePosition:
       (`audio_subprocess.py:688-699`), and `buffered_samples`
       (`io.py:388-391`) is the length of the APP-SIDE DEQUE. A sample is
       counted as played the instant PortAudio's callback copies it out of that
-      deque -- while it is still in PortAudio's ring and in the 256 ms ALSA
-      dmix buffer `patch_asoundrc.py:54-55` installs. The app's own estimate
-      of that gap, `_SPEAKER_PIPELINE_LATENCY_S = 0.050`, is about 5x low AND
-      is applied to a different consumer (`_audio_lag_seconds`) and never to
-      the progress path.
+      deque -- while it is still in PortAudio's ring and in the ALSA output
+      buffer `patch_asoundrc.py:54-55`'s `buffer_size` line sizes. The app's
+      own estimate of that gap, `_SPEAKER_PIPELINE_LATENCY_S = 0.050`, is
+      applied to a different consumer (`_audio_lag_seconds`) and never to the
+      progress path, which is the fault whatever the depth turns out to be.
+
+      THE DEPTH, CORRECTED 2026-09-24 (body 0.8.3). This paragraph
+      said "the 256 ms ALSA dmix buffer" and that the 50 ms estimate was "about
+      5x low". The running app reads **0.064 s** -- `/status` on the live
+      robot, `audio_detail.backend.output_latency_s = 0.064`, 2026-09-24T00:0xZ
+      -- so the estimate is about 1.3x low, not 5x, and the over-claim is
+      ~64 ms rather than a quarter of a second. THE ARGUMENT DOES NOT CHANGE:
+      a position that counts a sample played while it is still in a 64 ms
+      device buffer is still an over-claim the echo check and the barge-in
+      gate both read, and it still logs nothing. Only the size moves. What
+      `DevicePosition` does is unaffected either way, because it reads the
+      device instead of estimating it.
 
       Every symptom is a JUDGEMENT error, not a failure: the echo check
       suppresses words the user has not heard yet, the barge-in gate treats
@@ -1323,6 +1564,10 @@ class DevicePosition:
     PURE, AND TESTED AS PURE. No clock of its own, no device, no thread: every
     time it needs comes in as an argument, which is what lets a test drive a
     256 ms buffer and see the old model over-claim by a quarter of a second.
+    That 256 ms is the TEST'S chosen input and stays as it is -- it is a
+    demonstration of the model's shape at a depth that makes the error
+    unmissable, not a claim about this robot. The robot reads 0.064 s; see
+    the correction above.
     """
 
     def __init__(self, rate: int = SPEAKER_RATE) -> None:
@@ -1674,6 +1919,13 @@ class SpeechRun:
     #: THE MEASUREMENT OF THE COMPLAINT: how much audio this reply was queued
     #: behind before the flush took it away.
     buffered_at_start: int = 0
+    #: TASK 80, body 0.8.3. The speaker's counters as they stood when THIS
+    #: reply's audio began, so the `speaker_report` frame at the end of it can
+    #: report a DELTA. `None` until `audio.start`: a run that never started
+    #: has nothing to difference against and sends no record rather than
+    #: sending the process's lifetime totals under one reply's `run_id`, which
+    #: is exactly the fault the lifetime counters already have.
+    start_mark: SpeakerMark | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -2155,7 +2407,8 @@ class AudioService:
         #: 13's pre-render, which is why a beep has no disk latency and no
         #: missing-file failure mode.
         self.banks = banks if banks is not None else sfxmod.SfxBanks(cfg.speaker_rate)
-        self.speaker = SpeakerBuffer(cfg.speaker_rate, blocksize=cfg.blocksize)
+        self.speaker = SpeakerBuffer(cfg.speaker_rate, blocksize=cfg.blocksize,
+                                     clock=clock)
         #: Contract 4.14. Built HERE and not in `start()`, unlike the backend:
         #: it owns no device, and a body with no sound card must still be able
         #: to receive a `volume` frame, record the level and report it on
@@ -2571,6 +2824,11 @@ class AudioService:
         # Read BEFORE the flush: this is the number that says what the reply
         # would have waited behind, and the flush is about to make it zero.
         run.buffered_at_start = self.speaker.buffered_samples
+        # TASK 80. BEFORE the flush two lines down, on purpose: the flush is
+        # dropping filler on behalf of THIS reply, so its samples belong in
+        # this reply's `filler_dropped_samples`. The PEAK is reset after it --
+        # see `SpeakerBuffer.reset_peak` for why the two instants differ.
+        run.start_mark = self.speaker.mark()
         run.started = True
         run.last_audio_mono = self.clock.mono()
         self.speaker.arm_first_speech()
@@ -2582,6 +2840,9 @@ class AudioService:
         # `begin_speech` the loop has no reason to stop yet and would refill
         # the queue within one clip.
         self._flush_filler("audio.start")
+        # TASK 80. AFTER the flush, and the mark above is before it. See
+        # `SpeakerBuffer.reset_peak`.
+        self.speaker.reset_peak()
         self._emit_playback(run, "start")
 
     def _on_pcm(self, payload: bytes) -> None:
@@ -2904,6 +3165,13 @@ class AudioService:
             if drained or timed_out:
                 run.end_reported = True
                 self._emit_playback(run, "end", force=True)
+                # TASK 80. HERE, and not at `audio.end`: this is the one
+                # instant at which the device has finished this reply, and it
+                # is the instant `run_id` is still in hand (`run.run_id`, two
+                # lines up on the same object). See `_emit_speaker_report`.
+                self._emit_speaker_report(
+                    run, "drained" if drained else "deadline"
+                )
                 # The device has finished. Anything still queued is anchored
                 # past audio that has already been heard in full, so it can
                 # never be reached; dropping it is what stops the heap
@@ -3003,7 +3271,9 @@ class AudioService:
                 # the gateway's echo check and its barge-in gate -- are on the
                 # other box, so they were reading a position with no way to
                 # know whether it was the device's or the deployed app's
-                # 256 ms-early buffer depth. Read AFTER
+                # device-early buffer depth (called "256 ms-early" here until
+                # 2026-09-24; the robot reads 0.064 s -- see the module
+                # docstring's correction). Read AFTER
                 # `played_stream_samples`, because that call is what sets it.
                 position_source=self.position.source,
                 clauses_played=run.clauses_reported,
@@ -3011,6 +3281,81 @@ class AudioService:
                 first_speech_sample=first_speech,
                 buffered_samples_at_start=run.buffered_at_start,
                 device_rate=self.cfg.speaker_rate,
+            )
+        )
+
+    def _emit_speaker_report(self, run: SpeechRun, end_reason: str) -> None:
+        """ONE `speaker_report` frame per reply, at the end of its audio.
+
+        TASK 80, body 0.8.3, contract 3.11. The question it answers is the one
+        `SpeakerBuffer.detail()` cannot: "did the speaker starve, or drop
+        anything, or fall behind, while THIS reply was playing" -- for a reply
+        that has already finished, from the brain's own tables. Everything on
+        `/status` is a lifetime total with no `run_id` and no time on it.
+
+        DOES THE SHELL KNOW THE `run_id` HERE? YES, and from the source rather
+        than from timing: this method is called from `_tick_playback`'s end
+        branch with the live `SpeechRun`, whose `run_id` was set by
+        `begin_speech` off `assistant_delta.run_id` and has been on every
+        `playback` frame of this reply already. No correlation is invented.
+        A run the body attached to without one (invariant 11's shape: "a reply
+        this body did not ask for") carries `run_id: null`, which is the same
+        null `playback` already sends and is honest -- it is joinable to
+        nothing and says so.
+
+        EVERY COUNT IS A DELTA against `run.start_mark`, never a lifetime
+        total. The lifetime `underruns` is 24 on this robot today and rising;
+        a per-reply row carrying 24 would say "this reply underran 24 times"
+        to every future reader of the table.
+
+        `behind_ms` IS ONE QUANTITY AND IT IS NAMED CAREFULLY: the wall time
+        between the gateway finishing SENDING this reply (`audio.end`, which
+        sets `run.ended_at`) and the device finishing PLAYING it. That is how
+        far behind the incoming stream the speaker was at the moment the
+        stream stopped -- the backlog it still had to get through. Both
+        instants are `self.clock.mono()` on THIS box, so the ~3 s skew between
+        the Pi and gx10-1 cannot enter it and no timezone conversion applies.
+        Two properties of the measurement, said out loud rather than left for
+        a reader to discover:
+
+          * It is quantised by `POSITION_POLL_S` (0.1 s): the drain is noticed
+            on a tick, so the true value is within one tick BELOW this one.
+          * `end_reason` says which branch ended the reply. `drained` means
+            the speaker really emptied and `behind_ms` is a measurement;
+            `deadline` means `DRAIN_DEADLINE_S` fired on a device that stopped
+            consuming, and `behind_ms` is then a LOWER BOUND, not a reading.
+            A row that does not carry which of the two it is cannot be read.
+
+        Never raises: `_position_loop` would log it, but a record is not worth
+        a tick of the position loop, and `_send_frame` on a dead link already
+        returns False rather than throwing.
+        """
+        start = run.start_mark
+        if start is None:
+            # No `audio.start` was ever seen for this run, so there is no
+            # reading to difference against. Recorded as a silence rather than
+            # sent as a lifetime total under this reply's name.
+            log.debug("run %s ended with no start mark; no speaker report",
+                      run.run_id)
+            return
+        end = self.speaker.mark()
+        behind_ms = 0.0
+        if run.ended_at:
+            behind_ms = max(0.0, (self.clock.mono() - run.ended_at) * 1000.0)
+        self._send_frame(
+            frames.speaker_report(
+                run_id=run.run_id,
+                buffered_max=end.peak_buffered,
+                buffered_end=end.buffered,
+                underruns=end.underruns - start.underruns,
+                filler_dropped_samples=(
+                    end.filler_dropped_samples - start.filler_dropped_samples
+                ),
+                cleared_samples=end.cleared_samples - start.cleared_samples,
+                clears=end.clears - start.clears,
+                behind_ms=behind_ms,
+                device_rate=self.cfg.speaker_rate,
+                end_reason=end_reason,
             )
         )
 
@@ -3274,10 +3619,12 @@ class AudioService:
         two playback-keyed rules assume. `latency` means the DAC time was
         unusable and the stream's own reported latency is standing in.
         `buffer` means neither was available and the body is reporting the
-        deployed app's app-buffer depth -- a number known to run ~256 ms ahead
-        of the sound, which the gateway's echo check and barge-in gate would
-        then be reading. A window that sees `buffer` here should not tune a
-        gate threshold.
+        deployed app's app-buffer depth -- a number known to run AHEAD of the
+        sound by the device's whole output depth, which on this robot reads
+        0.064 s (`/status`, 2026-09-24T00:0xZ; this said "~256 ms" until that
+        date -- see the module docstring's correction). The gateway's echo
+        check and barge-in gate would then be reading it. A window that sees
+        `buffer` here should not tune a gate threshold, at either size.
         """
         run = self._current_run()
         return {

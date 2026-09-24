@@ -120,7 +120,11 @@ NON_ROBOT_FRAMES: tuple[str, ...] = (
     "iv_proposal",
 )
 
-#: Contract 3: the ten frames a body sends.
+#: Contract 3: the eleven frames a body sends. Ten are the freeze's;
+#: `speaker_report` is 3.11, added 2026-09-24 (body 0.8.3) -- the
+#: first FRAME added since the freeze rather than a field, and additive in the
+#: same sense every CHANGE-LOG entry is: body 0.8.2 is the rollback and never
+#: sends it, so a brain that receives none must behave exactly as it did.
 BODY_FRAMES: tuple[str, ...] = (
     "chat.send",
     "chat.abort",
@@ -132,7 +136,15 @@ BODY_FRAMES: tuple[str, ...] = (
     "playback",
     "sensors",
     "status",
+    "speaker_report",
 )
+
+#: Contract 3.11, added 2026-09-24 (body 0.8.3). Which branch of the body's drain
+#: watcher ended the reply. Written out here rather than imported from
+#: `body.frames` for `POSITION_SOURCES`' reason -- the brain does not import
+#: the body -- and asserted equal to `body.frames.SPEAKER_END_REASONS` and the
+#: schema's enum by the conformance test.
+SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline")
 
 #: Contract 2.1: the converge push, in this order, after `hello`. The first
 #: four are v1's and unchanged; `volume` is step 5, added 2026-09-15 (4.14),
@@ -827,6 +839,35 @@ def parse(frame: Any) -> Inbound | None:
                 "text_played": frame.get("text_played") or "",
             },
         )
+    if kind == "speaker_report":
+        # Contract 3.11, added 2026-09-24. EVERY NUMBER IS COERCED WITH A ZERO
+        # DEFAULT AND NOTHING IS REQUIRED, which is the same shape `playback`
+        # takes and is what keeps a malformed record from killing the socket:
+        # a frame with a string where an integer belongs, or with half its
+        # fields missing, parses to zeros and writes one honest row. The one
+        # field that is NOT defaulted into a value is `end_reason`: outside the
+        # closed two it becomes `None`, for `position_source`'s reason -- an
+        # unreadable answer must not be read as the good one, and a row that
+        # claims `drained` when the body said something else would make
+        # `behind_ms` look like a measurement when it is not.
+        reason = frame.get("end_reason")
+        return Inbound(
+            kind,
+            {
+                "run_id": frame.get("run_id"),
+                "buffered_max": _int_or(frame.get("buffered_max")),
+                "buffered_end": _int_or(frame.get("buffered_end")),
+                "underruns": _int_or(frame.get("underruns")),
+                "filler_dropped_samples": _int_or(
+                    frame.get("filler_dropped_samples")
+                ),
+                "cleared_samples": _int_or(frame.get("cleared_samples")),
+                "clears": _int_or(frame.get("clears")),
+                "behind_ms": _float_or(frame.get("behind_ms"), 0.0),
+                "device_rate": _int_or(frame.get("device_rate")),
+                "end_reason": reason if reason in SPEAKER_END_REASONS else None,
+            },
+        )
     if kind == "sensors":
         return Inbound(
             kind,
@@ -866,6 +907,21 @@ def parse(frame: Any) -> Inbound | None:
 def _float_or(value: Any, default: float) -> float:
     try:
         return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _int_or(value: Any, default: int = 0) -> int:
+    """Contract 3.11's counts. Zero for anything that is not a number.
+
+    `int(frame.get(k) or 0)` -- the spelling the `playback` branch above uses
+    -- raises `ValueError` on a non-numeric string and `TypeError` on a list
+    or a dict, and a body (or a proxy) that put one there would then take the
+    receive loop's exception path instead of writing a row with a zero in it.
+    A record is never worth the socket.
+    """
+    try:
+        return int(value)
     except (TypeError, ValueError):
         return default
 
@@ -962,6 +1018,7 @@ __all__ = [
     "RESET_REASONS",
     "ROBOT_FRAMES",
     "SCHEMA_PATH",
+    "SPEAKER_END_REASONS",
     "V2_ONLY_ROBOT_FRAMES",
     "VOLUME_MAX",
     "VOLUME_MIN",

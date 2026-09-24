@@ -44,6 +44,14 @@ WHERE EACH FRAME GOES, AND WHO READS IT
 
   `imu_event`   -> one `ledger` row per frame, same reason (3.7).
 
+  `speaker_report` -> one `ledger` row per REPLY (3.11, added 2026-09-24,
+                   body 0.8.3). The body sends exactly one, at the instant the
+                   device finished playing that reply, with every count
+                   already differenced over it; this writes it down keyed by
+                   `run_id` so it joins `runs` and `tts_trace`. Nothing here
+                   aggregates or edge-detects -- see the method for the three
+                   ledger traps it is written around.
+
 WHO READS THE LEDGER ROWS. `GET /api/ledger` (`brain/console/api.py`, which
 filters on `source` and serves any row in the table) and the results file for
 task 38 Part F, which reads the pose edges out of the rows to show `pose` at
@@ -82,6 +90,7 @@ from ..row_keys import (
     BODY_IMU_EVENT,
     BODY_POSE_EVENT,
     BODY_POSE_STATE_KEY,
+    BODY_SPEAKER_EVENT,
     BODY_TOUCH_EVENT,
     EVENT,
     POSE_MOVING,
@@ -169,6 +178,9 @@ class BodyTelemetry:
         self.pose_edges = 0
         self.touches = 0
         self.imu_events = 0
+        #: Contract 3.11, added 2026-09-24. Stays 0 against a body older than
+        #: 0.8.3, which is the rollback and sends no such frame.
+        self.speaker_reports = 0
         self.errors = 0
 
     # -- the three frames ---------------------------------------------------
@@ -236,6 +248,64 @@ class BodyTelemetry:
             "magnitude": data.get("magnitude"),
         })
 
+    def speaker_report(self, data: dict[str, Any], *, session_id: str = "") -> None:
+        """Contract 3.11. ONE ledger row per reply, keyed by `run_id`.
+
+        Task 80, 2026-09-24. `touch` and `imu_event` are one row per frame
+        because the frame IS the edge; this is one row per frame for a
+        stronger reason -- the body sends exactly one per reply, at the
+        instant the device finished playing it. Nothing here aggregates,
+        de-duplicates or edge-detects: the body already did the differencing,
+        and a second opinion on this side would be a second place for the
+        arithmetic to be wrong.
+
+        THREE LEDGER TRAPS, AND WHERE EACH IS AVOIDED (all three found
+        2026-09-23, all three live in this table):
+
+          1. **`ledger.ts` is a COLUMN, not a key.** The body's own stamp is
+             written as `frame_ts`, the spelling `body/sfx.py:_write_row`
+             already uses, so `json_extract(json,'$.frame_ts')` answers and the
+             row's `ts` column stays the brain's receive time. Putting a `ts`
+             key in the JSON as well makes `json_extract(json,'$.ts')` read
+             one of two different instants depending on who wrote the row.
+             (`POSE_TS` is `"ts"` and the three older rows above do exactly
+             that; this one does not, and the difference is deliberate.)
+          2. **No double encoding.** `_append` hands the store a dict and the
+             store encodes it once. 28,041 `model_gateway` rows are a
+             JSON-encoded *string* and every `json_extract` over them is
+             silently NULL; nothing here builds a string.
+          3. **No cross-box arithmetic.** The two boxes' clocks are skewed by
+             up to ~3 s and the Pi runs BST while this box runs UTC, so
+             `frame_ts` (the Pi's) and the row's `ts` column (this box's) are
+             an hour and a few seconds apart and MUST NOT be subtracted. They
+             are both stored, unaltered and labelled, and `behind_ms` -- the
+             one duration on the row -- was measured wholly on the body's own
+             monotonic clock, which is why it is a number the body computed
+             and not two timestamps this side differences.
+
+        `end_reason` may be `None`: the parser refuses anything outside the
+        closed two rather than guessing, and `None` on the row means "the body
+        said something this brain does not understand", which is the reading
+        that stops `behind_ms` being taken for a measurement when it is a
+        bound.
+        """
+        self.speaker_reports += 1
+        self._append({
+            EVENT: BODY_SPEAKER_EVENT,
+            "session_id": session_id,
+            "run_id": data.get("run_id"),
+            "frame_ts": data.get("ts"),
+            "buffered_max": data.get("buffered_max"),
+            "buffered_end": data.get("buffered_end"),
+            "underruns": data.get("underruns"),
+            "filler_dropped_samples": data.get("filler_dropped_samples"),
+            "cleared_samples": data.get("cleared_samples"),
+            "clears": data.get("clears"),
+            "behind_ms": data.get("behind_ms"),
+            "device_rate": data.get("device_rate"),
+            "end_reason": data.get("end_reason"),
+        })
+
     def snapshot(self) -> dict[str, Any]:
         """The counters, for `/health`, a log line and a test."""
         return {
@@ -244,6 +314,10 @@ class BodyTelemetry:
             "moving": self._moving,
             "touches": self.touches,
             "imu_events": self.imu_events,
+            # TASK 80. ZERO IS A REAL READING and it is what a robot on body
+            # 0.8.2 -- the rollback -- produces for ever, which is why it is a
+            # counter beside the others and not a health flag.
+            "speaker_reports": self.speaker_reports,
             "errors": self.errors,
         }
 

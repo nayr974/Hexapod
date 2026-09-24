@@ -321,6 +321,181 @@ def test_every_row_is_written_where_recall_cannot_reach_it(tmp_path):
     assert LEDGER_SOURCE not in set(LEDGER_SOURCES)
 
 
+
+# =====================================================================
+# 3b. the per-reply speaker record (contract 3.11, body 0.8.3)
+# =====================================================================
+
+
+SPEAKER_TS = "2026-09-24T00:11:02.480Z"
+
+
+def speaker_frame(run_id="r3f9a1c2d4e5b", *, ts=SPEAKER_TS, **over):
+    fields = {"type": "speaker_report", "ts": ts, "run_id": run_id,
+              "buffered_max": 8192, "buffered_end": 118, "underruns": 2,
+              "filler_dropped_samples": 4800, "cleared_samples": 0,
+              "clears": 0, "behind_ms": 412.0, "device_rate": 16000,
+              "end_reason": "drained"}
+    fields.update(over)
+    return _valid(fields)
+
+
+def test_one_row_per_reply_keyed_by_run_id(tmp_path):
+    """3.11. ONE row, and the key is the column the brain's own tables join on.
+
+    `runs` and `tts_trace` are keyed on `run_id`; so is `body.sfx` and so is
+    `body.emotion`. A speaker record that could not be joined to the reply it
+    is about would be a table of numbers with nothing to compare them to --
+    which is what `status.audio_detail`'s lifetime counters already are.
+    """
+    store = Store.open(tmp_path / "hexapod.db")
+    sink = _feed([speaker_frame("r0000000000aa"), speaker_frame("r0000000000bb", underruns=0)],
+                 store=store)
+    rows = _ledger(store, bk.BODY_SPEAKER_EVENT)
+    assert len(rows) == 2, "one row per reply, never one per frame of it"
+    assert [r["run_id"] for r in rows] == ["r0000000000aa", "r0000000000bb"]
+    assert [r["underruns"] for r in rows] == [2, 0]
+    assert rows[0]["buffered_max"] == 8192
+    assert rows[0]["filler_dropped_samples"] == 4800
+    assert rows[0]["behind_ms"] == 412.0
+    assert rows[0]["end_reason"] == "drained"
+    assert sink.snapshot()["speaker_reports"] == 2
+
+
+def test_the_row_avoids_all_three_ledger_traps(tmp_path):
+    """The three faults found in this very table on 2026-09-23, each checked.
+
+    1. `ledger.ts` is a COLUMN. The body's stamp is `frame_ts`, so
+       `json_extract(json,'$.frame_ts')` answers and the column keeps meaning
+       the brain's receive time. (The three older body rows spell it `ts`
+       inside the json as well -- `POSE_TS` is `"ts"` -- and that is exactly
+       the ambiguity this one does not add to.)
+    2. NOT DOUBLE ENCODED. 28,041 `model_gateway` rows are a JSON-encoded
+       *string* and every `json_extract` over them is silently NULL. The
+       stored value must be an object.
+    3. NO CROSS-BOX ARITHMETIC. The Pi's stamp and this box's `ts` column are
+       skewed by up to ~3 s and by the BST/UTC hour, so both are stored and
+       neither is subtracted from the other; `behind_ms` is a number the body
+       measured on one monotonic clock.
+    """
+    import json as _json
+
+    store = Store.open(tmp_path / "hexapod.db")
+    _feed([speaker_frame("r0000000000cc")], store=store)
+    raw = [r for r in store.query("ledger", where={"source": LEDGER_SOURCE})][0]
+
+    row = raw["json"]
+    assert isinstance(row, dict), (
+        "trap 2: a JSON-encoded string here makes every json_extract NULL"
+    )
+    assert _json.loads(_json.dumps(row)) == row
+
+    assert row["frame_ts"] == SPEAKER_TS
+    assert "ts" not in row, (
+        "trap 1: `ts` is the ledger's own column; a second one inside the json "
+        "makes json_extract(json,'$.ts') mean two different instants"
+    )
+    assert raw["ts"] and raw["ts"] != row["frame_ts"]
+
+
+def test_a_brain_that_never_receives_the_frame_behaves_exactly_as_it_did(tmp_path):
+    """THE TEST THAT PROTECTS THE ROLLBACK.
+
+    body 0.8.2 is the way back and sends no `speaker_report` at all. The
+    contract's CHANGE-LOG promises its absence is ordinary -- no row, no
+    warning, and nothing the brain derives missing -- and a promise in prose
+    is not a promise. So: a whole session of the frames an 0.8.2 body does
+    send, and the assertion is that the speaker rows are ZERO while everything
+    else is untouched and no error was counted.
+    """
+    store = Store.open(tmp_path / "hexapod.db")
+    sink = _feed(
+        [pose_frame(moving=True),
+         _valid({"type": "touch", "ts": "2026-09-24T00:00:01.000Z",
+                 "sensor": "head", "touched": True, "held_ms": None}),
+         pose_frame(moving=False),
+         _valid({"type": "imu_event", "ts": "2026-09-24T00:00:04.000Z",
+                 "event": "bump", "magnitude": 3.0})],
+        store=store,
+    )
+    assert _ledger(store, bk.BODY_SPEAKER_EVENT) == []
+    assert sink.snapshot()["speaker_reports"] == 0
+    assert sink.errors == 0
+    # and every pre-0.8.3 reading is exactly what it was
+    assert sink.poses == 2 and sink.pose_edges == 2
+    assert sink.touches == 1 and sink.imu_events == 1
+    assert store.get("state", bk.BODY_POSE_STATE_KEY) is not None
+
+
+def test_a_malformed_or_partial_record_writes_one_honest_row_and_does_not_raise(tmp_path):
+    """A record is never worth the socket (contract 2.2, invariant 12).
+
+    Three shapes a real link can produce -- a frame cut short, a frame whose
+    counts came through something that stringified them, and a frame with an
+    `end_reason` this brain does not know -- and none of them may raise inside
+    the receive loop. The row still lands, with zeros where the body said
+    nothing readable and `None` where it said something unreadable, because a
+    missing row and a row of zeros are different claims and only one of them
+    is true here.
+    """
+    store = Store.open(tmp_path / "hexapod.db")
+    cut = {"type": "speaker_report", "ts": SPEAKER_TS, "run_id": "r0000000000dd"}
+    # The junk is deliberately of THREE kinds, because the naive spelling
+    # `int(x or 0)` survives two of them: `None` is falsy and `"3"` is
+    # int-able, so only a list or a dict distinguishes it (seen to fail,
+    # 2026-09-24). A test whose input cannot reach the fault it is about is
+    # the failure this repo keeps finding.
+    stringy = {**speaker_frame("r0000000000ee"), "underruns": "3", "behind_ms": "nope",
+               "buffered_max": None, "clears": [7], "cleared_samples": {"n": 1}}
+    strange = {**speaker_frame("r0000000000ff"), "end_reason": "stopped"}
+    sink = _feed([cut, stringy, strange], store=store)
+
+    rows = _ledger(store, bk.BODY_SPEAKER_EVENT)
+    assert len(rows) == 3
+    assert sink.errors == 0
+
+    assert rows[0]["run_id"] == "r0000000000dd"
+    assert rows[0]["underruns"] == 0 and rows[0]["behind_ms"] == 0.0
+    assert rows[0]["end_reason"] is None
+
+    assert rows[1]["underruns"] == 3, "a numeric string is still a number"
+    assert rows[1]["behind_ms"] == 0.0 and rows[1]["buffered_max"] == 0
+    assert rows[1]["clears"] == 0 and rows[1]["cleared_samples"] == 0
+
+    assert rows[2]["end_reason"] is None, (
+        "outside the closed two it is not read as `drained`: that would make "
+        "`behind_ms` look like a measurement when it may be a lower bound"
+    )
+
+
+def test_a_malformed_record_does_not_kill_the_gateway(tmp_path):
+    """The same claim at the SOCKET, because "the dispatcher survives it" and
+    "the receive loop survives it" are two claims. The round trip after the
+    junk is the proof: the socket is still up and still answering."""
+    from brain.body import ConvergeState, Hub, build_app
+    from fastapi.testclient import TestClient
+
+    store = Store.open(tmp_path / "hexapod.db")
+    sink = BodyTelemetry(store)
+    app = build_app(
+        engine=object(), hub=Hub(),
+        converge=ConvergeState(store, clock=lambda: 1_000.0),
+        debug_frames=False, health=lambda: {"status": "ok"}, telemetry=sink,
+    )
+    with TestClient(app) as client, client.websocket_connect("/robot") as ws:
+        while ws.receive_json()["type"] != "beeps":
+            pass
+        ws.send_json({"type": "speaker_report", "ts": SPEAKER_TS,
+                      "run_id": "r00000000ab01", "underruns": [1, 2, 3],
+                      "behind_ms": {"ms": 4}, "end_reason": 9})
+        ws.send_json(speaker_frame("r00000000ab02"))
+        ws.send_json({"type": "chat.telepathy"})
+    rows = _ledger(store, bk.BODY_SPEAKER_EVENT)
+    assert [r["run_id"] for r in rows] == ["r00000000ab01", "r00000000ab02"]
+    assert rows[0]["underruns"] == 0 and rows[0]["behind_ms"] == 0.0
+    assert sink.errors == 0
+
+
 # =====================================================================
 # 4. the dispatcher, and the two ways it must NOT change
 # =====================================================================

@@ -446,6 +446,14 @@ class Config:
     #: patched out of band by `robot/tools/patch_asoundrc.py`; if a hardware
     #: revision renames them, this is the edit, not a code change
     #: (`docs/rules/body-audio.md` section 2, and `io.py:42-44`'s own note).
+    #: NO DEPTH IS CLAIMED HERE, DELIBERATELY, and the pointer is the whole of
+    #: what this needs (body 0.8.3, 2026-09-24): three docstrings in `audio.py`
+    #: claimed the patch gives a 256 ms playback buffer and the running app
+    #: reads 0.064 s (`/status`, `audio_detail.backend.output_latency_s`,
+    #: 2026-09-24T00:0xZ). `PortAudioBackend`'s docstring carries the
+    #: correction and says what it does and does not settle about whether the
+    #: patch is applied at all. A number added to this comment would be a
+    #: fourth copy of a figure that was wrong in three places.
     mic_device: str = "reachymini_audio_src"
     speaker_device: str = "reachymini_audio_sink"
     #: 16 kHz both ways: the gateway's VAD and STT engine are hard-wired to it

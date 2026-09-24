@@ -2,7 +2,7 @@
 
 Task 37 Part A.3: "the contract test on both sides ... every frame in the
 schema has a producer test and a consumer test." This module is the body's
-half of both. It is the producer of the ten body-to-brain frames and the
+half of both. It is the producer of the eleven body-to-brain frames and the
 consumer of the fifteen brain-to-body ones, and it is pure: no socket, no
 audio, no motion, no hardware. Part B puts a shell around it.
 
@@ -388,6 +388,97 @@ def playback(
         ),
         "buffered_samples_at_start": int(buffered_samples_at_start),
         "device_rate": int(device_rate),
+    }
+
+
+#: Contract 3.11, added 2026-09-24 (body 0.8.3). Which branch of the drain
+#: watcher ended the reply, and therefore whether `behind_ms` is a measurement
+#: or a lower bound. Closed, and the builder refuses anything else, for
+#: `PLAYBACK_STATES`' reason: a vocabulary that is open is a vocabulary the
+#: consumer has to guess at.
+SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline")
+
+
+def speaker_report(
+    *,
+    run_id: str | None,
+    buffered_max: int,
+    buffered_end: int,
+    underruns: int,
+    filler_dropped_samples: int,
+    cleared_samples: int,
+    clears: int,
+    behind_ms: float,
+    device_rate: int,
+    end_reason: str,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 3.11. ONE record per reply, at the end of its audio.
+
+    WHAT IT IS FOR. `playback` is lossy by declaration (contract 2.6,
+    invariant 18) and arrives several times a second; it is a live gate's
+    input and the brain drops it. `status.audio_detail` carries the speaker's
+    counters but they are LIFETIME totals with no `run_id` and no time on
+    them, so "did the speaker starve while this reply was playing" is
+    unanswerable for any reply that has finished. This frame is the record:
+    one per reply, keyed by `run_id`, and the brain writes it to the ledger so
+    it joins `runs` and `tts_trace` on the column those tables already have.
+
+    EVERY COUNT IS A DELTA over this reply, never a lifetime total. That is
+    the whole point and it is stated on the frame builder as well as at the
+    emitter, because a future reader of the row has only one of the two.
+
+    ADDITIVE, AND THE ROLLBACK DEPENDS ON THAT. body 0.8.2 is the way back and
+    does not send this frame at all. The brain must therefore treat its
+    absence as ordinary -- no row, no warning, no gap in anything it derives
+    -- exactly as it treated `position_source`'s absence before 2026-09-15.
+    `additionalProperties` is true on this socket and invariant 12 is "ignore
+    unknown types", so a 0.8.3 body against an older brain is also safe: the
+    frame falls through the dispatcher and nothing breaks.
+
+    THE FIELDS.
+
+      `buffered_max`   the receive buffer's high-water mark during this reply,
+      `buffered_end`   and its depth when the device finished. Device axis,
+                       `device_rate`, NOT the gateway's 24 kHz -- the same
+                       trap `playback.first_speech_sample` carries, which is
+                       why `device_rate` is on this frame too.
+      `underruns`      partial fills during this reply. A zero fill is a
+                       silent callback and is not one (`io.py:412-418`).
+      `filler_dropped_samples`  samples the run-start filler flush threw away.
+                       Never speech: `drop_filler` cannot reach a speech chunk.
+      `cleared_samples` / `clears`  what `clear()` threw away and how often it
+                       fired. THIS is the drop that can take speech -- a barge
+                       or a failed write -- and the pair is on the frame
+                       because the count without the size cannot tell a barge
+                       at the first word from one at the last.
+      `behind_ms`      wall milliseconds between the gateway finishing SENDING
+                       and the device finishing PLAYING: the backlog the
+                       speaker still had when the stream stopped. Measured on
+                       ONE box's monotonic clock, so the Pi/gx10-1 skew and
+                       the BST/UTC hour do not enter it.
+      `end_reason`     `drained` (the speaker really emptied; `behind_ms` is a
+                       measurement) or `deadline` (the drain deadline fired on
+                       a device that stopped consuming; `behind_ms` is a lower
+                       bound).
+    """
+    if end_reason not in SPEAKER_END_REASONS:
+        raise ValueError(
+            f"end_reason must be one of {SPEAKER_END_REASONS}: {end_reason!r}"
+        )
+    return {
+        "type": "speaker_report",
+        "ts": ts or iso_ms(),
+        "run_id": run_id,
+        "buffered_max": int(buffered_max),
+        "buffered_end": int(buffered_end),
+        "underruns": int(underruns),
+        "filler_dropped_samples": int(filler_dropped_samples),
+        "cleared_samples": int(cleared_samples),
+        "clears": int(clears),
+        "behind_ms": round(float(behind_ms), 1),
+        "device_rate": int(device_rate),
+        "end_reason": end_reason,
     }
 
 
@@ -840,6 +931,7 @@ __all__ = [
     "POSITION_SOURCES",
     "PROTOCOL",
     "ROBOT_FRAMES",
+    "SPEAKER_END_REASONS",
     "VOLUME_MAX",
     "VOLUME_MIN",
     "STATUS_PERIOD_S",
@@ -861,6 +953,7 @@ __all__ = [
     "playback",
     "pose",
     "sensors",
+    "speaker_report",
     "status",
     "target_expired",
     "touch",

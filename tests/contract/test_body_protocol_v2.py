@@ -61,7 +61,10 @@ FRAME_TS = "2026-09-11T23:20:14.480Z"
 # rule 1 in the module docstring.
 # --------------------------------------------------------------------------
 
-#: Contract section 3: the ten frames the BODY produces and the BRAIN consumes.
+#: Contract section 3: the eleven frames the BODY produces and the BRAIN
+#: consumes. `speaker_report` is the eleventh and the only one added since the
+#: freeze -- transcribed here like the rest, so the addition had to be typed
+#: into this table to exist.
 BODY_TO_BRAIN: tuple[tuple[str, str], ...] = (
     ("chat.send", "3.1"),
     ("chat.abort", "3.2"),
@@ -73,6 +76,7 @@ BODY_TO_BRAIN: tuple[tuple[str, str], ...] = (
     ("playback", "3.8"),
     ("sensors", "3.9"),
     ("status", "3.10"),
+    ("speaker_report", "3.11"),
 )
 
 #: Contract section 4: the fifteen frames the BRAIN produces and the BODY
@@ -254,6 +258,45 @@ def test_the_position_source_vocabulary_is_one_declaration_in_three_places() -> 
     assert set(enum) == {gw.SOURCE_DEVICE, gw.SOURCE_LATENCY,
                          gw.SOURCE_BUFFER, gw.SOURCE_UNREAD}
     assert gw.TRUSTED_SOURCES == {gw.SOURCE_DEVICE, gw.SOURCE_LATENCY}
+
+
+SPEAKER_REPORT_FIELDS = dict(
+    run_id=RUN, buffered_max=8192, buffered_end=118, underruns=2,
+    filler_dropped_samples=4800, cleared_samples=0, clears=0,
+    behind_ms=412.0, device_rate=16_000,
+)
+
+
+def test_producer_speaker_report() -> None:
+    """3.11, added 2026-09-24. Both members of the closed `end_reason`, and
+    the refusal of anything else -- the field is what says whether `behind_ms`
+    is a measurement or a lower bound, and a third value would be read as
+    neither."""
+    for reason in bf.SPEAKER_END_REASONS:
+        frame = bf.speaker_report(end_reason=reason, ts=TS,
+                                  **SPEAKER_REPORT_FIELDS)
+        assert frame["end_reason"] == reason
+        check(frame, direction="in")
+    with pytest.raises(ValueError, match="end_reason"):
+        bf.speaker_report(end_reason="stopped", ts=TS, **SPEAKER_REPORT_FIELDS)
+
+
+def test_producer_speaker_report_carries_a_null_run_id() -> None:
+    """Invariant 11: "the body will see runs it did not start". A record about
+    one is joinable to nothing, and the honest field is the null `playback`
+    already sends -- not a fabricated id and not an omitted frame."""
+    frame = bf.speaker_report(**{**SPEAKER_REPORT_FIELDS, "run_id": None},
+                              end_reason="drained", ts=TS)
+    assert frame["run_id"] is None
+    check(frame, direction="in")
+
+
+def test_the_speaker_end_reason_vocabulary_is_one_declaration_in_three_places() -> None:
+    """The body's tuple, the brain's mirror and the schema's enum, for
+    `POSITION_SOURCES`' reason: neither side imports the other, so the
+    duplication is only a contract if something asserts it."""
+    enum = tuple(SCHEMA["$defs"]["speaker_report"]["properties"]["end_reason"]["enum"])
+    assert bf.SPEAKER_END_REASONS == v2.SPEAKER_END_REASONS == enum
 
 
 def test_producer_sensors() -> None:
@@ -604,6 +647,58 @@ def test_consumer_playback_reads_an_absent_position_source_as_unread() -> None:
     assert v2.parse(strange).data["position_source"] == "unread", (
         "a value outside the four is read the way `_fault` reads one: as the "
         "answer that claims nothing")
+
+
+def test_consumer_speaker_report() -> None:
+    """3.11's consumer half: every count reaches the brain as the body sent
+    it, and `run_id` is on the parsed data because it is the join."""
+    parsed = v2.parse(bf.speaker_report(end_reason="drained",
+                                        **SPEAKER_REPORT_FIELDS))
+    assert parsed is not None
+    assert parsed.data["run_id"] == RUN
+    assert parsed.data["underruns"] == 2
+    assert parsed.data["filler_dropped_samples"] == 4800
+    assert parsed.data["buffered_max"] == 8192
+    assert parsed.data["behind_ms"] == 412.0
+    assert parsed.data["end_reason"] == "drained"
+
+
+def test_consumer_speaker_report_refuses_an_end_reason_it_cannot_read() -> None:
+    """The same rule `position_source` follows, and here it decides whether a
+    duration is a measurement: a value outside the closed two becomes `None`,
+    never `drained`. A row claiming `drained` for a body that said something
+    else would make `behind_ms` read as a measurement when it is a bound."""
+    built = bf.speaker_report(end_reason="deadline", **SPEAKER_REPORT_FIELDS)
+    assert v2.parse(built).data["end_reason"] == "deadline"
+    assert v2.parse({**built, "end_reason": "stopped"}).data["end_reason"] is None
+    older = {k: v for k, v in built.items() if k != "end_reason"}
+    assert v2.parse(older).data["end_reason"] is None
+
+
+def test_consumer_speaker_report_survives_a_partial_or_malformed_record() -> None:
+    """A record is never worth the socket. Contract 2.2 and invariant 12: a
+    frame the brain cannot read is ignored, not fatal -- so a half-written
+    record, or one whose counts arrived as strings through some proxy, parses
+    to zeros and writes one honest row instead of raising on the receive loop.
+    """
+    bare = {"type": "speaker_report", "ts": TS}
+    parsed = v2.parse(bare)
+    assert parsed is not None
+    assert parsed.data["underruns"] == 0
+    assert parsed.data["behind_ms"] == 0.0
+    assert parsed.data["run_id"] is None
+    assert parsed.data["end_reason"] is None
+
+    junk = {"type": "speaker_report", "ts": TS, "run_id": RUN,
+            "underruns": "lots", "buffered_max": None, "behind_ms": [1],
+            "clears": {"a": 1}, "end_reason": 7}
+    parsed = v2.parse(junk)
+    assert parsed is not None
+    assert parsed.data["underruns"] == 0
+    assert parsed.data["buffered_max"] == 0
+    assert parsed.data["behind_ms"] == 0.0
+    assert parsed.data["clears"] == 0
+    assert parsed.data["end_reason"] is None
 
 
 def test_consumer_sensors_keeps_a_null_doa_null() -> None:
