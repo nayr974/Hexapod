@@ -395,6 +395,56 @@ Two faults with one symptom:
   before it. The threshold and the pre-roll were chosen against a synthetic
   clause shape, not against his.
 
+> **CORRECTION, 2026-09-24 (task 80's live-record read,
+> `bench/80/gx10-1/live-trim-record.md`). BOTH BULLETS ABOVE ARE WITHDRAWN AS
+> REASONING. The retraction stands on Ryan's ear alone.**
+>
+> The two bullets are left in place because they are what was argued at the
+> time, and a rewrite would hide that the feature was retracted for reasons
+> that did not hold. What the live record says:
+>
+> * **`head_trim_ms` is the onset position, and the trim cut exactly where it
+>   said it cut** — `onset(−50 dBFS) − 40 ms`, confirmed byte-exact
+>   (`r1aea5c68d71a#1` recorded 1,100 ms with a first delivered chunk of 8,640
+>   bytes; 1,100 ms = 52,800 B = 30,720 + 22,080 and 30,720 − 22,080 = 8,640)
+>   and invariant across five different chunkings. Four candidate mechanisms
+>   for it being something else — chunk-grid accounting, the first-clause
+>   hold's release point, accumulation across chunks, a path where the detector
+>   never ran — were each refuted in the source and, for the first, empirically
+>   (the first chunk after the cut is a partial on 27 of 27). **So the trim
+>   cannot have cut audio that a 10 ms frame read above −50 dBFS**, and "four
+>   trims longer than the longest head that exists" compares a live measurement
+>   against an off-path one: the 990 ms ceiling is results 72 §B.7b's, measured
+>   on task 78's STAND-IN at `127.0.0.1:8014`, not on the engine the robot
+>   speaks with. The arithmetic was right and the inference carried no verdict.
+> * **Near-floor firing is what this detector does on this engine always, and
+>   it is the CONSERVATIVE case.** With the head hold OFF the onset is still
+>   measured (only its position is discarded), which makes every clause since
+>   the retraction a free control: **49 of 119 (41 %) within 5 dB of the floor,
+>   against 12 of 27 (44 %) while it was on.** The second bullet's figure is
+>   not a property of the trimmed clauses. And its direction is backwards: a
+>   leading segment at −42/−48 dBFS is CAUGHT and kept, while one at −52/−56 is
+>   skipped and cut, so the danger sign is a HIGH `onset_level_db`, not a low
+>   one.
+> * **A third claim in this section's vicinity is also wrong**:
+>   `head_trim_bounded` does not mean the bound did the cutting. On that path
+>   `_release_head(0)` (`tts.py:1327`) cuts **nothing** — bytes out equal bytes
+>   in. **No cut-limiting bound exists in the code**; `CLAUSE_TRIM_HEAD_MAX_MS
+>   = 1200` bounds the SCAN, whose live ceiling is about 1,230 ms at the
+>   engine's 640 ms deliveries and is **unbounded** when a clause arrives in a
+>   single delivery.
+>
+> **What is NOT withdrawn: Ryan reported clipped words, and that report is
+> unexplained.** It is a separate observation from the three figures above and
+> it is why the knob is still off. The two are deliberately not merged. The
+> instrument that could settle it does not exist yet: a cut that removed 1,100
+> ms of true silence and one that removed 800 ms of silence plus a 300 ms
+> fricative at −55 dBFS produce identical rows today. Task 80 step 1 adds the
+> two fields that separate them (`head_max_db`, the loudest 10 ms frame among
+> the bytes actually dropped, which `_scan_head` already computes and discards;
+> and `onset_ms`, recorded whether or not the hold is on, so a live population
+> can be gathered with the knob off and nothing cut).
+
 **Turned off at 22:52:13Z** (env only). **Ryan then reported "my last few turns
 have been good with no gaps" — his ear is the confirmation**, the same
 instrument that found it, and the only one in this whole file that was
