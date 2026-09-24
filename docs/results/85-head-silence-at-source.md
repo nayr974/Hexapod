@@ -55,6 +55,14 @@ gap would have invented a breath out of a biased clock.
 downmix is the whole of it (`model_orig.py:216-218`).
 
 **But the engine adds silence of its own, and this is the finding.**
+
+> **FALSIFIED, 2026-09-24, same night — this was not the finding.** The append
+> described in this section is **dead code on this deployment**: the live path
+> takes the precomputed-prompt branch, which never loads the reference audio,
+> and the stored `.pt` holds 121 codec frames, the clip's exact length, with no
+> appended silence. See "The appended-silence candidate is FALSIFIED" and
+> "Part C" below. The code read here is accurate; the conclusion drawn from it
+> was wrong because I had not traced it to the running path.
 `_load_ref_audio_with_silence` (`model_orig.py:207-222`) **appends 0.5 s of
 zeros to the reference's tail**, and its docstring says exactly why:
 
@@ -68,6 +76,12 @@ It is on by default the whole way down the live path — `append_silence: bool =
 True` at `:402`, `:752` (`generate_voice_clone`) and `:884`
 (`generate_voice_clone_streaming`), resolved to `silence_secs = 0.5` at `:375`
 — and the live wrapper never passes the argument, so it takes the default.
+
+> **WRONG, 2026-09-24 — "the whole way down the live path" is the error.** The
+> dispatch at `model_orig.py:234-239` sends every request carrying a
+> `voice_clone_prompt` to `_resolve_precomputed_voice_clone_prompt`, **and
+> `append_silence` is not passed to that branch at all**. Those defaults are
+> real but never read here.
 
 ## The appended-silence candidate is FALSIFIED — it never runs here
 
@@ -210,6 +224,11 @@ Whatever the head's source, the shipped fix is to detect and cut it per clause
 on level, which results 72 B.7d already settled and task 80's corpus measured.
 That stands.
 
+> **SUPERSEDED, 2026-09-24.** The paragraph below argued the source was still
+> open because A had found a handle. Part C closed it: the handle is not
+> connected to anything on this deployment. The planning session's original
+> framing stands and this objection does not.
+
 **But "the talker's own onset behaviour" is not what A found.** That phrasing
 says the head is intrinsic — a property of the model with no handle on it.
 A found a handle: the engine deliberately conditions the first generated token
@@ -224,5 +243,23 @@ question this task did not answer.
 ## Provenance
 
 Script `bench/85/gx10-2/a_reference_clip.py`, rows
-`bench/85/gx10-2/A-reference-clip.json`. The live service, its `voices.json`,
+`bench/85/gx10-2/A-reference-clip.json`, run 2026-09-24.
+
+**Part C's `.pt` read has no script** — it was three `torch.load` calls at the
+terminal on 2026-09-24 against
+`deploy/tts-qwen3-vc/speakers/ref_voice.pt` (37,045 B, dated 2026-09-07),
+printing `ref_code`'s shape and its last frames. The shape `(121, 16)` and the
+eight distinct tail vectors quoted are that output. Reproduce with
+`torch.load(path, map_location="cpu", weights_only=False)["ref_code"][0]`.
+
+## Open and untested, as of 2026-09-24
+
+- **Why the head is 450–990 ms.** Every reference-side cause is excluded; no
+  positive cause is established. "The talker's own onset behaviour" is a label
+  for the remainder, not a measurement.
+- **Whether appending silence would *shorten* the head** was never tested —
+  only whether it is currently applied (it is not).
+- **The from-reference path** (`_resolve_voice_clone_prompt_from_reference`) is
+  unexercised here. It would answer a question about the engine, not about the
+  robot's head. The live service, its `voices.json`,
 its `voice.wav` and its precomputed embedding were not touched.

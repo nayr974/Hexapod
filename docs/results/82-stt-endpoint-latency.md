@@ -38,6 +38,14 @@ and `stt.py:43-44` already records the second term from task 09 Part B under
 full live load: the final **0.015 s after `commit`**, partials 0.136 s behind
 the audio they cover.
 
+> **CORRECTION, 2026-09-24 — both of those figures were later found unusable,
+> and this framing keeps them only as the starting point it was.** B.2 measured
+> commit→final at **41 ms**, 2.7× the 0.015 s, and did not reconcile the two
+> (see "The server's share is 41 ms"). The 0.136 s partial lag has stale
+> provenance and B.5's attempt to replace it was **retracted** — the ASR's own
+> word times run +90 to +300 ms late, so the lag is unmeasured on this box.
+> Neither number should be budgeted with.
+
 So **B.2 below measures the server's share only.** It commits immediately after
 the last audio frame, which no live turn does. It is *not* the transcription's
 share of the turn.
@@ -251,6 +259,15 @@ whole utterance in hand, while the streaming hypothesis was not. So **the final
 event's alignment is not a sound clock for the last partial**, and the −59 ms
 p50 in that row should not be read as "the text arrives 59 ms early".
 
+> **RETRACTED, 2026-09-24, same night.** The "computed with the whole utterance
+> in hand" explanation above is **mine and I had no evidence for it** — it was a
+> story that fit the shape of the data. The real cause is the plain bias
+> measured against constructed ground truth: the ASR's word ends run +90 to
+> +300 ms late, so a word end placed after the text arrived makes the lag
+> negative, last partial or not. See "RETRACTED: the ~100 ms figure below is
+> invalid" above. The conclusion that the alignment is not a sound clock still
+> holds; the reason given for it does not.
+
 This does not weaken the ceiling argument, because that argument never needed
 the alignment: `full_text_to_commit_ms` is measured directly from two wall
 stamps on this box.
@@ -329,7 +346,22 @@ service is not where the turn's transcription latency lives.**
 ## Provenance
 
 Scripts `bench/82/gx10-2/`: `b1_build_utterances.py`, `b2_stream_and_stamp.py`,
-`secrets_read.py`. Protocol copied from the brain's client, not invented:
+`b5_partial_lag.py`, `secrets_read.py`. Rows: `B1-index.json`, `B2-rows.json`,
+`B2-nonefour.json`, `B5-rows.json`.
+
+**The STT under test**, which this file did not previously name: the live
+`stt-nemo-speech.service`, binary
+`nemo-speech-0.1.0-linux-aarch64-cuda13`, ASR model
+`nvidia/nemotron-speech-streaming-en-0.6b` revision
+`ebe59e5a817142986528bbbee5dba8db7b38ed50`
+(`nemotron-speech-streaming-en-0.6b.q8_0.gguf`), on `192.168.200.2:18801`,
+streaming `left=70 center=1 right=1 step=160ms`, `--asr.batching.enabled=false`.
+
+**The constructed-ground-truth clip** in the retraction above was built ad hoc
+at the terminal on 2026-09-24 and **its builder was not kept**; the reusable
+version is `bench/87/gx10-2/build_ground_truth.py` with its fixture and
+boundaries under `bench/87/gx10-2/gt-index.json`. The three word rows quoted
+are the run's own output, not a stored file. Protocol copied from the brain's client, not invented:
 `session.update` before the first frame, raw binary 20 ms frames of LE PCM16
 mono 16 kHz, `input_audio_buffer.commit` to end the turn, deltas accumulated
 because they are incremental and sub-word (`stt.py:25-27`).

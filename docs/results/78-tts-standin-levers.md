@@ -73,7 +73,8 @@ did not need its own sampler.
 
 ## Part A.1 — the ~106 ms is not the setup calls
 
-Results 72 B.1 measured 105.8–110.4 ms of "setup before generation" on every
+Results 72 **Part B** (the `chunk_size` table, `:41-43` — task 72 has no
+`B.1` heading; its numbered headings start at B.3) measured 105.8–110.4 ms of "setup before generation" on every
 request at every `chunk_size`. A.2 proposed caching the voice-clone prompt load.
 **The three steps total 1.1 ms.**
 
@@ -106,7 +107,7 @@ established that `decode_ms` times codec-*token* generation only
 phase 1. Prompt construction is 2–4 ms and is not worth attacking. About 19 ms
 remains unattributed.
 
-That B.1's figure was **flat across every `chunk_size`** should have pointed
+That **that** figure was **flat across every `chunk_size`** should have pointed
 here sooner: a per-chunk cost on a chunk that exists at every size is exactly
 what "flat" looks like.
 
@@ -519,6 +520,32 @@ The full range is **330–1110 ms**, wider at both ends than B.7b/c/d's 450–99
 plain controls are too few to read as a class — one of them is the 1110 ms
 maximum — and that is a limit of this corpus, not a finding about plain
 openings.
+
+## Open and untested, as of 2026-09-24
+
+Collected here because they were stated only inline, where a reader taking a
+table out of the file would not see them.
+
+- **A per-request generator was never read from the engine** (`:262-263`): the
+  five-file patch was struck before it was built, so nothing about it is
+  measured.
+- **`cumulative_min_ms` is invalid for the `lock=none` arms** (`:290-302`): the
+  parser has no rid filter and concurrent requests' chunk lines interleave.
+- **The 262 s pair's wipe was never observed** (`:456-458`): its container is
+  gone. C.3 observed the wipe and the overrun in a *fresh* pair; for that pair
+  it stays an inference.
+- **The second-process route's gain is unmeasured** (`:495-500`): only its cost
+  (~5.6 GiB plus contention) is known.
+- **The B.2 listening pair was never put to Ryan** (`:162-164`).
+- **Per-chunk lock scoping was never made** (`:304-314`): it needs the lock
+  inside `model.py`'s decode loop, which was not written.
+- **The cost-to-Ryan table** (`:174-189`) is attributed to the 1 Hz record but
+  carries no script, rows file or command; it was read at the terminal during
+  the bench and the source rows have since rotated.
+- **The `context_frames` table** (`:96-100`) and **the corpus table**
+  (`:504-521`) quote runs whose rows are under `bench/78/gx10-2/` and
+  `bench/80/gx10-2/` respectively, but neither names its file or run stamp in
+  place; `bench/80/gx10-2/PROVENANCE.md` supplies the corpus's.
 
 ## Provenance
 
