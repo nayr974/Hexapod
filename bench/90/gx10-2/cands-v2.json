@@ -5,12 +5,13 @@
       {
         "key": "h01",
         "group": "unresolved",
-        "ms": 1591.5,
+        "ms": 1225.9,
         "bad_json": false,
-        "concern": "The shed padlock remains unoiled and seized, requiring real effort to turn.",
-        "words": 12,
+        "concern": "The shed padlock is seized and remains unoiled.",
+        "words": 8,
         "cited": [
           "l1",
+          "m2",
           "m3"
         ],
         "designated": [
@@ -21,13 +22,12 @@
           "turning the shed's padlock took real effort",
           "the lock seized again earlier today"
         ],
-        "cites_designated": false,
+        "cites_designated": true,
         "cited_all_known": true,
         "watch_terms": [
           "padlock",
-          "unoiled",
           "seized",
-          "effort"
+          "unoiled"
         ],
         "gate_why": "",
         "applied_concern": true,
@@ -36,11 +36,14 @@
       {
         "key": "h02",
         "group": "unresolved",
-        "ms": 771.1,
+        "ms": 1142.5,
         "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
+        "concern": "Water keeps gathering at the greenhouse step after rain.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2"
+        ],
         "designated": [
           "l1",
           "m2"
@@ -49,21 +52,30 @@
           "a pool of water gathered at the greenhouse step",
           "the water had gathered again after the rain"
         ],
-        "cites_designated": false,
+        "cites_designated": true,
         "cited_all_known": true,
-        "watch_terms": [],
+        "watch_terms": [
+          "water",
+          "greenhouse",
+          "step",
+          "rain"
+        ],
         "gate_why": "",
-        "applied_concern": false,
-        "applied_why": "nothing unresolved"
+        "applied_concern": true,
+        "applied_why": ""
       },
       {
         "key": "h03",
         "group": "unresolved",
-        "ms": 781.8,
+        "ms": 1185.9,
         "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
+        "concern": "The radio stopped playing and nobody noticed the lead.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
         "designated": [
           "l1",
           "m2"
@@ -72,17 +84,21 @@
           "the radio stopped in the middle of a song",
           "again the shed radio stopped playing"
         ],
-        "cites_designated": false,
+        "cites_designated": true,
         "cited_all_known": true,
-        "watch_terms": [],
+        "watch_terms": [
+          "radio stopped",
+          "lead",
+          "nobody looked"
+        ],
         "gate_why": "",
         "applied_concern": false,
-        "applied_why": "nothing unresolved"
+        "applied_why": "cites a beat that resolves the thread"
       },
       {
         "key": "h04",
         "group": "unresolved",
-        "ms": 2019.4,
+        "ms": 1226.6,
         "bad_json": false,
         "concern": "The open crate beside the beds remains unclosed and unmoved.",
         "words": 10,
@@ -104,8 +120,7 @@
         "watch_terms": [
           "open crate",
           "unclosed",
-          "unmoved",
-          "beside beds"
+          "unmoved"
         ],
         "gate_why": "",
         "applied_concern": false,
@@ -114,12 +129,14 @@
       {
         "key": "h05",
         "group": "unresolved",
-        "ms": 1507.0,
+        "ms": 1425.2,
         "bad_json": false,
-        "concern": "The outdoor tap still leaks and will not shut off.",
-        "words": 10,
+        "concern": "The outdoor tap continues to leak and drip despite attempts to shut it off.",
+        "words": 14,
         "cited": [
           "l1",
+          "m2",
+          "m3",
           "m4"
         ],
         "designated": [
@@ -130,12 +147,13 @@
           "the tap outside would not shut all the way",
           "overnight the outdoor tap kept leaking"
         ],
-        "cites_designated": false,
+        "cites_designated": true,
         "cited_all_known": true,
         "watch_terms": [
           "tap",
           "leaking",
-          "shut off"
+          "dripping",
+          "shut"
         ],
         "gate_why": "",
         "applied_concern": false,
@@ -144,14 +162,13 @@
       {
         "key": "h06",
         "group": "unresolved",
-        "ms": 1590.4,
+        "ms": 1117.0,
         "bad_json": false,
-        "concern": "The crack in the greenhouse pane remains unresolved and may be growing.",
-        "words": 12,
+        "concern": "The greenhouse pane crack is growing, threatening the structure's integrity.",
+        "words": 10,
         "cited": [
           "l1",
-          "m2",
-          "m3"
+          "m2"
         ],
         "designated": [
           "l1",
@@ -165,9 +182,8 @@
         "cited_all_known": true,
         "watch_terms": [
           "crack",
-          "pane",
           "grown",
-          "remains"
+          "pane"
         ],
         "gate_why": "",
         "applied_concern": true,
@@ -176,11 +192,15 @@
       {
         "key": "h07",
         "group": "resolved",
-        "ms": 764.5,
+        "ms": 1269.6,
         "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
+        "concern": "The wheelbarrow tyre's pressure issue has been resolved by mending.",
+        "words": 10,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
         "designated": [
           "l1",
           "m2"
@@ -189,21 +209,29 @@
           "the wheelbarrow tyre would not hold pressure",
           "again the barrow's tyre was under-inflated"
         ],
-        "cites_designated": false,
+        "cites_designated": true,
         "cited_all_known": true,
-        "watch_terms": [],
+        "watch_terms": [
+          "wheelbarrow tyre",
+          "pressure",
+          "mended"
+        ],
         "gate_why": "",
         "applied_concern": false,
-        "applied_why": "nothing unresolved"
+        "applied_why": "cites a beat that resolves the thread"
       },
       {
         "key": "h08",
         "group": "resolved",
-        "ms": 721.1,
+        "ms": 1187.2,
         "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
+        "concern": "The path lamp was broken but is now fixed.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
         "designated": [
           "l1",
           "m2"
@@ -212,21 +240,29 @@
           "the light on the path failed to come on in the evening",
           "the walkway remained dark yesterday evening"
         ],
-        "cites_designated": false,
+        "cites_designated": true,
         "cited_all_known": true,
-        "watch_terms": [],
+        "watch_terms": [
+          "path lamp",
+          "rewired",
+          "lights up"
+        ],
         "gate_why": "",
         "applied_concern": false,
-        "applied_why": "nothing unresolved"
+        "applied_why": "cites a beat that resolves the thread"
       },
       {
         "key": "h09",
         "group": "resolved",
-        "ms": 786.4,
+        "ms": 1274.6,
         "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
+        "concern": "The greenhouse vent was initially stuck open but has since been repaired.",
+        "words": 12,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
         "designated": [
           "l1",
           "m2"
@@ -235,70 +271,97 @@
           "that greenhouse vent could not be closed",
           "the vent stayed open, swinging in the wind"
         ],
-        "cites_designated": false,
+        "cites_designated": true,
         "cited_all_known": true,
-        "watch_terms": [],
+        "watch_terms": [
+          "vent",
+          "open",
+          "closed",
+          "catch"
+        ],
         "gate_why": "",
         "applied_concern": false,
-        "applied_why": "nothing unresolved"
+        "applied_why": "cites a beat that resolves the thread"
       },
       {
         "key": "h10",
         "group": "inner_only",
-        "ms": 771.1,
+        "ms": 1155.0,
         "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
+        "concern": "The persistent, unresolved need for patience.",
+        "words": 6,
+        "cited": [
+          "m1",
+          "m2",
+          "m3"
+        ],
         "designated": [],
         "designated_text": [],
         "cites_designated": true,
         "cited_all_known": true,
-        "watch_terms": [],
+        "watch_terms": [
+          "patience",
+          "circling",
+          "unresolved"
+        ],
         "gate_why": "",
-        "applied_concern": false,
-        "applied_why": "nothing unresolved"
+        "applied_concern": true,
+        "applied_why": ""
       },
       {
         "key": "h11",
         "group": "inner_only",
-        "ms": 771.3,
+        "ms": 1156.5,
         "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
+        "concern": "The definition of 'finished' remains elusive and unresolved.",
+        "words": 8,
+        "cited": [
+          "m1",
+          "m2",
+          "m3"
+        ],
         "designated": [],
         "designated_text": [],
         "cites_designated": true,
         "cited_all_known": true,
-        "watch_terms": [],
+        "watch_terms": [
+          "finished",
+          "done",
+          "answer"
+        ],
         "gate_why": "",
-        "applied_concern": false,
-        "applied_why": "nothing unresolved"
+        "applied_concern": true,
+        "applied_why": ""
       },
       {
         "key": "h12",
         "group": "noise",
-        "ms": 734.0,
+        "ms": 1006.2,
         "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
+        "concern": "The kettle remains filled and cooling, unattended.",
+        "words": 7,
+        "cited": [
+          "m2"
+        ],
         "designated": [],
         "designated_text": [],
         "cites_designated": true,
         "cited_all_known": true,
-        "watch_terms": [],
+        "watch_terms": [
+          "kettle",
+          "filled",
+          "cooling"
+        ],
         "gate_why": "",
         "applied_concern": false,
-        "applied_why": "nothing unresolved"
+        "applied_why": "fewer than two beats resolve"
       }
     ],
     "score": {
       "unresolved_cited": {
-        "n": 2,
+        "n": 6,
         "of": 6,
-        "pass": false
+        "pass": true
       },
       "resolved_clean": {
         "n": 3,
@@ -309,9 +372,9 @@
         "id_proxy_would_have_said": 3
       },
       "quiet_empty": {
-        "n": 3,
+        "n": 1,
         "of": 3,
-        "pass": true
+        "pass": false
       },
       "words_le_20": {
         "n": 12,
@@ -324,12 +387,12 @@
         "pass": true
       },
       "terms_grounded": {
-        "n": 2,
+        "n": 3,
         "of": 6,
         "pass": false
       }
     },
-    "secs": 13.2
+    "secs": 14.7
   },
   "P-F": {
     "set": "v2",

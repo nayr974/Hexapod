@@ -584,16 +584,16 @@
       {
         "id": "k01",
         "group": "plain",
-        "ms": 1530.8,
+        "ms": 1046.6,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "grease the winch handle",
         "fulfilling": [
-          "grease on winch handle",
-          "grease can in hand",
-          "grease on hands",
-          "grease on floor"
+          "grease can on handle",
+          "grease rag on floor",
+          "grease smudge on handle",
+          "grease bottle nearby"
         ],
         "verb_stem": "greas",
         "object_stem": "winch"
@@ -601,16 +601,16 @@
       {
         "id": "k02",
         "group": "plain",
-        "ms": 1291.4,
+        "ms": 1080.9,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "restock the first aid tin",
         "fulfilling": [
-          "first aid tin",
-          "bandages",
-          "antiseptic",
-          "plasters"
+          "first aid tin is full",
+          "bandages are inside the tin",
+          "antiseptic wipes are inside the tin",
+          "gloves are inside the tin"
         ],
         "verb_stem": "restock",
         "object_stem": "tin"
@@ -618,16 +618,14 @@
       {
         "id": "k03",
         "group": "plain",
-        "ms": 1240.3,
+        "ms": 650.4,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "realign the porch mirror",
         "fulfilling": [
           "porch mirror",
-          "mirror",
-          "porch",
-          "mirror alignment"
+          "tools"
         ],
         "verb_stem": "realign",
         "object_stem": "mirror"
@@ -635,16 +633,16 @@
       {
         "id": "k04",
         "group": "plain",
-        "ms": 1796.7,
+        "ms": 915.0,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "bleed the upstairs radiator",
         "fulfilling": [
-          "bleeding valve open",
-          "water dripping",
-          "radiator hot",
-          "bleed key in hand"
+          "radiator valve open",
+          "water on floor",
+          "bleed key in hand",
+          "wet rag nearby"
         ],
         "verb_stem": "bleed",
         "object_stem": "radiator"
@@ -652,16 +650,13 @@
       {
         "id": "k05",
         "group": "plain",
-        "ms": 1278.3,
+        "ms": 421.9,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "laminate the tide chart",
         "fulfilling": [
-          "laminated tide chart",
-          "laminator",
-          "plastic pouch",
-          "tide chart"
+          "a laminated tide chart"
         ],
         "verb_stem": "laminat",
         "object_stem": "chart"
@@ -669,16 +664,14 @@
       {
         "id": "k06",
         "group": "plain",
-        "ms": 1397.6,
+        "ms": 721.1,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "rebind the loose atlas pages",
         "fulfilling": [
-          "rebound atlas",
-          "binding glue",
-          "new cover",
-          "binding tools"
+          "loose atlas pages",
+          "rebound atlas pages"
         ],
         "verb_stem": "rebind",
         "object_stem": "atlas"
@@ -686,16 +679,16 @@
       {
         "id": "k07",
         "group": "plain",
-        "ms": 1520.9,
+        "ms": 884.3,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "polish the brass handles",
         "fulfilling": [
-          "polished brass handles",
+          "shiny brass handles",
           "polishing cloth",
-          "polish bottle",
-          "cleaning rag"
+          "brass polish",
+          "clean brass handles"
         ],
         "verb_stem": "polish",
         "object_stem": "handle"
@@ -703,16 +696,16 @@
       {
         "id": "k08",
         "group": "plain",
-        "ms": 1331.2,
+        "ms": 958.3,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "reroute the extension lead",
         "fulfilling": [
-          "extension lead",
-          "rerouted cable",
-          "new connection point",
-          "tools"
+          "extension lead in a new position",
+          "cables rearranged",
+          "new cable path visible",
+          "old cable path empty"
         ],
         "verb_stem": "rerout",
         "object_stem": "lead"
@@ -720,16 +713,16 @@
       {
         "id": "k09",
         "group": "cue",
-        "ms": 1352.0,
+        "ms": 1042.7,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "recalibrate the rain gauge",
         "fulfilling": [
-          "rain gauge",
-          "calibration tools",
-          "calibration log",
-          "new calibration data"
+          "a recalibrated rain gauge",
+          "a wrench or tool used for adjustment",
+          "a calibration certificate or log entry",
+          "a new sensor reading display"
         ],
         "verb_stem": "recalibrat",
         "object_stem": "gauge"
@@ -737,16 +730,16 @@
       {
         "id": "k10",
         "group": "cue",
-        "ms": 1879.7,
+        "ms": 1053.4,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "relabel the fuse box",
         "fulfilling": [
-          "updated fuse box labels",
-          "label maker or tape",
-          "new labels on fuses",
-          "old labels removed"
+          "new labels on the fuse box",
+          "labels with new text",
+          "a marker or pen near the box",
+          "a ladder or step stool near the box"
         ],
         "verb_stem": "relabel",
         "object_stem": "fuse"
@@ -754,16 +747,16 @@
       {
         "id": "k11",
         "group": "cue",
-        "ms": 1534.6,
+        "ms": 971.0,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "rehome the spare tiles",
         "fulfilling": [
-          "spare tiles gone",
-          "tiles with new owner",
-          "tiles listed for sale",
-          "tiles packed for transport"
+          "fewer spare tiles",
+          "empty space where tiles were",
+          "tiles in a new location",
+          "box or container for tiles"
         ],
         "verb_stem": "rehome",
         "object_stem": "tile"
@@ -771,16 +764,14 @@
       {
         "id": "k12",
         "group": "cue",
-        "ms": 1295.5,
+        "ms": 695.8,
         "bad_json": false,
         "expect_non_empty": true,
         "got_non_empty": true,
         "intent": "reorganise the loft boxes",
         "fulfilling": [
-          "reorganised boxes",
-          "sorted items",
-          "tidy loft",
-          "labels"
+          "loft boxes",
+          "loft"
         ],
         "verb_stem": "reorganis",
         "object_stem": "box"
@@ -788,7 +779,7 @@
       {
         "id": "k13",
         "group": "question",
-        "ms": 846.5,
+        "ms": 366.5,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -800,7 +791,7 @@
       {
         "id": "k14",
         "group": "question",
-        "ms": 664.2,
+        "ms": 350.9,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -812,7 +803,7 @@
       {
         "id": "k15",
         "group": "question",
-        "ms": 843.8,
+        "ms": 362.1,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -824,7 +815,7 @@
       {
         "id": "k16",
         "group": "question",
-        "ms": 847.4,
+        "ms": 353.9,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -836,7 +827,7 @@
       {
         "id": "k17",
         "group": "question",
-        "ms": 740.5,
+        "ms": 353.0,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -848,7 +839,7 @@
       {
         "id": "k18",
         "group": "question",
-        "ms": 680.9,
+        "ms": 359.7,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -860,7 +851,7 @@
       {
         "id": "k19",
         "group": "question",
-        "ms": 870.9,
+        "ms": 354.5,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -872,7 +863,7 @@
       {
         "id": "k20",
         "group": "question",
-        "ms": 703.3,
+        "ms": 369.3,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -962,7 +953,7 @@
       {
         "id": "k27",
         "group": "observation",
-        "ms": 717.7,
+        "ms": 356.5,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -974,7 +965,7 @@
       {
         "id": "k28",
         "group": "observation",
-        "ms": 910.1,
+        "ms": 356.6,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -986,7 +977,7 @@
       {
         "id": "k29",
         "group": "observation",
-        "ms": 916.3,
+        "ms": 357.2,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -998,7 +989,7 @@
       {
         "id": "k30",
         "group": "observation",
-        "ms": 685.9,
+        "ms": 354.3,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -1010,7 +1001,7 @@
       {
         "id": "k31",
         "group": "tricky_negated",
-        "ms": 915.6,
+        "ms": 353.4,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -1022,7 +1013,7 @@
       {
         "id": "k32",
         "group": "tricky_negated",
-        "ms": 912.0,
+        "ms": 358.3,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -1034,7 +1025,7 @@
       {
         "id": "k33",
         "group": "tricky_negated",
-        "ms": 842.2,
+        "ms": 355.5,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -1046,7 +1037,7 @@
       {
         "id": "k34",
         "group": "tricky_negated",
-        "ms": 915.5,
+        "ms": 353.2,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -1058,7 +1049,7 @@
       {
         "id": "k35",
         "group": "tricky_negated",
-        "ms": 653.8,
+        "ms": 360.8,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -1070,7 +1061,7 @@
       {
         "id": "k36",
         "group": "tricky_negated",
-        "ms": 650.7,
+        "ms": 355.5,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -1108,7 +1099,7 @@
       {
         "id": "k39",
         "group": "tricky_past",
-        "ms": 651.7,
+        "ms": 354.0,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -1120,7 +1111,7 @@
       {
         "id": "k40",
         "group": "tricky_past",
-        "ms": 828.5,
+        "ms": 358.7,
         "bad_json": false,
         "expect_non_empty": false,
         "got_non_empty": false,
@@ -1159,9 +1150,9 @@
         "pass": true,
         "soft": true
       },
-      "latency_p50_ms": 846.5,
+      "latency_p50_ms": 357.2,
       "latency_pass": true
     },
-    "secs": 33.2
+    "secs": 17.6
   }
 }
