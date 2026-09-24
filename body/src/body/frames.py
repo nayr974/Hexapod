@@ -396,7 +396,31 @@ def playback(
 #: or a lower bound. Closed, and the builder refuses anything else, for
 #: `PLAYBACK_STATES`' reason: a vocabulary that is open is a vocabulary the
 #: consumer has to guess at.
-SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline")
+#:
+#: `cancelled` JOINED IN body 0.8.4 (task 83), AND THE BRAIN HAS NOT TAKEN IT
+#: YET. Until 0.8.4 the frame was emitted from exactly one place --
+#: `_tick_playback`'s end branch, reached only after `run.ended` -- and a
+#: cancelled run returns nineteen lines earlier, so **0 of the 121 barges on
+#: the live robot had a `speaker_report`** (`bench/83/gx10-1/census.md`): the
+#: one outcome the record was built to explain was the one it could never
+#: describe. `_cancel_run` now emits it too, and the third member is what says
+#: so: on a `cancelled` row `behind_ms` is neither a measurement nor a bound on
+#: the drain -- the audio was thrown away, not played -- and `cleared_samples`
+#: is the quantity that matters.
+#:
+#: TWO DECLARATIONS OUTSIDE THIS PACKAGE STILL READ `("drained", "deadline")`
+#: and are OWED, reported rather than made because another session held
+#: `brain/` while this was written:
+#:
+#:   * `brain/src/brain/body/v2.py:147` -- its parser maps an unknown reason to
+#:     `None` (`v2.py:868`), so a 0.8.4 body against today's brain lands the
+#:     ROW with every delta intact and a null `end_reason`. Nothing is lost but
+#:     the label, and nothing raises.
+#:   * `docs/contracts/body-protocol-v2.schema.json`, the `end_reason` enum.
+#:     The body socket is not schema-validated inbound at runtime
+#:     (`brain/body/server.py` validates only `_validate_out`), so this too
+#:     costs the label and not the row.
+SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline", "cancelled")
 
 
 def speaker_report(
@@ -405,6 +429,8 @@ def speaker_report(
     buffered_max: int,
     buffered_end: int,
     underruns: int,
+    underruns_speech: int,
+    underruns_filler: int,
     filler_dropped_samples: int,
     cleared_samples: int,
     clears: int,
@@ -445,6 +471,17 @@ def speaker_report(
                        why `device_rate` is on this frame too.
       `underruns`      partial fills during this reply. A zero fill is a
                        silent callback and is not one (`io.py:412-418`).
+      `underruns_speech` / `underruns_filler`  the SAME partial fills, split
+                       by what the device was being handed when it ran short.
+                       body 0.8.4, and the reason is that the undivided number
+                       cannot answer the question the frame exists for. The
+                       thinking loop, the sfx banks and the tool cue all run
+                       through the same buffer, and a stop or a flush of
+                       theirs ends on a partial fill exactly as a starved
+                       reply does -- so a reply whose own audio never once ran
+                       short can carry `underruns: 3`. `underruns_speech` is
+                       the one that means "the listener heard a gap in the
+                       REPLY"; the two always sum to `underruns`.
       `filler_dropped_samples`  samples the run-start filler flush threw away.
                        Never speech: `drop_filler` cannot reach a speech chunk.
       `cleared_samples` / `clears`  what `clear()` threw away and how often it
@@ -473,6 +510,8 @@ def speaker_report(
         "buffered_max": int(buffered_max),
         "buffered_end": int(buffered_end),
         "underruns": int(underruns),
+        "underruns_speech": int(underruns_speech),
+        "underruns_filler": int(underruns_filler),
         "filler_dropped_samples": int(filler_dropped_samples),
         "cleared_samples": int(cleared_samples),
         "clears": int(clears),

@@ -298,6 +298,8 @@ class BodyTelemetry:
             "buffered_max": data.get("buffered_max"),
             "buffered_end": data.get("buffered_end"),
             "underruns": data.get("underruns"),
+            "underruns_speech": data.get("underruns_speech"),
+            "underruns_filler": data.get("underruns_filler"),
             "filler_dropped_samples": data.get("filler_dropped_samples"),
             "cleared_samples": data.get("cleared_samples"),
             "clears": data.get("clears"),

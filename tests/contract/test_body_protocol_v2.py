@@ -262,23 +262,61 @@ def test_the_position_source_vocabulary_is_one_declaration_in_three_places() -> 
 
 SPEAKER_REPORT_FIELDS = dict(
     run_id=RUN, buffered_max=8192, buffered_end=118, underruns=2,
+    underruns_speech=1, underruns_filler=1,
     filler_dropped_samples=4800, cleared_samples=0, clears=0,
     behind_ms=412.0, device_rate=16_000,
 )
 
+#: The `end_reason` values the schema, the brain's mirror and the body all
+#: carry. `cancelled` joined them on 2026-09-24 (body 0.8.4, task 83 Part B),
+#: in the SAME commit set as the deploy that started sending it -- so the body
+#: never shipped ahead of the brain and no barge row was written with a null
+#: label. It sat in a `BODY_ONLY_END_REASONS` tuple for exactly one build,
+#: with the assertions below written to FAIL the moment the brain half landed
+#: rather than to pass quietly; that is what sent this edit here.
+SCHEMA_END_REASONS = ("drained", "deadline", "cancelled")
+
 
 def test_producer_speaker_report() -> None:
-    """3.11, added 2026-09-24. Both members of the closed `end_reason`, and
+    """3.11, added 2026-09-24. Every member of the closed `end_reason`, and
     the refusal of anything else -- the field is what says whether `behind_ms`
-    is a measurement or a lower bound, and a third value would be read as
-    neither."""
-    for reason in bf.SPEAKER_END_REASONS:
+    is a measurement, a lower bound, or (body 0.8.4) neither, because the
+    audio was thrown away rather than played."""
+    assert set(bf.SPEAKER_END_REASONS) == set(SCHEMA_END_REASONS)
+    for reason in SCHEMA_END_REASONS:
         frame = bf.speaker_report(end_reason=reason, ts=TS,
                                   **SPEAKER_REPORT_FIELDS)
         assert frame["end_reason"] == reason
+        # `cancelled` validates against the frozen contract now. For one build
+        # this loop's third member was asserted to FAIL here, as the receipt
+        # for an owed brain-side change; it landed with the deploy and the
+        # assertion did its job by failing, which is why this reads as it does.
         check(frame, direction="in")
     with pytest.raises(ValueError, match="end_reason"):
         bf.speaker_report(end_reason="stopped", ts=TS, **SPEAKER_REPORT_FIELDS)
+
+
+def test_the_speaker_report_splits_its_underruns_by_what_was_playing() -> None:
+    """body 0.8.4, task 83 item 4. `underruns` keeps the meaning every earlier
+    reading of `/status` was taken under; the two beside it say which of those
+    partial fills the LISTENER heard as a gap in the reply.
+
+    The undivided number cannot answer that, and the reason is structural: the
+    thinking loop, the sfx banks and the tool cue all run through the same
+    `SpeakerBuffer`, and a filler stop ends on a partial fill exactly as a
+    starved reply does. They sum to the total, asserted here so that a future
+    emitter that maintains the split somewhere other than `pull`'s own line
+    cannot silently disagree with it."""
+    frame = bf.speaker_report(end_reason="drained", ts=TS,
+                              **SPEAKER_REPORT_FIELDS)
+    assert frame["underruns_speech"] == 1
+    assert frame["underruns_filler"] == 1
+    assert frame["underruns_speech"] + frame["underruns_filler"] == frame[
+        "underruns"]
+    # `additionalProperties: true` on this frame, so the two new keys travel
+    # against the frozen schema untouched -- which is what makes the split
+    # shippable while `brain/body/v2.py`'s parser has not taken them.
+    check(frame, direction="in")
 
 
 def test_producer_speaker_report_carries_a_null_run_id() -> None:
@@ -296,7 +334,20 @@ def test_the_speaker_end_reason_vocabulary_is_one_declaration_in_three_places() 
     `POSITION_SOURCES`' reason: neither side imports the other, so the
     duplication is only a contract if something asserts it."""
     enum = tuple(SCHEMA["$defs"]["speaker_report"]["properties"]["end_reason"]["enum"])
-    assert bf.SPEAKER_END_REASONS == v2.SPEAKER_END_REASONS == enum
+    # RESTORED TO THE THREE-WAY EQUALITY IT WAS WRITTEN AS, 2026-09-24. For
+    # one commit it was stated as a DIVERGENCE instead, because body 0.8.4
+    # added `cancelled` in a window in which another session held `brain/` and
+    # the frozen contract; the brain's mirror and the schema landed it in the
+    # same commit set as the deploy, so the body never shipped ahead of the
+    # brain and no barge row was ever written with a null label. The
+    # divergence form is worth remembering rather than deleting: it let a test
+    # assert an owed change precisely enough to fail the day it arrived,
+    # instead of being weakened to accommodate it.
+    assert bf.SPEAKER_END_REASONS == v2.SPEAKER_END_REASONS == enum == SCHEMA_END_REASONS, (
+        "the body's tuple, the brain's mirror and the schema's enum are one "
+        "vocabulary in three files and nothing imports across them, so this "
+        "assertion is the only thing that makes the duplication a contract."
+    )
 
 
 def test_producer_sensors() -> None:
@@ -665,7 +716,7 @@ def test_consumer_speaker_report() -> None:
 
 def test_consumer_speaker_report_refuses_an_end_reason_it_cannot_read() -> None:
     """The same rule `position_source` follows, and here it decides whether a
-    duration is a measurement: a value outside the closed two becomes `None`,
+    duration is a measurement: a value outside the closed THREE becomes `None`,
     never `drained`. A row claiming `drained` for a body that said something
     else would make `behind_ms` read as a measurement when it is a bound."""
     built = bf.speaker_report(end_reason="deadline", **SPEAKER_REPORT_FIELDS)
@@ -673,6 +724,23 @@ def test_consumer_speaker_report_refuses_an_end_reason_it_cannot_read() -> None:
     assert v2.parse({**built, "end_reason": "stopped"}).data["end_reason"] is None
     older = {k: v for k, v in built.items() if k != "end_reason"}
     assert v2.parse(older).data["end_reason"] is None
+    # body 0.8.4's third member, READ now rather than dropped to `None`. For
+    # one build this asserted the opposite -- that the row survived with every
+    # delta and only the label was lost -- as the receipt for an owed
+    # brain-side change. The change landed in the same commit set as the
+    # deploy, so no barge row was ever written unlabelled, and this assertion
+    # failing is what brought the edit here.
+    cancelled = bf.speaker_report(end_reason="cancelled",
+                                  **SPEAKER_REPORT_FIELDS)
+    parsed = v2.parse(cancelled)
+    assert parsed is not None
+    assert parsed.data["end_reason"] == "cancelled"
+    assert parsed.data["cleared_samples"] == 0
+    assert parsed.data["run_id"] == RUN
+    # The refusal rule itself is unchanged and still closed: a fourth value is
+    # still `None`, which is what keeps `behind_ms` honest -- on a `cancelled`
+    # row it is not a drain measurement at all.
+    assert v2.parse({**cancelled, "end_reason": "flushed"}).data["end_reason"] is None
 
 
 def test_consumer_speaker_report_survives_a_partial_or_malformed_record() -> None:

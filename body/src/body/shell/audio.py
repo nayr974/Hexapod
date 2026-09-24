@@ -112,6 +112,18 @@ THREADS, NOT TASKS
   and a bare `threading.Thread(` anywhere else in this module fails the same
   AST test. An untracked thread is this file's version of a collected task.
 
+  body 0.8.4 ADDS ONE, `body-pcm-writer`, AND THE REASON IS THE WHOLE OF TASK
+  83. The voice socket is read by ONE thread (`VoiceLink._session`) and the
+  brain sends audio and control frames on ONE FIFO websocket, so a `barge_in`
+  is strictly behind every queued PCM byte. Until 0.8.4 that reader wrote
+  straight into `SpeakerBuffer` with no `timeout`, so above the 3.0 s
+  high-water mark it parked -- and a parked reader cannot read the cancel that
+  would release it. The reader now appends to `_handoff` and returns within
+  `PCM_HANDOFF_TIMEOUT_S`; `_pcm_writer_loop` is the only thread in this
+  module allowed to block on the speaker. The rule that comes out of it: the
+  thread that reads a duplex socket never waits on anything that socket's own
+  traffic could release.
+
 WHAT IS UNTESTED UNTIL THE ROBOT
 
   Every line inside `PortAudioBackend`, `load_sounddevice`, `build_doa`'s
@@ -227,6 +239,56 @@ REPRIME_IDLE_S = 0.4
 #: The first underrun of a process always logs (`_underrun_logged_mono` starts
 #: at -inf), which is the half of the rule that makes the period safe.
 UNDERRUN_LOG_PERIOD_S = 5.0
+
+#: TASK 83, body 0.8.4. THE BOUND ON HOW LATE A CANCEL CAN BE, and the only
+#: interval in this shell for which the voice socket's reader thread can be
+#: unable to read a text frame.
+#:
+#: WHAT IT REPLACES. Until 0.8.4 `_on_pcm` called `SpeakerBuffer.write` with
+#: no `timeout`, so `deadline` was None and the loop above the high-water mark
+#: waited WITHOUT BOUND -- on the one thread that reads the socket, with no
+#: queue behind it (`VoiceLink._session`: one `recv_message()`, `_on_text` or
+#: `_on_pcm` inline). The brain sends audio and control on ONE FIFO websocket,
+#: so a `barge_in` frame is ordered behind every queued PCM byte. With the
+#: reader parked in `write()` the cancel could not be READ at all: the thread
+#: was released only as the device drained, at which point it read and played
+#: the next PCM -- still ahead of the cancel -- and repeated, at exactly 1x
+#: playback, until the audio queued ahead of the cancel was exhausted. The
+#: epoch guards were and are correct and could not fire, because the run is
+#: not cancelled yet when those frames are read (`bench/83/gx10-1/in-flight.md`,
+#: commit 20a23d79; Ryan: "it feels more like the 3-5 seconds").
+#:
+#: WHY 0.25 s. The reader now hands PCM to `_pcm_writer_loop` through
+#: `_handoff` and returns, so the ONLY thing that can still park it is a
+#: handoff that is already at `PCM_HANDOFF_DEPTH_S`. That wait is bounded
+#: here, and the value is `SpeakerBuffer.write`'s own untimed poll interval
+#: (`self._cond.wait(... else 0.25)`), so a thread parked on the handoff
+#: re-checks on the same cadence as a thread parked on the buffer -- one
+#: number in this file, not two. It is an order of magnitude below the 0.5 s
+#: decision gate that already precedes every barge (results 83 Part A) and
+#: more than an order below the 3-5 s Ryan reports, so it cannot be the
+#: dominant term in anything anyone can hear.
+PCM_HANDOFF_TIMEOUT_S = 0.25
+
+#: TASK 83, body 0.8.4. How much resampled speech the reader may hand off
+#: before it refuses, in SECONDS at the speaker's rate.
+#:
+#: THE NUMBER COMES FROM THE PIPELINE IT HAS TO ABSORB. Once the reader stops
+#: parking it will drain whatever the link has already delivered, and
+#: `bench/83/gx10-1/in-flight.md` section 4 measured that depth: the brain's
+#: asyncio write buffer (64 KiB = 1.37 s), gx10-1's socket send buffer
+#: (`tb191488`, <=3.99 s) and the Pi's receive buffer (`rb131072`, <=2.73 s)
+#: come to ~8.1 s below the application, and the observed peak send-ahead over
+#: 450 traces was 10.86 s. 16 s clears that with ~45 % of margin and costs
+#: 16 x 16000 x 2 = 512 KB of the Pi's memory in the worst case -- which it
+#: only reaches when the speaker is full and the link is at its own ceiling.
+#:
+#: A FULL HANDOFF IS AN EVENT, NOT A DESIGN POINT. Reaching it means the link
+#: delivered more than the whole pipeline can hold, and the chunk is dropped
+#: and COUNTED (`pcm_handoff_drops`, on `/status`) rather than played late;
+#: the alternative is parking the reader again, which is the fault this
+#: constant exists to end.
+PCM_HANDOFF_DEPTH_S = 16.0
 
 #: Rules section 5, re-derived and kept as a CAP, not as a position. The old
 #: app used it for both: the estimate was "the smaller of two bounds: (a)
@@ -867,6 +929,15 @@ class SpeakerMark:
     """
 
     underruns: int
+    #: TASK 83, body 0.8.4. The same partial fills as `underruns`, split by
+    #: what the device was being handed when it ran short. They sum to
+    #: `underruns` by construction -- `pull` raises exactly one of the two on
+    #: the same line it raises the total -- and the split is the whole of what
+    #: makes "did the speaker starve on THIS reply" answerable: the thinking
+    #: loop and the sfx banks share this buffer, and a filler stop ends on a
+    #: partial fill exactly as a starved reply does.
+    underruns_speech: int
+    underruns_filler: int
     clears: int
     cleared_samples: int
     filler_clears: int
@@ -966,6 +1037,13 @@ class SpeakerBuffer:
         self.samples_out = 0
         self.samples_written = 0
         self.underruns = 0
+        #: TASK 83, body 0.8.4. `underruns` UNCHANGED in meaning -- it is what
+        #: `/status` has published since 0.8.0 and what the journal line's `n`
+        #: is an ordinal of -- and these two beside it, summing to it. See
+        #: `SpeakerMark` for why the undivided number cannot answer the
+        #: question a per-reply record is for.
+        self.underruns_speech = 0
+        self.underruns_filler = 0
         self.clears = 0
         #: A SECOND generation counter, for filler only. `clears` fails every
         #: blocked `write()`, speech included, which is exactly what a barge
@@ -1012,6 +1090,7 @@ class SpeakerBuffer:
         speech: bool = False,
         cue: bool = False,
         filler_gen: int | None = None,
+        gen: int | None = None,
     ) -> bool:
         """Block above the high-water mark. False if the buffer was cleared.
 
@@ -1032,6 +1111,20 @@ class SpeakerBuffer:
         stop. See `_pending`'s comment for why `speech=True` is the wrong
         lever here.
 
+        `gen` is `filler_gen`'s twin for the SPEECH path and it is what makes
+        the 0.8.4 handoff safe (task 83). `_pcm_writer_loop` reads `clears`,
+        then checks the run's cancel state, then calls this; if a
+        `speaker.clear()` lands in the window between the read and the enqueue
+        the generation has moved and the chunk is REFUSED rather than dropped
+        into a buffer the cancel has just emptied. That closes the one order
+        in which a cancelled reply's audio could still have reached the
+        device: cancel sets the flag, drains the handoff and clears -- so a
+        writer that got past the flag check must have read `clears` before the
+        clear, and is refused here. Without it the writer would have to clear
+        the buffer a second time on its way out, which would put a `clears`
+        delta of 1 or 2 on the reply's own `speaker_report` depending on
+        thread scheduling.
+
         `filler_gen` closes the last race in the flush. The thinking loop
         reads `filler_clears` BEFORE it decides to write; if a flush lands in
         the window between that decision and this enqueue, the generation has
@@ -1047,7 +1140,7 @@ class SpeakerBuffer:
             return True
         deadline = None if timeout is None else time.monotonic() + timeout
         with self._cond:
-            generation = self.clears
+            generation = self.clears if gen is None else gen
             filler_generation = self.filler_clears if filler_gen is None else filler_gen
             while (
                 not self._closed
@@ -1178,6 +1271,12 @@ class SpeakerBuffer:
         """
         need = frames_n * 2
         out = bytearray()
+        # TASK 83, body 0.8.4. Set by the take loop below when any of what the
+        # device is handed this block is the REPLY's own audio, and read once,
+        # inside the partial-fill branch. A block that is all filler and runs
+        # short is a filler underrun; a block with one speech sample in it is
+        # a speech underrun, because the listener heard a gap in the reply.
+        took_speech = False
         with self._cond:
             if self._priming:
                 if self._buffered < self.prefill_samples:
@@ -1202,6 +1301,8 @@ class SpeakerBuffer:
                     # first non-filler sample exactly -- not the block it
                     # landed in, and not the first sample of any kind.
                     self.first_speech_out = self.samples_out + len(out) // 2
+                if take and is_speech:
+                    took_speech = True
                 out += chunk[offset : offset + take]
                 if offset + take >= len(chunk):
                     self._pending.popleft()
@@ -1212,6 +1313,13 @@ class SpeakerBuffer:
             if 0 < written < need:
                 # `io.py:445-452`: only a PARTIAL fill is an underrun.
                 self.underruns += 1
+                # TASK 83, body 0.8.4. On the SAME line as the total, so the
+                # two can never disagree with it: a split maintained anywhere
+                # else is a second writer of one quantity.
+                if took_speech:
+                    self.underruns_speech += 1
+                else:
+                    self.underruns_filler += 1
                 # TASK 80, body 0.8.3, and it is INSIDE this branch on purpose:
                 # the zero-fill below is a SILENT CALLBACK, not an underrun
                 # (`io.py:412-418`, and the comment one line up), so a line
@@ -1317,6 +1425,8 @@ class SpeakerBuffer:
         with self._cond:
             return SpeakerMark(
                 underruns=self.underruns,
+                underruns_speech=self.underruns_speech,
+                underruns_filler=self.underruns_filler,
                 clears=self.clears,
                 cleared_samples=self.cleared_samples,
                 filler_clears=self.filler_clears,
@@ -1339,6 +1449,11 @@ class SpeakerBuffer:
                 "samples_written": self.samples_written,
                 "samples_out": self.samples_out,
                 "underruns": self.underruns,
+                # TASK 83, body 0.8.4. BESIDE the lifetime total and not
+                # instead of it: `underruns` keeps the meaning every earlier
+                # reading of `/status` was taken under.
+                "underruns_speech": self.underruns_speech,
+                "underruns_filler": self.underruns_filler,
                 "clears": self.clears,
                 "filler_clears": self.filler_clears,
                 "filler_dropped_samples": self.filler_dropped_samples,
@@ -2479,6 +2594,37 @@ class AudioService:
         self.abort_sent: list[str] = []
         #: Contract 3.1's `client_msg_id`, per final, per process.
         self._final_seq = 0
+        #: TASK 83, body 0.8.4. THE QUEUE BETWEEN THE SOCKET READER AND THE
+        #: SPEAKER, and the whole of the barge fix. `_on_pcm` runs on the one
+        #: thread that reads the voice socket, and until 0.8.4 it wrote
+        #: straight into `self.speaker`, where an untimed `write()` parked it
+        #: above the high-water mark for as long as the device took to drain.
+        #: The `barge_in` frame is FIFO behind the PCM on that same socket, so
+        #: a parked reader cannot read its own cancel. Now the reader appends
+        #: here and returns; `_pcm_writer_loop` does the blocking.
+        #:
+        #: A `deque` under a `Condition` rather than a `queue.Queue` because
+        #: the bound that matters is SAMPLES, not items: chunk sizes are the
+        #: gateway's and the resampler's, and a depth in seconds is the only
+        #: form in which `PCM_HANDOFF_DEPTH_S` can be reasoned about against
+        #: the link's own measured depth.
+        self._handoff: deque[tuple[SpeechRun, bytes]] = deque()
+        self._handoff_samples = 0
+        self._handoff_cond = threading.Condition()
+        #: Four counters, because each is zero for a different healthy reason.
+        #: `drops` rising at all means the link delivered more than the whole
+        #: pipeline can hold and speech was thrown away at the reader --
+        #: nothing in the measured behaviour of this robot should reach it.
+        #: `discards` is the barge working: the cancelled reply's queued audio,
+        #: thrown away at the cancel instead of played after it.
+        self.pcm_handoff_drops = 0
+        self.pcm_handoff_dropped_samples = 0
+        self.pcm_handoff_discards = 0
+        self.pcm_handoff_discarded_samples = 0
+        #: The high-water mark of `_handoff_samples`, so a window can read how
+        #: close the measured link ever came to `PCM_HANDOFF_DEPTH_S` rather
+        #: than trusting the arithmetic that chose it.
+        self.pcm_handoff_peak_samples = 0
 
     # -- the tracked-thread idiom ------------------------------------------
 
@@ -2540,6 +2686,11 @@ class AudioService:
         self._start_doa()
         self._spawn("body-mic-uplink", self.mic.run)
         self._spawn("body-playback", self._position_loop)
+        # TASK 83, body 0.8.4. BEFORE `self.voice.start()`, because the voice
+        # link is what produces the work this thread consumes: started after
+        # it, the first chunks of the first reply would sit in the handoff
+        # until this thread existed. Nothing else in this shell writes speech.
+        self._spawn("body-pcm-writer", self._pcm_writer_loop)
         self.voice.start()
         with self._threads_lock:
             self._threads.add(self.voice)
@@ -2604,6 +2755,12 @@ class AudioService:
             except Exception as exc:  # noqa: BLE001
                 log.debug("audio backend did not stop cleanly: %s", exc)
         self.speaker.close()
+        # TASK 83. `speaker.close()` releases a writer parked on back-pressure
+        # (it returns False on `_closed`); this releases one parked on an
+        # EMPTY handoff, which is where it sits for all of a quiet robot's
+        # life. Both are needed, and neither is the other.
+        with self._handoff_cond:
+            self._handoff_cond.notify_all()
         self.mic.stop()
         if self.doa is not None:
             self.doa.stop()
@@ -2846,6 +3003,36 @@ class AudioService:
         self._emit_playback(run, "start")
 
     def _on_pcm(self, payload: bytes) -> None:
+        """One PCM message, ON THE THREAD THAT READS THE SOCKET. NEVER BLOCKS
+        on the speaker.
+
+        TASK 83, body 0.8.4, AND THIS IS THE BARGE FIX. What this method did
+        until 0.8.4 was `self.speaker.write(pcm, speech=True)` with no
+        `timeout` -- so `SpeakerBuffer.write`'s `deadline` was None and it
+        waited without bound above the high-water mark. The other three write
+        call sites in this file all pass `timeout=1.0`; the socket reader was
+        the one that did not, and it is the one that must not be parked at
+        all, because the brain sends audio and control on ONE FIFO websocket
+        and `VoiceLink._session` reads it with one thread and no queue. A
+        parked reader cannot read the `barge_in` frame that would release it.
+        It was released only as the device drained, read the next PCM message
+        -- still ahead of the cancel -- played it, and repeated at 1x playback
+        until the audio queued ahead of the cancel ran out. That is the 3-5 s
+        Ryan hears, and `bench/83/gx10-1/in-flight.md` establishes it with the
+        live socket's `rwnd_limited:90816ms(85.8%)` and two barges that both
+        cleared 48,071 samples against a 48,000-sample cap.
+
+        The guards below are the SAME two that were here before and they were
+        never wrong -- they simply cannot fire early, because a frame ahead of
+        the cancel in the stream is not "after" it. What changed is that the
+        thread now returns to `recv_message()` within `PCM_HANDOFF_TIMEOUT_S`
+        whatever the speaker is doing.
+
+        THE RESAMPLER STAYS HERE, on the reader, and that is deliberate:
+        `LinearResampler` is stateful and its input order is the stream's
+        order. Feeding it from two threads would be a reordering bug that
+        sounds like a codec fault.
+        """
         run = self._current_run()
         if run is None or run.cancelled or run.epoch != self._epoch:
             return
@@ -2858,16 +3045,147 @@ class AudioService:
         pcm = run.resampler.feed(payload)
         if not pcm:
             return
-        ok = self.speaker.write(pcm, speech=True)
+        self._offer_pcm(run, pcm)
+
+    def _offer_pcm(self, run: SpeechRun, pcm: bytes) -> bool:
+        """Hand one resampled chunk to the writer. Bounded, always.
+
+        The wait is on `time.monotonic()` and not on `self.clock`: this is a
+        thread-parking bound, not a measurement, and a test clock that does
+        not advance must not be able to turn it into the unbounded wait this
+        whole change exists to remove.
+        """
+        samples = len(pcm) // 2
+        capacity = int(self.cfg.speaker_rate * PCM_HANDOFF_DEPTH_S)
+        deadline = time.monotonic() + PCM_HANDOFF_TIMEOUT_S
+        with self._handoff_cond:
+            while (
+                self._handoff
+                and self._handoff_samples + samples > capacity
+                and not self._stopping.is_set()
+            ):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    # COUNTED AND DROPPED, never played late. See
+                    # `PCM_HANDOFF_DEPTH_S`: reaching this means the link
+                    # delivered more than the measured pipeline can hold.
+                    self.pcm_handoff_drops += 1
+                    self.pcm_handoff_dropped_samples += samples
+                    log.warning(
+                        "voice PCM handoff full at %d samples (%.1fs, bound "
+                        "%.1fs); dropped %d samples rather than park the "
+                        "socket reader. drops=%d",
+                        self._handoff_samples,
+                        self._handoff_samples / max(1, self.cfg.speaker_rate),
+                        PCM_HANDOFF_DEPTH_S, samples, self.pcm_handoff_drops,
+                    )
+                    return False
+                self._handoff_cond.wait(remaining)
+            if self._stopping.is_set():
+                return False
+            self._handoff.append((run, pcm))
+            self._handoff_samples += samples
+            if self._handoff_samples > self.pcm_handoff_peak_samples:
+                self.pcm_handoff_peak_samples = self._handoff_samples
+            self._handoff_cond.notify_all()
+        return True
+
+    def _pcm_writer_loop(self) -> None:
+        """The thread that is allowed to block on the speaker. Nothing else is.
+
+        TASK 83. One `_pump_pcm_handoff` per pass, and the pump itself returns
+        within `PCM_HANDOFF_TIMEOUT_S` on an empty handoff, so this loop
+        notices `stop()` inside one such interval whether or not any audio is
+        moving. It is started in `start()` beside the position loop and is
+        tracked by `_spawn` like every other thread in this module.
+        """
+        while not self._stopping.is_set():
+            self._pump_pcm_handoff(block=True)
+
+    def _pump_pcm_handoff(self, *, block: bool = False) -> int:
+        """Move at most one chunk from the handoff into the speaker.
+
+        Returns the samples the speaker ACCEPTED, which is zero when the chunk
+        belonged to a cancelled run or when the write was refused.
+
+        THE SAME METHOD THE THREAD RUNS. A test drives it directly rather than
+        through a second code path, because a drain that only tests take is a
+        drain the robot never exercises (CLAUDE.md: the production entry point
+        is the one never run).
+        """
+        with self._handoff_cond:
+            if not self._handoff:
+                if not block or self._stopping.is_set():
+                    return 0
+                self._handoff_cond.wait(PCM_HANDOFF_TIMEOUT_S)
+                if not self._handoff:
+                    return 0
+            run, pcm = self._handoff.popleft()
+            self._handoff_samples -= len(pcm) // 2
+            self._handoff_cond.notify_all()
+        return self._write_pcm(run, pcm)
+
+    def _write_pcm(self, run: SpeechRun, pcm: bytes) -> int:
+        """The one place speech enters the speaker. May block; is not the reader.
+
+        THE GENERATION IS READ FIRST, BEFORE THE CANCEL CHECK, and that order
+        is the proof. `_cancel_run` does three things in order: sets
+        `run.cancelled` and bumps `_epoch` under `_run_lock`, discards the
+        handoff, then `speaker.clear()` (which bumps `clears`). So:
+
+          * if the clear happened after `gen` was read, `clears != gen` and
+            `write` refuses the chunk under the buffer's own lock;
+          * if the clear happened before `gen` was read, then so did the flag,
+            and the check below sees it.
+
+        There is no third order, so no audio of a cancelled reply can reach
+        the device after the cancel -- which is what the property this change
+        is tested on says, and it is established by construction rather than
+        by a window in which it was not observed.
+
+        THE CHECK IMMEDIATELY BEFORE THE WRITE is the one the guards at
+        `_on_pcm`'s entry and after the old write could not be. Entry is too
+        early (the frame was read before the cancel) and after is too late
+        (the audio is already queued); this is the instant that matters when
+        the write is the thing that blocked.
+        """
+        gen = self.speaker.clears
+        if run.cancelled or run.epoch != self._epoch:
+            return 0
+        ok = self.speaker.write(pcm, speech=True, gen=gen)
+        if not ok:
+            # False is now only `_closed` (the app is stopping; the buffer is
+            # already empty) or a generation that moved (a clear already
+            # emptied it and this chunk was never enqueued). 19.2's "clear
+            # again on a failed write" is what `gen` replaces: a second clear
+            # here would add a `clears` of 1 or 2 to this reply's own
+            # `speaker_report` depending on which thread ran first.
+            return 0
         run.written_samples += len(pcm) // 2
-        # 19.2, COPIED VERBATIM IN INTENT: "A barge-in interrupt can fire while
-        # `write()` is blocked on backpressure ... Without this second check,
-        # that one chunk (~450 ms of audio) plays after the interrupt,
-        # producing the 'audio cuts, tiny gap, fragment plays, cuts again'
-        # symptom." One check before the write is not enough; the symptom
-        # reads as a gateway problem, not a body one.
-        if not ok or run.cancelled or run.epoch != self._epoch:
-            self.speaker.clear()
+        return len(pcm) // 2
+
+    def _discard_pcm_handoff(self, why: str) -> int:
+        """Throw away every queued chunk. Returns the samples. TASK 83.
+
+        Called from `_cancel_run` BEFORE `speaker.clear()`, because the two are
+        one act: the cancel's job is that nothing of this reply is heard after
+        it, and audio queued for the writer is exactly as audible as audio
+        already in the buffer -- it is simply a few milliseconds behind.
+        """
+        with self._handoff_cond:
+            samples = self._handoff_samples
+            self._handoff.clear()
+            self._handoff_samples = 0
+            self._handoff_cond.notify_all()
+        if samples:
+            self.pcm_handoff_discards += 1
+            self.pcm_handoff_discarded_samples += samples
+            log.info(
+                "discarded %d queued PCM samples (%.2fs) on %s; the cancel "
+                "reaches audio that had not been written yet",
+                samples, samples / max(1, self.cfg.speaker_rate), why,
+            )
+        return samples
 
     def _on_audio_end(self) -> None:
         """The gateway has finished SENDING. The listener has not finished HEARING.
@@ -2966,9 +3284,28 @@ class AudioService:
         # `audio.cancelled`, `run_state` aborted/error, the orphan clear and
         # `session_reset` -- so none of them needs its own drop.
         self._drop_anchored(run, "cancelled")
+        # TASK 83, body 0.8.4, and it is BEFORE the clear on purpose: audio
+        # sitting in the handoff is audio the writer is about to hand the
+        # device, so clearing the buffer without draining the queue would let
+        # the next chunk in behind the clear. See `_write_pcm` for why the
+        # ORDER of these two -- flag, discard, clear -- is what makes "no PCM
+        # of a cancelled run plays after it" true by construction.
+        self._discard_pcm_handoff(reason or "cancelled")
         self.speaker.clear()
         self.voice.send_json({"type": "tts_cancel"})
         self._emit_playback(run, "cancelled", force=True)
+        # TASK 83, body 0.8.4. THE RECORD OF THE BARGE, which until now did
+        # not exist: `_emit_speaker_report` was reachable only from
+        # `_tick_playback`'s end branch, which needs `run.ended`, and a
+        # cancelled run returns nineteen lines before it -- so 0 of the 121
+        # barges on the live robot had a `speaker_report`
+        # (`bench/83/gx10-1/census.md`) and the one outcome the frame was
+        # built to explain was the one it could never describe. Emitted AFTER
+        # `speaker.clear()` so `cleared_samples` on the row is the audio this
+        # barge actually threw away, which is the number the row is for.
+        # Once per run: `_cancel_run` returns above if `run.cancelled`, and
+        # `_tick_playback` returns on a cancelled run before its end branch.
+        self._emit_speaker_report(run, "cancelled")
         if abort and reason is not None:
             # Contract 3.2: `reason` is required and closed, and
             # `frames.chat_abort` raises on anything outside the set -- "the
@@ -3160,7 +3497,20 @@ class AudioService:
             return
         if run.ended:
             floor = self.cfg.speaker_rate // DRAIN_FLOOR_SAMPLES_DIVISOR
-            drained = self.speaker.buffered_samples <= floor
+            # TASK 83, body 0.8.4: THE HANDOFF COUNTS AS BACKLOG. Before this
+            # version every sample of the reply was in the speaker by the time
+            # `_on_pcm` returned, so the buffer's depth WAS the backlog. It is
+            # not any more: a chunk can sit in `_handoff` for a scheduling
+            # slice, and the case where it does is exactly the tail of a reply
+            # whose speaker is nearly empty -- which is the shape that would
+            # make this branch fire early, emit `end` and the reply's whole
+            # `speaker_report` while audio was still on its way to the device.
+            # A plain int read: `_write_pcm` runs OUTSIDE `_handoff_cond`, so
+            # the lock is never held across a blocking write, and taking it on
+            # every position tick would buy nothing the GIL does not give.
+            drained = (
+                self.speaker.buffered_samples + self._handoff_samples <= floor
+            )
             timed_out = self.clock.mono() - run.ended_at >= DRAIN_DEADLINE_S
             if drained or timed_out:
                 run.end_reported = True
@@ -3325,6 +3675,21 @@ class AudioService:
             `deadline` means `DRAIN_DEADLINE_S` fired on a device that stopped
             consuming, and `behind_ms` is then a LOWER BOUND, not a reading.
             A row that does not carry which of the two it is cannot be read.
+            `cancelled` (body 0.8.4) is the third and it is NEITHER: the audio
+            was thrown away rather than played, so `behind_ms` is the wall
+            time since `audio.end` if one ever came and 0.0 if it did not, and
+            the quantities that mean anything on such a row are
+            `cleared_samples`, `clears` and `buffered_max`.
+
+        THE CANCEL PATH IS THE SECOND CALLER, added in body 0.8.4 (task 83).
+        The first eighteen hours of this frame's life had exactly one caller,
+        `_tick_playback`'s end branch, which is reached only once `run.ended`
+        is set by `audio.end` -- and `_cancel_run` sets `cancelled`, at which
+        point `_tick_playback` returns before it. So every barge, every
+        `audio.cancelled`, every orphan clear and every shutdown abort went
+        unrecorded: `bench/83/gx10-1/census.md` counted 0 rows across 121
+        barges. `run.start_mark` is in hand at `_cancel_run` on the same
+        object, so the delta is taken the same way and nothing is correlated.
 
         Never raises: `_position_loop` would log it, but a record is not worth
         a tick of the position loop, and `_send_frame` on a dead link already
@@ -3348,6 +3713,8 @@ class AudioService:
                 buffered_max=end.peak_buffered,
                 buffered_end=end.buffered,
                 underruns=end.underruns - start.underruns,
+                underruns_speech=end.underruns_speech - start.underruns_speech,
+                underruns_filler=end.underruns_filler - start.underruns_filler,
                 filler_dropped_samples=(
                     end.filler_dropped_samples - start.filler_dropped_samples
                 ),
@@ -3688,6 +4055,26 @@ class AudioService:
             #: them. A window that sees `filler_flushes` rise with
             #: `filler_samples_flushed` near zero is watching a flush that has
             #: nothing left to do, which is the healthy end state.
+            #: TASK 83, body 0.8.4. The handoff between the socket reader and
+            #: the speaker writer. `peak_samples` against
+            #: `PCM_HANDOFF_DEPTH_S x speaker_rate` is how a window reads how
+            #: close the live link ever came to the bound, rather than
+            #: trusting the arithmetic that chose it; `drops` above zero means
+            #: it was reached and speech was thrown away at the reader.
+            #: `discards` is a cancel reaching audio that had not been written
+            #: yet -- the barge working, not a fault.
+            "pcm_handoff": {
+                "queued_samples": self._handoff_samples,
+                "peak_samples": self.pcm_handoff_peak_samples,
+                "capacity_samples": int(
+                    self.cfg.speaker_rate * PCM_HANDOFF_DEPTH_S
+                ),
+                "timeout_s": PCM_HANDOFF_TIMEOUT_S,
+                "drops": self.pcm_handoff_drops,
+                "dropped_samples": self.pcm_handoff_dropped_samples,
+                "discards": self.pcm_handoff_discards,
+                "discarded_samples": self.pcm_handoff_discarded_samples,
+            },
             "filler_flushes": self.filler_flushes,
             "filler_samples_flushed": self.filler_samples_flushed,
             "filler_flushed_s": round(

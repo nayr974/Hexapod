@@ -214,6 +214,22 @@ def attach_socket(service, sock: FakeSocket) -> None:
     service.voice.connected = True
 
 
+def feed_pcm(service, payload: bytes) -> None:
+    """One PCM message through the READER and then the WRITER, synchronously.
+
+    body 0.8.4 (task 83) put a queue between the two: `_on_pcm` runs on the
+    one thread that reads the voice socket and hands off without ever
+    touching the speaker, and `_pcm_writer_loop` does the blocking write. A
+    test that wants determinism drives both itself -- `make_service`
+    deliberately starts no threads -- and it drives them through the SAME
+    `_pump_pcm_handoff` the thread runs, never a second path, because a drain
+    that only tests take is a drain the robot never exercises.
+    """
+    service._on_pcm(payload)
+    while service._handoff:
+        service._pump_pcm_handoff()
+
+
 # ===========================================================================
 # A. The `error` frame on ONE duplex socket -- brief D.8a
 # ===========================================================================
@@ -917,6 +933,15 @@ def test_the_tracked_threads_are_joined_by_stop() -> None:
     service.start()
     assert service.started is True
     assert service.backend_fake.started is True
+    # THE PRODUCTION ENTRY POINT, RUN ONCE AGAINST ITS OWN SHAPE (CLAUDE.md):
+    # `body-pcm-writer` is body 0.8.4's new thread and nothing but `start()`
+    # creates it, so a shell whose `start()` forgot it would hand off every
+    # PCM chunk of every reply into a queue nobody drained -- a robot that
+    # receives audio, reports a healthy link and says nothing, with the whole
+    # of this file's other tests green because they pump the handoff by hand.
+    assert "body-pcm-writer" in {t.name for t in service._threads}, (
+        "start() did not spawn the thread that writes speech to the speaker"
+    )
     service.stop()
     assert service.backend_fake.stopped is True
     # Every thread it started is either finished or was named in the warning.
@@ -1335,7 +1360,7 @@ def test_a_barge_in_cancels_the_run_clears_the_queue_and_aborts_with_a_reason() 
     attach_socket(service, sock)
     service.begin_speech("r7")
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(4800))
+    feed_pcm(service, silence(4800))
     assert service.speaker.buffered_samples > 0
 
     service._on_text(json.dumps({"type": "barge_in"}).encode())
@@ -1360,7 +1385,7 @@ def test_a_stop_with_a_reply_audible_aborts_with_shutdown() -> None:
     attach_socket(service, FakeSocket())
     service.begin_speech("r9")
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(2400))
+    feed_pcm(service, silence(2400))
     service.stop()
     aborts = [f for f in service.sent if f["type"] == "chat.abort"]
     assert [a["reason"] for a in aborts] == ["shutdown"]
@@ -1482,7 +1507,7 @@ def test_the_end_frame_waits_for_the_device_not_for_the_gateway() -> None:
     attach_socket(service, FakeSocket())
     service.begin_speech("r2")
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(4800))          # 3200 samples at the speaker's rate
+    feed_pcm(service, silence(4800))          # 3200 samples at the speaker's rate
     service._on_text(json.dumps({"type": "audio.end"}).encode())
     assert service._current_run().ended is True
     assert [f for f in service.sent if f.get("state") == "end"] == []
@@ -1511,7 +1536,7 @@ def test_the_end_frame_is_not_held_for_ever_by_a_stalled_device() -> None:
     attach_socket(service, FakeSocket())
     service.begin_speech("r5")
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(48000))
+    feed_pcm(service, silence(48000))
     service._on_text(json.dumps({"type": "audio.end"}).encode())
     clock.advance(audiomod.DRAIN_DEADLINE_S - 0.1)
     service._tick_playback()
@@ -1530,7 +1555,7 @@ def test_a_stalled_reply_ends_on_the_driven_backstop() -> None:
     attach_socket(service, FakeSocket())
     service.begin_speech("r3")
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(2400))
+    feed_pcm(service, silence(2400))
     clock.advance(audiomod.END_IDLE_GRACE_S - 1.0)
     service._tick_playback()
     assert service._current_run().ended is False
@@ -1777,7 +1802,7 @@ def test_two_replies_in_a_row_and_the_second_record_carries_none_of_the_first() 
     service.speaker.write(silence(2000))            # the thinking loop's blips
     service._on_audio_start({"sample_rate": 24000})
     assert service.speaker.detail()["filler_dropped_samples"] == 2000
-    service._on_pcm(silence(4800))                  # 3200 samples at 16 kHz
+    feed_pcm(service, silence(4800))                  # 3200 samples at 16 kHz
     _play_out(service)                              # drains, ending on a partial
     assert service.speaker.underruns == 1
     service._on_text(json.dumps({"type": "audio.end"}).encode())
@@ -1801,7 +1826,7 @@ def test_two_replies_in_a_row_and_the_second_record_carries_none_of_the_first() 
     # --- reply 2: no filler, no underrun ------------------------------------
     service.begin_speech("r2")
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(4800))
+    feed_pcm(service, silence(4800))
     for _ in range(6):                              # 6 * 512 = 3072 of 3200
         service.speaker.pull(512)
     service._on_text(json.dumps({"type": "audio.end"}).encode())
@@ -1839,7 +1864,7 @@ def test_the_record_reports_the_speech_a_barge_took_and_says_it_was_speech() -> 
     attach_socket(service, FakeSocket())
     service.begin_speech("r9")
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(48000))              # 32000 samples of speech
+    feed_pcm(service, silence(48000))              # 32000 samples of speech
     service.speaker.pull(512)
     service.speaker.clear()                      # the barge
     assert service.speaker.detail()["cleared_samples"] == 32000 - 512
@@ -1865,7 +1890,7 @@ def test_a_device_that_stops_consuming_is_a_bound_and_the_record_says_so() -> No
     attach_socket(service, FakeSocket())
     service.begin_speech("r4")
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(48000))
+    feed_pcm(service, silence(48000))
     service._on_text(json.dumps({"type": "audio.end"}).encode())
     clock.advance(audiomod.DRAIN_DEADLINE_S + 0.1)
     service._tick_playback()
@@ -1898,6 +1923,518 @@ def test_a_run_that_never_started_sends_no_record_rather_than_a_lifetime_total()
     service._tick_playback()
     assert [f for f in service.sent if f.get("state") == "end"], "the end frame still goes"
     assert _speaker_records(service) == []
+
+# ===========================================================================
+# I.2 TASK 83, body 0.8.4: the socket reader must never park, and the cancel
+#     that is ordered behind the PCM on the same socket
+# ===========================================================================
+#
+# WHAT THESE ARE ABOUT, in one paragraph, because every test below is one
+# reading of it. The brain sends audio and control frames on ONE FIFO
+# websocket, so a `barge_in` text frame is strictly behind every PCM byte
+# already handed to `send`. The Pi reads that socket on ONE thread with no
+# queue (`VoiceLink._session`: `recv_message()` dispatching `_on_text` or
+# `_on_pcm` INLINE). And until body 0.8.4 `_on_pcm` called
+# `SpeakerBuffer.write` with no `timeout`, so above the 3.0 s high-water mark
+# it waited WITHOUT BOUND. The reader therefore could not read its own cancel:
+# it was released only as the device drained, read the next PCM -- still ahead
+# of the cancel -- played it, and repeated at exactly 1x playback until the
+# queued audio ran out. `bench/83/gx10-1/in-flight.md` (commit 20a23d79)
+# establishes it: the live voice socket reads `rwnd_limited:90816ms (85.8%)`,
+# and both barges on the live body cleared 48,071 samples against a 48,000
+# sample cap -- the signature of a writer that had just been parked.
+#
+# AND WHY THEY ARE SEQUENCE TESTS AND NOT PREDICATE TESTS. The two epoch
+# guards in `_on_pcm` (at entry and after the write) are each individually
+# CORRECT, and a test per guard passes on both of them, which is exactly how
+# this survived: a frame ahead of the cancel in the stream is not "after" it,
+# so neither guard can fire early and no mutant of either is caught by the
+# fault. The fault lives in the composition -- reader, queue, speaker, and the
+# order the socket delivers them in -- so the driven reader below is the test,
+# and a unit test of any one predicate is not (CLAUDE.md: test the sequence,
+# not the predicates).
+
+#: How long a driven reader is given to get through its whole script and come
+#: back. It is not the interval under test -- `PCM_HANDOFF_TIMEOUT_S` is, and
+#: the script below never fills the handoff, so the reader should return in
+#: milliseconds. This is the watchdog that turns "parked for ever" into a
+#: named failure instead of a hung suite.
+READER_WATCHDOG_S = 5.0
+
+
+def _drive_reader(service, script):
+    """`VoiceLink._session`'s loop, on its own thread, over a scripted socket.
+
+    `(is_text, payload)` pairs, dispatched exactly as the real reader
+    dispatches them (`audio.py`'s `recv_message()` -> `_on_text` / `_on_pcm`).
+    The point of driving it on a thread is that the fault being tested is the
+    thread not coming back: a reader parked inside `speaker.write()` cannot be
+    observed from inside itself.
+    """
+    done = threading.Event()
+
+    def _run() -> None:
+        try:
+            for is_text, payload in script:
+                if is_text:
+                    service._on_text(payload)
+                else:
+                    service._on_pcm(payload)
+        finally:
+            done.set()
+
+    thread = threading.Thread(target=_run, name="test-voice-reader", daemon=True)
+    thread.start()
+    return thread, done
+
+
+def _start_pcm_writer(service):
+    """The real writer thread, through the real `_spawn`, and stopped by the
+    real `_stopping` event. Not a stand-in: `_pcm_writer_loop` is the thing
+    that is allowed to block on the speaker, and a test that drove a
+    hand-rolled drain instead would be testing a path the robot never runs."""
+    thread = service._spawn("body-pcm-writer", service._pcm_writer_loop)
+
+    def _stop() -> None:
+        service._stopping.set()
+        with service._handoff_cond:
+            service._handoff_cond.notify_all()
+        service.speaker.close()
+        thread.join(timeout=READER_WATCHDOG_S)
+
+    return thread, _stop
+
+
+def _nonsilent_samples(pcm: bytes) -> int:
+    got = array_module.array("h")
+    got.frombytes(pcm)
+    return sum(1 for v in got if v != 0)
+
+
+def test_a_cancel_queued_behind_pcm_takes_effect_within_one_bounded_interval() -> None:
+    """THE TEST THIS WHOLE CHANGE EXISTS FOR, and it is a sequence.
+
+    Speaker at high water, a `barge_in` frame queued BEHIND more PCM on the
+    one socket, and a driven reader. Two things must hold and neither is a
+    property of any single guard:
+
+      1. the cancel takes effect within one bounded interval -- the reader
+         comes back from its whole script instead of being released at 1x
+         playback by a device that is not even consuming here; and
+      2. no PCM of the cancelled run reaches the device after it. The audio is
+         a TONE, not silence, so "nothing of that run played" is a reading of
+         the samples and not of a counter: a gain, a clear or a drop over
+         silence is silence, which would pass saying nothing.
+
+    The device never pulls, so the speaker stays at its cap for the whole run
+    -- which is the live condition (`cleared_samples/clears = 48,071` against
+    a 48,000 cap at both barges) and not a contrived one.
+    """
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    _, stop_writer = _start_pcm_writer(service)
+    try:
+        service.begin_speech("r-barge")
+        service._on_audio_start({"sample_rate": 24000})
+        run = service._current_run()
+
+        # 4.0 s of speech at the gateway's 24 kHz, in the gateway's own 20 ms
+        # frames, then the cancel, then a second later. The high-water mark is
+        # 3.0 s at 16 kHz, so the speaker is full well before the barge.
+        chunk = _tone_pcm(480)                       # 20 ms at 24 kHz
+        script = [(False, chunk) for _ in range(200)]
+        script.append((True, json.dumps({"type": "barge_in"}).encode()))
+        script += [(False, chunk) for _ in range(100)]
+
+        reader, done = _drive_reader(service, script)
+        assert done.wait(timeout=READER_WATCHDOG_S), (
+            "the socket reader never came back: it is parked inside "
+            "SpeakerBuffer.write() above the high-water mark and cannot read "
+            "the barge_in frame that would release it -- which is the whole "
+            "fault (bench/83/gx10-1/in-flight.md)"
+        )
+        reader.join(timeout=READER_WATCHDOG_S)
+        assert not reader.is_alive()
+
+        assert run.cancelled, "the cancel must have taken effect"
+        assert service.voice.stats.barge_ins == 1
+    finally:
+        stop_writer()
+
+    # (2) NOTHING OF THAT RUN PLAYS AFTER THE CANCEL. The buffer was cleared
+    # at the cancel and every later chunk was refused, so eight blocks of the
+    # device's own pull must be pure silence.
+    played = b"".join(service.speaker.pull(512) for _ in range(8))
+    assert _nonsilent_samples(played) == 0, (
+        "audio of the cancelled reply reached the device after the cancel"
+    )
+    assert service.speaker.buffered_samples == 0
+
+
+def test_the_reader_stays_responsive_to_ordinary_text_while_the_speaker_is_full() -> None:
+    """The other half of (1), and the half a cancel-only test cannot see.
+
+    The fault is not "the cancel is special"; it is that the READER is blind
+    for as long as the write blocks, so EVERY text frame behind the PCM is
+    late by the same amount -- `partial`, `final`, `turn_end`, `audio.end`,
+    `error`. A fix that special-cased the cancel would leave the turn
+    machinery reading a `turn_end` three seconds after the gateway sent it.
+
+    Driven with the speaker already at its cap and a `turn_end` behind a PCM
+    message, and it must ALSO not cancel anything: a responsive reader that
+    reads a non-cancel frame as a cancel would pass the test above and break
+    every reply.
+    """
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    _, stop_writer = _start_pcm_writer(service)
+    try:
+        service.begin_speech("r-text")
+        service._on_audio_start({"sample_rate": 24000})
+        run = service._current_run()
+        service.speaker.write(silence(service.speaker.high_water_samples))
+        assert (service.speaker.buffered_samples
+                >= service.speaker.high_water_samples), "the speaker is full"
+
+        script = [(False, _tone_pcm(480)) for _ in range(20)]
+        script.append((True, json.dumps({"type": "turn_end"}).encode()))
+        reader, done = _drive_reader(service, script)
+        assert done.wait(timeout=READER_WATCHDOG_S), (
+            "a non-cancel text frame behind PCM is unreachable while the "
+            "speaker is full"
+        )
+        reader.join(timeout=READER_WATCHDOG_S)
+        assert service.voice.stats.turn_ends == 1
+        assert not run.cancelled, (
+            "turn_end is not a cancel; a reader that treated every text frame "
+            "as one would pass the barge test and break every reply"
+        )
+    finally:
+        stop_writer()
+
+
+def test_the_handoff_refuses_rather_than_parking_the_reader_and_the_bound_is_the_constant() -> None:
+    """`PCM_HANDOFF_TIMEOUT_S` IS THE GUARANTEE, so it is measured.
+
+    Everything above shows the reader coming back quickly because the handoff
+    was nowhere near its depth. This is the one state in which the reader can
+    still wait at all -- a handoff at `PCM_HANDOFF_DEPTH_S` with a writer that
+    is going nowhere -- and the claim is that the wait is BOUNDED by the named
+    constant and ends in a counted drop, not in a park. Without a bound here
+    the whole change would only have moved the unbounded wait one method along.
+    """
+    service = make_service()
+    run = audiomod.SpeechRun(run_id="r-full", epoch=service._epoch)
+    capacity = int(service.cfg.speaker_rate * audiomod.PCM_HANDOFF_DEPTH_S)
+    chunk = silence(1600)                      # 0.1 s at the speaker's rate
+    while service._handoff_samples + 1600 <= capacity:
+        assert service._offer_pcm(run, chunk)
+    assert service.pcm_handoff_drops == 0
+
+    started = time.monotonic()
+    assert service._offer_pcm(run, chunk) is False
+    waited = time.monotonic() - started
+    assert waited >= audiomod.PCM_HANDOFF_TIMEOUT_S, (
+        f"it gave up in {waited:.3f}s, before the bound it is allowed to wait"
+    )
+    assert waited < audiomod.PCM_HANDOFF_TIMEOUT_S * 4, (
+        f"the reader waited {waited:.3f}s on a full handoff; the bound is "
+        f"{audiomod.PCM_HANDOFF_TIMEOUT_S}s and it is the only interval for "
+        "which this thread cannot read a text frame"
+    )
+    assert service.pcm_handoff_drops == 1
+    assert service.pcm_handoff_dropped_samples == 1600
+    assert service.pcm_handoff_peak_samples == service._handoff_samples
+
+
+def test_the_cancel_path_emits_exactly_one_speaker_report_with_the_barges_own_numbers() -> None:
+    """0 OF 121 BARGES HAD ONE (`bench/83/gx10-1/census.md`), and the reason
+    was structural: `_emit_speaker_report` was reachable only from
+    `_tick_playback`'s end branch, which needs `run.ended`, and a cancelled run
+    returns nineteen lines before it. The one outcome the frame was built to
+    explain was the one outcome it could never describe.
+
+    Driven as the sequence: a reply, some of it played, a barge, then the
+    ticks that follow a cancel -- because "exactly one" is a claim about what
+    the position loop does AFTERWARDS as much as about the cancel itself.
+    """
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r-rec")
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, _tone_pcm(48000))        # 2.0 s at 24 kHz -> 32000 at 16
+    for _ in range(4):
+        service.speaker.pull(512)              # 2048 samples reach the device
+
+    assert _speaker_records(service) == [], "nothing is owed until the cancel"
+    service._on_text(json.dumps({"type": "barge_in"}).encode())
+
+    records = _speaker_records(service)
+    assert len(records) == 1, "the barge is a reply ending, and it has a record"
+    record = records[0]
+    assert record["run_id"] == "r-rec"
+    assert record["end_reason"] == "cancelled", (
+        "neither `drained` nor `deadline`: the audio was thrown away, not "
+        "played, so `behind_ms` is neither a measurement nor a bound"
+    )
+    assert record["clears"] == 1
+    assert record["cleared_samples"] == 32000 - 2048, (
+        "the audio this barge took off the listener, which is the number the "
+        "row exists for and the one `_tick_playback` could never write"
+    )
+    assert record["buffered_max"] == 32000
+    assert record["buffered_end"] == 0
+    assert record["device_rate"] == 16000
+
+    # AND EXACTLY ONE. The position loop keeps ticking after a cancel, and a
+    # second row under one `run_id` would double every count derived from it.
+    for _ in range(5):
+        clock.advance(0.1)
+        service._tick_playback()
+    assert len(_speaker_records(service)) == 1
+    # A second barge on the same run is a no-op, not a second row.
+    service._on_text(json.dumps({"type": "barge_in"}).encode())
+    assert len(_speaker_records(service)) == 1
+
+
+def test_a_cancelled_run_that_never_started_still_sends_no_record() -> None:
+    """The 0.8.3 rule survives the new caller. A run with no `audio.start` has
+    no `start_mark` to difference against, so the honest answer is no row --
+    and the tempting one, now that `_cancel_run` emits, is the process's
+    lifetime totals under this reply's `run_id`."""
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r-nostart")
+    run = service._current_run()
+    assert run.start_mark is None
+    service._on_text(json.dumps({"type": "barge_in"}).encode())
+    assert run.cancelled
+    assert _speaker_records(service) == []
+
+
+def test_an_underrun_is_counted_against_what_the_device_was_actually_playing() -> None:
+    """TASK 83 item 4, and it is a sequence on ONE buffer for the usual reason.
+
+    A per-reply underrun count contaminated by the thinking loop's own stops
+    cannot answer "did the speaker starve on THIS reply" -- and the loop, the
+    sfx banks and the tool cue all run through this buffer, so the
+    contamination is the normal case rather than an edge. The buffer already
+    tags every chunk `is_speech`; the split reads that tag at the one line
+    that raises the total, so the two can never disagree with it.
+    """
+    buffer_ = audiomod.SpeakerBuffer(16000, prefill_ms=0.0, clock=FakeClock())
+
+    # 1. FILLER runs short: the thinking loop stopping, which is not a starve.
+    buffer_.write(silence(700))
+    buffer_.pull(512)
+    buffer_.pull(512)
+    assert buffer_.underruns == 1
+    assert buffer_.underruns_filler == 1
+    assert buffer_.underruns_speech == 0, (
+        "a filler stop counted as a speech underrun is the contamination this "
+        "split exists to remove"
+    )
+
+    # 2. SPEECH runs short: the listener heard a gap in the reply.
+    buffer_.write(silence(700), speech=True)
+    buffer_.pull(512)
+    buffer_.pull(512)
+    assert buffer_.underruns == 2
+    assert buffer_.underruns_filler == 1
+    assert buffer_.underruns_speech == 1
+
+    # 3. A MIXED block is a speech underrun: the reply is what was interrupted.
+    buffer_.write(silence(100))
+    buffer_.write(silence(100), speech=True)
+    buffer_.pull(512)
+    assert buffer_.underruns == 3
+    assert buffer_.underruns_speech == 2
+    assert buffer_.underruns_filler == 1
+
+    # 4. AND THE TOTAL KEEPS ITS OLD MEANING. `/status` has published
+    #    `underruns` since 0.8.0 and the journal line's `n` is its ordinal;
+    #    the split is beside it, never instead of it.
+    assert (buffer_.underruns_speech + buffer_.underruns_filler
+            == buffer_.underruns)
+    detail = buffer_.detail()
+    assert detail["underruns"] == 3
+    assert detail["underruns_speech"] == 2
+    assert detail["underruns_filler"] == 1
+
+
+def test_a_replys_record_separates_its_own_starve_from_the_filler_it_waited_behind() -> None:
+    """The split where it is read: one reply, one filler underrun before its
+    own audio and one speech underrun during it, and the row must tell them
+    apart. A `speaker_report` carrying `underruns: 2` and nothing else cannot
+    say whether the listener heard a gap."""
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+
+    # The thinking loop runs out before the reply starts: a filler underrun.
+    service.speaker.write(silence(2000))
+    for _ in range(10):
+        service.speaker.pull(512)
+    assert service.speaker.underruns_filler == 1
+
+    service.begin_speech("r-split")
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, silence(4800))              # 3200 samples at 16 kHz
+    _play_out(service)                            # drains, ending on a partial
+    assert service.speaker.underruns_speech == 1
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.2)
+    service._tick_playback()
+
+    record = _speaker_records(service)[0]
+    assert record["underruns"] == 1
+    assert record["underruns_speech"] == 1
+    assert record["underruns_filler"] == 0, (
+        "the filler underrun happened BEFORE this reply's start mark and must "
+        "not appear on its row at all"
+    )
+    assert record["end_reason"] == "drained"
+
+
+def test_the_speaker_never_fills_and_0_8_3s_behaviour_is_unchanged() -> None:
+    """THE CONTROL, and it is the arm most easily left out.
+
+    Everything above is about the full-buffer case. This is the case the robot
+    is in for most of every reply, and the claim is that the handoff is
+    invisible in it: the samples land, in order, the drain report still says
+    `drained`, and every handoff counter reads zero -- no drop, no discard, and
+    a peak no larger than the one chunk in flight.
+    """
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r-quiet")
+    service._on_audio_start({"sample_rate": 24000})
+
+    feed_pcm(service, _tone_pcm(4800))            # 3200 samples at 16 kHz
+    assert service.speaker.buffered_samples == 3200
+    run = service._current_run()
+    assert run.written_samples == 3200
+    assert service._handoff_samples == 0, "nothing is left queued"
+    assert service.pcm_handoff_drops == 0
+    assert service.pcm_handoff_discards == 0
+    assert service.pcm_handoff_peak_samples == 3200
+
+    # SIX blocks, not seven: 6 x 512 = 3072 of 3200, so the device is never
+    # handed a partial fill and this arm stays the one it is named for.
+    played = b"".join(service.speaker.pull(512) for _ in range(6))
+    assert _nonsilent_samples(played) > 0, "the reply really played"
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+    record = _speaker_records(service)[0]
+    assert record["end_reason"] == "drained"
+    assert record["cleared_samples"] == 0
+    assert record["clears"] == 0
+    assert record["underruns_speech"] == 0
+    snapshot = service.snapshot()["pcm_handoff"]
+    assert snapshot["drops"] == 0 and snapshot["discards"] == 0
+    assert snapshot["capacity_samples"] == int(
+        service.cfg.speaker_rate * audiomod.PCM_HANDOFF_DEPTH_S)
+
+
+def test_a_cancel_reaches_audio_that_was_queued_but_not_yet_written() -> None:
+    """The order inside `_cancel_run`, asserted.
+
+    `_discard_pcm_handoff` runs BEFORE `speaker.clear()` and both run after
+    the flag. Clearing the buffer without draining the queue would let the
+    writer hand the device the next chunk a millisecond after the clear, which
+    is the same bug one layer in: audio of a cancelled reply, played after the
+    cancel, because it was in a queue nobody emptied.
+    """
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r-queued")
+    service._on_audio_start({"sample_rate": 24000})
+    run = service._current_run()
+    service._on_pcm(_tone_pcm(4800))              # handed off, NOT written
+    assert service._handoff_samples == 3200, "still in the queue"
+
+    service._on_text(json.dumps({"type": "barge_in"}).encode())
+    assert run.cancelled
+    assert service._handoff_samples == 0
+    assert service.pcm_handoff_discards == 1
+    assert service.pcm_handoff_discarded_samples == 3200
+
+    # And a pump that runs after the cancel writes nothing, whatever it finds.
+    assert service._pump_pcm_handoff() == 0
+    played = b"".join(service.speaker.pull(512) for _ in range(8))
+    assert _nonsilent_samples(played) == 0
+
+
+def test_the_reply_does_not_end_while_its_tail_is_still_in_the_handoff() -> None:
+    """The one thing the queue could have broken that is not the cancel path.
+
+    Before 0.8.4 every sample of a reply was inside `SpeakerBuffer` by the
+    time `_on_pcm` returned, so the buffer's depth WAS the backlog and the
+    drain watcher could read it alone. It is not any more. The case where a
+    chunk sits in the handoff for a scheduling slice is the tail of a reply
+    whose speaker is nearly empty -- exactly the state the drain branch fires
+    on -- so an unrepaired drain check would emit `playback end` and the
+    reply's whole `speaker_report` while audio was still on its way to the
+    device, and every count on that row would be short by the tail.
+    """
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r-tail")
+    service._on_audio_start({"sample_rate": 24000})
+
+    service._on_pcm(_tone_pcm(4800))              # the tail: handed off only
+    assert service.speaker.buffered_samples == 0, "the speaker is empty"
+    assert service._handoff_samples == 3200, "and the reply is not over"
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+    assert _speaker_records(service) == [], (
+        "the reply ended while its own tail was still queued for the writer"
+    )
+    assert not [f for f in service.sent if f.get("state") == "end"]
+
+    # Once the writer has it and the device has played it, the end is real.
+    service._pump_pcm_handoff()
+    _play_out(service)
+    clock.advance(0.1)
+    service._tick_playback()
+    record = _speaker_records(service)[0]
+    assert record["end_reason"] == "drained"
+    assert record["buffered_max"] == 3200, (
+        "and the peak includes the tail, which a row written a tick early "
+        "would have reported as 0"
+    )
+
+
+def test_a_write_that_races_the_cancels_clear_is_refused_by_the_generation() -> None:
+    """The one interleaving the flag check cannot catch, and the reason
+    `SpeakerBuffer.write` took a `gen` argument in 0.8.4.
+
+    `_write_pcm` reads `clears`, checks the run, then writes. If the cancel
+    lands in the window between the check and the write, the flag was clean
+    when it was read and the chunk would go into a buffer the clear has just
+    emptied -- audio of a cancelled reply, playing after it. Driven here by
+    doing exactly that to the buffer between the two, which is the only way to
+    see it: no amount of running the normal path makes that window observable.
+    """
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r-race")
+    service._on_audio_start({"sample_rate": 24000})
+    run = service._current_run()
+
+    gen = service.speaker.clears
+    assert not run.cancelled                      # the check passes, honestly
+    service.speaker.clear()                       # ... and the cancel lands here
+    assert service.speaker.write(_tone_pcm(1600), speech=True, gen=gen) is False
+    assert service.speaker.buffered_samples == 0
+    # Without `gen` the same call succeeds, which is the fault written out.
+    assert service.speaker.write(_tone_pcm(1600), speech=True) is True
+    assert service.speaker.buffered_samples == 1600
 
 
 # ===========================================================================
@@ -2175,7 +2712,7 @@ def test_a_binary_frame_on_the_duplex_socket_is_pcm_and_not_dropped() -> None:
     attach_socket(service, FakeSocket())
     service.begin_speech("r4")
     service._on_audio_start({"sample_rate": 16000})
-    service._on_pcm(silence(1600))
+    feed_pcm(service, silence(1600))
     assert service.speaker.samples_written == 1600
     assert service._current_run().received_samples == 1600
 
@@ -2419,7 +2956,7 @@ def _run_a_reply_at(level: int) -> tuple[list[dict], bytes]:
     state.run_text["r1"] = "Hi there. Good to see you. How have you been?"
     service.begin_speech("r1")
     service._on_audio_start({"sample_rate": audiomod.SPEAKER_RATE})
-    service._on_pcm(_tone_pcm(2 * audiomod.SPEAKER_RATE))  # 2 s at the speaker rate
+    feed_pcm(service, _tone_pcm(2 * audiomod.SPEAKER_RATE))  # 2 s at the speaker rate
 
     # 60 device blocks, the clock advanced by one block each time -- so the
     # position, the floor and the clause boundaries all move at the rate the
@@ -2895,7 +3432,7 @@ def test_the_reconnect_clearing_moves_the_epoch_and_empties_the_speaker() -> Non
     attach_socket(service, FakeSocket())
     service.handle(delta("r_in_flight"))
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(4800))
+    feed_pcm(service, silence(4800))
     assert service.speaker.buffered_samples > 0
     epoch = service._epoch
 
@@ -3053,7 +3590,7 @@ def anchored_service(run_id: str = "r1", *, stream_samples: int = 24_000 * 8):
     attach_socket(service, FakeSocket())
     service.begin_speech(run_id)
     service._on_audio_start({"sample_rate": 24000})
-    service._on_pcm(silence(stream_samples))
+    feed_pcm(service, silence(stream_samples))
     service.backend = service.backend_fake
     service.backend_fake._latency = 0.0
     service.speaker.samples_out = 0
@@ -3342,7 +3879,7 @@ def test_the_stamp_and_the_start_backlog_ride_the_playback_frame() -> None:
     assert start["device_rate"] == service.cfg.speaker_rate
     assert start["first_speech_sample"] is None
 
-    service._on_pcm(silence(24_000))
+    feed_pcm(service, silence(24_000))
     for _ in range(4):
         service.backend_fake.play(512, 0.0)
     service.backend = service.backend_fake

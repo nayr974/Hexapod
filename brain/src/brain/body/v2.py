@@ -144,7 +144,7 @@ BODY_FRAMES: tuple[str, ...] = (
 #: `body.frames` for `POSITION_SOURCES`' reason -- the brain does not import
 #: the body -- and asserted equal to `body.frames.SPEAKER_END_REASONS` and the
 #: schema's enum by the conformance test.
-SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline")
+SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline", "cancelled")
 
 #: Contract 2.1: the converge push, in this order, after `hello`. The first
 #: four are v1's and unchanged; `volume` is step 5, added 2026-09-15 (4.14),
@@ -858,6 +858,14 @@ def parse(frame: Any) -> Inbound | None:
                 "buffered_max": _int_or(frame.get("buffered_max")),
                 "buffered_end": _int_or(frame.get("buffered_end")),
                 "underruns": _int_or(frame.get("underruns")),
+                # Body 0.8.4 splits the lifetime-compatible `underruns` by what
+                # the device was playing. A 0.8.3 body sends neither, and
+                # `_int_or(None)` is 0 -- which reads as "no underrun of that
+                # kind", not as "unknown". That is the right default only
+                # because `underruns` itself is still carried whole beside
+                # them: the pair is a decomposition, never the total.
+                "underruns_speech": _int_or(frame.get("underruns_speech")),
+                "underruns_filler": _int_or(frame.get("underruns_filler")),
                 "filler_dropped_samples": _int_or(
                     frame.get("filler_dropped_samples")
                 ),

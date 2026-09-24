@@ -37,6 +37,29 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-09-24 — `speaker_report` gains `cancelled` and the underrun split.**
+  Task 83 Part B, body 0.8.4. Two additive changes in one commit with their
+  tests and both sides of the wire.
+
+  `end_reason` takes a third member, **`cancelled`**. Until 0.8.4 the record
+  was emitted only from the drain branch after the run had ended, so a reply
+  cut off by a barge produced **no row at all** — 0 of 121 barges in the store
+  had one, which is why "how much audio does a barge throw away" could not be
+  answered from the record and had to be reconstructed from lifetime counters
+  (task 83 Part A). On a `cancelled` row `cleared_samples` is the audio
+  discarded and **`behind_ms` is not a drain measurement**, which is why it is
+  a third value and not a flag beside `drained`.
+
+  `underruns_speech` and `underruns_filler` **decompose** `underruns`, which is
+  still carried whole. The total alone cannot answer "did the speaker starve on
+  THIS reply", because an ambient-filler stop inside the reply's window counts
+  in it — measured at about one every three minutes while the robot was idle,
+  on the very first night the underrun instrument existed.
+
+  **Both are optional and a 0.8.3 body sends neither.** The brain reads a
+  missing pair as 0, which is correct only because `underruns` is still there
+  beside them: the pair is a decomposition, never the total.
+
 * **2026-09-24 — `speaker_report` added (section 3.11).** Task 80, body 0.8.3.
   The eleventh body-to-brain frame, and the first frame added since the freeze
   rather than a field. ONE record per reply at the instant the device finishes
@@ -732,7 +755,8 @@ lifetime counters already have.
 | `cleared_samples`, `clears` | what a buffer clear threw away and how often it fired. **This is the drop that can take speech**: a barge-in, or a write failed by a generation bump. The size and the count are both here because the count alone cannot tell a barge at the first word from one at the last |
 | `behind_ms` | wall milliseconds between the gateway finishing **sending** (`audio.end`) and the device finishing **playing**: the backlog the speaker still had when the stream stopped. Both instants are the body's own monotonic clock, so the brain/robot skew (~3 s) and the Pi's BST against the brain's UTC do not enter it. Quantised by the body's 0.1 s position poll |
 | `device_rate` | the rate every sample count here is in — the **speaker's** (16000), never the gateway's `sample_rate` of 24000 |
-| `end_reason` | `drained` (the speaker really emptied; `behind_ms` is a measurement) or `deadline` (the drain deadline fired on a device that stopped consuming; `behind_ms` is a **lower bound**) |
+| `end_reason` | `drained` (the speaker really emptied; `behind_ms` is a measurement), `deadline` (the drain deadline fired on a device that stopped consuming; `behind_ms` is a **lower bound**), or `cancelled` (body 0.8.4: a barge or a cancel cut the reply off, so `cleared_samples` is the audio thrown away and `behind_ms` is **not a drain measurement**) |
+| `underruns_speech` / `underruns_filler` | body 0.8.4. `underruns` split by what the device was playing. The total alone cannot answer "did the speaker starve on THIS reply", because an ambient-filler stop inside the reply's window counts in it -- measured at about one every three minutes while idle (task 83). The two decompose `underruns`, which is still carried whole. |
 
 **Additive, and the rollback depends on it.** body 0.8.2 is the way back and
 never sends this frame. A brain must therefore treat its absence as ordinary:
