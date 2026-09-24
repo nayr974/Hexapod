@@ -18,6 +18,25 @@ acts on, has never been measured in this series. Its config is known
 1) and its end-of-utterance detection is the EOU model on the Pi plus
 the server's own finalisation.
 
+## REFRAMED 2026-09-24 01:35Z (gx10-2's read, before any audio was sent)
+
+The STT final answers the brain's `input_audio_buffer.commit` and ONLY
+that (`brain/src/brain/gateway_voice/stt.py:18-21`, `:594-599`); server
+endpointing is off in the unit and stays off because task 04 Part E
+found its 800 ms token-silence rule fires 1.2 to 5.9 s before end of
+speech and doubles WER (`stt.py:38-42`); the brain emits no EOU hint;
+its own `TurnEndpointer` decides the turn has ended and stamps `commit`
+(`session.py:3610-3623`). Task 09 Part B measured the final 0.015 s
+after commit and partials 0.136 s behind the audio they cover. So the
+transcription's share of the turn is the brain's decision to commit,
+already instrumented per turn in `marks.py:95-108` as
+`eos_to_commit_ms` and `eos_to_final_ms` anchored on `speech_end`. Part
+A is therefore the measurement; Part B is reduced to one pass and
+reports the SERVER's share only (commit-to-final, partial lag, the
+last-full-text-partial-to-commit gap as the ceiling on what a faster
+endpointer could buy, and word error), labelled so. The other settings
+and the three passes are dropped.
+
 ## Part A: the live number from the brain's side (a read gx10-1 owns)
 
 The planning session asks gx10-1 separately for the ledger's per-turn
