@@ -98,10 +98,69 @@ the clock trustworthy. The figure bounds the lag at **far more than the ~100 ms
 I retracted**, and that is all it establishes; a lag for continuous speech needs
 an instrument this box does not have.
 
+## Arms 2 and 3 — right context 2 and 0
+
+Both in one window, 04:59:45Z and 05:02:41Z, everything else at control.
+
+**Each override was verified APPLIED, not merely accepted.** The server prints
+its streaming config when the recogniser is created (on the first request, not
+at startup), so each arm was warmed with one short utterance and the line read
+before the arm was trusted:
+
+| arm | startup line | |
+|---|---|---|
+| rc0 | `left=70 center=1 right=0 attention=71 step=80ms` | applied |
+| rc1 (control) | `left=70 center=1 right=1 attention=72 step=160ms` | applied |
+| rc2 | `left=70 center=1 right=2 attention=73 step=240ms` | applied |
+
+### The result: right context barely matters
+
+| arm | missing last word | which |
+|---|---|---|
+| right context **0** | **4 / 12** | u01, u03, u09, u10 |
+| right context **1** (control, = live) | **4 / 12** | u01, u03, u09, u10 |
+| right context **2** | **3 / 12** | u01, u03, u09 |
+
+**`u01`, `u03` and `u09` fail at every right context tested.** That is the hard
+core, and it did not move. Doubling the right context recovered exactly one
+utterance, `u10`; halving it to zero changed nothing at all against the control,
+not one utterance either way.
+
+WER stayed **0.000 on all twelve in all three arms**, and `commit_to_final`
+stayed ~41 ms throughout.
+
+**So the missing last word is substantially the model, not the live right-context
+setting.** A setting that moves 1 of 12 at double the lookahead, and 0 of 12 at
+none, is not the cause of an effect that hits 4.
+
+### What the step size revealed, which matters for arm 4
+
+`step` tracked `right` exactly — 80, 160, 240 ms for right 0, 1, 2 — i.e.
+**`step = (center + right) × 80 ms`**, while `chunk_size` sat at 0.16 in all
+three arms and changed nothing visible. So `chunk_size` may well be **inert on
+this build**, and arm 4 must read the startup line before its numbers are
+believed: if `step` stays 160 ms with `chunk_size=0.08`, the arm is measuring
+nothing.
+
+`full_text_to_commit_ms` did scale with the step, as it should: the values
+roughly doubled from rc0/rc1 to rc2 (60→220 ms on several utterances), which is
+the lookahead being paid for.
+
+### The 1 Hz record beside these arms
+
+| arm | samples | Tier B busy | GPU util max | pressure |
+|---|---|---|---|---|
+| rc2 | 154 | 11 (7.1 %) | 96 % | 0.00 |
+| rc0 | 153 | 8 (5.2 %) | 96 % | 0.00 |
+
+Both ran with Tier B mostly idle and no memory pressure, so neither arm's
+figures are contention artefacts.
+
 ## Next
 
-The control reproducing means arms 2–5 are worth running: right context 0 and 2,
-chunk 0.08, and endpointing on. Each needs its own window.
+Right context is largely excluded. Remaining: **chunk 0.08** (with the startup
+line read first, since `chunk_size` may be inert) and **endpointing on**. Each
+needs its own window.
 
 ## Provenance
 
