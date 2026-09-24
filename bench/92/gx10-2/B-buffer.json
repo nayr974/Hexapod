@@ -1,0 +1,454 @@
+{
+  "bounds": {
+    "SEND_AHEAD_MAX_S": 2.0,
+    "SPEAKER_HIGH_WATER_S": 3.0
+  },
+  "by_setting": {
+    "4": {
+      "first_byte_p50_ms": 373.4,
+      "first_byte_max_ms": 1172.6,
+      "chunks_per_clause_p50": 16,
+      "chunk_seconds": 0.32,
+      "http_reads_p50": 30,
+      "buffer_min_s_worst": -2.003,
+      "buffer_min_s_p50": 0.017,
+      "capped_min_s_worst": -2.003,
+      "capped_min_s_p50": 0.017,
+      "late_chunks_total": 84,
+      "clauses_with_a_late_chunk": 12,
+      "audio_s_total": 62.48
+    },
+    "8": {
+      "first_byte_p50_ms": 538.8,
+      "first_byte_max_ms": 3262.7,
+      "chunks_per_clause_p50": 8,
+      "chunk_seconds": 0.64,
+      "http_reads_p50": 30,
+      "buffer_min_s_worst": -0.431,
+      "buffer_min_s_p50": 0.171,
+      "capped_min_s_worst": -0.431,
+      "capped_min_s_p50": 0.171,
+      "late_chunks_total": 15,
+      "clauses_with_a_late_chunk": 2,
+      "audio_s_total": 62.48
+    },
+    "16": {
+      "first_byte_p50_ms": 963.2,
+      "first_byte_max_ms": 1024.6,
+      "chunks_per_clause_p50": 4,
+      "chunk_seconds": 1.28,
+      "http_reads_p50": 30,
+      "buffer_min_s_worst": 0.171,
+      "buffer_min_s_p50": 0.171,
+      "capped_min_s_worst": 0.171,
+      "capped_min_s_p50": 0.171,
+      "late_chunks_total": 0,
+      "clauses_with_a_late_chunk": 0,
+      "audio_s_total": 62.48
+    }
+  },
+  "per_clause": {
+    "4": [
+      {
+        "i": 1,
+        "chars": 25,
+        "first_byte_ms": 548.0,
+        "audio_s": 1.6,
+        "arrivals": 10,
+        "chunks": 5,
+        "buffer_min_s": -1.333,
+        "capped_min_s": -1.333,
+        "late": 9
+      },
+      {
+        "i": 2,
+        "chars": 22,
+        "first_byte_ms": 1172.6,
+        "audio_s": 2.32,
+        "arrivals": 14,
+        "chunks": 7,
+        "buffer_min_s": -2.003,
+        "capped_min_s": -2.003,
+        "late": 13
+      },
+      {
+        "i": 3,
+        "chars": 22,
+        "first_byte_ms": 1072.4,
+        "audio_s": 2.0,
+        "arrivals": 12,
+        "chunks": 6,
+        "buffer_min_s": -0.39,
+        "capped_min_s": -0.39,
+        "late": 11
+      },
+      {
+        "i": 4,
+        "chars": 25,
+        "first_byte_ms": 416.7,
+        "audio_s": 1.6,
+        "arrivals": 10,
+        "chunks": 5,
+        "buffer_min_s": 0.01,
+        "capped_min_s": 0.01,
+        "late": 4
+      },
+      {
+        "i": 17,
+        "chars": 65,
+        "first_byte_ms": 373.4,
+        "audio_s": 5.12,
+        "arrivals": 30,
+        "chunks": 16,
+        "buffer_min_s": 0.016,
+        "capped_min_s": 0.016,
+        "late": 8
+      },
+      {
+        "i": 18,
+        "chars": 63,
+        "first_byte_ms": 354.6,
+        "audio_s": 4.0,
+        "arrivals": 24,
+        "chunks": 12,
+        "buffer_min_s": 0.042,
+        "capped_min_s": 0.042,
+        "late": 6
+      },
+      {
+        "i": 20,
+        "chars": 71,
+        "first_byte_ms": 372.6,
+        "audio_s": 5.2,
+        "arrivals": 31,
+        "chunks": 16,
+        "buffer_min_s": 0.017,
+        "capped_min_s": 0.017,
+        "late": 7
+      },
+      {
+        "i": 23,
+        "chars": 75,
+        "first_byte_ms": 360.8,
+        "audio_s": 4.32,
+        "arrivals": 26,
+        "chunks": 14,
+        "buffer_min_s": 0.022,
+        "capped_min_s": 0.022,
+        "late": 7
+      },
+      {
+        "i": 38,
+        "chars": 138,
+        "first_byte_ms": 388.2,
+        "audio_s": 8.8,
+        "arrivals": 52,
+        "chunks": 28,
+        "buffer_min_s": 0.013,
+        "capped_min_s": 0.013,
+        "late": 6
+      },
+      {
+        "i": 39,
+        "chars": 144,
+        "first_byte_ms": 349.6,
+        "audio_s": 8.88,
+        "arrivals": 53,
+        "chunks": 28,
+        "buffer_min_s": 0.041,
+        "capped_min_s": 0.041,
+        "late": 6
+      },
+      {
+        "i": 40,
+        "chars": 147,
+        "first_byte_ms": 328.1,
+        "audio_s": 8.08,
+        "arrivals": 48,
+        "chunks": 25,
+        "buffer_min_s": 0.048,
+        "capped_min_s": 0.048,
+        "late": 3
+      },
+      {
+        "i": 41,
+        "chars": 169,
+        "first_byte_ms": 328.9,
+        "audio_s": 10.56,
+        "arrivals": 62,
+        "chunks": 33,
+        "buffer_min_s": 0.051,
+        "capped_min_s": 0.051,
+        "late": 4
+      }
+    ],
+    "8": [
+      {
+        "i": 1,
+        "chars": 25,
+        "first_byte_ms": 549.8,
+        "audio_s": 1.6,
+        "arrivals": 10,
+        "chunks": 2,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 2,
+        "chars": 22,
+        "first_byte_ms": 536.8,
+        "audio_s": 2.32,
+        "arrivals": 14,
+        "chunks": 4,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 3,
+        "chars": 22,
+        "first_byte_ms": 529.9,
+        "audio_s": 2.0,
+        "arrivals": 12,
+        "chunks": 3,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 4,
+        "chars": 25,
+        "first_byte_ms": 589.5,
+        "audio_s": 1.6,
+        "arrivals": 10,
+        "chunks": 2,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 17,
+        "chars": 65,
+        "first_byte_ms": 528.4,
+        "audio_s": 5.12,
+        "arrivals": 30,
+        "chunks": 8,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 1
+      },
+      {
+        "i": 18,
+        "chars": 63,
+        "first_byte_ms": 529.1,
+        "audio_s": 4.0,
+        "arrivals": 24,
+        "chunks": 6,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 20,
+        "chars": 71,
+        "first_byte_ms": 531.8,
+        "audio_s": 5.2,
+        "arrivals": 31,
+        "chunks": 8,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 23,
+        "chars": 75,
+        "first_byte_ms": 533.6,
+        "audio_s": 4.32,
+        "arrivals": 26,
+        "chunks": 7,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 38,
+        "chars": 138,
+        "first_byte_ms": 553.7,
+        "audio_s": 8.8,
+        "arrivals": 52,
+        "chunks": 14,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 39,
+        "chars": 144,
+        "first_byte_ms": 3262.7,
+        "audio_s": 8.88,
+        "arrivals": 53,
+        "chunks": 14,
+        "buffer_min_s": -0.431,
+        "capped_min_s": -0.431,
+        "late": 14
+      },
+      {
+        "i": 40,
+        "chars": 147,
+        "first_byte_ms": 538.8,
+        "audio_s": 8.08,
+        "arrivals": 48,
+        "chunks": 13,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 41,
+        "chars": 169,
+        "first_byte_ms": 554.6,
+        "audio_s": 10.56,
+        "arrivals": 62,
+        "chunks": 16,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      }
+    ],
+    "16": [
+      {
+        "i": 1,
+        "chars": 25,
+        "first_byte_ms": 975.6,
+        "audio_s": 1.6,
+        "arrivals": 10,
+        "chunks": 1,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 2,
+        "chars": 22,
+        "first_byte_ms": 963.2,
+        "audio_s": 2.32,
+        "arrivals": 14,
+        "chunks": 2,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 3,
+        "chars": 22,
+        "first_byte_ms": 966.4,
+        "audio_s": 2.0,
+        "arrivals": 12,
+        "chunks": 2,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 4,
+        "chars": 25,
+        "first_byte_ms": 1024.6,
+        "audio_s": 1.6,
+        "arrivals": 10,
+        "chunks": 1,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 17,
+        "chars": 65,
+        "first_byte_ms": 951.7,
+        "audio_s": 5.12,
+        "arrivals": 30,
+        "chunks": 4,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 18,
+        "chars": 63,
+        "first_byte_ms": 972.3,
+        "audio_s": 4.0,
+        "arrivals": 24,
+        "chunks": 3,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 20,
+        "chars": 71,
+        "first_byte_ms": 943.4,
+        "audio_s": 5.2,
+        "arrivals": 31,
+        "chunks": 4,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 23,
+        "chars": 75,
+        "first_byte_ms": 948.7,
+        "audio_s": 4.32,
+        "arrivals": 26,
+        "chunks": 3,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 38,
+        "chars": 138,
+        "first_byte_ms": 968.2,
+        "audio_s": 8.8,
+        "arrivals": 52,
+        "chunks": 7,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 39,
+        "chars": 144,
+        "first_byte_ms": 946.1,
+        "audio_s": 8.88,
+        "arrivals": 53,
+        "chunks": 7,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 40,
+        "chars": 147,
+        "first_byte_ms": 941.1,
+        "audio_s": 8.08,
+        "arrivals": 48,
+        "chunks": 6,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      },
+      {
+        "i": 41,
+        "chars": 169,
+        "first_byte_ms": 949.5,
+        "audio_s": 10.56,
+        "arrivals": 62,
+        "chunks": 8,
+        "buffer_min_s": 0.171,
+        "capped_min_s": 0.171,
+        "late": 0
+      }
+    ]
+  }
+}

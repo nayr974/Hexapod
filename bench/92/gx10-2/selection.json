@@ -1,0 +1,98 @@
+[
+  {
+    "i": 1,
+    "chars": 25,
+    "opening_class": "soft",
+    "seconds": 1.6,
+    "text": "Here's the thing, though.",
+    "sha256": "56e4cbe2b3978e8e37ea3d365188f15e7776ceb8d6e41ce828bc4122809f47d8"
+  },
+  {
+    "i": 2,
+    "chars": 22,
+    "opening_class": "soft",
+    "seconds": 2.32,
+    "text": "Fair point, I suppose.",
+    "sha256": "b4f9940bb269921a1f4895dbdf50c86995513836d4d4316501f7d83d7e2b8907"
+  },
+  {
+    "i": 3,
+    "chars": 22,
+    "opening_class": "soft",
+    "seconds": 2.0,
+    "text": "Sure, that works fine.",
+    "sha256": "b252b1d4b4df2f1fee6b74afe4fc991accfcbfadb812741efaae3bded54d77a3"
+  },
+  {
+    "i": 4,
+    "chars": 25,
+    "opening_class": "soft",
+    "seconds": 1.6,
+    "text": "Thanks for waiting there.",
+    "sha256": "984f6625dbcea0b058c4189c400ae967a8c9d209ffac7545332ece3ba035c2d4"
+  },
+  {
+    "i": 17,
+    "chars": 65,
+    "opening_class": "soft",
+    "seconds": 5.12,
+    "text": "Think of it this way: the crate is heavy but the handle is worse.",
+    "sha256": "712a6d3206b55b21b01b9f25bfce36862d29980099cb2d9a35e42222c58263f5"
+  },
+  {
+    "i": 18,
+    "chars": 63,
+    "opening_class": "soft",
+    "seconds": 4.0,
+    "text": "Well, the survey records were filed under the wrong year again.",
+    "sha256": "e09f541af0ee11e6a41813cf3f6d38f8533746314180ff83ae7d7c75eb7bb1d9"
+  },
+  {
+    "i": 20,
+    "chars": 71,
+    "opening_class": "filler-dash",
+    "seconds": 5.2,
+    "text": "Okay, so \u2014 the appointment moved to Thursday morning at half past nine.",
+    "sha256": "dc2a99a59d4ee1aa1e42958a84c1750f83362807d8e84d0007d63a5217c8baaa"
+  },
+  {
+    "i": 23,
+    "chars": 75,
+    "opening_class": "filler-dash",
+    "seconds": 4.32,
+    "text": "Fair enough \u2014 the left rear leg reports more resistance than the others do.",
+    "sha256": "1eb3d45afbfa8020979379fa7532ce6d8fe7995b813cb940b246d8aaa5955a98"
+  },
+  {
+    "i": 38,
+    "chars": 138,
+    "opening_class": "soft",
+    "seconds": 8.8,
+    "text": "Here's the thing, and I want to say it plainly: the left rear leg has been reporting more resistance than the other five for two days now.",
+    "sha256": "1405f3a8f971982b23bcb69531c275bfcab79eb5d4e0819b5e9a3bb6f668d7c6"
+  },
+  {
+    "i": 39,
+    "chars": 144,
+    "opening_class": "soft",
+    "seconds": 8.88,
+    "text": "So the short version is that everything in the back room is where you left it, apart from the chair, which I moved to reach the shelf behind it.",
+    "sha256": "7834697315cde592255722627194dbacc7409050f043acd696cb18ac16182903"
+  },
+  {
+    "i": 40,
+    "chars": 147,
+    "opening_class": "soft",
+    "seconds": 8.08,
+    "text": "Well, whether or not the forecast is right about the rain, I closed the small window on the landing and left the study one for you to decide about.",
+    "sha256": "4462d7d4fe2d97fcac3509f9bb4b04faab48725680a498a17e17b8d8e419643c"
+  },
+  {
+    "i": 41,
+    "chars": 169,
+    "opening_class": "soft",
+    "seconds": 10.56,
+    "text": "Whether the rain arrives or not, I have shut the landing window, left the study one alone as you asked, and moved the three parcels inside to the hall table by the door.",
+    "sha256": "a1f8bbd38516ae3bff5ad7a7c1596bc5bf10d7fb4e5e09295152cd6a9f6185ca"
+  }
+]

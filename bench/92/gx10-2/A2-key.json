@@ -1,0 +1,242 @@
+[
+  {
+    "clause": "c01",
+    "corpus_i": 1,
+    "chars": 25,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 4,
+        "opaque_id": "ac935af481"
+      },
+      "B": {
+        "chunk_size": 16,
+        "opaque_id": "d404dadcc6"
+      },
+      "C": {
+        "chunk_size": 8,
+        "opaque_id": "a70e83d6a5"
+      }
+    }
+  },
+  {
+    "clause": "c02",
+    "corpus_i": 2,
+    "chars": 22,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 8,
+        "opaque_id": "9e5d93f6fe"
+      },
+      "B": {
+        "chunk_size": 4,
+        "opaque_id": "3bdd607bfd"
+      },
+      "C": {
+        "chunk_size": 16,
+        "opaque_id": "13f6fc3928"
+      }
+    }
+  },
+  {
+    "clause": "c03",
+    "corpus_i": 3,
+    "chars": 22,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 4,
+        "opaque_id": "1e49d5b5f1"
+      },
+      "B": {
+        "chunk_size": 8,
+        "opaque_id": "58f666a99d"
+      },
+      "C": {
+        "chunk_size": 16,
+        "opaque_id": "9302d46ed3"
+      }
+    }
+  },
+  {
+    "clause": "c04",
+    "corpus_i": 4,
+    "chars": 25,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 8,
+        "opaque_id": "fb1d680e71"
+      },
+      "B": {
+        "chunk_size": 16,
+        "opaque_id": "2d20e8b8ac"
+      },
+      "C": {
+        "chunk_size": 4,
+        "opaque_id": "2877d5b247"
+      }
+    }
+  },
+  {
+    "clause": "c05",
+    "corpus_i": 17,
+    "chars": 65,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 4,
+        "opaque_id": "8393486fc8"
+      },
+      "B": {
+        "chunk_size": 8,
+        "opaque_id": "b8297b18bb"
+      },
+      "C": {
+        "chunk_size": 16,
+        "opaque_id": "2157e84f59"
+      }
+    }
+  },
+  {
+    "clause": "c06",
+    "corpus_i": 18,
+    "chars": 63,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 8,
+        "opaque_id": "89c56aa038"
+      },
+      "B": {
+        "chunk_size": 16,
+        "opaque_id": "65eff8b928"
+      },
+      "C": {
+        "chunk_size": 4,
+        "opaque_id": "e7f4acea3f"
+      }
+    }
+  },
+  {
+    "clause": "c07",
+    "corpus_i": 20,
+    "chars": 71,
+    "opening_class": "filler-dash",
+    "order": {
+      "A": {
+        "chunk_size": 8,
+        "opaque_id": "f3f0e7f087"
+      },
+      "B": {
+        "chunk_size": 16,
+        "opaque_id": "54c1ee8622"
+      },
+      "C": {
+        "chunk_size": 4,
+        "opaque_id": "2515989498"
+      }
+    }
+  },
+  {
+    "clause": "c08",
+    "corpus_i": 23,
+    "chars": 75,
+    "opening_class": "filler-dash",
+    "order": {
+      "A": {
+        "chunk_size": 8,
+        "opaque_id": "6c7db4576d"
+      },
+      "B": {
+        "chunk_size": 4,
+        "opaque_id": "f67c7f22b2"
+      },
+      "C": {
+        "chunk_size": 16,
+        "opaque_id": "03d9e85f60"
+      }
+    }
+  },
+  {
+    "clause": "c09",
+    "corpus_i": 38,
+    "chars": 138,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 8,
+        "opaque_id": "25fd8940d8"
+      },
+      "B": {
+        "chunk_size": 4,
+        "opaque_id": "f53e3fa41f"
+      },
+      "C": {
+        "chunk_size": 16,
+        "opaque_id": "8d74d12a93"
+      }
+    }
+  },
+  {
+    "clause": "c10",
+    "corpus_i": 39,
+    "chars": 144,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 4,
+        "opaque_id": "2ce170f3cd"
+      },
+      "B": {
+        "chunk_size": 8,
+        "opaque_id": "8682aa7bb5"
+      },
+      "C": {
+        "chunk_size": 16,
+        "opaque_id": "8d1ad63dcb"
+      }
+    }
+  },
+  {
+    "clause": "c11",
+    "corpus_i": 40,
+    "chars": 147,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 16,
+        "opaque_id": "c2e2458503"
+      },
+      "B": {
+        "chunk_size": 4,
+        "opaque_id": "a626b3122d"
+      },
+      "C": {
+        "chunk_size": 8,
+        "opaque_id": "a023637224"
+      }
+    }
+  },
+  {
+    "clause": "c12",
+    "corpus_i": 41,
+    "chars": 169,
+    "opening_class": "soft",
+    "order": {
+      "A": {
+        "chunk_size": 8,
+        "opaque_id": "3f243b7235"
+      },
+      "B": {
+        "chunk_size": 4,
+        "opaque_id": "9a0f0da998"
+      },
+      "C": {
+        "chunk_size": 16,
+        "opaque_id": "4fcbaa1445"
+      }
+    }
+  }
+]
