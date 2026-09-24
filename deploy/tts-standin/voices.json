@@ -3,7 +3,7 @@
     "ref_audio": "/voices/voice.wav",
     "ref_text": "Hello there. I'm your robot assistant, and I'm glad to be here with you today. Let me know what you'd like to do, and I'll do my best to help.",
     "language": "English",
-    "chunk_size": 4,
+    "chunk_size": 8,
     "seed": 1234,
     "speaker_embeddings": "/config/speakers/ref_voice.pt"
   }
