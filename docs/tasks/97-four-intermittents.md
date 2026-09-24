@@ -96,6 +96,35 @@ crossing self-reported: the agent ran `pgrep -f` in a status check,
 self-matching; nothing killed, nothing rests on it; recorded as a
 crossing. C.2's re-read of the other three intermittents is open.
 
+## Part D: rulings after C.2 (added 2026-09-24 22:57Z)
+
+D.1. C.2's finding: the three remaining intermittents were one defect,
+a bounded poll that waits on ONE event while the assertion after it
+reads ANOTHER produced by a different thread or task (40 of 40
+reproduced failures landed on the unwatched assertion); the wsclient one
+was the 2026-09-14 repair relocating the race onto `reconnects` while
+`sessions` stayed asserted. Fixed as the wait being the conjunction of
+everything the assertions below it read, no budget changed, five
+mutations red inside the budgets (39e07018). Two pieces of the brief's
+own evidence were never evidence: "unreproduced since 91" (a 17 percent
+outcome with all three defects present) and A.1's 30 solo runs (an 11
+percent chance of one sighting at 0.40 percent a run; ~750 needed).
+Part C's mechanism is an amplifier on two of them and never the cause.
+
+D.2. RULED: the module-granularity shuffler goes into the tree as
+`make test-orders` (seeded from an env var, replayable, no new
+dependency), with its collection-count check (every order collects the
+same 6152 in 208 files) as part of the target, so B.2's receipt is a
+command anyone can run.
+
+D.3. RULED: a suite-wide no-outbound-sockets fixture, with an explicit
+allowlist for the tests that deliberately open a local server (the
+wsclient end-to-end and any like it), so an offline unit test can never
+reach a live engine again (`test_the_deferred_warm_...` opens loopback
+8000 on every run today; harmless until something listens there). The
+fixture is driven once against a test built to open a socket, and the
+allowlist entries each carry their reason.
+
 ## Record
 
 `docs/results/97-four-intermittents.md`; the isolation rule that emerges

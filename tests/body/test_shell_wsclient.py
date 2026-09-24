@@ -196,8 +196,23 @@ def test_the_link_talks_to_a_real_server_end_to_end() -> None:
         # its own handshake, so a wait on `sessions` can return with
         # `attempts=2, connects=1` and fail an assertion that was about to be
         # true. Seen once in five runs on 2026-09-14 before this was changed.
+        #
+        # TASK 97 C.2, 2026-09-24: THAT CHANGE FIXED ONE HALF OF THE RACE AND
+        # LEFT THE OTHER. `stats.reconnects` is incremented on the CLIENT
+        # thread the instant `_connect` returns (`link.py:275`, right after the
+        # 101); `sessions.append` happens on the SERVER thread when
+        # `websockets` invokes the handler. So a wait on `reconnects` alone can
+        # return with `reconnects=1` and `len(sessions)==1`, and the very next
+        # line asserted the quantity the wait had stopped watching. Measured
+        # 2026-09-24: 1 failure in 25 runs at `:203`, GPU idle (3 %, 19 W,
+        # memcpy 25 GB/s), so this is thread scheduling and NOT task 97 Part
+        # C's bandwidth mechanism.
+        #
+        # The wait is now the CONJUNCTION of everything the three assertions
+        # below read. The budget is unchanged (200 x 20 ms); a body that never
+        # reconnects still exhausts it and still fails.
         for _ in range(200):
-            if link.stats.reconnects >= 1:
+            if link.stats.reconnects >= 1 and len(sessions) >= 2:
                 break
             threading.Event().wait(0.02)
         assert len(sessions) >= 2

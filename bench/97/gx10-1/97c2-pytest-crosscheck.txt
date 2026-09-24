@@ -1,0 +1,14 @@
+=== task 97 C.2: real-pytest cross-check of the in-process driver (gx10-1, 2026-09-24 22:35Z) ===
+PRE-fix  tests/body/test_shell_wsclient.py::test_the_link_talks_to_a_real_server_end_to_end
+  (the committed file, git show HEAD: -> scratchpad), 45 separate pytest processes:
+  43 pass / 2 fail = 4.4 %, both at 'assert len(sessions) >= 2'
+  the in-process driver read 16/300 = 5.33 % on the same file -- the driver is not the artefact
+POST-fix tests/body/test_shell_wsclient.py::test_the_link_talks_to_a_real_server_end_to_end
+  45 separate pytest processes: 45 pass / 0 fail
+
+=== whole tree, this agent's tree (a CHECK, not Part B.2's receipt) ===
+start 22:25:51Z
+6130 passed, 22 skipped, 1 xfailed, 185 warnings in 368.78s (0:06:08)
+  box during the run (1 Hz sampler, 368 samples): memcpy min 5.1 / p50 24.5 / max 29.5 GB/s;
+  GPU power min 14.1 / p50 15.9 / max 58.0 W; 90 samples under 22 GB/s, 70 at 30 W or more.
+  This agent's own load was present: the 1 Hz sampler (3 x 16 MB pre-faulted memcpy, ~2 ms/s).

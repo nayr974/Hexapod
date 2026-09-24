@@ -97,6 +97,54 @@ cannot start on this box's vLLM and the swap waits for the engine.
   for `Qwen3_5ForConditionalGeneration`, and the upstream tracker) is
   the remaining question for the 27B and the 35B-A3B.
 
+## Part A answered 2026-09-24 23:41Z (gx10-1's source read of the 0.28.0 tree; corrections to this brief)
+
+- THE MAMBA PAGE SIZING IS REFUTED BY CALL ORDER: `_align_hybrid_block_size`
+  (`vllm/platforms/interface.py:767`, from `:645`) allocates nothing; it
+  writes `block_size` and `mamba_page_size_padded` at config verification.
+  The tensors it sizes are allocated in `initialize_kv_cache`
+  (`v1/worker/gpu_model_runner.py:7759`, from `v1/engine/core.py:329`),
+  AFTER `determine_available_memory()` returns (`core.py:296`), inside
+  which `profile_run()` (`gpu_worker.py:514-517`) is where every load died
+  (no "Profiling CUDA graph memory" or "Available KV cache memory" line
+  in any failing log). The `:911` and `:935` lines this brief treated as
+  allocation sites are config-time. The derivation was validated against
+  the 27B's 1568 and 0.13 percent and the 4B's block 528.
+- `--kv-cache-dtype fp8` was ALREADY in effect (`attention.py:277-281`
+  sets it from the checkpoint's `kv_cache_scheme` under `auto`), and a
+  hybrid page cannot shrink by it anyway (the attention page is pinned to
+  the mamba page: 784 x 4096 = 1568 x 2048 = 3,211,264 B). The mamba
+  dtype flag bites (1568 to 800 on the 27B) on a tensor not yet allocated
+  at the kill. `--max-num-seqs` was varied (2 and 8).
+- THE HONEST NEGATIVE: nothing in 0.28.0 accounts for 68 to 99 GiB of
+  host memory inside `profile_run`; the hybrid path's host footprint is
+  under 1 MiB, enumerated by file:line. So the read points AT the build
+  bisect (8e685d198 against 0.28.0) and the upstream tracker.
+- ONE HYPOTHESIS, labelled: `qwen_gdn_linear_attn.py:1052-1180`
+  `_warmup_prefill_kernels`, which forces Triton autotuning inside the
+  profile run, roughly 150 to 170 kernel compilations keyed on head counts
+  (`["H","K","V","BT","IS_VARLEN"]`), so the 27B (H 48) and the 35B
+  (H 64) start with a cold Triton cache where the live 4B (H 32) is warm;
+  host-side, GPU-flat, between "torch.compile took" and any KV line,
+  invariant to every flag turned. Its memory lives in Triton/LLVM, so no
+  GiB number is derived. Two no-load tests on gx10-2: whether
+  `~/.triton/cache` holds entries for those signatures after the failed
+  loads; and a grep of the 35B's default-flag log for "Setting attention
+  block size to 2096 tokens" (the derivation's prediction from
+  `linear_num_value_heads = 64`; a miss refutes the chain). One arm if
+  needed: `TRITON_PRINT_AUTOTUNING=1` with the worker's RSS watched.
+- `Qwen4ExpForConditionalGeneration` is not in 0.28.0's models tree at
+  all (a fact about that tree; Flash-Next's build is a different one).
+- THE LOAD COUNT, from the load logs and the watchdog log on gx10-2
+  (filenames and stamps, not recollection; corrected twice this hour):
+  fifteen loads tonight, twelve killed, three served. `Qwen3_5` attempts
+  thirteen (the 27B nine, the 35B-A3B four), twelve killed inside
+  `profile_run` on vLLM 0.28.0, ONE served (window 9, the 35B-A3B on the
+  image's build 8e685d198, no patches). Flash-Next two loads (windows 6
+  and 7), both served. Thirteen BREACH lines in the watchdog log, one of
+  which (22:37:42Z, the TTS dip in window 7, EPERM, the engine survived)
+  is the defect arm and not a kill. Results 99 carries this line.
+
 ## Hazards
 
 Task 99's, all of them: the watchdog (floor 16, pressure 20) before any

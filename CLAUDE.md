@@ -699,6 +699,17 @@ other worker's box; a brief names the box it is for.
   on that line was retracted. A control is INTERLEAVED with its arms in
   one sequence, and a small-count line (n under 40) is read as a
   difference only against an interleaved control.
+  And a bounded wait in a test waits on the CONJUNCTION of everything the
+  assertions after it read: on 2026-09-24 three intermittents (prefix
+  warm, wsclient, the voice-protocol flush) were one defect, a poll on
+  one event followed by an assertion on another produced by a different
+  thread, 40 of 40 reproduced failures on the unwatched line; one had
+  been "fixed" ten days earlier by moving the wait onto the other
+  quantity, relocating the race (task 97 C.2). And "unreproduced in N
+  runs" is a claim with a power line: at a 0.4 percent failure rate 30
+  solo runs see one failure 11 percent of the time and 750 are needed
+  for 95; three green whole-tree runs were the expected outcome with all
+  three defects present.
   And a default that selects a PIPELINE is a fixture, not a default: a
   test helper that builds a bare config exercises whichever branch the
   dataclass default names, whatever the robot runs. On 2026-09-24 task
@@ -1049,6 +1060,15 @@ other worker's box; a brief names the box it is for.
   hashes that pass `git merge-base --is-ancestor <hash> HEAD` on that
   box, and a merge taken after a receipt voids the receipt (retaken at
   bd16ac39: 6113 against 6098).
+  And a byte-identical FILE is not a byte-identical TREE: a build is
+  identified by its version string, never by a spot check of one module.
+  On 2026-09-24 one quantization file was diffed identical between a
+  venv's vLLM 0.28.0 and a container's copy, the container's tree was
+  then reasoned about as 0.28.0, and a comparison of two models "on the
+  same engine" was built on it and relayed twice; the container's own
+  init line read v0.1.dev20073+g8e685d198, a source build a month older,
+  with nine modules bind-mounted over it (task 99 Part J, gx10-2's
+  catch).
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
