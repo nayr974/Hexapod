@@ -1,0 +1,176 @@
+Task 97 D.2 -- the collection-count check SEEN TO FAIL (gx10-1)
+Taken 2026-09-24T23:41:51Z on gx10-1. The fault is injected by
+PYTEST_ORDER_DROP, which makes tools/pytest_order_shuffle.py discard N collected
+items AFTER the reorder -- exactly the silent truncation the check exists to catch.
+
+==============================================================================
+1. WHY THE CHECK EXISTS AT ALL: a truncated collection EXITS 0.
+   The plugin driven by hand with no expected count, so nothing refuses it.
+==============================================================================
+
+$ PYTHONPATH=tools PYTEST_ORDER_SEED=99 uv run pytest -p pytest_order_shuffle \
+      -p no:warnings tests/test_warm_sealed_tail.py        # the control
+[order-shuffle] seed=99 files=1 tests=7 first=tests/test_warm_sealed_tail.py last=tests/test_warm_sealed_tail.py
+[order-shuffle] replay this order with PYTEST_ORDER_SEED=99
+.......                                                                  [100%]
+7 passed in 0.59s
+pytest exit: 0
+
+$ PYTHONPATH=tools PYTEST_ORDER_SEED=99 PYTEST_ORDER_DROP=3 \
+      uv run pytest -p pytest_order_shuffle -p no:warnings tests/test_warm_sealed_tail.py
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  !! PYTEST_ORDER_DROP=3: DROPPING 3 collected item(s) ON PURPOSE.
+  !! This run is a fault injection for the collection-count check.
+  !! It is NOT a receipt. Unset PYTEST_ORDER_DROP for a real run.
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+[order-shuffle] seed=99 files=1 tests=4 first=tests/test_warm_sealed_tail.py last=tests/test_warm_sealed_tail.py
+[order-shuffle] replay this order with PYTEST_ORDER_SEED=99
+....                                                                     [100%]
+4 passed in 0.37s
+pytest exit: 0
+
+   Three of the seven tests were never collected and PYTEST STILL EXITED 0.
+   Three green runs in three orders would have proved nothing about them.
+
+==============================================================================
+2. THE TARGET CATCHES IT, in five seconds, and says so.
+==============================================================================
+
+$ make test-orders DROP=1 ORDERS=2 ARGS="tests/test_warm_sealed_tail.py tests/test_warm_repetition.py"
+UV="/home/ryan/.local/bin/uv" python3 tools/test_orders.py --orders 2 \
+     \
+    --drop 1 \
+     tests/test_warm_sealed_tail.py tests/test_warm_repetition.py
+==============================================================================
+make test-orders -- 2 order(s), started 2026-09-24T23:41:59Z
+  repo      /home/ryan/Repos/Hexapod
+  command   /home/ryan/.local/bin/uv run pytest -p pytest_order_shuffle tests/test_warm_sealed_tail.py tests/test_warm_repetition.py
+  seeds     1310307640 1671981185
+  gpu       96 %, 43.19 W
+  !! --drop 1: FAULT INJECTION RUN, not a receipt
+==============================================================================
+
+[baseline] unshuffled collection (2026-09-24T23:42:00Z)
+[order-shuffle] unshuffled (baseline) files=2 tests=18 first=tests/test_warm_sealed_tail.py last=tests/test_warm_repetition.py
+tests/test_warm_sealed_tail.py::test_the_seventeen_is_the_templates_own_arithmetic_and_not_a_guess
+tests/test_warm_sealed_tail.py::test_the_warms_prompt_is_the_seal_plus_the_templates_remainder
+tests/test_warm_sealed_tail.py::test_the_probe_can_finally_tell_resident_from_evicted
+tests/test_warm_sealed_tail.py::test_the_sealed_warm_renders_the_same_system_message_and_tools_as_a_turn
+tests/test_warm_sealed_tail.py::test_the_request_on_the_wire_keeps_its_tools_and_its_system_sha
+tests/test_warm_sealed_tail.py::test_a_refused_sealed_shape_falls_back_loudly_and_on_the_ledger
+tests/test_warm_sealed_tail.py::test_a_system_only_prompt_would_be_refused_by_this_engine
+tests/test_warm_repetition.py::test_resealed_warm_stops_only_on_observed_progress[values0-3-stable]
+tests/test_warm_repetition.py::test_resealed_warm_stops_only_on_observed_progress[values1-2-stable]
+tests/test_warm_repetition.py::test_resealed_warm_stops_only_on_observed_progress[values2-3-incomplete_at_cap]
+tests/test_warm_repetition.py::test_resealed_warm_stops_only_on_observed_progress[values3-1-usage_unavailable]
+tests/test_warm_repetition.py::test_shape_fallback_is_real_bounded_and_never_false_success[False-1-2-True-single_pass]
+tests/test_warm_repetition.py::test_shape_fallback_is_real_bounded_and_never_false_success[True-1-3-True-stable]
+tests/test_warm_repetition.py::test_shape_fallback_is_real_bounded_and_never_false_success[True-3-3-False-incomplete_at_cap]
+tests/test_warm_repetition.py::test_cache_regression_is_distinct_from_stable
+tests/test_warm_repetition.py::test_pass_knob_defaults_clamps_and_rejects_non_numeric
+tests/test_warm_repetition.py::test_single_pass_rollback_keeps_warming_and_original_shape_fallback[False-1]
+tests/test_warm_repetition.py::test_single_pass_rollback_keeps_warming_and_original_shape_fallback[True-2]
+
+18 tests collected in 0.23s
+[baseline] 18 tests in 2 files -- every order below must match this exactly
+
+------------------------------------------------------------------------------
+[order 1/2] seed=1310307640 start 2026-09-24T23:42:00Z gpu 93 %, 35.99 W
+------------------------------------------------------------------------------
+ERROR: COLLECTION-COUNT CHECK FAILED: this order collected 17 tests in 2 files; the unshuffled baseline has 18 in 2. A truncated collection also exits 0, so the run is stopped here rather than spend six minutes on a green that would prove nothing. Two causes, told apart by `git status`: the reordering dropped items, or a test file was added or removed under the run (an agent still editing the tree).
+
+
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  !! PYTEST_ORDER_DROP=1: DROPPING 1 collected item(s) ON PURPOSE.
+  !! This run is a fault injection for the collection-count check.
+  !! It is NOT a receipt. Unset PYTEST_ORDER_DROP for a real run.
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+[order-shuffle] seed=1310307640 files=2 tests=17 first=tests/test_warm_sealed_tail.py last=tests/test_warm_repetition.py
+[order-shuffle] replay this order with PYTEST_ORDER_SEED=1310307640
+
+no tests ran in 0.21s
+
+[order 1] seed=1310307640 pytest exit 4, collected 17 in 2, 0.4 s, gpu before 93 %, 35.99 W / after 93 %, 33.42 W
+[order 1] FAILED THE COLLECTION-COUNT CHECK: this order collected 17 tests in 2 files; the unshuffled baseline has 18 in 2.
+[order 1] A truncated collection also exits 0, which is why this check exists. This run proves nothing about the tests it did not collect.
+[order 1] Two causes, and they are told apart by `git status`: the shuffler dropped items, or A TEST FILE WAS ADDED OR REMOVED UNDER THE RUN (an agent still editing the tree). Take the receipt on a tree nobody is writing to.
+[order 1] (PYTEST_ORDER_DROP=1 was set: this is the fault injection, and the check caught it.)
+
+------------------------------------------------------------------------------
+[order 2/2] seed=1671981185 start 2026-09-24T23:42:01Z gpu 93 %, 32.98 W
+------------------------------------------------------------------------------
+ERROR: COLLECTION-COUNT CHECK FAILED: this order collected 17 tests in 2 files; the unshuffled baseline has 18 in 2. A truncated collection also exits 0, so the run is stopped here rather than spend six minutes on a green that would prove nothing. Two causes, told apart by `git status`: the reordering dropped items, or a test file was added or removed under the run (an agent still editing the tree).
+
+
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+  !! PYTEST_ORDER_DROP=1: DROPPING 1 collected item(s) ON PURPOSE.
+  !! This run is a fault injection for the collection-count check.
+  !! It is NOT a receipt. Unset PYTEST_ORDER_DROP for a real run.
+  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+[order-shuffle] seed=1671981185 files=2 tests=17 first=tests/test_warm_sealed_tail.py last=tests/test_warm_repetition.py
+[order-shuffle] replay this order with PYTEST_ORDER_SEED=1671981185
+
+no tests ran in 0.18s
+
+[order 2] seed=1671981185 pytest exit 4, collected 17 in 2, 0.4 s, gpu before 93 %, 32.98 W / after 93 %, 25.64 W
+[order 2] FAILED THE COLLECTION-COUNT CHECK: this order collected 17 tests in 2 files; the unshuffled baseline has 18 in 2.
+[order 2] A truncated collection also exits 0, which is why this check exists. This run proves nothing about the tests it did not collect.
+[order 2] Two causes, and they are told apart by `git status`: the shuffler dropped items, or A TEST FILE WAS ADDED OR REMOVED UNDER THE RUN (an agent still editing the tree). Take the receipt on a tree nobody is writing to.
+[order 2] (PYTEST_ORDER_DROP=1 was set: this is the fault injection, and the check caught it.)
+
+==============================================================================
+make test-orders summary -- finished 2026-09-24T23:42:01Z
+  baseline: 18 tests in 2 files
+  #  seed        exit  collected         secs     verdict
+  1  1310307640  4     17 in 2           0.4      COUNT MISMATCH
+  2  1671981185  4     17 in 2           0.4      COUNT MISMATCH
+
+  FAILED. Replay a failing order on its own with:
+    make test-orders ORDERS=1 SEEDS=1310307640
+    make test-orders ORDERS=1 SEEDS=1671981185
+  or, to run one test file in that order:
+    PYTEST_ORDER_SEED=1310307640 PYTHONPATH=tools \
+        /home/ryan/.local/bin/uv run pytest -p pytest_order_shuffle tests/<the file>.py
+==============================================================================
+make: *** [Makefile:120: test-orders] Error 1
+make exit: 2
+
+The plugin refuses at COLLECTION (pytest exit 4, 'no tests ran'), so a
+mismatched order costs 0.4 s and not six and a half minutes; the driver then
+reads the count file and fails the target. make exits non-zero.
+
+==============================================================================
+3. THE BASELINE'S OWN GUARD, seen to fail: if the unshuffled collection does
+   not complete there is nothing to compare against, and NO ORDER IS RUN.
+==============================================================================
+
+$ make test-orders ORDERS=1 ARGS="tests/there_is_no_such_file.py"
+  gpu       93 %, 22.02 W
+==============================================================================
+
+[baseline] unshuffled collection (2026-09-24T23:42:26Z)
+ERROR: file or directory not found: tests/there_is_no_such_file.py
+
+
+no tests collected in 0.00s
+
+FAILED: the unshuffled baseline collection did not complete (pytest exit 4, count file missing).
+Nothing is comparable without it, so no order was run.
+make: *** [Makefile:120: test-orders] Error 1
+make exit: 2
+
+==============================================================================
+4. THE THIRD BRANCH -- an order that writes NO count at all -- driven at the
+   function, not through the target. A pytest that dies before
+   pytest_collection_modifyitems writes no count file; the target must call
+   that a failure and not a pass, since a run that says nothing must not pass
+   by saying nothing. There is no way to make ONE order die that way while
+   the baseline (same argv) survives, so this branch is driven directly and
+   is recorded as NOT exercised end to end through make.
+==============================================================================
+
+  _read_count(<missing>)      -> None
+  verdict the driver assigns  -> NO COUNT FILE
+  _read_count(<not json>)     -> None

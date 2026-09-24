@@ -295,3 +295,179 @@ agent in it has finished (CLAUDE.md: a receipt taken from a tree an agent is
 writing to is a claim about no tree at all). One whole-tree run was taken from
 this agent's tree as a check on its own change and is recorded as a check, not
 as the receipt.
+
+---
+
+## Part D.2: the shuffler in the tree as `make test-orders` (2026-09-24 23:00Z - 23:45Z)
+
+Box: gx10-1, HEAD `bd1ec6e3`. python 3.12.3, pytest 9.1.1, uv 0.12.9.
+Raw output: `bench/97/gx10-1/97d2-test-orders-3orders.log` (the three-order run)
+and `bench/97/gx10-1/97d2-count-check-seen-to-fail.txt` (the must-fail
+receipts).
+
+D.2 ruled that Part B.2's receipt -- the whole tree green in three different
+orders -- stops being something somebody did by hand with a throwaway plugin
+outside the repo and becomes a command. It is `make test-orders`.
+
+### What landed
+
+| path | what it is |
+| --- | --- |
+| `tools/pytest_order_shuffle.py` | the plugin: module-granularity shuffle, `PYTEST_ORDER_SEED`, the count receipt, and the fault injector |
+| `tools/test_orders.py` | the driver `make test-orders` calls: baseline, the orders, the count check, the summary |
+| `Makefile` | the `test-orders` target, `ORDERS ?= 3`, and the comment that says why |
+
+No new dependency, no `pyproject.toml` edit, no `conftest.py` change and
+nothing installed: the plugin is one stdlib file loaded with
+`-p pytest_order_shuffle` off a `PYTHONPATH` the driver sets to `tools/`.
+`pytest-randomly` and `pytest-random-order` are both absent and CLAUDE.md
+forbids `uv sync --all-extras` on a box serving the brain.
+
+### The design questions the brief left open, and the answers
+
+**Three orders by default (`ORDERS=3`), seeds fresh and printed.** Three is
+B.2's own number. The seeds are random per run rather than fixed, because a
+fixed triple would be three particular orders re-run for ever and would stop
+finding anything the day they first passed; replayability is served by
+printing each seed before its run, again in the summary, and again as the
+replay line `make test-orders ORDERS=1 SEEDS=<seed>`. `SEEDS="a b c"` takes
+named seeds, which is the replay.
+
+**The whole tree each time, ~6.3 minutes an order.** A subset cannot show
+cross-file leakage from the files it left out, so a subset is not the receipt;
+`ARGS=` narrows it for chasing one file and the output says it is not a
+receipt. `COLLECT_ONLY=1` collects each order instead of running it (about a
+second an order) for checking the machinery itself.
+
+**Yes, it is in `make help`**, between `test-overlay` and `row-keys`, and the
+Makefile comment follows the file's habit of saying why a target exists: it
+opens with what `make test` cannot tell you.
+
+### The collection-count check, and where it lives
+
+The instrument is `len(items)` written to a JSON file by the plugin after it
+has reordered, not a number scraped out of pytest's output (`-q` wraps its
+progress and the `N passed` line is not reliably greppable from a tail). It is
+enforced in two places:
+
+* **In the plugin, at collection time.** The driver passes the unshuffled
+  baseline's numbers as `PYTEST_ORDER_EXPECT=<tests>:<files>` and a mismatch
+  raises `UsageError` there and then, so a bad order costs 0.4 s instead of
+  6.3 minutes of green that would prove nothing.
+* **In the driver, from the count file**, which also catches an order that
+  wrote no count at all -- a run that says nothing must not pass by saying
+  nothing.
+
+### The three-order run, 2026-09-24 23:22:20Z to 23:41:11Z
+
+Driven detached as a transient `--user` unit (`systemd-run --user
+--unit=t97d2-orders --collect`), which is the only detachment on this box the
+harness reaper cannot take (CLAUDE.md).
+
+```
+  baseline: 6160 tests in 209 files
+  #  seed        exit  collected         secs     verdict
+  1  396504185   1     6160 in 209       372.8    tests failed
+  2  562327666   1     6160 in 209       377.4    tests failed
+  3  1731617632  1     6160 in 209       379.8    tests failed
+```
+
+```
+[order 1/3] seed=396504185  start 23:22:21Z  gpu 14 %, 18.33 W -> 3 %, 16.75 W
+            5 failed, 6133 passed, 22 skipped, 1 xfailed in 371.89s
+[order 2/3] seed=562327666  start 23:28:34Z  gpu  3 %, 16.65 W -> 4 %, 20.28 W
+            5 failed, 6133 passed, 22 skipped, 1 xfailed in 376.61s
+[order 3/3] seed=1731617632 start 23:34:51Z  gpu  4 %, 19.79 W -> 3 %, 17.43 W
+            3 failed, 6135 passed, 22 skipped, 1 xfailed in 378.90s
+```
+
+**The collection-count check passed on all three orders** -- 6160 tests in 209
+files, each matching the unshuffled baseline exactly. That is the part of this
+run that is a result.
+
+**The test failures are NOT this task's and NOT order-dependence.** All
+thirteen belong to task 97 D.3's suite-wide no-outbound-sockets work, which
+another agent was landing in `tests/conftest.py` and in six test files while
+these orders ran. They fall in exactly two files, and the same tests in every
+order, which is the opposite signature to an order-dependent failure
+(`grep -c 'tests.conftest.OutboundSocketBlocked:'` and `grep '^FAILED'` on
+`bench/97/gx10-1/97d2-test-orders-3orders.log`, 9 and 13):
+
+* nine are `tests.conftest.OutboundSocketBlocked` -- the same three
+  `tests/body/test_shell_http.py` tests in all three orders, each refused a
+  connection to `127.0.0.2`, which that fixture does not treat as loopback;
+* four are `AssertionError: the alignment ran` / `ValueError: unknown url
+  type: '/tokenize'` -- the same two `tests/test_prefix_warm.py` tests in
+  orders 1 and 2, from that agent's half-applied `tier_a_url=""` pin in that
+  file, repaired by them before order 3, which is why order 3 read 3 failed
+  and not 5.
+
+The baseline is 6160 in 209 rather than the 6152 in 208 of the 22:25Z receipt
+for the same reason: D.3's new `tests/test_no_outbound_sockets.py`.
+
+So this run is **a drive of the target, not Part B.2's receipt**. B.2's receipt
+is still the orchestrating session's to take on a tree nobody is writing to.
+
+### An earlier drive, aborted at 23:08:25Z, and the rule it paid for
+
+The first whole-tree drive started at 23:04:39Z with a baseline of 6152 in 208.
+At 23:06:03Z, four minutes into order 1, the concurrent agent created a
+throwaway test file; orders 2 and 3 would have collected 6153 in 209 and failed
+the count check for a reason that had nothing to do with the shuffler. The run
+was stopped rather than spend fifteen more minutes on it. Two changes came out
+of it: the count check now fails at collection instead of after the run, and
+both the failure message and the Makefile comment name the second cause --
+**a count mismatch is either a dropped item or a test file added or removed
+under the run, and `git status` tells them apart.**
+
+### Must-fail receipts
+
+`bench/97/gx10-1/97d2-count-check-seen-to-fail.txt`. The fault is injected with
+`PYTEST_ORDER_DROP=N`, which makes the plugin discard N items after the
+reorder: the silent truncation the check exists to catch.
+
+**1. Why the check exists: a truncated collection exits 0.** The plugin driven
+by hand with no expected count, so nothing refuses it:
+
+```
+control  PYTEST_ORDER_SEED=99                      7 passed in 0.59s   exit 0
+dropped  PYTEST_ORDER_SEED=99 PYTEST_ORDER_DROP=3  4 passed in 0.37s   exit 0
+```
+
+Three of the seven never collected, and pytest said 0 both times.
+
+**2. The target catches it, in five seconds, and says so.**
+`make test-orders DROP=1 ORDERS=2 ARGS="tests/test_warm_sealed_tail.py
+tests/test_warm_repetition.py"`: both orders `pytest exit 4`, `no tests ran in
+0.18s`, `COUNT MISMATCH  17 in 2` against a baseline of `18 in 2`, and
+`make: *** [Makefile:120: test-orders] Error 1`.
+
+**3. The baseline's own guard, seen to fail.** `make test-orders ORDERS=1
+ARGS="tests/there_is_no_such_file.py"` prints `FAILED: the unshuffled baseline
+collection did not complete (pytest exit 4, count file missing). Nothing is
+comparable without it, so no order was run.` and exits non-zero **without
+running an order**.
+
+**4. Untested end to end, recorded as untested.** The driver's third branch --
+an order that writes no count file at all, because pytest died before
+`pytest_collection_modifyitems` -- cannot be provoked through `make` while the
+baseline runs the same argv and survives. It is driven at the function
+(`_read_count` returns `None` for a missing and for a malformed file, and the
+driver's verdict is then `NO COUNT FILE`, a failure) and recorded here as not
+exercised through the target.
+
+Separately, the pure ordering function was driven directly: same seed gives the
+same order, different seeds different orders, `seed=None` is the collected
+order, no item lost or duplicated, and each file's internal order intact; a
+non-integer `PYTEST_ORDER_SEED` is refused rather than silently treated as "no
+shuffle", because a typo'd seed that quietly stopped shuffling would turn the
+whole receipt into three identical runs.
+
+### Box conditions
+
+The three orders ran with the GPU between 3 and 14 percent and 16.6 to 20.3 W
+at the order boundaries -- a quiet engine, unlike the 93 to 96 percent the box
+sat at both before the run began and after it ended, and unlike the order in
+the 22:25Z hand receipt that ran at 93 percent. Per-order wall times were
+372.8, 377.4 and 379.8 s. The other agent's own whole-tree runs were on the box
+throughout, so these are not idle-box timings.

@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-overlay lint row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help test test-overlay test-orders lint row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -54,6 +54,76 @@ test:  ## the row-keys lint, then uv run pytest (the tests/ tree)
 test-overlay:  ## the tests that need perception's cv2 overlay (task 42 Part B)
 	$(UV) run --with opencv-python-headless==5.0.0.93 pytest \
 	    tests/rules/test_perception_sev.py
+
+# WHAT `make test` CANNOT TELL YOU: whether the tests are independent of each
+# other. `make test` runs them in the one order pytest happens to collect, and
+# a green run in that order says nothing about a test that only passes because
+# the file before it left a loop holding a task, a socket open, a singleton set
+# or a clock patched. Task 97's three remaining intermittents (prefix warm,
+# wsclient, the voice-protocol flush) were one such defect, and the receipt
+# Part B.2 asked for was the whole tree green in three DIFFERENT orders. This
+# target is that receipt as a command instead of something somebody did by hand
+# (task 97 D.2).
+#
+# THE SHUFFLE IS AT MODULE GRANULARITY, each file's own order kept intact
+# (tools/pytest_order_shuffle.py). Cross-FILE leakage is the defect class; a
+# full intra-file shuffle would additionally break tests that legitimately
+# share a module-scoped fixture, and those failures would not be real.
+#
+# NO NEW DEPENDENCY. `pytest-randomly` and `pytest-random-order` are both
+# absent and CLAUDE.md forbids `uv sync --all-extras` on a box serving the
+# brain, so the shuffler is one stdlib file under tools/ loaded with
+# `-p pytest_order_shuffle` off PYTHONPATH: no conftest.py change, no package,
+# nothing installed.
+#
+# THE COLLECTION-COUNT CHECK IS PART OF THE TARGET, and it is the part that
+# makes the receipt honest: A TRUNCATED COLLECTION ALSO EXITS 0. If a
+# reordering ever dropped items, three green runs would prove nothing. So an
+# unshuffled `--collect-only` is taken first as the baseline (6152 tests in 208
+# files on 2026-09-24), and every order is measured against it TWICE: the
+# plugin is handed the baseline's numbers and refuses the run at collection
+# time, so a mismatched order costs two seconds instead of six and a half
+# minutes; and the driver compares the count the run actually wrote, so an
+# order that wrote no count at all fails too rather than pass by saying
+# nothing. `make test-orders DROP=1` is that check being SEEN TO FAIL, in about
+# five seconds; run it if you ever doubt the check is wired up.
+#
+# A COUNT MISMATCH HAS TWO CAUSES and `git status` tells them apart: the
+# reordering dropped items, or a test file was added or removed under the run.
+# The second is not hypothetical -- it happened on the first drive of this
+# target, 2026-09-24 23:06:03Z, when a concurrent agent added a test file four
+# minutes into order 1. A receipt is taken on a tree nobody is writing to.
+#
+# EVERY ORDER IS REPLAYABLE. Each order's seed is fresh, printed before its run
+# and again in the summary, and a failing order comes back with
+# `make test-orders ORDERS=1 SEEDS=<the seed>`. The env var the plugin reads is
+# PYTEST_ORDER_SEED, so one file can be re-run in a failing order by hand:
+# `PYTEST_ORDER_SEED=<seed> PYTHONPATH=tools uv run pytest -p
+# pytest_order_shuffle tests/<file>.py`.
+#
+# IT RUNS THE WHOLE TREE EACH TIME, because that is what the receipt is: a
+# subset cannot show cross-file leakage from the files it left out. Three whole
+# orders cost about 19 minutes on gx10-1 (372.8, 377.4 and 379.8 s, measured
+# 2026-09-24 23:22-23:41Z with the GPU between 3 and 14 percent; the crop
+# budget's margin depends on what the GPU is doing, task 97 Part C, so each
+# order prints utilisation and power before and after itself). Narrow it with
+# ARGS when you are chasing one file rather than taking a receipt.
+#
+#   make test-orders                     3 fresh orders, whole tree, ~19 min
+#   make test-orders ORDERS=5            five of them
+#   make test-orders ORDERS=1 SEEDS=123  one named order (the replay)
+#   make test-orders COLLECT_ONLY=1      collect each order, ~5 s: the machinery
+#   make test-orders DROP=1              the count check, SEEN TO FAIL, ~5 s
+#   make test-orders ARGS="tests/contract"   a subset (NOT a receipt)
+#
+# The row-keys lint is deliberately NOT run here: `make test` owns that, this
+# target owns the orders, and running it three more times tells you nothing.
+ORDERS ?= 3
+test-orders:  ## the whole tree N times in N different module orders, counts checked (task 97 D.2)
+	UV="$(UV)" $(PY) tools/test_orders.py --orders $(ORDERS) \
+	    $(if $(SEEDS),--seeds "$(SEEDS)",) \
+	    $(if $(DROP),--drop $(DROP),) \
+	    $(if $(COLLECT_ONLY),--collect-only,) $(ARGS)
 
 row-keys:  ## the row-keys lint alone (task 36 Part J.2)
 	$(UV) run python tools/row_keys_lint.py
