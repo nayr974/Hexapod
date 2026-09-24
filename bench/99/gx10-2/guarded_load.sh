@@ -36,6 +36,12 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 LOAD_UNIT=hexapod-99-standin
 WD_UNIT=hexapod-99-watchdog
 WD_LOG=$HOME/.local/state/hexapod/log/99-watchdog.log
+#: TASK 99 G.3/Part G: the load's OWN log, on disk from the first line. The
+#: 16:41Z wedge died with its process and wrote nothing, which is the single
+#: reason the 42 GiB host phase is still unnamed. The journal would hold it
+#: too, but a file that exists before the first line is written cannot be
+#: lost to a wedge that takes the journal's flush with it.
+LOAD_LOG=${LOAD_LOG:-$HOME/.local/state/hexapod/log/99-standin-$(date -u +%Y%m%dT%H%M%SZ).log}
 
 [ -x "$LOAD_SCRIPT" ] || { echo "no such load script: $LOAD_SCRIPT" >&2; exit 2; }
 
@@ -108,10 +114,16 @@ done
 echo "     watchdog active. log: $WD_LOG"
 
 echo "2/3  starting the load as $LOAD_UNIT"
-systemd-run --user --unit="$LOAD_UNIT" --collect "$LOAD_SCRIPT"
+echo "     load log: $LOAD_LOG"
+: > "$LOAD_LOG"
+systemd-run --user --unit="$LOAD_UNIT" --collect \
+  --property=StandardOutput="append:$LOAD_LOG" \
+  --property=StandardError="append:$LOAD_LOG" \
+  "$LOAD_SCRIPT"
 
 echo "3/3  both up. Watch with:"
 echo "     tail -f $WD_LOG"
+echo "     tail -f $LOAD_LOG"
 echo "     systemctl --user status $LOAD_UNIT"
 echo "     journalctl --user -u $LOAD_UNIT -f"
 echo

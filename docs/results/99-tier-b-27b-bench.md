@@ -672,3 +672,84 @@ file-count gap is exactly the shape of this task's other errors.
 the 27B's second attempt, waits for the announced outage of Part G with vLLM's
 log captured to disk from the first line. Neither is tonight unless Ryan opens
 the window.
+
+---
+
+# The outage, 19:32–19:42Z: the 42 GiB phase is NAMED, and the outage does not fix it
+
+First announced outage under Part G. Ryan's standing order is that he does not
+care about outages, and his own grant in this terminal ("I authorize any action
+you need to take on this box") is what it ran on. **Robot mute 19:32:39Z →
+19:42:0xZ, 9.5 minutes** — the load died early and the window was closed rather
+than spent.
+
+Units stopped: `tier-b-vllm`, `tts-qwen3-vc`, `stt-nemo-speech` (all `--user`).
+`hexapod-1hz` stayed up; it is the record and this was the load it exists to
+witness. MemAvailable with them down: **113.90 GiB**, against ~70 at the 16:41Z
+attempt.
+
+**The argv was not changed.** The same command that wedged the box, including
+`--gpu-memory-utilization 0.30`. The variable under test was the outage, not the
+flags, and changing both would have answered neither.
+
+The one thing added: the load's **own log on disk from the first line**
+(`systemd-run --property=StandardOutput=append:`). The 16:41Z process died with
+its output, which is the sole reason the phase went unnamed for three hours.
+Kept at `/home/ryan/.local/state/hexapod/log/99-standin-27b-20260924T193254Z.log` (12K, 44 lines) — named here rather than copied under `bench/`.
+
+## G.3.3 is answered: the memory PROFILING pass
+
+```
+19:33:24  vLLM: "Filesystem type for checkpoints: EXT4. Checkpoint size: 21.81 GiB.
+                 Available RAM: 87.92 GiB."
+19:33:24  vLLM: "Auto-prefetch is disabled because the filesystem (EXT4) is not a
+                 recognized network FS (NFS/Lustre)."        <- G.3.2, confirmed live
+19:36:29  vLLM: "Loading weights took 185.35 seconds"
+19:36:30  vLLM: "Model loading took 21.34 GiB memory and 188.45 seconds"
+19:36:30  vLLM: "Encoder cache will be initialized with a budget of 16384 tokens,
+                 and profiled with 1 image"
+19:36:41  vLLM: "torch.compile took 9.73 s in total"          <- LAST LINE IN THE LOG
+19:37:08  watchdog: BREACH pressure_some_avg10 21.30 > 20.00, SIGKILL
+```
+
+The log contains **zero** matches for KV cache sizing, `Capturing CUDA graph` or
+API startup, so it never reached any of them. The collapse sits entirely
+between `torch.compile` completing and KV sizing logging anything, and in
+vLLM v1 that step is the **memory-profiling forward pass**.
+
+The 1 Hz record over the same seconds, with the GPU total flat throughout:
+
+```
+19:36:30   memavail  89.13   memfree 26.63   press 0.00   gpu 22761
+19:36:45   memavail  77.80   memfree 14.65   press 0.00   gpu 23421
+19:37:00   memavail  30.08   memfree  0.78   press 1.20   gpu 23421
+19:37:07   memavail  25.69  <- minimum        press 21.30
+```
+
+**~48 GiB of host memory in ~22 s, with `gpu_mem_total` unmoved at 23,421 MiB.**
+Same magnitude, same position and same host-side signature as the morning's
+42.4 GiB in 18 s. The G.3.3 candidate list collapses to one: not the loader
+(weights logged complete at 21.34 GiB), not compile (9.73 s, logged complete,
+and served from a **cached AOT artifact**), not graph capture (never reached).
+
+## The negative, which is the more useful half
+
+**The outage did not save it.** vLLM's own line records **87.92 GiB available
+RAM** when weight loading began — nearly 18 GiB more than the morning had — and
+the profiling pass still took the box down. So the phase wants more than ~45 GiB
+beyond the resident weights, and **G.1's outage is necessary but not sufficient
+for the 27B at these flags.** Stopping the speech engines is not the fix; it
+only buys room this step is happy to eat.
+
+## The watchdog, and a thing I had wrong
+
+It fired at **19:37:08.308Z** after 1014 samples / 253.5 s, cgroup-killed then
+SIGKILLed by PID, and the box was back to **114.82 GiB within seconds**. Against
+the morning: 0.23 GiB, 54 minutes mute, a power cycle by Ryan.
+
+**It fired on PRESSURE, not on the floor** — `pressure_some_avg10` 21.30 > 20,
+with MemAvailable at 25.45 GiB and the 16 GiB floor still 9 GiB away. In §G.2.1
+I wrote that pressure "arrives after the fact" and kept it only because the
+brief said to. On this load it was the threshold that worked, and the floor I
+argued for would have let the load run ~9 GiB further before acting. The brief
+was right and my reasoning from one sample of the morning's numbers was wrong.
