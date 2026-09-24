@@ -2272,15 +2272,79 @@ class VoiceSession:
         **The speech pipeline**, and results 70's invariant 8b (574.5 ms per
         clause boundary) is a measurement of this loop. Task 71 put a second
         pipeline beside it for one night and task 84 removed that; this loop
-        was never edited for it and is not edited now.
+        was never edited for it, and task 91 edits exactly one thing in it.
+
+        **TASK 91: TWO CANCELLATIONS ARRIVE HERE AND THEY ARE NOT THE SAME.**
+        Until 2026-09-24 the `await self._current` below sat inside a
+        `contextlib.suppress(asyncio.CancelledError)`. That suppress is for
+        THE CLAUSE: `tts_cancel` cancels `self._current`, awaiting a cancelled
+        task re-raises its `CancelledError` here, and the loop must swallow it
+        and go on serving -- that is every barge-in the robot has ever taken,
+        and a loop that died on it would leave the socket mute for the reply
+        the person barged FOR. But a `CancelledError` delivered to THIS TASK
+        while it waits there is the same exception class, so the same
+        statement swallowed it too: the loop cleared `_current`, ran
+        `_maybe_finish_turn` and went back to `await self._queue.get()`. A
+        `_worker` cancelled from anywhere other than `aclose` -- which queues
+        the `None` sentinel first and only cancels as a backstop -- was a task
+        that could not be killed. It wedged a whole-tree run for eight
+        minutes, and `tests/rules/test_driven_socket_speaks_again.py`'s
+        `shell_socket` had already written the symptom down as twenty minutes
+        lost. It is pre-task-71 code; task 84 Part B found it and left it
+        standing, because editing this hunk would have broken the
+        byte-identity that commit's archive-diff receipt existed to certify.
+
+        **The discriminator is `asyncio.Task.cancelling()`** (3.11+; the unit
+        runs CPython 3.12.14 and `pyproject.toml` pins `>=3.12,<3.13`, so it
+        is simply available). `Task.cancel()` increments that counter on the
+        task it is called on and nothing else does, so a count taken before
+        the await and read again in the handler answers "was *I* cancelled?"
+        exactly. The clause's own cancellation never touches this task's
+        counter, so it still falls through to the `continue` behaviour the
+        suppress gave it.
+
+        `uncancel()` is deliberately NOT called on either arm. On the clause
+        arm there is nothing to undo -- this task's counter never moved -- and
+        calling it there would decrement a count that belongs to an outer
+        `TaskGroup` or `asyncio.timeout`, which is how a swallowed
+        cancellation becomes an outer scope that never fires. On our own arm
+        we re-raise, which is what the counter is for.
+
+        **Not a flag.** The alternative is a `self._worker_closing = True`
+        that the canceller sets, and it fails on the definition of the bug:
+        the cancellers are not all in this file and not all ours. `aclose`'s
+        `asyncio.wait_for(self._worker, 2.0)` cancels through the stdlib's
+        timeout machinery, its `for task in list(self._tasks)` sweep cancels
+        this task without naming it, a future task group would cancel it
+        without knowing it exists, and the loop's own shutdown sweep cancels
+        everything. A flag fixes the sites that remember to set it; the
+        counter is read at the callee and covers every caller, including the
+        ones not written yet.
+
+        `self._current` is cancelled on the way out, because the clause task
+        outlives the loop that spawned it otherwise, and it is deliberately
+        NOT cleared: `_speech_pending` must not read "nothing in flight" while
+        that clause is still unwinding. `aclose`'s `_tasks` sweep collects it.
         """
         while not self.closed:
             item = await self._queue.get()
             if item is None:
                 return
             self._current = self._spawn(self._speak(item), "voice:clause")
-            with contextlib.suppress(asyncio.CancelledError):
+            # Taken between two awaits, so nothing can be cancelled into this
+            # task between the reading and the await it guards.
+            mine = asyncio.current_task()
+            requested = mine.cancelling() if mine is not None else 0
+            try:
                 await self._current
+            except asyncio.CancelledError:
+                if mine is not None and mine.cancelling() > requested:
+                    # Ours. The clause goes with us and the loop ends here;
+                    # `_maybe_finish_turn` does not run, because this reply is
+                    # not over, it is abandoned.
+                    self._current.cancel()
+                    raise
+                # The clause's, from `tts_cancel`. Exactly as before.
             self._current = None
             await self._maybe_finish_turn("audio_end")
 
