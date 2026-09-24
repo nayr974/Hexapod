@@ -102,6 +102,24 @@ from B.5 if gx10-1 has returned them by then (else owed, named), and a
 plain statement: does the current model now meet the bar for both
 consumers, and if not which criterion and by how much.
 
+C.3. (Added 2026-09-24 05:5xZ from gx10-1's B.5 read.) `mind.intent`
+leaves NO ledger row: no event name containing "intent" exists anywhere
+in the store, and `source='intent'` is a scheduler shape (keys `event,
+ok, date, expired, done, due, open`), so the live base rate for the
+false-positive criterion is not measurable until the call is recorded.
+In the intent commit, add a ledger row per extraction call (called,
+yielded non-empty, the pre-gate's verdict if Part A ships one; chars,
+never the utterance or the intent text), with a test that the row is
+written on both outcomes, so the base rate exists from the restart on.
+And the live gate record bears on B: `reflective_pass` rows read 452
+accepted / 77 rejected all-time (260 / 72 in the last 7 days), the ONLY
+rejection reason ever `'fewer than two beats resolve'`; the grounding
+gate has rejected nothing over 529 passes, so "rejected none of 12" is
+the live behaviour, not a sample. The accepted marker in `why` is the
+empty string, not NULL (a reader's `COALESCE(why, '(accepted)')` never
+fires); a `reflective_pass` reader keys on the empty string or on the
+presence of `text`, `outcome`, `armed`, `beat_ids`.
+
 ## Hazards
 
 Task 89's: stand-in on loopback, never the live Tier B or its venv; sets

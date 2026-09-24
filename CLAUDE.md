@@ -865,6 +865,15 @@ other worker's box; a brief names the box it is for.
   (`strftime('%%Y-%%m-%%dT%%H:%%M:%%SZ', ...)` or the probe's own
   `_iso()`), and a count that contradicts another read of the same
   rows is the instrument, not a curiosity. The same family with the
+  The other direction of the same trap is the dangerous one: an epoch
+  cutoff against the TEXT column (`ts >= strftime('%s','now') - N`)
+  returns EVERYTHING, because in SQLite any text compares greater than
+  any integer, and `date(ts,'unixepoch')` on it returns NULL on every row
+  so a day grouping collapses silently; on 2026-09-24 a 7-day window
+  written that way returned the all-time count and looked like data
+  (task 89 B.5, gx10-1's read). A windowed count is checked against its
+  all-time control in the same call; equal is the instrument, not the
+  answer.
   opposite sign: an absence claim ("this never happened while X was
   true") is only as strong as its window, and a cutoff later than X's
   real start is weaker evidence, not safer. On 2026-09-17 results 40
