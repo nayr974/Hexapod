@@ -101,7 +101,7 @@ def is_broken_terminal(state: str | None) -> bool:
     CLAUDE.md names as `pcm_sec` against `pcm_seconds`: a reader and a writer
     share a fact as one constant, never as two strings.
 
-    Substring, not equality, because that is what `driven.py:358` has always
+    Substring, not equality, because that is what `driven.py:361` has always
     done and the terminal vocabulary is the body contract's closed set
     (`final`, `aborted`, `error`, `silent`); nothing else in it contains either
     word. It is NOT how `why` is read -- see `classify`.

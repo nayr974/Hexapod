@@ -1165,11 +1165,16 @@ async def test_a_short_reply_cut_only_at_the_terminal_is_not_recorded_silent(
 # vocabulary is spelled.
 #
 # WHY THIS IS NOT COVERED BY `test_a_broken_terminal_is_still_cancelled`
-# above: that test's reply has NOT opened its audio, so `driven.py:391` calls
+# above: that test's reply has NOT opened its audio, so `driven.py:403` calls
 # `note_run_end` before the sinks and ruling 2 makes the socket's own write a
-# no-op. With `audio_open` True neither `driven.py:391` nor `:433` fires at
+# no-op. With `audio_open` True neither `driven.py:403` nor `:445` fires at
 # all -- both are inside `if not self.audio_open` -- and the socket's write is
 # the ONLY one. That is the unmasked, live-reachable half.
+#
+# (Those two numbers read `:391` and `:433` until 2026-09-24: they were the
+# PRE-FIX lines, written against the file this very commit replaced, since
+# task 81 added 16 lines above them. A citation into the file you are editing
+# is stale the moment you save, and nothing checks it.)
 
 
 async def _audio_then_terminal(store, monkeypatch, *, run_id, state, spoken,
