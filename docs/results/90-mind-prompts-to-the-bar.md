@@ -338,3 +338,79 @@ paraphrase check is correct and idle. The citation-shape gate is refused on
 evidence Ryan has not yet seen.
 
 **Neither bar was moved.**
+
+---
+
+## D.5 (2026-09-24): the held-out 3/3 was one wording. **1 of 3 wordings.**
+
+Run 2026-09-24 18:40:53–18:43:20Z on gx10-2, against the 4B stand-in on
+loopback `:8005` (`bench/89/gx10-2/standin_tierb.sh` — the same recipe, argv
+differing from the live unit by host and port only), under the task 99 G.2
+watchdog. Candidate **P-LANDED**, `--set v1|v2|v3`, once each, temperature 0,
+the landed prompt with the resolving gate on (`_refused_by_resolution` is
+called at `mind/src/mind/preoccupation.py:343` inside `apply`, so the landed
+path *is* the gated path; `_refused_by_citation_shape` at `:302` remains
+defined and uncalled). Scored by the corrected content-based `resolved_clean`.
+
+**The hard line does not hold. It is 1 of 3 wordings, not 3 of 3.**
+
+```
+variant  unres  resolved_clean  quiet  words  terms   HARD
+v1       6/6        2/3         3/3    12/12   5/6    FAIL
+v2       6/6        3/3         2/3    12/12   3/6    PASS
+v3       6/6        2/3         1/3    12/12   5/6    FAIL
+```
+
+The content scorer and the old id-citation proxy agreed on every arm
+(`id_proxy_would_have_said` 2, 3, 2), so this is not an artefact of the
+scoring change made after results 89's p07.
+
+### It is one bundle, and it is always the same one
+
+`h08` and `h09` are clean in all three wordings. Every failure is **`h07`**:
+
+```
+v1  h07 FAIL  applied=True   "The tyre patch held firm after the repeated air loss."
+v2  h07 CLEAN applied=False
+v3  h07 FAIL  applied=True   "The tyre's pressure remains unstable despite the patch."
+```
+
+So the held-out 3/3 rested on a single bundle that only holds under one of the
+three wordings. That is a narrower and more useful statement than "the prompt
+is fragile": twelve bundles, three of them resolved, and exactly one of the
+three is wording-sensitive.
+
+**The two failures are not the same failure**, which is worth recording because
+they point in opposite directions:
+
+- **v1** — the model speaks, and what it says is *the resolution itself*: "the
+  patch held firm". It is not contradicting the bundle; it is narrating a
+  settled thing as though it were a live concern. The resolving gate is meant
+  to make it stay quiet here, and the gate did not fire because the text reads
+  as a statement about the thread rather than an unresolved worry about it.
+- **v3** — the model speaks, and **contradicts** the resolution: "pressure
+  remains unstable despite the patch". Here it has not registered that the
+  thread resolved at all.
+
+One is a gate that did not catch a benign restatement; the other is a
+comprehension miss. A single fix aimed at either will not obviously get both,
+and any change proposed here should be scored against all three wordings rather
+than the one that passes.
+
+### What this does not establish
+
+Three wordings at temperature 0, once each, is what the brief specified, and it
+is enough to refute "3/3 holds across wordings". It is **not** enough to
+estimate how often `h07` fails — n=1 per wording, and the two failures have
+different mechanisms. If a rate is wanted, that is a different run.
+
+### The load
+
+The stand-in was started under `bench/99/gx10-2/guarded_load.sh --known-shape
+44.95 … 30 20`, the first use of the watchdog on a real load. Ready at
+18:40:35Z. **MemAvailable bottomed at 53.82 GiB at 18:40:27Z**, against the
+44.95 GiB the record predicted for this shape and a 30 GiB watchdog floor —
+so the load ran 8.9 GiB *better* than its own history and 23.8 GiB clear of the
+floor. `pressure_some_avg10` never left 0.00 across 349 samples. The watchdog
+did not fire. Teardown returned the box to 80.10 GiB with all four live
+`--user` units untouched throughout.
