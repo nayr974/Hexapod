@@ -109,6 +109,33 @@ what does speech pay while it works, and does it clear the mind bar the
 frames"), and the swap as a separate brief. The stand-in stopped by PID
 and removed; the live Tier B untouched throughout.
 
+## Part F: the second candidate (added 2026-09-24 from Ryan's words)
+
+Ryan, verbatim: "if not fast enough, Qwen3.6-35B-A3B is a much better
+model than the 3.5 4b. Performance should be quite good as its MOE, but
+3.6 was a big leap over 3.5 overall".
+
+F.1. Now, as a read beside Part A: the checkpoint on the Hub that fits
+this engine (repo id, revision, quantisation, size; a vision tower or
+not, from its config), and this box's disk room by `df` against size
+PLUS the download's working set (CLAUDE.md: workers times the largest
+file; the five wrong projections of task 55). Reported before any byte
+moves.
+
+F.2. The download starts only if the room holds the size, the working
+set and a 100 GB margin; detached in its own cgroup with its own log and
+a scheduled read, never a harness background task; worker count chosen
+for the disk; `df` before and after. It may run beside the 27B bench
+(disk, not GPU), and it is stopped rather than resumed if room runs
+short. If the room is not there, the read says so and nothing starts.
+
+F.3. If the 27B fails Part B or Part C (too slow per call, or a speech
+cost Ryan would hear), the 35B-A3B runs the same Parts A to D as a
+second stand-in in its own window, and Part E compares three: the 4B,
+the 27B and the 35B-A3B. If the 27B passes, the 35B-A3B is still run
+through Parts B and D once the download is in, because Ryan rates 3.6
+over 3.5 on quality and the mind bar is where the 4B fails.
+
 ## Hazards
 
 Stand-in only, loopback, never the live unit, its venv or its port; the
