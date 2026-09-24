@@ -218,3 +218,98 @@ Engine vLLM 0.28.0, model `Qwen/Qwen3.5-4B` revision `851bf6e8…`, BF16,
 served name `tier-b`. Bench venv `/home/ryan/venvs/bench89`. Stand-in stopped by
 PID at the close; GPU back to the four live processes; port 8005 free; the live
 Tier B, its unit and its port untouched throughout.
+
+
+---
+
+# B.5 — the two live base rates, from gx10-1 (added 2026-09-24T06:2xZ)
+
+gx10-2 has no store, so `bench/89/gx10-2/B5-base-rates-owed.md` wrote these two
+queries and named them owed. This section answers them from the live store on
+gx10-1. **Read 2026-09-24T05:34–05:40Z**, store opened
+`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`, `uri=True`. Counts
+and key names only; nothing text-bearing was selected.
+
+## The window both queries used did not filter, and it failed in the dangerous direction
+
+`ledger.ts` is declared `TEXT` and holds ISO (`2026-09-24T05:34:35.657Z`,
+`typeof` `text`). Both owed queries date the window with
+`ts >= strftime('%s','now') - 7*86400` and group with `date(ts,'unixepoch')`.
+
+**That filter does not return nothing — it returns everything.** SQLite orders
+`NULL < INTEGER/REAL < TEXT < BLOB`, so a text `ts` compares greater than any
+integer and every row in the table passes. Measured in the same call:
+
+```
+-- as written
+SELECT COUNT(*) FROM ledger WHERE source='intent'
+  AND ts >= strftime('%s','now') - 7*86400;          -->  16
+-- the all-time control, same predicate without the window
+SELECT COUNT(*) FROM ledger WHERE source='intent';   -->  16
+```
+
+Identical, because the window admitted the whole table. And
+`date(ts,'unixepoch')` returns **NULL on every row** (checked on three), so the
+day grouping would have collapsed into one silent bucket.
+
+This is the sibling of CLAUDE.md's T-versus-space trap and it is the worse
+sibling: a cutoff that excludes everything announces itself as a zero, while a
+cutoff that includes everything **looks like data**. Both queries below use an
+ISO cutoff built as a string, and every count is reported beside its all-time
+control.
+
+## 1. Intent extraction per admitted utterance — NOT MEASURABLE, and the rate is not zero
+
+The corrected query returns 8 called / 0 extracted over seven days. **That is
+not a base rate and it is not reported as one**, because a zero is shown a
+window it must find rows in before it is believed:
+
+* `source='intent'` is **not intent extraction**. Its 16 rows all-time carry
+  the keys `event, ok, date, expired, done, due, open` — a scheduler/reminder
+  shape. There is no `intent` key on any of them, so
+  `json_extract(json,'$.intent')` is NOT NULL on **0 of 16** by construction,
+  exactly the `pcm_sec`-against-`pcm_seconds` fault.
+* A sweep of **every** ledger row whose JSON contains the string `intent`, for
+  an event name containing `intent`, returns **none, under any source**.
+
+**So the extraction call leaves no row anywhere in this store. The instrument
+does not exist; the rate is unmeasurable, not zero.** Task 89's 12/12 recall
+and its false-positive count on 28 cannot be set against live traffic until
+something records the call. *(Acted on: task 90 C.3 added an `intent_call`
+ledger event — called, yielded, gate verdict, chars never text. The first rows
+appear on Ryan's next admitted utterances.)*
+
+## 2. `preoccupation` passes by outcome — answered
+
+```sql
+SELECT COALESCE(json_extract(json,'$.why'),'(accepted)') AS why, COUNT(*) AS n
+FROM   ledger
+WHERE  source='preoccupation'
+  AND  json_extract(json,'$.event')='reflective_pass'
+  AND  json_extract(json,'$.faculty')='preoccupation'
+  AND  ts >= '2026-09-17T05:34:57Z'          -- ISO cutoff, not an epoch
+GROUP  BY why ORDER BY n DESC;
+```
+
+| outcome | last 7 days | all time |
+|---|---|---|
+| accepted | **260** | 452 |
+| `fewer than two beats resolve` | **72** | 77 |
+| any other rejection reason | **0** | **0** |
+
+n = 332 in the window, 529 all-time. Controls: `source='preoccupation'` 544
+rows all-time; `reflective_pass` across all four faculties, 559.
+
+**One correction to the query as written.** Its `COALESCE(..., '(accepted)')`
+catches NULL, but the accepted marker is the **empty string**, so `(accepted)`
+never appears and accepted rows come back labelled `''`. They are identifiable
+structurally instead: the 452 accepted rows also carry `text`, `outcome`,
+`armed` and `beat_ids`, which the 77 rejected ones lack.
+
+## And it bears on this file's own finding
+
+This results file reports the grounding gate rejecting none of 12 bundles.
+Live, **the only gate that has ever rejected anything is the two-beats one**,
+and the grounding gate appears in **no** rejection reason across 529 passes.
+So "rejected none of 12" is not a small-sample artefact: on this store that
+gate has never rejected anything at all.
