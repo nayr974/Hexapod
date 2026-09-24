@@ -96,13 +96,26 @@ def shapes(store_user: str, jpeg: bytes):
 
 
 def one(client, base, spec, model):
+    #: PRODUCTION SENDS THINKING OFF. brain/gateway/gateway.py:1080 puts
+    #: {"enable_thinking": bool(req.thinking)} in chat_template_kwargs, and
+    #: JsonRequest.thinking defaults to False (types.py:119). The first run of
+    #: this harness omitted the field entirely, so the server used its own
+    #: default -- reasoning ON -- and four of five shapes spent their whole
+    #: ceiling reasoning and emitted no content. That measured the harness,
+    #: not the engine.
     body = {"model": model, "messages": spec["messages"],
             "max_tokens": spec["max_tokens"], "temperature": 0.0,
+            "chat_template_kwargs": {"enable_thinking": False},
             "stream": True, "stream_options": {"include_usage": True}}
     if spec["schema"]:
         body["response_format"] = {"type": "json_schema", "json_schema":
                                    {"name": spec["name"], "schema": spec["schema"]}}
-    t0 = time.perf_counter(); ttft = None; usage = None; finish = None; n_chunks = 0
+    #: Both delta kinds are counted and kept APART. TTFT is the first token of
+    #: either kind -- a reasoning token is still the engine answering -- but a
+    #: run that produced only reasoning is not the same as one that answered,
+    #: and collapsing them is how the first run reported "no rows".
+    t0 = time.perf_counter(); ttft = None; usage = None; finish = None
+    n_content = 0; n_reason = 0; ttf_content = None
     with client.stream("POST", f"{base}/chat/completions", json=body) as r:
         r.raise_for_status()
         for line in r.iter_lines():
@@ -117,17 +130,34 @@ def one(client, base, spec, model):
             for ch in d.get("choices") or []:
                 if ch.get("finish_reason"):
                     finish = ch["finish_reason"]
-                delta = (ch.get("delta") or {}).get("content")
-                if delta:
-                    n_chunks += 1
+                d_ = ch.get("delta") or {}
+                for kind in ("content", "reasoning"):
+                    piece = d_.get(kind)
+                    if not piece:
+                        continue
+                    now_ = time.perf_counter() - t0
                     if ttft is None:
-                        ttft = time.perf_counter() - t0
+                        ttft = now_
+                    if kind == "content":
+                        n_content += 1
+                        if ttf_content is None:
+                            ttf_content = now_
+                    else:
+                        n_reason += 1
     e2e = time.perf_counter() - t0
     comp = (usage or {}).get("completion_tokens") or 0
-    dec = (comp / (e2e - ttft)) if (ttft is not None and e2e > ttft and comp) else None
-    return dict(ttft_ms=None if ttft is None else ttft * 1000, e2e_ms=e2e * 1000,
+    #: The decode window and its DIVISOR are both reported. The first run
+    #: printed 177,835 tok/s for the intent shape, which was 80 tokens over a
+    #: near-zero interval; a rate whose divisor is not shown cannot be sanity
+    #: checked by the person reading it.
+    window = e2e - ttft if ttft is not None else None
+    dec = (comp / window) if (window and window > 0.02 and comp) else None
+    return dict(ttft_ms=None if ttft is None else ttft * 1000,
+                ttf_content_ms=None if ttf_content is None else ttf_content * 1000,
+                e2e_ms=e2e * 1000, decode_window_s=window,
                 prompt_tokens=(usage or {}).get("prompt_tokens"),
-                completion_tokens=comp, decode_tps=dec, finish=finish)
+                completion_tokens=comp, decode_tps=dec, finish=finish,
+                content_deltas=n_content, reasoning_deltas=n_reason)
 
 
 def main():
@@ -179,8 +209,13 @@ def main():
             errs = [g for g in got if "error" in g]
             if ok:
                 f = lambda k: [g[k] for g in ok if g.get(k) is not None]  # noqa: E731
+                answered = [g for g in ok if g.get("content_deltas")]
                 rows[name] = dict(
                     n=len(ok), errors=len(errs),
+                    answered=len(answered),
+                    reasoning_only=len(ok) - len(answered),
+                    median_decode_window_s=(statistics.median(f("decode_window_s"))
+                                            if f("decode_window_s") else None),
                     ttft_p50=statistics.median(f("ttft_ms")),
                     ttft_p90=sorted(f("ttft_ms"))[int(len(ok) * 0.9) - 1] if len(ok) > 1 else None,
                     e2e_p50=statistics.median(f("e2e_ms")),
@@ -189,9 +224,12 @@ def main():
                     completion_tokens=statistics.median(f("completion_tokens")),
                     finishes=sorted({g["finish"] for g in ok if g.get("finish")}))
                 r = rows[name]
-                print(f"  {name:14} n={r['n']:2} err={r['errors']}  "
+                w = r.get("median_decode_window_s")
+                print(f"  {name:14} n={r['n']:2} answered={r['answered']:2} "
+                      f"reason_only={r['reasoning_only']:2} err={r['errors']}  "
                       f"TTFT p50 {r['ttft_p50']:7.1f} ms  e2e p50 {r['e2e_p50']:8.1f} ms  "
-                      f"decode {r['decode_tps_p50'] or float('nan'):6.1f} tok/s  "
+                      f"decode {r['decode_tps_p50'] or float('nan'):7.1f} tok/s "
+                      f"(window {w if w is None else round(w,3)} s)  "
                       f"prompt {r['prompt_tokens']}  compl {r['completion_tokens']}  "
                       f"{','.join(r['finishes'])}")
             else:

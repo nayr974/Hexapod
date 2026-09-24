@@ -92,6 +92,12 @@ def main():
                         "systemd, then guard it. Thresholds print before the load exists.")
     p.add_argument("--await-seconds", type=float, default=120.0)
     p.add_argument("--unit", default=None, help="optional systemd --user unit to kill too")
+    p.add_argument("--container", default=None,
+                   help="a docker container to kill INSTEAD of signalling the pid. "
+                        "A containerised engine's main process is root-owned and "
+                        "os.kill from this user fails with EPERM -- see the docstring.")
+    p.add_argument("--dwell", type=int, default=3,
+                   help="consecutive breaching samples required before acting")
     p.add_argument("--mem-floor-gib", type=float, default=16.0)
     p.add_argument("--pressure-ceil", type=float, default=20.0)
     p.add_argument("--interval", type=float, default=0.25)
@@ -145,6 +151,10 @@ def main():
         return 2
 
     # Everything the loop touches is opened and allocated BEFORE the loop.
+    if a.container:
+        log(f"  guarding CONTAINER {a.container} -- kill is `docker kill`, not os.kill")
+    log(f"  dwell {a.dwell} consecutive samples ({a.dwell * a.interval:.2f} s) before acting")
+    breaching = 0
     f_mem = open("/proc/meminfo", "rb")
     f_psi = open("/proc/pressure/memory", "rb")
     floor_kib = a.mem_floor_gib * 1024 * 1024
@@ -153,6 +163,13 @@ def main():
 
     try:
         while True:
+            #: Checked FIRST so no branch below can skip it. While dwelling the
+            #: loop used to `continue` past this and never time out.
+            if a.max_seconds and time.monotonic() - t0 > a.max_seconds:
+                log(f"watchdog TIMEOUT after {a.max_seconds:.0f} s, no action taken, "
+                    f"pid {a.pid} still alive -- EXITING, THE LOAD IS NOW UNGUARDED")
+                return 3
+
             f_mem.seek(0)
             mem_avail_kib = 0.0
             for line in f_mem.read(2048).split(b"\n"):
@@ -174,7 +191,20 @@ def main():
                 breach = (f"pressure_some_avg10 {psi:.2f} > ceil {a.pressure_ceil:.2f}")
 
             if breach:
-                log(f"BREACH after {n} samples / {time.monotonic()-t0:.1f} s: {breach}")
+                #: DWELL. On 2026-09-24 a TTS start dipped the box to 7.93 GiB for
+                #: a moment and recovered to 13.2 GiB unaided; a single-sample
+                #: trigger would have killed a healthy engine for a transient.
+                breaching += 1
+                if breaching < a.dwell:
+                    #: SLEEP BEFORE CONTINUING. A bare `continue` skipped the
+                    #: poll interval, so the loop spun and reached the dwell
+                    #: count in milliseconds -- a dwell counted in samples is
+                    #: meaningless unless the samples are paced. Caught by the
+                    #: drive, not by reading the patch.
+                    time.sleep(a.interval)
+                    continue
+                log(f"BREACH after {n} samples / {time.monotonic()-t0:.1f} s "
+                    f"({breaching} consecutive): {breach}")
                 log(f"  state at breach: MemAvailable {gib:.2f} GiB  "
                     f"pressure_some_avg10 {psi:.2f}")
                 # CGROUP FIRST, then the PID. vLLM spawns EngineCore worker
@@ -182,6 +212,12 @@ def main():
                 # the memory we are trying to free, which is the whole point.
                 # The cgroup reaps them together. Neither step matches a
                 # command-line pattern.
+                killed_ok = False
+                if a.container:
+                    st = os.system(f"docker kill {a.container} >/dev/null 2>&1")
+                    rc = os.waitstatus_to_exitcode(st) if st >= 0 else st
+                    log(f"  ACTION docker kill {a.container} -> exit {rc}")
+                    killed_ok = rc == 0
                 if a.unit:
                     st = os.system(
                         f"systemctl --user kill --signal=KILL {a.unit} >/dev/null 2>&1")
@@ -192,30 +228,43 @@ def main():
                 log(f"  ACTION SIGKILL pid {a.pid}")
                 try:
                     os.kill(a.pid, signal.SIGKILL)
+                    killed_ok = True
                     log(f"  sent SIGKILL to {a.pid}")
                 except ProcessLookupError:
-                    log(f"  pid {a.pid} already gone (cgroup kill reached it first)")
+                    killed_ok = True
+                    log(f"  pid {a.pid} already gone (an earlier kill reached it)")
+                except PermissionError as e:
+                    log(f"  SIGKILL DENIED on {a.pid}: {e} -- the process is not "
+                        "ours to signal (a container's main process runs as root)")
                 except Exception as e:                        # noqa: BLE001
                     log(f"  SIGKILL FAILED on {a.pid}: {e}")
                 deadline = time.monotonic() + 10
                 while alive(a.pid) and time.monotonic() < deadline:
                     time.sleep(0.1)
-                log(f"  pid {a.pid} alive after kill: {alive(a.pid)}")
+                still = alive(a.pid)
+                log(f"  pid {a.pid} alive after kill: {still}")
+
+                #: THE REPORT MUST MATCH WHAT HAPPENED. On 2026-09-24 this logged
+                #: "DONE (acted)" after an os.kill that returned EPERM on a
+                #: container's root-owned pid -- the load ran on, unguarded, while
+                #: the log said the guard had acted. A false success in the one
+                #: line a reader trusts is worse than no guard at all.
+                if still and not killed_ok:
+                    log("watchdog FAILED TO KILL -- THE LOAD IS UNGUARDED. "
+                        f"worst MemAvailable {worst_mem/1024/1024:.2f} GiB, "
+                        f"worst pressure {worst_psi:.2f}")
+                    return 4
                 log(f"watchdog DONE (acted). worst MemAvailable "
                     f"{worst_mem/1024/1024:.2f} GiB, worst pressure {worst_psi:.2f}")
                 return 0
 
+            breaching = 0
             if not alive(a.pid):
                 log(f"guarded pid {a.pid} exited on its own after {n} samples / "
                     f"{time.monotonic()-t0:.1f} s -- no action taken")
                 log(f"watchdog DONE (clean). worst MemAvailable "
                     f"{worst_mem/1024/1024:.2f} GiB, worst pressure {worst_psi:.2f}")
                 return 0
-
-            if a.max_seconds and time.monotonic() - t0 > a.max_seconds:
-                log(f"watchdog TIMEOUT after {a.max_seconds:.0f} s, no breach, "
-                    f"pid {a.pid} still alive -- EXITING, THE LOAD IS NOW UNGUARDED")
-                return 3
 
             time.sleep(a.interval)
     except KeyboardInterrupt:

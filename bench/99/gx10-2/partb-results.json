@@ -42,5 +42,87 @@
       "errors": 0,
       "first_error": "no rows"
     }
+  },
+  "flashnext-nothink": {
+    "intent": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.30891908450030314,
+      "ttft_p50": 419.33090149723284,
+      "ttft_p90": 433.6897989996942,
+      "e2e_p50": 732.5375265008915,
+      "decode_tps_p50": 38.883817397865435,
+      "prompt_tokens": 271.0,
+      "completion_tokens": 12.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "preoccupation": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 1.074240218500563,
+      "ttft_p50": 424.9766310003906,
+      "ttft_p90": 435.9314150024147,
+      "e2e_p50": 1498.6083860003419,
+      "decode_tps_p50": 48.463310250775855,
+      "prompt_tokens": 282.0,
+      "completion_tokens": 51.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "gist": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.18732453049960895,
+      "ttft_p50": 492.62817849921703,
+      "ttft_p90": 501.80850900142104,
+      "e2e_p50": 681.5470560013637,
+      "decode_tps_p50": 32.77764110196637,
+      "prompt_tokens": 420.0,
+      "completion_tokens": 6.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "describe": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 2.6680857030005427,
+      "ttft_p50": 502.43383899942273,
+      "ttft_p90": 506.8313260017021,
+      "e2e_p50": 3164.065324001058,
+      "decode_tps_p50": 38.28896975269501,
+      "prompt_tokens": 457.0,
+      "completion_tokens": 97.5,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "floor": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.2991278070003318,
+      "ttft_p50": 377.20275450010377,
+      "ttft_p90": 385.3600529982941,
+      "e2e_p50": 677.3182520009868,
+      "decode_tps_p50": 46.60634197618686,
+      "prompt_tokens": 180.0,
+      "completion_tokens": 14.0,
+      "finishes": [
+        "stop"
+      ]
+    }
   }
 }
