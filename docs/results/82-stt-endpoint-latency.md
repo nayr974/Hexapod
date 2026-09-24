@@ -1,0 +1,190 @@
+# Results 82: the transcription's end-of-speech latency (gx10-2)
+
+Box **gx10-2**, 2026-09-24. Brief `docs/tasks/82-stt-endpoint-latency.md`
+(amended by the planning session after the B.4 read below changed what B.2 can
+mean). Live STT: `stt-nemo-speech.service`, NeMo-Speech.cpp, on
+`192.168.200.2:18801`. Ryan away throughout; the arm stops the moment he is
+back.
+
+## B.4 first, because it reframes the task
+
+**The service has no silence rule and no timer. The final comes back in reply
+to `input_audio_buffer.commit` and only in reply to it.**
+
+| what | where |
+|---|---|
+| the contract: "the final comes back in reply to it **and only in reply to it**" | `brain/src/brain/gateway_voice/stt.py:18-21` |
+| the client sending exactly that message | `stt.py:594-599` |
+| `asr.endpointing.enable` false in the unit and staying false | `stt.py:38-42` |
+| why: task 04 Part E — the 800 ms token-silence rule fires **1.2 to 5.9 s before** end of speech and **doubles WER** | `stt.py:38-42` |
+| the brain's own endpointer deciding, and stamping `commit` as its last statement | `gateway_voice/session.py:3610-3623` |
+
+The unit's `ExecStart` sets only `--asr.batching.enabled=false`; the config
+file carries no endpointing key (key names read, values never).
+
+**The brain waits on neither the Pi's EOU mark nor a server rule.** No
+`eou_hint` is ever emitted — `stt.py:38-42`, "`turn_end.NoLearnedEou` is the
+vote and it says 'no signal'". The brain's `TurnEndpointer` decides.
+
+### What follows, and it is the whole framing of this task
+
+End-of-speech to final on a live turn is
+
+```
+(the brain's decision to commit)  +  (the server's reply)
+```
+
+and `stt.py:43-44` already records the second term from task 09 Part B under
+full live load: the final **0.015 s after `commit`**, partials 0.136 s behind
+the audio they cover.
+
+So **B.2 below measures the server's share only.** It commits immediately after
+the last audio frame, which no live turn does. It is *not* the transcription's
+share of the turn.
+
+That span already exists, instrumented, on real turns: `marks.py:95-108` lists
+`speech_end`, `first_partial`, `commit`, `final` among `MARK_NAMES`, and its
+`_CHAIN` reports `eos_to_first_partial_ms`, **`eos_to_commit_ms`** and
+**`eos_to_final_ms`** as one `ledger` row per turn, anchored on the VAD's
+`speech_end`. **That data is not on this box** — gx10-2 runs STT, TTS, Tier B
+and the 1 Hz record, with no brain and no store — so it is gx10-1's read.
+
+The two instruments answer different halves, and both are needed: the ledger
+gives the real end-to-end on Ryan's voice with a real endpointer but no WER and
+no partial lag; this bench gives the server's share deterministically, with WER
+and the partial timing, and nothing else.
+
+## B.1 — the utterance set
+
+Twelve sentences, 5 to 15 words, **36.6 s and 117 words**, one voice
+throughout. Index `bench/82/gx10-2/B1-index.json`; audio 1.2 MB under
+`~/bench-archive/82/`, not committed.
+
+**Not Ryan's voice, checked rather than assumed.** The live TTS's only voice is
+`ref_voice`, and `bench/05/ref/PROVENANCE.md` records it as the RRRobot stack's
+"sohee" speaker — an owner-provided TTS reference copied from
+`cortex/engines/fish-s2/ref/`, not a recording of Ryan. The brief's hazard
+forbids using a recording of his voice, and "the only TTS on the box is a voice
+clone" was not a good enough basis to proceed.
+
+Two things measured rather than assumed, both because getting them wrong would
+surface as word error and be blamed on the recogniser:
+
+- **End of speech is measured**, as the last 10 ms frame above −45 dBFS. The
+  renders carry 0.06 to 0.30 s of trailing silence; end of speech is where the
+  speech stops, not where the file stops.
+- **The resample is stated.** The TTS stream is 24 kHz and the Pi's up-path is
+  16 kHz mono LE PCM16 (`stt.py:16-17`, `SAMPLE_RATE` at `:84`), so each render
+  is low-passed at 7.2 kHz with a 64-tap windowed sinc and interpolated at 2/3
+  spacing.
+
+## B.2 / B.3 — the server's share
+
+One pass, twelve utterances, 20 s apart, started 01:39:40Z. Commit sent
+immediately after the last audio frame. Rows `bench/82/gx10-2/B2-rows.json`;
+the 1 Hz record's per-process GPU line is on every row.
+
+| span | p50 | p90 | max |
+|---|---|---|---|
+| **`commit_to_final_ms`** — the server's share | **41.0** | **41.5** | **69.5** |
+| `eos_to_full_text_ms` — end of speech to the partial carrying the complete text (8 of 12) | 60.2 | 140.5 | 140.5 |
+| `full_text_to_commit_ms` — complete text already in hand before *this bench's* commit (8 of 12) | 140.1 | 359.1 | 359.1 |
+| `eos_to_final_ms` — **an artifact, see below** | 241.1 | 261.9 | 389.5 |
+
+**Word error is 0.0000 on all twelve** — p50, mean and max. The set is clean,
+so none of the timings above is confounded by a bad transcript.
+
+### The server's share is 41 ms, and it is remarkably flat
+
+Eleven of twelve fall in 40.6–41.5 ms. The twelfth, `u08`, is 69.5 ms. Nothing
+else about `u08` is unusual except that it carries the longest trailing silence
+(0.30 s); one outlier in twelve is recorded, not explained.
+
+This is the same order as task 09 Part B's 15 ms (`stt.py:43-44`) but is not
+the same number, and it is **2.7x** it. B's figure was taken under full live
+load and mine on a quiet box, which if anything predicts the opposite
+direction, so the difference is reported as measured and **not reconciled**.
+Either both are right about different builds or configurations, or one of them
+is measuring from a different instant; this bench cannot tell which.
+
+### `eos_to_final_ms` here is an artifact of the renders, not a service property
+
+It is simply the trailing silence still to be streamed, plus the server's
+reply. Predicted against measured, per utterance:
+
+```
+id    trail_ms  + commit_to_final  = predicted   measured   diff
+u01        210              41.2        251.2      261.2    10.0
+u04        100              40.9        140.9      161.0    20.1
+u08        300              69.5        369.5      389.5    20.0
+u10         60              41.0        101.0      121.3    20.3
+u12         70              40.9        110.9      121.0    10.1
+```
+
+Every residual is 10–20 ms, i.e. one 20 ms frame of quantisation. **So this
+column says nothing about the service** and must not be quoted as
+"end-of-speech to final". It is in the table only because dropping a measured
+column is worse than labelling it.
+
+### The ceiling on a faster endpointer — and the limit on the whole idea
+
+For the **8 of 12** where the partials did reach the complete text, they had it
+a median **60 ms after end of speech**. Since the brain commits at end of
+speech plus its endpointer's delay, the ceiling on what a faster endpointer
+could buy is `eos_to_commit_ms` (the ledger's, gx10-1's read) **minus ~60 ms**
+— not `eos_to_commit_ms` itself.
+
+**For the other 4 of 12, no endpointer could have acted earlier without losing
+a word.** In `u01`, `u03`, `u09` and `u10` the accumulated partials ended
+exactly one word or word-fragment short, and that last word arrived only with
+the `completed` event:
+
+| id | last partial | final |
+|---|---|---|
+| u01 | `Move forward three steps and then` | `Move forward three steps and then stop.` |
+| u03 | `Turn to your left and look at the door` | `Turn to your left and look at the doorway.` |
+| u09 | `Stand` | `Stand up` |
+| u10 | `Report your current position and the heading you are` | `Report your current position and the heading you are facing.` |
+
+This was re-run on those four alone to capture the partial text, and the same
+four fell short the same way — a replication, not a single observation. The
+first pass recorded only partial *counts*, which could not say which words were
+missing; the script now retains the last partial.
+
+**The consequence is the real finding of B.2.** A third of the set could not be
+finalised early from partials at all, because the final word is not in them.
+An endpointer that committed as soon as the partial text stopped growing would
+have truncated those utterances. So "the transcript was there before it was
+final" is true for two-thirds of this set and false for the rest, and the gap
+is not a free saving.
+
+## What was dropped, and the rules question
+
+**The other settings (B.3's "a shorter right context, a shorter chunk") were
+not measured.** They are `ExecStart` flags on the unit, so changing either
+needs a restart of the live STT — which the brief forbids and which would take
+the robot's transcriber down. The brief's own fallback is "a stand-in on
+another port or it waits"; the planning session dropped it along with the
+three-pass version when the B.4 read reframed the task. Recorded as dropped,
+not as done.
+
+**The rule addition is not triggered, and cannot be decided from this box.**
+The brief says the finding goes into `docs/rules/turn-latency-invariants.md`
+as the transcription's term if the end-of-speech to final gap is over 300 ms at
+p50. The server's share is **41 ms**, far under it. But the turn-level gap is
+`eos_to_commit_ms + commit_to_final_ms`, and the first term is the brain's and
+is not on gx10-2. **So the threshold cannot be evaluated here** — it needs
+gx10-1's ledger read. What this task contributes to that sum is a constant
+41 ms, and the statement worth carrying forward is that **the transcription
+service is not where the turn's transcription latency lives.**
+
+## Provenance
+
+Scripts `bench/82/gx10-2/`: `b1_build_utterances.py`, `b2_stream_and_stamp.py`,
+`secrets_read.py`. Protocol copied from the brain's client, not invented:
+`session.update` before the first frame, raw binary 20 ms frames of LE PCM16
+mono 16 kHz, `input_audio_buffer.commit` to end the turn, deltas accumulated
+because they are incremental and sub-word (`stt.py:25-27`).
+
+Keys are read in-process by a parser that does not execute
+(`secrets_read.py`) and never reach an argv, a log or this file.

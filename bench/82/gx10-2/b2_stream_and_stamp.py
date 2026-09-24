@@ -172,6 +172,10 @@ async def one(utt):
         eos_to_last_partial_ms=round((partials[-1][0] - t_eos) * 1000, 1) if partials else None,
         full_text_to_commit_ms=round((t_commit - t_full) * 1000, 1) if t_full else None,
         wer=round(wer(utt["text"], text), 4),
+        # Retained because the first run left four utterances whose partials
+        # never reached the final text, and without the partial there was no
+        # way to say WHICH words arrived only with `completed`.
+        last_partial=(partials[-1][1] if partials else ""),
         ref=utt["text"], hyp=text)
 
 
