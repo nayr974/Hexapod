@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Task 99 Part B: the five production request shapes against a stand-in.
+
+B.1: "the production request shapes, built by the consumers' OWN builders".
+Every system prompt, schema and token ceiling below is imported from the
+module that ships it -- none is retyped here, because a retyped prompt is a
+different prompt and the measurement would be of something the robot does not
+send.
+
+  intent         brain.mind_loop.residents  INTENT_SYSTEM / _SCHEMA / _MAX_TOKENS
+  preoccupation  mind.preoccupation         SYSTEM + prepare()'s user, MAX_TOKENS
+  gist           perception.gist            GIST_SYSTEM / QUESTION / GIST_MAX_TOKENS
+  describe       brain.tools.camera         DESCRIBE_SYSTEM / describe_messages
+  floor          brain.turn.gates           FLOOR_CLASSIFY_SYS / _SCHEMA / 24 tokens
+
+THE IMAGE IS SYNTHETIC, at the production size (640 px, q85). The brief is
+explicit that speed only is taken from it and never quality: it is noise, not
+Ryan's house, and nothing about what the model SAYS of it means anything.
+
+TTFT needs the stream, so this speaks the OpenAI-compatible endpoint directly
+with stream=True and stream_options.include_usage, rather than through the
+gateway -- the gateway returns a parsed object and the first-token moment is
+gone by then.
+"""
+import argparse, base64, io, json, statistics, sys, time
+
+sys.path.insert(0, "/home/ryan/repos/Hexapod/brain/src")
+sys.path.insert(0, "/home/ryan/repos/Hexapod/mind/src")
+sys.path.insert(0, "/home/ryan/repos/Hexapod/perception/src")
+sys.path.insert(0, "/home/ryan/repos/Hexapod/bench/89/gx10-2")
+
+import httpx
+
+from brain.mind_loop.residents import INTENT_MAX_TOKENS, INTENT_SCHEMA, INTENT_SYSTEM
+from brain.tools.camera import DEFAULT_QUESTION, DESCRIBE_SYSTEM
+from brain.turn.gates import FLOOR_CLASSIFY_MAX_TOKENS
+from perception.gist import GIST_MAX_TOKENS, GIST_SYSTEM, QUESTION as GIST_QUESTION
+from mind import preoccupation
+
+try:
+    from brain.turn.gates import FLOOR_CLASSIFY_SYS, FLOOR_CLASSIFY_SCHEMA
+except ImportError:  # the names moved; fail loudly rather than invent a prompt
+    raise SystemExit("FLOOR_CLASSIFY_SYS/SCHEMA not importable -- do not retype it")
+
+DESCRIBE_MAX_TOKENS = 600  # tools/config.py: task 88 B.1 moved 220 -> 600, a ceiling
+
+
+def synthetic_frame() -> bytes:
+    """640 px, quality 85 -- the production size. Content is noise on purpose."""
+    from PIL import Image
+    import random
+    rnd = random.Random(99)
+    img = Image.new("RGB", (640, 480))
+    img.putdata([(rnd.randrange(256), rnd.randrange(256), rnd.randrange(256))
+                 for _ in range(640 * 480)])
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=85)
+    return buf.getvalue()
+
+
+def data_url(jpeg: bytes) -> str:
+    return "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")
+
+
+def shapes(store_user: str, jpeg: bytes):
+    url = data_url(jpeg)
+    return {
+        "intent": dict(
+            messages=[{"role": "system", "content": INTENT_SYSTEM},
+                      {"role": "user", "content": "can you grab the blue mug from the shelf"}],
+            max_tokens=INTENT_MAX_TOKENS, schema=INTENT_SCHEMA, name="intent"),
+        "preoccupation": dict(
+            messages=[{"role": "system", "content": preoccupation.SYSTEM},
+                      {"role": "user", "content": store_user}],
+            max_tokens=preoccupation.MAX_TOKENS, schema=dict(preoccupation.SCHEMA),
+            name="preoccupation"),
+        "gist": dict(
+            messages=[{"role": "system", "content": GIST_SYSTEM},
+                      {"role": "user", "content": [
+                          {"type": "text", "text": GIST_QUESTION},
+                          {"type": "image_url", "image_url": {"url": url}}]}],
+            max_tokens=GIST_MAX_TOKENS, schema=None, name="gist"),
+        "describe": dict(
+            messages=[{"role": "system", "content": DESCRIBE_SYSTEM},
+                      {"role": "user", "content": [
+                          {"type": "text", "text": DEFAULT_QUESTION},
+                          {"type": "image_url", "image_url": {"url": url}}]}],
+            max_tokens=DESCRIBE_MAX_TOKENS, schema=None, name="describe"),
+        "floor": dict(
+            messages=[{"role": "system", "content": FLOOR_CLASSIFY_SYS},
+                      {"role": "user", "content":
+                       "heard: 'could you pass me that' | present: 1 | gaze: at_robot"}],
+            max_tokens=FLOOR_CLASSIFY_MAX_TOKENS, schema=FLOOR_CLASSIFY_SCHEMA,
+            name="floor"),
+    }
+
+
+def one(client, base, spec, model):
+    body = {"model": model, "messages": spec["messages"],
+            "max_tokens": spec["max_tokens"], "temperature": 0.0,
+            "stream": True, "stream_options": {"include_usage": True}}
+    if spec["schema"]:
+        body["response_format"] = {"type": "json_schema", "json_schema":
+                                   {"name": spec["name"], "schema": spec["schema"]}}
+    t0 = time.perf_counter(); ttft = None; usage = None; finish = None; n_chunks = 0
+    with client.stream("POST", f"{base}/chat/completions", json=body) as r:
+        r.raise_for_status()
+        for line in r.iter_lines():
+            if not line or not line.startswith("data: "):
+                continue
+            payload = line[6:]
+            if payload.strip() == "[DONE]":
+                break
+            d = json.loads(payload)
+            if d.get("usage"):
+                usage = d["usage"]
+            for ch in d.get("choices") or []:
+                if ch.get("finish_reason"):
+                    finish = ch["finish_reason"]
+                delta = (ch.get("delta") or {}).get("content")
+                if delta:
+                    n_chunks += 1
+                    if ttft is None:
+                        ttft = time.perf_counter() - t0
+    e2e = time.perf_counter() - t0
+    comp = (usage or {}).get("completion_tokens") or 0
+    dec = (comp / (e2e - ttft)) if (ttft is not None and e2e > ttft and comp) else None
+    return dict(ttft_ms=None if ttft is None else ttft * 1000, e2e_ms=e2e * 1000,
+                prompt_tokens=(usage or {}).get("prompt_tokens"),
+                completion_tokens=comp, decode_tps=dec, finish=finish)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, required=True)
+    ap.add_argument("--n", type=int, default=20)
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--only", default="")
+    ap.add_argument("--out", default="")
+    a = ap.parse_args()
+    base = f"http://127.0.0.1:{a.port}/v1"
+
+    import tempfile, pathlib
+    from brain.store import Store
+    from driver import seed
+    with tempfile.TemporaryDirectory() as td:
+        with Store.open(pathlib.Path(td) / "t.db") as store:
+            seed(store, [{"text": "the back gate swung open again", "source": "lived",
+                          "designated": True},
+                         {"text": "he checked the latch twice", "source": "felt_unnamed",
+                          "designated": True},
+                         {"text": "the gate was still open at dusk", "source": "lived",
+                          "designated": False}])
+            p = preoccupation.prepare(store, time.time())
+            store_user = p.user if p else "m1 (lived): the back gate swung open again"
+
+    jpeg = synthetic_frame()
+    print(f"  synthetic frame: {len(jpeg)} bytes, 640x480 q85")
+    todo = shapes(store_user, jpeg)
+    if a.only:
+        todo = {k: v for k, v in todo.items() if k in a.only.split(",")}
+
+    rows = {}
+    with httpx.Client(timeout=180.0) as client:
+        for name, spec in todo.items():
+            got = []
+            for i in range(a.n):
+                try:
+                    got.append(one(client, base, spec, "tier-b"))
+                except Exception as e:                        # noqa: BLE001
+                    got.append(dict(error=f"{type(e).__name__}: {e}"))
+            ok = [g for g in got if "error" not in g and g.get("ttft_ms") is not None]
+            errs = [g for g in got if "error" in g]
+            if ok:
+                f = lambda k: [g[k] for g in ok if g.get(k) is not None]  # noqa: E731
+                rows[name] = dict(
+                    n=len(ok), errors=len(errs),
+                    ttft_p50=statistics.median(f("ttft_ms")),
+                    ttft_p90=sorted(f("ttft_ms"))[int(len(ok) * 0.9) - 1] if len(ok) > 1 else None,
+                    e2e_p50=statistics.median(f("e2e_ms")),
+                    decode_tps_p50=statistics.median(f("decode_tps")) if f("decode_tps") else None,
+                    prompt_tokens=statistics.median(f("prompt_tokens")) if f("prompt_tokens") else None,
+                    completion_tokens=statistics.median(f("completion_tokens")),
+                    finishes=sorted({g["finish"] for g in ok if g.get("finish")}))
+                r = rows[name]
+                print(f"  {name:14} n={r['n']:2} err={r['errors']}  "
+                      f"TTFT p50 {r['ttft_p50']:7.1f} ms  e2e p50 {r['e2e_p50']:8.1f} ms  "
+                      f"decode {r['decode_tps_p50'] or float('nan'):6.1f} tok/s  "
+                      f"prompt {r['prompt_tokens']}  compl {r['completion_tokens']}  "
+                      f"{','.join(r['finishes'])}")
+            else:
+                rows[name] = dict(n=0, errors=len(errs),
+                                  first_error=errs[0]["error"] if errs else "no rows")
+                print(f"  {name:14} ALL FAILED: {rows[name]['first_error'][:110]}")
+    if a.out:
+        old = json.loads(open(a.out).read()) if __import__("os").path.exists(a.out) else {}
+        old[a.label] = rows
+        open(a.out, "w").write(json.dumps(old, indent=2) + "\n")
+        print(f"  wrote {a.out}")
+
+
+if __name__ == "__main__":
+    main()
