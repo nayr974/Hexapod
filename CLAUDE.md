@@ -425,6 +425,18 @@ other worker's box; a brief names the box it is for.
   answered 404 because the process predated it, and minutes later the
   proposed fix would have published a half-written voice gateway that
   imported cleanly that second and had been broken the minute before.
+  And a restart publishes ONE unit: a change to a file another unit's
+  process imports is not live until that unit restarts, and a step line
+  that says "live" names the unit whose child pid changed. On 2026-09-24
+  the brain restart at 08:12Z was reported as publishing task 88, whose
+  gist half lives in the perception unit (up since 23:01Z the day
+  before, 9.3 h); the first three gist calls after it read 48 and 59
+  completion tokens, exactly where the new 60-token ceiling would put
+  them, and were the old distribution's low tail (p50 72, p90 94, n
+  1,705); the unit's uptime was the query that caught it, not the token
+  counts (gx10-1, 08:3xZ). A change's liveness is read from the pid of
+  the process that runs it, and a number that agrees with the hypothesis
+  is checked against the process before it is filed.
   Running the unit from a built artefact rather than the tree is its own
   brief item. The unit file is part of the publish: a restart step line
   names `make units-install` (or its no-op) before the stop, and the
