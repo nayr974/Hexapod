@@ -544,3 +544,127 @@ async def test_the_recheck_knob_defaults_on_and_is_reported(store):
     assert jobs.health()["preoccupation_recheck"] is True
     # It is NOT in the faculty map: it modifies a faculty, it is not one.
     assert "preoccupation_recheck" not in jobs.health()["enabled"]
+
+
+# ------------------------------------------- task 100 D: the start-up line
+
+#: The line the live brain prints today, character for character. Every knob
+#: in `KNOB_OF` is ABSENT from the running process (`/proc/1306190/environ`
+#: filtered to `BRAIN_MIND*` on 2026-09-24 holds `BRAIN_MIND_LOOP`,
+#: `BRAIN_MIND_YIELD` and `BRAIN_MIND_PRESENCE_WAKES` and nothing else, and
+#: `~/.config/hexapod/brain.env` sets the same three), so every state on it is
+#: a dataclass default -- which is exactly the fact that could not be read off
+#: a log before this line existed.
+LIVE_LINE = (
+    "reflective: enabled set predict=on(default) loom=on(default) "
+    "reverie=on(default) replay=off(default) preoccupation=on(default) "
+    "belief=off(default) preoccupation_recheck=on(default) "
+    "[knob BRAIN_MIND_<NAME>; (default) = the name is absent from this "
+    "process's environment and the value is the dataclass default]"
+)
+
+
+async def test_the_enabled_set_names_itself_in_one_start_up_line(store, caplog):
+    """**The line prints the config the handlers hold, at the one place it is
+    known to be theirs.**
+
+    TASK 100 D, against the fault `brain.app.log_send_ahead`'s docstring
+    states and results 83 Part B paid for: on 2026-09-24 confirming that
+    Ryan's "turn them on" had taken took a read of `/proc/<child pid>/environ`
+    and a hand re-run of `from_env`, because the preoccupation knobs are not
+    in that environ and read `on` from code. Same rule as `log_decode_pacing`
+    and the `thinking` line: a knob only a restart can move is named at
+    start-up, and `off` gets a line too.
+
+    It asserts through `register_jobs` rather than by calling `describe()`,
+    because the thing that can rot is the WIRING: a line printed from a fresh
+    `ReflectiveConfig.from_env()` at boot would be a label for a config the
+    loop need not be using, and this drives the config the nine handlers
+    actually read.
+    """
+    loop = MindLoop(store=store, gateway=None, config=MindConfig(enabled=True),
+                    clock=lambda: NOW)
+    loop.reflective = reflective.ReflectiveJobs(
+        loop, reflective.ReflectiveConfig.from_env({})
+    )
+    with caplog.at_level("INFO", logger="brain.mind_loop.reflective"):
+        reflective.register_jobs(FakeScheduler(), loop)
+    lines = [r.getMessage() for r in caplog.records
+             if r.name == "brain.mind_loop.reflective"]
+    assert LIVE_LINE in lines, lines
+
+    # **The wiring arm.** This config's `belief` knob is set in an environment
+    # only IT was read from; the process running this test has no such name.
+    # So a line built from a fresh `ReflectiveConfig.from_env()` at boot --
+    # the tempting shape, and the one the module docstring refuses -- prints
+    # `belief=off(default)` here and fails, while a line printed from the
+    # config the handlers hold prints `belief=on(env)`.
+    caplog.clear()
+    other = MindLoop(store=store, gateway=None, config=MindConfig(enabled=True),
+                     clock=lambda: NOW)
+    other.reflective = reflective.ReflectiveJobs(
+        other, reflective.ReflectiveConfig.from_env({"BRAIN_MIND_BELIEF": "1"})
+    )
+    with caplog.at_level("INFO", logger="brain.mind_loop.reflective"):
+        reflective.register_jobs(FakeScheduler(), other)
+    assert any("belief=on(env)" in r.getMessage() for r in caplog.records), [
+        r.getMessage() for r in caplog.records
+    ]
+
+
+def test_the_line_separates_a_knob_from_a_default(store):
+    """**`on(env)` and `on(default)` are the same behaviour and different
+    facts, and only the second was unreadable.**
+
+    Driven over every name in `KNOB_OF`, one at a time, so a knob this table
+    spells differently from `from_env`'s own string shows up here: it would
+    take the value (the flag is read) and still print `(default)` (the name is
+    not in `env_seen`), which is the "label, not the arithmetic" fault in
+    miniature. Seen to fail: with `"belief"` mapped to `BRAIN_MIND_BELIEFS`
+    the belief case read `off(default)` against the expected `on(env)`.
+    """
+    for name, knob in reflective.KNOB_OF.items():
+        config = reflective.ReflectiveConfig.from_env({knob: "1"})
+        line = config.describe()
+        assert f"{name}=on(env)" in line, line
+        others = [f"{n}=" for n in reflective.KNOB_OF if n != name]
+        for other in others:
+            assert f"{other}on(env)" not in line and f"{other}off(env)" not in line, line
+    # The empty string is `from_env`'s own "absent" (`flag` returns the default
+    # for `None` and for `""`), so it must read as a default here too and not
+    # as an operator who asked for off.
+    assert "belief=off(default)" in reflective.ReflectiveConfig.from_env(
+        {"BRAIN_MIND_BELIEF": ""}
+    ).describe()
+
+
+def test_an_injected_config_says_so_rather_than_guessing_a_provenance(store):
+    """A config a caller passed in was never read from an environment, so no
+    state on it is attributable to a knob.
+
+    `ReflectiveJobs.__init__` takes an optional `config`, so this is a real
+    path, and CLAUDE.md's gate rule is the reason it gets its own word: "I
+    could not find it" and "it is not running" are different answers.
+    """
+    line = reflective.ReflectiveConfig().describe()
+    assert "preoccupation=on(injected)" in line
+    assert "this config was injected, not read from the environment" in line
+    assert "(default)" not in line
+
+
+def test_the_mind_loop_off_case_still_leaves_a_line(caplog):
+    """**The other half of the rule: an absent line must not be evidence.**
+
+    `ReflectiveConfig` is built when the loop attaches, so with
+    `BRAIN_MIND_LOOP=0` nothing above ever runs. That case is not silent --
+    `Brain._build_mind` logs `mind: disabled (BRAIN_MIND_LOOP=0)` -- and this
+    test is what stops that line being deleted out from under the one above.
+    """
+    from brain.app import Brain, Config
+
+    brain = Brain(Config.from_env({"BRAIN_MIND_LOOP": "0"}))
+    with caplog.at_level("INFO", logger="brain.app"):
+        assert brain._build_mind() is None
+    assert "mind: disabled (BRAIN_MIND_LOOP=0)" in [
+        r.getMessage() for r in caplog.records if r.name == "brain.app"
+    ]

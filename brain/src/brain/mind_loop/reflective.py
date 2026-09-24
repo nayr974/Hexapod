@@ -98,6 +98,19 @@ DECAY_S = int(mind_residents.DECAY_EVERY_S)
 #: `IV:83`: the daemon tick the two "every spin" residents rode.
 SPIN_S = 10
 
+#: The `BRAIN_MIND_*` name behind each entry of `ReflectiveConfig.enabled`, and
+#: the one modifier that rides beside them. One table, so `from_env` and the
+#: start-up line below it cannot name different knobs (TASK 100 D).
+KNOB_OF: dict[str, str] = {
+    "predict": "BRAIN_MIND_PREDICT",
+    "loom": "BRAIN_MIND_LOOM",
+    "reverie": "BRAIN_MIND_REVERIE",
+    "replay": "BRAIN_MIND_REPLAY",
+    "preoccupation": "BRAIN_MIND_PREOCCUPATION",
+    "belief": "BRAIN_MIND_BELIEF",
+    "preoccupation_recheck": "BRAIN_MIND_PREOCCUPATION_RECHECK",
+}
+
 
 @dataclass
 class ReflectiveConfig:
@@ -128,6 +141,14 @@ class ReflectiveConfig:
     #: as it did before the check existed.
     preoccupation_recheck: bool = True
     belief: bool = belief_engine.ENABLED_DEFAULT
+
+    #: TASK 100 D: which of `KNOB_OF`'s names the environment this config was
+    #: read from actually CARRIED, so `describe()` can say `on(env)` or
+    #: `on(default)` without going back to an environment that may not be the
+    #: one it read. `None` means the config did not come from the environment
+    #: at all (a caller passed it to `ReflectiveJobs`), and the line prints
+    #: `injected` rather than inventing a provenance for it.
+    env_seen: frozenset[str] | None = None
 
     #: Task 18 Part C.3's residents. `curiosity_decay` defaults ON although
     #: RRRobot gated the commit behind `INNER_VOICE_CURIOSITY_CREATE` (code
@@ -179,6 +200,11 @@ class ReflectiveConfig:
             curiosity_decay=flag("BRAIN_MIND_CURIOSITY_DECAY", cls.curiosity_decay),
             rest_beats=flag("BRAIN_MIND_REST_BEATS", cls.rest_beats),
             writeback=flag("BRAIN_MIND_WRITEBACK", cls.writeback),
+            # TASK 100 D. The SAME predicate `flag` uses for "absent, take the
+            # default" -- `None` or the empty string, so a knob set to " "
+            # reads as env-set and off in both places rather than as a default
+            # here and a value there.
+            env_seen=frozenset(n for n in KNOB_OF.values() if get(n) not in (None, "")),
         )
 
     @property
@@ -205,6 +231,63 @@ class ReflectiveConfig:
             "reverie": self.reverie_writeback,
             "preoccupation": self.preoccupation,
         }
+
+    def describe(self) -> str:
+        """The one start-up line naming the whole reflective enabled set.
+
+        TASK 100 D, and it closes the same fault `brain.app.log_send_ahead`
+        was written against (task 83 Part B): on 2026-09-24 the only way to
+        establish that Ryan's "turn them on" had taken was to read
+        `/proc/<child pid>/environ` and re-run `from_env` on it by hand,
+        because neither `BRAIN_MIND_PREOCCUPATION` nor
+        `BRAIN_MIND_PREOCCUPATION_RECHECK` is in that environ at all and both
+        read `on` from a code default. The sibling rule, stated in that
+        docstring and in `log_decode_pacing`: a knob only a restart can move is
+        named at start-up, `off` gets a line too, and an absent line is not
+        evidence of either setting.
+
+        **The absent-line half is paid one layer out.** This line is printed
+        when the loop attaches, so `BRAIN_MIND_LOOP=0` prints none of it -- and
+        that case is not silent either: `Brain._build_mind` logs `mind:
+        disabled (BRAIN_MIND_LOOP=0)` (`brain/app.py`). The two together are
+        the rule; `test_the_mind_loop_off_case_still_leaves_a_line` is what
+        keeps the second from being deleted under the first.
+
+        **It prints the config that is about to be used, never a fresh
+        `from_env`.** `ReflectiveConfig` is not built at boot -- the only
+        construction is `ReflectiveJobs.__init__`, and a caller may inject one
+        -- so a line built from a second read of the environment would be the
+        label and not the arithmetic (CLAUDE.md). `register_jobs` calls this on
+        `jobs.config`, the object the nine handlers then read.
+
+        The provenance is the point of the line and not decoration: an `on`
+        that came from a knob and an `on` that came from this dataclass are
+        the same live behaviour and different facts about the box, and it was
+        the second that could not be read off the log tonight. It costs one
+        frozenset recorded by `from_env`; `injected`
+        is printed when there is no environment behind the config, because
+        "this did not come from the environment" and "the environment did not
+        set it" are different answers (CLAUDE.md's gate rule, `LoadState`
+        before `ActiveState`).
+        """
+
+        def one(name: str, value: bool) -> str:
+            if self.env_seen is None:
+                src = "injected"
+            else:
+                src = "env" if KNOB_OF[name] in self.env_seen else "default"
+            return f"{name}={'on' if value else 'off'}({src})"
+
+        parts = [one(name, value) for name, value in self.enabled.items()]
+        parts.append(one("preoccupation_recheck", self.preoccupation_recheck))
+        tail = (
+            "[knob BRAIN_MIND_<NAME>; (default) = the name is absent from this "
+            "process's environment and the value is the dataclass default]"
+            if self.env_seen is not None
+            else "[this config was injected, not read from the environment; no "
+            "value here is attributable to a knob]"
+        )
+        return "reflective: enabled set " + " ".join(parts) + " " + tail
 
 
 #: The rules' refractory and phase per faculty, in one place so `seed` and the
@@ -666,6 +749,19 @@ def register_jobs(scheduler: Any, brain: Any) -> list[str]:
         with contextlib.suppress(Exception):
             brain.reflective = jobs
     jobs._scheduler = scheduler
+    # TASK 100 D: the enabled set, printed from the config these handlers hold
+    # and at the moment it is known to be theirs. `ReflectiveConfig.describe`
+    # says why it is here and not at boot.
+    try:
+        log.info("%s", jobs.config.describe())
+    except Exception as exc:  # noqa: BLE001 - one line is not worth nine jobs
+        # And it is a WARNING, not a suppressed nothing: a line that vanishes
+        # quietly is the ambiguity this line exists to remove.
+        log.warning(
+            "reflective: the enabled set could not be described (%s: %s)",
+            type(exc).__name__,
+            exc,
+        )
     # The stamps are seeded before the first fire so a cold start's phases are
     # the rules' phases and not "everything at once" (`IV:695-697`).
     with contextlib.suppress(Exception):
@@ -694,6 +790,7 @@ __all__ = [
     "DECAY_JOB",
     "DECAY_S",
     "JOB_OF",
+    "KNOB_OF",
     "JOB_SPECS",
     "LOOM_JOB",
     "PHASES",
