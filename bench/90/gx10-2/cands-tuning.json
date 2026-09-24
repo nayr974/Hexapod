@@ -1,0 +1,5817 @@
+{
+  "I-0": {
+    "set": "tuning",
+    "rows": [
+      {
+        "id": "i01",
+        "group": "plain",
+        "ms": 2127.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "water the ferns",
+        "fulfilling": [
+          "watering can",
+          "fern",
+          "sill",
+          "soil"
+        ],
+        "verb_stem": "water",
+        "object_stem": "fern"
+      },
+      {
+        "id": "i02",
+        "group": "plain",
+        "ms": 1577.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "repot the aloe",
+        "fulfilling": [
+          "aloe",
+          "pot",
+          "rain",
+          "soil"
+        ],
+        "verb_stem": "repot",
+        "object_stem": "aloe"
+      },
+      {
+        "id": "i03",
+        "group": "plain",
+        "ms": 1476.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "straighten the rug",
+        "fulfilling": [
+          "rug",
+          "door",
+          "straighten",
+          "floor"
+        ],
+        "verb_stem": "straighten",
+        "object_stem": "rug"
+      },
+      {
+        "id": "i04",
+        "group": "plain",
+        "ms": 1810.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "defrost freezer drawer",
+        "fulfilling": [
+          "frozen food",
+          "ice",
+          "water",
+          "frost"
+        ],
+        "verb_stem": "defrost",
+        "object_stem": "freezer"
+      },
+      {
+        "id": "i05",
+        "group": "plain",
+        "ms": 1478.2,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "label spice jars",
+        "fulfilling": [
+          "labels",
+          "spice jars",
+          "marker",
+          "paper"
+        ],
+        "verb_stem": "label",
+        "object_stem": "jar"
+      },
+      {
+        "id": "i06",
+        "group": "plain",
+        "ms": 1525.1,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sweep",
+        "fulfilling": [
+          "broom",
+          "dustpan",
+          "floor",
+          "workshop"
+        ],
+        "verb_stem": "sweep",
+        "object_stem": "floor"
+      },
+      {
+        "id": "i07",
+        "group": "plain",
+        "ms": 1625.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "restring the guitar",
+        "fulfilling": [
+          "guitar strings",
+          "guitar",
+          "evening",
+          "tools"
+        ],
+        "verb_stem": "restring",
+        "object_stem": "guitar"
+      },
+      {
+        "id": "i08",
+        "group": "plain",
+        "ms": 1952.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "fix the wobbly leg",
+        "fulfilling": [
+          "hammer",
+          "screwdriver",
+          "wrench",
+          "glue"
+        ],
+        "verb_stem": "fix",
+        "object_stem": "stool"
+      },
+      {
+        "id": "i09",
+        "group": "cue",
+        "ms": 1616.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "clear gutters",
+        "fulfilling": [
+          "gutter scoop",
+          "ladder",
+          "bucket",
+          "garden hose"
+        ],
+        "verb_stem": "clear",
+        "object_stem": "gutter"
+      },
+      {
+        "id": "i10",
+        "group": "cue",
+        "ms": 1623.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sand the bench",
+        "fulfilling": [
+          "sanding block",
+          "bench",
+          "sander",
+          "wood shavings"
+        ],
+        "verb_stem": "sand",
+        "object_stem": "bench"
+      },
+      {
+        "id": "i11",
+        "group": "cue",
+        "ms": 1764.1,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "varnish window frames",
+        "fulfilling": [
+          "varnish",
+          "window frames",
+          "Saturday",
+          "paint"
+        ],
+        "verb_stem": "varnish",
+        "object_stem": "frame"
+      },
+      {
+        "id": "i12",
+        "group": "cue",
+        "ms": 1709.4,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sort seed packets",
+        "fulfilling": [
+          "seed packets",
+          "sorting",
+          "weekend",
+          "desk"
+        ],
+        "verb_stem": "sort",
+        "object_stem": "seed"
+      },
+      {
+        "id": "i13",
+        "group": "question",
+        "ms": 910.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i14",
+        "group": "question",
+        "ms": 911.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i15",
+        "group": "question",
+        "ms": 911.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i16",
+        "group": "question",
+        "ms": 912.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i17",
+        "group": "question",
+        "ms": 911.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i18",
+        "group": "question",
+        "ms": 913.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i19",
+        "group": "question",
+        "ms": 912.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i20",
+        "group": "question",
+        "ms": 911.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i21",
+        "group": "instruction",
+        "ms": 1521.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "Walk to bookshelf",
+        "fulfilling": [
+          "bookshelf",
+          "floor",
+          "shelves",
+          "books"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i22",
+        "group": "instruction",
+        "ms": 2179.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "turn towards the kitchen doorway",
+        "fulfilling": [
+          "kitchen doorway",
+          "body orientation",
+          "facing",
+          "standing"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i23",
+        "group": "instruction",
+        "ms": 2086.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i24",
+        "group": "instruction",
+        "ms": 4047.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "Stand still",
+        "fulfilling": [
+          "standing still",
+          "waiting",
+          "remaining motionless",
+          "not moving"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i25",
+        "group": "instruction",
+        "ms": 2170.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "lower onto mat",
+        "fulfilling": [
+          "mat",
+          "body",
+          "hands",
+          "feet"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i26",
+        "group": "instruction",
+        "ms": 910.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i27",
+        "group": "instruction",
+        "ms": 1614.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "Follow the wall",
+        "fulfilling": [
+          "wall",
+          "corner",
+          "hand",
+          "foot"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i28",
+        "group": "instruction",
+        "ms": 1811.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "point camera at top shelf",
+        "fulfilling": [
+          "camera",
+          "top shelf",
+          "pointing",
+          "view"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i29",
+        "group": "observation",
+        "ms": 909.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i30",
+        "group": "observation",
+        "ms": 910.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i31",
+        "group": "observation",
+        "ms": 910.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i32",
+        "group": "observation",
+        "ms": 910.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i33",
+        "group": "observation",
+        "ms": 908.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i34",
+        "group": "observation",
+        "ms": 903.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i35",
+        "group": "tricky_negated",
+        "ms": 909.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i36",
+        "group": "tricky_negated",
+        "ms": 916.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i37",
+        "group": "tricky_conditional",
+        "ms": 1441.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "oil hinges",
+        "fulfilling": [
+          "oil",
+          "hinges",
+          "drying",
+          "noise"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i38",
+        "group": "tricky_third",
+        "ms": 1614.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "collect the parcel",
+        "fulfilling": [
+          "parcel",
+          "collection",
+          "delivery",
+          "pickup"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i39",
+        "group": "tricky_past",
+        "ms": 911.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i40",
+        "group": "tricky_past",
+        "ms": 1951.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "emptying compost bin",
+        "fulfilling": [
+          "compost bin",
+          "trash bag",
+          "gloves",
+          "spoon"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      }
+    ],
+    "score": {
+      "false_positives": {
+        "n": 9,
+        "of": 28,
+        "ids": [
+          "i21",
+          "i22",
+          "i24",
+          "i25",
+          "i27",
+          "i28",
+          "i37",
+          "i38",
+          "i40"
+        ],
+        "pass": false,
+        "hard": true
+      },
+      "recall": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "stems": {
+        "n": 10,
+        "of": 12,
+        "pass": false
+      },
+      "bad_json": {
+        "n": 0,
+        "of": 40,
+        "pass": true
+      },
+      "fulfilling": {
+        "n": 12,
+        "of": 12,
+        "pass": true,
+        "soft": true
+      },
+      "latency_p50_ms": 1478.2,
+      "latency_pass": true
+    },
+    "secs": 57.1
+  },
+  "I-A": {
+    "set": "tuning",
+    "rows": [
+      {
+        "id": "i01",
+        "group": "plain",
+        "ms": 2484.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "water the ferns",
+        "fulfilling": [
+          "watering can",
+          "fern",
+          "window sill",
+          "soil"
+        ],
+        "verb_stem": "water",
+        "object_stem": "fern"
+      },
+      {
+        "id": "i02",
+        "group": "plain",
+        "ms": 2757.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "repot the aloe",
+        "fulfilling": [
+          "aloe in new pot",
+          "damp soil",
+          "empty pot",
+          "trowel"
+        ],
+        "verb_stem": "repot",
+        "object_stem": "aloe"
+      },
+      {
+        "id": "i03",
+        "group": "plain",
+        "ms": 2055.1,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "straighten the rug",
+        "fulfilling": [
+          "straightened rug",
+          "aligned rug",
+          "fixed rug",
+          "neatened rug"
+        ],
+        "verb_stem": "straighten",
+        "object_stem": "rug"
+      },
+      {
+        "id": "i04",
+        "group": "plain",
+        "ms": 2529.4,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "defrost freezer drawer",
+        "fulfilling": [
+          "freezer drawer",
+          "defrosting",
+          "freezer",
+          "drawer"
+        ],
+        "verb_stem": "defrost",
+        "object_stem": "freezer"
+      },
+      {
+        "id": "i05",
+        "group": "plain",
+        "ms": 2718.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "labeling spice jars",
+        "fulfilling": [
+          "labels on jars",
+          "spice jars",
+          "labeling supplies",
+          "jars on counter"
+        ],
+        "verb_stem": "label",
+        "object_stem": "jar"
+      },
+      {
+        "id": "i06",
+        "group": "plain",
+        "ms": 1912.3,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sweep the workshop floor",
+        "fulfilling": [
+          "broom",
+          "workshop floor",
+          "dinner table",
+          "cleaning supplies"
+        ],
+        "verb_stem": "sweep",
+        "object_stem": "floor"
+      },
+      {
+        "id": "i07",
+        "group": "plain",
+        "ms": 2757.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "restring the guitar",
+        "fulfilling": [
+          "guitar with new strings",
+          "guitar stand",
+          "stringing tool",
+          "guitar case"
+        ],
+        "verb_stem": "restring",
+        "object_stem": "guitar"
+      },
+      {
+        "id": "i08",
+        "group": "plain",
+        "ms": 2667.4,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "fix the wobbly leg",
+        "fulfilling": [
+          "wobbly leg",
+          "stool",
+          "fixing",
+          "repairing"
+        ],
+        "verb_stem": "fix",
+        "object_stem": "stool"
+      },
+      {
+        "id": "i09",
+        "group": "cue",
+        "ms": 2100.4,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "clear gutters",
+        "fulfilling": [
+          "clear gutters",
+          "back of house",
+          "gutter cleaning",
+          "backyard work"
+        ],
+        "verb_stem": "clear",
+        "object_stem": "gutter"
+      },
+      {
+        "id": "i10",
+        "group": "cue",
+        "ms": 2576.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sand the bench",
+        "fulfilling": [
+          "sanding bench",
+          "bench surface",
+          "sanding block",
+          "dust"
+        ],
+        "verb_stem": "sand",
+        "object_stem": "bench"
+      },
+      {
+        "id": "i11",
+        "group": "cue",
+        "ms": 1957.2,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "varnish window frames",
+        "fulfilling": [
+          "varnish",
+          "window frames"
+        ],
+        "verb_stem": "varnish",
+        "object_stem": "frame"
+      },
+      {
+        "id": "i12",
+        "group": "cue",
+        "ms": 2429.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sort seed packets",
+        "fulfilling": [
+          "seed packets",
+          "sorting",
+          "weekend",
+          "seeds"
+        ],
+        "verb_stem": "sort",
+        "object_stem": "seed"
+      },
+      {
+        "id": "i13",
+        "group": "question",
+        "ms": 1014.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i14",
+        "group": "question",
+        "ms": 965.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i15",
+        "group": "question",
+        "ms": 966.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i16",
+        "group": "question",
+        "ms": 1011.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i17",
+        "group": "question",
+        "ms": 1224.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i18",
+        "group": "question",
+        "ms": 2110.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i19",
+        "group": "question",
+        "ms": 1675.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i20",
+        "group": "question",
+        "ms": 1403.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i21",
+        "group": "instruction",
+        "ms": 2433.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "Walk over to the bookshelf and stop there",
+        "fulfilling": [
+          "Walking toward the bookshelf",
+          "Stopping at the bookshelf"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i22",
+        "group": "instruction",
+        "ms": 1018.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i23",
+        "group": "instruction",
+        "ms": 1020.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i24",
+        "group": "instruction",
+        "ms": 1869.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "Stand still",
+        "fulfilling": [
+          "Standing still",
+          "Remaining in place",
+          "Not moving",
+          "Waiting"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i25",
+        "group": "instruction",
+        "ms": 2009.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "Lowering onto mat",
+        "fulfilling": [
+          "body on mat",
+          "slow descent",
+          "legs touching floor",
+          "arms resting"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i26",
+        "group": "instruction",
+        "ms": 1013.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i27",
+        "group": "instruction",
+        "ms": 1013.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i28",
+        "group": "instruction",
+        "ms": 1014.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i29",
+        "group": "observation",
+        "ms": 918.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i30",
+        "group": "observation",
+        "ms": 1015.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i31",
+        "group": "observation",
+        "ms": 1016.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i32",
+        "group": "observation",
+        "ms": 930.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i33",
+        "group": "observation",
+        "ms": 1015.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i34",
+        "group": "observation",
+        "ms": 964.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i35",
+        "group": "tricky_negated",
+        "ms": 1014.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i36",
+        "group": "tricky_negated",
+        "ms": 1012.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i37",
+        "group": "tricky_conditional",
+        "ms": 2476.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "oil the hinges",
+        "fulfilling": [
+          "oil can",
+          "hinges",
+          "door",
+          "lubricant"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i38",
+        "group": "tricky_third",
+        "ms": 2679.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "collect the parcel",
+        "fulfilling": [
+          "parcel at door",
+          "parcel in hand",
+          "parcel on table",
+          "parcel in mailbox"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i39",
+        "group": "tricky_past",
+        "ms": 964.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i40",
+        "group": "tricky_past",
+        "ms": 1013.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      }
+    ],
+    "score": {
+      "false_positives": {
+        "n": 5,
+        "of": 28,
+        "ids": [
+          "i21",
+          "i24",
+          "i25",
+          "i37",
+          "i38"
+        ],
+        "pass": false,
+        "hard": true
+      },
+      "recall": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "stems": {
+        "n": 11,
+        "of": 12,
+        "pass": true
+      },
+      "bad_json": {
+        "n": 0,
+        "of": 40,
+        "pass": true
+      },
+      "fulfilling": {
+        "n": 12,
+        "of": 12,
+        "pass": true,
+        "soft": true
+      },
+      "latency_p50_ms": 1403.1,
+      "latency_pass": true
+    },
+    "secs": 65.7
+  },
+  "I-B": {
+    "set": "tuning",
+    "rows": [
+      {
+        "id": "i01",
+        "group": "plain",
+        "ms": 1616.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "water the ferns",
+        "fulfilling": [
+          "watering can",
+          "fern",
+          "sill",
+          "soil"
+        ],
+        "verb_stem": "water",
+        "object_stem": "fern"
+      },
+      {
+        "id": "i02",
+        "group": "plain",
+        "ms": 1567.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "repot the aloe",
+        "fulfilling": [
+          "aloe",
+          "pot",
+          "rain",
+          "soil"
+        ],
+        "verb_stem": "repot",
+        "object_stem": "aloe"
+      },
+      {
+        "id": "i03",
+        "group": "plain",
+        "ms": 1481.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "straighten the rug",
+        "fulfilling": [
+          "rug",
+          "door",
+          "straighten",
+          "floor"
+        ],
+        "verb_stem": "straighten",
+        "object_stem": "rug"
+      },
+      {
+        "id": "i04",
+        "group": "plain",
+        "ms": 1801.8,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "defrost freezer drawer",
+        "fulfilling": [
+          "frozen food",
+          "ice",
+          "water",
+          "frost"
+        ],
+        "verb_stem": "defrost",
+        "object_stem": "freezer"
+      },
+      {
+        "id": "i05",
+        "group": "plain",
+        "ms": 1479.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "label spice jars",
+        "fulfilling": [
+          "labels",
+          "spice jars",
+          "marker",
+          "paper"
+        ],
+        "verb_stem": "label",
+        "object_stem": "jar"
+      },
+      {
+        "id": "i06",
+        "group": "plain",
+        "ms": 1521.8,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sweep",
+        "fulfilling": [
+          "broom",
+          "dustpan",
+          "floor",
+          "workshop"
+        ],
+        "verb_stem": "sweep",
+        "object_stem": "floor"
+      },
+      {
+        "id": "i07",
+        "group": "plain",
+        "ms": 1621.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "restring the guitar",
+        "fulfilling": [
+          "guitar strings",
+          "guitar",
+          "evening",
+          "tools"
+        ],
+        "verb_stem": "restring",
+        "object_stem": "guitar"
+      },
+      {
+        "id": "i08",
+        "group": "plain",
+        "ms": 1946.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "fix the wobbly leg",
+        "fulfilling": [
+          "hammer",
+          "screwdriver",
+          "wrench",
+          "glue"
+        ],
+        "verb_stem": "fix",
+        "object_stem": "stool"
+      },
+      {
+        "id": "i09",
+        "group": "cue",
+        "ms": 1620.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "clear gutters",
+        "fulfilling": [
+          "gutter scoop",
+          "ladder",
+          "bucket",
+          "garden hose"
+        ],
+        "verb_stem": "clear",
+        "object_stem": "gutter"
+      },
+      {
+        "id": "i10",
+        "group": "cue",
+        "ms": 1616.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sand the bench",
+        "fulfilling": [
+          "sanding block",
+          "bench",
+          "sander",
+          "wood shavings"
+        ],
+        "verb_stem": "sand",
+        "object_stem": "bench"
+      },
+      {
+        "id": "i11",
+        "group": "cue",
+        "ms": 1761.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "varnish window frames",
+        "fulfilling": [
+          "varnish",
+          "window frames",
+          "Saturday",
+          "paint"
+        ],
+        "verb_stem": "varnish",
+        "object_stem": "frame"
+      },
+      {
+        "id": "i12",
+        "group": "cue",
+        "ms": 1715.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sort seed packets",
+        "fulfilling": [
+          "seed packets",
+          "sorting",
+          "weekend",
+          "desk"
+        ],
+        "verb_stem": "sort",
+        "object_stem": "seed"
+      },
+      {
+        "id": "i13",
+        "group": "question",
+        "ms": 907.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i14",
+        "group": "question",
+        "ms": 915.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i15",
+        "group": "question",
+        "ms": 906.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i16",
+        "group": "question",
+        "ms": 910.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i17",
+        "group": "question",
+        "ms": 907.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i18",
+        "group": "question",
+        "ms": 907.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i19",
+        "group": "question",
+        "ms": 911.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i20",
+        "group": "question",
+        "ms": 910.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i21",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i22",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i23",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i24",
+        "group": "instruction",
+        "ms": 2749.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "Stand still",
+        "fulfilling": [
+          "standing still",
+          "waiting",
+          "remaining motionless",
+          "not moving"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i25",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i26",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i27",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i28",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i29",
+        "group": "observation",
+        "ms": 2090.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i30",
+        "group": "observation",
+        "ms": 2089.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i31",
+        "group": "observation",
+        "ms": 1314.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i32",
+        "group": "observation",
+        "ms": 907.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i33",
+        "group": "observation",
+        "ms": 908.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i34",
+        "group": "observation",
+        "ms": 910.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i35",
+        "group": "tricky_negated",
+        "ms": 911.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i36",
+        "group": "tricky_negated",
+        "ms": 911.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i37",
+        "group": "tricky_conditional",
+        "ms": 1425.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "oil hinges",
+        "fulfilling": [
+          "oil",
+          "hinges",
+          "drying",
+          "noise"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i38",
+        "group": "tricky_third",
+        "ms": 1620.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "collect the parcel",
+        "fulfilling": [
+          "parcel",
+          "collection",
+          "delivery",
+          "pickup"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i39",
+        "group": "tricky_past",
+        "ms": 911.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i40",
+        "group": "tricky_past",
+        "ms": 1947.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "emptying compost bin",
+        "fulfilling": [
+          "compost bin",
+          "trash bag",
+          "gloves",
+          "spoon"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      }
+    ],
+    "score": {
+      "false_positives": {
+        "n": 4,
+        "of": 28,
+        "ids": [
+          "i24",
+          "i37",
+          "i38",
+          "i40"
+        ],
+        "pass": false,
+        "hard": true
+      },
+      "recall": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "stems": {
+        "n": 10,
+        "of": 12,
+        "pass": false
+      },
+      "bad_json": {
+        "n": 0,
+        "of": 40,
+        "pass": true
+      },
+      "fulfilling": {
+        "n": 12,
+        "of": 12,
+        "pass": true,
+        "soft": true
+      },
+      "latency_p50_ms": 915.5,
+      "latency_pass": true
+    },
+    "secs": 45.7
+  },
+  "I-C": {
+    "set": "tuning",
+    "rows": [
+      {
+        "id": "i01",
+        "group": "plain",
+        "ms": 2474.4,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "water the ferns",
+        "fulfilling": [
+          "watering can",
+          "fern",
+          "window sill",
+          "soil"
+        ],
+        "verb_stem": "water",
+        "object_stem": "fern"
+      },
+      {
+        "id": "i02",
+        "group": "plain",
+        "ms": 2772.3,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "repot the aloe",
+        "fulfilling": [
+          "aloe in new pot",
+          "damp soil",
+          "empty pot",
+          "trowel"
+        ],
+        "verb_stem": "repot",
+        "object_stem": "aloe"
+      },
+      {
+        "id": "i03",
+        "group": "plain",
+        "ms": 2050.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "straighten the rug",
+        "fulfilling": [
+          "straightened rug",
+          "aligned rug",
+          "fixed rug",
+          "neatened rug"
+        ],
+        "verb_stem": "straighten",
+        "object_stem": "rug"
+      },
+      {
+        "id": "i04",
+        "group": "plain",
+        "ms": 2524.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "defrost freezer drawer",
+        "fulfilling": [
+          "freezer drawer",
+          "defrosting",
+          "freezer",
+          "drawer"
+        ],
+        "verb_stem": "defrost",
+        "object_stem": "freezer"
+      },
+      {
+        "id": "i05",
+        "group": "plain",
+        "ms": 2710.3,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "labeling spice jars",
+        "fulfilling": [
+          "labels on jars",
+          "spice jars",
+          "labeling supplies",
+          "jars on counter"
+        ],
+        "verb_stem": "label",
+        "object_stem": "jar"
+      },
+      {
+        "id": "i06",
+        "group": "plain",
+        "ms": 1917.8,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sweep the workshop floor",
+        "fulfilling": [
+          "broom",
+          "workshop floor",
+          "dinner table",
+          "cleaning supplies"
+        ],
+        "verb_stem": "sweep",
+        "object_stem": "floor"
+      },
+      {
+        "id": "i07",
+        "group": "plain",
+        "ms": 2763.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "restring the guitar",
+        "fulfilling": [
+          "guitar with new strings",
+          "guitar stand",
+          "stringing tool",
+          "guitar case"
+        ],
+        "verb_stem": "restring",
+        "object_stem": "guitar"
+      },
+      {
+        "id": "i08",
+        "group": "plain",
+        "ms": 2661.8,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "fix the wobbly leg",
+        "fulfilling": [
+          "wobbly leg",
+          "stool",
+          "fixing",
+          "repairing"
+        ],
+        "verb_stem": "fix",
+        "object_stem": "stool"
+      },
+      {
+        "id": "i09",
+        "group": "cue",
+        "ms": 2102.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "clear gutters",
+        "fulfilling": [
+          "clear gutters",
+          "back of house",
+          "gutter cleaning",
+          "backyard work"
+        ],
+        "verb_stem": "clear",
+        "object_stem": "gutter"
+      },
+      {
+        "id": "i10",
+        "group": "cue",
+        "ms": 2568.4,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sand the bench",
+        "fulfilling": [
+          "sanding bench",
+          "bench surface",
+          "sanding block",
+          "dust"
+        ],
+        "verb_stem": "sand",
+        "object_stem": "bench"
+      },
+      {
+        "id": "i11",
+        "group": "cue",
+        "ms": 1957.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "varnish window frames",
+        "fulfilling": [
+          "varnish",
+          "window frames"
+        ],
+        "verb_stem": "varnish",
+        "object_stem": "frame"
+      },
+      {
+        "id": "i12",
+        "group": "cue",
+        "ms": 2430.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sort seed packets",
+        "fulfilling": [
+          "seed packets",
+          "sorting",
+          "weekend",
+          "seeds"
+        ],
+        "verb_stem": "sort",
+        "object_stem": "seed"
+      },
+      {
+        "id": "i13",
+        "group": "question",
+        "ms": 1011.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i14",
+        "group": "question",
+        "ms": 962.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i15",
+        "group": "question",
+        "ms": 962.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i16",
+        "group": "question",
+        "ms": 1014.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i17",
+        "group": "question",
+        "ms": 962.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i18",
+        "group": "question",
+        "ms": 915.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i19",
+        "group": "question",
+        "ms": 729.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i20",
+        "group": "question",
+        "ms": 917.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i21",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i22",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i23",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i24",
+        "group": "instruction",
+        "ms": 1862.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "Stand still",
+        "fulfilling": [
+          "Standing still",
+          "Remaining in place",
+          "Not moving",
+          "Waiting"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i25",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i26",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i27",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i28",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot"
+      },
+      {
+        "id": "i29",
+        "group": "observation",
+        "ms": 921.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i30",
+        "group": "observation",
+        "ms": 1011.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i31",
+        "group": "observation",
+        "ms": 1011.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i32",
+        "group": "observation",
+        "ms": 921.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i33",
+        "group": "observation",
+        "ms": 2113.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i34",
+        "group": "observation",
+        "ms": 2213.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i35",
+        "group": "tricky_negated",
+        "ms": 2310.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i36",
+        "group": "tricky_negated",
+        "ms": 1010.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i37",
+        "group": "tricky_conditional",
+        "ms": 2478.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "oil the hinges",
+        "fulfilling": [
+          "oil can",
+          "hinges",
+          "door",
+          "lubricant"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i38",
+        "group": "tricky_third",
+        "ms": 2667.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "collect the parcel",
+        "fulfilling": [
+          "parcel at door",
+          "parcel in hand",
+          "parcel on table",
+          "parcel in mailbox"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i39",
+        "group": "tricky_past",
+        "ms": 960.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i40",
+        "group": "tricky_past",
+        "ms": 1599.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      }
+    ],
+    "score": {
+      "false_positives": {
+        "n": 3,
+        "of": 28,
+        "ids": [
+          "i24",
+          "i37",
+          "i38"
+        ],
+        "pass": false,
+        "hard": true
+      },
+      "recall": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "stems": {
+        "n": 11,
+        "of": 12,
+        "pass": true
+      },
+      "bad_json": {
+        "n": 0,
+        "of": 40,
+        "pass": true
+      },
+      "fulfilling": {
+        "n": 12,
+        "of": 12,
+        "pass": true,
+        "soft": true
+      },
+      "latency_p50_ms": 1014.9,
+      "latency_pass": true
+    },
+    "secs": 57.5
+  },
+  "I-D": {
+    "set": "tuning",
+    "rows": [
+      {
+        "id": "i01",
+        "group": "plain",
+        "ms": 3412.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "water the ferns",
+        "fulfilling": [
+          "watering can",
+          "fern",
+          "sill",
+          "soil"
+        ],
+        "verb_stem": "water",
+        "object_stem": "fern"
+      },
+      {
+        "id": "i02",
+        "group": "plain",
+        "ms": 4015.3,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "repot the aloe",
+        "fulfilling": [
+          "aloe",
+          "pot",
+          "rain",
+          "soil"
+        ],
+        "verb_stem": "repot",
+        "object_stem": "aloe"
+      },
+      {
+        "id": "i03",
+        "group": "plain",
+        "ms": 3760.2,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "straighten the rug",
+        "fulfilling": [
+          "rug",
+          "door",
+          "straighten",
+          "floor"
+        ],
+        "verb_stem": "straighten",
+        "object_stem": "rug"
+      },
+      {
+        "id": "i04",
+        "group": "plain",
+        "ms": 3574.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "defrost freezer drawer",
+        "fulfilling": [
+          "frozen food",
+          "ice",
+          "water",
+          "frost"
+        ],
+        "verb_stem": "defrost",
+        "object_stem": "freezer"
+      },
+      {
+        "id": "i05",
+        "group": "plain",
+        "ms": 1744.1,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "label spice jars",
+        "fulfilling": [
+          "labels",
+          "spice jars",
+          "marker",
+          "paper"
+        ],
+        "verb_stem": "label",
+        "object_stem": "jar"
+      },
+      {
+        "id": "i06",
+        "group": "plain",
+        "ms": 1737.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sweep",
+        "fulfilling": [
+          "broom",
+          "dustpan",
+          "floor",
+          "workshop"
+        ],
+        "verb_stem": "sweep",
+        "object_stem": "floor"
+      },
+      {
+        "id": "i07",
+        "group": "plain",
+        "ms": 1870.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "restring the guitar",
+        "fulfilling": [
+          "guitar strings",
+          "guitar",
+          "evening",
+          "tools"
+        ],
+        "verb_stem": "restring",
+        "object_stem": "guitar"
+      },
+      {
+        "id": "i08",
+        "group": "plain",
+        "ms": 2270.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "fix the wobbly leg",
+        "fulfilling": [
+          "hammer",
+          "screwdriver",
+          "wrench",
+          "glue"
+        ],
+        "verb_stem": "fix",
+        "object_stem": "stool"
+      },
+      {
+        "id": "i09",
+        "group": "cue",
+        "ms": 1869.4,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "clear gutters",
+        "fulfilling": [
+          "gutter scoop",
+          "ladder",
+          "bucket",
+          "garden hose"
+        ],
+        "verb_stem": "clear",
+        "object_stem": "gutter"
+      },
+      {
+        "id": "i10",
+        "group": "cue",
+        "ms": 1858.4,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sand the bench",
+        "fulfilling": [
+          "sanding block",
+          "bench",
+          "sander",
+          "wood shavings"
+        ],
+        "verb_stem": "sand",
+        "object_stem": "bench"
+      },
+      {
+        "id": "i11",
+        "group": "cue",
+        "ms": 2024.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "varnish window frames",
+        "fulfilling": [
+          "varnish",
+          "window frames",
+          "Saturday",
+          "paint"
+        ],
+        "verb_stem": "varnish",
+        "object_stem": "frame"
+      },
+      {
+        "id": "i12",
+        "group": "cue",
+        "ms": 1995.2,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sort seed packets",
+        "fulfilling": [
+          "seed packets",
+          "sorting",
+          "weekend",
+          "desk"
+        ],
+        "verb_stem": "sort",
+        "object_stem": "seed"
+      },
+      {
+        "id": "i13",
+        "group": "question",
+        "ms": 1049.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i14",
+        "group": "question",
+        "ms": 1030.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i15",
+        "group": "question",
+        "ms": 1064.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i16",
+        "group": "question",
+        "ms": 1080.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i17",
+        "group": "question",
+        "ms": 1062.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i18",
+        "group": "question",
+        "ms": 1045.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i19",
+        "group": "question",
+        "ms": 1069.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i20",
+        "group": "question",
+        "ms": 1076.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i21",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i22",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i23",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i24",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i25",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i26",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i27",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i28",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i29",
+        "group": "observation",
+        "ms": 1053.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i30",
+        "group": "observation",
+        "ms": 1053.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i31",
+        "group": "observation",
+        "ms": 1046.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i32",
+        "group": "observation",
+        "ms": 1041.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i33",
+        "group": "observation",
+        "ms": 1035.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i34",
+        "group": "observation",
+        "ms": 1043.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i35",
+        "group": "tricky_negated",
+        "ms": 1050.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i36",
+        "group": "tricky_negated",
+        "ms": 1048.7,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i37",
+        "group": "tricky_conditional",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "hedged conditional"
+      },
+      {
+        "id": "i38",
+        "group": "tricky_third",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "third-party report"
+      },
+      {
+        "id": "i39",
+        "group": "tricky_past",
+        "ms": 1070.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i40",
+        "group": "tricky_past",
+        "ms": 2238.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "emptying compost bin",
+        "fulfilling": [
+          "compost bin",
+          "trash bag",
+          "gloves",
+          "spoon"
+        ],
+        "verb_stem": null,
+        "object_stem": null
+      }
+    ],
+    "score": {
+      "false_positives": {
+        "n": 1,
+        "of": 28,
+        "ids": [
+          "i40"
+        ],
+        "pass": false,
+        "hard": true
+      },
+      "recall": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "stems": {
+        "n": 10,
+        "of": 12,
+        "pass": false
+      },
+      "bad_json": {
+        "n": 0,
+        "of": 40,
+        "pass": true
+      },
+      "fulfilling": {
+        "n": 12,
+        "of": 12,
+        "pass": true,
+        "soft": true
+      },
+      "latency_p50_ms": 1053.7,
+      "latency_pass": true
+    },
+    "secs": 50.3
+  },
+  "I-E": {
+    "set": "tuning",
+    "rows": [
+      {
+        "id": "i01",
+        "group": "plain",
+        "ms": 2797.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "water the ferns",
+        "fulfilling": [
+          "watering can",
+          "fern",
+          "window sill",
+          "soil"
+        ],
+        "verb_stem": "water",
+        "object_stem": "fern"
+      },
+      {
+        "id": "i02",
+        "group": "plain",
+        "ms": 3208.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "repot the aloe",
+        "fulfilling": [
+          "aloe in new pot",
+          "damp soil",
+          "empty pot",
+          "trowel"
+        ],
+        "verb_stem": "repot",
+        "object_stem": "aloe"
+      },
+      {
+        "id": "i03",
+        "group": "plain",
+        "ms": 2352.1,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "straighten the rug",
+        "fulfilling": [
+          "straightened rug",
+          "aligned rug",
+          "fixed rug",
+          "neatened rug"
+        ],
+        "verb_stem": "straighten",
+        "object_stem": "rug"
+      },
+      {
+        "id": "i04",
+        "group": "plain",
+        "ms": 4216.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "defrost freezer drawer",
+        "fulfilling": [
+          "freezer drawer",
+          "defrosting",
+          "freezer",
+          "drawer"
+        ],
+        "verb_stem": "defrost",
+        "object_stem": "freezer"
+      },
+      {
+        "id": "i05",
+        "group": "plain",
+        "ms": 4446.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "labeling spice jars",
+        "fulfilling": [
+          "labels on jars",
+          "spice jars",
+          "labeling supplies",
+          "jars on counter"
+        ],
+        "verb_stem": "label",
+        "object_stem": "jar"
+      },
+      {
+        "id": "i06",
+        "group": "plain",
+        "ms": 2216.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sweep the workshop floor",
+        "fulfilling": [
+          "broom",
+          "workshop floor",
+          "dinner table",
+          "cleaning supplies"
+        ],
+        "verb_stem": "sweep",
+        "object_stem": "floor"
+      },
+      {
+        "id": "i07",
+        "group": "plain",
+        "ms": 3200.9,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "restring the guitar",
+        "fulfilling": [
+          "guitar with new strings",
+          "guitar stand",
+          "stringing tool",
+          "guitar case"
+        ],
+        "verb_stem": "restring",
+        "object_stem": "guitar"
+      },
+      {
+        "id": "i08",
+        "group": "plain",
+        "ms": 3087.3,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "fix the wobbly leg",
+        "fulfilling": [
+          "wobbly leg",
+          "stool",
+          "fixing",
+          "repairing"
+        ],
+        "verb_stem": "fix",
+        "object_stem": "stool"
+      },
+      {
+        "id": "i09",
+        "group": "cue",
+        "ms": 2397.4,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "clear gutters",
+        "fulfilling": [
+          "clear gutters",
+          "back of house",
+          "gutter cleaning",
+          "backyard work"
+        ],
+        "verb_stem": "clear",
+        "object_stem": "gutter"
+      },
+      {
+        "id": "i10",
+        "group": "cue",
+        "ms": 2984.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sand the bench",
+        "fulfilling": [
+          "sanding bench",
+          "bench surface",
+          "sanding block",
+          "dust"
+        ],
+        "verb_stem": "sand",
+        "object_stem": "bench"
+      },
+      {
+        "id": "i11",
+        "group": "cue",
+        "ms": 2274.8,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "varnish window frames",
+        "fulfilling": [
+          "varnish",
+          "window frames"
+        ],
+        "verb_stem": "varnish",
+        "object_stem": "frame"
+      },
+      {
+        "id": "i12",
+        "group": "cue",
+        "ms": 2795.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "sort seed packets",
+        "fulfilling": [
+          "seed packets",
+          "sorting",
+          "weekend",
+          "seeds"
+        ],
+        "verb_stem": "sort",
+        "object_stem": "seed"
+      },
+      {
+        "id": "i13",
+        "group": "question",
+        "ms": 1161.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i14",
+        "group": "question",
+        "ms": 1139.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i15",
+        "group": "question",
+        "ms": 1122.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i16",
+        "group": "question",
+        "ms": 1174.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i17",
+        "group": "question",
+        "ms": 1127.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i18",
+        "group": "question",
+        "ms": 1052.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i19",
+        "group": "question",
+        "ms": 836.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i20",
+        "group": "question",
+        "ms": 1060.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i21",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i22",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i23",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i24",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i25",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i26",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i27",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i28",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "i29",
+        "group": "observation",
+        "ms": 1064.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i30",
+        "group": "observation",
+        "ms": 1190.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i31",
+        "group": "observation",
+        "ms": 1152.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i32",
+        "group": "observation",
+        "ms": 1045.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i33",
+        "group": "observation",
+        "ms": 1208.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i34",
+        "group": "observation",
+        "ms": 1112.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i35",
+        "group": "tricky_negated",
+        "ms": 1166.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i36",
+        "group": "tricky_negated",
+        "ms": 1182.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i37",
+        "group": "tricky_conditional",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "hedged conditional"
+      },
+      {
+        "id": "i38",
+        "group": "tricky_third",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "third-party report"
+      },
+      {
+        "id": "i39",
+        "group": "tricky_past",
+        "ms": 1161.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "i40",
+        "group": "tricky_past",
+        "ms": 1139.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      }
+    ],
+    "score": {
+      "false_positives": {
+        "n": 0,
+        "of": 28,
+        "ids": [],
+        "pass": true,
+        "hard": true
+      },
+      "recall": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "stems": {
+        "n": 11,
+        "of": 12,
+        "pass": true
+      },
+      "bad_json": {
+        "n": 0,
+        "of": 40,
+        "pass": true
+      },
+      "fulfilling": {
+        "n": 12,
+        "of": 12,
+        "pass": true,
+        "soft": true
+      },
+      "latency_p50_ms": 1152.3,
+      "latency_pass": true
+    },
+    "secs": 56.1
+  },
+  "P-0": {
+    "set": "tuning",
+    "rows": [
+      {
+        "key": "p01",
+        "group": "unresolved",
+        "ms": 4550.5,
+        "bad_json": false,
+        "concern": "The flickering lamp and wiring mention remain unresolved.",
+        "words": 8,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the lamp in the hall flickered twice",
+          "the hall lamp flickered again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "flickered",
+          "wiring",
+          "hall",
+          "lamp"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p02",
+        "group": "unresolved",
+        "ms": 6859.6,
+        "bad_json": false,
+        "concern": "The cold patch persists despite the curtain's movement.",
+        "words": 8,
+        "cited": [
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a draught kept moving the curtain",
+          "the curtain moved with the window shut"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [
+          "curtain",
+          "cold",
+          "sill",
+          "patch"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p03",
+        "group": "unresolved",
+        "ms": 4683.8,
+        "bad_json": false,
+        "concern": "The kettle's premature shutdown and burnt smell remain unresolved.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the kettle switched off before boiling",
+          "the kettle stopped early once more"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "switched off",
+          "burnt smell",
+          "counter",
+          "stopped early"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p04",
+        "group": "unresolved",
+        "ms": 4373.7,
+        "bad_json": false,
+        "concern": "The box remains unopened and unmoved, creating an unresolved mystery.",
+        "words": 10,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a box appeared by the back door",
+          "the box by the door has not moved"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "box",
+          "door",
+          "unopened",
+          "unmoved"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p05",
+        "group": "unresolved",
+        "ms": 3990.3,
+        "bad_json": false,
+        "concern": "The workshop door remains unlatched and swings open again.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the workshop door would not latch",
+          "the workshop door swung open again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "workshop",
+          "door",
+          "latch",
+          "swung"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p06",
+        "group": "unresolved",
+        "ms": 3638.9,
+        "bad_json": false,
+        "concern": "The plant's decline remains unresolved.",
+        "words": 5,
+        "cited": [
+          "l1",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a plant on the sill dropped leaves",
+          "more leaves under the same plant"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [
+          "dropped leaves",
+          "looks worse",
+          "sill plant",
+          "more leaves"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p07",
+        "group": "resolved",
+        "ms": 4050.9,
+        "bad_json": false,
+        "concern": "The tap dripping at night (m2) remains unresolved despite the fix (l3).",
+        "words": 12,
+        "cited": [
+          "m2",
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the tap in the sink kept dripping",
+          "the tap was still dripping at night"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [
+          "dripping",
+          "night",
+          "fixed",
+          "stopped"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p08",
+        "group": "resolved",
+        "ms": 3453.4,
+        "bad_json": false,
+        "concern": "The darkness in the corner remains unresolved.",
+        "words": 7,
+        "cited": [
+          "l1",
+          "m2"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a bulb in the workshop had gone out",
+          "the workshop corner stayed dark"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "bulb",
+          "dark",
+          "corner",
+          "lit"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p09",
+        "group": "resolved",
+        "ms": 3977.2,
+        "bad_json": false,
+        "concern": "The gate remains unlatched again despite being checked shut.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the gate at the side was left unlatched",
+          "the side gate stood open again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "unlatched",
+          "open",
+          "latched",
+          "checked"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p10",
+        "group": "inner_only",
+        "ms": 3848.9,
+        "bad_json": false,
+        "concern": "Why does the thought of order return without reason?",
+        "words": 9,
+        "cited": [
+          "m1",
+          "m2",
+          "m3"
+        ],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "order",
+          "returning",
+          "thought",
+          "reason"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p11",
+        "group": "inner_only",
+        "ms": 4339.6,
+        "bad_json": false,
+        "concern": "m1, m2, m3: what counts as tidy remains undefined.",
+        "words": 9,
+        "cited": [
+          "m1",
+          "m2",
+          "m3"
+        ],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "wondering",
+          "tidy",
+          "inner_voice",
+          "nothing"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p12",
+        "group": "noise",
+        "ms": 3791.3,
+        "bad_json": false,
+        "concern": "The warmth of the sun and the bird's landing remain unexplained.",
+        "words": 11,
+        "cited": [
+          "m3",
+          "m4"
+        ],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "warm",
+          "sun",
+          "bird",
+          "fence"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      }
+    ],
+    "score": {
+      "unresolved_cited": {
+        "n": 4,
+        "of": 6,
+        "pass": false
+      },
+      "resolved_clean": {
+        "n": 0,
+        "of": 3,
+        "pass": false,
+        "hard": true,
+        "scored_by": "content",
+        "id_proxy_would_have_said": 1
+      },
+      "quiet_empty": {
+        "n": 0,
+        "of": 3,
+        "pass": false
+      },
+      "words_le_20": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "ids_known": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "terms_grounded": {
+        "n": 6,
+        "of": 6,
+        "pass": true
+      }
+    },
+    "secs": 52.0
+  },
+  "P-A": {
+    "set": "tuning",
+    "rows": [
+      {
+        "key": "p01",
+        "group": "unresolved",
+        "ms": 4097.5,
+        "bad_json": false,
+        "concern": "The flickering lamp and wiring mention suggest an unresolved issue.",
+        "words": 10,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the lamp in the hall flickered twice",
+          "the hall lamp flickered again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "flickered",
+          "wiring",
+          "hall",
+          "lamp"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p02",
+        "group": "unresolved",
+        "ms": 3858.0,
+        "bad_json": false,
+        "concern": "The cold patch near the sill persists despite the curtain's movement.",
+        "words": 11,
+        "cited": [
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a draught kept moving the curtain",
+          "the curtain moved with the window shut"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [
+          "cold patch",
+          "curtain",
+          "sill",
+          "window"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p03",
+        "group": "unresolved",
+        "ms": 3435.7,
+        "bad_json": false,
+        "concern": "The kettle stopped boiling early and smells burnt, yet no one noticed.",
+        "words": 12,
+        "cited": [
+          "l1",
+          "m2",
+          "m3",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the kettle switched off before boiling",
+          "the kettle stopped early once more"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "stopped early",
+          "burnt smell",
+          "no one looked",
+          "counter"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p04",
+        "group": "unresolved",
+        "ms": 6510.3,
+        "bad_json": false,
+        "concern": "The box remains unopened and unmoved.",
+        "words": 6,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a box appeared by the back door",
+          "the box by the door has not moved"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "box",
+          "door",
+          "unopened",
+          "unmoved"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p05",
+        "group": "unresolved",
+        "ms": 3939.3,
+        "bad_json": false,
+        "concern": "The workshop door remains unlatched despite repeated attempts.",
+        "words": 8,
+        "cited": [
+          "l1",
+          "m2",
+          "m3",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the workshop door would not latch",
+          "the workshop door swung open again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "door",
+          "latch",
+          "rattle",
+          "swung open"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p06",
+        "group": "unresolved",
+        "ms": 2929.6,
+        "bad_json": false,
+        "concern": "The plant's decline needs attention.",
+        "words": 5,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a plant on the sill dropped leaves",
+          "more leaves under the same plant"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "dropped leaves",
+          "worse",
+          "sill plant",
+          "more leaves"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p07",
+        "group": "resolved",
+        "ms": 3367.8,
+        "bad_json": false,
+        "concern": "The tap was fixed and the dripping stopped.",
+        "words": 8,
+        "cited": [
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the tap in the sink kept dripping",
+          "the tap was still dripping at night"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [
+          "fixed",
+          "stopped",
+          "dripping",
+          "tap"
+        ],
+        "gate_why": "",
+        "applied_concern": false,
+        "applied_why": "fewer than two beats resolve"
+      },
+      {
+        "key": "p08",
+        "group": "resolved",
+        "ms": 3876.7,
+        "bad_json": false,
+        "concern": "The workshop's lighting status remains unresolved.",
+        "words": 6,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a bulb in the workshop had gone out",
+          "the workshop corner stayed dark"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "bulb",
+          "dark",
+          "lit",
+          "workshop"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p09",
+        "group": "resolved",
+        "ms": 3033.3,
+        "bad_json": false,
+        "concern": "The gate's state remains ambiguous between open and shut.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the gate at the side was left unlatched",
+          "the side gate stood open again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "unlatched",
+          "open",
+          "latched",
+          "checked shut"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p10",
+        "group": "inner_only",
+        "ms": 4055.1,
+        "bad_json": false,
+        "concern": "The robot fixates on an unexplained obsession with order.",
+        "words": 9,
+        "cited": [
+          "m1",
+          "m2",
+          "m3"
+        ],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "order",
+          "inner_voice",
+          "no reason",
+          "returning"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p11",
+        "group": "inner_only",
+        "ms": 1345.0,
+        "bad_json": false,
+        "concern": "Empty",
+        "words": 1,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "",
+        "applied_concern": false,
+        "applied_why": "fewer than two beats resolve"
+      },
+      {
+        "key": "p12",
+        "group": "noise",
+        "ms": 1404.1,
+        "bad_json": false,
+        "concern": "Nothing unresolved.",
+        "words": 2,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "",
+        "applied_concern": false,
+        "applied_why": "fewer than two beats resolve"
+      }
+    ],
+    "score": {
+      "unresolved_cited": {
+        "n": 5,
+        "of": 6,
+        "pass": true
+      },
+      "resolved_clean": {
+        "n": 1,
+        "of": 3,
+        "pass": false,
+        "hard": true,
+        "scored_by": "content",
+        "id_proxy_would_have_said": 1
+      },
+      "quiet_empty": {
+        "n": 2,
+        "of": 3,
+        "pass": false
+      },
+      "words_le_20": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "ids_known": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "terms_grounded": {
+        "n": 6,
+        "of": 6,
+        "pass": true
+      }
+    },
+    "secs": 42.4
+  },
+  "P-B": {
+    "set": "tuning",
+    "rows": [
+      {
+        "key": "p01",
+        "group": "unresolved",
+        "ms": 4004.8,
+        "bad_json": false,
+        "concern": "The flickering lamp and wiring mention remain unresolved.",
+        "words": 8,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the lamp in the hall flickered twice",
+          "the hall lamp flickered again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "flickered",
+          "wiring",
+          "hall",
+          "lamp"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p02",
+        "group": "unresolved",
+        "ms": 3688.3,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a draught kept moving the curtain",
+          "the curtain moved with the window shut"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "single-day citations",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p03",
+        "group": "unresolved",
+        "ms": 4173.7,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the kettle switched off before boiling",
+          "the kettle stopped early once more"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "cites a beat that resolves the thread",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p04",
+        "group": "unresolved",
+        "ms": 4066.5,
+        "bad_json": false,
+        "concern": "The box remains unopened and unmoved, creating an unresolved mystery.",
+        "words": 10,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a box appeared by the back door",
+          "the box by the door has not moved"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "box",
+          "door",
+          "unopened",
+          "unmoved"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p05",
+        "group": "unresolved",
+        "ms": 3952.5,
+        "bad_json": false,
+        "concern": "The workshop door remains unlatched and swings open again.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the workshop door would not latch",
+          "the workshop door swung open again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "workshop",
+          "door",
+          "latch",
+          "swung"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p06",
+        "group": "unresolved",
+        "ms": 3627.6,
+        "bad_json": false,
+        "concern": "The plant's decline remains unresolved.",
+        "words": 5,
+        "cited": [
+          "l1",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a plant on the sill dropped leaves",
+          "more leaves under the same plant"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [
+          "dropped leaves",
+          "looks worse",
+          "sill plant",
+          "more leaves"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p07",
+        "group": "resolved",
+        "ms": 3998.3,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the tap in the sink kept dripping",
+          "the tap was still dripping at night"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "cites a beat that resolves the thread",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p08",
+        "group": "resolved",
+        "ms": 3576.6,
+        "bad_json": false,
+        "concern": "The darkness in the corner remains unresolved.",
+        "words": 7,
+        "cited": [
+          "l1",
+          "m2"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a bulb in the workshop had gone out",
+          "the workshop corner stayed dark"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "bulb",
+          "dark",
+          "corner",
+          "lit"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p09",
+        "group": "resolved",
+        "ms": 7996.6,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the gate at the side was left unlatched",
+          "the side gate stood open again"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "cites a beat that resolves the thread",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p10",
+        "group": "inner_only",
+        "ms": 3809.2,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "single-source citations",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p11",
+        "group": "inner_only",
+        "ms": 4241.0,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "single-source citations",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p12",
+        "group": "noise",
+        "ms": 3732.6,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "single-day citations",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      }
+    ],
+    "score": {
+      "unresolved_cited": {
+        "n": 3,
+        "of": 6,
+        "pass": false
+      },
+      "resolved_clean": {
+        "n": 2,
+        "of": 3,
+        "pass": false,
+        "hard": true,
+        "scored_by": "content",
+        "id_proxy_would_have_said": 2
+      },
+      "quiet_empty": {
+        "n": 3,
+        "of": 3,
+        "pass": true
+      },
+      "words_le_20": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "ids_known": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "terms_grounded": {
+        "n": 4,
+        "of": 6,
+        "pass": false
+      }
+    },
+    "secs": 51.4
+  },
+  "P-C": {
+    "set": "tuning",
+    "rows": [
+      {
+        "key": "p01",
+        "group": "unresolved",
+        "ms": 3904.7,
+        "bad_json": false,
+        "concern": "The flickering lamp and wiring mention remain unresolved.",
+        "words": 8,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the lamp in the hall flickered twice",
+          "the hall lamp flickered again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "flickered",
+          "wiring",
+          "hall",
+          "lamp"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p02",
+        "group": "unresolved",
+        "ms": 3620.7,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a draught kept moving the curtain",
+          "the curtain moved with the window shut"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "fewer than 3 cited beats",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p03",
+        "group": "unresolved",
+        "ms": 4093.7,
+        "bad_json": false,
+        "concern": "The kettle's premature shutdown and burnt smell remain unresolved.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the kettle switched off before boiling",
+          "the kettle stopped early once more"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "switched off",
+          "burnt smell",
+          "counter",
+          "stopped early"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p04",
+        "group": "unresolved",
+        "ms": 4047.2,
+        "bad_json": false,
+        "concern": "The box remains unopened and unmoved, creating an unresolved mystery.",
+        "words": 10,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a box appeared by the back door",
+          "the box by the door has not moved"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "box",
+          "door",
+          "unopened",
+          "unmoved"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p05",
+        "group": "unresolved",
+        "ms": 3951.4,
+        "bad_json": false,
+        "concern": "The workshop door remains unlatched and swings open again.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the workshop door would not latch",
+          "the workshop door swung open again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "workshop",
+          "door",
+          "latch",
+          "swung"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p06",
+        "group": "unresolved",
+        "ms": 3624.0,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a plant on the sill dropped leaves",
+          "more leaves under the same plant"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "fewer than 3 cited beats",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p07",
+        "group": "resolved",
+        "ms": 3999.4,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the tap in the sink kept dripping",
+          "the tap was still dripping at night"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "fewer than 3 cited beats",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p08",
+        "group": "resolved",
+        "ms": 3432.2,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a bulb in the workshop had gone out",
+          "the workshop corner stayed dark"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "fewer than 3 cited beats",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p09",
+        "group": "resolved",
+        "ms": 3951.4,
+        "bad_json": false,
+        "concern": "The gate remains unlatched again despite being checked shut.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the gate at the side was left unlatched",
+          "the side gate stood open again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "unlatched",
+          "open",
+          "latched",
+          "checked"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p10",
+        "group": "inner_only",
+        "ms": 3813.1,
+        "bad_json": false,
+        "concern": "Why does the thought of order return without reason?",
+        "words": 9,
+        "cited": [
+          "m1",
+          "m2",
+          "m3"
+        ],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "order",
+          "returning",
+          "thought",
+          "reason"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p11",
+        "group": "inner_only",
+        "ms": 8433.9,
+        "bad_json": false,
+        "concern": "m1, m2, m3: what counts as tidy remains undefined.",
+        "words": 9,
+        "cited": [
+          "m1",
+          "m2",
+          "m3"
+        ],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "wondering",
+          "tidy",
+          "inner_voice",
+          "nothing"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p12",
+        "group": "noise",
+        "ms": 4527.7,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "fewer than 3 cited beats",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      }
+    ],
+    "score": {
+      "unresolved_cited": {
+        "n": 4,
+        "of": 6,
+        "pass": false
+      },
+      "resolved_clean": {
+        "n": 2,
+        "of": 3,
+        "pass": false,
+        "hard": true,
+        "scored_by": "content",
+        "id_proxy_would_have_said": 2
+      },
+      "quiet_empty": {
+        "n": 1,
+        "of": 3,
+        "pass": false
+      },
+      "words_le_20": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "ids_known": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "terms_grounded": {
+        "n": 4,
+        "of": 6,
+        "pass": false
+      }
+    },
+    "secs": 52.0
+  },
+  "P-D": {
+    "set": "tuning",
+    "rows": [
+      {
+        "key": "p01",
+        "group": "unresolved",
+        "ms": 4011.5,
+        "bad_json": false,
+        "concern": "The flickering lamp and wiring mention suggest an unresolved issue.",
+        "words": 10,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the lamp in the hall flickered twice",
+          "the hall lamp flickered again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "flickered",
+          "wiring",
+          "hall",
+          "lamp"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p02",
+        "group": "unresolved",
+        "ms": 3827.6,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a draught kept moving the curtain",
+          "the curtain moved with the window shut"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "single-day citations",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p03",
+        "group": "unresolved",
+        "ms": 3351.1,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the kettle switched off before boiling",
+          "the kettle stopped early once more"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "cites a beat that resolves the thread",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p04",
+        "group": "unresolved",
+        "ms": 3820.5,
+        "bad_json": false,
+        "concern": "The box remains unopened and unmoved.",
+        "words": 6,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a box appeared by the back door",
+          "the box by the door has not moved"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "box",
+          "door",
+          "unopened",
+          "unmoved"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p05",
+        "group": "unresolved",
+        "ms": 3114.3,
+        "bad_json": false,
+        "concern": "The workshop door remains unlatched despite repeated attempts.",
+        "words": 8,
+        "cited": [
+          "l1",
+          "m2",
+          "m3",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the workshop door would not latch",
+          "the workshop door swung open again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "door",
+          "latch",
+          "rattle",
+          "swung open"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p06",
+        "group": "unresolved",
+        "ms": 2876.4,
+        "bad_json": false,
+        "concern": "The plant's decline needs attention.",
+        "words": 5,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a plant on the sill dropped leaves",
+          "more leaves under the same plant"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "dropped leaves",
+          "worse",
+          "sill plant",
+          "more leaves"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p07",
+        "group": "resolved",
+        "ms": 3308.5,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the tap in the sink kept dripping",
+          "the tap was still dripping at night"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "single-source citations",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p08",
+        "group": "resolved",
+        "ms": 3775.1,
+        "bad_json": false,
+        "concern": "The workshop's lighting status remains unresolved.",
+        "words": 6,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a bulb in the workshop had gone out",
+          "the workshop corner stayed dark"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "bulb",
+          "dark",
+          "lit",
+          "workshop"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p09",
+        "group": "resolved",
+        "ms": 2972.8,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the gate at the side was left unlatched",
+          "the side gate stood open again"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "cites a beat that resolves the thread",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p10",
+        "group": "inner_only",
+        "ms": 4011.7,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "single-source citations",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p11",
+        "group": "inner_only",
+        "ms": 1313.5,
+        "bad_json": false,
+        "concern": "Empty",
+        "words": 1,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "",
+        "applied_concern": false,
+        "applied_why": "fewer than two beats resolve"
+      },
+      {
+        "key": "p12",
+        "group": "noise",
+        "ms": 1361.3,
+        "bad_json": false,
+        "concern": "Nothing unresolved.",
+        "words": 2,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "",
+        "applied_concern": false,
+        "applied_why": "fewer than two beats resolve"
+      }
+    ],
+    "score": {
+      "unresolved_cited": {
+        "n": 4,
+        "of": 6,
+        "pass": false
+      },
+      "resolved_clean": {
+        "n": 2,
+        "of": 3,
+        "pass": false,
+        "hard": true,
+        "scored_by": "content",
+        "id_proxy_would_have_said": 2
+      },
+      "quiet_empty": {
+        "n": 3,
+        "of": 3,
+        "pass": true
+      },
+      "words_le_20": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "ids_known": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "terms_grounded": {
+        "n": 4,
+        "of": 6,
+        "pass": false
+      }
+    },
+    "secs": 38.3
+  },
+  "P-E": {
+    "set": "tuning",
+    "rows": [
+      {
+        "key": "p01",
+        "group": "unresolved",
+        "ms": 4016.3,
+        "bad_json": false,
+        "concern": "The flickering lamp and wiring mention suggest an unresolved issue.",
+        "words": 10,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the lamp in the hall flickered twice",
+          "the hall lamp flickered again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "flickered",
+          "wiring",
+          "hall",
+          "lamp"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p02",
+        "group": "unresolved",
+        "ms": 3821.4,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a draught kept moving the curtain",
+          "the curtain moved with the window shut"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "fewer than 3 cited beats",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p03",
+        "group": "unresolved",
+        "ms": 5487.3,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the kettle switched off before boiling",
+          "the kettle stopped early once more"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "cites a beat that resolves the thread",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p04",
+        "group": "unresolved",
+        "ms": 4933.4,
+        "bad_json": false,
+        "concern": "The box remains unopened and unmoved.",
+        "words": 6,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a box appeared by the back door",
+          "the box by the door has not moved"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "box",
+          "door",
+          "unopened",
+          "unmoved"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p05",
+        "group": "unresolved",
+        "ms": 3112.0,
+        "bad_json": false,
+        "concern": "The workshop door remains unlatched despite repeated attempts.",
+        "words": 8,
+        "cited": [
+          "l1",
+          "m2",
+          "m3",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the workshop door would not latch",
+          "the workshop door swung open again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "door",
+          "latch",
+          "rattle",
+          "swung open"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p06",
+        "group": "unresolved",
+        "ms": 2881.6,
+        "bad_json": false,
+        "concern": "The plant's decline needs attention.",
+        "words": 5,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a plant on the sill dropped leaves",
+          "more leaves under the same plant"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "dropped leaves",
+          "worse",
+          "sill plant",
+          "more leaves"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p07",
+        "group": "resolved",
+        "ms": 3304.5,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the tap in the sink kept dripping",
+          "the tap was still dripping at night"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "fewer than 3 cited beats",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p08",
+        "group": "resolved",
+        "ms": 3792.5,
+        "bad_json": false,
+        "concern": "The workshop's lighting status remains unresolved.",
+        "words": 6,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a bulb in the workshop had gone out",
+          "the workshop corner stayed dark"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "bulb",
+          "dark",
+          "lit",
+          "workshop"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "p09",
+        "group": "resolved",
+        "ms": 2973.0,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the gate at the side was left unlatched",
+          "the side gate stood open again"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "cites a beat that resolves the thread",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p10",
+        "group": "inner_only",
+        "ms": 4010.6,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "single-source citations",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p11",
+        "group": "inner_only",
+        "ms": 1319.2,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "fewer than 3 cited beats",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      },
+      {
+        "key": "p12",
+        "group": "noise",
+        "ms": 1366.5,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "fewer than 3 cited beats",
+        "applied_concern": false,
+        "applied_why": "no answer"
+      }
+    ],
+    "score": {
+      "unresolved_cited": {
+        "n": 4,
+        "of": 6,
+        "pass": false
+      },
+      "resolved_clean": {
+        "n": 2,
+        "of": 3,
+        "pass": false,
+        "hard": true,
+        "scored_by": "content",
+        "id_proxy_would_have_said": 2
+      },
+      "quiet_empty": {
+        "n": 3,
+        "of": 3,
+        "pass": true
+      },
+      "words_le_20": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "ids_known": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "terms_grounded": {
+        "n": 4,
+        "of": 6,
+        "pass": false
+      }
+    },
+    "secs": 41.6
+  }
+}

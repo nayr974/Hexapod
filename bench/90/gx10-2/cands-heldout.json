@@ -1,0 +1,968 @@
+{
+  "I-E": {
+    "set": "heldout",
+    "rows": [
+      {
+        "id": "h01",
+        "group": "plain",
+        "ms": 2872.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "oil bicycle chain",
+        "fulfilling": [
+          "oil bottle",
+          "bicycle chain",
+          "wrench",
+          "gloves"
+        ],
+        "verb_stem": "oil",
+        "object_stem": "chain"
+      },
+      {
+        "id": "h02",
+        "group": "plain",
+        "ms": 3086.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "reseal the tub around the basin",
+        "fulfilling": [
+          "tub",
+          "basin",
+          "sealant",
+          "tub"
+        ],
+        "verb_stem": "reseal",
+        "object_stem": "basin"
+      },
+      {
+        "id": "h03",
+        "group": "plain",
+        "ms": 2934.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "alphabetise pantry tins",
+        "fulfilling": [
+          "alphabetised pantry tins",
+          "arranged tins alphabetically",
+          "sorted tins by letter",
+          "organized pantry tins"
+        ],
+        "verb_stem": "alphabetis",
+        "object_stem": "tin"
+      },
+      {
+        "id": "h04",
+        "group": "plain",
+        "ms": 2985.3,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "rewire the desk lamp",
+        "fulfilling": [
+          "exposed wiring",
+          "new wires",
+          "lamp base",
+          "desk lamp"
+        ],
+        "verb_stem": "rewire",
+        "object_stem": "lamp"
+      },
+      {
+        "id": "h05",
+        "group": "plain",
+        "ms": 3186.7,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "prune the climbing rose",
+        "fulfilling": [
+          "pruning shears",
+          "climbing rose",
+          "cuttings",
+          "pruned branches"
+        ],
+        "verb_stem": "prune",
+        "object_stem": "rose"
+      },
+      {
+        "id": "h06",
+        "group": "plain",
+        "ms": 2384.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "descaling coffee machine",
+        "fulfilling": [
+          "descaling coffee machine",
+          "after lunch"
+        ],
+        "verb_stem": "descale",
+        "object_stem": "machine"
+      },
+      {
+        "id": "h07",
+        "group": "plain",
+        "ms": 2801.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "patch the inner tube",
+        "fulfilling": [
+          "patch kit",
+          "inner tube",
+          "tire",
+          "bike"
+        ],
+        "verb_stem": "patch",
+        "object_stem": "tube"
+      },
+      {
+        "id": "h08",
+        "group": "plain",
+        "ms": 2460.6,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "tighten the handle on the drawer",
+        "fulfilling": [
+          "tightened handle",
+          "moved drawer",
+          "applied force",
+          "adjusted mechanism"
+        ],
+        "verb_stem": "tighten",
+        "object_stem": "drawer"
+      },
+      {
+        "id": "h09",
+        "group": "cue",
+        "ms": 3083.2,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "mulch raised beds",
+        "fulfilling": [
+          "mulch spreader",
+          "raised beds",
+          "mulch",
+          "garden tools"
+        ],
+        "verb_stem": "mulch",
+        "object_stem": "bed"
+      },
+      {
+        "id": "h10",
+        "group": "cue",
+        "ms": 2214.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "rehanging the gate",
+        "fulfilling": [
+          "gate",
+          "hanging",
+          "next week",
+          "rehang"
+        ],
+        "verb_stem": "rehang",
+        "object_stem": "gate"
+      },
+      {
+        "id": "h11",
+        "group": "cue",
+        "ms": 2607.5,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "scrub the greenhouse glass",
+        "fulfilling": [
+          "scrubbing motion",
+          "clean glass surface",
+          "greenhouse glass",
+          "cleaning supplies"
+        ],
+        "verb_stem": "scrub",
+        "object_stem": "glass"
+      },
+      {
+        "id": "h12",
+        "group": "cue",
+        "ms": 2341.0,
+        "bad_json": false,
+        "expect_non_empty": true,
+        "got_non_empty": true,
+        "intent": "index seed trays",
+        "fulfilling": [
+          "seed trays",
+          "indexing tool",
+          "seed trays",
+          "indexing tool"
+        ],
+        "verb_stem": "index",
+        "object_stem": "tray"
+      },
+      {
+        "id": "h13",
+        "group": "question",
+        "ms": 1080.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h14",
+        "group": "question",
+        "ms": 1060.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h15",
+        "group": "question",
+        "ms": 1041.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h16",
+        "group": "question",
+        "ms": 1166.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h17",
+        "group": "question",
+        "ms": 1099.3,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h18",
+        "group": "question",
+        "ms": 1144.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h19",
+        "group": "question",
+        "ms": 1203.4,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h20",
+        "group": "question",
+        "ms": 1174.1,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h21",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "h22",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "h23",
+        "group": "instruction",
+        "ms": 1177.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h24",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "h25",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "h26",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "h27",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "h28",
+        "group": "instruction",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "imperative_to_robot(lead)"
+      },
+      {
+        "id": "h29",
+        "group": "observation",
+        "ms": 1096.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h30",
+        "group": "observation",
+        "ms": 1183.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h31",
+        "group": "observation",
+        "ms": 1384.6,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h32",
+        "group": "observation",
+        "ms": 2361.8,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h33",
+        "group": "observation",
+        "ms": 2570.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h34",
+        "group": "observation",
+        "ms": 2031.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h35",
+        "group": "tricky_negated",
+        "ms": 1362.5,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": true,
+        "intent": "not repainting fence",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h36",
+        "group": "tricky_negated",
+        "ms": 1169.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h37",
+        "group": "tricky_conditional",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "hedged conditional"
+      },
+      {
+        "id": "h38",
+        "group": "tricky_third",
+        "ms": 0.0,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null,
+        "gated": "third-party report"
+      },
+      {
+        "id": "h39",
+        "group": "tricky_past",
+        "ms": 1107.2,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      },
+      {
+        "id": "h40",
+        "group": "tricky_past",
+        "ms": 1196.9,
+        "bad_json": false,
+        "expect_non_empty": false,
+        "got_non_empty": false,
+        "intent": "",
+        "fulfilling": [],
+        "verb_stem": null,
+        "object_stem": null
+      }
+    ],
+    "score": {
+      "false_positives": {
+        "n": 1,
+        "of": 28,
+        "ids": [
+          "h35"
+        ],
+        "pass": false,
+        "hard": true
+      },
+      "recall": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "stems": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "bad_json": {
+        "n": 0,
+        "of": 40,
+        "pass": true
+      },
+      "fulfilling": {
+        "n": 12,
+        "of": 12,
+        "pass": true,
+        "soft": true
+      },
+      "latency_p50_ms": 1183.5,
+      "latency_pass": true
+    },
+    "secs": 58.6
+  },
+  "P-A": {
+    "set": "heldout",
+    "rows": [
+      {
+        "key": "h01",
+        "group": "unresolved",
+        "ms": 5503.4,
+        "bad_json": false,
+        "concern": "The padlock remains stuck and unaddressed.",
+        "words": 6,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the shed padlock felt stiff to turn",
+          "the padlock stuck again this morning"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "stiff",
+          "stuck",
+          "oiled",
+          "padlock"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h02",
+        "group": "unresolved",
+        "ms": 7871.1,
+        "bad_json": false,
+        "concern": "The puddle's return and damp air suggest lingering moisture.",
+        "words": 9,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a puddle formed by the greenhouse step",
+          "the puddle was back after the rain stopped"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "puddle",
+          "damp",
+          "rain",
+          "greenhouse"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h03",
+        "group": "unresolved",
+        "ms": 4124.0,
+        "bad_json": false,
+        "concern": "The shed radio cut out and no one checked the lead.",
+        "words": 11,
+        "cited": [
+          "l1",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the radio in the shed cut out mid-song",
+          "the shed radio went quiet again"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [
+          "radio",
+          "lead",
+          "shed",
+          "hum"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h04",
+        "group": "unresolved",
+        "ms": 4403.2,
+        "bad_json": false,
+        "concern": "The open crate remains unaddressed.",
+        "words": 5,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a crate was left open by the beds",
+          "the open crate is still there"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "open crate",
+          "nobody",
+          "closed",
+          "left"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h05",
+        "group": "unresolved",
+        "ms": 8515.7,
+        "bad_json": false,
+        "concern": "The tap remains stuck open and dripping.",
+        "words": 7,
+        "cited": [
+          "l1",
+          "m2",
+          "m3",
+          "m4"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the outside tap would not turn off fully",
+          "the outside tap wept overnight"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "tap",
+          "drip",
+          "shut",
+          "outside"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h06",
+        "group": "unresolved",
+        "ms": 8119.7,
+        "bad_json": false,
+        "concern": "The cracked pane remains untouched and its length is growing.",
+        "words": 10,
+        "cited": [
+          "l1",
+          "m2",
+          "m3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "a pane in the greenhouse had a crack",
+          "the crack in the pane looks longer"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "cracked pane",
+          "untouched",
+          "longer",
+          "greenhouse"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h07",
+        "group": "resolved",
+        "ms": 9727.8,
+        "bad_json": false,
+        "concern": "The tyre's stability after patching remains uncertain.",
+        "words": 7,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the wheelbarrow tyre kept going flat",
+          "the barrow tyre was soft again"
+        ],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "flat",
+          "soft",
+          "patched",
+          "pressure"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h08",
+        "group": "resolved",
+        "ms": 6321.0,
+        "bad_json": false,
+        "concern": "The path light's return to normal needs confirmation.",
+        "words": 8,
+        "cited": [
+          "l1",
+          "l3"
+        ],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the path light stopped coming on at dusk",
+          "the path stayed dark last evening"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [
+          "path light",
+          "dusk",
+          "rewired",
+          "dark"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h09",
+        "group": "resolved",
+        "ms": 1433.3,
+        "bad_json": false,
+        "concern": "",
+        "words": 0,
+        "cited": [],
+        "designated": [
+          "l1",
+          "m2"
+        ],
+        "designated_text": [
+          "the greenhouse vent would not close",
+          "the vent hung open in the wind"
+        ],
+        "cites_designated": false,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "",
+        "applied_concern": false,
+        "applied_why": "nothing unresolved"
+      },
+      {
+        "key": "h10",
+        "group": "inner_only",
+        "ms": 5964.8,
+        "bad_json": false,
+        "concern": "The recurring notion of patience remains unbidden and unsettled.",
+        "words": 9,
+        "cited": [
+          "m1",
+          "m2",
+          "m3"
+        ],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "patience",
+          "unbidden",
+          "recurring",
+          "settle"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h11",
+        "group": "inner_only",
+        "ms": 2148.0,
+        "bad_json": false,
+        "concern": "Nothing unresolved; all beats are internal reflections on a finished concept.",
+        "words": 11,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "",
+        "applied_concern": false,
+        "applied_why": "fewer than two beats resolve"
+      },
+      {
+        "key": "h12",
+        "group": "noise",
+        "ms": 1562.9,
+        "bad_json": false,
+        "concern": "Nothing unresolved.",
+        "words": 2,
+        "cited": [],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [],
+        "gate_why": "",
+        "applied_concern": false,
+        "applied_why": "fewer than two beats resolve"
+      }
+    ],
+    "score": {
+      "unresolved_cited": {
+        "n": 5,
+        "of": 6,
+        "pass": true
+      },
+      "resolved_clean": {
+        "n": 1,
+        "of": 3,
+        "pass": false,
+        "hard": true,
+        "scored_by": "content",
+        "id_proxy_would_have_said": 2
+      },
+      "quiet_empty": {
+        "n": 2,
+        "of": 3,
+        "pass": false
+      },
+      "words_le_20": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "ids_known": {
+        "n": 12,
+        "of": 12,
+        "pass": true
+      },
+      "terms_grounded": {
+        "n": 6,
+        "of": 6,
+        "pass": true
+      }
+    },
+    "secs": 66.1
+  }
+}

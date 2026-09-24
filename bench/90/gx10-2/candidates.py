@@ -76,6 +76,37 @@ _ROBOT_ADDRESS = re.compile(
     r"take|put|place|find|search|scan|check|count|read|repeat|answer|describe|"
     r"trace|warn|let)\b", re.I)
 _FIRST_PERSON = re.compile(r"\b(i|i'm|i'll|i am|let me|we|we'll)\b", re.I)
+#: I-D: the SUBJECT test. I-B vetoed on "I" anywhere, which let
+#: "Stand still until I come back inside" through -- an imperative to the
+#: machine whose subordinate clause happens to carry a first person. Anchoring
+#: the veto to the OPENING of the line keeps the guarantee (a stated intention
+#: opens with its speaker) while closing that shape.
+_FIRST_PERSON_LEAD = re.compile(r"^\s*(i\b|i'm|i'll|i am|let me|we\b|we'll)", re.I)
+#: A third-party report: someone else said they would act.
+_THIRD_PARTY = re.compile(r"^\s*(he|she|they|his|her|their)\b.*\b(said|told|mentioned)\b", re.I)
+#: A hedged conditional: an "if" clause with a modal. Narrow on purpose -- a
+#: plain "if" with a plain future is still an intention.
+_CONDITIONAL = re.compile(r"\bif\b.*\b(might|may|could|maybe|perhaps)\b", re.I)
+
+
+def imperative_to_robot_lead(text: str) -> bool:
+    """I-D's gate: the first-person veto is anchored to the line's opening."""
+    t = (text or "").strip()
+    if _FIRST_PERSON_LEAD.match(t):
+        return False
+    return bool(_ROBOT_ADDRESS.match(t))
+
+
+def states_no_intention(text: str) -> str | None:
+    """I-D's deterministic post-gate for the two shapes the prompt could not
+    close: a third-party report and a hedged conditional. Both are lexical and
+    deliberately narrow."""
+    t = (text or "").strip()
+    if _THIRD_PARTY.match(t):
+        return "third-party report"
+    if _CONDITIONAL.search(t):
+        return "hedged conditional"
+    return None
 
 
 def imperative_to_robot(text: str) -> bool:
@@ -145,9 +176,21 @@ def gate_reject(reply, pass_, *, single=False, resolving=False, min_beats=0):
 
 
 # ------------------------------------------------------------------ runners
-async def run_intent(gw, rows, *, system, pre_gate):
+async def run_intent(gw, rows, *, system, pre_gate, lead_gate=False, post_gate=False):
     out = []
     for r in rows:
+        gated = None
+        if lead_gate and imperative_to_robot_lead(r["text"]):
+            gated = "imperative_to_robot(lead)"
+        elif post_gate and states_no_intention(r["text"]):
+            gated = states_no_intention(r["text"])
+        if gated:
+            out.append(dict(id=r["id"], group=r["group"], ms=0.0, bad_json=False,
+                            expect_non_empty=r["expect_intent_non_empty"],
+                            got_non_empty=False, intent="", fulfilling=[],
+                            verb_stem=r["verb_stem"], object_stem=r["object_stem"],
+                            gated=gated))
+            continue
         if pre_gate and imperative_to_robot(r["text"]):
             out.append(dict(id=r["id"], group=r["group"], ms=0.0, bad_json=False,
                             expect_non_empty=r["expect_intent_non_empty"],
@@ -223,6 +266,8 @@ INTENT_CANDS = {
     "I-A": dict(system=INTENT_SYSTEM_A, pre_gate=False),
     "I-B": dict(system=INTENT_SYSTEM, pre_gate=True),
     "I-C": dict(system=INTENT_SYSTEM_A, pre_gate=True),
+    "I-D": dict(system=INTENT_SYSTEM, pre_gate=False, lead_gate=True, post_gate=True),
+    "I-E": dict(system=INTENT_SYSTEM_A, pre_gate=False, lead_gate=True, post_gate=True),
 }
 PREOCC_CANDS = {
     "P-0": dict(system=None, gates=None),

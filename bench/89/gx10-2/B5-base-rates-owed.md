@@ -1,5 +1,37 @@
 # B.5 base rates — OWED TO gx10-1, not measurable on gx10-2
 
+> ## THREE ERRORS IN THIS FILE, found by gx10-1 when it ran the queries (2026-09-24)
+>
+> Recorded in place rather than quietly fixed, because each one failed
+> **silently** — none raised an error, and two returned plausible-looking rows.
+>
+> **1. Query 1 asked the wrong table shape, and `mind.intent` leaves no ledger
+> row at all.** I read `LEDGER_SOURCE = "intent"` in `route.py:57` and assumed
+> it held extraction calls. gx10-1 found `source='intent'` is a **scheduler**
+> shape (keys `event`, `ok`, `date`, `expired`, `done`, `due`, `open`), and that
+> **no event name containing "intent" exists anywhere in the store.** So the
+> live base rate for the false-positive criterion is **not measurable until the
+> call is recorded** — which task 90's intent commit now does.
+>
+> **2. The epoch cutoff returned EVERY row rather than none.** `ts` is `TEXT`,
+> and in SQLite text compares greater than any integer, so
+> `ts >= strftime('%s','now') - 7*86400` was true for all rows while
+> `date(ts,'unixepoch')` was NULL on all of them. gx10-1 caught it with an
+> all-time control. The ISO form below is the fix; the lesson is that a
+> type-mismatched comparison here widens the window silently instead of
+> failing.
+>
+> **3. `COALESCE(why,'(accepted)')` never fires.** The accepted marker is the
+> **empty string**, not NULL. Key on `why = ''`, or on the presence of
+> `text`/`outcome`/`armed`/`beat_ids`.
+>
+> **What gx10-1 measured anyway**, with the corrected queries:
+> `reflective_pass` for preoccupation is **452 accepted / 77 rejected all-time**
+> (260 / 72 over 7 days), and the **only** rejection reason ever recorded is
+> `fewer than two beats resolve`. So results 89's "the gate rejected none of 12"
+> is the live behaviour across **529 passes**, not an artefact of the bench —
+> and task 90's gate candidates are aimed at the right thing.
+
 **gx10-2 has no store.** `find /home/ryan -maxdepth 5 -name hexapod.db` returns
 nothing; this box runs STT, TTS, Tier B and the 1 Hz record, and the brain and
 its store live elsewhere. The brief's fallback applies: the queries are written
@@ -52,7 +84,8 @@ Every reflective faculty records one `reflective_pass` row per pass, carrying
 
 ```sql
 -- preoccupation passes by outcome, last 7 days.
-SELECT COALESCE(json_extract(json, '$.why'), '(accepted)') AS why,
+SELECT CASE WHEN COALESCE(json_extract(json, '$.why'), '') = ''
+            THEN '(accepted)' ELSE json_extract(json, '$.why') END AS why,
        COUNT(*)                                            AS n
 FROM   ledger
 WHERE  source = 'preoccupation'
@@ -67,7 +100,8 @@ ORDER  BY n DESC;
 -- the same across all four reflective faculties, for context on whether
 -- preoccupation's rejection profile is unusual.
 SELECT json_extract(json, '$.faculty')                     AS faculty,
-       COALESCE(json_extract(json, '$.why'), '(accepted)') AS why,
+       CASE WHEN COALESCE(json_extract(json, '$.why'), '') = ''
+            THEN '(accepted)' ELSE json_extract(json, '$.why') END AS why,
        COUNT(*)                                            AS n
 FROM   ledger
 WHERE  json_extract(json, '$.event') = 'reflective_pass'

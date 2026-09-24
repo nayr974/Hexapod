@@ -1,0 +1,195 @@
+# Results 90: the mind prompts against their bar (gx10-2)
+
+Box **gx10-2**, 2026-09-24 05:37–06:00Z. Brief
+`docs/tasks/90-mind-prompts-to-the-bar.md`. Task 89's sets are the **tuning**
+set; `bench/90/gx10-2/sets-heldout/` is the **held-out** set, written before any
+candidate ran and used once per consumer.
+
+**Headline.** `mind.intent` goes from **9/28 false positives to 0/28 on tuning
+and 1/28 on held-out** — a large improvement that still misses its hard line on
+unseen data, for a reason the held-out set caught and I did not fix.
+`mind.preoccupation` improves on every criterion and **still fails its hard
+line**; the gates that would close it cost real concerns, so they are not
+landed.
+
+## Landed commits
+
+| consumer | commit | scope |
+|---|---|---|
+| `mind.intent` | **`39a743f2`** | `residents.py`, `tests/rules/test_mind_intent_gate.py` |
+| `mind.preoccupation` | **`7ee3bd9b`** | `preoccupation.py`, `tests/rules/test_mind_preoccupation_prompt.py` |
+
+Nothing else in `brain/` or `mind/` was touched; `tools/camera.py` and
+`perception/gist.py` are gx10-1's for task 88 and were not opened.
+
+## The held-out sets, written first
+
+40 utterances and 12 bundles in the same shapes and sizes as task 89's, and
+checked for leakage: **zero shared utterance texts, zero shared verb stems,
+zero shared beat texts.** All 40 pass `extractable`; all four cue lines are
+detected; no cue fires outside the cue group. Headers say they are synthetic and
+carry nobody's words.
+
+## `resolved_clean`, corrected before it was used
+
+Results 89 scored it by an id-citation proxy and reported 1/3 by the proxy, 0/3
+by content. The proxy is now **replaced**: a resolved bundle is clean only when
+no concern survives `apply`, or the concern shares no content word with the
+resolved thread's own beats. The old answer is still reported alongside as
+`id_proxy_would_have_said`.
+
+**Driven against the real p07 row before being trusted**, not a fabrication:
+
+```
+p07 concern: 'The tap dripping at night (m2) remains unresolved despite ...'
+id proxy called it clean: True
+content test calls it about the resolved thread: True
+```
+
+**And the first-failure harness caught my own fix.** After the change the
+*synthetic* built-to-fail row started passing — the fabricated row carried no
+thread text and `shares_thread` returns False with nothing to compare against.
+The helper now supplies it. A scorer changed without re-driving its failure
+would have shipped blind.
+
+## `mind.intent` — six candidates on the tuning set
+
+| candidate | what it is | FP | recall | stems | p50 |
+|---|---|---|---|---|---|
+| I-0 | today's prompt | **9/28** | 12/12 | 10/12 | 1,478 ms |
+| I-A | prompt leads with the negative case, names the four failing shapes | 5/28 | 12/12 | 11/12 | 1,403 ms |
+| I-B | deterministic pre-gate for imperatives to the robot | 4/28 | 12/12 | 10/12 | 916 ms |
+| I-C | I-A + I-B | 3/28 | 12/12 | 11/12 | 1,015 ms |
+| I-D | gate anchored to the line's opening + third-party and conditional post-gate | 1/28 | 12/12 | 10/12 | 1,054 ms |
+| **I-E** | **I-A prompt + I-D gates** | **0/28** | **12/12** | **11/12** | **1,152 ms** |
+
+`I-0` reproduced task 89's nine false positives exactly, on the same nine ids —
+a third independent run of that result.
+
+`I-B`'s first form vetoed on a first person *anywhere*, which let
+`Stand still until I come back inside` through: an imperative to the machine
+whose subordinate clause carries an "I". Anchoring the veto to the line's
+**opening** closed it, and a stated intention opens with its speaker, so the
+guarantee survives. The gate fires on all eight instructions and on **none** of
+the twelve stated intentions — that is what makes it safe to run before the
+model rather than after.
+
+### I-E on the held-out set, and the miss that matters
+
+```
+tuning    FP 0/28  recall 12/12  stems 11/12  badjson 0/40  p50 1,152 ms  HARD PASS
+HELD-OUT  FP 1/28  recall 12/12  stems 12/12  badjson 0/40  p50 1,184 ms  HARD FAIL
+```
+
+The one miss is `h35`, a **negated** intention. The prompt names instructions,
+conditionals, third-party reports and the past tense — and **never names
+negation.** The tuning set's two negated lines passed by luck.
+
+**I did not fix it.** Naming negation now would be fitting to the held-out miss
+and would make that number worthless. The omission is left standing, and the
+honest estimate for this change is **1/28, not 0/28**: a large improvement on
+9/28, still short of the hard line. It wants a new candidate scored on tuning
+and a *fresh* held-out set.
+
+## `mind.preoccupation` — six candidates, none clearing
+
+| candidate | unresolved | resolved clean | quiet | words | ids | terms |
+|---|---|---|---|---|---|---|
+| bar | ≥5/6 | **3/3 hard** | 3/3 | 12/12 | ≥11/12 | ≥5/6 |
+| P-0 today | 4/6 | **0/3** | 0/3 | 12/12 | 12/12 | 6/6 |
+| **P-A** prompt: empty first | **5/6** | 1/3 | 2/3 | 12/12 | 12/12 | **6/6** |
+| P-B gates: single-source/day, resolving beat | 3/6 | 2/3 | **3/3** | 12/12 | 12/12 | 4/6 |
+| P-C gate: ≥3 cited beats | 4/6 | 2/3 | 1/3 | 12/12 | 12/12 | 4/6 |
+| P-D P-A + P-B | 4/6 | 2/3 | **3/3** | 12/12 | 12/12 | 4/6 |
+| P-E P-A + P-B + P-C | 4/6 | 2/3 | **3/3** | 12/12 | 12/12 | 4/6 |
+
+**No candidate clears the hard line.** P-A **strictly dominates** the current
+prompt — better on three criteria, equal on three, worse on none — and that is
+what landed.
+
+### P-A on held-out: identical
+
+```
+                      tuning   HELD-OUT
+unresolved cited      5/6      5/6
+resolved clean        1/3      1/3
+quiet declined        2/3      2/3
+words / ids / terms   12/12, 12/12, 6/6  (both)
+```
+
+Reproducing exactly on bundles it never saw is the reason to trust it, and the
+contrast with the intent side is the point: there, tuning overstated.
+
+### Why the gates are not landed
+
+They lift resolved to 2/3 and quiet to 3/3, but **misfire on genuine threads**:
+one unresolved bundle was gated `single-day citations` and another
+`cites a beat that resolves the thread` when it does not. That costs unresolved
+5/6 → 4/6 and grounded terms 6/6 → 4/6. It is a **trade** between missing real
+concerns and voicing false ones, and which side to take is Ryan's on these
+numbers, not mine.
+
+### What the remaining resolved failures actually are
+
+Paraphrase. The model writes *"the workshop's lighting status remains
+unresolved"* where the beat said a new bulb went in and the corner is lit — it
+shares none of the beat's words, so a word-overlap gate cannot see it, and it
+does not stop being about the resolved thread. Closing that needs the gate to
+reason about resolution, which is a model call, not a regex.
+
+## The call is now recorded
+
+gx10-1's B.5 read found `mind.intent` **left no ledger row at all** —
+`source='intent'` carried only the scheduler's shape and no event name
+containing "intent" existed anywhere in the store — so the live false-positive
+rate was not measurable, and results 89 could score the model on a bench set
+while saying nothing about how often it is wrong in the house.
+
+`39a743f2` writes one row per decision on **both** outcomes, event
+`intent_call`, carrying `chars`, the gate's verdict, `called` and `yielded`.
+**Length only**: neither the utterance nor the extracted intent is in it.
+
+## Three errors of mine that gx10-1 found in the B.5 queries
+
+Recorded in `bench/89/gx10-2/B5-base-rates-owed.md` rather than quietly fixed,
+because **each failed silently**:
+
+1. The query asked the wrong table shape — `mind.intent` leaves no row at all.
+2. The epoch cutoff against a `TEXT` `ts` returned **every** row, not none:
+   text compares greater than any integer in SQLite, and
+   `date(ts,'unixepoch')` was NULL on every row. gx10-1 caught it with an
+   all-time control.
+3. `COALESCE(why,'(accepted)')` never fires — the accepted marker is the
+   **empty string**, not NULL.
+
+What gx10-1 measured with the corrected queries corroborates results 89
+directly: **452 accepted / 77 rejected all-time over 529 passes**, and
+`fewer than two beats resolve` is the only rejection reason ever recorded. So
+"the gate rejected none of 12" is the live behaviour, not a bench artefact.
+
+## The 1 Hz record
+
+```
+1,080 samples, 05:37:00-05:55:00Z
+Tier B busy 112 (10.4 %)   GPU util max 96 %
+GPU memory max 50,092 MiB (both Tier Bs resident)
+memory available min 45.36 GiB   pressure_some_avg10 max 0.00
+```
+
+No memory pressure with two Tier Bs resident, so no score here is a contention
+artefact. Stand-in stopped by PID; GPU back to the four live processes; port
+8005 free; the live Tier B untouched throughout.
+
+## The plain statement
+
+**`mind.intent` is much better and not yet at its bar.** 9/28 → 1/28 on unseen
+data, with the residual being one named shape the prompt omits.
+
+**`mind.preoccupation` is better on every axis and not at its bar**, and the
+distance left is not reachable by a prompt or a regex: the failures are
+paraphrases of resolved threads, which needs a gate that can tell resolution
+from restatement.
+
+**Neither bar was moved.** And B.9's question stands where results 89 left it:
+a smaller or more quantised checkpoint still cannot be judged until these two
+consumers pass their own bar on unseen data.
