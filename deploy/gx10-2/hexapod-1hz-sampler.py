@@ -41,7 +41,14 @@ COLS = [
     "gpu_procs",            # pid:MiB;... from nvidia-smi compute-apps, or "="
     "gpu_mem_total_mib",    # their sum, always written
     "gpu_util_pct", "gpu_mem_util_pct",
-    "tierb_running", "tierb_waiting", "tierb_kv_usage",
+    "tierb_running", "tierb_waiting",
+    # NOTE 2026-09-24: "tierb_kv_usage" was listed here from the start but
+    # NEVER WRITTEN -- the writer below emits 12 fields, so every row from
+    # 2026-09-23T23:24Z onward is 12 fields under a 13-NAME header, and any
+    # consumer reading by header name is off by one from this point on.
+    # Removed rather than added, because adding a field mid-file would break
+    # the existing rows a different way. Files written before this fix keep
+    # the wrong header; read them POSITIONALLY against the 12 names here.
     "tierb_ttft_count",     # vllm:time_to_first_token_seconds_count
     "tierb_ttft_minus_queue",  # minus request_queue_time_seconds_count
     "mem_available_gib", "mem_free_gib",
