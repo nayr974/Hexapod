@@ -11,4 +11,7 @@ Description=Hexapod daily contention summary (gx10-2)
 Type=oneshot
 Nice=10
 IOSchedulingClass=idle
-ExecStart=/usr/bin/python3 %h/repos/Hexapod/bench/86/gx10-2/daily_contention.py --out %h/.local/state/hexapod/contention/%%Y-%%m-%%d.txt
+# --yesterday, because the timer fires at 00:05 UTC and the day to summarise
+# is the one that just ended. --out-dir, because systemd cannot expand
+# strftime: a literal %%Y-%%m-%%d would become the FILENAME.
+ExecStart=/usr/bin/python3 %h/repos/Hexapod/bench/86/gx10-2/daily_contention.py --yesterday --out-dir %h/.local/state/hexapod/contention

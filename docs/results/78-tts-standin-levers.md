@@ -45,6 +45,26 @@ identified as the only way to tell a client-disconnect abort from a normal
 completion, so gx10-1's Part B change is verifiable from this record without
 anyone watching live.
 
+> **CORRECTION, 2026-09-24 — that counter is dead and this paragraph is
+> wrong.** `vllm:request_success_total{finished_reason="abort"}` **never
+> increments**: `abort_requests` pops the request's state at
+> `async_llm.py:757` *before* the engine core is told at `:758`, so
+> `output_processor.py:631-633` returns early and the stats at `:636` are never
+> reached. Results 54 had already measured it at 0. A reader of results 78
+> alone would take the dead counter as live, which is why this line is here.
+>
+> **The instrument that does work** is `tierb_ttft_count` minus the queue
+> count — `vllm:time_to_first_token_seconds_count` against
+> `vllm:request_queue_time_seconds_count` — and the 1 Hz sampler carries both
+> (`tierb_ttft_count`, `tierb_ttft_minus_queue`) in place of the
+> `tierb_abort_total` column this paragraph describes. **It is a LOWER BOUND:**
+> an abort *before* the first token leaves no trace in either counter, so the
+> delta counts only aborts that got at least one token.
+>
+> Correction commit **`7394b97a`** ("task 75 correction: the abort counter I
+> named never increments; name the one that does"), landed on `main` in merge
+> `2baf92c9`; the reasoning is in `bench/75/gx10-2/FINDINGS.md`.
+
 **It earned itself the same day**: the bench's cost to Ryan (below) was
 attributed from this record, and B.1's keep rule was the first on this box that
 did not need its own sampler.

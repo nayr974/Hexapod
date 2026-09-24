@@ -96,9 +96,14 @@ def hhmmss(ts):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"))
-    ap.add_argument("--out")
+    ap.add_argument("--out", help="write the report to this exact path")
+    ap.add_argument("--out-dir", help="write to <out-dir>/<date>.txt; systemd\n                    cannot expand strftime, so the DATE IS BUILT HERE")
+    ap.add_argument("--yesterday", action="store_true",
+                    help="summarise the day that just ended -- what a timer\n                         firing just after midnight UTC actually wants")
     a = ap.parse_args()
     date = a.date
+    if a.yesterday:
+        date = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m-%d")
     out = []
 
     def say(s=""):
@@ -187,8 +192,14 @@ def main():
 
     text = "\n".join(out)
     print(text)
-    if a.out:
-        pathlib.Path(a.out).write_text(text + "\n")
+    dest = a.out
+    if not dest and a.out_dir:
+        d = pathlib.Path(a.out_dir).expanduser()
+        d.mkdir(parents=True, exist_ok=True)
+        dest = d / f"{date}.txt"
+    if dest:
+        pathlib.Path(dest).write_text(text + "\n")
+        print(f"\n  written to {dest}")
     return 0
 
 
