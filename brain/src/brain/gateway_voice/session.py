@@ -73,6 +73,7 @@ from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
 from ..turn import rows as turn_rows
 from ..turn import why  # noqa: F401
+from ..store.store import utcnow
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
@@ -513,6 +514,39 @@ class VoiceSession:
         #: The last verdict `gates.decide_barge` returned on this socket, for
         #: the gate row and for a test. Public, because that is what it is for.
         self.barge_verdict: Any = None
+        #: **TASK 93 PART C: THE BARGE'S TWO MISSING STAMPS.** Task 83 Part A
+        #: asked for "the stamps in order, each named by the clock it is on:
+        #: ... the brain's barge decision; the cancel frame sent", and results
+        #: 83 section 8.2 records that neither existed, so its spans D and E
+        #: are still n = 0. These are those two, and they are only ever set by
+        #: the GATEWAY'S OWN barge (`_maybe_barge` -> `_barge_in`): a barge
+        #: the Pi decided and delivered as `chat.abort` has no decision and no
+        #: frame on this side, and a row that carried them anyway would be a
+        #: stamp for an event that did not happen here.
+        #:
+        #: WHY NOT `speech_dropped.ts`, WHICH LOOKS LIKE THE DECISION AND IS
+        #: NOT. That row is written by `floor.barge -> drop_speech`, which is
+        #: reached AFTER `await self.send(protocol.barge_in())` returns; on one
+        #: barge of 2026-09-24 the gap between the two was **1,087 ms**, which
+        #: is most of the span being measured. `ts` is when the record was
+        #: made; these are when the acts happened.
+        #:
+        #: UTC ISO with milliseconds, `store.utcnow()`, which is the spelling
+        #: of `ledger.ts` itself -- so the join to the arrival of the Pi's
+        #: `cancelled` `speaker_report` (`body.speaker`, whose `ts` COLUMN is
+        #: this box's receive time by `telemetry.speaker_report`'s trap 1) is
+        #: a subtraction of two stamps on ONE clock. The Pi's own `frame_ts`
+        #: is never subtracted from either: trap 3, the two boxes are skewed
+        #: by seconds and an hour of zone.
+        self._barge_decided_ts: str | None = None
+        self._barge_sent_ts: str | None = None
+        #: The monotonic pair behind the two above, and the reason both exist.
+        #: Decision-to-send is wholly inside this process, so it is COMPUTED on
+        #: one monotonic clock and carried as a duration rather than left to be
+        #: differenced out of two wall stamps -- `telemetry.speaker_report`'s
+        #: trap 3 rule applied to the one span that does not need it.
+        self._barge_decided_at: float | None = None
+        self._barge_sent_at: float | None = None
         #: The newest STT observation on THIS socket -- not `heard.HEARD`'s,
         #: which is the session's and may be another socket's utterance. The
         #: echo check compares the robot's own reply against what THIS
@@ -2121,6 +2155,28 @@ class VoiceSession:
         if nxt is not None:
             await nxt.take_floor()
 
+    def _barge_stamps(self) -> dict[str, Any]:
+        """TASK 93 PART C: the two stamps and the span between them, or `{}`.
+
+        Empty on every row this gateway did not decide -- an uninterrupted
+        reply, a queue-replaced drop, and above all the Pi's own barge, which
+        arrives as `chat.abort` and whose decision was taken on the other box.
+        Absent rather than null: a null would read as "the gateway decided and
+        did not say when", which is a different and untrue claim.
+
+        `barge_decide_to_sent_ms` is measured, not differenced. See the fields.
+        """
+        if self._barge_decided_ts is None and self._barge_sent_ts is None:
+            return {}
+        gap = None
+        if self._barge_decided_at is not None and self._barge_sent_at is not None:
+            gap = round((self._barge_sent_at - self._barge_decided_at) * 1000.0, 3)
+        return {
+            "barge_decided_ts": self._barge_decided_ts,
+            "barge_sent_ts": self._barge_sent_ts,
+            "barge_decide_to_sent_ms": gap,
+        }
+
     def _write_dropped(
         self,
         why_: str,
@@ -2155,6 +2211,12 @@ class VoiceSession:
                     # rows answer "was this barge deliberate" in one query.
                     listening=HEARD.snapshot(self.session_id),
                     gate=gate,
+                    # TASK 93 PART C. Beside `gate`, for the reason `gate` is
+                    # beside `why`: `why` says what happened to the speech,
+                    # `gate` says what decided it, and these say WHEN -- on
+                    # this box's clock, so the span to the Pi's `cancelled`
+                    # `speaker_report` row is computable from the store.
+                    stamps=self._barge_stamps(),
                 )
             )
         except Exception:  # noqa: BLE001 - the ledger never breaks a turn
@@ -2802,6 +2864,14 @@ class VoiceSession:
                     notified=notified,
                     queue_depth=FLOOR.depth(self.session_id),
                     unspoken_chars=len(self._held_text or ""),
+                    # TASK 93 PART C, AND THIS ROW AND NOT ONLY THE OTHER ONE.
+                    # Results 83 section 7.6: of Ryan's two interruptions of
+                    # 2026-09-24 only ONE wrote a `speech_dropped` row -- the
+                    # second reached a floor the brain had already closed and
+                    # is a `speech_cancelled reason='barge_in'` and nothing
+                    # else. Stamps on the dropped row alone would be missing
+                    # from half the real barges of the day they were built for.
+                    stamps=self._barge_stamps(),
                 ))
             except Exception:  # noqa: BLE001 - the ledger never breaks a cancel
                 log.exception("voice: writing the speech_cancelled row failed")
@@ -2931,8 +3001,14 @@ class VoiceSession:
                     verdict.reason, verdict.audible.source,
                 )
             return
+        # TASK 93 PART C: **THE DECISION**, stamped here and not in
+        # `_barge_in`, because this is the line where the verdict became a
+        # barge. `_barge_in` is one await later and is where the FRAME is; the
+        # whole point of two stamps is that the gap between them is a number.
+        self._barge_decided_at = time.monotonic()
+        self._barge_decided_ts = utcnow()
         log.info("voice: barge-in fired (audible via %s)", verdict.audible.source)
-        self._last_barge_at = time.monotonic()
+        self._last_barge_at = self._barge_decided_at
         self._disarm_barge()
         self._barge_logged = ""
         await self._barge_in()
@@ -2961,10 +3037,39 @@ class VoiceSession:
 
         log.info("voice: barge-in on speech onset during playback")
         await self.send(protocol.barge_in())
+        # TASK 93 PART C: **THE CANCEL FRAME IS ON THE SOCKET.** After the
+        # await, so it is the handover and not the intention. Everything below
+        # this line -- `floor.barge`, `drop_speech`, `_cancel_tts` and the two
+        # rows they write -- happens after the Pi has been told, which is the
+        # 1,087 ms that made `speech_dropped.ts` the wrong stamp to read.
+        self._barge_sent_at = time.monotonic()
+        self._barge_sent_ts = utcnow()
         verdict = self.barge_verdict
+        # TASK 93 PART C: **THE STAMPS TRAVEL WITH THE BARGE, ON THE CHANNEL
+        # THE GATE ROW ALREADY TRAVELS ON**, and that is forced by the
+        # deployed topology rather than chosen. `Speaker.drop_speech`'s own
+        # docstring says why `gate` is passed and not looked up: "the socket
+        # that decided and the socket that is silenced are different sockets
+        # on the deployed topology -- the Pi opens one per reply". This socket
+        # is the microphone's (`drive=False`, no run of its own), and the row
+        # that carries the barged `run_id` -- the one a reader joins to the
+        # Pi's `cancelled` `speaker_report` -- is written by the DRIVEN socket
+        # inside `drop_speech`, which has no stamps of its own because it
+        # decided nothing. Stamps left on this object would land only on a row
+        # whose `run_id` is None, and the join the whole part exists for would
+        # not exist.
+        #
+        # They are merged into `gate` rather than added as a second parameter
+        # because `Speaker` is a Protocol with doubles in the tree that already
+        # do not take every keyword, and a third payload for one barge is a
+        # protocol change for no new capability. The keys are in `barge_*`,
+        # the same family `as_row` writes, and `as_row` has none of these three.
+        gate = None if verdict is None else verdict.as_row()
+        stamps = self._barge_stamps()
+        if stamps:
+            gate = {**(gate or {}), **stamps}
         await clear_floor(
-            self.session_id, run_id=self._speech_run_id(),
-            gate=None if verdict is None else verdict.as_row(),
+            self.session_id, run_id=self._speech_run_id(), gate=gate,
         )
         await self._cancel_tts(notify=True, reason="barge_in")
         self._finish_turn("barge_in")
@@ -3941,6 +4046,16 @@ class VoiceSession:
         self._tts_text_at = None
         self._disarm_barge()
         self._barge_logged = ""
+        # TASK 93 PART C: taken with everything else that is per REPLY. A
+        # barge's stamps surviving into the next reply would put a decision on
+        # a row for a barge that never happened -- the same fault `_tts_text`
+        # is cleared here to avoid. `_finish_turn` runs AFTER the two rows are
+        # written on every barge path (`drop_speech` and `_barge_in` both end
+        # in it), so clearing here cannot empty a row that still needs them.
+        self._barge_decided_ts = None
+        self._barge_sent_ts = None
+        self._barge_decided_at = None
+        self._barge_sent_at = None
         run_id, self._turn_run_id = self._turn_run_id, None
         # Ruling 1: the record is closed, but this socket can still be
         # cancelled afterwards -- `aclose` writes the row and THEN calls

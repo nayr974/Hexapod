@@ -384,6 +384,7 @@ def build_dropped_speech_row(
     spoke: bool = False,
     listening: Listening | None = None,
     gate: dict[str, Any] | None = None,
+    stamps: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `speech_dropped` row. Pure, so the test is cheap.
 
@@ -444,6 +445,21 @@ def build_dropped_speech_row(
         # `chat.abort` path -- and absent, not null, so a row from before this
         # part and a row whose barge had no gate read the same way.
         row.update(dict(gate))
+    if stamps:
+        # TASK 93 PART C: `barge_decided_ts`, `barge_sent_ts` and the measured
+        # `barge_decide_to_sent_ms` between them. Added the same way `gate` was
+        # and for the same reason -- they are a third subject, WHEN, beside
+        # what happened and what decided -- and ABSENT rather than null on
+        # every row whose barge this gateway did not decide, which is the
+        # deployed Pi's `chat.abort` path and every non-barge drop. A null
+        # would claim a gateway decision with no time on it; an absent key is
+        # the truth, and reads the same as every row written before this part.
+        #
+        # `speech_dropped.ts` is NOT either of these. It is when this row was
+        # written, which is after `floor.barge` -> `drop_speech`, which is
+        # after the frame went out: 1,087 ms after it on one barge of
+        # 2026-09-24. Results 83 section 8.2 is the reason the pair exists.
+        row.update(dict(stamps))
     return row
 
 

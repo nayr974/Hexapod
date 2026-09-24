@@ -810,3 +810,217 @@ def test_the_row_carries_the_bodys_own_position_source():
         playback=PlaybackWindow(), heard_text="no wait stop", speech_run_s=1.0,
         gateway_sending=True)).as_row()
     assert none_at_all["barge_position_source"] == SOURCE_UNREAD
+
+
+# ==========================================================================
+# TASK 93 PART C: the barge's two missing stamps
+# ==========================================================================
+#
+# WHAT WAS MISSING AND WHY IT MATTERED. Task 83 Part A asked for the barge's
+# stamps in order -- onset, "the brain's barge decision", "the cancel frame
+# sent", the Pi's clear, the device silent -- and results 83 section 8.2
+# records that the middle two did not exist, so its spans D and E are n = 0
+# and the span Ryan actually experiences when he interrupts has never been
+# measured end to end.
+#
+# `speech_dropped.ts` IS NOT THE DECISION, and reading it as one is the trap
+# these cases exist to close. That row is written by `floor.barge` ->
+# `drop_speech`, which is reached AFTER `await self.send(protocol.barge_in())`
+# returns; on one barge of 2026-09-24 the gap was **1,087 ms**, which is most
+# of the span. The assertions below are on the STAMPS, never on `ts`.
+#
+# BRAIN CLOCK ONLY. Both are `store.utcnow()`, the spelling of `ledger.ts`
+# itself, so the subtraction against the arrival of the Pi's `cancelled`
+# `speaker_report` (`body.speaker`, whose `ts` COLUMN is this box's receive
+# time) is two stamps on one clock. The Pi's own `frame_ts` is never one of
+# the two.
+
+ISO_Z = __import__("re").compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
+
+#: The ten keys `build_speech_cancelled_row` wrote before this part. The new
+#: three are ADDITIONS, and this tuple is what says so.
+CANCELLED_KEYS_BEFORE_93 = (
+    "event", "session_id", "run_id", "socket_id", "reason", "driven",
+    "was_speaking", "notified", "queue_depth", "unspoken_chars",
+)
+
+BARGE_STAMP_KEYS = ("barge_decided_ts", "barge_sent_ts", "barge_decide_to_sent_ms")
+
+
+def cancelled_row(rows: list) -> dict:
+    for row in rows:
+        if row.get("event") == "speech_cancelled":
+            return row
+    raise AssertionError(f"no speech_cancelled row in {[r.get('event') for r in rows]}")
+
+
+@pytest.mark.asyncio
+async def test_a_barge_stamps_its_decision_and_its_cancel_frame(clean_registries):
+    """[C.1] **THE SEQUENCE, AND BOTH STAMPS ON IT.** The onset arms, the run
+    grows past rules 4's floor, the table fires, the frame goes out -- and the
+    row the cancel writes carries when the decision was taken and when the
+    frame reached the socket, both on this box's clock and in the spelling
+    `ledger.ts` is in, so the join to the Pi's `cancelled` `speaker_report` is
+    a subtraction and not a reconstruction.
+    """
+    rows: list = []
+    session = mic_socket(rows)
+    PLAYBACK.note("reachy", frame(state="position", text_played="Hi there."))
+    try:
+        session.endpointer.vad.emit("speech_start")
+        await feed(session)
+        assert session._barge_decided_ts is None, "armed, not fired: nothing stamped yet"
+
+        await feed(session, 4)          # the run passes 0.4 s and the table fires
+        assert "barge_in" in session.sends.kinds()
+
+        row = cancelled_row(rows)
+        assert row["reason"] == "barge_in"
+        decided, sent = row["barge_decided_ts"], row["barge_sent_ts"]
+        assert ISO_Z.match(decided), f"not `ledger.ts`'s spelling: {decided!r}"
+        assert ISO_Z.match(sent), f"not `ledger.ts`'s spelling: {sent!r}"
+        assert decided <= sent, "the decision cannot follow the frame it sent"
+        # MEASURED, not differenced: `telemetry.speaker_report`'s trap 3
+        # applied to the one span wholly inside this process.
+        gap = row["barge_decide_to_sent_ms"]
+        assert isinstance(gap, float) and gap >= 0.0
+    finally:
+        await session.aclose()
+
+
+@pytest.mark.asyncio
+async def test_an_uninterrupted_reply_carries_no_barge_stamps(clean_registries):
+    """[C.1] Absent, not null. A reply nobody interrupted has no decision and
+    sent no cancel frame, and a null would claim a gateway decision with no
+    time on it -- which is a different and untrue thing. A row from before this
+    part and a row from a reply nobody barged read the same way.
+    """
+    rows: list = []
+    session = mic_socket(rows)
+    try:
+        session.endpointer.vad.emit("speech_start")
+        await feed(session, 20)
+        assert "barge_in" not in session.sends.kinds(), "no playback, no barge"
+        assert session._barge_stamps() == {}
+    finally:
+        await session.aclose()
+
+    row = cancelled_row(rows)
+    for key in BARGE_STAMP_KEYS:
+        assert key not in row, f"{key} on a reply nobody interrupted"
+
+
+def test_the_pis_own_barge_carries_no_stamps_of_this_boxs():
+    """[C.1] The deployed Pi delivers a barge as `chat.abort`; the decision was
+    taken on the other box and no frame went out from here. The builder default
+    is what keeps that row honest, and it is the same default every row written
+    before this part was built with.
+    """
+    from brain.turn import rows as turn_rows
+    from brain.turn import why as why_module
+
+    dropped = why_module.build_dropped_speech_row(
+        why="barge", role="speaking", run_id="rA", session_id="reachy")
+    cancelled = turn_rows.build_speech_cancelled_row(
+        session_id="reachy", run_id="rA", socket_id="s1", reason="barge_in",
+        driven=True, was_speaking=True, notified=True)
+    for row in (dropped, cancelled):
+        for key in BARGE_STAMP_KEYS:
+            assert key not in row
+
+
+@pytest.mark.asyncio
+async def test_the_barge_path_is_otherwise_the_path_it_always_was(clean_registries):
+    """[C.1] The stamps are an addition and nothing else moved. The frames the
+    barge sends, in order, and the ten keys the cancel row carried before this
+    part -- the whole of it, so a key renamed or dropped fails here.
+    """
+    rows: list = []
+    session = mic_socket(rows)
+    PLAYBACK.note("reachy", frame(state="position", text_played="Hi there."))
+    try:
+        session.endpointer.vad.emit("speech_start")
+        await feed(session, 5)
+        assert session.sends.kinds().count("barge_in") == 1
+        assert session._barge_armed_audio_s is None, "the arm is spent, as before"
+        assert session.barge_verdict.fire is True
+
+        row = cancelled_row(rows)
+        assert set(row) == set(CANCELLED_KEYS_BEFORE_93) | set(BARGE_STAMP_KEYS)
+        assert {k: row[k] for k in CANCELLED_KEYS_BEFORE_93} == {
+            "event": "speech_cancelled",
+            "session_id": "reachy",
+            "run_id": None,
+            "socket_id": session.socket_id,
+            "reason": "barge_in",
+            "driven": False,
+            "was_speaking": False,
+            "notified": False,
+            "queue_depth": 0,
+            "unspoken_chars": 0,
+        }
+    finally:
+        await session.aclose()
+    # And the stamps do not survive into the next reply: `_finish_turn` takes
+    # them with `_tts_text` and the arm, for the reason those are taken.
+    assert session._barge_decided_ts is None
+    assert session._barge_sent_ts is None
+
+
+class _Holder:
+    """A driven socket holding the floor: the one a barge actually silences.
+
+    On the deployed topology this and the deciding socket are DIFFERENT
+    objects -- the microphone socket decides, the Pi's per-reply socket is
+    speaking -- and only this one knows the `run_id` a reader joins on.
+    """
+
+    socket_id = "driven-1"
+
+    def __init__(self) -> None:
+        self.dropped: list[dict] = []
+
+    def holds_floor(self) -> bool:
+        return True
+
+    async def take_floor(self) -> None:  # pragma: no cover - never promoted
+        pass
+
+    async def drop_speech(self, why_, *, role, barge_run_id=None, queue_depth=0,
+                          gate=None) -> None:
+        self.dropped.append({"why": why_, "role": role, "run_id": barge_run_id,
+                             "gate": gate})
+
+
+@pytest.mark.asyncio
+async def test_the_stamps_reach_the_socket_that_was_speaking(clean_registries):
+    """[C.1] **THE JOIN, ON THE TOPOLOGY THAT IS DEPLOYED.** The row a reader
+    joins to the Pi's `cancelled` `speaker_report` is the one with the barged
+    `run_id` on it, and that row is written by the socket that was SPEAKING --
+    which decided nothing and has no stamps of its own. So the stamps ride the
+    payload `Speaker.drop_speech`'s own docstring already carries for exactly
+    this reason ("the socket that decided and the socket that is silenced are
+    different sockets on the deployed topology").
+
+    Without this the stamps land only on the deciding socket's own
+    `speech_cancelled` row, whose `run_id` is None, and the span stays
+    uncomputable -- which is the state results 83 section 8.2 records.
+    """
+    rows: list = []
+    session = mic_socket(rows)
+    holder = _Holder()
+    FLOOR.admit("reachy", holder)
+    PLAYBACK.note("reachy", frame(state="position", text_played="Hi there."))
+    try:
+        session.endpointer.vad.emit("speech_start")
+        await feed(session, 5)
+        assert "barge_in" in session.sends.kinds()
+        assert len(holder.dropped) == 1
+        gate = holder.dropped[0]["gate"]
+        assert gate["barge_fired"] is True, "the gate row still travels, unchanged"
+        for key in BARGE_STAMP_KEYS:
+            assert key in gate, f"{key} did not reach the socket that was speaking"
+        assert ISO_Z.match(gate["barge_decided_ts"])
+        assert gate["barge_decided_ts"] <= gate["barge_sent_ts"]
+    finally:
+        await session.aclose()
