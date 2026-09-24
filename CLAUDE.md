@@ -1060,6 +1060,15 @@ other worker's box; a brief names the box it is for.
   hashes that pass `git merge-base --is-ancestor <hash> HEAD` on that
   box, and a merge taken after a receipt voids the receipt (retaken at
   bd16ac39: 6113 against 6098).
+  And a byte-identical FILE is not a byte-identical TREE: a build is
+  identified by its version string, never by a spot check of one module.
+  On 2026-09-24 one quantization file was diffed identical between a
+  venv's vLLM 0.28.0 and a container's copy, the container's tree was
+  then reasoned about as 0.28.0, and a comparison of two models "on the
+  same engine" was built on it and relayed twice; the container's own
+  init line read v0.1.dev20073+g8e685d198, a source build a month older,
+  with nine modules bind-mounted over it (task 99 Part J, gx10-2's
+  catch).
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
