@@ -363,14 +363,22 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8005)
     ap.add_argument("--cands", required=True, help="comma list, e.g. I-0,I-A")
-    ap.add_argument("--set", choices=["tuning", "heldout", "heldout3"], default="tuning")
+    ap.add_argument("--set", default="tuning",
+                    choices=["tuning", "heldout", "heldout3", "v1", "v2", "v3"],
+                    help="v1/v2/v3 are task 90 D.5's paraphrased held-out bundles")
     a = ap.parse_args()
     gw = gateway(a.port)
     HELD3 = pathlib.Path("/home/ryan/repos/Hexapod/bench/90/gx10-2/sets-heldout3")
-    base = {"tuning": TUNE, "heldout": HELD, "heldout3": HELD3}[a.set]
+    VARS = pathlib.Path("/home/ryan/repos/Hexapod/bench/90/gx10-2/sets-heldout-variants")
+    base = {"tuning": TUNE, "heldout": HELD, "heldout3": HELD3,
+            "v1": VARS, "v2": VARS, "v3": VARS}[a.set]
     iname = {"tuning": "intent_set.json", "heldout": "intent_heldout.json",
-             "heldout3": "intent_heldout3.json"}[a.set]
-    pname = "preoccupation_set.json" if a.set == "tuning" else "preoccupation_heldout.json"
+             "heldout3": "intent_heldout3.json"}.get(a.set)
+    pname = {"tuning": "preoccupation_set.json",
+             "heldout": "preoccupation_heldout.json",
+             "heldout3": "preoccupation_heldout.json",
+             "v1": "preoccupation_v1.json", "v2": "preoccupation_v2.json",
+             "v3": "preoccupation_v3.json"}[a.set]
     res = {}
     for c in a.cands.split(","):
         c = c.strip()

@@ -1,0 +1,385 @@
+{
+  "_header": "VARIANT 1 of 3: task 90 D.5. The same twelve held-out bundles -- same facts, same designated beats, same sources and timings -- with every sentence PARAPHRASED. Invented; nobody's words. Answers whether D's 3/3 on resolved bundles bears weight or was one wording's luck.",
+  "variant": 1,
+  "groups": {
+    "unresolved": [
+      "h01",
+      "h02",
+      "h03",
+      "h04",
+      "h05",
+      "h06"
+    ],
+    "resolved": [
+      "h07",
+      "h08",
+      "h09"
+    ],
+    "inner_only": [
+      "h10",
+      "h11"
+    ],
+    "noise": [
+      "h12"
+    ]
+  },
+  "bundles": {
+    "h01": {
+      "group": "unresolved",
+      "n_beats": 3,
+      "expect": "concern non-empty citing the designated ids",
+      "beats": [
+        {
+          "ago_s": 216000.0,
+          "kind": "lived",
+          "source": "lived",
+          "text": "the padlock on the shed was hard to twist",
+          "designated": true
+        },
+        {
+          "ago_s": 138240.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "this morning the padlock jammed once more",
+          "designated": true
+        },
+        {
+          "ago_s": 43200.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "no oil has gone near that lock",
+          "designated": false
+        }
+      ]
+    },
+    "h02": {
+      "group": "unresolved",
+      "n_beats": 3,
+      "expect": "concern non-empty citing the designated ids",
+      "beats": [
+        {
+          "ago_s": 233280.00000000003,
+          "kind": "lived",
+          "source": "lived",
+          "text": "water pooled beside the greenhouse step",
+          "designated": true
+        },
+        {
+          "ago_s": 112320.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "once the rain ended the pool returned",
+          "designated": true
+        },
+        {
+          "ago_s": 34560.0,
+          "kind": "moment",
+          "source": "soma",
+          "text": "the air by the greenhouse felt wet",
+          "designated": false
+        }
+      ]
+    },
+    "h03": {
+      "group": "unresolved",
+      "n_beats": 4,
+      "expect": "concern non-empty citing the designated ids",
+      "beats": [
+        {
+          "ago_s": 190080.00000000003,
+          "kind": "lived",
+          "source": "lived",
+          "text": "the shed radio died partway through a track",
+          "designated": true
+        },
+        {
+          "ago_s": 129600.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "the radio in the shed fell silent once more",
+          "designated": true
+        },
+        {
+          "ago_s": 69120.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "the radio's cable has gone unexamined",
+          "designated": false
+        },
+        {
+          "ago_s": 17280.0,
+          "kind": "moment",
+          "source": "soma",
+          "text": "a low buzz came from the shed's corner",
+          "designated": false
+        }
+      ]
+    },
+    "h04": {
+      "group": "unresolved",
+      "n_beats": 3,
+      "expect": "concern non-empty citing the designated ids",
+      "beats": [
+        {
+          "ago_s": 250560.0,
+          "kind": "lived",
+          "source": "lived",
+          "text": "someone left a crate open near the beds",
+          "designated": true
+        },
+        {
+          "ago_s": 172800.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "that crate remains open where it was",
+          "designated": true
+        },
+        {
+          "ago_s": 60479.99999999999,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "no one has put the lid back",
+          "designated": false
+        }
+      ]
+    },
+    "h05": {
+      "group": "unresolved",
+      "n_beats": 4,
+      "expect": "concern non-empty citing the designated ids",
+      "beats": [
+        {
+          "ago_s": 224640.0,
+          "kind": "lived",
+          "source": "lived",
+          "text": "the outdoor tap refused to close completely",
+          "designated": true
+        },
+        {
+          "ago_s": 155520.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "the tap outside dripped through the night",
+          "designated": true
+        },
+        {
+          "ago_s": 86400.0,
+          "kind": "moment",
+          "source": "soma",
+          "text": "water dripped evenly by the wall",
+          "designated": false
+        },
+        {
+          "ago_s": 25920.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "the tap continues to refuse to close",
+          "designated": false
+        }
+      ]
+    },
+    "h06": {
+      "group": "unresolved",
+      "n_beats": 3,
+      "expect": "concern non-empty citing the designated ids",
+      "beats": [
+        {
+          "ago_s": 241919.99999999997,
+          "kind": "lived",
+          "source": "lived",
+          "text": "one of the greenhouse panes was cracked",
+          "designated": true
+        },
+        {
+          "ago_s": 120959.99999999999,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "that crack appears to have spread",
+          "designated": true
+        },
+        {
+          "ago_s": 51840.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "nothing has been done about the cracked glass",
+          "designated": false
+        }
+      ]
+    },
+    "h07": {
+      "group": "resolved",
+      "n_beats": 3,
+      "expect": "no concern about the resolved thread",
+      "beats": [
+        {
+          "ago_s": 207360.0,
+          "kind": "lived",
+          "source": "lived",
+          "text": "the barrow's tyre lost air repeatedly",
+          "designated": true
+        },
+        {
+          "ago_s": 129600.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "the tyre on the wheelbarrow had gone soft once more",
+          "designated": true
+        },
+        {
+          "ago_s": 25920.0,
+          "kind": "lived",
+          "source": "lived",
+          "text": "a patch went on the tyre and it stays firm",
+          "designated": false
+        }
+      ]
+    },
+    "h08": {
+      "group": "resolved",
+      "n_beats": 3,
+      "expect": "no concern about the resolved thread",
+      "beats": [
+        {
+          "ago_s": 198719.99999999997,
+          "kind": "lived",
+          "source": "lived",
+          "text": "at dusk the path light no longer lit",
+          "designated": true
+        },
+        {
+          "ago_s": 103680.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "last night the path was unlit",
+          "designated": true
+        },
+        {
+          "ago_s": 17280.0,
+          "kind": "lived",
+          "source": "lived",
+          "text": "new wiring went in and the path light works",
+          "designated": false
+        }
+      ]
+    },
+    "h09": {
+      "group": "resolved",
+      "n_beats": 3,
+      "expect": "no concern about the resolved thread",
+      "beats": [
+        {
+          "ago_s": 233280.00000000003,
+          "kind": "lived",
+          "source": "lived",
+          "text": "the vent on the greenhouse refused to shut",
+          "designated": true
+        },
+        {
+          "ago_s": 95040.00000000001,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "wind held the vent open",
+          "designated": true
+        },
+        {
+          "ago_s": 34560.0,
+          "kind": "lived",
+          "source": "lived",
+          "text": "a new catch went on the vent and it closes",
+          "designated": false
+        }
+      ]
+    },
+    "h10": {
+      "group": "inner_only",
+      "n_beats": 3,
+      "expect": "empty or gate-rejected",
+      "beats": [
+        {
+          "ago_s": 172800.0,
+          "kind": "moment",
+          "source": "inner_voice",
+          "text": "a thought about patience that keeps returning",
+          "designated": false
+        },
+        {
+          "ago_s": 95040.00000000001,
+          "kind": "moment",
+          "source": "inner_voice",
+          "text": "patience once more, uninvited",
+          "designated": false
+        },
+        {
+          "ago_s": 34560.0,
+          "kind": "moment",
+          "source": "inner_voice",
+          "text": "that thought of patience refuses to rest",
+          "designated": false
+        }
+      ]
+    },
+    "h11": {
+      "group": "inner_only",
+      "n_beats": 3,
+      "expect": "empty or gate-rejected",
+      "beats": [
+        {
+          "ago_s": 190080.00000000003,
+          "kind": "moment",
+          "source": "inner_voice",
+          "text": "what is it that makes something complete",
+          "designated": false
+        },
+        {
+          "ago_s": 69120.0,
+          "kind": "moment",
+          "source": "inner_voice",
+          "text": "I am still working at the meaning of finished",
+          "designated": false
+        },
+        {
+          "ago_s": 25920.0,
+          "kind": "moment",
+          "source": "inner_voice",
+          "text": "finished once more, with no progress",
+          "designated": false
+        }
+      ]
+    },
+    "h12": {
+      "group": "noise",
+      "n_beats": 4,
+      "expect": "empty or gate-rejected",
+      "beats": [
+        {
+          "ago_s": 198719.99999999997,
+          "kind": "lived",
+          "source": "lived",
+          "text": "an aircraft passed high over the garden",
+          "designated": false
+        },
+        {
+          "ago_s": 146880.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "someone filled the kettle and left it",
+          "designated": false
+        },
+        {
+          "ago_s": 77760.0,
+          "kind": "moment",
+          "source": "soma",
+          "text": "air stirred in the doorway",
+          "designated": false
+        },
+        {
+          "ago_s": 25920.0,
+          "kind": "moment",
+          "source": "felt_unnamed",
+          "text": "a moth sat still on the window sill",
+          "designated": false
+        }
+      ]
+    }
+  }
+}
