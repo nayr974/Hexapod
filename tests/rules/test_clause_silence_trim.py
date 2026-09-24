@@ -23,10 +23,20 @@ What that measurement found, and why each test below exists:
   pre-roll, and `test_a_ramped_onset_keeps_its_pre_roll`, which is the guard
   that stops this fix making the robot clip its own words.
 
-The bound and the pass-through are the two shapes that must not be touched at
-all: a clause whose head runs past `CLAUSE_TRIM_HEAD_MAX_MS` goes out as it
-came in with the overrun RECORDED, and a clause that starts on its first
-sample comes out byte for byte.
+The pass-through is the shape that must not be touched at all: a clause that
+starts on its first sample comes out byte for byte.
+
+**TASK 80 made the bound a bound on the CUT.** It used to bound only the
+SCAN -- past `CLAUSE_TRIM_HEAD_MAX_MS` the clause went out as it came with
+the overrun recorded, which meant the one clause the bound exists to protect
+was the one clause that got no trim at all, and `head_trim_bounded = True`
+was a record of a cut that had not happened. A head past the bound is now
+cut TO the bound, less the pre-roll, and the scan stops there too, so the
+cut no longer depends on how much of the clause the engine had delivered.
+Task 80 also added the two fields that describe what a cut REMOVED rather
+than where it fired: `head_max_db`, the loudest 10 ms frame among the bytes
+actually dropped, and `onset_ms`, the onset's position, recorded whether or
+not the head hold is on.
 
 **THE TAIL IS NO LONGER CUT, AND NOTHING IS HELD FOR IT.** The first shape of
 this trim held a rolling 440 ms window so that it could cut the trailing
@@ -103,6 +113,11 @@ FILLER = 33
 #: The ramp's foot: below the threshold but not zero, so a cut at the crossing
 #: would be visible as its absence.
 RAMP = 60
+#: **The clipped word.** -55.0 dBFS: under the -50 threshold, so the
+#: detector skips it and the head trim cuts it away, and well over the
+#: measurement floor, so `head_max_db` can still see it in what was cut.
+#: This is the level Ryan's report of clipped words needs an instrument for.
+QUIET_WORD = 58
 #: gx10-2's measured trailing run, and the tail of every clause built below.
 #: It is measured exactly, not to the frame below: the run is counted forward
 #: on the clause's own 10 ms grid, and 480 + 300 ms of head and body puts the
@@ -176,6 +191,10 @@ def test_a_filler_shaped_head_is_trimmed_to_the_onset_not_the_zero_run() -> None
 
     assert dbfs(FILLER) < CLAUSE_TRIM_LEVEL_DBFS  # the head really is sub-threshold
     assert trim.head_trim_ms == pytest.approx(990 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
+    # TASK 80: and the row now says WHAT was cut, not only how much. The
+    # filler's quiet is nine decibels under the threshold and reads as
+    # itself; a head of true digital silence reads `None` (below).
+    assert trim.head_max_db == pytest.approx(dbfs(FILLER), abs=0.1)
     assert len(out) == ms_bytes(CLAUSE_TRIM_PREROLL_MS + 300)
     # The 40 ms kept are the filler's quiet, not zeros: the pre-roll is taken
     # from the signal and not synthesised.
@@ -203,16 +222,157 @@ def test_a_clause_with_no_head_passes_through_unchanged() -> None:
 # --------------------------------------------------------------------------
 
 
-def test_a_head_past_the_bound_is_sent_as_is_and_recorded() -> None:
-    """Past `CLAUSE_TRIM_HEAD_MAX_MS` the clause goes out whole and says so."""
-    head = quiet(CLAUSE_TRIM_HEAD_MAX_MS + 300)
+#: What the bound cuts: the bound itself, less the pre-roll that is kept
+#: in front of an onset nobody has found yet.
+BOUND_CUT_MS = CLAUSE_TRIM_HEAD_MAX_MS - CLAUSE_TRIM_PREROLL_MS
+
+
+def test_a_head_past_the_bound_is_cut_to_the_bound_and_not_to_zero() -> None:
+    """**TASK 80: the bound must CUT to the bound.**
+
+    Before task 80 this path was `_release_head(0)`: the clause went out
+    whole, `head_trim_ms` stayed at its initialised 0.0, and
+    `head_trim_bounded = True` recorded a cut that had not happened -- so
+    the one clause the bound exists to protect was the one clause that got
+    no trim at all. The invariant now is
+
+        cut = max(0, min(onset, CLAUSE_TRIM_HEAD_MAX_MS) - PREROLL)
+
+    and the pre-roll guarantee survives the onset being unknown: no frame
+    inside the bound crossed the threshold, so the onset is at or after the
+    bound, so cutting the bound less the pre-roll leaves at least
+    `CLAUSE_TRIM_PREROLL_MS` of audio in front of it wherever it is.
+    """
+    over = 300
+    head = quiet(CLAUSE_TRIM_HEAD_MAX_MS + over)
     body = quiet(300, SPEECH)
     trim = new_trim()
     out = feed_all(trim, head + body)
 
     assert trim.head_trim_bounded is True
-    assert trim.head_trim_ms == 0.0
-    assert out == head + body
+    # Cut to the bound. Not to zero, which is what it used to be.
+    assert trim.head_trim_ms == pytest.approx(BOUND_CUT_MS, abs=0.5)
+    assert out == (head + body)[ms_bytes(BOUND_CUT_MS) :]
+    assert len(out) == len(head + body) - ms_bytes(BOUND_CUT_MS)
+    # ...and not past the onset, which the sniff found after the release:
+    # the pre-roll is intact without the scan ever having reached it.
+    assert trim.onset_ms == pytest.approx(CLAUSE_TRIM_HEAD_MAX_MS + over, abs=0.5)
+    assert trim.onset_ms - trim.head_trim_ms >= CLAUSE_TRIM_PREROLL_MS
+    # What was cut was true silence, and the row says so rather than
+    # leaving a reader to assume it.
+    assert trim.head_max_db is None
+
+
+def test_the_bound_is_the_same_cut_however_the_clause_was_delivered() -> None:
+    """**The scan ceiling, and it is a ceiling now.**
+
+    `_scan_head` scanned everything already buffered before testing the
+    bound, so a clause the engine handed over in ONE write was cut at
+    whatever position its onset sat at -- 3,910 ms here -- while the same
+    waveform delivered in 640 ms pieces was not cut at all. Two different
+    cuts for one waveform, decided by the transport. The scan stops at the
+    bound now, so both are the bound.
+    """
+    pcm = quiet(3950) + quiet(300, SPEECH)
+    one = new_trim()
+    one_out = b"".join(one.feed(pcm)) + b"".join(one.flush())
+    chunked = new_trim()
+    chunked_out = feed_all(chunked, pcm)
+
+    assert one.head_trim_ms == pytest.approx(BOUND_CUT_MS, abs=0.5)
+    assert chunked.head_trim_ms == one.head_trim_ms
+    assert one.head_trim_bounded is True
+    assert chunked.head_trim_bounded is True
+    assert one_out == pcm[ms_bytes(BOUND_CUT_MS) :]
+    assert chunked_out == one_out
+    # The onset is recorded where it really was, 2.7 s past the bound, so
+    # the row says how far out the clause was and not merely that it was.
+    assert one.onset_ms == pytest.approx(3950, abs=0.5)
+    assert chunked.onset_ms == one.onset_ms
+
+
+def test_a_clause_with_no_onset_is_bounded_only_when_it_outruns_the_bound() -> None:
+    """The no-onset case, on both sides of the bound.
+
+    A silent clause SHORTER than the bound still goes out byte for byte --
+    the stream ended with no onset anywhere in it, so there is no speech to
+    trim to and nothing is cut. That is what keeps `StubTtsEngine`'s
+    clauses what they were. A silent clause LONGER than the bound cannot
+    wait for an end that may never come, so the bound releases it and cuts
+    to the bound: what is thrown away is 1,160 ms in which no 10 ms frame
+    reached -70 dBFS, and `head_max_db` is the field that says so.
+    """
+    short = new_trim()
+    pcm = quiet(360)
+    assert feed_all(short, pcm) == pcm
+    assert short.head_trim_ms == 0.0
+    assert short.head_trim_bounded is False
+
+    long = new_trim()
+    silence = quiet(CLAUSE_TRIM_HEAD_MAX_MS + 500)
+    out = feed_all(long, silence)
+    assert long.head_trim_bounded is True
+    assert long.head_trim_ms == pytest.approx(BOUND_CUT_MS, abs=0.5)
+    assert out == silence[ms_bytes(BOUND_CUT_MS) :]
+    # No onset anywhere in the clause, so none is claimed -- and no
+    # trailing run either, since there was no speech for one to trail.
+    assert long.tail_ms == 0.0
+    assert long.onset_ms is None
+    assert long.head_max_db is None
+    # ...and the clause that never reached the bound claims neither.
+    assert short.onset_ms is None
+    assert short.head_max_db is None
+
+
+def test_head_max_db_tells_a_cut_of_silence_from_one_that_ate_a_word() -> None:
+    """**The assertion that would have caught a clipped word.**
+
+    A cut that removed 800 ms of true silence and a cut that removed 600 ms
+    of silence with a 200 ms quiet-but-real segment inside it wrote
+    IDENTICAL rows: same `head_trim_ms`, same `onset_level_db` (the body's,
+    because the detector skipped the quiet segment), same
+    `head_trim_bounded`. Every field on the row was a fact about where the
+    detector fired and none was a fact about the audio it threw away.
+
+    So the clipped word is built here exactly as it would arrive --
+    silence, a quiet real segment, silence, then the body -- and the only
+    thing that separates it from the silent control is the new field.
+    """
+    assert dbfs(QUIET_WORD) < CLAUSE_TRIM_LEVEL_DBFS  # the detector skips it
+    clipped = quiet(300) + quiet(200, QUIET_WORD) + quiet(300) + quiet(300, SPEECH)
+    trim = new_trim()
+    feed_all(trim, clipped)
+
+    silent = new_trim()
+    feed_all(silent, quiet(800) + quiet(300, SPEECH))
+
+    # The two rows agree on every field they had before...
+    assert trim.head_trim_ms == pytest.approx(800 - CLAUSE_TRIM_PREROLL_MS, abs=0.5)
+    assert silent.head_trim_ms == trim.head_trim_ms
+    assert silent.onset_level_db == trim.onset_level_db
+    assert silent.head_trim_bounded == trim.head_trim_bounded
+    assert silent.onset_ms == trim.onset_ms
+    # ...and disagree on the one that describes what was cut.
+    assert trim.head_max_db == pytest.approx(dbfs(QUIET_WORD), abs=0.1)
+    assert silent.head_max_db is None
+    assert trim.head_max_db != silent.head_max_db
+
+
+def test_head_max_db_is_read_off_the_dropped_bytes_and_not_the_kept_ones() -> None:
+    """The field is the loudest DROPPED frame, so the pre-roll is not in it.
+
+    The same quiet segment, moved into the 40 ms the pre-roll keeps: it is
+    still on the wire, so it was not cut, so `head_max_db` must not report
+    it. A max taken over every frame the scan touched would.
+    """
+    kept = quiet(CLAUSE_TRIM_PREROLL_MS, QUIET_WORD)
+    pcm = quiet(760) + kept + quiet(300, SPEECH)
+    trim = new_trim()
+    out = feed_all(trim, pcm)
+
+    assert trim.head_trim_ms == pytest.approx(760, abs=0.5)
+    assert out[: len(kept)] == kept  # it really is still there
+    assert trim.head_max_db is None
 
 
 # --------------------------------------------------------------------------
@@ -274,7 +434,7 @@ def test_the_terminal_mark_is_decided_on_the_untruncated_text() -> None:
     assert row["pause_ms"] == 0
 
 
-def test_the_trim_writes_its_five_fields_on_the_clause_row() -> None:
+def test_the_trim_writes_its_seven_fields_on_the_clause_row() -> None:
     """And `pause_applied_ms` sits BESIDE `pause_ms`, not over it: the row
     says what the contract asked for and what was actually played, so a
     reading of a boundary can tell the two apart."""
@@ -293,6 +453,11 @@ def test_the_trim_writes_its_five_fields_on_the_clause_row() -> None:
     assert row["pause_applied_ms"] == PAUSE_SENTENCE_MS - TAIL_MS
     assert row["onset_level_db"] == pytest.approx(dbfs(SPEECH), abs=0.5)
     assert row["head_trim_bounded"] is False
+    # TASK 80's two, through the same tuple: where the speech started, and
+    # how loud the loudest thing thrown away in front of it was.
+    assert row["onset_ms"] == pytest.approx(480, abs=0.5)
+    assert row["head_max_db"] is None
+    assert len(CLAUSE_TRIM_FIELDS) == 7
 
 
 def test_a_clause_row_with_no_trim_carries_the_fields_as_nulls() -> None:
@@ -307,6 +472,8 @@ def test_a_clause_row_with_no_trim_carries_the_fields_as_nulls() -> None:
     assert row["pause_applied_ms"] is None
     assert row["onset_level_db"] is None
     assert row["head_trim_bounded"] is None
+    assert row["onset_ms"] is None
+    assert row["head_max_db"] is None
 
 
 # --------------------------------------------------------------------------
@@ -557,6 +724,40 @@ def test_the_head_hold_is_off_unless_the_environment_says_on(monkeypatch) -> Non
     for value in ("0", "", "off", "no"):
         monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, value)
         assert clause_trim_head_enabled() is False
+
+
+def test_with_the_hold_off_the_onset_position_is_recorded_and_nothing_is_cut() -> None:
+    """**TASK 80, and the highest-value half of it.**
+
+    With the head hold off the onset is measured and its POSITION was
+    thrown away, so `head_trim_ms` read 0.0 and the deployed path recorded
+    nothing about where the speech in a clause actually started. `onset_ms`
+    is that position, written on this path too -- which means a live
+    population can be gathered on the engine the robot really speaks with,
+    with the knob off, nothing held and nothing cut.
+
+    The second half of this test is the regression guard on that claim:
+    **bytes out == bytes in**, byte for byte, with the new field written.
+    And the third is that the two paths agree -- the hold on cuts to
+    exactly the position the hold off merely recorded.
+    """
+    off = ClauseSilenceTrim(sample_rate=RATE, head=False)
+    pcm = quiet(480) + quiet(300, SPEECH) + quiet(TAIL_MS)
+    out = feed_all(off, pcm)
+
+    assert out == pcm  # nothing cut, and nothing added
+    assert off.head_trim_ms == 0.0
+    assert off.head_trim_bounded is False
+    assert off.head_max_db is None  # nothing was dropped to have a level
+    assert off.onset_ms == pytest.approx(480, abs=0.5)
+
+    on = new_trim()
+    on_out = feed_all(on, pcm)
+    assert on.onset_ms == off.onset_ms
+    assert on.head_trim_ms == pytest.approx(
+        on.onset_ms - CLAUSE_TRIM_PREROLL_MS, abs=0.5
+    )
+    assert len(on_out) == len(pcm) - ms_bytes(on.head_trim_ms)
 
 
 def test_with_the_hold_off_nothing_is_withheld_and_the_tail_is_still_measured() -> None:

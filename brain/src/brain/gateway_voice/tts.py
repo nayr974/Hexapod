@@ -71,6 +71,7 @@ __all__ = [
     "CLAUSE_TRIM_HEAD_ENV",
     "CLAUSE_TRIM_HEAD_MAX_MS",
     "CLAUSE_TRIM_LEVEL_DBFS",
+    "CLAUSE_TRIM_MEASURE_DBFS",
     "CLAUSE_TRIM_PREROLL_MS",
     "CLAUSE_TRIM_TAIL_MAX_MS",
     "EMIT_BOUNDARY",
@@ -542,7 +543,32 @@ class ClauseMark:
     tail_ms: float | None = None
     pause_applied_ms: int | None = None
     onset_level_db: float | None = None
+    #: **What the bound did**, and since TASK 80 that is a CUT: `True`
+    #: means the head ran past `CLAUSE_TRIM_HEAD_MAX_MS` and the cut was
+    #: limited to it. Before task 80 it meant the opposite -- that nothing
+    #: was cut at all -- so a row older than that commit reads differently.
+    #: It is `False` on every row in the store at the time of writing.
     head_trim_bounded: bool | None = None
+    #: TASK 80. **Where the speech actually started**, in ms from the
+    #: clause's first delivered byte, counting the bytes the head trim
+    #: dropped. It is written WHETHER OR NOT the head hold is on, so the
+    #: deployed path -- which holds nothing and cuts nothing -- records the
+    #: position the hold would have cut to, and a live population can be
+    #: gathered at no risk to a word. It is also what keeps `head_trim_ms`
+    #: unambiguous on the bound path: `head_trim_ms` is what WAS cut and
+    #: this is where the onset turned out to be. It is exact when the head
+    #: hold found it; when the pass-through sniffed it instead -- which is
+    #: every clause with the hold off, and the part of a bounded clause
+    #: after the cut -- it is a reading to within one 10 ms frame either
+    #: way, for the reason `_sniff_onset` gives.
+    onset_ms: float | None = None
+    #: TASK 80. **The loudest 10 ms frame among the bytes the head trim
+    #: DROPPED**, in dBFS RMS, or `None` when nothing was dropped and when
+    #: nothing dropped reached `CLAUSE_TRIM_MEASURE_DBFS`. This is the one
+    #: field that can say whether a cut removed speech: a cut of 1,100 ms
+    #: of true silence and a cut that took 800 ms of silence plus a 300 ms
+    #: fricative at -55 dBFS wrote IDENTICAL rows before it existed.
+    head_max_db: float | None = None
 
     def as_row(self, sample_rate: int) -> dict[str, Any]:
         audio_s = self.bytes / (2.0 * sample_rate) if sample_rate else None
@@ -578,7 +604,8 @@ class ClauseMark:
             # it -- and a second event would have to be joined back to exactly
             # this clause of exactly this reply to say anything at all.
             "take": None if self.take is None else self.take.as_row(),
-            # TASK 74. The trim's five numbers and the cutter's boundary class,
+            # TASK 74, and TASK 80's two. The trim's numbers and the cutter's
+            # boundary class,
             # written through the same constants the readers import so no
             # second spelling of a key can exist (`CLAUSE_TRIM_FIELDS`,
             # `TERMINAL_MARK_FIELD`); the attribute names ARE the key names.
@@ -1002,11 +1029,38 @@ CLAUSE_TRIM_FRAME_MS = 10
 #: first ramped frame (-21 to -39 dBFS), so the whole ramp is on the audio side
 #: of it, and well above the filler head's quiet.
 CLAUSE_TRIM_LEVEL_DBFS = -50.0
+#: **The MEASUREMENT floor, and it is NOT the threshold.** TASK 80.
+#: `head_max_db` has to read the frames the threshold REJECTED -- that is
+#: its whole point, since a phoneme the head trim cut is by construction
+#: under -50 dBFS -- and `_frame_dbfs` returns `None` for every one of
+#: them when it is handed the threshold's own peak floor. So the dropped
+#: head is measured against this instead. Twenty decibels under the
+#: threshold: a 10 ms frame whose RMS is below -70 dBFS is about ten
+#: counts of a 16-bit sample, which is dither and not a phoneme, and the
+#: peak rejection at this floor keeps a digitally silent head costing
+#: exactly what it cost before (0.37 ms per 1.2 s of head, measured on
+#: gx10-1; a head that is quiet rather than silent throughout pays the
+#: per-sample square on every frame of it and costs 1.36 ms).
+CLAUSE_TRIM_MEASURE_DBFS = -70.0
 #: Kept BEFORE the crossing: the attack straddles it (see 3 above).
 CLAUSE_TRIM_PREROLL_MS = 40
-#: The head bound. The longest head measured was 990 ms; past this the clause
-#: is sent AS IT CAME and the overrun is recorded, because a trim that long is
-#: more likely to be a detector fault than a head.
+#: **The head bound, and TASK 80 made it a bound on the CUT.** The longest
+#: head measured was 990 ms. Up to this the cut is the onset's own
+#: position less the pre-roll; past it the scan STOPS, the clause is
+#: released, and what is cut is this bound less the pre-roll -- never
+#: zero, and never past an onset, since an onset not found inside the
+#: bound lies at or after it.
+#:
+#: It used to bound only the SCAN: the release on that path was
+#: `_release_head(0)`, so a head past the bound was sent WHOLE and
+#: `head_trim_bounded = True` recorded a cut that had not happened. The
+#: clause the bound exists to protect was the one clause that got no trim
+#: at all. And the ceiling was not a ceiling: `_scan_head` scanned
+#: everything already buffered before testing the bound, so a clause the
+#: engine handed over in ONE write was cut at whatever position its onset
+#: sat at, with no bound on it whatever. Stopping the scan at the bound
+#: fixes both, and makes the cut the same for a clause however it was
+#: delivered -- the chunking invariance the live record rests on.
 CLAUSE_TRIM_HEAD_MAX_MS = 1200
 #: **The bound on the MEASURED tail**, and no longer a bound on anything held:
 #: the trailing run is read off what the socket already has and subtracted
@@ -1020,15 +1074,19 @@ CLAUSE_TRIM_HEAD_MAX_MS = 1200
 #: be protected from the cut, and a constant that no arithmetic applies is a
 #: label rather than a number.
 CLAUSE_TRIM_TAIL_MAX_MS = 400
-#: The five numbers the trim writes on the clause row. Shared by the writer and
+#: The seven numbers the trim writes on the clause row. Shared by the writer and
 #: every reader as ONE tuple, and the attribute names on `ClauseSilenceTrim`
 #: and `ClauseMark` are these same strings, so no third spelling exists.
+#: The last two are TASK 80's, appended rather than inserted so a reader
+#: that indexes the tuple reads the same five it always did.
 CLAUSE_TRIM_FIELDS = (
     "head_trim_ms",
     "tail_ms",
     "pause_applied_ms",
     "onset_level_db",
     "head_trim_bounded",
+    "onset_ms",
+    "head_max_db",
 )
 #: The kill switch, for the same reason the trace has one: this is the live
 #: speech path. Default ON -- the trim is the fix, not an experiment.
@@ -1081,10 +1139,19 @@ def _frame_dbfs(frame: bytes, floor_peak: int) -> float | None:
     sample value the threshold corresponds to -- cannot be over the threshold,
     and `max`/`min` on an `array` are one C loop each. The per-sample square is
     paid only by the handful of frames that survive that test, which is why
-    this costs well under a millisecond a clause on the path between the engine
-    and the socket: the head is scanned only until the onset, the middle of the
+    this costs about a millisecond a clause on the path between the engine
+    and the socket: the head is scanned only until the onset or
+    `CLAUSE_TRIM_HEAD_MAX_MS`, whichever comes first, the middle of the
     clause is never scanned at all, and the trailing run is scanned once, at
     the end, over the last `CLAUSE_TRIM_TAIL_MAX_MS` and no more.
+
+    **The floor is the caller's**, and the head scan passes
+    `CLAUSE_TRIM_MEASURE_DBFS`'s rather than the threshold's, because a
+    frame the head trim DROPS is under the threshold by construction and
+    the fast path would report `None` for every one of them. Measured on
+    gx10-1 over 120 frames -- a whole bounded head -- that costs 0.37 ms
+    when the head is digitally silent (the peak test still rejects every
+    frame) and 1.36 ms when it is quiet rather than silent throughout.
     """
     samples = array("h")
     samples.frombytes(frame)
@@ -1166,6 +1233,8 @@ class ClauseSilenceTrim:
         "pause_applied_ms",
         "onset_level_db",
         "head_trim_bounded",
+        "onset_ms",
+        "head_max_db",
         "_level",
         "_floor_peak",
         "_frame",
@@ -1181,6 +1250,10 @@ class ClauseSilenceTrim:
         "_scanned",
         "_mirror",
         "_mirror_keep",
+        "_measure_peak",
+        "_head_max_level",
+        "_head_levels",
+        "_sniff_base",
     )
 
     def __init__(
@@ -1211,11 +1284,38 @@ class ClauseSilenceTrim:
         #: without one.
         self.pause_applied_ms: int | None = None
         self.onset_level_db: float | None = None
+        #: **The bound CUT to the bound**, since task 80. `True` means the
+        #: head ran past `CLAUSE_TRIM_HEAD_MAX_MS` and the cut was limited
+        #: to it, not that nothing was cut.
         self.head_trim_bounded = False
+        #: TASK 80. The onset's position in this clause's own stream, in
+        #: ms, counting the dropped bytes -- so the cut is exactly
+        #: `max(0, min(onset, CLAUSE_TRIM_HEAD_MAX_MS) - preroll)` for the
+        #: onset as the SCAN reads it, on its flat 10 ms grid. When the
+        #: field is filled in by the sniff instead (the hold off, or the
+        #: part of a bounded clause after the cut) it is that same onset
+        #: read on the pieces' own grid, to within one frame either way,
+        #: so the arithmetic above can be a few ms out against it;
+        #: `_sniff_onset` says why, with the measurements. **Written with
+        #: the head hold OFF as well**, where nothing is held and nothing
+        #: is cut. `None` until a frame crosses the threshold, and on a
+        #: clause where none ever does.
+        self.onset_ms: float | None = None
+        #: TASK 80. The loudest 10 ms frame among the bytes actually
+        #: DROPPED, in dBFS RMS. `None` when nothing was dropped, and when
+        #: no dropped frame reached `CLAUSE_TRIM_MEASURE_DBFS`.
+        self.head_max_db: float | None = None
         self._level = float(level_dbfs)
         # The sample value the threshold is: peak at or under this cannot be
         # RMS over it. `int()` truncates downward, so the rejection stays safe.
         self._floor_peak = int(32768.0 * (10.0 ** (self._level / 20.0)))
+        # The same arithmetic at the MEASUREMENT floor. It is below
+        # `_floor_peak` by construction, which is why one measurement at
+        # this floor can serve the onset test too: a frame this rejects
+        # would have been rejected by the threshold's floor as well.
+        self._measure_peak = int(
+            32768.0 * (10.0 ** (CLAUSE_TRIM_MEASURE_DBFS / 20.0))
+        )
         self._bytes_per_ms = rate * 2 / 1000.0
         self._frame = max(2, (rate * 2 * CLAUSE_TRIM_FRAME_MS // 1000) & ~1)
         self._preroll = self._frame * (CLAUSE_TRIM_PREROLL_MS // CLAUSE_TRIM_FRAME_MS)
@@ -1231,6 +1331,17 @@ class ClauseSilenceTrim:
         self._head_chunks: list[bytes] = []
         self._head_buf = bytearray()
         self._scanned = 0
+        #: The running maximum of the scanned head, and every frame that
+        #: SET one, as `(byte offset, dBFS)`. Only the maxima are kept --
+        #: one entry for a head of constant noise -- and that is enough to
+        #: report the maximum over the DROPPED region exactly once the cut
+        #: is known; see `_dropped_max_db`.
+        self._head_max_level: float | None = None
+        self._head_levels: list[tuple[int, float]] = []
+        #: Where the next sniffed piece begins in the clause's own stream,
+        #: so `onset_ms` off the pass-through path is an absolute position.
+        #: Starts at the cut, because the dropped bytes are still counted.
+        self._sniff_base = 0
         #: **A copy of the last bytes already SENT**, never a hold on bytes
         #: not yet sent. Bounded at `_mirror_keep` -- about 20 kB at 24 kHz --
         #: and read once, at `flush()`.
@@ -1308,24 +1419,54 @@ class ClauseSilenceTrim:
     # -- the head
 
     def _scan_head(self, *, final: bool) -> list[bytes] | None:
-        """Scan the held head for the onset. `None` means keep holding."""
-        frames = len(self._head_buf) // self._frame
+        """Scan the held head for the onset. `None` means keep holding.
+
+        **The scan stops at the bound and so does the cut.** Scanning past
+        it made the cut a fact about the TRANSPORT: everything already
+        buffered was scanned before the bound was tested, so the same
+        clause was cut at its onset wherever that was when the engine
+        delivered it in one write, and not cut at all when it arrived in
+        pieces. `head_trim_ms` is a position in the clause's own waveform
+        and must not also be a reading of how it was handed over.
+        """
+        frames = min(len(self._head_buf), self._head_max) // self._frame
         while self._scanned < frames:
             start = self._scanned * self._frame
             frame = bytes(self._head_buf[start : start + self._frame])
-            level = _frame_dbfs(frame, self._floor_peak)
-            if level is not None and level > self._level:
-                self._onset = True
-                self.onset_level_db = round(level, 2)
-                drop = max(0, start - self._preroll)
-                self.head_trim_ms = round(drop / self._bytes_per_ms, 3)
-                return self._release_head(drop)
+            # Measured at the MEASUREMENT floor, not the threshold's: the
+            # threshold's peak rejection returns `None` for every frame
+            # this scan is about to DROP, which is exactly the set
+            # `head_max_db` has to describe. The onset decision is
+            # untouched by the lower floor -- a frame the threshold's peak
+            # test rejects has an RMS at or under the threshold and so
+            # cannot be an onset either way.
+            level = _frame_dbfs(frame, self._measure_peak)
+            if level is not None:
+                if level > self._level:
+                    self._onset = True
+                    self.onset_level_db = round(level, 2)
+                    self.onset_ms = round(start / self._bytes_per_ms, 3)
+                    return self._release_head(max(0, start - self._preroll))
+                if self._head_max_level is None or level > self._head_max_level:
+                    self._head_max_level = level
+                    self._head_levels.append((start, level))
             self._scanned += 1
         if self._scanned * self._frame >= self._head_max:
-            # The bound. Send the clause as it came and record the overrun.
+            # **The bound, and it cuts TO the bound.** No onset was found
+            # inside it, so the onset is at or after it; cutting the bound
+            # less the pre-roll therefore leaves at least
+            # `CLAUSE_TRIM_PREROLL_MS` of audio in front of wherever the
+            # onset turns out to be -- the same guarantee the onset path
+            # gives, made without knowing the onset. It used to cut zero,
+            # which left the one clause the bound exists for untrimmed.
             self.head_trim_bounded = True
-            return self._release_head(0)
+            return self._release_head(max(0, self._head_max - self._preroll))
         if final:
+            # The stream ENDED with no onset in it at all: no speech, so
+            # nothing to trim to and the clause goes out whole. This is
+            # what keeps a synthetic silent clause byte for byte, and it is
+            # reachable only for a clause shorter than the bound -- a
+            # longer one is bounded above before it can end.
             return self._release_head(0)
         return None
 
@@ -1334,8 +1475,17 @@ class ClauseSilenceTrim:
 
         The chunks keep their own boundaries: only the first surviving one is
         short, so the trace still records the engine's chunking.
+
+        **The one place `head_trim_ms` is written**, so it says what was
+        cut on every path out of the scan -- the onset's, the bound's and
+        the no-onset one -- and cannot read 0.0 for a cut that happened.
         """
         self._head_done = True
+        self.head_trim_ms = round(drop / self._bytes_per_ms, 3)
+        self.head_max_db = self._dropped_max_db(drop)
+        # What is still to be sniffed begins AFTER the cut, and `onset_ms`
+        # counts the dropped bytes, so the cursor starts at the cut.
+        self._sniff_base = drop
         out: list[bytes] = []
         remaining = drop
         for chunk in self._head_chunks:
@@ -1349,6 +1499,42 @@ class ClauseSilenceTrim:
         self._head_chunks = []
         self._head_buf = bytearray()
         return out
+
+    def _dropped_max_db(self, drop: int) -> float | None:
+        """The loudest 10 ms frame among the bytes this cut DROPS, in dBFS.
+
+        `None` when nothing was dropped, and when no dropped frame reached
+        `CLAUSE_TRIM_MEASURE_DBFS`: a head of true digital silence reads
+        `None`, a head with a -55 dBFS phoneme buried in it reads -55, and
+        before this field those two clauses wrote identical rows.
+
+        `_head_levels` holds only the frames that SET a running maximum, so
+        the last entry lying wholly inside the dropped region is the
+        maximum over that region exactly: a frame that set no new maximum
+        was at or under one set by an EARLIER frame, and an earlier frame
+        is inside the dropped region whenever a later one is. So the
+        frames the PRE-ROLL keeps are excluded without keeping a level per
+        frame, and a head of constant noise keeps one entry.
+
+        **A COUNT of dropped frames over some reference was considered
+        and not carried.** A count would separate a click from a phoneme,
+        which the maximum alone cannot; but it needs a second reference
+        level, and the only non-arbitrary choice for one is
+        `CLAUSE_TRIM_MEASURE_DBFS` -- the floor this maximum is already
+        reported against -- so the count would say how many frames were
+        over the floor the maximum is over, a weaker reading of the same
+        fact and a third number on the row. The click-or-phoneme question
+        is answered better, and at no risk to a word, by `onset_ms`
+        gathered with the head hold OFF: every onset's position on the
+        live engine with nothing cut is a larger and more direct sample
+        than a count taken on the few clauses the hold happens to trim.
+        """
+        best: float | None = None
+        for start, level in self._head_levels:
+            if start + self._frame <= drop:
+                best = level
+        self._head_levels = []
+        return None if best is None else round(best, 2)
 
     # -- the tail: measured, never held
 
@@ -1366,11 +1552,44 @@ class ClauseSilenceTrim:
         for piece in pieces:
             if not self._onset:
                 self._sniff_onset(piece)
+                # Absolute, so `onset_ms` is a position in the clause and
+                # not in the piece the engine happened to send it in.
+                self._sniff_base += len(piece)
             self._mirror_add(piece)
         return pieces
 
     def _sniff_onset(self, piece: bytes) -> None:
-        """Set `_onset` if any whole frame of `piece` crosses the threshold."""
+        """Set `_onset` if any whole frame of `piece` crosses the threshold.
+
+        **`onset_ms` is written here too, and that is the half of the
+        record which survives the head hold being OFF.** With the hold off
+        nothing is held and nothing is cut, and the position the hold
+        would have cut to is recorded anyway -- so a live population of
+        onsets can be gathered on the deployed path, on the engine the
+        robot actually speaks with, at no risk to a word.
+
+        The grid here is the PIECE's and not the clause's: `len(piece) //
+        frame` whole frames from the piece's own first byte, so a piece
+        that is not a whole number of frames leaves its last partial frame
+        unexamined and restarts the grid on the next one. That is this
+        method as it has always been, and `onset_level_db`'s whole live
+        distribution was measured on it, so task 80 leaves it exactly
+        alone. The consequence for the new field is that on THIS path
+        `onset_ms` is a reading to within ONE FRAME either way when the
+        engine's pieces are ragged -- the live transport splits 30,720 into
+        14,474 + 16,246, neither a multiple of 480. Late, when the frame
+        that straddles a piece boundary is the one that would have crossed
+        and is never examined; EARLY, when a frame on the shifted grid
+        straddles the onset and averages enough of the speech to cross.
+        Measured on gx10-1 over 7,001-byte pieces: a clause whose onset is
+        at 480 ms on the clean grid read 477.562, and one at 1,200 read
+        1,196.833. So on the bound path `onset_ms` can come back a few
+        milliseconds UNDER `head_trim_ms + CLAUSE_TRIM_PREROLL_MS`; the
+        cut's own guarantee is taken on the scan's grid, which is flat, and
+        is not weakened by the sniff's reading of the same onset. On the
+        head-hold path the field is exact: there the scan runs over one
+        flat buffer.
+        """
         for index in range(len(piece) // self._frame):
             start = index * self._frame
             level = _frame_dbfs(piece[start : start + self._frame], self._floor_peak)
@@ -1378,6 +1597,10 @@ class ClauseSilenceTrim:
                 self._onset = True
                 if self.onset_level_db is None:
                     self.onset_level_db = round(level, 2)
+                if self.onset_ms is None:
+                    self.onset_ms = round(
+                        (self._sniff_base + start) / self._bytes_per_ms, 3
+                    )
                 return
 
     def _mirror_add(self, piece: bytes) -> None:
