@@ -181,12 +181,26 @@ def main():
                 v = f(mib)
                 if v is not None:
                     hi[pid] = max(hi[pid], v)
+    # Resident vs transient. On 2026-09-23 this section printed 22 pids, because
+    # every bench stand-in started and removed that night is its own ~6 GiB pid,
+    # and the four processes that actually live here were buried among them. A
+    # morning read wants the residents first and the churn summarised.
+    _, last_procs = rows[-1]
+    resident = {i.split(":", 1)[0] for i in (last_procs or "").split(";") if ":" in i}
     say("## 4. GPU memory high-water per process")
     if hi:
-        for pid, mib in sorted(hi.items(), key=lambda kv: -kv[1]):
-            say(f"   pid {pid:>9}  {mib:9.0f} MiB")
-        say(f"   total of high-waters {sum(hi.values()):.0f} MiB "
-            "(not a simultaneous total)")
+        res = [(k, v) for k, v in hi.items() if k in resident]
+        tra = [(k, v) for k, v in hi.items() if k not in resident]
+        say(f"   resident at the end of the day ({len(res)}):")
+        for pid, mib in sorted(res, key=lambda kv: -kv[1]):
+            say(f"     pid {pid:>9}  {mib:9.0f} MiB")
+        say(f"     sum of residents' high-waters {sum(v for _, v in res):.0f} MiB")
+        if tra:
+            say(f"   transient, started and gone within the day ({len(tra)}):")
+            say(f"     max {max(v for _, v in tra):.0f} MiB, "
+                f"median {st.median([v for _, v in tra]):.0f} MiB, "
+                f"largest pid {max(tra, key=lambda kv: kv[1])[0]}")
+            say("     (bench containers and one-off processes; NOT simultaneous)")
     else:
         say("   no process lines in the record")
 
