@@ -44,9 +44,11 @@ from typing import Any
 
 from mind.common import (
     DEFAULT_TZ,
+    append_ledger,
     as_float,
     as_int,
     epoch,
+    iso,
     local_date,
     read_state,
     truncate,
@@ -247,13 +249,35 @@ INTENT_SCHEMA: dict[str, Any] = {
     },
 }
 
+#: TASK 90. The old prompt led with the positive case and listed the negative
+#: one as an aside, and results 89 measured the cost: 9 of 28 utterances that
+#: state no intention came back with one, six of them plain instructions
+#: addressed to the robot. A false intent is a PENDING-INTENT line for 20
+#: minutes and a standing "Holding an intent" line in every prompt's Self block
+#: until the nightly, so the robot would assert an intention its speaker never
+#: had. This version leads with the negative case and NAMES the shapes that
+#: failed. On task 90's tuning set it took false positives from 9/28 to 5/28 on
+#: its own, and to 0/28 with the two gates below.
+#:
+#: The examples are deliberately second-person instructions to a machine, not
+#: household speech: no line here is from either scored set, and none could be
+#: mistaken for something Ryan said.
 INTENT_SYSTEM = (
-    "You extract stated intentions. Given one thing a person said out loud, "
-    "answer with the action they said they would take, in under ten words, and "
-    "up to four concrete things whose appearance in the room would show they "
-    "did it. If the utterance states no intention -- a question, a greeting, an "
-    "observation, an instruction to you -- answer with an empty intent and an "
-    "empty list. Never invent an intention that was not stated."
+    "You extract stated intentions, and MOST utterances state none. Answer "
+    "with an empty intent and an empty list unless the speaker said that THEY "
+    "THEMSELVES will do something.\n"
+    "Answer empty for all of these:\n"
+    "- an instruction or request addressed to you, the machine "
+    "(\"rotate the turret\", \"report the pressure reading\") -- that is the "
+    "speaker's instruction to you, not an intention of their own;\n"
+    "- a conditional or a maybe (\"if the gauge drops I might recalibrate\");\n"
+    "- something a third party said they would do;\n"
+    "- something already finished, in the past tense;\n"
+    "- a question, a greeting, or an observation.\n"
+    "Only when the speaker states their own future action, answer with that "
+    "action in under ten words, and up to four concrete things whose "
+    "appearance in the room would show they did it. Never invent an intention "
+    "that was not stated."
 )
 
 
@@ -261,6 +285,86 @@ def extractable(text: str) -> bool:
     """`IV:2475-2493`: skip backchannels; they cannot carry an intention."""
     cleaned = (text or "").strip()
     return len(cleaned) >= INTENT_MIN_CHARS and not _BACKCHANNEL.match(cleaned)
+
+
+#: TASK 90's deterministic gates. Two shapes of false positive do not need a
+#: model call to rule out, and results 89 showed the model gets them wrong: an
+#: imperative addressed to the robot, and a third-party report or hedged
+#: conditional. Ruling them out here also saves the call.
+_ROBOT_ADDRESS = re.compile(
+    r"^\s*(please\s+|now\s+|just\s+)*"
+    r"(walk|turn|move|stop|stand|sit|crouch|lower|raise|follow|face|point|aim|"
+    r"look|watch|listen|tell|show|say|report|remind|wait|hold|come|go|bring|"
+    r"take|put|place|find|search|scan|check|count|read|repeat|answer|describe|"
+    r"trace|warn|let)\b", re.I)
+#: The veto is anchored to the OPENING of the line, not to "I" anywhere in it.
+#: An earlier form vetoed on any first person and so let
+#: "stand still until I come back" through -- an imperative to the machine whose
+#: subordinate clause carries a first person. A stated intention opens with its
+#: speaker, so anchoring keeps the guarantee and closes that shape.
+_FIRST_PERSON_LEAD = re.compile(r"^\s*(i\b|i'm|i'll|i am|let me|we\b|we'll)", re.I)
+_THIRD_PARTY = re.compile(
+    r"^\s*(he|she|they|his|her|their)\b.*\b(said|told|mentioned)\b", re.I)
+#: Narrow on purpose: an "if" clause with a modal. A plain "if" with a plain
+#: future is still an intention.
+_CONDITIONAL = re.compile(r"\bif\b.*\b(might|may|could|maybe|perhaps)\b", re.I)
+
+
+def states_no_intention(text: str) -> str | None:
+    """A reason this utterance cannot carry the speaker's own intention, or None.
+
+    Deterministic and narrow. On task 90's tuning set it fires on all eight
+    instructions to the robot, on one hedged conditional and on one third-party
+    report, and on NONE of the twelve stated intentions -- that last property is
+    what makes it safe to run before the model rather than after.
+    """
+    cleaned = (text or "").strip()
+    if not _FIRST_PERSON_LEAD.match(cleaned) and _ROBOT_ADDRESS.match(cleaned):
+        return "imperative to the robot"
+    if _THIRD_PARTY.match(cleaned):
+        return "third-party report"
+    if _CONDITIONAL.search(cleaned):
+        return "hedged conditional"
+    return None
+
+
+#: TASK 90, on gx10-1's B.5 read: `mind.intent` LEFT NO LEDGER ROW AT ALL.
+#: `source='intent'` carried only the scheduler's shape, and no event name
+#: containing "intent" existed anywhere in the store, so the live false-positive
+#: rate for this consumer was not measurable -- results 89 could score the model
+#: on a bench set and say nothing about how often it is wrong in the house. This
+#: row is what makes that measurable.
+#:
+#: LENGTH ONLY. `chars` is the utterance's length; the utterance itself and the
+#: extracted intent are never written here. The route's own ledger already
+#: carries the intent text under its own rules; this row is for counting.
+INTENT_CALL_EVENT = "intent_call"
+
+
+def _record_intent_call(
+    store: Any,
+    now: float,
+    *,
+    chars: int,
+    gate: str | None,
+    called: bool,
+    yielded: bool,
+) -> None:
+    """One `ledger` row per extraction decision, on every outcome."""
+    append_ledger(
+        store,
+        route_engine.LEDGER_SOURCE,
+        {
+            "event": INTENT_CALL_EVENT,
+            "family": "intent",
+            "at": iso(now),
+            "chars": int(chars),
+            "gate": gate or "",
+            "called": bool(called),
+            "yielded": bool(yielded),
+        },
+        writer=WRITER,
+    )
 
 
 async def extract_intents(
@@ -291,6 +395,13 @@ async def extract_intents(
         item["seen"] = True
         text = str(item.get("text") or "")
         if not extractable(text):
+            continue
+        # TASK 90: two shapes of false positive need no model call to rule out.
+        gate = states_no_intention(text)
+        if gate is not None:
+            summary["gated"] = summary.get("gated", 0) + 1
+            _record_intent_call(store, now, chars=len(text), gate=gate,
+                                called=False, yielded=False)
             continue
         try:
             summary["called"] += 1
@@ -326,6 +437,8 @@ async def extract_intents(
             log.info("intent: extraction failed (%s: %s)", type(exc).__name__, exc)
             break
         intent = truncate(reply.get("intent"), route_engine.INTENT_TEXT_CHARS).strip()
+        _record_intent_call(store, now, chars=len(text), gate=None,
+                            called=True, yielded=bool(intent))
         if not intent:
             continue
         fulfilling = [str(f) for f in (reply.get("fulfilling") or [])][:4]
