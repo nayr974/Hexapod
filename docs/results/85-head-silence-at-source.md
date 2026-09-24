@@ -69,7 +69,48 @@ True` at `:402`, `:752` (`generate_voice_clone`) and `:884`
 (`generate_voice_clone_streaming`), resolved to `silence_secs = 0.5` at `:375`
 — and the live wrapper never passes the argument, so it takes the default.
 
-## What this means for Part B
+## The appended-silence candidate is FALSIFIED — it never runs here
+
+**Added on the same night, before Part B's window was spent.** The 0.5 s append
+I identified above is **dead code on this deployment**. I found the mechanism in
+the source and did not check which branch the live path takes.
+
+The chain, each link read:
+
+1. `model_orig.py:234-239` — `_resolve_voice_clone_prompt` dispatches on
+   `if voice_clone_prompt is not None:` straight to
+   `_resolve_precomputed_voice_clone_prompt`, and **`append_silence` is not
+   passed to that branch at all**. It is used only in the from-reference branch
+   (`:243-249`).
+2. `_load_ref_audio_with_silence` (`:207-222`) is reached **only** from
+   `_resolve_voice_clone_prompt_from_reference` (`:375-376`).
+3. The wrapper passes `voice_clone_prompt=` on **every** request
+   (`deploy/tts-qwen3-vc/run_server.py:369`).
+4. That prompt comes from `openai_server._load_voice_clone_prompt`, which
+   `torch.load`s the `.pt` when it exists (`openai_server.py:299-302`) and
+   otherwise builds it with `tts_model.model.create_voice_clone_prompt`
+   (`:315`) — the **inner** model, `qwen_tts/inference/qwen3_tts_model.py`,
+   which contains no silence or zero-padding append anywhere.
+5. Both deployments set `speaker_embeddings: /config/speakers/ref_voice.pt` in
+   `voices.json`, and the file is present (37,045 B, dated 2026-09-07).
+
+**So no silence is appended to the reference on this deployment, and the
+450–990 ms head happens anyway. Appended silence cannot be its cause.**
+
+### What that costs and what it settles
+
+Part B's arm would have varied a parameter that is never read, on a path that
+is never taken, and produced a clean null across all three arms — which I would
+then have had to explain. The window is not spent.
+
+**And it settles the framing the planning session had right.** With the
+appended silence excluded, and the clip's leading silence at 80 ms and its
+trailing at 20–40 ms, **no property of the reference and no silence the engine
+adds accounts for the head.** The head is the talker's own onset behaviour, as
+planning said, and task 80's trim is the route. I reopened that on a mechanism
+I had not traced to the running path; it is closed again, now with the reason.
+
+## What this means for Part B (superseded by the section above)
 
 **Part B as briefed is not justified, and I am not asking for the window.**
 
