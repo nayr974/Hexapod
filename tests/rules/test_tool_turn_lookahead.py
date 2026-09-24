@@ -940,13 +940,26 @@ LIVE_REQUEST1_TTFT_S = 0.30
 async def test_the_filler_is_heard_whole_at_the_live_state(
     tmp_path, monkeypatch, ttft_s
 ):
-    """**The live brain's own state: head hold ON, `release=event`.**
+    """**The brain's state as read on 2026-09-23: head hold ON, `release=event`.**
 
-    Sections 1 to 4 drive the head hold in both states and the SHIPPED poll
-    release. The robot runs neither combination: pid 2550066's environ has
-    `BRAIN_CLAUSE_TRIM_HEAD=1` and `BRAIN_FIRST_CLAUSE_RELEASE=event`
-    together, and together they were reasoned -- on this file's own arithmetic
-    -- to put the tool ahead of the filler's first PCM at the fast end of the
+    **STALE AS A CLAIM ABOUT THE LIVE BRAIN, CORRECTED 2026-09-24.** The head
+    hold was RETRACTED at 22:52:13Z on 2026-09-23 after Ryan reported clipped
+    words (results 74 section K), and `BRAIN_CLAUSE_TRIM_HEAD=0` in the
+    running process ever since -- read from the child that holds the store
+    open, not from the `uv run` wrapper the unit reports as `MainPID`. This
+    section therefore drives a combination the robot does NOT run today. It is
+    kept, and kept running, because the knob is expected back once task 80
+    re-derives the threshold and the pre-roll on a live population, and a
+    section that only exists while a knob is on is a section nobody notices
+    has rotted. The paragraph below is left in its original words as the
+    reading it was, with its date and its pid.
+
+    As read on 2026-09-23: sections 1 to 4 drive the head hold in both states
+    and the SHIPPED poll release. The robot runs neither combination: pid
+    2550066's environ has `BRAIN_CLAUSE_TRIM_HEAD=1` and
+    `BRAIN_FIRST_CLAUSE_RELEASE=event` together, and together they were
+    reasoned -- on this file's own arithmetic -- to put the tool ahead of the
+    filler's first PCM at the fast end of the
     measured TTFT range. See `CONTINUATION_TTFT_S`: the arithmetic carried a
     tail window `46a72742` had already removed.
 
