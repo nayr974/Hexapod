@@ -3,17 +3,18 @@
   "taken_utc": "2026-09-24T06:33:41Z",
   "tier_b_pid": 4037008,
   "tier_b_started": "2026-09-21T17:20:32Z",
-  "gist_prompt_change_live_utc": "2026-09-24T06:18:32Z",
+  "gist_prompt_change_live_utc": "NOT LIVE AT THIS STAMP -- see _VOID_FOR_THE_GIST_READ",
   "request_success_total__stop": 4099.0,
   "request_success_total__length": 1.0,
   "request_success_total__abort": 0.0,
   "request_success_total__error": 0.0,
   "request_success_total__repetition": 0.0,
-  "prompt_tokens_total": 1.234537e+06,
+  "prompt_tokens_total": 1234537.0,
   "generation_tokens_total": 298283.0,
   "e2e_request_latency_seconds_sum": 15155.050076723099,
   "e2e_request_latency_seconds_count": 4100.0,
   "request_prefill_time_seconds_sum": 340.0160594516201,
   "request_decode_time_seconds_sum": 14739.323594611953,
-  "note": "1 Hz tierb_ttft_count at 06:18:32Z was 4090"
+  "note": "1 Hz tierb_ttft_count at 06:18:32Z was 4090",
+  "_VOID_FOR_THE_GIST_READ": "This snapshot does NOT sit at a change boundary. The one-sentence gist runs in gx10-1's PERCEPTION unit, which has not restarted since 2026-09-23 23:01:12Z; both brain restarts published only the camera half. So 06:18:32Z was not the moment anything changed, and a delta from here measures the OLD prompt against itself. A fresh snapshot is taken at the perception restart."
 }
