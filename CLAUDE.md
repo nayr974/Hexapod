@@ -865,6 +865,20 @@ other worker's box; a brief names the box it is for.
   `/v1/models` 200 at the read; a zero under a failed third clause is
   reported as the outage, never as quiet, and a bench does not start
   on it.
+  The gate's FOURTH clause, 2026-09-24: a turn must be able to BEGIN,
+  which the three clauses cannot see. With the speech box dead (gx10-2
+  wedged 16:41Z, STT and TTS unreachable for an hour), Ryan's words never
+  reached the brain, no `runs` row was ever created to be in flight or
+  to fail, Tier A answered 200, and the gate read OPEN at 16:00, 16:45,
+  17:00 and 17:20 through the whole outage; worse than task 55 C.1,
+  which at least left `TierUnavailable` rows to ignore. The clause is
+  one request each to the STT and TTS endpoints answering, read in the
+  same call; a zero under a failed fourth clause is the outage. And an
+  outage on the speech box silently LOADS the healthy box: SEV's speech
+  gates fail open when the voice gateway is dead and the describe
+  free-runs at its 6 s cooldown (12 to 169 calls an hour, 14x), so a
+  bench's "clean rate" measured through such an hour is an artefact
+  (task 94 B's hold, gx10-1).
   The second clause is bounded by the engine's own start, not by the
   window: "no engine-side ERROR run since the engine last began
   serving", because a fixed window false-positives on every planned
