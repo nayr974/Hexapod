@@ -785,6 +785,24 @@ def writeback_drain(
 REFLECTIVE_STATE = "mind.reflective"
 
 
+#: The three keys one faculty owns in `REFLECTIVE_STATE`, each built in ONE
+#: place so a reader and a writer cannot spell it two ways (CLAUDE.md's
+#: `pcm_sec`/`pcm_seconds` rule). `run_key` is the refractory stamp;
+#: `attempt_key` is TASK 100 E.3's record of a fire that reached the tier and
+#: got nothing back, which is deliberately NOT the refractory stamp;
+#: `error_key` is the last failure's text, cleared by the next clean stamp.
+def run_key(name: str) -> str:
+    return f"last_{name}_at"
+
+
+def attempt_key(name: str) -> str:
+    return f"last_{name}_attempt_at"
+
+
+def error_key(name: str) -> str:
+    return f"{name}_error"
+
+
 def due(
     state: Mapping[str, Any],
     name: str,
@@ -804,7 +822,7 @@ def due(
 
     Returns `(due, seconds_until_due)`.
     """
-    key = f"last_{name}_at"
+    key = run_key(name)
     last = state.get(key)
     if last is None:
         last = now - float(refractory_s) + float(offset_s)
@@ -816,16 +834,94 @@ def load_reflective(store: StoreLike) -> dict[str, Any]:
     return read_state(store, REFLECTIVE_STATE) or {}
 
 
+def _write_extras(state: dict[str, Any], name: str, extra: Mapping[str, Any]) -> None:
+    """Write `extra` under `<name>_<key>`, and DROP a `<name>_error` the caller
+    did not hand in.
+
+    **TASK 100 E.2.1, and the clearing happens HERE rather than by passing
+    `error=None` from the success paths, for one reason: there are six writers
+    of a clean stamp (`_pass`'s nothing-to-work-on and success paths, and
+    `run_belief`) against one writer of the error, so a rule enforced at the
+    caller is a rule the next caller forgets, while a rule enforced at the
+    writer cannot be.** That is the same reason `due` and this function build
+    the key names in one place. The stale key had no way to be dated: before
+    this, a faculty that failed once and then ran cleanly for a week carried a
+    fresh `last_<name>_at` beside a week-old `<name>_error` string, and nothing
+    in the row said which pass it belonged to.
+
+    It is DROPPED, not set to `None`: `/api/state/mind.reflective` and
+    `ReflectiveJobs.health` report the state as it is, and "the key is absent"
+    is the one reading that cannot be mistaken for "the last pass failed with
+    no message".
+    """
+    for key, value in extra.items():
+        state[f"{name}_{key}"] = value
+    if "error" not in extra:
+        state.pop(error_key(name), None)
+
+
 def stamp(store: StoreLike, name: str, now: float, **extra: Any) -> dict[str, Any]:
     """Advance one faculty's refractory. Written whether the pass produced
     anything or not: a pass that found nothing has still run
-    (`IV:694-707` stamps around the runner, not around its result)."""
+    (`IV:694-707` stamps around the runner, not around its result).
+
+    A stamp is the record of a pass that HAPPENED. A fire that reached the
+    tier and got nothing back did not happen, and is recorded by
+    `stamp_attempt` instead (TASK 100 E.3).
+
+    Extras are written under `<name>_<key>`, and a stamp that carries no
+    `error=` clears a previously-set one (`_write_extras`).
+    """
     state = load_reflective(store)
-    state[f"last_{name}_at"] = now
-    for key, value in extra.items():
-        state[f"{name}_{key}"] = value
+    state[run_key(name)] = now
+    _write_extras(state, name, extra)
     write_state(store, REFLECTIVE_STATE, state, writer=WRITER)
     return state
+
+
+def stamp_attempt(store: StoreLike, name: str, now: float, **extra: Any) -> dict[str, Any]:
+    """Record a fire that TRIED and got nothing: `last_<name>_attempt_at` moves
+    and `last_<name>_at` does not.
+
+    **TASK 100 E.3.** On 2026-09-24 `mind_preoccupation` fired at 19:50:17Z
+    into a tier B that was inside an announced outage, and the failure path
+    stamped the refractory, so a dead tier cost the faculty a full 1800 s: it
+    did not fire again until 20:20:17Z although tier B came back at 20:12:53Z.
+    The `_Held` branch two lines above it in `_pass` had always been explicit
+    that a hold is "not a run: the stamp stays where it is"; an unreachable
+    tier is the same category and was charged as if it were a pass.
+
+    The attempt stamp is kept rather than simply not written, because "the
+    last thing this faculty did was fail" is what `ReflectiveJobs._rearm`
+    needs to come back at the retry interval instead of at the 1 s floor --
+    the floor being task 18 finding F4's pathology, 116.8 log lines a minute.
+    `last_attempt` is the reader.
+    """
+    state = load_reflective(store)
+    state[attempt_key(name)] = now
+    _write_extras(state, name, extra)
+    write_state(store, REFLECTIVE_STATE, state, writer=WRITER)
+    return state
+
+
+def last_attempt(state: Mapping[str, Any], name: str) -> float | None:
+    """The attempt stamp, but only while it is still the LAST thing that
+    happened to this faculty. `None` once a real pass has stamped over it.
+
+    TASK 100 E.3's reader. It compares the two stamps rather than looking at
+    `<name>_error`, because the error text is cleared by the next clean stamp
+    (`_write_extras`) and a comparison of two times is a quantity, not a
+    label: a caller asking "should this faculty retry soon" gets the same
+    answer whether or not the failure carried a message.
+    """
+    attempt = state.get(attempt_key(name))
+    if attempt is None:
+        return None
+    at = as_float(attempt, 0.0)
+    last = state.get(run_key(name))
+    if last is not None and as_float(last, 0.0) >= at:
+        return None
+    return at
 
 
 def seed(store: StoreLike, names: Mapping[str, tuple[float, float]], now: float) -> dict[str, Any]:
@@ -833,7 +929,7 @@ def seed(store: StoreLike, names: Mapping[str, tuple[float, float]], now: float)
     state = load_reflective(store)
     changed = False
     for name, (refractory_s, offset_s) in names.items():
-        key = f"last_{name}_at"
+        key = run_key(name)
         if state.get(key) is None:
             state[key] = now - float(refractory_s) + float(offset_s)
             changed = True
@@ -915,23 +1011,28 @@ __all__ = [
     "WRITEBACK_STATE",
     "admit_moment",
     "arm_curiosity",
+    "attempt_key",
     "curiosity_key",
     "decay_curiosities",
     "decayed",
     "drop_curiosity",
     "due",
+    "error_key",
     "grounded",
     "is_arm",
     "jaccard",
+    "last_attempt",
     "live_arms",
     "load_reflective",
     "read_curiosities",
     "record_reflective_fire",
     "resolve",
     "rest_beats",
+    "run_key",
     "seed",
     "signature",
     "stamp",
+    "stamp_attempt",
     "stem",
     "substrate",
     "terms_of",

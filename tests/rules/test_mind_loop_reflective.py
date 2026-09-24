@@ -668,3 +668,378 @@ def test_the_mind_loop_off_case_still_leaves_a_line(caplog):
     assert "mind: disabled (BRAIN_MIND_LOOP=0)" in [
         r.getMessage() for r in caplog.records if r.name == "brain.app"
     ]
+
+
+# =====================================================================
+# TASK 100 Part E: a tier failure is not a pass
+# =====================================================================
+#
+# What the box recorded on 2026-09-24. The brain restarted at 19:42:46Z;
+# `mind_preoccupation` fired at 19:50:17.703Z while gx10-2, which serves tier
+# b, was inside an announced outage; the `jobs` row read
+#
+#     mind_preoccupation  last_start=...19:50:17.703Z  last_end=...710Z
+#                         last_status=success
+#
+# -- seven milliseconds, `success`, `detail=""`. What actually happened was in
+# three other places and in none of the scheduler's:
+#
+#     19:50:17,709 INFO brain.mind_loop.reflective: preoccupation: model call
+#       failed (TierUnavailable: tier b is not answering:
+#       ConnectError('All connection attempts failed'))
+#
+# a `model_gateway` ledger row (consumer=mind.preoccupation, tier=b,
+# error=TierUnavailable), and the persisted `mind.reflective` stamp carrying
+# `preoccupation_error`. `Scheduler._run_capped` reads only `work.exception()`
+# and discards the handler's return value, and these jobs are `quiet=True`, so
+# six outcomes arrive as one indistinguishable row.
+#
+# Two consequences, one part each: the outcome could not be READ (E.2), and
+# the failure STAMPED the refractory, so the faculty's next attempt was a full
+# 1800 s away (E.3).
+#
+# What the live store said an hour later (read-only, 20:52Z, `model_gateway`
+# rows since 19:40Z grouped by `$.tags.consumer` and `$.error`, unwrapped once
+# because those rows are double-encoded): preoccupation 19:50:17, 20:20:17 and
+# 20:50:17Z, three attempts, three `TierUnavailable`, three `success` rows in
+# `jobs`; `mind_predict` on the SAME tier at the SAME priority, fourteen calls
+# in the same hour, six answered (20:12:53, 20:32:53, 20:37:52, 20:42:52,
+# 20:52:53Z). Tier B was flapping, not down -- which corrects the brief's
+# "tier B came back at 20:12:53" (one sample) and is the case a refractory
+# charged for a failure handles worst.
+
+
+def _at(t):
+    """A clock a test moves by hand."""
+    box = {"t": float(t)}
+    return box, (lambda: box["t"])
+
+
+async def test_a_clean_pass_clears_the_error_a_failed_one_left(store):
+    """**E.2.1: the sticky key.** `stamp()` only ever set the keys it was
+    handed, so `<faculty>_error` was written by the failure path and never
+    cleared by anything. After the next good pass the store carried a fresh
+    `last_loom_at` beside a stale error string with no way to date it -- the
+    reading an operator would take as "this faculty is failing".
+
+    The clearing is in `residents._write_extras` rather than an `error=None`
+    from the success paths: six writers of a clean stamp against one writer of
+    the error, and a rule at the writer cannot be forgotten by the next caller.
+
+    Seen to fail: with the `state.pop(error_key(name), None)` line removed,
+    `loom_error` still read "tier b is not answering" after the clean pass.
+    """
+    ids = [f"m{i}" for i in _beats(store)]
+    box, clock = _at(NOW)
+    residents.stamp(store, "loom", NOW - loom.REFRACTORY_S - 1)
+    gateway = SeqGateway([
+        RuntimeError("tier b is not answering"),
+        {"realization": "he waits for the kettle", "beat_ids": ids,
+         "watch_terms": ["kettle"]},
+    ])
+    jobs = build(store, gateway=gateway, clock=clock)
+    jobs._scheduler = FakeScheduler()
+
+    assert (await jobs.run_loom())["skipped"] == reflective.UNREACHABLE
+    assert "tier b is not answering" in residents.load_reflective(store)["loom_error"]
+
+    box["t"] = NOW + reflective.RETRY_S
+    assert (await jobs.run_loom())["armed"].startswith("curiosity.loom-")
+    state = residents.load_reflective(store)
+    assert "loom_error" not in state, state
+    assert state["last_loom_at"] == NOW + reflective.RETRY_S
+
+
+async def test_a_failed_attempt_does_not_advance_the_refractory_stamp(store):
+    """**E.3's fault, in one assertion.** The failure path called
+    `stamp(..., error=...)`, which advances `last_<faculty>_at` -- while the
+    `_Held` branch two lines above it is explicit that a hold "is not a run:
+    the stamp stays where it is". An unreachable tier is the same category:
+    nothing happened. It was charged a full refractory anyway, 1800 s for
+    preoccupation, which is the thirty minutes the box measured.
+
+    Seen to fail: with `stamp_attempt` changed back to `stamp`, `last_loom_at`
+    read NOW instead of the untouched NOW - 901.
+    """
+    _beats(store)
+    residents.stamp(store, "loom", NOW - loom.REFRACTORY_S - 1)
+    jobs = build(store, gateway=StubGateway(error=RuntimeError("tier b is gone")),
+                 clock=lambda: NOW)
+    jobs._scheduler = FakeScheduler()
+    assert (await jobs.run_loom())["skipped"] == reflective.UNREACHABLE
+    state = residents.load_reflective(store)
+    assert state["last_loom_at"] == NOW - loom.REFRACTORY_S - 1, "not a run"
+    assert state["last_loom_attempt_at"] == NOW, "but it did try, and that is recorded"
+    # And the two stamps together are what `_rearm` reads, so the reader is
+    # asserted here too rather than only through the scheduler.
+    assert residents.last_attempt(state, "loom") == NOW
+
+
+async def test_the_fail_retry_succeed_sequence_and_the_refractory_it_returns_to(store):
+    """**E.3's whole rule, as the sequence rather than as three predicates.**
+
+    fail -> re-arm at `RETRY_S` -> succeed -> the normal refractory resumes.
+
+    `RETRY_S` is 300 s and not the 1 s floor because simply not stamping is
+    the task 18 finding F4 pathology (`_rearm`'s own docstring): a pass that
+    never stamps re-arms at the floor for ever, and `mind_replay` and
+    `mind_belief` measured 116.8 log lines a minute between them that way. 300
+    s is at most twelve attempts an hour against a dead tier, and it is
+    `mind_predict`'s cadence -- the interval that landed six calls in the hour
+    preoccupation landed none.
+
+    Seen to fail three ways: with the `attempt is not None` clause removed
+    from `_rearm` the first re-arm read 1.0 s (F4, exactly); with `RETRY_S`
+    moved to 600 it read 600.0; and with `stamp_attempt` left as `stamp` the
+    third re-arm read 300.0 instead of the faculty's own 900.
+    """
+    ids = [f"m{i}" for i in _beats(store)]
+    box, clock = _at(NOW)
+    residents.stamp(store, "loom", NOW - loom.REFRACTORY_S - 1)
+    gateway = SeqGateway([
+        RuntimeError("tier b is not answering"),
+        {"realization": "he waits for the kettle", "beat_ids": ids,
+         "watch_terms": ["kettle"]},
+    ])
+    jobs = build(store, gateway=gateway, clock=clock)
+    jobs._scheduler = FakeScheduler()
+
+    assert (await jobs.run_loom())["skipped"] == reflective.UNREACHABLE
+    assert jobs._scheduler.armed == [("mind_loom", reflective.RETRY_S)]
+    assert reflective.RETRY_S == 300.0
+
+    # The tier is still gone when it comes back, and the second failure does
+    # not compound: another 300 s, not 600 and not 1 s.
+    box["t"] = NOW + reflective.RETRY_S
+    gateway.script.insert(0, RuntimeError("tier b is still not answering"))
+    assert (await jobs.run_loom())["skipped"] == reflective.UNREACHABLE
+    assert jobs._scheduler.armed[-1] == ("mind_loom", reflective.RETRY_S)
+
+    # The tier answers. The pass stamps, and the faculty goes back to its own
+    # refractory -- the retry interval is not sticky either.
+    box["t"] = NOW + 2 * reflective.RETRY_S
+    assert (await jobs.run_loom())["armed"].startswith("curiosity.loom-")
+    assert jobs._scheduler.armed[-1] == ("mind_loom", loom.REFRACTORY_S)
+    assert residents.last_attempt(residents.load_reflective(store), "loom") is None
+
+
+async def test_the_retry_never_arms_a_faculty_slower_than_its_own_refractory(store):
+    """`_rearm` applies `min(refractory, RETRY_S)`, and no faculty in `PHASES`
+    has a refractory under 300 s today (600 is the smallest), so that `min`
+    would be a branch no input can take -- the "comparison that can never be
+    true" CLAUDE.md says is a check that measures nothing. It is driven here
+    with a faculty given a 120 s refractory, which is the shape a sixth
+    faculty could arrive in.
+
+    Seen to fail: with `min(refractory, RETRY_S)` written as `RETRY_S` the
+    re-arm read 300.0 against the faculty's own 120.
+    """
+    _beats(store)
+    residents.stamp(store, "loom", NOW - 1000)
+    jobs = build(store, gateway=StubGateway(error=RuntimeError("gone")),
+                 clock=lambda: NOW)
+    jobs._scheduler = FakeScheduler()
+    original = reflective.PHASES["loom"]
+    reflective.PHASES["loom"] = (120.0, 0.0)
+    try:
+        assert (await jobs.run_loom())["skipped"] == reflective.UNREACHABLE
+        assert jobs._scheduler.armed[-1] == ("mind_loom", 120.0)
+    finally:
+        reflective.PHASES["loom"] = original
+
+
+async def test_every_outcome_of_one_faculty_is_counted_apart(store, monkeypatch):
+    """**E.2.3: the operator-facing half, and the reason the investigation was
+    needed at all.**
+
+    Six outcomes -- knob off, refractory not elapsed, nothing to work on,
+    held, the tier unreachable, and a real completed pass -- produced one
+    `jobs` row reading `success` with `detail=""`, and "is this faculty firing
+    or declining, and why" had no answer anywhere but a 452 MB `brain.log`
+    that is not even in the journal. `self.counters` existed and counted only
+    successes.
+
+    Driven as ONE faculty walked through the whole vocabulary in sequence,
+    not as six tests that each build the state they want: a counter that is
+    bumped from the wrong branch is invisible to the second shape and obvious
+    in the first.
+
+    Seen to fail: with `_counted`'s `finally` bumping `RAN` instead of the
+    branch's own outcome, the table read `{'ran': 7}`.
+    """
+    box, clock = _at(NOW)
+    jobs = build(store, loom=False, gateway=None, clock=clock)
+    jobs._scheduler = FakeScheduler()
+
+    # 1. the knob is off.
+    assert (await jobs.run_loom()) == {"skipped": reflective.KNOB_OFF}
+
+    # 2. the knob is on and the refractory has not elapsed.
+    jobs.config.loom = True
+    residents.stamp(store, "loom", NOW)
+    assert (await jobs.run_loom())["skipped"] == reflective.REFRACTORY
+
+    # 3. due, and there is nothing to look at.
+    box["t"] = NOW + loom.REFRACTORY_S + 1
+    assert (await jobs.run_loom())["skipped"] == reflective.NOTHING_TO_DO
+
+    # 4. due, substrate, and the robot is speaking.
+    ids = [f"m{i}" for i in _beats(store)]
+    box["t"] += loom.REFRACTORY_S + 1
+    jobs.mind.hold(True, "speaking")
+    jobs.gateway = SeqGateway([
+        RuntimeError("tier b is not answering"),
+        {"realization": "he waits for the kettle", "beat_ids": ids,
+         "watch_terms": ["kettle"]},
+    ])
+    assert (await jobs.run_loom())["skipped"] == reflective.HELD
+
+    # 5. the valve opens and the tier is dead. This is 19:50:17Z.
+    jobs.mind.hold(False, "done")
+    assert (await jobs.run_loom())["skipped"] == reflective.UNREACHABLE
+
+    # 6. the tier comes back.
+    box["t"] += reflective.RETRY_S
+    assert (await jobs.run_loom())["armed"].startswith("curiosity.loom-")
+
+    # 7. the handler itself raises -- the one outcome the `jobs` row does tell
+    #    apart, counted here so the table sums to the number of fires.
+    box["t"] += loom.REFRACTORY_S + 1
+
+    def boom(*a, **kw):
+        raise ValueError("the store went away")
+
+    monkeypatch.setattr(reflective.loom_engine, "prepare", boom)
+    with pytest.raises(ValueError):
+        await jobs.run_loom()
+
+    assert jobs.counters["loom"] == {
+        reflective.KNOB_OFF: 1,
+        reflective.REFRACTORY: 1,
+        reflective.NOTHING_TO_DO: 1,
+        reflective.HELD: 1,
+        reflective.UNREACHABLE: 1,
+        reflective.RAN: 1,
+        reflective.RAISED: 1,
+    }
+    assert sum(jobs.counters["loom"].values()) == 7, "one entry per fire"
+    health = jobs.health()
+    assert health["outcomes"]["loom"] == jobs.counters["loom"]
+    # `passes` keeps its old meaning -- fires that reached `apply` -- and is a
+    # VIEW of the table rather than a second counter, so the two cannot drift.
+    assert health["passes"]["loom"] == 1
+
+
+async def test_the_counters_name_the_outcome_the_row_names(store):
+    """The `skipped` string a handler returns and the counter key are one
+    constant, so a row and a counter can never disagree about what happened
+    (`pcm_sec` against `pcm_seconds`, CLAUDE.md).
+
+    Seen to fail: with `KNOB_OFF` given the value "off" the knob-off handler's
+    row and its counter key parted and this assertion caught it; the existing
+    `test_a_faculty_re_arms_even_when_its_knob_is_off` caught the row half.
+    """
+    jobs = build(store, loom=False)
+    jobs._scheduler = FakeScheduler()
+    row = await jobs.run_loom()
+    assert row["skipped"] in reflective.OUTCOMES
+    assert list(jobs.counters["loom"]) == [row["skipped"]]
+    # And the vocabulary is closed: every name in it is a string the code can
+    # actually produce, and nothing else is.
+    assert set(reflective.OUTCOMES) == {
+        "ran", "knob off", "refractory", "nothing to work on", "held",
+        "model unreachable", "gate closed", "raised",
+    }
+
+
+async def test_predict_is_counted_too_and_needs_no_attempt_stamp(store):
+    """**The ruling on `mind_predict`, checked rather than assumed.**
+
+    It is an `every_s=300` job with no refractory stamp of its own, and the
+    scheduler re-arms an `every_s` job at dispatch whatever the handler
+    returns -- so a failed fire costs it nothing and E.3's attempt stamp would
+    be a key nobody reads. The outage measured exactly that: in the hour from
+    19:50Z predict made fourteen calls to tier B and six answered, while
+    preoccupation made three and none did.
+
+    What it DID share with the armed five is E.2's fault, so it is counted.
+
+    Seen to fail: with `run_predict` left uncounted, `counters` had no
+    `predict` key at all.
+    """
+    store.set(
+        "state", "room_now",
+        {"json": {"ts": iso(NOW), "camera_ok": True, "people": 1, "names": []}},
+        writer="test",
+    )
+    jobs = build(store, gateway=StubGateway(error=RuntimeError("tier b is gone")))
+    out = await jobs.run_predict()
+    assert out["skipped"] == reflective.UNREACHABLE
+    assert jobs.counters["predict"] == {reflective.UNREACHABLE: 1}
+    # No stamp of either kind: predict does not own one, and nothing here
+    # invented one for it.
+    state = residents.load_reflective(store)
+    assert "last_predict_at" not in state and "last_predict_attempt_at" not in state
+    # The consumable is still published on a fire that reached no model (s9,
+    # "every run, idle or not"), which is the behaviour the refactor had to
+    # carry over unchanged.
+    assert out["consumable"]["at"] == iso(NOW)
+
+    jobs.gateway = StubGateway([{"quiet": 0.9}])
+    assert (await jobs.run_predict())["forecast"]["p"]["quiet"] == 0.9
+    assert jobs.counters["predict"] == {reflective.UNREACHABLE: 1, reflective.RAN: 1}
+
+
+async def test_the_reflective_block_is_on_the_health_the_brain_serves(store):
+    """**`/health.mind.reflective` did not exist until this part.**
+
+    `ReflectiveJobs.health`'s docstring has said "what `/health.mind.reflective`
+    reports" since task 18 and nothing in the tree called it: `register_jobs`
+    leaves the object on the loop as `.reflective`, and `MindLoop.health`
+    -- which is what `Brain.health()["mind"]` returns -- never looked. So
+    E.2.3's counters would have been reachable only from a test. CLAUDE.md's
+    rule pointed at a docstring: a docstring that names a caller is checked
+    for a caller that exists.
+
+    Seen to fail: with the `"reflective"` key removed from `MindLoop.health`,
+    this read a KeyError -- which is what it read before the key was added.
+    """
+    jobs = build(store)
+    reflective.register_jobs(FakeScheduler(), jobs.mind)
+    block = jobs.mind.health()["reflective"]
+    assert block["enabled"]["loom"] is True
+    assert block["retry_s"] == reflective.RETRY_S
+    assert block["outcomes"] == {}, "nothing has fired yet"
+    assert block["last_attempt"] == {k: None for k in reflective.PHASES}
+    assert block["error"] == {k: None for k in reflective.PHASES}
+
+    # A loop with no reflective jobs says so rather than omitting the key:
+    # "not attached yet" and "attached and idle" are different answers.
+    bare = MindLoop(store=store, gateway=None, config=MindConfig(enabled=True),
+                    clock=lambda: NOW)
+    assert bare.health()["reflective"] is None
+
+
+async def test_the_health_block_shows_a_faculty_retrying_against_a_dead_tier(store):
+    """The state the 19:50:17Z fire was in, as an operator would now read it:
+    `last_attempt` newer than `last`, and the error beside it.
+
+    Seen to fail: with `last_attempt` and `error` dropped from `health()` the
+    block carried a `last` that had not moved and nothing to say why.
+    """
+    _beats(store)
+    residents.stamp(store, "loom", NOW - loom.REFRACTORY_S - 1)
+    jobs = build(store, gateway=StubGateway(
+        error=RuntimeError("tier b is not answering")), clock=lambda: NOW)
+    jobs._scheduler = FakeScheduler()
+    await jobs.run_loom()
+    block = jobs.health()
+    assert block["last"]["loom"] == NOW - loom.REFRACTORY_S - 1
+    assert block["last_attempt"]["loom"] == NOW
+    assert block["last_attempt"]["loom"] > block["last"]["loom"]
+    assert "tier b is not answering" in block["error"]["loom"]
+    assert block["outcomes"]["loom"] == {reflective.UNREACHABLE: 1}
+    # The faculty HAS a row -- it fired -- and its pass count is zero, which is
+    # the reading "it is being tried and getting nowhere". An absent row and a
+    # zero are different answers and this keeps them apart.
+    assert block["passes"] == {"loom": 0}, "it fired; no pass completed"

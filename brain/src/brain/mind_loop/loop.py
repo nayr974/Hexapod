@@ -899,9 +899,41 @@ class MindLoop:
             # signals and read by the scheduler at every ambient job's fire.
             # `held_by` says which consumer yielded and how often.
             "hold": self._hold.health(),
+            # TASK 100 E.2.3: the five reflective faculties' own block --
+            # their knobs, their phases, their stamps and, the point of the
+            # part, the per-outcome counters that say whether a faculty is
+            # firing or declining and why.
+            "reflective": self._reflective_health(),
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         }
+
+    def _reflective_health(self) -> dict[str, Any] | None:
+        """`/health.mind.reflective`, or `None` before the jobs are attached.
+
+        **That key did not exist until TASK 100 E.2.3, although
+        `ReflectiveJobs.health`'s own docstring has named it since task 18.**
+        `register_jobs` leaves the object on this loop as `.reflective` and
+        nothing in the tree ever called its `health()`: it was reachable only
+        from a test. So the counters E.2.3 adds -- the operator-facing half of
+        a part written because a tier outage read as `success` -- would have
+        been invisible to the operator without this reader. CLAUDE.md's rule,
+        pointed at a docstring rather than at a field: a docstring that names
+        a caller is checked for a caller that exists.
+
+        `None` rather than an omitted key when the loop has no reflective jobs
+        (`BRAIN_MIND_LOOP=1` between `_build_mind` and `attach`, and every unit
+        test of the loop alone), because "not attached yet" and "attached and
+        idle" are different answers.
+        """
+        jobs = getattr(self, "reflective", None)
+        if jobs is None:
+            return None
+        try:
+            return jobs.health()
+        except Exception:  # noqa: BLE001 - a health reader never kills /health
+            log.warning("mind: the reflective health could not be read", exc_info=True)
+            return {"error": "unreadable"}
 
     # -------------------------------------------------------------- wiring
 

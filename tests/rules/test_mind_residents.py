@@ -316,6 +316,90 @@ def test_seed_leaves_an_existing_stamp_alone(store):
     assert residents.load_reflective(store)["last_loom_at"] == NOW - 10
 
 
+# ------------------------------- TASK 100 Part E: the attempt and the error
+
+
+def test_a_stamp_without_an_error_clears_the_one_before_it(store):
+    """**E.2.1.** `stamp()` set only the keys it was handed, so a
+    `<faculty>_error` written by the failure path was never cleared by
+    anything: after the next good pass the store carried a fresh
+    `last_loom_at` beside a stale error string, with no way to date it.
+
+    The clearing is here, at the writer, rather than an `error=None` passed
+    from each success path, because there are six writers of a clean stamp
+    against one of the error -- a rule at the caller is one the next caller
+    forgets. The key is DROPPED rather than set to `None` so that "absent" and
+    "failed with no message" stay different readings.
+
+    Seen to fail: with `_write_extras`'s `state.pop(...)` line removed,
+    `loom_error` survived the clean stamp.
+    """
+    residents.stamp(store, "loom", NOW, error="tier b is not answering")
+    assert residents.load_reflective(store)["loom_error"] == "tier b is not answering"
+    residents.stamp(store, "loom", NOW + 900)
+    state = residents.load_reflective(store)
+    assert "loom_error" not in state, state
+    assert state["last_loom_at"] == NOW + 900
+    # An extra that is NOT the error is untouched by the rule: only the error
+    # key is the sticky one, because only it makes a claim about the last pass.
+    residents.stamp(store, "loom", NOW, note="kept")
+    residents.stamp(store, "loom", NOW + 900)
+    assert residents.load_reflective(store)["loom_note"] == "kept"
+
+
+def test_an_attempt_is_stamped_apart_from_a_pass(store):
+    """**E.3.** A fire that reached the tier and got nothing did not happen,
+    exactly as a held fire did not happen, so it must not advance the
+    refractory. It is still recorded, because "the last thing this faculty did
+    was fail" is what `ReflectiveJobs._rearm` reads to come back at the retry
+    interval instead of at the 1 s floor (task 18 finding F4).
+
+    Seen to fail: with `stamp_attempt` writing `run_key(name)` instead of
+    `attempt_key(name)`, `last_loom_at` moved and `due` reported the faculty
+    not ready for a full refractory after a failure.
+    """
+    residents.stamp(store, "loom", NOW - 900)
+    residents.stamp_attempt(store, "loom", NOW, error="tier b is not answering")
+    state = residents.load_reflective(store)
+    assert state["last_loom_at"] == NOW - 900, "the refractory stamp did not move"
+    assert state["last_loom_attempt_at"] == NOW
+    assert state["loom_error"] == "tier b is not answering"
+    assert residents.due(state, "loom", NOW, refractory_s=900, offset_s=0)[0] is True
+
+
+def test_last_attempt_answers_only_while_the_failure_is_the_latest_thing(store):
+    """`last_attempt` compares the two stamps rather than looking at the error
+    text, which the next clean stamp clears: a comparison of two times is a
+    quantity, a present-or-absent string is a label.
+
+    Seen to fail: with the `last >= at` comparison dropped, `last_attempt`
+    went on reporting the failure after the faculty had recovered, and every
+    later re-arm came back at the retry interval instead of the refractory.
+    """
+    assert residents.last_attempt(residents.load_reflective(store), "loom") is None
+    residents.stamp_attempt(store, "loom", NOW, error="gone")
+    assert residents.last_attempt(residents.load_reflective(store), "loom") == NOW
+    residents.stamp(store, "loom", NOW + 300)
+    assert residents.last_attempt(residents.load_reflective(store), "loom") is None
+    # And a failure AFTER that pass is the latest thing again.
+    residents.stamp_attempt(store, "loom", NOW + 1200, error="gone again")
+    assert residents.last_attempt(residents.load_reflective(store), "loom") == NOW + 1200
+
+
+def test_the_three_key_names_are_built_in_one_place(store):
+    """A reader and a writer share the key as one constant, never as two
+    strings (CLAUDE.md, `pcm_sec` against `pcm_seconds`). `due`, `seed`,
+    `stamp`, `stamp_attempt` and `last_attempt` all go through these three.
+    """
+    assert residents.run_key("loom") == "last_loom_at"
+    assert residents.attempt_key("loom") == "last_loom_attempt_at"
+    assert residents.error_key("loom") == "loom_error"
+    residents.stamp_attempt(store, "loom", NOW, error="e")
+    state = residents.load_reflective(store)
+    for key in (residents.attempt_key("loom"), residents.error_key("loom")):
+        assert key in state, (key, state)
+
+
 # ------------------------------------------------------ the writeback drain
 
 
