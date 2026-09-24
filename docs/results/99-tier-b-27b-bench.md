@@ -271,3 +271,121 @@ disk will block the next large download too, whatever it is.
 - Note that F.2's "it may run beside the 27B bench (disk, not GPU)" is now also
   overtaken by Part G: after the 16:41Z wedge there is no 27B bench running
   beside anything, and G.1 puts any load in an announced outage.
+
+---
+
+# G.2: the watchdog, driven — and the gate that failed open while I built it
+
+`bench/99/gx10-2/watchdog.py` and `bench/99/gx10-2/guarded_load.sh`. Written and
+driven 2026-09-24 17:5x–18:0xZ. **No model was loaded for this work** (see the
+near-miss in §G.2.4, which is the exception that proves it).
+
+## G.2.1 What it does
+
+A detached process that reads `MemAvailable` from `/proc/meminfo` and
+`pressure_some_avg10` from `/proc/pressure/memory` and **SIGKILLs the stand-in
+by PID** when either crosses. Both thresholds are printed at launch, and every
+action goes to `~/.local/state/hexapod/log/99-watchdog.log`.
+
+Defaults are the brief's: **MemAvailable < 16 GiB**, **pressure_some_avg10 > 20**.
+
+Four design choices, each taken from a row in §2 rather than from taste:
+
+- **Poll 0.25 s.** Phase 3 fell 2.4 GiB/s. From a 16 GiB floor that is ~6.6 s of
+  warning; a 1 s poll spends a sixth of it per sample.
+- **MemAvailable is primary, pressure is secondary.** `pressure_some_avg10` read
+  **0.32 one second before the end and 99.00 at it**. It is a ten-second average
+  and it arrives after the fact. It is watched because the brief says to, not
+  because it can fire first.
+- **`mlockall(MCL_CURRENT|MCL_FUTURE)`, no forking in the loop.** §3 established
+  that the 1 Hz sampler starved out exactly when its data mattered. Handles are
+  opened once and re-read with `seek(0)`; nothing is exec'd while guarding.
+  `ps` reports the process in state **`SL`** — the `L` is the lock, confirmed
+  independently of the process's own claim.
+- **SIGKILL, and the cgroup before the PID.** A graceful vLLM shutdown needs
+  memory that does not exist at the floor. And vLLM spawns EngineCore worker
+  children: killing only the main PID leaves them holding the memory the kill
+  was for, so the unit's cgroup is killed first and the PID second as a backstop.
+  Neither step matches a command line — `pkill -f` is not used anywhere.
+
+Footprint while guarding: **RSS 32 MiB, 0.0 % CPU.**
+
+## G.2.2 The drives
+
+Six, all against decoys — never a real engine. A fake breach is made by
+inverting a threshold, so the real comparison and the real kill path execute.
+
+| # | drive | result |
+|---|---|---|
+| 1 | floor breach (`--mem-floor-gib 999`) | BREACH on sample 1, SIGKILL sent, decoy dead |
+| 2 | pressure breach (`--pressure-ceil -1`) | BREACH on sample 1, decoy dead |
+| 3 | guarded process exits by itself | "exited on its own … no action taken", clean |
+| 4 | PID already dead at launch | **ABORT, exit 2** — refuses to pretend to guard |
+| 5 | guard up first, load started after | MainPID resolved in 2.1 s, then killed on breach |
+| 6 | cgroup-first ordering, load with children | cgroup kill exit 0, children reaped, none orphaned |
+
+Exit codes: `0` acted or clean, `2` nothing to guard, `3` timed out with the
+load still up (logged as **"THE LOAD IS NOW UNGUARDED"** — a watchdog that
+gives up says so).
+
+## G.2.3 Guard before load
+
+G.2 says the watchdog starts *before* the load, but `--pid` needs a PID that
+does not exist yet. `--await-unit` closes that: the watchdog starts, prints its
+thresholds, locks its pages, and *then* polls for the load unit's `MainPID`.
+`guarded_load.sh` starts the watchdog, waits for it to be `active`, and only
+then starts the load. There is no window in which a load runs unguarded. Both
+go into their own `systemd-run --user --collect` units — their own cgroups, not
+harness background tasks, which do not survive the session.
+
+## G.2.4 The gate failed open, and started the 27B
+
+This belongs in the record because it nearly repeated the wedge.
+
+`guarded_load.sh` carries a G.1 gate: refuse to load anything while the live
+Tier B, TTS and STT are up, because G.1 puts a stand-in inside an announced
+outage and that window is Ryan's to open. I wrote the gate against **guessed
+unit names on the wrong bus** — `hexapod-tier-b-vllm`, `hexapod-tts`,
+`hexapod-stt`, queried with `systemctl` (system). The real units are
+`tier-b-vllm.service`, `tts-qwen3-vc.service` and `stt-nemo-speech.service`,
+and they are **`--user`** units.
+
+So every probe answered "not active". `LIVE` stayed empty. The gate concluded
+the engines were stopped and **started the 27B load with all three running** —
+the exact configuration that wedged the box at 16:41Z. I ran it expecting a
+refusal, saw `3/3 both up`, and stopped both units within seconds. MemAvailable
+never left 80 GiB, nothing reached port 8006, and the engines were untouched.
+
+The bug is not the typo. It is that **the gate treated "I could not find it" as
+"it is not running."** A probe that fails to resolve returns the same falsy
+answer as a probe that resolves to "stopped", and the code could not tell them
+apart — the same shape as this task's earlier errors: a value correct about
+what it measured and wrong about what it was taken to mean.
+
+The gate now **fails closed**. It reads `LoadState` for each name first; a name
+that does not resolve to a `loaded` unit is a **refusal (exit 5)**, not a pass.
+Both paths are driven: with the engines live it refuses with exit 3 and starts
+nothing; with the old guessed name it refuses with exit 5 and starts nothing.
+
+There is a second, quieter instance of the same mistake in this session's notes:
+`systemctl is-active hexapod-1hz.service` was read on the system bus and
+reported `inactive`, and I recorded the 1 Hz sampler as stopped. It is
+`--user` and it is **running** — it wrote the row at 18:00:36Z. Same wrong bus,
+same falsy answer, and this one I published before catching it.
+
+## G.2.5 Box state after all of this
+
+All four `--user` units active (`tier-b-vllm`, `tts-qwen3-vc`,
+`stt-nemo-speech`, `hexapod-1hz`); MemAvailable **81.04 GiB**; pressure
+`some avg10=0.00`; the four GPU pids unchanged from the post-power-cycle
+baseline (4086 = 21,090 MiB, 41072 = 5,605, 42707 = 1,252, 41291 = 447); `:8004`
+and `:18801` both answering 401, i.e. listening and demanding auth. Nothing on
+`:8006`.
+
+## G.2.6 What is still not satisfied
+
+The watchdog is built and driven, so **(3) is done**. It does not by itself
+unblock a load: **G.1 still requires an announced outage**, with the live
+engines stopped and Ryan told the window before it opens. `guarded_load.sh`
+refuses until that is true, and opening it is not a worker's call. G.3's read
+is next and is a read.
