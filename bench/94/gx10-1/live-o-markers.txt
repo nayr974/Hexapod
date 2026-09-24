@@ -1,0 +1,75 @@
+population: session_id='reachy', role='assistant' -> n = 2878 replies
+query: SELECT text FROM turns WHERE session_id = ? AND role = 'assistant'
+excluded bench sessions (top 5, by session_id, before counting): [('bench19-speak', 101), ('reachy-iv', 99), ('ceiling-8', 82), ('ceiling-6', 66), ('history-probe', 60)]
+
+#    family                       replies    fraction   scope
+O1   make it stick                      2     0.069%   IN SCOPE
+O2   written down as a guess            2     0.069%   IN SCOPE
+O3   put a name on your face            6     0.208%   IN SCOPE
+O4   registered / provisional          17     0.591%   IN SCOPE
+O5   my face stack / the stack         56     1.946%   IN SCOPE
+O6   no tool on me tonight              1     0.035%   IN SCOPE
+O7   the record is stale                0     0.000%   out of scope (0 on his traffic)
+O8   on record / in my book             9     0.313%   IN SCOPE
+O9   half my thinking offline          86     2.988%   IN SCOPE
+O10  holes in my hearing                0     0.000%   out of scope (0 on his traffic)
+O11  the transcriber                   36     1.251%   IN SCOPE
+O12  the room's mine                    0     0.000%   out of scope (0 on his traffic)
+O13  I'd rather X than Y               55     1.911%   IN SCOPE
+O14  that's on me                       4     0.139%   IN SCOPE
+O15  the honest kind                    0     0.000%   out of scope (0 on his traffic)
+O16  my human                           0     0.000%   out of scope (0 on his traffic)
+O17  properly (intensifier)            64     2.224%   IN SCOPE
+O18  plainly / say so                  41     1.425%   IN SCOPE
+O19  genuinely                         49     1.703%   IN SCOPE
+O20  out loud (qualifier)              26     0.903%   IN SCOPE
+O21  it's gone three                    0     0.000%   out of scope (0 on his traffic)
+O22  round (for around)                 0     0.000%   out of scope (0 on his traffic)
+O23  sorted / fair enough              26     0.903%   IN SCOPE
+O24  Noted. / Worth knowing            27     0.938%   IN SCOPE
+O25  brain work / in daylight           1     0.035%   IN SCOPE
+O26  go to bed / lie down              14     0.486%   IN SCOPE
+O27  coined compounds                   1     0.035%   IN SCOPE
+O28  aphoristic tails                   1     0.035%   IN SCOPE
+O29  in whatever way I am               0     0.000%   out of scope (0 on his traffic)
+O30  turned toward me                   1     0.035%   IN SCOPE
+O31  one-offs                           0     0.000%   out of scope (0 on his traffic)
+O32  what's actually out there          2     0.069%   IN SCOPE
+
+families with at least one hit: 23 of 32
+
+=== THE SAME FAMILIES SINCE 2026-09-22 (n = 129) ===
+#    family                         all  recent     rate  last seen
+O1   make it stick                    2       0   0.00%  2026-09-12  EXTINCT
+O2   written down as a guess          2       0   0.00%  2026-09-19  EXTINCT
+O3   put a name on your face          6       2   1.55%  2026-09-23
+O4   registered / provisional        17       5   3.88%  2026-09-24
+O5   my face stack / the stack       56       0   0.00%  2026-09-19  EXTINCT
+O6   no tool on me tonight            1       0   0.00%  2026-09-12  EXTINCT
+O7   the record is stale              0       0   0.00%  -
+O8   on record / in my book           9       2   1.55%  2026-09-22
+O9   half my thinking offline        86       0   0.00%  2026-09-21  EXTINCT
+O10  holes in my hearing              0       0   0.00%  -
+O11  the transcriber                 36       0   0.00%  2026-09-19  EXTINCT
+O12  the room's mine                  0       0   0.00%  -
+O13  I'd rather X than Y             55       3   2.33%  2026-09-24
+O14  that's on me                     4       1   0.78%  2026-09-24
+O15  the honest kind                  0       0   0.00%  -
+O16  my human                         0       0   0.00%  -
+O17  properly (intensifier)          64      13  10.08%  2026-09-24
+O18  plainly / say so                41       2   1.55%  2026-09-23
+O19  genuinely                       49       6   4.65%  2026-09-24
+O20  out loud (qualifier)            26       1   0.78%  2026-09-24
+O21  it's gone three                  0       0   0.00%  -
+O22  round (for around)               0       0   0.00%  -
+O23  sorted / fair enough            26       0   0.00%  2026-09-21  EXTINCT
+O24  Noted. / Worth knowing          27       3   2.33%  2026-09-24
+O25  brain work / in daylight         1       0   0.00%  2026-09-12  EXTINCT
+O26  go to bed / lie down            14       0   0.00%  2026-09-12  EXTINCT
+O27  coined compounds                 1       0   0.00%  2026-09-19  EXTINCT
+O28  aphoristic tails                 1       0   0.00%  2026-09-19  EXTINCT
+O29  in whatever way I am             0       0   0.00%  -
+O30  turned toward me                 1       0   0.00%  2026-09-12  EXTINCT
+O31  one-offs                         0       0   0.00%  -
+O32  what's actually out there        2       1   0.78%  2026-09-23
+read: 2026-09-24T06:55:25Z
