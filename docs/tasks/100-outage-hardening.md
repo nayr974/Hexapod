@@ -42,6 +42,35 @@ results 100 if 99 is never written) with the bracket (last healthy gist
 cause once gx10-2's own logs are read. Nothing from the other box is
 guessed; the cause is a read.
 
+## Part D: the reflective start-up line (added 2026-09-24 20:17Z)
+
+D.1. The brain's boot prints the reflective enabled set (preoccupation,
+recheck, loom, predict, reverie, belief, replay) at the point the config
+is built and used, each entry marked `(env)` or `(default)`, so a
+faculty that is on by default with no env line is visible; the
+mind-loop-off case keeps its line with a test. Built by gx10-1 on
+2026-09-24 (`mind_loop/reflective.py`, `tests/rules/test_mind_loop_reflective.py`),
+held for the next commit window. On this box every entry reads
+`(default)`: `deploy/brain.env.example` sets all six, the live env file
+sets none.
+
+## Part E: a tier-b job that records success against an unreachable tier (added the same hour)
+
+E.1. After the 19:42:46Z restart, `jobs` shows `mind_preoccupation`
+last_start 19:50:17.703Z, last_end .710Z, `last_status=success`, a 7 ms
+run, with zero preoccupation rows in the ledger, while Tier B was inside
+an announced outage. `last_status=success` is what both a correct
+decline (refractory, the 2-alive cap) and a swallowed tier failure
+produce, so the field cannot discriminate. Find a quantity that reads
+differently in the two cases (a decline reason on the row, a tier
+attempt count, the gateway's error rows keyed by consumer) and make the
+job record it; a tier failure is never recorded as success. Controls:
+`mind_predict` 5.7 s of real work in the same period against `mind_loom`
+2 ms and `mind_belief` 1 ms; `mind_belief` running at all wants
+explaining, since belief reads off in the enabled set. If a tier outage
+can land as success, tonight's three outages sit in the record as clean
+job runs, and C.1's outage record says so.
+
 ## Record
 
 `docs/results/100-outage-hardening.md`; the gate clause into
