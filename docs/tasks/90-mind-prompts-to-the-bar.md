@@ -143,10 +143,15 @@ with the deterministic gates OFF (their trade is Ryan's, D.3). If the
 check itself paraphrases wrongly (says resolved on an unresolved
 bundle), that is the finding and the check is not landed.
 
-D.3. The deterministic gates from B stay unlanded. Ryan's choice, put to
-him by the planning session with results 90's numbers; the draft's own
-bar (section 4.4: a voiced wrong concern is worse than a missed one)
-argues for landing them, and the recommendation to him says so.
+D.3. RULED 2026-09-24 06:1xZ by Ryan, verbatim: "turn them on". The two
+deterministic gates from B LAND: one commit scoped to `preoccupation.py`
+and its tests, the tests driving the sequences results 90 measured (a
+resolved bundle gated; a genuine thread that the gate misfires on,
+recorded as the known cost, not hidden); the hash to gx10-1 for the
+restart. D.2's resolution check is then scored WITH the gates on, since
+that is the configuration the robot will run. (Superseded text: the
+gates were to stay unlanded pending Ryan's choice; the planning session
+recommended landing them on the draft's bar, section 4.4.)
 
 D.4. Results 90 gains a dated Part D section; commits scoped as C.1.
 
