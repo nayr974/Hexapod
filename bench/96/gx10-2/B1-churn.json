@@ -1,0 +1,73 @@
+{
+  "t0": 1790234400.0,
+  "t1": 1790234460.0,
+  "tz": "America/Vancouver",
+  "tail_tokens_a": 219,
+  "tail_tokens_b": 246,
+  "churn_tokens": 58,
+  "blocks": {
+    "now": {
+      "tokens_a": 24,
+      "tokens_b": 24,
+      "approx_b": 13,
+      "lines": 2,
+      "churned_lines": 2,
+      "churn_tokens": 21,
+      "changed": [
+        "Thursday, September 24, 2026 \u00b7 12:20 A",
+        "Thursday, September 24, 2026 \u00b7 12:21 A"
+      ]
+    },
+    "room": {
+      "tokens_a": 18,
+      "tokens_b": 18,
+      "approx_b": 15,
+      "lines": 2,
+      "churned_lines": 2,
+      "churn_tokens": 11,
+      "changed": [
+        "Seen 12 s ago. Ryan is here.",
+        "Seen 72 s ago. Ryan is here."
+      ]
+    },
+    "self": {
+      "tokens_a": 66,
+      "tokens_b": 66,
+      "approx_b": 53,
+      "lines": 8,
+      "churned_lines": 0,
+      "churn_tokens": 0,
+      "changed": []
+    },
+    "recall": {
+      "tokens_a": 111,
+      "tokens_b": 138,
+      "approx_b": 76,
+      "lines": 5,
+      "churned_lines": 1,
+      "churn_tokens": 26,
+      "changed": [
+        "2026-09-24 07:20 \u00b7 ryan \u00b7 the ferns wa"
+      ]
+    },
+    "_displacement": {
+      "order_today": [
+        "now",
+        "room",
+        "self",
+        "recall"
+      ],
+      "displaced_today": 246,
+      "order_proposed": [
+        "self",
+        "room",
+        "recall",
+        "now"
+      ],
+      "displaced_moved": 180,
+      "displaced_moved_and_bucketed": 162,
+      "saving_move": 66,
+      "saving_move_and_bucket": 84
+    }
+  }
+}
