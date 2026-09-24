@@ -882,9 +882,26 @@ def test_robot_unit_actions_go_to_systemctl_user_and_never_run_live(
 
 
 def test_robot_deploy_says_what_to_run_instead(client) -> None:
+    """**This test pinned the WRONG instruction until 2026-09-24.** It asserted
+    the payload names `robot_deploy.py` -- which is RRRobot's deploy script,
+    not the body package's route, and an operator who followed the payload
+    would have put the wrong app on the robot (EOU model upload, motor PID
+    patch, CAP_SYS_NICE, camera override, Coral runtime, a daemon restart).
+    The payload was corrected as a hazard; this assertion follows it, and it
+    now pins the route CLAUDE.md carries. It is NOT a test relaxed to
+    accommodate a change: the thing it used to require is the thing that was
+    wrong, and the assertion is stricter for naming the build command rather
+    than any filename."""
     response = client.post("/api/robot/deploy", headers=auth(), json={})
     assert response.status_code == 501
-    assert "robot_deploy.py" in response.json()["error"]["detail"]["why"]
+    detail = response.json()["error"]["detail"]
+    assert "uv build body --wheel" in detail["use"]
+    assert "--no-deps" in detail["use"]
+    assert "robot_deploy.py" not in detail["use"], (
+        "the payload must not send an operator at RRRobot's deploy script"
+    )
+    assert "make robot-deploy" not in detail["use"]
+    assert "ssh" in detail["why"]
 
 
 def test_an_unknown_robot_action_is_404(client) -> None:
