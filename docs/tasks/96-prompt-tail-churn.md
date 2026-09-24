@@ -95,3 +95,16 @@ warm's metronome is named at the restart.
 `docs/results/96-prompt-tail-churn.md`; the saving into
 `docs/rules/turn-latency-invariants.md` beside the prefix-cache
 invariants.
+
+## Amendment 2026-09-24 07:3xZ, from B.1 (6cc56579)
+
+Step (a) is STRUCK: recall's stamps truncate an absolute time and never
+churn between turns; coarsening them changes what the model reads and
+saves nothing. Step (c) (`## Now` to the end) is the largest step at 66
+displaced tokens; step (b) is 18 and is taken only bundled with (c); step
+(d) is moot as stated, since `## Self` never churned and is only
+displaced, so it is covered by (c). B.2 is HELD until Part A reports the
+engine's block size and the seal's position: the cache recomputes a
+partial block whole, so a reordering that does not move a block boundary
+out of the tail saves no time, and Part A decides whether any of this is
+worth a publish.
