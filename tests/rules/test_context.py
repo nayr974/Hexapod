@@ -2088,6 +2088,64 @@ def test_live_the_counter_reports_what_tokenize_reports_minus_the_wrapper_only()
     assert got - bare == tool_block, "the tool block is kept, being prefix content"
 
 
+def test_a_one_sentence_gist_renders_a_scene_line_that_ends_on_its_full_stop():
+    """TASK 88 PART A.2, and it is the SEQUENCE, not the clamp on its own.
+
+    The gist's prompt (`perception.gist.GIST_SYSTEM`) asks for one plain
+    sentence of at most twenty words. This drives what that answer becomes for
+    the model: fold -> `render_room` -> the Scene line -> `_clamp`. The
+    assertion is that the model is handed a whole thought ending on a full
+    stop, not a word-boundary ellipsis, which is the whole of what task 88 Part
+    A buys on the render side.
+
+    **`blocks._clamp` IS IMPORTED, NEVER RE-SPELLED.** A second implementation
+    of a clamp in a test is the `pcm_sec`/`pcm_seconds` fault: the test would
+    then pass against its own copy while the render did something else.
+
+    **THE THING THIS TEST EXISTS TO CATCH, found while writing it**: "one
+    sentence" alone is NOT enough to get a full stop out of `_clamp`. The
+    terminator it searches for is `". "` -- a full stop followed by a space --
+    and a one-sentence answer has its full stop at the very END, with nothing
+    after it. So a single sentence LONGER than `GIST_MAX_CHARS` finds no
+    terminator at all and falls through to the word-boundary ellipsis, exactly
+    as the old three-sentence prose did. The length has to be asked for as well
+    as the sentence count, which is why `GIST_SYSTEM` says "at most twenty
+    words" and not merely "one sentence". Both halves are asserted below.
+    """
+    from brain.context.blocks import _clamp
+    from perception.gist import GIST_SYSTEM
+
+    # The prompt asks for the two things this render needs, in its own words.
+    assert "one plain sentence" in GIST_SYSTEM.lower()
+    assert "twenty words" in GIST_SYSTEM.lower()
+
+    # 1. the answer that prompt asks for: one sentence, twenty words, inside
+    #    the bound. It reaches the model whole, ending on its own full stop.
+    one = "Two people sit at a desk under a bright window, one typing and one reading."
+    assert len(one.split()) <= 20 and len(one) <= GIST_MAX_CHARS
+    assert _clamp(one, GIST_MAX_CHARS) == one, "inside the bound: untouched"
+    line = [x for x in render_room(room_row(people=2, gist=gist_fold(text=one)),
+                                   [], now=ROOM_NOW).splitlines()
+            if x.startswith("Scene")][0]
+    body = line.split(": ", 1)[1]
+    assert body == one
+    assert body.endswith("."), body
+    assert "\u2026" not in body, "a whole sentence needs no ellipsis"
+
+    # 2. the failure mode the twenty-word bound exists to prevent: ONE sentence,
+    #    but a long one. No ". " anywhere in it, so the clamp cannot find a
+    #    sentence end and the model gets an ellipsis after all.
+    long_one = ("Two people sit at a wide wooden desk under a bright window in a "
+                "cluttered office, one of them typing steadily on a mechanical "
+                "keyboard while the other reads a paperback.")
+    assert long_one.count(". ") == 0, "the fixture must be a single sentence"
+    assert len(long_one) > GIST_MAX_CHARS
+    got = _clamp(long_one, GIST_MAX_CHARS)
+    assert got.endswith("\u2026"), (
+        "one sentence over the bound still elides -- this is why GIST_SYSTEM "
+        "asks for twenty words and not just for one sentence")
+
+
 def test_a_whole_first_sentence_is_preferred_over_an_elided_one():
     """`_clamp` prefers a complete first sentence when it fits, else a word cut.
 

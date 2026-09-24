@@ -89,9 +89,39 @@ DEFAULT_CAMERA_MAX_BYTES = 4_000_000
 #: system line), 101 completion tokens, and 9.4 s wall for the describe call
 #: (6.4 s on the run before it). 25 s is that with room for a busy engine; the
 #: robot is not silent through it, because the model says its placeholder line
-#: before the call (`prompts/TOOLS.md`). 220 tokens is ~2x the observed answer.
+#: before the call (`prompts/TOOLS.md`). The token ceiling that sat here used to
+#: be "220, ~2x the observed answer"; task 88 Part B.1 moved it to 600 and its
+#: reasoning is on `DEFAULT_CAMERA_MAX_TOKENS` below, including why 25 s is now
+#: the binding number of the two.
 DEFAULT_CAMERA_DEADLINE_S = 25.0
-DEFAULT_CAMERA_MAX_TOKENS = 220
+
+#: **TASK 88 PART B.1, 2026-09-24: 220 -> 600, and it is a ceiling.**
+#:
+#: 220 was "~2x the observed answer" of a prompt that asked for two or three
+#: sentences, and it was 220 because the scene gist shared it
+#: (`perception/src/perception/gist.py`, which spelled the camera tool's
+#: `DESCRIBE_SYSTEM` and this number out again so task 31 Part D measured the
+#: same call). Ryan, 2026-09-24: "I think the camera tool should return a much
+#: more detailed description." `camera.DESCRIBE_SYSTEM` now asks for a
+#: thorough paragraph description -- every person, every object, readable text,
+#: colours, materials, setting, light, with the `question` answered first --
+#: and 220 would cut that off mid-sentence. 600 is the ceiling that ask needs;
+#: the model stops itself and B.3 reads the measured length back.
+#:
+#: **THE ONE THING TO KNOW BEFORE RAISING IT FURTHER: THE DEADLINE, NOT THE
+#: CEILING, IS WHAT BINDS.** `DEFAULT_CAMERA_DEADLINE_S` above is 25.0 s and
+#: `gateway.complete` enforces it as a hard `asyncio.timeout` around the whole
+#: request. At Tier B's measured decode rate -- ~20.4 tok/s,
+#: `bench/85/gx10-2/TIER-B-GIST-LATENCY.md`, 3,898 requests -- 600 tokens is
+#: ~29 s of decode, which is PAST that deadline: a reply that actually ran to
+#: this ceiling on Tier B would not come back as a long description, it would
+#: come back as "could not look". 600 is therefore a ceiling on the model's own
+#: stopping point and NOT a length to aim at, and B.3 has to read
+#: `completion_tokens` and `finish_reason` on both tiers before anyone treats
+#: it as a budget. If B.3 finds descriptions landing near 600, the deadline is
+#: the number to change, not this one. **Not changed here**: the deadline is a
+#: live-behaviour knob and the measurement that would justify it has not run.
+DEFAULT_CAMERA_MAX_TOKENS = 600
 
 #: Pillow's JPEG quality for the re-encode. 85 is Pillow's usual "visually
 #: lossless enough"; the 640 px frame lands around 40-60 KB at it.

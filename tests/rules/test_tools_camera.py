@@ -454,3 +454,108 @@ async def test_the_result_is_json_serialisable_for_the_tool_message():
     body = result.content()
     assert "description" in body
     assert "base64" not in body
+
+
+# --------------------------------------------------------------------------
+# task 88 B.1: the detailed description, and the one placeholder left open
+# --------------------------------------------------------------------------
+
+
+async def test_the_describe_prompt_asks_for_a_thorough_description_question_first():
+    """**TASK 88 PART B.1.** Ryan, 2026-09-24, verbatim: "I think the camera
+    tool should return a much more detailed description."
+
+    The order is the part that is easy to lose in a later edit and expensive
+    when it goes: a person who asks "is the lamp on?" waits through the whole
+    look for three words, and the reply the brain speaks is built from the
+    front of this text. So the prompt says ANSWER IT FIRST, and this test says
+    the instruction comes before the scenery in the prompt itself.
+    """
+    prompt = camera_tool.DESCRIBE_SYSTEM
+    lowered = prompt.lower()
+    assert "thoroughly" in lowered
+    assert "answer it first" in lowered
+    # the question-first instruction really is first: before the person/object
+    # sweep it introduces.
+    assert lowered.index("answer it first") < lowered.index("cover each person")
+    # the sweep itself, each thing the brief named
+    for asked in ("posture", "holding", "expression", "clothing",
+                  "text you can read", "colours", "materials", "setting", "light"):
+        assert asked in lowered, asked
+    # paragraphs, not a list
+    assert "rather than a list" in lowered
+    # the three prohibitions survive the rewrite
+    assert "only what is visible" in lowered
+    assert "no preamble" in lowered
+    assert "no speculation" in lowered
+    assert "no commentary about the image or the camera" in lowered
+
+
+async def test_the_ceiling_is_six_hundred_and_the_deadline_is_what_binds():
+    """The ceiling rose with the ask; the deadline did not move, and at Tier
+    B's measured rate the deadline is now the smaller of the two.
+
+    ~20.4 tok/s (`bench/85/gx10-2/TIER-B-GIST-LATENCY.md`, 3,898 requests)
+    means 600 tokens is ~29 s of decode against a 25 s deadline. A reply that
+    actually ran to this ceiling on Tier B would come back as "could not look",
+    not as a long description. That is recorded here rather than fixed: the
+    ceiling is the model's stopping point and not a length to aim at, and the
+    measurement that would justify moving the deadline is task 88 B.3's.
+    """
+    from brain.tools.config import DEFAULT_CAMERA_MAX_TOKENS
+
+    tool, cfg = build(transport_for(httpx.Response(200, content=jpeg())))
+    assert DEFAULT_CAMERA_MAX_TOKENS == 600
+    assert cfg.camera_max_tokens == 600
+    assert cfg.camera_deadline_s == 25.0
+    tier_b_tok_per_s = 20.4
+    assert cfg.camera_max_tokens / tier_b_tok_per_s > cfg.camera_deadline_s, (
+        "if this ever stops being true the note on DEFAULT_CAMERA_MAX_TOKENS "
+        "is stale and should be re-read")
+    # ... and the ceiling is the one that reaches the request.
+    gateway = ScriptedGateway()
+    await run(tool, {}, gateway)
+    assert gateway.requests[0].max_tokens == 600
+
+
+async def test_the_knob_still_overrides_the_new_ceiling():
+    """`BRAIN_CAMERA_MAX_TOKENS`. It is unset on this box, so the live value is
+    the source value; the knob is asserted so that stays a fact about the
+    environment and not about the code."""
+    from brain.tools.config import ToolsConfig
+
+    assert ToolsConfig.from_env({"BRAIN_CAMERA_MAX_TOKENS": "900"}).camera_max_tokens == 900
+    assert ToolsConfig.from_env({}).camera_max_tokens == 600
+
+
+async def test_the_model_facing_texts_say_what_comes_back_and_how_long_it_takes():
+    """`docs/rules/tools.md` T8: a description that no longer matches the
+    result is a lie to the model, and B.1 changed the result.
+
+    **AND THE PLACEHOLDER IS PINNED IN BOTH PLACES AT ONCE.** No duration is
+    invented by B.1 -- B.3 measures it -- so `camera.LOOK_S_PLACEHOLDER` stands
+    in wherever a reader of the tool sees a number: the `DESCRIPTION` the model
+    is handed in its tool spec, and `prompts/TOOLS.md`'s Camera section, which
+    is a separate file a separate edit could miss. This test fails if one is
+    filled in and the other is not, so the fill cannot half-land.
+    """
+    import pathlib
+
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
+    text = tool.description.lower()
+    assert "detailed description" in text
+    assert "answered first" in text
+    assert "readable text" in text
+    assert camera_tool.LOOK_S_PLACEHOLDER in tool.description
+
+    tools_md = pathlib.Path(__file__).resolve().parents[2] / "prompts" / "TOOLS.md"
+    body = tools_md.read_text(encoding="utf-8")
+    assert "detailed description" in body.lower()
+    assert body.count(camera_tool.LOOK_S_PLACEHOLDER) == 2, (
+        "the table row and the Camera section both carry the duration")
+    assert (camera_tool.LOOK_S_PLACEHOLDER in tool.description) is (
+        camera_tool.LOOK_S_PLACEHOLDER in body), (
+        "fill the placeholder in camera.py and prompts/TOOLS.md together")
+    # The old undertaking is gone from both, because it is no longer true.
+    assert "a few seconds" not in text
+    assert "a few seconds" not in body.lower()

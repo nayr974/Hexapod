@@ -30,10 +30,19 @@ field for field, with three differences, each of which is a decision:
    call already costs an interactive TTFT. So: 1.
 3. **It returns prose, not `one_liner` / `scene_words` / `notable_objects`.**
    Rules 9's "Gist fold" row folds three structured fields into the render.
-   `camera.py`'s describe call returns two or three plain sentences and there is
-   no JSON schema behind it. Inventing the three fields would be inventing a
-   gist engine the brief did not ask for, so the prose is carried as one field,
-   `text`, and the structured fold is named in the results as not done.
+   The describe call returns plain prose and there is no JSON schema behind it.
+   Inventing the three fields would be inventing a gist engine the brief did not
+   ask for, so the prose is carried as one field, `text`, and the structured
+   fold is named in the results as not done.
+
+**AND A FOURTH DIFFERENCE SINCE 2026-09-24 (task 88 Part A): the prompt.** The
+first three were the differences from `camera.py`'s call that task 31 chose; the
+prompt was deliberately NOT one of them, so that Part D's number was the same
+call with a different frame source. That comparison is made and spent. On Ryan's
+word the two calls now ask for opposite things -- one sentence here
+(`GIST_SYSTEM`, `GIST_MAX_TOKENS` 60), a thorough paragraph in the tool
+(`camera.DESCRIBE_SYSTEM`, `DEFAULT_CAMERA_MAX_TOKENS` 600) -- and the constants
+must not be re-unified. The frame is still the same frame: 640 px, q85.
 
 THE CADENCE IS THE RULES FILE'S, QUOTED. `docs/rules/perception.md` section 9,
 "Rendering as a pure function; gist folded at publish", the "Gist fold" row --
@@ -168,13 +177,39 @@ GIST_MAX_AGE_S = 180.0
 ACTIVE_ONLY = False
 
 #: `brain/src/brain/tools/config.py`: `DEFAULT_CAMERA_MAX_PX` 640,
-#: `DEFAULT_CAMERA_JPEG_QUALITY` 85, `DEFAULT_CAMERA_MAX_TOKENS` 220,
-#: `DEFAULT_CAMERA_DEADLINE_S` 25.0. The same four values, so this is the same
-#: call with a different frame source.
+#: `DEFAULT_CAMERA_JPEG_QUALITY` 85, `DEFAULT_CAMERA_DEADLINE_S` 25.0. The
+#: FRAME is still the camera tool's frame -- same size, same quality, same
+#: deadline -- so the two calls still see the same picture.
+#:
+#: **THE TOKEN CEILING IS NO LONGER SHARED.** It was `DEFAULT_CAMERA_MAX_TOKENS`
+#: 220 until 2026-09-24; see `GIST_MAX_TOKENS` below and `GIST_SYSTEM` for why
+#: the two calls diverged on Ryan's word. The camera tool's own ceiling went
+#: the other way, to 600.
 MAX_PX = 640
 JPEG_QUALITY = 85
-MAX_TOKENS = 220
 DEADLINE_S = 25.0
+
+#: TASK 88 PART A: THE GIST'S OWN CEILING, and it is a ceiling, not a target.
+#: The one-sentence ask of `GIST_SYSTEM` is about twenty words; 60 tokens is
+#: roughly three times that, so the model stops itself and this number only
+#: catches a runaway. **A cap that cuts a sentence mid-word is the wrong cap**,
+#: which is why it is not 30: the Scene line would then end on an ellipsis on
+#: every turn and the thing task 88 bought would be spent on a worse render.
+#:
+#: WHETHER IT EVER BITES IS NOT ASSUMED: `finish_reason` rides the `gist_call`
+#: row (`GistResult.finish_reason`, `_call_row`), so `finish_reason='length'`
+#: is a query and not a guess. If it appears, this number goes up.
+#:
+#: NO ENV OVERRIDE EXISTS. Unlike the camera tool's `BRAIN_CAMERA_MAX_TOKENS`,
+#: nothing reads an environment variable for this: the live value is this
+#: value, read once at import and put on the wire by `TierBClient.complete`.
+GIST_MAX_TOKENS = 60
+
+#: The two `finish_reason` values this call can come back with, one constant
+#: each so a query, a log line and a test spell them the same way. `length` is
+#: the engine saying `GIST_MAX_TOKENS` bit; `stop` is the model finishing.
+FINISH_LENGTH = "length"
+FINISH_STOP = "stop"
 
 #: `gateway.AMBIENT_PRIORITY`. See the module docstring, difference 2.
 PRIORITY = 1
@@ -283,15 +318,49 @@ GIST_WRITER = "perception.gist"
 #: OLDEST row and counts it in `rows_lost`.
 ROWS_MAX = 64
 
-#: `brain/src/brain/tools/camera.py`, `DESCRIBE_SYSTEM` and `DEFAULT_QUESTION`,
-#: verbatim -- this is "the brain's existing gist call", so its prompt is not
-#: rewritten here. A different prompt would be a different call and the
-#: comparison the brief asks for would not be one.
-DESCRIBE_SYSTEM = (
-    "You are the robot's eyes. Describe what is in the frame in two or three "
-    "plain sentences: the people and what they are doing, the objects, the "
-    "setting and the light. Report only what is visible. No preamble, no "
-    "speculation, no commentary about the image or the camera."
+#: TASK 88 PART A, 2026-09-24: **THE TWO PROMPTS DIVERGED, ON RYAN'S WORD.**
+#:
+#: Until today this constant was `brain/src/brain/tools/camera.py`'s
+#: `DESCRIBE_SYSTEM` spelled out again, word for word, because task 31 Part D
+#: wanted "the brain's existing gist call, fed a frame instead of a JPEG" and
+#: a different prompt would have made the comparison not a comparison. **That
+#: reason is spent**: the comparison was made and recorded, and the two callers
+#: want opposite things. Ryan, 2026-09-24 05:0xZ, both rulings verbatim:
+#:
+#:     "I think the camera tool should return a much more detailed
+#:      description."
+#:
+#:     "otherwise the persistant scene gist is fine if shorter is useful"
+#:
+#: SHORTER IS USEFUL HERE BECAUSE NOTHING READS THE REST. The gist's only
+#: model-facing reader is the Room block's Scene line, and that line is
+#: `_clamp(text, GIST_MAX_CHARS)` -- 140 characters, a whole first sentence
+#: when one fits and a word-boundary ellipsis when none does
+#: (`brain/src/brain/context/blocks.py`, `_clamp` and `_gist_line`). Two thirds
+#: of every gist was read by nothing while the call was 97 percent of Tier B's
+#: traffic. The camera tool went the other way -- a thorough paragraph, its own
+#: 600-token ceiling -- so the two constants must NOT be re-unified by a later
+#: tidy-up; `tests/rules/test_perception_part_d.py` holds them apart.
+#:
+#: WHY ONE SENTENCE AND WHY TWENTY WORDS. `_clamp` only returns text ending on
+#: a full stop when the first sentence FITS inside 140 characters; **a single
+#: sentence longer than that still comes out with an ellipsis**, because the
+#: terminator `_clamp` looks for is ". " and a one-sentence answer has its full
+#: stop at the very end with no space after it. So "one sentence" alone does
+#: not buy the whole thought -- the length has to be asked for too. Twenty
+#: words is about 114 characters, which is where the fitting first sentences
+#: already sat (p50 111 chars, `blocks.py`).
+#:
+#: THE PERSON COUNT IS ASKED FOR EXPLICITLY. The Scene line renders directly
+#: beside the roster in the same Room block, so a sentence that says "two
+#: people" under a roster of one is a contradiction inside one prompt.
+GIST_SYSTEM = (
+    "You are the robot's eyes. In ONE plain sentence of at most twenty "
+    "words, say how many people are in the frame and what they are doing, "
+    "and add the setting or the light only if the sentence still has room. "
+    "If there is nobody in the frame, say the room is empty. Report only "
+    "what is visible. One sentence only: no preamble, no list, no second "
+    "sentence, no speculation, no commentary about the image or the camera."
 )
 QUESTION = "What is in front of you right now?"
 
@@ -540,6 +609,11 @@ class GistResult:
     frame_wh: tuple[int, int] | None = None
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    #: TASK 88 PART A: the engine's own word for why generation stopped --
+    #: `stop` when the model finished the sentence, `length` when
+    #: `GIST_MAX_TOKENS` cut it. None when the call did not reach a reply
+    #: (aborted, failed, or a client that predates the field).
+    finish_reason: str | None = None
     error: str | None = None
     #: TASK 75 PART B.1. `aborted` is a DESIGNED end, never a failure, and it
     #: is a field rather than an error string so no reader has to parse one.
@@ -560,6 +634,7 @@ class GistResult:
             "frame": (list(self.frame_wh) if self.frame_wh else None),
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
+            "finish_reason": self.finish_reason,
             "aborted": self.aborted,
             "abort": self.abort,
         }
@@ -643,7 +718,7 @@ def describe_messages(jpeg: bytes) -> list[dict[str, Any]]:
     """`camera.describe_messages`, verbatim in shape."""
     url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")
     return [
-        {"role": "system", "content": DESCRIBE_SYSTEM},
+        {"role": "system", "content": GIST_SYSTEM},
         {"role": "user", "content": [
             {"type": "text", "text": QUESTION},
             {"type": "image_url", "image_url": {"url": url}},
@@ -755,7 +830,17 @@ class TierBClient:
             return False
         return True
 
-    def complete(self, messages: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+    def complete(
+        self, messages: list[dict[str, Any]]
+    ) -> tuple[str, dict[str, Any], str | None]:
+        """The reply text, the engine's `usage`, and its `finish_reason`.
+
+        TASK 88 PART A widened this from a pair to a triple rather than
+        stashing the reason on the client, because a per-client attribute would
+        be state read by the next call and the worker has exactly one call in
+        flight only by convention. The third value is `None` only if the engine
+        omits the field.
+        """
         import http.client
 
         host, port, _ = _split_url(self.url)
@@ -764,7 +849,7 @@ class TierBClient:
             "messages": messages,
             "priority": PRIORITY,
             "chat_template_kwargs": {"enable_thinking": False},
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": GIST_MAX_TOKENS,
         }).encode("utf-8")
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if self.key:
@@ -798,12 +883,20 @@ class TierBClient:
                     self._conn, self._token = None, None
             conn.close()
         data = json.loads(payload)
-        text = (data["choices"][0]["message"].get("content") or "").strip()
-        return text, dict(data.get("usage") or {})
+        choice = data["choices"][0]
+        text = (choice["message"].get("content") or "").strip()
+        # TASK 88 PART A: the third value is `finish_reason`, and it is
+        # returned rather than inferred from the length of the text. A gist cut
+        # off by `GIST_MAX_TOKENS` and a gist the model finished are the same
+        # shape on the wire -- prose, no terminator guaranteed -- so the only
+        # way a truncated gist is visible rather than silent is to carry the
+        # engine's own word for it onto the row. `stop` is a finished sentence;
+        # `length` means the ceiling bit and the ceiling is wrong.
+        return text, dict(data.get("usage") or {}), choice.get("finish_reason")
 
     def describe(self) -> dict[str, Any]:
         return {"url": self.url, "model": self.model, "keyed": bool(self.key),
-                "priority": PRIORITY, "max_tokens": MAX_TOKENS,
+                "priority": PRIORITY, "max_tokens": GIST_MAX_TOKENS,
                 "timeout_s": self.timeout_s}
 
 
@@ -1117,6 +1210,12 @@ class GistStage:
             "etag": result.etag,
             "prompt_tokens": result.prompt_tokens,
             "completion_tokens": result.completion_tokens,
+            # TASK 88 PART A. The one field that says whether the new ceiling
+            # bit: `finish_reason='length'` on this row is a query, so "did 60
+            # tokens ever cut a sentence" is answered from the store instead of
+            # from the prose -- which is the whole point, because the prose is
+            # deliberately not here.
+            "finish_reason": result.finish_reason,
             # The LENGTH of the description, never the description.
             "chars": len(result.text),
             "error": result.error,
@@ -1309,14 +1408,25 @@ class GistStage:
                 self._flight = flight = {"started_at": result.started_at,
                                          "t1": t1, "aborted": False}
             self._watch_wake.set()
-            text, usage = self.client.complete(describe_messages(jpeg))
+            text, usage, finish_reason = self.client.complete(describe_messages(jpeg))
             result.call_ms = (time.perf_counter() - t1) * 1000.0
             result.text = text
             result.prompt_tokens = usage.get("prompt_tokens")
             result.completion_tokens = usage.get("completion_tokens")
+            result.finish_reason = finish_reason
             result.ok = bool(text)
             if not text:
                 result.error = "tier b returned an empty description"
+            elif finish_reason == FINISH_LENGTH:
+                # NOT A FAILURE, AND NOT SILENT. The description is real and is
+                # folded as usual; what is wrong is `GIST_MAX_TOKENS`, and a
+                # ceiling that cuts sentences has to be visible in the log as
+                # well as on the row -- the row is read at a gate, the log is
+                # read when somebody is looking at a bad Scene line.
+                log.warning("perception.gist: the reply hit the %d-token "
+                            "ceiling (finish_reason=%s, %d chars); "
+                            "GIST_MAX_TOKENS is too low",
+                            GIST_MAX_TOKENS, finish_reason, len(text))
         except GistAborted:
             # TASK 75 PART B.1. A DESIGNED END, NOT A FAILURE: `error` stays
             # None and `counters.failed` is untouched, so the fault surface
@@ -1387,9 +1497,11 @@ class GistStage:
             "cadence_rules_row": ('docs/rules/perception.md section 9, "Gist fold": '
                                   '"The gist engine runs every 60s when the room is '
                                   'active"; withheld past SCENE_GIST_MAX_AGE_S 180 s'),
-            "call": ("brain/src/brain/tools/camera.py describe call (DESCRIBE_SYSTEM, "
-                     "640 px, q85, max_tokens 220), fed the tick's decoded frame; "
-                     "priority 1 (ambient), not the tool's 0"),
+            "call": ("the gist's own one-sentence describe call (GIST_SYSTEM, "
+                     "640 px, q85, max_tokens 60 -- task 88 Part A; it was the "
+                     "camera tool's DESCRIBE_SYSTEM at 220 until 2026-09-24), fed "
+                     "the tick's decoded frame; priority 1 (ambient), not the "
+                     "tool's 0"),
             "client": self.client.describe(),
             # TASK 75 PART B.1: the abort's own surface. "The reason is on
             # `describe()`, never inferred" -- the same rule the yield's
@@ -1489,8 +1601,9 @@ class GistStage:
 
 
 __all__ = [
-    "ACTIVE_ONLY", "DEADLINE_S", "DESCRIBE_SYSTEM", "GIST_EVERY_S",
-    "GIST_MAX_AGE_S", "GIST_WRITER", "JPEG_QUALITY", "MAX_PX", "MAX_TOKENS",
+    "ACTIVE_ONLY", "DEADLINE_S", "FINISH_LENGTH", "FINISH_STOP",
+    "GIST_EVERY_S", "GIST_MAX_TOKENS",
+    "GIST_MAX_AGE_S", "GIST_SYSTEM", "GIST_WRITER", "JPEG_QUALITY", "MAX_PX",
     "PRIORITY", "QUESTION", "REASON_QUEUED", "REASON_STREAMING",
     "GistAborted", "ONSET_ENV", "ONSET_PATH_ENV", "ONSET_WATCH_S",
     "REASON_ABORTED_VOICE",

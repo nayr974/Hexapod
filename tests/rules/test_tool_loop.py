@@ -1210,3 +1210,112 @@ async def test_a_call_with_arguments_that_parse_is_untouched(store, clock):
     assert assistant["tool_calls"][0]["function"]["arguments"] == '{"what": "the kitchen"}'
     (loop_row,) = tool_loop_rows(store)
     assert loop_row["truncated"] == 0
+
+
+# --------------------------------------------------------------------------
+# task 88 B.5: a long tool result reaches the model whole
+# --------------------------------------------------------------------------
+
+
+async def test_a_full_length_camera_result_reaches_the_model_whole(store, clock):
+    """**TASK 88 PART B.5.** The camera tool's ceiling went 220 -> 600 tokens
+    (`DEFAULT_CAMERA_MAX_TOKENS`), so the result the model reads is now up to
+    about six times longer than any result this loop was measured on.
+
+    The brief said "no truncation of tool results found on the reply path".
+    Reading it confirms that, and this is the part that matters: found-by-
+    reading is not held-by-a-test, so the path is driven here with a result of
+    the new size and the request the model actually gets is asserted to carry
+    it byte for byte.
+
+    WHAT WAS READ, and what each line would have to do to truncate:
+
+    * `registry.ToolResult.content()` -- a `str` result passes through
+      unquoted, anything else is `json.dumps`ed. No slice, no cap.
+    * `turn/engine.py`'s tool loop -- appends ``{"role": "tool",
+      "tool_call_id": ..., "content": result.content()}`` to `run.tool_messages`
+      and nothing rewrites it afterwards.
+    * `turn/engine.py:_messages_for` -- ``messages + [dict(m) for m in
+      run.tool_messages]``. The assembler builds the PREFIX (turn text, recall,
+      system context) and never sees the tool messages, so no block budget can
+      reach them: `context/blocks.py`'s `ROOM_BUDGET_TOKENS` and `_clamp` bound
+      the Room block only.
+    * `gateway/gateway.py:_body` -- "Invariant 1: `messages` is passed through
+      as given", ``"messages": list(req.messages)``.
+
+    So the whole chain is asserted: the tool message the loop built, the
+    request the gateway was handed, AND the JSON body that would go on the
+    wire -- because a clamp added at any one of those three would be invisible
+    to a test that only checked the first.
+    """
+    # ~600 tokens of a description, in the shape a look now comes back in:
+    # paragraphs, no early sentence end that some future "first sentence only"
+    # rule could be tempted by.
+    paragraph = (
+        "The desk lamp is on, throwing a warm pool of light across the left "
+        "half of the desk. A man sits at the centre of the frame in a dark "
+        "grey sweatshirt, leaning slightly forward with both forearms resting "
+        "on the desk, looking down at a mechanical keyboard with a white "
+        "travel mug beside his right hand. "
+    )
+    description = (paragraph * 8).strip()
+    # 600 tokens is roughly 2,400 characters at the usual ~4 chars a token,
+    # which is the size the brief names and the size this drives.
+    assert 2_000 <= len(description) <= 2_800, len(description)
+
+    async def look(arguments, ctx):
+        return {"ok": True, "description": description, "tier": "b",
+                "frame": "1920x1080 -> 640x360, 90000 -> 44000 bytes"}
+
+    registry = ToolRegistry()
+    registry.register_family("camera", [tool("camera", look, family="camera")])
+    gateway = ScriptedGateway(
+        [
+            [*text("Let me take a look."), call("camera", '{"question": "is the lamp on?"}', "c1")],
+            text("Yes, the lamp is on."),
+        ]
+    )
+    engine, _ = make_engine(store, gateway, clock, registry)
+    await run_turn(engine, "is the desk lamp on?")
+
+    assert len(gateway.requests) == 2
+    tool_message = list(gateway.requests[1].messages)[-1]
+    assert tool_message["role"] == "tool" and tool_message["tool_call_id"] == "c1"
+    # Byte for byte, not "contains a prefix of": a clamp that took 2,000 of the
+    # 2,400 characters would still pass a substring check.
+    assert json.loads(tool_message["content"])["description"] == description
+    assert len(tool_message["content"]) > len(description)
+
+    # ... and the body the gateway would put on the wire carries the same
+    # string. `_body` is invariant 1's own line.
+    from brain.gateway.gateway import _body
+    from brain.gateway.types import TierConfig
+
+    body = _body(TierConfig(base_url="http://x", served_model_name="tier-a"),
+                 gateway.requests[1], stream=True)
+    assert json.loads(body["messages"][-1]["content"])["description"] == description
+    assert description in json.dumps(body)
+
+
+async def test_a_long_string_tool_result_is_not_clamped_either(store, clock):
+    """The other arm of the same rule: a tool that returns PROSE, not a dict.
+
+    `ToolResult.content` has two branches and B.5 must hold on both -- a string
+    result passes through unquoted, so it is the branch where a clamp would be
+    easiest to add and hardest to see.
+    """
+    description = "A long look at the room. " * 100          # 2,500 chars
+
+    async def look(arguments, ctx):
+        return description
+
+    registry = ToolRegistry()
+    registry.register_family("camera", [tool("camera", look, family="camera")])
+    gateway = ScriptedGateway(
+        [[call("camera", "{}", "c1")], text("Right.")],
+    )
+    engine, _ = make_engine(store, gateway, clock, registry)
+    await run_turn(engine)
+
+    tool_message = list(gateway.requests[1].messages)[-1]
+    assert tool_message["content"] == description

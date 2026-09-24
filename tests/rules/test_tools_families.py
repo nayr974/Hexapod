@@ -163,7 +163,13 @@ def test_the_defaults_are_the_documented_ones():
     assert cfg.camera_max_bytes == 4_000_000
     # Measured, not guessed: bench/12/partC/01-camera-live.txt.
     assert cfg.camera_deadline_s == 25.0
-    assert cfg.camera_max_tokens == 220
+    # TASK 88 PART B.1, 2026-09-24: 220 -> 600. The tool's prompt now asks for
+    # a thorough paragraph description (Ryan: "I think the camera tool should
+    # return a much more detailed description"), and 220 would cut it off
+    # mid-sentence. It is a CEILING, not a target -- see the note on
+    # `DEFAULT_CAMERA_MAX_TOKENS`, which is why the deadline above and not this
+    # number is what binds a long look on Tier B.
+    assert cfg.camera_max_tokens == 600
     # Re-derived by the 6.1 additions of 2026-09-06: the wall cap replaces
     # Part C's deadline (the 120 s watchdog it was sized against did not in
     # fact cap a tool), and the thinking budget is vLLM's own

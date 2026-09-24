@@ -705,8 +705,9 @@ def test_the_optical_axis_is_zero_and_the_sign_is_plus_right():
 
 
 class _Client:
-    def __init__(self, text="a lamp and a desk.", fail=False):
+    def __init__(self, text="a lamp and a desk.", fail=False, finish_reason="stop"):
         self.text, self.fail = text, fail
+        self.finish_reason = finish_reason
         self.calls: list[list] = []
         self.seen_frames: list = []
         self.done = threading.Event()
@@ -716,7 +717,12 @@ class _Client:
         self.done.set()
         if self.fail:
             raise RuntimeError("tier b returned HTTP 503")
-        return self.text, {"prompt_tokens": 300, "completion_tokens": 40}
+        # TASK 88 PART A: the triple, not the pair -- `finish_reason` is the
+        # third value. The double follows the client rather than tolerating
+        # both arities, because "either shape is fine here" is how a caller
+        # that stopped reading the reason goes unnoticed.
+        return (self.text, {"prompt_tokens": 300, "completion_tokens": 40},
+                self.finish_reason)
 
     def describe(self):
         return {"url": "http://example:8004", "model": "tier-b"}
@@ -781,18 +787,112 @@ def test_the_worker_sees_the_frame_the_tick_was_holding():
         stage.close()
 
 
-def test_the_call_is_the_camera_tools_call_with_the_tools_own_prompt():
-    assert gist_mod.DESCRIBE_SYSTEM.startswith("You are the robot's eyes.")
+def test_the_call_is_the_camera_tools_frame_at_the_ambient_priority():
+    """The FRAME is still the camera tool's frame. The PROMPT no longer is.
+
+    Task 31 Part D pinned four values here -- 640 px, q85, 220 tokens and the
+    tool's own `DESCRIBE_SYSTEM` -- so that Part D's number was "the same call
+    with a different frame source". Task 88 Part A (2026-09-24) split the two
+    calls on Ryan's word, so this test keeps the three that still hold and
+    `test_the_gist_prompt_and_the_camera_tools_prompt_have_diverged` holds the
+    one that no longer does.
+    """
     assert gist_mod.MAX_PX == 640
     assert gist_mod.JPEG_QUALITY == 85
-    assert gist_mod.MAX_TOKENS == 220
-    # ... at the AMBIENT priority, which is the one thing that differs.
+    assert gist_mod.DEADLINE_S == 25.0
+    # ... at the AMBIENT priority, which is the one thing that differed first.
     assert gist_mod.PRIORITY == 1
     messages = gist_mod.describe_messages(b"\xff\xd8\xff\xd9")
     assert messages[0]["role"] == "system"
+    assert messages[0]["content"] == gist_mod.GIST_SYSTEM
     parts = messages[1]["content"]
     assert parts[0]["type"] == "text"
     assert parts[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+
+
+def test_the_gist_prompt_and_the_camera_tools_prompt_have_diverged():
+    """**THE REGRESSION GUARD FOR TASK 88.** The coupling IS the problem.
+
+    Until 2026-09-24 `gist.DESCRIBE_SYSTEM` was `camera.DESCRIBE_SYSTEM`
+    spelled out again word for word, and `gist.MAX_TOKENS` was
+    `DEFAULT_CAMERA_MAX_TOKENS`, because task 31 Part D wanted the same call
+    with a different frame source. That is why the gist spent 220 tokens a
+    minute on prose whose only model-facing reader -- the Room block's Scene
+    line -- takes at most 140 characters of it, and why the camera tool could
+    not be made more detailed without making the gist more expensive.
+
+    Ryan ruled both ends of the split on 2026-09-24, verbatim: "I think the
+    camera tool should return a much more detailed description" and "otherwise
+    the persistant scene gist is fine if shorter is useful".
+
+    So the two constants are asserted DIFFERENT, as one assertion each, and a
+    later tidy-up that re-unifies them fails here. The prompts are compared by
+    identity of text, not by a substring: a future edit that makes them equal
+    again by any route is caught.
+    """
+    from brain.tools import camera as camera_tool
+    from brain.tools.config import DEFAULT_CAMERA_MAX_TOKENS
+
+    assert gist_mod.GIST_SYSTEM != camera_tool.DESCRIBE_SYSTEM, (
+        "the gist and the camera tool must not share a prompt again")
+    assert gist_mod.GIST_MAX_TOKENS != DEFAULT_CAMERA_MAX_TOKENS, (
+        "the gist and the camera tool must not share a token ceiling again")
+
+    # And they diverged in the two directions Ryan asked for, not just apart:
+    # the gist got shorter, the tool got longer.
+    assert gist_mod.GIST_MAX_TOKENS == 60
+    assert DEFAULT_CAMERA_MAX_TOKENS == 600
+    assert gist_mod.GIST_MAX_TOKENS < DEFAULT_CAMERA_MAX_TOKENS
+    assert len(gist_mod.GIST_SYSTEM) < len(camera_tool.DESCRIBE_SYSTEM)
+
+    # The gist asks for ONE sentence and says so in a way a reader can check.
+    lowered = gist_mod.GIST_SYSTEM.lower()
+    assert "one plain sentence" in lowered
+    assert "one sentence only" in lowered
+    assert "how many people" in lowered, (
+        "the person count must be unambiguous: the Scene line renders beside "
+        "the roster in the same block")
+    # The tool asks for the opposite, with the question answered first.
+    assert "thoroughly" in camera_tool.DESCRIBE_SYSTEM.lower()
+    assert "answer it first" in camera_tool.DESCRIBE_SYSTEM.lower()
+
+
+def test_a_gist_that_hits_the_ceiling_is_visible_on_the_row_and_in_the_log(caplog):
+    """`finish_reason` rides the `gist_call` row, so a truncated gist is a
+    query rather than a guess.
+
+    `GIST_MAX_TOKENS` is 60 against a twenty-word ask. Whether that ever bites
+    is not assumed either way -- it is read back off the row. A gist cut off by
+    the ceiling and a gist the model finished are the same shape on the wire
+    (prose, no guaranteed terminator), so without the engine's own word for it
+    the cut would be silent.
+    """
+    import logging
+
+    for reason, expect_warning in (("stop", False), ("length", True)):
+        client = _Client(finish_reason=reason)
+        stage, _, _ = _gist(time.monotonic, client)
+        try:
+            with caplog.at_level(logging.WARNING, logger="perception.gist"):
+                caplog.clear()
+                stage(_slot())
+                assert client.done.wait(5.0)
+                stage(_slot())                       # the next tick drains it
+            assert stage.last is not None
+            assert stage.last.finish_reason == reason
+            assert stage.last.as_dict()["finish_reason"] == reason
+            row = stage._call_row(stage.last)
+            assert row["finish_reason"] == reason
+            # ... and the row still carries no text, only its length.
+            assert "text" not in row and row["chars"] == len(stage.last.text)
+            warned = [r for r in caplog.records if "ceiling" in r.getMessage()]
+            assert bool(warned) is expect_warning, caplog.text
+            if warned:
+                assert "GIST_MAX_TOKENS is too low" in warned[0].getMessage()
+                assert stage.last.text not in warned[0].getMessage(), (
+                    "the log line carries the length, never the description")
+        finally:
+            stage.close()
 
 
 def test_the_fold_is_withheld_past_the_hundred_and_eighty_second_window():

@@ -92,23 +92,76 @@ log = logging.getLogger(__name__)
 
 FAMILY = "camera"
 
-#: The system prompt of the describe call. Short on purpose: it is sent on
-#: every camera call and shares no prefix with the turn's own stable prefix,
-#: so every token of it is a token nobody caches.
+#: The system prompt of the describe call.
+#:
+#: **TASK 88 PART B.1, 2026-09-24: this was three sentences long until today,
+#: and it was three sentences because it was ALSO the scene gist's prompt.**
+#: `perception/src/perception/gist.py` carried this constant spelled out word
+#: for word, so that task 31 Part D's number was "the same call with a
+#: different frame source". The comparison is made and the reason is spent, and
+#: the two callers want opposite things. Ryan ruled it, 2026-09-24 05:0xZ,
+#: verbatim:
+#:
+#:     "I think the camera tool should return a much more detailed
+#:      description."
+#:
+#: So this prompt got longer and the gist's got shorter (`gist.GIST_SYSTEM`,
+#: one sentence, `GIST_MAX_TOKENS` 60). The two constants must not be
+#: re-unified by a later tidy-up; `tests/rules/test_perception_part_d.py`
+#: holds them apart, and that test is the regression guard for this whole
+#: task because the coupling is what created the problem.
+#:
+#: **THE QUESTION IS ANSWERED FIRST, AND THAT ORDER IS THE POINT.** A person
+#: who asks "is the lamp on?" waits through the whole look for three words;
+#: putting the scenery first spends their patience before the answer arrives,
+#: and the reply the brain speaks is built from the front of this text. When
+#: no question was asked, `DEFAULT_QUESTION` stands in and the description is
+#: the whole answer.
+#:
+#: IT IS NO LONGER SHORT, AND THE COST OF THAT IS KNOWN: this shares no prefix
+#: with the turn's own stable prefix, so every token of it is a token nobody
+#: caches. It is ~150 prompt tokens against the frame's ~300 and a reply of up
+#: to `DEFAULT_CAMERA_MAX_TOKENS`; the decode is what the person waits on, not
+#: this.
 DESCRIBE_SYSTEM = (
-    "You are the robot's eyes. Describe what is in the frame in two or three "
-    "plain sentences: the people and what they are doing, the objects, the "
-    "setting and the light. Report only what is visible. No preamble, no "
-    "speculation, no commentary about the image or the camera."
+    "You are the robot's eyes. Describe the frame thoroughly, in plain "
+    "paragraphs rather than a list. If a question was asked, ANSWER IT FIRST, "
+    "directly and in full, before anything else; then describe the rest. "
+    "Cover each person -- where they are, their posture, what they are "
+    "holding, where they are looking, their expression, their clothing -- "
+    "then every object you can make out and where it sits, any text you can "
+    "read, the colours and materials, the setting, and the light. Report only "
+    "what is visible. No preamble, no speculation about what is out of frame, "
+    "no commentary about the image or the camera."
 )
 
 #: What the model is asked when the caller asks nothing in particular.
 DEFAULT_QUESTION = "What is in front of you right now?"
 
+#: **TASK 88 B.1: THE ONE PLACEHOLDER THIS TASK LEAVES OPEN.**
+#:
+#: The model-facing texts have to say how long a look takes, and after B.1 a
+#: look is a much longer reply than the number below was measured on. **No
+#: duration is invented here.** B.3 measures five frames on each tier through
+#: this module's own executor and the orchestrator fills the figure in at the
+#: gate. Until then this exact token stands in the two places a reader of the
+#: tool sees a duration -- `DESCRIPTION` below and `prompts/TOOLS.md`'s Camera
+#: section -- so filling it is one grep and CANNOT half-land:
+#: `tests/rules/test_tools_camera.py` fails if one file carries the token and
+#: the other does not.
+LOOK_S_PLACEHOLDER = "__B3_LOOK_P50_S__"
+
 #: How long a look takes, for the announce rule (`Tool.expected_s`,
 #: `SLOW_TOOL_S`). Part C's five live looks ran 6.7-14.2 s on Tier A
 #: (`bench/12/partC/01-camera-live.txt`); 6.7 is the low end of that and the
 #: only thing it decides is that the camera is over the one-second line.
+#:
+#: **STALE SINCE TASK 88 B.1 AND KNOWN TO BE**: 6.7 s was measured on task
+#: 12's engine, which this box no longer runs, against a three-sentence prompt
+#: this module no longer sends. B.4 replaces it with B.3's measured Tier B look
+#: p50. It is left at 6.7 rather than guessed upward because the only decision
+#: it makes is `expected_s > SLOW_TOOL_S`, and that decision is right at any
+#: value a longer look could take.
 EXPECTED_S = 6.7
 
 #: The dead-air backstop, spoken by the engine only when the turn has said
@@ -139,16 +192,28 @@ PLACEHOLDER = "Let me take a look."
 #: it has to keep. Part E is the reason the prohibition is in the text: the
 #: camera was called unprompted on 4 of 10 turns, including for "is the
 #: kitchen light on?", which is a room-model question and not a look.
+#: **TASK 88 B.1 added the two sentences about what comes back and how long it
+#: takes.** `docs/rules/tools.md` T8's rule is that a description which no
+#: longer matches the result is a lie to the model, and B.1 changed the result:
+#: the tool used to return two or three sentences and now returns a thorough
+#: paragraph description, with the `question` answered first when one is given.
+#: A model told "a description" and handed six times as much text will pad its
+#: reply with the scenery; told what it is getting, it can pick the answer out.
+#: The duration is `LOOK_S_PLACEHOLDER` until B.3 measures it.
 DESCRIPTION = (
     "Look through the robot's eyes: take one frame from the camera now and "
-    "return a description of what is in it. Two reasons to call it, and no "
+    "return a detailed description of what is in it -- every person and what "
+    "they are doing, the objects and where they sit, any readable text, the "
+    "setting and the light. If you pass a question, it is answered first and "
+    "in full, then the rest of the scene. Two reasons to call it, and no "
     "others: (1) the person asks about what is visible -- 'look at this', "
     "'what am I holding', 'how does this look' -- or (2) your Room model "
     "block says it is blind or stale (the freshness window is 360 seconds) "
     "and the answer depends on who or what is actually here. Do NOT call it "
     "to decorate an answer, to confirm something the Room model already "
     "says, or because a reply would sound better with a detail in it. It "
-    "takes a few seconds and the person waits through them. Set detail=true "
+    f"takes about {LOOK_S_PLACEHOLDER} seconds and the person waits through "
+    "them, so say a short line before you call it. Set detail=true "
     "only when asked to look closely at something small or to read text in "
     "the scene."
 )

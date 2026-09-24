@@ -51,8 +51,9 @@ class _Faces:
 
 
 class _Client:
-    def __init__(self, text="a lamp and a desk.", fail=False):
+    def __init__(self, text="a lamp and a desk.", fail=False, finish_reason="stop"):
         self.text, self.fail = text, fail
+        self.finish_reason = finish_reason
         self.calls: list[list] = []
         self.done = threading.Event()
         self.block = None                    # an Event the call waits on
@@ -64,7 +65,10 @@ class _Client:
             self.block.wait(5.0)
         if self.fail:
             raise RuntimeError("tier b returned HTTP 503")
-        return self.text, {"prompt_tokens": 306, "completion_tokens": 72}
+        # TASK 88 PART A: the triple. See the same note in
+        # `tests/rules/test_perception_part_d.py`.
+        return (self.text, {"prompt_tokens": 306, "completion_tokens": 72},
+                self.finish_reason)
 
     def describe(self):
         return {"url": "http://192.168.200.2:8004", "model": "tier-b"}
@@ -719,7 +723,8 @@ class _AbortableClient(_Client):
         self.block.wait(5.0)
         if self._aborted:
             raise gist_mod.GistAborted("the gist call's socket was shut down for voice")
-        return self.text, {"prompt_tokens": 306, "completion_tokens": 72}
+        return (self.text, {"prompt_tokens": 306, "completion_tokens": 72},
+                self.finish_reason)
 
     def abort(self):
         self.aborts += 1
