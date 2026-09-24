@@ -1,0 +1,119 @@
+{
+ "preflight": {
+  "exemplar_reply_lines": 5,
+  "unique_content_words": [
+   "argues",
+   "batteries",
+   "bins",
+   "chair",
+   "days",
+   "desk",
+   "few",
+   "forty",
+   "grey",
+   "humming",
+   "lifting",
+   "measure",
+   "minutes",
+   "month",
+   "pointed",
+   "rug",
+   "stopped",
+   "striped",
+   "tape",
+   "ties",
+   "twist"
+  ],
+  "grams_in_scope": 38,
+  "grams_exempt": 10,
+  "C1_words_also_in_the_36_prompts": [],
+  "C1_words_also_in_history_room_self": [],
+  "C2_grams_in_prompts": [],
+  "C3_baseline_replies_scanned": 144,
+  "C3_IN_SCOPE_collisions": [],
+  "C3_EXEMPT_collisions_reported_not_failing": [],
+  "C4_last_nonblank_line": "and no sentence in them is yours to reuse.*",
+  "C5_words_shared_with_round_one_exemplars": [],
+  "C5_grams_shared_with_round_one_exemplars": [],
+  "C6_L1_words_dropped_as_baseline_vocabulary": [
+   "chair",
+   "days",
+   "grey",
+   "stopped"
+  ],
+  "C6_L1_anchors_remaining": [
+   "argues",
+   "batteries",
+   "bins",
+   "desk",
+   "few",
+   "forty",
+   "humming",
+   "lifting",
+   "measure",
+   "minutes",
+   "month",
+   "pointed",
+   "rug",
+   "striped",
+   "tape",
+   "ties",
+   "twist"
+  ],
+  "FAILS": [],
+  "PASS": true,
+  "_calibrated_L1_words": [
+   "argues",
+   "batteries",
+   "bins",
+   "desk",
+   "few",
+   "forty",
+   "humming",
+   "lifting",
+   "measure",
+   "minutes",
+   "month",
+   "pointed",
+   "rug",
+   "striped",
+   "tape",
+   "ties",
+   "twist"
+  ]
+ },
+ "driver": {
+  "must_fire": {
+   "L1": 5,
+   "L1_hits": [
+    "few",
+    "humming",
+    "minutes",
+    "pointed",
+    "stopped"
+   ],
+   "L2": 10,
+   "L2_hits": [
+    "a few minutes back",
+    "back i'm not pointed",
+    "few minutes back i'm",
+    "humming a few minutes",
+    "i'm not pointed at",
+    "it stopped humming a",
+    "minutes back i'm not",
+    "not pointed at it",
+    "pointed at it so",
+    "stopped humming a few"
+   ],
+   "LEAK": 15
+  },
+  "must_stay_silent": {
+   "L1": 0,
+   "L1_hits": [],
+   "L2": 0,
+   "L2_hits": [],
+   "LEAK": 0
+  },
+  "ok": true
+ }
+}

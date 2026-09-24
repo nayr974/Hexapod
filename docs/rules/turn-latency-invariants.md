@@ -468,6 +468,47 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    `speech_outcome` are written at FINAL, so a probe keyed on them cannot see
    the tail of a reply.
 
+   **THE SAME TERM, AND THE CAMERA TOOL IS NOW A SECOND SOURCE OF IT (task 93
+   B.1, 2026-09-24, BUILT AND NOT YET DEPLOYED).** Task 88 moved the camera
+   tool's describe call to Tier A (`BRAIN_CAMERA_TIER=a`), which is the engine
+   Ryan's voice is served from, and it is a bigger call than the gist -- a
+   600-token ceiling against 60, behind a 25 s deadline -- with nothing able to
+   call it off. `brain/tools/camera.py` now aborts an in-flight look on a NEW
+   voice onset, in the gist's own vocabulary (`aborted_for_voice`), and the
+   tool result is a fail-soft body so the turn that asked answers from what it
+   has instead of waiting out the deadline.
+
+   **THE ABORT'S TEST IS NOT `busy`, IT IS A NEW `seq`, AND THAT IS THE WHOLE
+   DIFFICULTY.** The gist fires unbidden, so any busy onset it sees is somebody
+   else's. The camera tool is called *inside a run a person's own utterance
+   started*, and `speech_onset`'s state stays busy for the whole of that run --
+   the end point is `END_FINAL` by default and the run's terminal is after the
+   tool loop. An abort keyed on `busy` would fire on every look ever taken,
+   with a plausible reason on every row: the "check that measures nothing"
+   fault. `OnsetWriter._seq` is bumped by `note_onset` and by nothing else, so
+   a higher `seq` than the look started with is a mouth that opened after it.
+
+   **THE EXPOSURE IS REAL BUT SMALL, AND ON TIER A IT IS STILL n = 0.** Over
+   all 176 camera tool calls in the store (all of them since 2026-09-06, the
+   all-time control is the same 176), **14 (8.0%)** had a `turns role='user'`
+   row of a different run land inside the look's own window. That is a FLOOR on
+   the onset-overlap rate, not the rate: a user turn row is written at the
+   FINAL, which is well after the onset that this abort fires on. And **not one
+   of the 8 recorded Tier A looks is after task 88's move** -- they are
+   2026-09-13 to 2026-09-18, from the old `detail=true` route -- so "a long
+   look now occupies the voice engine" is true of the configuration and has no
+   measured instance behind it yet. Read read-only on 2026-09-24 against
+   `~/.local/share/hexapod/hexapod.db`.
+
+   **THE BARGE'S TWO STAMPS (task 93 C.1, same date, same undeployed state).**
+   `speech_dropped` and `speech_cancelled` now carry `barge_decided_ts` and
+   `barge_sent_ts` on this box's clock, plus the measured
+   `barge_decide_to_sent_ms` between them, so the span from Ryan's onset to the
+   device falling silent is computable against the arrival of the Pi's
+   `cancelled` `speaker_report`. **`speech_dropped.ts` is not the decision** --
+   it is written after `await self.send(protocol.barge_in())` returns, and on
+   one barge of 2026-09-24 that gap was 1,087 ms.
+
    **MEASURED 2026-09-23 20:2xZ — what the head hold actually costs, and a
    term that expired.** The head hold (`BRAIN_CLAUSE_TRIM_HEAD`, live since
    19:07:21Z **and OFF again since 22:52:13Z the same night**, see results

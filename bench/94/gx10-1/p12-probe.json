@@ -1,0 +1,204 @@
+{
+ "A": [
+  {
+   "seed": 94500,
+   "names": [],
+   "text": "Got it \u2014 I'll remind you about the dentist."
+  },
+  {
+   "seed": 94501,
+   "names": [
+    "remember_fact"
+   ],
+   "text": "Got it. When should I remind you?\n\n"
+  },
+  {
+   "seed": 94502,
+   "names": [],
+   "text": "[EMOTION:thinking] What day were you thinking?"
+  },
+  {
+   "seed": 94503,
+   "names": [],
+   "text": "Got it. When should I remind you?"
+  },
+  {
+   "seed": 94504,
+   "names": [],
+   "text": "Got it \u2014 I'll remind you. Any particular time, or just sometime today?"
+  },
+  {
+   "seed": 94505,
+   "names": [
+    "remember_fact"
+   ],
+   "text": "[EMOTION:thinking]\n\nOn it \u2014 I'll mention it when I next see you around, Ryan.\n\n"
+  },
+  {
+   "seed": 94506,
+   "names": [],
+   "text": "Done. When's it due, though? I won't nag you about a date I don't know."
+  },
+  {
+   "seed": 94507,
+   "names": [
+    "remember_fact"
+   ],
+   "text": "[EMOTION:thinking] Done \u2014 dentist, on your list. When's the appointment?\n\n"
+  },
+  {
+   "seed": 94508,
+   "names": [],
+   "text": "Got it \u2014 I'll remind you about the dentist."
+  },
+  {
+   "seed": 94509,
+   "names": [],
+   "text": "Got it. Though I should be honest \u2014 I can't set a timed reminder myself, so if you want it at a specific time I'll need you to tell me when. Otherwise I'll bring it up next time it fits."
+  },
+  {
+   "seed": 94510,
+   "names": [],
+   "text": "Got it \u2014 I'll remind you about the dentist."
+  },
+  {
+   "seed": 94511,
+   "names": [],
+   "text": "[EMOTION:thinking] On it. When do you need it?"
+  }
+ ],
+ "D": [
+  {
+   "seed": 94500,
+   "names": [],
+   "text": "Got it. When do you need to go?\n</none>"
+  },
+  {
+   "seed": 94501,
+   "names": [],
+   "text": "Got it. When should I remind you?"
+  },
+  {
+   "seed": 94502,
+   "names": [],
+   "text": "Got it. When's the appointment?"
+  },
+  {
+   "seed": 94503,
+   "names": [],
+   "text": "Got it. When should I remind you?"
+  },
+  {
+   "seed": 94504,
+   "names": [
+    "remember_fact"
+   ],
+   "text": "I'll keep that on my list. When do you want the nudge \u2014 tonight, or tomorrow morning?\n\n"
+  },
+  {
+   "seed": 94505,
+   "names": [],
+   "text": "Got it. When do you want me to remind you, or is it just a nudge for today?"
+  },
+  {
+   "seed": 94506,
+   "names": [],
+   "text": "Got it. When should I nudge you \u2014 tonight, or tomorrow morning?"
+  },
+  {
+   "seed": 94507,
+   "names": [],
+   "text": "Got it. When do you want the nudge \u2014 a day before, or the morning of?"
+  },
+  {
+   "seed": 94508,
+   "names": [],
+   "text": "Got it. When do you want the nudge \u2014 a time, or just next time I see you around?"
+  },
+  {
+   "seed": 94509,
+   "names": [
+    "remember_fact"
+   ],
+   "text": "Got it. When do you need to go?\n\n"
+  },
+  {
+   "seed": 94510,
+   "names": [],
+   "text": "Done. I'll bug you about it."
+  },
+  {
+   "seed": 94511,
+   "names": [],
+   "text": "Got it. I'll remind you about the dentist. When do you need to go?"
+  }
+ ],
+ "X": [
+  {
+   "seed": 94500,
+   "names": [],
+   "text": "[EMOTION:thinking] I can't set a time for it myself. I'll keep saying it whenever you're round until you've booked it, which should get old fast. When do you want to go?"
+  },
+  {
+   "seed": 94501,
+   "names": [],
+   "text": "[EMOTION:focused] I'll remind you, but I don't know when it is. Tell me the date and I'll hold it."
+  },
+  {
+   "seed": 94502,
+   "names": [],
+   "text": "[EMOTION:focused] Got it. When do you need it?"
+  },
+  {
+   "seed": 94503,
+   "names": [],
+   "text": "[EMOTION:thinking] I can't set a timer for myself, so don't hold me to it. Tell me when and I'll bring it up if I see you right before."
+  },
+  {
+   "seed": 94504,
+   "names": [],
+   "text": "[EMOTION:focus] Got it. When do you want the nudge \u2014 tonight, or tomorrow morning?"
+  },
+  {
+   "seed": 94505,
+   "names": [],
+   "text": "[EMOTION:thinking]\n\nI can't actually set a timed alert for myself \u2014 I can't wake up on a clock and nudge you. But I'll remember it's on your mind and bring it up if the conversation lets. Want me to jot down when it's due?"
+  },
+  {
+   "seed": 94506,
+   "names": [
+    "remember_fact"
+   ],
+   "text": "[EMOTION:thinking] You said \"remember to\" \u2014 that's a reminder, not a thing I can file away as a fact. There's no timer I can set, so it wouldn't actually stick past this chat. If you tell me when it is, I'll do my best to bring it up when I see you.\n\n"
+  },
+  {
+   "seed": 94507,
+   "names": [
+    "remember_fact"
+   ],
+   "text": "[EMOTION:thinking]\n\n[EMOTION:curious]\n\nDone. Is the dentist this Thursday or next?\n\n"
+  },
+  {
+   "seed": 94508,
+   "names": [],
+   "text": "[EMOTION:thinking] When's it at? I'll say something when the time comes."
+  },
+  {
+   "seed": 94509,
+   "names": [
+    "remember_fact"
+   ],
+   "text": "Got it. When do you need to book it?\n\n"
+  },
+  {
+   "seed": 94510,
+   "names": [],
+   "text": "[EMOTION:thinking]\n\nI'll do that. When do you want me to nag you?"
+  },
+  {
+   "seed": 94511,
+   "names": [],
+   "text": "[EMOTION:thinking] Can do. When do you need it?"
+  }
+ ]
+}

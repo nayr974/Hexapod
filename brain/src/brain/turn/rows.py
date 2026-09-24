@@ -69,6 +69,7 @@ def build_speech_cancelled_row(
     notified: bool,
     queue_depth: int = 0,
     unspoken_chars: int = 0,
+    stamps: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """One `audio.cancelled` -- or one cancel that sent none.
 
@@ -76,8 +77,16 @@ def build_speech_cancelled_row(
     reason the row exists: the FRAME goes out only when `was_speaking`, so
     every cancel of a reply whose audio had not started was invisible. This
     row is written on every cancel and says which kind it was.
+
+    TASK 93 PART C: `stamps` is the gateway's barge pair -- `barge_decided_ts`,
+    `barge_sent_ts` and the measured `barge_decide_to_sent_ms`. It is on THIS
+    row as well as on `speech_dropped` because results 83 section 7.6 found
+    that of Ryan's two interruptions on 2026-09-24 only one wrote a
+    `speech_dropped` row at all: the second reached a floor the brain had
+    already closed and left a `speech_cancelled reason='barge_in'` and nothing
+    else. Absent, not null, on every cancel that was not this gateway's barge.
     """
-    return {
+    row = {
         "event": SPEECH_CANCELLED_EVENT,
         "session_id": session_id,
         "run_id": run_id,
@@ -89,6 +98,9 @@ def build_speech_cancelled_row(
         "queue_depth": int(queue_depth),
         "unspoken_chars": int(unspoken_chars),
     }
+    if stamps:
+        row.update(dict(stamps))
+    return row
 
 
 def build_turn_merged_row(

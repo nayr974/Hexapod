@@ -77,6 +77,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import io
 import logging
 import time
@@ -85,12 +86,197 @@ from typing import Any
 
 import httpx
 
+from .. import speech_onset
+from ..row_keys import (
+    ONSET_BUSY,
+    ONSET_FIRST_VOICED_WALL,
+    ONSET_REASON,
+    ONSET_RUN_ID,
+    ONSET_SEQ,
+    ONSET_SESSION_ID,
+)
 from .config import ToolsConfig
 from .registry import Tool
 
 log = logging.getLogger(__name__)
 
 FAMILY = "camera"
+
+# =========================================================================
+# TASK 93 PART B.1: the look is called off when the person starts to speak
+# =========================================================================
+#
+# WHY IT IS HERE AT ALL, AND WHY ONLY NOW. `perception/gist.py` has aborted an
+# in-flight call at voice onset since task 75 (`GistStage.abort_for_voice`,
+# `gist.py:1332`), built on task 75 Part A's measurement of a gist in flight
+# costing **+814 ms p50 on Ryan's first audio**. This tool had nothing of the
+# kind, and until 2026-09-24 that was defensible: the look went to Tier B and
+# Tier B is not the engine his voice is served from. Task 88 moved it
+# (`BRAIN_CAMERA_TIER=a`, live on the running brain), and a 600-token look with
+# a 25 s deadline now sits on Tier A with nothing able to call it off.
+#
+# **THE VOCABULARY IS THE GIST'S, NOT A SECOND ONE.** `REASON_ABORTED_VOICE`
+# is `gist.py:280` word for word, so one `like '%aborted_for_voice%'` over the
+# ledger finds both consumers' aborts and the two populations can be counted
+# in one query. Nothing here re-spells the decision: the shapes below are
+# `gist._onset_read`, `gist._watch` and `gist.abort_for_voice` on an event loop
+# instead of a thread.
+#
+# **THE COUNTER RULE, CARRIED FROM CLAUDE.md AND FROM RESULTS 54.** The
+# engine's `request_success_total{finished_reason="abort"}` is **never
+# incremented** by an abort -- results 54 measured it 0.0 -> 0.0 across a real
+# one. The instrument that moves is `time_to_first_token_seconds_count` minus
+# `request_queue_time_seconds_count` with the engine idle at both scrapes, and
+# it is a **LOWER bound, blind to an abort taken before the first token** --
+# which at voice onset is the common case. So an abort confirmed live is
+# confirmed by that bound or not at all, and a zero there refutes nothing.
+#
+# **WHAT THE GIST DOES NOT HAVE TO DECIDE, AND THIS TOOL DOES.** The gist fires
+# unbidden on its own minute grid, so any busy onset it sees belongs to someone
+# else. This tool is called *inside a run that a person's own utterance
+# started*, and `speech_onset`'s state stays busy for that whole run: the
+# default end point is `END_FINAL` (`speech_onset.py:167`, and
+# `BRAIN_SPEECH_ONSET_END` is unset on the running brain), so the state is
+# cleared by the run's TERMINAL -- which is after the tool loop, not before it.
+# A naive "abort while busy" would therefore abort **every look ever taken**,
+# with a plausible reason on every row: the "check that measures nothing"
+# fault, with the camera as the cost.
+#
+# **THE IN-PROCESS PRECEDENT.** `brain/voice_admission.py` (task 57) already
+# does the loop below for the prefix warm: `writer().snapshot()` with
+# `enabled and busy_effective`, a `POLL_S = 0.05` wait on the call's own task,
+# and `task.cancel()` -- "the gateway's existing abort closes the HTTP stream
+# and labels its ledger row correctly". This is that, with the `seq` rule
+# added, because the warm is ambient work with no turn of its own and this is
+# not.
+#
+# So the test is not `busy`, it is **a NEW onset**: `seq` at the moment the
+# look started against `seq` now. `OnsetWriter._seq` is bumped by `note_onset`
+# and by nothing else (`note_run_state`'s binding and `_expire_locked` both
+# rewrite the row without touching it), so a higher `seq` means a mouth opened
+# after this look did, and an equal one means the state is still the turn's
+# own. See `is_new_onset`.
+
+#: `perception/src/perception/gist.py:280`, verbatim. One word, two consumers.
+REASON_ABORTED_VOICE = "aborted_for_voice"
+
+#: The model-facing message of an aborted look. `docs/tasks/93-camera-abort-on-
+#: voice.md` B.1 fixes this string, and it is a *result body*, never an
+#: exception, because that is `camera.py:1-11`'s carried fail-soft rule and
+#: because the point of the abort is that **the turn still answers**: the
+#: person has started talking and the reply owes them a short honest line now,
+#: not a wedged tool and 25 s of deadline. It says what happened in words the
+#: model can speak as they stand.
+ABORTED_ERROR = "look cancelled: the person spoke"
+
+#: How often the watcher asks. `gist.onset_watch_s` is 50 ms and the reason is
+#: the same one: the read costs a dict copy under a lock here (the gist pays
+#: one ~9 us tmpfs read), the call it guards lasts seconds, and an onset is
+#: acted on within one period.
+ONSET_WATCH_S = 0.05
+
+#: The not-busy verdicts, so a reader of an aborted look can tell "he is not
+#: speaking" from "there is no onset channel". Spelled here rather than
+#: imported because `perception/speech_onset.py` spells them for its own side
+#: of the same file and the two packages may not import each other -- the same
+#: bargain `row_keys` makes, and the same one `default_state_path` makes there.
+NOT_BUSY_OFF = "off"
+NOT_BUSY_QUIET = "quiet"
+NOT_BUSY_CEILING = "ceiling"
+NOT_BUSY_UNREADABLE = "no_state"
+
+
+def onset_state(writer: Any = None) -> tuple[bool, int | None, dict[str, Any]]:
+    """One read of the gateway's voice-onset state. **Never raises.**
+
+    `gist._onset_read` across a process boundary; this one is in the SAME
+    process as the writer, so it reads `OnsetWriter.snapshot()` rather than the
+    file `perception.OnsetReader` opens. There is no staleness question and no
+    PID check to make: a snapshot that is not this process's own cannot exist,
+    and `busy_effective` has already applied the ceiling that the file's reader
+    has to apply for itself.
+
+    EVERY UNKNOWN IS NOT BUSY -- `speaking_verdict`'s rule and
+    `OnsetReader.read`'s, kept here for the same reason: the failure that
+    matters is a look that is never taken, not a look that is not called off.
+    The detail says which unknown it was, so an aborted-look row can be read
+    apart from a look nobody interrupted.
+    """
+    try:
+        snapshot = (writer if writer is not None else speech_onset.writer()).snapshot()
+    except Exception:  # noqa: BLE001 - a read is never worth a turn
+        log.debug("camera: the onset state would not read", exc_info=True)
+        return False, None, {ONSET_BUSY: False, ONSET_REASON: NOT_BUSY_UNREADABLE}
+    if not snapshot.get("enabled"):
+        return False, None, {ONSET_BUSY: False, ONSET_REASON: NOT_BUSY_OFF}
+    busy = bool(snapshot.get("busy_effective"))
+    raw_seq = snapshot.get(ONSET_SEQ)
+    try:
+        seq = None if raw_seq is None else int(raw_seq)
+    except (TypeError, ValueError):
+        seq = None
+    if busy:
+        reason = snapshot.get(ONSET_REASON)
+    elif snapshot.get("expired"):
+        reason = NOT_BUSY_CEILING
+    else:
+        reason = NOT_BUSY_QUIET
+    return busy, seq, {
+        ONSET_BUSY: busy,
+        ONSET_REASON: reason,
+        ONSET_SEQ: seq,
+        ONSET_SESSION_ID: snapshot.get(ONSET_SESSION_ID),
+        ONSET_RUN_ID: snapshot.get(ONSET_RUN_ID),
+        ONSET_FIRST_VOICED_WALL: snapshot.get(ONSET_FIRST_VOICED_WALL),
+    }
+
+
+def is_new_onset(busy: bool, seq: int | None, seq_at_start: int | None) -> bool:
+    """Did somebody start speaking AFTER this look did? Pure.
+
+    The discrimination the header argues for. `seq_at_start` of None is the
+    read that could not establish a baseline (the channel is off, or the one
+    read that mattered failed), and it answers **False**: without a baseline
+    there is no way to tell a new onset from the turn's own, and guessing in
+    the other direction would abort every look the moment the channel hiccuped.
+    """
+    if not busy or seq is None or seq_at_start is None:
+        return False
+    return seq > seq_at_start
+
+
+async def watch_for_onset(seq_at_start: int | None, *, writer: Any = None,
+                          interval_s: float = ONSET_WATCH_S) -> dict[str, Any]:
+    """THE WATCHER. Returns the state that decided; runs until it does.
+
+    `gist._watch` is a third thread polling at 50 ms for the seconds a call is
+    out; this is a task on the loop the tool is already on. It is cancelled by
+    its caller the instant the look returns, so nothing here polls between
+    looks -- the gist's "it reads nothing while idle", kept by construction
+    rather than by a flag.
+    """
+    while True:
+        await asyncio.sleep(interval_s)
+        busy, seq, state = onset_state(writer)
+        if is_new_onset(busy, seq, seq_at_start):
+            return state
+
+
+def aborted_result(state: dict[str, Any], *, look_ms: int) -> dict[str, Any]:
+    """The tool result of a look that was called off. `ok=False`, and a reason.
+
+    `aborted_for_voice` rides the result rather than only the log because the
+    result is what `tool_calls` stores: without it an abort and a describe call
+    that failed are the same row, and B.3's "how often did this fire" would
+    have to be counted from a log file.
+    """
+    return {
+        "ok": False,
+        "error": ABORTED_ERROR,
+        REASON_ABORTED_VOICE: True,
+        "look_ms": look_ms,
+        "onset": state,
+    }
 
 #: The system prompt of the describe call.
 #:
@@ -381,6 +567,12 @@ def build(
         tier = config.camera_detail_tier if detail else config.camera_tier
         if ctx.gateway is None:
             return {"ok": False, "error": "camera unavailable (no model gateway)"}
+        # TASK 93 B.1: the baseline, taken BEFORE the fetch. Everything after
+        # this line is measured against it -- a mouth that opens during the
+        # 4 s fetch is as much a reason not to send the describe as one that
+        # opens while it is out.
+        onset_writer = speech_onset.writer()
+        _busy_at_start, onset_seq, _state_at_start = onset_state(onset_writer)
         t0 = time.monotonic()
         try:
             frame = await fetch_frame(config, transport=transport)
@@ -402,8 +594,18 @@ def build(
         downscale_ms = int((time.monotonic() - t1) * 1000)
 
         t2 = time.monotonic()
-        try:
-            completion = await ctx.gateway.complete(
+        # DO NOT SEND ONE, AND ABORT ONE ALREADY RUNNING -- the two halves of
+        # `speech_onset`'s own header, and the gist keeps both. This is the
+        # first: the fetch and the decode have just cost 100-200 ms and he may
+        # have started talking inside them, and a request not sent is an abort
+        # that costs the engine nothing at all.
+        busy, seq, state = onset_state(onset_writer)
+        if is_new_onset(busy, seq, onset_seq):
+            log.info("camera: look %s before the describe went out (%s)",
+                     REASON_ABORTED_VOICE, state)
+            return aborted_result(state, look_ms=0)
+        look = asyncio.ensure_future(
+            ctx.gateway.complete(
                 CompletionRequest(
                     tier=tier,
                     # The turn that called this is already waiting on it, and
@@ -417,12 +619,44 @@ def build(
                           "detail": "1" if detail else "0"},
                 )
             )
+        )
+        watch = asyncio.ensure_future(watch_for_onset(onset_seq, writer=onset_writer))
+        try:
+            await asyncio.wait({look, watch}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            # BOTH, IN A `finally`, AND THIS IS THE CANCELLED-RUN CASE. B.2
+            # found that the barge's own route does reach this tool -- the Pi's
+            # `chat.abort` cancels the drive task and the `await` above is
+            # inside it -- and a `CancelledError` delivered here would leave
+            # two tasks on the loop, one of them holding an HTTP stream to
+            # Tier A. That is the very thing this part exists to prevent, so
+            # the teardown is unconditional and is not in the success path.
+            if not watch.done():
+                watch.cancel()
+            if not look.done():
+                look.cancel()
+        describe_ms = int((time.monotonic() - t2) * 1000)
+        if watch.done() and not watch.cancelled() and not look.done():
+            # Cancelling the future aborts the gateway's HTTP stream in its own
+            # `finally` -- the same mechanism `RunEngine.abort` relies on
+            # (`gateway.stream_turn`'s docstring: "close the iterator and the
+            # HTTP stream is aborted"). Awaited so the abort has actually been
+            # delivered before the tool result goes back, which is what makes
+            # "the engine is free by the time the turn answers" true rather
+            # than hoped for.
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await look
+            state = watch.result()
+            log.info("camera: look %s after %d ms on tier %s (%s)",
+                     REASON_ABORTED_VOICE, describe_ms, tier, state)
+            return aborted_result(state, look_ms=describe_ms)
+        try:
+            completion = look.result()
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - fail-soft, `camera.py:1-11`
             log.warning("camera describe call failed", exc_info=True)
             return {"ok": False, "error": f"could not look: {type(exc).__name__}: {exc}"}
-        describe_ms = int((time.monotonic() - t2) * 1000)
 
         description = (completion.text or "").strip()
         if not description:

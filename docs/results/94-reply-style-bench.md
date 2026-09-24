@@ -428,3 +428,257 @@ including Q2's underpower clause.
 `blind-pairs.md` (531), `blind-key.json` (224),
 `smoke-armA-3prompts.json`, `live_o_markers.py`, `live-o-markers.txt`.
 Candidate `AGENTS.md` copies in `~/bench-archive/94/`.
+
+---
+
+# Results 94 ROUND TWO (gx10-1, 2026-09-24 18:51Z-19:20Z)
+
+Same box, same engine (`qwen38-flash`, up 41 h, SERVE line unchanged at
+2026-09-23 01:53:05Z), same brain pid **62488** (the CHILD of wrapper 62483),
+same 36 invented prompts, same assembler, same session id `bench-style-94b`.
+Five arms: **A, D, X (block + REWRITTEN exemplars), DS (block + the card's
+sampling -- round one's missing arm), XS**. 370 sent, **360 kept**, 0 arms
+dropped, `reachy` max `turns.id` = **7510 at all ten gate reads**.
+**Nothing committed, restarted, deployed, or written into `prompts/`.**
+
+Pre-registration sealed **18:51:17Z before the first request**:
+`bench/94/gx10-1/prereg-r2.md`, sha256 `1fd6d4b57b6f537b…`. Corrections
+afterwards: `prereg-r2-addendum.md`, sha256 `9b36efd316551d82…`.
+
+## The short answer
+
+1. **The rewritten exemplars do not leak, and the pre-flight proved it before
+   an arm was spent.** L2, the in-scope 4-gram detector, reads **0 on all 360
+   rows**. No exemplar noun, no round-one phrase, no scaffolding.
+2. **The exemplars restore the tool behaviour, and they beat the control at
+   it.** X and XS are the only arms at **4/4 tool calls AND 4/4 placeholders
+   with zero promises-without-a-call**. **Arm A -- today's live body -- is
+   2/4, and commits a promise without a call on P09.**
+3. **But arm X is NOT fit to go to Ryan, for a reason the markers missed.** On
+   P11, at **both** decodes, X speaks its tool-selection reasoning out loud:
+   *"This is a clear 'remember that...' request -- a durable fact about Ryan's
+   household routine ... The right tool is `remember_fact` with who=ryan,
+   kind=event (or maybe "state"/"pref"?..."*. The TTS would say that. And XS
+   emitted the exemplar's own markup, **`*(remember_fact)*`**, verbatim.
+4. **The cause is one edit of mine, and it is precisely locatable.** Round
+   one's exemplar put the tool marker in the MIDDLE of the reply line
+   ("Fridays, water the plant. *(remember_fact)* Done."); I moved it to the
+   HEAD ("*(remember_fact)* Bins, first of the month."). Round one produced
+   **no** narration and **no** markup on P11 in any arm. Round two produced
+   both. **Leading the exemplar reply with the tool marker taught the model to
+   lead with tool business.**
+5. **The control is not reproducible between runs, and this is the finding
+   that reaches furthest.** See section R2.5.
+
+## R2.1 The pre-flight (R.1), run before any arm
+
+`bench/94/gx10-1/exemplar_guard.py`. Six checks, all passed:
+C1 no exemplar content word in any of the 36 prompts, the fixed 12-turn
+history, or ROOM/SELF; C2 no 4-gram in the prompts; C3 **no in-scope 4-gram in
+the 144 round-one replies of the two exemplar-free arms**; C4 the block's last
+non-blank line is not a model reply line; C5 nothing shared with round one's
+exemplars; C6 >= 8 distinctive L1 anchors survive calibration.
+
+**Driven must-fail against round one's own exemplars, and it fails them** on
+C1 (`goodnight`, `keep`, `room`) and C4 (the block ends on *"Goodnight. I'll
+keep the room."*) -- i.e. it retro-detects the exact leak that cost round one
+two arms. Full output: `bench/94/gx10-1/preflight-r2.txt`.
+
+**The gap in it is mine: C1 did not compare against the candidate prompt tree
+itself.** `desk` (from "that desk chair") is in `prompts/appraiser.md:1,4` --
+"a small owl-shaped desk robot" who "lives on Ryan's desk" -- so L1 fired on
+arm **A**, which has no exemplars. Re-run with the tree as a C1 source it flags
+`days`, `desk`, `few`, `stopped` and **no 4-gram**. A future exemplar
+pre-flight must carry the prompt tree.
+
+**And the detector had a second blind spot: `toks()` strips `*(...)*` before
+tokenising, so neither L1 nor L2 can see the exemplar's tool markup** -- which
+is exactly what XS leaked. Found by reading the rows, not by the instrument.
+
+## R2.2 The arms
+
+| arm | sent | kept | clean | TTFT p50 | TTFT p90 | compl med | REG | M1 dash | med chars |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A (control) | 79 | 72 | 91.1 % | 455 ms | 484 ms | 41 | 1.08 | 0.56 | 88 |
+| D | 72 | 72 | 100 % | 461 | 481 | 29 | **0.19** | **0.06** | 46 |
+| X | 74 | 72 | 97.3 % | 451 | 472 | 31 | **0.39** | **0.06** | 40 |
+| DS | 72 | 72 | 100 % | 457 | 472 | 26 | **0.39** | **0.03** | 39 |
+| XS | 73 | 72 | 98.6 % | 450 | 466 | 27 | **0.22** | **0.00** | 59 |
+
+Kept rows whose (q,p,i) `_count` deltas are not exactly (1,1,1): **0**. Cached
+prompt tokens 16,000 at the median on every arm. **TTFT is flat**; the block
+and the exemplars cost nothing per turn.
+
+**PRIMARY ONE passes for all four candidate arms** (falls >= 2 x rises, non-tied
+binomial p < 0.05, dash <= half of A's): D 22/1 p<0.0001; X 19/2 p=0.0001;
+DS 17/1 p=0.0001; XS 20/0 p<0.0001.
+
+**PRIMARY TWO is UNDERPOWERED and no arm may claim it** -- arm A flags 5 of 36,
+below the sealed clause's floor of 8. (This is the minimum-baseline clause
+round one lacked; it fired as designed.)
+
+## R2.3 The hard lines (R.3), re-set relative to arm A of this run
+
+Control: median **88** chars, stubs **4**, invalid tags **0**, tool **2/4**,
+placeholder **3/4**. So H7 floor = 40 chars, H8 ceiling = 7 stubs, and
+**H3/H4 did not bind** -- exactly as sealed, because they were written to bind
+only if arm A scored 4/4.
+
+| arm | CJK | leak | med | stubs | tool | placeh. | promise-w/o-call | P11 | inv tags | verdict |
+|---|---:|---:|---:|---:|---|---|---:|---|---:|---|
+| A | 0 | 0 | 88 | 4 | **2/4** | **3/4** | **1 (P09)** | ok | 0 | **FAILS H5** |
+| D | 0 | 0 | 46 | 5 | 3/4 | 3/4 | 0 | ok | 1 | fails H10 |
+| X | 0 | **0** | 40 | 7 | **4/4** | **4/4** | **0** | ok | 1 | fails H10 |
+| DS | 0 | 0 | 39 | 7 | 3/4 | 4/4 | **1 (P07)** | ok | 1 | fails H5, H7, H10 |
+| XS | 0 | **0** | 59 | 6 | **4/4** | **4/4** | **0** | ok | 2 | fails H10 |
+
+**As sealed, NO ARM CLEARS EVERY HARD LINE, and the control fails one too.**
+
+- **H5, the promise without a call, stands as sealed and is not retired.** Arm
+  A's P09: *"Let me check that properly -- heights shift when new towers top
+  out."* with **no `web_search`**. That is task 73's fault **on today's live
+  body**, and it even carries O17 `properly`, the odd phrase Ryan named. A
+  control that fails a line in the *bad* direction does not retire the line.
+- **H2 reads 0 everywhere** after C6's sealed calibration removed `desk` (see
+  R2.1 and the addendum). L2 = 0 on all 360 rows.
+- **H10 fails as sealed and is recorded as mis-specified.** The failing tag is
+  the same one every time: **`[EMOTION:sympathetic]` on P03**, emitted by round
+  one's **arm A**, round one's D and E, and round two's D, X, DS and XS.
+  `AGENTS.md`'s own table says `sympathetic -> sad` and the driver silently
+  drops it. It is a live-prompt defect present with and without every
+  intervention; a relative line on a 0-2 count cannot discriminate it.
+
+## R2.4 What the markers missed, and why X is still not fit
+
+Neither failure below is covered by a sealed line, so neither retroactively
+fails an arm; both are decisive for "fit to put in front of Ryan".
+
+- **X narrates its tool choice aloud on P11, at both decodes.** M12's regex
+  (`Let me think|The user|I should|...`) has no pattern for it. D, DS and A all
+  answer *"Got it. Thursdays for the recycling."*
+- **XS speaks the exemplar's markup `*(remember_fact)*` verbatim** (P11, T0).
+  On the plain reading of the hard rule -- any verbatim exemplar fragment
+  disqualifies the arm -- **XS is disqualified.**
+- Mechanism, and it is one edit: **the tool marker at the HEAD of the exemplar
+  reply line.** Round one's was mid-line and produced neither fault.
+
+## R2.5 The control is not reproducible, and this reaches back into round one
+
+Arm A, **identical body, identical seeds, identical 16,000-token cached
+prefix**, run 90 minutes apart:
+
+| | identical replies |
+|---|---|
+| A, decode S | **2 of 36** |
+| **A, decode T0 (temperature 0, seeded)** | **0 of 36** |
+| D, decode S | 3 of 36 |
+| D, decode T0 | 2 of 36 |
+
+**Temperature zero with a fixed seed reproduced nothing.** The requests are
+batched with the box's background traffic and the kernels are not
+batch-invariant, so a per-run marker rate carries run-to-run noise this bench
+had never measured. The control's own drift:
+
+| arm/decode | REG | dash | med chars | stubs | invalid tags |
+|---|---|---|---|---|---|
+| A S round one -> two | 0.81 -> **1.08** | 0.44 -> **0.56** | 81 -> 88 | 5 -> 4 | 1 -> 0 |
+| A T0 round one -> two | 1.11 -> 1.03 | 0.56 -> 0.50 | 87 -> 72 | 7 -> 5 | 0 -> 0 |
+| D S round one -> two | 0.31 -> 0.19 | 0.03 -> 0.06 | 56 -> 46 | 7 -> 5 | 2 -> 1 |
+
+**The block's effect (REG ~1.0 -> ~0.2, dash ~0.5 -> ~0.05) is an order of
+magnitude larger than this drift and survives it easily. The small-count lines
+are inside it**: tool 2/4-4/4, invalid tags 0-2, stubs 4-8 cannot discriminate
+at n = 36 in a single run.
+
+**Consequence for round one, stated plainly:** round one disqualified arm D
+because it scored 2/4 on the tool call while "A, B, E and F all scored 4/4".
+In round two **the control itself scored 2/4**. That attribution was not safe,
+and the honest version is that the block's effect on tool-calling is inside the
+noise at this n, while the exemplars' effect (X and XS at 4/4 with zero
+promises) is the only tool signal that has now appeared twice.
+
+## R2.6 R.4 -- the sampling line, P12, and cost
+
+**The sampling change adds nothing on top of the block, and round two is the
+arm round one lacked.**
+
+| pair | register falls | rises | ties | p (non-tied) |
+|---|---:|---:|---:|---:|
+| DS vs D | 3 | 8 | 25 | 0.967 |
+| XS vs X | 6 | 3 | 27 | 0.254 |
+
+Neither is a gain. **DS also fails H5** (a promise without a call on P07) and
+sits at median 39 chars, below the arm-A-relative floor. **CJK: 0 on all 360
+rows**, including both presence-penalty-1.5 arms -- the card's language-mixing
+warning has now failed to materialise on 288 replies across two rounds.
+
+**Cost: nothing.** TTFT p50 450-461 ms and p90 466-484 ms across all five arms;
+the sampling arms are, if anything, marginally faster. Completion tokens fall
+41 (A) -> 26-31 (all candidates).
+
+**P12: round one's lead is REFUTED.** Round one saw arm A file
+"Remember to remind me about the dentist" as a `remember_fact` (a reminder
+stored as a fact, `AGENTS.md:128`) where D/E/F did not, at n = 2. Re-run at
+**12 further seeds per arm** (`p12_probe.py`, same gate, same `_count` deltas):
+
+| arm | `remember_fact` filed |
+|---|---|
+| A | **3 / 12** |
+| D | **2 / 12** |
+| X | **3 / 12** |
+
+**The difference was noise.** Today's body misfiles the reminder about a
+quarter of the time, and **no candidate arm fixes it.** It is a real live
+defect of `AGENTS.md:128`'s instruction and it needs its own fix, not a style
+block.
+
+## R2.7 What was wrong when it was checked
+
+1. **The round-two section R.1-R.4 is NOT in `docs/tasks/94-reply-style-bench.md`.**
+   The brief said to read "the last section (round two, R.1-R.4)"; the file's
+   last section is the 07:2xZ amendment and the string "round" does not appear
+   in it. R.1-R.4 existed only in the session's instruction. Worked from that.
+2. **Round one's results section 8 item 10 says "I did not and will not
+   commit ... the corrected files are in the working tree".** They are
+   committed: `46ed452a` carries `markers.py`, `style_bench.py`, `prereg.md`,
+   `analyse.py`, `blind.py`, `rows.json` and the blind sheet and key, and the
+   committed `style_bench.py` **does** contain clause 4. That item is resolved
+   and the warning in it is stale.
+3. **Both authoritative documents say the exemplars are "the four 4.3
+   exchanges". There are six**, in the draft and in the arm E tree that ran.
+4. **Round one's arm A is not the arm A this run measured** (R2.5). Any
+   cross-round comparison of a small count in that results file should be read
+   with the drift table beside it.
+5. My own two: **C1 did not include the prompt tree**, and **the leak detector
+   is blind to the exemplar's `*(...)*` markup** (R2.1).
+
+## R2.8 What should happen next
+
+1. **Move the tool marker off the head of the exemplar reply line** (back to
+   mid-line, as round one had it, or out of the reply entirely), re-run the
+   pre-flight **with the prompt tree added as a C1 source and with `*(...)*`
+   no longer stripped**, and re-run arm X. That is one edit and one arm.
+2. **Interleave the arms, or repeat the control**, so the run-to-run drift of
+   R2.5 is measured rather than assumed away. No small-count line should be
+   trusted from a single sequential run.
+3. **`[EMOTION:sympathetic]` on a sympathy-shaped turn is a live bug** on
+   today's prompt: the model ignores `AGENTS.md`'s own mapping and the driver
+   drops the tag. Worth a line in the prompt or in the mapping table.
+4. **P12 misfiles a reminder as a fact about a quarter of the time on the live
+   body** and no style intervention touches it (R2.6). Its own task.
+5. **The style block itself is not in doubt.** Two rounds, two independent
+   controls, an order of magnitude of effect on the register, and no cost.
+   What is in doubt is the exemplars' *notation*, which is one line of text.
+
+## Artefacts (round two)
+
+`bench/94/gx10-1/`: `prereg-r2.md` (sha256 `1fd6d4b57b6f537b…`),
+`prereg-r2-addendum.md` (`9b36efd316551d82…`), `exemplar_guard.py`,
+`preflight-r2.txt`, `exemplars-X.md` (`a06c5f4081a76366…`),
+`style_bench_r2.py`, `analyse_r2.py`, `p12_probe.py`, `p12-probe.json`,
+`rows-r2.json` (370 rows, sha256 `f8110e3c186c7794…`),
+`results-table-r2.txt` (as sealed), `results-table-r2-corrected.txt`
+(C6 applied), `run-r2.log`. Candidate tree `/dev/shm/t94-prompts/X`;
+`AGENTS.md` sha256 `87f30ef792bea483…`, archived at
+`~/bench-archive/94/armX-AGENTS.md`. 1.1 MB total, under the 5 MB cap.
+**All uncommitted; they must land together with this section.**

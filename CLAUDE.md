@@ -1170,7 +1170,11 @@ other worker's box; a brief names the box it is for.
   never a concern"; 09-23 07:0xZ: "you should have a standing order that
   downtime is never a concern"; 09-23 15:5xZ, on the body deploy to
   the Pi: "I shouldn't need to be the one to do it and I authorize any
-  and all deploys to the robot"). A deploy of the body package to the
+  and all deploys to the robot"; 09-24 19:3xZ, when the planning session
+  held a Tier B load's outage window for his word: "I've stated
+  previously that I do not care about outages"). An announced outage on
+  the speech box is taken by the worker at the step line, never held for
+  him. A deploy of the body package to the
   Pi is operational and is taken by the worker that holds the head
   link, with the step line and the version named; it is not held for
   his word. The route is the one every body version has taken (results

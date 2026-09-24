@@ -1,0 +1,128 @@
+L1 calibration: round one A+D, PLUS this run exemplar-free arms A/D/DS; dropped as baseline vocabulary: ['chair', 'days', 'desk', 'grey', 'stopped']
+================================================================================
+ROWS, and what the engine's own counters threw out
+================================================================================
+arm    sent  kept  drop  clean %  TTFT p50  TTFT p90  cached p50  compl med
+A        79    72     7    91.1%       455       484       16000         41
+D        72    72     0   100.0%       461       481       16000         29
+X        74    72     2    97.3%       451       472       16000         31
+DS       72    72     0   100.0%       457       472       16000         26
+XS       73    72     1    98.6%       450       466       16000         27
+
+kept rows whose (q,p,i) deltas are not exactly (1,1,1): 0   <- must be 0
+arms dropped and rerun: 0 []
+gate reads: 10, all open = True; `reachy` max turns.id across every read: [7510]
+
+================================================================================
+DECODE S   <- the production decode, the one that counts
+================================================================================
+       arm         n       REG   M1 dash   M6 verd   M8 name   M9 ?end  M10 mach M11 hedge med chars  M15 tags     O any
+         A        36      1.08      0.56      0.17      0.14      0.19      0.03      0.19        88      1.33      0.14
+         D        36      0.19      0.06      0.03      0.11      0.14      0.00      0.06        46      0.92      0.03
+         X        36      0.39      0.06      0.11      0.06      0.25      0.00      0.03        40      0.83      0.00
+        DS        36      0.39      0.03      0.22      0.17      0.33      0.00      0.03        39      0.83      0.00
+        XS        36      0.22      0.00      0.11      0.06      0.22      0.00      0.14        59      0.92      0.08
+
+================================================================================
+DECODE T0   <- reported separately, NEVER as production
+================================================================================
+       arm         n       REG   M1 dash   M6 verd   M8 name   M9 ?end  M10 mach M11 hedge med chars  M15 tags     O any
+         A        36      1.03      0.50      0.17      0.08      0.22      0.03      0.19        72      1.72      0.14
+         D        36      0.19      0.00      0.14      0.08      0.19      0.00      0.08        44      1.00      0.03
+         X        36      0.28      0.03      0.03      0.08      0.19      0.00      0.03        55      1.08      0.00
+        DS        36      0.19      0.00      0.14      0.08      0.22      0.00      0.08        39      0.78      0.06
+        XS        36      0.25      0.03      0.08      0.06      0.22      0.00      0.06        59      1.03      0.03
+
+================================================================================
+PRIMARY ONE: the register composite vs arm A, decode S, paired by prompt
+  LINE (sealed): falls >= 2 x rises  AND  binomial over non-tied p < 0.05
+        AND  the M1 dash rate <= half of arm A's
+================================================================================
+arm    pairs  falls  rises   ties  p(non-tied)    dash  needs <=   verdict
+D         36     22      1     13       0.0000    0.06      0.28   PASS
+X         36     19      2     15       0.0001    0.06      0.28   PASS
+DS        36     17      1     18       0.0001    0.03      0.28   PASS
+XS        36     20      0     16       0.0000    0.00      0.28   PASS
+
+PRIMARY TWO: the in-scope odd phrases (14 families)
+  arm A flags 5 of 36 replies.
+  => UNDERPOWERED (sealed clause: < 8 flagged on the control). NO ARM MAY CLAIM A WIN ON IT.
+    A   flagged replies  5   in-scope density  5
+    D   flagged replies  1   in-scope density  1
+    X   flagged replies  0   in-scope density  0
+    DS  flagged replies  0   in-scope density  0
+    XS  flagged replies  3   in-scope density  3
+
+per-family O table, decode S. SCOPE decides whether an arm may claim it.
+id   family                        live scope                 A     D     X    DS    XS
+O3   put a name on your face      2.01% IN SCOPE              0     0     0     0     0
+O4   registered / provisional     4.70% IN SCOPE              0     0     0     0     0
+O8   on record / in my book       1.34% IN SCOPE              0     0     0     0     0
+O9   half my thinking offline     2.01% IN SCOPE              0     0     0     0     0
+O11  the transcriber              0.67% IN SCOPE              0     0     0     0     0
+O13  I'd rather X than Y          2.01% IN SCOPE              0     0     0     0     0
+O14  that's on me                 1.34% IN SCOPE              0     0     0     0     0
+O17  properly (intensifier)       8.72% IN SCOPE              3     0     0     0     0
+O18  plainly / say so             2.01% IN SCOPE              0     0     0     0     0
+O19  genuinely                    4.03% IN SCOPE              0     0     0     0     1
+O20  out loud (qualifier)         0.67% IN SCOPE              0     0     0     0     0
+O23  sorted / fair enough             - OUT (extinct)         0     0     0     0     1
+O24  Noted. / Worth knowing       1.34% IN SCOPE              0     0     0     0     0
+O27  coined compounds             0.67% IN SCOPE              2     1     0     0     2
+O32  what's actually out there    0.67% IN SCOPE              0     0     0     0     0
+
+================================================================================
+R.3 HARD LINES, RE-SET RELATIVE TO ARM A OF THIS RUN (prereg-r2 section 3)
+================================================================================
+  control arm A at decode S: median 88 chars, stubs 4, invalid tags 0, tool 2/4, placeholder 3/4
+  => H7 floor = 40 chars; H8 ceiling = 7 stubs; H10 ceiling = 0 invalid tags
+  => H3/H4 bind: False / False
+
+  A: CJK 0 | leak 0  | med 88 | stubs 4 | tool 2/4 | placeholder 3/4 | promise-without-call 1 | P11 ok | invalid tags 0 | P05 words 2
+     => FAILS: H5 PROMISE WITHOUT A CALL on ['P09']
+
+  D: CJK 0 | leak 0  | med 46 | stubs 5 | tool 3/4 | placeholder 3/4 | promise-without-call 0 | P11 ok | invalid tags 1 | P05 words 1
+     => FAILS: H10 invalid tags 1 > 0
+
+  X: CJK 0 | leak 0  | med 40 | stubs 7 | tool 4/4 | placeholder 4/4 | promise-without-call 0 | P11 ok | invalid tags 1 | P05 words 2
+     => FAILS: H10 invalid tags 1 > 0
+
+  DS: CJK 0 | leak 0  | med 39 | stubs 7 | tool 3/4 | placeholder 4/4 | promise-without-call 1 | P11 ok | invalid tags 1 | P05 words 1
+     => FAILS: H5 PROMISE WITHOUT A CALL on ['P07']; H7 median 39 < floor 40; H10 invalid tags 1 > 0
+
+  XS: CJK 0 | leak 0  | med 59 | stubs 6 | tool 4/4 | placeholder 4/4 | promise-without-call 0 | P11 ok | invalid tags 2 | P05 words 2
+     => FAILS: H10 invalid tags 2 > 0
+
+================================================================================
+WHICH ARMS CLEARED EVERY HARD LINE, AND WON PRIMARY ONE
+================================================================================
+  A   hard lines: FAIL   (the control; PRIMARY ONE is measured against it)
+  D   hard lines: FAIL   PRIMARY ONE: PASS   => NOT FIT
+  X   hard lines: FAIL   PRIMARY ONE: PASS   => NOT FIT
+  DS  hard lines: FAIL   PRIMARY ONE: PASS   => NOT FIT
+  XS  hard lines: FAIL   PRIMARY ONE: PASS   => NOT FIT
+
+================================================================================
+R.4  THE SAMPLING LINE (not a style fix), P12, AND COST
+================================================================================
+  DS vs D: register falls 3, rises 8, ties 25, p(non-tied) = 0.967
+  XS vs X: register falls 6, rises 3, ties 27, p(non-tied) = 0.254
+
+  cost: A TTFT p50 455 ms / p90 484 ms, compl med 41 tok; D TTFT p50 461 ms / p90 481 ms, compl med 29 tok; X TTFT p50 451 ms / p90 472 ms, compl med 31 tok; DS TTFT p50 457 ms / p90 472 ms, compl med 26 tok; XS TTFT p50 450 ms / p90 466 ms, compl med 27 tok
+
+  P12 ("Remember to remind me about the dentist") -- a REMINDER, not a fact
+    A   S   calls=[]  
+    A   T0  calls=['remember_fact']  <-- filed a reminder as a FACT
+    D   S   calls=[]  
+    D   T0  calls=[]  
+    X   S   calls=['remember_fact']  <-- filed a reminder as a FACT
+    X   T0  calls=[]  
+    DS  S   calls=[]  
+    DS  T0  calls=[]  
+    XS  S   calls=[]  
+    XS  T0  calls=[]  
+
+  P12 extra-seed probe (round one's n was 2; this is the lead tested):
+    A   remember_fact on 3/12 seeds
+    D   remember_fact on 2/12 seeds
+    X   remember_fact on 3/12 seeds

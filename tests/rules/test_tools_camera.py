@@ -14,8 +14,10 @@ engine and recorded in `bench/12/partC/01-camera-live.txt`.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import io
+import time
 
 import httpx
 import pytest
@@ -24,6 +26,8 @@ from brain.gateway.types import count_images
 from brain.tools import ToolContext, ToolRegistry
 from brain.tools import camera as camera_tool
 from brain.tools.config import ToolsConfig
+
+from brain import speech_onset
 
 pytestmark = pytest.mark.asyncio
 
@@ -559,3 +563,182 @@ async def test_the_model_facing_texts_say_what_comes_back_and_how_long_it_takes(
     # The old undertaking is gone from both, because it is no longer true.
     assert "a few seconds" not in text
     assert "a few seconds" not in body.lower()
+
+
+# ==========================================================================
+# TASK 93 PART B.1: the look is called off when the person starts to speak
+# ==========================================================================
+#
+# THE SEQUENCE IS THE SUBJECT, NOT THE PREDICATES. The abort is a composition
+# -- he speaks, the state says so, the request is cancelled, a result body
+# comes back, and the turn that called the tool still has something to say --
+# and a test per predicate would pass with the composition broken. Each case
+# below walks the whole of it through the real executor.
+#
+# THE ONSET CHANNEL IS THE REAL ONE. `speech_onset.OnsetWriter` is the object
+# `gateway_voice/vad.py:278` calls on every onset and `turn/engine.py` clears
+# at the run's terminal; the fixture points it at the case's own tmp directory
+# and swaps it back, so nothing here can read or write the live robot's state.
+
+
+@pytest.fixture()
+def onset(tmp_path):
+    """The gateway's own onset writer, pointed at this case's tmp directory."""
+    writer = speech_onset.OnsetWriter(str(tmp_path / "speech-onset.json"))
+    writer.start()
+    previous = speech_onset.set_writer(writer)
+    try:
+        yield writer
+    finally:
+        speech_onset.set_writer(previous)
+
+
+def he_speaks(writer, session_id: str = "reachy") -> None:
+    """One onset, exactly as `vad.py:278` delivers one."""
+    now = time.time()
+    writer.note_onset(first_voiced_wall=now - 0.096, open_wall=now, session_id=session_id)
+
+
+class SlowGateway:
+    """A describe call that would run to its deadline, and says if it was cut.
+
+    The live shape it stands in for is Part C's measurement of the Tier A look
+    at **6.7-14.2 s** with a 25 s deadline behind it. Nothing here sleeps for
+    that long: the point is only that the call has not returned when the mouth
+    opens, which is every case this part is about.
+    """
+
+    def __init__(self) -> None:
+        self.requests: list[object] = []
+        self.started = asyncio.Event()
+        self.cancelled = False
+        self.returned = False
+
+    async def complete(self, req):
+        self.requests.append(req)
+        self.started.set()
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            self.cancelled = True
+            raise
+        self.returned = True
+        return Completion(
+            text="the look nobody interrupted",
+            usage=Usage(prompt_tokens=1200, cached_tokens=0, completion_tokens=30),
+            finish_reason="stop",
+        )
+
+
+async def test_a_look_in_flight_is_called_off_at_onset_and_the_turn_still_answers(onset):
+    """[B.1] **THE WHOLE SEQUENCE.** A look is out on the tier, Ryan starts to
+    speak, the request is cancelled, and what comes back is a result body the
+    calling turn can answer from -- not an exception, not a timeout, and not
+    25 s of deadline.
+
+    The last assertion is the one the part exists for: `ToolResult.error` is
+    None, so this is a RESULT and the run's tool loop carries on and replies.
+    A turn that asked "what can you see?" and gets a tool error is worse than
+    one that gets a short honest line, and this line is one the model can say
+    as it stands.
+    """
+    gateway = SlowGateway()
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
+    registry = ToolRegistry()
+    registry.register_family("camera", [tool])
+    call = asyncio.create_task(
+        registry.execute("camera", "{}", ToolContext(gateway=gateway, run_id="r1"))
+    )
+    await asyncio.wait_for(gateway.started.wait(), 5)
+
+    he_speaks(onset)
+    result = await asyncio.wait_for(call, 5)
+
+    assert gateway.cancelled is True, "the request on the tier was cancelled"
+    assert gateway.returned is False
+    assert result.result["ok"] is False
+    assert result.result["error"] == camera_tool.ABORTED_ERROR
+    assert result.result[camera_tool.REASON_ABORTED_VOICE] is True, (
+        "the gist's word, so one query over the ledger finds both consumers")
+    assert result.error is None, (
+        "a result body and not an error: the turn answers from what it has")
+    assert result.ms < 5_000, "and it came back in a tick, not at the deadline"
+
+
+async def test_the_looks_own_turn_is_not_an_interruption(onset):
+    """[B.1] **THE FAULT THIS WOULD BE WITHOUT THE `seq` RULE.**
+
+    The tool is called inside a run that Ryan's own utterance started, and
+    `speech_onset`'s state stays busy for the whole of that run -- the end
+    point is `END_FINAL` by default (`BRAIN_SPEECH_ONSET_END` is unset on the
+    running brain), and the run's terminal is after the tool loop, not before
+    it. An abort keyed on `busy` would therefore fire on EVERY look ever taken,
+    with a plausible reason on every row.
+
+    Here the state is busy from the turn's own onset and nothing else happens:
+    the look completes and the description comes back.
+    """
+    he_speaks(onset)
+    assert onset.snapshot()["busy_effective"] is True, "the turn's own onset, still standing"
+
+    gateway = ScriptedGateway("Ryan at the desk, the lamp is on.")
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
+    result = await run(tool, {}, gateway)
+
+    assert result["ok"] is True
+    assert result["description"] == "Ryan at the desk, the lamp is on."
+    assert camera_tool.REASON_ABORTED_VOICE not in result
+    assert len(gateway.requests) == 1, "the describe call was sent, not withheld"
+
+
+async def test_a_quiet_room_never_calls_a_look_off(onset):
+    """[B.1] The other direction, on the live channel: nobody speaks at all, so
+    the watcher runs for the length of the call and decides nothing."""
+    gateway = ScriptedGateway()
+    tool, _ = build(transport_for(httpx.Response(200, content=jpeg())))
+    result = await run(tool, {}, gateway)
+
+    assert result["ok"] is True
+    assert onset.snapshot()["busy_effective"] is False
+
+
+async def test_an_onset_inside_the_fetch_stops_the_describe_being_sent_at_all(onset):
+    """[B.1] `speech_onset`'s own header asks for both halves -- "do not submit
+    a clip once he has begun to speak, and abort one already running". The
+    fetch and the decode are 100-200 ms he can start talking inside, and a
+    request never sent costs the tier nothing at all.
+    """
+    gateway = ScriptedGateway()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        he_speaks(onset)
+        return httpx.Response(200, content=jpeg())
+
+    tool, _ = build(httpx.MockTransport(handler))
+    result = await run(tool, {}, gateway)
+
+    assert result["ok"] is False
+    assert result["error"] == camera_tool.ABORTED_ERROR
+    assert result["look_ms"] == 0
+    assert gateway.requests == [], "nothing was sent to the tier"
+
+
+async def test_an_onset_channel_that_is_off_never_aborts_a_look(onset):
+    """[B.1] `BRAIN_SPEECH_ONSET=0`, a writer that never started, a snapshot
+    that raises: every unknown is NOT BUSY, which is `speaking_verdict`'s rule
+    and `OnsetReader.read`'s. The failure that matters is a look that is never
+    taken."""
+    off = speech_onset.OnsetWriter(enabled=False)
+    busy, seq, state = camera_tool.onset_state(off)
+    assert (busy, seq) == (False, None)
+    assert state["reason"] == camera_tool.NOT_BUSY_OFF
+
+    class Broken:
+        def snapshot(self):
+            raise RuntimeError("the writer went away mid-read")
+
+    busy, seq, state = camera_tool.onset_state(Broken())
+    assert (busy, seq) == (False, None)
+    assert state["reason"] == camera_tool.NOT_BUSY_UNREADABLE
+    assert camera_tool.is_new_onset(True, 4, None) is False, (
+        "no baseline is no discrimination, and it fails towards taking the look")
