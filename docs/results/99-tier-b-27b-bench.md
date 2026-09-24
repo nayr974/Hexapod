@@ -161,3 +161,113 @@ with the box and nothing was written to disk — so I cannot name the vLLM phase
 that consumed the 42 GiB. The record shows *when*, *how fast*, and *that it was
 host-side and not device-side*. It does not show *what*, and I have not guessed
 at it above.
+
+---
+
+# F.1: the second candidate, and the disk that will not hold it
+
+A **read**, per the brief: "Reported before any byte moves." Nothing was
+downloaded, and **F.2 does not start** — the conclusion below is that the room
+is not there. Written 2026-09-24 17:5xZ, same box, same HEAD.
+
+Ryan's words that opened Part F, verbatim: *"if not fast enough, Qwen3.6-35B-A3B
+is a much better model than the 3.5 4b. Performance should be quite good as its
+MOE, but 3.6 was a big leap over 3.5 overall"*.
+
+## The checkpoints
+
+Three on the Hub fit this engine. All read from the Hub API and each repo's
+`config.json`; no weights fetched.
+
+| | `nvidia/Qwen3.6-35B-A3B-NVFP4` | `unsloth/Qwen3.6-35B-A3B-NVFP4` | `Qwen/Qwen3.6-35B-A3B-FP8` |
+|---|---|---|---|
+| revision | `1355db6a0524` | `739af1e7aac3` | `95a723d08a94` |
+| size | 23.5 GB / 17 files | 26.5 GB / 19 files | 37.5 GB / 56 files |
+| largest file | **10.0 GB** | 5.0 GB | 2.9 GB |
+| safetensors shards | 3 | 6 | 42 |
+| `quant_method` | **`modelopt`** (MIXED_PRECISION) | **`compressed-tensors`** (mixed-precision) | `fp8` (e4m3) |
+| architecture | `Qwen3_5MoeForConditionalGeneration` | same | same |
+| vision tower | **yes** | **yes** | **yes** |
+
+Three things to carry forward:
+
+- **All three carry a vision tower** — `vision_config`, `image_token_id`,
+  `vision_start_token_id`, `vision_end_token_id`, and a nested `text_config`.
+  This is checked from config keys, not from a grep for the string `vision` in
+  tensor names; that grep is what produced a wrong "0 vision tensors" earlier
+  in this task's week (the tensors are named `model.visual.*`).
+- **The two NVFP4 repos do not share a loader.** nvidia's is `modelopt`;
+  unsloth's is `compressed-tensors`, the same path the 27B used. G.3's read is
+  therefore about unsloth's repo specifically, and nvidia's may or may not
+  inherit the answer.
+- **nvidia's 10.0 GB single shard is the worst shape for this disk**, because
+  the working-set term is driven by the largest file.
+
+## The room
+
+`df` on `/dev/nvme0n1p2` read in bytes, not `-h`, to keep one unit throughout
+(GB = 10^9; `df -h`'s "83G" is 82.7 **GiB**, which is 88.9 GB — mixing the two
+is a ~7 % error in the direction that flatters the projection):
+
+```
+free 88.9 GB (82.7 GiB)   90 % used
+```
+
+CLAUDE.md's rule: a bulk download needs **final size + working set**, where the
+working set is **workers × the largest file**; and F.2 requires that to clear a
+**100 GB margin**. Workers capped at the shard count, since that bounds how
+many large files are in flight:
+
+```
+candidate               w   size   wset    need   need+100   verdict
+nvidia/...-NVFP4        2   23.5   20.0    43.5    143.5     NO
+nvidia/...-NVFP4        4   23.5   30.0    53.5    153.5     NO
+unsloth/...-NVFP4       2   26.5   10.0    36.5    136.5     NO
+unsloth/...-NVFP4       4   26.5   20.0    46.5    146.5     NO
+Qwen/...-FP8            2   37.5    5.8    43.3    143.3     NO
+Qwen/...-FP8            4   37.5   11.6    49.1    149.1     NO
+```
+
+**Every candidate fails, at every worker count.** This is not a tuning problem
+and no choice of repo or worker count reaches it: **the 100 GB margin alone
+(100 GB) exceeds the free space (88.9 GB)**, so the test fails before the
+download's own size is added.
+
+Worth stating plainly, because it is the number Ryan will want: **the downloads
+themselves would fit.** The cheapest shape, unsloth at 2 workers, needs 36.5 GB
+against 88.9 GB free. What does not fit is the margin the brief requires. Those
+are different failures and the brief's rule is the one in force, so **nothing
+starts.**
+
+## What would free the room, and why I did not
+
+Two checkpoints hold **272.8 GB** between them:
+
+```
+166.9 GB  models--deepseek-ai--DeepSeek-V4-Flash-0731        last touched 2026-09-23
+105.9 GB  models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4  last touched 2026-09-21
+```
+
+Neither is named by any systemd unit. But both are **referenced by scripts in
+this repo** — DeepSeek by `bench/17/partD/verify_checkpoint.py` and
+`bench/25/verify_anchor_invariant.py`, Flash-Next by
+`deploy/qwen38-flash-recreate.sh`, `deploy/qwen38-exl3-receive.sh` and
+`deploy/model-performance-d9d10/argv.py` — and DeepSeek was read **yesterday**.
+They are not dead weight that happens to be lying around.
+
+I did not delete, move or prune any of it. I did not create it, and the
+standing order is that a worker does not delete data, models or caches it did
+not create. **Freeing this space is Ryan's call to name, not mine to take** —
+and the decision is worth his attention either way, because at 90 % full this
+disk will block the next large download too, whatever it is.
+
+## Where F.2 and F.3 stand
+
+- **F.2 does not start.** The read says the room is not there, which is exactly
+  the branch the brief wrote for it: *"If the room is not there, the read says
+  so and nothing starts."*
+- **F.3 is blocked behind F.2**, so the 35B-A3B cannot be run as a second
+  stand-in on this box until either the margin is revisited or space is freed.
+- Note that F.2's "it may run beside the 27B bench (disk, not GPU)" is now also
+  overtaken by Part G: after the 16:41Z wedge there is no 27B bench running
+  beside anything, and G.1 puts any load in an announced outage.
