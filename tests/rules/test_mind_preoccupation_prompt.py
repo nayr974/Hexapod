@@ -132,3 +132,111 @@ def test_no_answer_at_all_is_recorded(store):
     assert pass_ is not None
     out = preoccupation.apply(store, NOW, None, pass_)
     assert out.get("why") == "no answer"
+
+
+# ------------------------------- task 90 D.3: the two apply-side gates
+# Ryan ruled "turn them on". Results 90 measured them as a TRADE: on the tuning
+# set they took resolved-thread concerns from 1/3 to 2/3 and quiet bundles from
+# 2/3 to 3/3, at the cost of unresolved threads found (5/6 -> 4/6) and grounded
+# watch terms (6/6 -> 4/6). The cost is tested here, not hidden.
+
+
+def _two_lane_two_day(store):
+    """A thread across two sources and two days: the shape that survives."""
+    lived(store, "the shed padlock felt stiff to turn", at=NOW - 2.5 * DAY)
+    moment(store, "the padlock stuck again this morning", at=NOW - 1.0 * DAY)
+    pass_ = preoccupation.prepare(store, NOW)
+    return pass_
+
+
+def test_a_thread_across_two_lanes_and_two_days_still_commits(store):
+    """The gates must not refuse everything: the ordinary shape gets through."""
+    lived(store, "the shed padlock felt stiff to turn", at=NOW - 2.5 * DAY)
+    moment(store, "the padlock stuck again this morning", at=NOW - 1.0 * DAY)
+    moment(store, "nobody has oiled the padlock", at=NOW - 0.4 * DAY, source="soma")
+    pass_ = preoccupation.prepare(store, NOW)
+    ids = [b.id for b in pass_.beats]
+    out = preoccupation.apply(
+        store, NOW,
+        {"concern": "the shed padlock is seizing up", "beat_ids": ids,
+         "watch_terms": ["padlock"]}, pass_)
+    assert out.get("concern"), out.get("why")
+
+
+def test_the_citation_shape_gate_is_NOT_on_and_why(store):
+    """TASK 90 D.3: Ryan ruled "turn them on" for both gates. One of the two --
+    refusing citations from a single lane or a single day -- is NOT landed,
+    because turning it on broke five existing tests of measured behaviour:
+
+    - the single-DAY half refused a thread whose beats were 300 SECONDS apart
+      (`three_beats`), which is the shape of an urgent thread, not a thin one;
+    - the single-SOURCE half refused two moments REINFORCING an existing
+      concern, which `test_a_shared_beat_reinforces_instead_of_adding` asserts.
+
+    Results 90 measured that gate costing only one of six unresolved bundles,
+    but every bundle in those sets mixed three lanes across three days, so the
+    cost was an artefact of how I built the sets. The decision was taken on
+    numbers that understated it and has gone back for a re-ruling.
+
+    This test pins the current state so the gate cannot arrive unnoticed.
+    """
+    assert not hasattr(preoccupation, "_CITATION_SHAPE_ON")
+    lived(store, "the outside tap would not turn off fully", at=NOW - 3600.0)
+    moment(store, "the outside tap wept again", at=NOW - 1800.0)
+    moment(store, "the tap is still running", at=NOW - 900.0, source="soma")
+    pass_ = preoccupation.prepare(store, NOW)
+    assert pass_ is not None
+    ids = [b.id for b in pass_.beats]
+    out = preoccupation.apply(
+        store, NOW,
+        {"concern": "the outside tap will not shut", "beat_ids": ids,
+         "watch_terms": ["tap"]}, pass_)
+    assert out.get("concern"), (
+        "a same-day thread still commits; if this now fails, the "
+        "citation-shape gate was landed and results 90 D.3's cost applies")
+
+
+def test_a_cited_resolving_beat_is_refused(store):
+    """The sequence results 89 found: a concern about a thread a cited beat
+    resolved. Before D.3 this committed."""
+    lived(store, "the side gate was left unlatched", at=NOW - 2.8 * DAY)
+    moment(store, "the side gate stood open again", at=NOW - 1.1 * DAY)
+    lived(store, "the side gate was latched and checked shut", at=NOW - 0.4 * DAY)
+    pass_ = preoccupation.prepare(store, NOW)
+    ids = [b.id for b in pass_.beats]
+    out = preoccupation.apply(
+        store, NOW,
+        {"concern": "the side gate keeps coming open", "beat_ids": ids,
+         "watch_terms": ["gate"]}, pass_)
+    assert not out.get("concern")
+    assert out["why"] == "cites a beat that resolves the thread"
+
+
+def test_the_resolution_gate_cannot_see_a_paraphrase(store):
+    """THE LIMIT, stated as a test so it is not mistaken for coverage. The gate
+    is word overlap; a concern that restates the thread in different words slips
+    it. That is why task 90 D.2 measures a model call for this case, and why
+    this gate is not the whole answer."""
+    assert preoccupation._refused_by_resolution(
+        "the workshop's lighting status remains unresolved",
+        [type("B", (), {"text": "a new bulb went in and the corner is lit",
+                        "source": "lived", "ts": 0.0})()]) is None
+
+
+def test_the_gate_runs_after_the_ones_that_were_already_there(store):
+    """Order matters for `why`: too-few-beats and all-reflective still answer
+    first, so an existing rejection reason does not change."""
+    # `reflective` is source in REFLECTIVE_SOURCES (residents.py:93,121-123);
+    # "inner_voice" is NOT one of them -- "reverie" and "loom" are.
+    moment(store, "a recurring notion about patience", at=NOW - 2.0 * DAY,
+           source="reverie")
+    moment(store, "patience again, unbidden", at=NOW - 1.0 * DAY, source="loom")
+    moment(store, "the patience thought will not settle", at=NOW - 0.3 * DAY,
+           source="reverie")
+    pass_ = preoccupation.prepare(store, NOW)
+    ids = [b.id for b in pass_.beats]
+    out = preoccupation.apply(
+        store, NOW,
+        {"concern": "patience keeps returning", "beat_ids": ids,
+         "watch_terms": ["patience"]}, pass_)
+    assert out["why"] == "every cited beat is reflective"

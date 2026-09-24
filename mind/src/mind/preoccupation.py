@@ -29,6 +29,7 @@ step with the store's own decay" (option 2, Ryan-approved 2026-07-02).
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
@@ -264,6 +265,63 @@ def prepare(store: StoreLike, now: float) -> Pass | None:
     )
 
 
+#: TASK 90 D.3, on Ryan's ruling ("turn them on"). Two apply-side gates that
+#: results 90 measured as a TRADE, not a free win: on the tuning set they took
+#: resolved-thread concerns from 1/3 to 2/3 and quiet bundles from 2/3 to 3/3,
+#: at the cost of unresolved threads found (5/6 -> 4/6) and grounded watch
+#: terms (6/6 -> 4/6). Ryan chose restraint over recall: a concern the robot
+#: voices to him is worse than one it keeps to itself.
+#:
+#: The known cost is real and is tested below, not hidden: a genuine unresolved
+#: thread whose beats fall on one day, or in one lane, is refused.
+_RESOLVING = re.compile(
+    r"\b(fixed|mended|repaired|replaced|patched|rewired|resealed|latched|"
+    r"closed|shut|stopped|resolved|sorted|cleared|done|holds|lit|works|"
+    r"working|back on|comes on)\b", re.I)
+#: Words too common to mean a shared subject.
+_STOP_WORDS = frozenset(
+    "the and that this with from have has been was were for not but still "
+    "again remains remain unresolved about there their then than into over "
+    "under after before would could should which what when where does did "
+    "keeps kept very some more most much many also only despite although "
+    "though being because since".split())
+#: A day, for the single-day test.
+_DAY_S = 86400.0
+
+
+def _content_words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z]{4,}", (text or "").lower())
+            if w not in _STOP_WORDS}
+
+
+#: NOT WIRED INTO `apply`. Ryan ruled "turn them on" for both gates; this one
+#: is held back because turning it on broke five existing tests of measured
+#: behaviour, a cost results 90 did not show because every bundle in those sets
+#: mixed three lanes across three days. Kept here, tested for its shape, so the
+#: re-ruling is a one-line change rather than a rewrite. See results 90 D.3.
+def _refused_by_citation_shape(beats: Sequence[residents.Beat]) -> str | None:
+    """Citations from a single lane are too thin to voice.
+
+    THE SINGLE-DAY HALF IS NOT HERE, and task 90 D.3 records why: it refused a
+    thread whose beats were five minutes apart, which is the shape of a
+    genuinely urgent one. See the results file.
+    """
+    if len({b.source for b in beats}) < 2:
+        return "single-source citations"
+    return None
+
+
+def _refused_by_resolution(text: str, beats: Sequence[residents.Beat]) -> str | None:
+    """A cited beat that both reads as a resolution and shares the concern's
+    subject. Word overlap only: it cannot see a PARAPHRASE, which is why task
+    90 D.2 measures a model call for that and this is not the whole answer."""
+    subject = _content_words(text)
+    for beat in beats:
+        if _RESOLVING.search(beat.text or "") and (subject & _content_words(beat.text)):
+            return "cites a beat that resolves the thread"
+    return None
+
+
 def apply(
     store: StoreLike, now: float, reply: Mapping[str, Any] | None, pass_: Pass
 ) -> dict[str, Any]:
@@ -281,7 +339,11 @@ def apply(
         return _record(store, now, {"concern": None, "why": "fewer than two beats resolve"})
     if not any(not b.reflective for b in distinct.values()):
         return _record(store, now, {"concern": None, "why": "every cited beat is reflective"})
-    return _commit(store, now, text, list(distinct.values()), watch)
+    cited = list(distinct.values())
+    refused = _refused_by_resolution(text, cited)
+    if refused:
+        return _record(store, now, {"concern": None, "why": refused})
+    return _commit(store, now, text, cited, watch)
 
 
 def _commit(
