@@ -389,3 +389,121 @@ unblock a load: **G.1 still requires an announced outage**, with the live
 engines stopped and Ryan told the window before it opens. `guarded_load.sh`
 refuses until that is true, and opening it is not a worker's call. G.3's read
 is next and is a read.
+
+---
+
+# G.3: can the loader be told not to build the transient? — a read
+
+A **read** of vLLM 0.28.0 in `/home/ryan/venvs/vllm` and of this repo's own
+results. Nothing was loaded, started or changed. Line numbers are from the
+installed package, not from upstream main.
+
+## G.3.1 The premise does not hold: there is no BF16 transient to switch off
+
+G.3 asks whether the compressed-tensors loader can be told not to build "the
+BF16-sized transient". Reading the two paths this checkpoint actually takes:
+
+- `…/compressed_tensors/schemes/compressed_tensors_w4a4_nvfp4.py:95`
+  `process_weights_after_loading` **keeps the weights packed** — it renames
+  `weight_packed` to `weight`, then computes global scales and alphas. Nothing
+  is widened.
+- `…/compressed_tensors/compressed_tensors_moe/compressed_tensors_moe_w4a4_nvfp4.py`
+  — the MoE path the 27B uses.
+
+A grep across both for `dequant`, `torch.bfloat16`, `torch.float16` and casts
+returns **nothing**. Neither NVFP4 path materialises a half- or
+bfloat16-precision copy of the weights in vLLM 0.28.
+
+So the answer to G.3 as asked is: **there is no flag, because there is no such
+transient.** The 42 GiB in phase 3 was something else, and any plan built on
+"disable the BF16 expansion" would have changed nothing.
+
+## G.3.2 `--safetensors-load-strategy` is real, and it does not help here
+
+`vllm/config/load.py:14` defines
+`SafetensorsLoadStrategy = Literal["lazy","eager","prefetch","torchao"]`, exposed
+as `--safetensors-load-strategy` (`engine/arg_utils.py:939`). Reading
+`model_loader/weight_utils.py:850-910`:
+
+- the **default (`None`) is already memory-mapped lazy loading**;
+- auto-prefetch turns on **only** when the filesystem is NFS/Lustre *and* the
+  checkpoint fits in 90 % of available RAM;
+- on a local non-network filesystem it logs that auto-prefetch is disabled.
+
+This box's checkpoints are on local `/dev/nvme0n1p2`. So the run already used
+the lazy path, and passing `lazy` explicitly is a no-op. `eager` would be
+strictly worse — it reads whole files into CPU RAM.
+
+This also settles phase 2: the ~110 MiB/s bleed from 16:37 to 16:39:20Z was
+**reclaimable mmap page cache**, not an allocation. The record shows the kernel
+reclaiming it at 16:39:40Z (MemAvailable 25.65 → 41.06, MemFree 1.07 → 17.69).
+Phase 2 was never the danger. **Phase 3 was, and it is still unnamed.**
+
+## G.3.3 What took the 42 GiB: not established
+
+Phase 3 began **after** the weights were resident and with the GPU total flat,
+so it is a startup step that runs post-load. In this build the candidates are:
+
+- the **memory-profiling forward pass**, which for this model runs with dummy
+  multimodal inputs — the stand-in passed `--limit-mm-per-prompt '{"image":4}'`,
+  so it profiles four images' worth of activations;
+- **torch.compile / AOT compilation** — `VLLM_USE_AOT_COMPILE=True` and
+  `VLLM_USE_STANDALONE_COMPILE=True` in this install;
+- **CUDA graph capture**;
+- `VLLM_WORKER_MULTIPROC_METHOD=**fork**`, which forks a process that was
+  holding ~22 GiB resident.
+
+**I am not choosing between these.** No vLLM log survived the wedge, and
+picking a culprit from timing alone is the same move that produced the
+utilisation arithmetic in §4. Naming it costs one load in an announced outage
+with the log written to disk, and that is the cheapest decisive read available.
+
+## G.3.4 The number I needed was already in this repo
+
+G.3's second half asks whether gx10-1's runtimes load a 27B within weights plus
+a small margin. Looking for that, I found something more directly damning.
+
+`docs/results/55-exl3-swap.md:759`, written 2026-09-21, three days before my
+load, about gx10-1:
+
+> **During boot 8's weight load `MemAvailable` fell to about 4 GiB.**
+
+and the paragraph under it records the desktop stack starving at that floor with
+**"Swap untouched, pressure zero"** — the identical signature as 16:41Z, where
+pressure read 0.32 one second before the end. Task 55 also records a serving
+engine at 0.8 leaving **2.67 GiB of 121.63**, and concludes, in its own words,
+that "on this unified pool the engine's utilisation **is** system memory".
+
+Further, `docs/results/58-lil-nvfp4-swap.md:543` records that gx10-1 has run
+MiaAI's `memwatch.sh` as a transient `--user` service during loads since
+task 58, with floors of **6 GiB available / 2 GiB free**, and that it is "an
+actor" — it stops the container itself.
+
+So: a previous load of this shape had been measured, the measurement was
+written down, the failure mode was described, and a watchdog for it already
+existed on the sibling box. CLAUDE.md's GB10 rule says the load cost is "read
+from the 1 Hz record of a previous load of that shape before a stand-in is
+started, **never computed from the weight size**". I computed. The read was
+three days old and one file away.
+
+For the record, my floor (16 GiB) is well above gx10-1's memwatch (6 GiB). That
+is deliberate and stays: gx10-2 serves speech, phase 3 fell 2.4 GiB/s, and a
+6 GiB floor at that rate is under three seconds of margin.
+
+## G.3.5 What this changes for the next attempt
+
+1. **Drop the BF16 line of attack.** There is nothing to disable.
+2. **Do not pass `--safetensors-load-strategy`.** The default is already lazy on
+   local disk.
+3. **Bound the post-load phases instead**, since that is where the spike landed:
+   `--enforce-eager` (no graph capture), `--limit-mm-per-prompt '{"image":0}'`
+   if the bench does not exercise vision, and lower `--max-num-seqs` /
+   `--max-model-len` for the first load. These shrink exactly the profiling and
+   capture steps that ran during phase 3. **None of them is a substitute for the
+   watchdog**, because none is measured on this box yet.
+4. **Capture vLLM's log to disk from the first line.** The wedge cost us the one
+   artifact that would have answered §G.3.3.
+5. Ask gx10-1 for its EXL3/NVFP4 **load-time** MemAvailable floor rather than
+   its serving footprint. Task 56 records boot durations and KV sizes at
+   util 0.75 but not the host dip across the load; task 55's "about 4 GiB" is
+   the closest figure and it is a read over ssh, not an instrument trace.
