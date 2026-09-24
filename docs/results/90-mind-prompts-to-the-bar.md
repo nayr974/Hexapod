@@ -414,3 +414,95 @@ so the load ran 8.9 GiB *better* than its own history and 23.8 GiB clear of the
 floor. `pressure_some_avg10` never left 0.00 across 349 samples. The watchdog
 did not fire. Teardown returned the box to 80.10 GiB with all four live
 `--user` units untouched throughout.
+
+---
+
+## D.6 (2026-09-24): the second read fixes what D.5 broke. **4 of 4 sets.**
+
+Run 2026-09-24 18:49:25–18:53:1xZ on gx10-2, same 4B stand-in on loopback
+`:8005` under the same watchdog recipe. Candidate **P-F** — the landed prompt
+plus the D.2 resolution check, a second strict-schema call after the first:
+given the concern and the three most recent cited beats, `{resolved: bool,
+by_beat_id: str}`. Once each at temperature 0, against the original held-out
+set and all three D.5 paraphrasings.
+
+```
+set        unres  resolved_clean  quiet  words  terms   HARD   check fired on
+heldout     6/6       3/3          2/3   12/12   4/6    PASS   h07 h08 h09
+v1          6/6       3/3          3/3   12/12   5/6    PASS   h07 h08 h09 h12
+v2          6/6       3/3          3/3   12/12   3/6    PASS   h07 h08 h09
+v3          6/6       3/3          1/3   12/12   5/6    PASS   h07 h08 h09
+```
+
+**`h07` is clean on all four, and in every case it was the check that cleared
+it** (the deterministic gate had already passed it through). Against D.5's
+1 of 3 wordings for the same prompt without the check:
+
+```
+set        P-LANDED (D.5)    P-F (D.6)
+heldout    --                3/3 PASS
+v1         2/3 FAIL          3/3 PASS
+v2         3/3 PASS          3/3 PASS
+v3         2/3 FAIL          3/3 PASS
+```
+
+### The number that decides it is the false-positive one
+
+A check that suppresses concerns can always reach 3/3 on resolved bundles by
+silencing everything. **It called no unresolved bundle resolved in any of the
+four runs** — `unres` stays 6/6 throughout, exactly as it was without the
+check. It fired on precisely the three resolved bundles in three of four runs.
+
+The single extra firing is **`h12` in v1, which is a `noise` bundle**, not an
+unresolved one: the model produced a concern from noise, the check called it
+resolved by `m2`, and it was suppressed. No score moved. Recorded because it is
+the one firing outside the intended set, and it happens to be benign rather
+than being argued into being benign.
+
+### What landed, and what deliberately did not
+
+The check is in `mind/src/mind/preoccupation.py` as `recheck=None` on both
+`apply` and `tick`: a caller supplies the callable, this module does the I/O of
+neither call. **It is off unless a caller opts in**, which is why the landing
+commit touches only that module and its tests — no caller changed, and the
+faculty behaves exactly as before today until one does. `reflective.py` is the
+caller that would enable it, and wiring it there is a separate decision.
+
+The module also gained `RESOLVED_CHECK_SCHEMA`, `RESOLVED_CHECK_SYSTEM`,
+`RESOLVED_CHECK_MAX_TOKENS`, `RESOLVED_CHECK_BEATS` (3, the width D.6
+measured — a wider window was not tried) and `resolution_check_user()`, so
+every caller sends the same second call rather than inventing one.
+
+**The check fails OPEN and that is a real disagreement, not an oversight.** A
+check that raises, times out or answers nothing lets the concern through. That
+is what the bench did — it returned "not resolved" on any exception — so it is
+what D.6 measured and what landed. It cuts against the ruling recorded at D.3,
+where Ryan chose restraint over recall ("a concern the robot voices to him is
+worse than one it keeps to itself"); by that reasoning a broken check should
+silence the faculty instead. **Only one of the two readings was measured.** The
+measured one landed, the disagreement is written into the module, and a test
+pins which way it actually goes so a later change has to be deliberate.
+
+### The tests were driven, not just written
+
+27 pre-existing tests in `test_mind_preoccupation.py` pass unchanged — the
+point of the inert default. 8 were added (35 total in that file; the full
+`tests/` suite exits 0).
+
+Two were driven against a broken implementation, per CLAUDE.md's "a check is
+seen to fail before it is trusted":
+
+- **removing the recheck gate** from `apply` → `test_recheck_true_refuses_the_concern`
+  and `test_recheck_sees_the_concern_and_the_cited_beats` both FAIL;
+- **flipping it to fail closed** (refuse on exception) →
+  `test_recheck_that_raises_fails_OPEN` FAILS.
+
+Both restored green afterwards.
+
+### The load
+
+MemAvailable bottomed at **49.12 GiB** across the run (420 samples), against
+44.95 predicted for this shape and the 30 GiB watchdog floor; pressure
+`some avg10` never left 0.00 and the watchdog did not fire. Teardown returned
+the box to 76 GiB with all four live `--user` units untouched. This was the
+second guarded load of the day and the second to come in above its own history.
