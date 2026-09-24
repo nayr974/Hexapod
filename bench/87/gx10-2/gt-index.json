@@ -1,0 +1,25 @@
+{
+  "file": "/home/ryan/bench-archive/87/gt-alpha-bravo-charlie.wav",
+  "sr": 16000,
+  "gap_s": 0.6,
+  "duration_s": 2.79,
+  "sha256": "c3dfed358f879656",
+  "text": "Alpha Bravo Charlie",
+  "words": [
+    {
+      "word": "Alpha",
+      "start_s": 0.0,
+      "end_s": 0.48
+    },
+    {
+      "word": "Bravo",
+      "start_s": 1.08,
+      "end_s": 1.7
+    },
+    {
+      "word": "Charlie",
+      "start_s": 2.3,
+      "end_s": 2.79
+    }
+  ]
+}

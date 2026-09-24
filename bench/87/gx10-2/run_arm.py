@@ -60,11 +60,16 @@ async def one(url, path, ref_text, gt_words=None):
     async with websockets.connect(
             url, max_size=None, ping_interval=None,
             additional_headers={"Authorization": "Bearer " + key} if key else None) as ws:
-        await ws.recv()
+        # Every recv is bounded. The first run of this arm blocked forever on
+        # session.updated against a server with no diarizer; a hang that looks
+        # like a slow arm is worse than an error.
+        await asyncio.wait_for(ws.recv(), 15)
         await ws.send(json.dumps({"type": "session.update", "session": {
             "sample_rate": SR, "automatic_punctuation": True,
             "speaker_diarization": True}}))
-        await ws.recv()
+        m = json.loads(await asyncio.wait_for(ws.recv(), 15))
+        if m.get("type") == "error":
+            return {"error": f"session.update refused: {str(m.get('error'))[:160]}"}
         acc, done = {"t": ""}, asyncio.Event()
 
         async def reader():

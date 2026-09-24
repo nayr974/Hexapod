@@ -26,6 +26,10 @@ import argparse, json, subprocess, sys, time, urllib.request
 
 BIN = ("/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13"
        "/bin/nemo-speech")
+DIAR = ("/home/ryan/build/nemo-speech/models/nvidia/"
+        "diar_streaming_sortformer_4spk-v2/"
+        "5240a64075176943f677d30fa2171c780229f341/"
+        "diar_streaming_sortformer_4spk-v2.q8_0.gguf")
 MODEL = ("/home/ryan/build/nemo-speech/models/nvidia/"
          "nemotron-speech-streaming-en-0.6b/"
          "ebe59e5a817142986528bbbee5dba8db7b38ed50/"
@@ -48,7 +52,13 @@ def gpu():
 def start(overrides):
     cmd = [BIN, "serve", "--host", "127.0.0.1", "--port", str(PORT),
            "--config", CONFIG, "--no-ui", "--asr-model", MODEL,
-           "--device", "cuda:0", "--asr.batching.enabled=false"] + list(overrides)
+           "--device", "cuda:0", "--diar-model", DIAR,
+           "--asr.batching.enabled=false"] + list(overrides)
+    # --diar-model MATTERS: the brain's session.update carries
+    # speaker_diarization=true, and a server started without a diarizer never
+    # answers session.updated, so the client blocks forever. The first attempt
+    # at this arm hung exactly there for two minutes because this flag was
+    # dropped while copying the live unit's ASR flags.
     print("  argv:", " ".join(cmd[1:]))          # no key: --config names a FILE
     fh = open(LOG, "wb")
     p = subprocess.Popen(cmd, stdout=fh, stderr=subprocess.STDOUT)
