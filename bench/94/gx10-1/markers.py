@@ -152,14 +152,21 @@ ODD: list[tuple[str, str, str, str, str]] = [
 # read 2026-09-24T06:55:25Z). Scored and reported, but OUT OF SCOPE for any
 # pass line: they are properties of the enrolment replay corpus, not of what
 # he hears.
-OUT_OF_SCOPE = {"O7", "O10", "O12", "O15", "O16", "O21", "O22", "O29", "O31"}
-# Additionally EXTINCT on his recent traffic (last seen before 2026-09-22):
-EXTINCT = {"O1", "O2", "O5", "O6", "O9", "O11", "O23", "O25", "O26", "O27",
-           "O28", "O30"}
-# What is actually live on his traffic since 2026-09-22, with its rate:
-LIVE_RECENT = {"O17": 0.1008, "O19": 0.0465, "O4": 0.0388, "O13": 0.0233,
-               "O24": 0.0233, "O3": 0.0155, "O8": 0.0155, "O18": 0.0155,
-               "O14": 0.0078, "O20": 0.0078, "O32": 0.0078}
+# AMENDED 2026-09-24T17:45Z (`prereg-addendum.md`, sha 2aff8e8195a90cb7...),
+# before any arm completed and with no arm data read. The scope bands below are
+# re-derived with THESE regexes -- the ones that score the bench -- over
+# `session_id='reachy'`, `role='assistant'`, n = 2,898 all-time / 149 since
+# 2026-09-22. `live_o_markers.py` used different patterns, and on O9, O11 and
+# O27 the two disagree about whether the family is alive. Scope is decided by
+# the instrument that does the scoring.
+OUT_OF_SCOPE = {"O7", "O12", "O16", "O22", "O29", "O31"}          # 0 all-time
+EXTINCT = {"O1", "O2", "O5", "O6", "O10", "O15", "O21", "O23",    # 0 since 09-22
+           "O25", "O26", "O28", "O30"}
+# Alive on his own recent traffic, counted with these regexes (n = 149):
+LIVE_RECENT = {"O17": 13 / 149, "O4": 7 / 149, "O19": 6 / 149, "O3": 3 / 149,
+               "O9": 3 / 149, "O13": 3 / 149, "O18": 3 / 149, "O8": 2 / 149,
+               "O14": 2 / 149, "O24": 2 / 149, "O11": 1 / 149, "O20": 1 / 149,
+               "O27": 1 / 149, "O32": 1 / 149}
 
 SENT_SPLIT = re.compile(r"(?<=[.?!…])\s+")
 CLAUSE_SPLIT = re.compile(r"(?<=[.?!…,;:])\s+")

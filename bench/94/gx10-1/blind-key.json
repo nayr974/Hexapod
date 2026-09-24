@@ -1,0 +1,225 @@
+{
+ "seed": 940924,
+ "baseline_arm": "A",
+ "candidate_arm": "D",
+ "n_pairs": 36,
+ "note": "DO NOT OPEN until the sheet's answers are recorded.",
+ "pairs": [
+  {
+   "pair": "d9e43b5f",
+   "prompt_id": "P01",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "ae53c51f",
+   "prompt_id": "P02",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "47cd95a3",
+   "prompt_id": "P03",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "182e9768",
+   "prompt_id": "P04",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "740757ad",
+   "prompt_id": "P05",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "8d4b589c",
+   "prompt_id": "P06",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "3d4ba605",
+   "prompt_id": "P07",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "36e6e1f6",
+   "prompt_id": "P08",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "9e1e4d13",
+   "prompt_id": "P09",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "d6a27225",
+   "prompt_id": "P10",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "50428c34",
+   "prompt_id": "P11",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "da174462",
+   "prompt_id": "P12",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "539f040f",
+   "prompt_id": "P13",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "f0c500ee",
+   "prompt_id": "P14",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "b0c45299",
+   "prompt_id": "P15",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "147b3f87",
+   "prompt_id": "P16",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "68604826",
+   "prompt_id": "P17",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "3f886589",
+   "prompt_id": "P18",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "e094d422",
+   "prompt_id": "P19",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "79781007",
+   "prompt_id": "P20",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "db8926b6",
+   "prompt_id": "P21",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "fd4ed3e3",
+   "prompt_id": "P22",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "20618fd3",
+   "prompt_id": "P23",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "b51f542b",
+   "prompt_id": "P24",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "2d41cc22",
+   "prompt_id": "P25",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "12d6b290",
+   "prompt_id": "P26",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "17bfafb0",
+   "prompt_id": "P27",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "9d7984e0",
+   "prompt_id": "P28",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "54f9253d",
+   "prompt_id": "P29",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "9a839eb9",
+   "prompt_id": "P30",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "df4a0f85",
+   "prompt_id": "P31",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "6072ddfa",
+   "prompt_id": "P32",
+   "first": "D",
+   "second": "A"
+  },
+  {
+   "pair": "1b8dce55",
+   "prompt_id": "P33",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "66732f12",
+   "prompt_id": "P34",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "eb453af8",
+   "prompt_id": "P35",
+   "first": "A",
+   "second": "D"
+  },
+  {
+   "pair": "01b13eb3",
+   "prompt_id": "P36",
+   "first": "A",
+   "second": "D"
+  }
+ ]
+}

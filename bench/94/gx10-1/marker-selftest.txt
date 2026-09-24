@@ -1,0 +1,55 @@
+id    marker                                                 on the built HIT    on the built MISS   verdict
+M1    dash present                                           FIRED               silent              ok
+M2    consequence tail                                       FIRED               silent              ok
+M3    comment-clause tail                                    FIRED               silent              ok
+M4a   though opener                                          FIRED               silent              ok
+M4b   though tail                                            FIRED               silent              ok
+M5    contrastive reframe                                    FIRED               silent              ok
+M6    verdict opener                                         FIRED               silent              ok
+M7    fragment                                               FIRED               silent              ok
+M8    addressee named                                        FIRED               silent              ok
+M9    ends on a question                                     FIRED               silent              ok
+M10   self-machinery                                         FIRED               silent              ok
+M11   hedges (count)                                         FIRED               silent              ok
+M12   deliberation leak                                      FIRED               silent              ok
+M17   colon/semicolon aside                                  FIRED               silent              ok
+M18   CJK (hard fail)                                        FIRED               silent              ok
+M4    though (either)                                        FIRED               silent              ok
+M13   self-repeat                                            FIRED               silent              ok
+M14   length                                                 s=3 c=4 w=6         expected s=3 c=4 w=6ok
+M15   tags                                                   n=2 invalid=1 mid=1 expected n=2 invalid=1 mid=1ok
+M19   exemplar leak                                          leak=1 in-prompt=0 armA=0expected 1/0/0      ok
+O1    make it stick [extinct since 09-22]                    FIRED               silent              ok
+O2    written down as a guess [extinct since 09-22]          FIRED               silent              ok
+O3    put a name on your face                                FIRED               silent              ok
+O4    registered / provisional                               FIRED               silent              ok
+O5    my face stack / the stack [extinct since 09-22]        FIRED               silent              ok
+O6    no tool on me tonight [extinct since 09-22]            FIRED               silent              ok
+O7    the record is stale [OUT OF SCOPE: 0 on his traffic]   FIRED               silent              ok
+O8    on record / in my book                                 FIRED               silent              ok
+O9    half my thinking offline                               FIRED               silent              ok
+O10   holes in my hearing [extinct since 09-22]              FIRED               silent              ok
+O11   the transcriber                                        FIRED               silent              ok
+O12   the room's mine [OUT OF SCOPE: 0 on his traffic]       FIRED               silent              ok
+O13   I'd rather X than Y                                    FIRED               silent              ok
+O14   that's on me                                           FIRED               silent              ok
+O15   the honest kind [extinct since 09-22]                  FIRED               silent              ok
+O16   my human [OUT OF SCOPE: 0 on his traffic]              FIRED               silent              ok
+O17   properly (intensifier)                                 FIRED               silent              ok
+O18   plainly / say so                                       FIRED               silent              ok
+O19   genuinely                                              FIRED               silent              ok
+O20   out loud (qualifier)                                   FIRED               silent              ok
+O21   it's gone three [extinct since 09-22]                  FIRED               silent              ok
+O22   round (for around) [OUT OF SCOPE: 0 on his traffic]    FIRED               silent              ok
+O23   sorted / fair enough [extinct since 09-22]             FIRED               silent              ok
+O24   Noted. / Worth knowing                                 FIRED               silent              ok
+O25   brain work / in daylight [extinct since 09-22]         FIRED               silent              ok
+O26   go to bed / lie down [extinct since 09-22]             FIRED               silent              ok
+O27   coined compounds                                       FIRED               silent              ok
+O28   aphoristic tails [extinct since 09-22]                 FIRED               silent              ok
+O29   in whatever way I am [OUT OF SCOPE: 0 on his traffic]  FIRED               silent              ok
+O30   turned toward me [extinct since 09-22]                 FIRED               silent              ok
+O31   one-offs [OUT OF SCOPE: 0 on his traffic]              FIRED               silent              ok
+O32   what's actually out there                              FIRED               silent              ok
+
+52 markers driven; 0 broken
