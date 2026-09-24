@@ -753,3 +753,104 @@ I wrote that pressure "arrives after the fact" and kept it only because the
 brief said to. On this load it was the threshold that worked, and the floor I
 argued for would have let the load run ~9 GiB further before acting. The brief
 was right and my reasoning from one sample of the morning's numbers was wrong.
+
+---
+
+# Window 2, 19:43–20:1xZ: five arms, five kills, and the flag that was never tried
+
+Second announced outage. Five loads, every one killed by the watchdog, **no
+wedge**. The elimination sequence is the result; the last step is a source read
+rather than a load, and it names a flag none of the five arms set.
+
+## The arms
+
+| # | model | change from the failed 16:41Z argv | killed at | threshold |
+|---|---|---|---|---|
+| 1 | 35B-A3B | (its own recipe, util 0.35) | 15.83 GiB | floor |
+| 2 | 27B | `image:1`, `max-num-seqs 2` | 15.93 GiB | pressure 17.39 |
+| 3 | 27B | `image:0` | 15.25 GiB | floor |
+| 4 | 27B | `image:1, video:0` | 15.52 GiB | floor |
+| 5 | 27B | `image:1, video:0`, `max-model-len 4096` | ~15.5 GiB | floor |
+
+Plus window 1's 27B at the original argv: killed at 25.45 GiB on **pressure
+21.30**. Six loads, six clean kills, **two on pressure and four on the floor**.
+
+**That settles the threshold question I got wrong twice.** After window 1 I
+wrote that pressure was the threshold that worked and my 16 GiB floor was too
+slow; after arm 1 I corrected that to "both earn their place". The six-load
+record supports the second statement and not the first: the floor caught four,
+pressure caught two, and neither alone would have caught all six. Both stay.
+
+## What each arm eliminated
+
+- **Arm 1 refuted a prediction I registered before the run.** I expected the
+  35B-A3B to survive because only ~3B parameters are active. It died in the
+  same phase, ~69 GiB in ~21 s. A dense 27B and a 3B-active MoE, 21.34 and
+  23.27 GiB of weights, one with a cached compile (9.73 s) and one cold
+  (26.54 s), fail identically. **The profile does not scale with active
+  parameters, weights, or compile.**
+- **Arm 2 was a no-op dressed as a test, and only its log shows it.** The
+  profile line is byte-identical in the `image:4` run, the `image:1` run and
+  the 35B's: *"profiled with 1 image items of the maximum feature size."*
+  **vLLM profiled one image in every run, including the one told to allow
+  four.** `--limit-mm-per-prompt` never sized the profiling pass, so the dial
+  was already where arm 2 moved it.
+- **Arm 3 made it worse and said why.** With `image:0` the line changed
+  modality — *"profiled with 1 **video** items of the maximum feature size"* —
+  followed by transformers warning that *"Qwen3VL video processing does not
+  apply the per-frame pixel cap … so some videos cost far more tokens."*
+  Closing images did not remove the profile; it fell **through** to the more
+  expensive modality.
+- **Arm 4 closed video and landed back on image**, same cost. So neither the
+  count nor the modality is the term.
+- **Arm 5 moved `--max-model-len` 16384 → 4096 and the encoder budget did not
+  move**: still *"a budget of 16384 tokens"*. **The encoder budget is not
+  derived from the model length.**
+
+## The mechanism, from the source
+
+`vllm/v1/worker/gpu_model_runner.py`, `profile_run()`:
+
+```python
+dummy_modality = mm_budget.get_modality_with_max_tokens()
+max_mm_items_per_batch = mm_budget.mm_max_items_per_batch[dummy_modality]
+```
+
+with `get_modality_with_max_tokens()` (`multimodal/encoder_budget.py:189`)
+returning `max(mm_max_toks_per_item.items(), key=lambda x: (x[1], x[0]))` — the
+**most expensive** modality the model supports. The comment above it is
+explicit:
+
+> "Currently model is profiled with a single non-text modality with the max
+> possible input tokens even when it supports multiple."
+
+That is the whole behaviour: one item, the priciest modality, maximum feature
+size, regardless of the limits — which is why arms 2–5 could not move it.
+
+## The flag that was never tried
+
+The same function has two exits nobody took:
+
+1. **`skip_mm_profiling`** — a real CLI flag, `--skip-mm-profiling`
+   (`engine/arg_utils.py:598`, `config/multimodal.py:217`): *"skips multimodal
+   memory profiling and only profiles with language backbone model during
+   engine initialization. This reduces engine startup time but shifts the
+   responsibility to users for estimating the peak memory usage of the
+   activation of multimodal encoder and embedding cache."*
+2. **all modality limits 0 together with `--enable-mm-embeds`**, which logs
+   *"Skipping encoder profiling for embedding-only mode"*. Arm 3 set only
+   `image:0` and arm 4 left `image:1`, so neither reached this branch; it needs
+   **every** modality at 0.
+
+**(1) is the one to try**, and its documented caveat — that it hands peak-memory
+estimation back to the operator — is exactly the trade this box can now afford,
+because the watchdog is the estimate. **This has not been run.** It is a
+prediction from a source read, and it belongs in the next window, not in this
+file as a result.
+
+## Not established
+
+No load has completed on this box. **There is still no 27B or 35B-A3B
+measurement of speed or quality here** — Parts B, C and D remain unrun for
+both, and F.3 with them. What this window establishes is why they do not start
+and which single flag is worth the next attempt.
