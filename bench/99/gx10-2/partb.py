@@ -137,6 +137,8 @@ def main():
     ap.add_argument("--label", required=True)
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default="")
+    ap.add_argument("--model", default="tier-b",
+                    help="the served model name, as the recipe sets it")
     a = ap.parse_args()
     base = f"http://127.0.0.1:{a.port}/v1"
 
@@ -145,12 +147,16 @@ def main():
     from driver import seed
     with tempfile.TemporaryDirectory() as td:
         with Store.open(pathlib.Path(td) / "t.db") as store:
-            seed(store, [{"text": "the back gate swung open again", "source": "lived",
-                          "designated": True},
-                         {"text": "he checked the latch twice", "source": "felt_unnamed",
-                          "designated": True},
-                         {"text": "the gate was still open at dusk", "source": "lived",
-                          "designated": False}])
+            # driver.seed's contract: each beat needs kind, ago_s, text and
+            # (for moments) source. Read from the function rather than guessed.
+            seed(store, [
+                {"kind": "lived", "ago_s": 300.0,
+                 "text": "the back gate swung open again", "source": "lived"},
+                {"kind": "moment", "ago_s": 200.0,
+                 "text": "he checked the latch twice", "source": "felt_unnamed"},
+                {"kind": "lived", "ago_s": 100.0,
+                 "text": "the gate was still open at dusk", "source": "lived"},
+            ])
             p = preoccupation.prepare(store, time.time())
             store_user = p.user if p else "m1 (lived): the back gate swung open again"
 
@@ -166,7 +172,7 @@ def main():
             got = []
             for i in range(a.n):
                 try:
-                    got.append(one(client, base, spec, "tier-b"))
+                    got.append(one(client, base, spec, a.model))
                 except Exception as e:                        # noqa: BLE001
                     got.append(dict(error=f"{type(e).__name__}: {e}"))
             ok = [g for g in got if "error" not in g and g.get("ttft_ms") is not None]

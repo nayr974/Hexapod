@@ -1,0 +1,46 @@
+{
+  "flashnext": {
+    "intent": {
+      "n": 2,
+      "errors": 0,
+      "ttft_p50": 2153.5323669995705,
+      "ttft_p90": 2027.7856729990162,
+      "e2e_p50": 2180.083385499529,
+      "decode_tps_p50": 177835.3915139187,
+      "prompt_tokens": 307.0,
+      "completion_tokens": 80.0,
+      "finishes": [
+        "length"
+      ]
+    },
+    "preoccupation": {
+      "n": 0,
+      "errors": 0,
+      "first_error": "no rows"
+    },
+    "gist": {
+      "n": 0,
+      "errors": 0,
+      "first_error": "no rows"
+    },
+    "describe": {
+      "n": 20,
+      "errors": 0,
+      "ttft_p50": 5682.322176499838,
+      "ttft_p90": 12418.863335002243,
+      "e2e_p50": 9588.211268500345,
+      "decode_tps_p50": 104.62169919234276,
+      "prompt_tokens": 493.0,
+      "completion_tokens": 365.5,
+      "finishes": [
+        "length",
+        "stop"
+      ]
+    },
+    "floor": {
+      "n": 0,
+      "errors": 0,
+      "first_error": "no rows"
+    }
+  }
+}

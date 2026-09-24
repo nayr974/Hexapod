@@ -73,6 +73,29 @@ little cores fails on its own, and any CPU-side bench on this box names
 its cores. The other three intermittents (prefix-warm, wsclient,
 voice-protocol flush) are re-read against this mechanism first.
 
+C.3. (Corrections 2026-09-24 21:45Z, gx10-1's own, after Part C landed at
+ac2efd83.) The drained rig is NOT flat under load: in the tightest
+bandwidth windows (memcpy 7 to 11 GB/s) its p95 reached 1.963 ms against
+the 2.0 ceiling with single captures over 3 ms, 0 crossings in about 50
+such windows; the margin under load is about 1.0x, not 3.5x.
+`utilization.gpu` is a WEAK instrument (91 to 96 percent both when the
+engine decodes hard at 50 to 58 W and when it coasts at 18 to 21 W); the
+memcpy leads, `power.draw` prints beside utilisation, and C.2's ruling is
+amended to that order. "Little cores fail 3 of 3" does not reproduce
+(3 of 3 pass at 1.36 to 1.56 ms); the big/LITTLE ratio depends on the
+workload (ALU 1.89x, L1 copy 1.47x, the crop 2.29x, a 16 MB memcpy
+barely), so the rule stands and the single number does not. "User
+invariant, system triples" was the wrong framing: both move; the SPLIT
+is the signature. Two tests added beyond the bench/35 mutations (which
+all re-fail on the new rig): 97C-4 drives a `reduce_frame` regression
+(the area-averaging fallback p95 31.4 ms, red; `bgr.copy()` reads 0.17
+ms, four times FASTER, a correctness regression another test catches)
+and 97C-5 closes a hole the old rig shared (a `capture` that refuses
+raises nothing and would have timed sixty early returns as a pass). One
+crossing self-reported: the agent ran `pgrep -f` in a status check,
+self-matching; nothing killed, nothing rests on it; recorded as a
+crossing. C.2's re-read of the other three intermittents is open.
+
 ## Record
 
 `docs/results/97-four-intermittents.md`; the isolation rule that emerges
