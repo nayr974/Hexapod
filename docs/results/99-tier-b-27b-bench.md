@@ -946,3 +946,76 @@ Parts B, C and D remain unrun for both models, and F.3 with them. The Part B
 harness exists and is verified (`bench/99/gx10-2/partb.py`: five shapes, every
 prompt and ceiling imported from the module that ships it, streaming for true
 TTFT, synthetic 640 px q85 frame) and has never had an endpoint to talk to.
+
+---
+
+# Window 4, 20:44–20:48Z: the Mamba cache mode is exonerated too
+
+One arm. The 27B on arm 8's argv with **`--no-enable-prefix-caching`**, which
+`config/cache.py:140` says is what sets `mamba_cache_mode` to `"none"` — the
+cheapest of `"none" | "align" | "all"` — instead of the `"align"` the logs had
+been naming.
+
+**Applied and verified**, not merely accepted: vLLM's `non-default args` records
+`'enable_prefix_caching': False`, and the log carries **zero** `Mamba cache mode
+is set to 'align'` lines where every previous load carried one.
+
+**It died at 15.94 GiB.** Ninth load, ninth kill.
+
+The cost of turning it off was nil by measurement rather than by assumption:
+results 88 recorded **0 prefix-cache hits over 1,171,716 queries** on this tier
+(`block_size` 528 against a mean prompt of 300.6 tokens), so no prompt has ever
+filled a block and nothing has ever been reused.
+
+**What survives the arm** is the part the flag does not reach:
+
+```
+interface.py:911  "Setting attention block size to 1568 tokens to ensure that
+                   attention page size is >= mamba page size."
+interface.py:935  "Padding mamba page size by 0.13% ..."
+```
+
+Both lines appear with the cache mode at `"none"`. So the Mamba **cache mode**
+is exonerated; the Mamba **page sizing** is untouched by any flag tried, and it
+is sized by the model's state dimensions rather than by anything on the command
+line. That is consistent with every negative in the table below and is still a
+hypothesis, not a finding.
+
+## Nine loads, and the flags that did nothing
+
+| # | arm | what it changed | killed at | threshold |
+|---|---|---|---|---|
+| 1 | 27B original | — (the 16:41Z argv, in an outage) | 25.45 GiB | pressure 21.30 |
+| 2 | 35B-A3B | different architecture, util 0.35 | 15.83 | floor |
+| 3 | 27B | `image:1`, `seqs 2` | 15.93 | pressure 17.39 |
+| 4 | 27B | `image:0` | 15.25 | floor |
+| 5 | 27B | `image:1, video:0` | 15.52 | floor |
+| 6 | 27B | `+ max-model-len 4096` | ~15.5 | floor |
+| 7 | 27B | `+ skip-mm-profiling` | 15.82 | floor |
+| 8 | 35B-A3B | `+ skip-mm-profiling` | 15.80 | floor |
+| 9 | 27B | `+ max-num-batched-tokens 2048` | 15.87 | floor |
+| 10 | 27B | `+ no-enable-prefix-caching` | 15.94 | floor |
+
+(Ten entries: window 1's load plus nine across windows 2–4.)
+
+**Two on pressure, eight on the floor. No wedge, ever.** Every kill returned the
+box to 110–115 GiB within seconds. The morning's unguarded load reached
+**0.23 GiB**, muted the robot 54 minutes and needed a power cycle.
+
+Keeping both thresholds is the design decision I argued against twice — first
+that pressure was the only one that worked, then that the floor was too slow.
+The record answers both: pressure caught the two collapses gradual enough for a
+ten-second average to register, the floor caught the eight that fell faster than
+`avg10` could follow, several with pressure never exceeding 2.35.
+
+## Where this stops, and why
+
+Planning's instruction was to stop if arm 9 died with the same signature. It
+did. **Every flag vLLM exposes for this has now been turned**, and the
+final-phase cost has stayed between 68 and 99 GiB through all of them. The
+remaining dials are the engine or the checkpoint format, and those are a brief
+rather than a window.
+
+**After four windows: nothing has served a request.** No speed, no quality, no
+Part B, C, D or F.3 for either model. `bench/99/gx10-2/partb.py` is built,
+verified and has never had an endpoint to talk to.
