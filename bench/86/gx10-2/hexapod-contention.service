@@ -1,0 +1,14 @@
+# NOT INSTALLED. Ships beside the script so a timer is one command away, but
+# installing it is a persistent change to this box and is Ryan's call, not a
+# worker's. To install:
+#   cp bench/86/gx10-2/hexapod-contention.{service,timer} ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now hexapod-contention.timer
+# Do NOT run `make units-install` on gx10-2 -- it clobbers this box's overlays.
+[Unit]
+Description=Hexapod daily contention summary (gx10-2)
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/bin/python3 %h/repos/Hexapod/bench/86/gx10-2/daily_contention.py --out %h/.local/state/hexapod/contention/%%Y-%%m-%%d.txt

@@ -1,0 +1,10 @@
+# NOT INSTALLED -- see the .service header.
+[Unit]
+Description=Hexapod daily contention summary, just after midnight UTC
+
+[Timer]
+OnCalendar=*-*-* 00:05:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target
