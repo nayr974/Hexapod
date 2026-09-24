@@ -129,3 +129,14 @@ draft's markers:
   winning arm is flagged on no more than a quarter of the pairs where
   baseline is flagged.
 - The style block still lands only after he reads it (C.2).
+
+## Amendment 2026-09-24 07:2xZ: Ryan approved the block, minus the emotion line
+
+Ryan, verbatim: "you can remove the emotion direction, I'm happy with it's
+use of emotions. Otherwise that looks good." The arm D text is the 4.2
+block with the `[EMOTION:x]` sentence removed (the draft carries the
+edit). Arm F does not touch AGENTS.md:50 (the emotion-tag line); its
+edits are the parroted-jargon lines only. C.2 is satisfied for this text:
+if the bench supports arm D (or D2/E built on it), the block lands at the
+next gated restart without a further word from him; a changed text would
+need his read again.

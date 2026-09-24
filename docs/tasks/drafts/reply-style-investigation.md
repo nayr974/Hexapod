@@ -320,9 +320,14 @@ describe their own hearing.
 > "record", "registered", "provisional", "written down as a guess", "make it
 > stick", "offline"); say what you can or can't do in ordinary words ("I
 > can't see you from here", "okay, I've got your name"). Never think out
-> loud. One `[EMOTION:x]` at the start, a second only if the mood really
-> turns, never inside a sentence. A joke is one line. Length is earned only
-> by an explanation someone asked for.
+> loud. A joke is one line. Length is earned only by an explanation someone
+> asked for.
+>
+> *(RULED 2026-09-24 07:2xZ by Ryan: "you can remove the emotion direction,
+> I'm happy with it's use of emotions. Otherwise that looks good." The
+> emotion-tag sentence is removed from the block; the block above is the
+> approved arm D text and, if the bench supports it, the text that lands.
+> AGENTS.md:50's "very often" line is therefore NOT edited by arm F either.)*
 
 The exemplar exchanges of 4.3 stay as arm E; idiom is shown more than
 told, and the bench's O-markers plus the M19 leak marker price them.
