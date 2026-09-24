@@ -1,0 +1,87 @@
+# Task 101: why a Qwen3.x hybrid checkpoint cannot start on gx10-2's vLLM, below the flags (gx10-2)
+
+Box: **gx10-2**. Written 2026-09-24 by the planning session from results
+99 (eleven loads, eleven watchdog kills, no request served). Not tonight;
+gx10-2 stands down after window 5.
+
+## What is established (results 99, Part G windows 1 to 5)
+
+Both candidate checkpoints (`unsloth/Qwen3.8-27B-NVFP4`,
+`unsloth/Qwen3.6-35B-A3B-NVFP4`, compressed-tensors NVFP4) load their
+weights on the GPU in seconds and then die in the same start-up step, the
+memory-profiling forward pass, consuming 68 to 99 GiB of HOST memory in
+about twenty seconds on a 128 GiB unified pool. The cost is invariant to:
+free headroom (the live engines stopped), active parameters and
+architecture (dense 27B, 3B-active MoE), compile cached or cold, image
+count and modality (`--limit-mm-per-prompt` image 4 / 1 / 0, video 0),
+`--max-model-len` 16384 / 4096, the multimodal encoder profile removed
+outright (`--skip-mm-profiling`, applied), `--max-num-batched-tokens`
+16384 / 2048 (applied), the Mamba cache mode ('align' off with prefix
+caching disabled, applied), and the worker start method (fork / spawn,
+applied). vLLM's `profile_run()` sizes its dummy run from
+`max_num_batched_tokens` and profiles the most expensive modality
+regardless of limits (`gpu_model_runner.py`, `config/scheduler.py:238-239`);
+none of that is where the 73 GiB lives. Still standing: the Mamba PAGE
+SIZING (`interface.py:911` sets the attention block to 1568 tokens so the
+attention page is >= the mamba page; `:935` pads the mamba page), sized
+by the model's state dimensions, reachable by no flag.
+
+## Part A: a source read, not a load
+
+A.1. In the installed vLLM (version and commit named), trace what the
+hybrid Mamba path allocates on the HOST during `profile_run()` for a
+`Qwen3_5ForConditionalGeneration`: the mamba state per sequence at this
+state width, times `max_num_seqs`, times whatever the profiler's dummy
+batch holds; any pinned host buffer, any CPU-side copy of the state, any
+`torch.empty` on the CPU device in the mamba or hybrid attention backend.
+A number derived from the config's state dimensions is compared with the
+observed 68 to 99 GiB; a match names it, a mismatch says so. The read
+carries file:line for every allocation it names.
+
+A.2. The upstream issue tracker read for this signature (Qwen3.5 / 3.8
+hybrid, GB10 or unified memory, profile-run OOM on the host), with links;
+if a fix or a flag exists in a later vLLM, its version named.
+
+## Part B: the checkpoint format
+
+B.1. gx10-1 serves NVFP4 (nvidia's format, and EXL3) through a different
+runtime without this signature. Read whether a nvidia-modelopt NVFP4
+export of Qwen3.8-27B (or of the 35B-A3B) exists on the Hub, its size,
+and whether vLLM's modelopt path shares the compressed-tensors path's
+profile behaviour or not (the source, not a guess). Disk room by `df`
+against size plus working set before any byte moves; the download
+detached as in task 99 F.2.
+
+## Part C: the other engine
+
+C.1. Task 56 benched a non-vLLM engine on the sibling box for Tier A.
+Read whether that recipe (or the EXL3 runtime gx10-1 uses) serves a
+27B-class Qwen3.8 on this box beside STT and TTS within the pool, from
+its own documented memory model and from results 56/58's measured loads,
+and what the brain would need changed to point Tier B's consumers at it
+(the gateway speaks OpenAI chat; the floor classifier's 24-token shape,
+the JSON-schema consumers' `response_format`, the image calls).
+
+## Part D: one load, if A to C name a path
+
+D.1. If A names a bounded allocation with a fix, or B names a format
+that does not profile this way, or C names an engine that fits: ONE load
+in an announced outage under the watchdog with the log on disk, then
+Part B of task 99 (the five speed shapes) on whatever serves. Otherwise
+the task closes with a plain statement that a Qwen3.x hybrid Tier B
+cannot start on this box's vLLM and the swap waits for the engine.
+
+## Hazards
+
+Task 99's, all of them: the watchdog (floor 16, pressure 20) before any
+load; the load's own log on disk from the first line; the announced
+outage with the live units stopped; nothing beside the live engines;
+`LoadState` before `ActiveState`; the 1 Hz record beside every row;
+`bench/101/` under 5 MB.
+
+## Record
+
+`docs/results/101-tier-b-load-below-the-flags.md`; the profile-run
+signature into `docs/rules/turn-latency-invariants.md`'s migration
+checklist (a hybrid checkpoint on this vLLM is checked for this before
+any window is spent on it).
