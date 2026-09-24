@@ -86,3 +86,27 @@ link's bias is the instrument, not the robot).
 `docs/results/95-first-sound-instrument.md` (gx10-2 Part B; gx10-1
 Part A and the first live table as dated sections); the total becomes
 the first line of `docs/rules/turn-latency-invariants.md`'s baseline.
+
+## Amendment 2026-09-24 08:2xZ: item 3 deferred
+
+Part B items 1, 2 and 4 landed (f22a5c22, live 08:12Z). Item 3 (the
+missing legs) is deferred: gx10-2 read that `FIRST_HEARD` is set only when
+the method f22a5c22 fixed returns a stamp (`session.py:3719`), so the
+legless rows Part A counted were the rows wrongly given a stamp; after
+the fix they stop carrying the field, and the genuine rows already carry
+the audio legs. gx10-1 re-reads after a day of Ryan's turns (rows with
+the field, negatives, legs on the survivors, and whether STT-path and
+reply-path marks ever split across two rows given `_finish_turn`
+clearing `self.marks` at `:3916`); item 3 is written then against a
+real target, or closed.
+
+## Amendment 2026-09-24 08:2xZ: task 90 D.5 for gx10-2 (placed here for the queue)
+
+The preoccupation held-out 3/3 was one wording's result. D.5: three
+paraphrased variants of the twelve held-out bundles (same facts, same
+ids, different sentences; invented as before), run once each at
+temperature 0 with the landed prompt and the resolving gate on, scored
+by the corrected `resolved_clean`; the hard line holds if all three
+variants read 3/3 on the resolved bundles, and the result is stated as
+"3 of 3 wordings" or "k of 3". Same stand-in recipe; results 90 gains a
+dated D.5 section.
