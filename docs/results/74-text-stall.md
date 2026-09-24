@@ -367,6 +367,22 @@ the engine's real heads     450-900,  median 490,  MAX 990 ms   (gx10-2, from st
 12 of 27 onsets landed within 5 dB of the -50 dBFS floor (min -49.0, p50 -44.3)
 ```
 
+**THE TWO FIGURES IN THE BLOCK ABOVE DO NOT STAND ALONE — carried here
+2026-09-24 (protocol audit), because the retraction below is four paragraphs
+away and these numbers have been read without it.** "4 of 27 trims EXCEEDED
+990 ms" and "12 of 27 onsets within 5 dB of the floor" are **WITHDRAWN AS
+REASONING** by the correction at the end of this section: the 990 ms ceiling
+they are compared against is results 72 §B.7b's, measured on task 78's
+**STAND-IN** at `127.0.0.1:8014` and **not on the engine the robot speaks
+with**, and 12 of 27 (44 %) is not a property of the trimmed clauses at all —
+with the head hold OFF the same detector fires within 5 dB on 49 of 119
+(41 %). **The retraction of the head trim stands on Ryan's ear and on nothing
+in this block.**
+
+Both figures were **re-derived from the store on 2026-09-24 06:4xZ and both
+hold as measurements** — see §N.2 for the query. What does not hold is the
+inference drawn from them.
+
 The engine's own head figures are gx10-2's, measured from stored PCM, and they
 are cited from `docs/results/72-tts-service-gap.md` §B.7b (`:448`, "the head is
 constant, not proportional"), with §B.7 (`:410`), §B.7c (`:486`), §B.7d (`:513`)
@@ -461,6 +477,15 @@ shaped like the ones he gets. That is **task 80**, and it is not this file's to
 settle. Part H's arms stand as a reading of the state at the time they were
 taken, and the live brain is no longer in that state: `BRAIN_CLAUSE_TRIM_HEAD`
 is 0 from 22:52:13Z.
+
+**CAVEAT CARRIED WITH THE FIGURE, 2026-09-24 (protocol audit).** The "~390 to
+990 ms" is the head-trim distribution of the **27 clauses of this one window**
+(p50 610, p90 1010, max 1100 ms, re-derived today — §N.2), read as first-audio
+gain. It is **not** a measured first-audio saving: no arm measured what the
+listener's first sound cost with the hold off on those clauses, and the
+correction above withdraws the 990 ms comparison it is anchored on as a
+**stand-in's** figure rather than this engine's. Read it as the size of what
+was given back to the nearest few hundred milliseconds, not as a benchmark.
 
 ### K.1 — the apostrophe hypothesis, refuted from the cutter's source
 
@@ -645,3 +670,139 @@ Three things the table settles:
 * **14 + 2 + 0 = 16**, tonight's truncated count from L.5, and it sits almost
   entirely in the sentence class — the longest clauses are the ones the 120-char
   record bound cuts.
+
+---
+
+## Part N — AUDIT ADDENDUM, 2026-09-24: the queries carried, and the open list
+
+**Added 2026-09-24 06:4x–07:0xZ** (`date -u`, gx10-1), by a protocol audit
+against CLAUDE.md's handoff section. **Nothing above this line was rewritten
+and nothing was deleted**; where a figure could be rebuilt it is rebuilt here
+with its query, and where it could not, that is recorded rather than invented.
+
+The store was opened **read-only**
+(`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`, `uri=True`) while
+the brain served on pid 3998410. Nothing was restarted, no knob was read or
+set, no engine, TTS, STT, Pi or gx10-2 was touched. **No clause text was
+selected**: the reader below names the clause fields it wants and never
+`SELECT json`, because `tts_trace` clause records carry a `text` key with up to
+`CLAUSE_TEXT_MAX_CHARS` of what the robot said.
+
+### N.1 The reader
+
+Every figure in N.2 comes from one query shape, run with different bounds:
+
+```sql
+SELECT l.ts,
+       json_extract(l.json,'$.driven')             AS driven,
+       json_extract(je.value,'$.index')            AS idx,
+       json_extract(je.value,'$.head_trim_ms')     AS head_trim_ms,
+       json_extract(je.value,'$.onset_level_db')   AS onset_level_db,
+       json_extract(je.value,'$.terminal_mark')    AS terminal_mark,
+       json_extract(je.value,'$.text_truncated')   AS text_truncated,
+       json_extract(je.value,'$.chars')            AS chars,
+       json_extract(je.value,'$.audio_seconds')    AS audio_seconds,
+       json_extract(je.value,'$.pause_ms')         AS pause_ms,
+       json_extract(je.value,'$.pause_applied_ms') AS pause_applied_ms,
+       json_extract(je.value,'$.tail_ms')          AS tail_ms,
+       json_extract(je.value,'$.emit_reason')      AS emit_reason
+  FROM ledger l, json_each(json_extract(l.json,'$.clauses')) je
+ WHERE l.source='gateway'
+   AND json_extract(l.json,'$.event')='tts_trace'
+   AND l.ts >= :lo AND l.ts < :hi
+```
+
+**Bounds carry no trailing `Z`.** `ledger.ts` is ISO **TEXT** and `'.'` sorts
+below `'Z'`, so `ts >= '2026-09-23T19:07:21Z'` silently drops every row in its
+own boundary second. Every windowed count below was checked against its
+all-time control in the same call.
+
+### N.2 Re-derived — what HOLDS
+
+| § | figure as published 2026-09-23 | re-read 2026-09-24 | bounds |
+|---|---|---|---|
+| K | the window's clause count | **27** | `driven`, `19:07:21 .. 22:52:13` |
+| K | `head_trim_ms` p50 **610** / MAX **1100 ms** | **610 / 1100** (p90 1000 against the published 1010 — a percentile-rule difference on n = 27, not a data difference) | same |
+| K | **4 of 27** trims exceeded 990 ms | **4 of 27** | same |
+| K | **12 of 27** onsets within 5 dB of −50 dBFS, min **−49.0**, p50 **−44.3** | **12 of 27, −49.0, −44.3** | same |
+| M | the table's population, "all 87 clauses of tonight's driven sockets" | **87** | `driven`, `terminal_mark IS NOT NULL`, `substr(ts,1,10)='2026-09-23'` — see N.3 |
+| M | sentence **72** \| 5 / 68.2 / 178 \| 4.53 s \| 200 ms \| **44.6 ms** \| 187.6 ms \| 14 truncated | **identical, every cell** | same |
+| M | clause **12** \| 6 / 64.0 / 189 \| 4.40 s \| 0 \| 0.0 \| 138.0 \| 2 | **identical** | same |
+| M | none **3** \| 60 / 62.3 / 64 \| 5.01 s \| 0 \| 0.0 \| 73.3 \| 0 | **identical** | same |
+| L.5 | truncated clause rows, all history **376 of 6,765 (5.6 %)** | **376 of 6,765** with the cutoff `ts < '2026-09-24T00:00:00'`; **395 of 6,886 (5.7 %)** all-time today | all sockets |
+| L.5 | tonight **16 of 87 (18.4 %)** | **16 of 87** | as M |
+| L.1 | forced clause 0 = **298**; first ceiling **298/1493 = 20.0 %**; later ceiling **29/2898 = 1.0 %** | **298 / 1493 / 29 / 2898 — all four exact** with `emit_reason IS NOT NULL` and the cutoff `ts < '2026-09-23T23:27:01'` | all sockets |
+
+**Part M's table is reproduced cell for cell**, which is what makes its three
+conclusions — the per-clause clamp, `none` being three rows and not nineteen,
+and 14 + 2 + 0 = 16 — checkable by anyone with the store.
+
+### N.3 Part M's population has a PREDICATE, and it is not a clock
+
+Part M says "tonight's driven sockets" and a reader has to guess the window. It
+is not a window. On 2026-09-23 there are **344** driven clause records, and
+**257** of them carry `terminal_mark: null` because the field had not shipped
+yet. 344 − 257 = **87**. The population is *"driven clause records of
+2026-09-23 that carry a recorded `terminal_mark`"* — a predicate, not an hour —
+and it is exact. (A clock bound reaches it too, `18:00:00 .. 23:27:01`, but
+only by accident of when the field landed.)
+
+### N.4 Figures with NO reproducible command
+
+Recorded as owed, dated, **not invented and not dropped** — the precedent
+results 75 set today for a 400-shift permutation null.
+
+| § | figure | what was tried, and why it failed |
+|---|---|---|
+| L.1 | `clause-0 first byte vs length  n=1478  mean 784.6 ms  slope −0.37 ms/char  r = −0.0097`, and the three group means 786.8 / 792.7 / 771.0 | **the population cannot be rebuilt.** Two candidate predicates were run at the file's own 23:27:01Z cutoff: clause-0 rows carrying both `chars` and `t_first_chunk_ms` gives **n = 1,742**; adding `emit_reason IS NOT NULL` gives **n = 1,316**. Neither is 1,478, and neither reproduces 784.6 or −0.37. **The finding survives both** — slope ≈ 0, \|r\| < 0.01, group means inside 30 ms on a character spread that more than doubles — so "a longer first clause does not cost first audio" holds on two populations while its numbers hold on none |
+| L.1 | `clause 0  1660 rows, forced 298 (18.0 %)` | **1,660 is not reachable.** At the 23:27:01Z cutoff there are **1,939** clause-0 records and **1,824** driven ones; the 298 and the 1,493 of the very next line both reproduce exactly. The file already flags these two denominators as unreconciled; this is the measurement of the gap. **18.0 % rests on the unreachable one and 20.0 % on the exact one** |
+| L.1 | `MID-SENTENCE 182 (61 %)` of the 298 forced cuts | needs `terminal_mark`, which exists on **208** clause records in the whole store (87 of them tonight's). It cannot have been read off the ledger for a 298-row population and no other source is named |
+| L.1 | `production rate 0.912x realtime over 5034 clauses` | not reachable: the traces to 23:27:01Z sum to **6,765** clauses and an aggregate `produce_ms / audio_seconds` of **0.8926**. Neither the rate nor the denominator reproduces, and the file names no script |
+| L.3 | "~92 % of the sentences the ceiling had been splitting now fit under 120" and the "~125 ms" cost | "the working session's read of the same rows as L.1", no command, no stamp |
+| L.5 | `text[-1] reader reports 19 'none'` against the recorded `terminal_mark`'s 3 | reproducible **only by reading the recorded clause text**, which this audit does not do and which CLAUDE.md's privacy rule keeps out of a results file. The arithmetic is checkable and closes: 19 − 3 = 16 = tonight's truncated count (**re-derived, exact**), and 87 − 16 = 71 |
+| H.1–H.6 | every arm figure, the audibility ledger, the cancel sweep | these are **harness** measurements, not store reads. `bench/74/gx10-1/arms.py`, `cancel_sweep.py` and `waiter_probe.py` are named and committed; re-running them was **out of scope for this audit**, because `tests/rules/test_tool_turn_lookahead.py` and `session.py` are held by another agent (task 91) |
+| J | first audible byte `0.456 s` trim-off against `0.714 s` trim-on, "258 ms of added latency" | "the figures are the working session's, taken at that stamp" at `173c4b4e`; no command, and the state no longer exists to re-take |
+| K | "the engine's real heads 450-900, median 490, MAX 990 ms" | results 72 §B.7b's, **gx10-2's**, and the correction in Part K already records that it is task 78's **stand-in** and not this engine. Not this box's to re-derive |
+
+### N.5 OPEN / UNTESTED — gathered, not invented
+
+This file had no such list; its owed items sat inline. Each line below names
+where it came from and **adds nothing**.
+
+1. **The brief's Parts B and C are not run and should not be run as written.**
+   Their population is misnamed — the class is GATEWAY SEND-BLOCKED, not TEXT
+   STALL. *(Part A, `:40-42`.)*
+2. **Ryan's report of clipped words is UNEXPLAINED and is not withdrawn.** The
+   three figures that were argued against it are; his ear is not. *(Part K's
+   2026-09-24 correction, `:457-461`.)*
+3. **The instrument that could settle it does not exist yet.** A cut that
+   removed 1,100 ms of true silence and one that removed 800 ms of silence
+   plus a 300 ms fricative at −55 dBFS produce identical rows today. Task 80
+   step 1 adds `head_max_db` and `onset_ms`. *(Same correction, `:462-467`.)*
+   **Re-read by this audit, 2026-09-24 06:5xZ: step 1 HAS landed, and the
+   population it exists to gather has 48 rows so far.** Both keys appear on the
+   clause record from **2026-09-24T02:42:59.579Z**, on **48** clause records to
+   06:00Z (`json_each` over `$.clauses`, key name only):
+
+       onset_ms      key on 48 rows, a VALUE on 48
+       head_max_db   key on 48 rows, a VALUE on  0
+
+   `head_max_db` being null on every row it appears on is what the field's own
+   definition predicts with `BRAIN_CLAUSE_TRIM_HEAD=0` — it is the loudest
+   frame **among the bytes actually dropped**, and with the hold off nothing is
+   dropped. **That reading is not tested here**, and "48 rows" is a count, never
+   a population: nothing has been gathered on them yet. The item stays open.
+4. **The head trim's design is not re-derived.** Threshold, pre-roll and an
+   upper bound on the trim have to be chosen against clauses shaped like the
+   ones Ryan gets, and until then the ~390–990 ms is given back. That is
+   **task 80**, not this file. *(Part K, `:473-479`.)*
+5. **L.1's two forced-rate denominators are not reconciled**, and N.4 now
+   measures the gap: 298/1493 = 20.0 % rebuilds exactly and 298/1660 = 18.0 %
+   does not rebuild at all. *(L.1, `:538-540`.)*
+6. **`LATER_CUT_MAX_CHARS = 200` is untouched and unmeasured since.** It fires
+   on 1.0 % of later clauses and `_forced` finds a comma when it does; no arm
+   tested moving it. *(L.3, `:592-593`.)*
+7. **`BRAIN_CLAUSE_LOOKAHEAD` no longer exists.** Task 84 removed the knob, so
+   there is **no `la=1` arm to take again** and H.2's `la` column is a record
+   of a state, not a reproducible arm. *(H.2's 2026-09-24 correction,
+   `:133-137`.)*

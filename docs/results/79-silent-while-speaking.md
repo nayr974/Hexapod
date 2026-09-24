@@ -441,6 +441,17 @@ commit message names the 13; the handoff brief's wording ("1,562 against
 recorded here as open, and it does not move the rate: 252/1,747 and 254/1,760
 are both 14.4 %.
 
+> **UPDATE 2026-09-24 (protocol audit): the 13 is LOCATED, and it is not a
+> disagreement between two valid readings.** A third reader, writing from the
+> schema and cutting at §4.2's own window end, reproduces **1,760** exactly and
+> splits it **1,568 with a `t_first_chunk_ms` + 192 without = 1,760**. §4.6's
+> 1,562 and 185 sum to 1,747, and 1,568 − 1,562 = **6** while 192 − 185 =
+> **7**; 6 + 7 = **13**. So the whole residual sits in §4.6's own two figures,
+> and because §4.6's queries were never carried it cannot be traced further
+> than that. **It still does not move the rate**, and the item stays open —
+> now as *"a second reader's two uncarried numbers, unreproducible"* rather
+> than *"two readers disagree"*. §9.2 has the query.
+
 #### 4.5.4 A line citation corrected before the commit
 
 `_speech_pending` was cited as `session.py:1209` in the working notes. It is
@@ -454,6 +465,15 @@ query **from the schema** rather than from `count.py`, using `t0_ts` +
 `totals.t_first_chunk_ms` as first PCM. It found **252** lies with a gap
 distribution **identical to the first reader's**: min 0.171 / p50 0.567 /
 max 6.508 s.
+
+> **MARKED 2026-09-24 (protocol audit): the numbers in this section are
+> DERIVED, not carried.** 252, 1,747, 1,562, 185 and the min/p50/max above have
+> **no query in this file and no script in `bench/79/`** — the paragraph above
+> says so, and this line says what follows from it: they may be cited as a
+> second reader's agreement and may **not** be cited as a measurement anyone
+> can rebuild. §9.2 re-derives what a third reader finds, with its query, and
+> the residual 13 of §4.5.3 turns out to live **entirely inside these five
+> numbers**.
 
 > The literal text of those queries was not carried into this file; what
 > follows is the shape as the handoff describes it, marked as such rather
@@ -757,3 +777,193 @@ Two seconds after the recorded restart stamp, which is the unit's own start.
   file.** The reconstruction is built from run ids, turn ids, timestamps,
   durations and counts only. `tts_trace` rows carry up to 120 characters of
   clause text and none of it was copied into `bench/79/` or into this file.
+
+---
+
+## 9. AUDIT ADDENDUM — 2026-09-24: a third reader, the citations completed, and two more open items
+
+**Added 2026-09-24 07:2x–07:4xZ** (`date -u`, gx10-1), by a protocol audit
+against CLAUDE.md's handoff section. **Nothing above this line was rewritten
+and nothing was deleted**; the two inline marks in §4.5.3 and §4.6 are
+additions of the same date.
+
+Store opened **read-only** (`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`,
+`uri=True`) while the brain served on pid 3998410 — a different process from
+§7.5's 3152127, and its knobs were **not** read. Nothing was restarted, no
+engine was called, and **no clause text, turn text or `turn_cut` `partial` was
+selected**: this reader names the trace fields it wants and never
+`SELECT json`, which `count.py` does and this one deliberately does not.
+
+### 9.1 What this section is for
+
+§4 is the strongest count in the results tree and it is carried by two named
+scripts. The one thing it does **not** carry is §4.6 — a second reader whose
+agreement is load-bearing for §4.5.3 and whose queries were never written down.
+This section is a **third** reader, written from the schema, run today, and
+published with its query.
+
+### 9.2 The third reader, and what it finds
+
+`/tmp` script, reproduced here in full as the query, cut at §4.2's own window
+end so the population is the one that was read:
+
+```sql
+-- terminals: `runs` holds one row per state TRANSITION (§4.7)
+SELECT run_id, state, min(ts) AS ts FROM runs
+ WHERE state IN ('FINAL','ABORTED','ERROR','SILENT')          -- UPPER CASE
+ GROUP BY run_id;
+
+-- the traces, FIELD BY NAME -- never SELECT json on a text-bearing source
+SELECT json_extract(json,'$.run_id')                  AS run_id,
+       json_extract(json,'$.session_id')              AS session_id,
+       json_extract(json,'$.driven')                  AS driven,
+       json_extract(json,'$.reason')                  AS reason,
+       json_extract(json,'$.t0_ts')                   AS t0_ts,
+       json_extract(json,'$.totals.t_first_chunk_ms') AS first_ms,
+       json_extract(json,'$.totals.t_last_sent_ms')   AS last_ms
+  FROM ledger
+ WHERE source='gateway' AND json_extract(json,'$.event')='tts_trace'
+ ORDER BY id;
+
+-- outcomes
+SELECT run_id, speech_outcome, session_id FROM turns
+ WHERE role='assistant' AND run_id IS NOT NULL;
+```
+
+first PCM = `t0_ts` + `first_ms`; last sent = `t0_ts` + `last_ms`; a reply is
+**masked** when its terminal falls inside another reply's audible span on the
+same session; population cut at `terminal_ts <= '2026-09-23T22:55:50.669Z'`;
+live session `reachy` only.
+
+| quantity | §4.2 / §4.3 as published | third reader, 2026-09-24 |
+|---|---|---|
+| driven replies with a trace and a terminal | **1,760** | **1,760** |
+| terminal before the reply's own first PCM, masked excluded | **254** | **254** |
+| the same with masked INCLUDED (`lied.csv`'s row count) | 256 | **256** |
+| masked live replies | **2** | **2** |
+| first PCM after the terminal: min / p50 / max | 0.171 / **0.567** / 6.508 s | **0.171 / 0.567 / 6.508** |
+| rate against 1,760 | **14.4 %** | **14.4 %** (254/1,760 = 14.43) |
+| replies requiring `t_first_chunk_ms` (§4.5.2's denominator) | 1,568 | **1,568** |
+| live replies that made **no sound at all** | §4.5.3's implied **192** | **192** |
+| 1,568 + 192 | — | **1,760, exactly** |
+
+**Every headline figure in §4.2 reproduces from a third, independent
+reader.** The 254, the 14.4 %, the gap distribution to three decimals and the
+two masked replies are the store's, not one script's.
+
+**And §4.5.3's 13 is closed as a puzzle and reopened as a provenance
+problem** — see the inline mark at §4.5.3. `by_day.py`'s 1,568 is exactly the
+`t_first_chunk_ms`-bearing population and 192 is exactly its complement;
+§4.6's 1,562 and 185 are each short, by 6 and 7. Nothing in the store
+disagrees with anything else in the store.
+
+**§4.1 reproduces too**, and it is where the trap in §9.5 was found:
+
+```sql
+SELECT count(*), min(ts), max(ts),
+       sum(json_extract(json,'$.terminal') IS NOT NULL),
+       sum(json_extract(json,'$.outcome')='silent')
+  FROM ledger
+ WHERE source='gateway'
+   AND json_extract(json,'$.event')='speech_outcome_set'
+   AND ts >= '2026-09-23T22:52:41' AND ts <= '2026-09-23T22:56:45';
+-- 6 | 22:52:41.475Z | 22:56:44.538Z | 0 | 0     <- §4.1 exactly
+```
+
+**ALL-TIME control, taken in the same call** — 28 stamp rows,
+22:52:41.475Z .. 2026-09-24T05:58:10.095Z, **11** carrying a non-null
+`terminal`, and exactly **one** reading `'silent'`
+(`r8c06ca1e615b`, 2026-09-24T02:50:12.502Z, `terminal: silent`,
+`why: terminal silent`). That one is a run whose own terminal state was
+`SILENT`, i.e. the word is true of it. **The post-restart population is a
+different code path and is not analysed here**; it is recorded so that a later
+reader does not mistake a control for a result, and because §6.3's residual
+window predicts exactly this kind of row.
+
+### 9.3 The three "task 75 Part A/B" citations, completed
+
+`docs/results/75-gist-in-flight-at-onset.md` **exists as of 2026-09-24** —
+760 lines, written for task 75 — so the three citations that pointed at a part
+rather than a file can now point at a file, a section and a command.
+
+| here | cited as | complete citation |
+|---|---|---|
+| `:20` | "task 75 Part A" | results 75 **§4.2** (`:505-524`), the eight deltas printed at `:520` — `+0.410 +0.586 +0.482 +0.582 +0.515 +0.572 +0.567 +0.471 s` — by `bench/75/gx10-1/partB_first_chunk_vs_final.py`, output in `partB-queries.txt` |
+| `:351-352` | "task 75 Part A's independently measured 0.41 to 0.59 s over its eight calls" | the same §4.2 and the same eight values |
+| `:119` | "task 75 Part B's `speaking_verdict`" | results 75 **§3.3** (`:416-441`): `gist.speaking_verdict` (`gist.py:343`), `REASON_SPEAKING`, and the not-busy verdict list `no_row, schema, ceiling, writer_gone, quiet, speaking` — of which `no_row` is the "missing row reads *not busy*" this file contrasts against. §3.3 records the contrast from its own side, naming this file |
+
+**One correction to the citation itself, not to the number.** The eight deltas
+are published in results 75's **Part B correction (§4.2)**, over Part A's eight
+calls — not in Part A. "Task 75 Part A" names the population and not the
+section that measured it; both line-citations above point at the section.
+
+**And §8's "0.7 to 9.7 s" now has a lead, but still no command.** Results 75
+§4.2 carries **0.733 to 9.654 s** from `bench/75/gx10-1/partB_audio_end_vs_gist.py`
+— numerically adjacent, and measured from **the gist call's start**, not from
+the terminal write this file attributes it to. They are the same reply
+population and **not** the same quantity unless the two instants coincide,
+which nothing here establishes. Carried as a lead; §8's entry stands.
+
+### 9.4 Still with no command or stamp
+
+| § | figure | what is missing |
+|---|---|---|
+| §7.1 (`:673`) | the whole-tree receipt **5937 passed, 12 skipped, 13 deselected, 1 xfailed, 182 warnings in 276.21s** | **no command and no stamp on the line.** "Taken by the orchestrator on a clean tree at `766e1491`" is an attribution; the reconciliation 5930 + 7 = 5937 is the only internal check. Results 74 §H.6 and results 77 record the same night's receipts as `uv run pytest -p no:randomly -m "not live and not slow"`, which is the shape, **not this file's record**. **Not re-run**: another agent holds `tests/` and `session.py` (task 91) |
+| §7.3 (`:696`) | `ruff check` clean on the changed files | no file list, no ruff version, no stamp. "The changed files" is `driven.py` and `tests/rules/test_speech_outcome.py` by §7.4, which a reader must assemble |
+| §7.2 | the earlier single failure in `test_perception_mint_crops.py` | no command, no stamp; recorded, correctly, as a flake with its reasoning |
+| §7.5 | the gate's three clauses, the knob confirmation and pid 3047295 → 3152127 | §8 already labels these "recorded, not measured here". The knobs were **not** re-read by this audit; the live brain is pid **3998410** now and that process is gone |
+| §1 | the "0.7 to 9.7 s" correction latency | §8 already records it as uncarried; §9.3 adds a lead and no command |
+
+### 9.5 A ledger trap this reader hit, for §4.7
+
+**An ISO-TEXT bound written with a trailing `Z` silently drops every row in its
+own boundary second.** `ledger.ts` is `2026-09-23T22:52:41.475Z`; in
+`ts >= '2026-09-23T22:52:41Z'` SQLite compares `'.'` (0x2E) against `'Z'`
+(0x5A) and the fractional row sorts **below** its own bound:
+
+```
+… AND ts >= '2026-09-23T22:52:41Z'  -> 5 stamp rows
+… AND ts >= '2026-09-23T22:52:41'   -> 6 stamp rows   <- §4.1's six
+```
+
+It belongs beside §4.7's other three because it is the same family as the
+lower-case `runs.state` of §4.6: **a filter that returns a clean, plausible,
+smaller answer and shows no sign of having filtered.** The zero-belief rule
+catches it only if the control window is built with the *same* bound style —
+which is the part worth carrying.
+
+---
+
+## 10. TWO MORE OPEN ITEMS — added to §6 by the 2026-09-24 audit
+
+§6 carried the live fault and the two residual windows and **not** the two
+faults §4.5 records in this task's own instruments. Both are in committed
+artefacts that this file deliberately does not fix. They are listed here so
+§6 is the whole list; **nothing is added to them.**
+
+### 10.1 The published bench figures are WRONG and are still in the tree
+
+`bench/79/gx10-1/NOTES.md`'s bench column and `74eabaf0`'s commit message say
+**15 lied, 32.6 %, p50 18.152 s, max 123.139 s**. They were computed over all
+15 bench rows of the **unfiltered** `lied.csv` instead of the 10 that survive
+the exclusion the surrounding prose states. The right figures are
+`count.json`'s: **10 of 46 (21.7 %), p50 4.466 s, max 72.716 s, 213.9 s**.
+**Not fixed**: `bench/79/` is committed and out of this file's scope, and a
+commit message cannot be edited. **The live column is unaffected** and the
+headline 254 / 14.4 % / 763.2 s stands. *(§4.5.1.)*
+
+### 10.2 `by_day.py`'s denominator is not `count.py`'s, and §4.3's table is read on it
+
+`by_day.py` has no `audio_open_at_terminal_from_another_reply` check and
+`continue`s on a null `t_first_chunk_ms`, so §4.3's daily shares are computed
+on **1,568 / 256** against the headline's **1,760 / 254** — re-derived today,
+both exact (§9.2). The table's *shape* is unaffected and is all §4.3 is used
+for; the individual daily shares are **not** the rate and are not republished
+anywhere as it. **Not fixed**, same reason. *(§4.5.2.)*
+
+### 10.3 Thirteen replies, restated
+
+§4.5.3's 13 stays open, now as *"§4.6's two uncarried numbers cannot be
+rebuilt"* rather than *"two readers of the store disagree"* — §9.2 shows the
+store reconciling to the row. It does not move the rate. *(§4.5.3, and its
+2026-09-24 inline mark.)*

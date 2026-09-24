@@ -25,6 +25,17 @@ properly") and no tool call. He asked for **"the tools fixed"**.
   intervention Part C's arm 1 measured (14.1 % → 3.8 %, Fisher p = 0.034), and
   the shipped path is **cheaper than the one measured**: the cut is taken at
   ingest and pays **zero** re-prefill where arm 1 paid 4,800 tokens.
+
+  **CAVEAT CARRIED WITH THE FIGURE, 2026-09-24 (protocol audit).** The
+  14.1 % → 3.8 % and the p = 0.034 are measured on a **RECONSTRUCTION**, never
+  on live turns. Its control misses at 14.1 % against a live miss rate of
+  **41.5 %** on the reproducible predicate (46.3 % on the brief's) — a factor
+  of three under-production — and three of the reconstruction's fidelity floors
+  are **permanent** (§6.1), one of them (`system_context`) a live candidate for
+  the cause. §6.5 and §11 already say this; the caveat is repeated here because
+  a reader of the headline does not reach §6.5, and a headline is what travels.
+  Re-derived 2026-09-24: the live miss rate on the reproducible predicate is
+  **70 of 169 = 41.4 %** (§13.2), so the factor-of-three bound is unchanged.
 - **It was proven on live code twice**: a synthetic lookup (D.4) with
   `calls 3`, and then Ryan's own morning — 25 `tool_loop` rows since the
   restart, his lookup question calling, `history.promises_cut` 1. **His words:
@@ -850,3 +861,174 @@ the cause) and §10.7 (the instrument gap Part A closes);
 `bench/71/gx10-1/CORRECTION-miss-runs.md` (the same night's pooling correction,
 §5.2's sibling); `docs/results/72-tts-service-gap.md` for the service-side work
 that shared the night.
+
+---
+
+## 13. AUDIT ADDENDUM — 2026-09-24: the queries carried, and what moved
+
+**Added 2026-09-24 06:2x–06:4xZ** (`date -u`, gx10-1), by a protocol audit
+against CLAUDE.md's handoff section. **Nothing above this line was rewritten
+and nothing was deleted.** Where a figure has moved, both readings are here
+with their dates; where a figure was wrong, the old reading stays where it was
+written and the correction is here.
+
+Store opened **read-only** (`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`,
+`uri=True`) while the brain served on pid 3998410. Nothing was restarted, no
+knob was read or changed, no engine was called, and no text column was
+selected: `turns.text`, the `turn_cut` `partial` key and `tts_trace` clause
+text were never read. **Every windowed count below is published beside its
+all-time control**, because a windowed count with no control is how a filter
+that does not filter gets published.
+
+### 13.1 §8's queries, carried — the section that said "with the query beside it"
+
+§8 is read with one query per line. The window is the 11:01:32Z restart to the
+15:52Z read; the bound has **no trailing `Z`** for the reason in §13.5.
+
+```sql
+-- the 25 rows, the calls, the two A.1 fields, and request1_finish_reason
+SELECT count(*),
+       sum(json_extract(json,'$.tools_offered')=9),
+       sum(json_extract(json,'$.calls')>0),
+       sum(json_extract(json,'$.tool_deltas_seen')=json_extract(json,'$.calls')),
+       sum(json_extract(json,'$.tool_deltas_dropped')=0),
+       sum(json_extract(json,'$.request1_finish_reason')='aborted:first_clause'),
+       sum(json_extract(json,'$.request1_finish_reason')='stop'),
+       sum(json_extract(json,'$.request1_finish_reason')='tool_calls')
+  FROM ledger
+ WHERE source='gateway'
+   AND json_extract(json,'$.event')='tool_loop'
+   AND json_extract(json,'$.session_id')='reachy'
+   AND ts >= '2026-09-23T11:01:32' AND ts < '2026-09-23T15:52:00';
+-- 25 | 25 | 5 | 25 | 25 | 23 | 1 | 1          <- 2026-09-24, re-read
+-- ALL-TIME control, same reader, no window:
+-- 2970 | 454 | 224 | 66 | 66 | 58 | 4 | 3
+```
+
+**Every figure in §8's first three bullets reproduces exactly**, a day later
+and against a store that has grown by 47,505 ledger rows since: 25 rows, all
+`tools_offered 9`, five with calls; `tool_deltas_seen == calls` on 25 of 25 and
+`tool_deltas_dropped = 0` on 25 of 25; `request1_finish_reason`
+`aborted:first_clause` 23, `stop` 1, `tool_calls` 1.
+
+The `turn_request` line does not.
+
+```sql
+SELECT count(*), sum(json_extract(json,'$.directive_chars')=0)
+  FROM ledger
+ WHERE source='gateway'
+   AND json_extract(json,'$.event')='turn_request'
+   AND json_extract(json,'$.session_id')='reachy'
+   AND ts >= '2026-09-23T11:01:32' AND ts < '2026-09-23T15:52:00';
+-- 52 | 41            <- 2026-09-24, re-read
+-- ALL-TIME control: 145 | 118
+```
+
+> **§8's "52 `turn_request` rows, `directive_chars 0` on every one" is WRONG,
+> and it was wrong when it was written.** The row count is right — 52, and 52
+> again when the population is narrowed to rows whose `run_id` has a
+> `tool_loop` row. `directive_chars` is 0 on **41** of them. Eleven carry a
+> directive: **195 chars × 7, 681 × 3, 149 × 1**, the first at
+> **2026-09-23T15:03:24.499Z**, inside the window and 39 minutes before the
+> read. The 681-char row is `r7fea35203e41` at **15:41:00.382Z** — the
+> `[camera-presence]` wake results 77 §B.3 names at the same second, i.e.
+> `mind_loop/presence.py:466`, which §4's own table marks **"safe, ours"**.
+
+So §4's privacy default did **not** hold on every live row, and the sentence
+that said it did was a count taken without the query it needed. What §4's
+design *does* hold on, checked today: **`directive` (the bytes) is NULL on all
+145 rows** — `Turn.system_context_ours` has never been set, which is the part
+that protects Ryan's words. And the `messages` array A.2 records carries the
+key names **`chars`, `role`, `sha` and nothing else**, so a directive's text
+never reached the ledger by that route either.
+
+```sql
+SELECT count(*) FROM ledger
+ WHERE json_extract(json,'$.event')='turn_request'
+   AND json_extract(json,'$.directive') IS NOT NULL;   -- 0, all-time
+```
+
+**This is the fault the rule exists for, in this file, about this file's own
+headline section.** §4 asserted a default and §8 reported it as observed
+without asking; one `sum(...)` beside the count would have refuted it.
+
+### 13.2 Re-derived and MOVED — the population figures
+
+All re-run 2026-09-24 06:3xZ with the committed scripts, unchanged, against
+the live store. **The predicate is stable; the population has grown, and the
+base rate has not moved.**
+
+| figure | as published 2026-09-23 | re-read 2026-09-24 | command |
+|---|---|---|---|
+| §5.1 promise turns / with a `tool_loop` row / kept | 173 / 164 / 96 — **59 %** | **178 / 169 / 99 — 59 %** | `python3 bench/73/gx10-1/partB/b1_promise.py` |
+| §5.1 the 9-tool control ("428 voice turns, 40 kept") | 428 / 40 | **495 / 55** | same script, `CONTROL` line |
+| §5.2 kept-after-kept / missed-after-kept / kept-after-missed / missed-after-missed, all sessions | 63 / 26 / 26 / 41 | **64 / 28 / 27 / 41** | same |
+| §5.2 same, `bench19-speak` excluded | 56 / 20 / 20 / **17** | **57 / 22 / 21 / 17** | same |
+| §5.2 same, `reachy` only | 50 / 18 / 18 / 15 | **51 / 20 / 19 / 15** | same |
+| §5.5 boots `thinking off` / `thinking on` | 45 / **1** | **58 / 1** | `grep -c 'brain.app: turn: thinking off' ~/.local/state/hexapod/log/brain.log` (and `... thinking on`) |
+| §5.5 promise turns with no era at all | 98 of 164 | **98 of 169** | `python3 bench/73/gx10-1/partB/b1_era.py` |
+| §5.5 the current era's promise turns | **eight** | **thirteen** (era E6, `Qwen3.8-Flash-Next-NVFP4`) | same |
+| §2 / §5.6 `tool_loop` rows all-time | 3,617 / 3,616 | **3,690** | `SELECT count(*) FROM ledger WHERE json_extract(json,'$.event')='tool_loop'` |
+| §5.6 ledger rows / with a json `$.ts` | 540,151 / 365,940 | **587,656 / 402,053** | `SELECT count(*) FROM ledger [WHERE json_extract(json,'$.ts') IS NOT NULL]` |
+| §5.6 `tool_loop` rows with a json `$.ts` | **0 of 3,616** | **0 of 3,690** | same, with the event filter |
+| §7.1 assistant turns the cut predicate was held equal over | 3,541 | **3,609** (3,585 at the end of 2026-09-23) | `SELECT count(*) FROM turns WHERE role='assistant'` |
+
+**What did not move is what the file is about.** The base rate is **59 %** on
+178/169/99 as it was on 173/164/96; `missed-after-missed` is **41 → 17** on
+excluding `bench19-speak` exactly as §5.2 read it; the 2026-09-23 five-miss run
+is still the **second**-largest live run, behind the six of
+2026-09-14T06:36–06:39Z; **no promise turn in the store has ever run with
+thinking on** (0, re-read today), so §6.4's reading of arm 4 stands; and the
+`json '$.ts'` trap is still 0 of every `tool_loop` row.
+
+### 13.3 §5.6's zero-belief block has FLIPPED, by design
+
+§5.6 published "Is any request body recorded?" as five zeros. Two are no longer
+zero, and A.2 is the reason:
+
+```sql
+SELECT count(*) FROM ledger WHERE json LIKE '%"messages"%';   -- 0 -> 157
+SELECT count(*) FROM ledger WHERE json LIKE '%"tools":%';     -- 0 -> 157
+SELECT count(*) FROM ledger WHERE json LIKE '%"system"%';     -- 0 -> 157
+SELECT count(*) FROM ledger WHERE json LIKE '%"tool_specs"%'; -- 0 -> 0
+SELECT count(*) FROM ledger WHERE json LIKE '%"prompt":%';    -- 0 -> 0
+-- positive controls: '%"tool_loop"%' 3,616 -> 3,690;
+--                    '%"prompt_tokens"%' 19,623 -> 21,882
+```
+
+157 is exactly the `turn_request` population. **The next reconstruction is a
+replay for the turns recorded since 11:01:32Z and still a reconstruction for
+everything before it** — §6.1's three fidelity floors are permanent for the
+five misses and are not retroactively closed by A.2.
+
+### 13.4 Figures in this file with NO reproducible command
+
+Recorded as owed rather than invented, and **not** dropped. The precedent is
+results 75's 400-shift permutation null, recorded the same way today.
+
+| where | figure | why it cannot be rebuilt |
+|---|---|---|
+| §2 (`:133` as the audit cited it, **`:143` after this audit's headline insert at `:28`**) | `turn_request`'s INSERT cost `p50 0.288 / p95 0.534 / max 1.349 ms` | no script under `bench/73/`, no versions, no stamp; the timing harness was not committed |
+| §7.1 (`:622-623` as cited, **`:632-633` now**) | the fold-path cost — 3 promise turns, 3 bounded scans, 9 ledger rows, **2.2 ms wall**, **26 of 29** assistant rows paying nothing | "timed on the live store" with no command; `d1_seal_stability.py` does not produce it |
+| §7.1 (`:629` as cited, **`:639` now**) | the whole-tree receipt **5,853 passed … 222.86 s** | no command, no stamp on the line; results 74 §H.6 and results 77 record the same night's receipts as `uv run pytest -p no:randomly -m "not live and not slow"`, and that is an attribution, not this file's own record. **Not re-run by this audit**: another agent holds `tests/` and `session.py` |
+| §9.1 (`:701-708` as cited, **`:715-717` now**) | the bank's `0.030 s at 0.0995 FS` against the old app's `0.360–0.640 s at 0.2510` | the old app's clip is deliberately not in the repo (§9.4), so the right-hand column has no artefact on this box. The left-hand column **is** reproducible from `bench/73/gx10-1/sfx/tool-current.wav`, and results 77 §A.2 reproduces the ported clip's durations and peak byte-for-byte |
+| §9.3 | the Pi's readings (sfx played 4,620; 1.3 G free of 14 G; bytes 431,852) | taken over `ssh` on the robot, which is outside this audit's scope; task 76 is their file |
+
+### 13.5 A ledger trap found BY this audit, and it bit the audit first
+
+**An ISO-TEXT cutoff written with a trailing `Z` silently drops every row in
+its own boundary second.** `ledger.ts` is `2026-09-23T22:52:41.475Z`; the
+bound `'2026-09-23T22:52:41Z'` compares `'.'` (0x2E) against `'Z'` (0x5A) at
+the ninth character of the time, so the fractional row sorts **below** the
+bound and `ts >= '…41Z'` excludes it.
+
+```sql
+-- the same window, the same reader, one character apart
+… AND ts >= '2026-09-23T22:52:41Z'  -> 5 rows
+… AND ts >= '2026-09-23T22:52:41'   -> 6 rows     <- the true count
+```
+
+It is the same family as §5.6's `json '$.ts'` and as the UPPER-CASE
+`runs.state`: **a filter that returns a clean, plausible, smaller answer.**
+Every windowed count in this addendum was taken with the bare bound and shown
+its all-time control.

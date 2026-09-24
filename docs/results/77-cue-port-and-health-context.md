@@ -606,3 +606,135 @@ preference order:
 Whether anything in `~/bench-archive/77/bench-memories-removed-20260923T212122Z.json`
 should come back. `fact.ryan.life.his-name-is-ryan` is the obvious candidate;
 the false trait row from `t22-probe` is the obvious non-candidate.
+
+### 4. The five deleted Self lines have no writer, and each names the one it needs
+
+**Added to this list 2026-09-24 by a protocol audit** — the items were already
+in the file, at the site of the deletion, and were not on the open list. They
+are gathered here verbatim in substance, **nothing added**:
+
+| line | what it needs before it comes back |
+|---|---|
+| 6 Overheard | the floor gate's ring (`brain/turn/gates.py`, its `{ts, speaker, text}` entries) written to a state row this block reads |
+| 9 Lately | task 15's `episodic.json` lately line |
+| 10 Realign | task 15's `reflection.json.realign` note — the ≤ 10-day age gate goes with the line |
+| 11 the goal | task 15, plus Part C's reach-out gate. **Nothing has ever written `proactivity.reach_out`**, which `_goal`'s own docstring already said |
+| 14 With you | perception's roster half (Phase 4) and task 15's ritual clauses |
+
+*(Source: "What was removed, and what each removed line needs", `:305-317`.)*
+**They come back with their writer, not before** — and the seven lines that
+kept a real `mind.*` writer and lost only their fallback (`:300-303`) are
+**not** on this list, because they are working as intended.
+
+---
+
+## AUDIT ADDENDUM — 2026-09-24: the counts re-derived, with the queries
+
+**Added 2026-09-24 07:1xZ** (`date -u`, gx10-1), by a protocol audit against
+CLAUDE.md's handoff section. **Nothing above this line was rewritten and
+nothing was deleted.** Ryan's report at the head of this file and his
+authorisation for the deletion are his words to this session and are untouched.
+
+Store opened **read-only** (`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`,
+`uri=True`) while the brain served on pid 3998410. No column carrying his
+conversation was selected: ids, stamps, writers, key names and counts only.
+Every windowed count is published beside its all-time control.
+
+### A.2 and A.4 reproduce byte for byte, from the source tree
+
+The in-wheel decode at `:61-65` carried no command and no stamp. It is
+reproducible from the module the wheel ships, and it reproduces exactly:
+
+```
+$ cd body/src && python3 -c "
+import hashlib
+from body.shell.sfx_tool_pcm import decode_tool_pcm
+c = decode_tool_pcm()
+print(len(c), [len(x) for x in c], [round(len(x)/16000,2) for x in c],
+      [max(max(x),-min(x)) for x in c])
+h = hashlib.sha256()
+for x in c: h.update(x.tobytes())
+print(h.hexdigest())"
+5 [6080, 10240, 6080, 5760, 5760] [0.38, 0.64, 0.38, 0.36, 0.36] [8224, 8224, 8224, 8224, 8224]
+81166b3711e2585df61bbbcc1da13ad6e2d3e749689cf5f2a042d74f1e9ce86b
+```
+
+**Every figure at `:61-65` and the peak at `:132-135` and `:146-147`**: five
+clips, the same sample counts, the same seconds, peak **8224 = 0.25098 FS** on
+every one, and the **same `pcm sha256`**, re-read 2026-09-24 07:0xZ at HEAD
+`69e57fd3`. A.4's "**6 to 18** zero samples per clip and **no silent run at
+all**" reproduces too — zeros per clip **11 / 18 / 6 / 8 / 6**, longest run of
+consecutive zeros **2 / 2 / 1 / 1 / 1 samples**, i.e. never a silence.
+
+**What this does NOT check.** It reads the **source tree**, and §A.2's whole
+point is that it read the **built wheel** because the tree is not what goes on
+the Pi. The wheel `sha256 59f115e3…` and `435,314` bytes at `:72-73`, and the
+Pi-side read at `:556-557`, are **not** re-derivable here: the wheel is a build
+artefact at body **0.8.2** and this repo is at **0.8.4**, and the Pi is outside
+this audit's scope. The two tests named at `:68-70` are the standing check.
+
+### Part C's printed query does not produce Part C's number
+
+`:366-368` prints, beside "thirteen of the sixty-nine memory-tool ledger rows":
+
+```sql
+SELECT id, ts, writer, json FROM ledger WHERE source = 'memory' ORDER BY id;
+```
+
+That returns **583** rows at the moment of the deletion and **606** today — not
+69. The word that does the filtering is **"memory-tool"**, and it is in the
+prose and not in the SQL:
+
+```sql
+SELECT writer, count(*) FROM ledger
+ WHERE source='memory' AND ts <= '2026-09-23T21:21:00'
+ GROUP BY writer;
+-- brain.tools.memory  54
+-- brain.mind_loop      2
+-- mind.residents     527        <- the rewriter, not the tool
+```
+
+**54 + 2 = 56**, and 56 + the 13 deleted = **69**. So the figure is right and
+the query beside it is not the query: the population is
+`source='memory' AND writer IN ('brain.tools.memory','brain.mind_loop')`. This
+is the same shape as results 79 §4.5.1 — *a population filtered in the prose
+and not in the code* — and it is worth more here than in a bench column,
+because this one reached a finding and a fix.
+
+### Re-derived: what holds, and what moved
+
+| § | figure as published 2026-09-23 | re-read 2026-09-24 07:1xZ | query |
+|---|---|---|---|
+| B.3 (`:195-197`) | turn **7371** `source='voice'` at 15:42:50Z; **7372** `speech_outcome='spoken'`, **81,480 ms** of reply; both on `rdc5383699a89` | **all four exact** — 7371 voice 15:42:50.773Z, 7372 spoken, `spoken_ms` 81480, 15 chunks | the file's own `SELECT id, ts, source, speech_outcome FROM turns WHERE run_id='rdc5383699a89'`, plus `spoken_ms` |
+| second half (`:295-296`) | it spoke the fixture back on turns **7292** (07:06Z), **7384** (18:12Z), **7390** (19:52Z), **7392** (19:52Z) | **all four ids exist, all `role='assistant'`, all session `reachy`**, at 07:06:05.907Z, 18:12:31.035Z, 19:52:39.416Z, 19:52:56.865Z — the stamps match to the minute | `SELECT id, ts, role, session_id FROM turns WHERE id IN (7292,7384,7390,7392)` — **no `text` column selected** |
+| the deletion (`:494`) | deleted **12** state `self.*` rows | **0 `self.%` rows remain**, all-time. The deletion held and nothing has rewritten one | `SELECT count(*) FROM state WHERE key LIKE 'self.%'` |
+| the deletion (`:497`) | kept **5,940** `reachy` turns untouched | **5,940 exactly** at the deletion's own cutoff; **6,002** all-time today | `SELECT count(*) FROM turns WHERE session_id='reachy' [AND ts <= '2026-09-23T21:30:00']` |
+| the deletion (`:498`) | **56** memory rows remain | **56**, unchanged — `brain.tools.memory` 54 + `brain.mind_loop` 2, and not one has been added since | the writer query above, no cutoff |
+| Part C (`:363-364`) | **13 of 69 — 19 %** | **not recomputable as published**; 56 remain and 56 + 13 = 69 reconciles on the writer predicate | as above |
+
+**The cost stated plainly at `:514-516` is still paid**: `fact.ryan.life.` — the
+true row from `ceiling-4` — is among the 13 that are gone, and the archive at
+`~/bench-archive/77/` is the only copy. That is open item 3.
+
+### Figures with NO reproducible command
+
+Recorded as owed, dated, **not invented and not dropped**.
+
+| § | figure | why |
+|---|---|---|
+| B.3 (`:214-215`) | perception ran **13.8–14.0 Hz through 15:00–15:50**, and a `[camera-presence]` wake fired at **15:41:00**, ninety seconds before the sentence | no command, no source named — neither a ledger event nor a log window. **A partial corroboration turned up elsewhere in this audit**: results 73's `turn_request` rows carry a 681-character directive on run `r7fea35203e41` at **2026-09-23T15:41:00.382Z**, which is a wake directive at that second. The **Hz figure has nothing behind it here** |
+| B.3 (`:206-208`) | the `sight` vital's `status ok`, `reason "camera live"`, `streak_good 158` | read out of `state.mind.soma`; the file prints the `mind.soma` query at `:243-244` for the *other* read, not for this one |
+| B.4 (`:240-245`) | `vitals.mind.status='unknown'`, `line=None` at 21:31:51Z | the query **is** carried (`:243-244`); the stamp is carried; **not re-read here**, because `mind.soma` is rewritten every tick and the 21:31:51Z value no longer exists to read |
+| A.2 (`:72-73`) | wheel `sha256 59f115e3…`, **435,314** bytes, body **0.8.2** | a build artefact of a version this repo has moved past (0.8.4). Re-buildable only by building 0.8.2, which is not this audit's to do |
+| the deploy (`:556-557`) | the running venv's bank read **on the robot**: `[0.38, 0.64, 0.38, 0.36, 0.36]`, peaks all `0.25` | on the Pi, outside this audit's scope. The **same five durations and the same peak** are reproduced above from the module the wheel ships, which is as close as this box gets |
+| the receipt (`:561-562`) | **5904 passed, 12 skipped, 13 deselected, 1 xfailed, exit 0, 271.44s** | the command **is** carried, which is the right shape; there is no stamp on the line, and it was **not re-run**: another agent holds `tests/` and `session.py` (task 91) |
+| the restart (`:528-539`) | pid 2814194, `NRestarts 0`, and the four knobs off `/proc/2814194/environ` | that process is gone; the brain is live on **pid 3998410** (the child of wrapper 3998405) and no knob was read by this audit |
+
+### One ledger trap this audit hit, recorded so it costs once
+
+**An ISO-TEXT cutoff written with a trailing `Z` drops every row in its own
+boundary second.** `ledger.ts` is `2026-09-23T21:21:16.xxxZ`; in
+`ts >= '2026-09-23T21:21:16Z'` the `'.'` (0x2E) sorts below `'Z'` (0x5A), so the
+fractional row falls outside its own bound. Measured on a different file's
+population the same morning: the same window returned **5** rows with the `Z`
+and **6** without it. Bounds in this addendum carry no trailing `Z`.

@@ -165,3 +165,71 @@ reinstall from the network, which the disk now has room for.
     7.3G used, 5.9G free, 56 %
     body 0.8.1 running, error None, camera 200, link connected,
     identity_verified, 9 sfx banks, beeps on, 4 head-link sockets
+
+---
+
+## AUDIT ADDENDUM — 2026-09-24: no query is carried in this file, and why most of them cannot be
+
+**Added 2026-09-24 07:0xZ** (`date -u`, gx10-1), by a protocol audit against
+CLAUDE.md's handoff section. **Nothing above this line was rewritten and
+nothing was deleted.** Ryan's three authorisations at the head of the file are
+his words to this session and are untouched.
+
+### What this audit could and could not do
+
+**Every measurement in this file was taken on the Pi**, over
+`ssh pollen@10.0.0.43` and against `192.168.88.2`. The audit's own brief
+forbids touching the robot, so **not one figure here was re-derived**, and the
+honest record is that they are all in the same class: *figures reported
+without the command that produced them, on a box this audit may not read.*
+
+That is not a small omission. `df`, `du`, a distribution closure and an import
+check are all cheap, deterministic commands, and writing them down costs
+nothing at the moment of running them.
+
+### Figures with no reproducible command, by section
+
+| § | figure | what is missing |
+|---|---|---|
+| "The four readings" (`:32-38`) | `12G used, 1.3G free 91 %` → `7.3G used, 5.9G free 56 %`, and `apps_venv 1892 MB -> 391 MB`, `.cache 4.1 G -> 450 M` | no command. The shape is presumably `df -h /` and `du -shx`, but the flags decide the numbers (`-x`, `-h` rounding, which mount) and **a presumed command is not a command**. No `df`/`coreutils` version, and the stamps are minute-truncated (`17:00:xxZ`) |
+| "Where the space actually was" (`:44-49`) | `/home 4.3G`, `/usr 3.0G`, `/venvs 1.8G`, `/var 1.6G`, `/opt 483M`, `/restore 475M` | same: no command, no stamp at all on the block |
+| B.3 (`:53-58`) | **sixteen** files under `body/` mentioning rrrobot; **zero** import statements; `body` importing cleanly with `rrrobot` blocked on `sys.meta_path` | no grep, no script. The `sys.meta_path` check is the load-bearing one and is the one with no artefact |
+| The orphan set (`:78-80`, `:85`) | **139** installed distributions, **76** in the closure, **70** orphans; the re-measure at **19,604 unique files, 1,447 MB** against the first reader's impossible 2,381 MB | the 70 **names** are committed (`bench/76/gx10-1/orphans-removed-2026-09-23.txt`), which is what makes the set rebuildable; the *closure computation* is not. No script, no `uv`/`pip` version |
+| THE ERROR (`:99-102`, `:111`) | all **39** body submodules importing after the removal, and again after the reinstall | no command. For scale only, and **on a different tree and a different version**: `body/src/body` in this repo today holds 41 `.py` files, 38 of them not `__init__.py`, at body **0.8.4** — the Pi carried **0.8.1** that day. The two are not comparable and the 39 is not checked by it |
+| "Left in place" (`:143-149`) | `.cache/huggingface` **131 M**, `.cache/livekit-eou` **318 M**, `/var/swap` 1.3 G, `/usr` 3.0 G, `/opt/gst-plugins-rs` 437 M | no command, no stamp |
+| "Final state" (`:165-167`) | `7.3G used, 5.9G free, 56 %`, camera 200, 9 sfx banks, 4 head-link sockets | no command; the daemon endpoints that produced the second half are named nowhere on the line |
+
+**The one figure that IS reproducible on this box** is the way back's artefact:
+`body/env/wheels/body-0.8.0-py3-none-any.whl` is present in this repo, which is
+what item 2 of the open list below turns on.
+
+**What a later reader should not conclude.** None of this says the numbers are
+wrong. The 91 % → 56 % is corroborated by results 73 §9.3's independent
+16:16:06Z baseline (`1.3G free of 14G`) taken forty minutes earlier by a
+different step for a different reason, and the `sounddevice` error and its
+recovery are narrated with the commands that took them (`:108`, `:114-116`),
+which is the part of this file that does carry its own record.
+
+### OPEN / UNTESTED — gathered, not invented
+
+This file had no such list; both items below already sat inline and **nothing
+is added to them**.
+
+1. **`DEFAULT_PREVIOUS_APP` is still `"rrrobot"`.** `body/shell/config.py:101`,
+   "the app the way-back route restarts", read by `httpapi.py:416`, pointing at
+   an app that was removed from the Pi in this task. Repointable with no code
+   change via `BODY_PREVIOUS_APP` (`config.py:674`). Left as it is; Ryan was
+   told. *(`:70-74`.)*
+2. **The way back is UNTESTED.** Body 0.8.0's wheel is the only route now, by
+   Ryan's own decision, and the install sequence is results 73 §9.3's hand
+   sequence. **Nobody has run it.** An untested rollback on a robot whose
+   fallback app has been deleted is the item on this list that costs the most
+   if it is wrong. *(`:153-158`.)*
+   **Note added by this audit:** the wheel itself was confirmed present on
+   gx10-1 today (`body/env/wheels/body-0.8.0-py3-none-any.whl`); that its
+   install works on the Pi's current venv is what remains untested, and this
+   audit may not test it.
+3. **The 70 removed distributions reinstall from the network.** Recorded as a
+   condition of the final state rather than as a risk that was accepted and
+   closed: the disk now has room for them, and nothing has re-pulled one.
+   *(`:160-161`.)*
