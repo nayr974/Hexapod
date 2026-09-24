@@ -690,6 +690,15 @@ other worker's box; a brief names the box it is for.
   mutant removes one guard from a harness that hands it the state it
   wants; agreement among tests that each build their own favourable
   state is not coverage. Test the sequence, not the predicates.
+  And a bench control is not reproducible on the live engine: on
+  2026-09-24 arm A of task 94 (identical body, seeds and 16,000-token
+  cached prefix) ninety minutes apart was 2 of 36 identical at one decode
+  and 0 of 36 at temperature 0, because batching against background
+  traffic makes the kernels non-batch-invariant; the control's own tool
+  score went 4 of 4 to 2 of 4 and a round-one disqualification of an arm
+  on that line was retracted. A control is INTERLEAVED with its arms in
+  one sequence, and a small-count line (n under 40) is read as a
+  difference only against an interleaved control.
   And a default that selects a PIPELINE is a fixture, not a default: a
   test helper that builds a bare config exercises whichever branch the
   dataclass default names, whatever the robot runs. On 2026-09-24 task
@@ -1027,6 +1036,13 @@ other worker's box; a brief names the box it is for.
   line by asking the repository, not the report. A record about a live
   system that the system does not match is worst when it arrives through
   the channel treated as authoritative.
+  And "resolves on origin" is not "is in the tree the wrapper runs from":
+  the same evening both hashes passed `git branch -r --contains` and were
+  absent from the restarting box's HEAD (origin had moved 25 commits past
+  the ref the planning session quoted); a restart's step line names only
+  hashes that pass `git merge-base --is-ancestor <hash> HEAD` on that
+  box, and a merge taken after a receipt voids the receipt (retaken at
+  bd16ac39: 6113 against 6098).
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
