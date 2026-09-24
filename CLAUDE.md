@@ -884,6 +884,14 @@ other worker's box; a brief names the box it is for.
   (task 89 B.5, gx10-1's read). A windowed count is checked against its
   all-time control in the same call; equal is the instrument, not the
   answer.
+  The third member: an ISO-text bound written WITH a trailing `Z` drops
+  every row in its own boundary second, because `'.'` (0x2E) sorts below
+  `'Z'` (0x5A), so `'…41.475Z' < '…41Z'`; `ts >= '…22:52:41Z'` returned 27
+  where the bound without the `Z` returned 28 (2026-09-24, the protocol
+  audit). A cutoff is written to the precision the column carries, or
+  without the suffix, and the three traps fail in three directions: too
+  few (T against space), too many (epoch against text), one second short
+  (the `Z`).
 - A cumulative counter or histogram has no window without a snapshot at
   the boundary, so a change whose effect is to be read from an engine's
   `/metrics` is preceded by a full scrape stored beside the change (the

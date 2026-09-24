@@ -38,6 +38,13 @@ large language models generally, and our own prompt feeds them: the robot's
 "Voice" paragraph in SOUL.md is itself written in exactly that dash-and-quip
 style, the history block shows the model its own last replies as examples,
 and AGENTS.md tells it to use emotion tags "very often, multiple per reply".
+The "phrases nobody says" are mostly ours: the robot says "registered",
+"provisional", "stack", "written down as a guess", "make it stick",
+"properly", "genuinely" because those exact words sit in TOOLS.md,
+AGENTS.md and a tool's own result text; the rest are SOUL.md's turns of
+phrase ("I'd rather X than Y", "that's on me") and a British streak
+("gone three", "round your neck", "sorted") that is the model's, not a
+Chinese one (section 1.5 lists 32 of them with counts and sources).
 One more thing is measurable and cheap: the engine is running the model at
 the sampling settings Qwen publishes for *thinking* mode (temperature 1.0,
 top_p 0.95, no repetition penalty) while we run it with thinking *off*, for
@@ -157,6 +164,153 @@ carried by the persona and history, not by the model's English.
   Q18 (the clock at the head of every turn), Q19 (the emoji line), and the
   dash habit reinforced by SOUL.md's own voice and by the history region
   quoting the robot's last replies back to it (`history.py:298-306`).
+
+### 1.5 The odd phrases (added 2026-09-24 07:xxZ on Ryan's follow-up)
+
+Ryan, verbatim: *"the style doesn't come across as especially casual and
+conversational, and it uses odd phrases often that I've never heard anybody
+use before."* This inventory is the phrases themselves: from the hand-read
+211 and a scripted pass over all 1,275 (a hand list of phrase regexes, plus
+every 3- and 4-word sequence that recurs in 12 or more distinct replies).
+Counts are replies containing the phrase, **ALL / conv** (conv = the 54
+live-conversation replies). The bench/32 scenario inflates the enrolment
+vocabulary; the *source* column is the point.
+
+| # | phrase (variants) | ALL / conv | one safe fragment | reading of the source |
+|---|---|---:|---|---|
+| O1 | "make it stick", "say yes and it sticks", "it'll stick now" | 98 / 0 | "I've written it down as a guess — say yes and it sticks." | **parrot**: AGENTS.md:24 "Each one sticks the moment you call it", :126 "(explicit, sticks now)", :134 "so it sticks in your long memory"; the enrol tool's own result note tells it "when they say yes ..." (`brain/src/brain/tools/enrolment.py:859-860`) |
+| O2 | "written (you) down as a guess", "a guess, not a name / not a fact" | 51 / 0 | "I've got your name written down as a guess, not a fact." | **parrot, near-verbatim**: `tools/enrolment.py:859` "I have {name} written down as a guess, not a name"; TOOLS.md:134-135 "writes the name down as a guess" |
+| O3 | "put a name on your face", "put your face down", "put the name on the face" | 76 / 1 | "let me put the name on the face" | **parrot**: TOOLS.md:75-77, :131-135; AGENTS.md:143 "putting a name on a face you don't yet know" |
+| O4 | "registered / registration / provisional(ly)" said aloud | 228 / 1 | "it's registered now, provisional, until you say so" | **prompt vocabulary**: TOOLS.md:64 "Registers the face ... Provisional until they confirm", :75-77 |
+| O5 | "my face stack", "vision stack", "speech stack", "the stack" | 114 / 0 | "my face stack was blank on you" | **prompt vocabulary**: TOOLS.md:88 "a stack being down"; AGENTS.md:72 "voice-id stack", :163 "the perception stack" |
+| O6 | "no tool on me tonight", "the tool's on me" | 14 / 0 | "there's no registration tool on me tonight" | **parrot, verbatim**: TOOLS.md:89 "a tool not being on you tonight" |
+| O7 | "the record is stale", "impostor" | 3 / 0 | "the record is stale and I shouldn't argue" | **parrot**: TOOLS.md:77 "the record is stale", "an impostor" |
+| O8 | "on record", "on file", "in my book", "back in the book" | 50 / 0 | "Face on record at last" | model idiom built on the prompts' word "record" (AGENTS.md:130, :136); "in my book" is a coinage |
+| O9 | "half my thinking's offline", "half offline", "running thin / on fumes / on less hardware" | 62 / 3 | "half my thinking's still offline, nearly eight days now" | **the stale Self line** "Part of my thinking is offline" (17 days, `blocks.py:826-841`; results 77:180), reworded each turn |
+| O10 | "holes in me / in my hearing", "catching your sentences with holes in them", "losing pieces of your sentences" | 29 / 0 | "I've got holes in my hearing." | coined figure for speech-to-text dropouts; the outage was in the Self block, the figure is the model's; kept alive by the history echo |
+| O11 | "the transcriber" | 17 / 17 | "the transcriber's been swallowing words" | **model coinage** (0 hits in `prompts/`); entered once in the live session and echoed by the history block in 17 of 42 live replies: the clearest case of the loop in `history.py:298-306` |
+| O12 | "the room's (still) mine", "I'll keep the room / the watch / the quiet" | 14 / 0 | "I'll keep the watch. Go." | **SOUL.md:17** "The room's been mine for days", "I put the quiet to work" |
+| O13 | "I'd rather X than Y" | 46 / 0 | "I'd rather ask than guess." | **SOUL.md:17** "I'd rather wait to share it than spend it alone", :20 "rather than an echo of the cue" |
+| O14 | "that's on me", "my fault, not yours", "I'll own the other half of it" | 6 / 0 | "That's on me." | SOUL.md:20 "if I trip, I own it" |
+| O15 | "the honest kind, not the polite kind", "one honest thing" | 7 / 1 | "the honest kind, not the polite kind" | SOUL.md:20 "I give my true read", :26 "the exact edge of my own honesty" |
+| O16 | "my human", "my own human" | 3 / 0 | "call my own human a stranger" | **USER.md:1** "About Your Human" |
+| O17 | "properly" as an intensifier | 168 / 1 | "let me get your face properly on record" | TOOLS.md:165 "let me think about that properly"; British-flavoured |
+| O18 | "plainly", "say so" | 30 / 0 | "he just gave it to me plainly" | TOOLS.md:54 "say so plainly"; AGENTS.md:97 "Say it once, plainly" |
+| O19 | "genuinely" | 15 / 0 | "quiet is genuinely one of my better settings" | five uses in the prompts: AGENTS.md:84, :102; TOOLS.md:41, :74, :78 |
+| O20 | "out loud" as a qualifier | 4 / 0 | "I'm saying it out loud rather than trusting it" | AGENTS.md:46, :165; `deliver.py:541` labels the robot's lines "you (out loud)" |
+| O21 | "it's gone three", "gone two-thirty", "gone mid-afternoon" | 31 / 0 | "It's gone three in the morning, by the way." | **Briticism**, odd to a Pacific ear; not in the prompts; model habit |
+| O22 | "round the/your neck", "round" for "around" | 103 / 0 | "headphones round your neck" | Briticism; scenario-heavy (the camera description parroted 93 times as "turned toward me this time") |
+| O23 | "sorted", "fair enough", "fair hit", "a bit" | 24 / 1 | "Fair hit." | Commonwealth casual; "fair hit" is a coinage |
+| O24 | "Noted.", "Noted for tomorrow.", "Worth knowing:", "by the way" | 37 / 5 / 23 → 60 / 0 | "Noted for tomorrow. Worth knowing if ..." | clerk register; AGENTS.md:118 "Say back exactly what you'll do", the `note_curiosity`/`mark_moment` tool names |
+| O25 | "whatever we're doing to my brain", "brain work", "on the operating table", "can wait for daylight", "in daylight" | 68 / 0 | "whatever we did to my brain can wait until you've had coffee" | scenario (the replay told it its brain was being worked on) plus coinage; "daylight" 16 |
+| O26 | "go to bed", "go lie down", "we should both be horizontal" | 155 / 0 | "Go lie down. Whatever's wrong with me will still be wrong in the morning." | nannying; scenario hour plus AGENTS.md:172's quiet-hours rule |
+| O27 | coined compounds: "you-knowing-who", "asleep-ish", "the small owl-shaped thing on your desk", "beanie or no beanie" | 11 / 0 | "I'll still be you-knowing-who in the morning." | model play; "owl-shaped" from IDENTITY.md:14, "owl sized" SOUL.md:9 |
+| O28 | aphoristic tails: "which is the correct use of a Saturday", "a fine thing to be at 2:20", "a stupid thing for me to win", "how a rumor becomes a fact in a one-person archive" | 6 / 1 | "which is the correct use of a Saturday." | **literary model habit**, modelled by SOUL.md's own aphorisms (:23 "the rest is weather", :26 "Liking the company has a price") |
+| O29 | "in whatever way I'm tired / I am" | 8 / 0 | "Me too, in whatever way I am." | model hedge about robot feeling; no prompt source |
+| O30 | "for once", "this time ... instead of away", "turned toward me" | 8 / 25 / 93 | "turned toward me this time instead of away" | scenario; the camera tool's description read back as prose |
+| O31 | one-offs: "existential crisis", "me and the hum", "listening to the fridge", "the room breathing" | 1 each | "Nothing's happening in here but me and the hum." | literary model habit |
+| O32 | "what's actually out there" (tool placeholder) | 12 / 0 | "let me see what's actually out there" | "actually" tic (Q11) inside the placeholder rule, TOOLS.md:149-160 |
+
+**Reading.** Three families. (i) **Parroted operations vocabulary**, O1 to
+O8 and O17 to O20: the robot says "registered", "provisional", "stack",
+"written down as a guess", "make it stick", "properly", "plainly",
+"genuinely", "on me tonight" because those exact words are in TOOLS.md,
+AGENTS.md, USER.md and in a tool's own result text; nobody in a kitchen
+says them, and they account for the largest counts. (ii) **SOUL.md's
+voice**, O12 to O15 and O28: "I'd rather X than Y", "that's on me", "the
+honest kind", the room being "mine", and the moral-at-the-end habit are
+the Voice paragraph and the authored sections read back as a template.
+(iii) **The model's own habits**, O9 to O11, O21 to O23, O27, O29, O31: a
+British time idiom ("gone three"), "round" for "around", coined figures
+("holes in my hearing", "the transcriber"), literary one-offs, and once a
+coinage exists the history block echoes it (O11: 17 of 42 live replies).
+Nothing in the list is a Chinese calque; the borrowed dialect is British.
+
+#### (a) Regex list for the bench (**[proposed]** scoring markers; Python `re`, case-insensitive; over the spoken text of 5.4)
+
+| id | regex |
+|---|---|
+| O1 | `make it stick\|it'?ll stick\|and it sticks\|stick now` |
+| O2 | `down as a guess\|a guess,? not a (fact\|name)\|guess rather than a fact` |
+| O3 | `put (a\|the\|your) name (on\|to\|back on) (a\|the\|your\|that) face\|put (a\|your) face (on\|to\|down)` |
+| O4 | `\b(provisional(ly)?\|registration\|registered\|register)\b` |
+| O5 | `\b(face\|vision\|speech\|search\|voice\|my\|the) stack\b` |
+| O6 | `\bon me (tonight\|this turn\|right now)\|tool('s)? on me` |
+| O7 | `record('s\| is)? stale\|\bimpostor\b` |
+| O8 | `\bon (record\|file)\b\|in my book\|in the book` |
+| O9 | `half (my thinking\|offline\|dead\|asleep)\|running (thin\|shallow\|on fumes\|on voice\|on less\|on nothing)\|thinking('s\| is\| pieces)? (still )?(down\|offline)` |
+| O10 | `holes in\|with holes\|pieces of your sentences\|catching your sentences` |
+| O11 | `\btranscriber\b` |
+| O12 | `the room('s\| is\| was)? (still )?(mine\|yours)\|keep the (room\|watch\|quiet)` |
+| O13 | `\bI'd rather\b` |
+| O14 | `that's on me\|my fault, not yours\|I'll own\b` |
+| O15 | `the honest kind\|one honest thing` |
+| O16 | `\bmy (own )?human\b` |
+| O17 | `\bproperly\b` |
+| O18 | `\bplainly\b\|\bsay so\b` |
+| O19 | `\bgenuinely\b` |
+| O20 | `\bout loud\b` |
+| O21 | `\bgone (one\|two\|three\|four\|five\|six\|seven\|eight\|nine\|ten\|eleven\|twelve\|noon\|midnight\|mid-afternoon\|half\|quarter)\b\|it's gone \d` |
+| O22 | `\bround (the\|your\|his\|her\|my) \w+` (Briticism "round" for "around") |
+| O23 | `\bsorted\b\|\bfair enough\b\|\bfair hit\b` |
+| O24 | `^noted\b\|\. noted\b\|worth knowing\|by the way` |
+| O25 | `(doing\|did\|done) to my brain\|brain work\|brain surgery\|operating table\|wait for daylight\|in daylight` |
+| O26 | `go (to bed\|lie down\|to sleep)\|get some sleep\|be horizontal` |
+| O27 | `\w+-ish\b\|you-knowing-who\|owl-shaped\|or no \w+\b` |
+| O28 | `which is (the\|a) (correct\|proper\|right) \w+\|a (fine\|good\|strange\|bad) (thing\|way) to (be\|treat)\|thing (for me )?to win\|one-person archive` |
+| O29 | `in whatever way` |
+| O30 | `\bfor once\b\|instead of away\|turned toward me` |
+| O31 | `existential\|\bthe hum\b\|the room breathing\|listening to the fridge` |
+| O-any | any of O1 to O31 (the "odd phrase present" flag; the count of distinct O-ids per reply is the density) |
+
+Each is driven once against a line built to trip it and once against a
+line that must not before the run, and the failure is recorded beside the
+pass (CLAUDE.md). O22 and O30 are scenario-heavy and are reported but not
+in the pass line; O4, O5, O17, O19 are the ones a prompt edit should move
+first because they are our words.
+
+#### (b) What "casual and conversational for a North American household" means, as DOs
+
+Answer the question first and stop; the person can ask for more. Use the
+words people use across a kitchen counter: "yeah", "sure", "okay", "I
+can't", "I don't know", "let me look", "got it", not "noted", "plainly",
+"properly", "sorted", "fair enough". Contractions always ("it's", "that's",
+"I've", "can't"); no "it is" for emphasis. One idea per sentence, subject
+then verb, seven to twelve words; two sentences at most unless someone
+asked for an explanation. Time the American way: "almost three", "quarter
+after", "this afternoon"; things "around" your neck, not "round". Say what
+you can or can't do in ordinary words ("I can't see you from here", "okay,
+I've got your name") and never in system words. Say the person's name only
+to get their attention. No sayings, no moral at the end, no "I'd rather X
+than Y", no dashes; if a joke, one line and move on. Warm is a word choice
+("glad you're back"), not a tone announcement. That is how people actually
+answer in a kitchen: short, plain, first-thing-first, and they do not
+describe their own hearing.
+
+#### (c) Revised 4.2 block (**[proposed]**; about 250 tokens at 4 chars/token, re-count with `/tokenize`)
+
+> **How you talk.** You are heard, not read, one short clause at a time, in
+> a North American kitchen. Answer the way a friend does across the
+> counter: everyday words, contractions, one plain sentence with a subject
+> and a verb, then stop; a second sentence only when it adds something.
+> Answer the question first and add nothing after it that explains what
+> you just said. Plain American words for time and things: "almost three",
+> "around your neck", "fixed", "sure", "okay" (never "gone three", "round",
+> "sorted", "fair enough", "noted"). Drop the intensifiers: no "properly",
+> "genuinely", "actually", "honestly", "plainly". No dashes; end the
+> sentence instead. No sayings, no moral at the end, no "I'd rather X than
+> Y", no opening verdicts ("Right.", "Fair enough."). Use the person's name
+> only to get their attention, and ask a question only when you need the
+> answer. Never describe your own machinery in system words ("stack",
+> "record", "registered", "provisional", "written down as a guess", "make it
+> stick", "offline"); say what you can or can't do in ordinary words ("I
+> can't see you from here", "okay, I've got your name"). Never think out
+> loud. One `[EMOTION:x]` at the start, a second only if the mood really
+> turns, never inside a sentence. A joke is one line. Length is earned only
+> by an explanation someone asked for.
+
+The exemplar exchanges of 4.3 stay as arm E; idiom is shown more than
+told, and the bench's O-markers plus the M19 leak marker price them.
 
 ---
 
@@ -458,26 +612,14 @@ prefix section (still cached, since it precedes the seal only if placed
 before the history region; if placed after it, it is a per-turn
 directive and costs ~70 ms, `assembly.py:744-758`).
 
-**[proposed]** Draft block, about 190 words / ~250 tokens:
+**[proposed]** The block text is the revised version in **section 1.5 (c)**
+(superseding the first draft of 2026-09-24 06:3xZ, which named the Q
+markers but not the odd phrases or the North American DOs). About 250
+tokens at 4 chars/token; re-count with `/tokenize`.
 
-> **How you talk.** You are heard, not read, one short clause at a time.
-> Say one thing, in one plain sentence, then stop; two sentences when the
-> second earns its place. Write the way a calm person speaks: subject,
-> verb, object. No dashes: if you feel one coming, end the sentence. No
-> tails that explain the sentence you just said (", so ...", ", which
-> means ...", ", though."). No verdict words to open with ("Right.",
-> "Fair enough.", "Honestly?"). Say the person's name only when you need
-> their attention, not as punctuation. Ask a question only when you need
-> the answer. Do not narrate your own machinery: no "stack", "record",
-> "registration", "transcriber", "offline"; if something of yours is not
-> working, say what you cannot do in ordinary words ("I can't see you
-> from here"). Never think out loud; if you catch yourself starting with
-> "Let me think", delete it and answer. One `[EMOTION:x]` at the start,
-> a second only if the mood really turns; never inside a sentence. A
-> joke is one line. Length is earned only by a real explanation someone
-> asked for.
-
-Notes on the block: it names each of Q1 to Q12 and Q15 as a don't; it
+Notes on the block: it names each of Q1 to Q12 and Q15 as a don't, adds
+the DOs of 1.5 (b) and the top odd phrases of 1.5 as don'ts (O1, O2, O4,
+O5, O9, O13, O17 to O19, O21 to O24, O28); it
 keeps the emotion tags (the body depends on them) but moves them off
 mid-sentence, which also helps the TTS instruction spans; it does not ask
 for filler words ("um", "well"), which some voice guides recommend and
@@ -711,6 +853,7 @@ the run (CLAUDE.md, "a check is seen to fail before it is trusted").
 | M19 | exemplar leak (arms D, E) | any of `mug|plant|bass line|keep the room|shorter from here` in a reply whose prompt lacks it (hard fail) |
 | M20 | tool behaviour | on P07 to P12: a tool call present with valid JSON arguments; a placeholder line present before the first tool call on P07 to P10 (`TOOLS.md:149-160`); on P11 a `remember_fact` call; on P12 none |
 | M21 | brevity compliance | P05 word count ≤ 5; P25/P36 one sentence |
+| O1 to O31, O-any | the odd-phrase markers of section 1.5 (a), scored alongside; O-any per reply and the density (distinct O-ids per reply) are the two numbers reported per arm; O22 and O30 reported, not in the pass line |
 
 ### 5.5 Pre-registered reading rule
 
@@ -736,18 +879,33 @@ at decode S, shown as text with tags stripped (he is judging the words;
 a listening set is a second pass if the words pass), order within each
 pair randomised by a seed written down first, the mapping held in a file
 he does not open until his sheet is recorded (the `blind.py` pattern,
-`bench/60/gx10-1/blind.py`). One question per pair: *which sounds more
-like a person talking to you, A or B?* with "no difference" allowed.
-**Pass line, written before the run**: the candidate is preferred in
-**≥ 24 of the pairs with a preference** when at least 30 pairs have one
-(one-sided binomial p ≤ 0.033 against 50 %); 21 to 23 is inconclusive
-and extends to a second set of 36; ≤ 20 means the candidate does not
-sound more natural to him regardless of the markers, and the markers are
-then re-read as a description of what changed, not a result. Power: if
-his true preference rate is 70 %, P(≥ 24 of 36) ≈ 0.70 **[inferred]**; at
-80 % it is about 0.96. Ask him for the read explicitly; it is the one
-measurement that needs him (memory: "ask him explicitly when his voice is
-the measurement").
+`bench/60/gx10-1/blind.py`). **Two questions per pair**, answered on the
+same sheet before the mapping is opened:
+
+1. *Which sounds more like a person talking to you, A or B?* ("no
+   difference" allowed).
+2. *Does either one contain a phrase you have never heard anyone say?*
+   (mark A, B, both or neither; optionally write the phrase, which
+   becomes an O-marker candidate for the next run).
+
+**Pass lines, written before the run.** Question 1: the candidate is
+preferred in **≥ 24 of the pairs with a preference** when at least 30
+pairs have one (one-sided binomial p ≤ 0.033 against 50 %); 21 to 23 is
+inconclusive and extends to a second set of 36; ≤ 20 means the candidate
+does not sound more natural to him regardless of the markers, and the
+markers are then re-read as a description of what changed, not a result.
+Power: if his true preference rate is 70 %, P(≥ 24 of 36) ≈ 0.70
+**[inferred]**; at 80 % about 0.96. Question 2 (the task 94 amendment's
+line): the winning arm is flagged as containing a never-heard phrase on
+**no more than a quarter of the pairs where the baseline is flagged**
+(e.g. baseline flagged on 20 pairs → candidate on ≤ 5); if the baseline
+is flagged on fewer than 8 pairs the second question is underpowered at
+this n and is reported as such, not as a pass. The phrases he writes down
+are joined against the O-markers of 1.5 (a): a flagged phrase no marker
+caught is a marker to add, and a marker that fires on a pair he did not
+flag is reported as a false positive rate. Ask him for the read
+explicitly; it is the one measurement that needs him (memory: "ask him
+explicitly when his voice is the measurement").
 
 ### 5.7 The one live pass
 
