@@ -1016,6 +1016,17 @@ other worker's box; a brief names the box it is for.
   on every restart, so a guard that dodges a clock window is wrong by
   the next day; a hold or an abort is by STATE (a synthesis in flight,
   a run speaking), never by phase.
+- A hash quoted as landed is checked on origin by the one who quotes
+  it, and a step line names only commits `git cat-file` resolves in the
+  tree that restarts: on 2026-09-24 the planning session's handoff
+  (57397d86) recorded a second box's work as riding the next restart
+  when its thirteen commits of the day existed on that box alone (its
+  push waits on Ryan's word in its own terminal), because the planning
+  session's "on origin (6a64c150)" named its own commit and the worker
+  read it as its own taken up; gx10-1 caught it one step from a step
+  line by asking the repository, not the report. A record about a live
+  system that the system does not match is worst when it arrives through
+  the channel treated as authoritative.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
