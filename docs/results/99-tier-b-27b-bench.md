@@ -1118,3 +1118,120 @@ with an eleven-kill record and no wedges, and a load-log discipline that
 survives the failure it documents. The morning's question — *what took the
 42 GiB* — is answered as far as vLLM's own surface allows: it is the profiling
 forward pass, it is host-side, and nothing vLLM exposes will shrink it.
+
+---
+
+# Part H, 21:48–22:17Z: an engine that serves, and cannot do the job
+
+**The twelfth load is the first that served.** Not stock vLLM: MiaAI's recipe,
+which had already run on this box in September (task 58) and was still here in
+full — image, checkpoint, patches and PLE cache.
+
+## It serves
+
+Launched 21:48:23Z exactly as `bench/58/gx10-2/B-launch-command.sh`. Serving at
+**22:00:20Z**.
+
+```
+GET /v1/models -> {"id":"qwen3.8-flash-next",
+                   root "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+                   max_model_len 262144}
+"Available KV cache memory: 16.73 GiB"
+"GPU KV cache size: 1,117,407 tokens, max concurrency 4.26x at 262,144"
+"init engine (profile, create kv cache, warmup model) took 77.39 s"
+Capturing CUDA graphs (FULL) — completed
+```
+
+**It completed the profiling step in 77 seconds** — the step that killed all
+eleven stock loads. GPU resident **93,254 MiB (91 GiB)**.
+
+Steady state over 480 samples of the 1 Hz record, engine alone:
+**mean MemAvailable 15.10 GiB, min 14.85, max `pressure_some_avg10` 0.53.**
+Results 58 recorded 15.86 GiB in September; the shape reproduced within
+0.8 GiB three days later.
+
+**The floor ruling is why this is a result and not a twelfth kill.** The engine
+settles at 15.1 GiB — *below* the 16 GiB watchdog floor used all night. At 16
+it would have been SIGKILLed about five seconds after startup completed, and
+the kill line would have looked exactly like the other eleven. Reading task 58's
+own steady-state figures **before** opening the window, and noticing they sat
+under my floor, is the whole of the difference. Floor 8 / ceiling 40 was ruled
+on that reading; the watchdog never fired.
+
+Both guards behaved, in the right order. The recipe's own
+`--memory 100g --memory-swap 100g` cgroup cap is the primary — verified applied
+by `docker inspect`, not merely passed — and the watchdog is the backstop.
+
+## And it cannot serve four of the five production shapes
+
+`qwen3.8-flash-next` is a **reasoning model**. Its stream carries
+`delta.reasoning` and only emits `delta.content` once reasoning ends. At the
+production ceilings the budget is spent before any answer exists:
+
+| shape | ceiling | result |
+|---|---|---|
+| floor classifier | 24 | no content emitted |
+| gist | 60 | no content emitted |
+| intent | 80 | no content emitted |
+| preoccupation | 200 | no content emitted |
+| **describe** | **600** | **TTFT 5,682 ms, e2e 9,588 ms, 104.6 tok/s, prompt 493, completion 366** |
+
+Only `describe` completes. For scale, the floor classifier's deadline is
+**1.0 s** (`gates.py`, `FLOOR_CLASSIFY_DEADLINE_S`) and the one shape that
+answers here takes **5.7 s to its first token**.
+
+**This is a harder verdict on Tier B viability than memory would have been.** An
+engine that fits is not an engine that can do the work.
+
+### What in that table is mine, and not the engine's
+
+Two defects in the harness, stated because the four empty rows are not purely
+the engine's fault:
+
+1. It counted only `delta.content`, so a reasoning-only response registered no
+   TTFT at all and fell out of the sample.
+2. It omitted `thinking`, which production **does** set — `gates.py` builds the
+   floor classifier with `thinking=False` ("the cortex trap: thinking strands
+   the answer"). The production shape disables reasoning; my harness did not.
+
+So the honest statement is that the engine reasons by default *and* the bench
+did not reproduce the production field that turns it off. A rerun must carry
+`thinking=False` before the four empty rows can be attributed.
+
+**One number is discarded rather than reported:** the `intent` row showed
+177,835 tok/s, from dividing 80 tokens by a near-zero interval on 2 of 20
+samples. A figure that absurd is an instrument reporting on something other
+than what was asked.
+
+## The coexistence read did not happen, and not for the reason expected
+
+STT and TTS were started beside the engine at 22:09:16Z. Neither reached
+`active` in eight minutes, and **neither was memory-blocked** — MemAvailable sat
+at 13.5–14.8 GiB throughout and never fell.
+
+Both were in `start-pre`:
+
+- **TTS holds a Tier B start barrier.** Its unit waits for Tier B's endpoint
+  (`HEXAPOD_TIER_B_WAIT`, `tts-qwen3-vc.service:318-327`), and Tier B was
+  stopped for the window. Confirmed on restore: TTS went `active` at 22:16:31Z,
+  **the same sample in which `:8004` first answered 401.**
+- **STT was in `check-models.sh`**, its hash verification.
+
+The barrier exists on purpose and `box.env` documents the override. I did not
+set it: overriding a deliberate startup guard, or editing the robot's config,
+is not something to do for a bench without asking. **So whether Flash-Next can
+coexist with speech is still unmeasured**, and the arithmetic that remains is
+only suggestive: 15.1 GiB free with the engine alone, against ~6.9 GiB for STT
+(1.25) and TTS (5.6) — leaving ~8 GiB, which is the watchdog floor itself.
+
+## Where Part H leaves task 99
+
+**Answered:** an engine of this size *can* load and serve on this box, the
+profiling wall is a stock-vLLM property and not a hardware limit, and the
+recipe that clears it is on disk and reproducible.
+
+**Not answered:** whether it can coexist with speech (blocked by a start
+barrier), and whether it can meet the production shapes at all (four of five
+produced nothing, for reasons partly mine).
+
+**Not attempted:** Parts C, D and F.3.
