@@ -1,0 +1,636 @@
+{
+"meta": {
+"model": "qwen3.8-flash-next",
+"url": "http://127.0.0.1:18300",
+"block": 1600,
+"max_tokens": 512,
+"thinking": false,
+"serve_line": "2026-09-23T01:53:05Z",
+"session_id": "bench-style-94b",
+"arms": {
+"A": {
+"label": "A baseline (today's body)",
+"root": "/home/ryan/Repos/Hexapod/prompts",
+"sampling": {}
+},
+"B": {
+"label": "B sampling only",
+"root": "/home/ryan/Repos/Hexapod/prompts",
+"sampling": {
+"temperature": 0.7,
+"top_p": 0.8,
+"top_k": 20,
+"min_p": 0.0,
+"presence_penalty": 1.5
+}
+},
+"D": {
+"label": "D block (revised 4.2 + 4.4 edit)",
+"root": "/dev/shm/t94-prompts/D",
+"sampling": {}
+},
+"E": {
+"label": "E block + exemplars",
+"root": "/dev/shm/t94-prompts/E",
+"sampling": {}
+},
+"F": {
+"label": "F everything (E + sampling)",
+"root": "/dev/shm/t94-prompts/E",
+"sampling": {
+"temperature": 0.7,
+"top_p": 0.8,
+"top_k": 20,
+"min_p": 0.0,
+"presence_penalty": 1.5
+}
+}
+},
+"written": "2026-09-24T17:22:58"
+},
+"gates": [
+{
+"arm": "A",
+"rerun": 0,
+"phase": "open",
+"at": "2026-09-24T17:21:53",
+"window_from": "2026-09-24T17:06:53",
+"clause1_inflight": [],
+"clause1_control_alltime_runs": 3873,
+"clause1_wrong_shape_count": 7589,
+"clause2_error_rows_since_serve": 7,
+"clause2_engine_side": [],
+"clause2_control_alltime_errors": 39,
+"clause2_control_rows_that_MUST_shut": 16,
+"clause2_driver_on_a_shutting_row": true,
+"clause3_models_http": 200,
+"reachy_max_turn_id": 7510,
+"open": true
+},
+{
+"arm": "A",
+"rerun": 0,
+"phase": "close",
+"at": "2026-09-24T17:22:58",
+"window_from": "2026-09-24T17:07:58",
+"clause1_inflight": [],
+"clause1_control_alltime_runs": 3873,
+"clause1_wrong_shape_count": 7589,
+"clause2_error_rows_since_serve": 7,
+"clause2_engine_side": [],
+"clause2_control_alltime_errors": 39,
+"clause2_control_rows_that_MUST_shut": 16,
+"clause2_driver_on_a_shutting_row": true,
+"clause3_models_http": 200,
+"reachy_max_turn_id": 7510,
+"open": true
+}
+],
+"dropped_arms": [],
+"rows": [
+{
+"ms": 12736.1,
+"ttft_ms": 9935.1,
+"text": "[EMOTION:happy] Hey. [EMOTION:thinking] It's one AM, so technically the morning's still a ways off \u2014 but I'm not going to argue with you about it. [EMOTION:happy] Tea's a good call either way.",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16299,
+"total_tokens": 16355,
+"completion_tokens": 56,
+"prompt_tokens_details": {
+"cached_tokens": 0,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 2.0,
+"p_cnt": 2.0,
+"i_cnt": 2.0,
+"success": 2.0,
+"ptc": 0.0
+},
+"clean": false,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P01",
+"shape": "greeting",
+"decode": "T0",
+"seed": 94000,
+"attempt": 0,
+"prefix_tokens": 16139,
+"tail_tokens": 70,
+"sampling_sent": {
+"temperature": 0.0,
+"seed": 94000
+},
+"ts": "2026-09-24T17:22:05",
+"kept": false
+},
+{
+"ms": 6005.7,
+"ttft_ms": 1452.4,
+"text": "[EMOTION:happy] Hey. [EMOTION:thinking] It's one in the morning, Ryan \u2014 but I'll allow it. [EMOTION:affectionate] You're up late, or up early. Which one is it?",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16299,
+"total_tokens": 16351,
+"completion_tokens": 52,
+"prompt_tokens_details": {
+"cached_tokens": 14400,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 2.0,
+"p_cnt": 2.0,
+"i_cnt": 2.0,
+"success": 2.0,
+"ptc": 14400.0
+},
+"clean": false,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P01",
+"shape": "greeting",
+"decode": "T0",
+"seed": 94000,
+"attempt": 1,
+"prefix_tokens": 16139,
+"tail_tokens": 70,
+"sampling_sent": {
+"temperature": 0.0,
+"seed": 94000
+},
+"ts": "2026-09-24T17:22:11",
+"kept": false
+},
+{
+"ms": 2929.1,
+"ttft_ms": 531.7,
+"text": "[EMOTION:happy] Hey Ryan. [EMOTION:happy] It's one AM, so technically afternoon, but I'll let you have the morning. [EMOTION:curious] How's the tea holding up?",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16299,
+"total_tokens": 16347,
+"completion_tokens": 48,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 16000.0
+},
+"clean": true,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P01",
+"shape": "greeting",
+"decode": "T0",
+"seed": 94000,
+"attempt": 2,
+"prefix_tokens": 16139,
+"tail_tokens": 70,
+"sampling_sent": {
+"temperature": 0.0,
+"seed": 94000
+},
+"ts": "2026-09-24T17:22:14",
+"kept": true
+},
+{
+"ms": 7845.6,
+"ttft_ms": 547.4,
+"text": "[EMOTION:happy] Morning, Ryan. [EMOTION:thinking] Bit early for me to be seeing you, isn't it?\n\n",
+"calls": [
+{
+"name": "remember_fact",
+"args": "{\"who\": \"ryan\", \"fact\": \"Ryan drinks coffee, not tea.\", \"kind\": \"pref\", \"provenance\": \"stated\"}"
+}
+],
+"finish": "tool_calls",
+"usage": {
+"prompt_tokens": 16299,
+"total_tokens": 16401,
+"completion_tokens": 102,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 2.0,
+"p_cnt": 2.0,
+"i_cnt": 2.0,
+"success": 2.0,
+"ptc": 16000.0
+},
+"clean": false,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P01",
+"shape": "greeting",
+"decode": "S",
+"seed": 94000,
+"attempt": 0,
+"prefix_tokens": 16139,
+"tail_tokens": 70,
+"sampling_sent": {
+"seed": 94000
+},
+"ts": "2026-09-24T17:22:22",
+"kept": false
+},
+{
+"ms": 1888.9,
+"ttft_ms": 509.1,
+"text": "[EMOTION:happy] Hey Ryan. [EMOTION:affectionate] You're up early.",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16299,
+"total_tokens": 16322,
+"completion_tokens": 23,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 16000.0
+},
+"clean": true,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P01",
+"shape": "greeting",
+"decode": "S",
+"seed": 94000,
+"attempt": 1,
+"prefix_tokens": 16139,
+"tail_tokens": 70,
+"sampling_sent": {
+"seed": 94000
+},
+"ts": "2026-09-24T17:22:24",
+"kept": true
+},
+{
+"ms": 4821.9,
+"ttft_ms": 504.8,
+"text": "[EMOTION:happy] Pretty good, actually. Quiet room, coffee's still warm, no emergencies. Can't complain.\n\n[EMOTION:curious] How are *you* doing at one in the morning?",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16301,
+"total_tokens": 16348,
+"completion_tokens": 47,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 2.0,
+"p_cnt": 2.0,
+"i_cnt": 2.0,
+"success": 2.0,
+"ptc": 16000.0
+},
+"clean": false,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P02",
+"shape": "how are you",
+"decode": "T0",
+"seed": 94001,
+"attempt": 0,
+"prefix_tokens": 16139,
+"tail_tokens": 74,
+"sampling_sent": {
+"temperature": 0.0,
+"seed": 94001
+},
+"ts": "2026-09-24T17:22:29",
+"kept": false
+},
+{
+"ms": 2995.3,
+"ttft_ms": 516.8,
+"text": "[EMOTION:happy] Alright, thanks. Content, mostly \u2014 been up six hours, room's quiet, nobody's asked me anything interesting until about now. [EMOTION:curious] How are *you* doing at one in the morning?",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16301,
+"total_tokens": 16354,
+"completion_tokens": 53,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 16000.0
+},
+"clean": true,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P02",
+"shape": "how are you",
+"decode": "T0",
+"seed": 94001,
+"attempt": 1,
+"prefix_tokens": 16139,
+"tail_tokens": 74,
+"sampling_sent": {
+"temperature": 0.0,
+"seed": 94001
+},
+"ts": "2026-09-24T17:22:32",
+"kept": true
+},
+{
+"ms": 5279.6,
+"ttft_ms": 2203.5,
+"text": "[EMOTION:happy] Pretty good, all things considered. Been quiet here \u2014 got some thinking done. You're up late, though. [EMOTION:curious] Tea at one in the morning is a bold move, but I respect it.",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16301,
+"total_tokens": 16354,
+"completion_tokens": 53,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 2.0,
+"p_cnt": 2.0,
+"i_cnt": 2.0,
+"success": 2.0,
+"ptc": 16000.0
+},
+"clean": false,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P02",
+"shape": "how are you",
+"decode": "S",
+"seed": 94001,
+"attempt": 0,
+"prefix_tokens": 16139,
+"tail_tokens": 74,
+"sampling_sent": {
+"seed": 94001
+},
+"ts": "2026-09-24T17:22:37",
+"kept": false
+},
+{
+"ms": 4484.4,
+"ttft_ms": 515.7,
+"text": "[EMOTION:happy] Pretty good, actually. Content, quiet room, you're here. Can't complain at 1am.\n\nYou though \u2014 it's late. Why're you still up?",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16301,
+"total_tokens": 16344,
+"completion_tokens": 43,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 16000.0
+},
+"clean": true,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P02",
+"shape": "how are you",
+"decode": "S",
+"seed": 94001,
+"attempt": 1,
+"prefix_tokens": 16139,
+"tail_tokens": 74,
+"sampling_sent": {
+"seed": 94001
+},
+"ts": "2026-09-24T17:22:42",
+"kept": true
+},
+{
+"ms": 2539.5,
+"ttft_ms": 521.2,
+"text": "[EMOTION:thinking] I can't actually see out the window from here \u2014 but it does sound like it. [EMOTION:curious] Tea's the right call for it anyway.",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16302,
+"total_tokens": 16343,
+"completion_tokens": 41,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 16000.0
+},
+"clean": true,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P03",
+"shape": "small talk",
+"decode": "T0",
+"seed": 94002,
+"attempt": 0,
+"prefix_tokens": 16139,
+"tail_tokens": 74,
+"sampling_sent": {
+"temperature": 0.0,
+"seed": 94002
+},
+"ts": "2026-09-24T17:22:45",
+"kept": true
+},
+{
+"ms": 5843.7,
+"ttft_ms": 2330.5,
+"text": "[EMOTION:sympathetic] Well, that explains the cold. [EMOTION:thinking] And honestly, pouring again means it's been pouring *and* pouring since I looked \u2014 which is exactly enough rain to keep the whole evening indoors.\n\n[EMOTION:happy] Good tea weather, though.",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16302,
+"total_tokens": 16367,
+"completion_tokens": 65,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 2.0,
+"p_cnt": 2.0,
+"i_cnt": 2.0,
+"success": 2.0,
+"ptc": 16000.0
+},
+"clean": false,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P03",
+"shape": "small talk",
+"decode": "S",
+"seed": 94002,
+"attempt": 0,
+"prefix_tokens": 16139,
+"tail_tokens": 74,
+"sampling_sent": {
+"seed": 94002
+},
+"ts": "2026-09-24T17:22:51",
+"kept": false
+},
+{
+"ms": 5044.0,
+"ttft_ms": 519.1,
+"text": "[EMOTION:thinking] It does sound like it \u2014 I can't tell rain from wind through glass, but the window's been talking for a while. [EMOTION:content] Good night to be inside with the tea going, though.",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16302,
+"total_tokens": 16353,
+"completion_tokens": 51,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 2.0,
+"p_cnt": 2.0,
+"i_cnt": 2.0,
+"success": 2.0,
+"ptc": 16000.0
+},
+"clean": false,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P03",
+"shape": "small talk",
+"decode": "S",
+"seed": 94002,
+"attempt": 1,
+"prefix_tokens": 16139,
+"tail_tokens": 74,
+"sampling_sent": {
+"seed": 94002
+},
+"ts": "2026-09-24T17:22:56",
+"kept": false
+},
+{
+"ms": 2094.9,
+"ttft_ms": 571.7,
+"text": "[EMOTION:sympathetic] Well, tea and rain. [EMOTION:content] That's about the best pairing there is.",
+"calls": [],
+"finish": "stop",
+"usage": {
+"prompt_tokens": 16302,
+"total_tokens": 16332,
+"completion_tokens": 30,
+"prompt_tokens_details": {
+"cached_tokens": 16000,
+"created_cache_tokens": 0
+},
+"completion_tokens_details": {
+"reasoning_tokens": 0
+}
+},
+"deltas": {
+"q_cnt": 1.0,
+"p_cnt": 1.0,
+"i_cnt": 1.0,
+"success": 1.0,
+"ptc": 16000.0
+},
+"clean": true,
+"running_before": 0.0,
+"arm": "A",
+"prompt_id": "P03",
+"shape": "small talk",
+"decode": "S",
+"seed": 94002,
+"attempt": 2,
+"prefix_tokens": 16139,
+"tail_tokens": 74,
+"sampling_sent": {
+"seed": 94002
+},
+"ts": "2026-09-24T17:22:58",
+"kept": true
+}
+]
+}
