@@ -1374,8 +1374,21 @@ def test_the_flush_hook_speaks_the_clause_the_cutter_is_holding() -> None:
             held = session._cutter.buffer.strip()
             assert held, "the cutter is holding a tail"
             assert client.post("/test/flush").json() == {"flushed": True}
+            # TASK 97 C.2, 2026-09-24: WAIT ON BOTH EVENTS, NOT ONE.
+            # Draining the cutter and the spawned synthesis reaching the TTS
+            # stub are two events on the server's loop, and this loop used to
+            # watch only the first. Measured 6 failures in 3,000 runs, every
+            # one at `assert held in [...tts.requests]` and never at the empty
+            # buffer -- and FLAT against the box: 1 of 499 with the memcpy
+            # instrument under 22 GB/s, 3 of 849 at 25 and above, 5 of 1,685
+            # with the GPU coasting under 30 W. Task 97 Part C's DRAM-bandwidth
+            # mechanism does not explain this one at all; it is a plain
+            # wait-on-the-wrong-event race. The 2.0 s budget is unchanged, and
+            # a flush that releases nothing still exhausts it and still fails.
             deadline = time.monotonic() + 2.0
-            while time.monotonic() < deadline and session._cutter.buffer:
+            while time.monotonic() < deadline and (
+                    session._cutter.buffer
+                    or held not in [text for text, _ in tts.requests]):
                 time.sleep(0.005)
             assert session._cutter.buffer == "", "the tail was released"
             assert held in [text for text, _ in tts.requests]

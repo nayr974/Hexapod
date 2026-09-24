@@ -1,0 +1,21 @@
+context: prefix warm failed (the engine refused the warm); serving anyway
+that close was a refusal (code=1006, 0.149s after the handshake): the backoff does NOT reset (contract 2.4)
+brain unreachable (ws://127.0.0.1:39527/robot): connect: OSError: mutation: the body does not reconnect; retrying
+brain unreachable (ws://127.0.0.1:39527/robot): connect: OSError: mutation: the body does not reconnect; retrying
+brain unreachable (ws://127.0.0.1:39527/robot): connect: OSError: mutation: the body does not reconnect; retrying
+brain unreachable (ws://127.0.0.1:39527/robot): connect: OSError: mutation: the body does not reconnect; retrying
+/home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+tests/test_prefix_warm.py::test_the_deferred_warm_is_issued_once_...
+  control (unmutated, must PASS): passed
+  M1 the release does nothing: FAILED as it must after 1045 ms -- AssertionError @ test_prefix_warm.py:697 assert len(gateway.requests) == 1, "one warm owed, not one per seal"
+  M2 the warm is issued and fails: FAILED as it must after 1053 ms -- AssertionError @ test_prefix_warm.py:701 assert brain.warm["ok"] is True
+
+tests/body/test_shell_wsclient.py::test_the_link_talks_to_a_real_server_end_to_end
+  control (unmutated, must PASS): passed
+  M1 the body never reconnects: FAILED as it must after 4074 ms -- AssertionError @ test_shell_wsclient.py:218 assert len(sessions) >= 2
+
+tests/contract/test_voice_protocol_v1.py::test_the_flush_hook_speaks_the_clause_...
+  control (unmutated, must PASS): passed
+  M1 request_flush releases nothing: FAILED as it must after 2012 ms -- AssertionError @ test_voice_protocol_v1.py:1393 assert session._cutter.buffer == "", "the tail was released"
+  M2 the released clause never reaches the TTS: FAILED as it must after 2017 ms -- AssertionError @ test_voice_protocol_v1.py:1394 assert held in [text for text, _ in tts.requests]

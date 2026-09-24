@@ -670,9 +670,28 @@ async def test_the_deferred_warm_is_issued_once_when_the_last_chunk_is_out():
     # resume is now a thread round trip rather than a handful of loop turns.
     # What this loop asserts -- one warm owed, not one per seal -- is
     # unchanged; only the budget it waits within is.
+    #
+    # TASK 97 C.2, 2026-09-24: THE LOOP NOW WAITS ON BOTH THINGS IT ASSERTS.
+    # `gateway.requests` fills the moment `stream_turn` is CALLED; `brain.warm`
+    # is only assigned in `warm_prefix`'s `finally`, several statements and one
+    # `asyncio.wait` (`VoiceAdmission.run_warm` spawns `_issue` as its own
+    # TASK) later. Breaking on the request alone therefore let the test read
+    # `brain.warm` while it was still the DEFERRED dict, and `ok` is False on
+    # that one: measured 12 failures in 3,000 runs at `:682`, every one of them
+    # `assert brain.warm["ok"] is True` and none of them anything else. The
+    # budget is unchanged (200 x 5 ms); only the predicate is, and a warm that
+    # never completes still exhausts it and still fails the assertions below.
+    #
+    # The rate is condition-dependent, which is why it read as an intermittent
+    # rather than as a bug: 7 of 768 (0.91 %) with the memcpy instrument under
+    # 22 GB/s against 2 of 1,083 (0.18 %) at 25 and above, and 8 of 734
+    # (1.09 %) with the GPU drawing 30 W or more against 4 of 2,266 (0.18 %)
+    # below it. Task 97 Part C's mechanism -- the engine's decode taking the
+    # unified pool's DRAM bandwidth -- does not CAUSE this; it widens the
+    # window between the two events by about five-fold.
     for _ in range(200):
         await asyncio.sleep(0.005)
-        if gateway.requests:
+        if gateway.requests and brain.warm.get("ok") is True:
             break
 
     assert len(gateway.requests) == 1, "one warm owed, not one per seal"
