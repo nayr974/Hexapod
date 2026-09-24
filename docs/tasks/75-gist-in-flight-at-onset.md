@@ -56,7 +56,9 @@ gist call when a voice run begins, so the speech engine has the GPU.
   joins, not a constant). Never join the two boxes' clocks on a
   one-sided window; the brain's own ledger is used for Part A so no
   cross-box join is needed.
-- The ledger's `model_gateway` rows (28,041, 5.2 %) hold `json` as a
+- The ledger's `model_gateway` rows (28,041 on 2026-09-23; 29,21x and
+  rising by 2026-09-24, not a constant; the control is `json_type(json)`)
+  hold `json` as a
   JSON-encoded STRING: `json_extract(json,'$.x')` is NULL on them
   silently; unwrap once with `json_extract(json,'$')` first, which is
   idempotent on the others. `gist_call` rows are written by

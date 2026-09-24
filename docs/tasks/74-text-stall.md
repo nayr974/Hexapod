@@ -1,5 +1,12 @@
 # Task 74: the text stall between clauses of one reply (gx10-1)
 
+> CORRECTION 2026-09-24 04:17Z (planning session, docs sweep): the title names a hypothesis that its own Part A
+> refuted (results 74 Part A): the 42 pairs were websocket back-pressure,
+> not late text, and Ryan's mid-sentence gaps were the engine's ~480 ms
+> head silence at ceiling cuts. The 70-char ceiling named below was raised
+> to 120 on his word on 2026-09-23. Kept as the record of the brief as
+> written.
+
 Box: **gx10-1**. Written 2026-09-23 by the planning session from gx10-1's
 whole-population margin read (task 71 addendum, 10:1xZ) and results 72.
 Runs AFTER task 73's restart, D.4 and the B.3 regression suite; nothing

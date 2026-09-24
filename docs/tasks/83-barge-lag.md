@@ -16,7 +16,11 @@ on Ryan's standing authorisation). Written 2026-09-24 from Ryan's words:
   lead at up to ~8.6 s).
 - The barge route (task 48) is live: the brain detects Ryan speaking
   over the robot and cancels the reply; body 0.8.0 clears the speaker
-  buffer on cancel; 0.8.3 counts `cleared_samples` per reply. What Ryan
+  buffer on cancel; 0.8.3 counts `cleared_samples` per reply. (CORRECTION 2026-09-24 04:17Z (planning session, docs sweep):
+  the clear is a drop and is instant, and it is not the lag; Part A found
+  the cancel ordered behind in-flight PCM on one FIFO socket and the Pi's
+  reader parked on a no-timeout write, so seconds of already-sent audio
+  play after the clear; see bench/83/gx10-1/in-flight.md.) What Ryan
   hears as lag is the time from his first word to the robot falling
   silent, and no instrument has measured that span end to end.
 

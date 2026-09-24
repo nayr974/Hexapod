@@ -308,6 +308,20 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    stale** — that client does not drain its queue on `audio.cancelled` and
    would keep playing buffered audio, but it is not what is running.
 
+   **CORRECTION 2026-09-24 04:17Z (planning session, docs sweep).** "Clears its speaker buffer on cancel" is true
+   and is not the barge's story. Task 83 (results 83, bench/83/gx10-1/
+   in-flight.md) measured the barge lag as the 0.5 s decision gate PLUS
+   the PCM already in flight in the socket: the cancel frame is ordered
+   behind every queued byte on the one FIFO websocket, the Pi's single
+   reader thread dispatches text and PCM inline, and its speaker write at
+   `audio.py:2861` has no timeout, so at high water the reader is parked
+   and cannot read the cancel until the device drains, then reads and
+   PLAYS the next in-flight PCM; up to ~11 s can be in flight (8.1 s
+   transport + 3.0 s buffer). Body 0.8.4 (a queue handoff so the reader
+   never parks; cancelled-run PCM dropped by construction) and a brain
+   send-ahead bound are the fix. The paragraph above stays as the record
+   of what was believed on 2026-09-23.
+
    ---
 
    ***2026-09-23, task 71: THE MARGIN, UNPOOLED. The gap is measured; whether it
@@ -324,6 +338,18 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
        accrual 0.310 (imported), chunk 4:  break-even 1.16 s -> 0.52 s;             exposure  5/733 = 0.7%
        accrual 0.262 (fitted),   chunk 8:  break-even 2.23 s -> 1.47 s;             exposure 68/733 = 9.3%
        accrual 0.262 (fitted),   chunk 4:  break-even 1.38 s -> 0.61 s;             exposure  7/733 = 1.0%
+
+   **CORRECTION 2026-09-24 04:17Z (planning session, docs sweep).** The 0.310 in the two "imported" rows was
+   `1 - 0.69`, and 0.69 was `decode_ms / audio_ms`, NOT the inter-chunk
+   wall; the real per-chunk accrual measured from consecutive chunk
+   arrivals is 0.038 / 0.131 / 0.173 at chunk sizes 4 / 6 / 8 (results 72
+   B.7, the ~90 ms per-chunk phase-1 waveform decode). Neither 0.31 nor
+   0.173 is the number to use here: the DIRECT per-pair margin from live
+   stamps (0 of 491 boundary pairs at or below zero) is the measurement,
+   and every exposure in this table is a model against medians. Task 80
+   later found the boundary never bit at all; what Ryan heard was the
+   engine's head silence at ceiling cuts and, for barges, the Pi's
+   in-flight PCM (task 83).
 
    A break-even or an exposure quoted **without its `chunk_size`, its accrual and
    its population** is not a number. The first-byte cost on the row is gx10-2's
@@ -352,6 +378,9 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    **OPEN ITEM: gx10-2's 0.173 does not compose.** Carried over from their chunk
    lines at `chunk_size` 8 it over-predicts our measured boundary gap by
    **+0.67 s at the median**; the older 0.31 over-predicts by only **+0.12 s**.
+   (CORRECTION 2026-09-24 04:17Z (planning session, docs sweep): "over-predicts less" does not make 0.31 the
+   accrual; 0.31 was never a measured quantity, see the correction above.
+   The fitted 0.262 is this box's own and the direct margin leads.)
    An accrual measured on the service's chunk cadence and an accrual fitted on
    the brain's boundary stamps are not the same quantity, and which one the Pi's
    buffer follows is NOT resolved. Refit per box; an imported accrual is a
@@ -412,7 +441,10 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
 
    **MEASURED 2026-09-23 20:2xZ — what the head hold actually costs, and a
    term that expired.** The head hold (`BRAIN_CLAUSE_TRIM_HEAD`, live since
-   19:07:21Z) drops the engine's leading silence rather than delaying speech:
+   19:07:21Z **and OFF again since 22:52:13Z the same night**, see results
+   74 Part K and task 80: it cut into soft-starting words on Ryan's
+   replies; the redesign gathers `onset_ms` with nothing cut and no bound
+   on the cut ever existed in the code, `CORRECTION 2026-09-24 04:17Z (planning session, docs sweep)`) drops the engine's leading silence rather than delaying speech:
    over 11 arms at the live knob state every audible sample produced was
    delivered (102,313 in, 102,313 out), and the filler alone produced 27,009
    audible samples and the socket received 27,009. **The hold changes the byte
@@ -464,6 +496,11 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    and sender (`session.py:2353` branches, `:2894-2909` is the serial loop, the
    gate at `:2905-2906` — the `:2137-2147` numbers above are pre-task-71).
    It returns when gx10-2's `chunk_size` or lock arm gives it something to win.
+   (CORRECTION 2026-09-24 04:17Z (planning session, docs sweep): it does not return. Results 78 Part C measured the
+   speech service's lock as structural, one graph set with shared buffers
+   and KV caches per process, so no second synthesis can overlap in this
+   engine; the lookahead is dead code and task 84 removes it. The
+   sent-pair rule at :160-169 above is history with it.)
    **At chunk_size 8 the lookahead's problem is a 3 percent tail, a different
    feature from the one rolled back.** (The "3 percent" is the 241-clause
    reading of a MODEL whose range on the same data is 4.5% to 9.3% at

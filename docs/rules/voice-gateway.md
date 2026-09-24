@@ -279,7 +279,12 @@ TTS adapter that turns an `instructions` key into an engine-specific inline tag.
    unavailable (`realtime.py:231`), engine-send-failure finalize from the partial
    (`realtime.py:254-257`), and the watchdog finalize. The first is a degraded mode, not a rule.
 7. **`VAD_MIN_SILENCE_S` is missing from the plan's list** and is the constant that defines the
-   "VAD speech end" path. Code default 0.60, live 0.35, with a recorded trade-off
+   "VAD speech end" path. Code default 0.60, live 0.35 (CORRECTION 2026-09-24 04:17Z (planning session, docs sweep): in the
+   Hexapod brain the live value was 0.35 from the source default, quantised
+   to 0.352 s by the VAD's 512-sample window, and was set to 0.5 on
+   2026-09-24 on Ryan's word after 9.8 percent of his turns were cut off
+   mid-sentence, live 0.512 s after the restart; results 82 Part A),
+   with a recorded trade-off
    (`config.py:84-91`). Task 04's finding that timer endpointers fired inside utterances bears
    directly on this value.
 8. **The 24 kHz path is two resample stages today**: 44.1 to 24 kHz polyphase in the adapter, then
@@ -333,7 +338,7 @@ Rules and constants in the surveyed files that the plan's "Keep as rules" list o
 
 | rule or constant | value | source | note |
 |---|---|---|---|
-| `VAD_MIN_SILENCE_S` | 0.60 default, 0.35 live | `config.py:92`; `DEPLOY.md:151` | defines the VAD speech-end path; see discrepancy 7 |
+| `VAD_MIN_SILENCE_S` | 0.60 default, 0.35 live (RRRobot, 2026-09-05); Hexapod: 0.5 since 2026-09-24, live 0.512 | `config.py:92`; `DEPLOY.md:151`; Hexapod `turn_end.py:80`, `brain.env` | defines the VAD speech-end path; see discrepancy 7 and its correction |
 | `VAD_MIN_TURN_S` min-turn guard | 0.45 s | `config.py:109`; `turn_detector.py:46-55` | protects the leading word |
 | `VAD_THRESHOLD`, `VAD_MIN_SPEECH_S`, `VAD_STRONG_THRESHOLD` | 0.5, 0.10, 0.70 | `config.py:83`, `93`, `97` | |
 | `turn_buf` reset on `speech_start` | | `realtime.py:484-488` | review 2026-06-30 finding #1 |

@@ -100,7 +100,8 @@ byte and cumulative buffer minimum, the audio byte-compared to its
 serial render (seed stability is expected to FAIL when `_seed_rng`
 interleaves; that is a result, and the fix to test is a per-request
 generator seed if the engine exposes one). This is the arm that decides
-whether the brain's clause lookahead can ever gain; results 71 parked
+whether the brain's clause lookahead can ever gain (answered: it cannot,
+the lock is structural, results 78 Part C, CORRECTION 2026-09-24 04:17Z (planning session, docs sweep)); results 71 parked
 it on this.
 
 ## Hazards

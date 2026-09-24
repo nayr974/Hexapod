@@ -133,7 +133,7 @@ under the 558 to 576 band; the first boundary still pays one TTFB.
 
 ## Out of scope
 
-The 70-character ceiling and sentence-only cuts (only if this does not
+The 70-character ceiling (raised to 120 on 2026-09-23, task 74 R.3, CORRECTION 2026-09-24 04:17Z (planning session, docs sweep)) and sentence-only cuts (only if this does not
 land); the re-seal transient on continuation requests (invariant 4;
 the deferred re-seal or a larger prefill budget, a later brief); the
 first-clause floor (held); continuous generation against the hold
