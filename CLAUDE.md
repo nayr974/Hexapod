@@ -354,7 +354,10 @@ other worker's box; a brief names the box it is for.
   timeouts) until Ryan power-cycled it at 17:34Z, the robot mute from
   16:42Z (task 99 Part A, `bench/99/gx10-2/standin_27b.sh`; the planning
   session's brief). The vLLM compressed-tensors path builds a transient
-  of roughly the model's BF16 size on load. Two rules from it: a
+  of roughly the model's BF16 size on load; the family is the download
+  rule's (what a thing must TOUCH to get there, not what it will hold),
+  and the box has no separate VRAM to hide the difference in. Two rules
+  from it: a
   stand-in engine on the speech box runs only under a WATCHDOG, a
   detached process that kills the stand-in by PID the moment
   MemAvailable falls under a stated floor or pressure_some_avg10 rises
