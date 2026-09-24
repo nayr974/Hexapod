@@ -367,11 +367,18 @@ that does not resolve to a `loaded` unit is a **refusal (exit 5)**, not a pass.
 Both paths are driven: with the engines live it refuses with exit 3 and starts
 nothing; with the old guessed name it refuses with exit 5 and starts nothing.
 
-There is a second, quieter instance of the same mistake in this session's notes:
-`systemctl is-active hexapod-1hz.service` was read on the system bus and
-reported `inactive`, and I recorded the 1 Hz sampler as stopped. It is
-`--user` and it is **running** — it wrote the row at 18:00:36Z. Same wrong bus,
-same falsy answer, and this one I published before catching it.
+There is a second, quieter instance of the same mistake, caught before it got
+anywhere: `systemctl is-active hexapod-1hz.service` was read on the system bus,
+reported `inactive`, and I took the 1 Hz sampler for stopped. It is `--user`
+and it is **running** — it wrote the row at 18:00:36Z. Same wrong bus, same
+falsy answer. It never reached a commit, and
+`docs/results/78-tts-standin-levers.md:18` already recorded it correctly as
+"`hexapod-1hz.service`, `systemd --user`, enabled and active".
+
+Which is the same shape as §G.3.4 below: **the correct fact was already written
+down in this repo, and I produced a wrong one by measuring badly instead of
+reading it.** That is the repeating error of this task, not the individual
+typos.
 
 ## G.2.5 Box state after all of this
 
