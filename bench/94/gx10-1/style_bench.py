@@ -61,6 +61,45 @@ THINKING = ENV["BRAIN_THINKING"] not in ("0", "false", "False", "")
 # complete." at 09-23 01:53:05. Clause 2 is bounded by this, not by the window.
 SERVE_LINE = "2026-09-23T01:53:05Z"
 
+# ---------------------------------------------------------------- clause 4 --
+# ADDED 2026-09-24 17:4xZ, after the gate as first written read OPEN through a
+# 104-minute outage of the speech box. A dead STT means Ryan's words never
+# reach the brain, so NO `runs` row is ever created to fail: clause 1 reads
+# zero because he cannot speak, clause 2 reads zero because there is nothing to
+# error, and clause 3 is Tier A, which was healthy the whole time. The three
+# clauses cannot see this failure at all -- they are blind, not wrong.
+#
+# THE TRAP IN THE FIX, and it is the mirror of the fault: the clause is
+# "ANSWERS", never "returns 200". Tier B answers **401** (it wants a key) and
+# STT answers **404** (the root is not a route), and both are healthy; a naive
+# `== 200` would call two of the three dead and read health as an outage. The
+# failure is a CONNECT ERROR or a TIMEOUT -- during the outage all three read
+# HTTP 000 at six seconds.
+#
+# Hosts come from the brain's own named knobs; the VALUES are never printed
+# (a service URL can carry userinfo or a key), only scheme://host:port.
+SPEECH_PROBES = {
+    "tts": "http://192.168.200.2:8013/health",   # BRAIN_VOICE_TTS_URL
+    "stt": "http://192.168.200.2:18801/",        # BRAIN_VOICE_STT_URL (ws://; GET the root)
+}
+# Recorded but NOT part of the verdict: Tier B is the gist's engine and is not
+# on the voice-turn path. Ryan can hear and be heard without it.
+SPEECH_INFO = {"tier_b": "http://192.168.200.2:8004/v1/models"}
+# The driver that MUST close the clause, on THIS box so gx10-2 is not touched:
+SPEECH_MUSTFAIL = "http://127.0.0.1:1/"
+
+
+def probe(cl: httpx.Client, url: str, timeout: float = 4.0) -> dict:
+    """An ANSWER of any status is alive; a connect error or a timeout is not."""
+    t0 = time.monotonic()
+    try:
+        r = cl.get(url, timeout=timeout)
+        return {"answered": True, "http": r.status_code,
+                "ms": round((time.monotonic() - t0) * 1000, 1)}
+    except Exception as e:  # noqa: BLE001
+        return {"answered": False, "http": None, "err": type(e).__name__,
+                "ms": round((time.monotonic() - t0) * 1000, 1)}
+
 SID = "bench-style-94b"           # a session the Pi never speaks
 SPEAKER = "ryan"                  # the bound name the live path renders; M8 scores it
 # A fixed clock, so `## Now` is the same bytes in every arm. 3:30 PM local
@@ -199,7 +238,11 @@ def gate(cl: httpx.Client, conn, *, verbose: bool = True) -> dict:
     r = cl.get(URL + "/v1/models", timeout=20.0)
     models_ok = r.status_code == 200
     ctrl_all = conn.execute(Q1CTRL, ("2026-09-01",)).fetchall()
-    g = {"at": iso(), "window_from": win,
+    speech = {k: probe(cl, u) for k, u in SPEECH_PROBES.items()}
+    info = {k: probe(cl, u) for k, u in SPEECH_INFO.items()}
+    speech_ok = all(v["answered"] for v in speech.values())
+    g = {"at": iso(), "window_from": win, "clause4_speech": speech,
+         "clause4_informational": info, "clause4_ok": speech_ok,
          "clause1_inflight": [tuple(x) for x in inflight],
          "clause1_control_alltime_runs": len(ctrl_all),
          "clause1_wrong_shape_count": conn.execute(NAIVE).fetchone()[0],
@@ -210,7 +253,7 @@ def gate(cl: httpx.Client, conn, *, verbose: bool = True) -> dict:
          "clause2_driver_on_a_shutting_row": engine_side("TierUnavailable: tier a dropped it"),
          "clause3_models_http": r.status_code,
          "reachy_max_turn_id": conn.execute(QMAXID).fetchone()[0]}
-    g["open"] = (not inflight) and (not eng) and models_ok
+    g["open"] = (not inflight) and (not eng) and models_ok and speech_ok
     if verbose:
         print(f"  GATE {g['at']}  open={g['open']}")
         print(f"    c1 {Q1}\n       param='{win}' -> {len(inflight)} non-terminal {g['clause1_inflight']}")
@@ -222,8 +265,56 @@ def gate(cl: httpx.Client, conn, *, verbose: bool = True) -> dict:
               f"the driver closes on one = {g['clause2_driver_on_a_shutting_row']}")
         print(f"    c3 GET /v1/models -> HTTP {g['clause3_models_http']}"
               + ("" if models_ok else "   <-- a zero above is an OUTAGE, not quiet"))
+        for k, v in speech.items():
+            print(f"    c4 {k:6s} {SPEECH_PROBES[k]:42s} -> "
+                  + (f"ANSWERED HTTP {v['http']} in {v['ms']} ms" if v["answered"]
+                     else f"NO ANSWER ({v['err']}) after {v['ms']} ms  <-- CLAUSE 4 SHUT"))
+        for k, v in info.items():
+            print(f"       ({k}, recorded not gating: "
+                  + (f"answered HTTP {v['http']})" if v["answered"] else f"no answer, {v['err']})"))
+        print("       the clause is ANSWERS, not 200: 401 and 404 are healthy answers")
         print(f"    reachy max turns.id = {g['reachy_max_turn_id']}")
     return g
+
+
+def wait_for_him(cl: httpx.Client, conn, settle_s: float = 120.0,
+                 budget_s: float = 3600.0) -> float:
+    """After an arm is dropped because he spoke, wait BY STATE, not by a timer.
+
+    Not "sleep 60": his conversation is not 60 seconds long. The arm restarts
+    only when the four-clause gate is open AND his `turns.id` has not moved for
+    `settle_s`. A fixed sleep would restart the arm into the middle of his next
+    sentence and drop it again.
+    """
+    t0 = time.monotonic()
+    last, since = conn.execute(QMAXID).fetchone()[0], time.monotonic()
+    print(f"  waiting for him to finish (state: gate open + turns.id unmoved {settle_s:.0f}s)")
+    while time.monotonic() - t0 < budget_s:
+        time.sleep(10.0)
+        now_id = conn.execute(QMAXID).fetchone()[0]
+        if now_id != last:
+            last, since = now_id, time.monotonic()
+            continue
+        if time.monotonic() - since >= settle_s:
+            g = gate(cl, conn, verbose=False)
+            if g["open"] and g["reachy_max_turn_id"] == last:
+                print(f"  settled after {round(time.monotonic() - t0)}s; restarting the arm")
+                return round(time.monotonic() - t0, 1)
+    return round(time.monotonic() - t0, 1)
+
+
+def drive_clause4(cl: httpx.Client) -> dict:
+    """A gate clause is driven once against a case that MUST open it and once
+    against one that MUST close it, before it is trusted (CLAUDE.md)."""
+    alive = probe(cl, SPEECH_PROBES["tts"])
+    dead = probe(cl, SPEECH_MUSTFAIL, timeout=2.0)
+    ok = alive["answered"] and not dead["answered"]
+    print(f"  CLAUSE 4 DRIVER  must-open {SPEECH_PROBES['tts']} -> "
+          f"answered={alive['answered']} http={alive['http']}")
+    print(f"                   must-shut {SPEECH_MUSTFAIL} (this box, so gx10-2 is untouched) -> "
+          f"answered={dead['answered']} err={dead.get('err')}")
+    print(f"                   verdict: {'the clause can fire AND can be silent' if ok else 'BROKEN'}")
+    return {"must_open": alive, "must_shut": dead, "ok": ok}
 
 
 # ------------------------------------------------------------- the assembler --
@@ -409,10 +500,14 @@ def main() -> int:
             gate(cl, conn)
             return 0
 
+        driver = drive_clause4(cl)
+        if not driver["ok"]:
+            print("clause 4 could not be seen to fail; refusing to trust it")
+            return 3
         first = True
         for arm in a.arms.split(","):
             label, root, sampling = ARMS[arm]
-            for rerun in range(3):
+            for rerun in range(6):
                 print(f"\n=== {label}  (root {root})  attempt {rerun + 1} ===")
                 g = gate(cl, conn)
                 gates.append({"arm": arm, "rerun": rerun, "phase": "open", **g})
@@ -468,7 +563,7 @@ def main() -> int:
                     print(f"  ARM {arm} ABANDONED: {aborted}  -- dropped, not annotated; rerunning")
                     dropped_arms.append({"arm": arm, "rerun": rerun, "reason": aborted,
                                          "rows_discarded": len(armrows)})
-                    time.sleep(60)
+                    wait_for_him(cl, conn)
                     continue
                 gclose = gate(cl, conn, verbose=False)
                 gates.append({"arm": arm, "rerun": rerun, "phase": "close", **gclose})
@@ -477,7 +572,7 @@ def main() -> int:
                     dropped_arms.append({"arm": arm, "rerun": rerun,
                                          "reason": "closing gate moved",
                                          "rows_discarded": len(armrows)})
-                    time.sleep(60)
+                    wait_for_him(cl, conn)
                     continue
                 rows.extend(armrows)
                 k = sum(1 for x in armrows if x["kept"])
@@ -486,7 +581,7 @@ def main() -> int:
                 break
             first = False
 
-    out = {"meta": {"model": MODEL, "url": URL, "block": BLOCK,
+    out = {"clause4_driver": driver, "meta": {"model": MODEL, "url": URL, "block": BLOCK,
                     "max_tokens": MAX_TOKENS, "thinking": THINKING,
                     "serve_line": SERVE_LINE, "session_id": SID,
                     "arms": {k: {"label": v[0], "root": v[1], "sampling": v[2]}
