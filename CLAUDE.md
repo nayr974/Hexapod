@@ -699,6 +699,17 @@ other worker's box; a brief names the box it is for.
   on that line was retracted. A control is INTERLEAVED with its arms in
   one sequence, and a small-count line (n under 40) is read as a
   difference only against an interleaved control.
+  And a bounded wait in a test waits on the CONJUNCTION of everything the
+  assertions after it read: on 2026-09-24 three intermittents (prefix
+  warm, wsclient, the voice-protocol flush) were one defect, a poll on
+  one event followed by an assertion on another produced by a different
+  thread, 40 of 40 reproduced failures on the unwatched line; one had
+  been "fixed" ten days earlier by moving the wait onto the other
+  quantity, relocating the race (task 97 C.2). And "unreproduced in N
+  runs" is a claim with a power line: at a 0.4 percent failure rate 30
+  solo runs see one failure 11 percent of the time and 750 are needed
+  for 95; three green whole-tree runs were the expected outcome with all
+  three defects present.
   And a default that selects a PIPELINE is a fixture, not a default: a
   test helper that builds a bare config exercises whichever branch the
   dataclass default names, whatever the robot runs. On 2026-09-24 task
