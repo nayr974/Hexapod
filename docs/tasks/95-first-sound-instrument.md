@@ -1,0 +1,88 @@
+# Task 95: the end-to-end first-sound instrument (gx10-2 builds, gx10-1 reads and publishes)
+
+Written 2026-09-24 by the planning session from the turn-latency
+architecture draft's recommended step 2 (`docs/tasks/drafts/
+turn-latency-architecture.md`, the table row "Build the end-to-end
+first-sound instrument"; results 69 B.1 marks eos to first heard "NOT
+PRODUCED"). Ryan, 2026-09-24 07:3xZ: "The end-to-end first-sound
+instrument seems valuable for gx10-2."
+
+## Why
+
+Every latency change of the last week has been judged by a leg (eos to
+commit, TTFT, clause to first byte, the Pi's buffer) and the sum of legs
+is marked inferred. The one number Ryan feels, from the moment he stops
+talking to the moment the robot's first sound leaves the speaker, has no
+instrument on this engine: the ledger field `eos_to_first_heard_ms`
+exists in the marks chain (`brain/src/brain/gateway_voice/marks.py:153`,
+`("eos_to_first_heard_ms", "eos", FIRST_HEARD)`) but results 69 found
+`marks_ms.eos` NULL on all 9,896 rows, and `playback.py:431` records the
+field reading −11,746 ms on the best reply from a stamp fault. Since then
+task 82/83 added a `speech_end`-anchored marks row (the 05:57:48Z reading
+of `eos_to_commit_ms` 511.977 sits on it) and body 0.8.3/0.8.4 gave the
+Pi's `playback` frame `first_speech_sample` and the brain a `first_heard`
+mark (`docs/contracts/body-protocol-v2.md:120-126`). The pieces may
+already meet; nobody has read whether they do.
+
+## Part A: the read (gx10-1, small, before anything is built)
+
+A.1. On Ryan's turns since the `speech_end` anchor went live (its restart
+time from the handoff), by `session_id='reachy'` only: how many turns
+have `eos_to_first_heard_ms` populated, its p50/p90/max and min (a
+negative or a value under 300 ms is the stamp fault, not a fast robot),
+and beside it the legs the ledger already carries for the same turns
+(eos→commit, commit→final, final→request 1, TTFT, first token→first
+clause, clause→first byte, first byte→first heard). Query beside every
+count; keys selected by name; no text. If the field is populated and
+sane, Part B is a script, not a fix; if it is NULL or wrong, A.1 says
+which mark is missing or misplaced, by file:line.
+
+## Part B: the instrument (gx10-2, in the repo, disjoint from 91 and 94)
+
+B.1. Anchor: `eos` is the VAD's `speech_end` on the brain's clock (the
+stamp the 0.5 s wait counts from), never a later mark. End: the Pi's
+`playback` frame carrying `first_speech_sample`, stamped on the BRAIN's
+clock at the frame's arrival (one link latency of bias, stated; the two
+boxes' clocks are skewed and the Pi is BST, so a Pi-clock stamp is never
+subtracted from a brain-clock one). The field is written once per reply
+on the reply's own row; a reply with no `playback` frame (cancelled,
+silent) writes the field NULL with the reason in the row it already
+carries, never 0.
+
+B.2. The per-turn leg table as a script under `bench/95/`: for each of
+Ryan's turns, the seven legs above plus the total, grouped by
+`session_id` with bench sessions excluded before anything is counted; a
+reconciliation column (sum of legs minus total, which should be within
+the link's bias) so a displaced leg is seen; output as a table with n,
+p50, p90, max per leg and the query that produced it. `turn_cut`'s
+post-window is extended past 0.5 s as the draft names (in-flight §5) so
+the cut rows join.
+
+B.3. Tests on the sequence, each seen to fail first: (1) speech_end
+stamped, a reply with a playback frame: the field equals arrival minus
+speech_end; (2) a cancelled reply with no frame: NULL, not 0; (3) two
+replies in flight (a barge and a new turn): each field on its own row;
+(4) a frame arriving before speech_end (impossible in production, the
+stamp fault's shape): refused and logged, never a negative.
+
+B.4. Scope: `marks.py`, `playback.py`, `bench/95/`, tests under
+`tests/`; NOT `session.py` (task 91 holds it) and NOT `gateway/types.py`,
+`gateway/gateway.py`, `turn/engine.py` (task 94 holds them). If the
+change needs a line in `session.py`, stop and say so; it waits for 91's
+hand-back. One commit, hash to the planning session; gx10-1 publishes at
+its next gated restart and runs B.2 on Ryan's next turns.
+
+## Hazards
+
+No store on gx10-2: the read is gx10-1's; the code is tested with
+fixtures. Nothing of Ryan's: the script prints legs and counts, never
+text. Cross-box stamps are never subtracted (CLAUDE.md's clock rule).
+The field's first live values are read against the legs' sum before they
+are believed (a total that disagrees with its parts by more than the
+link's bias is the instrument, not the robot).
+
+## Record
+
+`docs/results/95-first-sound-instrument.md` (gx10-2 Part B; gx10-1
+Part A and the first live table as dated sections); the total becomes
+the first line of `docs/rules/turn-latency-invariants.md`'s baseline.
