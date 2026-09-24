@@ -147,6 +147,67 @@ Stand-in: task 78's image `faster-qwen3-tts-dgx-spark:local-u026`,
 `:8013`, its unit and its `voices.json` were not touched. Clauses are task 80's
 synthetic corpus (its `PROVENANCE.md`); nothing of Ryan's.
 
-## Ryan's answers
+## Ryan's answers — 2026-09-24
 
-*(added as a dated section when he has listened)*
+He listened to all twelve and reported, in his own words: **"absolutely no
+audible difference between the three variations"** — phrasing, emphasis, tone,
+delivery, speed, everything he thought to listen for "sounded identical".
+
+### Against the pass line, written before he heard anything
+
+> *No setting is marked audibly worse on more than one clause of twelve.*
+
+**All three settings clear it, with nothing marked worse on any clause.**
+`chunk_size` 4, 8 and 16 are indistinguishable by ear on this corpus.
+
+### The null is real, and here is the check that says so
+
+A listener hearing no difference is the same output as three identical files,
+so the renders were compared before the answer was accepted:
+
+| | result |
+|---|---|
+| clauses where all three renders are byte-identical | **0 / 12** |
+| distinct sha256 per clause across the three settings | **12 / 12** |
+| audio duration across the three | identical to the centisecond |
+
+The audio genuinely differs at the byte level in every clause — different
+decoder window boundaries produce different samples — and it is
+**inaudible**. Same duration at the same seed and text is expected and is not
+evidence of a null render.
+
+### What this answer does and does not settle
+
+**It settles the audio question.** Nothing about chunk boundaries — clicks,
+gaps, pitch steps at seams — is audible at 4, 8 or 16. The concern the draft
+raised about smaller chunks degrading the sound is not borne out.
+
+**It cannot settle the latency question, by construction.** A saved wav begins
+at its own first byte, so the 373 ms / 539 ms / 963 ms difference in time-to-
+first-byte **is not present in the files he heard**. The listening set tests
+seams, not speed; question 1 asked which sounded most natural, and the honest
+answer to it turned out to be "they are the same".
+
+### So the pick is now a buffer-and-latency decision alone
+
+With the ear giving no signal, nothing weighs against the Part B table:
+
+| chunk_size | first byte p50 | worst buffer min | clauses with a late chunk |
+|---|---|---|---|
+| 4 | **373 ms** | −2.003 s | **12 / 12** |
+| 8 (live) | 539 ms | −0.431 s | 2 / 12 |
+| 16 | 963 ms | **+0.171 s** | **0 / 12** |
+
+**There is no longer any case for `chunk_size` 4 on audio grounds**: it buys
+165 ms of first byte and carries a late chunk on every clause of twelve, and it
+does not sound better — or different — for it.
+
+**Between 8 and 16 the trade is 425 ms of first byte against the last of the
+underrun exposure.** Results 44 records Ryan's own complaint about time to
+first audio, so 425 ms is not free. That is his call and this task does not
+make it; what it removes is the third option and the idea that the ear should
+have a vote.
+
+**Still unmeasured:** whether the exposure at 4 or 8 becomes an audible stall
+on the Pi. The Part B numbers are bounds on a quiet box with a local socket;
+the live rate is body 0.8.4's `underruns_speech` after any change.
