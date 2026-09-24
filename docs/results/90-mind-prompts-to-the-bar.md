@@ -16,8 +16,8 @@ landed.
 
 | consumer | commit | scope |
 |---|---|---|
-| `mind.intent` | **`39a743f2`** | `residents.py`, `tests/rules/test_mind_intent_gate.py` |
-| `mind.preoccupation` | **`7ee3bd9b`** | `preoccupation.py`, `tests/rules/test_mind_preoccupation_prompt.py` |
+| `mind.intent` | **`73023f38`** | `residents.py`, `tests/rules/test_mind_intent_gate.py` |
+| `mind.preoccupation` | **`954fac48`** | `preoccupation.py`, `tests/rules/test_mind_preoccupation_prompt.py` |
 
 Nothing else in `brain/` or `mind/` was touched; `tools/camera.py` and
 `perception/gist.py` are gx10-1's for task 88 and were not opened.
@@ -145,7 +145,7 @@ containing "intent" existed anywhere in the store — so the live false-positive
 rate was not measurable, and results 89 could score the model on a bench set
 while saying nothing about how often it is wrong in the house.
 
-`39a743f2` writes one row per decision on **both** outcomes, event
+`73023f38` writes one row per decision on **both** outcomes, event
 `intent_call`, carrying `chars`, the gate's verdict, `called` and `yielded`.
 **Length only**: neither the utterance nor the extracted intent is in it.
 
