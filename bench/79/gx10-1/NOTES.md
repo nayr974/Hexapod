@@ -95,3 +95,47 @@ each read `'silent'` for 3.2 to 4.5 s while it was being said.
 
 `lied.csv` is the unfiltered per-row table: 271 rows = 254 live + 15 bench + 2
 live replies whose terminal fell inside another reply's audio.
+
+---
+
+## CORRECTION, 2026-09-24T00:0xZ — THE BENCH COLUMN OF THE TABLE ABOVE IS WRONG
+
+**The bench column was computed over all 15 bench rows of `lied.csv`, which is
+the UNFILTERED table.** `count.json`'s own bench block, which applies the
+predicate this file states, reads:
+
+| | this file said | `count.json` says |
+| --- | --- | --- |
+| bench replies where the terminal preceded the first PCM | 15 (32.6 %) | **10 (21.7 %)** |
+| `silent` held, p50 | 18.152 s | **4.466 s** |
+| `silent` held, max | 123.139 s | **72.716 s** |
+| `silent` held, total | — | **213.9 s** |
+
+Reproduce both:
+
+```
+python3 -c "import json; print(json.load(open('count.json'))['reconstructed']['bench'])"
+python3 -c "
+import csv, statistics as st
+b=[r for r in csv.DictReader(open('lied.csv')) if r['session']!='reachy']
+h=[float(r['silent_held_s']) for r in b]
+print(len(b), st.median(h), max(h))"     # -> 15 18.152 123.139, the wrong column
+```
+
+Five bench rows in `lied.csv` are replies whose terminal fell inside another
+reply's audio — the same class this file excludes for the live session one
+paragraph above, and states it excludes. The exclusion was applied to the live
+column and not to the bench one.
+
+**The live column is unaffected**: 1,760 / 254 / 14.4 % / p50 2.359 / max
+20.349 / 763.2 s reproduce `count.json` exactly, and an independent
+re-derivation from the schema read 252 lies with the same gap distribution.
+
+**This error travelled.** It is in this file's table, and from here into commit
+`74eabaf0`'s message, which is pushed and stays as it is — the log is not
+rewritten. It was found by the agent writing `docs/results/79-*.md` while
+checking every figure it had been handed, and the refutation had already been
+sitting in the orchestrator's own independent re-derivation, which counted
+**9** bench lies against this file's 15 and was not compared with it. A number
+re-derived and then not compared is a check not taken.
+
