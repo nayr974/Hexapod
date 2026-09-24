@@ -130,7 +130,11 @@ person in the room waits for. `margin` is `tool_ran − 1stSOUND`.
 | 11 | head=1 poll ttft=0.563 la=1 (control) | 0.252 | 0.1361 | 0.4573 | 0.4718 | 0.8171 | +345 ms | 102313 | 102313 | 0 | 1/1 |
 
 `la` is `BRAIN_CLAUSE_LOOKAHEAD`; 0 is the live value and 1 is the arm the file
-under test asserts. `ttft` is the continuation's time to first delta, at the
+under test asserts. (CORRECTION 2026-09-24, task 84: there is no such knob any
+more. Task 84 removed the clause lookahead and `BRAIN_CLAUSE_LOOKAHEAD` with
+it, on results 78 Part C's structural reading of the speech engine's lock; the
+`la` column is the record of these arms as they ran on 2026-09-23 and there is
+no `la=1` arm to take again. The arms' own numbers stand.) `ttft` is the continuation's time to first delta, at the
 two ends of the live range (0.563 s, `bench/12/release/decision.txt:15`; 0.977 s
 median, `docs/results/65-continuation-and-clause-benchmarks.md:16`). `req1` is
 request 1's own time to first delta — see H.4, which is why arms 8 to 10 are

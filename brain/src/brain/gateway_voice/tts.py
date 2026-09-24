@@ -112,7 +112,6 @@ __all__ = [
     "TtsTrace",
     "clause_trim_enabled",
     "clause_trim_head_enabled",
-    "current_clause",
     "current_trace",
     "emit_reason_of",
     "note_engine_first_byte",
@@ -408,81 +407,6 @@ class ChunkMark:
         return [self.index, self.bytes, self.t_chunk_received_ms, self.t_sent_to_pi_ms]
 
 
-#: TASK 71'S ONE QUESTION, and the reason it needs an instrument at all.
-#: `session._produce_queue` can block at exactly two lines before it owns a
-#: clause -- `_await_lookahead_room()` (no ROOM: the gate holds it) and
-#: `_queue.get()` (no TEXT: the cutter has released nothing yet) -- and the
-#: rows of 2026-09-23 cannot tell them apart. A `t_request_ms` 0.4 ms after
-#: the previous clause's `t_last_sent_ms` reads the same whether the item had
-#: been sitting in the queue for a second or arrived at that instant, which is
-#: also why results 70's "95.1 % of boundaries had the text already queued" is
-#: an inference off the serial path and not a reading of one.
-#:
-#: BOTH WAITS ARE MEASURED AND NEITHER IS INFERRED FROM THE OTHER: the
-#: predicate at each line is read before that line's await (`room_blocked`,
-#: `text_empty` -- exact, not a clock), and the clock is taken across each
-#: await (`wait_room_ms`, `wait_text_ms`). `waited_on` is a PROPERTY of the
-#: two predicates and not a third stored field, so the label and the
-#: arithmetic cannot tell two different stories about one take (CLAUDE.md:
-#: "`chars` and `text` cannot tell two different stories about the same
-#: clause"). The rest is the gate's whole state at the instant of the take,
-#: so a row that waited at `room` can be read against `_ahead` and the hold
-#: without joining anything.
-@dataclasses.dataclass
-class TakeMark:
-    """How the producer came by this clause: which line it waited at, and how long."""
-
-    #: Across `await self._await_lookahead_room()`.
-    wait_room_ms: float = 0.0
-    #: Across `await self._queue.get()`, taken after the room wait returned.
-    wait_text_ms: float = 0.0
-    #: `self._ahead > self._lookahead` read on the line above the room await:
-    #: the gate was shut and the producer had to wait on `_ahead_room`.
-    room_blocked: bool = False
-    #: `self._queue.empty()` read on the line above the `get`: there was no
-    #: clause to take and the producer had to wait for the cutter.
-    text_empty: bool = False
-    #: `_ahead` BEFORE this clause is counted into it, and `_lookahead`.
-    ahead: int = 0
-    lookahead: int = 0
-    #: The hold at the take: `_held_pcm_bytes` against `_pcm_budget()`.
-    held_bytes: int = 0
-    budget_bytes: int = 0
-    #: Was `_ahead_room` set (the gate open) at the take? True on a socket
-    #: that has no gate object at all, which is the same "nothing held it".
-    room_set: bool = True
-
-    @property
-    def waited_on(self) -> str:
-        """`room`, `text`, `both` or `neither`, from the two predicates alone.
-
-        `both` is not a fourth case: it is the gate blocking and the queue
-        being empty by the time the gate opened. The two `wait_*_ms` fields
-        say what each of the two cost.
-        """
-        if self.room_blocked and self.text_empty:
-            return "both"
-        if self.room_blocked:
-            return "room"
-        if self.text_empty:
-            return "text"
-        return "neither"
-
-    def as_row(self) -> dict[str, Any]:
-        return {
-            "waited_on": self.waited_on,
-            "wait_room_ms": round(float(self.wait_room_ms), 3),
-            "wait_text_ms": round(float(self.wait_text_ms), 3),
-            "room_blocked": bool(self.room_blocked),
-            "text_empty": bool(self.text_empty),
-            "ahead": int(self.ahead),
-            "lookahead": int(self.lookahead),
-            "held_bytes": int(self.held_bytes),
-            "budget_bytes": int(self.budget_bytes),
-            "room_set": bool(self.room_set),
-        }
-
-
 @dataclasses.dataclass
 class ClauseMark:
     """One TTS request: one clause, one engine call, its own first byte."""
@@ -502,28 +426,11 @@ class ClauseMark:
     t_engine_first_byte_ms: float | None = None
     t_first_chunk_ms: float | None = None
     t_last_chunk_ms: float | None = None
-    #: TASK 71. When this clause's FIRST and LAST frames reached `send_bytes`.
-    #: Before the clause of lookahead these were within a chunk of
-    #: `t_first_chunk_ms` and `t_end_ms` and nobody needed them; with a
-    #: producer running ahead, every other stamp on this row is a production
-    #: time and these two are the only ones on the wire's side of the split.
-    #: Invariant 8b's per-boundary gap is clause N's `t_last_sent_ms` to
-    #: N+1's `t_first_sent_ms`, and reading it off `t_end_ms` instead would
-    #: report the overlap as if it were the gap. `None` on the serial path's
-    #: rows and on a clause that sent nothing.
-    t_first_sent_ms: float | None = None
-    t_last_sent_ms: float | None = None
     t_end_ms: float | None = None
     chunks: int = 0
     bytes: int = 0
     pause_ms: int = 0
     error: str | None = None
-    #: TASK 71 INSTRUMENTATION. How the producer came by this clause: the
-    #: record above, attached by `_trace_clause_start` from the take that
-    #: `_produce_queue` had just made. `None` on the serial path
-    #: (`BRAIN_CLAUSE_LOOKAHEAD=0`), which has no producer and no gate, and on
-    #: a `tts` frame the session's own cutter never saw.
-    take: TakeMark | None = None
     #: TASK 74. Which boundary the cutter left on this clause, decided on the
     #: UNTRUNCATED text at `clause_start` (`terminal_mark_class`). Nothing else
     #: on the row can answer it: `text` is bounded at `CLAUSE_TEXT_MAX_CHARS`
@@ -589,8 +496,6 @@ class ClauseMark:
             "t_engine_first_byte_ms": self.t_engine_first_byte_ms,
             "t_first_chunk_ms": self.t_first_chunk_ms,
             "t_last_chunk_ms": self.t_last_chunk_ms,
-            "t_first_sent_ms": self.t_first_sent_ms,
-            "t_last_sent_ms": self.t_last_sent_ms,
             "t_end_ms": self.t_end_ms,
             "chunks": self.chunks,
             "bytes": self.bytes,
@@ -598,12 +503,6 @@ class ClauseMark:
             "audio_seconds": None if audio_s is None else round(audio_s, 4),
             "produce_ms": produce_ms,
             "error": self.error,
-            # TASK 71: on the clause row and not in a ledger event of its own,
-            # because the question is read BESIDE `t_request_ms` and the
-            # previous clause's `t_last_sent_ms` -- the two numbers that made
-            # it -- and a second event would have to be joined back to exactly
-            # this clause of exactly this reply to say anything at all.
-            "take": None if self.take is None else self.take.as_row(),
             # TASK 74, and TASK 80's two. The trim's numbers and the cutter's
             # boundary class,
             # written through the same constants the readers import so no
@@ -694,14 +593,15 @@ class TtsTrace:
         return clause
 
     def _open(self) -> ClauseMark | None:
-        """The clause THIS task is making, or the last one opened.
+        """The clause being made, or `None` between clauses.
 
-        TASK 71 FIX: the ContextVar first, so two overlapping syntheses write
-        their own rows; `_clause` behind it, so the serial path and any caller
-        that never sets one read exactly what they read before.
+        One line, and it stays a method: task 71 put a ContextVar in front of
+        `_clause` here so two overlapping syntheses could write their own
+        rows, and task 84 took the overlap away again. The four callers ask
+        through one accessor so that the next thing to change the cursor
+        changes it once.
         """
-        clause = current_clause.get()
-        return self._clause if clause is None else clause
+        return self._clause
 
     def engine_request(self) -> None:
         """The adapter has the request on the wire. `clause_start` already
@@ -748,23 +648,6 @@ class TtsTrace:
         if mark is not None:
             mark.t_sent_to_pi_ms = now
 
-    def clause_first_sent(self, clause: ClauseMark | None) -> None:
-        """TASK 71: this clause's first frame is going to `send_bytes`.
-
-        Takes the `ClauseMark` rather than reading `self._clause`, because
-        with a clause of lookahead the open clause is the one being MADE and
-        this is about the one being SENT -- two different clauses, which is
-        the whole point of the feature. Later calls in the same clause are
-        ignored, so this is the first frame and not the last one.
-        """
-        if clause is not None and clause.t_first_sent_ms is None:
-            clause.t_first_sent_ms = self.ms()
-
-    def clause_last_sent(self, clause: ClauseMark | None) -> None:
-        """TASK 71: the most recent frame of this clause, on every chunk."""
-        if clause is not None:
-            clause.t_last_sent_ms = self.ms()
-
     def clause_end(
         self,
         *,
@@ -783,11 +666,7 @@ class TtsTrace:
                 # them differently. A clause with no trim keeps its `None`s.
                 for name in CLAUSE_TRIM_FIELDS:
                     setattr(clause, name, getattr(trim, name))
-        if clause is self._clause:
-            # TASK 71 FIX: only the clause the CURSOR points at closes it. A
-            # concurrent producer ending its own clause must not shut the
-            # cursor on the clause another task is still filling.
-            self._clause = None
+        self._clause = None
 
     # -- the record
 
@@ -869,20 +748,6 @@ class TtsTrace:
 #: sets it; the engine reads it. Never set by the engine itself.
 current_trace: contextvars.ContextVar[TtsTrace | None] = contextvars.ContextVar(
     "brain_tts_current_trace", default=None
-)
-
-#: TASK 71 FIX (2026-09-23). **WHICH clause of that trace this task is making.**
-#: `TtsTrace` kept one open-clause cursor (`_clause`), which was exact for as
-#: long as one clause was ever open: the serial `_speak` and task 71's first
-#: producer both awaited a clause's whole synthesis before starting the next.
-#: The fix overlaps two syntheses on one socket, and a single cursor under two
-#: writers puts clause N's chunks on clause N+1's row and ends whichever
-#: finished first -- a row that changes meaning under an unchanged name, which
-#: is the fault `docs/rules/turn-latency-invariants.md` exists to stop.
-#: `VoiceSession._produce` sets this beside `current_trace`; every cursor read
-#: prefers it and falls back to `_clause`, so the serial path is untouched.
-current_clause: contextvars.ContextVar[ClauseMark | None] = contextvars.ContextVar(
-    "brain_tts_current_clause", default=None
 )
 
 

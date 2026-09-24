@@ -721,9 +721,9 @@ def test_tts_cancel_after_audio_start_yields_audio_cancelled() -> None:
     assert frame == {"type": "audio.cancelled"}
 
 
-def _cancel_a_queued_clause(**config):
+def _cancel_a_queued_clause():
     """The scenario: two clauses, a cancel before the second one is spoken."""
-    app, _, stt, tts = build(tts=StubTtsEngine(delay_s=0.05), **config)
+    app, _, stt, tts = build(tts=StubTtsEngine(delay_s=0.05))
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_json({"type": "tts", "text": "First.", "flush": True})
         ws.send_json({"type": "tts", "text": "Second, queued behind it.", "flush": True})
@@ -740,43 +740,30 @@ def _cancel_a_queued_clause(**config):
 def test_tts_cancel_before_any_audio_start_says_nothing() -> None:
     """Contract 4.3: queued clauses vanish with no message (ambiguity 9).
 
-    **The claim is about the WIRE, and it was asserted about the ENGINE.**
-    Until 2026-09-23 this read `tts.requests == ["First."]`, which was true of
-    every night the pipeline was serial -- the second clause could not be
-    asked for until the first had been written -- and which task 71's clause
-    of lookahead is the deliberate end of: the queued clause's request leaves
-    while the clause before it is still being spoken, and a cancel arriving
-    afterwards cancels a synthesis that is already running. That is brief
-    A.5's own "a barge-in during clause N's playback with N+1 synthesised
-    discards both", and the request in that list is the record of a request
-    made BEFORE the cancel, not of one made after it.
+    **THE STRONG CLAIM, RESTORED.** This read `tts.requests == ["First."]`
+    until 2026-09-23, when `2f6e0f73` WEAKENED it to
+    `requests[1:] in ([], ["Second, queued behind it."])` so that task 71's
+    clause of lookahead could pass it: with a producer running ahead, the
+    queued clause's request leaves while the clause before it is still being
+    spoken, and a cancel arriving afterwards cancels a synthesis that is
+    already running. The weaker line was honest about the code of that night
+    and would have survived the feature by accident.
 
-    It passed all along only because nothing ever ran ahead, which is the
-    fault task 71 Part C found in the feature itself. So the wire claim --
-    no `audio.start`, no message, nothing but the turn's own two frames --
-    is asserted on the live path, and the exact serial claim is kept where it
-    is still exactly true: `BRAIN_CLAUSE_LOOKAHEAD=0`, the switch back.
+    Task 84 removed the lookahead (results 78 Part C: the speech service holds
+    one graph set per process, so a second synthesis cannot overlap the first
+    and running ahead gains nothing), so the clause queue is sequential again
+    and the engine cannot hear of a clause that was cancelled while it was
+    still text. The serial claim is exactly true once more and is asserted as
+    an equality, which is the form that can fail.
+
+    Its twin, `test_tts_cancel_at_lookahead_zero_never_asks_for_the_queued_clause`,
+    was the same scenario pinned at `BRAIN_CLAUSE_LOOKAHEAD=0`; with the knob
+    gone it was this test, word for word, and it went with the feature rather
+    than leaving two spellings of one claim.
     """
     messages, requests = _cancel_a_queued_clause()
     assert types(messages) == ["final", "turn_end"]
-    assert requests[0] == "First."
-    # Whether the lookahead had reached it when the cancel landed is a race
-    # against a 50 ms-per-chunk stub, so it is not asserted either way; what
-    # is asserted is that nothing BEYOND the one queued clause was asked for.
-    assert requests[1:] in ([], ["Second, queued behind it."]), requests
-
-
-def test_tts_cancel_at_lookahead_zero_never_asks_for_the_queued_clause() -> None:
-    """The same scenario on the serial path: the request never leaves.
-
-    Part B.1's switch back, asserted as behaviour rather than as a knob, and
-    the control for the test above: with `BRAIN_CLAUSE_LOOKAHEAD=0` the second
-    clause is cancelled while it is still text, so the engine never hears of
-    it at all.
-    """
-    messages, requests = _cancel_a_queued_clause(clause_lookahead=0)
-    assert types(messages) == ["final", "turn_end"]
-    assert requests == ["First."]
+    assert requests == ["First."], requests
 
 
 # --------------------------------------------------------------------------

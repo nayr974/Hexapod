@@ -1,18 +1,22 @@
-"""**A TOOL TURN through the voice session, with one clause of lookahead.**
+"""**A TOOL TURN through the voice session, end to end.**
 
-Task 71 item 3, written 2026-09-23 to reproduce a live regression: with
-`BRAIN_CLAUSE_LOOKAHEAD=1` the robot was heard to say *"Give me a sec -- let me
-actually pull it rather than guess"* and then never look anything up. The
-shape on the ledger is not a failed call, it is **`tool_loop` with
-`iterations 0, calls 0, ms 0`** beside `tools_offered: 9` -- the loop ran and
-did nothing.
+**THE NAME IS HISTORY AND THE PATH IS LOAD-BEARING.** This file was written
+for task 71 (2026-09-23) to reproduce a live regression seen with
+`BRAIN_CLAUSE_LOOKAHEAD=1`: the robot said *"Give me a sec -- let me actually
+pull it rather than guess"* and then never looked anything up, the ledger
+reading **`tool_loop` with `iterations 0, calls 0, ms 0`** beside
+`tools_offered: 9`. It did not reproduce it, and section 3 says why in data.
+Task 84 removed the lookahead and this file was NOT renamed with it:
+`brain/src/brain/gateway_voice/tts.py` cites it BY PATH twice (`:1099`,
+`:1197`) as the ordering rule that keeps `BRAIN_CLAUSE_TRIM_HEAD` off by
+default, and `bench/74/gx10-1/arms.py:21` loads it by path as a module. A
+rename is a three-site edit, one of those sites is a bench record this repo
+does not rewrite, and none of it is worth a file name.
 
-**This file does not reproduce that, and section 3 says why in data.** It is
-kept, and it is kept as a sequence test rather than deleted, because the state
-it drives had no coverage at all: every other tool-loop test in the tree hands
-the engine a `SpeechProgress` it moves by hand, so nothing exercised the tool
-turn against the pipeline task 71 actually changed. A refutation that runs is
-worth more than one that is reasoned, and this is the one that runs.
+**What it is now**: the only test in the tree that drives a tool turn against
+the real speech pipeline. Every other tool-loop test hands the engine a
+`SpeechProgress` it moves by hand. A refutation that runs is worth more than
+one that is reasoned, and this is the one that runs.
 
 WHAT IT DRIVES, end to end and with nothing hand-moved:
 
@@ -20,22 +24,21 @@ WHAT IT DRIVES, end to end and with nothing hand-moved:
   `speech_progress` is the real `pacing.PROGRESS` registry;
 * a real `Hub` and a real `RunObserver`, so the reply reaches the speaker the
   way it does on the robot and not through a test's own call;
-* a real driven `VoiceSession` with `clause_lookahead` set, its producer, its
-  sender, its hold and its byte budget;
+* a real driven `VoiceSession`, its worker, its trim and its socket;
 * the model emitting a filler clause, request 1 aborted AT that clause, the
   hold released by audio the session really made, a continuation that asks for
   a tool, the tool returning, and the rest of the reply generated and spoken.
 
 **THE TWO RATES ARE THE POINT** (task 71 Part C amendment). An engine stub
 that yields a whole clause the instant its time to first byte elapses is an
-engine of infinite speed: against any finite sink the hold saturates, the
-producer blocks inside the stream, and the lookahead looks like it worked when
-live it did nothing. That stub cost a night. So both rates are modelled here,
+engine of infinite speed: against any finite sink the pipeline saturates, the
+speaking task blocks inside the stream, and a feature that did nothing live
+looks like it worked. That stub cost a night. So both rates are modelled here,
 on absolute clocks, from `bench/71/gx10-1/gap_demo.py`'s live-rate arm: the
 engine produces at **1/0.67 = 1.4925** audio seconds per wall second (its RTF,
 results 06 and 17 C.2) and the socket accepts at **1.49** (4.56 s of audio
 handed over in 3.06 s on Ryan's turns of 2026-09-23 06:19Z). The 1.0x sink is
-kept as the second arm because it is the one that fills the hold.
+kept as the second arm because it is the one that backs the socket up.
 
 Offline, with fakes, throughout: no engine, no TTS endpoint, no Pi.
 """
@@ -91,9 +94,7 @@ SLOW_SINK_RATE = 1.0
 #: "the clause takes longer to make than to say", and `MS_PER_CHAR` is scaled
 #: with it so the ratio is the live one at a third of the wall clock. At 20 ms
 #: a character a 55-character clause is 1.1 s of audio against a 120 ms time
-#: to first byte -- 9:1, against the live 2.4 s against 575 ms, 4:1. The
-#: lookahead has MORE room here, not less, which is the safe direction for a
-#: file whose finding is that it changes nothing.
+#: to first byte -- 9:1, against the live 2.4 s against 575 ms, 4:1.
 TTFB_S = 0.12
 MS_PER_CHAR = 20.0
 
@@ -104,8 +105,8 @@ FILLER = (
     "Give me a sec, let me actually pull it rather than guess. "
     "I would rather read it than paraphrase my own guess back at you. "
 )
-#: What the model says once the tool has answered. Several clauses, because
-#: the lookahead only has anything to do between two of them.
+#: What the model says once the tool has answered. Several clauses, so the
+#: continuation is a sequence on the socket and not one send.
 TAIL = (
     "Got it this time. Here is what is actually out there. "
     "An election was called for the twenty fourth of October. "
@@ -187,10 +188,11 @@ class TtfbTts:
     """A TTS engine with a time to first byte, a production rate **and a level**.
 
     `bench/71/gx10-1/gap_demo.py`'s engine, and its docstring's warning is why
-    the rate is here: without it the stub is infinitely fast, the hold
-    saturates against any sink, and the producer blocks inside the stream --
-    which is the state that made an offline harness report a working lookahead
-    while the live one held nothing at all.
+    the rate is here: without it the stub is infinitely fast, the pipeline
+    saturates against any sink, and the speaking task blocks inside the
+    stream -- which is the state that made an offline harness report a working
+    lookahead while the live one held nothing at all (task 71 Part C). The
+    feature is gone; the reason this stub has a rate is not.
 
     **AND WHY THE AUDIO IS AUDIO.** This engine used to yield `b"\\x00\\x00"`
     -- digital silence at the right rate and the right length. The clause
@@ -373,8 +375,9 @@ class RealTimeSink:
 #: measurement, and it asserts the SOUND rather than the ordering.
 #:
 #: **Both knobs are ON in the live brain** (pid 2550066's environ, read
-#: 2026-09-23: `BRAIN_CLAUSE_TRIM_HEAD=1`, `BRAIN_FIRST_CLAUSE_RELEASE=event`,
-#: `BRAIN_CLAUSE_LOOKAHEAD=0`). This docstring said "two knobs, both off
+#: 2026-09-23: `BRAIN_CLAUSE_TRIM_HEAD=1`, `BRAIN_FIRST_CLAUSE_RELEASE=event`;
+#: `BRAIN_CLAUSE_LOOKAHEAD` read 0 and task 84 removed it). This docstring
+#: said "two knobs, both off
 #: today" while the head hold had been on since 19:07:21Z the evening before;
 #: it was a claim about a file the writer could not read, and it is why a
 #: section that DRIVES the live state is now in this file rather than a
@@ -466,7 +469,7 @@ class ScriptedGateway:
 class ToolTurn:
     """One tool turn: a real engine, a real hub, a real driven session."""
 
-    def __init__(self, tmp_path, *, lookahead: int, sink_rate: float,
+    def __init__(self, tmp_path, *, sink_rate: float,
                  trim_head: bool | None = None, monkeypatch=None,
                  release: str = RELEASE_POLL,
                  ttft_s: float = CONTINUATION_TTFT_S,
@@ -484,7 +487,7 @@ class ToolTurn:
         self.rows: list[dict] = []
         if trim_head is not None:
             # The session reads this knob ONCE, in its constructor
-            # (`session.py:826`), so it is pinned here and not in a test body.
+            # (`session.py:652`), so it is pinned here and not in a test body.
             # Pinned rather than inherited, so the arms below prove the
             # sequence in both states whatever the ambient environment says.
             assert monkeypatch is not None, "pinning the knob needs monkeypatch"
@@ -492,7 +495,7 @@ class ToolTurn:
         self.session = VoiceSession(
             send_json=self.sink.json,
             send_bytes=self.sink.bytes,
-            config=VoiceConfig(clause_lookahead=lookahead),
+            config=VoiceConfig(),
             stt_engine=StubSttEngine(),
             tts_engine=self.tts,
             hub=self.hub,
@@ -618,7 +621,7 @@ def _clean_registries():
 
 
 # --------------------------------------------------------------------------
-# 1. the sequence: filler, tool, continuation -- at one clause of lookahead
+# 1. the sequence: filler, tool, continuation
 # --------------------------------------------------------------------------
 
 
@@ -627,7 +630,7 @@ def _clean_registries():
     "sink_rate", [LIVE_SINK_RATE, SLOW_SINK_RATE], ids=["live-socket", "slow-sink"]
 )
 @asyncio_test
-async def test_a_tool_turn_still_calls_its_tool_with_one_clause_of_lookahead(
+async def test_a_tool_turn_still_calls_its_tool(
     tmp_path, monkeypatch, sink_rate, trim_head
 ):
     """**The live failure, driven. It does not happen.**
@@ -636,8 +639,14 @@ async def test_a_tool_turn_still_calls_its_tool_with_one_clause_of_lookahead(
     `iterations 0, calls 0`. This drives that exact turn -- a filler clause,
     request 1 aborted at it, the hold released by the session's own audio, a
     continuation that asks for a tool, the tool, the rest of the reply -- with
-    the lookahead on, the engine producing at its RTF and the socket draining
-    at the live rate. The row reads `iterations 1, calls 1`.
+    the engine producing at its RTF and the socket draining at the live rate.
+    The row reads `iterations 1, calls 1`.
+
+    TASK 84: this ran at `clause_lookahead=1` and had a one-assertion control
+    beside it at `=0` (`test_the_serial_path_takes_the_same_tool_turn`, "if
+    this one ever diverges from it, the difference is the pipeline"). With one
+    pipeline left the two arms are the same code, so the control folded into
+    this test -- every claim it made is below, and this one makes more.
 
     **Both states of `BRAIN_CLAUSE_TRIM_HEAD`**, because the first PCM's
     arrival is what the head hold moves: with it on the clause's 480 ms silent
@@ -660,7 +669,6 @@ async def test_a_tool_turn_still_calls_its_tool_with_one_clause_of_lookahead(
     """
     turn = ToolTurn(
         tmp_path,
-        lookahead=1,
         sink_rate=sink_rate,
         trim_head=trim_head,
         monkeypatch=monkeypatch,
@@ -711,26 +719,6 @@ async def test_a_tool_turn_still_calls_its_tool_with_one_clause_of_lookahead(
         await turn.close()
 
 
-@asyncio_test
-async def test_the_serial_path_takes_the_same_tool_turn(tmp_path):
-    """The control and the switch back (`BRAIN_CLAUSE_LOOKAHEAD=0`).
-
-    It is here so that the arm above is a COMPARISON and not a lone pass: if
-    this one ever diverges from it, the difference is the pipeline.
-    """
-    turn = ToolTurn(tmp_path, lookahead=0, sink_rate=LIVE_SINK_RATE)
-    await turn.start()
-    try:
-        await turn.run()
-        row = turn.tool_loop_row()
-        assert (row["iterations"], row["calls"]) == (1, 1), row
-        assert turn.tool_calls == ["weather"]
-        assert turn.tts.requests[0].startswith("Give me a sec")
-        assert len(turn.tts.requests) >= 3, turn.tts.requests
-    finally:
-        await turn.close()
-
-
 # --------------------------------------------------------------------------
 # 2. the tool boundary is not a cancel
 # --------------------------------------------------------------------------
@@ -738,19 +726,21 @@ async def test_the_serial_path_takes_the_same_tool_turn(tmp_path):
 
 @asyncio_test
 async def test_the_tool_boundary_cancels_no_synthesis(tmp_path):
-    """**The brief's prime suspect, driven rather than reasoned.**
+    """**Task 71's prime suspect, driven rather than reasoned -- and it holds.**
 
     Task 71 taught `_cancel_tts` to cancel every synthesis rather than one, and
     a cancel that reaches further than it used to, landing at the point where a
     reply is interrupted and resumed, is exactly the shape that would discard a
-    continuation. It does not happen here, and the reason is structural: the
-    turn engine has no `_cancel_tts` call site at a tool boundary at all. The
-    session cancels on `tts_cancel`, on a barge-in, on an `aborted`/`error`
-    terminal and on `aclose`, and a tool turn that ends `final` meets none of
-    them. This asserts the consequence on the wire: no `audio.cancelled` frame
-    and exactly one `audio.start` for the whole reply.
+    continuation. It did not happen, and the reason is structural rather than
+    about that cancel: the turn engine has no `_cancel_tts` call site at a tool
+    boundary at all. The session cancels on `tts_cancel`, on a barge-in, on an
+    `aborted`/`error` terminal and on `aclose`, and a tool turn that ends
+    `final` meets none of them. Task 84 put the cancel back to one task and the
+    structural reason is untouched, so this stays: it asserts the consequence
+    on the wire -- no `audio.cancelled` frame and exactly one `audio.start` for
+    the whole reply -- and it is the only test in the tree that does.
     """
-    turn = ToolTurn(tmp_path, lookahead=1, sink_rate=LIVE_SINK_RATE)
+    turn = ToolTurn(tmp_path, sink_rate=LIVE_SINK_RATE)
     await turn.start()
     try:
         await turn.run()
@@ -769,17 +759,23 @@ async def test_the_tool_boundary_cancels_no_synthesis(tmp_path):
 
 @asyncio_test
 async def test_a_second_tool_turn_on_the_same_socket_still_calls(tmp_path):
-    """**The one lookahead-shaped story left: state left behind by turn one.**
+    """**State left behind by turn one.**
 
     The live failures were consecutive turns in one brain process, so the
-    question is whether the producer's gate leaves `_ahead`, `_ahead_room` or
-    a lane behind that costs the NEXT turn its tool. It does not -- and the
-    live data already argued against it, because the first promise turn of
-    that boot failed too. This drives the second turn through the same
-    session, the same engine and the same registry, and asserts the gate is
-    back where it started as well as the call being made.
+    question is whether the first turn leaves anything behind that costs the
+    NEXT turn its tool. It does not -- and the live data already argued
+    against it, because the first promise turn of that boot failed too. This
+    drives the second turn through the same session, the same engine and the
+    same registry, and asserts the pipeline is back where it started as well
+    as the call being made.
+
+    TASK 84: it was written about the producer's gate (`_ahead`, `_ahead_room`
+    and the clause lanes) and it was run at `clause_lookahead=0` before those
+    were removed, where it passed. The two gate fields it read are gone; the
+    predicate that outlives them, `_speech_pending()`, is the one the rest of
+    the tree drains on and is asserted below.
     """
-    turn = ToolTurn(tmp_path, lookahead=1, sink_rate=LIVE_SINK_RATE)
+    turn = ToolTurn(tmp_path, sink_rate=LIVE_SINK_RATE)
     await turn.start()
     try:
         await turn.run()
@@ -806,10 +802,10 @@ async def test_a_second_tool_turn_on_the_same_socket_still_calls(tmp_path):
         loops = [r for r in rows if r.get("event") == "tool_loop"]
         assert [(r["iterations"], r["calls"]) for r in loops] == [(1, 1), (1, 1)], loops
 
-        # The gate is back where it started: nothing held, no clause in
-        # flight, and the producer free to take the next one.
-        assert turn.session._ahead == 0
-        assert turn.session._held_pcm_bytes == 0
+        # The pipeline is back where it started: nothing in flight, nothing
+        # queued, and the worker free to take the next clause.
+        assert turn.session._current is None
+        assert turn.session._queue.empty()
         assert not turn.session._speech_pending()
     finally:
         await turn.close()
@@ -842,7 +838,7 @@ async def first_pcm_seconds(monkeypatch, *, trim: bool) -> tuple[float, float, i
     session = VoiceSession(
         send_json=sink.json,
         send_bytes=sink.bytes,
-        config=VoiceConfig(clause_lookahead=1),
+        config=VoiceConfig(),
         stt_engine=StubSttEngine(),
         tts_engine=tts,
     )
@@ -974,9 +970,12 @@ async def test_the_filler_is_heard_whole_at_the_live_state(
     section counts sound in and sound out and requires them equal, and asks
     for the ordering afterwards, as a second and weaker question.
 
-    Measured here (live socket, one clause of lookahead, request 1 at
-    `LIVE_REQUEST1_TTFT_S` so the event release really fires, 2026-09-23;
-    seconds from `engine.submit`):
+    Measured here on 2026-09-23 (live socket, request 1 at
+    `LIVE_REQUEST1_TTFT_S` so the event release really fires; seconds from
+    `engine.submit`). **The harness carried one clause of lookahead when these
+    numbers were taken**, and task 84 removed it: the table is the record of
+    that run, not a prediction of this one, and what is asserted below is the
+    inequality and not these figures.
 
     | TTFT    | `audio.start` | first PCM | first SOUND | `tool_ran` | margin  |
     |---------|---------------|-----------|-------------|------------|---------|
@@ -992,7 +991,6 @@ async def test_the_filler_is_heard_whole_at_the_live_state(
     """
     turn = ToolTurn(
         tmp_path,
-        lookahead=1,
         sink_rate=LIVE_SINK_RATE,
         trim_head=True,
         monkeypatch=monkeypatch,

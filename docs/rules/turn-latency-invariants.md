@@ -146,26 +146,48 @@ column A and results 55 D7 (eos→first heard 2.71 s).
 8b. **The per-clause gap IS the TTS engine's time to first byte, because
    the clause pipeline is serial.** `_run_queue` awaits each clause's whole
    `_speak` — engine stream exhausted and every frame handed to the socket —
-   before pulling the next (`gateway_voice/session.py:2137-2147`, the gate at
-   `:2144-2145`), so clause N+1's synthesis cannot start until N is fully
+   before pulling the next (`gateway_voice/session.py:2269-2286`, the gate at
+   `:2282-2283`), so clause N+1's synthesis cannot start until N is fully
    written. Measured over 588 boundaries on five nights: the request goes out
    a median **0.1 ms** after the previous clause's last byte and the engine's
    first byte arrives **574.5 ms** later; observed gap 575.3 ms. Gap ≡ TTFB,
    the brain adds 0.1 ms, and **95.1% of boundaries already had the next
    clause's text queued** (`put_nowait` into an unbounded queue,
-   `session.py:1628`, `:450`) — only the synthesis is missing. Across five
-   nights that is **338.0 s of 2,720.1 s of reply production, 12.4% of all
+   `session.py:1698`, the queue itself at `:479`) — only the synthesis is
+   missing. Across five nights that is **338.0 s of 2,720.1 s of reply production, 12.4% of all
    speaking wall time** (task 70, results 70).
-   **From task 71, READ THE GAP OFF THE SENT PAIR, NOT `t_end_ms`.** With a
-   clause of lookahead the producer runs ahead of the sender, so `t_end_ms`
-   and `t_first_chunk_ms` become PRODUCTION stamps while the wire is
-   elsewhere; reading a boundary off them would report the overlap as if it
-   were the gap. `tts_trace`'s clause entries carry `t_first_sent_ms` and
-   `t_last_sent_ms`, set by the sender, and **the per-boundary gap is clause
-   N's `t_last_sent_ms` to N+1's `t_first_sent_ms`**. They are `None` on the
-   serial path's rows and on a clause that sent nothing, so a mixed window
-   must be split by which path produced it. A row that changes meaning under
-   an unchanged name is the fault this file exists to stop.
+   **FOR ONE DAY THE GAP WAS READ OFF THE SENT PAIR. IT IS `t_end_ms` AGAIN.**
+   This block used to read "From task 71, READ THE GAP OFF THE SENT PAIR, NOT
+   `t_end_ms`", and that was a rule about live rows. Task 71 ran the producer
+   a clause ahead of the sender, which made `t_end_ms` and `t_first_chunk_ms`
+   PRODUCTION stamps while the wire was elsewhere, so a boundary read off them
+   reported the overlap as if it were the gap; `ClauseMark` grew
+   `t_first_sent_ms` and `t_last_sent_ms`, set by the sender, and over that
+   window the per-boundary gap is clause N's `t_last_sent_ms` to N+1's
+   `t_first_sent_ms`. **Task 84 removed the lookahead on 2026-09-24 and those
+   two fields went with it**, so:
+   — rows written **before 2026-09-24** carry `t_first_sent_ms` and
+     `t_last_sent_ms` on every clause entry, `None` on every clause the serial
+     path made — which is every clause after 2026-09-23 08:18:56.056Z, when
+     the knob went to 0 (results 71's own table of that day, `:57`);
+   — rows written **on or after 2026-09-24** do not carry the keys at all, and
+     the boundary is read as it always was: clause N's `t_end_ms` to clause
+     N+1's `t_request_ms`, which on a serial pipeline are 0.0–0.4 ms apart.
+   A window that spans the date must be read by **which keys the row has**,
+   never by assuming either shape; `.get(...)` on a row that predates the
+   change and on one that follows it answer `None` for two different reasons.
+   **The same removal takes a third key off the clause entry: `take`**, task
+   71's instrument for which of the producer's two lines it waited at
+   (`waited_on`, `wait_room_ms`, `wait_text_ms`, `room_blocked`, `text_empty`,
+   `ahead`, `lookahead`, `held_bytes`, `budget_bytes`, `room_set`). It
+   described a gate that no longer exists and it was `null` on every row the
+   serial path wrote, i.e. on every row since 08:18:56.056Z that day. The
+   reply-level total `t_last_sent_ms` in `totals()` is a DIFFERENT field, is
+   not task 71's, and is untouched — it predates the lookahead and
+   `tests/rules/test_tts_trace.py` asserts it.
+   A row that changes meaning under an unchanged name is the fault this file
+   exists to stop, and a key that disappears with the feature that wrote it is
+   the honest form of the same change — this paragraph is its record.
    **AND THE GAP IS NO LONGER THE FAULT.** Read against live stamps over 491
    boundary pairs the service's first byte has never run the Pi's buffer dry;
    the audible gaps are TEXT STALLS. The margin model, the two populations and
@@ -179,7 +201,9 @@ concurrent GPU inference` and the PCM streaming path holds it across the entire
 generation loop (`:373`, inside the producer thread started at `:407`). A clause
 sent early gets its headers at once and its audio one first-chunk latency after
 the previous clause's producer releases the lock — which is why lookahead on the
-brain side changed nothing.
+brain side changed nothing, and, once results 78 Part C showed the lock is
+structural rather than conservative, why task 84 removed the lookahead outright
+on 2026-09-24 (see the end of invariant 8b).
 
 The first chunk costs **prefill + `chunk_size` codec steps + that chunk's
 decode**. Measured on gx10-2, warm, one request in flight, `chunk_size` 8: setup
@@ -405,6 +429,11 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
        boundary, lookahead ON  n=33   p50 +0.91   0/33
        boundary, lookahead OFF n=458  p50 +0.93   0/458
 
+   (The two lookahead rows are a record of 2026-09-23, the one day the feature
+   ran in service. Task 84 removed it on 2026-09-24 and there is no ON arm to
+   take again; the split is kept because it is what showed the feature moved
+   nothing.)
+
    **THE MEASURED RECORD: 0 of 491, tightest margin +0.08 s.** The service's
    first-byte cost has never once run the buffer dry in this population. **Every
    audible gap in it is a text stall.** A boundary underrun is a TTS-service
@@ -483,25 +512,48 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
    not the Pi's buffer and cannot indicate an audible gap** — `0/491` is a
    measurement of the production pipeline, not of what a listener heard.
 
-   **AND THE LOOKAHEAD DOES NOT MOVE EITHER OF THEM.** +0.91 s p50 on 33
+   **AND THE LOOKAHEAD DID NOT MOVE EITHER OF THEM.** +0.91 s p50 on 33
    boundary pairs with it on against +0.93 s on 458 with it off, 0 underruns in
-   either. The brain-side feature is correct and gains nothing, because the TTS
-   service holds `_model_lock` across the whole synthesis (results 72): **the
-   lock is not the cause of the 560 ms — it costs 0.05 ms with one request in
-   flight — but it is exactly what blocks the lookahead's GAIN**, since the
-   lookahead is the thing that would put two syntheses in flight. Those two
-   sentences are both true and must not be collapsed. Parked at
-   `BRAIN_CLAUSE_LOOKAHEAD=0` (the CODE default is 1; the park is in
-   `brain.env`), with the serial `_run_queue` left unedited beside the producer
-   and sender (`session.py:2353` branches, `:2894-2909` is the serial loop, the
-   gate at `:2905-2906` — the `:2137-2147` numbers above are pre-task-71).
-   It returns when gx10-2's `chunk_size` or lock arm gives it something to win.
-   (CORRECTION 2026-09-24 04:17Z (planning session, docs sweep): it does not return. Results 78 Part C measured the
-   speech service's lock as structural, one graph set with shared buffers
-   and KV caches per process, so no second synthesis can overlap in this
-   engine; the lookahead is dead code and task 84 removes it. The
-   sent-pair rule at :160-169 above is history with it.)
-   **At chunk_size 8 the lookahead's problem is a 3 percent tail, a different
+   either. The brain-side feature was correct and gained nothing, because the
+   TTS service holds `_model_lock` across the whole synthesis (results 72):
+   **the lock is not the cause of the 560 ms — it costs 0.05 ms with one
+   request in flight — but it is exactly what blocked the lookahead's GAIN**,
+   since the lookahead is the thing that would put two syntheses in flight.
+   Those two sentences are both true and must not be collapsed.
+
+   **AND THE FEATURE IS GONE: TASK 84 REMOVED IT ON 2026-09-24.** It was
+   parked at `BRAIN_CLAUSE_LOOKAHEAD=0` from 2026-09-23 and the park closed
+   rather than reopening. The reason is structural and was measured on the
+   other box, not argued here: results 78 Part C (`docs/results/78-tts-standin-levers.md:317-348`,
+   "Why the lock cannot be narrowed at all") read the engine's own objects and
+   found **one model per process holding one `PredictorGraph` and one
+   `TalkerGraph`, built once and handed to every request**, with
+   `TalkerGraph`'s single `static_cache` wiped by `prefill_kv` at the START of
+   each request — so a second request beginning wipes the first's entire
+   autoregressive KV state mid-decode. The whole-generation `_model_lock` is
+   therefore load-bearing and cannot be narrowed at all; results 78's
+   conclusion (`:467-482`) is "**the brain's clause lookahead cannot gain from
+   concurrent TTS requests against this engine as built** … results 71's park
+   therefore closes for the single-process case: no gain is available there
+   and none should be sought." Results 71 §17 (`docs/results/71-clause-lookahead.md:855-950`,
+   the 23:50Z bullet) says the same from this box's side: "the park CLOSES for
+   the single-process engine". **The one route left is named and not
+   recommended** (results 78 `:483-502`): a second TTS process, ~5.6 GiB of
+   GPU memory plus contention, whose benefit is "**not measured and must not
+   be assumed**". If it is ever taken it is a new design and not this code,
+   which no longer exists.
+
+   **What the tree looked like before the removal, for anyone reading a commit
+   of that week:** `_start_worker` branched on the knob and spawned either the
+   serial `_run_queue` or a producer/sender pair, with `_run_queue` left
+   unedited beside them. After the removal there is no branch: `_start_worker`
+   is `session.py:2212` and spawns `_run_queue` (`:2269-2286`, its gate the
+   await at `:2282-2283`) and nothing else. (The `:2353` / `:2894-2909` /
+   `:2905-2906` numbers this paragraph used to carry were already stale before
+   the removal — read at `9df9640d` on 2026-09-24 the branch was at `:2426`,
+   the loop at `:3037-3052` and its gate at `:3049-3050` — and results 71 §2
+   carries the same stale `:2353`.)
+   **At chunk_size 8 the lookahead's problem was a 3 percent tail, a different
    feature from the one rolled back.** (The "3 percent" is the 241-clause
    reading of a MODEL whose range on the same data is 4.5% to 9.3% at
    chunk_size 8; the load-bearing half of that sentence is *a different feature

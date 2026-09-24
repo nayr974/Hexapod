@@ -462,8 +462,30 @@ def driven_socket(observer, *, tts=None):
     return session
 
 
-async def drain(session, timeout_s: float = 10.0) -> None:
-    """Wait for the TTS queue, as a socket's own worker does."""
+async def drain(session, timeout_s: float = 40.0) -> None:
+    """Wait for the TTS queue, as a socket's own worker does.
+
+    **THE BUDGET IS 40 s BECAUSE THE PIPELINE IS SERIAL, AND IT ALWAYS WAS
+    LIVE.** It was 10 s until task 84, and 10 s was enough only because
+    `driven_socket` builds a bare `VoiceConfig()`, whose `clause_lookahead`
+    defaulted to 1 -- so every test in this file ran task 71's producer and
+    sender, which overlap clause N+1's synthesis with clause N's sending and
+    halve the wall clock against an instant sink. That overlap is precisely
+    the offline illusion results 71 Part C found and results 78 Part C
+    explained (one graph set per process; a second synthesis cannot overlap
+    the first), and `BRAIN_CLAUSE_LOOKAHEAD` had been 0 in service since
+    2026-09-23 08:18:56Z, so this file's timings had never described the live
+    robot. Task 84 removed the branch and the tests here now drive the
+    pipeline that was actually running.
+
+    The number: `StubTtsEngine(delay_s=0.05)` sleeps 0.05 s per 20 ms frame,
+    so it produces at 2.5x slower than realtime and a reply of N characters
+    costs N x 0.15 s to synthesise -- about 13 s for the three-clause replies
+    below. 40 s is three times that, because a timeout is a wedge detector
+    and not a stopwatch. (Task 83 Part B's send-ahead pacer never engages
+    here: it waits only when the audio already sent has more than 2.0 s left
+    to play, and an engine slower than realtime never gets that far ahead.)
+    """
     for _ in range(int(timeout_s * 1000)):
         if not session._speech_pending():
             return

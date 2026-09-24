@@ -69,9 +69,11 @@ TTS_FRAME_MS = 20
 #: TTS_FRAME_MS/1000` = **2.020 s**, whatever the engine's sample rate.
 #:
 #: **Why there has to be a number at all.** `_send_frames` had no pacing, no
-#: sleep and no reference to the Pi's playback position, and `CLAUSE_BUFFER_
-#: MAX_S` does not bind (it budgets the task 71 hold, and `BRAIN_CLAUSE_
-#: LOOKAHEAD=0` never builds one). The only bound was the transport -- a
+#: sleep and no reference to the Pi's playback position, and the only other
+#: byte budget in the gateway, `CLAUSE_BUFFER_MAX_S`, did not bind: it
+#: budgeted task 71's audio hold, which `BRAIN_CLAUSE_LOOKAHEAD=0` never
+#: built, and task 84 removed the hold and that constant with the lookahead.
+#: The only bound was the transport -- a
 #: 64 KiB asyncio write buffer, `wmem_max` on this box and the Pi's
 #: `tcp_rmem`, ~388 KB = 8.1 s at 48,000 B/s, plus the Pi's 3.0 s speaker.
 #: Measured over 465 `tts_trace` rows since 2026-09-17, per-reply peak

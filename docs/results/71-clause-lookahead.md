@@ -858,6 +858,16 @@ A rule that cannot be exercised yet is recorded as **untested**, never as held.
   `~/.config/hexapod/brain.env`; the code default is 1; the serial `_run_queue`
   is unedited beside the producer/sender pair, so the switch is a way back and
   not a third behaviour.
+  (CORRECTION 2026-09-24, task 84: **it was reverted.** The last bullet of this
+  section closed the park on 2026-09-23 23:50Z for the single-process engine,
+  and task 84 removed the producer, the sender, the hold, the take record, the
+  `t_first_sent_ms`/`t_last_sent_ms` clause fields and the knob. There is no
+  switch back: `_start_worker` spawns `_run_queue` and nothing else, and
+  `_run_queue`/`_speak` are the code this section says they are. The two-process
+  route of results 78 Part C `:483-502` remains named and not recommended, and
+  would be a new design rather than this code. See
+  `docs/rules/turn-latency-invariants.md` invariant 8b for the row-schema
+  consequence, and `docs/results/84-dead-code.md`.)
 - **Exonerated.** Byte-identical request path, no `_cancel_tts` site at a tool
   boundary, a row with `requests 1, abort_used false`, a sequence test that
   passes at both settings, and task 73's engine-direct reconstruction

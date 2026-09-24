@@ -609,14 +609,14 @@ class Sends:
         self.binary.append(data)
 
 
-async def speak_one(engine: ShapedTtsEngine, lookahead: int, rows: list) -> Sends:
+async def speak_one(engine: ShapedTtsEngine, rows: list) -> Sends:
     """One clause over a real `VoiceSession`. The knobs come from the
     environment, exactly as a deployed socket reads them."""
     sends = Sends()
     session = VoiceSession(
         send_json=sends.json,
         send_bytes=sends.bytes,
-        config=VoiceConfig(clause_lookahead=lookahead),
+        config=VoiceConfig(),
         stt_engine=StubSttEngine(),
         tts_engine=engine,
         ledger=rows.append,
@@ -633,12 +633,13 @@ async def speak_one(engine: ShapedTtsEngine, lookahead: int, rows: list) -> Send
     return sends
 
 
-#: `clause_lookahead=1` is the deployed path (`config.py:165`); 0 is the
-#: serial path kept as the way back. Both wire the trim, so both are driven.
-@pytest.mark.parametrize("lookahead", [1, 0])
+#: TASK 84: these three tests used to run twice, once per value of
+#: `BRAIN_CLAUSE_LOOKAHEAD`, because the trim's measurement was taken on one
+#: task and spent on the other when the lookahead was on. There is one path
+#: again, so there is one arm.
 @pytest.mark.asyncio
 async def test_over_the_gateway_the_head_goes_and_the_pause_absorbs_the_tail(
-    lookahead: int, monkeypatch
+    monkeypatch,
 ) -> None:
     """The socket gets the head-trimmed clause, whole, and then 35 ms.
 
@@ -652,7 +653,7 @@ async def test_over_the_gateway_the_head_goes_and_the_pause_absorbs_the_tail(
     monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, "1")
     pcm = quiet(480) + quiet(300, SPEECH) + quiet(TAIL_MS)
     rows: list = []
-    sends = await speak_one(ShapedTtsEngine(pcm), lookahead, rows)
+    sends = await speak_one(ShapedTtsEngine(pcm), rows)
 
     trimmed = pcm[ms_bytes(480 - CLAUSE_TRIM_PREROLL_MS) :]
     pause = quiet(PAUSE_SENTENCE_MS - TAIL_MS)
@@ -671,10 +672,9 @@ async def test_over_the_gateway_the_head_goes_and_the_pause_absorbs_the_tail(
     assert trace["totals"]["bytes"] == len(trimmed)
 
 
-@pytest.mark.parametrize("lookahead", [1, 0])
 @pytest.mark.asyncio
 async def test_a_backend_failure_with_the_head_still_held_loses_no_audio(
-    lookahead: int, monkeypatch
+    monkeypatch,
 ) -> None:
     """**The hold must never be able to lose audio.**
 
@@ -689,7 +689,7 @@ async def test_a_backend_failure_with_the_head_still_held_loses_no_audio(
     pcm = quiet(480) + quiet(300, SPEECH)
     engine = ShapedTtsEngine(pcm, chunk_ms=200, fail_after_first=TtsError("boom", status=500))
     rows: list = []
-    sends = await speak_one(engine, lookahead, rows)
+    sends = await speak_one(engine, rows)
 
     # The first 200 ms chunk is wholly inside the head and was being held; no
     # frame of it ever crossed the threshold, so it passes through untrimmed.
@@ -784,10 +784,9 @@ def test_with_the_hold_off_nothing_is_withheld_and_the_tail_is_still_measured() 
     assert out == pcm
 
 
-@pytest.mark.parametrize("lookahead", [1, 0])
 @pytest.mark.asyncio
 async def test_over_the_gateway_the_default_holds_nothing_back(
-    lookahead: int, monkeypatch
+    monkeypatch,
 ) -> None:
     """The same clause over the gateway with the environment as deployed: the
     clause goes out byte for byte and only the pause is shorter.
@@ -802,7 +801,7 @@ async def test_over_the_gateway_the_default_holds_nothing_back(
     monkeypatch.setenv(CLAUSE_TRIM_HEAD_ENV, "0")
     pcm = quiet(480) + quiet(300, SPEECH) + quiet(TAIL_MS)
     rows: list = []
-    sends = await speak_one(ShapedTtsEngine(pcm), lookahead, rows)
+    sends = await speak_one(ShapedTtsEngine(pcm), rows)
 
     assert b"".join(sends.binary) == pcm + quiet(PAUSE_SENTENCE_MS - TAIL_MS)
     clause = [row for row in rows if row.get("event") == TTS_TRACE_EVENT][0]["clauses"][0]

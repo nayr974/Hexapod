@@ -153,19 +153,19 @@ class Reply:
 
     `send_ahead_max_s` is passed through `VoiceConfig` rather than patched
     onto the session, so what these tests exercise is the knob a restart
-    reads. `getattr` on the way back out, for the same reason task 71's
-    harness uses it: on a tree without this change the config has no such
-    field and these tests must fail on the TIMELINE -- "the sender ran 4.72 s
-    ahead" -- and not on a `TypeError` that says nothing about pacing.
+    reads. The `TypeError` fallback is the same device: on a tree without this
+    change the config has no such field, and these tests must fail on the
+    TIMELINE -- "the sender ran 4.72 s ahead" -- and not on a `TypeError` that
+    says nothing about pacing.
     """
 
-    def __init__(self, *, bound: float = BOUND, lookahead: int = 0) -> None:
+    def __init__(self, *, bound: float = BOUND) -> None:
         self.sink = Sink()
         self.tts = StubTtsEngine(sample_rate=RATE, ms_per_char=MS_PER_CHAR)
         try:
-            config = VoiceConfig(clause_lookahead=lookahead, send_ahead_max_s=bound)
+            config = VoiceConfig(send_ahead_max_s=bound)
         except TypeError:  # a tree without task 83 Part B
-            config = VoiceConfig(clause_lookahead=lookahead)
+            config = VoiceConfig()
         self.session = VoiceSession(
             send_json=self.sink.json,
             send_bytes=self.sink.bytes,
