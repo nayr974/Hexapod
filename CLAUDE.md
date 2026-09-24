@@ -588,7 +588,20 @@ other worker's box; a brief names the box it is for.
   and a one-second "drift" in the speech engine was chased across two
   boxes for half an hour before the diff was read (task 50, 21:51Z;
   gx10-2's matched repeat on an unrestarted process had already
-  cleared the server). A stopwatch is named by what it stops on.
+  cleared the server). A stopwatch is named by what it stops on. The
+  same rule for an instrument that shares a CLOCK or a BOUNDARY with its
+  subject: an instrument that asks the thing it measures what time it
+  is cannot see its own bias, and one placed inside the boundary it is
+  meant to observe across returns a clean reading about the wrong side.
+  On 2026-09-24 a partial-transcript lag was measured as arrival minus
+  the ASR's own word-end time, and against constructed ground truth
+  (words joined by exactly 600 ms of digital silence) the ASR's word
+  ends ran 90 to 300 ms late, so the fresh number was small, plausible
+  and wrong (task 82 B.5, retracted); the same night "no speech plays
+  after the cancel" was read from the brain's emission to answer a
+  question about the Pi's playback, and the Pi was playing seconds of
+  in-flight audio (task 83). Ground truth is built (a constructed clip,
+  a stamp on the far side) before a lag or an absence is reported.
 - Tests that share a harness are not coverage of the paths the
   harness does not drive; a state a component only observes is
   changed from outside it in at least one test. On 2026-09-18 the
