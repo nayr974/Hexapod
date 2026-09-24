@@ -1,0 +1,110 @@
+# Tier B successor: Qwen3.6-35B-A3B NVFP4 on the vLLM build that loads it.
+#
+# TASK 102 Part A. Written from the contract the live 4B unit sets, so every
+# consumer reaches it unchanged: served name `tier-b`, ${HEXAPOD_BIND_ADDR}:8004.
+#
+# ================== THE WAY BACK, BEFORE ANYTHING ELSE ==================
+# The existing tier-b-vllm.service IS THE WAY BACK and is NOT EDITED by this
+# task. To revert:
+#     systemctl --user disable --now tier-b-qwen36-a3b.service
+#     systemctl --user enable  --now tier-b-vllm.service
+# TTS follows either way: tts-qwen3-vc.service Requires= tier-b-vllm.service by
+# name (that unit:213, task 28), so SWAPPING MEANS EDITING THAT Requires= TOO,
+# or TTS will hold the old unit up. That edit is named here and is NOT made by
+# this file -- see "WHAT THIS FILE DOES NOT DO" below.
+# ========================================================================
+#
+# WHY THIS EXISTS. Twelve Qwen3_5 loads died inside vLLM 0.28.0's profile_run
+# (results 99 Parts G-J). The same checkpoint serves on vLLM
+# v0.1.dev20073+g8e685d198, the build in the vllm/vllm-openai:qwen38-flash-next
+# image, with NO patches and NO PLE offload (results 99 Part K, window 9):
+# KV 16.51 GiB, 1,202,734 tokens, init 91.41 s, 68.38 GiB free, pressure 0.00.
+# It is also the fastest engine measured on this box: TTFT 102-143 ms, the floor
+# classifier at 287 ms of its 1.0 s deadline, decode 72-84 tok/s.
+#
+# THE IMAGE IS THE ENGINE HERE, not the venv. /home/ryan/venvs/vllm is untouched
+# and still serves the 4B unit.
+#
+# WHAT THIS FILE DOES NOT DO, deliberately:
+#   - it does not edit tts-qwen3-vc.service's Requires=;
+#   - it does not disable tier-b-vllm.service;
+#   - it is not enabled by being written.
+# Installing it is inert. The swap is a separate, timed act.
+
+[Unit]
+Description=Tier B LLM: Qwen3.6-35B-A3B NVFP4 on vLLM 8e685d198 (container), gx10-2 LAN overlay (Hexapod)
+Documentation=file:///home/ryan/repos/Hexapod/docs/results/99-tier-b-27b-bench.md
+# docker.service is a SYSTEM unit; a --user unit cannot Requires= it, and
+# `systemd-analyze --user verify` rejects the attempt. After= is ordering only
+# and is what tts-qwen3-vc.service uses for the same dependency.
+After=network.target docker.service
+Wants=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ryan
+EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HOME=/home/ryan/.cache/huggingface
+
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+# A restart collides with the previous container name otherwise (the TTS unit
+# carries the same line for the same reason).
+ExecStartPre=-/usr/bin/docker rm -f tier-b-qwen36-a3b
+
+# --restart no, NOT unless-stopped: systemd supervises this from OUTSIDE via
+# Restart=always. results 58:543 records the opposite arrangement biting, where
+# the container outlived its supervisor and had to be relaunched by hand.
+# --network host so ${HEXAPOD_BIND_ADDR} inside the container is the same
+# address the 1 Hz sampler and gx10-1 reach; loopback would break both silently.
+# --memory is the PRIMARY guard; the watchdog unit is the backstop.
+ExecStart=/usr/bin/docker run --rm --restart no \
+    --name tier-b-qwen36-a3b \
+    --gpus all --network host --ipc host \
+    --cap-add SYS_NICE --cap-add SYS_PTRACE \
+    --ulimit memlock=-1 --ulimit stack=67108864 \
+    --memory 60g --memory-swap 60g \
+    -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+    -e HF_HOME=/root/.cache/huggingface \
+    -v /home/ryan/.cache/huggingface:/root/.cache/huggingface \
+    -v /home/ryan/.cache/vllm:/root/.cache/vllm \
+    vllm/vllm-openai:qwen38-flash-next \
+    unsloth/Qwen3.6-35B-A3B-NVFP4 \
+    --host ${HEXAPOD_BIND_ADDR} \
+    --port 8004 \
+    --served-model-name tier-b \
+    --revision 739af1e7aac320af1682ed1e0cce369af4c5265d \
+    --tensor-parallel-size 1 \
+    --enable-prompt-tokens-details \
+    --gpu-memory-utilization 0.35 \
+    --max-model-len 16384 \
+    --max-num-seqs 4 \
+    --max-num-batched-tokens 2048 \
+    --enable-chunked-prefill \
+    --kv-cache-dtype fp8 \
+    --mamba-ssm-cache-dtype bfloat16 \
+    --limit-mm-per-prompt '{"image":1,"video":0}' \
+    --skip-mm-profiling \
+    --reasoning-parser qwen3 \
+    --enable-auto-tool-choice \
+    --tool-call-parser qwen3_coder
+
+# ACTIVE MUST MEAN SERVING. tts-qwen3-vc.service's Requires= is satisfied by
+# this unit being active, not by any probe, so without this poll TTS could
+# start into an endpoint that is not answering yet. Type=simple holds the unit
+# in `activating` until ExecStartPost returns, and TimeoutStartSec bounds it.
+ExecStartPost=/bin/sh -c 'until curl -sf -o /dev/null --max-time 3 http://${HEXAPOD_BIND_ADDR}:8004/v1/models || curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://${HEXAPOD_BIND_ADDR}:8004/v1/models | grep -q 401; do sleep 2; done; echo "tier-b serving on ${HEXAPOD_BIND_ADDR}:8004"'
+
+# Without this the unit stops and the container keeps running.
+ExecStop=-/usr/bin/docker stop -t 30 tier-b-qwen36-a3b
+
+Restart=always
+RestartSec=5
+# Window 9 reached `Application startup complete` in about 5 minutes cold.
+# 900 s is the live unit's value and is kept.
+TimeoutStartSec=900
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target
