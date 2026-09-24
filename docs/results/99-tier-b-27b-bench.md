@@ -1019,3 +1019,102 @@ rather than a window.
 **After four windows: nothing has served a request.** No speed, no quality, no
 Part B, C, D or F.3 for either model. `bench/99/gx10-2/partb.py` is built,
 verified and has never had an endpoint to talk to.
+
+---
+
+# Window 5, 20:53–20:56Z: spawn refutes my own hypothesis, and the loads close
+
+One arm. Arm 9's argv with **`VLLM_WORKER_MULTIPROC_METHOD=spawn`** in the
+environment — the one term that could never appear in an argv, which is why ten
+arms of flags could not reach it. I proposed it; it was mine to be wrong about.
+
+**Applied and verified**, because a log that never says "spawn" is not evidence
+that spawn ran: re-running the script's environment block prints
+`VLLM_WORKER_MULTIPROC_METHOD=spawn`, and vLLM reads that variable at
+`config/vllm.py:1265`. The default on this install is `fork`.
+
+**It died at the same point.** Eleventh load, eleventh kill.
+
+The reasoning that motivated it was: the EngineCore worker is forked from a
+parent holding ~21 GiB of resident weights, fork is copy-on-write and free
+until a page is *written*, and a profiling forward pass writes across the
+model's memory — so spawn should start the worker clean. **That is refuted.**
+Whatever the cost is, it does not care how the worker process was created.
+
+## The complete elimination, eleven loads
+
+| eliminated | by |
+|---|---|
+| free headroom / the outage | window 1 — 87.92 GiB free, still died |
+| active parameters, architecture | 35B-A3B dies identically to dense 27B |
+| `torch.compile` | cached (0.41 s) and cold (26.54 s) both die |
+| image count, modality | limits only choose *which* modality is profiled |
+| `--max-model-len` | 4096 left the encoder budget at 16384 |
+| the multimodal encoder | `--skip-mm-profiling` skipped it; still died |
+| `--max-num-batched-tokens` | 2048 moved the cost 0.5 GiB |
+| the Mamba **cache mode** | `"none"` via no-prefix-caching; still died |
+| the fork/COW hypothesis | `spawn`; still died |
+
+Final-phase host consumption stayed **between 68 and 99 GiB through every one
+of them**. Every flag vLLM exposes for this has now been turned, and the one
+environment variable that could plausibly matter has been varied.
+
+## What is still standing
+
+Only what no command line reaches: **the Mamba page sizing**
+(`interface.py:911/935`, still printing with the cache mode at `"none"`), sized
+by the model's state dimensions. It is the last hypothesis and it was never
+tested, because there is no flag for it.
+
+## The watchdog's record — eleven kills, no wedge
+
+| # | arm | killed at | threshold |
+|---|---|---|---|
+| 1 | 27B original (outage) | 25.45 GiB | pressure 21.30 |
+| 2 | 35B-A3B | 15.83 | floor |
+| 3 | 27B `image:1 seqs 2` | 15.93 | pressure 17.39 |
+| 4 | 27B `image:0` | 15.25 | floor |
+| 5 | 27B `video:0` | 15.52 | floor |
+| 6 | 27B `max-model-len 4096` | ~15.5 | floor |
+| 7 | 27B `skip-mm-profiling` | 15.82 | floor |
+| 8 | 35B `skip-mm-profiling` | 15.80 | floor |
+| 9 | 27B `batched 2048` | 15.87 | floor |
+| 10 | 27B `no-prefix-caching` | 15.94 | floor |
+| 11 | 27B `spawn` | ~15.9 | floor |
+
+**Two on pressure, nine on the floor. Not one wedge.** Every kill returned the
+box to 110–115 GiB within seconds. The unguarded load on the same day reached
+**0.23 GiB**, muted the robot for 54 minutes and required Ryan to power-cycle
+the machine.
+
+Both thresholds earned their place against my own argument, made twice and
+wrong both times — first that pressure was the only one that worked, then that
+the floor was too slow. Pressure caught the two collapses gradual enough for a
+ten-second average to register; the floor caught the nine that fell faster than
+`avg10` could follow.
+
+## The next brief, not a window
+
+Three candidates below the flag layer, in order:
+
+1. **The checkpoint format.** Both failures are NVFP4 compressed-tensors.
+   gx10-1 serves EXL3 and nvidia-NVFP4 through a different runtime entirely
+   (task 56), and that box does not show this.
+2. **The Mamba page sizing**, which needs a source read rather than an arm —
+   there is no flag, so the question is whether the allocation is bounded at
+   all on this state width.
+3. **A non-vLLM engine**, which task 56 has already benched on the sibling box.
+
+## The close
+
+**Eleven loads, eleven kills, and not one request served.** No speed, no
+quality, no Part B, C, D or F.3 for either model. `bench/99/gx10-2/partb.py` is
+built and verified — five production shapes, every prompt and ceiling imported
+from the module that ships it, streaming for true TTFT, a synthetic 640 px q85
+frame — and has never had an endpoint to talk to.
+
+What this task produced instead: a fully eliminated causal chain, a watchdog
+with an eleven-kill record and no wedges, and a load-log discipline that
+survives the failure it documents. The morning's question — *what took the
+42 GiB* — is answered as far as vLLM's own surface allows: it is the profiling
+forward pass, it is host-side, and nothing vLLM exposes will shrink it.
