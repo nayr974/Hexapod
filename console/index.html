@@ -127,6 +127,20 @@ input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem
 .bearing-tick{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);
   transform:translateX(-1px)}
 .bearing span{position:absolute;right:.25rem;top:0;font-size:10.5px;color:var(--dim)}
+/* Task 98, the Prompt view. The seal is drawn as a line across the block
+   list with its token count on it: below it is the prefix the engine's cache
+   can hold between turns, above it is what every turn pays for again. */
+.seal{display:flex;align-items:center;gap:.5rem;margin:.55rem 0;color:var(--accent);
+  font:11px/1.6 var(--mono);letter-spacing:.04em;white-space:nowrap}
+.seal::before,.seal::after{content:"";flex:1;height:1px;background:var(--accent)}
+.blk{border:1px solid var(--line);border-radius:7px;margin-bottom:.35rem;background:var(--panel2)}
+.blk > summary{cursor:pointer;padding:.35rem .55rem;display:flex;gap:.45rem;
+  align-items:center;flex-wrap:wrap;font-size:12.5px}
+.blk .nm{font-family:var(--mono);font-weight:650}
+.blk .body{padding:0 .55rem .55rem}
+.scene{border-left:3px solid var(--accent);background:var(--panel2);border-radius:6px;
+  padding:.45rem .6rem;margin-bottom:.5rem}
+.scene .line{font:13px/1.5 var(--mono);color:var(--accent);word-break:break-word}
 </style>
 </head>
 <body>
@@ -681,6 +695,156 @@ VIEWS.push({ id: "live", label: "Live", render(root) {
 }});
 
 // ================================================== 3. LEDGERS (runs / jobs)
+// ============================================================ 3. PROMPT
+// Task 98. "all the context that's fed to the robot each prompt in its own
+// tab" (Ryan, 2026-09-24). The source is `GET /api/prompt*`, which serves one
+// IN-MEMORY ring in the brain: the last 20 assembled contexts per session,
+// gone at the next restart. Nothing here is stored anywhere, and the page
+// holds the text only while it is on screen.
+VIEWS.push({ id: "prompt", label: "Prompt", render(root) {
+  const pickCard = card("Turns"), aboutCard = card("This prompt");
+  const sceneCard = card("Scene — what the camera saw"), sysCard = card("System message");
+  const userCard = card("The turn (the user message)");
+  root.appendChild(pickCard);
+  root.appendChild(el("div", { class: "grid" }, aboutCard, sceneCard));
+  root.appendChild(sysCard); root.appendChild(userCard);
+
+  const picker = el("select", { style: "min-width:28rem" });
+  const sess = el("input", { type: "text", placeholder: "session id (blank: any)" });
+  const note = el("p", { class: "note" });
+  let held = [];
+
+  const cachedBadge = b => b.cached === true ? badge("cached", "ok")
+    : b.cached === false ? badge("recomputed", "warn") : badge("first seen", "");
+
+  const blockEl = (b, open) => el("details", { class: "blk", open: open ? "" : null },
+    el("summary", null,
+      el("span", { class: "nm" }, b.name),
+      el("span", { class: "dim" }, b.kind),
+      badge(b.tokens + " tok"), badge(b.chars + " ch"), cachedBadge(b),
+      b.note ? el("span", { class: "dim2" }, b.note) : null),
+    el("div", { class: "body" },
+      b.why ? el("p", { class: "note" }, b.why) : null,
+      el("pre", null, b.text === "" ? "(empty this turn)" : b.text)));
+
+  // The seal drawn: one line across the block list. Below it is the prefix the
+  // engine can keep between turns; above it is what every turn pays for again.
+  // The note under it names the two instruments: the seal's own number comes
+  // from whatever counted the alignment (on the robot, the engine's
+  // /tokenize), each block's from the assembler's word-budget counter, and the
+  // difference between them is not missing text.
+  const sealLine = seal => el("div", null,
+    el("div", { class: "seal" },
+      "the seal — " + num(seal.tokens) + " tokens below this line, "
+      + (seal.on_boundary ? "on a " : "NOT on a ") + num(seal.block_tokens) + "-token block boundary"),
+    seal.residual_tokens ? el("p", { class: "note" },
+      "the blocks below it count " + num(seal.counted_tokens) + " by the assembler's "
+      + "word-budget counter, " + num(seal.residual_tokens) + " short of the seal: that is "
+      + "the gap between that counter and the one that measured the alignment, not missing text.")
+      : null);
+
+  const showPrompt = p => {
+    fill(aboutCard, el("div", { class: "tiles" },
+      tile("prefix (cacheable)", num(p.tokens.prefix) + " tok"),
+      tile("tail (every turn)", num(p.tokens.tail) + " tok"),
+      tile("prompt total", num(p.tokens.total) + " tok"),
+      tile("history in it", p.history.turns + " turns / " + num(p.history.blocks) + " blocks"),
+      tile("assembled", p.assemblies + "x", p.assemblies > 1 ? "warn" : ""),
+      tile("built", clock(p.at_iso) + " (" + ago(p.at_iso) + ")")),
+      p.truncated && p.truncated.length
+        ? el("p", { class: "note warn" }, "trimmed to fit the tail budget: " + p.truncated.join(", "))
+        : null,
+      el("p", { class: "note" }, "tools offered now: "
+        + ((p.tools && p.tools.names.length) ? p.tools.names.join(", ") : "none")
+        + ((p.tools && p.tools.note) ? " — " + p.tools.note : "")));
+
+    const sc = p.scene;
+    fill(sceneCard, !sc
+      ? el("p", { class: "dim" }, "no scene gist was read for this turn")
+      : el("div", null,
+          el("div", { class: "scene" },
+            el("div", { class: "line" }, sc.in_prompt ? sc.line
+              : "no Scene line was in this prompt — " + (sc.withheld || "")),
+            el("p", { class: "note" }, sc.in_prompt
+              ? "this is the line the model read, clamped to " + sc.max_chars + " characters"
+              : "the gist is withheld past " + sc.max_age_s + " s (docs/rules/perception.md section 9)")),
+          el("p", { class: "note" }, "the whole gist — " + num(sc.chars) + " characters, "
+            + (sc.age_s === null ? "age unknown" : Math.round(sc.age_s) + " s old at this turn")
+            + (sc.tier ? ", tier " + sc.tier : "")),
+          el("pre", null, sc.text || "(no gist text)")));
+
+    const sys = p.messages.find(m => m.role === "system") || { blocks: [], chars: 0 };
+    const usr = p.messages.find(m => m.role === "user") || { blocks: [], chars: 0 };
+    const sysBody = el("div");
+    let drawn = false;
+    for (const b of sys.blocks) {
+      if (!b.sealed && !drawn) { sysBody.appendChild(sealLine(p.seal)); drawn = true; }
+      sysBody.appendChild(blockEl(b, !b.sealed));   // the prefix collapsed, the rest open
+    }
+    if (!drawn) sysBody.appendChild(sealLine(p.seal));
+    fill(sysCard, el("p", { class: "note" }, num(sys.chars) + " characters in one system message. "
+      + "The bootstrap files, the daily prelude, the aligner's filler and this session's "
+      + "history are below the seal and are cached; click a block to read it. Each block's "
+      + "token count is the assembler's own word-budget approximation, the one it budgets "
+      + "the tail with."), sysBody);
+
+    fill(userCard, el("p", { class: "note" },
+      "Everything here is ABOVE the seal: it is rebuilt and re-read by the engine on every "
+      + "single turn. Tool messages of a tool-using turn are appended after the assembler "
+      + "returns and are not captured (docs/contracts/console-api.md, The Prompt view)."),
+      usr.blocks.map(b => blockEl(b, true)));
+  };
+
+  const load = async id => {
+    try {
+      const p = await api(id ? ("/api/prompt/" + id) : ("/api/prompt/latest" + qs({ session: sess.value.trim() })));
+      showPrompt(p);
+    } catch (e) { fill(aboutCard, null); fail(aboutCard, e); }
+  };
+
+  const loadList = async keep => {
+    try {
+      const r = await api("/api/prompt" + qs({ session: sess.value.trim() }));
+      held = r.prompts || [];
+      picker.textContent = "";
+      for (const p of held) {
+        picker.appendChild(el("option", { value: p.id },
+          "#" + p.id + "  " + clock(p.at_iso).slice(11, 19) + "  " + p.session_id
+          + "  [" + num(p.total_tokens) + " tok]  " + (p.said || "(no words)")));
+      }
+      note.textContent = r.count + " turn(s) held · " + r.ring.per_session + " per session, "
+        + r.ring.sessions + " of " + r.ring.max_sessions + " session(s) · "
+        + r.ring.coalesced + " re-assembly(s) folded in · " + r.ring.warms_skipped
+        + " prefix warm(s) not held · in memory only, gone at the next restart";
+      if (held.length) { if (!keep) picker.value = held[0].id; await load(picker.value); }
+      else fill(aboutCard, el("p", { class: "dim" }, "no prompt has been assembled yet"));
+    } catch (e) {
+      // A 404 on the LIST route is not an empty ring -- that answers 200 with
+      // no rows, and a brain with no assembler answers 503. It is the route
+      // not being in the RUNNING process: this bundle is read from disk on
+      // every request, so it is live the moment it is written, while
+      // `/api/prompt` arrives only with the brain's next restart (task 34's
+      // mirror hazard, both directions).
+      if (e.status === 404) {
+        fill(pickCard, el("p", { class: "err" },
+          "This brain has not restarted since the Prompt view was built: the routes "
+          + "are on disk and not in the running process. The console bundle is served "
+          + "from disk and this tab is not."));
+        return;
+      }
+      fill(pickCard, null); fail(pickCard, e);
+    }
+  };
+
+  picker.addEventListener("change", () => load(picker.value));
+  fill(pickCard, el("div", { class: "filters" },
+    lab("turn", picker), lab("session", sess),
+    el("button", { class: "p", onclick: () => loadList(false) }, "refresh"),
+    el("button", { onclick: () => { sess.value = ""; loadList(false); } }, "clear")), note);
+  loadList(false);
+  return null;
+}});
+
 VIEWS.push({ id: "ledgers", label: "Ledgers", render(root) {
   const runsCard = card("Runs"), jobsCard = card("Jobs"), ledCard = card("Ledger");
   root.appendChild(runsCard); root.appendChild(jobsCard); root.appendChild(ledCard);

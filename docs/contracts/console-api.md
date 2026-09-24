@@ -45,6 +45,9 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/mind/speech?date=` | *(task 23 Part A, added; task 30 Part B extended)* a day's turns grouped by session, each assistant turn with `speech_outcome`, `spoken_ms`, `chunks` and becoming's own corpus mark, with per-session and whole-day totals. The totals are `attempted` (every outcome but `silent`), `heard` (`spoken` plus `cut`), and one count per outcome under its own name, so `heard` and `spoken` are never the same number by accident. **Every row also carries `gate` and `reason`**: null on a turn that produced a run, and the deciding gate's own name and reason string (`GateStack`'s vocabulary -- `presence:empty-room`, `rest:stir`, `floor:margin:ambient`, `gateway:no-speech`) on a turn that produced none. Those turns have no `turns` row to read, so they are read from the `turn_null_run` ledger rows, appear with `role` `user`, a null `text` (a dropped turn persists no transcript), `transcript_chars`, `transcript_words`, `n_present`, `n_present_fresh` and `turn_marks_id`, and are counted by the `no_run` total. Defaults to today |
 | `GET /api/health` | brain, each engine's `/health`, store, perception socket, integrations' reachability, uptime, versions, and *(task 34, added)* `pulls` — what the robot has fetched from this brain |
 | `GET /api/knobs` | *(task 13 Part A, added)* every declared knob with its `type`, `min`, `max`, `choices`, `restart_required` and whether a write applies live. The knobs editor's list; `GET /api/state/knobs` returns the same rows undecoded |
+| `GET /api/prompt?session=&limit=` | *(task 98, added)* **the picker for the Prompt view**: the assembled contexts the brain still holds, newest first, one row per turn (`id`, `session_id`, `at`, `assemblies`, `prefix_tokens`, `tail_tokens`, `total_tokens`, `history_turns`, `truncated`, `scene_in_prompt`, and `said` — the first 120 characters of that turn's words, so a person can recognise the turn). No prompt text beyond `said`; `sessions[]` and `ring` carry the ring's bounds and counts |
+| `GET /api/prompt/latest?session=` | *(task 98, added)* **the context the robot was fed most recently**, whole: both messages verbatim, the blocks each message is made of, the seal, the scene, and the tokens. `?session=` picks a session; without it, the newest of any. **404** when nothing has been assembled yet |
+| `GET /api/prompt/{prompt_id}` | *(task 98, added)* one held context, the same document. `prompt_id` is the ring's own integer id (nothing hands a `run_id` to the assembler). **404** when it has been evicted or the brain has restarted since; **422** for an id that is not an integer. Both of these and the row above answer **503** on a brain with no context assembler |
 
 ## Write paths
 
@@ -78,6 +81,86 @@ Read-only, proxied over the perception socket:
 | `GET /api/perception/faces.json` | *(task 31 Part B.5, added)* the faces document the robot's `WideFaceClient` polls at 4 Hz: `ts` (epoch seconds), `camera` (`new`\|`unchanged`\|`error`), `frame{w,h}` of the decoded frame, and `faces[{track_id, status, label, pid, attentive, bbox[x,y,w,h] px, landmarks 5x[x,y] px}]`. Those fields exactly, because the deployed client parses them; written by perception every tick and served verbatim. A document older than 1.5 s (the Pi's own staleness window) answers 503 rather than being served, so the client's snapshot ages and its callers fall back to on-robot detection. **Under the token rule like every other route**: this retires the `faces.json` grace path the old debug server carried "until its next deploy" |
 | `GET /api/perception/object_bearing?ref=` | *(task 34 Part A, added)* **the reverse channel's `[LOOK:<object>]` half.** `?ref=` is a class token (`shelf`, `water bottle` -> `water_bottle` -> `bottle`) or an entity key (`obj:shelf:156`); the answer is RRRobot's `resolve_object_bearing` shape plus the two fields its debug server added on the way out: `found`, `ambiguous`, `ref`, `class`, `azimuth_rad`, `elevation_rad`, `bearing_conf`, `n_matches`, `description`, `object_id`, `instance_id`, `last_bearing_age_s`, `yaw_deg`, `azimuth_deg`. **No `/attention` prefix**: the robot builds this address as `base + "/object_bearing"` (`rrrobot/tools/core_tools.py:273`) where it builds the next row's as `base + "/attention/refresh_target"`, and `docs/rules/perception.md` section 12 transcribes both with the prefix. Several instances of one class resolve to the most salient by `(bearing_conf, last_seen)` rather than to a refusal; `ambiguous` is informational and the robot still turns. No match is **200 with `found: false`**, not 404; a missing `?ref=` is **400 with `missing ?ref=<object>`**, the old service's words. **Task 35 Part H: `?ref=` also resolves a PERSON**, which is what the model mostly asks for -- 491 `[LOOK:<x>]` tags over the store's life, nearly all `[LOOK:ryan]`, every one of them answered "no located object of that class" before this part. A ref that matches no located object is matched against `state.room_now.roster[]` on the **identity or the pid** (`[LOOK:<pid>]` is what the unknown-dwell wake asks the model to write, rules 7), folded for case and punctuation the same way a class is but **without the object alias table**. The answer is the same shape, so the robot's parser and its 60 deg envelope are unchanged: `class` is the identity (the pid when there is no name), `object_id`/`instance_id` are the roster row's key and pid, `last_bearing_age_s` is the roster's `last_seen_age_s`, `bearing_conf` is the roster's **persistence** (the object path's meaning, not the face-match score), `admitted` is true because a roster row is the live tick's admission, and `azimuth_rad`/`azimuth_deg`/`yaw_deg` come off the roster's `bearing_rad` by the same derivation. **An object wins a collision**: the roster is consulted only when no object of that class is located, which makes Part H strictly additive -- no ref that resolves today changes its answer. A person with no `bearing_rad` this tick is `found: false`, which is deliberate: that is the answer that lets the Pi fall through to its own person-look path. **The person branch ships OFF**, behind `PERCEPTION_OBJECT_BEARING_PERSONS` (default false; the BRAIN reads it, so it goes in `~/.config/hexapod/brain.env`, never `perception.env`). **Off, the document is byte-identical to task 34's**: a person ref is `found: false` and `kind` is absent from every answer. **On**, the roster answers and every answer carries `kind` (`object`\|`person`) saying which branch resolved it. It is off because a `found: true` COSTS the robot the tracker it has today: `core_tools._handle_look` tries this route first and, on `found: false`, falls through to the wide-attention selector (`request_label`/`request_track_id`), which arms a closed-loop lock off `faces.json` -- and that client is live (142262 `faces.json` pulls, 141343 found, 06:00:36.941Z..21:16Z on 2026-09-13, `GET /api/health.pulls`). A person answer stops the fall-through and the whole turn becomes one open-loop `look_yaw_with_hold(yaw_deg, 0.5, 2.5)`: 3 s, no lock, no re-acquire, proved with the Pi's own module in `bench/35/gx10-1/part-h-pi-parser.json`. **What has to be true before anyone flips it**: the Pi arms the selector on a `kind: "person"` answer rather than turning open-loop (Pi-side item 14, Phase 5's motion slice). `found: false` keeps the old service's "no located object of that class" wording. **Task 36 Part C.2: `n_matches` counts INSTANCES the room model still holds, and every object answer carries `located`.** Three things narrow it. A row retired into another by C.3's consolidation (`merged_into`) is not a second instance, here or on the prompt roster. A row whose persistence has decayed below `OBJECT_FORGET_TH` `0.10` -- the stored `confidence` less the row's own age over `OBJECT_TTL_S` `60 s`, which is `perception/persistence.py`'s own decay re-applied by the reader to a row whose writer has stopped updating it -- is not an instance while any live one exists: `n_matches`, `ambiguous` and the ranking are over the located ones alone. And `perception/objects.py` no longer mints a key per re-acquisition (C.1), so a row is an instance rather than a sighting -- which is what made `ref=shelf` answer `ambiguous: true` with `n_matches` 23 in a room with one shelf (results 35). **When NO instance of the class is still located the durable rows answer exactly as they did in task 34** -- "what a `[LOOK:desk]` an hour later has to work from" -- with **`located: false`** saying, in the document, that the bearing is the last one recorded and not a fresh one; `bearing_conf` is still the stored number in that case, so the Pi's 0.25 floor sees what task 34 published rather than a decayed zero. `located` is served on **every** object answer in both states of the persons flag, which is the one field task 36 adds to task 34's set. Read-only over `entities` (kind `object`) and `state.room_now` |
 | `GET /api/perception/attention/refresh_target?long=` | *(task 34 Part A, added)* **the reverse channel's idle-glance half.** The most overdue off-camera entity to re-verify, else the coldest explore sector: `found`, `mode` (`reverify`\|`explore`), `staleness`, `presence_confident`, `kind`, `ref`, `azimuth_rad`, `elevation_rad`, `last_seen_age_s`, `horizon_s`, `yaw_deg`, `azimuth_deg`, plus `object_id`/`instance_id`/`description` on an object, `identity`/`key`/`pid`/`attentive` on a person, and `last_swept_age_s` on a sector. Staleness is `last_seen_age / horizon` with the horizon **30 s for a person and 120 s for an object** (`room_model.py:90-91`), so a person goes overdue four times sooner; an entity inside the 4 s in-view grace is skipped, being on camera already. `long=1` drops the **60 deg** fast-return envelope and widens the `yaw_deg` clamp to the explore fan's **120 deg**; the robot omits the parameter entirely when it is not long, so absent means short. `1`/`true`/`yes` are all accepted, as the old service accepted them. Twelve explore buckets across +-120 deg. Always `found: true` -- there is always a sector to fall back on |
+
+## The Prompt view (task 98)
+
+Ryan, 2026-09-24: *"put the scene jist in the console UI somewhere where I can
+review it, actually why not all the context that's fed to the robot each prompt
+in its own tab"*. Nothing in this system has ever shown him what his robot is
+told; the scene gist in particular has been folded onto `state.room_now.gist`
+every 60 s since task 31 Part D — `context/blocks.py:_gist_line` records it as
+"a builder with no caller, at 1,407 successful calls a day" — and has been
+drawn nowhere.
+
+**The source is one in-memory ring and there is no new persistence.**
+`ContextAssembler.build` (`brain/context/assembly.py`) keeps the last
+**20 assembled contexts per session**, for the last **8 sessions**
+(least-recently-built evicted first). It is written on the turn path, read only
+by these three routes, and it dies with the process. Nothing about a prompt is
+written to the store, the ledger, a file, a metric or a log line — including on
+an error path, where the capture logs the exception's *type* and never the
+exception. `PromptBlock` carries no text at all (a block is a span: name, kind,
+tokens, offsets) and `CapturedPrompt`'s two message bodies are `repr=False`, so
+no `repr()` of a ring entry can put a prompt in a transcript.
+
+That is the whole of the privacy boundary, and it is the reason the text may go
+to this console at all: the rule is that Ryan's words live in the brain's own
+store and **nothing else records them**. A response read once, on his console,
+behind his token, is not a record.
+
+What one entry carries:
+
+* **both messages verbatim**, in the order the gateway sends them;
+* **the system message split into the parts that built it** — one block per
+  bootstrap file, the daily prelude, the aligner's filler, the session's
+  history region, the `system_context` marker and the directive — each with its
+  name, its tokens under the assembler's own counter, and `cached`:
+  `true` when the block is **below the seal and byte-identical to the previous
+  assembly of this session**, `false` when it is above the seal (every tail slot,
+  and the directive) or its bytes moved, and **`null` when the ring has no
+  earlier assembly to compare against**. `cached` is a statement about what the
+  engine's prefix cache *can* hit, since a prefix cache is positional (task 46
+  Part P); what it *did* hit is `cached_tokens` on the `runs` row;
+* **the seal**: where the cached prefix ends (`tokens`), the engine's block
+  size, whether it lands on a boundary, the bootstrap boundary below it, the
+  aligner's padding and filler words, the history region's blocks, and
+  `residual_tokens`. **That last one is two instruments, not an error**: the
+  seal's own `tokens` is the aligner's, which on the robot is the engine's
+  `/tokenize` (it is what put the prefix on a block boundary), while each
+  block's `tokens` is the assembler's word-budget counter
+  (`context/blocks.approx_tokens`, what the tail is budgeted with). The
+  residual is the gap between the two counters over the same text, published
+  rather than hidden inside a block that would then be wrong;
+* **the tail**, slot by slot in assembly order (`now`, `room`, `self`,
+  `recall`, `user`), each with the count `fit_tail` summed, so the slots and the
+  directive add to `tail_tokens` exactly;
+* **the scene**: the `Scene (vlm, ...)` line **lifted out of the rendered room
+  block** — what the model read, clamp and trim included — beside **the whole
+  gist**, its age at that turn, its tier and etag. 99 % of live gists are longer
+  than the 140 characters the line carries (`context/blocks.GIST_MAX_CHARS`),
+  and the remainder has never been visible anywhere. When there is no line,
+  `withheld` says which of `_gist_line`'s four refusals took it.
+
+Three things the view does not show, said here rather than implied by absence:
+
+1. **the tool messages of a tool-using turn.** `RunEngine._messages_for`
+   appends `run.tool_messages` *after* `ContextAssembler.build` returns, so a
+   context captured at the assembler holds the system and user messages and not
+   the assistant/tool pairs that ride on the end. The `turn_request` ledger row
+   already records every message's role, length and hash — never its text — if
+   the shape is wanted.
+2. **the tool definitions of that turn.** This engine's chat template renders
+   them at the head of the system message (`row_keys.system_sha`), so they are
+   in every prompt and in none of the assembled text. `tools` on the payload is
+   the registry **as it stands at the request**, labelled `as_of: "now"`.
+3. **a prefix warm.** A warm ends at the sealed boundary and carries no turn
+   (task 46's tail item); warms are counted (`ring.warms_skipped`) and never
+   held, or twenty of them would evict every turn worth looking at.
+
+A paced turn is assembled once per burst and once per tool iteration.
+Assemblies of the same turn (same words, same history) **replace** each other in
+the ring, keeping the first id and counting the repeats in `assemblies`, so the
+picker lists turns rather than bursts.
 
 ## Event stream
 
@@ -200,6 +283,12 @@ SSE event. The store holds the same truth as `state.integration.<name>`
 6. *(task 13 Part A)* `/console/` is the static bundle and is served
    **unauthenticated**: it is HTML and JavaScript and carries no data. Every
    `/api/*` request it then makes carries the token.
+7. *(task 98)* **The prompt routes persist nothing, and read nothing that was
+   persisted.** They serve one in-memory ring; they write no `ledger` row, not
+   even on the way out (rule 4 is about writes, and a `source: console` row for
+   a prompt read would put that prompt's id and session in the one place this
+   view must not write); and no prompt text is ever logged, at any level, on
+   any path.
 
 ## Conformance tests (`tests/contract/test_console_api.py`)
 

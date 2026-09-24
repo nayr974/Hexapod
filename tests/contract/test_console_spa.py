@@ -72,6 +72,10 @@ CONTRACT_PATHS = {
     "/api/perception/person",
     "/api/perception/faults",
     "/api/events",
+    # Task 98: the Prompt view's three routes.
+    "/api/prompt",
+    "/api/prompt/latest",
+    "/api/prompt/{}",
 }
 
 #: The five views `REWRITE-PLAN.md` 6.5 lists, in its order, then task 23's four
@@ -83,7 +87,9 @@ CONTRACT_PATHS = {
 #: is judged by Ryan from the console's history views" — so task 23 built them
 #: and the "Not yet" card no longer names them.
 VIEW_IDS = (
-    "overview", "live", "ledgers", "knobs", "health",
+    # Task 98's Prompt view sits beside Live, where a person looking at what the
+    # robot just did looks for what it was told.
+    "overview", "live", "prompt", "ledgers", "knobs", "health",
     "affect", "route", "nights", "speech",
     # Task 33 Part C: Phase 4's "the console's perception views". The room and
     # the fault line are pages; a person is reached from the room page and

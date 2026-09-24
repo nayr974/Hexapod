@@ -55,6 +55,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
 from . import knobs as knobmod
 from . import mind_views, perception_views
+from . import prompt_views as promptmod
 from . import voice as voicemod
 from .errors import ConsoleError
 from .events import HEARTBEAT_S, EventBus, parse_last_event_id, sse_stream
@@ -1039,6 +1040,64 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     async def mind_speech(request: Request) -> dict[str, Any]:
         api.authorize(request)
         return mind_views.speech(api.store, date=request.query_params.get("date"))
+
+    # ----------------------------------------------- the prompt (task 98)
+    #
+    # Read-only over ONE IN-MEMORY RING (`ContextAssembler.prompts`). No store
+    # read, no ledger row -- not even on the way out: a `source: console` row
+    # for a prompt read would put the prompt's id and session beside a
+    # timestamp in the one place this task must not write, and the contract's
+    # rule 4 is about WRITES. Nothing here logs the prompt text.
+
+    def _prompt_ring() -> Any:
+        found = promptmod.ring(api)
+        if found is None:
+            raise ConsoleError(
+                503,
+                "this brain has no context assembler, so no prompt has been assembled",
+                {"why": "the console was mounted without a brain, or the brain "
+                        "builds no prompts (BRAIN_TIER_A is off)"},
+            )
+        return found
+
+    @router.get("/prompt", summary="the last assembled contexts, newest first")
+    async def prompt_list(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        params = request.query_params
+        return promptmod.listing(
+            _prompt_ring(), session=params.get("session"),
+            limit=_limit(params.get("limit"), promptmod.DEFAULT_LIST_LIMIT),
+            now=time.time())
+
+    @router.get("/prompt/latest", summary="the context the robot was fed most recently")
+    async def prompt_latest(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        ring = _prompt_ring()
+        session = request.query_params.get("session") or None
+        entry = ring.latest(session)
+        if entry is None:
+            raise ConsoleError(
+                404, "no prompt has been assembled yet",
+                {"session": session, "ring": ring.health()})
+        return promptmod.payload(entry, api=api, now=time.time())
+
+    @router.get("/prompt/{prompt_id}", summary="one assembled context, whole")
+    async def prompt_one(prompt_id: str, request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        ring = _prompt_ring()
+        try:
+            wanted = int(prompt_id)
+        except (TypeError, ValueError):
+            raise ConsoleError(
+                422, "a prompt id is the ring's own integer id",
+                {"id": prompt_id}) from None
+        entry = ring.get(wanted)
+        if entry is None:
+            raise ConsoleError(
+                404, "that prompt is not in the ring: it has been evicted, or "
+                     "the brain has restarted since it was assembled",
+                {"id": wanted, "ring": ring.health()})
+        return promptmod.payload(entry, api=api, now=time.time())
 
     @router.get("/health", summary="brain, engines, store, integrations, prefix")
     async def health(request: Request) -> dict[str, Any]:

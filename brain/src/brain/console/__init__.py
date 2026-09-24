@@ -6,7 +6,7 @@ stream, both served by the brain, replacing the reachyd `/web/*` routes, the
 FRS reverse proxy, the perception debug server and the Cortex settings
 endpoints.
 
-Five modules:
+Six modules:
 
 * `events.py`  the 1,000-event ring, `Last-Event-ID` replay, the SSE stream,
                and the two taps that feed it (the engine's frames, the store's
@@ -19,6 +19,10 @@ Five modules:
                perception, the integrations and the prefix, cached 3 s.
 * `voice.py`   the voice-clone write into the TTS unit's voices directory, and
                the restart it needs.
+* `prompt_views.py`
+               *(task 98)* `GET /api/prompt*`: the assembled context of the
+               last few turns, read out of the assembler's in-memory ring.
+               Reads nothing, writes nothing, persists nothing.
 * `api.py`     the router: every route in the contract, the bearer token, and
                the `ledger` row with `source='console'` behind every write.
 

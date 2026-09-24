@@ -57,6 +57,12 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/ledger"),
     ("GET", "/api/health"),
     ("GET", "/api/knobs"),  # task 13 Part A addition, in the contract's table
+    # Task 98: the Prompt view. One in-memory ring, three read routes, no
+    # persistence of any kind -- `tests/rules/test_console_prompt_tab.py` owns
+    # the behaviour and the privacy boundary; these three lines own the shape.
+    ("GET", "/api/prompt"),
+    ("GET", "/api/prompt/latest"),
+    ("GET", "/api/prompt/{prompt_id}"),
     # Task 23 Part A: the mind's history views, the Phase 3 gate's second half
     ("GET", "/api/mind/affect"),
     ("GET", "/api/mind/route"),
@@ -375,6 +381,7 @@ def test_every_route_exists_and_requires_the_token(client, method: str, path: st
         .replace("{name}", "gate.floor")
         .replace("{action}", "mute")
         .replace("{id}", "speaker_0")
+        .replace("{prompt_id}", "1")
     )
     response = client.request(method, concrete, json={})
     assert response.status_code == 401, (concrete, response.status_code, response.text)

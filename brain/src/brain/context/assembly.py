@@ -47,6 +47,7 @@ what was and was not carried from RRRobot's compaction.
 
 from __future__ import annotations
 
+import collections
 import dataclasses
 import logging
 import pathlib
@@ -54,6 +55,7 @@ import time
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from ..row_keys import ROOM_GIST
 from . import bootstrap as _bootstrap
 from .align import (
     BLOCK_TOKENS,
@@ -63,6 +65,8 @@ from .align import (
 )
 from .blocks import (
     DEFAULT_TZ,
+    GIST_MAX_AGE_S,
+    GIST_MAX_CHARS,
     ROOM_BUDGET_TOKENS,
     SELF_BUDGET_TOKENS,
     SELF_LINES,
@@ -70,6 +74,7 @@ from .blocks import (
     TailBlock,
     TokenCounter,
     approx_tokens,
+    as_epoch,
     fit_tail,
     render_now,
     render_room,
@@ -96,6 +101,12 @@ _LOG = logging.getLogger(__name__)
 #: captured prompt can too.
 SYSTEM_CONTEXT_HEADER = "--- system_context ---"
 SYSTEM_CONTEXT_DELIM = "\n\n" + SYSTEM_CONTEXT_HEADER + "\n"
+
+#: The tail slot the directive occupies, named once. `build` writes it, the
+#: two readers below it read it, and task 98's block walk reads it a third
+#: time; CLAUDE.md's rule is that a reader and a writer share the key as one
+#: constant, never as three strings.
+SYSTEM_CONTEXT_SLOT = "system_context"
 
 #: TASK 46, THE TAIL ITEM. What a prompt that ENDS AT THE SEALED BOUNDARY
 #: costs above that boundary -- the chat template's own remainder, and nothing
@@ -194,6 +205,251 @@ def apply_system_context(messages: list[dict[str, str]], text: str) -> list[dict
             message["content"] = message.get("content", "") + section
             return out
     return [{"role": "system", "content": section.lstrip("\n")}, *out]
+
+
+# =============================================================== task 98: the
+# console's prompt ring. **MEMORY ONLY, AND THAT IS THE DESIGN.**
+#
+# Ryan asked to see "all the context that's fed to the robot each prompt in its
+# own tab". The prompt is his conversation -- his turns, the robot's replies,
+# his memories -- and this repo's privacy rule is that his words live in the
+# brain's own store and NOTHING ELSE records them. So the ring:
+#
+#   * writes nothing: not a `state` row, not a `ledger` row, not a log line,
+#     not a file, not a metric. A restart empties it, and that is correct.
+#   * never logs the text, at any level, including on its own error path --
+#     the `except` below logs the exception's TYPE and not the exception,
+#     because a rendered block in a traceback is the same leak as an echoed
+#     env file;
+#   * holds no text on `PromptBlock` at all (a block is a span: name, kind,
+#     tokens, offsets), and marks `CapturedPrompt.system`, `.user` and
+#     `.scene` `repr=False`, so no `repr()`, `%r` or dataclass print of a ring
+#     entry can put his prompt in a transcript;
+#   * is bounded per session (`PROMPT_RING_PER_SESSION`) AND in sessions
+#     (`PROMPT_RING_SESSIONS`, least-recently-built evicted first), because a
+#     brain that ran for a week and met a new session id every hour would
+#     otherwise keep every one of them.
+#
+# The one reader is `GET /api/prompt*` behind `CONSOLE_TOKEN`
+# (`brain/console/prompt_views.py`, `docs/contracts/console-api.md`): his own
+# console, his own token, his own words.
+
+#: How many assembled contexts the ring keeps PER SESSION. Twenty turns is
+#: what the picker shows; the 21st evicts the oldest of that session and of
+#: no other.
+PROMPT_RING_PER_SESSION = 20
+
+#: How many sessions the ring keeps at once, least-recently-built evicted
+#: first. One process serves the robot's session, the inner voice's, the
+#: appraiser's and any probe's, so this is not one: it is small enough that
+#: the whole ring is bounded (sessions x per-session x one prompt) and large
+#: enough that the robot's session is never evicted by ambient traffic.
+PROMPT_RING_SESSIONS = 8
+
+#: `PromptBlock.kind` values that sit BELOW the seal -- the part of the system
+#: message the engine's prefix cache can hit. Everything else (the per-turn
+#: directive, every tail slot) is paid for on every single turn.
+SEALED_KINDS = ("bootstrap", "prelude", "filler", "history")
+
+
+@dataclasses.dataclass(frozen=True)
+class PromptBlock:
+    """One named span of one message: what it is, what it cost, whether it moved.
+
+    **It carries no text.** `start`/`end` index into `CapturedPrompt.system` or
+    `.user` (see `CapturedPrompt.text_of`), so a block can be named, counted
+    and logged without the prompt travelling with it.
+
+    `tokens` is the assembler's own counter over this block's own text -- the
+    same `count_tokens` that built the turn -- except on a tail slot, where it
+    is the count of the slot's text as `fit_tail` counted it, so the slots sum
+    to `AssembledContext.tail_tokens` exactly rather than approximately.
+
+    `cached` is three-valued on purpose: True below the seal and byte-identical
+    to the previous assembly of this session, False above the seal or changed,
+    and **None when the ring has no earlier assembly to compare against** --
+    the engine may well hold the block, and a ring that said "recomputed"
+    because it had only just started would be asserting something it does not
+    know.
+    """
+
+    name: str
+    kind: str
+    #: Which message this span is in: `system` or `user`.
+    role: str
+    tokens: int
+    start: int = -1
+    end: int = -1
+    cached: bool | None = None
+    why: str = ""
+    note: str = ""
+
+    @property
+    def chars(self) -> int:
+        return 0 if self.start < 0 else self.end - self.start
+
+    @property
+    def sealed(self) -> bool:
+        """Is this span below the seal (cacheable), whatever it did this turn?"""
+        return self.kind in SEALED_KINDS
+
+
+@dataclasses.dataclass(frozen=True)
+class CapturedPrompt:
+    """One turn's assembled context, as the ring holds it.
+
+    `system` and `user` are the two message bodies verbatim -- they are the
+    point of the tab -- and both are `repr=False` for the reason the module
+    comment gives.
+    """
+
+    id: int
+    session_id: str
+    #: The clock the turn was built with, and the first build of this turn.
+    at: float
+    first_at: float
+    #: How many times this same turn was assembled (a paced turn is built once
+    #: per burst and once per tool iteration; they are one entry, the last).
+    assemblies: int
+    system: str = dataclasses.field(repr=False)
+    user: str = dataclasses.field(repr=False)
+    blocks: tuple[PromptBlock, ...] = ()
+    seal: Mapping[str, Any] = dataclasses.field(default_factory=dict)
+    prefix_tokens: int = 0
+    tail_tokens: int = 0
+    history_tokens: int = 0
+    history_turns: int = 0
+    history_blocks: int = 0
+    truncated: tuple[str, ...] = ()
+    scene: Mapping[str, Any] | None = dataclasses.field(default=None, repr=False)
+    #: What makes two assemblies the same turn. See `PromptRing.record`.
+    key: tuple[Any, ...] = dataclasses.field(default=(), repr=False)
+
+    def text_of(self, block: PromptBlock) -> str:
+        """The block's own text, sliced out of the message it spans."""
+        source = self.system if block.role == "system" else self.user
+        return "" if block.start < 0 else source[block.start:block.end]
+
+    @property
+    def messages(self) -> tuple[tuple[str, str], ...]:
+        """The two messages, in the order the gateway sends them."""
+        return (("system", self.system), ("user", self.user))
+
+    @property
+    def total_tokens(self) -> int:
+        return self.prefix_tokens + self.tail_tokens
+
+
+class PromptRing:
+    """The last `per_session` assembled contexts of the last `sessions` sessions.
+
+    In memory, per process. Nothing here writes to the store, the ledger, a
+    file or a log line; `health()` is counts only.
+    """
+
+    def __init__(self, per_session: int = PROMPT_RING_PER_SESSION,
+                 sessions: int = PROMPT_RING_SESSIONS) -> None:
+        self.per_session = max(1, int(per_session))
+        self.max_sessions = max(1, int(sessions))
+        self._sessions: collections.OrderedDict[str, collections.deque[CapturedPrompt]] = \
+            collections.OrderedDict()
+        self._next_id = 1
+        #: Counts, for `/api/prompt`'s header and for `/health`-shaped reading.
+        self.recorded = 0        # entries appended
+        self.coalesced = 0       # re-assemblies of a turn already held
+        self.warms = 0           # sealed-boundary prefix warms, never held
+        self.evicted = 0         # entries pushed out by the per-session bound
+        self.evicted_sessions = 0
+
+    # -- writing ------------------------------------------------------------
+    def baseline(self, session_id: str, key: tuple[Any, ...]) -> CapturedPrompt | None:
+        """The entry a new assembly is compared against for `cached`.
+
+        The PREVIOUS TURN, not this turn's own earlier burst: an assembly whose
+        key matches the newest entry is going to replace it, so the comparison
+        has to skip it or every re-assembly would read "nothing changed".
+        """
+        bucket = self._sessions.get(session_id)
+        if not bucket:
+            return None
+        if bucket[-1].key == key:
+            return bucket[-2] if len(bucket) > 1 else None
+        return bucket[-1]
+
+    def record(self, entry: CapturedPrompt) -> CapturedPrompt:
+        """Hold one assembly. Returns the entry as it was stored (with its id).
+
+        A paced turn is assembled once per burst and once per tool iteration,
+        and those are the same turn with the same words: an assembly whose
+        `key` matches the newest entry of its session REPLACES it, keeping the
+        original id (so a console URL stays valid) and counting the repeat.
+        Otherwise it is appended, the oldest of that session falling off at
+        `per_session`.
+        """
+        bucket = self._sessions.get(entry.session_id)
+        if bucket is None:
+            bucket = collections.deque(maxlen=self.per_session)
+            self._sessions[entry.session_id] = bucket
+        self._sessions.move_to_end(entry.session_id)
+        if bucket and bucket[-1].key == entry.key and entry.key:
+            held = bucket[-1]
+            entry = dataclasses.replace(
+                entry, id=held.id, first_at=held.first_at,
+                assemblies=held.assemblies + 1)
+            bucket[-1] = entry
+            self.coalesced += 1
+        else:
+            entry = dataclasses.replace(entry, id=self._next_id)
+            self._next_id += 1
+            if len(bucket) == bucket.maxlen:
+                self.evicted += 1
+            bucket.append(entry)
+            self.recorded += 1
+        while len(self._sessions) > self.max_sessions:
+            self._sessions.popitem(last=False)
+            self.evicted_sessions += 1
+        return entry
+
+    # -- reading ------------------------------------------------------------
+    def latest(self, session_id: str | None = None) -> CapturedPrompt | None:
+        if session_id:
+            bucket = self._sessions.get(session_id)
+            return bucket[-1] if bucket else None
+        newest: CapturedPrompt | None = None
+        for bucket in self._sessions.values():
+            if bucket and (newest is None or bucket[-1].at >= newest.at):
+                newest = bucket[-1]
+        return newest
+
+    def get(self, prompt_id: int) -> CapturedPrompt | None:
+        for bucket in self._sessions.values():
+            for entry in bucket:
+                if entry.id == prompt_id:
+                    return entry
+        return None
+
+    def entries(self, session_id: str | None = None) -> list[CapturedPrompt]:
+        """Newest first, one session's or every session's."""
+        if session_id:
+            return list(reversed(self._sessions.get(session_id) or ()))
+        out = [e for bucket in self._sessions.values() for e in bucket]
+        out.sort(key=lambda e: e.at, reverse=True)
+        return out
+
+    def sessions(self) -> list[dict[str, Any]]:
+        return [{"session_id": sid, "held": len(bucket),
+                 "latest_id": bucket[-1].id if bucket else None,
+                 "latest_at": bucket[-1].at if bucket else None}
+                for sid, bucket in self._sessions.items()]
+
+    def health(self) -> dict[str, Any]:
+        """Counts only. No session's text, and no text at all."""
+        return {"per_session": self.per_session, "max_sessions": self.max_sessions,
+                "sessions": len(self._sessions),
+                "held": sum(len(b) for b in self._sessions.values()),
+                "recorded": self.recorded, "coalesced": self.coalesced,
+                "warms_skipped": self.warms, "evicted": self.evicted,
+                "evicted_sessions": self.evicted_sessions}
 
 
 @dataclasses.dataclass(frozen=True)
@@ -324,15 +580,34 @@ class LiveBlockSource:
         return None if row is None else row.get("json")
 
     def room(self, now: float) -> str:
+        return self.room_and_gist(now)[0]
+
+    def room_and_gist(self, now: float) -> tuple[str, Mapping[str, Any] | None]:
+        """The rendered room block, and the scene gist the row carried.
+
+        Two returns from one read, and the second is task 98's whole reason for
+        touching this method: `render_room` clamps the gist to
+        `GIST_MAX_CHARS` and folds it into one `Scene (vlm, ...)` line, so the
+        FULL text -- p50 333 chars of it, `blocks.GIST_MAX_CHARS`'s note --
+        exists nowhere the console could see. It is handed back here rather
+        than re-read at the route, because a second read a minute later is a
+        different gist and would caption the turn with a scene the model never
+        saw. The payload is `state.room_now.gist` exactly as
+        `perception/room.py:_gist_fold` wrote it (`text`, `ts`, `age_s`,
+        `tier`, `etag`); `None` when the row carries no fold.
+        """
+        room = self._state("room_now")
         try:
             entities = scan_entities(self.store, persons=self.person_limit,
                                      objects=self.entity_limit)
         except Exception:  # noqa: BLE001
             self.log.debug("live blocks: entities unreadable", exc_info=True)
             entities = []
-        return render_room(self._state("room_now"), entities, now=now,
+        text = render_room(room, entities, now=now,
                            budget=self.room_budget, count_tokens=self.count_tokens,
                            provisional=self._provisional(now))
+        gist = room.get(ROOM_GIST) if isinstance(room, Mapping) else None
+        return text, (gist if isinstance(gist, Mapping) else None)
 
     def _provisional(self, now: float) -> dict[str, str]:
         """Task 32 Part B.2: entity key -> an unconfirmed name, from one row.
@@ -389,6 +664,7 @@ class ContextAssembler:
                  history_fold_silence_s: float = DEFAULT_FOLD_SILENCE_S,
                  history_fold_backstop_blocks: int = DEFAULT_FOLD_BACKSTOP_BLOCKS,
                  on_history_reseed: Callable[[SessionHistory], None] | None = None,
+                 prompts: PromptRing | None = None,
                  logger: logging.Logger | None = None) -> None:
         self.prompts_root = pathlib.Path(prompts_root)
         self.tz = tz
@@ -426,11 +702,17 @@ class ContextAssembler:
         #: synchronous POSTs and this runs on the event loop.
         self.on_history_reseed = on_history_reseed
         self.histories: dict[str, SessionHistory] = {}
+        #: Task 98: the last few assembled contexts, in memory, for the
+        #: console's Prompt tab. Nothing is persisted; see `PromptRing`.
+        self.prompts = prompts if prompts is not None else PromptRing()
         self.reseeds: list[HistoryReseed] = []
         self.log = logger or _LOG
         self.files = _bootstrap.load_bootstrap(self.prompts_root, session_type)
         self.bootstrap_prefix = _bootstrap.render_bootstrap(self.files)
         self._prelude = prelude.strip()
+        #: `_static_counts`: the bootstrap and prelude pieces with their token
+        #: counts, keyed by the prelude they were taken with.
+        self._static_piece_cache: tuple[str, list[tuple[str, str, str, int]]] | None = None
         self.aligned: AlignedPrefix | None = None
         #: The bootstrap files' own block boundary. Everything at or below it
         #: survives the 04:00 prelude rebuild; see `align`.
@@ -722,6 +1004,10 @@ class ContextAssembler:
         goes last of all.
         """
         stamp = self.clock() if now is None else now
+        #: Task 98: `state.room_now.gist` as the live source read it this turn,
+        #: for the console's Scene line. None on every path that did not read
+        #: the store -- a warm, or a caller that rendered its own room block.
+        room_gist: Mapping[str, Any] | None = None
         if sealed_only:
             # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
             # No live blocks are even rendered -- not trimmed to nothing,
@@ -732,7 +1018,18 @@ class ContextAssembler:
         else:
             user = f"{speaker}: {user_text}" if speaker else user_text
             if room is None:
-                room = self.live.room(stamp) if self.live is not None else ""
+                # `room_and_gist` where the source has it (task 98), `room`
+                # where it does not. `live` IS AN INJECTED SEAM and objects
+                # that satisfy the two methods this class has always called
+                # live in the tests (`tests/test_warm_sealed_tail.py:Live`);
+                # a prompt must not change, or fail to build, because a
+                # console view wanted one more field off the same read.
+                if self.live is None:
+                    room = ""
+                elif hasattr(self.live, "room_and_gist"):
+                    room, room_gist = self.live.room_and_gist(stamp)
+                else:
+                    room = self.live.room(stamp)
             if self_block is None:
                 self_block = self.live.self_block(stamp) if self.live is not None else ""
             slots = [
@@ -741,11 +1038,11 @@ class ContextAssembler:
                 TailBlock("self", self_block or ""),
                 TailBlock("recall", recall),
                 TailBlock("user", user, protected=True),
-                TailBlock("system_context", (system_context or "").strip(), protected=True),
+                TailBlock(SYSTEM_CONTEXT_SLOT, (system_context or "").strip(), protected=True),
             ]
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=self.tail_budget, count_tokens=self.count_tokens)
-            directive = next(b.text for b in fitted if b.name == "system_context")
+            directive = next(b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT)
         prefix = self.prefix
         region = self.refresh_history(session_id or "")
         history_text = region.region_text() if region is not None else ""
@@ -763,15 +1060,326 @@ class ContextAssembler:
         # user, `SEALED_TAIL_TOKENS` above the boundary and not zero.
         messages.append({"role": "user",
                          "content": "" if sealed_only else render_tail(
-                             [b for b in fitted if b.name != "system_context"])})
+                             [b for b in fitted if b.name != SYSTEM_CONTEXT_SLOT])})
         if region is not None and region.needs_reseal:
             self._signal_reseed(region)
+        self._record_prompt(
+            session_id=session_id or "", stamp=stamp, sealed_only=sealed_only,
+            system=messages[0].get("content", ""), user=messages[-1].get("content", ""),
+            fitted=fitted, directive=directive, history_text=history_text,
+            prefix_tokens=prefix_tokens, tail_tokens=tail_tokens, region=region,
+            room=room if not sealed_only else "", room_gist=room_gist,
+            truncated=truncated)
         return AssembledContext(
             messages=messages, prefix_tokens=prefix_tokens, tail_tokens=tail_tokens,
             slots=tuple(fitted), truncated=tuple(truncated),
             history_tokens=region.tokens if region is not None else 0,
             history_turns=region.turns if region is not None else 0,
             history_blocks=region.blocks if region is not None else 0)
+
+    # -- task 98: what the console shows ------------------------------------
+    def _record_prompt(self, *, session_id: str, stamp: float, sealed_only: bool,
+                       system: str, user: str, fitted: list[TailBlock],
+                       directive: str, history_text: str, prefix_tokens: int,
+                       tail_tokens: int, region: SessionHistory | None,
+                       room: str, room_gist: Mapping[str, Any] | None,
+                       truncated: list[str]) -> None:
+        """Put this assembly in the console's ring. Never raises, never logs text.
+
+        A prefix warm is counted and not held: it is not a turn, its user
+        message is empty by design (task 46's tail item), and twenty of them
+        would push every turn Ryan wants to look at out of the ring.
+
+        THE EXCEPT CLAUSE LOGS THE EXCEPTION'S TYPE AND NOT THE EXCEPTION.
+        `logging.exception` here, or a `%s` of the error, would put whatever
+        string raised into `brain.log` -- and the strings in this function are
+        his prompt. An instrument for looking at his words must not be the
+        thing that records them.
+        """
+        ring = self.prompts
+        if ring is None:
+            return
+        if sealed_only:
+            ring.warms += 1
+            return
+        try:
+            # WHAT MAKES TWO ASSEMBLIES THE SAME TURN: the user SLOT -- his
+            # words -- and the history behind them. Not the rendered tail,
+            # which carries the clock and the room block: `Seen 2 s ago` ->
+            # `Seen 7 s ago` between two bursts of one reply would make every
+            # burst a separate entry, and the picker would list four turns as
+            # twenty. (Found in review; the clock line alone does it the first
+            # time a paced turn crosses a minute.)
+            said = next((b.text for b in fitted if b.name == "user"), "")
+            key = (said, region.turns if region is not None else 0,
+                   region.tokens if region is not None else 0)
+            previous = ring.baseline(session_id, key)
+            blocks = self._prompt_blocks(
+                system=system, user=user, fitted=fitted, directive=directive,
+                history_text=history_text, previous=previous)
+            counted = sum(b.tokens for b in blocks if b.sealed)
+            aligned, head = self.aligned, self.bootstrap_aligned
+            seal = {
+                "tokens": prefix_tokens,
+                "block_tokens": self.block,
+                "on_boundary": bool(self.block) and prefix_tokens % self.block == 0,
+                "aligned": aligned is not None,
+                "bootstrap_tokens": head.tokens_after if head is not None else None,
+                "prefix_tokens": aligned.tokens_after if aligned is not None else None,
+                "padding_tokens": aligned.padding_tokens if aligned is not None else None,
+                "filler_words": aligned.filler_words if aligned is not None else None,
+                "prelude_blocks": self.prelude_blocks,
+                "history_blocks": region.sealed_blocks if region is not None else 0,
+                "history_sealed_at": region.sealed_at if region is not None else None,
+                "counted_tokens": counted,
+                # THE TWO NUMBERS ARE TAKEN BY DIFFERENT INSTRUMENTS AND THE
+                # DIFFERENCE IS PUBLISHED RATHER THAN BURIED. `tokens` above
+                # is the aligner's: on the robot that is the ENGINE's own
+                # `/tokenize` (`Brain.prefix_token_counter`), which is what
+                # sealed the prefix on a block boundary. `counted` is the sum
+                # of the blocks under `self.count_tokens`, the word-budget
+                # approximation (`blocks.approx_tokens`) the tail is budgeted
+                # with. In a test where one counter does both they agree
+                # within a token or two; on the robot the gap is the gap
+                # between the two counters, not missing text -- which is why
+                # it is a named field and not folded into a block that would
+                # then be wrong.
+                "residual_tokens": prefix_tokens - counted,
+                "tail_budget_tokens": self.tail_budget,
+            }
+            if previous is not None and previous.system == system:
+                # One string per session while the prefix holds still, instead
+                # of one per turn. The ring is bounded either way; this is why
+                # the bound is cheap.
+                system = previous.system
+            ring.record(CapturedPrompt(
+                id=0, session_id=session_id, at=stamp, first_at=stamp, assemblies=1,
+                system=system, user=user, blocks=blocks, seal=seal,
+                prefix_tokens=prefix_tokens, tail_tokens=tail_tokens,
+                history_tokens=region.tokens if region is not None else 0,
+                history_turns=region.turns if region is not None else 0,
+                history_blocks=region.blocks if region is not None else 0,
+                truncated=tuple(truncated),
+                scene=self._scene(room_gist, now=stamp, room=room), key=key))
+        except Exception as exc:  # noqa: BLE001 - a console view is never a turn
+            self.log.debug("context: the prompt ring skipped one assembly (%s)",
+                           type(exc).__name__)
+
+    def _span(self, kind: str, name: str, source: str, start: int, end: int,
+              *, note: str = "", tokens: int | None = None) -> PromptBlock:
+        """One span of the system message, counted by the assembler's counter."""
+        return PromptBlock(name=name, kind=kind, role="system",
+                           tokens=(self.count_tokens(source[start:end])
+                                   if tokens is None else tokens),
+                           start=start, end=end, note=note)
+
+    @staticmethod
+    def _gap_span(source: str, start: int, end: int) -> tuple[int, int] | None:
+        """The non-whitespace core of what lies between two pieces, or None.
+
+        THE TRIM IS NOT TIDINESS. The separator above the `system_context`
+        section is `"\n\n" + the header`, so a gap taken raw would hand the
+        filler block two more newlines on a turn that carries a directive than
+        on a turn that does not -- and the filler would then read RECOMPUTED on
+        every such turn, which is false: those two bytes belong to the
+        directive's own section, below which nothing moved. The whitespace is
+        left out of every block instead, which is what the partition test
+        allows and what the prompt's own shape means.
+        """
+        text = source[start:end]
+        if not text.strip():
+            return None
+        lead = len(text) - len(text.lstrip())
+        trail = len(text) - len(text.rstrip())
+        return start + lead, end - trail
+
+    def _static_counts(self) -> list[tuple[str, str, str, int]]:
+        """The pieces that are the same bytes on every turn, counted once.
+
+        The bootstrap files and the prelude are tens of kilobytes and do not
+        move between turns; counting them per assembly would put a 43 kB
+        `str.split` on the TURN PATH for the sake of a console view (measured
+        on gx10-1: 0.305 ms a build against 0.013 ms without it, and a paced
+        turn assembles several times). The cache is rebuilt when the prelude
+        changes, which is once a day at 04:00, and `self.files` is loaded once
+        at construction.
+        """
+        cached = getattr(self, "_static_piece_cache", None)
+        if cached is not None and cached[0] == self._prelude:
+            return cached[1]
+        pieces: list[tuple[str, str, str, int]] = []
+        for f in self.files:
+            section = f"## {f.name}.md\n{f.text.strip()}"
+            pieces.append(("bootstrap", f"{f.name}.md", section,
+                           self.count_tokens(section)))
+        if self._prelude:
+            pieces.append(("prelude", "daily prelude", self._prelude,
+                           self.count_tokens(self._prelude)))
+        self._static_piece_cache = (self._prelude, pieces)
+        return pieces
+
+    def _static_pieces(self) -> list[tuple[str, str, str]]:
+        return [(kind, name, text) for kind, name, text, _n in self._static_counts()]
+
+    def _prompt_blocks(self, *, system: str, user: str, fitted: list[TailBlock],
+                       directive: str, history_text: str,
+                       previous: CapturedPrompt | None) -> tuple[PromptBlock, ...]:
+        """The system message split into the parts that built it, then the tail.
+
+        The split is a WALK OVER THE MESSAGE THAT WAS SENT, not a second
+        assembly: each piece is located in the text by `str.find` from the last
+        piece's end, and whatever lies between two pieces is the aligner's
+        filler and is labelled as such. So the spans are in order, do not
+        overlap, and everything they leave out is whitespace -- which is what
+        `tests/rules/test_console_prompt_tab.py` asserts, and is the reason
+        this cannot drift from the prompt the way a re-render would.
+
+        A tail slot's `tokens` is `count_tokens(slot.text)`, the same count
+        `fit_tail` summed into `AssembledContext.tail_tokens`, so the slots add
+        up to that number exactly. Its span is found in the rendered user
+        message, where `render_tail` wrote the stripped text.
+        """
+        pieces: list[tuple[str, str, str]] = list(self._static_pieces())
+        if history_text:
+            pieces.append(("history", "session history", history_text))
+        if directive:
+            # TWO PIECES, AND THE SPLIT IS THE ARITHMETIC. The delimiter is
+            # ours (`SYSTEM_CONTEXT_DELIM`, task 10 Part A.1) and the directive
+            # is the slot `fit_tail` budgeted, so charging the header to the
+            # slot would make the tail blocks sum to more than
+            # `AssembledContext.tail_tokens` -- by exactly the header, every
+            # turn a directive is carried.
+            pieces.append(("delimiter", "system_context marker",
+                           SYSTEM_CONTEXT_HEADER))
+            pieces.append(("directive", SYSTEM_CONTEXT_SLOT, directive))
+
+        counts = {(kind, name): n for kind, name, _text, n in self._static_counts()}
+        blocks: list[PromptBlock] = []
+        cursor, after = 0, "the head of the prompt"
+        for kind, name, text in pieces:
+            at = system.find(text, cursor)
+            if at < 0:
+                # The caller rendered its own prefix, or the text moved between
+                # the assembly and this walk. Named, with nothing counted,
+                # rather than silently absent.
+                blocks.append(PromptBlock(name=name, kind=kind, role="system",
+                                          tokens=0, note="not found in the "
+                                          "system message as it was sent"))
+                continue
+            gap = self._gap_span(system, cursor, at)
+            if gap is not None:
+                blocks.append(self._span("filler", f"filler after {after}", system,
+                                         *gap,
+                                         note="the aligner's padding to the "
+                                              "next block boundary"))
+            blocks.append(self._span(kind, name, system, at, at + len(text),
+                                     tokens=counts.get((kind, name))))
+            cursor, after = at + len(text), name
+        gap = self._gap_span(system, cursor, len(system))
+        if gap is not None:
+            blocks.append(self._span("filler", f"filler after {after}", system,
+                                     *gap,
+                                     note="the aligner's padding to the next "
+                                          "block boundary"))
+
+        for slot in fitted:
+            if slot.name == SYSTEM_CONTEXT_SLOT:
+                continue  # rendered into the system message, blocked above
+            text = slot.text or ""
+            stripped = text.strip()
+            at = user.find(stripped) if stripped else -1
+            blocks.append(PromptBlock(
+                name=slot.name, kind="tail", role="user",
+                tokens=self.count_tokens(text) if text else 0,
+                start=at, end=(at + len(stripped)) if at >= 0 else -1,
+                note="empty this turn" if not stripped else ""))
+
+        return tuple(self._cache_state(b, system, previous) for b in blocks)
+
+    def _cache_state(self, block: PromptBlock, system: str,
+                     previous: CapturedPrompt | None) -> PromptBlock:
+        """Did the engine's prefix cache hold this block, or was it re-prefilled?
+
+        Two conditions, and both are needed: the block is BELOW THE SEAL (a
+        prefix cache is positional -- task 46 Part P -- so nothing above the
+        seal can be reused whatever it says), and its bytes are what the
+        previous assembly of this session sent. `None` when the ring holds no
+        previous assembly: the engine's own answer to that turn is on the
+        `runs` row's `cached_tokens`, and guessing here would be inventing it.
+        """
+        if not block.sealed:
+            return dataclasses.replace(
+                block, cached=False,
+                why="above the seal: sent and prefilled on every turn")
+        if previous is None:
+            return dataclasses.replace(
+                block, cached=None,
+                why="no earlier assembly of this session is in the ring")
+        mine = system[block.start:block.end] if block.start >= 0 else ""
+        for other in previous.blocks:
+            if other.name == block.name and other.kind == block.kind:
+                if previous.text_of(other) == mine:
+                    return dataclasses.replace(
+                        block, cached=True,
+                        why="below the seal and byte-identical to the previous "
+                            "assembly of this session")
+                return dataclasses.replace(
+                    block, cached=False,
+                    why="below the seal, but its bytes changed since the "
+                        "previous assembly")
+        return dataclasses.replace(
+            block, cached=False,
+            why="below the seal, and new since the previous assembly")
+
+    def _scene(self, gist: Mapping[str, Any] | None, *, now: float,
+               room: str) -> dict[str, Any] | None:
+        """The Scene line as the model got it, beside the whole gist and its age.
+
+        `line` is lifted OUT OF THE RENDERED ROOM BLOCK, not re-derived: what
+        the model read is what the console shows, including the clamp and any
+        trim the tail budget took. `text` is the gist entire -- 99 percent of
+        live gists are longer than the 140 characters the line carries
+        (`blocks.GIST_MAX_CHARS`), and the unread remainder is precisely what
+        nothing has ever shown Ryan.
+
+        `withheld` says why there is no line when there is a gist, in the
+        vocabulary of `blocks._gist_line`'s four refusals.
+        """
+        line = next((ln for ln in room.splitlines() if ln.startswith("Scene (")), None)
+        if gist is None and line is None:
+            return None
+        text = gist.get("text") if isinstance(gist, Mapping) else None
+        text = text if isinstance(text, str) else ""
+        stamp = as_epoch(gist.get("ts")) if isinstance(gist, Mapping) else None
+        age = None if stamp is None else max(0.0, now - stamp)
+        withheld = None
+        if line is None:
+            if not isinstance(gist, Mapping):
+                withheld = "state.room_now carries no gist fold"
+            elif not text.strip():
+                withheld = "the gist is empty"
+            elif stamp is None:
+                withheld = "the gist carries no readable ts"
+            elif age is not None and age > GIST_MAX_AGE_S:
+                withheld = (f"the gist is {age:.0f} s old, past the "
+                            f"{GIST_MAX_AGE_S:.0f} s window")
+            else:
+                withheld = ("the room block is blind, or the line was trimmed "
+                            "out of the tail")
+        return {
+            "line": line,
+            "in_prompt": line is not None,
+            "text": text or None,
+            "chars": len(text),
+            "ts": gist.get("ts") if isinstance(gist, Mapping) else None,
+            "age_s": age,
+            "tier": gist.get("tier") if isinstance(gist, Mapping) else None,
+            "etag": gist.get("etag") if isinstance(gist, Mapping) else None,
+            "max_chars": GIST_MAX_CHARS,
+            "max_age_s": GIST_MAX_AGE_S,
+            "withheld": withheld,
+        }
+
 
     def _signal_reseed(self, region: SessionHistory) -> None:
         """Tell the process the region has outgrown its seal, and serve anyway.

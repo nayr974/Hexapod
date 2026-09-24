@@ -56,6 +56,7 @@ address and never reaches the DOM.
 |---|---|---|
 | 1 | Overview | `GET /api/health`, `GET /api/runs`, `GET /api/state/knobs/robot.volume`, `POST /api/robot/{start,stop,restart,volume,mute,unmute}` |
 | 2 | Live | `GET /api/events` (SSE), `GET /api/turns`, `GET /api/runs`, `GET /api/ledger?source=gateway` |
+| 2b | Prompt | *(task 98)* `GET /api/prompt`, `GET /api/prompt/latest`, `GET /api/prompt/{prompt_id}` — the whole context the robot was fed, turn by turn: the system message split into its blocks with the seal drawn, the tail, and the Scene line beside the whole scene gist. The source is an in-memory ring in the assembler; **nothing about a prompt is persisted anywhere** |
 | 3 | Ledgers | `GET /api/runs`, `GET /api/jobs`, `GET /api/ledger` |
 | 4 | Knobs | `GET /api/knobs`, `PUT /api/knobs/{name}` |
 | 5 | Health | `GET /api/health` |
@@ -64,3 +65,9 @@ address and never reaches the DOM.
 Galleries, enrollment, voice-clone management, STT substitutions, robot
 control beyond start/stop/volume/mute, and the perception views are Phase 7:
 the "Not yet" tab lists them with the route each will use.
+
+The table above is Phase 2's scope and has never been extended: the mind's
+history views (Affect, Route, Nights, Speech — task 23) and the perception
+views (Room, Faults — task 33 Part C) are in the bundle and not in it.
+`tests/contract/test_console_spa.py:VIEW_IDS` is the list that is kept true,
+because a test asserts it against the file.
