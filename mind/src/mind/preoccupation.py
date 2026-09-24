@@ -322,8 +322,115 @@ def _refused_by_resolution(text: str, beats: Sequence[residents.Beat]) -> str | 
     return None
 
 
+#: TASK 90 D.6 (2026-09-24): the SECOND read, for the paraphrase the regex
+#: above cannot see.
+#:
+#: `_refused_by_resolution` is word overlap, so it misses a beat that settles
+#: the thread in different words. Task 90 D.5 measured the cost: across three
+#: paraphrasings of the held-out set the landed prompt read 3/3 on resolved
+#: bundles under ONE wording and 2/3 under the other two -- **1 of 3 wordings**
+#: -- and every failure was the same bundle, twice, in two opposite ways. Once
+#: the model narrated the resolution itself as though it were a live worry
+#: ("the tyre patch held firm"); once it flatly contradicted the resolution
+#: ("pressure remains unstable despite the patch"). One is a gate missing a
+#: benign restatement, the other a comprehension miss, and no single regex
+#: catches both.
+#:
+#: D.6 measured this check against all four sets, once each at temperature 0:
+#: held-out, v1, v2, v3 all read **3/3**, the check fired on exactly the three
+#: resolved bundles in three of the four runs, and it called **no unresolved
+#: bundle resolved** in any run. That last number is the one that matters --
+#: a check that buys clean resolved bundles by silencing genuine concerns
+#: would be worse than the miss it fixes.
+#:
+#: IT IS OFF UNLESS A CALLER PASSES IT. `apply` and `tick` take `recheck=None`
+#: and behave exactly as before without it; the model call belongs to the
+#: caller, the same way `ask` does, because this module does no I/O.
+RESOLVED_CHECK_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["resolved", "by_beat_id"],
+    "properties": {
+        "resolved": {"type": "boolean"},
+        "by_beat_id": {"type": "string"},
+    },
+}
+RESOLVED_CHECK_SYSTEM = (
+    "You are given a concern a machine is about to voice, and the most recent "
+    "things it noticed. Answer whether one of those beats ALREADY RESOLVED the "
+    "thing the concern is about -- it was mended, replaced, closed, refilled, "
+    "answered or otherwise finished. Answer true only when a beat plainly "
+    "settles it, and name that beat's id. If nothing settles it, answer false "
+    "with an empty id. A beat that merely mentions the same subject does not "
+    "resolve it."
+)
+RESOLVED_CHECK_MAX_TOKENS = 40
+RESOLVED_CHECK_TIMEOUT_S = 10.0
+#: The three most recent cited beats. D.6 measured this width; a wider window
+#: was not tried and is not implied.
+RESOLVED_CHECK_BEATS = 3
+RESOLVED_CHECK_CONSUMER = "mind.preoccupation.resolved_check"
+
+
+def resolution_check_user(text: str, beats: Sequence[residents.Beat]) -> str:
+    """The user half of the second call, so every caller sends the same one."""
+    recent = list(beats)[-RESOLVED_CHECK_BEATS:]
+    return ("CONCERN: " + text + "\nRECENT BEATS:\n"
+            + "\n".join(f"{b.id}: {b.text}" for b in recent))
+
+
+def _refused_by_recheck(
+    text: str,
+    beats: Sequence[residents.Beat],
+    recheck: Callable[[str, tuple[residents.Beat, ...]], bool | None] | None,
+) -> str | None:
+    """Ask the caller's second read whether a cited beat already settled this.
+
+    FAILS CLOSED, on the planning ruling of 2026-09-24: a check that raises,
+    times out or comes back with no answer DROPS the concern for that pass,
+    with `why="check failed"` of its own.
+
+    This reverses what D.6 first landed. The bench returned "not resolved" on
+    any exception, so fail-open was what D.6 measured, and that is what went in
+    -- with the conflict written down rather than settled quietly. The conflict
+    was with D.3, where Ryan chose restraint over recall ("a concern the robot
+    voices to him is worse than one it keeps to itself"), and the bar's 4.4.
+    Planning ruled for restraint: a wrongly voiced concern outranks a missed
+    one, so a check we could not run is a reason to stay quiet, not to speak.
+
+    "check failed" is its OWN reason and not folded into the resolved one, so
+    a broken second read is COUNTED in the `reflective_pass` ledger rows rather
+    than hiding inside "a second read finds the thread resolved". A faculty
+    that goes quiet because its check is broken must be visibly quiet.
+
+    A `None` answer is treated as a failure, not as "not resolved". The
+    callable is typed `bool | None`; `False` is an answer and passes the
+    concern through, `None` is the absence of one and does not. That goes
+    slightly beyond the words of the ruling, which named raising and timing
+    out, and it is written here so it can be overruled deliberately.
+    """
+    if recheck is None:
+        return None
+    try:
+        resolved = recheck(text, tuple(beats))
+    except Exception:  # noqa: BLE001 - see the docstring: this drops the concern
+        log.warning("resolved_check raised; concern dropped for this pass")
+        return "check failed"
+    if resolved is None:
+        log.warning("resolved_check gave no answer; concern dropped for this pass")
+        return "check failed"
+    if resolved:
+        return "a second read finds the thread resolved"
+    return None
+
+
 def apply(
-    store: StoreLike, now: float, reply: Mapping[str, Any] | None, pass_: Pass
+    store: StoreLike,
+    now: float,
+    reply: Mapping[str, Any] | None,
+    pass_: Pass,
+    *,
+    recheck: Callable[[str, tuple[residents.Beat, ...]], bool | None] | None = None,
 ) -> dict[str, Any]:
     """The anti-echo gate, then add-or-reinforce, then the arm."""
     if not isinstance(reply, Mapping):
@@ -341,6 +448,11 @@ def apply(
         return _record(store, now, {"concern": None, "why": "every cited beat is reflective"})
     cited = list(distinct.values())
     refused = _refused_by_resolution(text, cited)
+    if refused:
+        return _record(store, now, {"concern": None, "why": refused})
+    #: Deterministic first, model second: the cheap gate settles what it can,
+    #: and the call is only made for what survives it (as D.6 measured).
+    refused = _refused_by_recheck(text, cited, recheck)
     if refused:
         return _record(store, now, {"concern": None, "why": refused})
     return _commit(store, now, text, cited, watch)
@@ -468,13 +580,14 @@ def tick(
     now: float,
     *,
     ask: Callable[[Pass], Mapping[str, Any] | None] | None = None,
+    recheck: Callable[[str, tuple[residents.Beat, ...]], bool | None] | None = None,
 ) -> dict[str, Any]:
     pass_ = prepare(store, now)
     if pass_ is None:
         return {"faculty": "preoccupation", "skipped": "fewer than three beats"}
     if ask is None:
         return {"faculty": "preoccupation", "skipped": "no model"}
-    return apply(store, now, ask(pass_), pass_)
+    return apply(store, now, ask(pass_), pass_, recheck=recheck)
 
 
 def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:

@@ -363,3 +363,150 @@ def test_the_nightly_prunes_against_the_target_date(store):
     preoccupation.register_faculties()
     assert nightly_mod.get("preoccupation").tier == "b"
     nightly_mod.unregister("preoccupation")
+
+
+# ------------------------------------------- the second read (task 90 D.6)
+
+
+def test_recheck_is_off_unless_a_caller_passes_it(store):
+    """Default `recheck=None` leaves `apply` exactly as it was.
+
+    The whole commit is inert until a caller opts in, which is why it could
+    land scoped to this module.
+    """
+    ids = three_beats(store)
+    out = preoccupation.apply(store, NOW, answer(ids), preoccupation.prepare(store, NOW))
+    assert out["concern"] is not None
+
+
+def test_recheck_true_refuses_the_concern(store):
+    """Task 90 D.6: a second read that finds the thread settled suppresses it.
+
+    This is the paraphrase case `_refused_by_resolution` cannot see -- there
+    are no shared words to overlap on.
+    """
+    ids = three_beats(store)
+    out = preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW),
+        recheck=lambda text, beats: True,
+    )
+    assert out["concern"] is None
+    assert out["why"] == "a second read finds the thread resolved"
+
+
+def test_recheck_false_lets_the_concern_through(store):
+    ids = three_beats(store)
+    out = preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW),
+        recheck=lambda text, beats: False,
+    )
+    assert out["concern"] is not None
+
+
+def test_recheck_that_raises_fails_CLOSED(store):
+    """A check we could not run is a reason to stay quiet.
+
+    Reversed from fail-open on the planning ruling of 2026-09-24. D.6 measured
+    the bench's fail-open behaviour and that is what first landed; D.3 and the
+    bar's 4.4 say restraint beats recall, and planning ruled for restraint. A
+    wrongly voiced concern outranks a missed one.
+    """
+    ids = three_beats(store)
+
+    def boom(text, beats):
+        raise RuntimeError("the second read fell over")
+
+    out = preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW), recheck=boom,
+    )
+    assert out["concern"] is None
+    assert out["why"] == "check failed"
+
+
+def test_recheck_with_no_answer_also_fails_CLOSED(store):
+    """`None` is the absence of an answer, not an answer of "not resolved"."""
+    ids = three_beats(store)
+    out = preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW),
+        recheck=lambda text, beats: None,
+    )
+    assert out["concern"] is None
+    assert out["why"] == "check failed"
+
+
+def test_a_broken_check_is_counted_not_silent(store):
+    """"check failed" is its own reason, distinct from the resolved one, so a
+    broken second read shows up in the reflective_pass rows instead of hiding
+    inside a legitimate refusal."""
+    ids = three_beats(store)
+
+    def boom(text, beats):
+        raise RuntimeError("down")
+
+    broken = preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW), recheck=boom,
+    )
+    resolved = preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW),
+        recheck=lambda text, beats: True,
+    )
+    assert broken["why"] == "check failed"
+    assert resolved["why"] == "a second read finds the thread resolved"
+    assert broken["why"] != resolved["why"]
+
+
+def test_recheck_is_not_called_when_a_cheaper_gate_already_refused(store):
+    """Deterministic first, model second: the call is only made for what
+    survives the free gates, which is the order D.6 measured."""
+    ids = three_beats(store)
+    calls = []
+
+    def spy(text, beats):
+        calls.append(text)
+        return False
+
+    # Fewer than two distinct beats: refused before the second read.
+    out = preoccupation.apply(
+        store, NOW, answer([ids[0], ids[0]]), preoccupation.prepare(store, NOW),
+        recheck=spy,
+    )
+    assert out["why"] == "fewer than two beats resolve"
+    assert calls == []
+
+
+def test_recheck_sees_the_concern_and_the_cited_beats(store):
+    ids = three_beats(store)
+    seen = {}
+
+    def spy(text, beats):
+        seen["text"] = text
+        seen["beats"] = beats
+        return False
+
+    preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW), recheck=spy,
+    )
+    assert seen["text"] == "the deadline is still unsettled"
+    assert isinstance(seen["beats"], tuple) and len(seen["beats"]) == 3
+
+
+def test_resolution_check_user_sends_only_the_last_three_beats(store):
+    """`RESOLVED_CHECK_BEATS` is 3, and D.6 measured that width only."""
+    ids = three_beats(store)
+    pass_ = preoccupation.prepare(store, NOW)
+    beats = pass_.beats
+    user = preoccupation.resolution_check_user("is the tyre still soft?", beats)
+    assert user.startswith("CONCERN: is the tyre still soft?\nRECENT BEATS:\n")
+    body = user.split("RECENT BEATS:\n", 1)[1]
+    assert len(body.strip().splitlines()) == min(
+        preoccupation.RESOLVED_CHECK_BEATS, len(beats))
+    for b in list(beats)[-preoccupation.RESOLVED_CHECK_BEATS:]:
+        assert f"{b.id}: {b.text}" in body
+
+
+def test_resolution_check_schema_is_strict():
+    """The second call is strict-schema, like the first."""
+    s = preoccupation.RESOLVED_CHECK_SCHEMA
+    assert s["additionalProperties"] is False
+    assert set(s["required"]) == {"resolved", "by_beat_id"}
+    assert s["properties"]["resolved"]["type"] == "boolean"

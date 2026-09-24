@@ -444,3 +444,103 @@ async def test_the_floor_still_holds_for_a_faculty_whose_knob_is_on(store):
     out = await jobs.run_loom()
     assert out == {"skipped": "held"}
     assert jobs._scheduler.armed == [("mind_loom", 1.0)]
+
+
+# ------------------------------- the preoccupation second read (task 90 D.7)
+
+
+class SeqGateway:
+    """`complete_json` scripted per call: a Mapping is returned, an Exception
+    is raised. Lets a test fail the SECOND call only, which is the one the
+    resolution check makes."""
+
+    def __init__(self, script) -> None:
+        self.script = list(script)
+        self.requests: list[Any] = []
+
+    async def complete_json(self, req):
+        self.requests.append(req)
+        item = self.script.pop(0) if self.script else {}
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+#: Preoccupation carries a 1800 s refractory and a 450 s offset, and on FRESH
+#: reflective state `due` never reports ready -- the offset is measured from a
+#: stamp that is not there yet. So these tests stamp one refractory into the
+#: past, which is the state a running robot is actually in.
+def _preocc_jobs(store, gateway, **knobs):
+    residents.stamp(store, "preoccupation", NOW - preoccupation.REFRACTORY_S - 1)
+    jobs = build(store, gateway=gateway, **knobs)
+    jobs._scheduler = FakeScheduler()
+    return jobs
+
+
+def _concern(ids, concern="the back gate is still unlatched"):
+    return {"concern": concern, "beat_ids": list(ids), "watch_terms": ["gate"]}
+
+
+async def test_the_second_read_refuses_a_resolved_thread_through_the_wired_path(store):
+    """D.7: the wired sequence -- one call for the concern, one for the check,
+    and a `resolved: true` drops it."""
+    ids = [f"m{i}" for i in _beats(store)]
+    gateway = SeqGateway([_concern(ids), {"resolved": True, "by_beat_id": ids[0]}])
+    jobs = _preocc_jobs(store, gateway)
+    out = await jobs.run_preoccupation()
+    assert out["concern"] is None
+    assert out["why"] == "a second read finds the thread resolved"
+    assert len(gateway.requests) == 2
+    check = gateway.requests[1]
+    assert (check.tier, check.priority) == ("b", 1)
+    assert check.tags == {"consumer": preoccupation.RESOLVED_CHECK_CONSUMER}
+    assert check.max_tokens == preoccupation.RESOLVED_CHECK_MAX_TOKENS
+    assert check.deadline_s == preoccupation.RESOLVED_CHECK_TIMEOUT_S
+    assert check.schema == preoccupation.RESOLVED_CHECK_SCHEMA
+    assert check.temperature == 0.0
+    assert check.messages[0]["content"] == preoccupation.RESOLVED_CHECK_SYSTEM
+    assert check.messages[1]["content"].startswith("CONCERN: the back gate is still unlatched")
+
+
+async def test_the_second_read_lets_an_unresolved_thread_through(store):
+    ids = [f"m{i}" for i in _beats(store)]
+    gateway = SeqGateway([_concern(ids), {"resolved": False, "by_beat_id": ""}])
+    jobs = _preocc_jobs(store, gateway)
+    out = await jobs.run_preoccupation()
+    assert out["concern"] is not None
+    assert len(gateway.requests) == 2
+
+
+async def test_a_raising_second_read_drops_the_concern_with_its_own_reason(store):
+    """Fail-closed (ruling 2026-09-24), and countable: the check's failure is
+    `why="check failed"`, not the resolved reason and not silence."""
+    ids = [f"m{i}" for i in _beats(store)]
+    gateway = SeqGateway([_concern(ids), RuntimeError("tier b fell over")])
+    jobs = _preocc_jobs(store, gateway)
+    out = await jobs.run_preoccupation()
+    assert out["concern"] is None
+    assert out["why"] == "check failed"
+    # The FIRST call still happened and the pass still ran: this is a refusal,
+    # not a skipped job.
+    assert len(gateway.requests) == 2
+    assert residents.load_reflective(store)["last_preoccupation_at"] == NOW
+
+
+async def test_the_knob_off_makes_no_second_call_at_all(store):
+    """With `BRAIN_MIND_PREOCCUPATION_RECHECK` off the faculty is exactly what
+    it was before D.7: one call, no check, and the concern stands."""
+    ids = [f"m{i}" for i in _beats(store)]
+    gateway = SeqGateway([_concern(ids)])
+    jobs = _preocc_jobs(store, gateway, preoccupation_recheck=False)
+    out = await jobs.run_preoccupation()
+    assert out["concern"] is not None
+    assert len(gateway.requests) == 1
+
+
+async def test_the_recheck_knob_defaults_on_and_is_reported(store):
+    """D.6 is the measurement that earned the default."""
+    assert reflective.ReflectiveConfig().preoccupation_recheck is True
+    jobs = build(store, gateway=SeqGateway([]))
+    assert jobs.health()["preoccupation_recheck"] is True
+    # It is NOT in the faculty map: it modifies a faculty, it is not one.
+    assert "preoccupation_recheck" not in jobs.health()["enabled"]

@@ -1,0 +1,674 @@
+# Results 99: the 27B stand-in wedged the box — the record, and the arithmetic that missed
+
+Box: **gx10-2** (DGX Spark GB10, Ubuntu 24.04 arm64, unified memory). Raw under
+`bench/99/gx10-2/` (`standin_27b.sh`). The minute-by-minute record is the 1 Hz
+sampler's own file, `~/.local/state/hexapod/1hz/2026-09-24.tsv`
+(`bench/87/gx10-2/onehz_span.py`), which is **not** in the repo and is quoted
+here because it is the only witness. HEAD `b6a9eb47` when this was written.
+Written **2026-09-24 17:5xZ** (`date -u`, this box), recording an incident at
+**16:36Z–17:34Z the same day**.
+
+This file is a **record of a failure I caused**. It exists so the next person
+to size a load on this box does not repeat it.
+
+---
+
+## 1. What happened, in one paragraph
+
+At **16:36:43Z** I launched `unsloth/Qwen3.8-27B-NVFP4` as a Tier B stand-in on
+loopback `:8006` at `--gpu-memory-utilization 0.30`, alongside the live 4B, TTS
+and STT. The weights landed in four seconds and fit. Four minutes later, at
+**16:40:57Z**, host memory fell from **42.7 GiB to 0.23 GiB in eighteen
+seconds** while the GPU-side total did not move. The box did not recover. The
+OOM killer never fired and no unit failed — every hexapod unit stayed `active`
+and starved. **The robot was mute for 54 minutes.** Ryan power-cycled the
+machine at **17:34Z**. The 1 Hz sampler, which is the instrument that would
+have recorded all this, was itself starved out at 16:41:13Z and produced **two
+rows in the next 55 minutes**.
+
+## 2. The rows
+
+`mem_available_gib` / `mem_free_gib` / `pressure_some_avg10` / `gpu_mem_total_mib`.
+Data rows carry 12 fields under a 13-name header (the writer never emits
+`tierb_kv_usage`), so the memory columns are `$10 $11 $12` and the GPU total is
+`$3`; that mapping was re-checked against a live row before these were read.
+
+**Phase 1 — the weights, 16:36:43→16:36:47Z. They fit.**
+
+```
+16:36:43.978Z  gpu 29390 -> 34685  (+5295 MiB)  memavail 61.82
+16:36:44.979Z  gpu 34685 -> 44087  (+9402 MiB)  memavail 52.28
+16:36:45.979Z  gpu 44087 -> 48325  (+4238 MiB)  memavail 47.65
+16:36:46.979Z  gpu 48325 -> 52009  (+3684 MiB)  memavail 44.78
+```
+
+Four seconds, **+22,619 MiB** on the GPU total. I had predicted the 27B NVFP4
+weights at **22,358 MiB**. That number was right to within 1.2 %.
+
+**Phase 2 — a slow host-side bleed, 16:37→16:39:20Z. GPU flat.**
+
+```
+  utc       memavail  memfree  press   gpu_tot
+16:37:00     41.47     1.07    0.58    52009
+16:37:40     36.91     1.55    0.00    52009
+16:38:20     32.46     1.19    1.15    52009
+16:39:00     27.95     1.06    0.41    52009
+16:39:20     25.65     1.07    0.17    52009
+16:39:40     41.06    17.69    0.02    54435   <- reclaimed, looked survivable
+16:40:40     42.77    19.25    0.00    52337
+```
+
+MemAvailable fell ~110 MiB/s for 140 s with `mem_free` pinned near 1 GiB and the
+GPU total unchanged — host page cache against the 17 safetensors shards. At
+16:39:40Z it was reclaimed and the box looked like it had survived.
+
+**Phase 3 — the kill, 16:40:57→16:41:13Z. Eighteen seconds.**
+
+```
+16:40:56.030Z  memavail  42.64  memfree  19.11  pressure  0.00  gpu 52341
+16:41:00.030Z  memavail  32.75  memfree   8.61  pressure  0.00  gpu 52079
+16:41:05.032Z  memavail  25.85  memfree   1.55  pressure  0.00  gpu 52079
+16:41:09.032Z  memavail  14.30  memfree   0.85  pressure  0.18  gpu 52079
+16:41:11.032Z  memavail   4.78  memfree   0.93  pressure  0.32  gpu 52079
+16:41:12.033Z  memavail   1.77  memfree   0.80  pressure  0.32  gpu 52079
+16:41:13.042Z  memavail   0.23  memfree   0.84  pressure 99.00  gpu 52079
+```
+
+**42.4 GiB of host memory in 18 s — about 2.4 GiB/s — with the GPU-side total
+flat at 52,079 MiB the whole way.** Whatever took it was not device
+allocation. `pressure_some_avg10` went from 0.32 to 99.00 in one sample: there
+is no useful warning slope here, the floor is the only signal that arrives in
+time.
+
+**After.** The sampler survived to emit two more rows:
+
+```
+16:57:47.266Z  memavail  0.93  pressure 95.64  gpu (empty -- nvidia-smi could not run)
+17:16:50.425Z  memavail  0.40  pressure 95.64  gpu 52066
+17:36:23.393Z  memavail 81.36  pressure  0.00           <- after the power cycle
+```
+
+## 3. Three things the record settles
+
+**The OOM killer never fired.** Zero matches for `invoked oom-killer`,
+`Killed process` or `oom_reaper` in the entire prior boot (`journalctl -b -1`).
+No hexapod unit stopped or failed. `systemd-journald` logged "Under memory
+pressure, flushing caches" every few seconds for 54 minutes and the kernel
+reclaimed nothing it could hand back. The memory was held where the OOM killer
+could not reap it. **Nothing on this box will rescue a bad load. There is no
+backstop.**
+
+**NVRM reported the failure four and a half minutes early and it changed
+nothing.** `NV_ERR_NO_MEMORY (0x00000051)` from `_memdescAllocInternal` began at
+**16:36:45Z**, during phase 1, and repeated hundreds of times. The loader
+carried on past it and died at 16:41:13Z. A device-side allocation failure is
+not a stop signal here.
+
+**The instrument cannot witness its own incident.** The 1 Hz sampler was
+starved out at the moment the data mattered most: two samples in 55 minutes,
+one of them with an empty GPU column because `nvidia-smi` could not be
+executed. Any monitor that shares the pool with the thing it is monitoring
+stops exactly when it is needed.
+
+## 4. The arithmetic, and what was wrong with it
+
+The utilisation block is preserved verbatim in the script header. It reads:
+
+```
+held now: 4B 21,374 + TTS 5,953 + STT 1,305 + other 472 = 29,104 MiB
+27B NVFP4 weights = 22,358 MiB
+at 0.30 the budget is 32,061 MiB -> 9,703 MiB for KV, activations, graphs
+loaded total would be 29,104 + 32,061 = 61,165 of 106,870 MiB (57 %)
+system reports 72,659 MiB available, so the 32 GiB fits with room
+```
+
+Every figure in it is correct, and the weights figure was confirmed by the
+record to within 1.2 %. The arithmetic still did not bound anything, because
+**every term is a steady-state term.** It describes the server once it is up:
+weights resident, KV sized. It has no term for what the *loader* touches on the
+way there, and phase 3 shows that term is larger than everything else in the
+sum — 42 GiB, arriving in 18 seconds, on the host side, after the weights were
+already down.
+
+I want to be exact about the mistake, because "I used too large a fraction" is
+the wrong lesson and would have produced the same crash at 0.20. The mistake is
+that **I treated `--gpu-memory-utilization` as a bound on the load.** It is not.
+It bounds the resident server. On a discrete-GPU box the distinction is cheap —
+a bad load fails on the device and the host is fine. On GB10 the loader draws
+from the same unified pool as every running service, so a transient the flag
+does not cover is taken directly out from under the live 4B, the TTS and the
+STT. That is the whole of it, and it is mine: the brief asked for a stand-in,
+it did not ask me to skip a bound on the load.
+
+## 5. What follows
+
+1. **Nothing loads on this box without an external watchdog** that holds a PID
+   and kills on a MemAvailable floor — not a pressure slope, which phase 3
+   shows arrives one sample before the end. Thresholds printed at launch and
+   driven once against a fake breach before it is trusted. This is a hard
+   precondition on every later part of task 99, **including the 4B stand-in**,
+   which is smaller but is not exempt, because nothing here bounds a load by
+   size.
+2. **The watchdog must not be the 1 Hz sampler**, or anything else that starves
+   with the box (§3).
+3. The open question for the loader is whether vLLM's compressed-tensors path
+   can avoid materialising at BF16 width — a load-format flag or a lazy path.
+   That is a read, and it is next.
+4. This is also recorded as a rule in `CLAUDE.md` (the GB10 load rule).
+
+**Not established here.** I have no vLLM log from the run — the process died
+with the box and nothing was written to disk — so I cannot name the vLLM phase
+that consumed the 42 GiB. The record shows *when*, *how fast*, and *that it was
+host-side and not device-side*. It does not show *what*, and I have not guessed
+at it above.
+
+---
+
+# F.1: the second candidate, and the disk that will not hold it
+
+A **read**, per the brief: "Reported before any byte moves." Nothing was
+downloaded, and **F.2 does not start** — the conclusion below is that the room
+is not there. Written 2026-09-24 17:5xZ, same box, same HEAD.
+
+Ryan's words that opened Part F, verbatim: *"if not fast enough, Qwen3.6-35B-A3B
+is a much better model than the 3.5 4b. Performance should be quite good as its
+MOE, but 3.6 was a big leap over 3.5 overall"*.
+
+## The checkpoints
+
+Three on the Hub fit this engine. All read from the Hub API and each repo's
+`config.json`; no weights fetched.
+
+| | `nvidia/Qwen3.6-35B-A3B-NVFP4` | `unsloth/Qwen3.6-35B-A3B-NVFP4` | `Qwen/Qwen3.6-35B-A3B-FP8` |
+|---|---|---|---|
+| revision | `1355db6a0524` | `739af1e7aac3` | `95a723d08a94` |
+| size | 23.5 GB / 17 files | 26.5 GB / 19 files | 37.5 GB / 56 files |
+| largest file | **10.0 GB** | 5.0 GB | 2.9 GB |
+| safetensors shards | 3 | 6 | 42 |
+| `quant_method` | **`modelopt`** (MIXED_PRECISION) | **`compressed-tensors`** (mixed-precision) | `fp8` (e4m3) |
+| architecture | `Qwen3_5MoeForConditionalGeneration` | same | same |
+| vision tower | **yes** | **yes** | **yes** |
+
+Three things to carry forward:
+
+- **All three carry a vision tower** — `vision_config`, `image_token_id`,
+  `vision_start_token_id`, `vision_end_token_id`, and a nested `text_config`.
+  This is checked from config keys, not from a grep for the string `vision` in
+  tensor names; that grep is what produced a wrong "0 vision tensors" earlier
+  in this task's week (the tensors are named `model.visual.*`).
+- **The two NVFP4 repos do not share a loader.** nvidia's is `modelopt`;
+  unsloth's is `compressed-tensors`, the same path the 27B used. G.3's read is
+  therefore about unsloth's repo specifically, and nvidia's may or may not
+  inherit the answer.
+- **nvidia's 10.0 GB single shard is the worst shape for this disk**, because
+  the working-set term is driven by the largest file.
+
+## The room
+
+`df` on `/dev/nvme0n1p2` read in bytes, not `-h`, to keep one unit throughout
+(GB = 10^9; `df -h`'s "83G" is 82.7 **GiB**, which is 88.9 GB — mixing the two
+is a ~7 % error in the direction that flatters the projection):
+
+```
+free 88.9 GB (82.7 GiB)   90 % used
+```
+
+CLAUDE.md's rule: a bulk download needs **final size + working set**, where the
+working set is **workers × the largest file**; and F.2 requires that to clear a
+**100 GB margin**. Workers capped at the shard count, since that bounds how
+many large files are in flight:
+
+```
+candidate               w   size   wset    need   need+100   verdict
+nvidia/...-NVFP4        2   23.5   20.0    43.5    143.5     NO
+nvidia/...-NVFP4        4   23.5   30.0    53.5    153.5     NO
+unsloth/...-NVFP4       2   26.5   10.0    36.5    136.5     NO
+unsloth/...-NVFP4       4   26.5   20.0    46.5    146.5     NO
+Qwen/...-FP8            2   37.5    5.8    43.3    143.3     NO
+Qwen/...-FP8            4   37.5   11.6    49.1    149.1     NO
+```
+
+**Every candidate fails, at every worker count.** This is not a tuning problem
+and no choice of repo or worker count reaches it: **the 100 GB margin alone
+(100 GB) exceeds the free space (88.9 GB)**, so the test fails before the
+download's own size is added.
+
+Worth stating plainly, because it is the number Ryan will want: **the downloads
+themselves would fit.** The cheapest shape, unsloth at 2 workers, needs 36.5 GB
+against 88.9 GB free. What does not fit is the margin the brief requires. Those
+are different failures and the brief's rule is the one in force, so **nothing
+starts.**
+
+## What would free the room, and why I did not
+
+Two checkpoints hold **272.8 GB** between them:
+
+```
+166.9 GB  models--deepseek-ai--DeepSeek-V4-Flash-0731        last touched 2026-09-23
+105.9 GB  models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4  last touched 2026-09-21
+```
+
+Neither is named by any systemd unit. But both are **referenced by scripts in
+this repo** — DeepSeek by `bench/17/partD/verify_checkpoint.py` and
+`bench/25/verify_anchor_invariant.py`, Flash-Next by
+`deploy/qwen38-flash-recreate.sh`, `deploy/qwen38-exl3-receive.sh` and
+`deploy/model-performance-d9d10/argv.py` — and DeepSeek was read **yesterday**.
+They are not dead weight that happens to be lying around.
+
+I did not delete, move or prune any of it. I did not create it, and the
+standing order is that a worker does not delete data, models or caches it did
+not create. **Freeing this space is Ryan's call to name, not mine to take** —
+and the decision is worth his attention either way, because at 90 % full this
+disk will block the next large download too, whatever it is.
+
+## Where F.2 and F.3 stand
+
+- **F.2 does not start.** The read says the room is not there, which is exactly
+  the branch the brief wrote for it: *"If the room is not there, the read says
+  so and nothing starts."*
+- **F.3 is blocked behind F.2**, so the 35B-A3B cannot be run as a second
+  stand-in on this box until either the margin is revisited or space is freed.
+- Note that F.2's "it may run beside the 27B bench (disk, not GPU)" is now also
+  overtaken by Part G: after the 16:41Z wedge there is no 27B bench running
+  beside anything, and G.1 puts any load in an announced outage.
+
+---
+
+# G.2: the watchdog, driven — and the gate that failed open while I built it
+
+`bench/99/gx10-2/watchdog.py` and `bench/99/gx10-2/guarded_load.sh`. Written and
+driven 2026-09-24 17:5x–18:0xZ. **No model was loaded for this work** (see the
+near-miss in §G.2.4, which is the exception that proves it).
+
+## G.2.1 What it does
+
+A detached process that reads `MemAvailable` from `/proc/meminfo` and
+`pressure_some_avg10` from `/proc/pressure/memory` and **SIGKILLs the stand-in
+by PID** when either crosses. Both thresholds are printed at launch, and every
+action goes to `~/.local/state/hexapod/log/99-watchdog.log`.
+
+Defaults are the brief's: **MemAvailable < 16 GiB**, **pressure_some_avg10 > 20**.
+
+Four design choices, each taken from a row in §2 rather than from taste:
+
+- **Poll 0.25 s.** Phase 3 fell 2.4 GiB/s. From a 16 GiB floor that is ~6.6 s of
+  warning; a 1 s poll spends a sixth of it per sample.
+- **MemAvailable is primary, pressure is secondary.** `pressure_some_avg10` read
+  **0.32 one second before the end and 99.00 at it**. It is a ten-second average
+  and it arrives after the fact. It is watched because the brief says to, not
+  because it can fire first.
+- **`mlockall(MCL_CURRENT|MCL_FUTURE)`, no forking in the loop.** §3 established
+  that the 1 Hz sampler starved out exactly when its data mattered. Handles are
+  opened once and re-read with `seek(0)`; nothing is exec'd while guarding.
+  `ps` reports the process in state **`SL`** — the `L` is the lock, confirmed
+  independently of the process's own claim.
+- **SIGKILL, and the cgroup before the PID.** A graceful vLLM shutdown needs
+  memory that does not exist at the floor. And vLLM spawns EngineCore worker
+  children: killing only the main PID leaves them holding the memory the kill
+  was for, so the unit's cgroup is killed first and the PID second as a backstop.
+  Neither step matches a command line — `pkill -f` is not used anywhere.
+
+Footprint while guarding: **RSS 32 MiB, 0.0 % CPU.**
+
+## G.2.2 The drives
+
+Six, all against decoys — never a real engine. A fake breach is made by
+inverting a threshold, so the real comparison and the real kill path execute.
+
+| # | drive | result |
+|---|---|---|
+| 1 | floor breach (`--mem-floor-gib 999`) | BREACH on sample 1, SIGKILL sent, decoy dead |
+| 2 | pressure breach (`--pressure-ceil -1`) | BREACH on sample 1, decoy dead |
+| 3 | guarded process exits by itself | "exited on its own … no action taken", clean |
+| 4 | PID already dead at launch | **ABORT, exit 2** — refuses to pretend to guard |
+| 5 | guard up first, load started after | MainPID resolved in 2.1 s, then killed on breach |
+| 6 | cgroup-first ordering, load with children | cgroup kill exit 0, children reaped, none orphaned |
+
+Exit codes: `0` acted or clean, `2` nothing to guard, `3` timed out with the
+load still up (logged as **"THE LOAD IS NOW UNGUARDED"** — a watchdog that
+gives up says so).
+
+## G.2.3 Guard before load
+
+G.2 says the watchdog starts *before* the load, but `--pid` needs a PID that
+does not exist yet. `--await-unit` closes that: the watchdog starts, prints its
+thresholds, locks its pages, and *then* polls for the load unit's `MainPID`.
+`guarded_load.sh` starts the watchdog, waits for it to be `active`, and only
+then starts the load. There is no window in which a load runs unguarded. Both
+go into their own `systemd-run --user --collect` units — their own cgroups, not
+harness background tasks, which do not survive the session.
+
+## G.2.4 The gate failed open, and started the 27B
+
+This belongs in the record because it nearly repeated the wedge.
+
+`guarded_load.sh` carries a G.1 gate: refuse to load anything while the live
+Tier B, TTS and STT are up, because G.1 puts a stand-in inside an announced
+outage and that window is Ryan's to open. I wrote the gate against **guessed
+unit names on the wrong bus** — `hexapod-tier-b-vllm`, `hexapod-tts`,
+`hexapod-stt`, queried with `systemctl` (system). The real units are
+`tier-b-vllm.service`, `tts-qwen3-vc.service` and `stt-nemo-speech.service`,
+and they are **`--user`** units.
+
+So every probe answered "not active". `LIVE` stayed empty. The gate concluded
+the engines were stopped and **started the 27B load with all three running** —
+the exact configuration that wedged the box at 16:41Z. I ran it expecting a
+refusal, saw `3/3 both up`, and stopped both units within seconds. MemAvailable
+never left 80 GiB, nothing reached port 8006, and the engines were untouched.
+
+The bug is not the typo. It is that **the gate treated "I could not find it" as
+"it is not running."** A probe that fails to resolve returns the same falsy
+answer as a probe that resolves to "stopped", and the code could not tell them
+apart — the same shape as this task's earlier errors: a value correct about
+what it measured and wrong about what it was taken to mean.
+
+The gate now **fails closed**. It reads `LoadState` for each name first; a name
+that does not resolve to a `loaded` unit is a **refusal (exit 5)**, not a pass.
+Both paths are driven: with the engines live it refuses with exit 3 and starts
+nothing; with the old guessed name it refuses with exit 5 and starts nothing.
+
+There is a second, quieter instance of the same mistake, caught before it got
+anywhere: `systemctl is-active hexapod-1hz.service` was read on the system bus,
+reported `inactive`, and I took the 1 Hz sampler for stopped. It is `--user`
+and it is **running** — it wrote the row at 18:00:36Z. Same wrong bus, same
+falsy answer. It never reached a commit, and
+`docs/results/78-tts-standin-levers.md:18` already recorded it correctly as
+"`hexapod-1hz.service`, `systemd --user`, enabled and active".
+
+Which is the same shape as §G.3.4 below: **the correct fact was already written
+down in this repo, and I produced a wrong one by measuring badly instead of
+reading it.** That is the repeating error of this task, not the individual
+typos.
+
+## G.2.5 Box state after all of this
+
+All four `--user` units active (`tier-b-vllm`, `tts-qwen3-vc`,
+`stt-nemo-speech`, `hexapod-1hz`); MemAvailable **81.04 GiB**; pressure
+`some avg10=0.00`; the four GPU pids unchanged from the post-power-cycle
+baseline (4086 = 21,090 MiB, 41072 = 5,605, 42707 = 1,252, 41291 = 447); `:8004`
+and `:18801` both answering 401, i.e. listening and demanding auth. Nothing on
+`:8006`.
+
+## G.2.6 What is still not satisfied
+
+The watchdog is built and driven, so **(3) is done**. It does not by itself
+unblock a load: **G.1 still requires an announced outage**, with the live
+engines stopped and Ryan told the window before it opens. `guarded_load.sh`
+refuses until that is true, and opening it is not a worker's call. G.3's read
+is next and is a read.
+
+---
+
+# G.3: can the loader be told not to build the transient? — a read
+
+A **read** of vLLM 0.28.0 in `/home/ryan/venvs/vllm` and of this repo's own
+results. Nothing was loaded, started or changed. Line numbers are from the
+installed package, not from upstream main.
+
+## G.3.1 The premise does not hold: there is no BF16 transient to switch off
+
+G.3 asks whether the compressed-tensors loader can be told not to build "the
+BF16-sized transient". Reading the two paths this checkpoint actually takes:
+
+- `…/compressed_tensors/schemes/compressed_tensors_w4a4_nvfp4.py:95`
+  `process_weights_after_loading` **keeps the weights packed** — it renames
+  `weight_packed` to `weight`, then computes global scales and alphas. Nothing
+  is widened.
+- `…/compressed_tensors/compressed_tensors_moe/compressed_tensors_moe_w4a4_nvfp4.py`
+  — the MoE path the 27B uses.
+
+A grep across both for `dequant`, `torch.bfloat16`, `torch.float16` and casts
+returns **nothing**. Neither NVFP4 path materialises a half- or
+bfloat16-precision copy of the weights in vLLM 0.28.
+
+So the answer to G.3 as asked is: **there is no flag, because there is no such
+transient.** The 42 GiB in phase 3 was something else, and any plan built on
+"disable the BF16 expansion" would have changed nothing.
+
+## G.3.2 `--safetensors-load-strategy` is real, and it does not help here
+
+`vllm/config/load.py:14` defines
+`SafetensorsLoadStrategy = Literal["lazy","eager","prefetch","torchao"]`, exposed
+as `--safetensors-load-strategy` (`engine/arg_utils.py:939`). Reading
+`model_loader/weight_utils.py:850-910`:
+
+- the **default (`None`) is already memory-mapped lazy loading**;
+- auto-prefetch turns on **only** when the filesystem is NFS/Lustre *and* the
+  checkpoint fits in 90 % of available RAM;
+- on a local non-network filesystem it logs that auto-prefetch is disabled.
+
+This box's checkpoints are on local `/dev/nvme0n1p2`. So the run already used
+the lazy path, and passing `lazy` explicitly is a no-op. `eager` would be
+strictly worse — it reads whole files into CPU RAM.
+
+This also settles phase 2: the ~110 MiB/s bleed from 16:37 to 16:39:20Z was
+**reclaimable mmap page cache**, not an allocation. The record shows the kernel
+reclaiming it at 16:39:40Z (MemAvailable 25.65 → 41.06, MemFree 1.07 → 17.69).
+Phase 2 was never the danger. **Phase 3 was, and it is still unnamed.**
+
+## G.3.3 What took the 42 GiB: not established
+
+Phase 3 began **after** the weights were resident and with the GPU total flat,
+so it is a startup step that runs post-load. In this build the candidates are:
+
+- the **memory-profiling forward pass**, which for this model runs with dummy
+  multimodal inputs — the stand-in passed `--limit-mm-per-prompt '{"image":4}'`,
+  so it profiles four images' worth of activations;
+- **torch.compile / AOT compilation** — `VLLM_USE_AOT_COMPILE=True` and
+  `VLLM_USE_STANDALONE_COMPILE=True` in this install;
+- **CUDA graph capture**;
+- `VLLM_WORKER_MULTIPROC_METHOD=**fork**`, which forks a process that was
+  holding ~22 GiB resident.
+
+**I am not choosing between these.** No vLLM log survived the wedge, and
+picking a culprit from timing alone is the same move that produced the
+utilisation arithmetic in §4. Naming it costs one load in an announced outage
+with the log written to disk, and that is the cheapest decisive read available.
+
+## G.3.4 The number I needed was already in this repo
+
+G.3's second half asks whether gx10-1's runtimes load a 27B within weights plus
+a small margin. Looking for that, I found something more directly damning.
+
+`docs/results/55-exl3-swap.md:759`, written 2026-09-21, three days before my
+load, about gx10-1:
+
+> **During boot 8's weight load `MemAvailable` fell to about 4 GiB.**
+
+and the paragraph under it records the desktop stack starving at that floor with
+**"Swap untouched, pressure zero"** — the identical signature as 16:41Z, where
+pressure read 0.32 one second before the end. Task 55 also records a serving
+engine at 0.8 leaving **2.67 GiB of 121.63**, and concludes, in its own words,
+that "on this unified pool the engine's utilisation **is** system memory".
+
+Further, `docs/results/58-lil-nvfp4-swap.md:543` records that gx10-1 has run
+MiaAI's `memwatch.sh` as a transient `--user` service during loads since
+task 58, with floors of **6 GiB available / 2 GiB free**, and that it is "an
+actor" — it stops the container itself.
+
+So: a previous load of this shape had been measured, the measurement was
+written down, the failure mode was described, and a watchdog for it already
+existed on the sibling box. CLAUDE.md's GB10 rule says the load cost is "read
+from the 1 Hz record of a previous load of that shape before a stand-in is
+started, **never computed from the weight size**". I computed. The read was
+three days old and one file away.
+
+For the record, my floor (16 GiB) is well above gx10-1's memwatch (6 GiB). That
+is deliberate and stays: gx10-2 serves speech, phase 3 fell 2.4 GiB/s, and a
+6 GiB floor at that rate is under three seconds of margin.
+
+## G.3.5 What this changes for the next attempt
+
+1. **Drop the BF16 line of attack.** There is nothing to disable.
+2. **Do not pass `--safetensors-load-strategy`.** The default is already lazy on
+   local disk.
+3. **Bound the post-load phases instead**, since that is where the spike landed:
+   `--enforce-eager` (no graph capture), `--limit-mm-per-prompt '{"image":0}'`
+   if the bench does not exercise vision, and lower `--max-num-seqs` /
+   `--max-model-len` for the first load. These shrink exactly the profiling and
+   capture steps that ran during phase 3. **None of them is a substitute for the
+   watchdog**, because none is measured on this box yet.
+4. **Capture vLLM's log to disk from the first line.** The wedge cost us the one
+   artifact that would have answered §G.3.3.
+5. Ask gx10-1 for its EXL3/NVFP4 **load-time** MemAvailable floor rather than
+   its serving footprint. Task 56 records boot durations and KV sizes at
+   util 0.75 but not the host dip across the load; task 55's "about 4 GiB" is
+   the closest figure and it is a read over ssh, not an instrument trace.
+
+---
+
+# D.5 precondition: what the record says a 4B stand-in costs
+
+Planning's ruling of 2026-09-24: the 4B stand-in is a load of a **known shape**,
+so it may run under `guarded_load.sh` beside the live engines at the quiet gate,
+**after** the prior loads' MemAvailable dip is read from the 1 Hz record and the
+headroom stated here — and **if the dip left under 30 GiB at any second, it
+waits for the outage instead.**
+
+## The loads that are actually in the record
+
+Planning said three. The record holds **four**, and it is worth saying how they
+were found, because the obvious method gives the wrong answer.
+
+Going by unit-start events, **exactly one** `tier-b-vllm` start falls inside the
+1 Hz record's coverage (the record begins 2026-09-23 22:18Z; the only start
+after that is today's 17:34:01Z boot). And that one is **useless for this
+purpose**: the sampler did not resume until 17:36:23Z, by which time `gpu_tot`
+already read 27,142 MiB — the weights were down. Its transient is in the gap.
+
+So the loads were found in the record itself, by looking for the shape rather
+than the name: `gpu_tot` jumps over 3,000 MiB. Four qualify, all on 2026-09-24,
+each a **single new pid** that grows while the live 4B (pid 4037165, 21,374 MiB)
+and the other three baseline pids hold steady:
+
+```
+05:21:26Z  new pid 2662712  ->  10,859 MiB      peak gpu_tot 41,029
+05:25:14Z  new pid 2664959  ->  21,216 MiB      peak gpu_tot 50,326
+05:37:27Z  (same shape)                         peak gpu_tot 50,092
+06:05:44Z  (same shape)                         peak gpu_tot 50,178
+```
+
+The 05:25 load grows to **21,216 MiB — within 158 MiB of the live 4B's 21,374**,
+so it is a full 4B stand-in at matching utilisation. That is D.5's shape.
+
+## The dip
+
+```
+window                  min MemAvailable      samples
+05:21:00 - 05:24:00        52.97 GiB            180
+05:25:00 - 05:30:00        44.95 GiB            299
+05:37:00 - 06:01:00        45.36 GiB           1440
+06:05:00 - 06:15:00        45.14 GiB            600
+```
+
+**Worst observed: 44.95 GiB at 05:26:55Z.** Against planning's 30 GiB bar that
+is **14.95 GiB of headroom**, so the condition is met and D.5 does not wait for
+the outage.
+
+**The record is continuous across all of it** — 3,599 rows in the 3,600 seconds
+of 05:15–06:15Z, no gap over 2 s. This check is not decoration: §3 established
+that this sampler stops writing under the conditions that matter most, so a
+minimum computed over a record with a hole in it would mean nothing. There is no
+hole here.
+
+## How D.5 is launched
+
+`guarded_load.sh` gained `--known-shape <worst-observed-GiB>`, the narrow case
+this ruling describes. It is not a way around G.1 — without the flag the script
+still refuses while the engines are up, and the flag **requires the measured
+figure to be passed at the call site**, so the number is stated rather than
+assumed. It also refuses an incoherent pair: if the floor is not below the worst
+the shape has actually shown, the watchdog would fire on normal behaviour, and
+the script exits 6 rather than run on it.
+
+**The floor for D.5 is raised from 16 GiB to 30 GiB**, deliberately. 16 GiB is
+the right floor for an unmeasured load, where the only question is whether the
+box survives. This load is authorised *because* it stays above 30, so falling
+under 30 means it is no longer behaving like the shape that was authorised, and
+that — not survival — is the thing worth killing on. It still leaves 14.95 GiB
+below the worst observed, about six seconds at phase 3's rate.
+
+---
+
+# F.2 (2026-09-24): the disk freed on Ryan's word, and the 35B-A3B fetched
+
+## The deletion
+
+F.1 concluded no candidate fit, because the 100 GB margin alone exceeded the
+free space. That was put to Ryan, and he answered in his own terminal —
+**"delete deepseek if you need my approval"** — after planning had relayed the
+same intent earlier. The relay was not treated as the approval; his own word
+was. This is recorded because the ordering is the point: a peer session cannot
+authorise an irreversible delete of data a worker did not create, and this
+worker held a 166.9 GB removal for about half an hour rather than act on
+hearsay.
+
+Removed: `models--deepseek-ai--DeepSeek-V4-Flash-0731`, one path, one snapshot
+(`7872f01b…`), **166.9 GB**. Nothing else was touched.
+
+```
+df BEFORE   free  88.8 GB (82.7 GiB)   90 % used
+df AFTER    free 255.7 GB (238.2 GiB)  72 % used
+```
+
+Kept and verified present afterwards, as planning specified: Flash-Next
+(`models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4`, 99 G) and the small
+`models--drowzeys--keys-DeepSeekV4-Flash-GA-0731-…` variant (12 K).
+
+**Two repo scripts reference the removed path** —
+`bench/17/partD/verify_checkpoint.py` and `bench/25/verify_anchor_invariant.py`.
+Noted, **not repaired**, per planning. Also flagged to Ryan before he decided:
+the checkpoint had been read on **2026-09-23**, the day before, which sits
+oddly beside "we do not plan to use it at this time". He decided with that in
+front of him.
+
+## The download
+
+`bench/99/gx10-2/download_35b.sh`, run as the transient `--user` unit
+`hexapod-99-download` — its own cgroup, its own log at
+`~/.local/state/hexapod/log/99-download-35b.log`, not a harness background
+task.
+
+**Which of F.1's three, and why.** F.1 deliberately chose none — it reported
+that all three failed the margin. With the room freed all three fit, so the
+choice was made here:
+
+> **`unsloth/Qwen3.6-35B-A3B-NVFP4` @ `739af1e7aac3`**, 26.5 GB, 6 shards,
+> largest 5.0 GB, `quant_method: compressed-tensors`.
+
+- **compressed-tensors is the loader G.3 actually read.** Neither its linear
+  nor its MoE NVFP4 path dequantises to BF16; weights stay packed. nvidia's
+  copy is `quant_method: modelopt` — a different loader whose transient nobody
+  here has measured. After 16:41Z, the verified path wins over the 3 GB saving.
+- **Largest shard 5.0 GB against nvidia's single 10.0 GB.** The working set is
+  workers × largest file, so nvidia's shape costs twice as much per worker, and
+  CLAUDE.md records that a stopped `hf` download does not resume: every stop
+  pays its in-flight bytes twice.
+- Qwen's FP8 copy (37.5 GB) is the fallback if compressed-tensors turns out not
+  to serve this architecture.
+
+**Workers chosen for the disk, not the link:** 4 × 5.0 GB = 20 GB working set,
++ 26.5 GB final = 46.5 GB, which clears the 100 GB margin against 255.7 GB free
+with ~109 GB to spare. 8 would also have cleared it; the margin is the point and
+the link was not the bottleneck.
+
+**Result: rc=0** in about four minutes (18:51:46 → 18:55:51Z).
+
+```
+df BEFORE   free 255.7 GB
+df AFTER    free 229.3 GB   (used 75 %)
+```
+
+Verified against the Hub manifest rather than assumed: snapshot
+`739af1e7aac320af1682ed1e0cce369af4c5265d`, **6 safetensors shards totalling
+26.5 GB**, 18 local files against the API's 19, **zero `.incomplete` files
+left**. The single absent file is `.gitattributes`, which `hf download`
+excludes by design — checked rather than waved past, because an unexplained
+file-count gap is exactly the shape of this task's other errors.
+
+## What has NOT happened
+
+**Nothing has been loaded.** F.2 is a download. The 35B-A3B's first load, like
+the 27B's second attempt, waits for the announced outage of Part G with vLLM's
+log captured to disk from the first line. Neither is tonight unless Ryan opens
+the window.

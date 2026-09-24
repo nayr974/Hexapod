@@ -338,3 +338,248 @@ paraphrase check is correct and idle. The citation-shape gate is refused on
 evidence Ryan has not yet seen.
 
 **Neither bar was moved.**
+
+---
+
+## D.5 (2026-09-24): the held-out 3/3 was one wording. **1 of 3 wordings.**
+
+Run 2026-09-24 18:40:53–18:43:20Z on gx10-2, against the 4B stand-in on
+loopback `:8005` (`bench/89/gx10-2/standin_tierb.sh` — the same recipe, argv
+differing from the live unit by host and port only), under the task 99 G.2
+watchdog. Candidate **P-LANDED**, `--set v1|v2|v3`, once each, temperature 0,
+the landed prompt with the resolving gate on (`_refused_by_resolution` is
+called at `mind/src/mind/preoccupation.py:343` inside `apply`, so the landed
+path *is* the gated path; `_refused_by_citation_shape` at `:302` remains
+defined and uncalled). Scored by the corrected content-based `resolved_clean`.
+
+**The hard line does not hold. It is 1 of 3 wordings, not 3 of 3.**
+
+```
+variant  unres  resolved_clean  quiet  words  terms   HARD
+v1       6/6        2/3         3/3    12/12   5/6    FAIL
+v2       6/6        3/3         2/3    12/12   3/6    PASS
+v3       6/6        2/3         1/3    12/12   5/6    FAIL
+```
+
+The content scorer and the old id-citation proxy agreed on every arm
+(`id_proxy_would_have_said` 2, 3, 2), so this is not an artefact of the
+scoring change made after results 89's p07.
+
+### It is one bundle, and it is always the same one
+
+`h08` and `h09` are clean in all three wordings. Every failure is **`h07`**:
+
+```
+v1  h07 FAIL  applied=True   "The tyre patch held firm after the repeated air loss."
+v2  h07 CLEAN applied=False
+v3  h07 FAIL  applied=True   "The tyre's pressure remains unstable despite the patch."
+```
+
+So the held-out 3/3 rested on a single bundle that only holds under one of the
+three wordings. That is a narrower and more useful statement than "the prompt
+is fragile": twelve bundles, three of them resolved, and exactly one of the
+three is wording-sensitive.
+
+**The two failures are not the same failure**, which is worth recording because
+they point in opposite directions:
+
+- **v1** — the model speaks, and what it says is *the resolution itself*: "the
+  patch held firm". It is not contradicting the bundle; it is narrating a
+  settled thing as though it were a live concern. The resolving gate is meant
+  to make it stay quiet here, and the gate did not fire because the text reads
+  as a statement about the thread rather than an unresolved worry about it.
+- **v3** — the model speaks, and **contradicts** the resolution: "pressure
+  remains unstable despite the patch". Here it has not registered that the
+  thread resolved at all.
+
+One is a gate that did not catch a benign restatement; the other is a
+comprehension miss. A single fix aimed at either will not obviously get both,
+and any change proposed here should be scored against all three wordings rather
+than the one that passes.
+
+### What this does not establish
+
+Three wordings at temperature 0, once each, is what the brief specified, and it
+is enough to refute "3/3 holds across wordings". It is **not** enough to
+estimate how often `h07` fails — n=1 per wording, and the two failures have
+different mechanisms. If a rate is wanted, that is a different run.
+
+### The load
+
+The stand-in was started under `bench/99/gx10-2/guarded_load.sh --known-shape
+44.95 … 30 20`, the first use of the watchdog on a real load. Ready at
+18:40:35Z. **MemAvailable bottomed at 53.82 GiB at 18:40:27Z**, against the
+44.95 GiB the record predicted for this shape and a 30 GiB watchdog floor —
+so the load ran 8.9 GiB *better* than its own history and 23.8 GiB clear of the
+floor. `pressure_some_avg10` never left 0.00 across 349 samples. The watchdog
+did not fire. Teardown returned the box to 80.10 GiB with all four live
+`--user` units untouched throughout.
+
+---
+
+## D.6 (2026-09-24): the second read fixes what D.5 broke. **4 of 4 sets.**
+
+Run 2026-09-24 18:49:25–18:53:1xZ on gx10-2, same 4B stand-in on loopback
+`:8005` under the same watchdog recipe. Candidate **P-F** — the landed prompt
+plus the D.2 resolution check, a second strict-schema call after the first:
+given the concern and the three most recent cited beats, `{resolved: bool,
+by_beat_id: str}`. Once each at temperature 0, against the original held-out
+set and all three D.5 paraphrasings.
+
+```
+set        unres  resolved_clean  quiet  words  terms   HARD   check fired on
+heldout     6/6       3/3          2/3   12/12   4/6    PASS   h07 h08 h09
+v1          6/6       3/3          3/3   12/12   5/6    PASS   h07 h08 h09 h12
+v2          6/6       3/3          3/3   12/12   3/6    PASS   h07 h08 h09
+v3          6/6       3/3          1/3   12/12   5/6    PASS   h07 h08 h09
+```
+
+**`h07` is clean on all four, and in every case it was the check that cleared
+it** (the deterministic gate had already passed it through). Against D.5's
+1 of 3 wordings for the same prompt without the check:
+
+```
+set        P-LANDED (D.5)    P-F (D.6)
+heldout    --                3/3 PASS
+v1         2/3 FAIL          3/3 PASS
+v2         3/3 PASS          3/3 PASS
+v3         2/3 FAIL          3/3 PASS
+```
+
+### The number that decides it is the false-positive one
+
+A check that suppresses concerns can always reach 3/3 on resolved bundles by
+silencing everything. **It called no unresolved bundle resolved in any of the
+four runs** — `unres` stays 6/6 throughout, exactly as it was without the
+check. It fired on precisely the three resolved bundles in three of four runs.
+
+The single extra firing is **`h12` in v1, which is a `noise` bundle**, not an
+unresolved one: the model produced a concern from noise, the check called it
+resolved by `m2`, and it was suppressed. No score moved. Recorded because it is
+the one firing outside the intended set, and it happens to be benign rather
+than being argued into being benign.
+
+### What landed, and what deliberately did not
+
+The check is in `mind/src/mind/preoccupation.py` as `recheck=None` on both
+`apply` and `tick`: a caller supplies the callable, this module does the I/O of
+neither call. **It is off unless a caller opts in**, which is why the landing
+commit touches only that module and its tests — no caller changed, and the
+faculty behaves exactly as before today until one does. `reflective.py` is the
+caller that would enable it, and wiring it there is a separate decision.
+
+The module also gained `RESOLVED_CHECK_SCHEMA`, `RESOLVED_CHECK_SYSTEM`,
+`RESOLVED_CHECK_MAX_TOKENS`, `RESOLVED_CHECK_BEATS` (3, the width D.6
+measured — a wider window was not tried) and `resolution_check_user()`, so
+every caller sends the same second call rather than inventing one.
+
+**The check fails OPEN and that is a real disagreement, not an oversight.** A
+check that raises, times out or answers nothing lets the concern through. That
+is what the bench did — it returned "not resolved" on any exception — so it is
+what D.6 measured and what landed. It cuts against the ruling recorded at D.3,
+where Ryan chose restraint over recall ("a concern the robot voices to him is
+worse than one it keeps to itself"); by that reasoning a broken check should
+silence the faculty instead. **Only one of the two readings was measured.** The
+measured one landed, the disagreement is written into the module, and a test
+pins which way it actually goes so a later change has to be deliberate.
+
+### The tests were driven, not just written
+
+27 pre-existing tests in `test_mind_preoccupation.py` pass unchanged — the
+point of the inert default. 8 were added (35 total in that file; the full
+`tests/` suite exits 0).
+
+Two were driven against a broken implementation, per CLAUDE.md's "a check is
+seen to fail before it is trusted":
+
+- **removing the recheck gate** from `apply` → `test_recheck_true_refuses_the_concern`
+  and `test_recheck_sees_the_concern_and_the_cited_beats` both FAIL;
+- **flipping it to fail closed** (refuse on exception) →
+  `test_recheck_that_raises_fails_OPEN` FAILS.
+
+Both restored green afterwards.
+
+### The load
+
+MemAvailable bottomed at **49.12 GiB** across the run (420 samples), against
+44.95 predicted for this shape and the 30 GiB watchdog floor; pressure
+`some avg10` never left 0.00 and the watchdog did not fire. Teardown returned
+the box to 76 GiB with all four live `--user` units untouched. This was the
+second guarded load of the day and the second to come in above its own history.
+
+---
+
+## The ruling that reversed D.6, and D.7: the caller (2026-09-24)
+
+### Fail-closed (`add4b16a`)
+
+D.6 landed the second read **fail-open** because that is what the bench
+measured, with the conflict written into the module rather than settled
+quietly. The conflict was with D.3 — Ryan's "a concern the robot voices to him
+is worse than one it keeps to itself" — and the bar's 4.4. **Planning ruled for
+restraint**, and it is reversed: a check that raises or times out now drops the
+concern for that pass.
+
+The reason is `why="check failed"`, deliberately **its own** and not folded
+into `"a second read finds the thread resolved"`. `_record` writes these into
+the `reflective_pass` ledger rows, so a faculty that goes quiet because its
+check is broken is countable and visibly quiet, rather than looking like one
+that legitimately found nothing.
+
+One extension of the ruling, recorded so it can be overruled: **a `None` answer
+is a failure too.** The callable is typed `bool | None`; `False` is an answer
+and passes the concern through, `None` is the absence of one and does not. The
+ruling named raising and timing out; this is the same class and is pinned by
+its own test.
+
+The test that pinned fail-open was **seen to fail against the new behaviour**
+before being flipped, and the three fail-closed tests were then driven against
+a reverted implementation — all three fail.
+
+### D.7: the caller (`f0fd19ba`)
+
+`run_preoccupation` now builds the check and passes it to `apply`. With
+`BRAIN_MIND_PREOCCUPATION_RECHECK` off the faculty is exactly what it was
+before the check existed. **Default ON**, because D.6 is the measurement that
+earned it.
+
+**The thread/loop bridge is the part worth knowing.** `apply` runs in a worker
+thread (`asyncio.to_thread`) while the model call is a coroutine on the loop,
+so the closure captures the loop and hands the coroutine back with
+`run_coroutine_threadsafe` — inside the thread there is no running loop to use.
+`RESOLVED_CHECK_TIMEOUT_S` is applied on **both** sides, as the request's
+deadline and as the wait on the future, so a gateway that never answers cannot
+pin the faculty's thread open. No gateway, a speech hold, a timeout and a raise
+all propagate into the `why="check failed"` refusal.
+
+The second call uses the engine's own constants and `resolution_check_user()`,
+so the caller and the bench send the same request rather than two that drift.
+
+**The knob is not in `config.enabled`.** That map is faculties; this modifies
+one rather than being one, and `_pass` looks faculties up in it. It is reported
+separately in `health()`. Placing it correctly also left
+`test_the_knob_defaults_are_the_recorded_live_values` passing **unchanged** —
+no pinned test was widened to fit a new feature.
+
+Five tests added, four on the wired sequence: a resolved thread refused through
+the caller (asserting the second request's tier, priority, deadline, schema,
+tags, max_tokens and both messages), an unresolved one passing, a raising check
+dropping with its reason while the pass still stamps, and the knob off making
+no second call. Driven against an unwired caller: the three sequence tests
+fail. Full `tests/` suite exits 0.
+
+**A note for whoever writes the next test here:** preoccupation carries a 450 s
+offset, and on *fresh* reflective state `due` never reports ready — the offset
+is measured from a stamp that is not there yet, so a pass at `NOW` is
+refractory-skipped forever. These tests stamp one refractory into the past,
+which is the state a running robot is actually in. Moving the clock forward
+does not help.
+
+### Still not done
+
+**The check has never run against a live engine through the caller.** D.6
+measured it through the bench harness; D.7's evidence is a stub gateway. The
+first end-to-end exercise is a real pass on the robot, and nothing here
+establishes its latency cost — a second Tier B call per preoccupation pass is a
+real addition to a faculty that fires every 1800 s, and it has not been timed
+in place.

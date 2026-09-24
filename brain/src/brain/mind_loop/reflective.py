@@ -122,6 +122,11 @@ class ReflectiveConfig:
     reverie_writeback: bool = reverie_engine.WRITEBACK_DEFAULT
     replay: bool = replay_engine.ENABLED_DEFAULT
     preoccupation: bool = preoccupation_engine.ENABLED_DEFAULT
+    #: TASK 90 D.7: the second read on preoccupation's concern. Default ON,
+    #: because D.6 is the measurement that earned it (4 of 4 sets clean, no
+    #: unresolved bundle called resolved). Off, the faculty behaves exactly
+    #: as it did before the check existed.
+    preoccupation_recheck: bool = True
     belief: bool = belief_engine.ENABLED_DEFAULT
 
     #: Task 18 Part C.3's residents. `curiosity_decay` defaults ON although
@@ -168,6 +173,8 @@ class ReflectiveConfig:
             reverie_writeback=flag("BRAIN_MIND_REVERIE_WRITEBACK", cls.reverie_writeback),
             replay=flag("BRAIN_MIND_REPLAY", cls.replay),
             preoccupation=flag("BRAIN_MIND_PREOCCUPATION", cls.preoccupation),
+            preoccupation_recheck=flag(
+                "BRAIN_MIND_PREOCCUPATION_RECHECK", cls.preoccupation_recheck),
             belief=flag("BRAIN_MIND_BELIEF", cls.belief),
             curiosity_decay=flag("BRAIN_MIND_CURIOSITY_DECAY", cls.curiosity_decay),
             rest_beats=flag("BRAIN_MIND_REST_BEATS", cls.rest_beats),
@@ -324,6 +331,7 @@ class ReflectiveJobs:
         apply: Callable[..., dict[str, Any]],
         *,
         enabled: bool,
+        recheck: Callable[..., Any] | None = None,
     ) -> dict[str, Any]:
         """The shape every model-calling faculty shares: knob, refractory,
         prepare, one call, apply, stamp -- and a re-arm whatever happens."""
@@ -355,7 +363,12 @@ class ReflectiveJobs:
                 log.info("%s: model call failed (%s: %s)", faculty, type(exc).__name__, exc)
                 mind_residents.stamp(self.store, faculty, now, error=str(exc)[:120])
                 return {"skipped": "model unreachable"}
-            out = await asyncio.to_thread(apply, self.store, now, reply, pass_)
+            out = (
+                await asyncio.to_thread(apply, self.store, now, reply, pass_)
+                if recheck is None
+                else await asyncio.to_thread(
+                    apply, self.store, now, reply, pass_, recheck=recheck)
+            )
             mind_residents.stamp(self.store, faculty, now)
             self._bump(faculty)
             return out
@@ -434,7 +447,67 @@ class ReflectiveJobs:
             preoccupation_engine.prepare,
             preoccupation_engine.apply,
             enabled=self.config.preoccupation,
+            recheck=self._preoccupation_recheck() if self.config.preoccupation_recheck
+            else None,
         )
+
+    def _preoccupation_recheck(self) -> Callable[..., bool | None] | None:
+        """TASK 90 D.7: the second read, as a SYNC callable `apply` can call.
+
+        `apply` runs in a worker thread (`asyncio.to_thread` above), and the
+        model call is a coroutine on this loop, so the bridge is explicit:
+        the closure hands the coroutine back to the captured loop and blocks
+        on the future. Without capturing the loop here there is nothing to
+        hand it to -- inside the thread there is no running loop.
+
+        The deadline is the engine's `RESOLVED_CHECK_TIMEOUT_S`, applied on
+        BOTH sides: as the request's own and as the wait on the future, so a
+        gateway that never answers cannot pin the faculty's thread open.
+
+        Anything that goes wrong -- no gateway, speech hold, timeout, a raise
+        -- propagates, and `_refused_by_recheck` turns it into the
+        `why="check failed"` refusal. That is fail-closed by the ruling of
+        2026-09-24, and the concern is dropped for the pass rather than
+        voiced unchecked.
+        """
+        if self.gateway is None:
+            return None
+        loop = asyncio.get_running_loop()
+
+        def recheck(text: str, beats: Any) -> bool | None:
+            async def call() -> Mapping[str, Any] | None:
+                if self.held():
+                    self.note_held(preoccupation_engine.RESOLVED_CHECK_CONSUMER)
+                    raise _Held
+                return await self.gateway.complete_json(
+                    JsonRequest(
+                        tier=preoccupation_engine.TIER,
+                        priority=preoccupation_engine.PRIORITY,
+                        deadline_s=preoccupation_engine.RESOLVED_CHECK_TIMEOUT_S,
+                        messages=[
+                            {"role": "system",
+                             "content": preoccupation_engine.RESOLVED_CHECK_SYSTEM},
+                            {"role": "user",
+                             "content": preoccupation_engine.resolution_check_user(
+                                 text, beats)},
+                        ],
+                        schema=preoccupation_engine.RESOLVED_CHECK_SCHEMA,
+                        schema_name="resolved_check",
+                        max_tokens=preoccupation_engine.RESOLVED_CHECK_MAX_TOKENS,
+                        temperature=0.0,
+                        tags={"consumer":
+                              preoccupation_engine.RESOLVED_CHECK_CONSUMER},
+                    )
+                )
+
+            future = asyncio.run_coroutine_threadsafe(call(), loop)
+            reply = future.result(
+                timeout=preoccupation_engine.RESOLVED_CHECK_TIMEOUT_S)
+            if not isinstance(reply, Mapping):
+                return None  # no answer -> "check failed", not "not resolved"
+            return bool(reply.get("resolved"))
+
+        return recheck
 
     async def run_belief(self) -> dict[str, Any]:
         """The one faculty with no model call (`beliefs.py`, s10.4)."""
@@ -507,6 +580,11 @@ class ReflectiveJobs:
         state = mind_residents.load_reflective(self.store)
         return {
             "enabled": self.config.enabled,
+            #: TASK 90 D.7: not in `enabled`, which is the faculty map -- this
+            #: is a modifier on one faculty, not a faculty. It is reported so
+            #: an operator can see whether the second read is on without
+            #: reading the environment.
+            "preoccupation_recheck": self.config.preoccupation_recheck,
             "writeback": self.config.writebacks,
             "phases": {k: {"refractory_s": v[0], "offset_s": v[1]} for k, v in PHASES.items()},
             "last": {k: state.get(f"last_{k}_at") for k in PHASES},

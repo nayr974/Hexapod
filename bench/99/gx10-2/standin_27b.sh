@@ -1,0 +1,85 @@
+#!/bin/sh
+# Task 99 Part A: the 27B NVFP4 as a Tier B STAND-IN on loopback :8006.
+# The live 4B on 192.168.200.2:8004 is never touched.
+#
+# ---------------------------------------------------------------------------
+# WHAT THIS SCRIPT DID, 2026-09-24. READ BEFORE RUNNING IT AGAIN: DO NOT.
+#
+# Run once at 16:36Z. It wedged the box. MemAvailable fell to 0.23 GiB at
+# 16:41:13Z, the robot was mute for 54 minutes, and Ryan power-cycled the
+# machine at 17:34Z. Nothing recovered on its own.
+#
+# The utilisation arithmetic below is mine and it is wrong. Not wrong in a
+# number -- wrong in what it accounted for. Every figure in it is a
+# STEADY-STATE figure: the weights once resident, the KV once sized. It says
+# what the server would hold when it was up. It says nothing about what the
+# LOADER touches on the way there, and on a GB10 the loader draws from the
+# same unified pool as everything already running. The transient was never
+# in the budget, so the budget was never a bound.
+#
+# What the record shows (docs/results/99-tier-b-27b-bench.md has the rows):
+#   - the GPU-side total stopped climbing at 52,079 MiB and stayed flat;
+#   - MemAvailable then fell 42.7 -> 0.23 GiB in 18 s with the GPU total
+#     unchanged, so the last 42 GiB went to HOST memory, not to the device;
+#   - NVRM returned NV_ERR_NO_MEMORY at 16:36:45Z, four and a half minutes
+#     BEFORE the wedge, and the loader carried on past it;
+#   - the OOM killer never fired -- zero kills in the whole boot. No unit
+#     failed or stopped. They stayed active and starved. That is why nothing
+#     recovered and why a power cycle was the only way out.
+#
+# The lesson is not "use a smaller fraction". It is that on this box
+# --gpu-memory-utilization bounds the resident server and does not bound the
+# load, the kernel will not rescue you, and so nothing may be loaded here
+# without an external watchdog that kills by PID on a MemAvailable floor.
+# See CLAUDE.md's GB10 load rule.
+# ---------------------------------------------------------------------------
+#
+# THE ARGV DIFF against deploy/gx10-2/tier-b-vllm.service, flag by flag:
+#
+#   model            Qwen/Qwen3.5-4B          -> unsloth/Qwen3.8-27B-NVFP4
+#   --revision       851bf6e8...              -> 57926baca9a82b4d6906b43f2750d55315f5b10f
+#   --host           ${HEXAPOD_BIND_ADDR}     -> 127.0.0.1        (loopback, never 0.0.0.0)
+#   --port           8004                     -> 8006
+#   --gpu-memory-utilization  0.20            -> 0.30             (arithmetic below)
+#
+# EVERY OTHER FLAG IS IDENTICAL: --served-model-name tier-b (kept, so the
+# consumers' own builders reach it unchanged), --tensor-parallel-size 1,
+# --enable-prompt-tokens-details, --reasoning-parser qwen3, --max-model-len
+# 16384, --max-num-seqs 8, --enable-prefix-caching, --scheduling-policy
+# priority, --limit-mm-per-prompt '{"image":4}', --enable-auto-tool-choice,
+# --tool-call-parser qwen3_coder, --enable-mm-embeds.
+#
+# NO QUANTISATION FLAG IS PASSED. config.json carries
+# quantization_config.quant_method = "compressed-tensors", which vLLM detects
+# itself; naming it on the command line would be a second source of truth.
+#
+# THE UTILISATION, with the arithmetic shown. KEPT VERBATIM as the record of
+# what I believed at 16:36Z. It is steady-state only; see the note above.
+#   the live 4B holds 21,374 MiB at 0.20, so vLLM sees ~106,870 MiB of total
+#   held now: 4B 21,374 + TTS 5,953 + STT 1,305 + other 472 = 29,104 MiB
+#   27B NVFP4 weights = 22,358 MiB
+#   at 0.30 the budget is 32,061 MiB -> 9,703 MiB for KV, activations, graphs
+#   loaded total would be 29,104 + 32,061 = 61,165 of 106,870 MiB (57 %)
+#   system reports 72,659 MiB available, so the 32 GiB fits with room
+#
+# PATH is the live unit's, verbatim: vLLM shells out to ninja and it lives in
+# the venv's bin (task 89 learned this the hard way).
+PATH=/home/ryan/venvs/vllm/bin:/usr/local/cuda/bin:/usr/local/bin:/usr/bin:/bin
+export PATH
+exec /home/ryan/venvs/vllm/bin/vllm serve unsloth/Qwen3.8-27B-NVFP4 \
+  --host 127.0.0.1 \
+  --port 8006 \
+  --served-model-name tier-b \
+  --revision 57926baca9a82b4d6906b43f2750d55315f5b10f \
+  --tensor-parallel-size 1 \
+  --enable-prompt-tokens-details \
+  --gpu-memory-utilization 0.30 \
+  --reasoning-parser qwen3 \
+  --max-model-len 16384 \
+  --max-num-seqs 8 \
+  --enable-prefix-caching \
+  --scheduling-policy priority \
+  --limit-mm-per-prompt '{"image":4}' \
+  --enable-auto-tool-choice \
+  --tool-call-parser qwen3_coder \
+  --enable-mm-embeds

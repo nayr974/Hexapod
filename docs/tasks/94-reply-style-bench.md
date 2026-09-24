@@ -140,3 +140,27 @@ edits are the parroted-jargon lines only. C.2 is satisfied for this text:
 if the bench supports arm D (or D2/E built on it), the block lands at the
 next gated restart without a further word from him; a changed text would
 need his read again.
+
+## Round two (added 2026-09-24 18:42Z from results 94 section 9)
+
+R.1. The exemplars rewritten so they cannot be quoted: different domain
+nouns from any bench prompt, no quotable tail line, each exemplar's
+reply checked against the 36 prompts' replies for any 4-gram overlap
+before the arm runs (the leak line stays a hard fail).
+
+R.2. Arms: A control; D the approved block; D+X the block with the
+rewritten exemplars; D+S the block with the card's sampling (the arm the
+first round lacked); D+X+S. Same 36 prompts, both decodes, same gate
+(four clauses), same markers.
+
+R.3. The hard lines re-set: tool placeholder and tool call present on
+4 of 4 slow-tool prompts (the promise-without-a-call is a hard fail on
+its own); length lines relative to arm A's medians, not the corpus's;
+the register composite and the in-scope O-families as before; Ryan's
+blind read of the first round stands as the human instrument and is not
+re-asked until an arm clears every hard line.
+
+R.4. C.1 stands: the sampling change is not landed as a style fix; if
+it lands it is for P12 and cost, as a separate line with its own
+reason. C.2 stands: the block text Ryan approved lands only with an arm
+that clears the hard lines.

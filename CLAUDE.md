@@ -1016,6 +1016,17 @@ other worker's box; a brief names the box it is for.
   on every restart, so a guard that dodges a clock window is wrong by
   the next day; a hold or an abort is by STATE (a synthesis in flight,
   a run speaking), never by phase.
+- A hash quoted as landed is checked on origin by the one who quotes
+  it, and a step line names only commits `git cat-file` resolves in the
+  tree that restarts: on 2026-09-24 the planning session's handoff
+  (57397d86) recorded a second box's work as riding the next restart
+  when its thirteen commits of the day existed on that box alone (its
+  push waits on Ryan's word in its own terminal), because the planning
+  session's "on origin (6a64c150)" named its own commit and the worker
+  read it as its own taken up; gx10-1 caught it one step from a step
+  line by asking the repository, not the report. A record about a live
+  system that the system does not match is worst when it arrives through
+  the channel treated as authoritative.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
@@ -1159,7 +1170,11 @@ other worker's box; a brief names the box it is for.
   never a concern"; 09-23 07:0xZ: "you should have a standing order that
   downtime is never a concern"; 09-23 15:5xZ, on the body deploy to
   the Pi: "I shouldn't need to be the one to do it and I authorize any
-  and all deploys to the robot"). A deploy of the body package to the
+  and all deploys to the robot"; 09-24 19:3xZ, when the planning session
+  held a Tier B load's outage window for his word: "I've stated
+  previously that I do not care about outages"). An announced outage on
+  the speech box is taken by the worker at the step line, never held for
+  him. A deploy of the body package to the
   Pi is operational and is taken by the worker that holds the head
   link, with the step line and the version named; it is not held for
   his word. The route is the one every body version has taken (results
