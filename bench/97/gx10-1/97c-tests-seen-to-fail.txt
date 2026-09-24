@@ -1,0 +1,159 @@
+# Task 97 Part C: the three task-35 mutations RE-SEEN-TO-FAIL under the new rig
+#
+# WHY THIS FILE EXISTS. bench/35/gx10-1/35d-tests-seen-to-fail.txt recorded
+# every assertion in tests/rules/test_perception_mint_crops.py seen to fail on
+# 2026-09-13, against three deliberate mutations of the landed code. On
+# 2026-09-24 task 97 Part C CHANGED THE RIG of one of those tests
+# (test_the_crop_costs_the_tick_less_than_a_millisecond now pops the job
+# outside the timed region, so the allocator recycles as production's `_run`
+# does). A rig change that silently made an old mutation survivable is exactly
+# the risk, so all three were re-applied and the file re-run. Same three
+# mutations, same sites, same expected red. Two MORE were added (97C-4,
+# 97C-5), because none of task 35's three touches the timing assertion
+# whose rig changed, and its only prior seen-to-fail was the ImportError
+# against afd4700 -- a collection error, the weak kind the test file's own
+# header calls out.
+#
+# tree: 2242366c plus the Part C edit to tests/rules/test_perception_mint_crops.py
+# command: uv run pytest tests/rules/test_perception_mint_crops.py -q
+================================================================
+BASELINE: the Part C tree, no mutation
+  at 2026-09-24T21:16:35Z
+  gpu 92 %, 48.81 W
+================================================================
+....................                                                     [100%]
+
+================================================================
+MUTATION: the capture removed from PersonsStage.update_stage
+  in perception/src/perception/people.py (was :1236)
+  at 2026-09-24T21:17:12Z, gpu 18 %
+================================================================
+>       (written,) = _mints(tmp_path / "mints")
+E       ValueError: not enough values to unpack (expected 1, got 0)
+>       (written,) = _mints(tmp_path / "mints")
+E       ValueError: not enough values to unpack (expected 1, got 0)
+>       (written,) = _mints(tmp_path / "mints")
+E       ValueError: not enough values to unpack (expected 1, got 0)
+>       assert _mints(tmp_path / "mints"), "nothing was written to be dropped"
+E       AssertionError: nothing was written to be dropped
+E       assert []
+E        +  where [] = _mints((PosixPath('/tmp/pytest-of-ryan/pytest-2341/test_a_resolve_drops_the_crops0') / 'mints'))
+>       assert [p.name for p in kept] == [retired], (
+E       AssertionError: the merge deleted the crops of the pid it retired; a ghost-match would then delete the only picture of the thing it was wrong about
+E       assert [] == ['cc06c1']
+E         
+E         Right contains one more item: 'cc06c1'
+E         Use -v to get more diff
+>       (before,) = _mints(tmp_path / "mints")
+E       ValueError: not enough values to unpack (expected 1, got 0)
+>       assert _mints(tmp_path / "mints")
+E       AssertionError: assert []
+E        +  where [] = _mints((PosixPath('/tmp/pytest-of-ryan/pytest-2341/test_an_expired_ledger_row_dro0') / 'mints'))
+FAILED tests/rules/test_perception_mint_crops.py::test_a_mint_writes_the_face_crop_and_the_frame_beside_it
+FAILED tests/rules/test_perception_mint_crops.py::test_the_frame_written_is_no_larger_than_the_faces_feeds_frame
+FAILED tests/rules/test_perception_mint_crops.py::test_mint_json_carries_what_tells_a_photograph_from_a_person
+FAILED tests/rules/test_perception_mint_crops.py::test_a_resolve_drops_the_crops
+FAILED tests/rules/test_perception_mint_crops.py::test_a_merge_does_not_drop_the_crops
+FAILED tests/rules/test_perception_mint_crops.py::test_the_rooms_42_second_expiry_does_not_drop_the_crops
+FAILED tests/rules/test_perception_mint_crops.py::test_an_expired_ledger_row_drops_its_crops
+
+================================================================
+MUTATION: the resolve branch left without its drop
+  in perception/src/perception/people.py (was :1345-1346)
+  at 2026-09-24T21:17:13Z, gpu 18 %
+================================================================
+>       assert _mints(tmp_path / "mints") == [], "the crops outlived the resolve"
+E       AssertionError: the crops outlived the resolve
+E       assert [PosixPath('/...ints/ef2c58')] == []
+E         
+E         Left contains one more item: PosixPath('/tmp/pytest-of-ryan/pytest-2342/test_a_resolve_drops_the_crops0/mints/ef2c58')
+E         Use -v to get more diff
+>       assert crops.dropped_pids == ["450ed9"]
+E       AssertionError: assert [] == ['450ed9']
+E         
+E         Right contains one more item: '450ed9'
+E         Use -v to get more diff
+FAILED tests/rules/test_perception_mint_crops.py::test_a_resolve_drops_the_crops
+FAILED tests/rules/test_perception_mint_crops.py::test_a_merge_does_not_drop_the_crops
+
+================================================================
+MUTATION: enforce_bound turned into a no-op
+  in perception/src/perception/mint_crops.py (at :285)
+  at 2026-09-24T21:17:14Z, gpu 13 %
+================================================================
+>       assert sorted(evicted) == sorted(names[:7]), "the ring did not evict oldest-first"
+E       AssertionError: the ring did not evict oldest-first
+E       assert [] == ['000000', '0...'000005', ...]
+E         
+E         Right contains 7 more items, first extra item: '000000'
+E         Use -v to get more diff
+>       assert len(survivors) == 4, [p.name for p in survivors]
+E       AssertionError: ['000000', '000001', '000002', '000003', '000004', '000005', ...]
+E       assert 10 == 4
+E        +  where 10 = len([PosixPath('/tmp/pytest-of-ryan/pytest-2343/test_the_bound_holds_on_the_by0/mints/000000'), PosixPath('/tmp/pytest-of-...the_by0/mints/000004'), PosixPath('/tmp/pytest-of-ryan/pytest-2343/test_the_bound_holds_on_the_by0/mints/000005'), ...])
+>       assert kept == ["000003", "000004", "000005"], kept
+E       AssertionError: ['000000', '000001', '000002', '000003', '000004', '000005']
+E       assert ['000000', '0...04', '000005'] == ['000003', '000004', '000005']
+E         
+E         At index 0 diff: '000000' != '000003'
+E         Left contains 3 more items, first extra item: '000003'
+E         Use -v to get more diff
+FAILED tests/rules/test_perception_mint_crops.py::test_the_bound_holds_on_the_count_and_the_oldest_is_what_goes
+FAILED tests/rules/test_perception_mint_crops.py::test_the_bound_holds_on_the_bytes
+FAILED tests/rules/test_perception_mint_crops.py::test_the_writer_holds_its_own_bound_over_real_mints
+
+================================================================
+MUTATION 97C-4: NOT IN THE 35d FILE. ADDED BECAUSE THE RIG CHANGED.
+  The three mutations above are task 35's and none of them touches
+  test_the_crop_costs_the_tick_less_than_a_millisecond: in the 2026-09-13
+  record that test's only seen-to-fail was the ImportError against afd4700,
+  which is a collection error, the weak kind that file itself calls out. The
+  Part C change is to THAT test's rig, so the claim it now rests on -- "it
+  still fails if reduce_frame regresses" -- is driven here rather than
+  asserted. reduce_frame's no-cv2 fallback is made to AREA-AVERAGE instead of
+  decimating: the "better downscale" the module's own docstring declined to
+  pay for, i.e. the regression someone would actually write.
+  in perception/src/perception/mint_crops.py (the ImportError fallback at :246)
+  at 2026-09-24T21:18:14Z, gpu 96 %
+================================================================
+>       assert p95 < ceiling, (
+E       AssertionError: the tick pays 31.362 ms p95 for a crop (numpy path, ceiling 2.0 ms, the brief's stop condition is 1 ms on the deployed path); p50 29.810 ms. crop cost: p95 31.362 ms, p50 29.810 ms, numpy path, ceiling 2.0 ms; per capture 30.172 ms user / 0.030 ms sys / 2.8 minor faults; box at start [some avg10=0.03 avg60=0.14 avg300=0.08 total=4434859373; load 3.09 1.89 2.20; memcpy 9.2 GB/s; gpu 96 % / 43.86 W], at end [some avg10=0.20 avg60=0.16 avg300=0.09 total=4434866931; load 3.09 1.89 2.20; memcpy 29.6 GB/s; gpu 9 % / 20.65 W]
+E       assert 31.36212006211281 < 2.0
+FAILED tests/rules/test_perception_mint_crops.py::test_the_crop_costs_the_tick_less_than_a_millisecond
+
+----------------------------------------------------------------
+A RECORDED NEGATIVE, from the first attempt at mutation 4. The obvious
+"reduce_frame stops reducing" -- `return bgr.copy()` on the whole 1920x1080
+frame -- does NOT fail this assertion, and should not: it reads p95 0.169 ms,
+FOUR TIMES FASTER than the landed stride decimation (0.57 ms), because a
+contiguous 6.2 MB memcpy beats a strided gather of 1/9th the bytes. It is a
+correctness regression (the frame written would be full size, which
+test_the_frame_written_is_no_larger_than_the_faces_feeds_frame catches) and
+not a cost one. Recorded so nobody reads the timing assertion as a guard
+against reduce_frame doing the wrong thing; it guards the tick's BUDGET, and
+the sensitivity it has is about 3.5x on the numpy path (0.57 ms measured
+against a 2.0 ms ceiling).
+
+================================================================
+MUTATION 97C-5: ALSO NEW. The non-vacuity check the drained rig needs.
+  `capture` counts every refusal and raises nothing, so a regression that
+  made it refuse would leave the timed loop measuring 60 early returns at a
+  few microseconds each -- and PASS, faster than ever. The old retained rig
+  had the same hole. A `crops.counters.captured == 60` assertion was added
+  and is driven here: the writer's `enabled` guard is made to refuse every
+  call -- `PERCEPTION_MINT_CROPS=0`'s path (mint_crops.py:122) taken by
+  accident, or `_closed` set early.
+  in perception/src/perception/mint_crops.py (MintCrops.capture, the guard at :399)
+
+  FIRST ATTEMPT, 21:30:33Z: it went red, but on `_queue.Empty` raised by the
+  drain inside the loop -- a loud failure on a line that does not say why.
+  The drain was made conditional on `capture` having returned True so that
+  the NAMED assertion is what a reader sees. Re-driven below.
+  at 2026-09-24T21:30:52Z, gpu 9 %
+================================================================
+>       assert crops.counters.captured == 60, (
+E       AssertionError: only 0 of 60 captures were queued, so the timing above measured refusals, not crops: MintCropCounters(captured=0, written=0, dropped=0, dropped_resolved=0, dropped_expired=0, kept_merged=0, skipped_disabled=60, skipped_no_frame=0, skipped_bad_box=0, skipped_bad_pid=0, queue_full=0, oversize=0, failures=0, evicted=0, bytes_last=0, capture_ms_last=0.0, capture_ms_max=0.0)
+E       assert 0 == 60
+E        +  where 0 = MintCropCounters(captured=0, written=0, dropped=0, dropped_resolved=0, dropped_expired=0, kept_merged=0, skipped_disab...pped_bad_pid=0, queue_full=0, oversize=0, failures=0, evicted=0, bytes_last=0, capture_ms_last=0.0, capture_ms_max=0.0).captured
+E        +    where MintCropCounters(captured=0, written=0, dropped=0, dropped_resolved=0, dropped_expired=0, kept_merged=0, skipped_disab...pped_bad_pid=0, queue_full=0, oversize=0, failures=0, evicted=0, bytes_last=0, capture_ms_last=0.0, capture_ms_max=0.0) = <perception.mint_crops.MintCrops object at 0xe2ab09cdd370>.counters
+FAILED tests/rules/test_perception_mint_crops.py::test_the_crop_costs_the_tick_less_than_a_millisecond

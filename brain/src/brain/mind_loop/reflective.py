@@ -98,6 +98,19 @@ DECAY_S = int(mind_residents.DECAY_EVERY_S)
 #: `IV:83`: the daemon tick the two "every spin" residents rode.
 SPIN_S = 10
 
+#: The `BRAIN_MIND_*` name behind each entry of `ReflectiveConfig.enabled`, and
+#: the one modifier that rides beside them. One table, so `from_env` and the
+#: start-up line below it cannot name different knobs (TASK 100 D).
+KNOB_OF: dict[str, str] = {
+    "predict": "BRAIN_MIND_PREDICT",
+    "loom": "BRAIN_MIND_LOOM",
+    "reverie": "BRAIN_MIND_REVERIE",
+    "replay": "BRAIN_MIND_REPLAY",
+    "preoccupation": "BRAIN_MIND_PREOCCUPATION",
+    "belief": "BRAIN_MIND_BELIEF",
+    "preoccupation_recheck": "BRAIN_MIND_PREOCCUPATION_RECHECK",
+}
+
 
 @dataclass
 class ReflectiveConfig:
@@ -128,6 +141,14 @@ class ReflectiveConfig:
     #: as it did before the check existed.
     preoccupation_recheck: bool = True
     belief: bool = belief_engine.ENABLED_DEFAULT
+
+    #: TASK 100 D: which of `KNOB_OF`'s names the environment this config was
+    #: read from actually CARRIED, so `describe()` can say `on(env)` or
+    #: `on(default)` without going back to an environment that may not be the
+    #: one it read. `None` means the config did not come from the environment
+    #: at all (a caller passed it to `ReflectiveJobs`), and the line prints
+    #: `injected` rather than inventing a provenance for it.
+    env_seen: frozenset[str] | None = None
 
     #: Task 18 Part C.3's residents. `curiosity_decay` defaults ON although
     #: RRRobot gated the commit behind `INNER_VOICE_CURIOSITY_CREATE` (code
@@ -179,6 +200,11 @@ class ReflectiveConfig:
             curiosity_decay=flag("BRAIN_MIND_CURIOSITY_DECAY", cls.curiosity_decay),
             rest_beats=flag("BRAIN_MIND_REST_BEATS", cls.rest_beats),
             writeback=flag("BRAIN_MIND_WRITEBACK", cls.writeback),
+            # TASK 100 D. The SAME predicate `flag` uses for "absent, take the
+            # default" -- `None` or the empty string, so a knob set to " "
+            # reads as env-set and off in both places rather than as a default
+            # here and a value there.
+            env_seen=frozenset(n for n in KNOB_OF.values() if get(n) not in (None, "")),
         )
 
     @property
@@ -206,6 +232,133 @@ class ReflectiveConfig:
             "preoccupation": self.preoccupation,
         }
 
+    def describe(self) -> str:
+        """The one start-up line naming the whole reflective enabled set.
+
+        TASK 100 D, and it closes the same fault `brain.app.log_send_ahead`
+        was written against (task 83 Part B): on 2026-09-24 the only way to
+        establish that Ryan's "turn them on" had taken was to read
+        `/proc/<child pid>/environ` and re-run `from_env` on it by hand,
+        because neither `BRAIN_MIND_PREOCCUPATION` nor
+        `BRAIN_MIND_PREOCCUPATION_RECHECK` is in that environ at all and both
+        read `on` from a code default. The sibling rule, stated in that
+        docstring and in `log_decode_pacing`: a knob only a restart can move is
+        named at start-up, `off` gets a line too, and an absent line is not
+        evidence of either setting.
+
+        **The absent-line half is paid one layer out.** This line is printed
+        when the loop attaches, so `BRAIN_MIND_LOOP=0` prints none of it -- and
+        that case is not silent either: `Brain._build_mind` logs `mind:
+        disabled (BRAIN_MIND_LOOP=0)` (`brain/app.py`). The two together are
+        the rule; `test_the_mind_loop_off_case_still_leaves_a_line` is what
+        keeps the second from being deleted under the first.
+
+        **It prints the config that is about to be used, never a fresh
+        `from_env`.** `ReflectiveConfig` is not built at boot -- the only
+        construction is `ReflectiveJobs.__init__`, and a caller may inject one
+        -- so a line built from a second read of the environment would be the
+        label and not the arithmetic (CLAUDE.md). `register_jobs` calls this on
+        `jobs.config`, the object the nine handlers then read.
+
+        The provenance is the point of the line and not decoration: an `on`
+        that came from a knob and an `on` that came from this dataclass are
+        the same live behaviour and different facts about the box, and it was
+        the second that could not be read off the log tonight. It costs one
+        frozenset recorded by `from_env`; `injected`
+        is printed when there is no environment behind the config, because
+        "this did not come from the environment" and "the environment did not
+        set it" are different answers (CLAUDE.md's gate rule, `LoadState`
+        before `ActiveState`).
+        """
+
+        def one(name: str, value: bool) -> str:
+            if self.env_seen is None:
+                src = "injected"
+            else:
+                src = "env" if KNOB_OF[name] in self.env_seen else "default"
+            return f"{name}={'on' if value else 'off'}({src})"
+
+        parts = [one(name, value) for name, value in self.enabled.items()]
+        parts.append(one("preoccupation_recheck", self.preoccupation_recheck))
+        tail = (
+            "[knob BRAIN_MIND_<NAME>; (default) = the name is absent from this "
+            "process's environment and the value is the dataclass default]"
+            if self.env_seen is not None
+            else "[this config was injected, not read from the environment; no "
+            "value here is attributable to a knob]"
+        )
+        return "reflective: enabled set " + " ".join(parts) + " " + tail
+
+
+#: **The outcome vocabulary of one faculty fire, and the whole of it.** TASK
+#: 100 E.2.3: six distinct things can happen when an armed job fires, and
+#: before this they were one `jobs` row reading `last_status=success` with
+#: `detail=""` -- `Scheduler._run_capped` reads only `work.exception()` and
+#: discards the handler's return value, and these jobs are `quiet=True`, so no
+#: ledger history row carries the detail either. On 2026-09-24
+#: `mind_preoccupation` recorded a 7 ms `success` against a tier B that was
+#: inside an announced outage, and the only place the truth existed was
+#: `brain.log` (452 MB, and the brain does not log to the journal).
+#:
+#: The strings are constants because each is BOTH the `skipped` value the
+#: handler returns and the counter key `/health.mind.reflective.outcomes`
+#: reports; one spelling, so a row and a counter can never disagree about what
+#: happened (CLAUDE.md's reader-and-writer rule).
+RAN = "ran"
+KNOB_OFF = "knob off"
+REFRACTORY = "refractory"
+NOTHING_TO_DO = "nothing to work on"
+HELD = "held"
+UNREACHABLE = "model unreachable"
+#: `mind_predict`'s own gate, which the five armed faculties do not have.
+GATE_CLOSED = "gate closed"
+#: The handler itself raised: the one outcome the `jobs` row DOES tell apart,
+#: because `_run_capped` turns it into an ERROR row. Counted here anyway so
+#: the per-faculty counters sum to the number of fires.
+RAISED = "raised"
+OUTCOMES: tuple[str, ...] = (
+    RAN, KNOB_OFF, REFRACTORY, NOTHING_TO_DO, HELD, UNREACHABLE, GATE_CLOSED, RAISED,
+)
+
+#: **How soon a faculty comes back after a fire that reached the tier and got
+#: nothing. TASK 100 E.3, and the number Ryan may move: this line, and only
+#: this line.**
+#:
+#: **The measured fault it answers, from the live store at 20:5xZ the same
+#: night.** Preoccupation's fire at 2026-09-24T19:50:17Z could not reach tier
+#: B; the failure path stamped the refractory (1800 s) as though a pass had
+#: happened, so its next attempt was 20:20:17Z and the one after 20:50:17Z --
+#: three attempts in an hour, all three `TierUnavailable`, every one recorded
+#: in `jobs` as `success` in 7 ms. `mind_predict`, an `every_s=300` job that
+#: holds no stamp, made FOURTEEN calls to the same tier at the same priority
+#: in the same hour and six answered (20:12:53, 20:32:53, 20:37:52, 20:42:52
+#: and 20:52:53Z). So tier B was not simply down for that hour, it was
+#: FLAPPING -- which is the case a refractory charged for a failure handles
+#: worst: a faculty with two shots an hour has to be lucky, one with twelve
+#: does not. (Query: `model_gateway` ledger rows since 19:40Z grouped by
+#: `$.tags.consumer` and `$.error`, each unwrapped once because those rows are
+#: double-encoded; live store opened read-only, 2026-09-24T20:52Z.)
+#:
+#: It also corrects the brief this part was written from, which read the
+#: 20:12:53Z success as "tier B came back at 20:12:53" -- one sample of a
+#: flapping tier, and preoccupation failed twice after it.
+#:
+#: **The trade, and why the naive fix is wrong on its own.** Simply not
+#: stamping on a failure floors `_rearm`'s `remaining` at 1 s and hammers the
+#: dead tier for as long as it is dead -- task 18 finding F4, recorded in
+#: `_rearm`'s docstring: `mind_replay` and `mind_belief` wrote 116.8 lines a
+#: minute between them, 76.9 % of everything `brain.log` held since that
+#: restart. So the retry is a floor of its own. At 300 s a dead tier takes at
+#: most twelve attempts an hour per faculty, and the faculty is back within
+#: five minutes of the tier answering again; `mind_predict`'s 300 s cadence is
+#: the precedent, being the interval that actually landed six calls in the
+#: hour preoccupation landed none. Lower buys
+#: back seconds of an outage's tail and pays in log lines and connect attempts
+#: against a box that is already in trouble; higher leaves a faculty silent
+#: after its tier is well again. `min(refractory, RETRY_S)` is what `_rearm`
+#: applies, so this can only ever make a faculty come back SOONER than its
+#: refractory, never later.
+RETRY_S = 300.0
 
 #: The rules' refractory and phase per faculty, in one place so `seed` and the
 #: handlers cannot drift apart. `mind-faculties.md` s10's table.
@@ -252,8 +405,37 @@ class ReflectiveJobs:
         with contextlib.suppress(Exception):
             self.mind._hold.note_held(what)
 
-    def _bump(self, name: str) -> None:
-        self.counters[name] = self.counters.get(name, 0) + 1
+    def _bump(self, faculty: str, outcome: str) -> None:
+        """Count one fire of `faculty` under what it turned out to be.
+
+        TASK 100 E.2.3. One structure, not two: `health()["passes"]` is a VIEW
+        of this (the `ran` column), so the old "how many passes" number and
+        the new per-outcome table cannot drift apart the way two counters
+        would (CLAUDE.md, task 44's two registries).
+        """
+        counts = self.counters.setdefault(faculty, {})
+        counts[outcome] = counts.get(outcome, 0) + 1
+
+    async def _counted(
+        self, faculty: str, run: Callable[[], Any]
+    ) -> dict[str, Any]:
+        """Run one handler body and count its outcome, whatever it turns out
+        to be -- including a raise, which is the one outcome that leaves a
+        truthful `jobs` row.
+
+        The body returns `(outcome, row)`: the outcome is decided at the
+        branch that knows it, not inferred here from the row, because
+        `loom.apply` and `replay.apply` can return a `skipped` of their own
+        AFTER a successful model call ("no substrate or cap reached", "no
+        answer") and folding those in with "the tier never answered" would
+        rebuild the exact conflation this part exists to remove.
+        """
+        outcome = RAISED
+        try:
+            outcome, row = await run()
+            return row
+        finally:
+            self._bump(faculty, outcome)
 
     def _rearm(self, faculty: str) -> None:
         """Put the armed job back on the clock. Always, even on a failure.
@@ -281,14 +463,28 @@ class ReflectiveJobs:
         The job is still registered and still fires: `/health.mind.reflective`,
         the `jobs` table and the scheduler's shape are unchanged, which is why
         this is the fix rather than "do not register the job at all".
+
+        **A faculty whose last fire could not reach the tier comes back at
+        `min(refractory, RETRY_S)` from that attempt** (TASK 100 E.3). The
+        failure no longer stamps the refractory -- an unreachable tier is the
+        same category as a hold, nothing happened -- so without this clause
+        `remaining` would be non-positive and floor at 1 s, which is F4's
+        pathology above pointed at a dead box. Both clauses are a `max`, so
+        the retry can only pull a faculty back in from the floor, never push
+        it past its own phase: a fire that is not otherwise due yet keeps its
+        due moment.
         """
         if self._scheduler is None:
             return
         refractory, offset = PHASES[faculty]
+        now = self.now()
         state = mind_residents.load_reflective(self.store)
         _due, remaining = mind_residents.due(
-            state, faculty, self.now(), refractory_s=refractory, offset_s=offset
+            state, faculty, now, refractory_s=refractory, offset_s=offset
         )
+        attempt = mind_residents.last_attempt(state, faculty)
+        if attempt is not None:
+            remaining = max(remaining, attempt + min(float(refractory), RETRY_S) - now)
         if not self.config.enabled.get(faculty, True):
             remaining = max(remaining, float(refractory))
         with contextlib.suppress(Exception):
@@ -334,86 +530,138 @@ class ReflectiveJobs:
         recheck: Callable[..., Any] | None = None,
     ) -> dict[str, Any]:
         """The shape every model-calling faculty shares: knob, refractory,
-        prepare, one call, apply, stamp -- and a re-arm whatever happens."""
+        prepare, one call, apply, stamp -- and a re-arm whatever happens.
+
+        The body is `_pass_once`; this wrapper is the two things that must
+        happen on every path out of it, in the order they must happen in: the
+        outcome is counted (TASK 100 E.2.3, `_counted`) and the job is put back
+        on the clock (`_rearm`, which reads the stamp `_pass_once` just wrote).
+        """
         job = JOB_OF[faculty]
         try:
-            if not enabled:
-                return {"skipped": "knob off"}
-            now = self.now()
-            refractory, offset = PHASES[faculty]
-            state = mind_residents.load_reflective(self.store)
-            ready, remaining = mind_residents.due(
-                state, faculty, now, refractory_s=refractory, offset_s=offset
+            return await self._counted(
+                faculty,
+                lambda: self._pass_once(
+                    faculty, prepare, apply, enabled=enabled, recheck=recheck
+                ),
             )
-            if not ready:
-                return {"skipped": "refractory", "in_s": round(remaining, 1)}
-            pass_ = await asyncio.to_thread(prepare, self.store, now)
-            if pass_ is None:
-                # A pass with nothing to look at has still run: the stamp moves
-                # so the faculty does not re-prepare every ten seconds.
-                mind_residents.stamp(self.store, faculty, now)
-                return {"skipped": "nothing to work on"}
-            try:
-                reply = await self._ask(pass_, f"mind.{faculty}")
-            except _Held:
-                # Not a run: the stamp stays where it is and the re-arm below
-                # brings the faculty back as soon as the reply is over.
-                return {"skipped": "held"}
-            except Exception as exc:  # noqa: BLE001 - a dead tier is not a lost job
-                log.info("%s: model call failed (%s: %s)", faculty, type(exc).__name__, exc)
-                mind_residents.stamp(self.store, faculty, now, error=str(exc)[:120])
-                return {"skipped": "model unreachable"}
-            out = (
-                await asyncio.to_thread(apply, self.store, now, reply, pass_)
-                if recheck is None
-                else await asyncio.to_thread(
-                    apply, self.store, now, reply, pass_, recheck=recheck)
-            )
-            mind_residents.stamp(self.store, faculty, now)
-            self._bump(faculty)
-            return out
         finally:
             self._rearm(faculty)
             log.debug("job %s re-armed", job)
 
+    async def _pass_once(
+        self,
+        faculty: str,
+        prepare: Callable[..., Any],
+        apply: Callable[..., dict[str, Any]],
+        *,
+        enabled: bool,
+        recheck: Callable[..., Any] | None = None,
+    ) -> tuple[str, dict[str, Any]]:
+        """One fire. Returns `(outcome, row)` -- the outcome named by the
+        branch that took it, which is the only place it is known for certain.
+        """
+        if not enabled:
+            return KNOB_OFF, {"skipped": KNOB_OFF}
+        now = self.now()
+        refractory, offset = PHASES[faculty]
+        state = mind_residents.load_reflective(self.store)
+        ready, remaining = mind_residents.due(
+            state, faculty, now, refractory_s=refractory, offset_s=offset
+        )
+        if not ready:
+            return REFRACTORY, {"skipped": REFRACTORY, "in_s": round(remaining, 1)}
+        pass_ = await asyncio.to_thread(prepare, self.store, now)
+        if pass_ is None:
+            # A pass with nothing to look at has still run: the stamp moves
+            # so the faculty does not re-prepare every ten seconds.
+            mind_residents.stamp(self.store, faculty, now)
+            return NOTHING_TO_DO, {"skipped": NOTHING_TO_DO}
+        try:
+            reply = await self._ask(pass_, f"mind.{faculty}")
+        except _Held:
+            # Not a run: the stamp stays where it is and the re-arm below
+            # brings the faculty back as soon as the reply is over.
+            return HELD, {"skipped": HELD}
+        except Exception as exc:  # noqa: BLE001 - a dead tier is not a lost job
+            # TASK 100 E.3: not a run either, for exactly the reason the line
+            # above gives. The ATTEMPT is stamped (so `_rearm` comes back at
+            # `RETRY_S` rather than at the 1 s floor) and the refractory stamp
+            # is left where it is, so a dead tier does not cost the faculty a
+            # full refractory it never spent thinking.
+            log.info("%s: model call failed (%s: %s)", faculty, type(exc).__name__, exc)
+            mind_residents.stamp_attempt(
+                self.store, faculty, now, error=str(exc)[:120]
+            )
+            return UNREACHABLE, {"skipped": UNREACHABLE}
+        out = (
+            await asyncio.to_thread(apply, self.store, now, reply, pass_)
+            if recheck is None
+            else await asyncio.to_thread(
+                apply, self.store, now, reply, pass_, recheck=recheck)
+        )
+        mind_residents.stamp(self.store, faculty, now)
+        return RAN, out
+
     # ----------------------------------------------------------- the jobs
 
     async def run_predict(self) -> dict[str, Any]:
-        """`jobs.yaml:169-173` + s9: score what is due, forecast, publish."""
+        """`jobs.yaml:169-173` + s9: score what is due, forecast, publish.
+
+        **Counted like the armed faculties (TASK 100 E.2.3) and NOT given
+        E.3's attempt stamp, which it does not need.** `mind_predict` is an
+        `every_s=300` job: it holds no refractory stamp of its own, the
+        scheduler re-arms it at dispatch whatever the handler returns, and a
+        failed fire therefore costs it nothing. That is not a deduction, it is
+        the control the outage measured: in the hour from 19:50Z on 2026-09-24
+        predict made fourteen calls to tier B and six answered, while
+        preoccupation -- same tier, same priority -- made three and none did,
+        because each failure had bought the dead tier another 1800 s. Its
+        cadence IS `RETRY_S`, which is where that number comes from.
+        """
+        return await self._counted("predict", self._predict_once)
+
+    async def _predict_once(self) -> tuple[str, dict[str, Any]]:
         if not self.config.predict:
-            return {"skipped": "knob off"}
+            return KNOB_OFF, {"skipped": KNOB_OFF}
         now = self.now()
         scored = await asyncio.to_thread(predict_engine.score_due, self.store, now)
         pass_ = await asyncio.to_thread(predict_engine.prepare, self.store, now)
         out: dict[str, Any] = {"scored": scored}
+        outcome = RAN
         if pass_ is None:
-            out["skipped"] = "gate closed"
+            outcome = GATE_CLOSED
+            out["skipped"] = GATE_CLOSED
         else:
             pass_.tier = self.config.predict_tier
             pass_.priority = self.config.predict_priority
             try:
                 reply = await self._ask(pass_, "mind.predict")
             except _Held:
-                out["skipped"] = "held"
+                outcome = HELD
+                out["skipped"] = HELD
                 reply = None
             except Exception as exc:  # noqa: BLE001
                 log.info("predict: model call failed (%s: %s)", type(exc).__name__, exc)
-                out["skipped"] = "model unreachable"
+                outcome = UNREACHABLE
+                out["skipped"] = UNREACHABLE
                 reply = None
             else:
                 out["forecast"] = await asyncio.to_thread(
                     predict_engine.apply, self.store, now, reply, pass_
                 )
-                self._bump("predict")
         knobs = predict_engine.Knobs(
             consume=self.config.predict_consume,
             likely_next=self.config.predict_likely_next,
             offers=self.config.predict_offers,
         )
+        # Written every run, idle or not (s9), so the consumable is published
+        # even on a fire that reached no model -- which is why this line sits
+        # outside the branch and why the outcome is decided above it.
         out["consumable"] = await asyncio.to_thread(
             lambda: predict_engine.consumable(self.store, now, knobs=knobs)
         )
-        return out
+        return outcome, out
 
     async def run_loom(self) -> dict[str, Any]:
         return await self._pass(
@@ -510,29 +758,36 @@ class ReflectiveJobs:
         return recheck
 
     async def run_belief(self) -> dict[str, Any]:
-        """The one faculty with no model call (`beliefs.py`, s10.4)."""
+        """The one faculty with no model call (`beliefs.py`, s10.4).
+
+        So it has no `model unreachable` outcome and needs no attempt stamp:
+        its only failure is a raise out of `tick`, which the scheduler already
+        records as an ERROR row and `_counted` counts as `raised`.
+        """
         try:
-            if not self.config.belief:
-                return {"skipped": "knob off"}
-            now = self.now()
-            refractory, offset = PHASES["belief"]
-            state = mind_residents.load_reflective(self.store)
-            ready, remaining = mind_residents.due(
-                state, "belief", now, refractory_s=refractory, offset_s=offset
-            )
-            if not ready:
-                return {"skipped": "refractory", "in_s": round(remaining, 1)}
-            out = await asyncio.to_thread(belief_engine.tick, self.store, now)
-            mind_residents.stamp(self.store, "belief", now)
-            self._bump("belief")
-            return out
+            return await self._counted("belief", self._belief_once)
         finally:
             self._rearm("belief")
+
+    async def _belief_once(self) -> tuple[str, dict[str, Any]]:
+        if not self.config.belief:
+            return KNOB_OFF, {"skipped": KNOB_OFF}
+        now = self.now()
+        refractory, offset = PHASES["belief"]
+        state = mind_residents.load_reflective(self.store)
+        ready, remaining = mind_residents.due(
+            state, "belief", now, refractory_s=refractory, offset_s=offset
+        )
+        if not ready:
+            return REFRACTORY, {"skipped": REFRACTORY, "in_s": round(remaining, 1)}
+        out = await asyncio.to_thread(belief_engine.tick, self.store, now)
+        mind_residents.stamp(self.store, "belief", now)
+        return RAN, out
 
     async def run_curiosity_decay(self) -> dict[str, Any]:
         """`IV:2551-2555`, `curiosity.py:538-591`: the decay commit."""
         if not self.config.curiosity_decay:
-            return {"skipped": "knob off"}
+            return {"skipped": KNOB_OFF}
         return await asyncio.to_thread(
             mind_residents.decay_curiosities, self.store, self.now()
         )
@@ -540,13 +795,13 @@ class ReflectiveJobs:
     async def run_rest_beats(self) -> dict[str, Any]:
         """`IV:2512-2545`: a moment on every `resting` flip."""
         if not self.config.rest_beats:
-            return {"skipped": "knob off"}
+            return {"skipped": KNOB_OFF}
         return await asyncio.to_thread(mind_residents.rest_beats, self.store, self.now())
 
     async def run_writeback(self) -> dict[str, Any]:
         """`IV:515-526,980-1038`: fold a voiced realization back as a moment."""
         if not self.config.writeback:
-            return {"skipped": "knob off"}
+            return {"skipped": KNOB_OFF}
         return await asyncio.to_thread(
             self._drain_once, self.store, self.now(), self.config.writebacks
         )
@@ -576,7 +831,12 @@ class ReflectiveJobs:
         }
 
     def health(self) -> dict[str, Any]:
-        """What `/health.mind.reflective` reports."""
+        """What `/health.mind.reflective` reports.
+
+        And as of TASK 100 E.2.3 it really does: `MindLoop._reflective_health`
+        is the caller this sentence named from the day it was written and did
+        not have until then.
+        """
         state = mind_residents.load_reflective(self.store)
         return {
             "enabled": self.config.enabled,
@@ -587,8 +847,35 @@ class ReflectiveJobs:
             "preoccupation_recheck": self.config.preoccupation_recheck,
             "writeback": self.config.writebacks,
             "phases": {k: {"refractory_s": v[0], "offset_s": v[1]} for k, v in PHASES.items()},
-            "last": {k: state.get(f"last_{k}_at") for k in PHASES},
-            "passes": dict(self.counters),
+            "retry_s": RETRY_S,
+            "last": {k: state.get(mind_residents.run_key(k)) for k in PHASES},
+            # TASK 100 E.3. `last` is the last PASS; this is the last fire that
+            # reached the tier and got nothing, and the error it got. They are
+            # two keys because they are two facts: a `last_attempt` newer than
+            # `last` is a faculty currently retrying against a tier that is not
+            # answering, which is precisely the state the 19:50:17Z fire was in
+            # while its `jobs` row read `success`. `error` is cleared by the
+            # next clean stamp (E.2.1), so a string here is about the failure
+            # at `last_attempt` and no older one.
+            "last_attempt": {
+                k: state.get(mind_residents.attempt_key(k)) for k in PHASES
+            },
+            "error": {k: state.get(mind_residents.error_key(k)) for k in PHASES},
+            # TASK 100 E.2.3. `passes` keeps its old meaning exactly -- fires
+            # that reached `apply` -- and is a VIEW of `outcomes` rather than a
+            # second counter, so the two cannot disagree. `outcomes` is the
+            # answer to "is this faculty firing or declining, and why", which
+            # before this existed only in `brain.log`: `Scheduler._run_capped`
+            # discards the handler's return value and writes `success` with
+            # `detail=""` for all six outcomes, and these jobs are `quiet` so
+            # no history row carries it either.
+            #
+            # In-memory, so it counts THIS process's fires and resets on a
+            # restart -- which is the honest shape for a question about what a
+            # running brain is doing; the facts that must survive a restart are
+            # the three state-backed keys above and `unheard` below.
+            "passes": {k: v.get(RAN, 0) for k, v in self.counters.items()},
+            "outcomes": {k: dict(v) for k, v in self.counters.items()},
             # Task 23 Part B. A realization that was delivered and whose
             # `speech_outcome` never landed is dropped rather than credited,
             # and this is where that shows: a number that climbs means the
@@ -609,8 +896,20 @@ class _Held(Exception):
 #: The nine specs. Five armed (the phase offsets, module docstring), four on a
 #: plain interval; every one `quiet` (task 12 Part D) because between them they
 #: fire about 26,000 times a day and `ledger` is never pruned (store contract
-#: rule 2). What the *mind* records per pass is written regardless: one
-#: `reflective_pass` row per faculty pass.
+#: rule 2).
+#:
+#: **What the mind records per pass, stated as the code actually does it.**
+#: TASK 100 E.2.2: this comment used to read "written regardless: one
+#: `reflective_pass` row per faculty pass", and that was false for every path
+#: that does not reach `apply`. The row is written by the ENGINES' `apply`
+#: (`loom._record`, `replay`, `preoccupation`) and by `belief.tick`, so a fire
+#: leaves one only when the model answered and `apply` ran -- five of the six
+#: outcomes in `OUTCOMES` (knob off, refractory, nothing to work on, held,
+#: model unreachable) write no row at all, and `belief.tick` writes none when
+#: its own tally declines. That is not a defect to fix here (these jobs are
+#: `quiet` precisely so 26,000 fires a day do not fill an unpruned table);
+#: it is the reason the outcome COUNTERS exist, and the reason the 19:50:17Z
+#: tier failure left nothing but a log line.
 JOB_SPECS: tuple[JobSpec, ...] = (
     JobSpec(
         name=PREDICT_JOB, every_s=PREDICT_S, handler=PREDICT_JOB, misfire="skip",
@@ -666,6 +965,19 @@ def register_jobs(scheduler: Any, brain: Any) -> list[str]:
         with contextlib.suppress(Exception):
             brain.reflective = jobs
     jobs._scheduler = scheduler
+    # TASK 100 D: the enabled set, printed from the config these handlers hold
+    # and at the moment it is known to be theirs. `ReflectiveConfig.describe`
+    # says why it is here and not at boot.
+    try:
+        log.info("%s", jobs.config.describe())
+    except Exception as exc:  # noqa: BLE001 - one line is not worth nine jobs
+        # And it is a WARNING, not a suppressed nothing: a line that vanishes
+        # quietly is the ambiguity this line exists to remove.
+        log.warning(
+            "reflective: the enabled set could not be described (%s: %s)",
+            type(exc).__name__,
+            exc,
+        )
     # The stamps are seeded before the first fire so a cold start's phases are
     # the rules' phases and not "everything at once" (`IV:695-697`).
     with contextlib.suppress(Exception):
@@ -693,17 +1005,28 @@ __all__ = [
     "BELIEF_JOB",
     "DECAY_JOB",
     "DECAY_S",
+    "GATE_CLOSED",
+    "HELD",
     "JOB_OF",
+    "KNOB_OF",
+    "KNOB_OFF",
     "JOB_SPECS",
     "LOOM_JOB",
+    "NOTHING_TO_DO",
+    "OUTCOMES",
     "PHASES",
     "PREDICT_JOB",
     "PREDICT_S",
     "PREOCCUPATION_JOB",
+    "RAISED",
+    "RAN",
+    "REFRACTORY",
     "REPLAY_JOB",
     "REST_JOB",
+    "RETRY_S",
     "REVERIE_JOB",
     "SPIN_S",
+    "UNREACHABLE",
     "WRITEBACK_JOB",
     "ReflectiveConfig",
     "ReflectiveJobs",

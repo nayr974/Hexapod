@@ -33,18 +33,37 @@ landed code, one per line of the brief:
   * the resolve branch left without its drop -> "the crops outlived the resolve"
   * `enforce_bound` turned into a no-op      -> "the bound did not hold"
 
+RE-SEEN TO FAIL 2026-09-24 (task 97 Part C), because the RIG of
+`test_the_crop_costs_the_tick_less_than_a_millisecond` changed under those
+mutations and a rig change that quietly makes an old mutation survivable is
+exactly the risk. All three were re-applied to this tree and produced the same
+red, test for test, as on 2026-09-13. A fourth was added, because none of the
+three touches the timing assertion and its only prior seen-to-fail was the
+collection error above, which this file itself calls the weak kind: with
+`reduce_frame`'s fallback area-averaging instead of decimating it reads 31.362
+ms p95 and goes red. A fifth found a hole the old rig had too -- a `capture`
+that refuses every call would have made that timing PASS, faster than ever, on
+a loop that captured nothing -- and the `captured == 60` assertion that closes
+it was driven red with the writer disabled. Receipts:
+`bench/97/gx10-1/97c-tests-seen-to-fail.txt`.
+
 NO PID LITERAL IS EVER ASSERTED. `persons.py` mints with
 `secrets.token_hex(3)`, so the string is not reproducible between runs (task 35
 Part A's finding); what is asserted is its shape and where it went.
 
-These run offline: no ONNX, no GPU, no camera, no store socket, and nothing is
-written outside `tmp_path`.
+These run offline: no ONNX, no camera, no store socket, and nothing is written
+outside `tmp_path`. One line reads the GPU -- `_box_conditions` shells out to
+`nvidia-smi` for the utilisation, which is the quantity task 97 Part C found
+behind the crop budget's intermittency -- and it is a READ with no CUDA
+context, no GPU work, and a string saying so on every way it can fail.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import resource
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -517,17 +536,91 @@ def test_a_full_queue_drops_the_crop_and_never_blocks_the_tick(tmp_path: Path) -
 # =====================================================================
 
 
+def _memcpy_gbps(mb: int = 16, reps: int = 3) -> float:
+    """DRAM bandwidth from PRE-FAULTED buffers, in GB/s. About 2 ms, stdlib
+    only, and it touches no GPU.
+
+    Two `bytearray`s are allocated (which faults every page in, since
+    `bytearray(n)` zeroes) and copied once to warm the path, so the timed
+    copies measure DRAM traffic and NOT the kernel zeroing fresh anonymous
+    pages -- the two are different quantities and this instrument exists to
+    separate them. Measured on gx10-1 2026-09-24 (task 97 Part C): 28 to 41
+    GB/s with the engine quiet, 5 to 15 GB/s while it decodes hard.
+    """
+    n = int(mb) << 20
+    src, dst = bytearray(n), bytearray(n)
+    view_src, view_dst = memoryview(src), memoryview(dst)
+    view_dst[:] = view_src                            # warm, outside the clock
+    t0 = time.perf_counter()
+    for _ in range(int(reps)):
+        view_dst[:] = view_src
+    dt = time.perf_counter() - t0
+    return (reps * n) / dt / 1e9 if dt > 0 else float("nan")
+
+
+def _gpu_utilisation() -> str:
+    """`nvidia-smi utilization.gpu` and the power draw, as a string.
+
+    A READ, not a load: no CUDA context, no GPU work, nothing imported. The
+    tests run offline by contract (this file's header), so every way this can
+    fail -- no driver, no binary, a hung query -- returns a string that says
+    so and the reading carries that instead.
+
+    THE POWER DRAW IS HERE BECAUSE `utilization.gpu` ALONE DOES NOT
+    DISCRIMINATE. Measured 2026-09-24: it read 91 to 96 percent both while the
+    engine decoded hard (50 to 58 W, memcpy 7 to 12 GB/s) and while it
+    coasted (18 to 21 W, memcpy 28 to 41 GB/s), and it is the bandwidth the
+    crop's tail follows. `utilization.gpu` is "some kernel was resident", not
+    "the memory system is busy".
+    """
+    try:
+        done = subprocess.run(
+            ["nvidia-smi", "--query-gpu=utilization.gpu,power.draw",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5, check=True)
+    except (OSError, subprocess.SubprocessError):     # no driver, no binary
+        return "gpu unavailable"
+    try:
+        util, power = (v.strip() for v in done.stdout.strip().split(",", 1))
+    except ValueError:                                # pragma: no cover
+        return f"gpu {done.stdout.strip()!r}"
+    return f"gpu {util} % / {power} W"
+
+
 def _box_conditions() -> str:
-    """The box's CPU pressure and load, for the reading below to carry.
+    """What the box was doing, for the reading below to carry.
 
     A wall-clock budget is a measurement of the code AND of the machine, so the
     machine goes in the record beside the number rather than in prose about it
     (CLAUDE.md: the condition under which a number holds goes into the data
-    beside it, where a reader of one row can see it). `some avg10` from
-    `/proc/pressure/cpu` is the share of the last ten seconds in which at least
-    one task was stalled waiting for CPU; the load average is the runnable
-    count. Neither is asserted on -- see the note at the assertion for why a
-    threshold on them was ruled and reversed.
+    beside it, where a reader of one row can see it).
+
+    REBUILT 2026-09-24 (task 97 Part C) BECAUSE THE FIRST VERSION RECORDED THE
+    TWO QUANTITIES THAT READ CLEAN THROUGH EVERY FAILURE. gx10-1 is one
+    121 GiB unified pool with no separate VRAM, so the engine's decode takes
+    the DRAM bandwidth from the CPU: CPU work touching fresh anonymous memory
+    runs up to 3x slower while the GPU decodes. `/proc/pressure/cpu`, the load
+    average, `/proc/pressure/memory` and `/proc/pressure/io` all read unchanged
+    through it -- the memory and io files sit at 0.00 with every reclaim
+    counter at zero, so they are not the better instrument either. So:
+
+      * `memcpy` is the instrument that MOVES. 28 to 41 GB/s quiet, 5 to 15
+        GB/s under decode. On the OLD retained rig, fired inside the engine's
+        own decode bursts, this budget was crossed 5 times in 10; on the
+        drained rig below, 0 times in 50 windows chosen for low bandwidth,
+        worst p95 1.963 ms (`bench/97/gx10-1/97c-measurements.txt`).
+      * `gpu` is the cause, read straight from the driver -- with its power
+        draw, because the utilisation percentage alone does not discriminate
+        (see `_gpu_utilisation`).
+      * `psi` and `load` STAY, as a DECLARED NEGATIVE CONTROL. They are
+        evidence precisely because they do not move: a failing reading that
+        shows them clean is what rules load out, and ruling load out is why
+        the xfail below was reversed and stays reversed. They are kept as the
+        control, never read as the better instrument.
+
+    None of the four is asserted on. See the note at the assertion for why a
+    threshold on any of them -- load, pressure, bandwidth or GPU -- retires
+    the signal the same way.
     """
     try:
         with open("/proc/pressure/cpu") as fh:
@@ -538,7 +631,8 @@ def _box_conditions() -> str:
         load = " ".join(f"{v:.2f}" for v in os.getloadavg())
     except OSError:                                   # pragma: no cover
         load = "load unavailable"
-    return f"[{psi}; load {load}]"
+    return (f"[{psi}; load {load}; memcpy {_memcpy_gbps():.1f} GB/s; "
+            f"{_gpu_utilisation()}]")
 
 
 def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None:
@@ -550,16 +644,61 @@ def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None
     write (to a disk that is 94 % full) happen on a worker thread and the TICK
     pays two array copies on a 1920x1080 frame. This measures exactly what the
     tick pays -- `MintCrops.capture` up to the `put` -- at p95 over 60 mints.
+
+    THE RIG DRAINS, BECAUSE THE ROBOT DRAINS (2026-09-24, task 97 Part C).
+    The worker thread is stubbed out so nothing touches a disk inside the
+    clock, and until today the jobs it never collected stayed on the queue:
+    all 60 crops alive at once, so every iteration faulted brand-new
+    anonymous pages and the KERNEL ZEROING THEM was what the clock measured.
+    Measured both ways on this box 2026-09-24: **279 minor faults per capture
+    retained against 4.4 drained**, p95 0.93-0.96 ms against 0.57-0.65 ms with
+    the engine quiet, and -- fired inside the engine's own decode bursts --
+    5 crossings of this ceiling in 10 retained against 0 in 50 drained
+    (`bench/97/gx10-1/97c-measurements.txt`). In production `_run` pops each
+    job and the arrays are freed, so the allocator hands the same buffers back
+    on the next mint and no page is fresh. The `get_nowait()` below is OUTSIDE
+    the timed region and is the whole of the difference: it makes this measure
+    `capture` on the robot's heap instead of on a heap no tick ever has.
+
+    IT IS NOT A TOLERANCE. The ceiling did not move, and the claim that a
+    `reduce_frame` regression still fails this was DRIVEN rather than
+    asserted: with the no-cv2 fallback area-averaging instead of decimating
+    (the "better downscale" `reduce_frame`'s own docstring declined to pay
+    for) this read p95 31.362 ms and went red, receipt in
+    `bench/97/gx10-1/97c-tests-seen-to-fail.txt` as mutation 97C-4. The
+    sensitivity that buys is about 3.5x on the numpy path (0.57 ms measured
+    against a 2.0 ms ceiling) and it is a BUDGET guard, not a correctness one:
+    the same file records `reduce_frame` returning `bgr.copy()` -- the frame
+    not reduced at all -- reading FOUR TIMES FASTER, because a contiguous
+    6.2 MB memcpy beats a strided gather of a ninth the bytes. What catches
+    that one is `test_the_frame_written_is_no_larger_than_the_faces_feeds_frame`.
     """
     box = _box_conditions()
     crops = mc.MintCrops(tmp_path / "mints", queue_max=10**6)
     crops._ensure_thread = lambda: None       # type: ignore[method-assign]
     frame = a_frame(DECODED)
     samples = []
+    usage_before = resource.getrusage(resource.RUSAGE_SELF)
     for i in range(60):
         t0 = time.perf_counter()
-        crops.capture(f"{i:06x}", frame, (820, 380, 1020, 640))
+        queued = crops.capture(f"{i:06x}", frame, (820, 380, 1020, 640))
         samples.append((time.perf_counter() - t0) * 1000.0)
+        if queued:                            # the drain, off the clock
+            crops._queue.get_nowait()
+    usage_after = resource.getrusage(resource.RUSAGE_SELF)
+    # AND THE LOOP DID THE WORK. `capture` counts every refusal and raises
+    # nothing, so a regression that made it refuse (a bad box, a pid it will
+    # not take, `PERCEPTION_MINT_CROPS=0`) would leave this timing 60 early returns
+    # at a few microseconds each and PASS -- faster than ever, on a rig that
+    # captured nothing. The old retained rig had the same hole. The drain is
+    # conditional above so that this line, and not a bare `queue.Empty` from
+    # inside the loop, is what a reader sees.
+    assert crops.counters.captured == 60, (
+        f"only {crops.counters.captured} of 60 captures were queued, so the "
+        f"timing above measured refusals, not crops: {crops.counters}")
+    user_ms = (usage_after.ru_utime - usage_before.ru_utime) * 1000.0 / 60.0
+    sys_ms = (usage_after.ru_stime - usage_before.ru_stime) * 1000.0 / 60.0
+    faults = (usage_after.ru_minflt - usage_before.ru_minflt) / 60.0
     samples.sort()
     p95 = samples[int(0.95 * len(samples))]
     p50 = samples[len(samples) // 2]
@@ -581,25 +720,48 @@ def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None
     except ImportError:
         deployed = False
     ceiling = 1.0 if deployed else 2.0
-    # 2026-09-24: RECORDED ON EVERY RUN, PASS OR FAIL. This test failed three
-    # times in fifteen minutes on 2026-09-24 (01:17, 01:22, 01:30Z) with clean
-    # whole-tree runs either side (23:51, 00:34, 01:41Z), and the cause is NOT
-    # established. What it is not: the box's load. Paired measurements of this
-    # same p95 against `/proc/pressure/cpu` and the load average read 0.93 to
-    # 1.55 ms at load 3.16 to 6.09 and pressure 1.29 to 1.48 -- nowhere near
-    # the 2.0 ms ceiling, at the very load that was live during the failures
-    # (avg10 mean 1.88, max 5.45, sampled through one of them). `tests/rules/`
-    # alone passes all 4,166, and no `cv2` stub exists in the suite that would
-    # flip the branch below to the 1.0 ms ceiling.
+    # 2026-09-24: RECORDED ON EVERY RUN, PASS OR FAIL, AND THE CAUSE IS NOW
+    # ESTABLISHED (task 97 Part C). This test failed three times in fifteen
+    # minutes on 2026-09-24 (01:17, 01:22, 01:30Z) with clean whole-tree runs
+    # either side, and the suite was never involved: run SOLO it failed 14 of
+    # 14 while the GPU decoded at 96 percent, and the six earlier solo greens
+    # that read as "it passes alone" had been taken on an idle GPU.
     #
-    # So the conditions are recorded rather than the assertion weakened. An
-    # xfail above a load threshold was ruled and then REVERSED on this
-    # evidence: a threshold chosen to explain failures that load does not
-    # reproduce is a qualifier that cannot fail, and it would make this suite
-    # green by construction and retire the only signal there is. The next
-    # occurrence arrives with its own conditions attached instead.
+    # THE MECHANISM. gx10-1 is one 121 GiB unified pool with no separate VRAM,
+    # so `VLLM::Worker` decoding starves CPU memory traffic. Under the old
+    # retained rig `capture` took 279 minor page faults; the 6.2 MB frame
+    # stays in cache, so the copies are not the bandwidth-bound part -- what
+    # is, is the KERNEL ZEROING about 1.1 MB of fresh anonymous pages per
+    # capture, pure DRAM write traffic, and it lands in SYSTEM time. Measured
+    # here: retained 0.25-0.90 ms/capture of system time, drained 0.00-0.05.
+    # The Part C investigation's wider sweep put crop p95 over this ceiling
+    # 0 times in 98 windows above 25 GB/s of CPU bandwidth and 22 times in 70
+    # below 22 GB/s. `/proc/pressure/{cpu,memory,io}`, the load average and
+    # `free` read clean through every one of them -- which is why they are
+    # still printed above, as the negative control.
+    #
+    # WHAT DID NOT HAPPEN: the assertion was not weakened. The xfail above a
+    # load threshold was ruled and then REVERSED, and it stays reversed. Load
+    # is now positively measured NOT to be the driver, so a load threshold
+    # would be the qualifier-that-cannot-fail; and a bandwidth or GPU
+    # threshold, now that the driver IS known, would retire the signal exactly
+    # the same way -- it would excuse the failure on the ground that the box
+    # was busy, which is the reading, not the licence. What changed is the
+    # RIG (see the docstring): it now drains as production drains, so what is
+    # timed is what the tick pays on the robot's heap. The margin under the
+    # ceiling is measured, not chosen: with the engine quiet, p50 0.551-0.616
+    # and p95 0.567-0.653 ms over 20 consecutive runs; through pytest with the
+    # GPU at 94 percent and the memcpy at 10-12 GB/s, p95 0.617-0.686 ms.
+    # IT IS NOT FLAT, and this is the number to watch: in the tightest
+    # bandwidth windows found (memcpy 7-11 GB/s) the drained rig's p95 reached
+    # 1.963 ms, 98 percent of the ceiling, with single captures over 3 ms. It
+    # did not cross in 50 such windows, but a future failure here is more
+    # likely to be that tail than a regression, and the reading now prints the
+    # bandwidth that tells them apart.
     reading = (f"crop cost: p95 {p95:.3f} ms, p50 {p50:.3f} ms, "
                f"{'cv2' if deployed else 'numpy'} path, ceiling {ceiling} ms; "
+               f"per capture {user_ms:.3f} ms user / {sys_ms:.3f} ms sys / "
+               f"{faults:.1f} minor faults; "
                f"box at start {box}, at end {_box_conditions()}")
     print(reading)
     assert p95 < ceiling, (

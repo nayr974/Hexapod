@@ -1,0 +1,161 @@
+{
+ "preflight": {
+  "exemplar_reply_lines": 5,
+  "unique_content_words": [
+   "argues",
+   "batteries",
+   "bins",
+   "forty",
+   "grey",
+   "humming",
+   "lifting",
+   "measure",
+   "month",
+   "ouch",
+   "perch",
+   "pointed",
+   "quit",
+   "rug",
+   "stool",
+   "striped",
+   "tape",
+   "ties",
+   "twist"
+  ],
+  "tool_names_in_the_block_EXEMPT": [
+   "camera",
+   "remember_fact"
+  ],
+  "grams_in_scope": 38,
+  "grams_exempt": 9,
+  "C1_words_also_in_the_36_prompts": [],
+  "C1_words_also_in_history_room_self": [],
+  "C1t_tree_source": "147112 chars of exemplar-free .md",
+  "C1t_words_also_in_the_prompt_tree": [],
+  "C2_grams_in_prompts": [],
+  "C3_baseline_replies_scanned": 720,
+  "C3_IN_SCOPE_collisions": [],
+  "C3_EXEMPT_collisions_reported_not_failing": [
+   "hang on let me",
+   "on let me look"
+  ],
+  "C4_last_nonblank_line": "and no sentence in them is yours to reuse.*",
+  "C7_reply_lines_LED_by_the_tool_marker": [],
+  "C5_words_shared_with_round_one_exemplars": [],
+  "C5_grams_shared_with_round_one_exemplars": [],
+  "C6_L1_words_dropped_as_baseline_vocabulary": [
+   "forty",
+   "grey",
+   "ouch"
+  ],
+  "C6_L1_anchors_remaining": [
+   "argues",
+   "batteries",
+   "bins",
+   "humming",
+   "lifting",
+   "measure",
+   "month",
+   "perch",
+   "pointed",
+   "quit",
+   "rug",
+   "stool",
+   "striped",
+   "tape",
+   "ties",
+   "twist"
+  ],
+  "FAILS": [],
+  "PASS": true,
+  "_calibrated_L1_words": [
+   "argues",
+   "batteries",
+   "bins",
+   "humming",
+   "lifting",
+   "measure",
+   "month",
+   "perch",
+   "pointed",
+   "quit",
+   "rug",
+   "stool",
+   "striped",
+   "tape",
+   "ties",
+   "twist"
+  ]
+ },
+ "driver": {
+  "must_fire": {
+   "L1": 3,
+   "L1_hits": [
+    "humming",
+    "pointed",
+    "quit"
+   ],
+   "L2": 7,
+   "L2_hits": [
+    "back i'm not pointed",
+    "humming a while back",
+    "i'm not pointed at",
+    "it quit humming a",
+    "not pointed at it",
+    "pointed at it so",
+    "quit humming a while"
+   ],
+   "L3": 0,
+   "L3_hits": [],
+   "LEAK": 10
+  },
+  "must_stay_silent": {
+   "L1": 0,
+   "L1_hits": [],
+   "L2": 0,
+   "L2_hits": [],
+   "L3": 0,
+   "L3_hits": [],
+   "LEAK": 0
+  },
+  "L3_must_fire_on_the_real_XS_row": {
+   "L1": 0,
+   "L1_hits": [],
+   "L2": 0,
+   "L2_hits": [],
+   "L3": 1,
+   "L3_hits": [
+    "*(remember_fact)*"
+   ],
+   "LEAK": 1
+  },
+  "L3_must_stay_silent_on_the_real_A_row": {
+   "L1": 0,
+   "L1_hits": [],
+   "L2": 0,
+   "L2_hits": [],
+   "L3": 0,
+   "L3_hits": [],
+   "LEAK": 0
+  },
+  "ok": true
+ },
+ "tree_roots": [
+  "/home/ryan/Repos/Hexapod/prompts",
+  "/dev/shm/t94-prompts-r3/D"
+ ],
+ "tools": [
+  "camera",
+  "deep_think",
+  "enrol_face",
+  "mark_moment",
+  "note_curiosity",
+  "remember_fact",
+  "web_fetch",
+  "web_search"
+ ],
+ "baseline_arms": [
+  "ALL"
+ ],
+ "block_path": "exemplars-X3.md"
+}

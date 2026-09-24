@@ -638,6 +638,77 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
     last word is not in the partials at all (results 87: the same four of twelve
     at every setting tested).
 
+12. **The GPU's decode takes the DRAM bandwidth, and no CPU instrument
+    sees it.** gx10-1 is one 121 GiB unified pool with no separate VRAM,
+    so `VLLM::Worker` decoding and the CPU compete for the same memory.
+    **CPU work that touches FRESH ANONYMOUS memory runs up to 3x slower
+    while the engine decodes**, because what is bandwidth-bound is the
+    kernel ZEROING the new pages rather than the copying of data: the
+    6.2 MB frame the crop bench reuses stays in cache, and the cost that
+    moves is the ~1.1 MB of fresh anonymous pages faulted per call (280
+    minor faults). Task 97's sweep put it as user time invariant and
+    system time tripling, 0.33 → 0.78 ms per call; this file's own
+    re-measure on 2026-09-24 has system time 0.25 to 0.90 ms per capture
+    on the faulting rig against 0.00 to 0.05 on the non-faulting one,
+    with user time moving too (0.45 to 0.82), so read the SPLIT as the
+    signature and not the invariance of either term. Work on an
+    already-faulted heap barely moves. Perception's tick runs
+    concurrently with engine decode **by design**, so this is a property
+    of the robot's normal operation, not of a bench. Symptom: a CPU-side
+    wall-clock budget that fails intermittently with every CPU
+    instrument reading clean. **`/proc/pressure/cpu`,
+    `/proc/pressure/memory`, `/proc/pressure/io`, the load average and
+    `free` all read unchanged through every failure** — the memory and
+    io files sit at 0.00 with every reclaim counter at zero, so they are
+    not the better instrument either; they are a negative control, and
+    a failure that shows them clean is what rules load out. Check,
+    either of two and neither of them a PSI file: a **3 × 16 MB
+    pre-faulted memcpy** (about 2 ms, stdlib only, no GPU dependency),
+    which reads 28 to 41 GB/s with the engine quiet and 5 to 15 GB/s
+    while it decodes; or **`nvidia-smi
+    --query-gpu=utilization.gpu,power.draw`**. Measured 2026-09-24
+    21:18–21:23Z (task 97 Part C, `bench/97/gx10-1/`): the same
+    60-capture loop in a fresh process, fired inside the engine's own
+    natural decode bursts, crossed its 2.0 ms p95 ceiling **5 times in
+    10** on a rig that faulted 279 pages per call and **0 times in 50**
+    on one that faulted 4.1. Fix taken: none in the code the robot runs
+    — production's `MintCrops._run` pops each job and frees the arrays,
+    so the allocator recycles and no page is fresh. The TEST's rig was
+    made to drain the same way, and the assertion was left
+    unconditional: a load, a bandwidth or a GPU threshold on it would
+    all retire the signal the same way (task 97 C.2 ruling 1).
+    *A caveat on the second instrument, from the same measurement:
+    `utilization.gpu` is WEAK for this. It read 91 to 96 % both when the
+    engine was decoding hard (50 to 58 W, memcpy 7 to 12 GB/s) and when
+    it was barely working (18 to 21 W, memcpy 28 to 41 GB/s), and the
+    crop's tail followed the BANDWIDTH, not the utilisation. Read
+    `power.draw` beside it; the memcpy is the one that needs no GPU
+    query at all.*
+
+13. **gx10-1 is big/LITTLE, 1.89x apart, so any CPU bench on this box
+    names the cores it ran on.** `cpu 0-4,10-14` are Cortex-A725
+    (`CPU part 0xd87`) at 2.808 GHz; `cpu 5-9,15-19` are Cortex-X925
+    (`0xd85`) at 3.9 GHz. Measured 2026-09-24 (task 97 Part C): a
+    pure-Python ALU loop 0.157 s against 0.083 s (**1.89x**), a 32 KiB
+    L1-resident copy 75.4 against 111.2 GB/s (1.47x), and perception's
+    crop 1.277 ms p50 against 0.559 ms (**2.29x**) — the real work's
+    ratio is larger than either micro-bench's, so neither predicts it.
+    A 16 MB memcpy does **not** see the split at all (26 against 30
+    GB/s): it is a DRAM instrument and DRAM is shared, which is the
+    same fact invariant 12 rests on. Symptom: a timing test that fails
+    for a reason nothing in its own output explains, on a box whose
+    scheduler happened to place it. Check: `taskset -c 0-4,10-14`
+    against `taskset -c 5-9,15-19`, and `grep 'CPU part' /proc/cpuinfo`
+    for the mapping — `lscpu` prints both models and no mapping.
+    *CORRECTION to the reading this entry was written from. Task 97's
+    Part C summary said the crop test "fails 3/3 pinned to the little
+    cores and passes 3/3 on the big". Re-measured on 2026-09-24 under
+    the DRAINED rig with the GPU quiet it PASSES on the little cores,
+    3 of 3, p95 1.29 to 1.31 ms against a 2.0 ms ceiling; and even the
+    old RETAINED rig passed there 3 of 3, at p95 1.67 to 1.71 ms. Little
+    cores alone do not fail it. They spend about half the margin, and
+    what spends the other half is invariant 12.*
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any
@@ -724,6 +795,14 @@ once already, in the order a swap meets them.
   filter on the full timestamp.
 - `LIKE '%error%'` matches the KEY: 45 perception rows counted as errors
   were rows holding `"error": null` (results 68).
+- No PSI file and no load average sees the GPU taking the DRAM
+  bandwidth on this box, and `/proc/pressure/memory` and
+  `/proc/pressure/io` read 0.00 with every reclaim counter at zero
+  through it; the instruments that move are a pre-faulted 16 MB memcpy
+  and `nvidia-smi power.draw`, and `utilization.gpu` alone does not
+  discriminate (invariant 12, task 97 Part C).
+- A CPU timing number from gx10-1 that does not name its cores is two
+  numbers 1.89x apart (invariant 13).
 
 ## Where to look first when a turn is slow
 

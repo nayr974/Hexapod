@@ -40,6 +40,62 @@ in 84 B is the precedent for a timeout resized with its reasoning).
 B.2. The whole tree three times green in three different orders as the
 receipt.
 
+## Part C: the crop intermittent, solved (added 2026-09-24 21:10Z from gx10-1's read)
+
+C.1. Not order-dependent: solo it fails 14 of 14 while the GPU decodes at
+96 percent and passes when the GPU is idle; the six earlier solo greens
+were taken on an idle GPU. Mechanism: one unified pool, the GPU's
+decode takes the DRAM bandwidth, and the cost is the KERNEL zeroing
+about 1.1 MB of fresh anonymous pages per capture (280 minor faults;
+user time invariant 0.58 to 0.60 ms, system time 0.33 to 0.78 ms);
+crop p95 crosses 2.0 ms 0 times in 98 runs above 25 GB/s of CPU
+bandwidth and 22 times in 70 below 22 GB/s. /proc/pressure/{cpu,memory,
+io}, the load average and `free` read clean through every failure. The
+280 faults are the RIG's: the test disables the worker and keeps all 60
+crops alive; production drains (`_run` pops and frees), measured at 4.1
+faults per capture and p95 0.56 to 0.63 ms flat against GPU load. The
+robot is not at risk (cv2 path, drained, one mint per event).
+
+C.2. RULED: (1) the xfail stays reversed; no load or bandwidth
+threshold qualifier. (2) The rig matches production: the job is popped
+outside the timed region; the assertion is re-seen-to-fail against the
+three mutations in `bench/35/gx10-1/35d-tests-seen-to-fail.txt` since the
+rig changed under them. (3) `_box_conditions()` records what moves: a
+3 x 16 MB pre-faulted memcpy in GB/s, `nvidia-smi utilization.gpu`, and
+the `getrusage` user/system split; the two PSI files stay as the
+negative control. (4) The finding that outlives the test goes into
+`docs/rules/turn-latency-invariants.md`: on gx10-1 CPU work touching
+fresh anonymous memory runs up to 3x slower while the GPU decodes, no
+PSI file or load average sees it, the instruments are the memcpy and
+the GPU utilisation; and the box is big/LITTLE (cpu 0-4,10-14 at 2.808
+GHz, cpu 5-9,15-19 at 3.9 GHz, 1.89x), so a timing test pinned to the
+little cores fails on its own, and any CPU-side bench on this box names
+its cores. The other three intermittents (prefix-warm, wsclient,
+voice-protocol flush) are re-read against this mechanism first.
+
+C.3. (Corrections 2026-09-24 21:45Z, gx10-1's own, after Part C landed at
+ac2efd83.) The drained rig is NOT flat under load: in the tightest
+bandwidth windows (memcpy 7 to 11 GB/s) its p95 reached 1.963 ms against
+the 2.0 ceiling with single captures over 3 ms, 0 crossings in about 50
+such windows; the margin under load is about 1.0x, not 3.5x.
+`utilization.gpu` is a WEAK instrument (91 to 96 percent both when the
+engine decodes hard at 50 to 58 W and when it coasts at 18 to 21 W); the
+memcpy leads, `power.draw` prints beside utilisation, and C.2's ruling is
+amended to that order. "Little cores fail 3 of 3" does not reproduce
+(3 of 3 pass at 1.36 to 1.56 ms); the big/LITTLE ratio depends on the
+workload (ALU 1.89x, L1 copy 1.47x, the crop 2.29x, a 16 MB memcpy
+barely), so the rule stands and the single number does not. "User
+invariant, system triples" was the wrong framing: both move; the SPLIT
+is the signature. Two tests added beyond the bench/35 mutations (which
+all re-fail on the new rig): 97C-4 drives a `reduce_frame` regression
+(the area-averaging fallback p95 31.4 ms, red; `bgr.copy()` reads 0.17
+ms, four times FASTER, a correctness regression another test catches)
+and 97C-5 closes a hole the old rig shared (a `capture` that refuses
+raises nothing and would have timed sixty early returns as a pass). One
+crossing self-reported: the agent ran `pgrep -f` in a status check,
+self-matching; nothing killed, nothing rests on it; recorded as a
+crossing. C.2's re-read of the other three intermittents is open.
+
 ## Record
 
 `docs/results/97-four-intermittents.md`; the isolation rule that emerges

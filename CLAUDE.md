@@ -989,6 +989,12 @@ other worker's box; a brief names the box it is for.
   without the suffix, and the three traps fail in three directions: too
   few (T against space), too many (epoch against text), one second short
   (the `Z`).
+  A fourth, the empty bound: a cutoff variable left at its empty default
+  (`ts >= ''`) admits every row ever written; on 2026-09-24 a gate
+  called directly, bypassing its argument parsing, ran its serve-line
+  clause at `''`, counted all 16 historical TierUnavailable rows as
+  current and read SHUT (gx10-1, 21:0xZ). A bound is a required
+  argument, and a gate is driven through its entry point.
 - A cumulative counter or histogram has no window without a snapshot at
   the boundary, so a change whose effect is to be read from an engine's
   `/metrics` is preceded by a full scrape stored beside the change (the

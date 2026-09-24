@@ -1,0 +1,125 @@
+Task 97 Part C, gx10-1, 2026-09-24 21:12Z - 21:24Z. Measured by the Part C
+agent; the captured stdout of the runs below, with the command that produced
+each. Box clock is UTC (`date -u`). Nothing here created GPU load: every
+"busy" sample was taken by WAITING for the live engine's own decode bursts,
+which ran about 3-5 s every 10-30 s through the window (see
+`97c-gpu-1hz.log`, a 1 Hz `nvidia-smi` record kept across the whole session).
+Peak memory of any experiment: about 100 MB (2 x 16 MB memcpy buffers, a
+6.2 MB frame, and at most 60 x 0.85 MB of retained crops). Nothing was
+written to the engine's NVMe beyond pytest's own tmp dirs (a few KB); the
+crop writer's worker thread is stubbed out in every rig here, so no JPEG was
+ever encoded or written.
+
+Scripts: rigs.py (both rigs, one process), one.py (one sample per FRESH
+process, gated on GPU), bwgate.py (drained rig, gated on low DRAM
+bandwidth), cores.py (the big/LITTLE micro-benches).
+
+================================================================
+1. THE TWO RIGS SIDE BY SIDE, GPU QUIET (9 %)
+   $ uv run --no-project --with numpy python rigs.py      (x4)
+================================================================
+gpu=9  memcpy=17.1 GB/s  at 21:13:10Z
+retained: p50 0.920 p95 0.963 max 1.186 ms | minflt/cap 274.5 | user 0.452 sys 0.467 ms/cap
+drained : p50 0.559 p95 0.564 max 0.572 ms | minflt/cap   0.0 | user 0.560 sys 0.000 ms/cap
+gpu=9  memcpy=28.7 GB/s  at 21:13:24Z
+retained: p50 0.834 p95 0.926 max 0.938 ms | minflt/cap 274.5 | user 0.563 sys 0.283 ms/cap
+drained : p50 0.561 p95 0.574 max 0.582 ms | minflt/cap   0.0 | user 0.563 sys 0.000 ms/cap
+gpu=9  memcpy=28.8 GB/s  at 21:13:24Z
+retained: p50 0.917 p95 0.960 max 0.965 ms | minflt/cap 274.5 | user 0.632 sys 0.284 ms/cap
+drained : p50 0.558 p95 0.569 max 0.573 ms | minflt/cap   0.0 | user 0.560 sys 0.000 ms/cap
+gpu=9  memcpy=29.2 GB/s  at 21:13:24Z
+retained: p50 0.914 p95 0.955 max 0.971 ms | minflt/cap 274.5 | user 0.630 sys 0.284 ms/cap
+drained : p50 0.560 p95 0.572 max 0.576 ms | minflt/cap   0.0 | user 0.562 sys 0.000 ms/cap
+
+NOTE on the fault counts. 274.5 / 0.0 here; 279 / 4.1-4.5 under pytest and in
+a fresh single-sample process. 0.0 is this harness's artefact: it runs the
+retained rig first, so by the drained run the allocator holds a large free
+pool it never returns. The honest pair is 279 against 4.1 (sections 3, 4, 6).
+
+================================================================
+2. big/LITTLE, GPU QUIET
+   $ taskset -c 0-4,10-14 ... rigs.py   /  taskset -c 5-9,15-19 ... rigs.py
+   $ taskset -c <set> python3 cores.py
+================================================================
+LITTLE (cpu 0-4,10-14, Cortex-A725 0xd87, 2.808 GHz), 3 runs:
+retained: p50 1.611/1.631/1.615  p95 1.667/1.707/1.714 ms   -> 3/3 PASS (< 2.0)
+drained : p50 1.277/1.280/1.281  p95 1.291/1.299/1.310 ms   -> 3/3 PASS
+big (cpu 5-9,15-19, Cortex-X925 0xd85, 3.9 GHz), 3 runs:
+retained: p50 0.903/0.930/0.901  p95 0.955/0.969/0.945 ms   -> 3/3 PASS
+drained : p50 0.554/0.560/0.560  p95 0.562/0.566/0.566 ms   -> 3/3 PASS
+micro-benches:
+  affinity=[0,1,2,3,4,10,11,12,13,14]  alu=0.157s  l1=75.4 GB/s
+  affinity=[5,6,7,8,9,15,16,17,18,19]  alu=0.083s  l1=111.2 GB/s
+  ratios: ALU 1.89x, L1 1.47x, crop (drained p50) 2.29x, 16 MB memcpy 1.15x
+
+CONTRADICTION WITH THE BRIEF, recorded: "pinned to the little cores the crop
+fails 3/3 while the big cores pass 3/3" does not reproduce here at a quiet
+GPU, on EITHER rig. The little cores halve the margin; they do not by
+themselves cross the ceiling.
+
+================================================================
+3. RETAINED RIG, ONE SAMPLE PER FRESH PROCESS, GATED ON gpu >= 85 %
+   $ for i in $(seq 1 10); do .venv/bin/python one.py 85 retain 120; done
+================================================================
+21:20:22Z gpu 96 % (48 W) memcpy 23.2 | p50 1.471 p95 2.013 max 3.468 FAIL | minflt/cap 278.8 user 0.664 sys 0.801
+21:20:22Z gpu 96 % (49 W) memcpy 15.1 | p50 1.704 p95 2.467 max 3.476 FAIL | minflt/cap 278.9 user 0.817 sys 0.899
+21:20:22Z gpu 96 % (49 W) memcpy  9.1 | p50 1.455 p95 1.698 max 2.179 pass | minflt/cap 278.9 user 0.541 sys 0.879
+21:20:23Z gpu 96 % (41 W) memcpy 17.7 | p50 1.530 p95 2.032 max 2.346 FAIL | minflt/cap 278.9 user 0.673 sys 0.897
+21:20:23Z gpu 96 % (36 W) memcpy 34.9 | p50 1.421 p95 1.686 max 2.080 pass | minflt/cap 278.9 user 0.739 sys 0.665
+21:20:27Z gpu 91 % (25 W) memcpy 13.0 | p50 1.435 p95 2.215 max 2.581 FAIL | minflt/cap 278.9 user 0.800 sys 0.702
+21:20:27Z gpu 91 % (28 W) memcpy 41.3 | p50 0.923 p95 1.015 max 1.205 pass | minflt/cap 278.9 user 0.615 sys 0.317
+21:20:27Z gpu 91 % (29 W) memcpy 37.9 | p50 0.978 p95 1.103 max 1.214 pass | minflt/cap 278.9 user 0.681 sys 0.299
+21:20:27Z gpu 91 % (25 W) memcpy 29.8 | p50 0.917 p95 1.071 max 1.203 pass | minflt/cap 278.9 user 0.566 sys 0.366
+21:20:28Z gpu 91 % (21 W) memcpy 27.1 | p50 1.000 p95 1.021 max 1.202 pass | minflt/cap 278.9 user 0.741 sys 0.250
+   -> 5 of 10 cross the 2.0 ms ceiling. Every one of the five is in a window
+      whose power draw is 25 W or more; the five that pass are the ones whose
+      memcpy recovered to 27 GB/s or better, or whose GPU was coasting.
+
+================================================================
+4. DRAINED RIG, ONE SAMPLE PER FRESH PROCESS, GATED ON gpu >= 85 %
+   $ for i in $(seq 1 10); do .venv/bin/python one.py 85 drain 120; done
+================================================================
+21:20:28Z gpu 91 % (21 W) memcpy 29.3 | p50 0.560 p95 0.588 max 1.073 pass | minflt/cap 4.4
+21:20:28Z gpu 91 % (20 W) memcpy 28.7 | p50 0.559 p95 0.588 max 1.012 pass | minflt/cap 4.4
+21:20:28Z gpu 91 % (20 W) memcpy 28.7 | p50 0.561 p95 0.593 max 1.121 pass | minflt/cap 4.4
+21:20:29Z gpu 91 % (20 W) memcpy 27.5 | p50 0.563 p95 0.604 max 1.123 pass | minflt/cap 4.4
+21:20:29Z gpu 91 % (20 W) memcpy 40.8 | p50 0.558 p95 0.581 max 1.081 pass | minflt/cap 4.4
+21:20:29Z gpu 91 % (19 W) memcpy 40.8 | p50 0.560 p95 0.595 max 1.306 pass | minflt/cap 4.4
+21:20:29Z gpu 91 % (20 W) memcpy 30.6 | p50 0.608 p95 0.658 max 1.299 pass | minflt/cap 4.4
+21:20:46Z gpu 96 % (53 W) memcpy  9.3 | p50 0.584 p95 1.500 max 1.897 pass | minflt/cap 4.4
+21:20:47Z gpu 96 % (56 W) memcpy  7.1 | p50 0.563 p95 1.097 max 2.540 pass | minflt/cap 4.4
+21:20:47Z gpu 96 % (53 W) memcpy 11.5 | p50 0.564 p95 0.626 max 2.508 pass | minflt/cap 4.4
+   -> 0 of 10 cross. But the TAIL is real: at memcpy 7-11 GB/s the p95 reached
+      1.500 ms and single captures reached 2.54 ms.
+
+================================================================
+5. DRAINED RIG, 40 SAMPLES GATED ON memcpy <= 15 GB/s (the low-bandwidth
+   windows themselves, whatever the GPU said)
+   $ .venv/bin/python bwgate.py 15 40 540
+================================================================
+   40 samples, memcpy 5.2 to 14.7 GB/s, GPU 9 to 96 %, power 26 to 57 W.
+   p50 0.560 to 1.302 ms (38 of 40 at 0.560-0.576).
+   p95 0.607 to 1.871 ms.  max (single capture) up to 3.332 ms.
+   n=40 fails=0.
+   Earlier, a 10-sample warm-process run at gpu 96 % (21:18:50-53Z) reached
+   the worst p95 of the night for this rig: 1.963 ms at memcpy 9.1 GB/s.
+   -> 0 crossings in 50 low-bandwidth windows; worst observed p95 1.963 ms,
+      i.e. 98 % of the ceiling. The margin under load is NOT 3.5x.
+
+================================================================
+6. THE TEST ITSELF, THROUGH PYTEST, UNDER THE NEW RIG
+   $ uv run pytest tests/rules/test_perception_mint_crops.py -k crop_costs -s -q
+================================================================
+GPU QUIET (20 consecutive runs, 21:22-21:23Z, gpu 0-19 %, memcpy 28-41 GB/s):
+  p50 0.551 to 0.616 ms, p95 0.567 to 0.653 ms, 4.4-4.5 minor faults/capture,
+  user 0.517-0.626 ms/cap, sys 0.000-0.050 ms/cap.  20 of 20 pass.
+GPU BUSY (the runs whose own memcpy read under 18 GB/s, 14 attempts, 3 hits):
+  21:23:0xZ  gpu 94 % / 43.24 W, memcpy 10.3 -> 11.8 GB/s:
+      p95 0.686 ms, p50 0.618 ms, 4.4 faults/cap, user 0.641 sys 0.001
+  21:23:1xZ  gpu 94 % / 37.08 W, memcpy 17.9 -> 12.9 GB/s:
+      p95 0.617 ms, p50 0.564 ms, 4.5 faults/cap, user 0.570 sys 0.017
+  21:23:0xZ  gpu  9 % / 19.58 W, memcpy 33.9 -> 16.3 GB/s:
+      p95 0.638 ms, p50 0.616 ms, 4.4 faults/cap, user 0.627 sys 0.001
+  3 of 3 pass.
+FULL FILE: 20 passed (21:16:35Z, at gpu 92 %), and again after every mutation
+was reverted.

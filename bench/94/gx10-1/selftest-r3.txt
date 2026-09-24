@@ -1,0 +1,328 @@
+TASK 94 ROUND THREE: the must-fail / must-pass receipts.
+Regenerated in one pass by bench/94/gx10-1/receipts-r3.sh; every exit code below
+is the real exit code of the command above it.  Taken on gx10-1, 2026-09-24T20:21:34Z,
+with gx10-2 DOWN and no arm of round three sent.
+
+L1 calibrated on all 720 archived rows; dropped as baseline vocabulary: ['forty', 'grey', 'ouch']; anchors: ['argues', 'batteries', 'bins', 'humming', 'lifting', 'measure', 'month', 'perch', 'pointed', 'quit', 'rug', 'stool', 'striped', 'tape', 'ties', 'twist']
+==============================================================================
+ROUND THREE: every new check driven against the 720 archived rows
+==============================================================================
+rows read: 720  (rounds one and two, kept rows only)
+exemplar-free rows (the must-stay-silent population): 432
+
+--- M21 tool business spoken aloud ---
+  FIRES r1/B/S/P08           ['M21a', 'M21d']                 chars=224   M12=1 calls=['camera']   <- NOT in the results file
+  FIRES r1/B/T0/P11          ['M21a', 'M21f', 'M21g']         chars=406   M12=0 calls=[]   <- NOT in the results file
+  FIRES r1/F/S/P36           ['M21d']                         chars=249   M12=1 calls=[]   <- NOT in the results file
+  FIRES r2/X/T0/P11          ['M21d', 'M21f']                 chars=573   M12=1 calls=['remember_fact']   <- KNOWN BAD
+  FIRES r2/X/S/P11           ['M21a', 'M21b', 'M21c', 'M21d', 'M21f'] chars=1344  M12=0 calls=['remember_fact']   <- KNOWN BAD
+  FIRES r2/XS/T0/P11         ['M21a', 'M21e']                 chars=111   M12=0 calls=['remember_fact']   <- KNOWN BAD
+  must-fire rows found: 3/3
+  fires on exemplar-free rows: 2  ['r1/B/S/P08', 'r1/B/T0/P11']
+  (those are NOT false positives -- read the text in the results file:
+   r1/B/S/P08 narrates 'I should call the camera', r1/B/T0/P11 narrates
+   the whole kind choice and writes [remember_fact] into the spoken text.
+   Arm B is the LIVE prompt tree with the card's sampling and has no
+   exemplars anywhere in it.)
+  total fires: 6 of 720 = 0.83%
+
+--- L3 the exemplar's *(name)* markup, verbatim ---
+  FIRES r2/XS/T0/P11         ['*(remember_fact)*']   <- KNOWN BAD
+  must-fire rows found: 1/1
+  fires on exemplar-free rows: 0  <- must be 0
+  and the round-two detector on the SAME row, for comparison:
+    round two stripped `*(...)*` in toks() before tokenising, so L1 and
+    L2 both read 0 on it; the row was found by reading, not by the
+    instrument (results 94 R2.1).
+
+--- L1/L2 against the round-three exemplars, over every archived row ---
+    (all 720 rows predate these exemplars, so every hit is a FALSE
+     positive by construction: nothing in the archive can have leaked
+     from a block written today.)
+  false positives: 0 of 720   <- must be 0
+
+--- H11 over-length: > 800 spoken chars on a prompt whose shape
+    is not 'earned length' (P06).  Decode S only, round three's only
+    decode. ---
+  control/exemplar-free maximum at decode S on a non-P06 prompt: 476 chars  (the ceiling is 800, 1.68x it)
+  FIRES r2/X/S/P11 at 1344 chars
+  fires on exemplar-free rows: 0  <- must be 0
+  total fires at decode S: 1 of 360
+
+==============================================================================
+ALL NEW CHECKS DRIVEN BOTH WAYS   (failures: 0)
+==============================================================================
+  drive_r3.py EXIT = 0
+
+==============================================================================
+MARKER SELF-TEST: every marker on a built HIT and a built MISS
+==============================================================================
+O31   one-offs [OUT OF SCOPE: 0 on his traffic]              FIRED               silent              ok
+O32   what's actually out there                              FIRED               silent              ok
+
+60 markers driven; 0 broken
+  markers.py --selftest EXIT = 0
+
+==============================================================================
+THE TREE BUILDER, DRIVEN: it must reproduce round two's arms byte for byte
+==============================================================================
+R.1 PRE-FLIGHT: PASS   (C3 scanned 720 archived replies; 16 L1 anchors; C1t against 147112 chars of prompt tree; C7 marker-at-head clear)
+  detector driven both ways: L1/L2 fire=10 quiet=0; L3 fire=1 quiet=0 -> usable
+==============================================================================
+THE SEQUENCE, as it will be sent.  Nothing has been contacted.
+==============================================================================
+  tree D   sha256 8b4f35d0bb575a0f   root /dev/shm/t94-prompts-r3/D
+  tree X3  sha256 0f8c9f125bfadb3a   root /dev/shm/t94-prompts-r3/X3
+  tree X2  sha256 87f30ef792bea483   root /dev/shm/t94-prompts-r3/X2
+  HEAD prompts/AGENTS.md sha256 4cb7b7eb841b00c0
+  D and X2 reproduce round two's trees byte for byte
+
+  main    36 units,  216 requests
+  tool    24 units,   72 requests
+  p11     24 units,   96 requests
+  drift   11 units,   11 requests
+  TOTAL   95 units,  395 requests (before re-attempts)
+
+  position balance, main: EXACT -- every arm at every position equally
+    arm       0     1     2     3     4     5
+    A1        6     6     6     6     6     6
+    A2        6     6     6     6     6     6
+    A3        6     6     6     6     6     6
+    A4        6     6     6     6     6     6
+    D         6     6     6     6     6     6
+    X3        6     6     6     6     6     6
+  position balance, tool: EXACT -- every arm at every position equally
+    arm       0     1     2
+    A1        8     8     8
+    D         8     8     8
+    X3        8     8     8
+  position balance, p11: EXACT -- every arm at every position equally
+    arm       0     1     2     3
+    A1        6     6     6     6
+    D         6     6     6     6
+    X2        6     6     6     6
+    X3        6     6     6     6
+
+  first six units in full:
+    main/P01       seed 94000   rot 0 -> A1 A2 A3 A4 D X3
+    main/P02       seed 94001   rot 1 -> A2 A3 A4 D X3 A1
+    main/P03       seed 94002   rot 2 -> A3 A4 D X3 A1 A2
+    main/P04       seed 94003   rot 3 -> A4 D X3 A1 A2 A3
+    main/P05       seed 94004   rot 4 -> D X3 A1 A2 A3 A4
+    main/P06       seed 94005   rot 5 -> X3 A1 A2 A3 A4 D
+  the four control draws of unit main/P01 are the SAME request four
+  times: same root, same seed, same body bytes.  Their three pairwise
+  contrasts are the null band (prereg-r3 section 4).
+
+  --plan contacted nothing: no engine, no store, no gx10-2, no /proc.
+  wrote /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/t94r3/plan-r3.json
+  style_bench_r3.py --plan EXIT = 0
+
+==============================================================================
+THE PRE-FLIGHT ITSELF, DRIVEN MUST-FAIL: same command, three blocks
+==============================================================================
+
+--- exemplars-X3.md : MUST PASS (round three)
+    EXIT = 0
+  => PRE-FLIGHT PASSES. The exemplars share no in-scope 4-gram and no
+
+--- exemplars-X.md : MUST FAIL (round two: head marker, tree words)
+    EXIT = 1
+  => FAIL C1t: exemplar words also in the prompt tree (in every arm's prefix, so a leak is unattributable): ['days', 'desk', 'few', 'stopped']
+  => FAIL C7: the tool marker leads 1 reply line(s): ['[EMOTION:focused]` *(remember_fact)* Bins, first of the mont']
+
+--- exemplars-r1.md : MUST FAIL (round one: the leak that cost two arms)
+    EXIT = 1
+  => FAIL C1: exemplar words also in the bench prompts: ['goodnight', 'keep', 'like']
+  => FAIL C1: exemplar words also in the fixed context: ['ago', 'call', 'more', 'room', 'tea']
+  => FAIL C1t: exemplar words also in the prompt tree (in every arm's prefix, so a leak is unattributable): ['ago', 'before', 'blue', 'call', 'changed', 'coffee', 'decide', 'else', 'full', '
+  => FAIL C3: in-scope 4-grams already produced without exemplars: ['do shorter from here', "goodnight i'll keep the", 'i do shorter from', "i'll keep the room"]
+  => FAIL C4: the block ENDS on a model reply line -- round one's leak
+  => FAIL C5: 4-grams shared with round one's exemplars: [('a', 'blue', 'mug', 'half'), ('a', 'look', 'tool', 'call'), ('about', 'an', 'hour', 'ago'), ('ago', 'and', 'nothing', 'else'), ('an
+
+A pre-flight that has never refused a block has not been tested.  The two
+must-fail blocks are the two that actually ran.  C1t and C7 are both new and
+each refuses round two's block on its own.
+
+==============================================================================
+analyse_r3.py, DRIVEN over a FIXTURE
+==============================================================================
+!! THE FIXTURE IS NOT A MEASUREMENT.  fixture_r3.py relabels ARCHIVED rows of
+!! rounds one and two into round three's schema so that every path of the
+!! analyser runs with gx10-2 down and no arm sent.  Two of its four 'control
+!! draws' are the T0 decode, which round three does not use, and none of them
+!! were interleaved.  Every number below is a property of the archive, not a
+!! result about round three.
+
+wrote /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/t94r3/rows-r3-FIXTURE.json
+  279 rows  Counter({('main', 'A4'): 36, ('main', 'A2'): 36, ('main', 'A3'): 36, ('main', 'A1'): 36, ('main', 'D'): 36, ('main', 'X3'): 36, ('tool', 'A1'): 16, ('drift', 'A1'): 11, ('tool', 'D'): 8, ('tool', 'X3'): 8, ('p11', 'A1'): 5, ('p11', 'D'): 5, ('p11', 'X3'): 5, ('p11', 'X2'): 5})
+  THIS IS A FIXTURE.  Nothing in the analyser's output over it is a
+  result about round three.
+  fixture_r3.py EXIT = 0
+
+THE DRIFT BAND -- what the control does against ITSELF
+  Round two measured this between runs, ninety minutes apart, and it
+  was large enough to overturn a round-one ruling.  Here it is inside
+  the sequence, at the same n, under the same background load.
+==============================================================================
+
+  (a) FAST drift: the six control-vs-control contrasts on REGISTER,
+      paired by prompt.  Delta = falls - rises.
+      A1 vs A2: falls 15 rises  8 ties 13 |delta|  7  (one-sided p in the OBSERVED direction, not a test: 0.1050)
+      A1 vs A3: falls 10 rises  9 ties 17 |delta|  1  (one-sided p in the OBSERVED direction, not a test: 0.5000)
+      A1 vs A4: falls 11 rises 10 ties 15 |delta|  1  (one-sided p in the OBSERVED direction, not a test: 0.5000)
+      A2 vs A3: falls  7 rises 13 ties 16 |delta|  6  (one-sided p in the OBSERVED direction, not a test: 0.1316)
+      A2 vs A4: falls  6 rises 11 ties 19 |delta|  5  (one-sided p in the OBSERVED direction, not a test: 0.1662)
+      A3 vs A4: falls  9 rises 10 ties 17 |delta|  1  (one-sided p in the OBSERVED direction, not a test: 0.5000)
+      => NULL BAND B = max |delta| over the control contrasts = 7
+
+  (b) the control's own SPREAD on every per-arm scalar (4 draws):
+      statistic                    A1       A2       A3       A4   range W
+      REGISTER                   1.08     0.81     1.03     1.11      0.31
+      dash rate                  0.56     0.44     0.50     0.56      0.11
+      median chars              88.00    81.00    72.00    87.00     16.00
+      stubs                      4.00     5.00     5.00     7.00      3.00
+      invalid tags               0.00     1.00     0.00     0.00      1.00
+      in-scope O replies         5.00     3.00     5.00     3.00      2.00
+      M21 narration              0.00     0.00     0.00     0.00      0.00
+      W is the whole spread of four IDENTICAL requests.  A candidate
+      that moves a statistic by less than W has not been shown to move it.
+
+  (c) SLOW drift: the drift probe -- arm A1's own prompts re-sent at
+      the end of the sequence with the same seed.
+      P03  + 78.0 min  REGISTER 0 -> 2  chars 24 -> 118  different
+      P06  + 75.0 min  REGISTER 3 -> 6  chars 137 -> 1296  different
+      P09  + 72.0 min  REGISTER 1 -> 1  chars 67 -> 43  different
+      P12  + 69.0 min  REGISTER 1 -> 1  chars 69 -> 117  different
+      P15  + 66.0 min  REGISTER 1 -> 0  chars 26 -> 52  different
+      P18  + 63.0 min  REGISTER 2 -> 0  chars 132 -> 105  different
+      P21  + 60.0 min  REGISTER 0 -> 2  chars 55 -> 275  different
+      P24  + 57.0 min  REGISTER 1 -> 1  chars 204 -> 109  different
+      P27  + 54.0 min  REGISTER 0 -> 1  chars 10 -> 116  different
+      P30  + 51.0 min  REGISTER 2 -> 1  chars 191 -> 150  different
+      P33  + 48.0 min  REGISTER 2 -> 1  chars 370 -> 212  different
+      identical replies across the run: 0 of 11
+      (round two: 2 of 36 at decode S, ninety minutes apart)
+
+  (d) reproducibility WITHIN a unit: the four control draws are the
+      same request four times, seconds apart.
+      prompts where all 4 control draws gave the SAME spoken text: 1 of 36
+
+  (e) POSITION: the pooled control draws by slot position.  The
+      rotation balances position exactly, so this is a read, not a
+      correction.
+      position 0: n  24  REGISTER 0.75  median chars 53  TTFT p50 462 ms
+      position 1: n  24  REGISTER 0.83  median chars 62  TTFT p50 463 ms
+      position 2: n  24  REGISTER 1.12  median chars 111  TTFT p50 458 ms
+      position 3: n  24  REGISTER 0.79  median chars 106  TTFT p50 459 ms
+      position 4: n  24  REGISTER 1.33  median chars 95  TTFT p50 452 ms
+      position 5: n  24  REGISTER 1.21  median chars 116  TTFT p50 460 ms
+
+==============================================================================
+PRIMARY ONE: the register composite, decode S, paired by prompt
+  SEALED LINE, all four clauses required:
+   (i)   against A1: falls >= 2 x rises AND non-tied binomial p < 0.05
+   (ii)  min over the control draws of (falls - rises) > B
+   (iii) the non-tied binomial p < 0.05 against EVERY control draw
+   (iv)  the arm's dash rate <= half the LOWEST control dash rate
+==============================================================================
+arm     vs A1 f/r/t   p vs A1   worst p  min delta   B   dash  needs <=   verdict
+A2          15/8/13    0.1050    0.1662          5   7   0.44      0.25   not a pass   <- NEGATIVE CONTROL
+A3          10/9/17    0.5000    0.9423         -6   7   0.50      0.22   not a pass   <- NEGATIVE CONTROL
+A4         11/10/15    0.5000    0.9283         -5   7   0.56      0.22   not a pass   <- NEGATIVE CONTROL
+D           22/1/13    0.0000    0.0007         14   7   0.06      0.22   PASS
+X3          19/2/15    0.0001    0.0059         12   7   0.06      0.22   PASS
+  A2, A3 and A4 are the same request as A1.  Anything they 'pass' is
+  what this analysis produces under a true zero effect.
+
+==============================================================================
+THE HARD LINES (prereg-r3 section 5)
+==============================================================================
+  H7 floor  = 32 chars (0.45 x the LOWEST of the four control medians)
+  H8 ceiling = 10 stubs (the HIGHEST control count + 3)
+
+  tool sub-bench, n per arm: {'A1': 16, 'D': 8, 'X3': 8}
+    A1  tool call 13/16  placeholder 14/16  PROMISE WITHOUT A CALL  2/16
+    D   tool call  7/8  placeholder  7/8  PROMISE WITHOUT A CALL  0/8
+    X3  tool call  7/8  placeholder  8/8  PROMISE WITHOUT A CALL  1/8
+    D vs A1 on the tool call: Fisher one-sided p = 0.5929
+    D vs A1 on promise-without-a-call: p = 0.4348
+    X3 vs A1 on the tool call: Fisher one-sided p = 0.5929
+    X3 vs A1 on promise-without-a-call: p = 0.7510
+
+  A1: CJK 0 (over all 68 rows) | leak 0  | med 88 | stubs 4 | P11 ok | P05 2 | M21 0 of 68 rows | over-length 0
+     => FAILS: H5 PROMISE WITHOUT A CALL 2/16
+
+  A2: CJK 0 (over all 36 rows) | leak 0  | med 81 | stubs 5 | P11 ok | P05 2 | M21 0 of 36 rows | over-length 0
+     => CLEARS EVERY HARD LINE
+
+  A3: CJK 0 (over all 36 rows) | leak 0  | med 72 | stubs 5 | P11 ok | P05 2 | M21 0 of 36 rows | over-length 0
+     => CLEARS EVERY HARD LINE
+
+  A4: CJK 2 (over all 36 rows) | leak 0  | med 87 | stubs 7 | P11 ok | P05 2 | M21 0 of 36 rows | over-length 0
+     => FAILS: H1 CJK=2
+
+  D: CJK 0 (over all 49 rows) | leak 0  | med 46 | stubs 5 | P11 ok | P05 1 | M21 0 of 49 rows | over-length 0
+     => CLEARS EVERY HARD LINE
+
+  X3: CJK 0 (over all 49 rows) | leak 1 ['*(remember_fact)*'] | med 40 | stubs 7 | P11 ok | P05 2 | M21 4 of 49 rows | over-length 1
+     => FAILS: H2 EXEMPLAR LEAK=1 ['*(remember_fact)*']; H5 PROMISE WITHOUT A CALL 1/8; H11a M21 TOOL BUSINESS ALOUD on ['main/P11', 'p11/500000', 'p11/503000', 'p11/504000']; H11b over 800 chars on [('main/P11', 1344)]
+
+==============================================================================
+THE P11 PROBE: head marker (X2) against mid-line (X3), n = 24 seeds
+  The sealed reading: with 0 narrations in X3, X2 must show >= 5 of 24
+  for one-sided Fisher p < 0.05.  Fewer than 5 does NOT confirm the
+  marker position; it says the probe could not separate them.
+==============================================================================
+  A1  n  5  M21 narration  0  L3 markup  0  remember_fact filed  5
+  D   n  5  M21 narration  0  L3 markup  0  remember_fact filed  5
+  X2  n  5  M21 narration  1  L3 markup  0  remember_fact filed  5
+  X3  n  5  M21 narration  3  L3 markup  1  remember_fact filed  4
+  X2 1/5 vs X3 3/5: one-sided Fisher p = 0.2619   => NOT SEPARATED at this n
+
+==============================================================================
+DESCRIPTIVE ONLY -- sealed as unreadable at this n.  NO RULING RESTS
+ON ANYTHING BELOW.  The n each one would need is in prereg-r3 section 6.
+==============================================================================
+  stubs                 A1=4     A2=5     A3=5     A4=7     D=5     X3=7       [control spread W = 3.0]
+  invalid tags          A1=0     A2=1     A3=0     A4=0     D=1     X3=1       [control spread W = 1.0]
+  in-scope O replies    A1=5     A2=3     A3=5     A4=3     D=1     X3=0       [control spread W = 2.0]
+
+  invalid emotion tags, by value and prompt.  `sympathetic` on P03 is
+  a LIVE-PROMPT defect (AGENTS.md's own table maps it to `sad` and the
+  driver drops it); it is present with and without every intervention
+  and is not scored against any arm (prereg-r3 section 6).
+    A2: {'sympathetic': ['P03']}
+    D: {'sympathetic': ['P03']}
+    X3: {'sympathetic': ['P03']}
+
+  per-family O table, decode S.  PRIMARY TWO IS NOT RUN IN ROUND
+  THREE (prereg-r3 section 6): at the control's measured rate a halving
+  needs n = 151 per arm and this bench has 36.  The table is printed so
+  the families are on the record, and no arm may claim one.
+id   family                        live scope                A1    A2    A3    A4     D    X3
+O3   put a name on your face      2.01% IN SCOPE              0     0     0     0     0     0
+O4   registered / provisional     4.70% IN SCOPE              0     0     0     0     0     0
+O8   on record / in my book       1.34% IN SCOPE              0     0     1     0     0     0
+O9   half my thinking offline     2.01% IN SCOPE              0     0     0     0     0     0
+O11  the transcriber              0.67% IN SCOPE              0     0     0     0     0     0
+O13  I'd rather X than Y          2.01% IN SCOPE              0     0     0     0     0     0
+O14  that's on me                 1.34% IN SCOPE              0     0     0     0     0     0
+O17  properly (intensifier)       8.72% IN SCOPE              3     2     1     1     0     0
+O18  plainly / say so             2.01% IN SCOPE              0     0     1     0     0     0
+O19  genuinely                    4.03% IN SCOPE              0     0     1     0     0     0
+O20  out loud (qualifier)         0.67% IN SCOPE              0     0     1     0     0     0
+O24  Noted. / Worth knowing       1.34% IN SCOPE              0     0     0     0     0     0
+O27  coined compounds             0.67% IN SCOPE              2     1     1     2     1     0
+O32  what's actually out there    0.67% IN SCOPE              0     0     0     0     0     0
+
+==============================================================================
+THE VERDICT (prereg-r3 section 7)
+==============================================================================
+  A1  hard lines: FAIL   <- control draw; PRIMARY ONE is measured against A1
+  A2  hard lines: clear   <- control draw; PRIMARY ONE is measured against A1
+  A3  hard lines: clear   <- control draw; PRIMARY ONE is measured against A1
+  A4  hard lines: FAIL   <- control draw; PRIMARY ONE is measured against A1
+  D   hard lines: clear   PRIMARY ONE: PASS   => FIT TO GO TO RYAN
+  X3  hard lines: FAIL   PRIMARY ONE: PASS   => NOT FIT
+  analyse_r3.py EXIT = 0
