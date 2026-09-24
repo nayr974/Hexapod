@@ -1,0 +1,19 @@
+{
+  "_header": "Tier B counter snapshot taken by gx10-2 for task 88's gx10-2 section. Cumulative counters only; the next read subtracts this to get a clean post-change window.",
+  "taken_utc": "2026-09-24T06:33:41Z",
+  "tier_b_pid": 4037008,
+  "tier_b_started": "2026-09-21T17:20:32Z",
+  "gist_prompt_change_live_utc": "2026-09-24T06:18:32Z",
+  "request_success_total__stop": 4099.0,
+  "request_success_total__length": 1.0,
+  "request_success_total__abort": 0.0,
+  "request_success_total__error": 0.0,
+  "request_success_total__repetition": 0.0,
+  "prompt_tokens_total": 1.234537e+06,
+  "generation_tokens_total": 298283.0,
+  "e2e_request_latency_seconds_sum": 15155.050076723099,
+  "e2e_request_latency_seconds_count": 4100.0,
+  "request_prefill_time_seconds_sum": 340.0160594516201,
+  "request_decode_time_seconds_sum": 14739.323594611953,
+  "note": "1 Hz tierb_ttft_count at 06:18:32Z was 4090"
+}
