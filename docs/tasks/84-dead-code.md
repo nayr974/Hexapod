@@ -33,6 +33,48 @@ pause, the trim, `_speech_pending`) stays and is named as shared.
 A.2. The same for the tail window, and for any knob whose only remaining
 value is its default because the feature behind it is gone.
 
+## Part A result and amendments (2026-09-24 03:17Z, gx10-1, 2ef0b039)
+
+58 lookahead-only items; 22 do-not-remove rows and 11 shared sites to
+edit in place; 6 uncertain, each with its settling check. Five
+plausible deletions that would have been wrong: `tests/rules/
+test_tool_turn_lookahead.py` holds two of task 74's trim-rule tests and
+is cited BY PATH at `tts.py:1099` and `:1197` as the reason
+`BRAIN_CLAUSE_TRIM_HEAD` defaults off (and loaded by
+`bench/74/gx10-1/arms.py:21`); `TtsTrace.t_last_sent_ms` is a name
+collision with task 71's `ClauseMark.t_last_sent_ms` and predates it
+(two more collisions beside it); the contract test
+`test_tts_cancel_before_any_audio_start_says_nothing` was WEAKENED by
+2f6e0f73 and is repaired to its stronger serial assertion, not deleted;
+`_speech_pending()` has nine other consumers; `_cancel_epoch` is task
+09's. The `tts_trace` row-schema items (`ClauseMark.take`,
+`t_first_sent_ms`, `t_last_sent_ms`, `clause_first_sent`,
+`clause_last_sent`, the `"take"` key) are lookahead-only and change a
+live row's key set: a contract change, noted as such in the commit and
+the contract's CHANGE-LOG.
+
+B.1 corrected: results 71's five `=0` receipts prove the `=0` BRANCH
+matched pre-lookahead behaviour, not byte-identity of the source, since
+`_run_queue`/`_speak` were edited by tasks 74 and 80 afterwards. The
+receipt is the one results 71 itself used: `git archive 5ee00de0^` onto
+`/dev/shm`, diff `session.py` against the tree after the removal, and
+the diff must be task 74's and task 80's changes and nothing else; the
+five tests run before and after as well.
+
+B.2 corrected: `docs/rules/voice-gateway.md` has no mention of the
+lookahead; only `turn-latency-invariants.md` does, one live-behaviour
+block (`:160-169`, false once the sent-pair fields go) rewritten as
+history and four history blocks kept in past tense with the structural
+reason added; its three stale line numbers at `:463-465` (one repeated
+in results 71 §2) fixed in the same edit.
+
+Out of scope, on the items list: a test docstring describes
+`BRAIN_CLAUSE_TRIM_HEAD` as 1 where the live process reads 0.
+
+PART B IS HELD until task 83's in-flight-audio read lands, because the
+removal touches `_run_queue` and `_speak`, the code that read may
+implicate; it starts on the planning session's word.
+
 ## Part B: the removal
 
 B.1. Remove what A names as lookahead-only, in one commit per feature,
