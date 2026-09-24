@@ -642,6 +642,16 @@ other worker's box; a brief names the box it is for.
   every test helper from the LIVE value, read from the running process
   or the unit's env, and the default in the dataclass is the way back,
   not the fixture.
+  And a candidate's cost is read against the EXISTING suite before it is
+  reported, because a bench set built by the measurer has the shape the
+  measurer imagined: on 2026-09-24 a citation-shape gate (single-day or
+  single-source) measured as costing one unresolved bundle in six on
+  sets whose every bundle mixed three lanes across three days, and on
+  the existing fixtures (a thread noticed three times in five minutes;
+  two moments reinforcing a concern) it fired on five tests of wanted
+  behaviour; Ryan ruled on the understated number and the worker
+  stopped rather than land it (task 90 D.3, gx10-2). The suite is a
+  second population; a gate's cost is the union.
 - A set of rows is grouped by its identity column before it is read
   as a series; a number that changes because the next row belongs to
   a different thing is not a number that changed. On 2026-09-18 a
