@@ -517,6 +517,30 @@ def test_a_full_queue_drops_the_crop_and_never_blocks_the_tick(tmp_path: Path) -
 # =====================================================================
 
 
+def _box_conditions() -> str:
+    """The box's CPU pressure and load, for the reading below to carry.
+
+    A wall-clock budget is a measurement of the code AND of the machine, so the
+    machine goes in the record beside the number rather than in prose about it
+    (CLAUDE.md: the condition under which a number holds goes into the data
+    beside it, where a reader of one row can see it). `some avg10` from
+    `/proc/pressure/cpu` is the share of the last ten seconds in which at least
+    one task was stalled waiting for CPU; the load average is the runnable
+    count. Neither is asserted on -- see the note at the assertion for why a
+    threshold on them was ruled and reversed.
+    """
+    try:
+        with open("/proc/pressure/cpu") as fh:
+            psi = fh.readline().strip()
+    except OSError:                                   # not Linux, or no PSI
+        psi = "pressure unavailable"
+    try:
+        load = " ".join(f"{v:.2f}" for v in os.getloadavg())
+    except OSError:                                   # pragma: no cover
+        load = "load unavailable"
+    return f"[{psi}; load {load}]"
+
+
 def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None:
     """THE BRIEF'S STOP CONDITION, as an assertion: "if writing a crop costs
     the tick more than a millisecond at p95, say so and stop".
@@ -527,6 +551,7 @@ def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None
     pays two array copies on a 1920x1080 frame. This measures exactly what the
     tick pays -- `MintCrops.capture` up to the `put` -- at p95 over 60 mints.
     """
+    box = _box_conditions()
     crops = mc.MintCrops(tmp_path / "mints", queue_max=10**6)
     crops._ensure_thread = lambda: None       # type: ignore[method-assign]
     frame = a_frame(DECODED)
@@ -556,10 +581,31 @@ def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None
     except ImportError:
         deployed = False
     ceiling = 1.0 if deployed else 2.0
+    # 2026-09-24: RECORDED ON EVERY RUN, PASS OR FAIL. This test failed three
+    # times in fifteen minutes on 2026-09-24 (01:17, 01:22, 01:30Z) with clean
+    # whole-tree runs either side (23:51, 00:34, 01:41Z), and the cause is NOT
+    # established. What it is not: the box's load. Paired measurements of this
+    # same p95 against `/proc/pressure/cpu` and the load average read 0.93 to
+    # 1.55 ms at load 3.16 to 6.09 and pressure 1.29 to 1.48 -- nowhere near
+    # the 2.0 ms ceiling, at the very load that was live during the failures
+    # (avg10 mean 1.88, max 5.45, sampled through one of them). `tests/rules/`
+    # alone passes all 4,166, and no `cv2` stub exists in the suite that would
+    # flip the branch below to the 1.0 ms ceiling.
+    #
+    # So the conditions are recorded rather than the assertion weakened. An
+    # xfail above a load threshold was ruled and then REVERSED on this
+    # evidence: a threshold chosen to explain failures that load does not
+    # reproduce is a qualifier that cannot fail, and it would make this suite
+    # green by construction and retire the only signal there is. The next
+    # occurrence arrives with its own conditions attached instead.
+    reading = (f"crop cost: p95 {p95:.3f} ms, p50 {p50:.3f} ms, "
+               f"{'cv2' if deployed else 'numpy'} path, ceiling {ceiling} ms; "
+               f"box at start {box}, at end {_box_conditions()}")
+    print(reading)
     assert p95 < ceiling, (
         f"the tick pays {p95:.3f} ms p95 for a crop ({'cv2' if deployed else 'numpy'} "
         f"path, ceiling {ceiling} ms, the brief's stop condition is 1 ms on the "
-        f"deployed path); p50 {p50:.3f} ms")
+        f"deployed path); p50 {p50:.3f} ms. {reading}")
     # And the deployed path is the cv2 one by construction, not by luck: this
     # is the line that would have to change if `reduce_frame` ever stopped
     # preferring it.
