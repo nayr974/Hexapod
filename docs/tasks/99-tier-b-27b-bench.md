@@ -153,3 +153,38 @@ beside every row; `bench/99/` under 5 MB, the rest under
 `docs/results/99-tier-b-27b-bench.md`; the fit and the speech cost into
 `docs/rules/turn-latency-invariants.md`'s migration checklist as the
 Tier B entry.
+
+
+## Part G: the 16:41Z wedge, and how the next load is taken (added 2026-09-24 17:5xZ)
+
+The first Part A load wedged gx10-2 and silenced the robot for 54 minutes
+(handoff 2026-09-24 17:5xZ; CLAUDE.md's GB10 load rule). The brief's
+design, a stand-in beside the live engines with no watchdog, was the
+author. From here:
+
+G.1. No stand-in load on gx10-2 beside the live 4B, STT and TTS. The
+27B (or the 35B-A3B) is loaded only in an ANNOUNCED OUTAGE: the live
+Tier B, TTS and STT units stopped for the window (the standing order
+covers the downtime; the robot is mute for it and Ryan is told the
+window before it opens), the load taken with the 1 Hz record running,
+the peak MemAvailable dip recorded as the load's transient, and the
+live units restarted after the bench. Part C (speech under load) is then
+measured with the TTS stand-in, never the live TTS.
+
+G.2. A WATCHDOG is mandatory: a detached process started before the
+load that kills the stand-in by PID when MemAvailable falls under
+16 GiB or pressure_some_avg10 exceeds 20, printing both thresholds at
+launch and its action to its own log; driven once against a fake
+breach before it guards a real load.
+
+G.3. Before any second attempt, a read: whether the vLLM
+compressed-tensors loader can be told not to build the BF16-sized
+transient (a load-format or quantisation flag, `--load-format`, a lazy
+path), or whether the other engine recipe on gx10-1 (the MiaAI / EXL3
+runtimes that serve NVFP4 there) loads a 27B within its weights plus a
+small margin; the answer decides which engine the bench uses.
+
+G.4. gx10-2's Claude session was lost with the desktop; this task
+resumes when Ryan re-establishes it. `bench/99/gx10-2/standin_27b.sh`
+sits uncommitted on the box and is committed as the record of the first
+attempt with a header saying what it did.

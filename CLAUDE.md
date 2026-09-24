@@ -336,6 +336,32 @@ other worker's box; a brief names the box it is for.
   churn (task 55). A download's room is `df` before and after, the
   worker count is chosen for the disk not the link, and the guard that
   stops it is an emergency line, not a report threshold.
+- A model load on a GB10 costs the whole unified pool what the LOADER
+  needs, not what `--gpu-memory-utilization` reserves or what the
+  weights weigh, and on the box that serves speech that cost is read
+  from the 1 Hz record of a previous load of that shape before a
+  stand-in is started, never computed from the weight size. On
+  2026-09-24 a 27B NVFP4 stand-in was launched on gx10-2 at 0.30 with an
+  arithmetic that summed GPU allocations (4B 21.4 + TTS 6.0 + STT 1.3 +
+  27B 32 GiB = 57 percent of the pool, "72 GiB available, fits with
+  room"); the record shows MemAvailable 70.9 GiB before, 41 GiB thirty
+  seconds after the process appeared with its 22.8 GiB of weights, a
+  steady fall to 24 GiB over the next three minutes, and then 32 to
+  1.8 GiB in twelve seconds at 16:41:00 to 16:41:12Z with
+  pressure_some_avg10 99; the kernel had logged NVRM NV_ERR_NO_MEMORY at
+  16:36:46Z and 16:38:10Z while the gist still answered in 1.5 s; the
+  box wedged (ping and TCP accept alive, no userspace answer, ssh banner
+  timeouts) until Ryan power-cycled it at 17:34Z, the robot mute from
+  16:42Z (task 99 Part A, `bench/99/gx10-2/standin_27b.sh`; the planning
+  session's brief). The vLLM compressed-tensors path builds a transient
+  of roughly the model's BF16 size on load. Two rules from it: a
+  stand-in engine on the speech box runs only under a WATCHDOG, a
+  detached process that kills the stand-in by PID the moment
+  MemAvailable falls under a stated floor or pressure_some_avg10 rises
+  above a stated line, the floor and line printed at launch; and a load
+  whose transient is unknown is taken in an ANNOUNCED OUTAGE with the
+  live engines it competes with stopped, never beside them, so the worst
+  case is a planned silence and not a wedged box.
 - Third-party clones under `~/Repos` (`RRRobot`, `qwen3.8-Flash-DGX`,
   any other upstream checkout) are read-only. A change we need in one
   lives in this repo as a patch file under `deploy/` applied at image
