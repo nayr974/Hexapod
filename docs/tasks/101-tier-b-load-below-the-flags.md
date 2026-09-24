@@ -71,6 +71,32 @@ Part B of task 99 (the five speed shapes) on whatever serves. Otherwise
 the task closes with a plain statement that a Qwen3.x hybrid Tier B
 cannot start on this box's vLLM and the swap waits for the engine.
 
+## Amendment 2026-09-24 21:15Z, from gx10-1's loader read: Parts B and C narrowed
+
+- The MiaAI runtime is stock vLLM 0.28.0 plus nine bind-mounted rewritten
+  modules; the one quantization module it touches (`modelopt.py`) is
+  byte-identical to PyPI's, and `compressed_tensors/` is unpatched. Its
+  loader ACCEPTS compressed-tensors (the modelopt gate declines rather
+  than rejects); vLLM already selected compressed-tensors for the unsloth
+  snapshot (`bench/02/docker/cross-check.md:776`, `:1556`). The eleven
+  deaths were never a loader-format failure: the weights were resident
+  before the phase. Part B's format question is therefore answered
+  negative for the format alone; a modelopt export is worth a read only
+  if its architecture path differs (the 27B is `Qwen3_5ForConditional
+  Generation`; Flash-Next is `Qwen4ExpForConditionalGeneration` served by
+  NVIDIA's own model package).
+- MiaAI's launcher cannot be pointed at the 27B: `build_ple_packed_table.py:28-31`
+  exits on any checkpoint without n-gram shards and the PLE offload is
+  unconditional. "The 27B on that engine" would be the same stock vLLM
+  minus the flash-next patches. Part C's engine question is therefore
+  Flash-Next itself as Tier B (the only load on gx10-2 with a known
+  transient, results 58), or a non-vLLM engine.
+- gx10-1 recorded the same host-memory signature on 2026-09-21
+  (results 55:759); the 27B on gx10-1 is not a path either.
+- Part A (the source read of what the profile run allocates on the host
+  for `Qwen3_5ForConditionalGeneration`, and the upstream tracker) is
+  the remaining question for the 27B and the 35B-A3B.
+
 ## Hazards
 
 Task 99's, all of them: the watchdog (floor 16, pressure 20) before any
