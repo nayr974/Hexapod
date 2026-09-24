@@ -378,6 +378,8 @@ TURN_REQUEST_WRITES = frozenset({
     "tools", "tool_count", "thinking", "thinking_budget", "max_tokens",
     "temperature", "continue_final_message", "stop", "priority",
     "messages", "history_row_ids", "history_run_ids", "fold",
+    # TASK 94 A.1.
+    "sampling",
 })
 
 
@@ -433,6 +435,12 @@ def body_sha(
     thinking: bool,
     thinking_budget: int | None,
     continue_final_message: bool,
+    #: TASK 94 A.1. The sampling fields the request SET, `{}` or `None` when
+    #: it set none -- which is every request this brain has ever sent, so the
+    #: payload below and every digest already on the ledger are unchanged.
+    #: They are folded in only when present for exactly that reason: a sha
+    #: that moved for every row would end the comparability it exists for.
+    sampling: Mapping[str, Any] | None = None,
 ) -> str:
     """The fingerprint of the WHOLE request body, not just its system half.
 
@@ -458,6 +466,9 @@ def body_sha(
         "thinking_budget": thinking_budget,
         "continue_final_message": bool(continue_final_message),
     }
+    # `_body` writes each of these only when it is not None, so the digest
+    # hashes exactly what went on the wire and nothing that did not.
+    payload.update({k: v for k, v in (sampling or {}).items() if v is not None})
     blob = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:SYSTEM_SHA_CHARS]
 
@@ -479,6 +490,11 @@ def build_turn_request_row(
     continue_final_message: bool,
     directive: str | None,
     directive_is_ours: bool,
+    #: TASK 94 A.1. `TurnSampling.as_request_kwargs()` -- the sampling fields
+    #: this request SET, which is `{}` on every request this brain sends today
+    #: (the `BRAIN_TURN_*` knobs are unset). Defaulted so the twenty-odd
+    #: callers in the tests that predate it are unchanged.
+    sampling: Mapping[str, Any] | None = None,
     history_row_ids: Sequence[int] = (),
     history_run_ids: Sequence[str | None] = (),
     fold: Mapping[str, Any] | None = None,
@@ -501,9 +517,13 @@ def build_turn_request_row(
                       are rebuilt from it; the names plus `tool_count` are
                       what says which registry state this request saw.
       the flags       `thinking`, `thinking_budget`, `max_tokens`,
-                      `temperature`, `stop`, `priority`,
+                      `temperature`, `sampling`, `stop`, `priority`,
                       `continue_final_message` -- every other field
-                      `gateway._body` reads.
+                      `gateway._body` reads. `sampling` is task 94's
+                      `top_p`/`top_k`/`min_p`/`presence_penalty`/`seed`, empty
+                      on every request sent so far, and it is on this row for
+                      the same reason `temperature` is: `_body` reads it, so a
+                      rebuild that did not have it would not be the request.
       `messages`      role, length and hash per message, in order. His text,
                       so never the text. It is what lets a rebuild be
                       checked message by message rather than only in total.
@@ -534,6 +554,7 @@ def build_turn_request_row(
             temperature=temperature, stop=stop, priority=priority,
             thinking=thinking, thinking_budget=thinking_budget,
             continue_final_message=continue_final_message,
+            sampling=sampling,
         ),
         "system_sha": system_sha(messages, tools),
         "directive": directive if (directive_is_ours and directive) else None,
@@ -545,6 +566,10 @@ def build_turn_request_row(
         "thinking_budget": thinking_budget,
         "max_tokens": max_tokens,
         "temperature": temperature,
+        #: TASK 94 A.1. The rest of the sampler as the request set it, `{}`
+        #: when it set none. `temperature` keeps its own column above for the
+        #: readers that already name it.
+        "sampling": {k: v for k, v in (sampling or {}).items() if v is not None},
         "continue_final_message": bool(continue_final_message),
         "stop": list(stop or ()),
         "priority": int(priority),

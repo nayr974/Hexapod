@@ -167,6 +167,24 @@ class TurnRequest(_Header):
     # when None, so the contract's shape is unchanged for callers that ignore
     # it. Recorded as a difference in docs/results/08-brain-slice-1.md.
     temperature: float | None = None
+    #: TASK 94 A.1. The rest of the sampler, on the turn path only. Each is
+    #: omitted from the body when None, exactly as `temperature` above is, so
+    #: **a request that sets none of them serialises byte-for-byte as it did
+    #: before these fields existed** -- which is task 94 Part B's control arm.
+    #: They are here and not on `CompletionRequest`/`JsonRequest` on purpose:
+    #: a presence penalty under a JSON-schema consumer is not wanted, and an
+    #: engine-wide `--override-generation-config` would be exactly that
+    #: (`brain/turn/sampling.py` has the reasoning and the card's numbers).
+    #: `_body` reads them through `getattr`, so a caller's request double that
+    #: predates them is unchanged.
+    top_p: float | None = None
+    top_k: int | None = None
+    min_p: float | None = None
+    presence_penalty: float | None = None
+    #: Part B's seeded production decode. Not settable from the env on the live
+    #: turn path would be a lie -- it is (`BRAIN_TURN_SEED`) -- but one seed
+    #: across every turn is a bench setting, never a robot one.
+    seed: int | None = None
     #: Task 10 Part D. When the last message is an `assistant` turn, ask the
     #: engine to CONTINUE it rather than open a new one: vLLM's chat API takes
     #: `continue_final_message: true` with `add_generation_prompt: false`, and

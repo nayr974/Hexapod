@@ -127,6 +127,7 @@ from .pacing import (
     cut_at_first_clause,
     cut_at_sentence_end,
 )
+from .sampling import TurnSampling
 from .states import Admission, RunState
 from .turn_route import (
     MERGE_MAX_CHARS,
@@ -512,6 +513,12 @@ class RunEngine:
         # delta). The knob is here so an operator can take it off without an
         # edit if a turn is ever seen to wait on it.
         record_requests: bool = True,
+        # TASK 94 A.1. The voice turn's sampling parameters, from
+        # `BRAIN_TURN_*`. `None` here builds `TurnSampling()`, every field of
+        # which is None, which sends nothing and leaves the request body
+        # byte-for-byte what it was before task 94. See `turn/sampling.py` for
+        # why the turn sends nothing today and what the card recommends.
+        sampling: TurnSampling | None = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -530,6 +537,12 @@ class RunEngine:
         #: share nothing with it in the prefix cache.
         self.thinking = thinking
         self.thinking_budget = thinking_budget
+        #: TASK 94 A.1. Both request constructions splat
+        #: `as_request_kwargs()`, which is EMPTY unless a knob is set: the
+        #: burst and the first request must sample identically or the
+        #: continuation is not the same decode as the opening it continues,
+        #: the same argument `thinking` above is pinned by.
+        self.sampling = sampling or TurnSampling()
         self.deadline_s = deadline_s
         self.stall_timeout_s = stall_timeout_s
         self.queue_age_cap_s = queue_age_cap_s
@@ -3491,6 +3504,8 @@ class RunEngine:
             tools=run.tool_specs,
             max_tokens=max_tokens,
             continue_final_message=bool(text_so_far),
+            # TASK 94 A.1. Empty with the knobs unset; see `self.sampling`.
+            **self.sampling.as_request_kwargs(),
             ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={
                 "consumer": "turn",
@@ -3521,6 +3536,8 @@ class RunEngine:
             messages=self._messages_for(run),
             tools=run.tool_specs,
             max_tokens=self.max_tokens,
+            # TASK 94 A.1. Empty with the knobs unset; see `self.sampling`.
+            **self.sampling.as_request_kwargs(),
             ledger_extra=self._finish_probe(run, run.requests_sent),
             tags={"consumer": "turn", "run_id": run.run_id, "session": run.session_id},
         )
@@ -3637,6 +3654,14 @@ class RunEngine:
                 tools=request.tools,
                 max_tokens=request.max_tokens,
                 temperature=request.temperature,
+                # TASK 94 A.1. Off the REQUEST, never off `self.sampling`: the
+                # row is a record of what was sent, and a row that read the
+                # engine's intention instead would agree with itself for ever.
+                sampling={
+                    name: getattr(request, name, None)
+                    for name in ("top_p", "top_k", "min_p",
+                                 "presence_penalty", "seed")
+                },
                 stop=request.stop,
                 priority=request.priority,
                 thinking=bool(request.thinking),

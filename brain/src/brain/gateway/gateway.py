@@ -1088,6 +1088,27 @@ def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
         body["thinking_token_budget"] = int(req.thinking_budget)
     if req.temperature is not None:
         body["temperature"] = req.temperature
+    # TASK 94 A.1. The rest of the sampler, the same way and for the same
+    # reason: present only when the request set it. Read through `getattr`
+    # because only `TurnRequest` carries them -- a presence penalty under a
+    # JSON-schema consumer is not wanted -- and because a request double in a
+    # test that predates the fields must still build a body.
+    #
+    # **With none of them set this block writes nothing**, so the body is
+    # byte-for-byte what it was before task 94. That is the control arm of the
+    # reply-style bench and `tests/test_turn_sampling_body.py` asserts it
+    # against a body built from HEAD's own code, not against a reading of this
+    # function.
+    if getattr(req, "top_p", None) is not None:
+        body["top_p"] = req.top_p
+    if getattr(req, "top_k", None) is not None:
+        body["top_k"] = req.top_k
+    if getattr(req, "min_p", None) is not None:
+        body["min_p"] = req.min_p
+    if getattr(req, "presence_penalty", None) is not None:
+        body["presence_penalty"] = req.presence_penalty
+    if getattr(req, "seed", None) is not None:
+        body["seed"] = req.seed
     if req.stop:
         body["stop"] = list(req.stop)
     if getattr(req, "continue_final_message", False):

@@ -122,6 +122,7 @@ from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
 from .turn.engine import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, MAX_TOOL_ITERATIONS
 from .turn.gates import GateConfig
 from .turn.pacing import PROGRESS, PacingConfig
+from .turn.sampling import TurnSampling
 
 log = logging.getLogger("brain.app")
 
@@ -802,6 +803,13 @@ class Config:
     #: `BRAIN_PACING_*` except the mode itself (`BRAIN_DECODE_PACING`).
     #: Default `off`, which is the continuous path.
     pacing: Any = None
+    #: TASK 94 A.1: the voice turn's sampling, all `BRAIN_TURN_*`. Every field
+    #: unset -- the default, and what this box runs -- sends nothing and leaves
+    #: the request body byte-for-byte what it was, so the engine goes on
+    #: decoding at the checkpoint's `generation_config`. See
+    #: `brain/turn/sampling.py` for what that config actually is and what the
+    #: model card recommends for the non-thinking mode we run.
+    turn_sampling: Any = None
     #: Task 09 Part C: the voice gateway's own keys, all `BRAIN_VOICE_*`.
     voice: Any = None
     #: Task 11 Part B: the three gates and their constants, all `BRAIN_GATE_*`
@@ -1014,6 +1022,7 @@ class Config:
                 get("BRAIN_SHUTDOWN_DRAIN_S", str(DEFAULT_SHUTDOWN_DRAIN_S))
             ),
             pacing=PacingConfig.from_env(env),
+            turn_sampling=TurnSampling.from_env(env),
             voice=VoiceConfig.from_env(env),
             gates=GateConfig.from_env(env),
             silence=_flag(get("BRAIN_GATE_SILENCE"), True),
@@ -1678,6 +1687,9 @@ class Brain:
             # the same two fields; see `Config.thinking`.
             thinking=cfg.thinking,
             thinking_budget=cfg.thinking_budget,
+            # TASK 94 A.1. `None` builds an all-None `TurnSampling`, which
+            # sends nothing -- today's body.
+            sampling=cfg.turn_sampling,
             clock=clock,
             gate=self.gates,
             silence=(
@@ -1717,6 +1729,10 @@ class Brain:
             cfg.thinking_budget,
             max(0, cfg.thinking_budget - 1) / 20.83 if cfg.thinking else 0.0,
         )
+        # TASK 94 A.1, the same rule again: a knob only a restart can move is
+        # named at start-up, and the unset line is printed too, because an
+        # absent line is not evidence of either state.
+        log.info("%s", (cfg.turn_sampling or TurnSampling()).describe())
         # Task 14 Part C: the mind. Built here -- it needs the store, the
         # gateway and the engine -- and started nowhere: `_lifespan` attaches
         # its ten jobs to the scheduler, and nothing it does happens off the
