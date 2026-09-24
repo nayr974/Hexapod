@@ -978,8 +978,14 @@ other worker's box; a brief names the box it is for.
   Pi is operational and is taken by the worker that holds the head
   link, with the step line and the version named; it is not held for
   his word. The route is the one every body version has taken (results
-  37/38/39): `make robot-build-wheel` (robot untouched), the wheel
-  copied to the Pi, `/venvs/apps_venv/bin/pip install --force-reinstall
+  37/38/39): `uv build body --wheel -o body/env/wheels` (NOT `make
+  robot-build-wheel`, whose comment says "the Pi wheel" and whose
+  target builds RRRobot's wheel from `~/Repos/RRRobot/robot` and globs
+  `rrrobot-*.whl`, `body/deploy/robot_deploy.py:166-188`; results
+  40:1607-1614 had recorded the comment as misleading before it
+  reached this file on 2026-09-24; that Makefile's comments describe
+  intent and its targets call RRRobot's deploy script, the second
+  such verb in two days), the wheel copied to the Pi, `/venvs/apps_venv/bin/pip install --force-reinstall
   --no-deps body-<ver>-py3-none-any.whl` (`--no-deps` is load-bearing on
   a 91 percent full disk), the app stopped and started by the daemon's
   two-call way back, `pip show body` as the check, then the app status
