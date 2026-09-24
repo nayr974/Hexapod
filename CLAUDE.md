@@ -626,6 +626,22 @@ other worker's box; a brief names the box it is for.
   mutant removes one guard from a harness that hands it the state it
   wants; agreement among tests that each build their own favourable
   state is not coverage. Test the sequence, not the predicates.
+  And a default that selects a PIPELINE is a fixture, not a default: a
+  test helper that builds a bare config exercises whichever branch the
+  dataclass default names, whatever the robot runs. On 2026-09-24 task
+  84 B found `VoiceConfig().clause_lookahead` defaulting to 1, so every
+  helper that built a bare `VoiceConfig()` (twenty test files) had been
+  exercising task 71's producer/sender pipeline for a day after the
+  robot went back to the serial loop (`BRAIN_CLAUSE_LOOKAHEAD=0`,
+  2026-09-23 08:18:56Z); with the branch removed the suite drove the
+  live path for the first time, one drain budget sized for the old
+  overlap failed at 13.21 s against 10, and a latent defect in the
+  serial loop (a suppressed `CancelledError` that also swallows the
+  worker's own cancellation, task 91) surfaced because nothing offline
+  had ever spawned that loop. A knob that picks a code path is set in
+  every test helper from the LIVE value, read from the running process
+  or the unit's env, and the default in the dataclass is the way back,
+  not the fixture.
 - A set of rows is grouped by its identity column before it is read
   as a series; a number that changes because the next row belongs to
   a different thing is not a number that changed. On 2026-09-18 a
