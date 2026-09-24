@@ -118,9 +118,26 @@ def main():
         say(f"  {note}")
         print("\n".join(out))
         return 1
+    # COVERAGE BEFORE FINDING. The 1 Hz record may cover only part of a day --
+    # on 2026-09-23 it ran 22:18-23:59 while 420 syntheses spanned 08h-22h, so
+    # an overlap computed over 1 Hz samples had 364 syntheses it could not see
+    # and read 0.00 min. "No signal" and "no instrument" are the same output
+    # unless coverage is stated, so it is stated, and the overlap below counts
+    # ONLY syntheses inside the window.
+    cov_lo = secs("T" + rows[0][0][UTC])
+    cov_hi = secs("T" + rows[-1][0][UTC])
+    cov_h = (cov_hi - cov_lo) / 3600.0
     say(f"  1 Hz record: {len(rows)} rows" + (f"  ({note})" if note else ""))
-    say(f"  TTS timing:  {len(tts)} syntheses")
+    say(f"  1 Hz COVERAGE: {rows[0][0][UTC]} to {rows[-1][0][UTC]}"
+        f"  = {cov_h:.2f} h ({cov_h/24*100:.0f} % of the day)")
+    in_cov = {r: v for r, v in tts.items() if cov_lo <= secs(v[0]) <= cov_hi}
+    say(f"  TTS timing:  {len(tts)} syntheses in the day, "
+        f"**{len(in_cov)} inside the 1 Hz window**")
+    if len(in_cov) < len(tts):
+        say(f"  -> sections 1 and 2 below use the {len(in_cov)} inside the window; "
+            f"{len(tts)-len(in_cov)} are outside it and unmeasurable here")
     say()
+    tts = in_cov
 
     # ---- 1. Tier B busy during a live TTS request -------------------------
     intervals = []
@@ -147,6 +164,15 @@ def main():
     if tts_any:
         say(f"   Tier B was busy for {busy_both/tts_any*100:.1f} % of the "
             f"time the TTS was speaking")
+    say("   HOW TO READ THIS. A near-zero overlap is NOT evidence that Tier B")
+    say("   never delays a reply. Task 75 Part A measured a per-event cost on the")
+    say("   rare replies whose first byte met a gist in flight, each lasting a few")
+    say("   seconds; a day of near-zero overlap is that same rarity seen from the")
+    say("   other end, and is compatible with it rather than against it. What this")
+    say("   section CAN do is show whether that rare event still happens at all --")
+    say("   the gist has aborted at voice onset since 2026-09-23T23:01Z -- so read")
+    say("   it as a trend across days, never as one day's verdict. The coverage")
+    say("   and synthesis count above bound what a single day can say.")
     say()
 
     # ---- 2. slow first byte ----------------------------------------------
