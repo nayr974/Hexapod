@@ -140,6 +140,65 @@ Results 72 B.7 ruled out **the clip's own** trailing silence, which is 20–40 m
 It did not test the **engine's appended** 0.5 s, which is a different quantity
 and twelve times larger.
 
+## Part C — the silence is not in the `.pt` either. Final negative.
+
+Part A showed the *request* path appends no silence. It left one step open,
+which the planning session named: **what built the `.pt`?** If
+`_precompute_all_embeddings` had gone through the outer model's from-reference
+path with `append_silence=True`, the 0.5 s would be baked into the stored
+codec-token prompt and every clause conditioned on it after all.
+
+**It did not, and the stored prompt proves it.**
+
+### The call chain, with file:line
+
+| step | where |
+|---|---|
+| `_precompute_all_embeddings` calls | `deploy/tts-qwen3-vc/run_server.py:93` → `openai_server._load_voice_clone_prompt(voice_cfg, voice_name, model)` |
+| which builds with | `openai_server.py:315` → `tts_model.model.create_voice_clone_prompt(ref_audio, [ref_text])` — the **inner** model |
+| the inner model is | `qwen_tts/inference/qwen3_tts_model.py:356`; **no silence or zero-padding append anywhere in it** |
+| and saves | `openai_server.py:326` → `torch.save(vcp, pt_path)` |
+
+The outer `_load_ref_audio_with_silence` (`model.py:207-222`) is reached **only**
+from `_resolve_voice_clone_prompt_from_reference` (`:375-376`), which is not on
+this path. `append_silence` is never passed and never read.
+
+### The stored prompt itself, read first-hand
+
+`deploy/tts-qwen3-vc/speakers/ref_voice.pt` (2026-09-07, 37,045 B):
+
+```
+ref_code          list[1] -> tensor (121, 16) int64
+ref_spk_embedding list[1] -> tensor (2048,) bfloat16
+x_vector_only_mode / icl_mode : bool
+```
+
+**121 codec frames at 12.5 Hz is 9.680 s — the reference clip's exact duration,
+to the frame.** Had the 0.5 s been appended it would be ~127 frames (9.680 +
+0.5 = 10.18 s → 127.2). It is not.
+
+Corroborated from the token content rather than the count alone: **the last 8
+frames are 8 distinct 16-codebook vectors**, not a repeated run as a silent tail
+would give. The last three, codebooks 0–5:
+
+```
+[1256, 237, 1143, 1805, 460, 492]
+[1874, 1940,  154, 1687, 925, 1444]
+[1824,   19, 1026, 1439, 1475, 1353]
+```
+
+### So Part C closes it
+
+The appended silence is absent from the request path (Part A), absent from the
+build path (the chain above), and absent from the stored prompt (121 frames,
+non-repeating tail). **No arm is worth running** — regenerating the `.pt` with
+`append_silence=False` would reproduce the `.pt` that already exists.
+
+Together with Part A's measurements — leading silence 80 ms at −50 and 100 ms
+at −40, trailing 20–40 ms, the first word being the first sound — **nothing
+about the reference and nothing the engine adds to it accounts for the
+450–990 ms head.** That is the final negative for task 85.
+
 ## On "the head is the talker's own onset behaviour"
 
 The planning session's instruction, written before this engine read landed, was
