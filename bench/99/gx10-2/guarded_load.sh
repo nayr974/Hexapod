@@ -17,7 +17,19 @@
 # that window is Ryan's to open. This script refuses to run while they are up.
 set -eu
 
-LOAD_SCRIPT=${1:?usage: guarded_load.sh <load-script> [mem-floor-gib] [pressure-ceil]}
+# --known-shape <worst-observed-GiB> permits a load BESIDE the live engines for
+# a shape already measured in the 1 Hz record. It is not a way around G.1: it is
+# the narrow case planning ruled on 2026-09-24 for the 4B stand-in, and it
+# REQUIRES the worst observed MemAvailable to be passed in, so the number is
+# stated at the call site rather than assumed. Anything not measured uses the
+# outage path.
+KNOWN_SHAPE=""
+if [ "${1:-}" = "--known-shape" ]; then
+  KNOWN_SHAPE=${2:?--known-shape needs the worst observed MemAvailable in GiB}
+  shift 2
+fi
+
+LOAD_SCRIPT=${1:?usage: guarded_load.sh [--known-shape <worst-observed-GiB>] <load-script> [mem-floor-gib] [pressure-ceil]}
 FLOOR=${2:-16}
 CEIL=${3:-20}
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -58,10 +70,25 @@ if [ -n "$MISSING" ]; then
   exit 5
 fi
 if [ -n "$LIVE" ]; then
-  echo "REFUSING: live engines still active:$LIVE" >&2
-  echo "G.1 requires an ANNOUNCED OUTAGE with these stopped before a stand-in" >&2
-  echo "loads beside them. That window is Ryan's to open, not this script's." >&2
-  exit 3
+  if [ -z "$KNOWN_SHAPE" ]; then
+    echo "REFUSING: live engines still active:$LIVE" >&2
+    echo "G.1 requires an ANNOUNCED OUTAGE with these stopped before a stand-in" >&2
+    echo "loads beside them. That window is Ryan's to open, not this script's." >&2
+    echo "A shape already measured in the 1 Hz record may pass --known-shape." >&2
+    exit 3
+  fi
+  # The floor must sit BELOW the worst the shape has actually shown, or the
+  # watchdog fires on normal behaviour; and it must sit ABOVE the wedge floor,
+  # or it is not a guard. Refuse an incoherent pair rather than run on it.
+  if ! awk -v k="$KNOWN_SHAPE" -v f="$FLOOR" 'BEGIN{exit !(k>f)}'; then
+    echo "REFUSING: --known-shape $KNOWN_SHAPE GiB is not above the floor $FLOOR GiB." >&2
+    echo "The watchdog would fire on this shape's normal behaviour." >&2
+    exit 6
+  fi
+  echo "KNOWN SHAPE: proceeding beside live engines:$LIVE"
+  echo "  worst MemAvailable this shape has shown in the 1 Hz record: $KNOWN_SHAPE GiB"
+  echo "  watchdog floor for this run: $FLOOR GiB"
+  echo "  if this load behaves unlike the record, the watchdog kills it."
 fi
 
 systemctl --user reset-failed "$LOAD_UNIT" "$WD_UNIT" 2>/dev/null || true

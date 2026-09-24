@@ -514,3 +514,76 @@ is deliberate and stays: gx10-2 serves speech, phase 3 fell 2.4 GiB/s, and a
    its serving footprint. Task 56 records boot durations and KV sizes at
    util 0.75 but not the host dip across the load; task 55's "about 4 GiB" is
    the closest figure and it is a read over ssh, not an instrument trace.
+
+---
+
+# D.5 precondition: what the record says a 4B stand-in costs
+
+Planning's ruling of 2026-09-24: the 4B stand-in is a load of a **known shape**,
+so it may run under `guarded_load.sh` beside the live engines at the quiet gate,
+**after** the prior loads' MemAvailable dip is read from the 1 Hz record and the
+headroom stated here — and **if the dip left under 30 GiB at any second, it
+waits for the outage instead.**
+
+## The loads that are actually in the record
+
+Planning said three. The record holds **four**, and it is worth saying how they
+were found, because the obvious method gives the wrong answer.
+
+Going by unit-start events, **exactly one** `tier-b-vllm` start falls inside the
+1 Hz record's coverage (the record begins 2026-09-23 22:18Z; the only start
+after that is today's 17:34:01Z boot). And that one is **useless for this
+purpose**: the sampler did not resume until 17:36:23Z, by which time `gpu_tot`
+already read 27,142 MiB — the weights were down. Its transient is in the gap.
+
+So the loads were found in the record itself, by looking for the shape rather
+than the name: `gpu_tot` jumps over 3,000 MiB. Four qualify, all on 2026-09-24,
+each a **single new pid** that grows while the live 4B (pid 4037165, 21,374 MiB)
+and the other three baseline pids hold steady:
+
+```
+05:21:26Z  new pid 2662712  ->  10,859 MiB      peak gpu_tot 41,029
+05:25:14Z  new pid 2664959  ->  21,216 MiB      peak gpu_tot 50,326
+05:37:27Z  (same shape)                         peak gpu_tot 50,092
+06:05:44Z  (same shape)                         peak gpu_tot 50,178
+```
+
+The 05:25 load grows to **21,216 MiB — within 158 MiB of the live 4B's 21,374**,
+so it is a full 4B stand-in at matching utilisation. That is D.5's shape.
+
+## The dip
+
+```
+window                  min MemAvailable      samples
+05:21:00 - 05:24:00        52.97 GiB            180
+05:25:00 - 05:30:00        44.95 GiB            299
+05:37:00 - 06:01:00        45.36 GiB           1440
+06:05:00 - 06:15:00        45.14 GiB            600
+```
+
+**Worst observed: 44.95 GiB at 05:26:55Z.** Against planning's 30 GiB bar that
+is **14.95 GiB of headroom**, so the condition is met and D.5 does not wait for
+the outage.
+
+**The record is continuous across all of it** — 3,599 rows in the 3,600 seconds
+of 05:15–06:15Z, no gap over 2 s. This check is not decoration: §3 established
+that this sampler stops writing under the conditions that matter most, so a
+minimum computed over a record with a hole in it would mean nothing. There is no
+hole here.
+
+## How D.5 is launched
+
+`guarded_load.sh` gained `--known-shape <worst-observed-GiB>`, the narrow case
+this ruling describes. It is not a way around G.1 — without the flag the script
+still refuses while the engines are up, and the flag **requires the measured
+figure to be passed at the call site**, so the number is stated rather than
+assumed. It also refuses an incoherent pair: if the floor is not below the worst
+the shape has actually shown, the watchdog would fire on normal behaviour, and
+the script exits 6 rather than run on it.
+
+**The floor for D.5 is raised from 16 GiB to 30 GiB**, deliberately. 16 GiB is
+the right floor for an unmeasured load, where the only question is whether the
+box survives. This load is authorised *because* it stays above 30, so falling
+under 30 means it is no longer behaving like the shape that was authorised, and
+that — not survival — is the thing worth killing on. It still leaves 14.95 GiB
+below the worst observed, about six seconds at phase 3's rate.
