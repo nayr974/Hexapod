@@ -135,9 +135,15 @@ cannot start on this box's vLLM and the swap waits for the engine.
   needed: `TRITON_PRINT_AUTOTUNING=1` with the worker's RSS watched.
 - `Qwen4ExpForConditionalGeneration` is not in 0.28.0's models tree at
   all (a fact about that tree; Flash-Next's build is a different one).
-- THE LOAD COUNT, one number: through window 8, TWELVE loads on gx10-2,
-  ELEVEN killed by the watchdog, ONE served (Flash-Next on its own
-  build); window 9 is the thirteenth. Results 99 carries this line.
+- THE LOAD COUNT, unambiguous (corrected the same hour on gx10-1's
+  reading of the sentence): through window 8, ELEVEN `Qwen3_5` load
+  attempts on gx10-2 (the 27B nine times, the 35B-A3B twice), ELEVEN
+  watchdog kills, every one inside `profile_run`; NO `Qwen3_5` checkpoint
+  has ever served. Separately, ONE Flash-Next (`Qwen4Exp`, the source
+  build 8e685d198 with its patches) load in window 6, which served.
+  Twelve loads in all. Window 9 (the 35B on the image's build, no
+  patches) is the twelfth `Qwen3_5` attempt. Results 99 carries this
+  line in this form.
 
 ## Hazards
 
