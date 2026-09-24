@@ -120,6 +120,36 @@ empty string, not NULL (a reader's `COALESCE(why, '(accepted)')` never
 fires); a `reflective_pass` reader keys on the empty string or on the
 presence of `text`, `outcome`, `armed`, `beat_ids`.
 
+## Part D: the second round (added 2026-09-24 06:0xZ from results 90)
+
+D.1. `mind.intent`: the held-out miss is a NEGATED intention (h35), a
+shape the prompt never names. Write the negation clause as a candidate
+on the TUNING set only, then write a THIRD set (fresh held-out, 40 lines,
+same shapes, at least six negated in different surface forms: "I'm not
+going to", "I won't", "no plans to", "never mind about", contracted and
+not) and score once. The first held-out set is retired from scoring; its
+number stays in results 90 as the estimate it was.
+
+D.2. `mind.preoccupation`: the residual is paraphrase, which a word gate
+cannot see. Candidate: a RESOLUTION CHECK as a second, cheap strict-schema
+call on the same tier after `prepare` proposes a concern: given the
+concern and the two or three most recent beats of the bundle (ids and
+text, as the main call already sends them), answer
+`{resolved: bool, by_beat_id: string}`; a `true` rejects the concern with
+`why='resolved by check'`; `max_tokens` small, temperature 0, one call
+per proposed concern (at most one per 1,800 s, so the cost is a few
+hundred ms once every half hour). Score it on tuning, then held-out,
+with the deterministic gates OFF (their trade is Ryan's, D.3). If the
+check itself paraphrases wrongly (says resolved on an unresolved
+bundle), that is the finding and the check is not landed.
+
+D.3. The deterministic gates from B stay unlanded. Ryan's choice, put to
+him by the planning session with results 90's numbers; the draft's own
+bar (section 4.4: a voiced wrong concern is worse than a missed one)
+argues for landing them, and the recommendation to him says so.
+
+D.4. Results 90 gains a dated Part D section; commits scoped as C.1.
+
 ## Hazards
 
 Task 89's: stand-in on loopback, never the live Tier B or its venv; sets
