@@ -403,13 +403,13 @@ def test_recheck_false_lets_the_concern_through(store):
     assert out["concern"] is not None
 
 
-def test_recheck_that_raises_fails_OPEN(store):
-    """A broken check must not silence the faculty.
+def test_recheck_that_raises_fails_CLOSED(store):
+    """A check we could not run is a reason to stay quiet.
 
-    D.6 measured the bench's behaviour, which returns "not resolved" on any
-    exception, so that is what landed. Note this cuts against D.3's ruling
-    (restraint over recall); the disagreement is recorded in the module rather
-    than settled quietly, and this test pins which way it actually goes.
+    Reversed from fail-open on the planning ruling of 2026-09-24. D.6 measured
+    the bench's fail-open behaviour and that is what first landed; D.3 and the
+    bar's 4.4 say restraint beats recall, and planning ruled for restraint. A
+    wrongly voiced concern outranks a missed one.
     """
     ids = three_beats(store)
 
@@ -419,7 +419,40 @@ def test_recheck_that_raises_fails_OPEN(store):
     out = preoccupation.apply(
         store, NOW, answer(ids), preoccupation.prepare(store, NOW), recheck=boom,
     )
-    assert out["concern"] is not None
+    assert out["concern"] is None
+    assert out["why"] == "check failed"
+
+
+def test_recheck_with_no_answer_also_fails_CLOSED(store):
+    """`None` is the absence of an answer, not an answer of "not resolved"."""
+    ids = three_beats(store)
+    out = preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW),
+        recheck=lambda text, beats: None,
+    )
+    assert out["concern"] is None
+    assert out["why"] == "check failed"
+
+
+def test_a_broken_check_is_counted_not_silent(store):
+    """"check failed" is its own reason, distinct from the resolved one, so a
+    broken second read shows up in the reflective_pass rows instead of hiding
+    inside a legitimate refusal."""
+    ids = three_beats(store)
+
+    def boom(text, beats):
+        raise RuntimeError("down")
+
+    broken = preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW), recheck=boom,
+    )
+    resolved = preoccupation.apply(
+        store, NOW, answer(ids), preoccupation.prepare(store, NOW),
+        recheck=lambda text, beats: True,
+    )
+    assert broken["why"] == "check failed"
+    assert resolved["why"] == "a second read finds the thread resolved"
+    assert broken["why"] != resolved["why"]
 
 
 def test_recheck_is_not_called_when_a_cheaper_gate_already_refused(store):

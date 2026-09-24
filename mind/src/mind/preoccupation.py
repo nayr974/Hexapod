@@ -386,24 +386,39 @@ def _refused_by_recheck(
 ) -> str | None:
     """Ask the caller's second read whether a cited beat already settled this.
 
-    FAILS OPEN, and deliberately: a check that raises, times out or answers
-    nothing lets the concern through. This is what D.6 measured -- the bench
-    returned "not resolved" on any exception -- so it is what lands.
+    FAILS CLOSED, on the planning ruling of 2026-09-24: a check that raises,
+    times out or comes back with no answer DROPS the concern for that pass,
+    with `why="check failed"` of its own.
 
-    It is worth naming that this cuts against the ruling recorded at D.3,
-    where Ryan chose restraint over recall ("a concern the robot voices to him
-    is worse than one it keeps to itself"). By that reasoning a broken check
-    should silence the faculty instead. The two readings disagree and only one
-    of them was measured, so the measured one lands and the disagreement is
-    written here rather than settled quietly in code.
+    This reverses what D.6 first landed. The bench returned "not resolved" on
+    any exception, so fail-open was what D.6 measured, and that is what went in
+    -- with the conflict written down rather than settled quietly. The conflict
+    was with D.3, where Ryan chose restraint over recall ("a concern the robot
+    voices to him is worse than one it keeps to itself"), and the bar's 4.4.
+    Planning ruled for restraint: a wrongly voiced concern outranks a missed
+    one, so a check we could not run is a reason to stay quiet, not to speak.
+
+    "check failed" is its OWN reason and not folded into the resolved one, so
+    a broken second read is COUNTED in the `reflective_pass` ledger rows rather
+    than hiding inside "a second read finds the thread resolved". A faculty
+    that goes quiet because its check is broken must be visibly quiet.
+
+    A `None` answer is treated as a failure, not as "not resolved". The
+    callable is typed `bool | None`; `False` is an answer and passes the
+    concern through, `None` is the absence of one and does not. That goes
+    slightly beyond the words of the ruling, which named raising and timing
+    out, and it is written here so it can be overruled deliberately.
     """
     if recheck is None:
         return None
     try:
         resolved = recheck(text, tuple(beats))
-    except Exception:  # noqa: BLE001 - a broken check must not silence the mind
-        log.warning("resolved_check raised; concern allowed through")
-        return None
+    except Exception:  # noqa: BLE001 - see the docstring: this drops the concern
+        log.warning("resolved_check raised; concern dropped for this pass")
+        return "check failed"
+    if resolved is None:
+        log.warning("resolved_check gave no answer; concern dropped for this pass")
+        return "check failed"
     if resolved:
         return "a second read finds the thread resolved"
     return None
