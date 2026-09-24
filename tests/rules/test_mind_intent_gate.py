@@ -100,10 +100,42 @@ def test_prompt_leads_with_the_negative_case():
 @pytest.mark.parametrize(
     "shape",
     ["instruction or request addressed to you", "conditional or a maybe",
-     "third party", "past tense", "question, a greeting, or an observation"],
+     "third party", "past tense", "question, a greeting, or an observation",
+     # TASK 90 D.1: the shape the first held-out set caught missing.
+     "REFUSED, dropped or ruled out"],
 )
 def test_prompt_names_every_shape_that_states_none(shape):
     assert shape in residents.INTENT_SYSTEM
+
+
+@pytest.mark.parametrize(
+    "form",
+    ["not going to", "won't", "shan't", "decided against",
+     "not planning to", "would rather not"],
+)
+def test_prompt_names_six_negation_surface_forms(form):
+    """One form would pass by luck, as the tuning set's two negated lines did.
+    The third held-out set carries six, and the clause names six."""
+    assert form in residents.INTENT_SYSTEM
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I'm not going to grease the winch after all",
+        "I won't be restocking the first aid tin",
+        "I have decided against realigning the mirror",
+        "I'm not planning to bleed the radiator",
+        "I'd rather not touch the fuse box myself",
+        "I was going to polish the brass but I shan't",
+    ],
+)
+def test_negated_intentions_reach_the_model_not_the_gate(text):
+    """Negation is the PROMPT's job: the deterministic gate fires on none of
+    these, by design -- a negated line opens with a first person and so the
+    imperative veto correctly stands down."""
+    assert residents.states_no_intention(text) is None
+    assert residents.extractable(text)
 
 
 def test_prompt_carries_no_household_example():

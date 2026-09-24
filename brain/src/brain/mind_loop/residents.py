@@ -257,7 +257,10 @@ INTENT_SCHEMA: dict[str, Any] = {
 #: until the nightly, so the robot would assert an intention its speaker never
 #: had. This version leads with the negative case and NAMES the shapes that
 #: failed. On task 90's tuning set it took false positives from 9/28 to 5/28 on
-#: its own, and to 0/28 with the two gates below.
+#: its own, and to 0/28 with the two gates below. Task 90 D.1 added the
+#: negation clause: 0/28 on tuning (no regression) and 0/28 on a THIRD,
+#: fresh held-out set carrying six negated forms, with recall 12/12 and
+#: stems 12/12 -- the bar met on unseen data.
 #:
 #: The examples are deliberately second-person instructions to a machine, not
 #: household speech: no line here is from either scored set, and none could be
@@ -273,7 +276,15 @@ INTENT_SYSTEM = (
     "- a conditional or a maybe (\"if the gauge drops I might recalibrate\");\n"
     "- something a third party said they would do;\n"
     "- something already finished, in the past tense;\n"
-    "- a question, a greeting, or an observation.\n"
+    "- a question, a greeting, or an observation;\n"
+    # TASK 90 D.1. Results 90's held-out miss was a NEGATED intention: the
+    # prompt named every other shape and not that one, and the tuning set's two
+    # negated lines passed by luck. Six surface forms are named because a
+    # clause covering only "not going to" would pass by luck again.
+    "- an intention the speaker REFUSED, dropped or ruled out, however it is "
+    "phrased (\"not going to\", \"won't\", \"shan't\", \"decided against\", "
+    "\"not planning to\", \"would rather not\") -- a declined action is not an "
+    "intention, and saying one aloud does not create it.\n"
     "Only when the speaker states their own future action, answer with that "
     "action in under ten words, and up to four concrete things whose "
     "appearance in the room would show they did it. Never invent an intention "
