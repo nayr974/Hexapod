@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from . import stt, tts, turn_end, vad
+from . import protocol, stt, tts, turn_end, vad
 
 __all__ = ["VoiceConfig"]
 
@@ -46,6 +46,21 @@ def _count(value: str | None, default: int) -> int:
         return default
     try:
         return max(0, int(str(value).strip()))
+    except (TypeError, ValueError):
+        return default
+
+
+def _seconds(value: str | None, default: float) -> float:
+    """A non-negative seconds knob. Junk reads as the default, not as 0.
+
+    `_count`'s rule, for a float: `BRAIN_VOICE_SEND_AHEAD_MAX_S=0` is the
+    documented way back to the unpaced sender, so "the value could not be
+    read" and "the operator asked for no pacing" must not be the same outcome.
+    """
+    if value is None:
+        return default
+    try:
+        return max(0.0, float(str(value).strip()))
     except (TypeError, ValueError):
         return default
 
@@ -164,6 +179,14 @@ class VoiceConfig:
     #: CLAUDE.md calls "a reader and a writer share the key as one constant".
     clause_lookahead: int = 1
 
+    #: TASK 83 PART B. **Seconds of audio the gateway may hand the socket
+    #: beyond realtime playback**, and so the ceiling on how long a `barge_in`
+    #: can be stuck behind PCM the Pi has not read yet. The argument for 2.0
+    #: is in `protocol.SEND_AHEAD_MAX_S`, which is the default here so the
+    #: reader and the writer share one constant. 0 is the way back: no
+    #: pacing, the unbounded sender of every night before this one.
+    send_ahead_max_s: float = protocol.SEND_AHEAD_MAX_S
+
     @classmethod
     def from_env(cls, env: dict[str, str]) -> VoiceConfig:
         get = env.get
@@ -221,4 +244,7 @@ class VoiceConfig:
                 get("BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS", tts.FIRST_CUT_MIN_CHARS)
             ),
             clause_lookahead=_count(get("BRAIN_CLAUSE_LOOKAHEAD"), 1),
+            send_ahead_max_s=_seconds(
+                get("BRAIN_VOICE_SEND_AHEAD_MAX_S"), protocol.SEND_AHEAD_MAX_S
+            ),
         )

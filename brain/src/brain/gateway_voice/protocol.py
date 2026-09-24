@@ -61,6 +61,53 @@ TTS_FORMAT = "pcm16"
 #: Contract 2.2: 20 ms frames, "the last frame of an utterance may be shorter".
 TTS_FRAME_MS = 20
 
+#: TASK 83 PART B. **Seconds of audio the gateway may hand the socket beyond
+#: realtime playback.** Here, beside `TTS_FRAME_MS`, because the two together
+#: ARE the bound: the pacer in `session._send_frames` waits until the audio
+#: already sent has this much left to play and then sends one more frame, so
+#: what a cancel can ever be queued behind is `SEND_AHEAD_MAX_S +
+#: TTS_FRAME_MS/1000` = **2.020 s**, whatever the engine's sample rate.
+#:
+#: **Why there has to be a number at all.** `_send_frames` had no pacing, no
+#: sleep and no reference to the Pi's playback position, and `CLAUSE_BUFFER_
+#: MAX_S` does not bind (it budgets the task 71 hold, and `BRAIN_CLAUSE_
+#: LOOKAHEAD=0` never builds one). The only bound was the transport -- a
+#: 64 KiB asyncio write buffer, `wmem_max` on this box and the Pi's
+#: `tcp_rmem`, ~388 KB = 8.1 s at 48,000 B/s, plus the Pi's 3.0 s speaker.
+#: Measured over 465 `tts_trace` rows since 2026-09-17, per-reply peak
+#: send-ahead was p50 2.71 s, p95 7.53 s, **max 10.86 s**. And the Pi's socket
+#: reader parks inside `SpeakerBuffer.write()` on a full speaker, so a
+#: `barge_in` frame cannot even be READ until that queue has drained at 1x
+#: playback: every one of those seconds is barge lag.
+#:
+#: **Why 2.0 and not less.** Pacing the socket throttles the producer with it
+#: -- the serial path reads the engine's HTTP body and sends from one
+#: coroutine, and clause N+1's request only goes out after clause N's last
+#: frame -- so this number is how long a production stall the Pi can ride out
+#: without a hole in the speech. Against the same 465 traces: the engine's
+#: first byte for a clause is p50 583 ms / p90 624 ms, and the gap between
+#: consecutive chunks is p95 574 ms, **p99 1.003 s**. 2.0 s is 3.4x the
+#: engine's first byte and clear of the p99 stall. Simulating this pacer over
+#: those traces (the producer serialised behind the sender, as it really is),
+#: the audio inserted into replies as dead air is:
+#:
+#:     bound   replies with added dead air   total added over 465 replies
+#:     0.75 s            65 / 465                      149.5 s
+#:     1.0  s            49 / 465                      100.3 s
+#:     1.5  s            20 / 465                       41.4 s
+#:     2.0  s            13 / 465                       16.8 s   <- here
+#:     2.5  s             9 / 465                        6.6 s
+#:     3.0  s             4 / 465                        2.7 s
+#:
+#: 1.5 s costs 2.5x the dead air of 2.0 s; 2.5 s buys back 10 s of dead air
+#: across 465 replies (22 ms a reply) and pays 0.5 s onto every worst-case
+#: barge. 2.0 s is the knee, and it is also the number that keeps the worst
+#: in-flight cancel under two seconds, which is the thing Ryan can hear.
+#:
+#: `BRAIN_VOICE_SEND_AHEAD_MAX_S=0` turns the pacer off and restores the
+#: unbounded sender exactly, which is the way back.
+SEND_AHEAD_MAX_S = 2.0
+
 #: Contract 2.1: the up-path is PCM16LE mono at this rate, undeclared on the
 #: wire. Nothing on this socket says so; the VAD and the STT engine assume it.
 STT_SAMPLE_RATE = 16000

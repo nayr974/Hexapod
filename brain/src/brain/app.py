@@ -99,6 +99,7 @@ from .context.history import SUMMARY_S_PER_OUTPUT_TOKEN as HISTORY_SUMMARY_S_PER
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .context.warm_loop import PREFIX_WARM_PERIOD_S, PeriodicWarm
 from .gateway_voice import VoiceConfig
+from .gateway_voice import protocol as voice_protocol
 from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
 from .gateway_voice.ingest import INGEST
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
@@ -1133,6 +1134,43 @@ def log_decode_pacing(pacing: PacingConfig) -> None:
         log.info("turn: decode_pacing=%s", pacing.mode)
 
 
+def log_send_ahead(voice: VoiceConfig | None) -> None:
+    """One start-up line naming the PCM send-ahead bound, in EVERY mode.
+
+    TASK 83 PART B, and it is written against results 71's finding that
+    `BRAIN_CLAUSE_LOOKAHEAD` was never logged here at all -- so the one knob
+    that decided which speech pipeline the live process was running could only
+    be recovered from `/proc/<pid>/environ`. The same rule as
+    `log_decode_pacing` and the `thinking` line below it: a knob only a
+    restart can move is named at start-up, `off` gets a line too, and an
+    absent line is not evidence of either setting.
+
+    The line prints the bound the pacer actually enforces, which is the knob
+    PLUS one frame: `_send_frames` waits until the audio already sent has
+    `send_ahead_max_s` left to play and then hands over one more 20 ms frame,
+    so the live window of "audio in the link beyond realtime" is
+    `[0, send_ahead_max_s + TTS_FRAME_MS/1000]`. Printing the knob alone would
+    be the fault family CLAUDE.md calls "the label, not the arithmetic".
+    """
+    if voice is None or not voice.enabled:
+        log.info("voice: send_ahead=n/a (voice gateway disabled)")
+        return
+    bound = float(getattr(voice, "send_ahead_max_s", voice_protocol.SEND_AHEAD_MAX_S))
+    if bound <= 0.0:
+        log.info(
+            "voice: send_ahead=off (BRAIN_VOICE_SEND_AHEAD_MAX_S=0; the PCM "
+            "sender is unpaced and bounded only by the transport)"
+        )
+        return
+    log.info(
+        "voice: send_ahead_max_s=%.2f (in flight <= %.3f s of audio beyond "
+        "realtime, incl. the %d ms frame in hand)",
+        bound,
+        bound + voice_protocol.TTS_FRAME_MS / 1000.0,
+        voice_protocol.TTS_FRAME_MS,
+    )
+
+
 class Brain:
     """The process: everything built, wired and torn down in one place."""
 
@@ -1668,6 +1706,7 @@ class Brain:
         )
         self.pacing = pacing
         log_decode_pacing(pacing)
+        log_send_ahead(cfg.voice)
         # Task 40: the same rule as the line above -- a knob that only a
         # restart can move is named at start-up, so `off` and `on` both leave
         # a line and an absent line is not evidence of either.

@@ -852,6 +852,34 @@ class VoiceSession:
         self._clause_trim_head = clause_trim_head_enabled()
         #: The row's own per-turn state, reset with `marks`.
         self._pcm_bytes = 0  #: bytes of PCM actually handed to `send_bytes`
+        #: TASK 83 PART B. **This socket's send-ahead bound, in seconds**, and
+        #: the virtual playback clock the pacer measures against. Read through
+        #: `getattr` for the same reason `_lookahead` is: a `VoiceConfig` is
+        #: built by hand in benches and in tests, and one from before this
+        #: change must read as the unpaced sender rather than raise.
+        self._send_ahead_max_s = max(
+            0.0,
+            float(
+                getattr(config, "send_ahead_max_s", protocol.SEND_AHEAD_MAX_S)
+                or 0.0
+            ),
+        )
+        #: When the audio already handed to `send_bytes` finishes playing, on
+        #: `time.monotonic()`. `None` until the first frame and reset by
+        #: `_cancel_tts`, because a cancel makes the Pi drop its buffer and a
+        #: clock still counting the dropped audio would delay the NEXT reply's
+        #: first sound -- the one thing this must never do. It is NOT reset at
+        #: the end of a reply: back-to-back replies really are queued behind
+        #: one another at the Pi, and the bound is on the socket, not the
+        #: reply.
+        self._pace_deadline: float | None = None
+        #: Set by `_cancel_tts` to break the pacer's wait at once. A barge
+        #: must not spend even one frame waiting on a timer, and without this
+        #: the sender sits in the sleep it entered a moment before the cancel
+        #: -- `_sending_clause` stays True for up to 20 ms past
+        #: `audio.cancelled`, which `test_no_per_reply_state_survives_into_
+        #: the_next_reply` sees and is right to see.
+        self._pace_wake = asyncio.Event()
         #: Task 30 Part B.3's follow-up: which clause of this reply is in
         #: flight, counted here rather than on `TtsTrace` because the trace
         #: only exists with `BRAIN_TTS_TRACE=1` and the `run_aborted` row has
@@ -3232,7 +3260,18 @@ class VoiceSession:
     async def _send_frames(self, pcm: bytes, *, epoch: int | None = None) -> None:
         """Contract 2.2: 20 ms frames; the last one may be shorter.
 
-        TASK 71, brief A.2: `epoch` is the cancel epoch the audio was PRODUCED
+        TASK 83 PART B: **and paced, to `SEND_AHEAD_MAX_S` of audio beyond
+        realtime.** This loop used to hand every frame of every chunk to
+        `send_bytes` as fast as the transport would take it, which was
+        ~388 KB of socket buffers = 8.1 s plus the Pi's 3.0 s speaker;
+        measured peak send-ahead over 465 replies was 10.86 s. The Pi reads
+        that socket on ONE thread and parks unbounded inside
+        `SpeakerBuffer.write()` when the speaker is full, so it cannot READ a
+        `barge_in` frame until every queued PCM byte ahead of it has played at
+        1x. Every second in the link is therefore a second of barge lag, and
+        the `ahead` gate below is what bounds it.
+
+        `epoch` is the cancel epoch the audio was PRODUCED
         under, checked per frame beside `_drop`. The serial path passes `None`
         and behaves exactly as before, because there was nothing to check --
         bytes were made and sent by one coroutine, so `_drop`, which
@@ -3246,13 +3285,49 @@ class VoiceSession:
             return
         if epoch is not None and epoch != self._cancel_epoch:
             return
-        size = self.tts_engine.sample_rate * 2 * protocol.TTS_FRAME_MS // 1000
+        rate = int(getattr(self.tts_engine, "sample_rate", 0) or protocol.TTS_SAMPLE_RATE)
+        size = rate * 2 * protocol.TTS_FRAME_MS // 1000
+        bound = self._send_ahead_max_s
         for start in range(0, len(pcm), size):
             if self._drop or self.closed:
                 return
             if epoch is not None and epoch != self._cancel_epoch:
                 return
             frame = pcm[start : start + size]
+            if bound > 0.0:
+                now = time.monotonic()
+                # The Pi's buffer, as this process can know it: when the audio
+                # already handed over finishes playing, less now. `max(now,
+                # ...)` is the buffer having run DRY -- a clock in the past
+                # means the speaker has been waiting, and a reply that stalled
+                # must not be owed a burst for the time it was silent, which
+                # is exactly how an unclamped `audio_sent - wall_elapsed`
+                # would put ten seconds back in the link after one hole.
+                if self._pace_deadline is None or self._pace_deadline < now:
+                    self._pace_deadline = now
+                ahead = self._pace_deadline - now
+                if ahead > bound:
+                    # **The first frames of a reply are never delayed by
+                    # this.** `ahead` is audio SENT and not yet played, so it
+                    # can only exceed the bound once `bound` seconds of this
+                    # socket's audio are already out -- the first sound of a
+                    # reply, and everything up to the bound behind it, goes
+                    # out at exactly the speed it did before task 83.
+                    # **Interruptible, and the `clear()` is safe exactly
+                    # here.** There is no await between this loop's `_drop`
+                    # and epoch checks above and this line, so on one thread a
+                    # cancel is either already caught by those checks or lands
+                    # after the clear and is caught by the wait. A plain
+                    # `sleep` would leave the sender parked for up to a frame
+                    # past `audio.cancelled` -- a barge waiting on a timer,
+                    # which is the shape of bug this whole task is about.
+                    self._pace_wake.clear()
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(self._pace_wake.wait(), ahead - bound)
+                    if self._drop or self.closed:
+                        return
+                    if epoch is not None and epoch != self._cancel_epoch:
+                        return
             try:
                 await self._send_bytes(frame)
             except Exception:  # noqa: BLE001
@@ -3260,6 +3335,12 @@ class VoiceSession:
             # Part A.2: what actually left for the Pi, trailing pause frames
             # included -- the row's `pcm_bytes` and its seconds at 24 kHz.
             self._pcm_bytes += len(frame)
+            if bound > 0.0 and rate and self._pace_deadline is not None:
+                # After the handover, so a frame that never left is not
+                # counted as audio the Pi has to play. The last frame of an
+                # utterance may be shorter (contract 2.2), so this is the
+                # frame's own seconds and not `TTS_FRAME_MS`.
+                self._pace_deadline += len(frame) / float(rate * 2)
 
     def _silence(self, ms: int) -> bytes:
         return b"\x00\x00" * int(self.tts_engine.sample_rate * ms / 1000)
@@ -3339,6 +3420,20 @@ class VoiceSession:
         """
         self._cancel_epoch += 1
         self._drop = True
+        # TASK 83 PART B: the Pi drops its speaker buffer on the cancel
+        # (`body/src/body/shell/audio.py` `_cancel_run` -> `speaker.clear()`),
+        # so the audio the pacer's clock is still counting is never going to
+        # be played. Left standing, it would hold back the first frames of the
+        # NEXT reply by up to the bound -- pacing an empty speaker against a
+        # ghost -- which is the one thing the bound must never do.
+        # TASK 83 PART B: the Pi drops its speaker buffer on the cancel
+        # (`body/src/body/shell/audio.py` `_cancel_run` -> `speaker.clear()`),
+        # so the audio the pacer's clock is still counting is never going to
+        # be played. Left standing, the clock sits at exactly the bound and
+        # the NEXT reply is paced at 1x from its second frame -- it gets no
+        # cushion at all, on the reply the person barged FOR.
+        self._pace_deadline = None
+        self._pace_wake.set()
         self._hold = ""
         self._tag_carry = ""
         self._end_reason = reason
