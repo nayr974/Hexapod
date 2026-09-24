@@ -450,7 +450,20 @@ other worker's box; a brief names the box it is for.
   `release=event` had been on through all three of the day's restarts;
   found only when the running process was asked (task 74, 19:5xZ).
   A restart's step line prints the knobs the new process is running
-  with. And a row that REPORTS a mode is not evidence the mode took
+  with. And "the running process" is the one doing the work,
+  never the wrapper: the brain unit's `MainPID` is the `uv run brain`
+  wrapper (0 fds on `hexapod.db`); the brain is its child (3 fds on the
+  store). On 2026-09-24 every restart step line of the night quoted the
+  wrapper's pid and four agents read `/proc/<wrapper>/environ`; the
+  readings were right by inheritance, not by method, and would not have
+  been had the child been exec'd with a modified environment (task 83
+  Part A). A step line names the pid that holds the store open, or the
+  unit's MainPID and its child, and an environ read is of the child.
+  And the `model_gateway` double-encoded count is not a constant to
+  quote (29,21x and rising on 2026-09-24, not the 28,041 carried in
+  three briefs); its control is `json_type(json)` (`text` against
+  `object`), not `json_type(json_extract(json,'$'))`, which reads
+  `object` for both shapes. And a row that REPORTS a mode is not evidence the mode took
   effect: the same night `decode_pacing` read `hold_release_mode:
   event` on arms where the event waiter had been dropped by an ack
   handler's reset (`gateway_voice/driven.py:435`) and the hold had
