@@ -506,3 +506,80 @@ MemAvailable bottomed at **49.12 GiB** across the run (420 samples), against
 `some avg10` never left 0.00 and the watchdog did not fire. Teardown returned
 the box to 76 GiB with all four live `--user` units untouched. This was the
 second guarded load of the day and the second to come in above its own history.
+
+---
+
+## The ruling that reversed D.6, and D.7: the caller (2026-09-24)
+
+### Fail-closed (`add4b16a`)
+
+D.6 landed the second read **fail-open** because that is what the bench
+measured, with the conflict written into the module rather than settled
+quietly. The conflict was with D.3 — Ryan's "a concern the robot voices to him
+is worse than one it keeps to itself" — and the bar's 4.4. **Planning ruled for
+restraint**, and it is reversed: a check that raises or times out now drops the
+concern for that pass.
+
+The reason is `why="check failed"`, deliberately **its own** and not folded
+into `"a second read finds the thread resolved"`. `_record` writes these into
+the `reflective_pass` ledger rows, so a faculty that goes quiet because its
+check is broken is countable and visibly quiet, rather than looking like one
+that legitimately found nothing.
+
+One extension of the ruling, recorded so it can be overruled: **a `None` answer
+is a failure too.** The callable is typed `bool | None`; `False` is an answer
+and passes the concern through, `None` is the absence of one and does not. The
+ruling named raising and timing out; this is the same class and is pinned by
+its own test.
+
+The test that pinned fail-open was **seen to fail against the new behaviour**
+before being flipped, and the three fail-closed tests were then driven against
+a reverted implementation — all three fail.
+
+### D.7: the caller (`f0fd19ba`)
+
+`run_preoccupation` now builds the check and passes it to `apply`. With
+`BRAIN_MIND_PREOCCUPATION_RECHECK` off the faculty is exactly what it was
+before the check existed. **Default ON**, because D.6 is the measurement that
+earned it.
+
+**The thread/loop bridge is the part worth knowing.** `apply` runs in a worker
+thread (`asyncio.to_thread`) while the model call is a coroutine on the loop,
+so the closure captures the loop and hands the coroutine back with
+`run_coroutine_threadsafe` — inside the thread there is no running loop to use.
+`RESOLVED_CHECK_TIMEOUT_S` is applied on **both** sides, as the request's
+deadline and as the wait on the future, so a gateway that never answers cannot
+pin the faculty's thread open. No gateway, a speech hold, a timeout and a raise
+all propagate into the `why="check failed"` refusal.
+
+The second call uses the engine's own constants and `resolution_check_user()`,
+so the caller and the bench send the same request rather than two that drift.
+
+**The knob is not in `config.enabled`.** That map is faculties; this modifies
+one rather than being one, and `_pass` looks faculties up in it. It is reported
+separately in `health()`. Placing it correctly also left
+`test_the_knob_defaults_are_the_recorded_live_values` passing **unchanged** —
+no pinned test was widened to fit a new feature.
+
+Five tests added, four on the wired sequence: a resolved thread refused through
+the caller (asserting the second request's tier, priority, deadline, schema,
+tags, max_tokens and both messages), an unresolved one passing, a raising check
+dropping with its reason while the pass still stamps, and the knob off making
+no second call. Driven against an unwired caller: the three sequence tests
+fail. Full `tests/` suite exits 0.
+
+**A note for whoever writes the next test here:** preoccupation carries a 450 s
+offset, and on *fresh* reflective state `due` never reports ready — the offset
+is measured from a stamp that is not there yet, so a pass at `NOW` is
+refractory-skipped forever. These tests stamp one refractory into the past,
+which is the state a running robot is actually in. Moving the clock forward
+does not help.
+
+### Still not done
+
+**The check has never run against a live engine through the caller.** D.6
+measured it through the bench harness; D.7's evidence is a stub gateway. The
+first end-to-end exercise is a real pass on the robot, and nothing here
+establishes its latency cost — a second Tier B call per preoccupation pass is a
+real addition to a faculty that fires every 1800 s, and it has not been timed
+in place.
