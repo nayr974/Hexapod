@@ -91,6 +91,24 @@ CANCEL_MARKERS = ("cancel", "abort", "barge", "closed", "interrupt")
 BROKEN_TERMINALS = ("aborted", "error")
 
 
+def is_broken_terminal(state: str | None) -> bool:
+    """Did this run's terminal end the reply badly, rather than finish it?
+
+    **TASK 81: one predicate, three readers.** `driven.py:on_frame` asks it to
+    decide whether to write above the sink loop, `_write` asks it to decide
+    `cancelled` against `silent`, and `classify` asks it to decide whether the
+    reply ended early at all. Spelling the test a fourth time is the fault
+    CLAUDE.md names as `pcm_sec` against `pcm_seconds`: a reader and a writer
+    share a fact as one constant, never as two strings.
+
+    Substring, not equality, because that is what `driven.py:358` has always
+    done and the terminal vocabulary is the body contract's closed set
+    (`final`, `aborted`, `error`, `silent`); nothing else in it contains either
+    word. It is NOT how `why` is read -- see `classify`.
+    """
+    return any(b in (state or "").lower() for b in BROKEN_TERMINALS)
+
+
 #: TASK 75 PART B.2: the event on the stamp row below.
 LEDGER_EVENT = "speech_outcome_set"
 
@@ -108,7 +126,8 @@ class StoreLike(Protocol):
                            chunks: int | None = ..., writer: str) -> bool: ...
 
 
-def classify(why: str, *, audio_started: bool, spoken_chars: int, emitted_chars: int) -> str:
+def classify(why: str, *, audio_started: bool, spoken_chars: int, emitted_chars: int,
+             terminal: str = "") -> str:
     """The four outcomes of migration 0009, from what the gateway saw.
 
     `spoken`    the audio ran to its end
@@ -120,10 +139,35 @@ def classify(why: str, *, audio_started: bool, spoken_chars: int, emitted_chars:
     "did audio.start fire": a reply whose `audio.start` went out and whose first
     PCM frame did not is a reply nobody heard, and calling that `cut` would put
     a "heard 0 ms of it" mark in the corpus where `cancelled` belongs.
+
+    **TASK 81: `terminal` is the run's terminal state, and it is a FACT, not a
+    word in `why`.** A reply whose run ended `error` while a socket was
+    speaking it reaches here as `why="error"` -- `session.py:_on_terminal` ->
+    `_cancel_tts(reason=state)` -> `_note_audio(False, reason)` -- and
+    `CANCEL_MARKERS` contains no `"error"`, so it came out `'spoken'` on a
+    reply that made no sound. `"aborted"` escaped only because `"abort"` is a
+    substring of it.
+
+    **WHY NOT A SIXTH MARKER.** `CANCEL_MARKERS` is matched as a SUBSTRING
+    against a free-text `why` written by six call sites (`audio.start`,
+    `audio.end`, `tts_cancel`, `barge_in`, the floor's `DROP_*` reasons,
+    "observer closed"), so `"error"` in that tuple would fire on any reason
+    that merely contains the word. The terminal comes in keyed on the run it
+    belongs to (ruling 1, `SpeechOutcomeRecorder.note_terminal`) and is read
+    with `is_broken_terminal`, which is `BROKEN_TERMINALS` and nothing else.
+
+    A broken terminal is never `silent` either: `BROKEN_TERMINALS`' own
+    docstring says so ("a reply the engine abandoned is `cancelled`, a reply
+    that finished and never needed audio is `silent`"), and it is what
+    `_write`'s no-audio branch has always written. The two agree now.
+
+    The default is `""`, which is every caller that does not know a terminal,
+    and with it this function behaves exactly as it did.
     """
-    if not audio_started and emitted_chars <= 0:
+    broken = is_broken_terminal(terminal)
+    if not broken and not audio_started and emitted_chars <= 0:
         return "silent"
-    ended_early = any(marker in (why or "").lower() for marker in CANCEL_MARKERS)
+    ended_early = broken or any(marker in (why or "").lower() for marker in CANCEL_MARKERS)
     if not ended_early:
         return "spoken"
     return "cut" if spoken_chars > 0 else "cancelled"
@@ -132,7 +176,7 @@ def classify(why: str, *, audio_started: bool, spoken_chars: int, emitted_chars:
 class _Audio:
     """One run's audio, as this process saw it."""
 
-    __slots__ = ("chunks", "marked", "opened", "pending")
+    __slots__ = ("chunks", "marked", "opened", "pending", "terminal")
 
     def __init__(self) -> None:
         #: An `audio.start` has been seen for this run. Sticky: it is the
@@ -147,6 +191,11 @@ class _Audio:
         self.marked = False
         #: `(outcome, spoken_ms, chunks)` waiting for the turn row (ruling 3).
         self.pending: tuple[str, int | None, int | None] | None = None
+        #: TASK 81: this RUN's terminal state, or "" while it is still
+        #: streaming. Per run and never the observer's current one, for
+        #: ruling 1's reason: reply *n* is still draining when run *n+1* is
+        #: acked, and *n*'s outcome is not *n+1*'s terminal's business.
+        self.terminal = ""
 
 
 class SpeechOutcomeRecorder:
@@ -199,9 +248,9 @@ class SpeechOutcomeRecorder:
                     # `audio.end`. That is not a second outcome.
                     return
                 state.marked = True
-                opened, chunks = state.opened, state.chunks
+                opened, chunks, terminal = state.opened, state.chunks, state.terminal
             self._write(observer, rid, why, audio_started=opened, spoken_ms=spoken_ms,
-                        chunks=chunks or None)
+                        chunks=chunks or None, terminal=terminal)
         except Exception:  # noqa: BLE001 - recording an outcome never breaks a reply
             log.exception("speech outcome: recording failed for run %r",
                           run_id or getattr(observer, "run_id", None))
@@ -266,6 +315,37 @@ class SpeechOutcomeRecorder:
             log.exception("speech outcome: recording a dropped reply failed for run %r",
                           run_id or getattr(observer, "run_id", None))
 
+    def note_terminal(self, observer: Any, state: str | None, *,
+                      run_id: str | None = None) -> None:
+        """**This run has reached `state`.** Task 81. Writes nothing. Never raises.
+
+        Called from `driven.RunObserver.on_frame`'s `run_state` arm for every
+        terminal, before the sinks are told. It records the fact on the RUN
+        (ruling 1, not on the observer, whose `done` is the *session's* current
+        run and has moved on while reply *n* is still draining), so that the
+        socket's own `note_audio(False, state)` a moment later can be
+        classified by what the run did rather than by whether the reason string
+        happens to contain one of `CANCEL_MARKERS`.
+
+        WHY IT IS NEEDED AT ALL, given `note_run_end` beside it: both of
+        `driven.py`'s `note_run_end` calls are inside `if not self.audio_open`,
+        so a reply whose `audio.start` is already out reaches its terminal with
+        NO write from the observer, and the speaking socket's `_cancel_tts` is
+        the only writer. That is the arm `error` was `'spoken'` on.
+
+        It does not mark, does not write and does not touch `pending`: a
+        terminal is not an outcome, and ruling 2 still belongs to whoever
+        writes one.
+        """
+        try:
+            rid = self._run_id(observer, run_id)
+            if not rid:
+                return
+            with self._lock:
+                self._state(rid).terminal = str(state or "")
+        except Exception:  # noqa: BLE001 - recording a terminal never breaks a reply
+            log.exception("speech outcome: recording a terminal state failed")
+
     def note_run_end(self, observer: Any, state: str | None, *,
                      run_id: str | None = None) -> None:
         """A run ended having never opened audio. Never raises.
@@ -298,12 +378,17 @@ class SpeechOutcomeRecorder:
                 return
             with self._lock:
                 audio = self._state(rid)
+                # Task 81: the terminal is the run's whether or not this method
+                # goes on to write one, so an `audio.end` that arrives after it
+                # is classified against it too.
+                audio.terminal = str(state or "")
                 if audio.opened or audio.marked:
                     return  # audio opened, or the mark is already written
                 audio.marked = True
                 chunks = audio.chunks
             self._write(observer, rid, f"terminal {state or ''}", audio_started=False,
-                        spoken_ms=None, chunks=chunks or None, terminal=str(state or ""))
+                        spoken_ms=None, chunks=chunks or None, terminal=str(state or ""),
+                        no_audio=True)
         except Exception:  # noqa: BLE001
             log.exception("speech outcome: recording a terminal failed")
 
@@ -362,7 +447,14 @@ class SpeechOutcomeRecorder:
 
     def _write(self, observer: Any, run_id: str, why: str, *, audio_started: bool,
                spoken_ms: int | None, chunks: int | None = None, terminal: str = "",
-               outcome: str | None = None) -> None:
+               no_audio: bool = False, outcome: str | None = None) -> None:
+        """`terminal` is the run's terminal state, whoever supplies it.
+
+        TASK 81: it used also to be the branch selector, which is why it could
+        only ever reach `classify` as the word "error" inside `why`. `no_audio`
+        is the selector now -- `note_run_end`'s "this run ended and its audio
+        never opened at all" -- and `terminal` means one thing on every path.
+        """
         store = self._store
         if store is None:
             return
@@ -374,15 +466,15 @@ class SpeechOutcomeRecorder:
             # the session's shared counters cannot tell it. One of the four
             # existing outcomes; no new outcome is introduced by task 30.
             pass
-        elif terminal:
+        elif no_audio:
             # A terminal with no audio: `aborted`/`error` mean the reply was cut
             # short before any sound, which is `cancelled`; anything else is a
             # reply that finished without needing audio, which is `silent`.
-            outcome = ("cancelled" if any(b in terminal.lower() for b in BROKEN_TERMINALS)
-                       else "silent")
+            outcome = "cancelled" if is_broken_terminal(terminal) else "silent"
         else:
             outcome = classify(
-                why, audio_started=audio_started, spoken_chars=spoken, emitted_chars=emitted
+                why, audio_started=audio_started, spoken_chars=spoken,
+                emitted_chars=emitted, terminal=terminal,
             )
         turn_id = self._turn_for(store, run_id)
         if turn_id is None:

@@ -376,6 +376,8 @@ def test_the_three_call_sites_are_present_in_the_files_that_own_them():
     assert "RECORDER.note_audio(" in driven
     # Ruling 1 (2026-09-07): each call names the run its audio belongs to.
     assert "RECORDER.note_run_end(self, self.done, run_id=str(run_id))" in driven
+    # Task 81's, keyed the same way and for the same ruling.
+    assert "RECORDER.note_terminal(self, self.done, run_id=str(run_id))" in driven
 
     session = (root / "gateway_voice" / "session.py").read_text()
     assert "RECORDER.note_chunk(self._observer, run_id=self._speech_run_id())" in session
@@ -1139,3 +1141,148 @@ async def test_a_short_reply_cut_only_at_the_terminal_is_not_recorded_silent(
         await asyncio.sleep(0.001)
     assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] == "spoken"
     assert [r["outcome"] for r in _stamps(store)] == ["spoken"]
+
+
+# ======================================================================
+# TASK 81 -- a broken terminal is classified by whether any of it was heard
+# ======================================================================
+#
+# `classify`'s `ended_early` test was `CANCEL_MARKERS` alone -- `("cancel",
+# "abort", "barge", "closed", "interrupt")` -- and **none of them is "error"**.
+# The live write for a reply whose run ends badly while a socket is speaking
+# it is `session.py:_on_terminal` -> `_cancel_tts(notify=True, reason=state)`
+# -> `_note_audio(False, reason)` -> `observer.note_audio(False, "error")`,
+# which lands in `classify` with `why="error"`. Nothing matched, so it came
+# out `'spoken'` -- on a reply that made no sound at all.
+#
+# `"aborted"` escaped only by accident: `"abort"` is a substring of it. The
+# defect was `"error"` alone, and the fix is not a sixth marker -- `why` is
+# free text from six call sites (`audio.end`, `audio.start`, `tts_cancel`,
+# `barge_in`, the floor's `DROP_*` reasons, "observer closed") and a substring
+# match on "error" fires on any of them that merely contains the word. The run's
+# TERMINAL is passed to `classify` as the fact it is, keyed on the run it
+# belongs to (ruling 1), and `BROKEN_TERMINALS` stays the one place the
+# vocabulary is spelled.
+#
+# WHY THIS IS NOT COVERED BY `test_a_broken_terminal_is_still_cancelled`
+# above: that test's reply has NOT opened its audio, so `driven.py:391` calls
+# `note_run_end` before the sinks and ruling 2 makes the socket's own write a
+# no-op. With `audio_open` True neither `driven.py:391` nor `:433` fires at
+# all -- both are inside `if not self.audio_open` -- and the socket's write is
+# the ONLY one. That is the unmasked, live-reachable half.
+
+
+async def _audio_then_terminal(store, monkeypatch, *, run_id, state, spoken,
+                               emitted=120, why=None):
+    """`audio.start` is out, then the run reaches `state`. The live shape.
+
+    The `note_audio` calls are spelled the way `session.py` spells them:
+    `_begin_audio` sends `audio.start`, and the terminal path is
+    `_on_terminal(state)` -> `_cancel_tts(reason=state)` -> `_note_audio(False,
+    reason)` for a broken terminal, or `_end_audio` -> `_note_audio(False,
+    "audio.end")` for a reply that finished.
+    """
+    bind_recorder(monkeypatch, store)
+    turn_id = store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                     "text": "a", "run_id": run_id},
+                           writer="brain.turn")
+    observer = RunObserver(hub=None, session_id="reachy")
+    await observer.on_frame({"type": "user_message_ack", "run_id": run_id})
+    # After the ack, which is where `_begin` resets the session's buffer: these
+    # are the counters the speaking socket will have credited by the terminal.
+    observer.progress = _Progress(spoken, emitted)
+    await observer.on_frame({"type": "assistant_delta", "run_id": run_id,
+                             "text": "The light moves across the sill."})
+    observer.note_audio(True, "audio.start", run_id=run_id)
+    assert observer.audio_open, "this test is about the arm `audio_open` guards out"
+    await observer.on_frame({"type": "run_state", "run_id": run_id, "state": state})
+    assert store.query("turns", where={"id": turn_id})[0]["speech_outcome"] is None, (
+        "nothing in the terminal branch may write here -- the socket's own "
+        "write is the one under test")
+    observer.note_audio(False, why if why is not None else state, run_id=run_id)
+    return store.query("turns", where={"id": turn_id})[0]["speech_outcome"]
+
+
+@pytest.mark.asyncio
+async def test_an_error_ended_reply_that_made_no_sound_is_cancelled(store, monkeypatch):
+    """**THE FAULT.** `error` is not in `CANCEL_MARKERS`, so a reply the engine
+    abandoned before one PCM frame went out was recorded `'spoken'`."""
+    outcome = await _audio_then_terminal(store, monkeypatch, run_id="r81a",
+                                         state="error", spoken=0)
+    assert outcome == "cancelled"
+
+
+@pytest.mark.asyncio
+async def test_an_error_ended_reply_partly_heard_is_cut(store, monkeypatch):
+    """The other half of the same ruling: `cut` is "some of it WAS heard"."""
+    outcome = await _audio_then_terminal(store, monkeypatch, run_id="r81b",
+                                         state="error", spoken=40)
+    assert outcome == "cut"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state", ["aborted", "error"])
+@pytest.mark.parametrize(("spoken", "expected"), [(0, "cancelled"), (40, "cut")])
+async def test_both_broken_terminals_are_read_the_same_way(store, monkeypatch, state,
+                                                           spoken, expected):
+    """`BROKEN_TERMINALS` is `("aborted", "error")` and its members are one
+    case. `aborted` already worked, by the accident that `"abort"` is a
+    substring of it; that accident is not the rule, and this asserts the rule.
+    """
+    outcome = await _audio_then_terminal(store, monkeypatch,
+                                         run_id=f"r81c-{state}-{spoken}",
+                                         state=state, spoken=spoken)
+    assert outcome == expected
+
+
+@pytest.mark.asyncio
+async def test_a_reply_that_ended_normally_and_was_heard_is_still_spoken(store, monkeypatch):
+    """**THE REGRESSION GUARD.** It must pass on both sides of the fix."""
+    outcome = await _audio_then_terminal(store, monkeypatch, run_id="r81d",
+                                         state="final", spoken=120, why="audio.end")
+    assert outcome == "spoken"
+
+
+def test_a_reply_that_never_had_audio_at_all_is_still_silent():
+    """**THE REGRESSION GUARD, the other outcome.** A reply that finished and
+    never needed audio is `silent` -- `BROKEN_TERMINALS`' own docstring."""
+    assert classify("audio.end", audio_started=False, spoken_chars=0,
+                    emitted_chars=0, terminal="final") == "silent"
+    assert classify("audio.end", audio_started=False, spoken_chars=0,
+                    emitted_chars=0) == "silent"
+
+
+def test_the_fact_travels_as_the_terminal_and_not_as_a_word_in_the_reason():
+    """**THE SUBSTRING TRAP, asserted.**
+
+    `CANCEL_MARKERS` is matched as a SUBSTRING against a free-text `why`, so
+    appending `"error"` to it would fire on any reason string that merely
+    contains the word -- and `why` is written by six call sites. Run this
+    against that alternative implementation and the first two assertions fail;
+    that is why the terminal is passed as a fact instead.
+    """
+    assert classify("the tts engine reported no error; audio.end",
+                    audio_started=True, spoken_chars=120, emitted_chars=120,
+                    terminal="final") == "spoken"
+    assert classify("error", audio_started=True, spoken_chars=120,
+                    emitted_chars=120) == "spoken", (
+        "with no terminal known, the word in the reason decides nothing")
+    assert classify("audio.end", audio_started=True, spoken_chars=0,
+                    emitted_chars=120, terminal="error") == "cancelled"
+
+
+def test_the_broken_terminal_predicate_is_the_one_the_gateway_reads():
+    """One constant, one predicate, three readers (CLAUDE.md's `pcm_sec`
+    rule). `driven.py` decides whether to write above the sink loop with it,
+    `_write` decides `cancelled` against `silent` with it, and `classify` now
+    decides `ended_early` with it."""
+    from brain.gateway_voice import driven as driven_mod
+    from brain.mind_loop.speech_outcome import BROKEN_TERMINALS, is_broken_terminal
+
+    assert driven_mod.is_broken_terminal is is_broken_terminal
+    assert not hasattr(driven_mod, "BROKEN_TERMINALS"), (
+        "the tuple is not spelled a second time in the gateway; the predicate is")
+    assert [is_broken_terminal(s) for s in BROKEN_TERMINALS] == [True, True]
+    assert not is_broken_terminal("final")
+    assert not is_broken_terminal("")
+    assert not is_broken_terminal(None)

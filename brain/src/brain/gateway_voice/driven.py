@@ -65,7 +65,7 @@ import logging
 from collections.abc import Callable
 from typing import Any, Protocol
 
-from ..mind_loop.speech_outcome import BROKEN_TERMINALS, RECORDER
+from ..mind_loop.speech_outcome import RECORDER, is_broken_terminal
 from . import floor
 
 log = logging.getLogger(__name__)
@@ -353,9 +353,21 @@ class RunObserver:
             self.done = str(frame.get("state") or "")
             # `aborted` / `error`: the reply ended badly rather than having
             # nothing to say. The recorder owns the word and this reads its
-            # constant, so the two files cannot drift on which terminals are
-            # broken (`speech_outcome.BROKEN_TERMINALS`).
-            broken = any(b in self.done.lower() for b in BROKEN_TERMINALS)
+            # predicate, so the two files cannot drift on which terminals are
+            # broken (`speech_outcome.is_broken_terminal`, over
+            # `BROKEN_TERMINALS` -- task 81 made it a function because
+            # `classify` became its third reader and the test was spelled out
+            # three times).
+            broken = is_broken_terminal(self.done)
+            # TASK 81: the run reached a terminal, recorded against the run it
+            # belongs to (ruling 1) and WITHOUT writing an outcome. Both
+            # `note_run_end` calls below are inside `if not self.audio_open`,
+            # so a reply already speaking reaches its terminal with no write
+            # from here at all and the socket's own `_cancel_tts(reason=state)`
+            # is the only writer -- and that path ends in `classify`, which
+            # could not tell an `error` from a reply that finished until it was
+            # given the terminal as a fact rather than as a word in the reason.
+            RECORDER.note_terminal(self, self.done, run_id=str(run_id))
             if self.done == "aborted" and self._is_barge(frame.get("reason")):
                 # **Task 30 Part C item 2, and the one barge path.** The Pi's
                 # barge-in, as it delivers it today, is `chat.abort` followed by
