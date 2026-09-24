@@ -16,17 +16,24 @@ individually so nothing of Ryan's leaves the store.
 `mind.intent` in the gateway ledger, and `residents.extractable`
 (`brain/src/brain/mind_loop/residents.py:260-263`) is the admission gate.
 
+> **CORRECTED 2026-09-24**, after the planning session caught it: the first
+> version used `date(ts,'unixepoch')` and `ts >= strftime('%s','now') - 7*86400`,
+> which assume an epoch column. **`ledger.ts` is `TEXT`**
+> (`store/migrations/0008_ledger_faculty_sources.sql:109`) holding
+> `2026-09-24T05:34:33.813Z` (`mind/common.py:232-238`). Both queries below now
+> compare as fixed-width ISO strings, which needs no date parsing at all.
+
 ```sql
 -- admitted utterances that reached the extractor, and how many yielded a
 -- non-empty intent, by day, over the last 7 days.
-SELECT date(ts, 'unixepoch')                             AS day,
+SELECT substr(ts, 1, 10)                                 AS day,
        COUNT(*)                                          AS called,
        SUM(CASE WHEN json_extract(json, '$.intent') IS NOT NULL
                  AND json_extract(json, '$.intent') <> '' THEN 1 ELSE 0 END)
                                                          AS extracted
 FROM   ledger
 WHERE  source = 'intent'
-  AND  ts >= strftime('%s','now') - 7*86400
+  AND  ts >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 days')
 GROUP  BY day
 ORDER  BY day;
 ```
@@ -51,7 +58,7 @@ FROM   ledger
 WHERE  source = 'preoccupation'
   AND  json_extract(json, '$.event')   = 'reflective_pass'
   AND  json_extract(json, '$.faculty') = 'preoccupation'
-  AND  ts >= strftime('%s','now') - 7*86400
+  AND  ts >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 days')
 GROUP  BY why
 ORDER  BY n DESC;
 ```
@@ -64,7 +71,7 @@ SELECT json_extract(json, '$.faculty')                     AS faculty,
        COUNT(*)                                            AS n
 FROM   ledger
 WHERE  json_extract(json, '$.event') = 'reflective_pass'
-  AND  ts >= strftime('%s','now') - 7*86400
+  AND  ts >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 days')
 GROUP  BY faculty, why
 ORDER  BY faculty, n DESC;
 ```

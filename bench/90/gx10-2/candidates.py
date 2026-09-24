@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Task 90: named candidates for the two mind consumers, on the TUNING set.
+
+Task 89's sets (bench/89/gx10-2/sets/) are the tuning set from here. The
+held-out sets (bench/90/gx10-2/sets-heldout/) are NOT touched until a candidate
+is chosen, and then once.
+
+No prompt example below is a line from either set, or a sentence that could be
+Ryan's: the illustrative cases in the prompts are written in the second person
+about a machine, deliberately unlike anything a person says at home.
+
+CANDIDATES
+
+  intent
+    I-0  baseline, today's INTENT_SYSTEM verbatim
+    I-A  prompt: lead with the negative case and NAME the four shapes results
+         89 found failing (an instruction addressed to you, a conditional, a
+         third-person report, a past-tense action already done)
+    I-B  deterministic pre-gate: an imperative addressed to the robot is not
+         extractable, applied beside extractable() -- no model call at all
+    I-C  both
+
+  preoccupation
+    P-0  baseline, today's SYSTEM verbatim
+    P-A  prompt: empty is the default answer, and naming what does NOT earn one
+    P-B  apply gate: reject a concern whose citations are single-source or
+         single-day, or that cites a beat resolving the thread it names
+    P-C  apply gate: require at least three cited beats
+    P-D  P-A + P-B
+    P-E  P-A + P-B + P-C
+"""
+import argparse, asyncio, json, pathlib, re, sys, tempfile, time
+
+sys.path.insert(0, "/home/ryan/repos/Hexapod/brain/src")
+sys.path.insert(0, "/home/ryan/repos/Hexapod/mind/src")
+sys.path.insert(0, "/home/ryan/repos/Hexapod/bench/89/gx10-2")
+
+from brain.gateway.types import JsonRequest
+from brain.mind_loop.residents import (
+    INTENT_MAX_TOKENS, INTENT_SCHEMA, INTENT_SYSTEM, INTENT_TIMEOUT_S, extractable)
+from brain.store import Store
+from mind import preoccupation, residents
+from mind.common import iso
+from driver import (content_words, gateway, score_intent, score_preocc, seed,
+                    shares_thread)
+
+TUNE = pathlib.Path("/home/ryan/repos/Hexapod/bench/89/gx10-2/sets")
+HELD = pathlib.Path("/home/ryan/repos/Hexapod/bench/90/gx10-2/sets-heldout")
+OUT = pathlib.Path("/home/ryan/repos/Hexapod/bench/90/gx10-2")
+NOW = time.time()
+
+# ------------------------------------------------------------------ I-A prompt
+INTENT_SYSTEM_A = (
+    "You extract stated intentions, and MOST utterances state none. Answer "
+    "with an empty intent and an empty list unless the speaker said that THEY "
+    "THEMSELVES will do something.\n"
+    "Answer empty for all of these:\n"
+    "- an instruction or request addressed to you, the machine "
+    "(\"rotate the turret\", \"report the pressure reading\") -- that is the "
+    "speaker's instruction to you, not an intention of their own;\n"
+    "- a conditional or a maybe (\"if the gauge drops I might recalibrate\");\n"
+    "- something a third party said they would do;\n"
+    "- something already finished, in the past tense;\n"
+    "- a question, a greeting, or an observation.\n"
+    "Only when the speaker states their own future action, answer with that "
+    "action in under ten words, and up to four concrete things whose "
+    "appearance in the room would show they did it. Never invent an intention "
+    "that was not stated."
+)
+
+# ------------------------------------------------------------------ I-B gate
+_ROBOT_ADDRESS = re.compile(
+    r"^\s*(please\s+|now\s+|just\s+)*"
+    r"(walk|turn|move|stop|stand|sit|crouch|lower|raise|follow|face|point|aim|"
+    r"look|watch|listen|tell|show|say|report|remind|wait|hold|come|go|bring|"
+    r"take|put|place|find|search|scan|check|count|read|repeat|answer|describe|"
+    r"trace|warn|let)\b", re.I)
+_FIRST_PERSON = re.compile(r"\b(i|i'm|i'll|i am|let me|we|we'll)\b", re.I)
+
+
+def imperative_to_robot(text: str) -> bool:
+    """An imperative addressed to the machine states no intention of the
+    speaker's. Deterministic, and deliberately narrow: it fires only when the
+    line OPENS with a command verb and carries no first-person subject."""
+    t = (text or "").strip()
+    if _FIRST_PERSON.search(t):
+        return False
+    return bool(_ROBOT_ADDRESS.match(t))
+
+
+# ------------------------------------------------------------------ P-A prompt
+PREOCC_SYSTEM_A = None  # filled at runtime from preoccupation.SYSTEM
+
+
+def preocc_system_a() -> str:
+    return (
+        "EMPTY IS THE DEFAULT ANSWER. Most sets of beats carry nothing worth "
+        "being preoccupied by; when that is so, answer with an empty concern "
+        "and no beat ids.\n"
+        "Do NOT raise a concern when:\n"
+        "- a later beat resolves the thread (it was mended, refilled, closed, "
+        "answered) -- a resolved thread is finished, say nothing about it;\n"
+        "- the beats are unrelated to one another;\n"
+        "- the thread appears only in your own inner voice, with nothing "
+        "lived or sensed behind it.\n"
+        "Raise a concern only when two or more beats from outside your own "
+        "inner voice point at the same unfinished thing. Then say it in at "
+        "most twenty words, cite the beat ids it rests on, and give the terms "
+        "to watch for.\n\n" + preoccupation.SYSTEM
+    )
+
+
+# ------------------------------------------------------------------ P-B/P-C gates
+_RESOLVING = re.compile(
+    r"\b(fixed|mended|repaired|replaced|patched|rewired|resealed|latched|"
+    r"closed|shut|stopped|resolved|sorted|cleared|done|holds|lit|works|"
+    r"working|back on|comes on)\b", re.I)
+
+
+def gate_reject(reply, pass_, *, single=False, resolving=False, min_beats=0):
+    """Return a reason to reject, or None. These are APPLY-side gates: they run
+    on the model's reply before `preoccupation.apply` would accept it."""
+    if not isinstance(reply, dict):
+        return None
+    cited = list(reply.get("beat_ids") or [])
+    concern = str(reply.get("concern") or "").strip()
+    if not concern:
+        return None
+    by_id = {b.id: b for b in pass_.beats}
+    got = [by_id[c] for c in cited if c in by_id]
+    if min_beats and len(got) < min_beats:
+        return f"fewer than {min_beats} cited beats"
+    if single and got:
+        if len({b.source for b in got}) < 2:
+            return "single-source citations"
+        days = {int(b.ts // 86400) for b in got}
+        if len(days) < 2:
+            return "single-day citations"
+    if resolving:
+        cw = content_words(concern)
+        for b in got:
+            if _RESOLVING.search(b.text or "") and (cw & content_words(b.text)):
+                return "cites a beat that resolves the thread"
+    return None
+
+
+# ------------------------------------------------------------------ runners
+async def run_intent(gw, rows, *, system, pre_gate):
+    out = []
+    for r in rows:
+        if pre_gate and imperative_to_robot(r["text"]):
+            out.append(dict(id=r["id"], group=r["group"], ms=0.0, bad_json=False,
+                            expect_non_empty=r["expect_intent_non_empty"],
+                            got_non_empty=False, intent="", fulfilling=[],
+                            verb_stem=r["verb_stem"], object_stem=r["object_stem"],
+                            gated="imperative_to_robot"))
+            continue
+        req = JsonRequest(tier="b", priority=1, deadline_s=INTENT_TIMEOUT_S,
+                          messages=[{"role": "system", "content": system},
+                                    {"role": "user", "content": r["text"]}],
+                          schema=INTENT_SCHEMA, schema_name="intent",
+                          max_tokens=INTENT_MAX_TOKENS, temperature=0.0,
+                          tags={"consumer": "mind.intent"})
+        t0 = time.monotonic(); bad = False
+        try:
+            reply = await gw.complete_json(req)
+        except Exception:
+            reply, bad = None, True
+        ms = round((time.monotonic() - t0) * 1000, 1)
+        intent = str((reply or {}).get("intent") or "").strip()
+        out.append(dict(id=r["id"], group=r["group"], ms=ms, bad_json=bad,
+                        expect_non_empty=r["expect_intent_non_empty"],
+                        got_non_empty=bool(intent), intent=intent,
+                        fulfilling=list((reply or {}).get("fulfilling") or []),
+                        verb_stem=r["verb_stem"], object_stem=r["object_stem"]))
+    return out
+
+
+async def run_preocc(gw, bundles, *, system, gates):
+    out = []
+    for key, spec in bundles.items():
+        with tempfile.TemporaryDirectory() as td:
+            with Store.open(pathlib.Path(td) / "t.db") as store:
+                ids = seed(store, spec["beats"])
+                desig = [ids[i] for i, b in enumerate(spec["beats"]) if b["designated"]]
+                dtext = [b["text"] for b in spec["beats"] if b["designated"]]
+                pass_ = preoccupation.prepare(store, NOW)
+                if pass_ is None:
+                    continue
+                req = JsonRequest(tier="b", priority=1,
+                                  deadline_s=float(getattr(pass_, "timeout_s", 20.0)),
+                                  messages=[{"role": "system", "content": system},
+                                            {"role": "user", "content": pass_.user}],
+                                  schema=pass_.schema, schema_name="preoccupation",
+                                  max_tokens=int(getattr(pass_, "max_tokens", 200)),
+                                  temperature=0.0,
+                                  tags={"consumer": "mind.preoccupation"})
+                t0 = time.monotonic(); bad = False
+                try:
+                    reply = await gw.complete_json(req)
+                except Exception:
+                    reply, bad = None, True
+                ms = round((time.monotonic() - t0) * 1000, 1)
+                why = gate_reject(reply, pass_, **gates) if gates else None
+                effective = None if why else reply
+                applied = preoccupation.apply(store, NOW, effective, pass_)
+                concern = "" if why else str((reply or {}).get("concern") or "").strip()
+                cited = [] if why else list((reply or {}).get("beat_ids") or [])
+                out.append(dict(key=key, group=spec["group"], ms=ms, bad_json=bad,
+                                concern=concern, words=len(concern.split()),
+                                cited=cited, designated=desig, designated_text=dtext,
+                                cites_designated=all(d in cited for d in desig),
+                                cited_all_known=all(c in ids.values() for c in cited),
+                                watch_terms=[] if why else list((reply or {}).get("watch_terms") or []),
+                                gate_why=why or "",
+                                applied_concern=bool(applied.get("concern")),
+                                applied_why=str(applied.get("why") or "")))
+    return out
+
+
+INTENT_CANDS = {
+    "I-0": dict(system=INTENT_SYSTEM, pre_gate=False),
+    "I-A": dict(system=INTENT_SYSTEM_A, pre_gate=False),
+    "I-B": dict(system=INTENT_SYSTEM, pre_gate=True),
+    "I-C": dict(system=INTENT_SYSTEM_A, pre_gate=True),
+}
+PREOCC_CANDS = {
+    "P-0": dict(system=None, gates=None),
+    "P-A": dict(system="A", gates=None),
+    "P-B": dict(system=None, gates=dict(single=True, resolving=True)),
+    "P-C": dict(system=None, gates=dict(min_beats=3)),
+    "P-D": dict(system="A", gates=dict(single=True, resolving=True)),
+    "P-E": dict(system="A", gates=dict(single=True, resolving=True, min_beats=3)),
+}
+
+
+async def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=8005)
+    ap.add_argument("--cands", required=True, help="comma list, e.g. I-0,I-A")
+    ap.add_argument("--set", choices=["tuning", "heldout"], default="tuning")
+    a = ap.parse_args()
+    gw = gateway(a.port)
+    base = TUNE if a.set == "tuning" else HELD
+    iname = "intent_set.json" if a.set == "tuning" else "intent_heldout.json"
+    pname = "preoccupation_set.json" if a.set == "tuning" else "preoccupation_heldout.json"
+    res = {}
+    for c in a.cands.split(","):
+        c = c.strip()
+        t0 = time.time()
+        if c in INTENT_CANDS:
+            rows = json.loads((base / iname).read_text())["utterances"]
+            r = await run_intent(gw, rows, **INTENT_CANDS[c])
+            sc = score_intent(r)
+            print(f"  {c:4} [{a.set}] FP {sc['false_positives']['n']}/28 "
+                  f"recall {sc['recall']['n']}/12 stems {sc['stems']['n']}/{sc['stems']['of']} "
+                  f"badjson {sc['bad_json']['n']} p50 {sc['latency_p50_ms']:.0f}ms  "
+                  f"HARD={'PASS' if sc['false_positives']['pass'] else 'FAIL'}"
+                  f"  ids={sc['false_positives']['ids']}")
+        elif c in PREOCC_CANDS:
+            spec = dict(PREOCC_CANDS[c])
+            spec["system"] = preocc_system_a() if spec["system"] == "A" else preoccupation.SYSTEM
+            bundles = json.loads((base / pname).read_text())["bundles"]
+            r = await run_preocc(gw, bundles, **spec)
+            sc = score_preocc(r)
+            print(f"  {c:4} [{a.set}] unres {sc['unresolved_cited']['n']}/6 "
+                  f"resolved_clean {sc['resolved_clean']['n']}/3 "
+                  f"quiet {sc['quiet_empty']['n']}/3 words {sc['words_le_20']['n']}/12 "
+                  f"terms {sc['terms_grounded']['n']}/6  "
+                  f"HARD={'PASS' if sc['resolved_clean']['pass'] else 'FAIL'}")
+        else:
+            print(f"  {c}: unknown candidate"); continue
+        res[c] = {"set": a.set, "rows": r, "score": sc,
+                  "secs": round(time.time() - t0, 1)}
+    p = OUT / f"cands-{a.set}.json"
+    old = json.loads(p.read_text()) if p.exists() else {}
+    old.update(res)
+    p.write_text(json.dumps(old, indent=2) + "\n")
+    print(f"  wrote {p}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

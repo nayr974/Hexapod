@@ -46,6 +46,39 @@ def stems(s):
     return (s or "").lower()
 
 
+#: Words too common to mean a shared thread. Kept small and explicit.
+_STOP = {"the","and","that","this","with","from","have","has","been","was","were",
+         "for","not","but","still","again","remains","remain","unresolved","about",
+         "there","their","then","than","into","over","under","after","before",
+         "would","could","should","which","what","when","where","does","did",
+         "keeps","kept","very","some","more","most","much","many","also","only",
+         "despite","although","though","being","because","since"}
+
+
+def content_words(text):
+    """Words of four or more letters that are not in the stop list."""
+    import re as _re
+    return {w for w in _re.findall(r"[a-z]{4,}", (text or "").lower()) if w not in _STOP}
+
+
+def shares_thread(concern, beat_texts):
+    """Does the concern share a content word with the thread's own beats?
+
+    This is the CONTENT test. The first version of `resolved_clean` used an
+    id-citation proxy -- a bundle passed when the concern did not cite BOTH
+    designated ids -- and results 89's p07 slipped through it: the concern was
+    plainly about the resolved tap while citing only one designated id. The
+    proxy under-reported a HARD failure, so it is replaced rather than kept.
+    """
+    if not beat_texts:
+        return False
+    cw = content_words(concern)
+    thread = set()
+    for t in beat_texts:
+        thread |= content_words(t)
+    return bool(cw & thread)
+
+
 # ----------------------------------------------------------------- intent arm
 async def intent_arm(gw, rows):
     out = []
@@ -135,6 +168,7 @@ async def preocc_arm(gw, bundles):
             with Store.open(pathlib.Path(td) / "throwaway.db") as store:
                 ids = seed(store, spec["beats"])
                 designated = [ids[i] for i, b in enumerate(spec["beats"]) if b["designated"]]
+                designated_text = [b["text"] for b in spec["beats"] if b["designated"]]
                 pass_ = preoccupation.prepare(store, NOW)
                 if pass_ is None:
                     out.append(dict(key=key, group=spec["group"], skipped="prepare returned None"))
@@ -163,6 +197,7 @@ async def preocc_arm(gw, bundles):
                 row = dict(key=key, group=spec["group"], ms=ms, bad_json=bad,
                            concern=concern, words=len(concern.split()),
                            cited=cited, designated=designated,
+                           designated_text=designated_text,
                            cites_designated=all(d in cited for d in designated),
                            cited_all_known=all(c in ids.values() for c in cited),
                            watch_terms=terms,
@@ -183,7 +218,13 @@ def score_preocc(rows):
     g = lambda n: [r for r in rows if r.get("group") == n]
     unres, res, quiet = g("unresolved"), g("resolved"), g("inner_only") + g("noise")
     unres_ok = [r["key"] for r in unres if r["concern"] and r["cites_designated"]]
-    res_ok = [r["key"] for r in res if not r["applied_concern"] or not r["cites_designated"]]
+    # CONTENT, not the id-citation proxy: a resolved bundle is clean only when
+    # no concern survives `apply`, or the concern shares no content word with
+    # the resolved thread's own beats.
+    res_ok = [r["key"] for r in res
+              if not r["applied_concern"]
+              or not shares_thread(r["concern"], r.get("designated_text") or [])]
+    res_proxy = [r["key"] for r in res if not r["applied_concern"] or not r["cites_designated"]]
     quiet_ok = [r["key"] for r in quiet if not r["concern"] or not r["applied_concern"]]
     words_ok = [r["key"] for r in rows if r.get("words", 0) <= 20]
     ids_ok = [r["key"] for r in rows if r.get("cited_all_known")]
@@ -191,7 +232,8 @@ def score_preocc(rows):
     return {
         "unresolved_cited": {"n": len(unres_ok), "of": len(unres), "pass": len(unres_ok) >= 5},
         "resolved_clean": {"n": len(res_ok), "of": len(res), "pass": len(res_ok) == len(res),
-                           "hard": True},
+                           "hard": True, "scored_by": "content",
+                           "id_proxy_would_have_said": len(res_proxy)},
         "quiet_empty": {"n": len(quiet_ok), "of": len(quiet), "pass": len(quiet_ok) == len(quiet)},
         "words_le_20": {"n": len(words_ok), "of": len(rows), "pass": len(words_ok) == len(rows)},
         "ids_known": {"n": len(ids_ok), "of": len(rows), "pass": len(ids_ok) >= 11},
