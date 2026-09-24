@@ -1,0 +1,403 @@
+TASK 82 PART A -- gx10-1 -- the brain's own per-turn stamps
+store: file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro
+generated: 2026-09-24T02:57:07+00:00
+
+==============================================================================
+0.1 CONTROL -- is `json` an object or a JSON-encoded STRING?
+(28,041 `model_gateway` rows hold `json` as a string; these do not.)
+------------------------------------------------------------------------------
+QUERY:
+   select json_type(json) as outer_type,
+          json_type(json_extract(json,'$')) as unwrapped_type,
+          count(*)
+     from ledger
+    where source='gateway' and json_extract(json,'$.event')='turn_marks'
+    group by 1,2
+------------------------------------------------------------------------------
+    ('object', 'object', 10095)
+
+==============================================================================
+0.2 EVERY session that has `turn_marks` rows -- the bench sessions, named, and excluded from everything below
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.session_id') as session_id, count(*) n,
+          min(ts) first_ts, max(ts) last_ts
+     from ledger
+    where source='gateway' and json_extract(json,'$.event')='turn_marks'
+    group by 1 order by n desc
+------------------------------------------------------------------------------
+    ('reachy', 9890, '2026-09-06T09:00:12.333Z', '2026-09-24T02:50:05.789Z')
+    ('bench19-speak', 177, '2026-09-07T10:18:27.575Z', '2026-09-13T23:37:40.517Z')
+    ('t22-probe', 11, '2026-09-07T20:05:43.622Z', '2026-09-07T20:10:55.776Z')
+    ('t21b8', 8, '2026-09-07T20:17:25.718Z', '2026-09-07T20:33:41.636Z')
+    ('parte-stt-check', 5, '2026-09-06T16:01:23.450Z', '2026-09-06T16:01:48.168Z')
+    ('t21b2', 4, '2026-09-07T15:02:47.001Z', '2026-09-07T15:05:50.569Z')
+
+==============================================================================
+0.3 THE ANCHOR, and why only `speech_end` can answer this question
+`eos` IS the anchor (marks.py:132 `_CHAIN` -- `('eos_to_commit_ms','eos','commit')`),
+so on a row anchored at `commit` the span `eos_to_commit_ms` is 0.0 BY CONSTRUCTION
+and is not a measurement. Only anchor='speech_end' rows carry a real end-of-speech.
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.anchor') anchor, count(*) n
+     from ledger
+    where source='gateway' and json_extract(json,'$.event')='turn_marks'
+      and json_extract(json,'$.session_id')='reachy'
+    group by 1 order by n desc
+------------------------------------------------------------------------------
+    ('speech_end', 5467)
+    ('attach', 2641)
+    ('commit', 1490)
+    ('first_heard', 148)
+    ('first_delta', 61)
+    ('first_clause', 49)
+    ('last_audio', 15)
+    ('first_audio', 12)
+    ('first_partial', 5)
+    ('final', 2)
+
+==============================================================================
+0.4 THE POPULATION, split by how the turn ended and by socket role
+`drive=0` is the DEPLOYED topology (config.py:74-79: the Pi resubmits over /robot).
+`drive=1` is a gateway-driven socket (the Part C smoke's mode) and is reported apart.
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.reason') reason,
+          json_extract(json,'$.drive') drive,
+          json_extract(json,'$.driven') driven,
+          count(*) n,
+          sum(json_extract(json,'$.chain.eos_to_commit_ms') is not null) has_eos_to_commit,
+          sum(json_extract(json,'$.chain.eos_to_final_ms')  is not null) has_eos_to_final
+     from ledger
+    where source='gateway' and json_extract(json,'$.event')='turn_marks'
+      and json_extract(json,'$.session_id')='reachy'
+      and json_extract(json,'$.anchor')='speech_end'
+    group by 1,2,3 order by n desc
+------------------------------------------------------------------------------
+    ('final', 0, 0, 4570, 4570, 4570)
+    ('final', 0, 1, 523, 523, 523)
+    ('audio_end', 1, 0, 353, 353, 353)
+    ('barge', 0, 1, 9, 0, 0)
+    ('closed', 1, 0, 4, 4, 4)
+    ('audio_end', 0, 1, 3, 1, 0)
+    ('tts_cancel', 0, 1, 3, 1, 0)
+    ('barge_in', 0, 1, 1, 0, 0)
+    ('error', 1, 0, 1, 1, 1)
+
+==============================================================================
+1. eos_to_commit_ms -- END OF SPEECH to the brain's COMMIT
+speech_end is stamped at session.py:1564 as `time.monotonic() - event.silence_s`,
+i.e. back-dated off the VAD's own silence run: it IS the end of speech.
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.chain.eos_to_commit_ms')
+   
+      from ledger
+     where source='gateway'
+       and json_extract(json,'$.event')='turn_marks'
+       and json_extract(json,'$.session_id')='reachy'      -- bench sessions excluded BY ID
+       and json_extract(json,'$.anchor')='speech_end'      -- a real end-of-speech anchor
+       and json_extract(json,'$.reason')='final'           -- the turn ended in a final
+       and json_extract(json,'$.drive')=0                  -- the deployed mic socket
+       and json_extract(json,'$.chain.eos_to_commit_ms') is not null
+------------------------------------------------------------------------------
+   n=5093  min=347.8  p50=352.0  p90=1166.8  p99=2354.0  max=2650.6  mean=550.1   (ms)
+
+==============================================================================
+2. eos_to_final_ms -- END OF SPEECH to the STT FINAL the brain acts on
+`final` is stamped at session.py:3646 in `_on_final`, the endpointer's single
+`emit_final` -- which on the normal path runs from `note_engine_final`, i.e. when
+the engine's answer to our commit arrived.
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.chain.eos_to_final_ms')
+   
+      from ledger
+     where source='gateway'
+       and json_extract(json,'$.event')='turn_marks'
+       and json_extract(json,'$.session_id')='reachy'      -- bench sessions excluded BY ID
+       and json_extract(json,'$.anchor')='speech_end'      -- a real end-of-speech anchor
+       and json_extract(json,'$.reason')='final'           -- the turn ended in a final
+       and json_extract(json,'$.drive')=0                  -- the deployed mic socket
+       and json_extract(json,'$.chain.eos_to_final_ms') is not null
+------------------------------------------------------------------------------
+   n=5093  min=353.2  p50=399.7  p90=1245.9  p99=2445.5  max=2718.7  mean=607.1   (ms)
+
+==============================================================================
+2b. commit -> final (DERIVED: eos_to_final_ms - eos_to_commit_ms) -- the STT SERVICE's whole share
+This is the number gx10-2's Part B measures on its own arms.
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.chain.eos_to_final_ms')
+        - json_extract(json,'$.chain.eos_to_commit_ms')
+   
+      from ledger
+     where source='gateway'
+       and json_extract(json,'$.event')='turn_marks'
+       and json_extract(json,'$.session_id')='reachy'      -- bench sessions excluded BY ID
+       and json_extract(json,'$.anchor')='speech_end'      -- a real end-of-speech anchor
+       and json_extract(json,'$.reason')='final'           -- the turn ended in a final
+       and json_extract(json,'$.drive')=0                  -- the deployed mic socket
+       and json_extract(json,'$.chain.eos_to_final_ms') is not null
+       and json_extract(json,'$.chain.eos_to_commit_ms') is not null
+------------------------------------------------------------------------------
+   n=5093  min=1.2  p50=46.5  p90=93.6  p99=128.8  max=1913.0  mean=57.0   (ms)
+
+==============================================================================
+2c. eos_to_first_partial_ms -- for reference (NEGATIVE = the first partial for this turn arrived BEFORE end of speech)
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.chain.eos_to_first_partial_ms')
+   
+      from ledger
+     where source='gateway'
+       and json_extract(json,'$.event')='turn_marks'
+       and json_extract(json,'$.session_id')='reachy'      -- bench sessions excluded BY ID
+       and json_extract(json,'$.anchor')='speech_end'      -- a real end-of-speech anchor
+       and json_extract(json,'$.reason')='final'           -- the turn ended in a final
+       and json_extract(json,'$.drive')=0                  -- the deployed mic socket
+       and json_extract(json,'$.chain.eos_to_first_partial_ms') is not null
+------------------------------------------------------------------------------
+   n=3857  min=-20909.2  p50=-752.9  p90=143.8  p99=881.6  max=2283.4  mean=-1287.4   (ms)
+
+==============================================================================
+3.0 THE ADMISSION ROW. `turn_admitted` (brain/turn/rows.py:219-272, written by engine.py:4387 `_record_turn_admitted`)
+`admitted_ts` = time.time() taken immediately after the user `turns` row is
+appended (engine.py:4420). `commit_ts` = the gateway's OWN commit mark in wall
+clock, carried across the Pi's resubmit by `turn/committed.py:COMMITS`.
+`commit_source='gateway'` is the only value for which `commit_ts` is real.
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.commit_source') commit_source,
+          json_extract(json,'$.via') via,
+          json_extract(json,'$.trigger') trigger,
+          count(*) n, min(ts), max(ts)
+     from ledger
+    where source='gateway' and json_extract(json,'$.event')='turn_admitted'
+      and json_extract(json,'$.session_id')='reachy'
+    group by 1,2,3 order by n desc
+------------------------------------------------------------------------------
+    ('gateway', 'voice', 'voice', 237, '2026-09-19T16:20:49.171Z', '2026-09-24T02:48:18.961Z')
+    ('none', None, 'presence', 55, '2026-09-19T16:20:30.397Z', '2026-09-24T02:50:08.372Z')
+    ('none', 'voice', 'voice', 2, '2026-09-21T03:00:32.724Z', '2026-09-24T02:49:50.961Z')
+    ('none', None, 'iv_proposal_deliver', 1, '2026-09-19T19:45:23.462Z', '2026-09-19T19:45:23.462Z')
+
+==============================================================================
+3.1 CROSS-CHECK -- `runs` PENDING vs `turn_admitted.admitted_ts`, ms from commit
+------------------------------------------------------------------------------
+QUERY:
+   select a.run_id, a.commit_ts, a.admitted_ts, a.commit_to_admit_ms, r.ts as runs_pending_ts
+     from (select json_extract(json,'$.run_id')            as run_id,
+                  json_extract(json,'$.commit_ts')         as commit_ts,
+                  json_extract(json,'$.admitted_ts')       as admitted_ts,
+                  json_extract(json,'$.commit_to_admit_ms')as commit_to_admit_ms
+             from ledger
+            where source='gateway'
+              and json_extract(json,'$.event')='turn_admitted'
+              and json_extract(json,'$.session_id')='reachy'
+              and json_extract(json,'$.commit_source')='gateway') a
+     left join runs r
+       on r.run_id = a.run_id and r.state='PENDING'      -- runs.state is UPPER CASE
+------------------------------------------------------------------------------
+    turn_admitted rows with commit_source='gateway': 237
+       of which a PENDING `runs` row joins on run_id: 237
+       commit -> runs.PENDING(ts):     {'n': 237, 'min': 28.0, 'p50': 58.0, 'p90': 130.4, 'p99': 1895.4, 'max': 3875.0, 'mean': 134.2}
+       commit -> admitted_ts:          {'n': 237, 'min': 30.0, 'p50': 60.5, 'p90': 132.2, 'p99': 1898.4, 'max': 3880.7, 'mean': 136.3}
+       engine.py:2259 appends the PENDING row, engine.py:2278 then persists the
+       user turn and stamps admitted_ts -- so PENDING is the EARLIER of the two
+       and the gap between them is the brain's own bookkeeping.
+       FIELD USED BELOW: turn_admitted.admitted_ts, because it sits on the SAME
+       ROW as commit_ts (no timestamp guessing, results 48 Part A's warning) and
+       it is the stamp of the `turns` row the model is given.
+
+==============================================================================
+3.2 final -> ADMISSION (ms) -- the joined population
+joined 212 of 237 `commit_source='gateway'` admissions (25 unmatched -- their `turn_marks` row predates 2026-09-19 or the
+socket closed without one); JOIN ERROR ms: {'n': 212, 'min': 0.0, 'p50': 0.5, 'p90': 1.0, 'p99': 1.1, 'max': 1.1, 'mean': 0.5}
+------------------------------------------------------------------------------
+QUERY:
+   -- turn_marks' commit in wall clock = anchor_ts + eos_to_commit_ms
+   select json_extract(json,'$.anchor_ts')               as anchor_ts,
+          json_extract(json,'$.chain.eos_to_commit_ms')  as eos_to_commit_ms,
+          json_extract(json,'$.chain.eos_to_final_ms')   as eos_to_final_ms,
+          json_extract(json,'$.transcript_words')        as transcript_words
+   
+      from ledger
+     where source='gateway'
+       and json_extract(json,'$.event')='turn_marks'
+       and json_extract(json,'$.session_id')='reachy'      -- bench sessions excluded BY ID
+       and json_extract(json,'$.anchor')='speech_end'      -- a real end-of-speech anchor
+       and json_extract(json,'$.reason')='final'           -- the turn ended in a final
+       and json_extract(json,'$.drive')=0                  -- the deployed mic socket
+       and json_extract(json,'$.chain.eos_to_final_ms') is not null
+       and json_extract(json,'$.anchor_ts') is not null
+       and ts >= '2026-09-19T00:00:00.000Z'   -- ISO with a T: `datetime('now')` uses a SPACE
+   
+   -- joined to 3.1's rows on |turn_marks.commit_wall - turn_admitted.commit_ts| < 100 ms
+   -- final_to_admit = commit_to_admit_ms - (eos_to_final_ms - eos_to_commit_ms)
+------------------------------------------------------------------------------
+   n=212  min=3.0  p50=5.5  p90=29.6  p99=843.8  max=2968.9  mean=47.0   (ms)
+
+==============================================================================
+3.3 end of speech -> ADMISSION (ms) -- the whole wall time this task is about
+------------------------------------------------------------------------------
+QUERY:
+   -- eos_to_admit = eos_to_commit_ms + commit_to_admit_ms, same joined rows
+------------------------------------------------------------------------------
+   n=212  min=382.0  p50=408.6  p90=518.5  p99=2465.3  max=3440.6  mean=553.2   (ms)
+
+==============================================================================
+4. THE DECOMPOSITION, on the joined population (n=212)
+------------------------------------------------------------------------------
+   component                                                n       p50       p90        max
+   A  end of speech -> commit   (the ENDPOINTER's wait)   212     352.0     352.0     2368.3
+   B  commit -> final           (the STT SERVICE)         212      47.2     124.2     1913.0
+   C  final -> admission        (EVERYTHING ELSE)         212       5.5      29.6     2968.9
+      A+B = eos_to_final_ms  (this window)                212     399.2     480.0     2463.1
+      A+B+C = end of speech -> admission                  212     408.6     518.5     3440.6
+
+   share of the p50 wall time:
+   A  end of speech -> commit   (the ENDPOINTER's wait)  86.1 %
+   B  commit -> final           (the STT SERVICE)        11.6 %
+   C  final -> admission        (EVERYTHING ELSE)         1.4 %
+
+==============================================================================
+5. PER DAY -- the era check the data can make itself (a constant change would show as a step here)
+------------------------------------------------------------------------------
+QUERY:
+   select substr(ts,1,10) day, count(*) n,
+          round(avg(json_extract(json,'$.chain.eos_to_commit_ms')),1) mean_eos_to_commit,
+          round(avg(json_extract(json,'$.chain.eos_to_final_ms')
+                   -json_extract(json,'$.chain.eos_to_commit_ms')),1) mean_commit_to_final
+   
+      from ledger
+     where source='gateway'
+       and json_extract(json,'$.event')='turn_marks'
+       and json_extract(json,'$.session_id')='reachy'      -- bench sessions excluded BY ID
+       and json_extract(json,'$.anchor')='speech_end'      -- a real end-of-speech anchor
+       and json_extract(json,'$.reason')='final'           -- the turn ended in a final
+       and json_extract(json,'$.drive')=0                  -- the deployed mic socket
+       and json_extract(json,'$.chain.eos_to_final_ms') is not null
+    group by 1 order by 1
+------------------------------------------------------------------------------
+    ('2026-09-06', 116, 645.7, 57.8)
+    ('2026-09-07', 595, 573.5, 67.7)
+    ('2026-09-08', 3, 352.0, 48.2)
+    ('2026-09-10', 10, 352.0, 48.5)
+    ('2026-09-11', 300, 536.9, 51.3)
+    ('2026-09-12', 1313, 555.5, 47.1)
+    ('2026-09-13', 614, 612.1, 56.6)
+    ('2026-09-14', 813, 573.0, 55.0)
+    ('2026-09-15', 804, 515.0, 59.4)
+    ('2026-09-16', 122, 448.5, 69.2)
+    ('2026-09-17', 43, 491.6, 61.4)
+    ('2026-09-18', 42, 494.9, 61.9)
+    ('2026-09-19', 137, 425.1, 74.5)
+    ('2026-09-20', 21, 352.0, 61.7)
+    ('2026-09-21', 70, 437.7, 112.2)
+    ('2026-09-22', 27, 571.2, 63.9)
+    ('2026-09-23', 47, 436.7, 57.8)
+    ('2026-09-24', 16, 352.0, 57.5)
+
+==============================================================================
+6. THE LIVE VAD HOLD, read off the data: the modal eos_to_commit_ms
+vad.py:227 `min_silence_samples = int(0.35*16000) = 5600`; the silence run
+advances 512 samples (32 ms) at a time, so the first run >= 5600 is 5632 =
+0.352 s. THE LIVE HOLD IS 352 ms, not 350 -- and `speech_end` is back-dated by
+exactly that, so eos_to_commit_ms floors at 352 ms plus the frame's own
+quantisation. The mode below is the measurement of that floor.
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.chain.eos_to_commit_ms') ms, count(*) n
+   
+      from ledger
+     where source='gateway'
+       and json_extract(json,'$.event')='turn_marks'
+       and json_extract(json,'$.session_id')='reachy'      -- bench sessions excluded BY ID
+       and json_extract(json,'$.anchor')='speech_end'      -- a real end-of-speech anchor
+       and json_extract(json,'$.reason')='final'           -- the turn ended in a final
+       and json_extract(json,'$.drive')=0                  -- the deployed mic socket
+       and json_extract(json,'$.chain.eos_to_commit_ms') is not null
+    group by 1 order by n desc limit 12
+------------------------------------------------------------------------------
+    (351.976, 492)
+    (351.975, 489)
+    (351.983, 346)
+    (351.977, 345)
+    (351.984, 328)
+    (351.974, 288)
+    (351.982, 279)
+    (351.978, 199)
+    (351.973, 178)
+    (351.981, 175)
+    (351.985, 147)
+    (351.972, 121)
+
+==============================================================================
+7. THE `drive=1` ROWS on session reachy, reported APART (not in 1-4)
+------------------------------------------------------------------------------
+QUERY:
+   select json_extract(json,'$.reason') reason, count(*) n, min(ts), max(ts),
+          round(avg(json_extract(json,'$.chain.eos_to_commit_ms')),1) mean_eos_to_commit
+     from ledger
+    where source='gateway' and json_extract(json,'$.event')='turn_marks'
+      and json_extract(json,'$.session_id')='reachy'
+      and json_extract(json,'$.anchor')='speech_end'
+      and json_extract(json,'$.drive')=1
+    group by 1 order by n desc
+------------------------------------------------------------------------------
+    ('audio_end', 353, '2026-09-06T09:52:56.239Z', '2026-09-11T04:31:42.079Z', 357.6)
+    ('closed', 4, '2026-09-06T09:27:24.361Z', '2026-09-07T02:06:02.537Z', 352.0)
+    ('error', 1, '2026-09-06T16:07:27.206Z', '2026-09-06T16:07:27.206Z', 352.0)
+
+==============================================================================
+8. WHICH PATH COMMITTED THE TURN -- NOT IN THE STORE
+------------------------------------------------------------------------------
+   `TurnEndpointer._finalize(reason)` (turn_end.py:472-491) knows which of the
+   eight paths ended the turn, and `session.py:3649` receives it as `reason` --
+   but `_finish_turn` is called with the literal "final"/"rejected"
+   (session.py:3735), so the `turn_marks` row's `reason` column is the SOCKET's
+   close reason and the endpointer's path is LOGGED ONLY:
+       brain/src/brain/gateway_voice/session.py:3650
+       log.info("voice: turn ended (%s): %r", reason, text)
+   THE FIELD THAT WOULD SEPARATE IT: `TurnEndpointer.finalize_reason`
+   (turn_end.py:479) carried onto `build_turn_marks_row` as its own key --
+   the value already exists on the object at the moment the row is built.
+   Counted from /home/ryan/.local/state/hexapod/log/brain.log with `grep -c`
+   (counts only; that file holds transcripts and nothing from it is printed
+   here but integers) -- see `a2_finalize_paths.sh` in this directory.
+
+==============================================================================
+9. BASE RATE -- who the diarizer bound each turn to. The population above is selected by SESSION, not by speaker.
+`speaker` is a bound NAME, not a transcript. Session `reachy` is Ryan's
+conversation, but a turn in it is only provably his when a binding says so.
+------------------------------------------------------------------------------
+QUERY:
+   select coalesce(json_extract(json,'$.speaker.speaker'),'(unbound)') speaker,
+          count(*) n
+   
+      from ledger
+     where source='gateway'
+       and json_extract(json,'$.event')='turn_marks'
+       and json_extract(json,'$.session_id')='reachy'      -- bench sessions excluded BY ID
+       and json_extract(json,'$.anchor')='speech_end'      -- a real end-of-speech anchor
+       and json_extract(json,'$.reason')='final'           -- the turn ended in a final
+       and json_extract(json,'$.drive')=0                  -- the deployed mic socket
+       and json_extract(json,'$.chain.eos_to_final_ms') is not null
+    group by 1 order by n desc limit 10
+------------------------------------------------------------------------------
+    ('(unbound)', 3050)
+    ('speaker_1', 1952)
+    ('speaker_2', 90)
+    ('speaker_3', 1)
+
+==============================================================================
+10. A WARNING FOR THE NEXT READER OF THIS STORE
+------------------------------------------------------------------------------
+   `ledger` source='gateway' event='turn_cut' (task 47's instrument, 318 rows on
+   `reachy`) carries a `partial` key WHOSE VALUE IS RYAN'S WORDS. `turn_marks`
+   does not -- `build_turn_marks_row` reduces the transcript to
+   `transcript_chars` / `transcript_words` before the row exists (marks.py). A
+   reader of `turn_cut` must select its columns BY NAME and never `select json`.
+
