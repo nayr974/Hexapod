@@ -158,6 +158,72 @@ have truncated those utterances. So "the transcript was there before it was
 final" is true for two-thirds of this set and false for the rest, and the gap
 is not a free saving.
 
+## B.5 — the partial lag, measured instead of quoted
+
+gx10-1's Part A found the ~136 ms "partials lag the audio they cover"
+(`stt.py:43-44`) has the same stale provenance as the 15 ms that B.2 refuted,
+and the store holds no per-partial series — so the ceiling argument rested on
+an unmeasured number. One pass, twelve utterances, 20 s apart, 03:40:46Z.
+Rows `bench/82/gx10-2/B5-rows.json`.
+
+**The alignment is real, not a proxy.** The `...transcription.completed` event
+carries per-word `start`/`end` in seconds with diarization already on — probed
+on the live service before the script was written, needing no session change:
+
+```
+{"confidence": 1, "end": 0.72, "speaker": 1, "start": 0.64, "word": "Tell"}
+```
+
+Audio is streamed in real time, so those word times share an origin with the
+wall clock. Each partial's lag is its arrival minus the `end` of the last
+**complete** word it contains; a partial ending on a fragment (`'...the door'`
+of `doorway`) is charged against the previous word, never the one it does not
+yet hold.
+
+### The measured lag is ~100 ms, not 136
+
+| | n | p50 | p90 | max |
+|---|---|---|---|---|
+| **non-final partials** | 93 | **100.8 ms** | 101.7 ms | 500.9 ms |
+| last partial of each utterance | 12 | **−59.0 ms** | — | 341.4 ms |
+
+It is also **bimodal**: of the 93 non-final partials, 50 land near 100 ms and
+31 near 20 ms — 81 of 93 at one of two values.
+
+**Quantisation, stated:** frames are sent every 20 ms and a partial's arrival
+can only be observed between sends, so every lag is quantised to 20 ms. "p50
+100.8" means *five frames*, not a precise 100.8 ms.
+
+### The last partial breaks the instrument, and that is itself the finding
+
+**8 of the 12 last partials have a negative lag** — the text arrives *before*
+the final event's alignment says that word ended. That is not noise: it is
+concentrated almost entirely at the last partial (8 of 9 negatives overall),
+with one mid-utterance exception in `u11`.
+
+The cause is that the `completed` event's word alignment is computed with the
+whole utterance in hand, while the streaming hypothesis was not. So **the final
+event's alignment is not a sound clock for the last partial**, and the −59 ms
+p50 in that row should not be read as "the text arrives 59 ms early".
+
+This does not weaken the ceiling argument, because that argument never needed
+the alignment: `full_text_to_commit_ms` is measured directly from two wall
+stamps on this box.
+
+### Three numbers now replicated across two independent passes
+
+| | B.2 (01:39Z) | B.5 (03:40Z) |
+|---|---|---|
+| `commit_to_final_ms` p50 | 41.0 | **40.9** |
+| `full_text_to_commit_ms` p50 | 140.1 | **139.4** |
+| utterances reaching full text before the final | 8 / 12 | **8 / 12** |
+
+The same eight reach full text and the same four do not. The server's share and
+the ceiling gap are now replicated measurements, not single observations.
+
+**So the number to budget with is ~100 ms, not 136**, and it is quantised to
+the measurement's 20 ms frame period.
+
 ## Part A — the live number from the brain's side (gx10-1's read, OPEN)
 
 Not measured here and not measurable here: gx10-2 runs STT, TTS, Tier B and the
@@ -169,7 +235,8 @@ What Part A has to supply, and what this task has already pinned down for it:
 | term | who | value |
 |---|---|---|
 | `commit_to_final_ms` — the server's reply | **gx10-2, done** | **41 ms**, flat |
-| the floor under any earlier commit — the last word's arrival | **gx10-2, done** | **~60 ms after end of speech**, and *not available at all* for 4 of 12 |
+| the floor under any earlier commit — the last word's arrival | **gx10-2, done** | **~60 ms after end of speech**, and *not available at all* for 4 of 12 (replicated, B.5) |
+| the partial lag behind the audio it covers | **gx10-2, done (B.5)** | **~100 ms p50**, not the quoted 136 ms |
 | `eos_to_commit_ms` — the brain's decision to commit | **gx10-1, open** | — |
 | `eos_to_final_ms` on real turns — whether it crosses the brief's 300 ms | **gx10-1, open** | — |
 

@@ -1,0 +1,263 @@
+[
+  {
+    "id": "u01",
+    "words_n": 7,
+    "n_partials": 4,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      100.9,
+      100.8,
+      20.5,
+      20.5
+    ],
+    "commit_to_final_ms": 41.5,
+    "last_frame_to_commit_ms": 0.1,
+    "full_text_to_commit_ms": null,
+    "last_word_end_s": 3.04,
+    "hyp": "Move forward three steps and then stop."
+  },
+  {
+    "id": "u02",
+    "words_n": 7,
+    "n_partials": 7,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      21.5,
+      100.9,
+      421.2,
+      101.3,
+      101.1,
+      100.9,
+      -59.0
+    ],
+    "commit_to_final_ms": 40.8,
+    "last_frame_to_commit_ms": 0.1,
+    "full_text_to_commit_ms": 140.2,
+    "last_word_end_s": 2.32,
+    "hyp": "What is the battery level right now?"
+  },
+  {
+    "id": "u03",
+    "words_n": 9,
+    "n_partials": 6,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      41.7,
+      41.8,
+      21.1,
+      41.1,
+      41.1,
+      341.4
+    ],
+    "commit_to_final_ms": 67.1,
+    "last_frame_to_commit_ms": 0.2,
+    "full_text_to_commit_ms": null,
+    "last_word_end_s": 2.4,
+    "hyp": "Turn to your left and look at the doorway."
+  },
+  {
+    "id": "u04",
+    "words_n": 10,
+    "n_partials": 7,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      101.2,
+      21.0,
+      20.4,
+      20.9,
+      101.1,
+      20.5,
+      -138.8
+    ],
+    "commit_to_final_ms": 40.6,
+    "last_frame_to_commit_ms": 0.1,
+    "full_text_to_commit_ms": 59.2,
+    "last_word_end_s": 2.56,
+    "hyp": "Tell me what you can see in front of you."
+  },
+  {
+    "id": "u05",
+    "words_n": 11,
+    "n_partials": 11,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      100.5,
+      101.4,
+      21.0,
+      100.8,
+      100.9,
+      101.1,
+      100.3,
+      101.2,
+      101.7,
+      101.0,
+      -59.5
+    ],
+    "commit_to_final_ms": 42.2,
+    "last_frame_to_commit_ms": 0.2,
+    "full_text_to_commit_ms": 60.3,
+    "last_word_end_s": 3.12,
+    "hyp": "Please wait here until I come back from the other room."
+  },
+  {
+    "id": "u06",
+    "words_n": 10,
+    "n_partials": 9,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      22.4,
+      21.9,
+      20.6,
+      101.0,
+      101.3,
+      21.3,
+      21.7,
+      500.9,
+      -138.8
+    ],
+    "commit_to_final_ms": 40.9,
+    "last_frame_to_commit_ms": 0.1,
+    "full_text_to_commit_ms": 59.7,
+    "last_word_end_s": 3.2,
+    "hyp": "How long have you been running since the last restart?"
+  },
+  {
+    "id": "u07",
+    "words_n": 12,
+    "n_partials": 12,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      101.2,
+      100.5,
+      260.7,
+      101.2,
+      101.3,
+      20.4,
+      101.4,
+      21.3,
+      101.0,
+      101.3,
+      20.6,
+      -58.6
+    ],
+    "commit_to_final_ms": 41.3,
+    "last_frame_to_commit_ms": 0.1,
+    "full_text_to_commit_ms": 59.2,
+    "last_word_end_s": 3.76,
+    "hyp": "Set the walking speed to slow and keep it there for now."
+  },
+  {
+    "id": "u08",
+    "words_n": 12,
+    "n_partials": 12,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      101.7,
+      21.9,
+      181.1,
+      100.9,
+      20.9,
+      101.3,
+      100.8,
+      101.2,
+      21.1,
+      20.8,
+      21.4,
+      -379.0
+    ],
+    "commit_to_final_ms": 40.8,
+    "last_frame_to_commit_ms": 0.1,
+    "full_text_to_commit_ms": 380.2,
+    "last_word_end_s": 3.6,
+    "hyp": "Is there anything blocking the path ahead of you at the moment?"
+  },
+  {
+    "id": "u09",
+    "words_n": 2,
+    "n_partials": 1,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      101.3
+    ],
+    "commit_to_final_ms": 40.6,
+    "last_frame_to_commit_ms": 0.1,
+    "full_text_to_commit_ms": null,
+    "last_word_end_s": 1.28,
+    "hyp": "Stand up"
+  },
+  {
+    "id": "u10",
+    "words_n": 10,
+    "n_partials": 10,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      100.6,
+      101.4,
+      21.6,
+      340.6,
+      101.8,
+      101.5,
+      101.8,
+      101.4,
+      21.6,
+      21.4
+    ],
+    "commit_to_final_ms": 40.4,
+    "last_frame_to_commit_ms": 0.3,
+    "full_text_to_commit_ms": null,
+    "last_word_end_s": 3.2,
+    "hyp": "Report your current position and the heading you are facing."
+  },
+  {
+    "id": "u11",
+    "words_n": 12,
+    "n_partials": 13,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      101.3,
+      101.7,
+      100.7,
+      100.9,
+      -538.8,
+      100.4,
+      100.8,
+      21.4,
+      101.0,
+      20.8,
+      21.0,
+      341.2,
+      -378.3
+    ],
+    "commit_to_final_ms": 40.9,
+    "last_frame_to_commit_ms": 0.3,
+    "full_text_to_commit_ms": 220.1,
+    "last_word_end_s": 4.88,
+    "hyp": "If the floor is uneven, take shorter steps and keep your balance."
+  },
+  {
+    "id": "u12",
+    "words_n": 15,
+    "n_partials": 13,
+    "partials_before_first_word": 0,
+    "partial_lag_ms": [
+      101.1,
+      21.7,
+      20.7,
+      100.8,
+      21.7,
+      101.4,
+      100.9,
+      260.7,
+      101.2,
+      21.2,
+      101.3,
+      20.7,
+      -138.8
+    ],
+    "commit_to_final_ms": 40.4,
+    "last_frame_to_commit_ms": 0.1,
+    "full_text_to_commit_ms": 139.4,
+    "last_word_end_s": 3.84,
+    "hyp": "I would like you to follow me down the hallway and wait by the stairs."
+  }
+]
