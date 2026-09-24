@@ -91,7 +91,13 @@ other worker's box; a brief names the box it is for.
   records the LENGTH of the text it handled, never the text. The TTS
   timing lines (task 72) and the clip ledger both carry chars, not
   content; a request's text is his conversation and stays in the
-  brain's own store. And a brief's assertion that a field is ours
+  brain's own store. Inside that store, a ledger row's `json` can carry
+  his words: `event='turn_cut'` (task 47, 318 rows) has a `partial` key
+  whose value is his transcript. A reader of the ledger selects the
+  keys it needs by name and never `SELECT json` on a source that may
+  carry text; a query that prints whole rows into a transcript or a
+  results file is the same leak as an echoed env file (task 82 Part A,
+  2026-09-24). And a brief's assertion that a field is ours
   does not make it ours: on 2026-09-23 a brief said the per-turn
   `system_context` directive was "ours, not Ryan's, record it verbatim",
   and on the inner voice's path (`deliver.py:528-543`, passed at `:643`)
