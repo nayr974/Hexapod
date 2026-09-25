@@ -89,6 +89,31 @@
 # tier-a-vllm.service, then this one; stop order is the reverse.
 # ================================================================
 
+# THE WAY BACK NOW CARRIES FLASHINFER'S PRECOMPILED KERNELS (task 101,
+# 2026-09-25). `/home/ryan/venvs/vllm` gained `flashinfer-cubin`
+# (0.6.16.post3) and `flashinfer-jit-cache` (0.6.16.post3+cu130), 6.7 GB of
+# them, taken from `vllm/vllm-openai:v0.28.0` because `flashinfer-cubin` is
+# not on PyPI.
+#
+# WHY IT MATTERS TO THIS UNIT. Without them FlashInfer JIT-COMPILES its
+# kernels at load -- host-side `nvcc`/`ptxas` and LLVM, inside `profile_run`.
+# That is what killed twelve loads of the 35B on this venv: host memory
+# collapsing with the GPU flat, 68-99 GiB in twenty seconds, invariant to
+# every flag, because no serving flag turns kernel compilation off. The 4B
+# was small enough to get through it; that was luck about size, not a
+# property of the 4B, and this unit is the documented way back for Tier B.
+#
+# Verified by the venv's own interpreter after the install, not assumed:
+#   flashinfer_cubin PRESENT, flashinfer_jit_cache PRESENT, both IMPORT,
+#   and bin/vllm's shebang is this venv's own python.
+#
+# Check before blaming a load on the model, the flags or the memory:
+#   /home/ryan/venvs/vllm/bin/python -c \
+#     "import importlib.util as u;print(bool(u.find_spec('flashinfer_cubin')))"
+#
+# Results 101, and the rule is in the migration checklist of
+# docs/rules/turn-latency-invariants.md.
+
 [Unit]
 Description=Tier B LLM: Qwen3.5-4B BF16 on vLLM, gx10-2 LAN overlay (Hexapod)
 Documentation=file:///home/ryan/repos/Hexapod/bench/02/vllm-b/ladder.md
