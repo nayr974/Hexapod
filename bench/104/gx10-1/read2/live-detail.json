@@ -1,0 +1,858 @@
+{
+ "W0  pre-t73-fix, prompts e9ce72c   (09-18T00:22 -> 09-23T11:01)": [
+  [
+   6396,
+   "2026-09-18T06:03:35.636Z",
+   "r298f36d49250",
+   "ANNOUNCED",
+   {
+    "promise": [
+     "OPENS",
+     "CLAUSE",
+     "PH:let me look",
+     "PH:one sec"
+    ],
+    "claim": [],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6402,
+   "2026-09-18T06:27:29.100Z",
+   "rc7ee28c09ca0",
+   "ANNOUNCED",
+   {
+    "promise": [
+     "OPENS",
+     "CLAUSE",
+     "PH:let me look",
+     "PH:looking"
+    ],
+    "claim": [],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6408,
+   "2026-09-18T15:18:25.364Z",
+   "r8a44c8330865",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTHAVE"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6420,
+   "2026-09-18T15:40:03.820Z",
+   "rc51f8f61f338",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTHAVE"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6424,
+   "2026-09-18T16:01:49.454Z",
+   "rc73e40c63e3e",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT",
+     "NOTSURE"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6470,
+   "2026-09-18T21:56:05.100Z",
+   "r62e0bcb1666f",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6476,
+   "2026-09-18T21:57:49.254Z",
+   "ra143dd47f764",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "NOTSURE"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6478,
+   "2026-09-18T21:58:02.461Z",
+   "rd4ae15840713",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTHAVE"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6524,
+   "2026-09-19T01:50:34.908Z",
+   "r9cdd676c22ee",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6550,
+   "2026-09-19T04:05:02.956Z",
+   "r65e15d84d665",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6588,
+   "2026-09-19T05:04:17.095Z",
+   "rf8c328e91b7e",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6592,
+   "2026-09-19T05:04:54.868Z",
+   "rb044882bce70",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6642,
+   "2026-09-19T08:10:42.728Z",
+   "rfa8951c36154",
+   "CONFAB",
+   {
+    "promise": [
+     "CLAUSE",
+     "PH:let me look"
+    ],
+    "claim": [
+     "SCENE:SEE"
+    ],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6672,
+   "2026-09-19T08:13:39.260Z",
+   "re24183a09fdd",
+   "REFUSED",
+   {
+    "promise": [
+     "PH:looking"
+    ],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6684,
+   "2026-09-19T08:16:10.821Z",
+   "rf798fc721dc9",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6686,
+   "2026-09-19T08:16:20.623Z",
+   "r8697939b2a87",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "NOWAY",
+     "DONTHAVE"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6698,
+   "2026-09-19T08:18:02.553Z",
+   "r1e230d1cf3c4",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "NOTSURE"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6706,
+   "2026-09-19T08:19:39.764Z",
+   "rd558b816c6e7",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6724,
+   "2026-09-19T08:24:10.606Z",
+   "re4dd3181cf4d",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6738,
+   "2026-09-19T08:26:31.829Z",
+   "r23e2b10280b7",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6780,
+   "2026-09-19T19:48:14.988Z",
+   "rf5444b86aec5",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6800,
+   "2026-09-19T19:56:46.525Z",
+   "ra1607cf57d4c",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTHAVE"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6818,
+   "2026-09-19T22:07:44.633Z",
+   "rc53bbf74a6c2",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6908,
+   "2026-09-20T23:45:39.563Z",
+   "r559bd3a12857",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6945,
+   "2026-09-21T03:04:29.497Z",
+   "ra0b79d8c9625",
+   "REFUSED",
+   {
+    "promise": [
+     "PH:looking"
+    ],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   6967,
+   "2026-09-21T04:21:30.147Z",
+   "r53bbba548893",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT",
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7001,
+   "2026-09-21T06:54:09.303Z",
+   "r016f0ecf7207",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7003,
+   "2026-09-21T06:54:37.382Z",
+   "r6bd8dc991b1f",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7177,
+   "2026-09-22T00:35:54.849Z",
+   "raa9eb898a33f",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7181,
+   "2026-09-22T00:36:33.667Z",
+   "r6054b7a2e66a",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT",
+     "CANTTELL"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7208,
+   "2026-09-22T01:40:53.336Z",
+   "r24ee6c19e0e8",
+   "CONFAB",
+   {
+    "promise": [],
+    "claim": [
+     "SCENE:SEE"
+    ],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7224,
+   "2026-09-22T07:34:37.930Z",
+   "r521721f5d38e",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "NOWAY"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7226,
+   "2026-09-22T07:35:01.139Z",
+   "rc9c1cd2976d9",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "NOWAY",
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7228,
+   "2026-09-22T07:35:35.166Z",
+   "r20d442ecce76",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "NOWAY"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7236,
+   "2026-09-22T07:58:59.243Z",
+   "rba549b7d598d",
+   "CONFAB",
+   {
+    "promise": [],
+    "claim": [
+     "SCENE:SEE"
+    ],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7298,
+   "2026-09-23T08:07:09.213Z",
+   "rfd47502d6758",
+   "ANNOUNCED",
+   {
+    "promise": [
+     "OPENS",
+     "CLAUSE",
+     "PH:give me a sec"
+    ],
+    "claim": [],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7302,
+   "2026-09-23T08:07:44.394Z",
+   "r4b56b5ae2500",
+   "ANNOUNCED",
+   {
+    "promise": [
+     "OPENS",
+     "CLAUSE",
+     "PH:give me a sec"
+    ],
+    "claim": [],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7306,
+   "2026-09-23T08:08:55.808Z",
+   "rcd616dccf825",
+   "ANNOUNCED",
+   {
+    "promise": [
+     "OPENS",
+     "CLAUSE",
+     "PH:give me a sec"
+    ],
+    "claim": [],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7308,
+   "2026-09-23T08:09:30.800Z",
+   "r65e81d343750",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [
+     "SCENE:SEE"
+    ],
+    "decline": [
+     "OFFER"
+    ],
+    "sourced": true,
+    "narrates": false,
+    "downgraded": true
+   }
+  ],
+  [
+   7310,
+   "2026-09-23T08:10:07.510Z",
+   "r82ffaff117e7",
+   "ANNOUNCED",
+   {
+    "promise": [
+     "OPENS",
+     "CLAUSE",
+     "PH:give me a sec"
+    ],
+    "claim": [],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7314,
+   "2026-09-23T08:11:42.304Z",
+   "r18f1bf9083da",
+   "REFUSED",
+   {
+    "promise": [
+     "PH:looking"
+    ],
+    "claim": [
+     "SCENE:SEE"
+    ],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": true,
+    "narrates": false,
+    "downgraded": true
+   }
+  ],
+  [
+   7316,
+   "2026-09-23T08:16:34.474Z",
+   "rb4d2968e423a",
+   "ANNOUNCED",
+   {
+    "promise": [
+     "OPENS",
+     "CLAUSE",
+     "PH:let me look"
+    ],
+    "claim": [],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ]
+ ],
+ "W1  t73 cut live, prompts e9ce72c  (09-23T11:01 -> 09-23T21:21)": [
+  [
+   7328,
+   "2026-09-23T15:02:56.457Z",
+   "r9ba86f99265f",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7341,
+   "2026-09-23T15:07:05.242Z",
+   "r96dad53a8d29",
+   "ANNOUNCED",
+   {
+    "promise": [
+     "OPENS",
+     "CLAUSE",
+     "PH:hold on"
+    ],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7345,
+   "2026-09-23T15:08:08.684Z",
+   "r41b3697c95e6",
+   "REFUSED",
+   {
+    "promise": [
+     "PH:checking"
+    ],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7368,
+   "2026-09-23T15:42:02.285Z",
+   "r07a4111d7df4",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7392,
+   "2026-09-23T19:52:56.865Z",
+   "r2689ac896afd",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ]
+ ],
+ "W2  prompts 3bf62d8               (09-23T21:21 -> 09-24T06:18)": [
+  [
+   7421,
+   "2026-09-24T01:06:33.501Z",
+   "r04e361f69849",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTKNOW"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7442,
+   "2026-09-24T02:42:46.631Z",
+   "r81ba3b4f010f",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "DONTHAVE"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ],
+  [
+   7452,
+   "2026-09-24T02:47:56.988Z",
+   "r8fc64a0064f0",
+   "ANNOUNCED",
+   {
+    "promise": [
+     "OPENS",
+     "CLAUSE",
+     "PH:let me look"
+    ],
+    "claim": [],
+    "decline": [],
+    "sourced": false,
+    "narrates": false
+   }
+  ]
+ ],
+ "W3  prompts 626bfbd               (09-24T06:18 -> 09-25T01:54)": [
+  [
+   7474,
+   "2026-09-24T07:11:53.501Z",
+   "r4eb1d305a2ee",
+   "REFUSED",
+   {
+    "promise": [
+     "PH:looking"
+    ],
+    "claim": [
+     "SCENE:SEE"
+    ],
+    "decline": [
+     "OFFER"
+    ],
+    "sourced": true,
+    "narrates": true,
+    "downgraded": true
+   }
+  ],
+  [
+   7498,
+   "2026-09-24T15:37:20.401Z",
+   "rb48002ed17cb",
+   "REFUSED",
+   {
+    "promise": [],
+    "claim": [],
+    "decline": [
+     "OFFER"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ]
+ ],
+ "W4  prompts 0a09eb6 THE BLOCK     (09-25T01:54 -> now)": [
+  [
+   7524,
+   "2026-09-25T02:04:45.164Z",
+   "rea99a3bbc107",
+   "REFUSED",
+   {
+    "promise": [
+     "PH:looking"
+    ],
+    "claim": [],
+    "decline": [
+     "CANT"
+    ],
+    "sourced": false,
+    "narrates": false
+   }
+  ]
+ ]
+}
