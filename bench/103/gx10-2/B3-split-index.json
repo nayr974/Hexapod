@@ -1,0 +1,675 @@
+{
+  "meta": {
+    "sentence": "Did you find Waldo?",
+    "final_word_region_samples": [
+      7040,
+      19040
+    ],
+    "final_word_region_s": [
+      0.44,
+      1.19
+    ],
+    "voiced_runs_s": [
+      [
+        0.1,
+        0.38
+      ],
+      [
+        0.44,
+        1.19
+      ]
+    ],
+    "cut_energy_sample": 15360,
+    "cut_energy_db": -36.74,
+    "cut_mid_sample": 13040,
+    "note": "the cut is an ASSUMPTION about where the syllable boundary is; both the energy-minimum and the midpoint cut are built so the result can be checked against the choice",
+    "energy_trace_db": [
+      [
+        0,
+        -101.24
+      ],
+      [
+        160,
+        -101.4
+      ],
+      [
+        320,
+        -104.22
+      ],
+      [
+        480,
+        -100.9
+      ],
+      [
+        640,
+        -96.21
+      ],
+      [
+        800,
+        -87.72
+      ],
+      [
+        960,
+        -90.07
+      ],
+      [
+        1120,
+        -72.36
+      ],
+      [
+        1280,
+        -68.38
+      ],
+      [
+        1440,
+        -49.63
+      ],
+      [
+        1600,
+        -44.73
+      ],
+      [
+        1760,
+        -37.44
+      ],
+      [
+        1920,
+        -25.14
+      ],
+      [
+        2080,
+        -21.45
+      ],
+      [
+        2240,
+        -20.47
+      ],
+      [
+        2400,
+        -21.06
+      ],
+      [
+        2560,
+        -25.29
+      ],
+      [
+        2720,
+        -31.19
+      ],
+      [
+        2880,
+        -30.36
+      ],
+      [
+        3040,
+        -31.99
+      ],
+      [
+        3200,
+        -34.17
+      ],
+      [
+        3360,
+        -36.25
+      ],
+      [
+        3520,
+        -38.8
+      ],
+      [
+        3680,
+        -35.74
+      ],
+      [
+        3840,
+        -33.95
+      ],
+      [
+        4000,
+        -32.31
+      ],
+      [
+        4160,
+        -28.95
+      ],
+      [
+        4320,
+        -24.73
+      ],
+      [
+        4480,
+        -22.38
+      ],
+      [
+        4640,
+        -20.82
+      ],
+      [
+        4800,
+        -19.53
+      ],
+      [
+        4960,
+        -19.87
+      ],
+      [
+        5120,
+        -19.93
+      ],
+      [
+        5280,
+        -22.65
+      ],
+      [
+        5440,
+        -25.61
+      ],
+      [
+        5600,
+        -30.12
+      ],
+      [
+        5760,
+        -37.09
+      ],
+      [
+        5920,
+        -43.38
+      ],
+      [
+        6080,
+        -47.72
+      ],
+      [
+        6240,
+        -53.9
+      ],
+      [
+        6400,
+        -56.91
+      ],
+      [
+        6560,
+        -58.33
+      ],
+      [
+        6720,
+        -57.24
+      ],
+      [
+        6880,
+        -54.03
+      ],
+      [
+        7040,
+        -44.64
+      ],
+      [
+        7200,
+        -43.19
+      ],
+      [
+        7360,
+        -21.93
+      ],
+      [
+        7520,
+        -16.58
+      ],
+      [
+        7680,
+        -17.68
+      ],
+      [
+        7840,
+        -17.66
+      ],
+      [
+        8000,
+        -18.12
+      ],
+      [
+        8160,
+        -18.47
+      ],
+      [
+        8320,
+        -18.66
+      ],
+      [
+        8480,
+        -18.17
+      ],
+      [
+        8640,
+        -18.46
+      ],
+      [
+        8800,
+        -18.73
+      ],
+      [
+        8960,
+        -18.06
+      ],
+      [
+        9120,
+        -18.26
+      ],
+      [
+        9280,
+        -18.2
+      ],
+      [
+        9440,
+        -18.77
+      ],
+      [
+        9600,
+        -16.93
+      ],
+      [
+        9760,
+        -17.32
+      ],
+      [
+        9920,
+        -17.72
+      ],
+      [
+        10080,
+        -18.76
+      ],
+      [
+        10240,
+        -21.97
+      ],
+      [
+        10400,
+        -24.55
+      ],
+      [
+        10560,
+        -25.59
+      ],
+      [
+        10720,
+        -27.37
+      ],
+      [
+        10880,
+        -28.63
+      ],
+      [
+        11040,
+        -28.56
+      ],
+      [
+        11200,
+        -28.44
+      ],
+      [
+        11360,
+        -27.87
+      ],
+      [
+        11520,
+        -25.8
+      ],
+      [
+        11680,
+        -23.58
+      ],
+      [
+        11840,
+        -21.65
+      ],
+      [
+        12000,
+        -20.26
+      ],
+      [
+        12160,
+        -19.25
+      ],
+      [
+        12320,
+        -19.54
+      ],
+      [
+        12480,
+        -20.14
+      ],
+      [
+        12640,
+        -20.08
+      ],
+      [
+        12800,
+        -20.59
+      ],
+      [
+        12960,
+        -19.41
+      ],
+      [
+        13120,
+        -19.08
+      ],
+      [
+        13280,
+        -19.03
+      ],
+      [
+        13440,
+        -19.29
+      ],
+      [
+        13600,
+        -19.36
+      ],
+      [
+        13760,
+        -19.51
+      ],
+      [
+        13920,
+        -19.83
+      ],
+      [
+        14080,
+        -20.1
+      ],
+      [
+        14240,
+        -20.32
+      ],
+      [
+        14400,
+        -20.67
+      ],
+      [
+        14560,
+        -22.4
+      ],
+      [
+        14720,
+        -26.15
+      ],
+      [
+        14880,
+        -29.58
+      ],
+      [
+        15040,
+        -29.86
+      ],
+      [
+        15200,
+        -33.61
+      ],
+      [
+        15360,
+        -36.74
+      ],
+      [
+        15520,
+        -33.29
+      ],
+      [
+        15680,
+        -25.18
+      ],
+      [
+        15840,
+        -21.02
+      ],
+      [
+        16000,
+        -20.11
+      ],
+      [
+        16160,
+        -21.13
+      ],
+      [
+        16320,
+        -21.38
+      ],
+      [
+        16480,
+        -20.6
+      ],
+      [
+        16640,
+        -21.46
+      ],
+      [
+        16800,
+        -20.58
+      ],
+      [
+        16960,
+        -21.37
+      ],
+      [
+        17120,
+        -21.11
+      ],
+      [
+        17280,
+        -21.94
+      ],
+      [
+        17440,
+        -23.55
+      ],
+      [
+        17600,
+        -24.92
+      ],
+      [
+        17760,
+        -25.99
+      ],
+      [
+        17920,
+        -27.59
+      ],
+      [
+        18080,
+        -28.99
+      ],
+      [
+        18240,
+        -30.37
+      ],
+      [
+        18400,
+        -31.99
+      ],
+      [
+        18560,
+        -31.7
+      ],
+      [
+        18720,
+        -34.03
+      ],
+      [
+        18880,
+        -40.5
+      ],
+      [
+        19040,
+        -50.43
+      ],
+      [
+        19200,
+        -62.89
+      ],
+      [
+        19360,
+        -80.88
+      ],
+      [
+        19520,
+        -95.3
+      ],
+      [
+        19680,
+        -98.09
+      ],
+      [
+        19840,
+        -98.03
+      ]
+    ]
+  },
+  "clips": [
+    {
+      "id": "split-energy-300ms",
+      "kind": "cutoff",
+      "cut_style": "energy",
+      "pause_s": 0.3,
+      "cut_sample": 15360,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-energy-300ms.wav",
+      "sr": 16000,
+      "duration_s": 1.55,
+      "sha256": "7d15d4c6fe79031e"
+    },
+    {
+      "id": "split-mid-300ms",
+      "kind": "cutoff",
+      "cut_style": "mid",
+      "pause_s": 0.3,
+      "cut_sample": 13040,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-mid-300ms.wav",
+      "sr": 16000,
+      "duration_s": 1.55,
+      "sha256": "e5446f5555a44764"
+    },
+    {
+      "id": "split-energy-400ms",
+      "kind": "cutoff",
+      "cut_style": "energy",
+      "pause_s": 0.4,
+      "cut_sample": 15360,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-energy-400ms.wav",
+      "sr": 16000,
+      "duration_s": 1.65,
+      "sha256": "70125da27ac2f229"
+    },
+    {
+      "id": "split-mid-400ms",
+      "kind": "cutoff",
+      "cut_style": "mid",
+      "pause_s": 0.4,
+      "cut_sample": 13040,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-mid-400ms.wav",
+      "sr": 16000,
+      "duration_s": 1.65,
+      "sha256": "bc54ea111cfbc4f5"
+    },
+    {
+      "id": "split-energy-500ms",
+      "kind": "cutoff",
+      "cut_style": "energy",
+      "pause_s": 0.5,
+      "cut_sample": 15360,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-energy-500ms.wav",
+      "sr": 16000,
+      "duration_s": 1.75,
+      "sha256": "5846481b58bc723a"
+    },
+    {
+      "id": "split-mid-500ms",
+      "kind": "cutoff",
+      "cut_style": "mid",
+      "pause_s": 0.5,
+      "cut_sample": 13040,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-mid-500ms.wav",
+      "sr": 16000,
+      "duration_s": 1.75,
+      "sha256": "121993ddc13ff574"
+    },
+    {
+      "id": "split-energy-600ms",
+      "kind": "cutoff",
+      "cut_style": "energy",
+      "pause_s": 0.6,
+      "cut_sample": 15360,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-energy-600ms.wav",
+      "sr": 16000,
+      "duration_s": 1.85,
+      "sha256": "198853523ea26e97"
+    },
+    {
+      "id": "split-mid-600ms",
+      "kind": "cutoff",
+      "cut_style": "mid",
+      "pause_s": 0.6,
+      "cut_sample": 13040,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-mid-600ms.wav",
+      "sr": 16000,
+      "duration_s": 1.85,
+      "sha256": "b91095ea4415466c"
+    },
+    {
+      "id": "split-energy-700ms",
+      "kind": "cutoff",
+      "cut_style": "energy",
+      "pause_s": 0.7,
+      "cut_sample": 15360,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-energy-700ms.wav",
+      "sr": 16000,
+      "duration_s": 1.95,
+      "sha256": "d946ad90eaf09c1d"
+    },
+    {
+      "id": "split-mid-700ms",
+      "kind": "cutoff",
+      "cut_style": "mid",
+      "pause_s": 0.7,
+      "cut_sample": 13040,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-mid-700ms.wav",
+      "sr": 16000,
+      "duration_s": 1.95,
+      "sha256": "7e16df4eb4a46cbc"
+    },
+    {
+      "id": "split-energy-800ms",
+      "kind": "cutoff",
+      "cut_style": "energy",
+      "pause_s": 0.8,
+      "cut_sample": 15360,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-energy-800ms.wav",
+      "sr": 16000,
+      "duration_s": 2.05,
+      "sha256": "6187988e016d7cd0"
+    },
+    {
+      "id": "split-mid-800ms",
+      "kind": "cutoff",
+      "cut_style": "mid",
+      "pause_s": 0.8,
+      "cut_sample": 13040,
+      "text": "Did you find Waldo?",
+      "file": "/home/ryan/bench-archive/103/split-mid-800ms.wav",
+      "sr": 16000,
+      "duration_s": 2.05,
+      "sha256": "c9c98ff091e9fd30"
+    }
+  ]
+}
