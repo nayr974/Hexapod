@@ -34,6 +34,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import logging
 import math
 import pathlib
 from types import SimpleNamespace
@@ -42,7 +43,7 @@ import httpx
 import pytest
 from brain.app import WARM_PRIORITY, WARM_TEXT, Brain, Config
 from brain.context import ContextAssembler
-from brain.context.align import ALIGN_HEAD, BlockSize
+from brain.context.align import ALIGN_HEAD, BlockSize, PrefixAligner
 from brain.context.tokenizer import tier_a_counter
 from brain.gateway import EngineError, UsageDelta
 from brain.row_keys import WARM_SEALED_TAIL
@@ -349,8 +350,10 @@ def aligned_brain(**cfg) -> tuple[Brain, FakeCounter]:
 #: `ALIGN_HEAD`'s own cost under the stub counter above (`len(text.split())`).
 #: It is the FIXED PRICE OF PADDING AT ALL: `align_filler(0)` is the empty
 #: string, so a base that is not already on a boundary cannot be moved without
-#: paying this header first, and `align.py:536` then aims at the first boundary
-#: strictly above `base + head + 1`.
+#: paying this header first, and `align.py:581` then aims at the first boundary
+#: strictly above `base + head + 1`. (`:536` before the 2026-09-25 log-line
+#: patch, which added the block, `skipped` and `slack` to both lines and moved
+#: every line number in the file; nothing it does feeds a decision.)
 #:
 #: On the box the same quantity is **34 real tokens**, read three ways out of
 #: the live alignment lines (total minus base minus filler words, each filler
@@ -366,9 +369,9 @@ def sealed_total(base: int, block: int, *, head: int = STUB_ALIGN_HEAD_TOKENS) -
 
     Two branches, both read off the source rather than off a fixture:
 
-    * `align.py:518-520` -- a base already on a boundary needs no filler and
-      is returned UNPADDED, with zero slack.
-    * `align.py:536` -- anything else aims at
+    * `align.py:552-565` -- a base already on a boundary needs no filler and
+      is returned UNPADDED, with zero slack, and says so on its line.
+    * `align.py:581` -- anything else aims at
       `block * ceil((base + head + 1) / block)`, because the header goes in
       before the first filler word does.
 
@@ -553,6 +556,190 @@ async def test_a_withdrawal_moves_the_prefix_too():
         STUB_ALIGN_HEAD_TOKENS / 8), (
         f"withdrawing a family cost more than one ALIGN_HEAD's worth of "
         f"boundary: {with_music} -> {brain.aligned.tokens_after}")
+
+
+# --------------------------------------------------------------------------
+# ... and the log line that could not see any of the above (2026-09-25)
+# --------------------------------------------------------------------------
+#: The three alignment lines the LIVE brain wrote at its 04:04:01Z start,
+#: `~/.local/state/hexapod/log/brain.log` (block 1,600, `ALIGN_HEAD` 34 real
+#: tokens): `13688 -> 14400, 678 filler words`, `14527 -> 16000, 1439` and
+#: `16785 -> 17600, 781`. All three land on the FIRST boundary above the base,
+#: so all three read `skipped 0` -- and they read the same under this file's
+#: 26-token stub header, which is why the stub can stand in for the box here.
+LIVE_BASES = ((13688, 14400), (14527, 16000), (16785, 17600))
+
+#: The base the withdrawal test above lands on once task 104's `+276` has
+#: moved the prompt tree, and the shape that produced the red. `block=8` is
+#: smaller than `ALIGN_HEAD`, so the header cannot fit under FOUR boundaries
+#: and the seal goes to the fifth: 7,727 -> 7,760, `skipped 4`.
+FAILING_SHAPE = (7727, 8, 4)
+
+
+def align_at(base_tokens: int, block: int, *, minimum: int = 0):
+    """One alignment of a prefix counting exactly `base_tokens` stub tokens.
+
+    The aligner's own logger, so `caplog` sees what the brain's log would.
+    """
+    text = " ".join(["word"] * base_tokens)
+    return PrefixAligner(lambda t: len(t.split()), block=block).align(
+        text, minimum=minimum)
+
+
+def alignment_lines(caplog) -> list[tuple[int, str]]:
+    """`(levelno, message)` for the alignment lines, rendered as logged."""
+    return [(r.levelno, r.getMessage()) for r in caplog.records
+            if r.name == "brain.context.align"]
+
+
+def test_the_alignment_line_carries_the_block_and_the_boundaries_it_passed(caplog):
+    """**The finding this closes.** `align.py` returned a seal and logged
+    base, total, filler words and count -- and neither the block nor the
+    boundary it passed, so `13412 -> 14400` and `14380 -> 16000` are the same
+    shape of line and only arithmetic against a block size the line does not
+    carry separates them. Tonight's landing was verified by PREDICTING the
+    numbers and reading them back; the running process could not have told us,
+    and a test was the only instrument that ever saw a boundary round the
+    wrong way (`a23ebcb0`).
+
+    Driven BOTH ways, because a marker that cannot be silent is not a marker:
+    **4 on the shape that failed, 0 on all three of tonight's live lines.**
+    """
+    base, block, expect = FAILING_SHAPE
+    with caplog.at_level(logging.INFO, logger="brain.context.align"):
+        aligned = align_at(base, block)
+
+    # the decision is the one the contract predicts, and this patch did not
+    # touch it
+    assert aligned.tokens_after == sealed_total(base, block) == 7760
+    assert aligned.skipped == expect == 4
+    assert aligned.block == block
+    # ... and it is ON THE LINE, not merely on the object
+    info = [m for lvl, m in alignment_lines(caplog) if lvl == logging.INFO]
+    assert len(info) == 1
+    assert "block 8" in info[0] and "skipped 4" in info[0], info[0]
+
+    for live_base, live_seal in LIVE_BASES:
+        caplog.clear()
+        with caplog.at_level(logging.INFO, logger="brain.context.align"):
+            clean = align_at(live_base, 1600)
+        assert clean.tokens_after == sealed_total(live_base, 1600) == live_seal
+        assert clean.skipped == 0, f"{live_base} -> {clean.tokens_after}"
+        assert clean.block == 1600
+        line = [m for lvl, m in alignment_lines(caplog) if lvl == logging.INFO][0]
+        assert f"{live_base} -> {live_seal} tokens" in line
+        assert "block 1600" in line and "skipped 0" in line, line
+
+
+def test_a_skipped_boundary_is_loud_and_says_what_to_trim(caplog):
+    """A number nobody reads is not an instrument. `skipped > 0` costs a whole
+    block of cached prefix on EVERY turn for as long as the prompt sits there
+    (1,600 tokens on the box), so it is a WARNING, and it carries the
+    actionable number: how far under the boundary the base sits, what
+    `ALIGN_HEAD` costs, and how many tokens to TRIM to seal at the lower
+    boundary instead.
+
+    The trim is `base + ALIGN_HEAD + 1 - boundary`, which is the exact cut
+    that puts the base at the largest value still sealing at `boundary`:
+    7,727 - 26 = 7,701, and `sealed_total(7701, 8)` is 7,728.
+    """
+    base, block, _ = FAILING_SHAPE
+    with caplog.at_level(logging.INFO, logger="brain.context.align"):
+        aligned = align_at(base, block)
+
+    warnings = [m for lvl, m in alignment_lines(caplog) if lvl >= logging.WARNING]
+    assert len(warnings) == 1, alignment_lines(caplog)
+    line = warnings[0]
+    assert "SKIPPED 4 whole 8-token block(s)" in line, line
+    assert "the base counts 7727" in line, line
+    assert "only 1 token(s) under the 7728 boundary" in line, line
+    assert f"ALIGN_HEAD costs {STUB_ALIGN_HEAD_TOKENS} tokens" in line, line
+    assert f"go to {aligned.tokens_after} instead" in line, line
+    assert "TRIM 26 token(s)" in line, line
+    assert "stop paying 32 cached prefix tokens on every turn" in line, line
+    # and the trim is not a slogan: it lands on the lower boundary
+    assert sealed_total(base - 26, block) == 7728
+
+    # ... and it is SILENT on a clean landing. A guard that cannot be silent
+    # is a guard nobody will read twice.
+    for live_base, _seal in LIVE_BASES:
+        caplog.clear()
+        with caplog.at_level(logging.INFO, logger="brain.context.align"):
+            align_at(live_base, 1600)
+        assert [m for lvl, m in alignment_lines(caplog) if lvl >= logging.WARNING] == []
+
+
+def test_a_base_already_on_a_boundary_says_its_slack_is_zero(caplog):
+    """`align.py`'s early return seals with **zero slack** -- the seal IS the
+    base, so one token of prompt growth puts the base one above a boundary and
+    the next seal pays `ALIGN_HEAD` and a whole block for it. It used to log
+    "already a multiple of N; no filler added", which reads like the ideal
+    case at the cliff edge.
+
+    It still costs ONE token count, which is the other half of the contract:
+    measuring the header here would be a second POST to the engine.
+    """
+    with caplog.at_level(logging.INFO, logger="brain.context.align"):
+        aligned = align_at(16000, 1600)
+
+    assert aligned.tokens_after == aligned.tokens_before == 16000
+    assert aligned.filler_words == 0 and aligned.calls == 1
+    assert aligned.slack == 0 and aligned.skipped == 0 and aligned.block == 1600
+    line = [m for lvl, m in alignment_lines(caplog) if lvl == logging.INFO][0]
+    assert "SLACK 0" in line and "costs a whole 1600-token block" in line, line
+    assert [m for lvl, m in alignment_lines(caplog) if lvl >= logging.WARNING] == []
+
+    # the padded branch reports the real thing: how far the base may grow
+    # before the seal moves up. 14400 - 13688 - 26 - 1.
+    padded = align_at(13688, 1600)
+    assert padded.slack == 14400 - 13688 - STUB_ALIGN_HEAD_TOKENS - 1 == 685
+
+
+def test_a_caller_that_asked_for_a_floor_is_not_reported_as_a_skipped_boundary(caplog):
+    """The one input that raises a seal for a reason that is NOT the header:
+    `SessionHistory.seal` passes `minimum=base + want * block`
+    (`history.py:1810`), so a seal a whole block above the base is that caller
+    getting exactly what it asked for. `skipped` is measured against the
+    LOWEST boundary this call could have reached -- the next multiple above
+    the base, or the floor when the floor is higher -- so the history's every
+    reseal does not shout.
+    """
+    floor = 13688 + 2 * 1600
+    with caplog.at_level(logging.INFO, logger="brain.context.align"):
+        aligned = align_at(13688, 1600, minimum=floor)
+
+    assert aligned.tokens_after == 1600 * math.ceil(floor / 1600) == 17600
+    assert aligned.tokens_after > sealed_total(13688, 1600), "the floor bound it"
+    assert aligned.skipped == 0
+    assert [m for lvl, m in alignment_lines(caplog) if lvl >= logging.WARNING] == []
+
+
+def test_the_context_line_carries_the_block_and_both_seals_skipped_counts(caplog):
+    """The second of the two lines. `assembly.py` prints base, total, padding
+    and the two seals -- and had no block and no boundary either, and it is
+    the line the brain writes at every start.
+
+    Two seals means two chances to lose a block, so the line carries the sum
+    and both halves.
+    """
+    asm = ContextAssembler(REPO / "prompts", block=8,
+                           count_tokens=lambda t: len(t.split()))
+    asm.set_prelude("Today is a Thursday and the kitchen light is on.")
+    with caplog.at_level(logging.INFO, logger="brain.context.assembly"):
+        aligned = asm.align()
+
+    head = asm.bootstrap_aligned
+    assert aligned.block == 8
+    assert head.tokens_after % 8 == 0 and aligned.tokens_after % 8 == 0
+    line = [r.getMessage() for r in caplog.records
+            if r.name == "brain.context.assembly" and "context:" in r.getMessage()][0]
+    # the sum AND the two halves, so a reader can see WHICH seal lost a block
+    prelude_skipped = aligned.skipped - head.skipped
+    assert prelude_skipped >= 0
+    assert (f"block 8, skipped {aligned.skipped} "
+            f"(bootstrap {head.skipped} + prelude {prelude_skipped})") in line, line
+    assert f"slack {aligned.slack}" in line, line
+    assert aligned.slack <= head.slack, "the bootstrap's own headroom bounds it"
 
 
 @pytest.mark.asyncio

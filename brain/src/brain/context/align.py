@@ -445,7 +445,17 @@ def resolve_block_size(
 
 @dataclasses.dataclass(frozen=True)
 class AlignedPrefix:
-    """The result of one startup alignment."""
+    """The result of one startup alignment.
+
+    The last three fields are OBSERVABILITY, added 2026-09-25 (task 104's
+    addendum). They are computed from numbers this alignment already had --
+    no extra `count_tokens` call, no branch that reads them -- and they exist
+    because the log line could not distinguish a clean landing from a wasted
+    block: `13412 -> 14400` and `14380 -> 16000` are the same shape of line,
+    and only arithmetic against a block size the line did not carry separates
+    them. They default so that an `AlignedPrefix` built by hand (a test's
+    stand-in seal) stays valid.
+    """
 
     text: str
     tokens_before: int
@@ -453,6 +463,31 @@ class AlignedPrefix:
     filler_words: int
     calls: int
     note: str
+    #: The block this seal was padded to. On the line so a reader of one line
+    #: can check its arithmetic without the config that produced it. `0` means
+    #: "not recorded", which only a hand-built `AlignedPrefix` can be.
+    block: int = 0
+    #: How many whole blocks this seal went PAST the lowest boundary it could
+    #: have reached. Zero is the only good value and the usual one.
+    #:
+    #: `align_filler(0)` is the empty string, so a base that is not already on
+    #: a boundary cannot be moved at all without paying `ALIGN_HEAD` first, and
+    #: `align` then aims at the first boundary strictly above
+    #: `base + ALIGN_HEAD + 1`. **The last `ALIGN_HEAD` tokens below every
+    #: boundary therefore cannot reach that boundary and pay the next one
+    #: instead.** `ALIGN_HEAD` costs 34 real tokens on gx10-1's Tier A (read
+    #: three ways out of three live alignment lines with three different
+    #: filler counts: 1551-1517, 1569-1535, 815-781, all 34), so at
+    #: `block=1600` the trap is a 34-token window in 1,600 (2.1 %) and a base
+    #: that lands in it costs +1,600 cached prefix tokens on every turn, for
+    #: as long as the prompt sits there. Confirmed again 2026-09-25: all 37
+    #: distinct alignment lines in a 4 MB tail of `brain.log` read 34, across
+    #: filler counts from 367 to 1,552.
+    skipped: int = 0
+    #: How many tokens the base may still grow before the seal moves up a
+    #: block: `tokens_after - tokens_before - ALIGN_HEAD - 1`, and exactly 0
+    #: on the early return, which is the cliff edge and not the ideal case.
+    slack: int = 0
 
     @property
     def padding_tokens(self) -> int:
@@ -515,9 +550,19 @@ class PrefixAligner:
         n, c0 = self.block, self.count_tokens(prefix)
         floor_tokens = n * math.ceil(max(0, minimum) / n)
         if c0 % n == 0 and c0 >= floor_tokens:
-            note = f"already a multiple of {n}; no filler added"
+            # ZERO SLACK, AND THE LINE SAYS SO. This branch used to log
+            # "already a multiple; no filler added", which reads like the ideal
+            # case and is the cliff edge: the seal is the base itself, so ONE
+            # more token of prompt puts the base one above a boundary, and the
+            # next seal pays `ALIGN_HEAD` and a whole block for it. The
+            # overhead is deliberately NOT measured here -- that would be a
+            # second `count_tokens` call, which on the box is an HTTP POST to
+            # the engine, and this branch's whole contract is that it costs one.
+            note = (f"already a multiple of {n}; no filler added, block {n}, "
+                    f"skipped 0, SLACK 0 -- one more token of prompt costs a "
+                    f"whole {n}-token block")
             self.log.info("prefix alignment: %d tokens, %s", c0, note)
-            return AlignedPrefix(prefix, c0, c0, 0, 1, note)
+            return AlignedPrefix(prefix, c0, c0, 0, 1, note, block=n, skipped=0, slack=0)
         # One filler word is one token, so this converges in a couple of
         # calls; the ratio is re-measured each time anyway, and an overshoot
         # simply moves the target to the next multiple.
@@ -552,6 +597,34 @@ class PrefixAligner:
             raise AlignmentError(
                 f"{self.max_iters} token counts did not reach a multiple of {n} "
                 f"at or above {floor_tokens} (started at {c0}, last count {count})")
-        note = f"{c0} -> {count} tokens, {words} filler words, {used + 1} token counts"
+        # -- OBSERVABILITY ONLY, below this line -----------------------------
+        # Nothing here feeds a decision: `text`, `count` and `words` are
+        # already fixed, and every quantity is arithmetic on numbers this call
+        # already had. `reachable` is the LOWEST boundary this call could have
+        # sealed at -- the next multiple at or above the base, or the caller's
+        # own floor when that is higher. The floor matters: `SessionHistory`
+        # seals with `minimum=base + want * block` (`history.py:1810`), so a
+        # seal a whole block above the base is that caller getting what it
+        # asked for and must not read as a skipped boundary.
+        reachable = max(n * math.ceil(c0 / n), floor_tokens)
+        skipped = (count - reachable) // n
+        slack = max(0, count - c0 - overhead - 1)
+        note = (f"{c0} -> {count} tokens, {words} filler words, "
+                f"{used + 1} token counts, block {n}, skipped {skipped}, slack {slack}")
         self.log.info("prefix alignment: %s", note)
-        return AlignedPrefix(text, c0, count, words, used + 1, note)
+        if skipped > 0:
+            # The whole point of the patch. `trim` is the actionable number:
+            # cut that many tokens from the stable prefix and the base falls to
+            # `reachable - overhead - 1`, which is the largest base that still
+            # seals at `reachable`.
+            trim = c0 + overhead + 1 - reachable
+            self.log.warning(
+                "prefix alignment SKIPPED %d whole %d-token block(s): the base counts "
+                "%d, only %d token(s) under the %d boundary, and ALIGN_HEAD costs %d "
+                "tokens before the first filler word can be added, so the seal had to "
+                "go to %d instead. TRIM %d token(s) from the stable prefix to seal at "
+                "%d and stop paying %d cached prefix tokens on every turn.",
+                skipped, n, c0, reachable - c0, reachable, overhead, count,
+                trim, reachable, count - reachable)
+        return AlignedPrefix(text, c0, count, words, used + 1, note,
+                             block=n, skipped=skipped, slack=slack)

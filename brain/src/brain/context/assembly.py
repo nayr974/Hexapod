@@ -781,8 +781,10 @@ class ContextAssembler:
         self.bootstrap_aligned = head
         if not self._prelude:
             self.aligned = head
+            prelude_skipped = 0
         else:
             full = aligner.align(head.text + "\n\n" + self._prelude)
+            prelude_skipped = full.skipped
             self.aligned = AlignedPrefix(
                 text=full.text,
                 tokens_before=counter(self.base_prefix),
@@ -791,13 +793,24 @@ class ContextAssembler:
                 calls=head.calls + full.calls,
                 note=(f"bootstrap {head.tokens_before} -> {head.tokens_after}; "
                       f"with the prelude -> {full.tokens_after}"),
+                block=self.block,
+                # Two seals, so two chances to lose a block; the line carries
+                # the sum AND the two halves, because a reader who cannot see
+                # which seal lost it cannot act on it.
+                skipped=head.skipped + full.skipped,
+                # Growth in the BOOTSTRAP moves both bases, so the composite's
+                # slack is whichever seal runs out first.
+                slack=min(head.slack, full.slack),
             )
         self.log.info(
             "context: %d bootstrap files, prefix %d -> %d tokens (+%d padding); "
-            "bootstrap sealed at %d, the prelude owns the %d token(s) above it",
+            "bootstrap sealed at %d, the prelude owns the %d token(s) above it; "
+            "block %d, skipped %d (bootstrap %d + prelude %d), slack %d",
             len(self.files), self.aligned.tokens_before, self.aligned.tokens_after,
             self.aligned.padding_tokens, head.tokens_after,
-            self.aligned.tokens_after - head.tokens_after)
+            self.aligned.tokens_after - head.tokens_after,
+            self.block, self.aligned.skipped, head.skipped, prelude_skipped,
+            self.aligned.slack)
         return self.aligned
 
     @property

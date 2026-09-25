@@ -1,0 +1,86 @@
+TASK 104 addendum, gx10-1, 2026-09-25T04:25:53Z: the receipts for the aligner
+log-line patch (brain/src/brain/context/align.py, .../assembly.py).
+OBSERVABILITY ONLY. No restart was taken; the change goes live at the next
+restart taken for another reason. The brain serving while this was written
+started 2026-09-25 04:04:01Z.
+
+================================================================
+1. NO ALIGNMENT DECISION MOVED
+================================================================
+align-observability-receipt.py runs 492 alignments -- the live prompts/
+tree through ContextAssembler at block 8 and 1600 for nine tool-set sizes,
+plus every residue around a boundary at 7700-7780 (block 8), 14360-14410
+and 15985-16010 (block 1600), each with minimum=0, base+1 and base+2*block
+-- and hashes the DECISION VECTOR (tokens_before, tokens_after,
+filler_words, calls, sha256(text), len(text)) of all of them.
+
+  before the patch (7400def3, clean tree): 192dc53957551bf3f21e75471bc2020579557fa855ad66b8031449f0c8a95904
+  after the patch:                         192dc53957551bf3f21e75471bc2020579557fa855ad66b8031449f0c8a95904
+  after the mutant drive restored it:      192dc53957551bf3f21e75471bc2020579557fa855ad66b8031449f0c8a95904
+
+492 of 492 rows identical; 0 rows whose decision differs. The pre-patch
+run is frozen in align-decisions-before-patch.json (it cannot be retaken
+once the patch lands); the post-patch run is reproduced by:
+  uv run python bench/104/gx10-1/align-observability-receipt.py OUT.json
+
+The note string and the three new fields DO change -- that is the patch --
+and they are recorded in the separate "observability" key of each row.
+323 of the 492 rows read skipped > 0, so the warning path is exercised
+too; 169 read 0.
+
+================================================================
+2. THE LINES THEMSELVES, RENDERED AT THE BOX'S OWN NUMBERS
+================================================================
+block 1600, ALIGN_HEAD 34 real tokens. The first line reproduces the live
+04:04:01,979Z line character for character up to 'token counts', which is
+the other half of the no-change claim: the patch APPENDS to the line.
+
+-- A CLEAN LANDING (the live 04:04:01,979Z line, reproduced)
+INFO    prefix alignment: 13688 -> 14400 tokens, 678 filler words, 5 token counts, block 1600, skipped 0, slack 677
+
+-- A SKIPPED BOUNDARY (a base 20 tokens under 14400)
+INFO    prefix alignment: 14380 -> 16000 tokens, 1586 filler words, 4 token counts, block 1600, skipped 1, slack 1585
+WARNING prefix alignment SKIPPED 1 whole 1600-token block(s): the base counts 14380, only 20 token(s) under the 14400 boundary, and ALIGN_HEAD costs 34 tokens before the first filler word can be added, so the seal had to go to 16000 instead. TRIM 15 token(s) from the stable prefix to seal at 14400 and stop paying 1600 cached prefix tokens on every turn.
+
+-- THE EARLY RETURN (a base exactly on a boundary)
+INFO    prefix alignment: 16000 tokens, already a multiple of 1600; no filler added, block 1600, skipped 0, SLACK 0 -- one more token of prompt costs a whole 1600-token block
+
+
+The live 04:04:01Z boot for comparison (tail -c of brain.log):
+  prefix alignment: 13688 -> 14400 tokens, 678 filler words, 5 token counts
+  prefix alignment: 14527 -> 16000 tokens, 1439 filler words, 4 token counts
+  prefix alignment: 16785 -> 17600 tokens, 781 filler words, 4 token counts
+All three would now read 'block 1600, skipped 0'. ALIGN_HEAD reads 34 on
+all 37 distinct alignment lines in that tail (total - base - filler words),
+across filler counts from 367 to 1,552.
+
+================================================================
+3. MUST-FAIL DRIVE: nine mutants, each breaking one thing a new
+   assertion guards, restored byte-identically after each run
+================================================================
+BASELINE: exit=0  .....                                                                    [100%]
+M1 skipped frozen at 0: exit=1 RED (good)
+    caught by test_a_skipped_boundary_is_loud_and_says_what_to_trim
+    caught by test_the_alignment_line_carries_the_block_and_the_boundaries_it_passed
+M2 the floor is not taken into account: exit=1 RED (good)
+    caught by test_a_caller_that_asked_for_a_floor_is_not_reported_as_a_skipped_boundary
+M3 the block leaves the info line: exit=1 RED (good)
+    caught by test_the_alignment_line_carries_the_block_and_the_boundaries_it_passed
+M4 the early return goes back to 'no filler added': exit=1 RED (good)
+    caught by test_a_base_already_on_a_boundary_says_its_slack_is_zero
+M5 the trim is the distance to the boundary, not the cut: exit=1 RED (good)
+    caught by test_a_skipped_boundary_is_loud_and_says_what_to_trim
+M6 the warning is demoted to info: exit=1 RED (good)
+    caught by test_a_skipped_boundary_is_loud_and_says_what_to_trim
+    caught by test_the_alignment_line_carries_the_block_and_the_boundaries_it_passed
+M7 the warning fires on a clean landing too: exit=1 RED (good)
+    caught by test_a_caller_that_asked_for_a_floor_is_not_reported_as_a_skipped_boundary
+    caught by test_a_skipped_boundary_is_loud_and_says_what_to_trim
+M8 slack frozen at 0: exit=1 RED (good)
+    caught by test_a_base_already_on_a_boundary_says_its_slack_is_zero
+M9 the context line loses the block and the halves: exit=1 RED (good)
+    caught by test_the_context_line_carries_the_block_and_both_seals_skipped_counts
+restored byte-identical: True
+  brain/src/brain/context/align.py 68a9acf7c0d912d5801fba6655846bf07adb0537386cef66be2df2e4bd41664e -> 68a9acf7c0d912d5801fba6655846bf07adb0537386cef66be2df2e4bd41664e
+  brain/src/brain/context/assembly.py ce2237ebfe00a202c0a68d7f1d96a9aa0a0a9bfcec65d596a75202e382bfa428 -> ce2237ebfe00a202c0a68d7f1d96a9aa0a0a9bfcec65d596a75202e382bfa428
+AFTER RESTORE: exit=0  .....                                                                    [100%]
