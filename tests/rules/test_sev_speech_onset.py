@@ -190,7 +190,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(body)
                 return
             body = json.dumps({
-                "choices": [{"message": {"content": script.text}}],
+                # TASK 106 PART D.1: the stub engine answers with a
+                # `finish_reason`, because the real one always does and a
+                # stub that omits it would make the new row's field read
+                # None in every test that never asked about it.
+                "choices": [{"message": {"content": script.text},
+                             "finish_reason": script.finish_reason}],
                 "usage": {"prompt_tokens": 3615, "completion_tokens": 21},
             }).encode("utf-8")
             self.send_response(200)
@@ -214,8 +219,10 @@ class _Engine:
     def __init__(self, *, text: str = "DOING: sitting at a desk\n"
                                       "EVENT: stands up\nSIGNIFICANCE: 0.9",
                  hold_s: float = 0.0, status: int = 200,
-                 stall_before_read_s: float = 0.0) -> None:
+                 stall_before_read_s: float = 0.0,
+                 finish_reason: str = "stop") -> None:
         self.text = text
+        self.finish_reason = finish_reason
         self.hold_s = hold_s
         self.status = status
         self.stall_before_read_s = stall_before_read_s
@@ -710,10 +717,17 @@ def test_the_client_returns_a_describe_when_nothing_aborts_it(engine):
     fires once, the instant the body is out."""
     client = TierAClient(url=engine.url, model="test")
     sent: list[float] = []
-    text, usage = client.complete([{"role": "user", "content": "hello"}],
-                                  on_sent=lambda: sent.append(time.perf_counter()))
+    # TASK 106 PART D.1: `complete()` returns THREE values now, the third
+    # `finish_reason` off the engine's own choice -- `gist.TierBClient`'s
+    # shape (task 88 A). It is the field that tells a reply truncated by
+    # `MAX_TOKENS` from one that drifted out of the asked-for shape, and both
+    # land in `non_event_reason='no_event_line'` without it.
+    text, usage, finish_reason = client.complete(
+        [{"role": "user", "content": "hello"}],
+        on_sent=lambda: sent.append(time.perf_counter()))
     assert "stands up" in text
     assert usage["prompt_tokens"] == 3615
+    assert finish_reason == "stop"
     assert len(sent) == 1
     assert client.aborts == 0 and client.aborts_missed == 0
     assert client.describe()["abortable"] is True
@@ -757,7 +771,7 @@ def test_an_abort_with_nothing_in_flight_is_counted_and_not_a_crash(engine):
     assert client.abort() is False, "a finished call publishes no socket"
     assert client.aborts_missed == 2
 
-    text, _usage = client.complete([{"role": "user", "content": "again"}])
+    text, _usage, _finish = client.complete([{"role": "user", "content": "again"}])
     assert "stands up" in text, "a late abort was charged to the next describe"
 
 

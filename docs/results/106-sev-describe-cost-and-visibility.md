@@ -637,3 +637,322 @@ tell you the engine is quiet.
   09-24). Not investigated; `clips_dropped` is 13 in the epoch, so the drop paths
   are simply idle — but a reader querying `sev_dropped` for a recent window gets
   a zero that means "nothing dropped", not "nothing recorded".
+
+---
+
+# Task 106 Part D (WRITE half) — gx10-1, in a worktree
+
+Written 2026-09-25 06:5xZ (`date -u`, this box). **Nothing restarted, nothing
+signalled, no commit and no `git add` in `/home/ryan/Repos/Hexapod`.** All work
+in `git worktree` `/dev/shm/hexapod-106d`, branch `task106d`, off `45139cbd`.
+perception has been up since 2026-09-24T08:24:30Z throughout and its child pid
+did not change; the brain was not touched.
+
+**Ryan's ruling, taken mid-task and acted on:** *"I don't think anything can
+avoid this cost if we want to capture SEV events, just mitigate for it when
+speech is detected if it will interfere with an exchange."* So no B.1 lever is
+pursued here, the engine cost is accepted, and the two deliverables are (1) the
+runtime PAUSE, so a bench can quiet the engine without the restart that resets
+every SEV counter, and (2) the per-describe ROW, which is what makes the
+mitigation measurable. `non_event_reason` ships as one enum field rather than a
+research programme: its justification is now that a label meaning two things is
+a bad label, not that it decides how to cut engine time.
+
+**Privacy.** No `turns.text`, no `partial`, no scene text and no `SELECT json`
+is in this file or on the new row. Store opened
+`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`, `uri=True`, columns
+selected by name, for the D.5 verdict only.
+
+## Files touched
+
+| file | what |
+|---|---|
+| `perception/src/perception/sev.py` | the split, the `sev_call` row, the bounded `call_ms`, the reconciliation counters, the pause, `DROP_CALL_FAILED` |
+| `perception/src/perception/row_keys.py` | `SEV_CALL`, `SEV_PAUSED`, `SEV_RESUMED`, the `sev_call` surface and its 24 keys |
+| `brain/src/brain/row_keys.py` | the mirror, key for key (`test_row_keys.py` holds the two modules equal) |
+| `tests/rules/test_perception_part_d_sev.py` | new, 33 tests |
+| `tests/rules/test_row_keys.py` | the `sev_call` round-trip fixture |
+| `tests/rules/test_sev_speech_onset.py` | `complete()`'s third value at three call sites and on the stub engine |
+
+## D.1 — `non_event_reason`, and how a reader uses it
+
+`filter_event` returned `FILTER_NON_EVENT` from **two** `return` statements and
+labelled them identically. It now returns a third value:
+
+| condition | `non_event_reason` | what it says |
+|---|---|---|
+| `not event or not event.strip()` | **`no_event_line`** | the reply carried **no EVENT line at all**. The fix is the **PROMPT** (or `MAX_TOKENS`). |
+| `_NON_EVENT.match(text)` | **`model_none`** | the model looked and **said nothing changed**. The fix is the **TRIGGER**. |
+
+Two fields on the same row narrow `no_event_line` further, and both were
+dropped on every filtered describe before this part:
+
+* **`form`** — `lines` / `loose` / `prose` / `none`. `parse_reply`'s prose rung
+  leaves `event=None` **by construction**, which is why `form` reads `lines` on
+  6,240 of 6,240 `sev_event` rows all-time: a reply that drifted out of the
+  asked-for shape is invisible in today's record and lands in `no_event_line`.
+* **`finish_reason`** — `length` means the 256-token ceiling cut the reply, and
+  the reply is DOING, then EVENT, then SIGNIFICANCE, so a truncation loses the
+  EVENT line. Returned by the client rather than inferred (task 88's rule).
+
+**The reader's query**, once the row has run for a window:
+
+```sql
+SELECT json_extract(json,'$.non_event_reason') AS why,
+       json_extract(json,'$.form')             AS form,
+       json_extract(json,'$.finish_reason')    AS finish,
+       COUNT(*)
+  FROM ledger
+ WHERE source='perception'
+   AND json_extract(json,'$.event')='sev_call'
+   AND json_extract(json,'$.result_class')='non_event'
+   AND ts >= '<iso start>' AND ts < '<iso end>'
+ GROUP BY why, form, finish ORDER BY 4 DESC;
+```
+
+`model_none` dominating ⇒ the trigger is firing on things the model does not
+call events, and the lever is the trigger (results 106 B.1's table, with its
+miss column). `no_event_line` dominating ⇒ the prompt or the ceiling, and no
+trigger change touches it; `form='prose'` and `finish='length'` then say which
+of those two. **It is one ratio over one window and no new instrument.**
+
+## D.1 — the row
+
+`sev_call`, one per describe, written for an event as well (so it is one
+instrument with a labelled subset, not two), joined to `sev_event` on `id`.
+Modelled on `gist_call`: 24 keys, ~440 bytes, **chars and never the sentence**.
+At the measured 5,463 describes a day that is **+1.8 MB/day** against a ledger
+already writing 18–25 MB/day.
+
+`event at ts id describe_n result_class non_event_reason form raw_chars
+event_chars started_at call_ms prompt_tokens completion_tokens finish_reason
+trigger fire_at gate_motion motion clip_frames clip_bytes emitted tier priority`
+
+Three notes a reader needs:
+
+* **`gate_motion` did not exist anywhere.** It is the number the trigger
+  compared against `MOTION_THRESH` — `score_sequence` over three grays. `motion`
+  is the CLIP score over ~8 grays spanning 4.0 s. They are different quantities
+  on different windows; 58 % of the day's real events read below 8.0 in the
+  second column, and a lever tuned on it would delete 754 events (results 106
+  B.1, L6). Both are on the row and a test asserts they differ.
+* **`describe_n`** is `described`'s value for that call, so
+  `count(rows) == max - min + 1` over an epoch and a gap is a lost row.
+* **A failed call leaves no `sev_call` row**, because `described` is not
+  incremented for it either. It leaves a `sev_dropped` row. So
+  `count(sev_call) == described` holds in both directions.
+
+## D.4 — the pause: mechanism and why
+
+**A small JSON file on tmpfs, re-read on every tick**, default path
+`$XDG_RUNTIME_DIR/hexapod/sev-pause` (`PERCEPTION_SEV_PAUSE_PATH` moves it),
+checked in `SevStage.__call__` **before the gate** and after the buffer pushes.
+Set and cleared with `perception.sev.set_pause(True, why=…, for_s=…)` /
+`set_pause(False)`, which writes `tmp`+`os.replace`.
+
+**Why this and not the alternatives:**
+
+* **Not `PERCEPTION_SEV`** (`tick.py:992`, read at `:1257`): read once at
+  process start, so using it costs a perception restart — which resets every
+  SEV counter (the instrument the bench window is measured with), rebuilds the
+  gallery and persons bookkeeping, and blinds the robot.
+* **Not a signal**: a toggle has no state to read back, a lost or doubled
+  signal leaves the robot's eyes in a state nobody can query, and the brief
+  forbids signalling the live process. A file can be `cat`-ed.
+* **Not the brain's `knobs` table**: **perception does not read it today** and
+  nothing in perception is brain-side (`knobs` holds 15 rows, all
+  `gate.*`/`turn.*`/`robot.*`/`tts.*`). Adding that read would put the robot's
+  EYES behind a store round trip at 15 Hz and couple perception to the brain's
+  restarts — the same objection results 106 B.2 raised against routing
+  describes through the gateway.
+* **The shape is `speech_onset`'s**, deliberately: same atomic rewrite, same
+  lock-free read, ~9 µs measured (`bench/54/gx10-1/B/read-cost.txt`).
+
+**It defaults to ON and it EXPIRES.** Absent, unreadable, unparseable, wrong
+schema, no `written_wall`, or past `until_wall` — every one reads **RUNNING**.
+A file with no `until_wall` expires `PAUSE_MAX_S` (1800 s) after its stamp. A
+bench that crashes with the file written cannot blind the robot for a night;
+it costs half an hour at worst.
+
+**What a pause does and does not do.** The buffer goes on filling (so the first
+clip after a resume has its full 2.0 s pre-roll) and `_note_presence` goes on
+running (so the low-fire's empty-room clock is not manufactured by the pause).
+Everything from the gate down is skipped, and an already-armed clip is thrown
+away rather than fired stale on resume (`paused_disarmed`). **No counter is
+reset.** One `sev_paused` row per edge and one `sev_resumed` per edge, never per
+tick, because `described` flat across a window is otherwise indistinguishable
+from a dead detector — 15.9's silent death.
+
+**The silence fault gets a third floor.** `_check_silence` already treats a
+deliberate low-fire skip as proof the tick ran and the stage chose not to call
+(task 47); a pause is the same proof. Without it a ten-minute bench pause writes
+a `sev_silent` row every 60 s about a detector doing what it was told, and then
+goes on writing them after the resume. Driven both ways.
+
+## D.2 — `call_ms` bounded
+
+`SevCounters.call_ms` was a plain `list[float]`, appended once per describe and
+never read or trimmed: the only unbounded series in a dataclass whose every
+other series is a bounded `deque`, and sitting one field below an
+`onset_to_read_ms` whose own docstring says *"Bounded, like every other
+in-memory series here"*. It is now `deque(maxlen=CALL_MS_MAX)` with
+`CALL_MS_MAX = 256` — the same bound as `ONSET_LATENCY_MAX`, about the last 61
+minutes at 252.1 describes/h. **And it is now read**: `call_ms_p50`,
+`call_ms_max` and `call_ms_held` ride `describe()["counters"]`, because a
+bounded series nobody reads is still a series nobody reads.
+
+## D.3 — `described` reconciled
+
+`filtered` counts only the non-`non_event` filters, so the true identity was
+`described == events + filtered + filtered_non_event`, which none of those three
+names says. Neither is renamed (a rename changes a live counter's meaning for a
+spelling). Added instead:
+
+* **`filtered_all`** — every filtered describe, so `described == events +
+  filtered_all` holds without the reader knowing what `filtered` excludes.
+* **`non_event_no_event_line`** and **`non_event_model_none`**, whose sum is
+  `filtered_non_event` — asserted, so a third condition added to `filter_event`
+  without a name fails a test instead of silently rejoining the bucket.
+* **`describe_n` on the row**, the arithmetic per row rather than per counter.
+
+## D.5 — `sev_dropped`'s silence: **the writer is not broken**
+
+The rows stop at 2026-09-24T04:34:51Z. **The zero means "nothing dropped".**
+
+Query (read-only, 2026-09-25 06:4xZ):
+
+```sql
+SELECT json_extract(json,'$.reason'), COUNT(*), MIN(ts), MAX(ts) FROM ledger
+ WHERE source='perception' AND json_extract(json,'$.event')='sev_dropped'
+ GROUP BY 1;
+-- ('call_failed',     2264, 2026-09-19T23:21:08.629Z, 2026-09-22T16:58:43.007Z)
+-- ('too_few_frames',     5, 2026-09-20T22:17:40.166Z, 2026-09-24T04:34:51.169Z)
+```
+
+and, from the newest `tick_summary` of the live epoch
+(`ts 2026-09-25T06:33:44.024Z`, perception up since 09-24T08:24:30Z):
+
+```
+clips_dropped 13 | dropped_speech_abort 13 | dropped_too_few_frames 0
+dropped_egomotion 0 | dropped_no_cv2 0 | dropped_mux_failed 0
+dropped_speech_held 0 | rows_lost 0 | described 5675
+```
+
+**All 13 of the epoch's `clips_dropped` are aborts**, and an abort writes
+`sev_aborted` (70 all-time, newest 2026-09-25T05:46:10.943Z), not `sev_dropped`.
+The 2,264 `call_failed` rows are the engine outages of tasks 54/55 and the
+engine has not dropped a SEV call since. Nothing is broken; the paths are idle.
+
+**Two real faults found while establishing that, and both fixed:**
+
+1. **`call_failed` was a bare string and is not in `DROP_REASONS`.**
+   `describe()["counters"]` builds `dropped_<reason>` by iterating
+   `DROP_REASONS`, so **the dominant drop reason — 2,264 of 2,269 rows ever
+   written — had no counter at all**, while the four that have fired five times
+   between them did. `by_drop` grew the key at runtime and nobody could query
+   it. Now `DROP_CALL_FAILED`, in `DROP_REASONS`, with a counter.
+2. **`clips_dropped` is not the count of `sev_dropped` rows** and no field said
+   so. `describe()["counters"]` now publishes `sev_dropped` — the sum over
+   `DROPPED_ROW_REASONS`, the five that actually write that row — beside
+   `sev_held` and `sev_aborted`, which already count their own rows under their
+   own names. A reader comparing a counter to the ledger now has a counter that
+   counts the same rows, and `ledger.dropped_rows` on `describe()` says it in
+   words.
+
+## The contract, and the lint
+
+**`perception.sev` is NOT a contracted row.** `docs/contracts/store.md`'s
+perception section (the "The transport is the `ledger`" block, lines 485–535)
+contracts exactly four things: the `wake` row, the four room-event rows, the
+`wake_delivered` row and `state.mind.presence_wakes`. `grep -rn sev
+docs/contracts/` returns **two hits, neither about SEV** (`console-api.md:635`
+"seven stages", `body-protocol-v2.md:89` "several seconds"). **Checked, not
+assumed: no contract change is required and none was made.**
+
+**The row-keys registry DID need the new keys**, because `sev_event` is a
+declared surface and `SEV_*` is mirrored in both modules. Added: `SEV_CALL`,
+`SEV_PAUSED`, `SEV_RESUMED` (all three into `PERCEPTION_EVENTS`, so the lint
+forbids them as bare strings in registered files), the ten new key constants,
+`SEV_CALL_WRITES`/`SEV_CALL_READS`, and `SURFACES["sev_call"]` — in
+**perception/row_keys.py and brain/row_keys.py both**, since
+`test_the_two_keys_modules_agree` parametrizes over every uppercase name.
+`SEV_CALL_READS` is **declared and unexercised**, the same state
+`SEV_EVENT_READS` was in between task 42 B and C, and recorded as such.
+None of the ten new keys collides with a literal in any of the 20 registered
+files (checked file by file before they were named).
+
+`tools/row_keys_lint.py` in the worktree: **`20 registered files clean; 2
+line(s) carry '# row-keys-lint: ignore'`, rc 0.** And a `sev_call` fixture was
+added to `tests/rules/test_row_keys.py`, so the round trip asserts
+`set(row) == SEV_CALL_WRITES` against the **real writer** — without it the
+surface would have been declared with nothing holding the writer to it, which
+is the fault that file exists for.
+
+## Must-fail receipts
+
+Every assertion was driven against input that must fail it. Five of them are
+tests in their own right (`*_seen_to_fail`), because a receipt that lives only
+in a transcript is not a receipt:
+
+| what | how it was made to fail | red |
+|---|---|---|
+| the non-event split | `test_the_split_is_seen_to_fail_against_the_pre_fix_labelling` reimplements the pre-fix `filter_event` and asserts the two replies are **indistinguishable** under it | yes |
+| the privacy check | `test_the_privacy_check_is_seen_to_fail_on_a_row_that_carries_the_text` puts the sentence in a **nested** block, the shape a key-by-key check misses | yes |
+| the `call_ms` bound | `test_the_bound_is_seen_to_fail_against_a_plain_list` grows the pre-fix `list` to `CALL_MS_MAX + 500` | yes |
+| the pause | `test_the_pause_is_seen_to_fail_when_the_check_is_removed` runs the same grays and the same clock with `pause_enabled=False` and asserts the gate **fires** | yes |
+| the pause's expiry | `test_the_expiry_is_seen_to_fail_against_an_unbounded_pause` reads the same file with `max_s=1e9` and asserts it is **still paused a day later** | yes |
+| the silence floor | `test_the_silence_floor_is_seen_to_fail_without_the_pause_stamp` clears `_last_pause_tick_at` each tick and asserts `sev_silent` **is** written | yes |
+| the `sev_dropped` counter | `test_the_legibility_is_seen_to_fail_against_clips_dropped` asserts `clips_dropped - sev_dropped == 13`, the live epoch's own disagreement | yes |
+
+Three more were driven by hand in the worktree and restored (transcript
+receipts, recorded here because the code no longer carries them):
+
+* `describe_n` removed from `_call_row` → `test_row_keys.py::
+  test_the_writer_writes_exactly_what_is_declared[sev_call]` **red** ("the
+  writer declares ['describe_n'] that it does not write"). Restored, green.
+* `filter_event`'s `NON_EVENT_SAID_NONE` changed to `NON_EVENT_NO_LINE` →
+  `test_the_two_non_event_conditions_are_told_apart` **red** and
+  `test_the_non_event_split_sums_to_the_bucket_it_split` **red**. Restored.
+* `c.filtered_all += 1` deleted → `test_described_reconciles_against_the_row
+  _and_against_the_counters` **red** on `described == events + filtered_all`.
+  Restored.
+
+**Power/coverage line, said rather than implied:** every test here is
+deterministic and offline; none is a sampled measurement, so no n or MDE
+applies. What they do **not** cover is the live path end to end — no describe
+has run through this code on the robot's engine, and the first perception
+restart that publishes it is the first exercise. Two rules are **untested until
+then**, and are recorded as untested rather than as implemented:
+
+1. **The pause has never been read from the real `$XDG_RUNTIME_DIR` path on
+   this box.** The directory exists (the onset channel lives in it) but no
+   `sev-pause` file has ever been written there.
+2. **`gate_motion` has never been non-`None` on a live row.** `_assemble` has
+   put `gate` in the job since task 42; the tests hand it a `MotionScore`
+   directly, and the first live describe is the first time the real one rides
+   a row.
+
+## What in the findings the source contradicts
+
+1. **Results 106's "Smaller things noticed" says `sev_dropped` is "not
+   investigated" and leaves open whether the zero means nothing-dropped or
+   nothing-recorded. It means nothing-dropped**, and the line that would have
+   settled it was already in the same file: `clips_dropped` is 13 in the epoch
+   and `sev_aborted` is 13 in the epoch. The two numbers are the same number.
+2. **Results 106 B.2 proposes `result_class ∈ {event, non_event_empty,
+   non_event_said_none, camera_narration, ego_narration, static_onset}`.**
+   Shipped differently and deliberately: `result_class` is `event` or a member
+   of `FILTERS` — **exactly `by_filter`'s keys** — and the split lives in its
+   own `non_event_reason` field. Folding the split into the enum would have
+   made the row's classes no longer reconcile 1:1 against the counters on
+   `tick_summary`, which is the only cross-check the row has.
+3. **Results 106 B.2 prices the row at "+4,143 rows/day".** It is **+5,463**:
+   the row is written for an event describe too, so the increment is every
+   describe, not every describe that leaves no `sev_event` row today. The
+   byte figure is unchanged in order (+2.4 MB/day at 440 bytes, against the
+   quoted +1.82 MB).
+4. **`call_failed` is not in `DROP_REASONS`** — results 106 A.1.1 reports
+   `calls_failed = 0` for the epoch and never had to look, but the counter it
+   would have reached for on a bad day (`dropped_call_failed`) has never
+   existed, on a reason holding 2,264 of the 2,269 `sev_dropped` rows on this
+   box. Found by implementing D.5, not by reading the findings.

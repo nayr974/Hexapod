@@ -220,6 +220,46 @@ def sev_event_row() -> dict:
         call_ms=3540.0, started=1_789_000_000.0, fire_at=102.0)
 
 
+def sev_call_row() -> dict:
+    """`sev_call`, from `perception/sev.py:SevStage._call_row`. TASK 106 D.1.
+
+    THE REAL WRITER, WITH NO ENGINE AND NO `cv2`, `sev_event_row`'s shape and
+    for the same reason: the row builder is a pure function of what the worker
+    already has.
+
+    IT IS BUILT FOR A FILTERED DESCRIBE, which is the case that did not exist
+    before this part -- 71.8 % of every call SEV makes and the reason the
+    gateway ledger under-reports its Tier A traffic 4.14x. `emitted` is `None`
+    (a filtered describe was never scored) and `non_event_reason` is set, so
+    the two fields whose absence would be indistinguishable from an
+    un-updated writer are both non-trivial on the fixture.
+    """
+    from perception.sev import (
+        FILTER_NON_EVENT,
+        NON_EVENT_SAID_NONE,
+        Clip,
+        MotionScore,
+        Reply,
+        SevStage,
+    )
+
+    stage = SevStage(faces=None, client=object(), start=False,
+                     yield_to_speech=False, pause_enabled=False)
+    clip = Clip(frames=[(100.0, b"a"), (101.0, b"b")], onset=100.0, end=104.5,
+                width=1280, height=720, mp4=b"x" * 64, mux_ms=12.0)
+    return stage._call_row(
+        event_id="sev_abc123", describe_n=5_463, at=1_789_000_003.5,
+        result_class=FILTER_NON_EVENT, non_event_reason=NON_EVENT_SAID_NONE,
+        reply=Reply(doing="sitting at a desk", event="NONE", vl_score=0.1,
+                    form="lines", raw_chars=64),
+        usage={"prompt_tokens": 2296, "completion_tokens": 30},
+        finish_reason="stop", call_ms=3540.0, started=1_789_000_000.0,
+        trigger="motion", fire_at=102.0,
+        gate=MotionScore(motion=9.4, pairs=2, shift_px=1.0),
+        score=MotionScore(motion=7.1, pairs=7, shift_px=11.0),
+        clip=clip, emitted=None, event_chars=4)
+
+
 def body_pose_state_row() -> dict:
     """`state.body_pose`, from its real writer (task 38 Part B.2).
 
@@ -282,6 +322,7 @@ FIXTURES = {
     "room_objects": lambda: room_now_row()[pk.ROOM_OBJECTS][0],
     "tick_summary": tick_summary_row,
     "sev_event": sev_event_row,
+    "sev_call": sev_call_row,
     "health": health_row,
     "turn_marks": turn_marks_row,
     "turn_cut": turn_cut_row,
