@@ -668,6 +668,77 @@ def is_bare_promise(text: str | None, tool_calls: int | None) -> bool:
     return opens_with_promise(text)
 
 
+#: TASK 110 B.5, Ryan 2026-09-26: "We should include short timestamps in the
+#: conversation log." The Now block and recall carry minutes; the history
+#: region's lines carry none, so nothing in the replayed conversation says
+#: when any of it happened.
+#:
+#: DEFAULTS TO OFF IN CODE. gx10-1 turns it on at the landing, on his word.
+HISTORY_LINE_STAMPS_ENV = "BRAIN_HISTORY_LINE_STAMPS"
+
+#: The marker written when the date changes inside the region.
+#:
+#: `--- Friday 26 Sep ---`, the brief's own spelling, rather than the ISO date:
+#: measured **7 or 8 tokens against 14** for `--- 2026-09-26 ---`, identical on
+#: all four Qwen tokenizers on this box and over all 365 days of 2026
+#: (`bench/110/gx10-2/b5_cost.py`). The full weekday name is FREE -- it
+#: tokenizes to the same 7 or 8 as the abbreviation -- so nothing is bought by
+#: shortening it. The year is redundant in a region that spans days at most.
+DAY_MARKER = "--- {day} ---"
+
+
+def history_line_stamps() -> bool:
+    """Whether history lines carry a stamp. Read at call time, as 110's others."""
+    import os
+
+    return (os.environ.get(HISTORY_LINE_STAMPS_ENV) or "").strip().lower() in (
+        "1", "true", "yes", "on")
+
+
+def line_epoch(row: Mapping[str, Any]) -> float | None:
+    """The row's own `ts` as an epoch, or None. **NO CLOCK IS CONSULTED.**
+
+    Not `row_epoch`, and the difference is the whole cacheability property.
+    `row_epoch` clamps a future stamp to now, which is right for the silence
+    timer it was written for (task 18 E: a clock that moved should make the
+    fold WAIT) and wrong here: the two boxes' clocks are skewed by up to about
+    3 s and not by a constant (the ledger rule in CLAUDE.md), so a row the
+    store stamped a second ahead of this box would render at `now` -- and
+    `now` moves on every render, so that line's bytes would move on every
+    turn and the sealed region would be re-prefilled for ever.
+
+    A row with no `ts` or an unparseable one gets NO STAMP rather than an
+    invented one: the honest line is today's line.
+    """
+    return _ts_epoch(row.get("ts"))
+
+
+def line_stamp(epoch_s: float, tz: datetime.tzinfo | None) -> str:
+    """`HH:MM` in the robot's timezone, from the ROW'S OWN ts.
+
+    **NEVER THE TIME OF RENDERING, and that is what keeps the region
+    cacheable.** A stamp taken at render time would change every one of these
+    lines on every turn, so the aligned region -- whose whole value is that its
+    bytes do not move -- would be re-prefilled on every call. From the row's
+    `ts` a line is fixed the moment it is written and the seal can still pad
+    it once.
+    """
+    at = datetime.datetime.fromtimestamp(epoch_s, tz or datetime.UTC)
+    return at.strftime("%H:%M")
+
+
+def line_day(epoch_s: float, tz: datetime.tzinfo | None) -> str:
+    """The calendar day, for comparing one entry to the last."""
+    at = datetime.datetime.fromtimestamp(epoch_s, tz or datetime.UTC)
+    return at.strftime("%Y-%m-%d")
+
+
+def day_label(epoch_s: float, tz: datetime.tzinfo | None) -> str:
+    """The day as the marker writes it: `Friday 26 Sep`. See `DAY_MARKER`."""
+    at = datetime.datetime.fromtimestamp(epoch_s, tz or datetime.UTC)
+    return at.strftime("%A %-d %b")
+
+
 def row_epoch(row: Mapping[str, Any], now: float | None = None) -> float:
     """A `turns` row's own wall clock, for the silence timer. Task 18 Part E.
 
@@ -680,19 +751,31 @@ def row_epoch(row: Mapping[str, Any], now: float | None = None) -> float:
     direction: the fold waits.
     """
     at = time.time() if now is None else float(now)
-    raw = row.get("ts")
-    if not raw:
+    stamp = _ts_epoch(row.get("ts"))
+    if stamp is None:
         return at
+    return min(at, stamp)
+
+
+def _ts_epoch(raw: Any) -> float | None:
+    """The store's ISO-8601 UTC `ts` as an epoch, or None if it is not one.
+
+    One spelling of the parse for both readers, so a stamp and a silence timer
+    can never disagree about what a row's `ts` says; they differ only in what
+    they do about a clock, which is each caller's own business.
+    """
+    if not raw:
+        return None
     text = str(raw).strip()
     if text.endswith("Z"):
         text = text[:-1] + "+00:00"
     try:
         stamp = datetime.datetime.fromisoformat(text)
     except ValueError:
-        return at
+        return None
     if stamp.tzinfo is None:
         stamp = stamp.replace(tzinfo=datetime.UTC)
-    return min(at, stamp.timestamp())
+    return stamp.timestamp()
 
 
 def _iso_minus(stamp: str, seconds: float) -> str | None:
@@ -938,6 +1021,7 @@ class SessionHistory:
     """
 
     def __init__(self, session_id: str, *, block: int, max_blocks: int = DEFAULT_MAX_BLOCKS,
+                 tz: datetime.tzinfo | None = None,
                  robot_label: str = DEFAULT_ROBOT_LABEL,
                  turn_chars: int = HISTORY_TURN_CHARS,
                  headroom_tokens: int = RESEAL_HEADROOM_TOKENS,
@@ -951,6 +1035,11 @@ class SessionHistory:
         self.block = max(1, int(block))
         self.max_blocks = max(1, int(max_blocks))
         self.robot_label = robot_label or DEFAULT_ROBOT_LABEL
+        #: TASK 110 B.5: the robot's timezone, for the line stamps, and the
+        #: day the last entry fell on so a marker is written EXACTLY at a
+        #: change and nowhere else.
+        self.tz = tz
+        self._last_day: str | None = None
         self.turn_chars = max(1, int(turn_chars))
         self.headroom_words = max(1, int(round(headroom_tokens * WORDS_PER_TOKEN)))
         #: Task 18 Part E: the two fold knobs. `fold_silence_s` is how long the
@@ -1078,6 +1167,12 @@ class SessionHistory:
     def reset(self, boundary_seq: int) -> None:
         """A new service day. The region empties; nothing is deleted."""
         self.entries.clear()
+        #: TASK 110 B.5. With the day left behind, the first line of the new
+        #: day would carry a marker here and NOT carry one in the same region
+        #: rebuilt from the same rows after a restart, so one set of rows would
+        #: have two spellings and the rebuilt prefix would miss the cache by 8
+        #: tokens and everything after them. The day belongs to the entries.
+        self._last_day = None
         self._pending.clear()
         self._pending_run = None
         self.boundary_seq = int(boundary_seq)
@@ -1199,6 +1294,20 @@ class SessionHistory:
             body = text
             label = _collapse(str(row.get("speaker") or "")) or USER_LABEL
         line = f"{label}: {_clip(body, self.turn_chars)}"
+        if history_line_stamps():
+            # TASK 110 B.5. Both the stamp and the day come from THIS ROW's
+            # ts, so the line is fixed when it is written. The marker is baked
+            # into the line rather than inserted at render time, so every
+            # reader that joins these lines -- the prompt, the seal, the
+            # unsealed tail -- sees the same bytes without each having to know
+            # about days.
+            at = line_epoch(row)
+            if at is not None:
+                day = line_day(at, self.tz)
+                line = f"{line_stamp(at, self.tz)} {line}"
+                if self._last_day is not None and day != self._last_day:
+                    line = DAY_MARKER.format(day=day_label(at, self.tz)) + "\n" + line
+                self._last_day = day
         return HistoryTurn(row_id=row_id, run_id=run, role=role, label=label, line=line)
 
     def _flush_pending(self) -> int:

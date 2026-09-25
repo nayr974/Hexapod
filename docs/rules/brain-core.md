@@ -466,6 +466,47 @@ before its first token, left alone after it, a call that did not ask aborted
 all the same, and a non-streaming call never earning the exemption). Live
 check: `bench/18/partE/live_check.sh`.
 
+**Line stamps, and why they may not use `row_epoch`** (task 110 B.5,
+2026-09-25, from Ryan: "We should include short timestamps in the
+conversation log"). Behind `BRAIN_HISTORY_LINE_STAMPS`, default off in code,
+each line becomes `HH:MM label: text` in the robot's timezone, with
+`--- Friday 26 Sep ---` written into the line at a date change and nowhere
+else, so the first line of a region carries no marker. Cost, measured on all
+four Qwen tokenizers on gx10-2 and constant across the clock and four line
+shapes: **5 tokens a line** (the brief expected 3 to 4) and 7 or 8 for the
+marker over all 365 days of 2026; the full weekday name costs the same as its
+abbreviation, so nothing is bought by shortening it, and the unpadded `9:14 `
+saves one token at the cost of the column, which is the whole readability.
+
+The stamp comes from the row's own `ts` through `line_epoch`, **never through
+`row_epoch` and never from the clock**. `row_epoch` (task 18 Part E, the
+silence timer) clamps a FUTURE stamp to now, which is the conservative
+direction for a fold that should wait when a clock moves and is fatal here:
+the boxes' clocks are skewed by up to about 3 s and not by a constant, so a
+row stamped a second ahead of the rendering box renders at `now` -- and `now`
+moves on every render, so that one line's bytes move every turn and the
+sealed region is re-prefilled for ever, silently, with a plausible stamp on
+every line. The first build did exactly this while its docstring asserted the
+property the call site did not implement. The parse is now one function,
+`_ts_epoch`, shared by both readers; they differ only in what they do about a
+clock. A row with no `ts` or an unparseable one gets NO stamp rather than an
+invented one, and does not move the day.
+
+The day belongs to the ENTRIES, so `reset()` (the 04:00 boundary) clears it
+with them. Left behind, the first line of the new day carried a marker that
+the same rows rebuilt from the store after a restart would not, so one set of
+rows had two spellings and the rebuilt prefix missed the cache at that line
+and every byte after it. `_spend_down`'s drop-oldest is the same question with
+the opposite answer and is left alone: popping the front entry can drop a line
+that carried a marker and leave that day unstated, and fixing it would mean
+rewriting a surviving line's bytes, which is what the design refuses -- and
+drop-oldest forces a re-warm anyway.
+
+Tests: `tests/rules/test_history_line_stamps.py` (15), each assertion driven
+against a mutation of the finished behaviour as well as fail-first, because
+with the module stashed most fail as `AttributeError` on a missing name,
+which proves nothing bites; harness and costs in `bench/110/gx10-2/`.
+
 ## 9. The 04:00 reset as a boundary
 
 | Rule or constant | Value | Source | Reason (quoted, dated) | Port note |

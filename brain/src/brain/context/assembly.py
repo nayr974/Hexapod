@@ -882,6 +882,9 @@ class ContextAssembler:
         if region is None:
             region = SessionHistory(
                 session_id, block=self.block, max_blocks=self.history_max_blocks,
+                #: TASK 110 B.5: the region stamps its lines in the robot's
+                #: timezone, the same one the Now block renders in.
+                tz=self.tz,
                 robot_label=self.history_robot_label, turn_chars=self.history_turn_chars,
                 layout=self.history_layout,
                 fold_silence_s=self.history_fold_silence_s,

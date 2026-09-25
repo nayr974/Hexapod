@@ -1,0 +1,206 @@
+"""Task 110 B.5: short timestamps on the conversation log's lines.
+
+Ryan, 2026-09-25: "We should include short timestamps in the conversation
+log." The Now block and recall carry minutes; the history region's lines carry
+none, so nothing in the replayed conversation says when any of it happened.
+"""
+
+from __future__ import annotations
+
+import datetime
+
+import pytest
+from brain.context import history as H
+
+TZ = datetime.timezone(datetime.timedelta(hours=-7), "PDT")
+
+
+def region(**kw):
+    kw.setdefault("block", 1600)
+    kw.setdefault("tz", TZ)
+    return H.SessionHistory(session_id="reachy", **kw)
+
+
+def row(text: str, ts: str, role: str = "user", speaker: str = "Ryan"):
+    return {"text": text, "ts": ts, "role": role, "speaker": speaker}
+
+
+def line_for(r, rowdict, row_id=1):
+    entry = r._entry(row_id, "run-1", rowdict.get("role", "user"), rowdict)
+    return entry.line
+
+
+@pytest.fixture
+def stamps_on(monkeypatch):
+    monkeypatch.setenv(H.HISTORY_LINE_STAMPS_ENV, "1")
+
+
+# ------------------------------------------------- the knob
+
+
+def test_with_the_knob_off_the_line_is_byte_identical_to_today(monkeypatch):
+    """The same guard shape as B.2's: the default must be provably unchanged."""
+    monkeypatch.delenv(H.HISTORY_LINE_STAMPS_ENV, raising=False)
+    assert H.history_line_stamps() is False
+    assert line_for(region(), row("hello there", "2026-09-19T16:14:00Z")) == (
+        "Ryan: hello there")
+
+
+def test_the_knob_turns_them_on(monkeypatch):
+    monkeypatch.setenv(H.HISTORY_LINE_STAMPS_ENV, "1")
+    assert H.history_line_stamps() is True
+
+
+# ------------------------------------------------- the stamp
+
+
+def test_the_stamp_comes_from_the_rows_own_ts(stamps_on):
+    #: 16:14Z is 09:14 in PDT, the robot's timezone here.
+    assert line_for(region(), row("hello", "2026-09-19T16:14:00Z")) == (
+        "09:14 Ryan: hello")
+
+
+def test_the_same_row_renders_the_same_bytes_however_much_later(stamps_on):
+    """**THIS IS WHAT KEEPS THE REGION CACHEABLE.** A stamp taken at render
+    time would change every one of these lines on every turn, so the aligned
+    region -- whose whole value is that its bytes do not move -- would be
+    re-prefilled on every call.
+    """
+    r = row("hello", "2026-09-19T16:14:00Z")
+    assert line_for(region(), r) == line_for(region(), r) == "09:14 Ryan: hello"
+
+
+def test_a_row_stamped_AHEAD_of_this_boxs_clock_still_renders_its_own_ts(stamps_on):
+    """The reason this does not go through `row_epoch`.
+
+    `row_epoch` clamps a future stamp to now, which is right for the silence
+    timer it was written for and fatal here: the boxes' clocks are skewed by
+    up to about 3 s and not by a constant, so a row stamped a second ahead
+    would render at `now` -- and `now` moves on every render, so that one
+    line's bytes would move on every turn and the seal would never hold.
+    """
+    ahead = datetime.datetime.now(datetime.UTC) + datetime.timedelta(hours=3)
+    ts = ahead.strftime("%Y-%m-%dT%H:%M:%SZ")
+    want = ahead.astimezone(TZ).strftime("%H:%M")
+
+    assert line_for(region(), row("hi", ts)) == f"{want} Ryan: hi"
+    #: and `row_epoch`, asked the same row, gives the answer that would have
+    #: moved -- the two readers differ, deliberately.
+    assert H.row_epoch(row("hi", ts)) == pytest.approx(
+        datetime.datetime.now(datetime.UTC).timestamp(), abs=5)
+
+
+def test_a_row_with_no_usable_ts_gets_no_stamp_rather_than_an_invented_one(stamps_on):
+    for bad in ({}, {"ts": ""}, {"ts": "not a date"}):
+        r = {"text": "hi", "role": "user", "speaker": "Ryan", **bad}
+        assert line_for(region(), r) == "Ryan: hi", bad
+
+
+def test_the_stamp_is_in_the_robots_timezone(stamps_on):
+    at = row("hi", "2026-09-19T16:14:00Z")
+    assert line_for(region(tz=datetime.UTC), at).startswith("16:14 ")
+    assert line_for(region(tz=TZ), at).startswith("09:14 ")
+
+
+def test_it_is_zero_padded_so_the_column_does_not_move(stamps_on):
+    r = region(tz=datetime.UTC)
+    assert line_for(r, row("hi", "2026-09-19T04:07:00Z")).startswith("04:07 ")
+
+
+# ------------------------------------------------- the day marker
+
+
+def test_the_marker_appears_exactly_at_a_date_change(stamps_on):
+    r = region(tz=datetime.UTC)
+    first = line_for(r, row("a", "2026-09-19T10:00:00Z"), 1)
+    same = line_for(r, row("b", "2026-09-19T23:00:00Z"), 2)
+    next_day = line_for(r, row("c", "2026-09-20T01:00:00Z"), 3)
+    later = line_for(r, row("d", "2026-09-20T02:00:00Z"), 4)
+
+    assert "---" not in first, "no marker on the first line: no date has CHANGED"
+    assert "---" not in same, "and none within a day"
+    assert next_day == "--- Sunday 20 Sep ---\n01:00 Ryan: c"
+    assert "---" not in later, "and none on the second line of the new day"
+
+
+def test_the_marker_is_not_written_when_the_knob_is_off(monkeypatch):
+    monkeypatch.delenv(H.HISTORY_LINE_STAMPS_ENV, raising=False)
+    r = region(tz=datetime.UTC)
+    line_for(r, row("a", "2026-09-19T10:00:00Z"), 1)
+    assert "---" not in line_for(r, row("b", "2026-09-20T10:00:00Z"), 2)
+
+
+def test_the_day_boundary_is_the_robots_local_one_not_utc(stamps_on):
+    """23:30 PDT and 00:30 PDT are different days to him though both are the
+    20th in UTC."""
+    r = region(tz=TZ)
+    line_for(r, row("a", "2026-09-20T06:30:00Z"), 1)            # 23:30 PDT, the 19th
+    crossed = line_for(r, row("b", "2026-09-20T07:30:00Z"), 2)  # 00:30 PDT, the 20th
+    assert crossed == "--- Sunday 20 Sep ---\n00:30 Ryan: b"
+
+
+def test_an_unstamped_row_does_not_move_the_day(stamps_on):
+    """A row with no ts says nothing about the date, so it cannot suppress the
+    next real row's marker or fire one of its own."""
+    r = region(tz=datetime.UTC)
+    line_for(r, row("a", "2026-09-19T10:00:00Z"), 1)
+    assert line_for(r, {"text": "b", "role": "user", "speaker": "Ryan"}, 2) == "Ryan: b"
+    assert line_for(r, row("c", "2026-09-20T10:00:00Z"), 3).startswith("--- Sunday 20 Sep ---\n")
+
+
+# ------------------------------------------------- the cost, measured
+
+
+def _tokenizer():
+    import glob
+    hits = glob.glob("/home/ryan/.cache/huggingface/hub/models--*Qwen3*/"
+                     "snapshots/*/tokenizer.json")
+    return hits[0] if hits else None
+
+
+@pytest.mark.skipif(_tokenizer() is None, reason="no Qwen tokenizer on this box")
+def test_the_cost_per_line_is_what_the_record_says():
+    """Measured, not estimated -- the brief expected 3 to 4 and it is 5."""
+    from tokenizers import Tokenizer
+
+    t = Tokenizer.from_file(_tokenizer())
+
+    def n(s: str) -> int:
+        return len(t.encode(s, add_special_tokens=False).ids)
+
+    plain = "Ryan: what did you make of the room this morning"
+    assert n("09:14 " + plain) - n(plain) == 5, "five tokens a line"
+    assert n(H.DAY_MARKER.format(day="Sunday 20 Sep") + "\n") == 8, "eight for the marker"
+
+
+# ------------------------------------------------- the day survives nothing
+
+
+def test_a_new_service_day_forgets_the_old_one(stamps_on):
+    """`reset()` empties the region, so the day it held goes with the entries.
+
+    Left behind, the first line of the new day carries a marker that the SAME
+    ROWS rebuilt after a restart would not, and a region with two spellings
+    misses its own cache by the marker and everything after it.
+    """
+    r = region(tz=datetime.UTC)
+    line_for(r, row("a", "2026-09-19T23:00:00Z"), 1)
+    r.reset(boundary_seq=1)
+    assert line_for(r, row("b", "2026-09-20T09:00:00Z"), 2) == "09:00 Ryan: b"
+
+
+def test_the_same_rows_render_the_same_bytes_however_the_region_got_there(stamps_on):
+    """The property the reset fix exists for, asserted end to end: a region
+    built across a day boundary and one rebuilt from its rows after a restart
+    are the same bytes."""
+    after = [row("b", "2026-09-20T09:00:00Z"), row("c", "2026-09-20T10:00:00Z")]
+
+    live = region(tz=datetime.UTC)
+    line_for(live, row("a", "2026-09-19T23:00:00Z"), 1)
+    live.reset(boundary_seq=1)
+    built = [line_for(live, r, i) for i, r in enumerate(after, 2)]
+
+    fresh = region(tz=datetime.UTC)
+    rebuilt = [line_for(fresh, r, i) for i, r in enumerate(after, 2)]
+
+    assert built == rebuilt
