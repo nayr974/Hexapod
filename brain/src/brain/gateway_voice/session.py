@@ -69,6 +69,7 @@ from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
     MARKS_SECOND_PASS_CHARS,
     MARKS_SECOND_PASS_MS,
+    MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
     MARKS_STREAMING_CHARS,
     MARKS_STT_SOURCE,
@@ -3170,6 +3171,8 @@ class VoiceSession:
             #: The second pass saw less audio than the streaming model did,
             #: so a difference between them is not evidence about the models.
             MARKS_SECOND_PASS_TRUNCATED: bool(truncated),
+            #: A 401 here is a wrong key, not a slow engine.
+            MARKS_SECOND_PASS_STATUS: result.http_status,
         }
         if result.used_second_pass and result.differs:
             log.info("voice: second pass replaced the final (%d -> %d chars, "
