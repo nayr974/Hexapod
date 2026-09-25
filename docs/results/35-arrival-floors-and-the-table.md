@@ -1432,3 +1432,331 @@ was thirteen milliseconds old when the binder asked it. 30 rows in the table,
 the previous one at 21:00:44.760Z under a different epoch. Recorded here because
 it is the first one seen unprompted since the composite key landed; it is task
 34's to account for, not this slice's.
+## The arrival-wake latency distribution, from existing rows only — gx10-1, 2026-09-25 17:2xZ
+
+Written 2026-09-25 17:2xZ (`date -u`, this box). **No bench, no probe, nothing
+live. No source file changed, nothing restarted or signalled, no commit, no
+`git add`.** Store opened `file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`
+with `uri=True` throughout. Scripts:
+`/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/arrival/`
+(`explore.py` `marks.py` `chain.py` `chain2.py` `chain3.py` `outliers.py`
+`final.py` `checks.py` `checks2.py` `pid.py` `pid2.py` `tail.py` `hold.py`
+`backlog.py` `live.py` `report.py`, 192 KB with its outputs; `final_rows.json` is the derived
+table every number below is read from).
+
+**Privacy.** No `turns.text`, no `partial`, no `tts_trace` clause text, no scene
+text, no `SELECT *` and no `SELECT json` on a text-bearing source is in this
+file. Columns and JSON keys are selected by name. Person keys in this store are
+`id:<name>` / `anon:<pid>` / `tr:<n>`; every one printed here is rendered
+`id:<name>` and the wake kind is rendered `arrival:<name>`.
+
+**Population, stated before anything is counted.** Every `wake_delivered` row
+that carries a `run_id` for an arrival wake resolves to **`session_id='reachy'`,
+72 of 72**; the 66 of those that reached `turn_marks` also read `reachy`, 66 of
+66. There is no `reachy-iv` and no `bench-*` run anywhere in this population, so
+nothing was pooled and nothing had to be dropped for it.
+
+```sql
+SELECT session_id, COUNT(DISTINCT run_id) FROM runs WHERE run_id IN (
+  SELECT json_extract(d.json,'$.run_id') FROM ledger d
+   WHERE d.source='perception' AND json_extract(d.json,'$.event')='wake_delivered'
+     AND json_extract(d.json,'$.run_id') IS NOT NULL
+     AND json_extract(d.json,'$.wake_id') IN (
+       SELECT id FROM ledger WHERE source='perception'
+         AND json_extract(json,'$.event')='wake'
+         AND json_extract(json,'$.kind') LIKE 'arrival:%'))
+GROUP BY session_id;
+-- ('reachy', 72)
+```
+
+### The reference row reproduces exactly
+
+gx10-1's own reading of 2026-09-25, given to this task as the check on the
+pipeline, before any of the numbers below were computed:
+
+| | measured here | given |
+|---|---|---|
+| wake minted | `2026-09-25T16:39:58.426Z` | 16:39:58.426Z |
+| `wake_delivered` | `2026-09-25T16:40:03.169Z` | 16:40:03.169Z |
+| mint → delivered | **4.743 s** | 4.74 s |
+| `away_s` | 29,166.872 | 29,166.872 |
+| `spoke` / `admission` / `run_id` | 1 / `run_now` / `r76f2e75a210d` | same |
+
+and the legs this pipeline adds to it: `person.enter` 16:39:54.945Z → mint
+**3.481 s**; delivered → `attach` 16:40:04.946Z **1.777 s**; attach → first
+clause 16:40:05.322Z; → first audio out 16:40:05.937Z (**delivered → audio
+2.768 s**); → first sound heard in the room 16:40:05.999Z (**62 ms**).
+End to end, enter → heard: **11.055 s**.
+
+### The window: there is none, and the control says so
+
+Every count below is **all-time over the whole store**, so none of the four `ts`
+traps is in play; the all-time control is carried anyway.
+
+```sql
+SELECT COUNT(*) FROM ledger;                                   -- 647,159
+SELECT COUNT(*) FROM ledger WHERE source='perception'
+  AND json_extract(json,'$.event')='wake'
+  AND json_extract(json,'$.kind') LIKE 'arrival:%';            -- 80
+```
+
+**80 arrival wakes exist in this store**, 2026-09-13T20:52:22.053Z →
+2026-09-25T16:39:58.426Z, 3 to 12 a day. The event-name census was read before
+any filter (`SELECT json_extract(json,'$.event'), COUNT(*) … GROUP BY 1` over
+`source='perception'`): `person.enter` 2,004, `person.leave` 930,
+`person.identity_resolved` 424, `person.reappear` 351, `wake` 167,
+`wake_delivered` 3,757. There is no `person.arrive`.
+
+**`delivered=0` on all 167 wake rows** (`why_not="no wake transport for a second
+process"`) is the designed record, `perception/room.py:454`, and is not written
+up here as a fault. The brain's own consumer, `brain/mind_loop/presence.py`, is
+the delivery path, and it is the one measured.
+
+### The four legs, defined
+
+| leg | from | to | how it is found |
+|---|---|---|---|
+| **A** | `person.enter` / `person.reappear` | wake minted | the visit's first enter/reappear row for the **same `pid`** since that pid's last `person.leave`, to the `wake` row's `ts` |
+| **B** | wake minted | `wake_delivered` | `wake_delivered` row's `ts`, joined `json_extract(json,'$.wake_id') = <wake row id>` |
+| **C** | `wake_delivered` | first audio **out of the brain** | `turn_marks` for the delivery's `run_id`: `anchor_ts + chain.attach_to_first_audio_ms` |
+| **D** | first audio out | **first sound in the room** | `chain.first_audio_to_first_heard_ms`, the body's playback stamp (task 44) |
+
+A is joined on `pid` and not on `key`, because the key migrates
+`tr:<n>` → `anon:<pid>` → `id:<name>` within one visit; a first attempt joined on
+`key` and followed `was_key`, and read a p50 of **510,758 s** — the same person's
+enter from six days earlier. The `pid` join reads p50 **1.31 s**. Recorded
+because the wrong join produced a full, plausible-looking table.
+
+### Legs A–D and the end to end, all time
+
+| leg | n | mean | p50 | p90 | max |
+|---|---:|---:|---:|---:|---:|
+| **A** enter → mint | 67 | 1.28 | 1.31 | 1.57 | 3.58 |
+| **B** mint → delivered (spoke=1) | 72 | **4.98** | **5.05** | 8.25 | 9.77 |
+| **C** delivered → first audio out | 66 | 3.96 | 3.39 | 6.01 | **17.42** |
+| — C1 delivered → `attach` | 66 | 2.54 | 1.92 | 4.03 | 16.09 |
+| — C2 `attach` → first clause | 66 | 0.79 | 0.58 | 1.13 | 7.09 |
+| — C3 first clause → first audio | 66 | 0.63 | 0.56 | 0.60 | 3.48 |
+| **D** first audio → first heard | 41 | 0.087 | 0.084 | 0.105 | 0.320 |
+| **E2E** enter → first audio out | 59 | 10.37 | 10.32 | 12.92 | 24.08 |
+| **E2E** enter → **first sound heard** | 36 | **11.54** | **11.30** | **15.80** | **24.18** |
+
+Seconds. The sum of the four means is 1.28 + 4.98 + 3.96 + 0.09 = **10.31 s**
+against a measured E2E mean of 10.37 s, so the decomposition closes.
+
+**B, all 78 deliveries rather than the 72 that spoke**, is a different number and
+is given separately because its population is different: n=78, mean **23.53**,
+p50 5.81, p90 9.30, **max 386.97**. The six rows that carry it are the six
+arrivals the consumer reached after `presence.MAX_AGE_S = 120.0`
+(`presence.py:187`) and refused to speak. They are not cleaned out of B; they are
+a named subpopulation (`spoke=0`, `why` beginning `stale by`), and they are the
+whole difference between a 5 s mean and a 24 s one.
+
+### Per day, with the n stated and the raw values given
+
+Arrivals are rare: **no day supports a p90.** Raw values, seconds, sorted.
+
+| day | wakes | A enter→mint | B mint→delivered (spoke=1) | C delivered→audio | E2E enter→heard |
+|---|---:|---|---|---|---|
+| 09-13 | 3 | 0.64 | 7.08 | 2.69 | — |
+| 09-14 | 7 | 0.50 0.87 0.88 1.00 1.02 1.38 | 0.71 0.81 2.99 3.53 5.45 7.83 9.08 | 1.80 2.06 2.14 2.15 2.40 3.81 8.58 | — |
+| 09-15 | 6 | 0.62 0.76 0.77 0.78 0.90 | 4.43 5.91 6.36 6.54 6.90 | 1.87 1.87 2.19 2.64 4.83 | — |
+| 09-16 | 5 | 0.00 1.03 1.25 1.43 1.50 | 1.89 5.01 5.05 6.60 9.15 | 2.07 2.24 2.56 2.80 2.88 | — |
+| 09-17 | 5 | 1.36 1.43 1.50 1.57 3.14 | 0.27 1.26 2.69 2.79 3.21 | 2.47 2.55 2.75 2.88 4.34 | — |
+| 09-18 | 5 | 1.21 1.22 1.42 1.85 3.58 | 0.13 1.74 7.83 7.86 7.93 | 2.33 3.19 3.65 4.76 8.95 | 12.18 12.80 18.31 |
+| 09-19 | 8 | 0.00 0.86 1.09 1.31 1.36 1.43 1.43 1.44 | 0.43 3.17 4.25 6.27 8.14 8.25 8.35 | 2.73 2.82 2.88 3.98 4.36 4.47 6.44 | 7.81 8.29 9.14 12.01 12.39 12.52 12.72 |
+| 09-20 | 6 | 0.00 0.93 1.34 1.36 1.72 | 3.19 3.72 4.07 6.24 6.84 6.91 | 2.08 2.47 6.51 9.34 | 10.32 10.41 11.15 15.63 |
+| 09-21 | 7 | 0.85 1.17 1.26 1.47 1.51 1.53 | 1.19 3.16 5.81 6.88 7.82 9.30 9.77 | 2.81 3.93 4.64 5.06 6.01 **17.42** | 7.18 8.68 11.30 16.06 **24.18** |
+| 09-22 | 12 | 1.07 1.14 1.20 1.25 1.28 1.36 1.45 | 0.98 1.92 1.99 2.83 5.83 6.56 7.78 8.25 8.28 | 2.83 3.32 3.47 3.61 3.66 4.21 5.24 | 6.94 10.57 11.58 12.68 |
+| 09-23 | 3 | 1.22 1.31 | 3.70 4.40 | 5.50 5.68 | 10.49 11.71 |
+| 09-24 | 8 | 1.23 1.29 1.45 1.45 1.47 1.55 1.59 | 0.78 1.48 2.24 4.03 6.61 6.82 7.50 9.46 | 3.28 3.60 3.68 3.87 4.31 4.80 6.75 | 8.91 9.32 11.18 12.68 12.99 15.80 |
+| 09-25 | 5 | 1.04 1.37 1.48 1.60 3.48 | 0.94 3.98 4.74 4.86 7.68 | 2.39 2.77 3.39 3.43 3.91 | 4.43 9.44 9.74 11.05 12.78 |
+
+Per-day n differs by leg because each leg has its own reachable population; the
+counts are in the "what is missing, and why" section below, and the empty D
+column before 09-18 is the instrument's birth, not a gap.
+
+### B behaves exactly like a 10 s poll
+
+`TICK_S = 10` (`loop.py:93`), presence registered `every_s=TICK_S,
+misfire="skip"` (`loop.py:1068`). Against **uniform[0,10]**, over the 72
+deliveries that spoke:
+
+* deciles 0–1 … 9–10: **8, 7, 5, 8, 7, 6, 12, 9, 5, 5** (expected 7.2 each)
+* mean **4.979** against 5.000; sd **2.717** against 2.887
+* min 0.134, max 9.774 — **the support is [0,10] and nothing crosses it**
+* Kolmogorov–Smirnov **D = 0.0952**, 5 % critical value 1.36/√72 = 0.1603 →
+  **not rejected**
+
+So the designed leg is the measured leg, and it is the single largest term.
+The **tail is not in this distribution at all** — it is in the six `spoke=0`
+rows, which sit at 166.4, 204.9, 205.2, 206.0, 307.7 and **387.0 s**, i.e. 17 to
+39 consecutive missed ticks.
+
+**What those six are not** (each checked, not assumed):
+
+* not a brain restart — `brain_started` rows inside the gap: **1 of 6**
+  (`SELECT COUNT(*) … source='gateway' AND json_extract(json,'$.event')='brain_started' AND ts>? AND ts<?`)
+* not the speaking hold (`loop.py:788-790`, a wake waits while the robot speaks)
+  — `runs` rows in `session_id='reachy'` inside the gap: **13 for the 09-15 one,
+  0 for the other five**
+* not the 50-row batch limit (`presence.BATCH = 50`) — perception `ledger` rows
+  between the wake row id and its delivery row id: **15, 18, 36, 42, 47, 50**
+  across 17 to 39 available ticks, i.e. 0.5 to 3.0 rows per tick against a
+  ceiling of 50
+* not a dead brain — `body.pose` rows inside the gap: **66, 179, 586, 64, 91,
+  304**; the process was writing throughout
+
+**And the store cannot say more, because the job is silent.** The presence job is
+registered `quiet=True` (`loop.py:1064-1071`), so:
+
+```sql
+SELECT COUNT(*) FROM ledger WHERE source='scheduler'
+  AND json_extract(json,'$.job')='mind_presence';    -- 0, all time
+```
+
+Zero, over the whole store. That zero is the **absence of a writer**, not the
+absence of a spin, and it is recorded here as such rather than reported as a
+scheduler gap. (The `source='scheduler'` rows carry `job status at exit_code ms
+detail` and have no `event` key at all; the ten jobs that do write are
+`boundary_0400 briefing_fetch mind_drives mind_mood mind_soma mind_taste
+nightly_once nightly_resume nightly_window prefix_rewarm`.) The one mechanism
+the code supports and the rows cannot decide is a **valve left shut** —
+`held()` (`loop.py:291`) gates the whole batch and `note_held` bumps an
+in-process counter only (`reflective.py:404`).
+
+### Where the C tail comes from: the engine, not the presence path
+
+C's max, **17.42 s** (09-21, wake 398050, run `rcc418cf1d289`), is C1
+(delivered → `attach`) at 16.09 s, and the `runs` rows for that run read
+`STREAMING ttft_ms=16060`, `FINAL total_ms=23111`, `prompt_tokens=22175`,
+`cached_tokens=NULL`. The engine's own time to first token **is** the leg. The
+next five C1 values (8.04, 5.45, 4.87, 4.17, 4.08 s) carry `ttft_ms` 5405, 5443,
+4863, 4158, 3030 — C1 is TTFT plus about 1 s, every time. C2 and C3, the
+brain's own clause and TTS legs, have p50s of 0.58 and 0.56 s and are not the
+term that moves.
+
+### What is missing from each leg, and why — the instrument checked before the gap is reported
+
+**A: 13 of 80 have no reachable `person.enter`.**
+
+* **7** have one, in a **previous perception epoch**: a `tick_started` row falls
+  between the enter and the mint (2, 1, 1, 2, 1, 2, 2 of them respectively), so
+  the room model was rebuilt and the person was carried across it by
+  `objects.rehydrated` without a fresh enter row. Excluded **by that identity
+  field**, not by their value; their raw legs are 85.9, 1,940.6, 3,240.2,
+  4,719.3, 11,970.0, 27,178.9 and 51,366.2 s and are not arrival latencies.
+* **6** have none at all. In each, the mint's `person.identity_resolved` is
+  preceded for that `pid` by a `person.leave` with **no enter or reappear after
+  it** (or, for wake 419109, by an `anon:<pid>` that has no person row in the
+  store at all). **This is a real hole in the causal chain**: `tr:<n>` keys carry
+  `pid: null` (86 enters, 50 leaves) and nothing records the
+  `tr:` → `anon:` transition the way `was_key` records `anon:` → `id:`. An
+  arrival wake can therefore be minted with no `person.enter` row that can be
+  joined to it — 6 of 80, **7.5 %**.
+
+**B: 2 of 80 have no `wake_delivered` row at all** — wake 46130
+(2026-09-13T20:52:22.053Z) and wake 46389 (21:13:57.071Z). The instrument was
+checked before the gap was believed: the previous `wake_delivered` row in the
+whole store is id 34131 at **2026-09-12T19:20:22.930Z** and the next is id 46590
+at **2026-09-13T21:43:53.513Z**. That is **the 25-hour wedge this file's Part F.1
+already documents** — the consumer sitting at id 34130. The two rows are inside
+it. Nothing new; the wedge ate two arrivals.
+
+**C: 6 of the 72 that spoke have no `turn_marks` row.** Four are engine
+failures, read from `runs`: `TierUnavailable: tier a dropped the connection`
+(09-20 `rcb95753e9509`, 09-21 `ra0e4d51cc6a1`) and `tier a is not answering:
+ConnectError` (09-22 `rfa4756b69468`, `r15a0c1a2c8e5`). Two reached `FINAL`
+(09-20 `rd8a6fa671368`, ttft 4,437 ms; 09-24 `r72cae98d6845`, ttft 1,699 ms) and
+wrote no marks row; the 09-24 one's assistant turn carries
+`speech_outcome='silent'` and the 09-20 one carries `speech_outcome IS NULL`.
+
+**D: 41 of 66.** By day: 09-13 0/1, 09-14 0/7, 09-15 0/5, 09-16 0/5, 09-17 0/5,
+**09-18 3/5**, 09-19 7/7, 09-20 4/4, 09-21 6/6, 09-22 7/7, 09-23 2/2, 09-24 7/7,
+09-25 5/5. The instrument was checked before the absence was called a gap:
+
+```sql
+SELECT MIN(ts), COUNT(*) FROM ledger WHERE source='gateway'
+  AND json_extract(json,'$.event')='turn_marks'
+  AND json_extract(json,'$.chain.first_audio_to_first_heard_ms') IS NOT NULL;
+-- ('2026-09-18T20:02:09.685Z', 440)
+SELECT MIN(ts), COUNT(*) FROM ledger WHERE source='gateway'
+  AND json_extract(json,'$.event')='turn_marks';
+-- ('2026-09-06T09:00:12.333Z', 10234)
+```
+
+`first_heard` **did not exist before 2026-09-18T20:02:09.685Z** — task 44's
+stamp. Every arrival before it is missing the leg because the writer was not
+born, and 09-18's 3/5 is the birth day. There is no missing-data question before
+that date and none after it.
+
+### An instrument note on D, and why it is believed here
+
+Task 95 Part A found `eos_to_first_heard_ms` negative on 300 of 303
+`speech_end`-anchored rows, and `marks.first_heard_ms` now refuses any row whose
+anchor is not `speech_end` and any span under `FIRST_HEARD_FLOOR_MS = 300.0`
+(`marks.py:208-238`). **Every arrival-wake row in this population is anchored
+`attach`** (66 of 66; the whole-store anchor census is `speech_end` 5,590,
+`attach` 2,771, `commit` 1,493, `first_heard` 172, `first_audio` 73,
+`first_delta` 62, `first_clause` 50, `last_audio` 16, `first_partial` 5, `final`
+2), which is correct — a presence turn has no end of speech to anchor on, and
+`eos` in the chain is an alias for whichever anchor won. So `eos_to_first_heard_ms`
+on these rows means **attach → heard**, and the number used above for leg D is
+`first_audio_to_first_heard_ms`, which is anchor-independent.
+
+Its values are 51 to 320 ms, tight, and **stable across the task 95 fix**:
+09-18 to 09-24 (before the fix) p50 0.084 s, 09-25 (after it) 0.061 0.062 0.071
+0.074 0.103 s. The single 0.320 s reading is 09-23. Nothing in this leg carries
+the sign of the defect task 95 repaired, and it is reported as measured rather
+than reconstructed.
+
+### The answers, plainly
+
+**1. Is the tail something Ryan would feel? Yes.** End to end, enter → first
+sound in the room: p50 **11.30 s**, p90 **15.80 s**, max **24.18 s** (09-21),
+n=36. Thirty-five of the thirty-six are over 6 s and thirty-two are over 8 s.
+And **14 of 80 arrivals produced no sound at all** (17.5 %): 6 refused as stale
+after a 166–387 s delivery gap, 4 engine `TierUnavailable`, 2 with a `FINAL` run
+and no audio (one `silent`), 2 inside the 09-12/13 consumer wedge. The ~5 s mean
+of the poll is **not** the whole story; it is under half of it.
+
+**2. Does mint → delivered behave like a 10 s poll? Yes, exactly.** Mean 4.979
+against 5.000, sd 2.717 against 2.887, support [0.134, 9.774], KS D 0.0952
+against a 0.1603 critical value. The poll is not the interesting finding; the
+six rows *outside* the support are.
+
+**3. The dominant term is the poll.** Of a 10.37 s mean end to end: **poll
+4.98 s (48 %)**, **the reply's own generation 3.96 s (38 %)**, identity
+resolution 1.28 s (12 %), link and ALSA 0.09 s (0.8 %). At the p90 and at the
+max the ranking inverts — the poll is bounded at 10 s by construction, and the
+**24.18 s** worst case (09-21, wake 398050) is A 0.85 + B **5.81** + C **17.42**
++ D 0.10 s, i.e. engine TTFT three times the poll. So: the poll owns the middle
+of the distribution and the engine owns the tail.
+
+**4. Instrument artefacts found.** Four, none of them a latency:
+(a) the `key`-based join that read a p50 of 510,758 s, corrected to a `pid`-based
+join at 1.31 s; (b) `scheduler` has **zero** `mind_presence` rows all-time
+because the job is `quiet=True` — an absent writer, not an absent spin;
+(c) `first_heard` is absent before 2026-09-18T20:02:09.685Z because the stamp did
+not exist, which is five of the thirteen days; (d) 6 of 80 arrival wakes have no
+`person.enter` row joinable to them, because `tr:<n>` person rows carry
+`pid: null` and nothing records the `tr:` → `anon:` key transition.
+
+**No cadence value is recommended and nothing was changed.** This is a
+measurement.
+
+**Census note, 2026-09-25 17:2xZ.** The tables above are taken over the **80**
+arrival wakes present when the read ran. A further arrival landed at
+**2026-09-25T17:20:00.876Z** while the read was being written, taking the
+all-time census to **81 wakes and 73 `wake_delivered` rows with `spoke=1`**
+(my own query, 17:2xZ, against the agent's 80 / 72 twenty minutes earlier).
+Both counts were right when taken; the tables are as of the stated census and
+the 81st is not in them. Recorded because a count carries the query and the
+time it ran, and this is the third count today that moved between one reading
+and the next (the motion `sev_call` figure went 17 → 38 → 100 the same
+afternoon).
+
+Scripts and the derived tables: `bench/35/gx10-1/arrival-2026-09-25/`
+(15 scripts, 3 derived JSON tables, 192 KB, nothing over 5 MB). The person key
+appears in `rows.json` as `id:Ryan`, which is his own key and not conversation
+content; no text of his and no third party appears in any of them.
