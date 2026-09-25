@@ -158,6 +158,34 @@ mid-write and read 19 GETs against gx10-1's 50, so a later copy of that
 file is the record that incident lacked, if it is that file. Nothing
 deleted.
 
+## CLOSED (2026-09-25 04:17Z): gate green on both halves; B.10's premise corrected
+
+`make test-orders`: three fresh shuffles and the two failing seeds
+REPLAYED BY NAME (790858152, 1280967365) all exit 0, 6,160 collected in
+209 files (= 6,135 passed + 25 skipped). `make lint` clean, `make test`
+6,135 / 0. CLAUDE.md's gate line now names all three. B.9 in results 105
+as findings 4 and 5 (4e2e2c34).
+
+B.10 CORRECTED: the planning session's premise was wrong and gx10-2 did
+not write it into the commit. `bench/55/gx10-2/F-serve-nvfp4-access.log`
+is NOT a later copy of the task-58 log: it serves `/var/tmp/t55-nvfp4`
+(header 2026-09-21T06:20:28Z, 61 lines, 31 GETs = 2 directory + 29 file,
+25 distinct paths, all 200) and the task-58 log is
+`bench/58/gx10-2/D-serve-access.log` (`/var/tmp/t58-lil`, header 17:41:04Z,
+145 lines, 23 GETs = 4 + 19), eleven hours apart, already committed, and
+it IS the file whose 19 file GETs results 58 cites; the task-58 receipt gap
+stays open and is not chased (the replaced inode had no directory entry;
+nothing recoverable). What the file does complete: its 25 distinct fetched
+paths are exactly `F-nvfp4-MANIFEST.sha256`'s 25 entries, so it is the
+serve-side record of task 55's F- checkpoint transfer, committed
+byte-for-byte at 1659952f (sha256 b5f52835...e335c0887). Two gaps stated,
+not explained: never tracked and never deleted (no history touches the
+path); mtime 2026-09-24 01:19Z against content from 09-20/21, with no
+account of what rewrote it.
+
+Local on gx10-2, unpushed, on Ryan's word: 384bab36, 5e1abbfc, 1659952f,
+4e2e2c34, 77858a6a. Next for gx10-2: 101 A.2's tracker read.
+
 ## Hazards
 
 Repo files only; nothing on either box's runtime; no `uv sync`

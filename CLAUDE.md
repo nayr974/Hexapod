@@ -1320,10 +1320,15 @@ other worker's box; a brief names the box it is for.
   which 115 were fixed in code and 185 scoped out by config, the vendored
   TTS trio and two per-file E501 ignores; UP006/UP045/UP007, 118 errors,
   were fixed zero times and return if those files are un-vendored);
-  `make test` joins it once `make test-orders` is green on the fixed date
-  test (task 105 B.7, 384bab36: the day comes off the seeded row's own
-  stamp, no clock consulted, driven across four zones with the old code
-  failing only in the skew window). Three traps from that pass: a test that builds
+  `make test` AND `make test-orders` gate it too from 2026-09-25 04:2xZ
+  (task 105 B.7, 384bab36: the day comes off the seeded row's own stamp,
+  no clock consulted, driven across four zones with the old code failing
+  only in the skew window; the two seeds that had failed, 790858152 and
+  1280967365, replayed BY NAME and passed, because three fresh seeds
+  passing says nothing about the two that failed). A rule that lives only
+  in the tool it was written for is not yet a rule: the LoadState-first
+  check was written into the watchdog gate by this task and then not
+  applied to a unit name typed by hand the same night (results 105 B.9). Three traps from that pass: a test that builds
   a day from `date.today()` against rows stamped in UTC fails on the
   clock seven hours a day (`tests/contract/test_console_api.py:332`,
   17:00 PDT to midnight), and a gate that fails on the clock trains the
