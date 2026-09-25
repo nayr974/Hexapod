@@ -175,6 +175,21 @@ E.7. Report the upstream vLLM defects results 68:794-822 enumerates (unnumbered
 (b)): file them or not; recommended yes, since arm 2 of task 101 gave them a
 clean reproduction.
 
+## Part E answered (2026-09-25 19:39Z), Ryan verbatim
+
+"1. I want the head tap to mute and unmute. 2. Bring this back up later
+when I can test it. 3. Bind. 4. What is this, I've observed the robot
+sleeping. 5. Leave for now. 6. No. 7. No. 8. One page. 9. Justify that
+order." So: E.1 the touch poller is BUILT and a head tap toggles the mute
+(the same mute the console's button and the mute frame set; the double
+tap's other uses dropped; `TOUCH_WARMUP_S` keeps its warm-up); E.2
+LOOK_AT_PERSONS stays off and is MOVED to a session Ryan can test, named in
+results 111; E.3 the Pi daemon is bound to the head link (a Pi config
+change, gx10-1, with the way back); E.4 explained to him (below), pending;
+E.5 the box reversal DROPPED from this closure; E.6 the secrets inventory
+DROPPED; E.7 the upstream report DROPPED. Console: one page (task 112
+A.1); the domain order is being justified to him (112 A.2).
+
 ## Order and cadence
 
 Part A this weekend (record only). Part E's questions to Ryan in one

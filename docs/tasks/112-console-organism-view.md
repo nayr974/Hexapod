@@ -31,6 +31,9 @@ reverie, loom, preoccupation and belief have data and no routes; the
 monologue stream has no route). A domain whose data does not exist is shown
 with its card saying so, never with a stub.
 
+A.1 DECIDED (2026-09-25 19:39Z, Ryan): "One page." Home / Live / Settings, one mount,
+one token. A.2: Ryan asked for the order to be justified; pending.
+
 ## Part B: the server surface (gx10-2, repo-only, additive; may start now)
 
 B.1. `GET /api/overview`: one composite poll for the map's badges, one key
