@@ -439,3 +439,41 @@ check 1074 -> 392 -- with zero errors, zero aborts, zero preemptions and
 zero `max_tokens` truncations on 177 requests, and with speech and Tier A
 TTFT indistinguishable from the 4B's. Nothing in these rows argues for the
 way back.
+
+## C.1 answered: what `score.solo` actually reads (gx10-1, 2026-09-25 ~08:47Z)
+
+C.1 was recorded as unmeasurable because "with one person in the room the
+classifier is never called". **That is true but not the reason, and the
+difference decides what the day-two read has to arrange.**
+
+**`solo = n_present <= 1`** -- `gates.py:900`, one line, and `n_present`
+is its only input. **`n_speakers` is computed (`gates.py:1490`) and passed
+to `_classify`, but it reaches only `theta`** (`gates.py:902`, the
+threshold), **never the bypass.** The order at `gates.py:1511-1513` is
+`name_hit`, then `solo`, then `_classify` -- so a `solo` verdict returns
+before the classifier is reachable.
+
+**`n_present` comes from the CAMERA, not from voice.** `n_present_from`
+(`gates.py:512-524`) reads `state.room_now`: `_count(room["people"]) +
+_unknowns(room)`. Live now: `people = 0, unknowns = 0`.
+
+**AND IT FAILS OPEN TO SOLO.** If the room mapping is absent, or its `ts`
+is older than `floor_n_present_fresh_s`, `n_present_from` **returns 1**
+(`gates.py:519-523`) -- the deliberate "solo bypass", whose reason is
+quoted in its own docstring: *"fail-open means SOLO means respond -- the
+floor gate must never mute a one-on-one chat over a dead perception
+file"*. **So the classifier is equally unreachable whenever perception is
+blind or the room row is stale**, which is correct for the robot and fatal
+for the measurement.
+
+**This is why the 05:46:12Z two-speaker turn still read `floor:solo`.**
+`speaker_2` was attributed on turn 7573, and the gate on that very turn
+read `presence:present rest:awake floor:solo` with **0 `model_gateway`
+rows carrying `tags.kind`**. The second voice never entered the
+calculation, by construction.
+
+**What the day-two read must arrange, therefore:** **a second PERSON IN
+VIEW of the camera**, with `state.room_now` **fresh** -- `people +
+unknowns >= 2` -- and no name in the utterance (a `name_hit` returns
+before `solo` too). **A second voice is not sufficient and never was.**
+Recorded so nobody spends a day waiting on the wrong condition.
