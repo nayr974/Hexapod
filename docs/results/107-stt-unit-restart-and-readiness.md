@@ -348,3 +348,34 @@ Pi's own playback leg, also unchanged.
 SIGTERM: that is gx10-2's own receipt, driven on its box. What it
 confirms from here is that the consumer reached the unit and got speech
 out of it, five times, for a real speaker.
+
+> **[CORRECTION 2026-09-25, same night] The negative `first_partial` above
+> is THE DEFINITION, not a fault, and I recorded it as an undiagnosed
+> fault.** `session.py:1600-1602` stamps it on the first partial seen
+> since the previous turn's final, under `if not
+> self.endpointer.committing` -- i.e. **the first partial of THIS
+> utterance, which normally arrives while he is still speaking.** So the
+> leg is "first partial -> end of speech" and a negative value is the
+> expected sign.
+>
+> Decided three ways, not asserted: **spearman(leg, transcript words) =
+> -0.855**, slope -290 ms/word, with the median monotone from +607.6 ms at
+> 0 words to -3224.4 ms at 15; **the carryover signature is absent** --
+> 0 of 4,123 rows have |leg| within 0.5 s of the gap to the previous turn;
+> and the guard that would have caused a carryover is already in the
+> source.
+>
+> **My "now the majority case rather than an outlier" was also wrong**: it
+> has been the majority EVERY day the instrument has existed, 74.7 % to
+> 92.8 %, never below. What changed is who was reading it.
+>
+> The one positive row (7551) is positive because it is a **2-word turn**,
+> not because it follows a `stt_diarization` row -- my hypothesis, refuted
+> by controlling for word count. 74.2 % of one-word turns are positive; 0 %
+> of eight-word turns.
+>
+> **The repo already knew four times** -- results 44:803, two places in
+> `bench/19/partC/`, `bench/82/gx10-1/a1_distributions.py:180` -- **and
+> never beside the mark.** That is why two results files re-misdiagnosed it
+> in one night. Task 95 Part D's recommendation is to write the definition
+> beside the writer, not to drop the field.
