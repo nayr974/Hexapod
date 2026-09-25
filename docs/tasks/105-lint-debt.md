@@ -34,6 +34,25 @@ B.3. When the count is zero, `make lint` gates the push in CLAUDE.md's
 commit rule (a dated addition, proposed to the planning session, not
 written by the worker).
 
+## Part A answered, Part B re-ordered (2026-09-25 02:27Z)
+
+`make lint` gates `uv run ruff check .` (select E, F, I, UP, B; line 100;
+py312); 300 errors: deploy 251 (164 of them in `deploy/tts-standin/
+model_orig.py`, `model_patched.py` and `sampling_orig.py`, a vendored
+pair whose value is their 40-line diff), tests 37, brain 5, tools 4,
+perception 2, body 1, mind 0. `bench/` is already excluded in pyproject
+(7,114 errors if checked, every file the record of a run): DROPPED from
+the order, never touched. RULED: (1) tests/ (37); (2) tools/, perception/,
+body/ in one commit; (3) deploy/'s remainder (87: model-performance-d9d10/*
+and tts-standin/run_server.py); (4) brain/ last, its five in unheld files
+except `brain/tools/rest.py`, which waits for task 104's owner to say
+yes; (5) an `extend-exclude` entry for the three vendored files WITH the
+reasoning, on the motion lift's and run_server.py's precedent (a
+pyproject edit, ruled here). Correctness-adjacent, LISTED not fixed:
+`perception/src/perception/gist.py:1408` F841, local `flight` assigned
+and never used, for gist.py's owner (gx10-1) to read as dead or as a
+dropped result.
+
 ## Hazards
 
 Repo files only; nothing on either box's runtime; no `uv sync`
