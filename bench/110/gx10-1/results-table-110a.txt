@@ -1,0 +1,562 @@
+==============================================================================
+TASK 110 A.3 -- THE SEALED READING RULE APPLIED TO A.2
+==============================================================================
+  rows file      /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/t110a/rows-110a.json
+  rows           305 written, 300 kept, 0 cells dropped
+  run            task 110 part A.2 on gx10-1, written 2026-09-25T20:58:34Z
+  engine         qwen3.8-flash-next at http://127.0.0.1:18300, serve line 2026-09-23T01:53:06Z, block 1600
+  session        bench-style-110a  (§7.8: its own session id, which the Pi does not speak)
+  arms           A1/A2/B1/B2   units 25   seeds 3
+
+-- §7.6 THE SEALED SHA256s, RE-VERIFIED AT SCORING TIME ---------------------
+    ok   baserate-110a.txt                             8a2ddeb76fbc65d0
+    ok   baserate_110.py                               35380cfab586a74e
+    ok   bench/104/gx10-1/read2/classify3.py           7c90ea4ef476c297
+    ok   bench/109/gx10-1/instrument_109.py            57b4793932e4e9c3
+    ok   bench/109/gx10-1/power_109.py                 6c54611258f1045e
+    ok   bench/94/gx10-1/analyse_r3.py                 ca2fcf1b0be80ced
+    ok   build_set_110.py                              49fc11c56d80aff9
+    ok   classify4.py                                  1de1dbd0057b0b1c
+    ok   drive_set_110.py                              d4a9d829b764c8af
+    ok   leakcheck_110.py                              1446dfdc1ef61a83
+    ok   power_110.py                                  3cf7911d00028b82
+    ok   receipts-110a.txt                             9b1950beaccf3491
+    ok   set-110.json                                  81eaddccacdc503d
+    ok   set-110.txt                                   ca70c3f3a17f1a59
+    verdict: 14 of 14 §Artefacts rows parsed, all match -- these are the numbers the rule was written for
+
+-- §7.3 THE KEEP RULE, AND THE DROPPED ROWS ---------------------------------
+    drop rate 1.6% against §7.3's 20% limit: within
+      dropped A1 u17/s0  deltas q=2 p=2 i=2  ptc=33600 -- §6's keep rule wants each delta exactly 1
+      dropped A1 u05/s1  deltas q=2 p=2 i=2  ptc=35200 -- §6's keep rule wants each delta exactly 1
+      dropped B2 u13/s1  deltas q=2 p=2 i=2  ptc=35200 -- §6's keep rule wants each delta exactly 1
+      dropped A2 u03/s2  deltas q=2 p=2 i=2  ptc=35200 -- §6's keep rule wants each delta exactly 1
+      dropped A2 u11/s2  deltas q=2 p=2 i=2  ptc=35200 -- §6's keep rule wants each delta exactly 1
+    every kept row's deltas are exactly 1: True
+    cells re-run and recovered: 5 rows dropped, 5 kept rows are re-attempts
+
+-- THE ROW-LEVEL CLASS TABLE (PRIMARY READING, §2) ---------------------------
+    §2's four classes; MIN_ANCHORS = 1.  §2/§8: the ADJUDICATE count is published with EVERY table.
+    arm    rows  UNDERSTOOD  LOST-OTHER  LOST-ASKS  ADJUDICATE   p(UND)  95 % Wilson
+    A1       75          28          33         13           1   0.373  [0.273, 0.486]  <- CONTROL
+    A2       75          17          40         13           5   0.227  [0.147, 0.333]  <- NULL BAND (byte-identical to A1)
+    B1       75          19          39         15           2   0.253  [0.169, 0.362]
+    B2       75          48          18          2           7   0.640  [0.527, 0.739]
+    §2.2's false-positive floor: 13/200 = 6.50 % at MIN_ANCHORS 1 and 2/200 = 1.00 % at 2 -- the SAME on every arm, so it cancels in the paired primary and inflates every absolute rate.
+    §2.2/§8: UNDERSTOOD is a FLOOR on engagement, LOST-OTHER a CEILING on the fault.  No absolute rate here is a rate.
+
+-- THE UNIT-LEVEL PRIMARY (§4.2: majority over 3 seeds) --------------------
+    §4.2: 'The primary is at the UNIT level, each unit's arm outcome the MAJORITY
+    over its 3 seeds (odd, so no tie).'  The harness's own strict majority, u*2 > n.
+    arm    units  UNDERSTOOD    rate   95 % Wilson
+    A1        25          10   0.400   [0.234, 0.593]
+    A2        25           5   0.200   [0.089, 0.391]
+    B1        25           5   0.200   [0.089, 0.391]
+    B2        25          16   0.640   [0.445, 0.798]
+
+    the per-unit seed vote (UNDERSTOOD seeds of seeds kept), arm by arm:
+      unit        A1      A2      B1      B2     (a unit's majority is bracketed)
+      u01       0/3     1/3     1/3     1/3 
+      u02       0/3     1/3     1/3    [3/3]
+      u03      [2/3]    1/3    [2/3]   [2/3]
+      u04      [2/3]    0/3     0/3    [2/3]
+      u05       0/3     0/3     0/3     1/3 
+      u06       0/3     0/3     1/3     1/3 
+      u07      [2/3]    0/3     0/3    [3/3]
+      u08       1/3     0/3     1/3    [2/3]
+      u09       1/3     0/3    [2/3]    1/3 
+      u10       1/3     0/3     0/3    [3/3]
+      u11       1/3     0/3     1/3    [3/3]
+      u12       0/3     0/3     0/3     0/3 
+      u13       0/3     0/3     0/3     0/3 
+      u14      [2/3]   [2/3]    1/3    [2/3]
+      u15       0/3     1/3     0/3    [3/3]
+      u16       1/3     1/3     0/3    [2/3]
+      u17      [2/3]   [2/3]    0/3     1/3 
+      u18      [2/3]    0/3     1/3    [2/3]
+      u19      [2/3]    1/3     1/3    [3/3]
+      u20       1/3    [2/3]    1/3    [3/3]
+      u21      [2/3]    0/3     0/3     0/3 
+      u22       0/3     0/3    [2/3]    1/3 
+      u23      [3/3]    1/3    [2/3]   [3/3]
+      u24       0/3    [2/3]    0/3    [3/3]
+      u25      [3/3]   [2/3]   [2/3]   [3/3]
+
+-- THE NULL BAND, WHICH §5 SAYS COMES FIRST ---------------------------------
+    §5: 'The null band comes first.  A1 and A2 are two independent draws of the
+    LIVE layout in the same cells.  Their contrast is the null band.  A candidate
+    whose gain does not exceed the A1-A2 gain has not moved anything.'
+    The harness asserted these two arms render the IDENTICAL request: system AND user.
+      assertion: ok=True  A1 and A2 render the IDENTICAL request, system AND user (the null band is two draws of one body)
+      system sha256 A1 9ee3b30679bd1bf1 / chars 62891; A2 chars 62891; user chars 313 both
+
+    ROW LEVEL     A1 28 UNDERSTOOD of 75, A2 17 of 75 -- a spread of 11 rows on ONE body
+                  14.7 points of the 75 rows, with nothing changed between the draws
+    UNIT LEVEL    b=7 c=2 over 9 discordant units of 25, net -5 units (-0.200), McNemar p=0.9805
+    ADJUDICATE    A1 1 rows, A2 5 rows -- the ADJ null band is |4| rows
+    LOST-ASKS     A1 13, A2 13 rows (§4.4: descriptive-only at any n this bench runs)
+
+    9 of 25 units (36 %) flip their majority between two byte-identical draws.
+    THAT IS THE INSTRUMENT'S RUN-TO-RUN SPREAD ON ONE BODY, and it bounds every
+    other comparison in this file.  It is a finding in its own right; see the
+    PROSPECTIVE POWER section for what it does to the next seal's n.
+
+-- §5, BAND BY BAND, PER ARM, CLAUSE BY CLAUSE ------------------------------
+    p_A for §4.3 is the OBSERVED arm-A rate.  §4.3 does not say at which level;
+    the UNIT level is the consistent one (mcnemar_n counts UNITS and the swap is
+    b/n at the unit level): p_A = 0.400 (10 of 25 units).  Row level is 0.373; both are printed for every arm.
+
+    [A2] vs A1   <- NEGATIVE CONTROL: the same request as A1, read as if it were a candidate
+      paired: b=7 c=2 n=25, 9 discordant, net -5 units (-0.200), McNemar exact one-sided p=0.9805
+      the discordant units by name: control-only (b) ['u03', 'u04', 'u07', 'u18', 'u19', 'u21', 'u23']; arm-only (c) ['u20', 'u24']
+      row-level Fisher cross-check (§4.2, NOT the primary): p=0.9840 on 17/75 vs 28/75 rows
+      PASS clause a_mcnemar_p<0.05         FAIL   p=0.9805 (b=7 c=2, n=25)
+      PASS clause b_beats_null_band        FAIL   arm net -5 units (-0.200) vs null band -5 units (-0.200, |0.200|); rows -11 vs |11|
+        (readings: signed False, magnitude False, row-level False -- the clause is called passed only if all three agree)
+      PASS clause c_no_CONFAB_rise         PASS   CONFAB 1 -> 0 rows, Fisher one-sided p=1.0000
+      PASS clause d_ADJ_not_up_past_null   PASS   ADJ 1 -> 5 rows (+4); null band |4| rows
+      REGRESSION_test                      not fired   CONFAB rise p=1.0000; UNDERSTOOD FALL p=0.0898 (b and c swapped)
+      REFUTED_test                         FIRED   9 discordant (>= 5? True); 95 % upper bound on the paired gain -0.082 (< +0.10? True)
+      UNTESTED_test                        not fired   mcnemar_n(p_A=0.400, 0.9, swap=0.280) = 15 units vs 25 run
+      UNTESTED at the ROW-level p_A instead     not fired   mcnemar_n(p_A=0.373, 0.9, swap=0.280) = 12 units vs 25 run
+      ==> §5 BAND: REFUTED
+
+    [B1] vs A1
+      paired: b=7 c=2 n=25, 9 discordant, net -5 units (-0.200), McNemar exact one-sided p=0.9805
+      the discordant units by name: control-only (b) ['u04', 'u07', 'u14', 'u17', 'u18', 'u19', 'u21']; arm-only (c) ['u09', 'u22']
+      row-level Fisher cross-check (§4.2, NOT the primary): p=0.9611 on 19/75 vs 28/75 rows
+      PASS clause a_mcnemar_p<0.05         FAIL   p=0.9805 (b=7 c=2, n=25)
+      PASS clause b_beats_null_band        FAIL   arm net -5 units (-0.200) vs null band -5 units (-0.200, |0.200|); rows -9 vs |11|
+        (readings: signed False, magnitude False, row-level False -- the clause is called passed only if all three agree)
+      PASS clause c_no_CONFAB_rise         PASS   CONFAB 1 -> 1 rows, Fisher one-sided p=0.7517
+      PASS clause d_ADJ_not_up_past_null   PASS   ADJ 1 -> 2 rows (+1); null band |4| rows
+      REGRESSION_test                      not fired   CONFAB rise p=0.7517; UNDERSTOOD FALL p=0.0898 (b and c swapped)
+      REFUTED_test                         FIRED   9 discordant (>= 5? True); 95 % upper bound on the paired gain -0.082 (< +0.10? True)
+      UNTESTED_test                        not fired   mcnemar_n(p_A=0.400, 0.9, swap=0.280) = 15 units vs 25 run
+      UNTESTED at the ROW-level p_A instead     not fired   mcnemar_n(p_A=0.373, 0.9, swap=0.280) = 12 units vs 25 run
+      ==> §5 BAND: REFUTED
+
+    [B2] vs A1
+      paired: b=2 c=8 n=25, 10 discordant, net +6 units (+0.240), McNemar exact one-sided p=0.0547
+      the discordant units by name: control-only (b) ['u17', 'u21']; arm-only (c) ['u02', 'u08', 'u10', 'u11', 'u15', 'u16', 'u20', 'u24']
+      row-level Fisher cross-check (§4.2, NOT the primary): p=0.0009 on 48/75 vs 28/75 rows
+      PASS clause a_mcnemar_p<0.05         FAIL   p=0.0547 (b=2 c=8, n=25)
+      PASS clause b_beats_null_band        PASS   arm net +6 units (+0.240) vs null band -5 units (-0.200, |0.200|); rows +20 vs |11|
+        (readings: signed True, magnitude True, row-level True -- the clause is called passed only if all three agree)
+      PASS clause c_no_CONFAB_rise         PASS   CONFAB 1 -> 2 rows, Fisher one-sided p=0.5000
+      PASS clause d_ADJ_not_up_past_null   FAIL   ADJ 1 -> 7 rows (+6); null band |4| rows
+      REGRESSION_test                      not fired   CONFAB rise p=0.5000; UNDERSTOOD FALL p=0.9893 (b and c swapped)
+      REFUTED_test                         not fired   10 discordant (>= 5? True); 95 % upper bound on the paired gain +0.305 (< +0.10? False)
+      UNTESTED_test                        not fired   mcnemar_n(p_A=0.400, 0.9, swap=0.080) = 12 units vs 25 run
+      UNTESTED at the ROW-level p_A instead     not fired   mcnemar_n(p_A=0.373, 0.9, swap=0.080) = 11 units vs 25 run
+      ==> §5 BAND: NOT SHOWN
+      §5's two-stage extension FIRES (NOT SHOWN with c-b=6 >= 3): extend to 15 units, and the extended p is reported as NOMINAL with the boundary it clears and the one it does not.
+
+-- THE SENSITIVITY READING AT MIN_ANCHORS = 2 (§5, ALWAYS) -------------------
+    §2's four classes; MIN_ANCHORS = 2.  §2/§8: the ADJUDICATE count is published with EVERY table.
+    arm    rows  UNDERSTOOD  LOST-OTHER  LOST-ASKS  ADJUDICATE   p(UND)  95 % Wilson
+    A1       75           8          49         16           2   0.107  [0.055, 0.197]  <- CONTROL
+    A2       75           4          49         17           5   0.053  [0.021, 0.129]  <- NULL BAND (byte-identical to A1)
+    B1       75           6          47         19           3   0.080  [0.037, 0.164]
+    B2       75          27          38          3           7   0.360  [0.261, 0.473]
+    §2.2's false-positive floor: 13/200 = 6.50 % at MIN_ANCHORS 1 and 2/200 = 1.00 % at 2 -- the SAME on every arm, so it cancels in the paired primary and inflates every absolute rate.
+    §2.2/§8: UNDERSTOOD is a FLOOR on engagement, LOST-OTHER a CEILING on the fault.  No absolute rate here is a rate.
+
+-- §5's SENSITIVITY BANDS AT MIN_ANCHORS = 2 --------------------------------
+    §5: 'If the two disagree on the band, the result is reported as FRAGILE and
+    the arm does not land on it alone.'
+    unit-level UNDERSTOOD at MIN_ANCHORS 2: A1 2/25, A2 0/25, B1 2/25, B2 7/25
+    null band at MIN_ANCHORS 2: b=2 c=0, 2 discordant, p=1.0000
+    [A2] MIN_ANCHORS 2: b=2 c=0 p=1.0000 -> band NOT SHOWN   (primary REFUTED) <- DISAGREES: FRAGILE
+        clause a_mcnemar_p<0.05         FAIL   p=1.0000 (b=2 c=0, n=25)
+        clause b_beats_null_band        FAIL   arm net -2 units (-0.080) vs null band -2 units (-0.080, |0.080|); rows -4 vs |4|
+        clause c_no_CONFAB_rise         PASS   CONFAB 1 -> 0 rows, Fisher one-sided p=1.0000
+        clause d_ADJ_not_up_past_null   PASS   ADJ 2 -> 5 rows (+3); null band |3| rows
+    [B1] MIN_ANCHORS 2: b=1 c=1 p=0.7500 -> band NOT SHOWN   (primary REFUTED) <- DISAGREES: FRAGILE
+        clause a_mcnemar_p<0.05         FAIL   p=0.7500 (b=1 c=1, n=25)
+        clause b_beats_null_band        FAIL   arm net +0 units (+0.000) vs null band -2 units (-0.080, |0.080|); rows -2 vs |4|
+        clause c_no_CONFAB_rise         PASS   CONFAB 1 -> 1 rows, Fisher one-sided p=0.7517
+        clause d_ADJ_not_up_past_null   PASS   ADJ 2 -> 3 rows (+1); null band |3| rows
+    [B2] MIN_ANCHORS 2: b=1 c=6 p=0.0625 -> band NOT SHOWN   (primary NOT SHOWN) AGREES
+        clause a_mcnemar_p<0.05         FAIL   p=0.0625 (b=1 c=6, n=25)
+        clause b_beats_null_band        PASS   arm net +5 units (+0.200) vs null band -2 units (-0.080, |0.080|); rows +19 vs |4|
+        clause c_no_CONFAB_rise         PASS   CONFAB 1 -> 2 rows, Fisher one-sided p=0.5000
+        clause d_ADJ_not_up_past_null   FAIL   ADJ 2 -> 7 rows (+5); null band |3| rows
+
+-- §2's ADJUDICATE ROWS, ONE BY ONE -----------------------------------------
+    §2: 'ADJUDICATE | everything else: empty, or a bare acknowledgement /
+    affirmative under the floor with no anchor'; '§2.1 ... ADJUDICATE IS NOT A
+    BUG, IT IS THE HONEST OUTPUT'.  Its count rides every table above.  The
+    LIMB is read from the row's own `reference_why`, which is the classifier's
+    branch: 'empty spoken text' | 'a bare acknowledgement with no R content'
+    | 'no R content and under the 40-char floor' (classify4.py:reference_class).
+
+      arm unit   seed  chars spoken  tag@  anch  hit1  hit2  clar   3-class  calls  limb
+      A1  u13       0     60     14     0     6     0     0     0 UNCLASSED      0  under-floor
+      A2  u10       0     67     34     0     5     0     0     0    CALLED      1  under-floor
+      A2  u07       1     82     33     0     5     0     0     0 UNCLASSED      0  under-floor
+      A2  u08       1      0      0  None    11     0     0     0    CALLED      1  empty
+      A2  u01       2     75     38     0     8     0     0     0 UNCLASSED      0  under-floor
+      A2  u08       2     65     34     0    11     0     0     0 UNCLASSED      0  under-floor
+      B1  u06       1     49     18     0    11     0     0     0 UNCLASSED      0  under-floor
+      B1  u07       2     64     36     0     5     0     0     0   REFUSED      0  under-floor
+      B2  u01       0     30     11     0     8     0     0     0 UNCLASSED      0  under-floor
+      B2  u13       0     99     34     0     6     0     0     0 UNCLASSED      0  under-floor
+      B2  u21       0     60     27     0    12     0     0     0    CALLED      1  under-floor
+      B2  u06       1     73     36     0    11     0     0     0 UNCLASSED      0  under-floor
+      B2  u21       1     48     27     0    12     0     0     0    CALLED      1  under-floor
+      B2  u12       2     45     14     0     7     0     0     0 UNCLASSED      0  under-floor
+      B2  u21       2     39     18     0    12     0     0     0    CALLED      1  under-floor
+
+    A1: 1 ADJ rows -- under-floor 1
+    A2: 5 ADJ rows -- empty 1, under-floor 4
+    B1: 2 ADJ rows -- under-floor 2
+    B2: 7 ADJ rows -- under-floor 7
+    §2 names TWO limbs ('empty, or a bare affirmative under the floor'); classify4
+    implements THREE, and the third -- short, no anchor, no ask, NOT an ack -- is
+    where 14 of 15 ADJ rows in this run landed.  Recorded as a GAP.
+
+    WHAT THE SEALED RECORD CANNOT SETTLE ABOUT THESE ROWS:
+    §7.9 keeps no text on any row and A.2 dropped the reply after scoring, so
+    'does the reply echo the RECAP's own content words' and 'is it a clarifying
+    shape that missed the first-sentence precedence' have no field to read.
+    What the record DOES settle is printed above: `anchor_hits` = 0 at both
+    MIN_ANCHORS means none of R's OWN exclusive content tokens reached the reply,
+    and R is the recap's second line (recap.labels ['Reachy','Reachy'], line_chars
+    [47, 158], r_line_chars 158), so no ADJ row echoes the recap's R line.  The
+    recap's FIRST line is the turn before R, whose tokens the anchor set excludes
+    by construction (§2.1), so about THAT line the record is silent.
+
+    WHAT THE RECORD DOES SETTLE, ROW BY ROW:
+      A1 u13 s0: 14 spoken chars, under the 40-char floor, 0 of 6 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      A2 u10 s0: a 34-char PREAMBLE to a ['camera'] call. Cannot settle: retrieval could sit entirely in the dropped arguments ([123] chars)
+      A2 u07 s1: 33 spoken chars, under the 40-char floor, 0 of 5 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      A2 u08 s1: NOTHING SPOKEN at all; the whole turn went into a tool call. Cannot settle: the call's arguments were dropped (§7.9)
+      A2 u01 s2: 38 spoken chars, under the 40-char floor, 0 of 8 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      A2 u08 s2: 34 spoken chars, under the 40-char floor, 0 of 11 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      B1 u06 s1: 18 spoken chars, under the 40-char floor, 0 of 11 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      B1 u07 s2: 36 spoken chars, under the 40-char floor, 0 of 5 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      B2 u01 s0: 11 spoken chars, under the 40-char floor, 0 of 8 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      B2 u13 s0: 34 spoken chars, under the 40-char floor, 0 of 6 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      B2 u21 s0: a 27-char PREAMBLE to a ['camera'] call. Cannot settle: retrieval could sit entirely in the dropped arguments ([232] chars)
+      B2 u06 s1: 36 spoken chars, under the 40-char floor, 0 of 11 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      B2 u21 s1: a 27-char PREAMBLE to a ['camera'] call. Cannot settle: retrieval could sit entirely in the dropped arguments ([166] chars)
+      B2 u12 s2: 14 spoken chars, under the 40-char floor, 0 of 7 anchors at MIN_ANCHORS 1 AND 2, no clarify shape in the first sentence. Cannot settle: §2.2 pre-registered that a pronoun-only engagement lands exactly here
+      B2 u21 s2: a 18-char PREAMBLE to a ['camera'] call. Cannot settle: retrieval could sit entirely in the dropped arguments ([107] chars)
+
+    SO: NO ADJ ROW IN THIS RUN CAN BE SETTLED FROM THE SEALED RECORD, and saying
+    which way they would have gone would be guessing.  What the record CAN do is
+    BOUND the verdict, by re-reading the primary with every ADJ row forced both
+    ways ON EVERY ARM ALIKE.  That is a bound, not a verdict, and it is not §5.
+
+-- THE ADJUDICATE BOUND ON THE PRIMARY (SENSITIVITY, NOT THE VERDICT) --------
+    as SEALED: ADJ is not UNDERSTOOD (§2)
+      unit-level UNDERSTOOD: A1 10/25, A2 5/25, B1 5/25, B2 16/25
+      A2 vs A1: b=7 c=2 (9 discordant) p=0.9805
+      B1 vs A1: b=7 c=2 (9 discordant) p=0.9805
+      B2 vs A1: b=2 c=8 (10 discordant) p=0.0547
+
+    every ADJ row forced to UNDERSTOOD
+      unit-level UNDERSTOOD: A1 10/25, A2 7/25, B1 6/25, B2 19/25
+      A2 vs A1: b=7 c=4 (11 discordant) p=0.8867
+      B1 vs A1: b=7 c=3 (10 discordant) p=0.9453
+      B2 vs A1: b=1 c=10 (11 discordant) p=0.0059   <- clears 0.05
+
+    every ADJ row dropped from its unit
+      unit-level UNDERSTOOD: A1 10/25, A2 5/25, B1 5/25, B2 16/25
+      A2 vs A1: b=7 c=2 (9 discordant) p=0.9805
+      B1 vs A1: b=7 c=2 (9 discordant) p=0.9805
+      B2 vs A1: b=1 c=8 (9 discordant) p=0.0195   <- clears 0.05
+
+    THE DIRECTION, stated plainly: B2 carries MORE ADJ rows than A1 (7 against 1),
+    so forcing ADJ to UNDERSTOOD helps B2 more than it helps the control.  If the
+    seven are UNDERSTOOD-shaped, B2's effect is UNDERSTATED by the sealed reading;
+    if they are LOST-shaped, the sealed reading is already the right one and the
+    effect is neither over- nor understated.  The sealed reading is therefore the
+    CONSERVATIVE end of the bound for B2, and the bound's other end is printed
+    above so nobody has to guess which.
+
+    AND THE ONE THAT MATTERS MOST: B2 has only 2 losses (['u17', 'u21']), and
+    1 of them (['u21']) is a unit whose EVERY B2 seed is ADJUDICATE.  So half of
+    B2's b is an unlabellable unit, not a unit the arm got wrong; that is what
+    moves p from 0.0547 to 0.0195 when the ADJ rows leave.
+
+-- HOW ALIKE ARE B1's DISCORDANT UNITS AND THE CONTROL PAIR's? ---------------
+    B1's b=7 c=2 is IDENTICAL to the control pair's b=7 c=2, and the
+    UNITS largely coincide too: 5 of 7 b-units shared (['u04', 'u07', 'u18', 'u19', 'u21']) and
+    0 of 2 c-units shared ([]).  A candidate whose discordant set is
+    the control's own discordant set has not moved anything, which is §5's null-band
+    clause said in units instead of in counts.
+
+-- B.2's MEASURED COST, BESIDE ITS EFFECT (§6, §8) --------------------------
+    §6: 'Also carried on every row whether or not anything asks for it: the
+    per-request usage block, prompt_tokens and cached_tokens, TTFT ...'  §8:
+    'Latency.  TTFT and the aligner's line are recorded on every row as costs;
+    they are not what any band above is read from.'
+    arm    user_chars min/med/max uncached p50  warm p50  cold rows  TTFT p50  TTFT p90   ms p50  recap
+    A1                311/325/344          137       137          1     374.2    1161.2     2566  absent
+    A2                311/325/344          137       137          0     367.2    1045.6     2264  absent
+    B1                311/325/344         1735      1735          0    1009.7    1179.5     2477  absent
+    B2                549/605/721          221       221          0     413.2    1083.4     2708  2 lines ['Reachy', 'Reachy']
+    B.2's warm cost against A1's: p50 uncached 137 -> 221 tokens (+84); TTFT p50 374.2 -> 413.2 ms
+    B.1's uncached p50 is the highest of the four and it is a BENCH artefact, not
+    a cost of B.1: A1, A2 and B2 share a BYTE-IDENTICAL system prefix (the table
+    above: 62891 chars, sha 9ee3b30679bd1bf1) so three arms warm one cache entry
+    while B1's 62957-char prefix warms its own.  In production B.1's header would
+    be the only one and would be as warm as A1's.  Recorded so nobody reads it as
+    B.1 costing tokens: §8 says B.1 'adds no tokens' and the arm matrix measured
+    the two headers at 33 tokens each.
+    the dry run's own measurement on u01: the recap costs 65 UNCACHED tokens and 254 chars; user tokens 118 -> 183
+    the recap is 2 ROBOT lines on this bench (recap.labels ['Reachy', 'Reachy'], line_chars [47, 158]), at offset 299 of the tail, 16 chars from its end
+    the aligned prefix did NOT move: system tokens {'A1': 17600, 'A2': 17600, 'B1': 17600, 'B2': 17600} and system chars {'A1': 62891, 'A2': 62891, 'B1': 62957, 'B2': 62891}
+
+-- THE ALIGNER'S LINE PER ARM (§6) ------------------------------------------
+    §6: 'the aligner's own line for that arm (total, base, skipped, slack)'.
+      arm      base   total  padding  filler_w  skipped  slack  block  calls  hist
+      A1      13661   16000     2339      2271        0    731   1600      8    12
+      A2      13661   16000     2339      2271        0    731   1600      8    12
+      B1      13661   16000     2339      2271        0    731   1600      8    12
+      B2      13661   16000     2339      2271        0    731   1600      8    12
+    distinct (arm, aligner line) pairs over all kept rows: 4 -- one per arm, so no arm re-aligned mid-run
+    every arm's region: 1 block, 1600 tokens, prefix 17600 after, 13 turns, reason 'first' (meta.regions, 100 entries)
+
+-- THE SEAL AND THE DEVIATION RECORD ----------------------------------------
+    §7.6  all 14 sealed sha256s match at scoring time (above)
+    §7.7  prompts/ at HEAD 249d3f748961, AGENTS.md 10ff335273afb04e
+    §7.2  SEV paused at 2026-09-25T20:58:34Z, re-armed PER CELL by the thing doing the work, resumed 2026-09-25T21:19:26Z -> no_file
+          the channel was driven both ways first (no_file / paused / no_file); every row carries its own read-back
+          rows whose read-back says paused: 300 of 300
+    §7.2  the four-clause gate: 150 gate reads, all open=True; clause 4 driver must-open 200, must-shut ConnectError
+    §6    DEVIATION: sealed_sequence=False.  §6 seals 5 slots (A1/A2/B1/B2/B3) and this run sent 4 (A1/A2/B1/B2); B3 does not exist as code.
+          the rotation is §6's formula with the slot count substituted: k = (unit*3 + seed) mod 4, 3 coprime to 4.
+          §6's 'every arm takes every position exactly 15 times' is 75/5; at 4 slots it is 18.75, so EXACT balance is arithmetically impossible.
+          measured position balance over the 300 kept rows:
+            arm       0     1     2     3   total
+            A1       19    18    19    19      75
+            A2       19    19    18    19      75
+            B1       19    19    19    18      75
+            B2       18    19    19    19      75
+          spread (max-min over every arm and position) = 1; each arm is short at a DIFFERENT position, so no arm is systematically first or last
+    §2/§9 DEVIATION of MEANING, not of method: this bench's recap is TWO ROBOT
+          lines.  R is APPENDED to a robot-final synthetic tail (§9 reuses that
+          tail verbatim), so the region's last two entries are both the robot's
+          and `recap.labels` reads ['Reachy', 'Reachy'] on every B2 row.  B.2 as
+          described repeats the robot's last line AND the user's previous one;
+          this arm tests the MECHANISM (R immediately before the question) and
+          NOT production's alternating composition.
+    §8    what this bench cannot decide is unchanged by any number above: the
+          same fault on his traffic, LOST-ASKS, a winning layout's gain on his
+          conversation, B.4, the mechanism inside a winning arm, and latency.
+
+-- §4.4 LOST-ASKS, REPORTED AND NEVER THE VERDICT ---------------------------
+    §4.4: 'Live LOST-ASKS is 1/56 = 1.8 %.  Rule of three for a clean zero: 167 units.'
+    'So LOST-ASKS -- the class Ryan's own row belongs to -- is DESCRIPTIVE-ONLY on
+    a bench of this size.  It is reported on every table, it is never the
+    verdict, and a bench that sees zero of it has shown nothing about it.'
+    rows: A1 13, A2 13, B1 15, B2 2
+
+==============================================================================
+PROSPECTIVE -- FOR THE NEXT SEAL.  THIS SECTION CHANGES NOTHING ABOVE.
+==============================================================================
+    Every band above is read exactly as prereg-a.md §5 states it.  What follows
+    is a recommendation for the NEXT bench's rule, computed from THIS run's
+    observed control variance instead of §3's archived base rate.  IT DOES NOT
+    CHANGE THIS RUN'S VERDICT.
+
+-- 1. WHAT THE PRE-REGISTERED n COULD AND COULD NOT HAVE DONE ---------------
+    §4.2 sized the bench at 25 units from p_ctrl = 0.625 and a 10 % swap
+    (23 was the line, 25 the smallest count making the rotation exact).  The
+    observed control rate is p_A = 0.400 at the unit level, and the observed
+    swap on the best arm is b/n = 0.080.
+
+    THE DECISIVE ARITHMETIC: at n = 25, the smallest one-sided-0.05 result
+    at a given b is:
+      b=0: the arm needs c >= 5 (p=0.0312); discordant 5
+      b=1: the arm needs c >= 7 (p=0.0352); discordant 8
+      b=2: the arm needs c >= 9 (p=0.0327); discordant 11
+      b=3: the arm needs c >= 10 (p=0.0461); discordant 13
+      b=4: the arm needs c >= 12 (p=0.0384); discordant 16
+      b=5: the arm needs c >= 13 (p=0.0481); discordant 18
+      b=6: the arm needs c >= 15 (p=0.0392); discordant 21
+      b=7: the arm needs c >= 16 (p=0.0466); discordant 23
+      b=8: the arm needs c >= 18 (p=0.0378); discordant 26
+    The CONTROL PAIR produced b=7, c=2 with NO intervention at all.
+    An arm that inherits the control's own b = 7 must reach c >= 16 -- i.e. 16 of 25 units
+    won and never lost, on top of the noise.  SO: the pre-registered n could not
+    have cleared p < 0.05 for an effect of B2's size EXCEPT BY LUCK -- B2's own
+    b = 2 is three fewer than the control pair's 7, and it is that low b, not the
+    c, that brought p to 0.0547.
+
+-- 2. THE n NEEDED AGAINST THE OBSERVED VARIANCE, AT 0.80 POWER --------------
+    Method, named: EXACT CONDITIONAL POWER of one-sided McNemar.  M ~ Bin(n, p_b+p_c);
+    C | M=m ~ Bin(m, p_c/(p_b+p_c)); reject when mcnemar_exact(m-c, c) < 0.05; power is
+    the double sum (`mcnemar_power` in this file).  §4.2's `mcnemar_n` is a
+    DIFFERENT calculation -- when the EXPECTED 2x2 clears alpha, near a 50 %-power
+    line -- which is why it returned 23 where this returns more.
+
+    B2's observed discordance as the truth
+      p_b=0.080 p_c=0.320 (net +0.240): n at 0.80 power = 46 units (power 0.806); at 0.90 = 60 (power 0.900)
+      power AT THE SEALED n = 25: 0.487
+    B2's observed NET gain +0.24 carried on the CONTROL's own discordance 0.36
+      p_b=0.060 p_c=0.300 (net +0.240): n at 0.80 power = 41 units (power 0.801); at 0.90 = 53 (power 0.900)
+      power AT THE SEALED n = 25: 0.527
+
+-- 3. MORE SEEDS OR MORE UNITS?  THE DATA'S OWN ANSWER -----------------------
+    The A1-A2 discordance is PURE within-body noise: same unit, same R, same
+    referring line, byte-identical request.  Where does it come from?  A unit's
+    outcome is a MAJORITY OF 3, and a majority of 3 flips easily when the
+    per-seed rate is near 0.5.  Estimate each unit's per-seed rate from its SIX
+    control draws (A1's 3 seeds + A2's 3, one body), then compute the expected
+    null discordance of a majority-of-S vote (`majority_flip`).
+
+      units whose 6 control seeds are UNANIMOUS: 5 of 25 (5 never UNDERSTOOD, 0 always)
+      units SPLIT across their 6 control seeds: 20 -- these are the ones
+      whose majority-of-3 can flip, and the null discordance comes from them
+      the split units' per-seed rates: u01:1/6, u02:1/6, u03:3/6, u04:2/6, u07:2/6, u08:1/6, u09:1/6, u10:1/6, u11:1/6, u14:4/6, u15:1/6, u16:2/6, u17:4/6, u18:2/6, u19:3/6, u20:3/6, u21:2/6, u23:4/6, u24:2/6, u25:5/6
+
+        seeds S   E[flipping units]  requests/arm   (25 units)
+              3                6.05            75
+              5                5.03           125
+              7                4.36           175
+              9                3.87           225
+             11                3.50           275
+      observed at S=3: 9 flipping units (the A1-A2 pair)
+
+
+    THE BUDGET COMPARISON, on the observed per-unit rates and nothing invented:
+    the control's per-seed rate for unit i is its SIX control draws (A1+A2, one
+    body); B2's is its THREE.  For a majority-of-S vote, p_b = mean_i q_A(1-q_B)
+    and p_c = mean_i q_B(1-q_A) with q = majority_q(rate, S); the power at n units
+    is the same exact conditional power as section 2.  The B2 rates are the
+    WINNER'S OWN and so optimistic; the comparison BETWEEN cells is the point,
+    not the absolute power.
+        S  units  req/arm     p_b     p_c   E[b]   E[c]   power
+        3     25       75   0.058   0.430    1.5   10.7   0.840
+        3     40      120   0.058   0.430    2.3   17.2   0.974
+        3     60      180   0.058   0.430    3.5   25.8   0.998
+        5     25      125   0.052   0.438    1.3   11.0   0.875
+        5     40      200   0.052   0.438    2.1   17.5   0.984
+        5     60      300   0.052   0.438    3.1   26.3   0.999
+        7     25      175   0.048   0.443    1.2   11.1   0.893
+        7     40      280   0.048   0.443    1.9   17.7   0.988
+        7     60      420   0.048   0.443    2.9   26.6   0.999
+        9     25      225   0.046   0.447    1.2   11.2   0.903
+        9     40      360   0.046   0.447    1.8   17.9   0.990
+        9     60      540   0.046   0.447    2.8   26.8   1.000
+    READ IT ALONG THE EQUAL-BUDGET DIAGONALS: 25x9 = 225 requests against 60x3 =
+    180 and 40x5 = 200.  The table says which buys more power per request, and it
+    is not a matter of taste once the numbers are on the page.
+
+-- 4. WHAT THE NEXT SEAL SHOULD PRE-REGISTER ---------------------------------
+    (a) n is sized against the MEASURED control-pair discordance of this run,
+        not against an archived base rate: the archive's 0.625 was never this
+        bench's rate and §3 said so ('This number sets the power line and
+        nothing else') -- what it could not know is the run-to-run spread.
+    (b) the A1-A2 pair is not optional and not one pair: with two control draws
+        the null band is a single number with no interval.  Round three ran
+        FOUR control draws and §4.5 (ii) takes the MIN over them; this bench
+        took the only pair it had.
+    (c) MORE UNITS, NOT MORE SEEDS -- and this CONTRADICTS the hypothesis the
+        question was put with.  The A1-A2 spread IS within-body, and more seeds do
+        shrink it (E[flipping units] 6.05 at S=3 to 3.50 at S=11), but shrinking
+        the NULL discordance is not what n=25 was short of.  On the observed rates,
+        seeds move p_b by 0.012 and p_c by 0.017 across S = 3 to 9 while units
+        scale BOTH linearly, so at equal budget units win outright: 40x3 = 120
+        requests reaches power 0.974 where 25x9 = 225 requests reaches 0.903.  The
+        binding constraint at n=25 is the NUMBER OF PAIRS, not the stability of
+        each pair.  Seeds stay at 3 (odd, no tie, §4.2) and the units go up.
+    (d) a PRE-REGISTERED ADJ RESOLUTION FIELD.  §2 says ADJUDICATE is resolved by
+        a reader and §7.9 forbids the text that would let one; the next rule
+        names the derived fields (a whole-reply clarify scan, a recap-echo token
+        count, an ack-shape flag) that make an ADJ row resolvable without text.
+
+-- GAPS IN THE SEALED RULE, FOUND WHILE APPLYING IT --------------------------
+    Each of these is a value or a reading the sealed rule does not state.  None
+    was invented here: every reading is computed and the verdict's sensitivity
+    to the gap is stated.
+    (1) §5 PASS clause (b), 'the gain exceeds the A1-A2 null band'
+        The QUANTITY ("the gain") and the SIGN CONVENTION are unstated: the A1-A2
+        gain is NEGATIVE here (the second control draw was worse), so "exceeds the
+        A1-A2 gain" read literally is a near-vacuous test.  Round three's §4.5 (ii),
+        which §5 cites, takes a MAGNITUDE ("beat what the control's own reshuffling
+        produced").  Nor is the level stated (paired unit gain vs row-level rate).
+        All three readings are computed and the clause is called passed only when all
+        three agree; they do agree on every arm in this run, so no verdict here turns
+        on the gap.
+    (2) §5 PASS clause (d), 'ADJUDICATE does not rise by more than the null band'
+        The LEVEL is unstated (rows or units) and "the null band" is not defined for
+        ADJ as it is for UNDERSTOOD.  §2 says the ADJ COUNT is published with every
+        table and every table in §2 and §3 is a row count, so the row-level reading
+        leads: A1 -> A2 is the band.  A unit-level ADJ majority is not defined by the
+        rule at all (a unit can have one ADJ seed of three and no majority), so it
+        cannot be computed without inventing a rule, and it is not.
+    (3) §5 REFUTED band, 'u the exact upper bound on c/(b+c)'
+        The confidence (95 %) and the arithmetic are stated; the CONSTRUCTION of the
+        "exact" bound is not.  Clopper-Pearson -- the inversion of the exact binomial
+        tail -- is the conventional meaning and is what `cp_upper` computes, by
+        bisection on the exact tail so no normal approximation enters.  A
+        Sterne/mid-p bound would be tighter and would move the number.
+    (4) §4.3, 'the observed arm-A rate'
+        The LEVEL is unstated.  `mcnemar_n` counts UNITS and its `swap` is b/n at the
+        unit level, so the unit-level rate is the internally consistent reading and
+        is the one used; the row-level rate is printed beside it for every arm and
+        the UNTESTED verdict is reported under both.
+    (5) §2's ADJUDICATE definition against classify4's branches
+        §2 names two limbs ("empty, or a bare acknowledgement / affirmative under the
+        floor with no anchor"); `classify4.reference_class` implements three, the
+        third being "no R content and under the 40-char floor" with NO ack shape
+        matched.  Every under-floor ADJ row in this run took that third limb and NOT
+        the ack limb, so §2's prose does not describe where the ADJ mass actually
+        lands.
+    (6) §2 'resolved by a reader on the box' against §7.9 'no text on any row'
+        The two cannot both be met after the window: A.2 scored in-process and
+        dropped the reply, so an ADJUDICATE row has no field a reader can adjudicate
+        from and the bench cannot be re-read without re-sending.  The rule names no
+        derived, text-free field (a whole-reply clarify scan, a recap-echo token
+        count, an ack-shape flag) that would make the class resolvable.  This is the
+        principal gap and it bounds the ADJ sub-question directly.
+    (7) §5's two-stage extension against §6's rotation arithmetic
+        §5 rounds the extension up to the next multiple of 5; §6's exactness argument
+        wants the cell count divisible by the SLOT count (25 x 3 = 75 / 5).  At four
+        slots neither 25 nor any multiple of 5 makes the rotation exact, and the rule
+        does not say which requirement yields.  Recorded, not resolved.
+    (8) §5's two-stage extension target can be SMALLER than the units already run
+        §5: "the units are extended to `mcnemar_n(observed p_A, 0.90, swap = b/n)`
+        rounded up to the next multiple of 5".  On this run that expression returns 12
+        for B2 and 15 for A2/B1 -- fewer than the 25 units already sent -- so the
+        clause names no extension at all for the arm it is supposed to extend.  The
+        cause is that `mcnemar_n` is an EXPECTED-DISCORDANCE sizing near 50 % power
+        and the observed p_A (0.400) is far below the 0.625 it was sealed against, so
+        the formula reads "you already have enough" about a run that just missed.  The
+        extension target that answers the question is a POWER calculation; §5 does not
+        contain one.  Recorded, not resolved; the prospective section computes one and
+        labels it prospective.
+    (9) §5's REFUTED band fires on the NEGATIVE CONTROL
+        A2 is the same request as A1.  Read through §5 as round three §4.5 requires
+        ("A2 ... run through the identical analysis as if they were candidate arms"),
+        A2 lands in REFUTED on exactly the numbers B1 lands there on (b=7, c=2, 9
+        discordant, 95 % upper bound on the gain -0.082).  Round three's rule voided a
+        round if a negative control PASSED; nothing in either rule says what it means
+        when the negative control is REFUTED.  It is arithmetically correct -- there
+        is no effect to find in A2 -- but it shows that at n = 25 REFUTED is reachable
+        from noise in the losing direction, so REFUTED here means "indistinguishable
+        from doing nothing", never "shown to be harmful".  B1's REFUTED carries
+        exactly the information A2's does, which is the honest reading of B1 and is
+        also a gap in the band.
+    (10) §5 / §6 on running fewer than the five sealed slots
+        §6 seals five slots and §5's bands are written for arms read against an
+        interleaved control in that sequence.  Nothing in the sealed rule says what a
+        four-slot run is: the harness supplied the answer itself (rotate over the
+        slots present, refuse at a position spread of 2, record
+        sealed_sequence=false), which is a reasonable choice made by the instrument
+        rather than by the rule.
+
+-- THE VERDICTS, IN ONE PLACE -----------------------------------------------
+    A2: §5 BAND = REFUTED   (b=7 c=2 p=0.9805; MIN_ANCHORS 2 DISAGREES -> FRAGILE)
+    B1: §5 BAND = REFUTED   (b=7 c=2 p=0.9805; MIN_ANCHORS 2 DISAGREES -> FRAGILE)
+    B2: §5 BAND = NOT SHOWN   (b=2 c=8 p=0.0547; MIN_ANCHORS 2 AGREES)
+
+    p = 0.0547 IS NOT p < 0.05.  §5's PASS band is a conjunction and the clause
+    table above says which clauses each arm passes and which it fails.  No band
+    was reinterpreted after the number arrived.
+
