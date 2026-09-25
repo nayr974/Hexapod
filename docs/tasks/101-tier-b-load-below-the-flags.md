@@ -192,6 +192,81 @@ step line. The migration checklist in
 (wheel killed / source build serves / official image untried) in gx10-2's
 next push, with the four tracker items by number.
 
+## Arm 1 ANSWERED (2026-09-25 08:20Z, gx10-2): vLLM 0.28.0 SERVES the 35B on this box; the axis is the venv wheel
+
+Announced outage 08:05:44Z to 08:18:11Z (12 min 27 s; TTS down with Tier
+B through its Requires=, task 102 A.4). Image `vllm/vllm-openai:v0.28.0`
+pulled detached (30.6 GB; df 194 to 166 GiB). Load 08:06:49Z, "Application
+startup complete" 08:12:18Z (about 5.5 min), the log carrying "version
+0.28.0" and "Initializing a V1 LLM engine (v0.28.0)"; the arm
+byte-identical to task 99's window 9 except the container name and the
+image (diffed with comments stripped). Watchdog floor 16 GiB / pressure
+20 / dwell 3, guarded from 0.0 s, never fired. IT SERVED: a real chat
+completion answered. So a pip/uv wheel of 0.28.0 in a venv fails where
+upstream's own 0.28.0 image serves, same box, checkpoint, revision and
+flags: THE AXIS IS THE WHEEL'S ENVIRONMENT, not the version; the struck
+bisect would have measured nothing. Way back: arm and watchdog stopped
+08:12:52Z, Tier B started 08:12:57Z and 401 at 08:17:18Z (its normal
+~4.5 min start), TTS 200 at 08:18:11Z; six units active, 55 GiB free.
+Log `~/.local/state/hexapod/log/101-arm1-20260925T080637Z.log`.
+
+RULED: arms 2 and 3 are RE-AIMED at the wheel's environment before either
+runs (what differs between the venv's 0.28.0 and the image's: the torch
+and CUDA wheels it was built against, the allocator config, the
+FlashInfer/Triton versions, the env the image sets), read from the two
+trees first, since the cheapest next arm is a diff and not a load; the
+migration checklist's provenance item gains the experimental
+confirmation. FOUND: `tier-b-qwen36-a3b-watchdog.service` stops with Tier
+B and is NOT restarted by starting Tier B, so Tier B ran unguarded from
+08:12:57 to gx10-2's hand at ~08:18Z with nothing saying so; RULED a
+`PartOf=`/`Wants=` binding so the watchdog follows its engine, driven once
+(stop and start Tier B's unit in the next natural window and read the
+watchdog's state both ways), gx10-2's own commit. The two 192.168.200.1
+requests at 08:06:56Z (401 then 400) were gx10-1's DELIBERATE probe pair
+(no key, then the STT key on an empty body), reported by gx10-1 before
+the restart; not a wrong-key fault; the access log did its job and the
+first real request is the one after them.
+
+## The diff names a candidate (2026-09-25 08:27Z, gx10-2, a2b92c03); arm 2 ruled NOW
+
+Two reads, no GPU, no outage. Both installs: vllm 0.28.0, torch 2.13.0,
+triton 3.7.1, CUDA 13.0, the same nvidia-* wheels. Differences: the image
+carries `flashinfer-cubin 0.6.16.post3` and `flashinfer-jit-cache
+0.6.16.post3+cu130`, the venv NEITHER (asked of its own interpreter); plus
+transformers 5.15.1 vs 5.16.1, numpy 2.2.6 vs 2.3.5, nccl 2.30.7 vs
+2.29.7, cudnn-frontend 1.27.0 vs 1.28.0, python 3.12.3 vs 3.12.14. So in
+the venv FlashInfer JIT-compiles its kernels at runtime and in the image
+it does not; every term of the signature follows (host memory collapsing
+with the GPU flat because compilation is host work; death inside
+profile_run because the profiling pass first demands the kernels; 68 to
+99 GiB in twenty seconds as many compiler processes; invariance to every
+serving flag; the image serving because it ships the cubins), and issue
+#56830's psutil substitution explains why the profiler measures exactly
+that. It SUBSUMES the Triton-autotune hypothesis (the shape right, the
+compiler wrong). Recorded as a HYPOTHESIS: what is measured is the
+package difference, not the causation. Watchdog binding: the watchdog
+already had `BindsTo=` the engine (why it stopped); the fix is the
+engine's `Wants=` the watchdog (9545421d), Wants not Requires so a failed
+watchdog never stops Tier B; daemon-reload only, NOT YET DRIVEN, the unit
+says so. Noted: the watchdog's `After=` means it does not guard the load
+transient, a design question left open.
+
+RULED: ARM 2 RUNS NOW (Ryan asleep; a second announced Tier B outage of
+about 12 min, TTS down with it through its Requires=, named in the step
+line as before), because the arm is one command and decisive and the
+morning is hours away. Hazard: the live venv is the 4B's WAY BACK and is
+not modified; the arm runs in a COPY (a fresh uv venv from the same lock
+plus the two packages, or a `cp -a` of the venv on the same filesystem
+with `df` before and after), under the watchdog with the record beside
+it; serve or the log's last line is the result. Serves: the twelve
+failures were a missing build-time package and the migration checklist
+gains the line (a venv install of vLLM on a GB10 carries flashinfer-cubin
+and flashinfer-jit-cache, or it compiles kernels in host memory inside
+profile_run). Dies: transformers 5.16.1 against 5.15.1 is arm 3. The way
+back as before; the watchdog binding gets its drive in this window (Tier
+B stopped and started once with the watchdog's state read both ways),
+since it is the natural window the binding was waiting for.
+
 ## Hazards
 
 Task 99's, all of them: the watchdog (floor 16, pressure 20) before any

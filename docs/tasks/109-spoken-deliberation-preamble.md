@@ -106,6 +106,24 @@ two docstrings disagreeing on `reasoning_tokens` 0 against None
 (`gateway/ledger.py:47-53`, `gateway/gateway.py:186-188`) reconciled in
 the same change.
 
+## Part B sealed (2026-09-25 08:21Z, gx10-1)
+
+HEAD's AGENTS.md IS round three's arm D byte for byte, so round three's
+builder refuses to run today (four refusals driven) and is right. The
+live prompt already says "Never think out loud" and 7574 spoke 1,014
+chars of preamble under it, so arm T is STRUCTURAL (tag-first), not
+another prohibition, pre-registered so a null is not read as "the prompt
+cannot fix it". Primary: the tagless mechanism, 25.5 percent on the
+pooled control, 0/36 clearing at p 0.000098; the offset fault line is
+descriptive only (3 in 1,011 archived rows; n 1,009 to clear). A
+regression gate fails the arm on any CONFAB with a fall in ANNOUNCED or
+REFUSED whatever the p. Arm S (the sampler sent) beside it. Corrections
+to gx10-1's own record: `speech_outcome` begins 09-07, not 09-23; there
+is no `turn_marks` table in this store (the 2,342 was pooled across bench
+sessions); the denominators reconcile on one definition (1,157 / 1,088 /
+69), the union numerator is 7, and "81 of 97 aborted:first_clause" does
+not reproduce (93 all-time; 53 of 78 since 09-24).
+
 ## Hazards
 
 Ryan's conversation: the reply text is read for offsets, marker counts

@@ -606,6 +606,15 @@ other worker's box; a brief names the box it is for.
   read from the bootstrap base (13,412 before the landing, safe 953),
   never from the `context:` line, which includes the prelude (task 104,
   04:04Z; the earlier ~586 was that error, made twice).
+- A readiness barrier is a BOUND, not a wait: past its bound the unit
+  fails, and what brings it back is the restart policy, with the interval
+  between the failure and the retry a window in which nothing is trying.
+  On 2026-09-25 the brain's `wait-engine.sh tts` ran ~10 min, failed at
+  08:17:35Z, and `Restart=on-failure` started it 36 s later once TTS
+  answered (task 108, gx10-1). So `Restart=on-failure` is load-bearing in
+  BOTH directions: the same policy that would publish a dirty tree with
+  nobody's hand on it is the one that put the robot back; the publish
+  hazard's fix is the worktree rule, never a narrower restart policy.
 - A gate's verdict GATES: the command that restarts exits non-zero on
   SHUT before `systemctl` is reached, never prints a verdict into a
   chain that continues on some other command's exit. On 2026-09-25
@@ -687,6 +696,13 @@ other worker's box; a brief names the box it is for.
   questioned even less than one that agrees with the routine, so a
   first-attempt refutation is re-derived by a second route before it
   leaves the box.
+- The overlay is applied to the TOOL that needs it, never to the whole
+  suite: on 2026-09-25 an agent ran every test, both sides of its
+  baseline included, under the GPU overlay, so two tests that must never
+  reach cv2 passed for it and failed on the live tree, and its baseline
+  diff agreed with itself about the wrong environment; an overlay wider
+  than the tool hides exactly the tests that should not use it,
+  symmetrically (task 106 D, gx10-1).
 - A tool that runs under an environment overlay is run with the
   overlay in the command, never assumed, and a run that could not do
   its work fails loudly instead of reporting zero. Task 35: two

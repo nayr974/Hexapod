@@ -175,6 +175,54 @@ as gx10-1 reports and rightly not skipped past. Two denominators for the
 exposure (8/279 in A.2, 8/261 in E) are reconciled to ONE, named, before
 either is quoted onward; until then neither is.
 
+## Part D green and landed; the perception publish RULED NOW (2026-09-25 08:21Z)
+
+6,246 passed on the live tree. The cv2 failures fixed by option 1 (the
+tests no longer reach the overlay) and the guard made stronger: the gate
+replaced by a context manager yielding a call log, so the paused arm
+asserts the gate was never called; a new mutant (the pause check moved
+after the gate) fails with "a paused tick scored the gate", which the old
+assertion could not see. gx10-1's earlier diagnosis (the sparse cone) was
+wrong: the agent ran the WHOLE suite under the overlay, both sides of its
+baseline included, so the diff agreed with itself about the wrong
+environment; the rule goes to CLAUDE.md. The code is in the tree
+perception.service runs from under Restart=on-failure and perception has
+not restarted (NRestarts 0 since 09-24T08:24:30Z). RULED: take the
+announced perception publish NOW rather than leave it to a crash: Ryan is
+asleep, the counters reset is accepted and named in the step line with
+the last values before the stop, the eyes blind for the restart's
+length (named), the gallery and persons bookkeeping rebuilt; the step
+line names the commit, the new pid, and the first `perception.sev` row
+with `non_event_reason` when it writes; the runtime pause driven once
+(pause, a motion tick, no describe, unpause) and read in the same
+window.
+
+## Part D PUBLISHED (2026-09-25 08:25Z, gx10-1): perception restart 08:22:31.497Z
+
+Commit 6e666bcb, 6,246 green, wrapper 3223310 / child 3223331. Blind
+about 8 s (systemd's 0.324 s is not the eyes; rows again within ~10 s,
+first describe 08:22:39.520Z). Counters reset, captured first from the
+08:21:49.613Z tick_summary after 25 h: described 6,016, filtered_non_event
+4,313 (71.7 percent), events 1,446, emitted 1,196, fires_motion 5,764,
+fires_lowmotion 444, skipped_cooldown 215,905, skipped_stale 269,491,
+ticks 1,176,280, sev_aborted 13, clips_dropped 13, rows_lost 0,
+calls_failed 0. THE FIRST `sev_call` ROW (08:22:39.594Z) carries
+`non_event_reason = model_none` (the model said nothing changed; the
+TRIGGER side, not the prompt), result_class non_event, gate_motion 0.0
+(the number written nowhere before) against motion 3.767, trigger
+lowmotion, 1,778 prompt / 36 completion tokens, call_ms 3,156.957 (on
+results 106's 3.172 s). One row is not a distribution. THE RUNTIME PAUSE
+DRIVEN LIVE: sev_paused 08:23:10.810Z (file /run/user/1000/hexapod/
+sev-pause), 40 s with sev_call rows 4 to 4, sev_resumed 08:23:51.095Z, a
+describe after; one row per edge, no counter reset. DEFECT FOUND BY THE
+DRIVE: the caller's `why` and `for_s` do not land on the `sev_paused` row
+(it records the module's own rationale and for_s None), so a bench cannot
+label its own window; not urgent, the pause is correct; fixed when the
+file is next open, with a test that the row carries the caller's values.
+After a day of rows the `non_event_reason` split is read and the
+prompt-or-trigger question is briefed on SEV's own quality, per Ryan's
+ruling.
+
 ## Record
 
 `docs/results/106-sev-describe-cost-and-visibility.md`; CLAUDE.md's
