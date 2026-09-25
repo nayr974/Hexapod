@@ -325,6 +325,38 @@ turns, about 2.4 days), not the 10:30Z read. The aligner instrument is
 exercised deliberately at the restart item 4's fields will want, not at
 one of its own.
 
+## Item 4 in (2026-09-25 05:40Z, gx10-1, fb7e4d17); the restart ruled now
+
+The grounding field as I specified it would have separated nothing:
+`blocks.render_room` never returns an empty string (every path, the four
+blind ones included, returns a header and a sentence), so `chars > 0` on
+essentially every turn. The line that is often absent is the SCENE line
+(withheld on four conditions including age past 180 s), so the field is
+four numbers and `scene_chars 0` with `chars > 0` is "shown the room, not
+told what the camera saw", the actual discriminator. Privacy: a length
+and a 16-hex prefix, no candidate list anywhere, asserted as a search
+over every 12-character window of the block. `store.md` contracts the
+`tool_loop` row, so the three fields are dated in a new CHANGE-LOG that
+also records a pre-existing drift (five keys missing, three of them task
+73 A.1's, live since 09-23). 19 mutants red; one of the agent's mutants
+passed and was replaced; the existing suite caught the contract change
+first. Five self-reported faults, one that could have cost a reply
+(`digest` raising on a lone surrogate, the row half-written; fixed). The
+intent pre-gate's `''` against `!= ''` driven both ways through
+production; 23 rows now. The 05:28Z STT incident lost nothing of Ryan's:
+0 turns, 0 runs, 0 voice rows in 05:27:30 to 05:29:30Z (0 voice rows
+05:20 to 05:45Z), his last turn 7550 at 04:16:47.949Z; and the absence of
+a gateway row is evidence no session was open, not that a drop in an
+open session would leave one (task 107's question).
+
+RULED: the item 4 restart is taken NOW under the gate's direct read; the
+600 s quiet rule is satisfied by more than an hour, and it publishes item
+4, the aligner instrument (its new line quoted in the step line, `skipped`
+expected 0 on both lines) and nothing else; the step line names the
+commit, the child pid, and the knobs. The `/metrics` hazard item (task 96)
+rides the restart after it, not this one, unless it is green and committed
+before the gate is read.
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute

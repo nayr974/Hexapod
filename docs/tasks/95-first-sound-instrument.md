@@ -110,3 +110,42 @@ by the corrected `resolved_clean`; the hard line holds if all three
 variants read 3/3 on the resolved bundles, and the result is stated as
 "3 of 3 wordings" or "k of 3". Same stand-in recipe; results 90 gains a
 dated D.5 section.
+
+## Part A answered, Part B re-ruled (2026-09-25 05:40Z, results 95 at e7355b59)
+
+NEITHER BRANCH OF THE BRIEF. The mark is misplaced at `session.py:4020`,
+which falls back to `_audio_run_id`, the id `_finish_turn` keeps past the
+row, so the row is written with the instant the robot LAST spoke; the
+file warns about that attribute at `:3529`. Proven 19 of 19 against the
+previous `attach` row, under 2 ms. The 300 ms sanity check fires and is
+not sufficient: of 66 populated rows, 20 negative, 15 exactly 0.000
+(`first_heard` absent from `_ANCHOR_ORDER`, so it anchors on itself, a
+tautology rendered as a measurement), 31 at or above 300 ms and 0 of
+those `speech_end`-anchored (attach -> first_heard under an `eos_` name);
+the filter that catches them is the ANCHOR, not the magnitude; with
+`speech_end` required, usable readings are zero. Reconstructed across the
+two rows the marks split over (joined on `socket_id`; the STT row's
+`run_id` is JSON null on 21 of 21): eos -> first heard p50 3,134.6 ms,
+range 2.6 to 4.8 s, the first number on this box that matches Ryan's
+"2 to 4 seconds" (results 44), while the field reads -15.7 s. An
+unclaimed ~690 ms sits between the STT final and the request leaving
+the brain, measured by nothing and larger than TTFT.
+
+RULED: B.4's scope bar LIFTS for `session.py`; Part B is the fix, not a
+script. (1) The mark is taken on the CURRENT run (the id in hand at the
+playback frame, never `_audio_run_id`), and the STT row's `run_id` is
+written so the join needs no `socket_id` reconstruction. (2) `first_heard`
+enters `_ANCHOR_ORDER` behind `speech_end`, so it can never be its own
+anchor, and the reader REFUSES a value whose anchor is not `speech_end`
+(the anchor is the filter; the 300 ms floor stays as a second line, never
+the first). (3) Tests on the sequence, each seen to fail first: the
+previous run's id present and a new turn's frame arriving (the :4020
+shape); `first_heard` with no `speech_end` on the row (must refuse, not
+read 0); the two-row split (must join by run_id). (4) NEW Part C, the
+~690 ms: three marks on the brain's clock (STT final received; turn
+assembled; request written to the socket), on the same row, no text,
+so the gap is decomposed before anyone proposes a fix for it. gx10-2
+builds Parts B and C in the repo from this section (repo-only work; the
+tests run there); gx10-1 lands them at a gated restart and takes the
+first 24 h read, publishing the leg table with the anchor named on every
+row. The 3,134.6 ms p50 is the baseline the read is judged against.

@@ -108,3 +108,50 @@ engine's block size and the seal's position: the cache recomputes a
 partial block whole, so a reordering that does not move a block boundary
 out of the tail saves no time, and Part A decides whether any of this is
 worth a publish.
+
+## Part A answered; Part B redirected (2026-09-25 05:40Z, results 96 at e7355b59)
+
+The block is 1,600 and the pin is EXACT (the last warm read 19,217
+prompt / 19,200 cached / 17 uncached), and the `/metrics` defusal in
+task 104 was right for the wrong reason: "1,600 is an exact multiple of
+4 and 16" is equally true of 1,568, `align.py`'s own default and the
+value task 11 proved wrong on a 1,600-block engine; a test that passes
+the known-bad value tests nothing. LIVE HAZARD: `METRICS_BLOCK_RE`
+matches the live `/metrics` line and returns 4; the env pin
+`BRAIN_PREFIX_BLOCK` is the only thing between the brain and a 4-token
+block, and `align.py:23-26` still calls `/metrics` the authority; unset
+the pin (a new unit, a fresh deploy, a container that does not inherit
+the host env) and task 55 D repeats in full.
+
+THE PRIZE IS NOT THE TAIL: n 99, p50 415 uncached, but the p90 of 1,827
+is a MODE: 87 turns pay the tail only (p50 382) and 12 pay a whole extra
+1,600-token block, about 754 ms, because Ryan spoke between a re-seal
+and its warm. One turn in eight pays four times the entire tail prize,
+and it is warm SCHEDULING. Step (c) saves exactly zero (no sub-block
+caching, no second boundary inside the tail; the GCD of 2,201 cached
+values is 1,600 with zero violations).
+
+RULED: (1) Part B as written is STRUCK; the tail work is not taken. (2)
+Part B becomes the re-seal-to-warm window: gx10-1 reads, from the rows
+already in hand, the distribution of the gap between a re-seal and its
+warm, what fires the re-seal (his turn's end, a fold, a room change), and
+where his next turn's request fell inside it on the 12 turns that paid;
+then the candidates, smallest first, each behind a knob defaulting to
+today: (a) the warm issued at the instant of the re-seal rather than on
+the warm loop's own cadence, while the robot is still speaking its reply
+(the warm's own TTFT costs nobody anything then); (b) the re-seal
+deferred until the warm can follow it at once; (c) a request that finds
+a warm in flight waits for it up to a bound instead of prefilling the
+block itself (bound from the warm's own p90, stated). gx10-2 builds the
+chosen candidate with tests on the sequence (a re-seal, a warm in flight,
+a turn arriving between them) from gx10-1's read; gx10-1 lands and reads
+the 12-of-99 mode against its control, n by the power line (a mode of 12
+in 99 against 0 clears p < 0.05 at about 25 turns of his). (3) The
+`/metrics` hazard is its own item, gx10-1, small, in the same push as
+the item 4 restart or the next: `BRAIN_PREFIX_BLOCK` becomes REQUIRED
+with no default and no `/metrics` fallback, the brain refuses to start
+without it and names the variable, `align.py:23-26`'s comment says why
+`/metrics` is not the authority on this engine, and the migration
+checklist gains the line; the test drives the unset case and the 1,568
+default is deleted, since a default that is known wrong is a trap with a
+name.
