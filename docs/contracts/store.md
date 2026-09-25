@@ -140,7 +140,7 @@ not a typo that survives in the store.
 | `model_gateway` | the gateway's own per-request accounting |
 | `scheduler` | jobs: start, end, misfire, after-guard, "skipped, unreachable" |
 | `perception` | what the robot saw or heard about the room |
-| `gateway` | the brain talking to itself about a turn, including the tool loop's `tool_loop` row |
+| `gateway` | the brain talking to itself about a turn, including the tool loop's `tool_loop` row, the per-request `turn_request` row and the history region's `history_reseed` / `history_summary` rows |
 | `integration` | an integration's reachability transitions |
 | `memory` | `remember_fact`, `mark_moment`, `note_curiosity` (`REWRITE-PLAN.md:697`) |
 | `mood` | 6.4's mood model and its like/dislike association ledger (`REWRITE-PLAN.md:676-680`) |
@@ -568,6 +568,60 @@ One `ledger` row per turn that was offered tools, `source='gateway'`,
 `iterations` is the number of times tools ran and the turn re-opened, capped
 at `REWRITE-PLAN.md` 6.1's eight; `final_no_tools` says the cap's last request
 was issued with no `tools` field at all.
+
+#### CHANGE-LOG for the `tool_loop` row, and the two gateway rows beside it
+
+This paragraph is the ledger's only per-key contract, so it is also where a key
+added to one of these rows is dated. The writer's own declaration is
+`brain/row_keys.py:TOOL_LOOP_WRITES`, held to the emitted row by
+`tests/rules/test_promise_history_cut.py`; **this list had drifted from it and
+the drift is recorded here rather than quietly repaired**, because a reader of
+an old row needs to know which keys its row can and cannot have.
+
+**Already written and never listed above** (corrected 2026-09-25, no behaviour
+change): `event`, `run_id` and `session_id` since task 12 Part B; `truncated`
+(calls whose `arguments` would not parse, task 12 Part E turn 6); and task 73
+Part A.1's three, live since **2026-09-23T11:17:39Z** — `tool_deltas_seen`,
+`tool_deltas_dropped` and `request1_finish_reason`. A `tool_loop` row from
+before that stamp has none of the last three, and their absence is not a zero:
+`request1_finish_reason` is `None` for "nobody recorded why it stopped", which
+is not `stop`.
+
+**`opens_with_promise`, added 2026-09-25 (task 104 item 4).** A boolean:
+`brain.context.history.opens_with_promise` — the same object task 73 D.1's fold
+calls, evaluated by the turn engine on `run.text` at the instant the row is
+written. It is one yes/no answer about the shape of the ROBOT's opening clause
+and it carries no character of the reply, none of Ryan's words and nothing
+about the scene. It exists so the promise-without-a-call rate stops being a
+pass over `turns.text`, which is his conversation:
+`opens_with_promise AND calls = 0` is the fault, in one query, over the ledger
+alone. **Branch on KEY PRESENCE, never on `false`**: a row from before the
+2026-09-25 restart does not carry the key, and `false` is a real verdict.
+
+**Two more gateway rows have no paragraph of their own and are dated here.**
+`turn_request` (task 73 Part A.2, live since 2026-09-23T11:17:22Z) is one row
+per request the turn engine sends, declared at
+`brain/turn/rows.py:TURN_REQUEST_WRITES`; `history_reseed` / `history_summary`
+are the history region's, written by `Brain._record_history_row`.
+
+* **`turn_request.room_block`, added 2026-09-25 (task 104 item 4).**
+  `{chars, sha, scene_chars, scene_sha}` — the `## Room model (live)` block as
+  the FITTED tail carried it into that request, and the `Scene (vlm, …)` line
+  inside it, each as a length and a 16-hex-character SHA-256 prefix. **Never
+  the text**: the scene is what the camera saw of Ryan's room and the roster is
+  who was in it, and `perception.gist_call` already records `chars` and never
+  the sentence. `sha` is `null` when nothing was rendered, which is NOT the
+  hash of `""` — a warm and a trimmed-away block are different facts. The
+  scene is split out because `render_room` is never empty (every path, blind
+  ones included, returns at least its header and a sentence), so `chars` alone
+  separates nothing; the withheld Scene line does.
+* **`history_reseed.promises_cut`, added 2026-09-25 (task 104 item 4).** The
+  region's count of bare-promise turns task 73 D.1 did not carry, at that seal.
+  It is **not** `dropped`, which is the ceiling shedding its oldest entries.
+  The same number is in `turn_request.fold` from the same date, per request.
+  Before this it existed only on `/health.history` as a per-process counter,
+  so across 17 brain restarts the store held no evidence the fix had ever
+  fired (`docs/results/104-promise-without-a-call.md` §5).
 
 ### `runs.gate`: the trace, and the admission marker (task 11 addendum)
 

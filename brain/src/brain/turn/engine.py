@@ -90,8 +90,10 @@ from typing import Any
 
 from .. import speech_onset
 from ..body import frames
-from ..context.assembly import apply_system_context
+from ..context.assembly import ROOM_SLOT, apply_system_context
+from ..context.blocks import scene_line
 from ..context.emotion_tags import parse_reply, spoken_len
+from ..context.history import opens_with_promise
 from ..context.recall import DEADLINE_S as RECALL_DEADLINE_S
 from ..gateway import (
     GatewayError,
@@ -105,6 +107,7 @@ from ..row_keys import (
     TOOL_LOOP_CALLS,
     TOOL_LOOP_EVENT,
     TOOL_LOOP_EVENT_KEY,
+    TOOL_LOOP_OPENS_WITH_PROMISE,
     TOOL_LOOP_RUN_ID,
     TOOL_LOOP_SOURCE,
 )
@@ -3599,7 +3602,16 @@ class RunEngine:
         names = ("sealed_blocks", "max_blocks", "sealed_tokens", "lines_words",
                  "summary_words", "summaries", "summarised", "reseeds", "dropped",
                  "scale", "last_row_id", "boundary_seq", "layout", "at_ceiling",
-                 "at_backstop")
+                 "at_backstop",
+                 # TASK 104 ITEM 4. Task 73 D.1's cut had NO durable record
+                 # that it had ever fired: `promises_cut` lived only on
+                 # `/health.history` as a per-process counter, so across the
+                 # 17 brain restarts since the fix landed there was no
+                 # evidence it had done anything on his history (results 104
+                 # §5). It is a region counter and `dropped` is already here
+                 # beside it; the two are not the same number and the
+                 # docstring at `history.py` says why.
+                 "promises_cut")
         state: dict[str, Any] = {}
         for name in names:
             try:
@@ -3674,6 +3686,12 @@ class RunEngine:
                     int(getattr(e, "row_id", 0) or 0) for e in entries],
                 history_run_ids=[getattr(e, "run_id", None) for e in entries],
                 fold=self._fold_state(region),
+                # TASK 104 ITEM 4, set by `_note_room_block` when this
+                # request's messages were assembled.
+                room_chars=run.room_chars,
+                room_sha=run.room_sha,
+                scene_chars=run.scene_chars,
+                scene_sha=run.scene_sha,
             )
             self.store.append(
                 "ledger", {"source": "gateway", "json": row}, writer=self.writer
@@ -3710,11 +3728,58 @@ class RunEngine:
                 system_context=directive,
             )
             messages = list(built.messages)
+            self._note_room_block(run, built)
         else:
             messages = list(
                 apply_system_context([{"role": "user", "content": run.turn.text}], directive)
             )
         return messages + [dict(m) for m in run.tool_messages]
+
+    def _note_room_block(self, run: Run, built: Any) -> None:
+        """TASK 104 ITEM 4: what the room-and-scene block WAS, never what it said.
+
+        THE FITTED SLOT, NOT THE RENDERER'S OUTPUT. `AssembledContext.slots`
+        is `fit_tail`'s return, so this is the text `render_tail` joined into
+        the user message -- the bytes the model got. The unfitted `room` string
+        would say "present" on a turn whose tail budget trimmed the block away,
+        and `room` is unprotected and trimmed FIRST (`blocks.fit_tail`), so
+        that is a state and not a hypothetical. A trim also rejoins the block
+        with spaces, which is why a trimmed Scene line reads absent: it is not
+        a line any more, and it was not one to the model either.
+
+        LENGTH AND HASH ONLY. The block is the roster of who was in Ryan's
+        room and one clamped sentence of what the camera saw of it; both are
+        his by the privacy rule's tie-break and neither leaves the store's own
+        tables. `None` for a block that was never rendered, which
+        `turn_rows.digest` keeps distinct from the hash of `""`.
+
+        Called once per `_messages_for`, so it is set before the `TurnRequest`
+        it describes is built and therefore before `_record_request` reads it,
+        on both builders (`_request_for` renders per request; `_stream_paced`
+        and `_stream_first_clause_hold` render once and every burst of that
+        reply carries the same base). It cannot raise into the turn: an
+        assembler double with no `slots` costs the row a zero.
+        """
+        try:
+            slots = getattr(built, "slots", ()) or ()
+            room = next((block.text for block in slots
+                         if getattr(block, "name", None) == ROOM_SLOT), "")
+            scene = scene_line(room)
+            # THE HASH IS INSIDE THE GUARD TOO, not only the lookup: `digest`
+            # ends in `text.encode("utf-8")`, which raises on a lone surrogate,
+            # and this string comes out of the store. An instrument on the turn
+            # path must not be able to cost the turn its reply -- and the four
+            # values are computed before ANY of them is assigned, so a raise
+            # leaves the run's four fields as they were rather than half
+            # written, which would be a row nobody could read.
+            measured = (len(room), turn_rows.digest(room) if room else None,
+                        len(scene), turn_rows.digest(scene) if scene else None)
+        except Exception:  # noqa: BLE001 - an instrument is not a turn
+            log.debug("the room block could not be measured for %s", run.run_id,
+                      exc_info=True)
+            return
+        (run.room_chars, run.room_sha,
+         run.scene_chars, run.scene_sha) = measured
 
     # ----------------------------------------------------------------- tools
 
@@ -4042,6 +4107,12 @@ class RunEngine:
                         turn_rows.TOOL_DELTAS_SEEN: run.tool_deltas_seen,
                         turn_rows.TOOL_DELTAS_DROPPED: run.tool_deltas_dropped,
                         turn_rows.REQUEST1_FINISH_REASON: run.request1_finish_reason,
+                        # TASK 104 ITEM 4. The LIVE production predicate's
+                        # verdict on this reply's opening clause, beside the
+                        # `calls` it is read against. A boolean, never the
+                        # text; see `row_keys.TOOL_LOOP_OPENS_WITH_PROMISE`
+                        # for what it can and cannot reveal.
+                        TOOL_LOOP_OPENS_WITH_PROMISE: opens_with_promise(run.text),
                     },
                 },
                 writer=self.writer,

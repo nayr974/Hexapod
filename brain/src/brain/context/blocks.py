@@ -100,6 +100,19 @@ SELF_BUDGET_TOKENS = 130
 #: rather than as brevity". A raw 140-char slice lands mid-word 62% of the time.
 GIST_MAX_CHARS = 140
 
+#: How the Scene line OPENS, spelled once for its writer and its two readers.
+#:
+#: TASK 104 ITEM 4. `_gist_line` builds the line and two places lift it back
+#: out of a rendered room block: the console's `ContextAssembler._scene` and
+#: the `turn_request` row's grounding field (`blocks.scene_line`). Before this
+#: the writer spelled `f"Scene (vlm, ..."` and the reader matched
+#: `startswith("Scene (")` -- one reader, one writer, two string literals,
+#: which is `pcm_sec`/`pcm_seconds` waiting to happen the day the marker
+#: changes. It is `Scene (` and not `Scene (vlm, ` because rules 9 names the
+#: instrument inside the parenthesis and a second instrument would change that
+#: word without changing what the line IS.
+SCENE_PREFIX = "Scene ("
+
 #: Same section: the fold is "withheld when `last_good.ts` older than `180 s`"
 #: -- the gist engine's own `SCENE_GIST_MAX_AGE_S`.
 #:
@@ -413,7 +426,30 @@ def _gist_line(room: Mapping[str, Any], *, now: float,
     age = max(0.0, now - seen)
     if age > max_age_s:
         return ""
-    return f"Scene (vlm, {ago(age)}): {_clamp(text, max_chars)}"
+    return f"{SCENE_PREFIX}vlm, {ago(age)}): {_clamp(text, max_chars)}"
+
+
+def scene_line(block: str) -> str:
+    """The Scene line out of a RENDERED room block, or ``""``.
+
+    TASK 104 ITEM 4, and the reason it is a lift rather than a re-derivation:
+    the question the grounding field answers is what the model was shown, and
+    the only artefact that knows that is the block that went into the request.
+    A second call to `_gist_line` would answer what the row would render NOW,
+    which on a turn where the tail budget trimmed the block is the opposite
+    answer (`fit_tail` rejoins a trimmed block with spaces, so a trimmed Scene
+    line is not a line any more and this correctly reports it absent).
+
+    Four states all read ``""`` and they are not the same thing -- no gist
+    fold, an empty gist, an unreadable `ts`, a gist past `GIST_MAX_AGE_S` --
+    plus the blind block and the trim. `ContextAssembler._scene` is the one
+    that separates them, for the console; this returns only the line, because
+    the ledger row carries presence and length and never the scene.
+    """
+    for line in block.splitlines():
+        if line.startswith(SCENE_PREFIX):
+            return line
+    return ""
 
 
 def _count(value: Any) -> int:

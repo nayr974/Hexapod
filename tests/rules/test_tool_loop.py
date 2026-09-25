@@ -23,6 +23,7 @@ import asyncio
 import json
 
 import pytest
+from brain.context import history as history_mod
 from brain.gateway import TextDelta, TierUnavailable, ToolCallDelta, UsageDelta
 from brain.store import Store
 from brain.tools import (
@@ -622,7 +623,34 @@ async def test_one_tool_loop_ledger_row_per_turn_that_was_offered_tools(store, c
         "tool_deltas_seen": 1,
         "tool_deltas_dropped": 0,
         "request1_finish_reason": None,
+        # TASK 104 ITEM 4. `brain.context.history.opens_with_promise(run.text)`
+        # -- the LIVE fold predicate -- on the reply this turn spoke, so the
+        # promise-without-a-call rate stops needing a pass over `turns.text`.
+        # `"done"` does not open with a promise, and the sibling below drives
+        # the `True` side through this same engine.
+        "opens_with_promise": False,
     }
+
+
+async def test_the_row_says_the_reply_opened_with_a_promise(store, clock):
+    """TASK 104 ITEM 4, the True side, through the real engine.
+
+    The shape is one of results 104 §2's seven: the model emits one of
+    `prompts/TOOLS.md`'s own worked placeholder lines, finishes, and never asks
+    for a tool. `opens_with_promise true` beside `calls 0` is the fault, and
+    before this field the only way to count it was to re-run a text predicate
+    over Ryan's conversation.
+    """
+    gateway = ScriptedGateway([text("Let me take a look.")])
+    engine, _ = make_engine(store, gateway, clock, echo_registry())
+    await run_turn(engine)
+    (row,) = tool_loop_rows(store)
+    assert row["opens_with_promise"] is True
+    assert row["calls"] == 0 and row["tool_deltas_seen"] == 0, \
+        "the model never asked -- which is the whole fault"
+    # and the field is the predicate, not a guess at it: a reply that answers
+    # is False on the same path with the same zero `calls`.
+    assert history_mod.opens_with_promise("Let me take a look.") is True
 
 
 async def test_a_turn_that_used_no_tool_still_writes_the_row(store, clock):

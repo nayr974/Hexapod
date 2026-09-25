@@ -303,6 +303,7 @@ __all__ = [
     "build_turn_coalesced_row",
     "build_turn_merged_row",
     "build_turn_request_row",
+    "TURN_REQUEST_ROOM_BLOCK",
     "digest",
 ]
 
@@ -380,6 +381,35 @@ FINISH_ABORTED_FIRST_CLAUSE = "aborted:first_clause"
 #: the same `run_id` as the turn's other rows.
 TURN_REQUEST_EVENT = "turn_request"
 
+#: TASK 104 ITEM 4, THE GROUNDING FIELD. One object, four numbers, no text:
+#: the `## Room model (live)` block that went into THIS request and the
+#: `Scene (vlm, ...)` line inside it, each as a character count and a hash.
+#:
+#: WHY IT IS ONE FIELD WITH THE SCENE SPLIT OUT, which is a correction to the
+#: shape the brief asked for. `render_room` is NEVER empty -- every one of its
+#: paths returns at least `## Room model (live)` plus a sentence, including
+#: the four blind ones -- so `chars` on the whole block is non-zero on
+#: essentially every turn and on its own separates nothing. The line that IS
+#: often absent is the Scene line: `blocks._gist_line` withholds it on four
+#: distinct conditions (no gist fold, empty text, an unreadable `ts`, a gist
+#: past `GIST_MAX_AGE_S` 180 s, against the block's own 360 s freshness
+#: window), and that line is the whole of what a scene claim could be
+#: grounded IN. So the block's presence and the scene's presence are two
+#: different questions and the field answers both.
+#:
+#: `scene_chars 0` with `chars > 0` is "the robot was shown the room and NOT
+#: told what the camera saw". Joined on `run_id` to "and it did not look" --
+#: no `tool_calls` row with `name = 'camera'` for that run, or `tool_loop.calls
+#: = 0` for the coarser question -- that is the CONFAB predicate, answerable
+#: after the fact for the first time.
+#:
+#: NOT `tools`. That key is on THIS row and holds the names the registry
+#: OFFERED, not the ones the model asked for; a reader who mistook it for the
+#: second would be counting turns where the camera was withheld. (Written
+#: wrong once in this comment on 2026-09-25 and corrected before the commit --
+#: the key-that-does-not-exist fault, in prose.)
+TURN_REQUEST_ROOM_BLOCK = "room_block"
+
 #: Every key `build_turn_request_row` writes. A reader names one of these or
 #: it names nothing -- `pcm_sec`/`pcm_seconds` and
 #: `present_duration_s`/`present_s` were both a reader and a writer each
@@ -392,6 +422,11 @@ TURN_REQUEST_WRITES = frozenset({
     "messages", "history_row_ids", "history_run_ids", "fold",
     # TASK 94 A.1.
     "sampling",
+    # TASK 104 ITEM 4, added 2026-09-25. A contract change: every row written
+    # from that restart carries this key and no row before it does, so a
+    # window spanning it branches on KEY PRESENCE, never on a zero `chars`
+    # (which is a real state -- a warm, or a block the tail budget trimmed).
+    TURN_REQUEST_ROOM_BLOCK,
 })
 
 
@@ -510,6 +545,15 @@ def build_turn_request_row(
     history_row_ids: Sequence[int] = (),
     history_run_ids: Sequence[str | None] = (),
     fold: Mapping[str, Any] | None = None,
+    #: TASK 104 ITEM 4. The room-and-scene block's length and hash as the
+    #: FITTED tail carried it into this request, and the same for the Scene
+    #: line inside it. Defaulted so every caller that predates the field is
+    #: unchanged, and so a request assembled with no `live` source (the prefix
+    #: warm, a test) reads a plain "no block was rendered".
+    room_chars: int = 0,
+    room_sha: str | None = None,
+    scene_chars: int = 0,
+    scene_sha: str | None = None,
 ) -> dict[str, Any]:
     """Enough to rebuild this request's body exactly, and nothing else.
 
@@ -539,6 +583,16 @@ def build_turn_request_row(
       `messages`      role, length and hash per message, in order. His text,
                       so never the text. It is what lets a rebuild be
                       checked message by message rather than only in total.
+      `room_block`    TASK 104 ITEM 4. The room-and-scene block the model was
+                      shown, as presence and identity only: `chars`/`sha` for
+                      the whole block and `scene_chars`/`scene_sha` for the
+                      `Scene (vlm, ...)` line inside it. **Never the text.**
+                      The scene is what the camera saw of his room and the
+                      roster is who was in it; a hash tells two turns' blocks
+                      apart without either being readable here. Read off the
+                      FITTED slot, so a block the tail budget trimmed reads as
+                      trimmed. `sha` is `None` when nothing was rendered,
+                      which `digest` keeps distinct from the hash of `""`.
       the history     `history_row_ids` are `turns.id`, the ids the folded
                       history region replayed, and `fold` is the region's
                       state at the moment this request went out. Together
@@ -589,6 +643,12 @@ def build_turn_request_row(
         "history_row_ids": [int(i) for i in history_row_ids],
         "history_run_ids": list(history_run_ids),
         "fold": dict(fold or {}),
+        TURN_REQUEST_ROOM_BLOCK: {
+            "chars": int(room_chars),
+            "sha": room_sha,
+            "scene_chars": int(scene_chars),
+            "scene_sha": scene_sha,
+        },
     }
 
 

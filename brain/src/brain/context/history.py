@@ -874,6 +874,23 @@ class HistoryReseed:
     #: Task 14 Part E.2: which layout sealed this. On the `ledger` row so a
     #: region's history can be read back without the env file of the day.
     layout: str = LAYOUT_SPEND_DOWN
+    #: TASK 104 ITEM 4. `SessionHistory.promises_cut` at the seal: how many
+    #: bare-promise turns this region has not carried since it was last reset.
+    #:
+    #: IT IS HERE BECAUSE THE FIX HAD NO DURABLE RECORD THAT IT HAD EVER
+    #: FIRED. Task 73 D.1's cut published this counter on `/health.history`
+    #: and nowhere else, so it died with each process: across the 17 brain
+    #: restarts since the fix landed, `promises_cut` appeared in ZERO ledger
+    #: rows and "did the cut ever act on his history" could not be answered
+    #: (results 104 §5, the same family as `/health.mind.reflective` and
+    #: `intent_call.gate`). Defaulted so every construction site that predates
+    #: it -- and every reader of an older row -- is unchanged.
+    #:
+    #: IT IS NOT `dropped`. `dropped` is the ceiling shedding its oldest
+    #: entries, a capacity number; this is a turn deliberately left out of the
+    #: model's view. A row from before 2026-09-25 has neither this key nor a
+    #: zero for it, so a window spanning that day branches on key presence.
+    promises_cut: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         record = dataclasses.asdict(self)
@@ -1858,6 +1875,9 @@ class SessionHistory:
             prefix_tokens_after=aligned.tokens_after,
             filler_words=aligned.filler_words, scale=round(self.scale, 4), at=stamp,
             layout=self.layout,
+            # TASK 104 ITEM 4. The counter as it stands at this seal, so the
+            # fold's own ledger row says whether task 73 D.1 has ever fired.
+            promises_cut=self.promises_cut,
         )
 
     def health(self) -> dict[str, Any]:

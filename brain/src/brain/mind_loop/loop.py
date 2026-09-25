@@ -355,7 +355,24 @@ class MindLoop:
                 # ambient inside it is this one thing -- the intent extractor's
                 # Tier B call at priority 1, up to three completions a spin
                 # (`residents.INTENT_PER_SPIN`) -- so that, and only that, is
-                # what yields. It is off by default (`BRAIN_MIND_INTENT`).
+                # what yields.
+                #
+                # CORRECTED 2026-09-25 (task 104 item 4). This comment said
+                # "It is off by default (`BRAIN_MIND_INTENT`)". IT IS ON.
+                # `MindConfig.intent_enabled` defaults **True** (`:128`), the
+                # knob only overrides that default (`:180`,
+                # `flag("BRAIN_MIND_INTENT", cls.intent_enabled)`), and the
+                # name is absent from the LIVE brain's environ -- read by name
+                # off the child pid that holds the store open, 2026-09-25, one
+                # variable selected and printed, per CLAUDE.md's environ rule.
+                # So the extractor has been running, and every `intent_call`
+                # row in the store is its (23 at 2026-09-25T05:4xZ, all from
+                # the MODEL branch; the number moves, the query is in results
+                # 104 §8). A comment naming a state the code
+                # does not have is the docstring-names-a-caller fault, and it
+                # is why nobody asked whether the gated branch below had ever
+                # fired: `tests/rules/test_mind_intent_gate.py` now drives it
+                # through this function.
                 #
                 # Task 18, the 2026-09-07 ruling: this check is now the polite
                 # half. The audit measured `mind.intent` straddling a third of

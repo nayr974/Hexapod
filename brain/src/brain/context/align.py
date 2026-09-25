@@ -6,32 +6,59 @@ short as the rules allow." Task 03 measured the lever: 13,630 -> 14,400
 tokens of prefix moved `cached_tokens` p50 from 11,200 to 12,800
 (`docs/results/03-layout-and-prefix-levers.md`, Part B).
 
-**The 1,600 in that sentence is not this engine's block.** Tasks 10 and 11
-measured every `cached_tokens` Tier A reports to be a multiple of **1,568**
+**TASK 11 (2026-09-06) SAID THE 1,600 IN THAT SENTENCE WAS NOT THIS ENGINE'S
+BLOCK.** On the vLLM 0.28.0 engine of the day it was not: tasks 10 and 11
+measured every `cached_tokens` Tier A reported to be a multiple of **1,568**
 (`docs/results/11-brain-slice-2.md`, D.2 "the engine's cache block is 1,568,
-not 1,600"), and the engine says so itself at startup:
+not 1,600"), the engine's own startup line said 1568, and `/metrics` published
+1568 on the `block_size` label of `vllm:cache_config_info`. On that engine all
+three instruments agreed, so `resolve_block_size` ranked them -- env pin, then
+`/metrics` ("the authority"), then the unit log, then a compiled-in 1,568 --
+and a brain with no pin still started on a number.
 
-    INFO 09-06 05:54:21 [interface.py:911] Setting attention block size to
-    1568 tokens to ensure that attention page size is >= mamba page size.
+**CORRECTED 2026-09-25. ON THE ENGINE THIS BRAIN NOW SERVES, ALL THREE OF
+THOSE RANKS ARE WRONG, AND `/metrics` IS THE WORST OF THEM.** The engine is
+the Qwen3-8B flash build (`deploy/qwen38-flash-*`), and it caches in
+**1,600**-token blocks. Two instruments, neither of them `/metrics`:
 
-A prefix padded to 1,600 therefore does *not* end on an engine block, and
-task 11 Part D's "a prelude change costs exactly one block" proof did not move
-`cached_tokens` by exactly one block. So the target is no longer a constant:
-`resolve_block_size` asks the engine, in this order --
+1. **The engine's own startup line.** `Setting attention block size to 1600
+   tokens` -- the same line `LOG_BLOCK_RE` below matches, from this engine's
+   serve.
+2. **The cache's own hit granularity.** Every non-zero `cached_tokens` this
+   engine has reported since its serve line -- **n = 2,201** -- has a GCD of
+   exactly **1,600**, with **zero** violations of `% 1600 == 0`. The cache
+   hits in 1,600-token steps, which is what "the block" means.
 
-1. `BRAIN_PREFIX_BLOCK`, if it is set (an operator override, and the only way
-   to pin the value when the engine cannot be asked);
-2. Tier A's own `/metrics`, which publishes the resolved value as the
-   `block_size` label of `vllm:cache_config_info` (vLLM 0.28.0). This is the
-   authority: it is what the running engine resolved, not what some earlier
-   start of it logged;
-3. the unit log (`BRAIN_TIER_A_LOG`), last "Setting attention block size to N
-   tokens" line in it, for a box where the engine is down at brain start;
-4. `DEFAULT_BLOCK_TOKENS` = 1,568, the measured value on gx10-1, with a
-   WARNING -- because a guessed block boundary is a silently uncached prefix.
+**And `/metrics` says 4.** The live `vllm:cache_config_info` line carries
+`block_size="4"`, which `METRICS_BLOCK_RE` matches exactly and which is not
+this engine's cache block by either instrument above. A brain that trusted
+"the authority" would pad the stable prefix to a multiple of 4 -- i.e. would
+not align it at all -- and the seal would land inside a real block, so a fixed
+fraction of the prompt is re-prefilled on every single call. That is task 55
+Part D, in full, and it would be silent: the padding still "works", the log
+line still prints a tidy `N -> M`, and only `cached_tokens` would say.
+1,568 is worse again: it is the value task 11 proved right for an engine that
+is gone and this file kept as a fallback, so an unpinned brain would have
+mis-aligned against a number no instrument on this box reports.
+
+**So there is exactly one source now, and it is not a source the brain can be
+wrong about quietly: `BRAIN_PREFIX_BLOCK`, required.** No default, no
+`/metrics` fallback, no log fallback. `resolve_block_size` raises
+`BlockSizeUnset` when it is absent or not a positive integer, the brain
+refuses to start, and the refusal names the variable -- because the operator
+who hits it needs to be told what to set, not sent to read this file. The
+number to set on gx10-1 is **1600**, and `deploy/brain.env.example` carries it
+uncommented for exactly this reason.
+
+`block_size_from_metrics` and `block_size_from_log` are KEPT as readers, and
+they are still worth having: they are how a human asks the engine what it
+claims. They are no longer how the brain decides. Do not re-promote either
+one to a fallback without re-running instrument 2 above on the engine of the
+day -- the GCD of the cache's own hits is the only one of the three that
+cannot be a stale label.
 
 The source is logged at startup and reported on `/health` (`prefix_block`), so
-"which of the four was it" is never a guess.
+"where did this number come from" is never a guess.
 
 The count comes from Tier A's own tokenizer, once at startup, exactly as
 `bench/03/loadgen.py:align_prefix` counted it: POST {root}/tokenize -- on the
@@ -54,15 +81,23 @@ import re
 
 from .blocks import WORDS_PER_TOKEN, TokenCounter
 
-#: What gx10-1's Tier A resolved on 2026-09-06, measured three ways: the
-#: engine's own startup line, the `block_size` label on `/metrics`, and every
-#: `cached_tokens` in `bench/08/live/20260906T121112Z/prelude-cache.txt` being
-#: a multiple of it. The fallback, never the first choice.
-DEFAULT_BLOCK_TOKENS = 1568
-#: The module-level default for `PrefixAligner` and `ContextAssembler`, so a
-#: test or a tier-less start still pads to something the engine would use.
-#: The process resolves it per box (`resolve_block_size`).
-BLOCK_TOKENS = DEFAULT_BLOCK_TOKENS
+#: THE 1,568 THAT USED TO LIVE HERE IS GONE (2026-09-25). `DEFAULT_BLOCK_TOKENS
+#: = 1568` was the production fallback -- the number an unpinned brain aligned
+#: to with a WARNING. It was right for the 2026-09-06 engine and is wrong for
+#: this one (see the module docstring: the cache hits in 1,600-token steps,
+#: n = 2,201, GCD 1,600), and a fallback is exactly the shape of mistake that
+#: does not announce itself. There is no fallback now: `resolve_block_size`
+#: raises without `BRAIN_PREFIX_BLOCK`.
+#:
+#: This one remains, and it is a STAND-IN FOR TESTS AND HAND-BUILT ALIGNERS
+#: ONLY -- the keyword default of `PrefixAligner(block=...)` and
+#: `ContextAssembler(block=...)`, so a unit test can build one without an
+#: engine. THE BRAIN NEVER REACHES IT: `app.py` passes
+#: `resolve_block_size(...).tokens` explicitly, and that call raises rather
+#: than returning anything. 1,600 because that is what this box's engine
+#: caches in; if it is ever the number a running brain used, something above
+#: it stopped passing `block=` and that is the bug.
+BLOCK_TOKENS = 1600
 MAX_ALIGN_ITERS = 10
 
 #: `BRAIN_TIER_A_LOG`'s default: where `deploy/tier-a-vllm.service` sends the
@@ -110,18 +145,31 @@ def align_filler(words: int) -> str:
 
 @dataclasses.dataclass(frozen=True)
 class BlockSize:
-    """The resolved attention block, and which of the four sources said so."""
+    """The resolved attention block, and which source said so.
+
+    Since 2026-09-25 there is only one source that a running brain can reach:
+    `source` is always `"env"`. The field is kept -- `/health` publishes it as
+    `prefix_block.source` and readers of that row, live and archived, expect
+    it -- and it now says something worth saying: any value but `"env"` on a
+    live `/health` means something re-promoted a fallback.
+    """
 
     #: Tokens per cache block. What `PrefixAligner` pads to.
     tokens: int
-    #: `env` | `metrics` | `log` | `default`.
+    #: `env`. (`metrics` | `log` | `default` were the other three until
+    #: 2026-09-25; nothing produces them now.)
     source: str
     #: Where exactly, in words: the URL, the file and the line, or why not.
     detail: str
 
     @property
     def measured(self) -> bool:
-        """Did the engine say this, or is it the compiled-in fallback?"""
+        """Did something outside this file say this, or is it a fallback?
+
+        Always true now: the only way to get a `BlockSize` is the env pin, and
+        an absent pin raises instead of returning one. Kept because
+        `/health`'s shape is read by archived benches.
+        """
         return self.source != "default"
 
     def as_dict(self) -> dict[str, object]:
@@ -145,9 +193,14 @@ def block_size_from_metrics(base_url: str, *, timeout: float = 2.0) -> tuple[int
         vllm:cache_config_info{_block_size_resolved="True",block_size="1568",
         cache_dtype="fp8",enable_prefix_caching="True",...} 1.0
 
-    This is the authority when the engine is up: it is what the process
-    serving this brain's turns actually resolved, where the unit log is
-    whatever the last start of it wrote.
+    **THIS IS NOT THE AUTHORITY AND IT IS NOT READ AT STARTUP ANY MORE**
+    (2026-09-25). It was both until then, on the argument that it is what the
+    running process resolved where the unit log is what some earlier start
+    wrote. The argument is sound and the label is still wrong: this engine
+    publishes `block_size="4"` while its cache demonstrably hits in
+    1,600-token steps (module docstring, instrument 2). Kept as a reader --
+    this is how you ask the engine what it claims -- and `resolve_block_size`
+    no longer calls it.
     """
     import httpx
 
@@ -403,49 +456,79 @@ def block_size_from_log(path: str | pathlib.Path) -> tuple[int, str] | None:
     return found[0], f"{file}, last matching line: {found[1]}"
 
 
+#: The name, spelled once. The refusal below has to carry it and so does
+#: every test that drives the refusal; two spellings of a required variable
+#: are an operator told to set something that is not read.
+PREFIX_BLOCK_ENV = "BRAIN_PREFIX_BLOCK"
+
+#: What to set it to on gx10-1, in the refusal, so the operator does not have
+#: to find this file to learn the number. See the module docstring for the two
+#: instruments that establish it.
+GX10_1_BLOCK_TOKENS = 1600
+
+
+class BlockSizeUnset(RuntimeError):
+    """`BRAIN_PREFIX_BLOCK` is absent or not a positive integer.
+
+    A refusal to start, deliberately. Every other outcome this function could
+    have -- a default, a `/metrics` label, a stale log line -- is a number the
+    brain would align to and be wrong about SILENTLY, which is task 55 Part D.
+    Failing loudly at startup costs one restart; aligning to the wrong block
+    costs a fixed fraction of every prompt, forever, with no log line saying
+    so.
+    """
+
+
 def resolve_block_size(
     *,
     override: object = None,
-    metrics_url: str | None = None,
-    log_path: str | pathlib.Path | None = DEFAULT_TIER_A_LOG,
-    timeout: float = 2.0,
     logger: logging.Logger | None = None,
 ) -> BlockSize:
-    """The attention block this box's Tier A caches in, and where it came from.
+    """The attention block this box's engine caches in. **One source.**
 
-    Never raises and never blocks longer than `timeout`: a brain that cannot
-    reach its engine still starts, on the measured default, with a WARNING
-    that says the padding is a guess.
+    `override` is `BRAIN_PREFIX_BLOCK`'s value. A positive integer is the
+    answer; anything else -- unset, empty, `"big"`, `"0"`, `"-1"` -- raises
+    `BlockSizeUnset` naming the variable.
+
+    CHANGED 2026-09-25. This used to take `metrics_url`, `log_path` and
+    `timeout`, rank four sources and never raise. It now takes neither URL nor
+    path, because on this engine `/metrics` reports `block_size="4"` against a
+    cache that hits in 1,600-token steps and the compiled-in 1,568 is a dead
+    engine's number: three of the four ranks were wrong and the ranking hid
+    it. `block_size_from_metrics` and `block_size_from_log` are still exported
+    for a human asking the engine what it claims.
     """
     log = logger or _LOG
     forced = _positive_int(override)
-    if forced is not None:
-        found = BlockSize(forced, "env", "BRAIN_PREFIX_BLOCK")
-    else:
-        pair = block_size_from_metrics(metrics_url, timeout=timeout) if metrics_url else None
-        source = "metrics"
-        if pair is None and log_path:
-            pair = block_size_from_log(log_path)
-            source = "log"
-        if pair is None:
-            detail = (
-                f"neither {metrics_url or 'no tier A url'}/metrics nor "
-                f"{log_path or 'no log path'} named a block size"
-            )
-            log.warning(
-                "prefix block: falling back to the measured default of %d tokens (%s); "
-                "set BRAIN_PREFIX_BLOCK if this box's engine uses another",
-                DEFAULT_BLOCK_TOKENS, detail,
-            )
-            return BlockSize(DEFAULT_BLOCK_TOKENS, "default", detail)
-        found = BlockSize(pair[0], source, pair[1])
+    if forced is None:
+        raise BlockSizeUnset(
+            f"{PREFIX_BLOCK_ENV} is not set (got {override!r}); it is REQUIRED and the "
+            f"brain will not start without it. Set {PREFIX_BLOCK_ENV} to this engine's "
+            f"attention block size -- {GX10_1_BLOCK_TOKENS} on gx10-1 -- in the brain's "
+            f"environment file (~/.config/hexapod/brain.env; the template is "
+            f"deploy/brain.env.example). There is deliberately no default and no "
+            f"/metrics fallback: this engine's /metrics reports block_size=\"4\", which "
+            f"is not its cache block, and a prefix padded to the wrong block is "
+            f"re-prefilled on every call with nothing in the log to say so."
+        )
+    found = BlockSize(forced, "env", PREFIX_BLOCK_ENV)
     log.info("prefix block: %d tokens (source %s: %s)", found.tokens, found.source, found.detail)
     return found
 
 
 @dataclasses.dataclass(frozen=True)
 class AlignedPrefix:
-    """The result of one startup alignment."""
+    """The result of one startup alignment.
+
+    The last three fields are OBSERVABILITY, added 2026-09-25 (task 104's
+    addendum). They are computed from numbers this alignment already had --
+    no extra `count_tokens` call, no branch that reads them -- and they exist
+    because the log line could not distinguish a clean landing from a wasted
+    block: `13412 -> 14400` and `14380 -> 16000` are the same shape of line,
+    and only arithmetic against a block size the line did not carry separates
+    them. They default so that an `AlignedPrefix` built by hand (a test's
+    stand-in seal) stays valid.
+    """
 
     text: str
     tokens_before: int
@@ -453,6 +536,31 @@ class AlignedPrefix:
     filler_words: int
     calls: int
     note: str
+    #: The block this seal was padded to. On the line so a reader of one line
+    #: can check its arithmetic without the config that produced it. `0` means
+    #: "not recorded", which only a hand-built `AlignedPrefix` can be.
+    block: int = 0
+    #: How many whole blocks this seal went PAST the lowest boundary it could
+    #: have reached. Zero is the only good value and the usual one.
+    #:
+    #: `align_filler(0)` is the empty string, so a base that is not already on
+    #: a boundary cannot be moved at all without paying `ALIGN_HEAD` first, and
+    #: `align` then aims at the first boundary strictly above
+    #: `base + ALIGN_HEAD + 1`. **The last `ALIGN_HEAD` tokens below every
+    #: boundary therefore cannot reach that boundary and pay the next one
+    #: instead.** `ALIGN_HEAD` costs 34 real tokens on gx10-1's Tier A (read
+    #: three ways out of three live alignment lines with three different
+    #: filler counts: 1551-1517, 1569-1535, 815-781, all 34), so at
+    #: `block=1600` the trap is a 34-token window in 1,600 (2.1 %) and a base
+    #: that lands in it costs +1,600 cached prefix tokens on every turn, for
+    #: as long as the prompt sits there. Confirmed again 2026-09-25: all 37
+    #: distinct alignment lines in a 4 MB tail of `brain.log` read 34, across
+    #: filler counts from 367 to 1,552.
+    skipped: int = 0
+    #: How many tokens the base may still grow before the seal moves up a
+    #: block: `tokens_after - tokens_before - ALIGN_HEAD - 1`, and exactly 0
+    #: on the early return, which is the cliff edge and not the ideal case.
+    slack: int = 0
 
     @property
     def padding_tokens(self) -> int:
@@ -515,9 +623,19 @@ class PrefixAligner:
         n, c0 = self.block, self.count_tokens(prefix)
         floor_tokens = n * math.ceil(max(0, minimum) / n)
         if c0 % n == 0 and c0 >= floor_tokens:
-            note = f"already a multiple of {n}; no filler added"
+            # ZERO SLACK, AND THE LINE SAYS SO. This branch used to log
+            # "already a multiple; no filler added", which reads like the ideal
+            # case and is the cliff edge: the seal is the base itself, so ONE
+            # more token of prompt puts the base one above a boundary, and the
+            # next seal pays `ALIGN_HEAD` and a whole block for it. The
+            # overhead is deliberately NOT measured here -- that would be a
+            # second `count_tokens` call, which on the box is an HTTP POST to
+            # the engine, and this branch's whole contract is that it costs one.
+            note = (f"already a multiple of {n}; no filler added, block {n}, "
+                    f"skipped 0, SLACK 0 -- one more token of prompt costs a "
+                    f"whole {n}-token block")
             self.log.info("prefix alignment: %d tokens, %s", c0, note)
-            return AlignedPrefix(prefix, c0, c0, 0, 1, note)
+            return AlignedPrefix(prefix, c0, c0, 0, 1, note, block=n, skipped=0, slack=0)
         # One filler word is one token, so this converges in a couple of
         # calls; the ratio is re-measured each time anyway, and an overshoot
         # simply moves the target to the next multiple.
@@ -552,6 +670,34 @@ class PrefixAligner:
             raise AlignmentError(
                 f"{self.max_iters} token counts did not reach a multiple of {n} "
                 f"at or above {floor_tokens} (started at {c0}, last count {count})")
-        note = f"{c0} -> {count} tokens, {words} filler words, {used + 1} token counts"
+        # -- OBSERVABILITY ONLY, below this line -----------------------------
+        # Nothing here feeds a decision: `text`, `count` and `words` are
+        # already fixed, and every quantity is arithmetic on numbers this call
+        # already had. `reachable` is the LOWEST boundary this call could have
+        # sealed at -- the next multiple at or above the base, or the caller's
+        # own floor when that is higher. The floor matters: `SessionHistory`
+        # seals with `minimum=base + want * block` (`history.py:1810`), so a
+        # seal a whole block above the base is that caller getting what it
+        # asked for and must not read as a skipped boundary.
+        reachable = max(n * math.ceil(c0 / n), floor_tokens)
+        skipped = (count - reachable) // n
+        slack = max(0, count - c0 - overhead - 1)
+        note = (f"{c0} -> {count} tokens, {words} filler words, "
+                f"{used + 1} token counts, block {n}, skipped {skipped}, slack {slack}")
         self.log.info("prefix alignment: %s", note)
-        return AlignedPrefix(text, c0, count, words, used + 1, note)
+        if skipped > 0:
+            # The whole point of the patch. `trim` is the actionable number:
+            # cut that many tokens from the stable prefix and the base falls to
+            # `reachable - overhead - 1`, which is the largest base that still
+            # seals at `reachable`.
+            trim = c0 + overhead + 1 - reachable
+            self.log.warning(
+                "prefix alignment SKIPPED %d whole %d-token block(s): the base counts "
+                "%d, only %d token(s) under the %d boundary, and ALIGN_HEAD costs %d "
+                "tokens before the first filler word can be added, so the seal had to "
+                "go to %d instead. TRIM %d token(s) from the stable prefix to seal at "
+                "%d and stop paying %d cached prefix tokens on every turn.",
+                skipped, n, c0, reachable - c0, reachable, overhead, count,
+                trim, reachable, count - reachable)
+        return AlignedPrefix(text, c0, count, words, used + 1, note,
+                             block=n, skipped=skipped, slack=slack)

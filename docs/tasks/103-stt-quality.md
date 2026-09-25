@@ -173,6 +173,28 @@ gateway change with its own gated brief, and a min-silence or right
 context change is a knob on the live STT unit taken as an announced
 outage with the way back named. Stage 1 first; no live change tonight.
 
+## Stage 1 design notes (ruled 2026-09-25 06:13Z)
+
+CORRECTION to the stage 2 line above: `BRAIN_VOICE_MIN_SILENCE_S` is the
+BRAIN's endpointer (the gateway issues `input_audio_buffer.commit` after a
+silence run of that length), not a setting on the STT server, so a
+min-silence change is a brain knob landed at a gated brain restart, not an
+STT outage; right context IS the STT unit's. On the stand-in the
+min-silence arms are a client-side reproduction of the gateway's commit
+rule, labelled as such; gx10-1's 511.96 to 511.98 ms commit timing is
+the evidence the real endpointer fires on silence alone, which is what
+the loop does. The stimulus: "Did you find Waldo?" rendered through task
+82's ref_voice path, the final voiced region located by energy and split
+at its interior energy minimum with digital silence of the swept length
+inserted, the splice point and the energy trace reported so a reader can
+reject the cut. RULED: BOTH splice points, the energy minimum as the
+primary arm and the temporal midpoint as the control (more arbitrary,
+more reproducible); if the two disagree on where a setting splits the
+name, the disagreement is the finding. 1(a) waits on gx10-1's char and
+word distribution of Ryan's user turns (n, p50, p90, max, a week's
+window); the invented utterances (2.7 to 3.9 s) are not used for the
+second-pass timing because they would understate it.
+
 ## Hazards
 
 Stand-in only until Part C; the live STT, its key file and its unit

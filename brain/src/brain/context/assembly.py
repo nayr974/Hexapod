@@ -80,6 +80,7 @@ from .blocks import (
     render_room,
     render_self,
     render_tail,
+    scene_line,
 )
 from .history import (
     DEFAULT_FOLD_BACKSTOP_BLOCKS,
@@ -107,6 +108,14 @@ SYSTEM_CONTEXT_DELIM = "\n\n" + SYSTEM_CONTEXT_HEADER + "\n"
 #: time; CLAUDE.md's rule is that a reader and a writer share the key as one
 #: constant, never as three strings.
 SYSTEM_CONTEXT_SLOT = "system_context"
+
+#: The tail slot the room-and-scene block occupies, named once, for the same
+#: reason as the line above. TASK 104 ITEM 4 gave that slot a THIRD reader --
+#: the turn engine, which takes the FITTED slot's text (post-trim, the bytes
+#: the model got) to put its length and its hash on the `turn_request` ledger
+#: row -- and the engine lives in another package, which is exactly the hop
+#: `pcm_sec`/`pcm_seconds` fell down.
+ROOM_SLOT = "room"
 
 #: TASK 46, THE TAIL ITEM. What a prompt that ENDS AT THE SEALED BOUNDARY
 #: costs above that boundary -- the chat template's own remainder, and nothing
@@ -781,8 +790,10 @@ class ContextAssembler:
         self.bootstrap_aligned = head
         if not self._prelude:
             self.aligned = head
+            prelude_skipped = 0
         else:
             full = aligner.align(head.text + "\n\n" + self._prelude)
+            prelude_skipped = full.skipped
             self.aligned = AlignedPrefix(
                 text=full.text,
                 tokens_before=counter(self.base_prefix),
@@ -791,13 +802,24 @@ class ContextAssembler:
                 calls=head.calls + full.calls,
                 note=(f"bootstrap {head.tokens_before} -> {head.tokens_after}; "
                       f"with the prelude -> {full.tokens_after}"),
+                block=self.block,
+                # Two seals, so two chances to lose a block; the line carries
+                # the sum AND the two halves, because a reader who cannot see
+                # which seal lost it cannot act on it.
+                skipped=head.skipped + full.skipped,
+                # Growth in the BOOTSTRAP moves both bases, so the composite's
+                # slack is whichever seal runs out first.
+                slack=min(head.slack, full.slack),
             )
         self.log.info(
             "context: %d bootstrap files, prefix %d -> %d tokens (+%d padding); "
-            "bootstrap sealed at %d, the prelude owns the %d token(s) above it",
+            "bootstrap sealed at %d, the prelude owns the %d token(s) above it; "
+            "block %d, skipped %d (bootstrap %d + prelude %d), slack %d",
             len(self.files), self.aligned.tokens_before, self.aligned.tokens_after,
             self.aligned.padding_tokens, head.tokens_after,
-            self.aligned.tokens_after - head.tokens_after)
+            self.aligned.tokens_after - head.tokens_after,
+            self.block, self.aligned.skipped, head.skipped, prelude_skipped,
+            self.aligned.slack)
         return self.aligned
 
     @property
@@ -1034,7 +1056,7 @@ class ContextAssembler:
                 self_block = self.live.self_block(stamp) if self.live is not None else ""
             slots = [
                 TailBlock("now", render_now(stamp, self.tz), protected=True),
-                TailBlock("room", room or ""),
+                TailBlock(ROOM_SLOT, room or ""),
                 TailBlock("self", self_block or ""),
                 TailBlock("recall", recall),
                 TailBlock("user", user, protected=True),
@@ -1336,16 +1358,23 @@ class ContextAssembler:
         """The Scene line as the model got it, beside the whole gist and its age.
 
         `line` is lifted OUT OF THE RENDERED ROOM BLOCK, not re-derived: what
-        the model read is what the console shows, including the clamp and any
-        trim the tail budget took. `text` is the gist entire -- 99 percent of
-        live gists are longer than the 140 characters the line carries
-        (`blocks.GIST_MAX_CHARS`), and the unread remainder is precisely what
-        nothing has ever shown Ryan.
+        the model read is what the console shows, including the clamp. `text`
+        is the gist entire -- 99 percent of live gists are longer than the 140
+        characters the line carries (`blocks.GIST_MAX_CHARS`), and the unread
+        remainder is precisely what nothing has ever shown Ryan.
+
+        **CORRECTED 2026-09-25 (task 104 item 4): NOT "any trim the tail
+        budget took".** `build` hands this the PRE-`fit_tail` `room` string,
+        and `fit_tail` works on `dataclasses.replace` copies, so a block the
+        budget trimmed away still shows its Scene line here. The trim IS
+        visible in `truncated`, and the field that reads the fitted bytes is
+        the `turn_request` row's `room_block` (`turn/rows.py`). The sentence
+        stood for a task because nothing had a reason to compare the two.
 
         `withheld` says why there is no line when there is a gist, in the
         vocabulary of `blocks._gist_line`'s four refusals.
         """
-        line = next((ln for ln in room.splitlines() if ln.startswith("Scene (")), None)
+        line = scene_line(room) or None
         if gist is None and line is None:
             return None
         text = gist.get("text") if isinstance(gist, Mapping) else None

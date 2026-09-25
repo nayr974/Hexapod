@@ -142,6 +142,38 @@ LANDING: gx10-1 pulls 61607927 into its worktree, green, then the gated
 restart (the quiet rule), and the 24 h read against the 3,134.6 ms p50
 with the anchor named on every row.
 
+## B and C LIVE (2026-09-25 06:21Z, gx10-1): restart 06:20:04Z, child 2904876; B.5 added
+
+HEAD 91852549, tree clean, gate open on four clauses, 1,887 s since his
+05:48:35Z turn; whole tree 6,171 passed with 61607927 in it. The 24 h
+read starts from this restart against the 3,134.6 ms p50, bucketed by
+anchor, never pooled; whether B's fix writes a correct `first_heard` on a
+real turn is unconfirmed until his next turn (no turn driven). The 58-token
+reseal REPRODUCED exactly on the second restart (`17508 -> 17600, slack
+58`), so it is where the reseal path lands from this conversation's size,
+not a transient; task 96 B has its first two samples.
+
+THE JOIN ROW: PER-SESSION. One `socket_id` (7c8e29f4) carried 24
+`turn_marks` rows (11 `speech_end`, 11 `attach`) across 20 minutes; item
+(4) as written is STRUCK. The reader's contract is `socket_id` plus time,
+with its failure mode written in: a turn that produced no reply, or two,
+shifts every later pairing on that socket by one, and every leg after it
+is wrong while looking plausible; tonight's 21 pairs were 1:1 so the p50
+stands; a session with a declined reply would not announce itself.
+
+B.5 (gx10-2, small, RULED): the join made CHECKABLE, not merely possible.
+The `speech_end` row cannot carry a run_id (no run exists at speech_end);
+the `attach` row can carry the identity of the utterance it answers. The
+gateway, which knows which committed utterance produced the run, writes
+on the `attach` row the `speech_end` mark's timestamp (or the mark row's
+id) it consumed; the reader joins by that key and falls back to
+`socket_id` plus time only when the key is absent, saying so on the row
+(`join='key'` / `join='time'`). Tests on the sequence, seen to fail first:
+an unanswered utterance between two answered ones (the time join must be
+shown wrong and the key join right); a socket rotation mid-turn. Lands at
+a later gated restart; the 24 h read continues meanwhile on the time join
+with its caveat.
+
 ## Hazards
 
 No store on gx10-2: the read is gx10-1's; the code is tested with

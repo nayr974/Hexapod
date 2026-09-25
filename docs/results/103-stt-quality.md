@@ -224,6 +224,126 @@ utterance was in flight. Any speech in that 22-second window was lost. The hour
 Both are unit edits to the live STT and neither was made — this task's hazards
 put that unit out of bounds, and a change to it is its own gated deploy brief.
 
+## Incident 2026-09-25 05:28:10Z, the brain-side read (gx10-1)
+
+gx10-2 stopped the live STT by accident at 05:28:10Z (a `pkill -x` on the
+shared binary during stand-in cleanup), restarted it by hand at 05:28:24Z,
+`/health` 200 at 05:28:32Z. The turn store is on gx10-1, so only this box
+can say whether anything of Ryan's was in flight.
+
+**NOTHING OF HIS WAS LOST.** Window 05:27:30Z-05:29:30Z, `session_id =
+'reachy'` only, keys selected by name, no text column read:
+
+- **`turns` in the window: 0.**
+- **`runs` in the window: 0.**
+- **`brain.gateway_voice` ledger rows in the window: 0** -- and 0 across
+  the wider 05:20-05:45Z window, whose 90 rows are all perception, the
+  scheduler and the mind faculties.
+- The brain log carries **no** STT / websocket / reconnect / 1006 line in
+  05:27-05:29Z (bounded `tail -c`, not a bulk read).
+
+**His last turn before the window was `turns.id` 7550 at 04:16:47.949Z**,
+71 minutes earlier; **there is no turn after it at all** as of this read.
+So the sentence is: *his last turn was at 04:16:47.949Z, nothing between,
+and no turn after* -- the STT was stopped and restarted inside a silence.
+
+**ONE THING THIS DOES NOT SHOW, said plainly rather than left to be
+misread:** the absence of a `brain.gateway_voice` row is **not** evidence
+that the brain would have noticed a mid-session drop. It is evidence that
+**no voice session was open**. Those are different claims, and only the
+second is supported here. Whether a drop during an open session leaves a
+row is task 107's question, not this one's.
+
+Queries, windows and counts: the read was taken at 2026-09-25 ~05:5xZ
+against `hexapod.db` opened `mode=ro`.
+
+## Part A, the first live samples (gx10-1 read, 2026-09-25 05:45:02Z)
+
+Counts, ids and timings only; **no text of Ryan's was read.** Session
+`reachy` only -- `reachy-iv` carried 2 turns in this window and is
+excluded by name, which is why ids 7555-7556 are absent from the run
+below.
+
+**His turns, 05:39-05:45, with the gap from the previous USER turn:**
+
+    7551  05:39:41.563Z   10 chars
+    7553  05:39:58.593Z   34 chars    17.030 s
+    7557  05:40:42.191Z   39 chars    43.598 s
+    7559  05:41:02.863Z    3 chars    20.672 s
+    7561  05:41:42.463Z   15 chars    39.600 s
+    7563  05:42:58.046Z   17 chars    75.583 s
+    7565  05:43:14.296Z   20 chars    16.250 s
+    7567  05:44:08.251Z   33 chars    53.955 s
+    7569  05:44:55.155Z   25 chars    46.904 s
+
+**THE SPLIT IS NOT IN THE STORE AS TWO TURNS.** The task file records a
+proper name split across an utterance boundary, the second syllable
+arriving as its own utterance. **No adjacent pair of his user turns in
+this window is close enough to be one utterance in two: the smallest gap
+is 16.250 s.** So either the STT's own boundary handling merged it into a
+single turn before the store saw it -- which is a different and more
+useful finding than "two turns" -- or it falls after 05:45:02Z and this
+read is simply early. **It is not recorded here as a two-turn case,
+because the store does not show one.**
+
+The nearest candidate by shape is **7559 at 3 characters**, the shortest
+utterance of the night, but it sits **20.672 s** after the turn before it,
+so it is a short utterance and not a fragment of its predecessor.
+
+**COMMIT TIMING IS THE SAME ON EVERY ONE, AND THAT IS THE POINT FOR RIGHT
+CONTEXT 2.** From each row's `speech_end` anchor:
+
+    7563   commit 511.978 ms   final 561.071 ms
+    7565   commit 511.966 ms   final 554.741 ms
+    7567   commit 511.973 ms   final 555.137 ms
+
+**`commit` is 511.96-511.98 ms on all of them** -- `BRAIN_VOICE_MIN_
+SILENCE_S = 0.5` firing on the silence, not on the content. **The cut
+falls where the silence threshold puts it and nowhere else**, so a name
+split across a boundary is a boundary drawn by 0.5 s of silence inside the
+name's own pause, not by anything that looks at the word. That is the
+shape B.3 could not test.
+
+**AND A SECOND STAMP FAULT, CONSISTENT ACROSS THIS WINDOW:
+`first_partial` is NEGATIVE on four of the last five `speech_end` rows**
+-- -337.9, -457.8, -1360.4 ms here and -910.9 ms at 05:39:58 -- against
++436.2 ms on 7551. A partial transcript cannot arrive before the end of
+speech it is anchored to. This is **not** the `_audio_run_id` fault
+results 95 A named at `session.py:4020`; it is its own question, it is now
+the majority case rather than an outlier, and it is **not diagnosed
+here**.
+
+> **[CORRECTION 2026-09-25, same night] The negative `first_partial` above
+> is THE DEFINITION, not a fault, and I recorded it as an undiagnosed
+> fault.** `session.py:1600-1602` stamps it on the first partial seen
+> since the previous turn's final, under `if not
+> self.endpointer.committing` -- i.e. **the first partial of THIS
+> utterance, which normally arrives while he is still speaking.** So the
+> leg is "first partial -> end of speech" and a negative value is the
+> expected sign.
+>
+> Decided three ways, not asserted: **spearman(leg, transcript words) =
+> -0.855**, slope -290 ms/word, with the median monotone from +607.6 ms at
+> 0 words to -3224.4 ms at 15; **the carryover signature is absent** --
+> 0 of 4,123 rows have |leg| within 0.5 s of the gap to the previous turn;
+> and the guard that would have caused a carryover is already in the
+> source.
+>
+> **My "now the majority case rather than an outlier" was also wrong**: it
+> has been the majority EVERY day the instrument has existed, 74.7 % to
+> 92.8 %, never below. What changed is who was reading it.
+>
+> The one positive row (7551) is positive because it is a **2-word turn**,
+> not because it follows a `stt_diarization` row -- my hypothesis, refuted
+> by controlling for word count. 74.2 % of one-word turns are positive; 0 %
+> of eight-word turns.
+>
+> **The repo already knew four times** -- results 44:803, two places in
+> `bench/19/partC/`, `bench/82/gx10-1/a1_distributions.py:180` -- **and
+> never beside the mark.** That is why two results files re-misdiagnosed it
+> in one night. Task 95 Part D's recommendation is to write the definition
+> beside the writer, not to drop the field.
+
 # Stage 1 (2026-09-25, stand-in only, live engines untouched throughout)
 
 Run after Ryan's two Part A samples. Both stand-ins were stopped by PID.
