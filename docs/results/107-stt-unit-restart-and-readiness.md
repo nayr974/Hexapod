@@ -152,3 +152,51 @@ transcription session establishes. And **no voice session has been open
 since 04:16:47.949Z**, so nothing here is evidence about behaviour under
 an open session; that distinction is the same one drawn for the 05:28Z
 incident in results 103.
+
+### The stronger confirmation: Ryan's own turns, 05:39:41Z onward
+
+He spoke about eighteen seconds after the probe above, which is a real
+transcription session and not a GET on a root. **Counts and timings only;
+no text of his was read.**
+
+    turns.id 7551  05:39:41.563Z  user       final 10 chars
+    turns.id 7553  05:39:58.593Z  user       final 34 chars
+
+Both on `socket_id 7c8e29f4`, with a `stt_diarization` row at 05:39:33.593Z
+opening the session. The STT's own legs, from each row's `speech_end`
+anchor:
+
+    7551:  first_partial 436.2 ms   commit 511.962 ms   final 553.6 ms
+    7553:  first_partial -910.9 ms  commit 511.913 ms   final 558.4 ms
+
+**So the restarted unit transcribes, not merely answers.** `commit` at
+511.9-512.0 ms is `BRAIN_VOICE_MIN_SILENCE_S = 0.5` behaving exactly as
+task 82/83 set it, and the final follows within 47 ms of the commit.
+
+**AND THESE ROWS CONFIRM RESULTS 95 A's DIAGNOSIS LIVE, on turns taken
+after it was written.** The `speech_end` rows report
+
+    7551  first_heard = -4,972,457.055 ms   (-82.9 MINUTES)
+    7553  first_heard =    -13,953.569 ms
+
+while the paired `attach` rows carry the real figure, 1,370.1 ms and
+1,793.7 ms after attach. Reconstructed across the pair:
+
+    7551:  eos->attach 1,701.0 + attach->first_heard 1,370.1 =  3,071.1 ms
+    7553:  eos->attach 1,850.0 + attach->first_heard 1,793.7 =  3,643.7 ms
+
+**Both land inside results 95 A's reconstructed 2.6-4.8 s band (p50
+3,134.6 ms), and both match what Ryan reported hearing in results 44.**
+The field itself is off by 83 minutes on one of them.
+
+**A SECOND STAMP FAULT, NOT THE ONE 95 A NAMED:** `7553` reports
+**`first_partial = -910.9 ms`** -- a partial transcript arriving nine
+hundred milliseconds *before* the end of speech it is anchored to. On
+7551 the same leg reads +436.2 ms. A negative first_partial is not the
+`_audio_run_id` fallback at `session.py:4020`; it is its own question and
+is **not** diagnosed here. Recorded so it is not lost.
+
+**What this does confirm, plainly:** the restarted STT opened a session,
+produced partials, committed on the silence threshold and finalised,
+twice, for a real speaker. **What it still does not confirm** is the
+readiness barrier under a SIGTERM -- that remains gx10-2's own receipt.
