@@ -263,6 +263,35 @@ char), false, true, false, true. TTFT 1,729 / 546 / 478 ms with
 "conversationally the robot is in good shape this morning, no missed
 words in transcription, quick to reply, tool usage working well."
 
+## No fault; a carry-forward on wake turns (2026-09-25 17:54Z, gx10-1)
+
+The second pass is not failing: the brain reaches :18804 (404 in 0.9 ms);
+it ran normally through 16:48Z with real costs (second_pass_ms 21.4, 35.8,
+172.7, 149.0, 115.2, 169.4; differ alternating), and its two failures were
+visible (`second_pass_error` 16:46:12Z, `second_pass_timeout` 16:48:02Z).
+There has been NO voice turn since 16:48:09Z: the four later `reachy` turns
+were the robot's own replies and two wake-triggered user rows with empty
+`source` (7600 an arrival wake at 17:20Z, 7602 a dwell wake at 17:24Z), so
+gx10-2's "no request since 16:40" was the expected reading. gx10-1's
+"he spoke four more turns" is STRUCK: rows in `turns` were counted as his
+without reading `source` or the trigger.
+
+REAL FAULT, B.7 (gx10-2, small): the reply-side `turn_marks` rows at
+17:20:09.531Z and 17:24:57.950Z carry `stt_source='second_pass'` and
+`second_pass_ms=113.9`, identical to the 16:48:09.767Z mic-side row 36
+minutes earlier, on turns where no STT ran: the reply-side copy over the
+`speech_end_key` join carries the LAST KNOWN mic-side value forward when no
+mic-side row joins, instead of NULL. The `_audio_run_id` shape again (a
+fallback to the last value rather than absent). RULED: the copy writes
+NULL for every second-pass field when no mic-side row joins for THAT turn,
+with a test on a wake-triggered turn following a voice turn (must read
+NULL, not the previous turn's values), seen to fail first; and results 108
+Part C carries the caveat that `stt_source` on a reply-side row is
+trustworthy only on voice turns until B.7 lands (its current table is all
+voice turns, so its numbers stand). Flagged, not chased: the 17:24Z wake is
+`unknown:450ed9:dwell`, an unknown person dwelling while n_present reads 1
+with Ryan resolved.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
