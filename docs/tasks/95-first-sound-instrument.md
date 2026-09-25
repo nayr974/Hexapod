@@ -72,6 +72,42 @@ change needs a line in `session.py`, stop and say so; it waits for 91's
 hand-back. One commit, hash to the planning session; gx10-1 publishes at
 its next gated restart and runs B.2 on Ryan's next turns.
 
+## Part D: `first_partial` negative (2026-09-25 05:48Z, from gx10-1's read, cfd78c33)
+
+`first_partial` is negative on four of the last five `speech_end` rows
+(-337.9, -457.8, -1,360.4, -910.9 ms against +436.2 on 7551): a partial
+arriving before the end of the speech it is anchored to. Not the
+`_audio_run_id` fault; its own question, now the majority case. D.1
+(gx10-1, read): which anchor and which partial the field pairs (the first
+partial of the utterance, which SHOULD precede speech_end, or the first
+after it); whether the sign is the definition (a partial before
+speech_end is the streaming STT working) or a pairing fault; against
+results 82's partial-lag work. D.2: the field's definition written into
+marks.py beside the mark, and the reader's rule for its sign, in the
+same change as Part B, or the field dropped if it measures nothing.
+
+TTS confirmed over the link at 05:46:52Z with five real syntheses since
+the 05:42:42Z serve point at clause-to-first-byte 724.3 / 643.1 / 682.3
+/ 607.5 / 583.7 ms, on results 95 A's leg 6 (p50 592.1, p90 641.3); the
+Pi's playback leg unchanged (65.7 to 101.4 ms). 3f3c0f41.
+
+## Part D answered (2026-09-25 06:02Z, gx10-1, 7cd620be): the sign is the definition
+
+Negative `first_partial` is the DEFINITION, not a fault: `session.py:
+1600-1602` stamps it on the first partial of THIS utterance, which
+normally arrives while he is still speaking. Decided three ways:
+spearman(leg, words) -0.855, -290 ms a word, median monotone from +607.6
+ms at 0 words to -3,224.4 at 15; 0 of 4,123 rows show the carry-over
+signature; the guard against carry-over is in the source. gx10-1's
+"now the majority case" retracted: it has been the majority every day
+the instrument has existed (74.7 to 92.8 percent), and the one positive
+row is a 2-word turn, not a diarization follow-on. Results 44:803 had
+said so in terms; two results files re-misdiagnosed it in one night
+because the definition was never beside the mark. D.2 stands as ruled:
+the definition written beside the writer (done in 7cd620be), the field
+kept; four bench readers read it, nothing in brain/ or tests/ does. Both
+results files carry dated corrections.
+
 ## Hazards
 
 No store on gx10-2: the read is gx10-1's; the code is tested with

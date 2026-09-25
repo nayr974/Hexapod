@@ -82,6 +82,18 @@ C.2. Before/after on Ryan's next turns, same query as A.1: uncached
 tokens p50 and first-request TTFT p50; the saving stated against the
 230 ms ceiling; if it is under 50 ms, say so plainly and stop.
 
+## For Part B's read (2026-09-25 06:02Z): the reseal margin
+
+The aligner instrument's first live reading (task 104, 05:59:37Z) showed a
+history reseal landing at `17508 -> 17600, slack 58`, inside twice the
+34-token skip window and not skipping, while the bootstrap sits at slack
+678. Part B's read of the re-seal-to-warm window also reads the reseal
+path's slack distribution from the new lines as they accrue (how often a
+reseal lands inside the window and skips a block), since a reseal that
+skips costs his next turn 1,600 tokens by the same mechanism as the
+warm-timing mode and would be indistinguishable from it in the uncached
+count alone.
+
 ## Hazards
 
 Nothing of Ryan's: token counts and line names, never rendered text

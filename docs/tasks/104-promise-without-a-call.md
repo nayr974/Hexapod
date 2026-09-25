@@ -357,6 +357,26 @@ commit, the child pid, and the knobs. The `/metrics` hazard item (task 96)
 rides the restart after it, not this one, unless it is green and committed
 before the gate is read.
 
+## The item 4 restart (2026-09-25 06:02Z, gx10-1): 05:59:37Z, child 2866263
+
+Gate re-read immediately before, open on four clauses, 650 s since his
+last turn (05:48:35Z; Ryan had said "I am done"). Publishes four commits:
+fb7e4d17 (item 4's fields), d03ee72e (the aligner instrument), 2c20613e
+(`BRAIN_PREFIX_BLOCK` required plus the fresh-box template fix), 7cd620be
+(the `first_partial` corrections). Knobs from the child: PREFIX_BLOCK 1600,
+MIN_SILENCE_S 0.5, CAMERA_TIER a, MIND_LOOP 1, TIER_A_MODEL
+qwen3.8-flash-next. THE INSTRUMENT'S FIRST LIVE READING: `13688 -> 14400
+... block 1600, skipped 0, slack 678`; `14527 -> 16000 ... skipped 0, slack
+1439`; the block pin resolved through the new required path
+(`BlockSize(1600, 'env')`); no prefix moved. AND A NEAR-MISS ON THE
+RESEAL PATH: `17508 -> 17600 tokens, 58 filler words, ... skipped 0, slack
+58`, a history reseal inside twice the 34-token danger window that did
+not skip; under the old line it read like any healthy alignment. The
+bootstrap has 678 tokens of slack; a reseal had 58. Item 4's fields:
+`promises_cut` live on `history_reseed`; `opens_with_promise` and
+`room_block` appear on his next conversation (no turn driven; the live
+session is never a bench).
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
