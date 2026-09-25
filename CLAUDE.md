@@ -1274,6 +1274,14 @@ other worker's box; a brief names the box it is for.
   needs his yes. The quiet gate and the announced step line stay
   because they keep measurements clean and the record honest, not to
   protect uptime.
+  A gated restart waits on a longer quiet than a bench unit does, because
+  the cost it imposes on him is larger: a bench unit dropped for his turn
+  costs five rows and re-runs after a 120 s settle; a brain restart mutes
+  the robot for minutes and re-warms the prefix. The restart waits until
+  600 s have passed since his last turn (the gate re-read immediately
+  before it), while he is awake and talking; when he is away the direct
+  read alone decides (gx10-1, 2026-09-25 01:54Z, held ten minutes after
+  his 01:43:33Z turn).
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one
