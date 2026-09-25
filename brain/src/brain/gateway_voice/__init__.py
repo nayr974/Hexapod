@@ -39,6 +39,7 @@ here: `REWRITE-PLAN.md` 6.1 gives it to the brain, and it lives at
 from __future__ import annotations
 
 from .config import VoiceConfig
+from .cut import CutTap, build_turn_cut_row
 from .driven import RunObserver, RunObservers
 from .marks import (
     LEDGER_SOURCE,
@@ -47,7 +48,6 @@ from .marks import (
     build_turn_marks_row,
     store_marks_sink,
 )
-from .cut import CutTap, build_turn_cut_row
 from .protocol import (
     ENGINE_UNAVAILABLE_CLOSE_CODE,
     ERROR_CODES,

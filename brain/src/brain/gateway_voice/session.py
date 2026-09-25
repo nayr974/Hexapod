@@ -64,16 +64,16 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from .. import speaking_state, speech_onset
+from ..context.emotion_tags import EmotionSpan, parse_tags
+from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
     SPEAKING_REASON_CANCELLED,
     SPEAKING_REASON_DRAINED,
     SPEAKING_REASON_ENQUEUE,
 )
-from ..context.emotion_tags import EmotionSpan, parse_tags
-from ..mind_loop.speech_outcome import RECORDER
+from ..store.store import utcnow
 from ..turn import rows as turn_rows
 from ..turn import why  # noqa: F401
-from ..store.store import utcnow
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
