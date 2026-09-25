@@ -1159,6 +1159,20 @@ history, perception frame and gallery views, enrollment, voice settings and
 clone management, STT substitutions, robot control, integration status,
 health. The parked wall dashboard and the legacy hash redirects go.
 
+Amendment 2026-09-25 (Ryan): the `web2` SPA IS the "Organism View" (RRRobot
+`docs/build-notes/console-v2-spec-2026-06-12.md`; the v1 console was removed
+2026-06-15 and it became the only console), and this section kept its
+FEATURE LIST while leaving out its ARCHITECTURE, which is the part Ryan
+asked after: a home screen that is a live map of the organism's six stages
+(WORLD, PERCEIVE, FEEL, THINK, ACT, REMEMBER) with a heartbeat per node and
+events pulsing along the edges; drill-down rather than tabs (map, domain,
+collection, entity, URL-routed and deep-linkable); every rendered name a
+link to its entity page (a person, an object instance, a curiosity, a run,
+a job); raw JSON kept at the bottom of every page; three modes, Home (the
+organism), Live (the debugging wall, which is what the rewrite's console
+is today) and Settings. The spec is the spec for Phase 7's console, in
+full, not the feature list alone.
+
 Re-derive: one SPA against the section 5.6 API and event stream. Whether to
 carry the 5,100 lines of vanilla JS or rebuild is decided by how much of it
 is data-plane plumbing against the old routes; the survey suggests most of
@@ -1468,6 +1482,17 @@ across a room, and the room model survives a translation. This is the
 Out of the rewrite's scope as of 2026-09-15 by Ryan's word (6.7): no leg
 rig, no balance, no base; the depth-camera half stays a possible later
 slice; contracts may name the base's frames as placeholders.
+
+Direction 2026-09-25 (Ryan, after the performance push of 09-21 to 09-25):
+"Let's work to close out Phase 5, the housekeeping items, then switch over
+to the remaining console views. The console is a substantial project. What
+we have now is okay for debugging, but the RRRobot project had a second
+view that was structured around the robot as an organism, showing the
+robot systems, different layers, and interactions between them." So the
+order from here: Phase 5's residue and the Phase 4 leftovers as a closure
+brief; the housekeeping items found in the push; then Phase 7's console
+with the Organism View's architecture (6.5's amendment) as its spec, the
+present console becoming its Live mode.
 
 **Phase 7, full console and decommission.** The remaining console views
 (galleries, enrollment, voice clone, STT substitutions, robot control,
