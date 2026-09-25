@@ -1,24 +1,23 @@
 #!/usr/bin/env python3
 """Offline fixtures/fake Docker only. No Docker socket, GPU, service or model use."""
-import copy
 import contextlib
-import io
+import copy
 import hashlib
-import importlib.util
+import io
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import live_plan as lp
-import boot_actor as ba
+import boot_actor as ba  # noqa: E402 -- resolves only via the sys.path.insert above
+import live_plan as lp  # noqa: E402 -- same
 
 ROOT = HERE.parents[1]
 OUT = ROOT / 'bench/model-performance-d9d10/gx10-2'
@@ -78,7 +77,10 @@ for item in binds:
                    'RW': len(pieces) == 2, 'Propagation': 'rprivate'})
 image_id = 'sha256:' + 'a' * 64
 old_id, new_id = 'b' * 64, 'c' * 64
-image = {'Id': image_id, 'Config': {'Env': ['PATH=/usr/local/bin:/usr/bin', 'IMAGE_DEFAULT=not-replayed']}}
+image = {
+    "Id": image_id,
+    "Config": {"Env": ["PATH=/usr/local/bin:/usr/bin", "IMAGE_DEFAULT=not-replayed"]},
+}
 source = {'Id': old_id, 'Name': '/qwen38-flash', 'Image': image_id,
           'State': {'Running': True}, 'Path': 'vllm', 'Args': ['serve'] + cmd,
           'Config': {'Image': 'vllm/vllm-openai:qwen38-flash-next',
@@ -108,7 +110,9 @@ class FakeDocker:
 
     def container(self, identity):
         if identity == 'qwen38-flash':
-            return copy.deepcopy(next(v for v in self.items.values() if v['Name'] == '/qwen38-flash'))
+            return copy.deepcopy(
+                next(v for v in self.items.values() if v["Name"] == "/qwen38-flash")
+            )
         return copy.deepcopy(self.items[identity])
 
     def image(self, identity):
@@ -178,7 +182,11 @@ class FakeHost:
         self.watching = False
 
     def listeners(self):
-        return {'0.0.0.0:43210'} if self.started_watch and self.fail == 'listener' else {'127.0.0.1:22'}
+        return (
+            {"0.0.0.0:43210"}
+            if self.started_watch and self.fail == "listener"
+            else {"127.0.0.1:22"}
+        )
 
     def models_ready(self):
         return self.fail != 'timeout'
@@ -219,7 +227,12 @@ with patch.object(lp, 'file_receipts', return_value=plan['files']):
     else:
         raise AssertionError('raw source fingerprint drift accepted')
     passed('source null-to-false drift still fails raw captured fingerprint recheck')
-    for baseline_value, candidate_value in [(None, None), (None, False), (False, None), (False, False)]:
+    for baseline_value, candidate_value in [
+        (None, None),
+        (None, False),
+        (False, None),
+        (False, False),
+    ]:
         baseline = copy.deepcopy(source)
         candidate = copy.deepcopy(docker.items[cid])
         baseline['HostConfig']['OomKillDisable'] = baseline_value
@@ -263,7 +276,15 @@ with patch.object(lp, 'file_receipts', return_value=plan['files']):
     else:
         raise AssertionError('silently dropped HostConfig field accepted')
     passed('unknown HostConfig field loss refuses and deletes only stopped candidate')
-    for failure in [None, 'launch-watch', 'lost-watch', 'listener', 'timeout', 'policy-readback', 'start-response-lost']:
+    for failure in [
+        None,
+        "launch-watch",
+        "lost-watch",
+        "listener",
+        "timeout",
+        "policy-readback",
+        "start-response-lost",
+    ]:
         docker = FakeDocker(fail=failure)
         lp.create_stopped(docker, plan, 'fixture-owner')
         docker.items[old_id]['State']['Running'] = False
@@ -284,7 +305,15 @@ with patch.object(lp, 'file_receipts', return_value=plan['files']):
             assert failure is None
             assert docker.items[new_id]['HostConfig']['RestartPolicy']['Name'] == 'unless-stopped'
         passed('boot actor ' + (failure or 'success + policy readback'))
-    for failure in [None, 'launch-watch', 'lost-watch', 'listener', 'timeout', 'policy-readback', 'start-response-lost']:
+    for failure in [
+        None,
+        "launch-watch",
+        "lost-watch",
+        "listener",
+        "timeout",
+        "policy-readback",
+        "start-response-lost",
+    ]:
         docker = FakeDocker(fail=failure)
         lp.create_stopped(docker, plan, 'fixture-owner')
         docker.items[old_id]['State']['Running'] = False
@@ -293,12 +322,14 @@ with patch.object(lp, 'file_receipts', return_value=plan['files']):
         receipt = {'candidate_id': new_id, 'plan_sha256': lp.digest(plan)}
         try:
             with contextlib.redirect_stdout(io.StringIO()):
-                ba.boot(docker, host, plan, receipt, 'fixture-owner', WORK, ceiling=10, rollback=True)
+                ba.boot(
+                    docker, host, plan, receipt, "fixture-owner", WORK, ceiling=10, rollback=True
+                )
         except ValueError:
             assert failure is not None
-            assert not docker.items[old_id]['State']['Running']
-            assert docker.items[old_id]['HostConfig']['RestartPolicy']['Name'] == 'no'
-            assert 'stop-watch-unit' in host.events
+            assert not docker.items[old_id]["State"]["Running"]
+            assert docker.items[old_id]["HostConfig"]["RestartPolicy"]["Name"] == "no"
+            assert "stop-watch-unit" in host.events
         else:
             assert failure is None
             assert docker.items[old_id]['State']['Running']
@@ -309,7 +340,16 @@ with patch.object(lp, 'file_receipts', return_value=plan['files']):
         if failure == 'launch-watch':
             # Same plan/receipt can retry only the known stopped/no failure state.
             with contextlib.redirect_stdout(io.StringIO()):
-                ba.boot(docker, FakeHost(), plan, receipt, 'fixture-owner', WORK, ceiling=10, rollback=True)
+                ba.boot(
+                    docker,
+                    FakeHost(),
+                    plan,
+                    receipt,
+                    "fixture-owner",
+                    WORK,
+                    ceiling=10,
+                    rollback=True,
+                )
             assert docker.items[old_id]['State']['Running']
             assert docker.items[old_id]['HostConfig']['RestartPolicy']['Name'] == 'unless-stopped'
             passed('rollback retry after failed watcher launch restores original policy')
@@ -327,12 +367,25 @@ with patch.object(lp, 'file_receipts', return_value=plan['files']):
     passed('rollback retry refuses unrelated config drift')
 
 for name, mutate in (
-    ('unexpected env', lambda s: s['Config']['Env'].append('PRIVATE_UNKNOWN=do-not-serialize')),
-    ('credential env', lambda s: s['Config']['Env'].append('API_KEY=do-not-serialize')),
-    ('wrong seq baseline', lambda s: s['Config']['Cmd'].__setitem__(s['Config']['Cmd'].index('--max-num-seqs')+1,'8')),
-    ('writeable module', lambda s: s['Mounts'][1].update(RW=True)),
-    ('loopback env missing', lambda s: s['Config'].update(Env=[v for v in s['Config']['Env'] if not v.startswith('GLOO_SOCKET_IFNAME=')])),
-    ('logging options', lambda s: s['HostConfig']['LogConfig'].update(Config={'custom':'do-not-serialize'})),
+    ("unexpected env", lambda s: s["Config"]["Env"].append("PRIVATE_UNKNOWN=do-not-serialize")),
+    ("credential env", lambda s: s["Config"]["Env"].append("API_KEY=do-not-serialize")),
+    (
+        "wrong seq baseline",
+        lambda s: s["Config"]["Cmd"].__setitem__(
+            s["Config"]["Cmd"].index("--max-num-seqs") + 1, "8"
+        ),
+    ),
+    ("writeable module", lambda s: s["Mounts"][1].update(RW=True)),
+    (
+        "loopback env missing",
+        lambda s: s["Config"].update(
+            Env=[v for v in s["Config"]["Env"] if not v.startswith("GLOO_SOCKET_IFNAME=")]
+        ),
+    ),
+    (
+        "logging options",
+        lambda s: s["HostConfig"]["LogConfig"].update(Config={"custom": "do-not-serialize"}),
+    ),
 ):
     changed = copy.deepcopy(source)
     mutate(changed)
@@ -385,7 +438,15 @@ report = {'fixture_only': True, 'cases': records,
           'unverified': ['real Docker API config roundtrip', 'actual owner live baseline',
                          'real boot/memory/latency/quality/restart/watchdog behavior']}
 (OUT / 'immutable-live-checks.json').write_text(json.dumps(report, indent=2)+'\n')
-(OUT / 'immutable-live-fixture-plan.json').write_text(json.dumps({
-    **plan, 'fixture_only': True,
-    'note': 'NONDEPLOYABLE FIXTURE: fabricated Docker IDs/host/config; never use on owner'}, indent=2)+'\n')
+(OUT / "immutable-live-fixture-plan.json").write_text(
+    json.dumps(
+        {
+            **plan,
+            "fixture_only": True,
+            "note": "NONDEPLOYABLE FIXTURE: fabricated Docker IDs/host/config; never use on owner",
+        },
+        indent=2,
+    )
+    + "\n"
+)
 print(f'PASS {len(records)} recorded checks; fixtures only; real Docker/service calls = 0')

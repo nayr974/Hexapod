@@ -4,13 +4,13 @@ import argparse
 import ipaddress
 import json
 import os
-from pathlib import Path
-import socket
 import signal
+import socket
 import subprocess
 import sys
 import time
 import urllib.request
+from pathlib import Path
 
 from live_plan import Docker, compare_candidate, digest, need, recheck
 
@@ -25,7 +25,9 @@ class Host:
         return result
 
     def active(self):
-        r = self.command(['systemctl', '--user', 'show', WATCH_UNIT, '-p', 'ActiveState', '--value'], False)
+        r = self.command(
+            ["systemctl", "--user", "show", WATCH_UNIT, "-p", "ActiveState", "--value"], False
+        )
         return r.returncode == 0 and r.stdout.strip() == 'active'
 
     def start_watch(self, plan, log):
@@ -55,7 +57,10 @@ class Host:
         return {line.split()[3] for line in result.stdout.splitlines() if len(line.split()) >= 4}
 
     def memory_gate(self):
-        fields = {line.split(':')[0]: int(line.split()[1]) for line in Path('/proc/meminfo').read_text().splitlines()}
+        fields = {
+            line.split(":")[0]: int(line.split()[1])
+            for line in Path("/proc/meminfo").read_text().splitlines()
+        }
         print('MemAvailable_kB=' + str(fields['MemAvailable']), flush=True)
         print(Path('/proc/pressure/memory').read_text(), flush=True)
         need(fields['MemAvailable'] >= 100 * 1024**2, 'below inherited 96GiB+4GiB startup gate')
@@ -113,7 +118,9 @@ def boot(docker, host, plan, receipt, owner_host, log_dir, ceiling=1200, rollbac
             docker.call('POST', '/containers/' + cid + '/update', {
                 'RestartPolicy': {'Name': 'no', 'MaximumRetryCount': 0}})
         docker.call('POST', '/containers/' + cid + '/start')
-        host.start_watch(plan, Path(log_dir) / ('rollback-memwatch.log' if rollback else 'memwatch.log'))
+        host.start_watch(
+            plan, Path(log_dir) / ("rollback-memwatch.log" if rollback else "memwatch.log")
+        )
         # A separate systemd SERVICE runs this entire actor; harness death
         # cannot discard the policy update. This is also its scheduled read.
         end = host.clock() + ceiling
@@ -129,11 +136,19 @@ def boot(docker, host, plan, receipt, owner_host, log_dir, ceiling=1200, rollbac
                 need(docker.container('qwen38-flash')['Id'] == cid, 'canonical container changed')
                 docker.call('POST', '/containers/' + cid + '/update', {
                     'RestartPolicy': {'Name': 'unless-stopped', 'MaximumRetryCount': 0}})
-                need(docker.container(cid)['HostConfig']['RestartPolicy'] == {
-                    'Name': 'unless-stopped', 'MaximumRetryCount': 0}, 'restart-policy readback failed')
+                need(
+                    docker.container(cid)["HostConfig"]["RestartPolicy"]
+                    == {"Name": "unless-stopped", "MaximumRetryCount": 0},
+                    "restart-policy readback failed",
+                )
                 need(host.active(), 'memwatch lost after policy update')
-                print(role + ': SERVE observed /v1/models 200; loopback and unless-stopped readback passed; '
-                      'block/KV/quality and owner post-SERVE gate still require their own reads.', flush=True)
+                print(
+                    role
+                    + ": SERVE observed /v1/models 200; loopback and "
+                    "unless-stopped readback passed; "
+                    "block/KV/quality and owner post-SERVE gate still require their own reads.",
+                    flush=True,
+                )
                 return
             print('waiting: ' + role + ' running, memwatch active, restart=no', flush=True)
             host.sleep(5)
@@ -152,7 +167,10 @@ def boot(docker, host, plan, receipt, owner_host, log_dir, ceiling=1200, rollbac
                     if docker.container(cid)['State']['Running']:
                         docker.call('POST', '/containers/' + cid + '/stop?t=30')
             need(not docker.container(cid)['State']['Running'], 'failed to confirm target stopped')
-            print('FAILED: ' + role + ' stopped with restart=no; containers and mounts retained.', flush=True)
+            print(
+                "FAILED: " + role + " stopped with restart=no; containers and mounts retained.",
+                flush=True,
+            )
         raise
 
 
@@ -164,7 +182,11 @@ def main():
     parser.add_argument('--plan', required=True)
     parser.add_argument('--receipt', required=True)
     parser.add_argument('--log-dir', required=True)
-    parser.add_argument('--rollback', action='store_true', help='restore the retained baseline under its own service')
+    parser.add_argument(
+        "--rollback",
+        action="store_true",
+        help="restore the retained baseline under its own service",
+    )
     args = parser.parse_args()
     # It must be a detached service, not an interactive shell/scope.
     cgroup = Path('/proc/self/cgroup').read_text()
@@ -180,5 +202,9 @@ if __name__ == '__main__':
     try:
         main()
     except Exception as error:
-        print('D9/D10 boot refused: ' + (str(error) if isinstance(error, ValueError) else type(error).__name__), file=sys.stderr)
+        print(
+            "D9/D10 boot refused: "
+            + (str(error) if isinstance(error, ValueError) else type(error).__name__),
+            file=sys.stderr,
+        )
         sys.exit(2)

@@ -15,14 +15,12 @@ scrape <10 ms -- about 3 % of one core, continuous.
 One line per second, TSV, one file per UTC day. Never rotates or deletes; a
 reader that wants a window seeks by the stamp.
 """
-import json
-import os
 import pathlib
 import subprocess
 import sys
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 OUT = pathlib.Path.home() / ".local/state/hexapod/1hz"
 TIERB = "http://192.168.200.2:8004/metrics"
@@ -186,7 +184,7 @@ def main():
     try:
         while True:
             t0 = time.time()
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             d = now.strftime("%Y-%m-%d")
             if d != day:
                 if fh:

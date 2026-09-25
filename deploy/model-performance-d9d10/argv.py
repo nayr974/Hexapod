@@ -6,9 +6,9 @@ The paired overrides are intentionally closed to the reviewed configurations.
 """
 import json
 import os
-from pathlib import Path
 import shlex
 import sys
+from pathlib import Path
 
 
 def require(condition, message):
@@ -39,7 +39,10 @@ def stage_path():
     require(not (stage / '.env').is_symlink(), 'symlinked stage env unsupported')
     require(not (stage / 'files').is_symlink(), 'symlinked stage files unsupported')
     if settings()[1] == 8:
-        require(stage.name.endswith('-mtp0-d9d10'), 'expanded profile needs a separate -mtp0-d9d10 stage')
+        require(
+            stage.name.endswith("-mtp0-d9d10"),
+            "expanded profile needs a separate -mtp0-d9d10 stage",
+        )
     return stage
 
 
@@ -51,8 +54,14 @@ def parse(path):
     # This is data, not a shell program. No substitutions, operators or secrets.
     require(not any(any(c in t for c in '$`;|&<>\n\r') for t in tokens),
             'shell syntax/substitution in written command is unsupported')
-    require(not any(('=' in t and t.split('=', 1)[0].upper().endswith(('TOKEN', 'API_KEY', 'SECRET'))) or t.startswith('hf_')
-                    for t in tokens), 'possible credential in written command; contents withheld')
+    require(
+        not any(
+            ("=" in t and t.split("=", 1)[0].upper().endswith(("TOKEN", "API_KEY", "SECRET")))
+            or t.startswith("hf_")
+            for t in tokens
+        ),
+        "possible credential in written command; contents withheld",
+    )
     return tokens[1:]
 
 
@@ -153,8 +162,16 @@ def main():
         print(json.dumps(parse(sys.argv[2])))
     elif action == 'cg':
         _, seqs, _ = settings()
-        print(json.dumps({'mode': 0, 'cudagraph_mode': 'FULL_DECODE_ONLY',
-                          'cudagraph_capture_sizes': list(range(1, seqs + 1))}, separators=(',', ':')))
+        print(
+            json.dumps(
+                {
+                    "mode": 0,
+                    "cudagraph_mode": "FULL_DECODE_ONLY",
+                    "cudagraph_capture_sizes": list(range(1, seqs + 1)),
+                },
+                separators=(",", ":"),
+            )
+        )
     elif action == 'stage-env':
         stage_env(sys.argv[2])
     elif action == 'verify':

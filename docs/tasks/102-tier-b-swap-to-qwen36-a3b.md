@@ -30,7 +30,7 @@ venv, kills every Qwen3_5 load in `profile_run` (twelve of twelve).
 A.1. A new `--user` unit file under `deploy/gx10-2/`, `tier-b-vllm.service`'s
 successor, honouring the contract gx10-2 read from the live unit and its
 consumers: served name `tier-b`; bind `${HEXAPOD_BIND_ADDR}:8004` (the 1 Hz
-sampler probes `http://192.168.200.2:8004/metrics`, `hexapod-1hz-sampler.py:28`,
+sampler probes `http://192.168.200.2:8004/metrics`, `hexapod-1hz-sampler.py:26`,
 and gx10-1's brain is the other consumer; never loopback); `Type=simple`,
 `Restart=always`, `TimeoutStartSec=900`; `EnvironmentFile` box.env then
 the optional speech-box.env (the key never on an argv); the log dir

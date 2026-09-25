@@ -31,7 +31,7 @@ def patched():
 # D9_D10_ARGV_ONLY=1 DRY_RUN=1: offline same assembled RUN, no Docker/preflight.
 # This patch is NOT launch approval; inherited staging/image-read issues remain.
 ''')
-    old = '''D7_CG_MTP0='{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4]}'  # start.sh:698-718, CUDAGRAPH_CAPTURE_SIZES=auto at K=0, MAX_NUM_SEQS 4'''
+    old = """D7_CG_MTP0='{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4]}'  # start.sh:698-718, CUDAGRAPH_CAPTURE_SIZES=auto at K=0, MAX_NUM_SEQS 4"""
     replace(old, '''D9_HELPER="$REPO_DIR/deploy/model-performance-d9d10/argv.py"
 export MTP_TOKENS
 export MIA_MAX_NUM_SEQS="${MIA_MAX_NUM_SEQS:-4}"
@@ -58,28 +58,42 @@ esac
 ''')
     # Replace shell evaluation with a restricted data parser in every mode.
     start = text.index('parse_written() {')
-    end = text.index('\n# =====================================================================', start)
+    end = text.index(
+        "\n# =====================================================================", start
+    )
     text = text[:start] + '''parse_written() {  # parse as data: never source the written command
   local parsed
   parsed="$(python3 "$D9_HELPER" parse "$1")" || die "written argv refused"
   mapfile -d '' -t WRITTEN < <(printf '%s' "$parsed" | python3 "$D9_HELPER" nul)
 }
 ''' + text[end:]
-    replace('[ "$v" = 4 ] && ok "--max-num-seqs $v" || fail "--max-num-seqs \'$v\' (4 served)"',
-            '[ "$v" = "$MIA_MAX_NUM_SEQS" ] && ok "--max-num-seqs $v" || fail "sequence override mismatch"')
-    replace('[ "$v" = 2048 ] && ok "--max-num-batched-tokens $v" || fail "--max-num-batched-tokens \'$v\' (2048 served)"',
-            '[ "$v" = "$MIA_MAX_NUM_BATCHED_TOKENS" ] && ok "--max-num-batched-tokens $v" || fail "batch override mismatch"')
+    replace(
+        '[ "$v" = 4 ] && ok "--max-num-seqs $v" || fail "--max-num-seqs \'$v\' (4 served)"',
+        '[ "$v" = "$MIA_MAX_NUM_SEQS" ] && ok "--max-num-seqs $v" || fail "sequence override mismatch"',
+    )
+    replace(
+        '[ "$v" = 2048 ] && ok "--max-num-batched-tokens $v" || fail "--max-num-batched-tokens \'$v\' (2048 served)"',
+        '[ "$v" = "$MIA_MAX_NUM_BATCHED_TOKENS" ] && ok "--max-num-batched-tokens $v" || fail "batch override mismatch"',
+    )
     replace('S=1..4)"', 'S=1..$MIA_MAX_NUM_SEQS)"')
-    replace('  # start.sh --no-launch, clean environment', '''  # D9/D10: exactly two known lines, no execution or secret values printed.
+    replace(
+        "  # start.sh --no-launch, clean environment",
+        """  # D9/D10: exactly two known lines, no execution or secret values printed.
   python3 "$D9_HELPER" stage-env "$STAGE_DIR/.env" || die "stage overrides refused"
   echo "   D9/D10 staged profile: seqs=$MIA_MAX_NUM_SEQS batch=$MIA_MAX_NUM_BATCHED_TOKENS; captures=$D7_CG_MTP0 (MTP off)"
 
-  # start.sh --no-launch, clean environment''')
-    replace('    if [ -f "$STAGE_DIR/.last_launch.sh" ]; then', '''    if [ -n "${D9_D10_INPUT:-}" ]; then
+  # start.sh --no-launch, clean environment""",
+    )
+    replace(
+        '    if [ -f "$STAGE_DIR/.last_launch.sh" ]; then',
+        """    if [ -n "${D9_D10_INPUT:-}" ]; then
       WRITTEN_FILE="$D9_D10_INPUT"
       INPUT_LABEL="OFFLINE HISTORICAL FIXTURE; NOT LIVE-VERIFIED"
-    elif [ -f "$STAGE_DIR/.last_launch.sh" ]; then''')
-    replace('transform\n\nif [ "$MODE" = dry ]; then', '''transform
+    elif [ -f "$STAGE_DIR/.last_launch.sh" ]; then""",
+    )
+    replace(
+        'transform\n\nif [ "$MODE" = dry ]; then',
+        """transform
 # All paths verify the same RUN array, before printing or Docker execution.
 printf '%s\\0' "${RUN[@]}" | python3 "$D9_HELPER" verify || die "assembled argv refused"
 
@@ -95,7 +109,8 @@ if [ "${D9_D10_ARGV_ONLY:-0}" = 1 ]; then
   exit 0
 fi
 
-if [ "$MODE" = dry ]; then''')
+if [ "$MODE" = dry ]; then""",
+    )
     replace('capture sizes auto at K=0 -> [1,2,3,4] (:698-718);',
             'capture sizes auto at K=0 -> $D7_CG_MTP0 (:698-718);')
     return original, text
