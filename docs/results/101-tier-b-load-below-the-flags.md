@@ -438,13 +438,35 @@ unavailable memory.
 
 **Arm 3 (`transformers` 5.16.1 against 5.15.1) is not needed** and is not run.
 
-## The remaining work, not done here
+## The live venv now carries them, and the staged copy is gone
 
-The **live** venv still lacks the two packages, so the 4B way back would still
-compile kernels at load. Installing them into it is the obvious fix and is
-**deliberately not done in this window**: it is the documented way back for
-Tier B, and changing it is its own step with its own step line. The staged copy
-is left in place as both the evidence and the staging for that change.
+Done as its own step at 08:44Z, with no outage — the 4B unit reads `not-found`
+and `inactive`, so nothing was running from that venv.
+
+`flashinfer_cubin` and `flashinfer_jit_cache` installed into
+`/home/ryan/venvs/vllm` at the image's exact versions. **A directory copy, not
+a wheel install, and the reason is recorded**: `flashinfer-cubin` is not on
+PyPI and `uv` refuses it by version, so the artefacts come from
+`vllm/vllm-openai:v0.28.0` itself.
+
+Verified by the venv's own interpreter rather than assumed, and the arm-2
+shebang trap checked here too:
+
+    sys.prefix           : /home/ryan/venvs/vllm
+    flashinfer_cubin     : PRESENT     flashinfer-cubin     0.6.16.post3
+    flashinfer_jit_cache : PRESENT     flashinfer-jit-cache 0.6.16.post3+cu130
+    both import cleanly (not merely resolve)
+    bin/vllm shebang     : #!/home/ryan/venvs/vllm/bin/python
+
+**So the 4B way back no longer compiles kernels at load.** The 4B got through
+that compilation before because it is small — luck about size, not a property
+of the 4B — and this venv is the documented way back for Tier B, so it should
+not depend on that luck. The unit's header carries the fact and the one-line
+check.
+
+The staged copy was removed once the live venv imported both: **df 130 → 159
+GiB**, 14 GB reclaimed, and the live venv still imports both with the copy
+gone.
 
 ## The outage, and the watchdog binding driven in it
 
