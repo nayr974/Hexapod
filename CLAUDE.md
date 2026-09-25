@@ -972,11 +972,12 @@ other worker's box; a brief names the box it is for.
 - No agent edits `docs/HANDOFF-PLANNING-SESSION.md`: it is the planning
   session's file, appended by one writer, and a shared append-only log is
   the worst target for a read-modify-write. On 2026-09-25 20:1xZ an agent
-  that had been told to work in a worktree edited the live tree instead
-  (two live-imported packages half-edited under a `Restart=on-failure`
-  unit; the hazard checked and not materialised) and wrote the handoff
-  back from a copy read before three entries had been pulled in
-  underneath it, deleting them silently; found only because the dirty tree
+  that worked in a worktree and then copied ten finished files into the
+  live tree UNCOMMITTED (its brief said both "only a committed green
+  result reaches the live tree" and "do not commit", which cannot both be
+  met; a brief's two rules are checked against each other before it is
+  sent) also wrote the handoff back from a copy read before three entries
+  had been pulled in underneath it, deleting them silently; found only because the dirty tree
   blocked a pull, restored from `git show HEAD:` (gx10-1). And a
   long-running agent's edit to any shared file is diffed against `git
   show HEAD:` for DELETIONS before it is committed: an addition announces
