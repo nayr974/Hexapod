@@ -39,8 +39,25 @@ column A and results 55 D7 (eos→first heard 2.71 s).
    of the engine's block. Check: the distinct `cached_tokens` values
    over a day are all multiples of one number, and that number is the
    engine's line. Fix: the pin follows the printed block at every
-   engine boot (task 55 Part D). Open: a startup comparison of the pin
-   against the engine's line with a warning (item 34).
+   engine boot (task 55 Part D). **2026-09-25: the pin is now REQUIRED
+   and is the only source.** `align.resolve_block_size` took four --
+   the pin, then `/metrics` (which its own comment called "the
+   authority"), then the Tier A unit log, then a compiled-in
+   `DEFAULT_BLOCK_TOKENS = 1568` -- so an unpinned brain aligned to
+   `block_size="4"` off `/metrics`, or to a dead engine's 1,568,
+   **silently**. It now raises `BlockSizeUnset` and the brain refuses
+   to start, naming `BRAIN_PREFIX_BLOCK` and the number to set; the
+   1,568 default is deleted and neither probe is consulted.
+   `deploy/brain.env.example` carries `BRAIN_PREFIX_BLOCK=1600`
+   uncommented, because that file is the fresh-box template and a
+   required setting missing from the template is a box that will not
+   boot. The two instruments that establish 1,600 on this engine are
+   its own serve line and the cache's hit granularity (n = 2,201
+   non-zero `cached_tokens` since that line, GCD exactly 1,600, zero
+   violations of `% 1600`) -- **not** `/metrics`. Open: a startup
+   comparison of the pin against the engine's line with a warning
+   (item 34) -- still open, and now the only guess left in the path:
+   refusing without a pin does not check that the pin is *right*.
 2. **With MTP on, vLLM withholds the last complete cached block.**
    `drop_eagle_block` in `v1/core/single_type_kv_cache_manager.py` and
    the scheduler's `last_cache_position` back-off, both conditional on
@@ -782,6 +799,16 @@ once already, in the order a swap meets them.
 5. The brain's pins re-resolved at the swap: `BRAIN_PREFIX_BLOCK` to
    the printed block, `BRAIN_HISTORY_MAX_BLOCKS` to the same token span,
    the model lock to the served model and revision (item 34).
+   **`BRAIN_PREFIX_BLOCK` is REQUIRED (2026-09-25) and a swap that
+   forgets it is a brain that will not start** -- by design: the four-
+   source fallback that used to cover a forgotten pin resolved
+   `block_size="4"` off this engine's `/metrics` and mis-aligned every
+   prompt with nothing in the log to say so (invariant 1). Take the
+   number from the new engine's own serve line, confirm it against the
+   GCD of a day's non-zero `cached_tokens` before trusting it, and set
+   it in BOTH `~/.config/hexapod/brain.env` and
+   `deploy/brain.env.example` -- the template is the fresh-box path and
+   it is now the only place a new box gets the value.
 6. MTP off until the withheld block is handled (invariant 2); the
    multimodal cache off unless frames can repeat (invariant 6).
 7. The first warm's `cached_tokens` at the floor (invariants 3, 4),

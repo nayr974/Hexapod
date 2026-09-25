@@ -720,10 +720,16 @@ class Config:
     #: why it is neither a hostname nor an address).
     brain_id: str | None = None
     align: bool = True
-    #: The attention block the stable prefix is padded to. `None` -- the
-    #: default -- asks the engine (`context.align.resolve_block_size`):
-    #: Tier A's `/metrics`, then `tier_a_log`, then the measured 1,568.
-    #: `BRAIN_PREFIX_BLOCK` pins it and wins over both.
+    #: The attention block the stable prefix is padded to, from
+    #: `BRAIN_PREFIX_BLOCK`. **REQUIRED since 2026-09-25**: `None` here is not
+    #: "ask the engine" any more, it is a brain that refuses to start
+    #: (`context.align.resolve_block_size` raises `BlockSizeUnset` naming the
+    #: variable). It stays `int | None` because `Config` parses the
+    #: environment and does not validate it -- the refusal belongs at the one
+    #: place the number is used, where the message can say what to set.
+    #: `/metrics` was the authority until this date and reports `4` on this
+    #: engine; see `context/align.py`'s docstring for the two instruments that
+    #: say 1,600.
     prefix_block: int | None = None
     #: Where the Tier A unit logs, for the block-size fallback when the engine
     #: is down at brain start. `BRAIN_TIER_A_LOG`; `~` is expanded.
@@ -1475,16 +1481,23 @@ class Brain:
                 ", ".join(self.tools.names()) or "-",
             )
 
-        # Task 11 Part F: what block to pad to. Asked of the engine rather
-        # than compiled in -- Tier A resolves 1,568, not REWRITE-PLAN 6.1's
-        # 1,600, and a prefix padded to the wrong multiple ends mid-block and
-        # is re-prefilled from there on every turn (results 11, D.2).
-        self.block_size = resolve_block_size(
-            override=cfg.prefix_block,
-            metrics_url=cfg.tier_a_url,
-            log_path=cfg.tier_a_log,
-            logger=log,
-        )
+        # Task 11 Part F: what block to pad to. A prefix padded to the wrong
+        # multiple ends mid-block and is re-prefilled from there on every turn
+        # (results 11, D.2; task 55 Part D again, worse).
+        #
+        # CHANGED 2026-09-25: THIS RAISES RATHER THAN GUESSING. Task 11 asked
+        # the engine -- `/metrics` first, "the authority" -- and fell back to
+        # a compiled-in 1,568. On this engine `/metrics` reports
+        # block_size="4" and the cache demonstrably hits in 1,600-token steps
+        # (n = 2,201 non-zero `cached_tokens` since the serve line, GCD
+        # exactly 1,600, zero violations), so the authority was off by a
+        # factor of 400 and the fallback belonged to a dead engine.
+        # `BRAIN_PREFIX_BLOCK` is now required and this line refuses to start
+        # the brain without it, naming the variable
+        # (`context.align.BlockSizeUnset`). The refusal is the point: a brain
+        # that starts on the wrong block still answers, and only
+        # `cached_tokens` would ever say otherwise.
+        self.block_size = resolve_block_size(override=cfg.prefix_block, logger=log)
         self.assembler = ContextAssembler(
             pathlib.Path(cfg.prompts_root).expanduser(),
             block=self.block_size.tokens,
@@ -4755,6 +4768,11 @@ def install_token_masking(names: tuple[str, ...] = MASKED_LOGGERS) -> TokenMaski
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Local, like every other `brain.context` import in this module: the
+    # package pulls in the tokenizer chain and `main` is also the import path
+    # `--help` takes.
+    from .context import BlockSizeUnset
+
     args = parse_args(argv)
     config = config_from(args)
     logging.basicConfig(
@@ -4766,6 +4784,15 @@ def main(argv: list[str] | None = None) -> int:
         asyncio.run(serve(config))
     except KeyboardInterrupt:
         log.info("brain: interrupted")
+    except BlockSizeUnset as exc:
+        # 2026-09-25. A required setting is missing, not a crash: one legible
+        # CRITICAL line naming the variable, and a non-zero exit so systemd
+        # calls the unit `failed` rather than `active`. A traceback would say
+        # the same thing and bury it; the operator who hits this needs the
+        # sentence, and `Restart=on-failure` will put it in brain.log once
+        # every RestartSec until someone sets the variable.
+        log.critical("brain: refusing to start -- %s", exc)
+        return 1
     return 0
 
 

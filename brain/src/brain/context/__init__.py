@@ -29,11 +29,13 @@ from __future__ import annotations
 
 from .align import (
     BLOCK_TOKENS,
-    DEFAULT_BLOCK_TOKENS,
     DEFAULT_TIER_A_LOG,
+    GX10_1_BLOCK_TOKENS,
+    PREFIX_BLOCK_ENV,
     AlignedPrefix,
     AlignmentError,
     BlockSize,
+    BlockSizeUnset,
     PrefixAligner,
     StaleAlignmentError,
     align_filler,
@@ -138,7 +140,9 @@ from .views import RenderedViews, default_views_dir, render_room_view, render_se
 
 __all__ = [
     "BLOCK_TOKENS",
-    "DEFAULT_BLOCK_TOKENS",
+    "GX10_1_BLOCK_TOKENS",
+    "PREFIX_BLOCK_ENV",
+    "BlockSizeUnset",
     "DEFAULT_MAX_BLOCKS",
     "DEFAULT_ROBOT_LABEL",
     "DEFAULT_TIER_A_LOG",

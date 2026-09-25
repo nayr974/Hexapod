@@ -3,9 +3,11 @@
 `docs/rules/brain-core.md` section 8 (assembly order) and REWRITE-PLAN 6.1
 (stable prefix on a whole attention block, volatile tail at or under
 500 tokens). The block is the engine's own and is resolved at startup
-(`align.resolve_block_size`, task 11 Part F): 1,568 on gx10-1, not 6.1's
-1,600, so every assertion here is written against `BLOCK_TOKENS` and never
-against a literal. The tokenizer is injected everywhere, so the rules are asserted
+(`align.resolve_block_size`, task 11 Part F), so every assertion here is
+written against `BLOCK_TOKENS` and never against a literal. Task 11 resolved
+1,568 by asking the engine; since 2026-09-25 the block is 1,600 and it comes
+from `BRAIN_PREFIX_BLOCK` alone, which is REQUIRED -- the engine's `/metrics`
+reports `block_size="4"` on this build and is no longer consulted. The tokenizer is injected everywhere, so the rules are asserted
 against a deterministic word-budget stub; the one test that talks to Tier A
 is marked `live` and skips when the tier is down.
 """
@@ -28,7 +30,7 @@ import pytest
 from brain.app import Config
 from brain.context import (
     BLOCK_TOKENS,
-    DEFAULT_BLOCK_TOKENS,
+    PREFIX_BLOCK_ENV,
     DEFAULT_TIER_A_LOG,
     ENTITY_SCAN,
     GIST_MAX_AGE_S,
@@ -45,6 +47,7 @@ from brain.context import (
     SYSTEM_CONTEXT_DELIM,
     SYSTEM_CONTEXT_HEADER,
     TAIL_BUDGET_TOKENS,
+    BlockSizeUnset,
     ContextAssembler,
     LiveBlockSource,
     PrefixAligner,
@@ -345,19 +348,20 @@ def serving(body: str, *, status: int = 200):
         thread.join(timeout=5)
 
 
-def test_the_block_size_comes_from_the_engines_own_metrics_line():
-    """vLLM 0.28.0 publishes the resolved block as a label on
-    `vllm:cache_config_info`, which is the authority while the engine is up:
-    it is what the process serving this brain resolved."""
+def test_the_two_engine_readers_still_read_but_no_longer_decide():
+    """`block_size_from_metrics` and `block_size_from_log` are kept as
+    readers -- they are how a human asks the engine what it claims -- and
+    `resolve_block_size` does not call either one any more (2026-09-25).
+
+    They stay tested because the day someone re-promotes one to a fallback,
+    the parsing has to still be right; what must NOT come back is the ranking.
+    """
     with serving("# HELP vllm:num_requests_running x\n" + METRICS_LINE + "\n") as url:
         assert block_size_from_metrics(url) == (
             1568, f"{url}/metrics, vllm:cache_config_info block_size label")
-        found = resolve_block_size(metrics_url=url, log_path=None)
-    assert (found.tokens, found.source, found.measured) == (1568, "metrics", True)
-    assert "/metrics" in found.detail
 
 
-def test_the_log_is_read_only_when_metrics_does_not_answer_and_the_last_line_wins(tmp_path):
+def test_the_log_reader_takes_the_last_line_because_the_file_is_never_rotated(tmp_path):
     """The unit log is `append:` and never rotated, so it holds one such line
     per start of the engine since the box was built; only the newest describes
     what is running now."""
@@ -371,33 +375,86 @@ def test_the_log_is_read_only_when_metrics_does_not_answer_and_the_last_line_win
     assert tokens == 1568
     assert detail.endswith(LOG_LINE)
 
-    # metrics answers -> the log is not consulted at all, even when they differ
-    with serving(METRICS_LINE.replace("1568", "2048") + "\n") as url:
-        assert resolve_block_size(metrics_url=url, log_path=log).tokens == 2048
-    # metrics is down -> the log
-    down = resolve_block_size(metrics_url="http://127.0.0.1:1", log_path=log)
-    assert (down.tokens, down.source) == (1568, "log")
+
+def test_the_env_pin_is_the_only_source():
+    found = resolve_block_size(override="2048")
+    assert (found.tokens, found.source, found.detail) == (2048, "env", PREFIX_BLOCK_ENV)
+    assert found.measured is True
+    assert found.as_dict() == {"tokens": 2048, "source": "env", "detail": PREFIX_BLOCK_ENV}
+    assert PREFIX_BLOCK_ENV == "BRAIN_PREFIX_BLOCK"
 
 
-def test_the_env_knob_wins_over_both_probes():
-    with serving(METRICS_LINE + "\n") as url:
-        found = resolve_block_size(override="2048", metrics_url=url)
-    assert (found.tokens, found.source, found.detail) == (2048, "env", "BRAIN_PREFIX_BLOCK")
-    # Junk and zero are not an override; the probes still decide.
-    for junk in ("", "  ", "big", "0", "-1", None):
-        found = resolve_block_size(override=junk, metrics_url=None, log_path=None)
-        assert found.source == "default"
+def test_an_absent_prefix_block_refuses_to_start_and_names_the_variable():
+    """**The unset case, driven.** `BRAIN_PREFIX_BLOCK` is REQUIRED since
+    2026-09-25: there is no default and no `/metrics` fallback, because on
+    this engine `/metrics` reports `block_size="4"` against a cache that hits
+    in 1,600-token steps (n = 2,201 non-zero `cached_tokens` since the serve
+    line, GCD exactly 1,600, zero violations of `% 1600`), and the 1,568 that
+    used to be the fallback belongs to an engine that is gone.
+
+    A brain that starts on the wrong block still answers -- that is the whole
+    danger. It just re-prefills a fixed fraction of every prompt, with nothing
+    in the log to say so (task 55 Part D). So this refuses instead, and the
+    refusal has to NAME the variable: the operator who hits it is being told
+    what to set, not sent to read `align.py`.
+    """
+    for absent in (None, "", "  ", "big", "0", "-1", "1.5", "sixteen"):
+        with pytest.raises(BlockSizeUnset) as caught:
+            resolve_block_size(override=absent)
+        message = str(caught.value)
+        assert "BRAIN_PREFIX_BLOCK" in message, "the refusal must name the variable"
+        assert "1600" in message, "and say what to set it to on this box"
+        assert "brain.env" in message, "and where to set it"
+
+    # The brain's own startup line is this call, with nothing else in it: the
+    # config's `prefix_block` is `None` when the variable is unset, which is
+    # exactly what raises.
+    assert Config.from_env({}).prefix_block is None
+    with pytest.raises(BlockSizeUnset):
+        resolve_block_size(override=Config.from_env({}).prefix_block)
+    assert resolve_block_size(
+        override=Config.from_env({"BRAIN_PREFIX_BLOCK": "1600"}).prefix_block).tokens == 1600
 
 
-def test_no_engine_and_no_log_is_the_measured_default_with_a_warning(caplog):
-    with caplog.at_level(logging.WARNING, logger="brain.context.align"):
-        found = resolve_block_size(metrics_url="http://127.0.0.1:1", log_path="/nope/nope.log")
-    assert (found.tokens, found.source, found.measured) == (DEFAULT_BLOCK_TOKENS, "default", False)
-    assert DEFAULT_BLOCK_TOKENS == 1568, "gx10-1's measured block (results 11, D.2)"
-    assert "falling back to the measured default" in caplog.text
+def test_there_is_no_fallback_left_in_the_source():
+    """The deletion, pinned. A comment saying "no fallback" is not a fallback
+    being gone; these are the two literals that were the fallback."""
+    from brain.context import align
+
+    source = pathlib.Path(align.__file__).read_text(encoding="utf-8")
+    assert not hasattr(align, "DEFAULT_BLOCK_TOKENS"), "the 1,568 default is deleted"
+    code = [ln for ln in source.splitlines()
+            if ln.strip() and not ln.lstrip().startswith(("#", "#:"))]
+    assert not any("DEFAULT_BLOCK_TOKENS" in ln for ln in code)
+    # `resolve_block_size` neither probes nor defaults.
+    body = source.split("def resolve_block_size(", 1)[1].split("\n@", 1)[0]
+    # the prose explains what it no longer does; check the code, not the prose
+    body = body.split('"""')[0] + body.split('"""')[2]
+    for gone in ("block_size_from_metrics", "block_size_from_log", "metrics_url", "log_path"):
+        assert gone not in body, f"{gone} is back in the resolve path"
+    assert "BlockSizeUnset" in body
+
+    # and the brain calls it with the override alone.
+    from brain import app as brain_app
+    app_source = pathlib.Path(brain_app.__file__).read_text(encoding="utf-8")
+    assert "resolve_block_size(override=cfg.prefix_block, logger=log)" in app_source
+
+
+def test_main_turns_the_refusal_into_a_named_exit_1(monkeypatch, caplog):
+    """The refusal has to reach the operator, not a traceback. `main` logs it
+    CRITICAL and returns non-zero, so `deploy/brain.service` calls the unit
+    `failed` and brain.log carries the sentence."""
+    import brain.app as brain_app
+
+    async def refuse(config):
+        raise BlockSizeUnset("BRAIN_PREFIX_BLOCK is not set (got None); set it to 1600")
+
+    monkeypatch.setattr(brain_app, "serve", refuse)
+    with caplog.at_level(logging.CRITICAL, logger="brain.app"):
+        code = brain_app.main(["--port", "0"])
+    assert code == 1, "a missing required setting is a failed start"
+    assert "refusing to start" in caplog.text
     assert "BRAIN_PREFIX_BLOCK" in caplog.text
-    assert found.as_dict() == {
-        "tokens": 1568, "source": "default", "detail": found.detail}
 
 
 def test_both_boundaries_align_to_the_resolved_block_not_a_constant():
@@ -453,7 +510,10 @@ def test_a_third_boundary_carries_the_history_and_the_first_two_do_not_move():
 
 
 def test_the_app_config_reads_the_two_knobs():
-    assert Config.from_env({}).prefix_block is None, "unset means: ask the engine"
+    # `None` used to mean "ask the engine". Since 2026-09-25 it means the
+    # brain refuses to start (`test_an_absent_prefix_block_refuses_to_start_
+    # and_names_the_variable`); `Config` still only parses.
+    assert Config.from_env({}).prefix_block is None, "unset means: refuse to start"
     assert Config.from_env({}).tier_a_log == DEFAULT_TIER_A_LOG
     assert Config.from_env({"BRAIN_PREFIX_BLOCK": "1600"}).prefix_block == 1600
     for junk in ("", "  ", "sixteen", "0"):
