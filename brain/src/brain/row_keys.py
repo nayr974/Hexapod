@@ -344,6 +344,7 @@ __all__ = [
     "TICK_WINDOW_S",
     "TURN_MARKS_EVENT",
     "TURN_MARKS_READS",
+    "MARKS_SPEECH_END_KEY",
     "TURN_MARKS_WRITES",
     "TURN_CUT_EVENT",
     "TURN_CUT_READS",
@@ -1297,12 +1298,29 @@ MARKS_SPEAKER = "speaker"
 #: `mic` for either. `None` on a socket with no counter (every test double).
 MARKS_MIC = "mic"
 
+#: TASK 95 B.5: the identity of the `speech_end` mark THIS row answers, as the
+#: wall-clock stamp the microphone socket's own row carries in `anchor_ts`.
+#:
+#: WHY THE ROW NAMES ITS ANCHOR INSTEAD OF BEING PAIRED TO IT. Two sockets
+#: write the two halves -- the microphone's row has the true `speech_end` and
+#: no run, the speaking socket's row has the run -- and one socket writes many
+#: rows (24 over 20 minutes, gx10-1's read on the live store). A reader pairing
+#: them on `socket_id` plus time is wrong whenever an utterance goes unanswered
+#: or a reply is overtaken by the next utterance, and it is wrong SILENTLY and
+#: cumulatively: every later pairing on that socket is shifted and nothing in
+#: the output says so. `marks.join_speech_end` labels each pairing `key` or
+#: `time` for the same reason.
+#:
+#: `None` when the gateway had no mark to hand over, which is not the same as
+#: a pairing that failed -- absent, never wrong.
+MARKS_SPEECH_END_KEY = "speech_end_key"
+
 TURN_MARKS_WRITES: frozenset[str] = frozenset({
     EVENT, MARKS_RUN_ID, MARKS_SESSION_ID, MARKS_SOCKET_ID, MARKS_CLIENT_MSG_ID,
     MARKS_REASON, MARKS_DRIVE, MARKS_DRIVEN, MARKS_ANCHOR, MARKS_ANCHOR_TS,
     MARKS_TRANSCRIPT_CHARS, MARKS_TRANSCRIPT_WORDS, MARKS_PCM_BYTES,
     MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,
-    MARKS_MIC,
+    MARKS_MIC, MARKS_SPEECH_END_KEY,
 })
 
 #: `brain/turn/why.py:find_turn_marks_id` joins a dropped turn to its row on
@@ -1313,6 +1331,8 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     EVENT, MARKS_RUN_ID, MARKS_SESSION_ID, MARKS_ANCHOR, MARKS_ANCHOR_TS,
     MARKS_TRANSCRIPT_CHARS, MARKS_TRANSCRIPT_WORDS, MARKS_PCM_BYTES,
     MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,
+    #: gx10-1's live first-sound reader joins on it (task 95 B.5).
+    MARKS_SPEECH_END_KEY,
 })
 
 

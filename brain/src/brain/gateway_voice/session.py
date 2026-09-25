@@ -87,7 +87,9 @@ from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING
 from .gates import BargeInput, decide_barge
 from .ingest import INGEST, build_mic_ingest_row
 from .marks import FIRST_HEARD, build_diarization_row, build_turn_marks_row
+from .marks import _iso as marks_iso
 from .playback import PLAYBACK
+from .speech_end_registry import SPEECH_ENDS
 from .stt import (
     DIAR_ACCEPTED,
     DIAR_ASKED,
@@ -1422,6 +1424,14 @@ class VoiceSession:
                 self.marks["speech_end"] = time.monotonic() - float(
                     getattr(event, "silence_s", 0.0) or 0.0
                 )
+                # TASK 95 B.5: hand this mark's identity to whichever socket
+                # answers it. The stamp is derived on the SAME clock pair the
+                # row's `anchor_ts` uses, so the reply's key and this row's
+                # anchor_ts are equal as strings.
+                _se = self.marks["speech_end"]
+                SPEECH_ENDS.note(
+                    self.session_id,
+                    marks_iso(time.time() - (time.monotonic() - _se)))
                 # The run this barge was armed on is over; a later frame must
                 # not be able to complete it.
                 self._disarm_barge()
@@ -4113,6 +4123,16 @@ class VoiceSession:
                     sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000),
                     now_monotonic=time.monotonic(),
                     now_wall=time.time(),
+                    # TASK 95 B.5: this socket's OWN speech_end when it has
+                    # one (it is then the anchor row and the key is its own
+                    # stamp); otherwise the stamp handed over by the socket
+                    # that heard the turn, so the reply names the mark it
+                    # answers instead of being paired to it by time.
+                    speech_end_key=(
+                        marks.get("speech_end")
+                        if "speech_end" in marks
+                        else SPEECH_ENDS.peek(self.session_id)
+                    ),
                     speaker=_speaker_block(speakers),
                     #: TASK 44: what the LISTENER got. `None` on every socket
                     #: and every reply the body reported no position for, which

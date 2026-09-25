@@ -1,0 +1,146 @@
+[
+  {
+    "id": "u01",
+    "ref": "Move forward three steps and then stop.",
+    "hyp": "Move forward three steps and then stop.",
+    "wer": 0.0,
+    "ms_median": 190.2,
+    "ms_all": [
+      190.2,
+      208.2,
+      153.4
+    ]
+  },
+  {
+    "id": "u02",
+    "ref": "What is the battery level right now?",
+    "hyp": "What is the battery level right now?",
+    "wer": 0.0,
+    "ms_median": 139.3,
+    "ms_all": [
+      129.9,
+      172.0,
+      139.3
+    ]
+  },
+  {
+    "id": "u03",
+    "ref": "Turn to your left and look at the doorway.",
+    "hyp": "Turn to your left and look at the doorway.",
+    "wer": 0.0,
+    "ms_median": 149.7,
+    "ms_all": [
+      164.8,
+      149.7,
+      129.5
+    ]
+  },
+  {
+    "id": "u04",
+    "ref": "Tell me what you can see in front of you.",
+    "hyp": "Tell me what you can see in front of you.",
+    "wer": 0.0,
+    "ms_median": 158.8,
+    "ms_all": [
+      158.8,
+      159.3,
+      155.7
+    ]
+  },
+  {
+    "id": "u05",
+    "ref": "Please wait here until I come back from the other room.",
+    "hyp": "Please wait here until I come back from the other room.",
+    "wer": 0.0,
+    "ms_median": 165.0,
+    "ms_all": [
+      165.0,
+      180.6,
+      162.1
+    ]
+  },
+  {
+    "id": "u06",
+    "ref": "How long have you been running since the last restart?",
+    "hyp": "How long have you been running since the last restart?",
+    "wer": 0.0,
+    "ms_median": 166.1,
+    "ms_all": [
+      173.6,
+      164.0,
+      166.1
+    ]
+  },
+  {
+    "id": "u07",
+    "ref": "Set the walking speed to slow and keep it there for now.",
+    "hyp": "Set the walking speed to slow and keep it there for now.",
+    "wer": 0.0,
+    "ms_median": 245.3,
+    "ms_all": [
+      245.3,
+      261.4,
+      199.5
+    ]
+  },
+  {
+    "id": "u08",
+    "ref": "Is there anything blocking the path ahead of you at the moment?",
+    "hyp": "Is there anything blocking the path ahead of you at the moment?",
+    "wer": 0.0,
+    "ms_median": 218.6,
+    "ms_all": [
+      218.6,
+      187.3,
+      267.2
+    ]
+  },
+  {
+    "id": "u09",
+    "ref": "Stand up.",
+    "hyp": "Stand up",
+    "wer": 0.0,
+    "ms_median": 97.5,
+    "ms_all": [
+      98.9,
+      97.5,
+      81.6
+    ]
+  },
+  {
+    "id": "u10",
+    "ref": "Report your current position and the heading you are facing.",
+    "hyp": "Report your current position and the heading you are facing.",
+    "wer": 0.0,
+    "ms_median": 184.5,
+    "ms_all": [
+      184.5,
+      198.4,
+      173.8
+    ]
+  },
+  {
+    "id": "u11",
+    "ref": "If the floor is uneven, take shorter steps and keep your balance.",
+    "hyp": "If the floor is uneven, take shorter steps and keep your balance.",
+    "wer": 0.0,
+    "ms_median": 269.3,
+    "ms_all": [
+      258.7,
+      269.3,
+      271.4
+    ]
+  },
+  {
+    "id": "u12",
+    "ref": "I would like you to follow me down the hallway and wait by the stairs.",
+    "hyp": "I would like you to follow me down the hallway and wait by the stairs.",
+    "wer": 0.0,
+    "ms_median": 223.4,
+    "ms_all": [
+      223.4,
+      214.1,
+      247.9
+    ]
+  }
+]

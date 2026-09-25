@@ -7,7 +7,8 @@
 written against `BLOCK_TOKENS` and never against a literal. Task 11 resolved
 1,568 by asking the engine; since 2026-09-25 the block is 1,600 and it comes
 from `BRAIN_PREFIX_BLOCK` alone, which is REQUIRED -- the engine's `/metrics`
-reports `block_size="4"` on this build and is no longer consulted. The tokenizer is injected everywhere, so the rules are asserted
+reports `block_size="4"` on this build and is no longer consulted. The
+tokenizer is injected everywhere, so the rules are asserted
 against a deterministic word-budget stub; the one test that talks to Tier A
 is marked `live` and skips when the tier is down.
 """
@@ -30,12 +31,12 @@ import pytest
 from brain.app import Config
 from brain.context import (
     BLOCK_TOKENS,
-    PREFIX_BLOCK_ENV,
     DEFAULT_TIER_A_LOG,
     ENTITY_SCAN,
     GIST_MAX_AGE_S,
     GIST_MAX_CHARS,
     PERSON_SCAN,
+    PREFIX_BLOCK_ENV,
     PRELUDE_HEADER,
     PRELUDE_TOTAL_TOKENS,
     ROOM_BUDGET_TOKENS,

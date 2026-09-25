@@ -59,6 +59,89 @@ paused for the arm by its own knob (name it; if none exists, one is
 added behind a default of on), or a motion/presence predicate read from
 `room_now`, with the restart's quiet rule unchanged.
 
+## A, B and C.1 answered (2026-09-25 06:31Z, results 106 at 45139cbd); Parts D and E ruled
+
+THE COST, from the engine's histograms: 3.172 s a describe (prefill 1.700,
+decode 1.473, queue 0); all describes 22.4 percent of the engine's day,
+the non-events alone 16.1 percent; SEV's prefill ~0 percent cached; a
+non-event costs what an event costs (30.3 against 36.6 generation
+tokens), so there is no cheap-failure path. WHAT RYAN NOTICES: a turn
+whose REQUEST lands inside a describe pays +1,230 ms TTFT (n 25 p50
+2,014 against n 280 p50 784; CI +935 to +1,770; p 3.35e-05; +1,310
+band-matched on uncached tokens), a FLOOR because the control arm is
+contaminated by the invisible 76 percent. "Turns in flight should be
+zero" conflated two questions: onset inside a describe IS what the abort
+handles and costs nothing measurable (underpowered below ~1.4 s, MDE
+1,402); the costly variant is the request inside a describe, 25 of 457
+visible and all 25 EVENT describes because a filtered one leaves no row,
+so about one turn in four began inside a describe and the ledger saw one
+in twenty. Exposure fell to 2.9 percent since the abort shipped, and all
+eight remaining started their describe 0.5 to 2.9 s BEFORE the request:
+SEV fires into the STT-finalisation gap, where `_onset_read` says he
+stopped and `_speech_busy` says no run yet; the abort cannot win that
+race. THE REPLAY SAYS NO cheap pre-filter: the only zero-miss lever saves
+4.7 percent; roster-change costs 125 to 168 events; gist cadence saves
+83.5 percent and misses 886 (68 percent); cooldown 6 to 25 s saves 67.6
+and misses 616; the gate's own motion number is written nowhere and the
+one motion column sits below the gate's threshold on 58 percent of real
+events. WHY 76 PERCENT FIND NOTHING CANNOT BE SAID: `FILTER_NON_EVENT` is
+returned from TWO conditions, `sev.py:1078` (no EVENT line) and `:1081`
+(the model said none), labelled identically, `form = lines` on 6,240 of
+6,240 rows; which one decides whether the fix is the PROMPT or the
+TRIGGER. Flat at 65 to 80 percent every day since 09-19. B.2: the row,
+not the gateway (no gateway route exists; a brain endpoint would carry a
+290 KB mean mp4 at up to 10/min through the loop that serves his voice
+and couple the eyes to brain restarts; SEV described straight through
+the 05:59:37Z restart); row cost +1.82 MB a day. C.1: `PERCEPTION_SEV`
+exists and is a start-time switch (default on, absent from the live
+environ), not a pause; a perception restart resets every SEV counter;
+a bench today brackets with `vllm:num_requests_running` and two
+`tick_summary` rows; a `room_now` presence predicate alone is not
+sufficient. Results 100 F corrected five ways (86.7 percent not 95;
+4.14x / 7.50x not 4.7x; ~20.3 min not ~25; idle bimodal, 83 percent of
+empty-room minutes at exactly 0); CLAUDE.md's bullet corrected here.
+Three unacted: `SevCounters.call_ms` an unbounded list; `filtered`
+excludes non_event so described = events + filtered + non_event;
+`sev_dropped` rows stop at 2026-09-24T04:34:51Z.
+
+RULED. Part D (gx10-1, in a worktree, one perception publish): the
+per-describe `perception.sev` row for EVERY describe with the field that
+does not exist today, `non_event_reason` in {`no_event_line`,
+`model_none`} from the two sites, plus result class, engine seconds,
+prompt and completion tokens, chars only; `call_ms` bounded like its
+siblings; `described` reconciled in the row; and a RUNTIME PAUSE for SEV
+(a flag the process re-reads, or a signal), so a bench can quiet the
+engine without a restart that resets the counters; `sev_dropped`'s
+silence since 09-24 explained or the writer fixed. Landed at an announced
+perception restart (the robot's eyes, not its voice; counters reset,
+noted). After one day of rows the split says PROMPT or TRIGGER, and that
+is the next brief, not before. Part E (gx10-1, read then design, brain
+side): the STT-finalisation hole. The ambient hold that covers the gap
+between `_onset_read` saying he stopped and a run existing, obtainable
+without the gateway route as the read says: name the state SEV would
+read, where it is set and cleared, its cost if a hold is left set (a
+declined turn must clear it), and the expected exposure after (the 8 of
+8 remaining were in that gap). Design first, into results 106; the build
+waits on the design's read here. The +1,230 ms floor is the number that
+justifies both.
+
+## Ryan's ruling (2026-09-25 06:40Z), verbatim
+
+"I don't think anything can avoid this cost if we want to capture SEV
+events, just mitigate for it when speech is detected if it will
+interfere with an exchange."
+
+So: the describe's engine cost is ACCEPTED as the price of seeing events;
+no pre-filter, cooldown or cadence lever is pursued to reduce it (B.1's
+replay result stands as the reason, and the question is closed). Part E
+is the task: the hold that keeps a describe from interfering with an
+exchange once speech is detected, covering the onset-to-run gap the abort
+cannot see, with the abort as it stands for the rest. Part D's row and
+runtime pause stay (visibility and the bench's quiet), but the
+prompt-or-trigger question it would answer is now about SEV's OWN quality
+(why the model finds nothing), not about saving engine time, and is
+briefed on that footing if at all.
+
 ## Record
 
 `docs/results/106-sev-describe-cost-and-visibility.md`; CLAUDE.md's

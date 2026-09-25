@@ -1,0 +1,65 @@
+[
+  {
+    "id": "len-p25",
+    "percentile": "p25",
+    "target_chars": 18,
+    "chars": 19,
+    "file": "/home/ryan/bench-archive/103/len-p25-18c.wav",
+    "duration_s": 1.76,
+    "sha256": "13079bc24552539e"
+  },
+  {
+    "id": "len-p50",
+    "percentile": "p50",
+    "target_chars": 31,
+    "chars": 32,
+    "file": "/home/ryan/bench-archive/103/len-p50-31c.wav",
+    "duration_s": 2.24,
+    "sha256": "8a692af9ceaa0dc1"
+  },
+  {
+    "id": "len-p75",
+    "percentile": "p75",
+    "target_chars": 61,
+    "chars": 62,
+    "file": "/home/ryan/bench-archive/103/len-p75-61c.wav",
+    "duration_s": 3.6,
+    "sha256": "42cdb4cf94a4d8bb"
+  },
+  {
+    "id": "len-p90",
+    "percentile": "p90",
+    "target_chars": 108,
+    "chars": 109,
+    "file": "/home/ryan/bench-archive/103/len-p90-108c.wav",
+    "duration_s": 5.44,
+    "sha256": "02c95eb006726871"
+  },
+  {
+    "id": "len-p95",
+    "percentile": "p95",
+    "target_chars": 186,
+    "chars": 187,
+    "file": "/home/ryan/bench-archive/103/len-p95-186c.wav",
+    "duration_s": 9.68,
+    "sha256": "dc784c6f9e5a109b"
+  },
+  {
+    "id": "len-p99",
+    "percentile": "p99",
+    "target_chars": 574,
+    "chars": 575,
+    "file": "/home/ryan/bench-archive/103/len-p99-574c.wav",
+    "duration_s": 25.6,
+    "sha256": "aabba199469e1561"
+  },
+  {
+    "id": "len-max",
+    "percentile": "max",
+    "target_chars": 788,
+    "chars": 789,
+    "file": "/home/ryan/bench-archive/103/len-max-788c.wav",
+    "duration_s": 35.28,
+    "sha256": "93e57e3ccae15126"
+  }
+]
