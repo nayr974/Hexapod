@@ -1,0 +1,112 @@
+# ================================================================
+# TASK 108 PART A -- THE SECOND-PASS TRANSCRIBER (gx10-2)
+#
+# Ryan, 2026-09-25: "Let's build and enable the second-pass transcriber.
+# Keep the silence threshold as a future option."
+#
+# WHAT THIS IS FOR. The streaming transcriber
+# (`stt-nemo-speech.service`, nemotron-speech-streaming-en-0.6b q8_0) is
+# what the robot hears with, and it damages proper names. Ryan's own two
+# samples: "the name Robot" heard as "the Nimrod", and "Waldo" heard as
+# "Wad?" + "Oh". Results 103 Part B found NO setting reaches that shape --
+# vocabulary biasing is accepted by the server and inert at every boost on
+# every route; no f16 GGUF exists; right context 2 makes the split shape
+# WORSE, turning a silently-dropped tail into a hallucinated word. The
+# second pass is the only lever with evidence behind it: on a name broken
+# by a pause, streaming gives "Did you find Wald?" and this model gives
+# "Did you find Waldo?" in 14 ms (results 103 stage 1).
+#
+# WHAT IT COSTS, MEASURED BEFORE IT WAS WRITTEN (results 103 stage 1(a),
+# Parakeet resident beside a SERVING Tier B):
+#     MemAvailable 56.1 GiB -> 55.0 GiB, steady over seven runs  = ~1.1 GiB
+#     p50  (32 chars,  2.2 s audio)   17 ms warm /  30 ms cold
+#     p95  (187 chars, 9.7 s audio)   37 ms warm /  36 ms cold
+#     p99  (575 chars, 25.6 s audio)  97 ms warm /  95 ms cold
+#     max  (789 chars, 35.3 s audio) 116 ms warm / 180 ms cold
+# Those lengths are gx10-1's own distribution of Ryan's user turns
+# (n=3,104), not invented ones. Part B's deadline is 250 ms, above the
+# cold max.
+#
+# THE HONEST LIMIT, CARRIED HERE SO NOBODY READS MORE INTO THIS UNIT THAN
+# WAS SHOWN. Neither of Ryan's two errors reproduces on clean TTS audio --
+# both sentences transcribe CORRECTLY through the synthesised path on the
+# live model. His errors live in his room, microphone and delivery, which
+# a render does not carry. So this model is proven to repair a
+# CONSTRUCTED broken name; whether it fixes the substitution he actually
+# heard is what Part B's live A/B measures and is not yet known.
+#
+# THE SHAPE IS TASK 107's, and deliberately so:
+#   Restart=always / RestartSec=5s  -- on-failure does not fire on SIGTERM,
+#       because a clean exit is not a failure. On 2026-09-25T05:28:10Z a
+#       stray signal left the live STT deaf with NRestarts 0 until a hand
+#       started it (results 103's incident).
+#   A BOUNDED ExecStartPost readiness poll -- so `active` means serving,
+#       and so a start can FAIL rather than hang until TimeoutStartSec.
+#   The bound p2p address, never 0.0.0.0 and never loopback.
+#
+# NO Requires=. This unit must not tear anything down and must not be torn
+# down by anything: it is an optional improvement behind a flag that
+# defaults off, and the voice path has to keep working when it is absent.
+# That is also why it has no barrier on Tier B or the TTS.
+#
+# THE WAY BACK IS THE FLAG, not this unit: `BRAIN_VOICE_SECOND_PASS=0`
+# (Part B, default off) and the gateway stops calling it. Stopping this
+# unit with the flag on is a fail-open path, not an outage, but the flag
+# is the intended control.
+#
+# THE MODEL is the one already on this box, pulled before this task:
+#   nvidia/parakeet-tdt-0.6b-v3, revision 541d1f99c6b0c3cd0b11a95167540bb8edefd82b
+#   parakeet-tdt-0.6b-v3.q8_0.gguf, 713,975,456 bytes
+# Recorded in deploy/models.md and deploy/models.lock.
+# ================================================================
+
+[Unit]
+Description=STT second pass: Parakeet TDT 0.6b v3 on :18804 (Hexapod)
+Documentation=file:///home/ryan/repos/Hexapod/docs/tasks/108-second-pass-stt.md
+After=network.target
+Wants=network.target
+# No Requires= and no barrier: see the header.
+
+[Service]
+Type=simple
+EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+
+# THE API KEY IS NOT ON THE COMMAND LINE, for the reason the streaming
+# unit gives at its own ExecStart: `--api-key KEY` puts the secret in
+# argv where any local process reads it from /proc/<pid>/cmdline, and
+# this unit binds ${HEXAPOD_BIND_ADDR} -- the LAN overlay, not loopback --
+# so the key is load-bearing. Same file, same mode 600, same parser.
+ExecStartPre=/bin/sh -c 'test -s /home/ryan/.config/hexapod/stt-api-key.yaml && grep -q "^[[:space:]]*api-key:[[:space:]]*\"..*\"" /home/ryan/.config/hexapod/stt-api-key.yaml || { echo "stt-api-key.yaml missing or carries no api-key; refusing to start an ASR engine on the LAN with no key" >&2; exit 1; }'
+
+# The model file, checked before the engine is asked to load it, so a
+# missing or replaced checkpoint fails the START and not the first turn.
+ExecStartPre=/bin/sh -c 'test -s /home/ryan/build/nemo-speech/models/nvidia/parakeet-tdt-0.6b-v3/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/parakeet-tdt-0.6b-v3.q8_0.gguf || { echo "parakeet-tdt-0.6b-v3.q8_0.gguf missing at the pinned revision; refusing to start" >&2; exit 1; }'
+
+Environment=NEMO_SPEECH_MODEL_DIR=/home/ryan/build/nemo-speech/models
+
+ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bin/nemo-speech serve \
+    --host ${HEXAPOD_BIND_ADDR} \
+    --config /home/ryan/.config/hexapod/stt-api-key.yaml \
+    --port 18804 \
+    --no-ui \
+    --asr-model /home/ryan/build/nemo-speech/models/nvidia/parakeet-tdt-0.6b-v3/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/parakeet-tdt-0.6b-v3.q8_0.gguf \
+    --device cuda:0
+
+# ACTIVE MUST MEAN SERVING (task 107). Bounded at 120 s inside
+# TimeoutStartSec=300: this model loaded and answered in well under 30 s
+# on every one of the seven restarts results 103 stage 1(a) drove, so 120
+# is a 4x margin. /health is UNAUTHENTICATED on this binary (verified
+# 2026-09-25: 200 on the fabric binding while /v1/models returns 401), so
+# `curl -sf` is the right probe and no key goes near this line.
+#
+# A 401 here would NOT mean down -- it would mean up and keyed, which is
+# the trap :8004 set (results 105 B.9) -- but /health does not key, so the
+# simple -sf form is correct and is what the other two speech units use.
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 120); do curl -sf -m 2 http://${HEXAPOD_BIND_ADDR}:18804/health >/dev/null && exit 0; sleep 1; done; echo "second pass on ${HEXAPOD_BIND_ADDR}:18804 did not answer /health in 120 s" >&2; exit 1'
+
+Restart=always
+RestartSec=5s
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target
