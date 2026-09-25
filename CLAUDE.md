@@ -686,6 +686,15 @@ other worker's box; a brief names the box it is for.
   session's tags; the sibling registry two files away used `==`
   (task 44, d7379d5). When two registries do one job, the second is
   read against the first.
+  A fourth, 2026-09-25: a field that survives its turn is consulted by a
+  turn it does not belong to, and its COMMENT claimed the property the line
+  did not implement ("taken with the rest of the turn's marks so it can
+  never bleed into the next row", on a line that READ the attribute while
+  the line above really did take the marks); the second-pass fields
+  appeared on wake turns with no speech, 113.9 ms identical 36 minutes
+  apart (task 108 B.7, gx10-2). A comment that asserts a lifetime is
+  checked against the line, and a per-turn value is TAKEN (swapped to
+  None), never read, the `_audio_run_id` rule in a new field.
   A third of that family, 2026-09-24: a guard written as `if found.run_id
   and str(run_id) != found.run_id: return None` cannot fire when the
   tracked value is None, so a playback stamp recorded with no run was

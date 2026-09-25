@@ -292,6 +292,19 @@ voice turns, so its numbers stand). Flagged, not chased: the 17:24Z wake is
 `unknown:450ed9:dwell`, an unknown person dwelling while n_present reads 1
 with Ryan resolved.
 
+## B.7 built (2026-09-25 18:03Z, gx10-2, b9a3071d; 6,261 / 0)
+
+One word: `self._stt_source` was READ by the row builder and never cleared,
+so every later row found the last one; its comment claimed "taken with the
+rest of the turn's marks so it can never bleed into the next row", a
+plausible claim the line did not implement (the marks above it really are
+taken). Fixed with `_take_stt_source()` swapping it to None; two tests
+failing before with session.py alone stashed (the block gone on the second
+ask; a wake turn after a voice turn reads NULL on all seven fields). Until
+it lands at gx10-1's next gated restart, `stt_source` is trustworthy on
+voice turns only, and a day read over ALL turns before that restart
+overcounts `second_pass`; C.1's table is voice turns only and stands.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
