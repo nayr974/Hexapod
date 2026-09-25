@@ -89,6 +89,25 @@ column that does not exist (the event is inside the payload; a permissive
 store would have returned nothing forever), and a mirrored null without its
 own reason. ACCEPTED as shaped; `quiet` as filled is right. B.2 next.
 
+## B.2 built (2026-09-25 18:38Z, gx10-2, e634554a; 6,286 / 0)
+
+Two routes: `GET /api/series` the catalogue (name, unit, what it measures,
+expected rows/hour, scan cap; one source for the contract's numbers) and
+`GET /api/series/{name}?since=&limit=`, oldest first. Seven series:
+first_sound.speech_end and first_sound.attach (ms, ~60/h, an `anchor` field
+on every point so they cannot be pooled), second_pass.ms, mood.valence
+(ratio -1..1) and mood.arousal (ratio 0..1, ~120/h), run.ttft_ms,
+run.total_ms. The unit is on EVERY point ({ts, v, unit}), since a unit named
+once is lost at the first chart helper. The contract derives reach from
+rate and scan cap (~5.5 days at 60/h, ~2.75 at 120/h). `truncated` is null,
+"limit", "bytes" or "scan" (the read stopped, a different fix from a
+small limit), with `scanned_rows`. Caps limit 500/2,000, 512 KB, 8,000 rows
+scanned. Twelve tests, one asserting 2,813 and 1,381 returned separately
+from one store (gx10-1's real pair). FLAGGED for gx10-1's next store read:
+mood.valence/arousal read the mood ledger payload's field names as written
+in code (empty rather than wrong if they differ live), and rows/hour are
+estimates from cadence, not measured. ACCEPTED as shaped. B.3 next.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
