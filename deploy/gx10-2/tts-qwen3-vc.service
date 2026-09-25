@@ -441,8 +441,41 @@ ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
 # `-` so stopping an already-gone container is not a failure.
 ExecStop=-/usr/bin/sg docker -c "/usr/bin/docker stop -t 30 qwen3-tts-vc"
 
-Restart=on-failure
-RestartSec=15s
+# RESTART=ALWAYS, NOT on-failure, FOR THE REASON RESULTS 103 PAID FOR.
+# `on-failure` does not fire on SIGTERM, because a clean exit is not a
+# failure. On 2026-09-25T05:28:10Z a stray signal left the STT with
+# NRestarts 0 and the robot deaf until a hand started it; this unit carried
+# the identical setting and would have left it MUTE the same way. The voice
+# engine is stopped through its unit; a signal from anything else is an
+# outage to recover from, not a stop to honour. `systemctl --user stop` is
+# still honoured under `always`, so the intended stop path is unchanged.
+# RestartSec 15 s -> 5 s to match the other two speech units (task 107 C).
+Restart=always
+RestartSec=5s
+
+# ACTIVE MUST MEAN SERVING. Without this the unit reported `active` as soon
+# as `docker run` was spawned, with the container still loading -- and the
+# journal makes that easy to misread: this unit's `Starting -> Started`
+# deltas (108 s, 100 s, 95 s, then 0 s, 0 s) measure the TIER B BARRIER in
+# ExecStartPre, not the container. The two zeroes are starts where Tier B
+# was already up, and NONE of the five is the container's time to /health.
+#
+# The bound is 120 s: about 3.5x the 34 s this repo documents for this
+# container (stt-nemo-speech.service's header), and it has to fit the start
+# budget --  the Tier B barrier above may take 600 s and TimeoutStartSec is
+# 780, so 600 + 120 = 720 < 780 with room. Bounded, not an unbounded
+# `until`: a readiness poll that never gives up cannot fail a start.
+#
+# /health is UNAUTHENTICATED (verified 2026-09-25: 200 on both the fabric
+# and loopback bindings) even though POST /v1/audio/speech is keyed, so
+# `curl -sf` is the right probe and no key goes near this line.
+# The address is ${HEXAPOD_BIND_ADDR}, the one the unit binds. The brain's
+# own map (brain/src/brain/console/health.py:85) names the path `/health`;
+# its 127.0.0.1 there is gx10-1's default and is overridden by
+# BRAIN_VOICE_TTS_URL, so the PATH is read from source and the ADDRESS is
+# this box's bound one (results 105 B.9: a loopback probe of a
+# fabric-bound engine returns 000 and reads as an outage).
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 120); do curl -sf -m 2 http://${HEXAPOD_BIND_ADDR}:8013/health >/dev/null && exit 0; sleep 1; done; echo "tts on ${HEXAPOD_BIND_ADDR}:8013 did not answer /health in 120 s" >&2; exit 1'
 
 # ================== TIMEOUTS, AND THE ARITHMETIC =================
 # The engine itself reached /health 200 in 34 s COLD on 2026-09-05 -- docker
