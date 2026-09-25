@@ -379,6 +379,19 @@ other worker's box; a brief names the box it is for.
   gate read that as clear and started the 27B beside the live engines
   (stopped within seconds); "I could not find it" and "it is not
   running" are different answers (task 99 G.1, 2026-09-24).
+- A container does not inherit the host's environment, and a swapped
+  endpoint is compared against the OLD one's answer, not merely checked
+  to answer: on 2026-09-25 the Tier B successor unit loaded the API key
+  for the docker client and never forwarded it, so :8004 answered 200
+  where the 4B had answered 401, an engine up and unauthenticated; caught
+  by comparing status codes (200 and 401 both mean up, only one means the
+  same server), fixed with the bare `-e VLLM_API_KEY` form so the value
+  is forwarded and never written (task 102 B, gx10-2). And a unit
+  installed with `systemctl --user link` is REMOVED by `disable`, so the
+  way back for a linked unit is `link` first, then `enable --now`: the
+  two-command way back written in the successor's header would have
+  failed with "Unit not found" at the moment it was needed; the four
+  commands, with TTS's `Requires=` restored, are the way back.
 - Third-party clones under `~/Repos` (`RRRobot`, `qwen3.8-Flash-DGX`,
   any other upstream checkout) are read-only. A change we need in one
   lives in this repo as a patch file under `deploy/` applied at image
