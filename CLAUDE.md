@@ -972,10 +972,14 @@ other worker's box; a brief names the box it is for.
   by SEV's 6 s cooldown, every day since 09-19 (results 100 Part F,
   2026-09-25; the earlier "about two a minute" was a mean over that
   bimodal distribution and reading it as a healthy ceiling made an
-  ordinary evening look like an incident); 95 percent of it is SEV's
-  describe through its own stdlib client, which the gateway ledger
-  under-reports 4.7x because SEV writes a row only for a describe that
-  yields an event. The traffic is
+  ordinary evening look like an incident); 86.7 percent of it over a
+  full day is SEV's describe through its own stdlib client (results 106
+  corrected 100 F's 95, a window with the warm held), which the gateway
+  ledger under-reports 4.14x on SEV's own calls and 7.50x on the engine's
+  total because SEV writes a row only for a describe that yields an
+  event; a describe costs 3.17 s of engine time whether or not it finds
+  anything, and a turn whose request lands inside one pays about +1,230
+  ms TTFT (results 106, a floor). The traffic is
   background traffic the brain's `runs` and `turns` tables cannot see
   (perception's gist stage, SEV, the warm loop, the appraiser, the
   inner voice), so a bench "at the gate" is exposed to it: on
