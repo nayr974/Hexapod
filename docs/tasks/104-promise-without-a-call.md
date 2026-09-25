@@ -212,8 +212,8 @@ and may not restart.
 
 RULED: the hold is right and the order is right: (1) lands first if it is
 (1), the prompt behind it; (2) or (3) with a clean repair lands tonight
-as the remedy. ONE ADDITION, operational: the brain unit is `Restart=always`
-(task 53), so a dirty `prompts/TOOLS.md` in the live tree is published by
+as the remedy. ONE ADDITION, operational: the brain unit is `Restart=on-failure`
+(`deploy/brain.service:416`; the `always` was the tower unit, corrected), so a dirty `prompts/TOOLS.md` in the live tree is published by
 a CRASH with nobody's hand on it, and "nobody may restart" is not a
 control anyone holds over that path. The reproduction moves to a copy
 (a `git worktree` on `/dev/shm` with a sparse checkout of `brain/`,
