@@ -423,8 +423,36 @@ ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bi
     --diar-model /home/ryan/build/nemo-speech/models/nvidia/diar_streaming_sortformer_4spk-v2/5240a64075176943f677d30fa2171c780229f341/diar_streaming_sortformer_4spk-v2.q8_0.gguf \
     --asr.batching.enabled=false
 
-Restart=on-failure
-RestartSec=15s
+# RESTART=ALWAYS, NOT on-failure, AND THE DIFFERENCE IS A SIGNAL.
+# `on-failure` does not fire on SIGTERM, because a clean exit is not a
+# failure. On 2026-09-25T05:28:10Z a stray `pkill -TERM -x nemo-speech` --
+# which matched THIS process because the task 87/103 stand-ins are the same
+# binary -- left the robot deaf with NRestarts 0 until a hand started it 22 s
+# later (results 103's incident, task 107). A transcriber is stopped through
+# its unit; a signal arriving from anything else is an outage to recover from,
+# not a stop to honour. `systemctl --user stop` is still honoured under
+# `always`, so nothing about the intended path changes.
+#
+# RestartSec matches Tier B's 5 s rather than the 15 s this unit carried. The
+# three speech units did NOT agree before this edit and still do not:
+#     stt-nemo-speech    on-failure / 15 s  ->  always / 5 s   (this change)
+#     tts-qwen3-vc       on-failure / 15 s  ->  UNCHANGED, same defect
+#     tier-b-qwen36-a3b  always     /  5 s      already both
+# tts-qwen3-vc has the identical shape -- on-failure and no readiness barrier
+# -- and is out of this task's scope; it is named here so the next reader does
+# not take this unit's fix as the chain's.
+Restart=always
+RestartSec=5s
+
+# ACTIVE MUST MEAN SERVING. Without this the unit reports `active` the instant
+# the process is spawned, about 8 s before /health answers (measured
+# 2026-09-25: ActiveEnterTimestamp 05:28:24Z, first /health 200 at 05:28:32Z),
+# so any consumer or gate reading the unit state reads a transcriber that is
+# not yet serving. Same shape as this unit's own TTS barrier above and as Tier
+# B's, and bounded rather than an unbounded `until`: TimeoutStartSec (12 min)
+# is the outer bound, and 120 s is already a 60x margin on the 2 s start this
+# file documents.
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 120); do curl -sf -m 2 http://${HEXAPOD_BIND_ADDR}:18801/health >/dev/null && exit 0; sleep 1; done; echo "stt on ${HEXAPOD_BIND_ADDR}:18801 did not answer /health in 120 s" >&2; exit 1'
 
 # Measured on this box, 2026-09-06: **2 s** from `systemctl --user start` to
 # /health 200 with the chain already up, twice (a first start and a
