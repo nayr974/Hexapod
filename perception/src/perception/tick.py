@@ -989,6 +989,16 @@ GIST_ENV = "PERCEPTION_GIST"
 #: Tier A URL, or no cv2 -- exactly as `gist` and `objects` do, so "on" never
 #: means "fails to start". `PERCEPTION_SEV=0` is the A/B cell and the box with
 #: no engine.
+#:
+#: TASK 106 PART D.4: IT IS NOT A PAUSE, AND THE NEXT READER MUST NOT REACH
+#: FOR IT AS ONE. It is read HERE, once, at `build_tick`, so quieting SEV for
+#: a bench window through it costs a perception RESTART -- which resets every
+#: SEV counter (the instrument the window is measured with), rebuilds the
+#: gallery and the persons bookkeeping, and blinds the robot for the restart.
+#: The runtime pause is `perception.sev.set_pause` and
+#: `PERCEPTION_SEV_PAUSE_PATH`: a small file the stage re-reads on every tick,
+#: checked before the gate, defaulting to RUNNING and bounded so it expires on
+#: its own.
 SEV_ENV = "PERCEPTION_SEV"
 
 #: Task 33 Part C.3's stage, and the ONE switch in this file that is OFF by

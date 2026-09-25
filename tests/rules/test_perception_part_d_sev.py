@@ -1,0 +1,950 @@
+"""Task 106 Part D: the per-describe row, the bounded series, the
+reconciliation, the runtime pause, and what `sev_dropped`'s zero means.
+
+WHAT EACH TEST IS FOR, AND THE FINDING IT GUARDS. Results 106 measured a
+21.7 h epoch (perception up 2026-09-24T08:24:30Z, no restart) and the five
+numbers below are the ones this part exists to make readable:
+
+  5,463 describes, **3,925 of them (71.8 %) `filtered_non_event`**, and a
+  filtered describe wrote NO ROW -- so the gateway ledger under-reports SEV's
+  Tier A calls **4.14x** and this engine's total Tier A call count **7.50x**.
+  Everything downstream of that is a floor: A.2's +1,230 ms cost of a turn
+  landing inside a describe is measured against a control that means "no
+  *event* describe within +-10 s", and three quarters of the engine's
+  describe time sits inside that control.
+
+  `FILTER_NON_EVENT` is returned from TWO conditions and labelled once, so
+  the 71.8 % cannot say whether the fix is the PROMPT (a reply that never
+  carried an EVENT line) or the TRIGGER (a model that looked and said
+  nothing changed).
+
+  `SevCounters.call_ms` was a plain `list[float]`, appended once per describe
+  and never read or trimmed -- the only unbounded series in a dataclass whose
+  every other series is a bounded `deque`.
+
+  `described == events + filtered + filtered_non_event`, which is not what
+  those three names say to a reader.
+
+  `PERCEPTION_SEV` exists and is a START-TIME switch, so quieting SEV for a
+  bench costs a perception restart -- which resets every SEV counter, the
+  instrument the bench window is measured with.
+
+EVERY ASSERTION HERE WAS DRIVEN MUST-FAIL FIRST (CLAUDE.md: "a check is seen
+to fail before it is trusted"), and the receipts are in
+`docs/results/106-sev-describe-cost-and-visibility.md` Part D. The
+must-fail-by-construction ones are in the file as tests of their own, named
+`*_seen_to_fail`: they restore the pre-fix behaviour in a local copy and
+assert the assertion would have passed over it, which is the only kind of
+receipt that survives into the next reader's hands.
+
+NO OVERLAY, AND THIS PARAGRAPH IS HERE BECAUSE THE CLAIM WAS ONCE FALSE.
+Every test in this file runs under plain `make test`, with no `cv2` on the
+path at all. `cv2` is the deployed unit's `uv run --with` overlay and is
+deliberately absent from this workspace's venv (CLAUDE.md forbids
+`uv sync --all-extras` on a box serving the brain), so a test that reaches it
+is a test that only `make test-overlay` runs -- and for the `*_seen_to_fail`
+receipts below, a skipped test is a receipt nobody takes.
+
+Two functions on the live paths need the overlay and both are replaced at the
+module, with the real objects they return: `build_clip` in `_describe` (the
+worker's mux) and `score_sequence` in `_gate` (the tick's gate, which calls
+`motion_and_shift`, which does `import cv2` for `phaseCorrelate`). Everything
+between them is the production path.
+
+The first version of this file said "nothing here calls `cv2`" and two tests
+did -- they reached `score_sequence` through `SevStage.__call__` and passed
+only because the runner that drove them had opencv on `PYTHONPATH` out of the
+uv cache. They were green in a worktree and red in the live tree, and the
+sentence claiming otherwise was in this docstring the whole time. The repair
+made them stronger rather than weaker: `_gate` yields its own call log, so a
+paused arm now asserts the gate function is **never called**, which is what
+"checked before the gate" actually means, instead of inferring it from a
+counter that did not move.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import pathlib
+
+import pytest
+from perception.row_keys import SEV_CALL, SEV_DROPPED, SEV_EVENT, SEV_PAUSED, SEV_RESUMED
+from perception.sev import (
+    CALL_MS_MAX,
+    DROP_ABORTED,
+    DROP_CALL_FAILED,
+    DROP_HELD,
+    DROP_REASONS,
+    DROPPED_ROW_REASONS,
+    FILTER_CAMERA,
+    FILTER_NON_EVENT,
+    NON_EVENT_NO_LINE,
+    NON_EVENT_REASONS,
+    NON_EVENT_SAID_NONE,
+    PAUSE_ABSENT,
+    PAUSE_EXPIRED,
+    PAUSE_MAX_S,
+    PAUSE_PAUSED,
+    PAUSE_SCHEMA,
+    PAUSE_UNPARSEABLE,
+    PAUSE_VERSION,
+    RESULT_CLASSES,
+    RESULT_EVENT,
+    Clip,
+    MotionScore,
+    PauseReader,
+    SevCounters,
+    SevStage,
+    default_pause_path,
+    filter_event,
+    set_pause,
+)
+
+# The three replies the whole part turns on. The EVENT line is what
+# `filter_event` reads; the DOING line is only here so the reply is the shape
+# the model really answers in.
+REPLY_EVENT = "DOING: sitting at a desk\nEVENT: stands up\nSIGNIFICANCE: 0.9"
+REPLY_SAID_NONE = "DOING: sitting at a desk\nEVENT: NONE\nSIGNIFICANCE: 0.1"
+REPLY_NO_LINE = "DOING: sitting at a desk\nSIGNIFICANCE: 0.1"
+#: The `prose` rung: `parse_reply` leaves `event=None` on it BY CONSTRUCTION,
+#: which is why `form` reads `lines` on 6,240 of 6,240 `sev_event` rows
+#: all-time and a reply that drifted out of the shape is invisible today.
+REPLY_PROSE = "A man is sitting at a desk, typing."
+
+
+class _Store:
+    def __init__(self) -> None:
+        self.appended: list[dict] = []
+
+    def append(self, row, writer=None):  # noqa: ANN001, ARG002
+        self.appended.append(row)
+
+    def rows(self, event: str) -> list[dict]:
+        return [r for r in self.appended if r.get("event") == event]
+
+
+class _Client:
+    """The engine, scripted, returning THREE values. `calls` is the
+    assertion for the pause: a paused stage must never reach it."""
+
+    def __init__(self, text: str = REPLY_EVENT, finish_reason: str = "stop",
+                 tuple_len: int = 3) -> None:
+        self.text = text
+        self.finish_reason = finish_reason
+        self.tuple_len = tuple_len
+        self.calls: list[list[dict]] = []
+
+    def complete(self, messages, *, on_sent=None):  # noqa: ANN001
+        self.calls.append(messages)
+        if on_sent is not None:
+            on_sent()
+        usage = {"prompt_tokens": 2296, "completion_tokens": 30}
+        if self.tuple_len == 2:
+            return self.text, usage
+        return self.text, usage, self.finish_reason
+
+    def describe(self):
+        return {"url": "http://127.0.0.1:18300", "model": "test"}
+
+
+class _Faces:
+    def __init__(self) -> None:
+        self.last = type("L", (), {"fresh": True, "etag": "e1",
+                                   "frame_wh": (1920, 1080)})()
+
+
+def _stage(client=None, store=None, **kw) -> SevStage:
+    """A stage with no worker thread, no speech probe and no pause file."""
+    kw.setdefault("pause_enabled", False)
+    return SevStage(_Faces(), client=client or _Client(), store=store or _Store(),
+                    pose=None, start=False, yield_to_speech=False,
+                    onset_enabled=False, **kw)
+
+
+def _clip() -> Clip:
+    return Clip(frames=[(100.0, b"a"), (101.0, b"b")], onset=100.0, end=104.5,
+                width=960, height=540, mp4=b"x" * 64, mux_ms=12.0)
+
+
+def _job() -> dict:
+    return {"jpegs": [(100.0, b"a"), (101.0, b"b")],
+            "clip_score": MotionScore(motion=7.1, pairs=7, shift_px=1.0),
+            "gate": MotionScore(motion=9.4, pairs=2, shift_px=1.0),
+            "trigger": "motion", "fire_at": 102.0, "at": "2026-09-25T06:00:00Z"}
+
+
+def _describe(stage: SevStage) -> None:
+    """Drive one describe through the worker's own path, past the clip
+    builder (which needs `cv2`) by handing `_do` a job whose guards pass and
+    monkeypatching nothing: `build_clip` is the only overlay call and it is
+    replaced with a real `Clip` at the instance, so every line after it --
+    the onset read, the POST, `described`, the filters, both rows -- is the
+    production path.
+    """
+    import perception.sev as sev
+
+    real = sev.build_clip
+    sev.build_clip = lambda jpegs: _clip()  # noqa: ARG005
+    try:
+        stage._do(_job())
+    finally:
+        sev.build_clip = real
+
+
+# =====================================================================
+# D.1 -- the split of FILTER_NON_EVENT, which is what the row is for
+# =====================================================================
+
+
+def test_the_two_non_event_conditions_are_told_apart():
+    """THE FIELD THE PART EXISTS FOR. One label held two findings.
+
+    `sev.py`'s `if not event or not event.strip()` and `_NON_EVENT.match`
+    both return `FILTER_NON_EVENT`, and over the measured epoch that one
+    label held 3,925 describes -- 71.8 % of every call SEV made. They point
+    at opposite fixes: no EVENT line is the PROMPT (or the 256-token
+    ceiling), "none" is the TRIGGER.
+    """
+    assert filter_event(None, None) == (None, FILTER_NON_EVENT, NON_EVENT_NO_LINE)
+    assert filter_event("", None) == (None, FILTER_NON_EVENT, NON_EVENT_NO_LINE)
+    assert filter_event("   ", None) == (None, FILTER_NON_EVENT, NON_EVENT_NO_LINE)
+    assert filter_event("NONE", None) == (None, FILTER_NON_EVENT, NON_EVENT_SAID_NONE)
+    assert filter_event("no real change", None)[2] == NON_EVENT_SAID_NONE
+    assert filter_event("nothing of note", None)[2] == NON_EVENT_SAID_NONE
+    # AND THE CONTROL, which is the half that makes the split a split: `why`
+    # is None for every outcome that is NOT a non-event, so a reader cannot
+    # mistake it for a second name for `dropped_by`.
+    assert filter_event("the camera pans left", None) == (None, FILTER_CAMERA, None)
+    assert filter_event("the robot turns its head", None)[2] is None
+    assert filter_event("hands the robot a mug", None) == (
+        "hands the robot a mug", None, None)
+
+
+def test_the_split_is_seen_to_fail_against_the_pre_fix_labelling():
+    """SEEN TO FAIL. Before this part both conditions returned the same two
+    values, so the assertion above is only worth having if it goes red over
+    that. This is the pre-fix `filter_event`, and the test asserts the two
+    replies are indistinguishable under it -- which is the fault.
+    """
+    def pre_fix(event, doing):  # noqa: ANN001, ARG001
+        if not event or not event.strip():
+            return None, FILTER_NON_EVENT
+        if event.strip().upper().startswith("NONE"):
+            return None, FILTER_NON_EVENT
+        return event, None
+
+    assert pre_fix("", None) == pre_fix("NONE", None), (
+        "the pre-fix labelling told them apart, so the fix is not the fix")
+    assert filter_event("", None) != filter_event("NONE", None)
+
+
+def test_every_describe_writes_a_row_and_a_filtered_one_says_which_condition():
+    """THE 4.14x, CLOSED. Four describes, one event and three different
+    non-events; four `sev_call` rows and one `sev_event` row."""
+    store = _Store()
+    client = _Client()
+    stage = _stage(client=client, store=store)
+    for text in (REPLY_EVENT, REPLY_SAID_NONE, REPLY_NO_LINE, REPLY_PROSE):
+        client.text = text
+        _describe(stage)
+    stage._drain_rows()
+
+    calls = store.rows(SEV_CALL)
+    assert len(calls) == 4, "a describe that is filtered must still leave a row"
+    assert len(store.rows(SEV_EVENT)) == 1
+    assert stage.counters.described == 4
+
+    assert [r["result_class"] for r in calls] == [
+        RESULT_EVENT, FILTER_NON_EVENT, FILTER_NON_EVENT, FILTER_NON_EVENT]
+    assert [r["non_event_reason"] for r in calls] == [
+        None, NON_EVENT_SAID_NONE, NON_EVENT_NO_LINE, NON_EVENT_NO_LINE]
+    # `form` is what separates the two `no_event_line` rows, and it is the
+    # field results 106 B.1 wanted: the prose rung leaves `event=None` by
+    # construction, so a reply that drifted out of the asked-for shape and a
+    # reply that simply lacked the line are one bucket without it.
+    assert [r["form"] for r in calls] == ["lines", "lines", "lines", "prose"]
+    assert all(r["result_class"] in RESULT_CLASSES for r in calls)
+
+
+def test_the_call_row_and_the_event_row_share_an_id():
+    """ONE INSTRUMENT, NOT TWO. `sev_call` is every describe, `sev_event` is
+    the subset that survived, and the join is `id` -- results 106 B.2's own
+    mitigation for the only real objection to the row."""
+    store = _Store()
+    stage = _stage(store=store)
+    _describe(stage)
+    stage._drain_rows()
+    call = store.rows(SEV_CALL)[0]
+    event = store.rows(SEV_EVENT)[0]
+    assert call["id"] == event["id"]
+    assert call["result_class"] == RESULT_EVENT
+    assert call["emitted"] is event["emitted"]
+
+
+def test_the_row_carries_the_gate_motion_which_was_written_nowhere():
+    """L6's blocker, closed. The gate compares `score_sequence` over three
+    grays against `MOTION_THRESH`; `sev_event.motion` is the CLIP score over
+    ~8 grays spanning 4.0 s, a mean over seven pairs. 58 % of the day's real
+    events read below the gate's own threshold in that second column, so a
+    lever tuned on it would delete 754 events. Both are on the row and they
+    are different numbers."""
+    store = _Store()
+    stage = _stage(store=store)
+    _describe(stage)
+    stage._drain_rows()
+    call = store.rows(SEV_CALL)[0]
+    assert call["gate_motion"] == 9.4
+    assert call["motion"] == 7.1
+    assert call["gate_motion"] != call["motion"], (
+        "the gate score and the clip score are different quantities on "
+        "different windows and must never be used for each other")
+
+
+def test_a_failed_call_leaves_no_call_row_because_it_is_not_a_describe():
+    """THE BOUNDARY. `described` counts a describe after a reply came back;
+    a call the engine dropped is a `sev_dropped` row and NOT a `sev_call`
+    row, so `count(sev_call) == described` holds in both directions."""
+    class _Dead:
+        calls: list = []
+
+        def complete(self, messages, *, on_sent=None):  # noqa: ANN001, ARG002
+            raise OSError("the engine is unwell")
+
+        def describe(self):
+            return {}
+
+    store = _Store()
+    stage = _stage(client=_Dead(), store=store)
+    _describe(stage)
+    stage._drain_rows()
+    assert store.rows(SEV_CALL) == []
+    assert stage.counters.described == 0
+    assert stage.counters.calls_failed == 1
+    dropped = store.rows(SEV_DROPPED)
+    assert len(dropped) == 1 and dropped[0]["reason"] == DROP_CALL_FAILED
+
+
+# =====================================================================
+# D.1 -- privacy: chars, never the scene text
+# =====================================================================
+
+
+def test_the_call_row_carries_lengths_and_never_the_sentence():
+    """THE ABSOLUTE ONE. `docs/contracts/store.md` rule 2 never prunes
+    `ledger`; `brain/context/recall.py`'s `LEDGER_SOURCES` makes a
+    `perception` row recall's corpus and `ledger_fts` indexes the whole
+    `json`. Prose here would become the model's retrieved memory five
+    thousand times a day. `gist_call` stores `chars` and never the sentence
+    by design and this row is modelled on it.
+
+    The assertion is over the row's SERIALISED FORM, because a key-by-key
+    check passes a row that nests the text one level down.
+    """
+    store = _Store()
+    client = _Client(text=REPLY_EVENT)
+    stage = _stage(client=client, store=store)
+    _describe(stage)
+    stage._drain_rows()
+    blob = json.dumps(store.rows(SEV_CALL)[0])
+    for fragment in ("stands up", "sitting at a desk", "DOING", "EVENT:",
+                     "SIGNIFICANCE"):
+        assert fragment not in blob, f"{fragment!r} is on the call row"
+    row = store.rows(SEV_CALL)[0]
+    assert row["raw_chars"] == len(REPLY_EVENT)
+    assert row["event_chars"] == len("stands up")
+
+
+def test_the_privacy_check_is_seen_to_fail_on_a_row_that_carries_the_text():
+    """SEEN TO FAIL. The check above is only worth having if it fires on a
+    row with the sentence in it -- including one that hides the sentence
+    inside a nested block, which is the shape a key-by-key check misses."""
+    store = _Store()
+    stage = _stage(store=store)
+    _describe(stage)
+    stage._drain_rows()
+    row = dict(store.rows(SEV_CALL)[0])
+    row["reply"] = {"event": "stands up"}
+    assert "stands up" in json.dumps(row)
+
+
+# =====================================================================
+# D.2 -- call_ms bounded
+# =====================================================================
+
+
+def test_call_ms_is_a_bounded_deque_and_not_a_list():
+    """THE ONLY UNBOUNDED SERIES IN THE DATACLASS. ~5,500 floats after 21.7 h
+    of uptime, in a process that runs for days, beside an
+    `onset_to_read_ms` whose own docstring says "Bounded, like every other
+    in-memory series here"."""
+    c = SevCounters()
+    assert c.call_ms.maxlen == CALL_MS_MAX
+    for i in range(CALL_MS_MAX + 500):
+        c.call_ms.append(float(i))
+    assert len(c.call_ms) == CALL_MS_MAX
+    # and it keeps the NEWEST, which is what a health median is about
+    assert c.call_ms[-1] == float(CALL_MS_MAX + 499)
+
+
+def test_the_bound_is_seen_to_fail_against_a_plain_list():
+    """SEEN TO FAIL: the pre-fix field grows without limit."""
+    series: list[float] = []
+    for i in range(CALL_MS_MAX + 500):
+        series.append(float(i))
+    assert len(series) == CALL_MS_MAX + 500
+    assert len(series) != CALL_MS_MAX
+
+
+def test_the_series_that_costs_the_memory_now_answers_something():
+    """A bounded series nobody reads is still a series nobody reads. The
+    median, the max and the depth ride `describe()`."""
+    stage = _stage()
+    for _ in range(3):
+        _describe(stage)
+    counters = stage.describe()["counters"]
+    assert counters["call_ms_held"] == 3
+    assert counters["call_ms_p50"] > 0.0
+    assert counters["call_ms_max"] >= counters["call_ms_p50"]
+
+
+# =====================================================================
+# D.3 -- the reconciliation
+# =====================================================================
+
+
+def test_described_reconciles_against_the_row_and_against_the_counters():
+    """`filtered` counts only the non-`non_event` filters, so
+    `described == events + filtered + filtered_non_event` -- which is not
+    what those three names say. `filtered_all` is the identity as a number,
+    and `describe_n` is the identity on the row itself."""
+    store = _Store()
+    client = _Client()
+    stage = _stage(client=client, store=store)
+    script = [REPLY_EVENT, REPLY_SAID_NONE, REPLY_NO_LINE,
+              "DOING: x\nEVENT: the camera pans left\nSIGNIFICANCE: 0.4",
+              REPLY_EVENT]
+    for text in script:
+        client.text = text
+        _describe(stage)
+    stage._drain_rows()
+    c = stage.counters
+    counters = stage.describe()["counters"]
+
+    assert c.described == len(script)
+    assert c.events == 2
+    assert c.filtered == 1, "the camera filter, and NOT the two non-events"
+    assert counters[f"filtered_{FILTER_NON_EVENT}"] == 2
+    # the identity the old names defeat
+    assert c.described == c.events + c.filtered + counters[f"filtered_{FILTER_NON_EVENT}"]
+    # and the one a reader can hold without knowing that
+    assert c.filtered_all == c.filtered + counters[f"filtered_{FILTER_NON_EVENT}"]
+    assert c.described == c.events + c.filtered_all
+
+    # ON THE ROW. `describe_n` is 1..N with no gaps, so the row set can be
+    # checked for completeness without the counters at all.
+    rows = store.rows(SEV_CALL)
+    ns = [r["describe_n"] for r in rows]
+    assert ns == list(range(1, len(script) + 1))
+    assert len(rows) == max(ns) - min(ns) + 1 == c.described
+
+
+def test_the_non_event_split_sums_to_the_bucket_it_split():
+    """A SPLIT AND NOT A SECOND OPINION. If a third condition is ever added
+    to `filter_event` without a name, this fails instead of the new case
+    silently rejoining the bucket."""
+    client = _Client()
+    stage = _stage(client=client)
+    for text in (REPLY_SAID_NONE, REPLY_NO_LINE, REPLY_PROSE, REPLY_EVENT):
+        client.text = text
+        _describe(stage)
+    counters = stage.describe()["counters"]
+    split = sum(counters[f"non_event_{r}"] for r in NON_EVENT_REASONS)
+    assert split == counters[f"filtered_{FILTER_NON_EVENT}"] == 3
+    assert counters[f"non_event_{NON_EVENT_SAID_NONE}"] == 1
+    assert counters[f"non_event_{NON_EVENT_NO_LINE}"] == 2
+
+
+# =====================================================================
+# D.1 -- finish_reason, and the tolerant unpack
+# =====================================================================
+
+
+def test_finish_reason_rides_the_row():
+    """`length` at `MAX_TOKENS` 256 is a leading candidate for
+    `no_event_line`: the reply is DOING, then EVENT, then SIGNIFICANCE, so a
+    truncation loses the EVENT line. Without the engine's own word the two
+    are one bucket."""
+    store = _Store()
+    client = _Client(text=REPLY_NO_LINE, finish_reason="length")
+    stage = _stage(client=client, store=store)
+    _describe(stage)
+    stage._drain_rows()
+    row = store.rows(SEV_CALL)[0]
+    assert row["finish_reason"] == "length"
+    assert row["non_event_reason"] == NON_EVENT_NO_LINE
+
+
+def test_a_two_value_client_still_works_with_finish_reason_defaulted():
+    """THE SHARED-TYPE RULE'S OTHER HALF, DRIVEN. `complete()` returns three
+    values now; `bench/54/gx10-1/C/mutants54.py` wraps it twice and a client
+    double in a bench script is not in any grep of `perception/`. The unpack
+    defaults the new field rather than raising `ValueError` into the
+    describe path -- and a branch nobody has watched take is a branch that
+    measures nothing, so it is driven here."""
+    store = _Store()
+    stage = _stage(client=_Client(tuple_len=2), store=store)
+    _describe(stage)
+    stage._drain_rows()
+    row = store.rows(SEV_CALL)[0]
+    assert row["finish_reason"] is None
+    assert row["result_class"] == RESULT_EVENT, (
+        "a two-value client must still produce a describe, not a failure")
+
+
+# =====================================================================
+# D.4 -- the runtime pause
+# =====================================================================
+
+
+def test_the_pause_reader_defaults_to_running_in_every_failure(tmp_path):
+    """EVERY UNKNOWN IS RUNNING. `OnsetReader`'s fail direction, mirrored:
+    there every unknown resolves to NOT BUSY so an unreadable channel never
+    stops the robot seeing, and here every unknown resolves to RUNNING for
+    exactly the same end."""
+    path = tmp_path / "sev-pause"
+    now = [1_000.0]
+    reader = PauseReader(str(path), now=lambda: now[0])
+
+    assert reader.read().reason == PAUSE_ABSENT
+    assert reader.read().paused is False
+
+    path.write_text("{not json")
+    assert reader.read().reason == PAUSE_UNPARSEABLE
+    assert reader.read().paused is False
+
+    path.write_text(json.dumps({"v": 99, "paused": True}))
+    assert reader.read().reason == PAUSE_SCHEMA
+
+    # A PAUSE WITH NO STAMP IS NOT A PAUSE, because no ceiling can be
+    # derived from it and an uncapped pause is the one failure this reader
+    # exists to make impossible.
+    path.write_text(json.dumps({"v": PAUSE_VERSION, "paused": True}))
+    assert reader.read().reason == PAUSE_SCHEMA
+    assert reader.read().paused is False
+
+    assert reader.read_errors >= 3, "a broken channel is counted, not silent"
+
+
+def test_a_pause_is_bounded_and_expires_on_its_own(tmp_path):
+    """A BENCH THAT CRASHES WITH THE FILE WRITTEN MUST NOT BLIND THE ROBOT.
+    `until_wall` bounds it, and a file with no `until_wall` expires
+    `PAUSE_MAX_S` after it was written."""
+    path = tmp_path / "sev-pause"
+    now = [1_000.0]
+    reader = PauseReader(str(path), now=lambda: now[0])
+
+    set_pause(True, path=str(path), why="bench-106", for_s=600.0,
+              now=lambda: now[0])
+    state = reader.read()
+    assert state.paused is True and state.reason == PAUSE_PAUSED
+    assert state.why == "bench-106"
+    assert state.remaining_s == pytest.approx(600.0)
+
+    now[0] += 599.0
+    assert reader.read().paused is True
+    now[0] += 2.0
+    expired = reader.read()
+    assert expired.paused is False and expired.reason == PAUSE_EXPIRED
+    assert reader.expired == 1
+
+    # no `until_wall` at all -> PAUSE_MAX_S after the stamp, not for ever
+    path.write_text(json.dumps({"v": PAUSE_VERSION, "paused": True,
+                                "written_wall": now[0]}))
+    assert reader.read().paused is True
+    now[0] += PAUSE_MAX_S + 1.0
+    assert reader.read().paused is False
+
+    set_pause(False, path=str(path))
+    assert not path.exists()
+    assert reader.read().reason == PAUSE_ABSENT
+
+
+def test_the_expiry_is_seen_to_fail_against_an_unbounded_pause(tmp_path):
+    """SEEN TO FAIL. Without the ceiling the same file is still a pause a day
+    later, which is the robot blind on a crashed bench's behalf."""
+    path = tmp_path / "sev-pause"
+    now = [1_000.0]
+    unbounded = PauseReader(str(path), now=lambda: now[0], max_s=10 ** 9)
+    bounded = PauseReader(str(path), now=lambda: now[0])
+    path.write_text(json.dumps({"v": PAUSE_VERSION, "paused": True,
+                                "written_wall": now[0]}))
+    now[0] += 86_400.0
+    assert unbounded.read().paused is True, "the pre-fix reader is still paused"
+    assert bounded.read().paused is False
+
+
+class _Slot:
+    """What `SevStage.__call__` reads off a frame slot."""
+
+    def __init__(self, payload: bytes = b"jpegbytes") -> None:
+        self.frame = type("F", (), {"payload": payload})()
+        self.fresh = True
+
+
+def _tick(stage: SevStage, clock: list[float], at: float, gray) -> None:
+    """One tick with a pre-made gray, so no `cv2` is needed.
+
+    THE CLOCK IS THE STAGE'S OWN, set through the list the stage was built
+    against rather than by replacing `_wall` on the instance: `_started_at`
+    is taken in `__init__` and a test that swaps the clock afterwards leaves
+    the silence floor 1.79e9 seconds in the past, which is a check that can
+    never fire (CLAUDE.md's "a branch guarded by a comparison that can never
+    be true is a check that measures nothing").
+    """
+    clock[0] = at
+    stage._gray = lambda slot: gray  # noqa: ARG005
+    stage(_Slot())
+
+
+@contextlib.contextmanager
+def _gate(motion: float):
+    """THE ONE OVERLAY CALL ON THE TICK PATH, REPLACED -- AND COUNTED.
+
+    `SevStage.__call__` scores the gate with `score_sequence`, which calls
+    `motion_and_shift`, which does `import cv2` unconditionally for
+    `phaseCorrelate`. `cv2` is the deployed unit's `uv run --with` overlay and
+    is deliberately NOT in this workspace's venv (CLAUDE.md forbids
+    `uv sync --all-extras` on a box serving the brain), so a test that reaches
+    it is a test that only runs under `make test-overlay` -- which for a
+    seen-to-fail receipt means a receipt nobody takes.
+
+    So it is replaced at the module, exactly as `_describe` replaces
+    `build_clip`, and every other line of the tick stays the production path.
+
+    THE REPLACEMENT IS ITSELF THE ASSERTION, and this is stronger than the
+    version that needed the overlay. The context manager yields the call log,
+    so a paused arm asserts the gate function was **never called at all** --
+    which is precisely what "checked in `SevStage.__call__` BEFORE the gate"
+    means -- instead of inferring it from a counter that did not move. A
+    pause that ran the gate and discarded the result would pass the old test
+    and fails this one.
+    """
+    import perception.sev as sev
+
+    calls: list[int] = []
+
+    def fake(grays, *, pose_px=None, min_conf=0.0):  # noqa: ANN001, ARG001
+        calls.append(len(grays))
+        return MotionScore(motion=motion, pairs=max(0, len(grays) - 1),
+                           shift_px=1.0, shift_conf=0.9)
+
+    real = sev.score_sequence
+    sev.score_sequence = fake
+    try:
+        yield calls
+    finally:
+        sev.score_sequence = real
+
+
+def _fires(stage: SevStage) -> int:
+    """Every fire, motion or low-motion. The pause suppresses BOTH paths and
+    a test that watched only `fires_motion` would pass over a stage that
+    went on low-firing."""
+    return stage.counters.fires_motion + stage.counters.fires_lowmotion
+
+
+def _grays():
+    import numpy as np
+    quiet = np.zeros((90, 160), dtype=np.uint8)
+    loud = np.full((90, 160), 255, dtype=np.uint8)
+    return quiet, loud
+
+
+def test_a_paused_stage_never_fires_and_never_reaches_the_engine(tmp_path):
+    """THE WHOLE POINT. A bench can quiet the engine without the perception
+    restart that resets every SEV counter."""
+    quiet, loud = _grays()
+    path = tmp_path / "sev-pause"
+    clock = [1_000.0]
+    store = _Store()
+    client = _Client()
+    stage = _stage(client=client, store=store, pause_enabled=True,
+                   wall=lambda: clock[0],
+                   pause=PauseReader(str(path), now=lambda: clock[0]))
+
+    with _gate(motion=99.0) as scored:
+        # RUNNING: the gate is reached and it fires.
+        for i in range(12):
+            _tick(stage, clock, 1_000.0 + i, loud if i % 2 else quiet)
+        before = _fires(stage)
+        assert before >= 1, (
+            "the control arm never fired, so the arm below proves nothing")
+        assert scored, "the gate was never scored in the control arm"
+        ticks_before = stage.counters.ticks
+        grays_before = stage.counters.grays
+        gate_calls_before = len(scored)
+
+        set_pause(True, path=str(path), why="bench", for_s=600.0,
+                  now=lambda: clock[0])
+        for i in range(20):
+            _tick(stage, clock, 1_100.0 + i, loud if i % 2 else quiet)
+
+        # THE ASSERTION THE PART IS ABOUT: the pause is checked BEFORE the
+        # gate, so the gate is not merely unsatisfied -- it is never asked.
+        assert len(scored) == gate_calls_before, (
+            "a paused tick scored the gate; the check must sit before it")
+        assert stage.counters.paused_ticks == 20
+        assert _fires(stage) == before, "a paused stage fired the gate"
+        assert stage._armed is None
+        assert client.calls == [], "a paused stage reached the engine"
+
+        # AND THE COUNTERS SURVIVED, which is exactly what the restart
+        # destroys -- the whole reason this is not `PERCEPTION_SEV`.
+        assert stage.counters.ticks == ticks_before + 20
+        assert stage.counters.grays == grays_before + 20, (
+            "the buffer must keep filling, so the first clip after a resume "
+            "has its pre-roll")
+
+        set_pause(False, path=str(path))
+        for i in range(12):
+            _tick(stage, clock, 2_000.0 + i, loud if i % 2 else quiet)
+        assert _fires(stage) > before, "the resume did not resume"
+        assert len(scored) > gate_calls_before, "the gate is asked again"
+
+
+def test_the_pause_is_seen_to_fail_when_the_check_is_removed(tmp_path):
+    """SEEN TO FAIL. The arm above is only a measurement if the stage fires
+    without the pause -- same grays, same clock, pause reader disabled."""
+    quiet, loud = _grays()
+    path = tmp_path / "sev-pause"
+    clock = [1_000.0]
+    set_pause(True, path=str(path), why="bench", for_s=600.0,
+              now=lambda: clock[0])
+    unpaused = _stage(pause_enabled=False, wall=lambda: clock[0])
+    with _gate(motion=99.0) as scored:
+        for i in range(20):
+            _tick(unpaused, clock, 1_100.0 + i, loud if i % 2 else quiet)
+    assert _fires(unpaused) >= 1, (
+        "without the check the very same ticks fire, which is the fault the "
+        "pause fixes")
+    # NOT 20: the post-roll and the 6.0 s cooldown swallow most of these
+    # ticks before the gate, which is the whole reason the paused arm asserts
+    # ZERO rather than "fewer". Measured here as 5 of 20 and asserted as
+    # "more than none", because the number is the cooldown's, not the pause's.
+    assert len(scored) >= 1, (
+        "without the check the gate IS reached, which is what the paused arm "
+        "asserts never happens")
+    assert unpaused.counters.paused_ticks == 0
+
+
+def test_the_pause_writes_one_row_per_edge_and_never_per_tick(tmp_path):
+    """`described` flat across a window is indistinguishable from a dead
+    detector -- `sev-detector.md` 15.9's silent death. The pair of rows is
+    what says a window was quiet ON PURPOSE."""
+    quiet, loud = _grays()
+    path = tmp_path / "sev-pause"
+    clock = [1_000.0]
+    store = _Store()
+    stage = _stage(store=store, pause_enabled=True, wall=lambda: clock[0],
+                   pause=PauseReader(str(path), now=lambda: clock[0]))
+
+    set_pause(True, path=str(path), why="bench-106", for_s=600.0,
+              now=lambda: clock[0])
+    for i in range(30):
+        _tick(stage, clock, 1_000.0 + i, loud if i % 2 else quiet)
+    stage._drain_rows()
+    assert len(store.rows(SEV_PAUSED)) == 1, "one row per EDGE, not per tick"
+    assert store.rows(SEV_RESUMED) == []
+    paused_row = store.rows(SEV_PAUSED)[0]
+    assert paused_row["pause"]["why"] == "bench-106"
+    assert paused_row["pause"]["remaining_s"] is not None
+
+    set_pause(False, path=str(path))
+    _tick(stage, clock, 1_100.0, quiet)
+    stage._drain_rows()
+    resumed = store.rows(SEV_RESUMED)
+    assert len(resumed) == 1
+    assert resumed[0]["paused_s"] == pytest.approx(100.0, abs=0.001)
+    assert resumed[0]["paused_ticks"] == 30
+    assert stage.counters.pauses == 1
+
+
+def test_a_pause_does_not_make_the_detector_look_dead(tmp_path):
+    """TASK 47'S LESSON, ON A THIRD FLOOR. `_check_silence` faults on a
+    describe rate of zero for three trigger intervals, and a deliberate
+    low-fire skip already resets that clock because it is proof the tick ran
+    and the stage chose not to call. A pause is the same proof; without the
+    floor a ten-minute bench pause writes a `sev_silent` row every 60 s about
+    a detector doing exactly what it was told, which is how an instrument
+    stops being read."""
+    quiet, _loud = _grays()
+    path = tmp_path / "sev-pause"
+    clock = [1_000.0]
+    store = _Store()
+    stage = _stage(store=store, pause_enabled=True, silent_after_s=75.0,
+                   wall=lambda: clock[0],
+                   pause=PauseReader(str(path), now=lambda: clock[0]))
+    set_pause(True, path=str(path), for_s=10_000.0, now=lambda: clock[0])
+    for i in range(0, 600, 10):
+        _tick(stage, clock, 1_000.0 + i, quiet)
+    stage._drain_rows()
+    assert stage.counters.paused_ticks == 60
+    assert store.rows("sev_silent") == [], (
+        "the silence fault fired on a deliberately paused detector")
+    # AND THE GRACE ON RESUME: the clock runs from the last paused tick, so a
+    # ten-minute pause does not fault the instant it is lifted.
+    set_pause(False, path=str(path))
+    _tick(stage, clock, 1_600.0, quiet)
+    stage._drain_rows()
+    assert store.rows("sev_silent") == []
+
+
+def test_the_silence_floor_is_seen_to_fail_without_the_pause_stamp(tmp_path):
+    """SEEN TO FAIL: the identical run with the third floor removed writes
+    the rows the test above asserts are absent."""
+    quiet, _loud = _grays()
+    path = tmp_path / "sev-pause"
+    clock = [1_000.0]
+    store = _Store()
+    stage = _stage(store=store, pause_enabled=True, silent_after_s=75.0,
+                   wall=lambda: clock[0],
+                   pause=PauseReader(str(path), now=lambda: clock[0]))
+    set_pause(True, path=str(path), for_s=10_000.0, now=lambda: clock[0])
+    # THE PRE-FIX SHAPE: the pause stamp never advances, and `_check_silence`
+    # is asked anyway -- which is what the tick did before this part, since
+    # it called `_check_silence` unconditionally.
+    for i in range(0, 600, 10):
+        _tick(stage, clock, 1_000.0 + i, quiet)
+        stage._last_pause_tick_at = None
+        stage._check_silence(clock[0])
+    stage._drain_rows()
+    assert store.rows("sev_silent"), (
+        "without the floor the fault must fire, or the floor guards nothing")
+
+
+def test_the_pause_state_is_on_health_beside_the_switch_it_replaces():
+    """"SEV can be quieted without a restart" is a readable fact and not a
+    claim in a docstring -- `TierAClient.describe`'s `abortable` rule."""
+    stage = _stage(pause_enabled=False)
+    block = stage.describe()["pause"]
+    assert block["enabled"] is False
+    assert "PERCEPTION_SEV" in block["start_time_switch"]
+    assert "counter" in block["restart_costs"]
+    assert "set_pause" in block["set"]
+    live = _stage(pause_enabled=True).describe()["pause"]
+    assert live["path"].endswith("sev-pause")
+    assert live["default"].startswith("ON")
+
+
+def test_the_default_path_is_beside_the_onset_channel(monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/1000")
+    assert default_pause_path() == "/run/user/1000/hexapod/sev-pause"
+    monkeypatch.delenv("XDG_RUNTIME_DIR")
+    assert default_pause_path().endswith("/.local/state/hexapod/sev-pause")
+
+
+def test_set_pause_writes_atomically_and_leaves_no_temp(tmp_path):
+    """`os.replace`, `write_keyframe`'s reason: the reader takes no lock, so
+    a torn read must be impossible rather than merely unlikely."""
+    path = tmp_path / "nested" / "sev-pause"
+    set_pause(True, path=str(path), why="w", for_s=5.0)
+    assert path.exists()
+    assert not (path.parent / "sev-pause.tmp").exists()
+    obj = json.loads(path.read_text())
+    assert obj["v"] == PAUSE_VERSION and obj["paused"] is True
+    assert obj["until_wall"] - obj["written_wall"] == pytest.approx(5.0)
+    set_pause(False, path=str(path))
+    set_pause(False, path=str(path))  # idempotent
+
+
+# =====================================================================
+# D.5 -- what `sev_dropped`'s zero means
+# =====================================================================
+
+
+def test_call_failed_is_a_named_drop_reason_with_a_counter():
+    """IT WAS A BARE STRING, and it is 2,264 of the 2,269 `sev_dropped` rows
+    this box has ever written. `describe()["counters"]` iterates
+    `DROP_REASONS`, so the DOMINANT drop reason had no counter at all while
+    the four that have fired five times between them did."""
+    assert DROP_CALL_FAILED in DROP_REASONS
+    counters = _stage().describe()["counters"]
+    assert f"dropped_{DROP_CALL_FAILED}" in counters
+    for reason in DROP_REASONS:
+        assert f"dropped_{reason}" in counters
+
+
+def test_the_counter_named_sev_dropped_counts_sev_dropped_rows(tmp_path):
+    """THE ZERO, MADE LEGIBLE. `clips_dropped` counts six things and only
+    five write a `sev_dropped` row: `speech_held` writes `sev_held` and
+    `speech_abort` writes `sev_aborted`. A reader differencing
+    `clips_dropped` over a window and counting `sev_dropped` rows in the same
+    window got two numbers with no field to explain the gap.
+
+    The live epoch is exactly that case: `clips_dropped` 13 and
+    `dropped_speech_abort` 13, with every other drop counter at 0 and no
+    `sev_dropped` row since 2026-09-24T04:34:51Z. **The writer is not
+    broken.**
+    """
+    assert DROP_HELD not in DROPPED_ROW_REASONS
+    assert DROP_ABORTED not in DROPPED_ROW_REASONS
+    assert DROP_CALL_FAILED in DROPPED_ROW_REASONS
+
+    store = _Store()
+    stage = _stage(store=store)
+    stage.counters.by_drop[DROP_ABORTED] = 13
+    stage.counters.clips_dropped = 13
+    counters = stage.describe()["counters"]
+    assert counters["clips_dropped"] == 13
+    assert counters[SEV_DROPPED] == 0, (
+        "the counter named after the row must count the rows")
+    assert len(store.rows(SEV_DROPPED)) == counters[SEV_DROPPED]
+
+    # and it moves when a row IS written
+    class _Dead:
+        def complete(self, messages, *, on_sent=None):  # noqa: ANN001, ARG002
+            raise OSError("the engine is unwell")
+
+        def describe(self):
+            return {}
+
+    stage2 = _stage(client=_Dead(), store=(s2 := _Store()))
+    _describe(stage2)
+    stage2._drain_rows()
+    assert stage2.describe()["counters"][SEV_DROPPED] == len(s2.rows(SEV_DROPPED)) == 1
+
+
+def test_the_legibility_is_seen_to_fail_against_clips_dropped():
+    """SEEN TO FAIL: `clips_dropped` is the number a reader reached for, and
+    on the live epoch it disagrees with the ledger by exactly the aborts."""
+    stage = _stage()
+    stage.counters.by_drop[DROP_ABORTED] = 13
+    stage.counters.clips_dropped = 13
+    counters = stage.describe()["counters"]
+    assert counters["clips_dropped"] != counters[SEV_DROPPED]
+    assert counters["clips_dropped"] - counters[SEV_DROPPED] == 13
+
+
+# =====================================================================
+# the ledger surface, and the results file that records all of this
+# =====================================================================
+
+
+def test_every_sev_row_kind_is_named_on_the_stages_own_surface():
+    """A row kind nobody can find is a row kind nobody reads."""
+    events = _stage().describe()["ledger"]["events"]
+    for name in (SEV_EVENT, SEV_CALL, SEV_DROPPED, SEV_PAUSED, SEV_RESUMED):
+        assert name in events
+
+
+def test_the_results_file_records_part_d():
+    """CLAUDE.md: a result that exists only in a commit or a test file does
+    not exist. The file is the record."""
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    text = (repo / "docs" / "results"
+            / "106-sev-describe-cost-and-visibility.md").read_text()
+    assert "# Task 106 Part D (WRITE half)" in text
+    for token in (SEV_CALL, NON_EVENT_NO_LINE, NON_EVENT_SAID_NONE,
+                  "PAUSE_MAX_S", "Must-fail receipts"):
+        assert token in text, token

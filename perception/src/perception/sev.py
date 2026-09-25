@@ -86,11 +86,14 @@ from .gist import SpeechProbe, _env
 from .ingest_head import FrameSlot, _iso, _split_url
 from .row_keys import (
     SEV_ABORTED,
+    SEV_CALL,
     SEV_DROPPED,
     SEV_EVENT,
     SEV_HELD,
     SEV_LOWFIRE_FAILOPEN,
+    SEV_PAUSED,
     SEV_RECOVERED,
+    SEV_RESUMED,
     SEV_SILENT,
     SEV_SKIPPED_LOWMOTION_ABSENT,
 )
@@ -433,8 +436,44 @@ DROP_MUX = "mux_failed"
 #: gone, and neither is ever re-sent.
 DROP_HELD = "speech_held"
 DROP_ABORTED = "speech_abort"
+#: TASK 106 PART D.5, AND IT WAS A BARE STRING AT ITS ONLY CALL SITE.
+#: `_do` calls `self._drop("call_failed", ...)` when the engine raises, and
+#: `call_failed` was not in `DROP_REASONS` -- so `by_drop` grew the key at
+#: runtime and `describe()["counters"]`, which iterates `DROP_REASONS`, never
+#: published it. It is **2,264 of the 2,269 `sev_dropped` rows ever written**
+#: on this box (all of them 09-19 to 09-22, the engine outages of tasks
+#: 54/55): the DOMINANT drop reason had no counter at all, while the four
+#: that have fired five times between them did. Query, `hexapod.db` read-only
+#: at 2026-09-25T06:4xZ:
+#:   SELECT json_extract(json,'$.reason'), COUNT(*), MIN(ts), MAX(ts)
+#:   FROM ledger WHERE source='perception'
+#:    AND json_extract(json,'$.event')='sev_dropped' GROUP BY 1
+#:   -> ('call_failed', 2264, 2026-09-19T23:21:08.629Z, 2026-09-22T16:58:43.007Z)
+#:      ('too_few_frames', 5, 2026-09-20T22:17:40.166Z, 2026-09-24T04:34:51.169Z)
+DROP_CALL_FAILED = "call_failed"
 DROP_REASONS = (DROP_SHORT, DROP_EGOMOTION, DROP_NO_CV, DROP_MUX,
-                DROP_HELD, DROP_ABORTED)
+                DROP_HELD, DROP_ABORTED, DROP_CALL_FAILED)
+
+#: TASK 106 PART D.5: WHICH DROPS WRITE A `sev_dropped` ROW, and this tuple
+#: is the whole answer to "does a zero mean nothing dropped, or nothing
+#: recorded".
+#:
+#: `clips_dropped` counts SIX things and only four of them write that row:
+#: `speech_held` writes `sev_held` and `speech_abort` writes `sev_aborted`,
+#: for results 54 A.3's reason (an abort must not reach the engine-failure
+#: surface). So a reader differencing `clips_dropped` across a window and
+#: counting `sev_dropped` rows in the same window gets two different numbers
+#: and no field says why. Measured on the live epoch (perception up since
+#: 2026-09-24T08:24:30Z, read 2026-09-25T06:4xZ from the newest
+#: `tick_summary`): `clips_dropped` 13, `dropped_speech_abort` **13**, and
+#: `dropped_too_few_frames` / `_egomotion` / `_no_cv2` / `_mux_failed` /
+#: `_speech_held` all **0**, with `rows_lost` 0 and `sev_aborted` 70
+#: all-time. **The writer is not broken; those paths have genuinely not
+#: fired.** `describe()` publishes the sum over this tuple under the row's
+#: own name, so the counter a reader compares against the ledger is the one
+#: that counts the same rows.
+DROPPED_ROW_REASONS = (DROP_SHORT, DROP_EGOMOTION, DROP_NO_CV, DROP_MUX,
+                       DROP_CALL_FAILED)
 
 
 # =====================================================================
@@ -469,6 +508,13 @@ ONSET_WATCH_S = 0.05
 #: How many per-event latencies are kept in memory for the median on health.
 #: A bound and not a list, because this process runs for days.
 ONSET_LATENCY_MAX = 256
+
+#: TASK 106 PART D.2. How many per-describe wall times are kept for the
+#: median on health. The same bound as `ONSET_LATENCY_MAX` and for the same
+#: sentence: a bound and not a list, because this process runs for days. At
+#: the measured 252.1 describes an hour (results 106 A.1.1) 256 floats is the
+#: last ~61 minutes, which is the window a health read is about.
+CALL_MS_MAX = 256
 
 #: Where an abort landed, on every `sev_aborted` row, because results 54 A.4
 #: establishes three regimes and they do not cost the same thing:
@@ -514,6 +560,284 @@ HOLD_AT_SEND = "pre_send"
 #: feature on the fault surface. A file that is there and cannot be understood
 #: is an error.
 ONSET_ERROR_REASONS = (NOT_BUSY_UNPARSEABLE, NOT_BUSY_SCHEMA)
+
+
+# =====================================================================
+# TASK 106 PART D.4: the RUNTIME pause
+# =====================================================================
+#
+# WHY A NEW MECHANISM WHEN `PERCEPTION_SEV` ALREADY EXISTS. It exists and it
+# is not a pause. `tick.py`'s `SEV_ENV` is read ONCE, at `build_tick`, so
+# using it costs a perception restart, and the restart is the instrument:
+#
+#   1. It RESETS EVERY SEV COUNTER. `described`, `events`, `filtered_*`, the
+#      whole of `SevCounters` lives in this process. A bench window is
+#      measured by differencing `tick_summary` rows, so a bench that quiets
+#      SEV by restarting perception destroys its own before-figure. Results
+#      106 reconstructs seven counter resets since 09-19 from `described`
+#      going backwards; that is what the restart looks like from the record.
+#   2. It REBUILDS THE ROOM -- the gallery, the persons banks, identity, and
+#      the arrival-wake bookkeeping of task 35.
+#   3. It BLINDS THE ROBOT for the restart, and the way back is a second one.
+#
+# WHAT THIS IS INSTEAD: one small JSON file on tmpfs, re-read on every tick,
+# and the shape is deliberately `speech_onset`'s -- the same channel, the
+# same atomic rewrite, the same fail direction, the same ~9 us read measured
+# in `bench/54/gx10-1/B/read-cost.txt`. Three alternatives were considered
+# and each loses to it:
+#
+#   a SIGNAL      -- a toggle has no state to read back, a doubled or lost
+#                    signal leaves the robot's eyes in a state nobody can
+#                    query, and the brief for this part forbids signalling
+#                    the live process at all. A file can be `cat`-ed.
+#   the `knobs`   -- perception does not read the brain's `knobs` table
+#      table        today and nothing in perception is brain-side (`knobs`
+#                   holds 15 rows, all `gate.*`/`turn.*`/`robot.*`/`tts.*`).
+#                   Adding that read would make the robot's EYES depend on
+#                   the brain's store round trip at 15 Hz and would couple
+#                   perception to the brain's restarts -- the same objection
+#                   results 106 B.2 raised against routing SEV's describes
+#                   through the gateway.
+#   an HTTP knob  -- perception has no control surface to hang it on.
+#
+# IT DEFAULTS TO ON, AND IT EXPIRES. Absent file, unreadable file,
+# unparseable file, wrong schema, a deadline in the past: every one of them
+# is RUNNING. A pause is the only state a bench can leave behind, so a bench
+# that crashes with the file written must not be able to blind the robot for
+# ever -- `until_wall` bounds it, and a file with no `until_wall` expires
+# `PAUSE_MAX_S` after it was written. This is the `speech_onset` ceiling
+# rule, for the same reason and in the same direction.
+
+#: The file, and the env that moves it. Spelled like `ONSET_PATH_ENV`.
+PAUSE_PATH_ENV = "PERCEPTION_SEV_PAUSE_PATH"
+PAUSE_FILENAME = "sev-pause"
+
+#: The schema version on the file. A file this reader does not recognise is
+#: RUNNING, never paused -- see `PAUSE_SCHEMA` below.
+PAUSE_VERSION = 1
+
+#: The longest a pause with no explicit `until_wall` survives its own writer,
+#: in seconds. Thirty minutes is longer than any bench arm in `bench/` and
+#: far shorter than a night: a forgotten pause costs half an hour of the
+#: robot's ambient vision, not the night.
+PAUSE_MAX_S = 1800.0
+
+#: The verdicts, on `describe()` and on the `sev_paused`/`sev_resumed` rows,
+#: so a reader can tell "a bench paused it" from "the channel is broken"
+#: without the source. Every one but `PAUSE_PAUSED` means RUNNING.
+PAUSE_RUNNING = "running"
+PAUSE_PAUSED = "paused"
+PAUSE_ABSENT = "no_file"
+PAUSE_UNREADABLE = "unreadable"
+PAUSE_UNPARSEABLE = "unparseable"
+PAUSE_SCHEMA = "schema"
+PAUSE_EXPIRED = "expired"
+PAUSE_OFF = "off"
+#: Which verdicts are the CHANNEL broken rather than nobody having paused.
+#: A missing file is not an error; it is what an unpaused box looks like.
+PAUSE_ERROR_REASONS = (PAUSE_UNREADABLE, PAUSE_UNPARSEABLE, PAUSE_SCHEMA)
+
+
+def default_pause_path() -> str:
+    """Beside the onset channel, and found the same way."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        return str(os.path.join(runtime, "hexapod", PAUSE_FILENAME))
+    return str(os.path.expanduser(f"~/.local/state/hexapod/{PAUSE_FILENAME}"))
+
+
+@dataclass(frozen=True)
+class PauseState:
+    """One read. `paused` is the answer; everything else is the record."""
+
+    paused: bool
+    #: One of the `PAUSE_*` verdicts. Never empty, so a row never has to
+    #: distinguish "" from absent.
+    reason: str
+    why: str | None = None
+    pid: int | None = None
+    written_wall: float | None = None
+    until_wall: float | None = None
+    #: What the read itself cost, in microseconds -- the whole argument for a
+    #: file over anything else is this number, so it is measured and not
+    #: claimed.
+    read_us: float = 0.0
+    #: Seconds left before the pause expires on its own. `None` when running.
+    remaining_s: float | None = None
+
+    def as_row(self) -> dict[str, Any]:
+        return {
+            "paused": self.paused,
+            "reason": self.reason,
+            "why": self.why,
+            "pid": self.pid,
+            "written_wall": self.written_wall,
+            "until_wall": self.until_wall,
+            "remaining_s": self.remaining_s,
+            "read_us": round(self.read_us, 1),
+        }
+
+
+class PauseReader:
+    """Zero-round-trip reader of the SEV pause. Every failure is RUNNING.
+
+    One `open`/`read`/`close` of a couple of hundred bytes on tmpfs, then
+    `json.loads`. `OnsetReader`'s shape, and `_verdict`'s fail direction is
+    the opposite one for the opposite reason: there, every unknown resolves
+    to NOT BUSY so an unreadable channel never stops the robot seeing; here,
+    every unknown resolves to RUNNING for exactly the same end.
+
+    NO LOCK, AND UNLIKE `OnsetReader` THAT IS NOT AN OVERSIGHT. Three threads
+    call `OnsetReader.read` (the tick at assembly, the worker before the POST,
+    the watcher at 20 Hz) and its counters are read-modify-writes that lose
+    increments when two interleave. This one is called from the TICK THREAD
+    ONLY, at exactly one place -- `SevStage._pause_tick`. If a second caller
+    is ever added, the counters below need the lock that `_onset_read` has,
+    and that sentence is here so the next writer does not have to rediscover
+    why the two readers differ.
+
+    Cost, measured on this box 2026-09-25 07:0xZ, 20,000 reads an arm through
+    this method's own `read_us`: **p50 2.66 us absent** (the live default, the
+    state every tick reads) and 6.34 us paused, p99 6.08 / 9.66 us. At 15 Hz
+    that is 40 us a second.
+    """
+
+    def __init__(self, path: str | None = None, *, enabled: bool = True,
+                 now: Callable[[], float] = time.time,
+                 max_s: float = PAUSE_MAX_S) -> None:
+        self.path = path or default_pause_path()
+        self.enabled = bool(enabled)
+        self._now = now
+        self.max_s = float(max_s)
+        self.reads = 0
+        self.read_errors = 0
+        self.paused_reads = 0
+        self.expired = 0
+        self.read_us_max = 0.0
+        self.read_us_last = 0.0
+        self.last: PauseState | None = None
+
+    def read(self) -> PauseState:
+        if not self.enabled:
+            return PauseState(False, PAUSE_OFF)
+        t0 = time.perf_counter()
+        raw: bytes | None = None
+        error: str | None = None
+        try:
+            with open(self.path, "rb") as handle:
+                raw = handle.read()
+        except FileNotFoundError:
+            error = PAUSE_ABSENT
+        except OSError:
+            error = PAUSE_UNREADABLE
+        state = self._verdict(raw, error)
+        read_us = (time.perf_counter() - t0) * 1e6
+        state = PauseState(state.paused, state.reason, state.why, state.pid,
+                           state.written_wall, state.until_wall, read_us,
+                           state.remaining_s)
+        self.reads += 1
+        self.read_us_last = read_us
+        if read_us > self.read_us_max:
+            self.read_us_max = read_us
+        if state.paused:
+            self.paused_reads += 1
+        elif state.reason in PAUSE_ERROR_REASONS:
+            self.read_errors += 1
+        elif state.reason == PAUSE_EXPIRED:
+            self.expired += 1
+        self.last = state
+        return state
+
+    def _verdict(self, raw: bytes | None, error: str | None) -> PauseState:
+        """Every branch that is not a well-formed LIVE pause is RUNNING."""
+        if error is not None or raw is None:
+            return PauseState(False, error or PAUSE_ABSENT)
+        try:
+            obj = json.loads(raw.decode("utf-8"))
+        except Exception:  # noqa: BLE001 -- a torn or truncated read is not a pause
+            return PauseState(False, PAUSE_UNPARSEABLE)
+        if not isinstance(obj, dict) or obj.get("v") != PAUSE_VERSION:
+            return PauseState(False, PAUSE_SCHEMA)
+        if not obj.get("paused"):
+            return PauseState(False, PAUSE_RUNNING, why=obj.get("why"))
+        written = obj.get("written_wall")
+        until = obj.get("until_wall")
+        if not isinstance(written, int | float):
+            # No stamp means no ceiling could be derived, and an uncapped
+            # pause is the one failure this reader exists to make impossible.
+            return PauseState(False, PAUSE_SCHEMA)
+        if not isinstance(until, int | float):
+            until = float(written) + self.max_s
+        now = float(self._now())
+        common = dict(why=obj.get("why"), pid=obj.get("pid"),
+                      written_wall=float(written), until_wall=float(until))
+        if now >= float(until):
+            return PauseState(False, PAUSE_EXPIRED, **common)
+        return PauseState(True, PAUSE_PAUSED,
+                          remaining_s=round(float(until) - now, 3), **common)
+
+    def describe(self) -> dict[str, Any]:
+        last = self.last
+        return {
+            "path": self.path,
+            "enabled": self.enabled,
+            "env": PAUSE_PATH_ENV,
+            "version": PAUSE_VERSION,
+            "max_s": self.max_s,
+            "reads": self.reads,
+            "paused_reads": self.paused_reads,
+            "read_errors": self.read_errors,
+            "expired": self.expired,
+            "read_us_max": round(self.read_us_max, 1),
+            "read_us_last": round(self.read_us_last, 1),
+            "paused_now": bool(last.paused) if last is not None else False,
+            "reason": last.reason if last is not None else None,
+            "remaining_s": last.remaining_s if last is not None else None,
+            "default": "ON -- absent, unreadable, unparseable or expired is RUNNING",
+        }
+
+
+def set_pause(paused: bool, *, path: str | None = None, why: str = "",
+              for_s: float | None = None, now: Callable[[], float] = time.time,
+              max_s: float = PAUSE_MAX_S) -> str:
+    """Write (or clear) the pause file atomically. Returns the path.
+
+    THE WRITER SIDE IS A FUNCTION AND NOT A CLI because the whole point of
+    the file is that anything can set it -- a bench script, a test, or a
+    shell:
+
+        python -c 'from perception.sev import set_pause; \
+                   set_pause(True, why="bench-106", for_s=600)'
+        python -c 'from perception.sev import set_pause; set_pause(False)'
+
+    `os.replace` and not a plain write, for `write_keyframe`'s reason: the
+    reader takes no lock, so a torn read must be impossible rather than
+    merely unlikely. It is also why the reader treats an unparseable file as
+    RUNNING -- belt as well as braces.
+    """
+    target = path or default_pause_path()
+    if not paused:
+        try:
+            os.unlink(target)
+        except FileNotFoundError:
+            pass
+        return target
+    when = float(now())
+    ceiling = float(max_s if for_s is None else for_s)
+    body = json.dumps({
+        "v": PAUSE_VERSION,
+        "paused": True,
+        "why": why or None,
+        "pid": os.getpid(),
+        "written_wall": when,
+        "until_wall": when + ceiling,
+    }).encode("utf-8")
+    os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
+    tmp = target + ".tmp"
+    with open(tmp, "wb") as handle:
+        handle.write(body)
+    os.replace(tmp, target)
+    return target
 
 
 # =====================================================================
@@ -999,6 +1323,43 @@ FILTER_EGO = "ego_narration"
 FILTER_STATIC_ONSET = "static_onset"
 FILTERS = (FILTER_NON_EVENT, FILTER_CAMERA, FILTER_EGO, FILTER_STATIC_ONSET)
 
+#: TASK 106 PART D.1. THE SPLIT OF `FILTER_NON_EVENT` INTO ITS TWO REAL
+#: CONDITIONS, AND IT IS THE HIGHEST-VALUE FIELD ON THE NEW ROW.
+#:
+#: `filter_event` below returns `FILTER_NON_EVENT` from two different `return`
+#: statements and labels them identically. Over the 21.7 h epoch of
+#: 2026-09-24/25 that one label held **3,925 describes, 71.8 % of every call
+#: SEV made and 3.49 h of Tier A inference a day** (results 106 A.1.1), and
+#: the two conditions point at opposite fixes:
+#:
+#:   `no_event_line`  the reply carried no EVENT line at all -- the model did
+#:                    not answer in the shape the prompt asked for, or
+#:                    `MAX_TOKENS` cut it off before the line. **The fix is
+#:                    the prompt.** `form` and `finish_reason` on the same row
+#:                    narrow it further: `form='prose'` is a reply that drifted
+#:                    out of the three-line shape (and `parse_reply` leaves
+#:                    `event=None` on that rung by construction, so `form` is
+#:                    `lines` on 6,240 of 6,240 `sev_event` rows all-time --
+#:                    the drift is INVISIBLE in today's record), and
+#:                    `finish_reason='length'` is the 256-token ceiling.
+#:   `model_none`     the model looked and said nothing had changed. The call
+#:                    was well formed and the room was quiet. **The fix is the
+#:                    trigger** -- results 106 B.1's levers -- and no prompt
+#:                    change touches it.
+#:
+#: Results 106 B.1 closes with "which of the two `FILTER_NON_EVENT`
+#: conditions is firing ... nobody can tell them apart", and every trigger
+#: lever in its table is verdicted UNKNOWABLE for want of exactly this ratio.
+NON_EVENT_NO_LINE = "no_event_line"
+NON_EVENT_SAID_NONE = "model_none"
+NON_EVENT_REASONS = (NON_EVENT_NO_LINE, NON_EVENT_SAID_NONE)
+
+#: `result_class` for a describe that survived all four filters. Every other
+#: value it takes is a member of `FILTERS`, so a count of `sev_call` rows per
+#: class reconciles against `by_filter` with no translation table.
+RESULT_EVENT = "event"
+RESULT_CLASSES = (RESULT_EVENT, *FILTERS)
+
 _DONNING = re.compile(r"\b(puts?\s+on|putting\s+on|dons?)\b\s+(.+)$", re.IGNORECASE)
 
 
@@ -1064,31 +1425,42 @@ def parse_reply(text: str) -> Reply:
                  vl_score=score, form=form, raw_chars=len(raw))
 
 
-def filter_event(event: str | None, doing: str | None) -> tuple[str | None, str | None]:
-    """Section 7's four filters on the EVENT line, in order. `(text, dropped_by)`.
+def filter_event(event: str | None, doing: str | None
+                 ) -> tuple[str | None, str | None, str | None]:
+    """Section 7's four filters on the EVENT line, in order.
 
-    The fourth is the one worth reading twice -- the static onset. "You cannot
-    put on what you're already wearing, so it's a static state mis-narrated as
-    a transition." It costs at most the single genuine put-on that lands in the
-    same clip as an already-on DOING, and section 7 accepts that cost in
-    writing. The generalisation is the reusable half: **cross-check the
-    transition against the state, since the same call produced both.**
+    `(text, dropped_by, why)`. TASK 106 PART D.1 ADDED THE THIRD VALUE and it
+    is the only reason this signature changed: `FILTER_NON_EVENT` is returned
+    from two different conditions -- no EVENT line at all, and an EVENT line
+    that says "none" -- and they were labelled identically, so 71.8 % of every
+    describe SEV makes landed in one bucket that cannot say whether the fix is
+    the PROMPT or the TRIGGER (see `NON_EVENT_REASONS` above). `why` is
+    `None` for every outcome except those two; it is not a second name for
+    `dropped_by`.
+
+    The fourth filter is the one worth reading twice -- the static onset. "You
+    cannot put on what you're already wearing, so it's a static state
+    mis-narrated as a transition." It costs at most the single genuine put-on
+    that lands in the same clip as an already-on DOING, and section 7 accepts
+    that cost in writing. The generalisation is the reusable half:
+    **cross-check the transition against the state, since the same call
+    produced both.**
     """
     if not event or not event.strip():
-        return None, FILTER_NON_EVENT
+        return None, FILTER_NON_EVENT, NON_EVENT_NO_LINE
     text = event.strip()
     if _NON_EVENT.match(text):
-        return None, FILTER_NON_EVENT
+        return None, FILTER_NON_EVENT, NON_EVENT_SAID_NONE
     if _CAMERA_TALK.search(text):
-        return None, FILTER_CAMERA
+        return None, FILTER_CAMERA, None
     if _EGO_TALK.search(text):
-        return None, FILTER_EGO
+        return None, FILTER_EGO, None
     donning = _DONNING.search(text)
     if donning is not None and doing:
         worn = tokens(donning.group(2))
         if worn and worn <= tokens(doing):
-            return None, FILTER_STATIC_ONSET
-    return text, None
+            return None, FILTER_STATIC_ONSET, None
+    return text, None, None
 
 
 # =====================================================================
@@ -1428,10 +1800,19 @@ class TierAClient:
 
     def complete(self, messages: list[dict[str, Any]],
                  *, on_sent: Callable[[], None] | None = None
-                 ) -> tuple[str, dict[str, Any]]:
-        """One POST. `on_sent` fires the instant the body is out.
+                 ) -> tuple[str, dict[str, Any], str | None]:
+        """One POST. `(text, usage, finish_reason)`.
 
-        `on_sent` is SEND COMPLETION and it exists because results 54 A.4's
+        TASK 106 PART D.1 ADDED THE THIRD VALUE. `_do` unpacks it
+        tolerantly -- a two-value return still works and defaults
+        `finish_reason` to `None` -- because the shared-type rule's other
+        half is defaulting the new field for construction sites outside this
+        tree: `bench/54/gx10-1/C/mutants54.py` wraps this method twice, and a
+        client double in a bench script is not in any grep of `perception/`.
+
+        `on_sent` fires the instant the body is out.
+
+        It is SEND COMPLETION and it exists because results 54 A.4's
         three abort regimes are only distinguishable against it: an abort
         before the upload finishes costs nothing, one inside the admission
         window is deferred rather than lost, and one after admission costs a
@@ -1482,7 +1863,8 @@ class TierAClient:
                     self._conn, self._token = None, None
             conn.close()
         data = json.loads(payload)
-        message = data["choices"][0]["message"]
+        choice = data["choices"][0]
+        message = choice["message"]
         text = (message.get("content") or "").strip()
         if not text:
             # The thinking trap's signature, third occurrence in one repo: the
@@ -1490,7 +1872,15 @@ class TierAClient:
             # reasoning so the parse can still find the three keys in it, and
             # so a dead feed reads as a parse problem rather than as silence.
             text = (message.get("reasoning_content") or "").strip()
-        return text, dict(data.get("usage") or {})
+        # TASK 106 PART D.1: the third value is `finish_reason`, `gist.py`'s
+        # shape (task 88 A) and for a sharper reason here. `MAX_TOKENS` is
+        # 256 and the reply is DOING, then EVENT, then SIGNIFICANCE -- so a
+        # truncation loses the EVENT line and lands in `no_event_line`,
+        # indistinguishable from a model that answered in the wrong shape.
+        # The engine's own word for why it stopped is the only thing that
+        # tells those two apart, and it is returned rather than inferred from
+        # `completion_tokens`.
+        return text, dict(data.get("usage") or {}), choice.get("finish_reason")
 
     def describe(self) -> dict[str, Any]:
         return {"url": self.url, "model": self.model, "keyed": bool(self.key),
@@ -1633,9 +2023,48 @@ class SevCounters:
     #: read that acted. Bounded, like every other in-memory series here.
     onset_to_read_ms: deque[float] = field(
         default_factory=lambda: deque(maxlen=ONSET_LATENCY_MAX))
+    # -- TASK 106 PART D ------------------------------------------------
+    #: D.3, THE RECONCILIATION. `filtered` counts only the non-`non_event`
+    #: filters (`_do` increments it under `if dropped_by != FILTER_NON_EVENT`),
+    #: which is not what the name says to a reader: the identity is
+    #:
+    #:     described == events + filtered + filtered_non_event
+    #:
+    #: and results 106's "smaller things noticed" flags it as worth a line
+    #: wherever these are read. `filtered_all` is that line as a NUMBER --
+    #: every describe the four filters dropped, so `described == events +
+    #: filtered_all` holds without the reader knowing which sibling excludes
+    #: what. Both are published; neither is renamed, because renaming
+    #: `filtered` would change a live counter's meaning for a spelling.
+    filtered_all: int = 0
+    #: D.4, the runtime pause. `paused_ticks` is ticks swallowed, `pauses` is
+    #: EDGES (one per `sev_paused` row), `pause_errors` is the channel broken
+    #: rather than a bench pausing, and `paused_disarmed` is the armed clip a
+    #: pause threw away rather than fire stale on resume.
+    paused_ticks: int = 0
+    pauses: int = 0
+    pause_errors: int = 0
+    paused_disarmed: int = 0
+    paused_s: float = 0.0
     by_drop: dict[str, int] = field(default_factory=lambda: dict.fromkeys(DROP_REASONS, 0))
     by_filter: dict[str, int] = field(default_factory=lambda: dict.fromkeys(FILTERS, 0))
-    call_ms: list[float] = field(default_factory=list)
+    #: TASK 106 PART D.1. The two conditions behind `FILTER_NON_EVENT`, split.
+    #: Their sum is `by_filter[FILTER_NON_EVENT]` and that identity is
+    #: asserted, so a third condition added to `filter_event` without a name
+    #: fails a test instead of silently rejoining the bucket.
+    by_non_event: dict[str, int] = field(
+        default_factory=lambda: dict.fromkeys(NON_EVENT_REASONS, 0))
+    #: TASK 106 PART D.2. A BOUNDED DEQUE, and it was the only unbounded
+    #: series in this dataclass -- `onset_to_read_ms` is
+    #: `deque(maxlen=ONSET_LATENCY_MAX)` four fields up and says so in its own
+    #: docstring ("Bounded, like every other in-memory series here"), which
+    #: this one was not. Appended once per describe and, until Part D, never
+    #: read or trimmed: ~5,500 floats after 21.7 h of uptime, trivial today
+    #: and unbounded by construction in a process that runs for days. Now it
+    #: is read, too -- `_p50` of it rides `describe()`, so the series that
+    #: costs the memory answers a question.
+    call_ms: deque[float] = field(
+        default_factory=lambda: deque(maxlen=CALL_MS_MAX))
 
 
 class SevStage:
@@ -1688,6 +2117,11 @@ class SevStage:
                  speech: Any = None, yield_to_speech: bool = True,
                  onset: Any = None, onset_enabled: bool = True,
                  onset_watch_s: float = ONSET_WATCH_S,
+                 # TASK 106 PART D.4. Both default to the live behaviour: a
+                 # reader of the real file, and RUNNING. `pause=` takes a
+                 # double for the tests; `pause_enabled=False` is the way
+                 # back to a stage that never looks at the file at all.
+                 pause: Any = None, pause_enabled: bool = True,
                  start: bool = True) -> None:
         self.faces = faces
         self.pose = pose
@@ -1782,6 +2216,28 @@ class SevStage:
             self.onset = OnsetReader(os.environ.get(ONSET_PATH_ENV) or None)
         else:
             self.onset = OnsetReader(enabled=False)
+        # -- TASK 106 PART D.4: the runtime pause ------------------------
+        if pause is not None:
+            self.pause: Any = pause
+        elif pause_enabled:
+            self.pause = PauseReader(os.environ.get(PAUSE_PATH_ENV) or None,
+                                     now=self._wall)
+        else:
+            self.pause = PauseReader(enabled=False)
+        #: The last read, so `describe()` reports the state the tick saw
+        #: rather than taking a fresh read of its own -- `onset_busy_now`'s
+        #: rule, for its reason: a health call must not be able to change
+        #: what the next clip sees.
+        self._paused = False
+        self._paused_since: float | None = None
+        #: THE SILENCE CLOCK'S THIRD FLOOR. A deliberate pause is proof the
+        #: tick ran and the stage chose not to call -- exactly what
+        #: `_last_lowfire_skip_at` is, and `_check_silence` folds it in the
+        #: same way. Without it a paused bench window would write a
+        #: `sev_silent` row every 60 s about a detector working as ordered,
+        #: which is how an instrument stops being read (task 47's lesson,
+        #: quoted in `_check_silence`).
+        self._last_pause_tick_at: float | None = None
         self._lock = threading.Lock()
         self._pending: dict[str, Any] | None = None
         self._in_flight = False
@@ -1817,7 +2273,15 @@ class SevStage:
         c.ticks += 1
         self._drain_rows()
         now = float(self._wall())
-        self._check_silence(now)
+        # TASK 106 PART D.4. THE PAUSE IS READ BEFORE THE SILENCE CHECK and
+        # before the gate, and it is read EVERY TICK -- that is the whole
+        # difference from `PERCEPTION_SEV`, which is read once at process
+        # start and costs a restart to change. The file read is ~9 us on
+        # tmpfs (the onset channel's measured cost, same mechanism); the
+        # gate below decodes a frame and scores three grays.
+        paused = self._pause_tick(now)
+        if not paused:
+            self._check_silence(now)
         gray = self._gray(slot)
         if gray is None:
             c.skipped_stale += 1
@@ -1836,6 +2300,24 @@ class SevStage:
         self.buffer.push_gray(now, gray)
         payload = getattr(slot.frame, "payload", None) if slot.frame is not None else None
         self.buffer.push_jpeg(now, payload)
+        # TASK 106 PART D.4. THE PAUSE RETURNS HERE AND NOT FIVE LINES
+        # EARLIER, and the placement is the design: the buffer goes on
+        # filling, so the first clip after a resume has its full 2.0 s of
+        # pre-roll instead of a pre-roll of nothing. What is skipped is
+        # everything from the gate down -- no fire, no assemble, no encode,
+        # no engine call. `_note_presence` also goes on running, so the
+        # low-fire's "how long has the room been empty" clock is not
+        # manufactured by the pause (task 47's failure mode, from the other
+        # side).
+        if paused:
+            c.paused_ticks += 1
+            if self._armed is not None:
+                # An armed clip is thrown away rather than fired stale on
+                # resume. Ryan's rule: "a scene described a minute after it
+                # happened is a worse row than no row" (`_hold`).
+                self._armed = None
+                c.paused_disarmed += 1
+            return
         # The post-roll: a clip that has fired is waiting for the world to
         # finish happening. Section 15.3's whole finding is that the trigger
         # fires AFTER the onset, so the cut spans both sides of it.
@@ -1880,6 +2362,75 @@ class SevStage:
         else:
             return
         self._armed = (now, trigger, gate)
+
+    # ---- task 106 D.4: the runtime pause --------------------------------
+
+    def _pause_tick(self, now: float) -> bool:
+        """One read of the pause file, and the two edge rows. Never raises.
+
+        THE TICK STAMP IS TAKEN WHETHER OR NOT THE STATE CHANGED, because
+        `_check_silence` reads it as a floor: the pause has to keep saying
+        "the tick ran and I chose not to call", exactly as a low-fire skip
+        does, or the first `_check_silence` after a long pause writes a
+        `sev_silent` row about a detector that was working as ordered.
+
+        THE ROWS ARE PER EDGE. A row per paused tick would be 15 a second.
+        The pair is what a reader of a bench window needs: `sev_paused` says
+        a window was quiet on purpose and until when, `sev_resumed` says how
+        long it lasted and how many ticks it swallowed. Without them,
+        `described` flat across a window is indistinguishable from a dead
+        detector -- `sev-detector.md` 15.9's silent death, which is the one
+        fault this stage was built knowing about.
+        """
+        c = self.counters
+        try:
+            state = self.pause.read()
+        except Exception:  # noqa: BLE001 -- a pause read never costs a tick
+            c.pause_errors += 1
+            log.warning("perception.sev: pause read failed", exc_info=True)
+            self._paused = False
+            return False
+        if state.reason in PAUSE_ERROR_REASONS:
+            c.pause_errors += 1
+        paused = bool(state.paused)
+        if paused and not self._paused:
+            c.pauses += 1
+            self._paused_since = now
+            self._queue_row({
+                "event": SEV_PAUSED,
+                "at": _iso(now),
+                "pause": state.as_row(),
+                "describes": c.described,
+                "events": c.events,
+                "emits": c.emitted,
+                "why": ("a runtime pause, re-read every tick: "
+                        "PERCEPTION_SEV is a start-time switch and using it "
+                        "costs a perception restart, which resets every SEV "
+                        "counter (task 106 D.4)"),
+            })
+        elif self._paused and not paused:
+            since = self._paused_since
+            held = 0.0 if since is None else max(0.0, now - since)
+            c.paused_s += held
+            self._paused_since = None
+            self._queue_row({
+                "event": SEV_RESUMED,
+                "at": _iso(now),
+                "paused_s": round(held, 3),
+                "reason": state.reason,
+                "paused_ticks": c.paused_ticks,
+                "paused_disarmed": c.paused_disarmed,
+                "describes": c.described,
+            })
+        self._paused = paused
+        if paused:
+            self._last_pause_tick_at = now
+        return paused
+
+    def paused(self) -> bool:
+        """What the LAST tick read, never a fresh read. `onset_busy_now`'s
+        rule: a health call must not change what the next clip sees."""
+        return self._paused
 
     # ---- task 47: the presence gate on the low-motion fire --------------
 
@@ -2346,6 +2897,18 @@ class SevStage:
         floor = self._last_describe_at or self._started_at
         if self._last_lowfire_skip_at is not None and self._last_lowfire_skip_at > floor:
             floor = self._last_lowfire_skip_at
+        # TASK 106 PART D.4, THE THIRD FLOOR, AND IT IS THE SAME ARGUMENT AS
+        # THE SECOND. A deliberate pause is proof the tick ran, the stage was
+        # asked and it chose not to call -- the sentence four paragraphs up,
+        # about a low-fire skip. Without this line a ten-minute bench pause
+        # would write a `sev_silent` row every 60 s and then, on resume,
+        # would go on writing them until the first describe landed: an
+        # instrument screaming about a producer doing exactly what it was
+        # told. The stamp is taken on every paused tick, so it also gives the
+        # resume its grace: the clock starts from the last paused tick, not
+        # from the last describe before the pause.
+        if self._last_pause_tick_at is not None and self._last_pause_tick_at > floor:
+            floor = self._last_pause_tick_at
         since = now - floor
         if since > self.silent_after_s:
             if not self._silent or (now - self._silent_reported_at) >= SILENT_REPORT_EVERY_S:
@@ -2490,9 +3053,23 @@ class SevStage:
         with self._flight_lock:
             self._flight = flight
         self._watch_wake.set()
+        finish_reason: str | None = None
         try:
-            text, usage = self.client.complete(
+            # TASK 106 PART D.1. TOLERANT UNPACK, and it is the shared-type
+            # rule's "default new fields" half: `TierAClient.complete` now
+            # returns three values, and a client double that returns two --
+            # `bench/54/gx10-1/C/mutants54.py` wraps this call twice, and no
+            # grep of `perception/` sees a bench script's stub -- keeps
+            # working with `finish_reason` defaulted to None. Driven both
+            # ways in `tests/rules/test_perception_part_d_sev.py`, because a
+            # branch nobody has watched take is a branch that measures
+            # nothing.
+            answer = self.client.complete(
                 messages, on_sent=lambda: sent.append(time.perf_counter()))
+            if len(answer) == 3:
+                text, usage, finish_reason = answer
+            else:
+                text, usage = answer
         except DescribeAborted as exc:
             # THE BRANCH THE TRAP NEEDS. An abort is not a failure: it does
             # not touch `calls_failed`, it does not set `last_error`, and it
@@ -2527,8 +3104,14 @@ class SevStage:
         call_ms = (time.perf_counter() - t0) * 1000.0
         c.call_ms.append(call_ms)
         if error is not None:
-            self._drop("call_failed", job, frames=len(clip.frames), score=clip_score,
-                       clip=clip, error=error)
+            # TASK 106 PART D.5: `DROP_CALL_FAILED`, not the bare string it
+            # was. `call_failed` was absent from `DROP_REASONS`, so `by_drop`
+            # grew the key at runtime and `describe()["counters"]` -- which
+            # iterates `DROP_REASONS` -- never published it, while it is
+            # 2,264 of the 2,269 `sev_dropped` rows this box has ever
+            # written.
+            self._drop(DROP_CALL_FAILED, job, frames=len(clip.frames),
+                       score=clip_score, clip=clip, error=error)
             return
 
         # A DESCRIBE IS A DESCRIBE WHETHER OR NOT IT NAMED AN EVENT. This is
@@ -2536,10 +3119,18 @@ class SevStage:
         # after a reply came back, before any filter -- is what makes "the room
         # is quiet" and "the producer is dead" different readings.
         c.described += 1
+        describe_n = c.described
         self._last_describe_at = float(self._wall())
         reply = parse_reply(text)
 
         now = float(self._wall())
+        # TASK 106 PART D.1. THE ID IS MINTED HERE, BEFORE THE FILTERS, and
+        # it used to be minted eighteen lines down, inside the branch only a
+        # surviving event reaches. Every describe now has one, so the call
+        # row and the event row of the same describe carry the same `id` and
+        # a reader joins them; a filtered describe gets a primary key for a
+        # row that previously did not exist at all.
+        event_id = "sev_" + secrets.token_hex(6)
         # 3. The sustained state, rewritten every cycle that produced a DOING.
         if reply.doing:
             state_confirm = self.confirmer.offer_state(reply.doing, now=now)
@@ -2548,12 +3139,27 @@ class SevStage:
                           **state_confirm.as_dict()}
         # 4. Section 7's four filters, on the EVENT line only, before novelty
         #    or salience are computed.
-        event_text, dropped_by = filter_event(reply.event, reply.doing)
+        event_text, dropped_by, non_event_why = filter_event(reply.event, reply.doing)
         if event_text is None:
             if dropped_by and dropped_by != FILTER_NON_EVENT:
                 c.filtered += 1
             if dropped_by:
+                c.filtered_all += 1
                 c.by_filter[dropped_by] = c.by_filter.get(dropped_by, 0) + 1
+            if non_event_why:
+                c.by_non_event[non_event_why] = c.by_non_event.get(non_event_why, 0) + 1
+            # TASK 106 PART D.1: THE LINE THAT MADE 76 % OF SEV'S ENGINE
+            # CALLS INVISIBLE WAS THIS `return`. It is still a return -- a
+            # filtered describe is not an event and must not become one --
+            # but it leaves a row now.
+            self._queue_row(self._call_row(
+                event_id=event_id, describe_n=describe_n, at=now,
+                result_class=dropped_by or FILTER_NON_EVENT,
+                non_event_reason=non_event_why, reply=reply, usage=usage,
+                finish_reason=finish_reason, call_ms=call_ms, started=started,
+                trigger=trigger, fire_at=fire_at, gate=job.get("gate"),
+                score=clip_score, clip=clip, emitted=None,
+                event_chars=len(reply.event or "")))
             return
         c.events += 1
         novelty = self.ring.score(event_text, now=now)
@@ -2565,7 +3171,6 @@ class SevStage:
                           threshold=self.emit_threshold)
         confirm = self.confirmer.offer_event(event_text, now=now)
         self.ring.write(event_text, now=now)
-        event_id = "sev_" + secrets.token_hex(6)
         keyframe = None
         if scored["emitted"]:
             c.emitted += 1
@@ -2581,8 +3186,116 @@ class SevStage:
         self.last_event = row
         log.info("perception.sev: %s", json.dumps(row, default=str))
         self._queue_row(row)
+        # TASK 106 PART D.1. THE CALL ROW IS WRITTEN FOR AN EVENT TOO, and
+        # that is what makes it one instrument rather than two: `sev_call` is
+        # EVERY describe, `sev_event` is the subset that survived, they share
+        # an `id`, and `described` on the `tick_summary` row stays the count
+        # of record. Results 106 B.2's own mitigation for the "two
+        # instruments" objection, which is `gist_call`'s shape already.
+        self._queue_row(self._call_row(
+            event_id=event_id, describe_n=describe_n, at=now,
+            result_class=RESULT_EVENT, non_event_reason=None, reply=reply,
+            usage=usage, finish_reason=finish_reason, call_ms=call_ms,
+            started=started, trigger=trigger, fire_at=fire_at,
+            gate=job.get("gate"), score=clip_score, clip=clip,
+            emitted=bool(scored["emitted"]), event_chars=len(event_text)))
 
     # ---- the rows -------------------------------------------------------
+
+    def _call_row(self, *, event_id: str, describe_n: int, at: float,
+                  result_class: str, non_event_reason: str | None,
+                  reply: Reply, usage: dict[str, Any],
+                  finish_reason: str | None, call_ms: float, started: float,
+                  trigger: str, fire_at: float, gate: MotionScore | None,
+                  score: MotionScore, clip: Clip, emitted: bool | None,
+                  event_chars: int) -> dict[str, Any]:
+        """ONE ROW PER DESCRIBE -- and **not** the scene text. Task 106 D.1.
+
+        WHAT IT IS FOR. `sev_event` is written only when a describe survives
+        the four filters, so 76 % of SEV's engine calls left no trace at all:
+        over the 21.7 h epoch of 2026-09-24/25 SEV made 5,463 describes and
+        the ledger held 1,320 SEV rows, so a reader of the gateway ledger
+        under-reports SEV's Tier A calls **4.14x** and this engine's TOTAL
+        Tier A call count **7.50x** (results 106 A.1.1, B.2). Everything that
+        follows from that is a floor rather than a figure: results 106 A.2's
+        +1,230 ms cost of a turn landing inside a describe is measured
+        against a control arm that means "no *event* describe within +-10 s",
+        which three quarters of the engine's describe time sits inside; and
+        A.2's specified arm has n = 5 because `started_at` + `call_ms` exist
+        for one describe in four. THE ROW IS WHAT MAKES THE MITIGATION
+        MEASURABLE, which is the point of the part.
+
+        WHAT IS NOT ON IT: the scene text, and `gist.GistStage._call_row`'s
+        docstring is the whole argument, unchanged here --
+        `docs/contracts/store.md` rule 2 never prunes `ledger` while
+        `perception.log` rotates; `brain/context/recall.py`'s
+        `LEDGER_SOURCES` makes a `perception` row recall's corpus and
+        `ledger_fts` indexes the entire `json`, so prose on this row would
+        become the model's retrieved memory five thousand times a day
+        without anybody deciding it should; and the live descriptions are of
+        Ryan in his own house. `raw_chars` and `event_chars` are LENGTHS.
+        The one thing a length cannot hide is a length, and that is on
+        purpose: "did this call produce an EVENT line, how long a one, and
+        in what shape" is answerable without the sentence.
+
+        WHY IT IS THE SMALL ROW. A full `sev_event` is 1,352 bytes; this is
+        `gist_call`'s shape, ~439 bytes, and at 5,463 describes a day that is
+        about +1.8 MB against a ledger already writing 18-25 MB a day
+        (results 106 B.2's pricing). The clip is two integers here, not
+        `sev_event`'s whole block.
+
+        THE TWO MOTION NUMBERS ARE BOTH HERE AND THEY ARE NOT THE SAME
+        QUANTITY. `gate_motion` is what the trigger compared against
+        `MOTION_THRESH` -- `score_sequence` over the newest `MOTION_WINDOW`
+        (3) grays -- and it was written NOWHERE before this row, which is
+        why results 106 B.1 could not replay a frame-diff lever at all.
+        `motion` is the CLIP score, `score_sequence` over ~8 grays spanning
+        4.0 s: a mean over seven pairs, which divides a 0.2 s movement down
+        by the clip's length. 58 % of the day's real events read BELOW the
+        gate's own threshold of 8.0 in that second column. A lever tuned on
+        the wrong one of these deletes 754 events.
+        """
+        return {
+            "event": SEV_CALL,
+            "at": _iso(at),
+            "ts": _iso(at),
+            "id": event_id,
+            # D.3, THE RECONCILIATION AS ONE INTEGER: `described`'s value for
+            # this call. `count(rows) == max(describe_n) - min(describe_n) + 1`
+            # over an epoch, the per-class counts sum to it, and a gap in the
+            # sequence is a row this process lost (`rows_lost`). The three
+            # sibling counters do not sum the way their names suggest --
+            # `filtered` excludes `non_event` -- so the row carries the
+            # arithmetic instead of asking the reader to know that.
+            "describe_n": describe_n,
+            # D.1, THE FIELD THE ROW EXISTS FOR. `result_class` is `event` or
+            # the filter that dropped it (exactly `by_filter`'s keys);
+            # `non_event_reason` splits the one bucket that held 71.8 % of
+            # every describe into the two conditions that point at opposite
+            # fixes -- see `NON_EVENT_REASONS`.
+            "result_class": result_class,
+            "non_event_reason": non_event_reason,
+            "form": reply.form,
+            "raw_chars": reply.raw_chars,
+            "event_chars": event_chars,
+            "started_at": _iso(started),
+            "call_ms": round(call_ms, 3),
+            "prompt_tokens": usage.get("prompt_tokens"),
+            "completion_tokens": usage.get("completion_tokens"),
+            "finish_reason": finish_reason,
+            "trigger": trigger,
+            "fire_at": round(fire_at, 3),
+            "gate_motion": (None if gate is None else round(gate.motion, 3)),
+            "motion": round(score.motion, 3),
+            "clip_frames": len(clip.frames),
+            "clip_bytes": len(clip.mp4 or b""),
+            # `None` on a filtered describe, because a filtered describe was
+            # never offered to the salience threshold -- not `False`, which
+            # would read as "it was scored and did not pass".
+            "emitted": emitted,
+            "tier": TIER,
+            "priority": PRIORITY,
+        }
 
     def _event_row(self, *, event_id: str, at: str, ts: str, text: str,
                    doing: str | None, trigger: str, scored: dict[str, Any],
@@ -2810,8 +3523,41 @@ class SevStage:
             "keyframes": {"dir": self.keyframe_dir, "keep_s": KEYFRAME_KEEP_S,
                           "retention": "time, never a count (section 12)"},
             "ledger": {"writer": SEV_WRITER,
-                       "events": [SEV_EVENT, SEV_DROPPED, SEV_SILENT,
-                                  SEV_RECOVERED, SEV_HELD, SEV_ABORTED]},
+                       "events": [SEV_EVENT, SEV_CALL, SEV_DROPPED,
+                                  SEV_SILENT, SEV_RECOVERED, SEV_HELD,
+                                  SEV_ABORTED, SEV_PAUSED, SEV_RESUMED],
+                       # TASK 106 PART D. Which row counts what, on the
+                       # surface, because "two instruments" is the one real
+                       # objection to the call row and the answer is that
+                       # one is a labelled subset of the other.
+                       "rows": ("`sev_call` is EVERY describe; `sev_event` is "
+                                "the subset that survived the four filters, "
+                                "joined on `id`; `described` on tick_summary "
+                                "stays the count of record"),
+                       "row_reconciliation": ("described == events + "
+                                              "filtered_all; filtered_all == "
+                                              "filtered + filtered_non_event"),
+                       "dropped_rows": ("`clips_dropped` counts speech_held "
+                                        "and speech_abort too, which write "
+                                        "sev_held/sev_aborted; the counter "
+                                        "named `sev_dropped` counts the "
+                                        "sev_dropped rows")},
+            # TASK 106 PART D.4: the RUNTIME pause, on the surface, so "SEV
+            # can be quieted without a restart" is a readable fact and not a
+            # claim in a docstring -- `TierAClient.describe`'s `abortable`
+            # rule. `PERCEPTION_SEV` is named beside it because the two are
+            # confusable and only one of them is free.
+            "pause": {**self.pause_describe(),
+                      "start_time_switch": "PERCEPTION_SEV (tick.py), a RESTART",
+                      "restart_costs": ("every SEV counter, the gallery and "
+                                        "persons bookkeeping, and the robot's "
+                                        "sight for the restart"),
+                      "set": ("perception.sev.set_pause(True, why=..., "
+                              "for_s=...) / set_pause(False)"),
+                      "expires": ("a pause is BOUNDED: absent, unreadable, "
+                                  "unparseable, wrong schema or past its "
+                                  "until_wall all read RUNNING, so a crashed "
+                                  "bench cannot blind the robot for ever")},
             # TASK 54 PART B.5: the busy state and the channel, on perception's
             # health. `describe()` carries the whole reader; the scalars below
             # carry the numbers, because `tick.stage_counters` takes only the
@@ -2853,6 +3599,48 @@ class SevStage:
                 "yield_checks": c.yield_checks, "yield_errors": c.yield_errors,
                 "filtered": c.filtered, "silences": c.silences,
                 "rows_written": c.rows_written, "rows_lost": c.rows_lost,
+                # TASK 106 PART D.3. THE ARITHMETIC, PUBLISHED. `filtered`
+                # above counts only the non-`non_event` filters, so
+                # `described == events + filtered + filtered_non_event` and
+                # nothing in those three names says so. `filtered_all` is
+                # every filtered describe, so the identity a reader needs is
+                # `described == events + filtered_all` -- and the identities
+                # are asserted in `tests/rules/test_perception_part_d_sev.py`
+                # rather than left as a sentence in a docstring.
+                "filtered_all": c.filtered_all,
+                # TASK 106 PART D.1. The split of `filtered_non_event` into
+                # the two conditions behind it; their sum is
+                # `filtered_non_event` below, which is what makes this a
+                # split rather than a second opinion.
+                **{f"non_event_{reason}": c.by_non_event.get(reason, 0)
+                   for reason in NON_EVENT_REASONS},
+                # TASK 106 PART D.5. THE COUNTER THAT COUNTS THE ROW.
+                # `clips_dropped` counts six things and only five of them
+                # write a `sev_dropped` row -- `speech_held` writes
+                # `sev_held` and `speech_abort` writes `sev_aborted` -- so a
+                # reader who differenced `clips_dropped` over a window and
+                # counted `sev_dropped` rows in the same window got two
+                # numbers with no field to explain the gap. This one counts
+                # the rows, under the row's own name, beside `sev_held` and
+                # `sev_aborted` which already do exactly that.
+                SEV_DROPPED: sum(c.by_drop.get(reason, 0)
+                                 for reason in DROPPED_ROW_REASONS),
+                # TASK 106 PART D.4, the runtime pause.
+                "paused_now": int(self._paused),
+                "paused_ticks": c.paused_ticks,
+                "pauses": c.pauses,
+                "pause_errors": c.pause_errors,
+                "paused_disarmed": c.paused_disarmed,
+                "paused_s": round(c.paused_s, 3),
+                # TASK 106 PART D.2: the bounded series, now READ. A series
+                # that costs memory and answers nothing is the thing D.2 was
+                # about; `call_ms` is the client-side wall time of a describe
+                # (p50 3,579 ms over the measured epoch, against ~3.2 s of
+                # the engine's own inference -- the gap is the ~290 KB mp4
+                # upload plus HTTP, results 106 A.1.2).
+                "call_ms_p50": _p50(c.call_ms),
+                "call_ms_max": (round(max(c.call_ms), 3) if c.call_ms else 0.0),
+                "call_ms_held": len(c.call_ms),
                 # TASK 54 PART B.5, AND EVERY ONE OF THESE IS LISTED BY HAND
                 # BECAUSE THIS DICT IS SCALARS ONLY: `tick.stage_counters`
                 # drops anything that is not a number, so a counter added to
@@ -2888,6 +3676,16 @@ class SevStage:
                    for name in FILTERS},
             },
         }
+
+    def pause_describe(self) -> dict[str, Any]:
+        """The pause reader's own surface, or why there is none. Shaped like
+        `onset_describe` and for the same reason: a stage built with a
+        stand-in must still answer `/health` rather than raise inside it."""
+        describe = getattr(self.pause, "describe", None)
+        if callable(describe):
+            return dict(describe())
+        return {"enabled": bool(getattr(self.pause, "enabled", False)),
+                "why": "a reader with no describe()"}
 
     def onset_describe(self) -> dict[str, Any]:
         """The reader's own surface, or why there is none. Shaped like
@@ -2933,6 +3731,15 @@ __all__ = [
     "DROP_REASONS", "DROP_SHORT", "EGOMOTION_MIN_CONF", "EGOMOTION_PX",
     "EMIT_THRESHOLD", "FILTERS", "FILTER_CAMERA", "FILTER_EGO",
     "FILTER_NON_EVENT", "FILTER_STATIC_ONSET", "GRAY_H", "GRAY_W",
+    # -- TASK 106 PART D --------------------------------------------------
+    "CALL_MS_MAX", "DROP_CALL_FAILED", "DROPPED_ROW_REASONS",
+    "NON_EVENT_NO_LINE", "NON_EVENT_REASONS", "NON_EVENT_SAID_NONE",
+    "RESULT_CLASSES", "RESULT_EVENT",
+    "PAUSE_ABSENT", "PAUSE_ERROR_REASONS", "PAUSE_EXPIRED", "PAUSE_FILENAME",
+    "PAUSE_MAX_S", "PAUSE_OFF", "PAUSE_PATH_ENV", "PAUSE_PAUSED",
+    "PAUSE_RUNNING", "PAUSE_SCHEMA", "PAUSE_UNPARSEABLE", "PAUSE_UNREADABLE",
+    "PAUSE_VERSION", "PauseReader", "PauseState", "default_pause_path",
+    "set_pause",
     "KEYFRAME_KEEP_S", "LOWFIRE_ABSENT", "LOWFIRE_FAILOPEN",
     "LOWFIRE_GATE_OFF", "LOWFIRE_NEEDS_PRESENCE", "LOWFIRE_PRESENCE_ENV",
     "LOWFIRE_PRESENT", "LOWMOTION_INTERVAL_S", "MARGIN_MAX_PX", "MAX_TOKENS",
