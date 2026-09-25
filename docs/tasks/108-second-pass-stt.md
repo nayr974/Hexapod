@@ -226,6 +226,31 @@ docs-only; the status change arrived in another commit of the merge.
 Ryan at 2 h 20 m of silence, 01:10 his time; a wake or a morning turn
 while TTS is down is a mute robot, so the arm's bound is the number.
 
+## ON and LIVE (2026-09-25 08:21Z, gx10-1, 6e666bcb): the brain up 08:18:11Z with the second pass on
+
+The barrier held until TTS answered and the brain started itself; no
+override. Wrapper 3216375 / child 3216378, 3 fds on the store. Knobs as
+the child resolves them: `BRAIN_VOICE_SECOND_PASS=1`; URL, deadline and
+key unset, falling to the code defaults (:18804/v1/audio/transcriptions,
+250 ms, `BRAIN_VOICE_STT_KEY`). `BRAIN_THINKING=0`, the six `BRAIN_TURN_*`
+knobs unset (re-read on this child because task 109 B's arm A must be
+the live body). Aligner unchanged, skipped 0, the reseal at slack 58 for
+the fourth restart. gx10-2's stack healthy from the brain's side (TTS
+200, STT 404, Tier B 401). OWED on Ryan's first turn, one turn by id:
+`stt_source`, `second_pass_status`, the pass's latency, the differ flag,
+the first-sound leg by anchor, item 4's `opens_with_promise` and
+`room_block`; the first real request in gx10-2's access log is the one
+after the 08:06:56Z probe pair.
+
+CORRECTION (gx10-1, 854fd096): the barrier did NOT wait it out. `Stopped`
+08:07:31, `Failed with result 'exit-code'` 08:17:35 (the start-pre wait hit
+its own bound after ~10 min and the unit FAILED), `Started` 08:18:11 by
+`Restart=on-failure` retrying 36 s later, NRestarts 1, by which time TTS
+answered. "The barrier will self-heal" was half right: the barrier is a
+bound, and the recovery came from the restart policy that has been the
+publish hazard all night; the 36 s between the failure and the retry is a
+window with nothing trying.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
