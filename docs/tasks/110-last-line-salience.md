@@ -210,6 +210,56 @@ recap; identical arms, a longer header, a moved tail); each unit must yield
 exactly the knob's line count or the run refuses naming the unit. Tree
 green at 6,324 with B.2 in it. SEV re-armed per cell by the harness.
 
+## B.5 built (2026-09-25 21:45Z, gx10-2, 898ae335 local, pushing after test-orders)
+
+The cost is 5 tokens a line, not 3 to 4: measured as the delta against the
+unstamped line on all four Qwen tokenizers, constant across times and line
+shapes (bench/110/gx10-2/b5_cost.py); the unpadded forms are 4 and the
+bracketed 7; 5 taken for the aligned column. The marker is 7 or 8 tokens
+and `--- Friday 26 Sep ---` costs the same as the abbreviated weekday on
+every day of 2026 (14 for the ISO date). The region's total is line count
+x 5 plus 8 per marker, the count being gx10-1's read. RULED: the region's
+FIRST line carries a marker too, so no stamp is dayless and a
+rebuilt-from-store region renders identically. Two defects found and
+fixed, both about a stamp being fixed at write: (1) the stamp must not go
+through `row_epoch`, which clamps a FUTURE stamp to now (right for the
+silence timer, task 18 E), because the boxes' clocks skew up to ~3 s and a
+row a second ahead would render at a moving `now`, changing the region's
+bytes every turn and breaking the seal silently; the first build did that
+under a docstring asserting otherwise; now `line_epoch` beside `row_epoch`
+over one `_ts_epoch`. (2) `reset()` at the 04:00 boundary emptied the region
+but kept the day, so the new day's first line carried a marker a
+rebuilt-from-store region would not, a day-long cache miss; found by asking
+what else empties the region. Drop-oldest can drop a marker and leave a day
+unstated; left as cosmetic since fixing it rewrites a surviving line.
+Fifteen tests plus nine mutants all caught; the mutation harness's third
+false hole on this box (an unparseable mutant read as NOT CAUGHT, now
+BROKEN). The first receipt was re-taken because the mutation audit was
+rewriting history.py under test-orders: a mutation harness is a writer
+like any agent. Results 110 created by gx10-2 (A.1 and the arms are
+gx10-1's, absent by ownership); the rule in docs/rules/brain-core.md.
+
+## A.2 ran (2026-09-25 22:45Z, gx10-1): raw classes, verdict pending the analyst
+
+Finished 21:19:26Z, read at 22:42Z (83 min idle: the detached job had no
+scheduled read; gx10-1's own fault, named). 75 of 75 cells, 305 rows, 300
+kept, drop rate 1.6 percent; SEV paused per cell and resumed itself; leak
+checks clean. UNDERSTOOD / LOST-OTHER / LOST-ASKS / ADJUDICATE: A1 (live)
+28 / 33 / 13 / 1; A2 (second control draw) 17 / 40 / 13 / 5; B1 (header)
+19 / 39 / 15 / 2; B2 (recap tail) 48 / 18 / 2 / 7. McNemar one-sided over
+25 units: A2 vs A1 b7 c2 p 0.9805 (the null band); B1 vs A1 b7 c2 p 0.9805,
+identical to the null band, so B1 is indistinguishable from doing nothing;
+B2 vs A1 b2 c8 p 0.0547. Flagged, not concluded: p 0.0547 is not < 0.05, by
+0.0047; ADJ rose on B2 from 1 to 7, the fourth PASS clause failing on its
+own; and the null band is enormous, two byte-identical control arms
+differing by 11 rows (28 against 17, 37 against 23 percent), which makes
+B2's +20 more credible than the p alone and means the bench's power was
+overestimated. The verdict is applied as the rule states it; any
+reinterpretation is prospective and labelled. The analyst runs against
+sections 4 and 5 with the sensitivity reading at MIN_ANCHORS 2, the ADJ
+count on every table, and B2's cost (65 uncached tokens, +254 chars) beside
+its effect.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench
