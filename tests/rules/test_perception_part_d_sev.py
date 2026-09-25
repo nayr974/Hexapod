@@ -37,13 +37,34 @@ must-fail-by-construction ones are in the file as tests of their own, named
 assert the assertion would have passed over it, which is the only kind of
 receipt that survives into the next reader's hands.
 
-No overlay: nothing here builds a clip or calls `cv2`. The stage is driven
-through `_do` with a scripted client and a fake job, and through `__call__`
-with a fake frame slot.
+NO OVERLAY, AND THIS PARAGRAPH IS HERE BECAUSE THE CLAIM WAS ONCE FALSE.
+Every test in this file runs under plain `make test`, with no `cv2` on the
+path at all. `cv2` is the deployed unit's `uv run --with` overlay and is
+deliberately absent from this workspace's venv (CLAUDE.md forbids
+`uv sync --all-extras` on a box serving the brain), so a test that reaches it
+is a test that only `make test-overlay` runs -- and for the `*_seen_to_fail`
+receipts below, a skipped test is a receipt nobody takes.
+
+Two functions on the live paths need the overlay and both are replaced at the
+module, with the real objects they return: `build_clip` in `_describe` (the
+worker's mux) and `score_sequence` in `_gate` (the tick's gate, which calls
+`motion_and_shift`, which does `import cv2` for `phaseCorrelate`). Everything
+between them is the production path.
+
+The first version of this file said "nothing here calls `cv2`" and two tests
+did -- they reached `score_sequence` through `SevStage.__call__` and passed
+only because the runner that drove them had opencv on `PYTHONPATH` out of the
+uv cache. They were green in a worktree and red in the live tree, and the
+sentence claiming otherwise was in this docstring the whole time. The repair
+made them stronger rather than weaker: `_gate` yields its own call log, so a
+paused arm now asserts the gate function is **never called**, which is what
+"checked before the gate" actually means, instead of inferring it from a
+counter that did not move.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import pathlib
 
@@ -586,6 +607,46 @@ def _tick(stage: SevStage, clock: list[float], at: float, gray) -> None:
     stage(_Slot())
 
 
+@contextlib.contextmanager
+def _gate(motion: float):
+    """THE ONE OVERLAY CALL ON THE TICK PATH, REPLACED -- AND COUNTED.
+
+    `SevStage.__call__` scores the gate with `score_sequence`, which calls
+    `motion_and_shift`, which does `import cv2` unconditionally for
+    `phaseCorrelate`. `cv2` is the deployed unit's `uv run --with` overlay and
+    is deliberately NOT in this workspace's venv (CLAUDE.md forbids
+    `uv sync --all-extras` on a box serving the brain), so a test that reaches
+    it is a test that only runs under `make test-overlay` -- which for a
+    seen-to-fail receipt means a receipt nobody takes.
+
+    So it is replaced at the module, exactly as `_describe` replaces
+    `build_clip`, and every other line of the tick stays the production path.
+
+    THE REPLACEMENT IS ITSELF THE ASSERTION, and this is stronger than the
+    version that needed the overlay. The context manager yields the call log,
+    so a paused arm asserts the gate function was **never called at all** --
+    which is precisely what "checked in `SevStage.__call__` BEFORE the gate"
+    means -- instead of inferring it from a counter that did not move. A
+    pause that ran the gate and discarded the result would pass the old test
+    and fails this one.
+    """
+    import perception.sev as sev
+
+    calls: list[int] = []
+
+    def fake(grays, *, pose_px=None, min_conf=0.0):  # noqa: ANN001, ARG001
+        calls.append(len(grays))
+        return MotionScore(motion=motion, pairs=max(0, len(grays) - 1),
+                           shift_px=1.0, shift_conf=0.9)
+
+    real = sev.score_sequence
+    sev.score_sequence = fake
+    try:
+        yield calls
+    finally:
+        sev.score_sequence = real
+
+
 def _fires(stage: SevStage) -> int:
     """Every fire, motion or low-motion. The pause suppresses BOTH paths and
     a test that watched only `fires_motion` would pass over a stage that
@@ -612,33 +673,44 @@ def test_a_paused_stage_never_fires_and_never_reaches_the_engine(tmp_path):
                    wall=lambda: clock[0],
                    pause=PauseReader(str(path), now=lambda: clock[0]))
 
-    # running: the gate fires
-    for i in range(12):
-        _tick(stage, clock, 1_000.0 + i, loud if i % 2 else quiet)
-    before = _fires(stage)
-    assert before >= 1, "the control arm never fired, so the arm below proves nothing"
-    ticks_before = stage.counters.ticks
-    grays_before = stage.counters.grays
+    with _gate(motion=99.0) as scored:
+        # RUNNING: the gate is reached and it fires.
+        for i in range(12):
+            _tick(stage, clock, 1_000.0 + i, loud if i % 2 else quiet)
+        before = _fires(stage)
+        assert before >= 1, (
+            "the control arm never fired, so the arm below proves nothing")
+        assert scored, "the gate was never scored in the control arm"
+        ticks_before = stage.counters.ticks
+        grays_before = stage.counters.grays
+        gate_calls_before = len(scored)
 
-    set_pause(True, path=str(path), why="bench", for_s=600.0,
-              now=lambda: clock[0])
-    for i in range(20):
-        _tick(stage, clock, 1_100.0 + i, loud if i % 2 else quiet)
-    assert stage.counters.paused_ticks == 20
-    assert _fires(stage) == before, "a paused stage fired the gate"
-    assert stage._armed is None
-    assert client.calls == [], "a paused stage reached the engine"
+        set_pause(True, path=str(path), why="bench", for_s=600.0,
+                  now=lambda: clock[0])
+        for i in range(20):
+            _tick(stage, clock, 1_100.0 + i, loud if i % 2 else quiet)
 
-    # AND THE COUNTERS SURVIVED, which is exactly what the restart destroys.
-    assert stage.counters.ticks == ticks_before + 20
-    assert stage.counters.grays == grays_before + 20, (
-        "the buffer must keep filling, so the first clip after a resume has "
-        "its pre-roll")
+        # THE ASSERTION THE PART IS ABOUT: the pause is checked BEFORE the
+        # gate, so the gate is not merely unsatisfied -- it is never asked.
+        assert len(scored) == gate_calls_before, (
+            "a paused tick scored the gate; the check must sit before it")
+        assert stage.counters.paused_ticks == 20
+        assert _fires(stage) == before, "a paused stage fired the gate"
+        assert stage._armed is None
+        assert client.calls == [], "a paused stage reached the engine"
 
-    set_pause(False, path=str(path))
-    for i in range(12):
-        _tick(stage, clock, 2_000.0 + i, loud if i % 2 else quiet)
-    assert _fires(stage) > before, "the resume did not resume"
+        # AND THE COUNTERS SURVIVED, which is exactly what the restart
+        # destroys -- the whole reason this is not `PERCEPTION_SEV`.
+        assert stage.counters.ticks == ticks_before + 20
+        assert stage.counters.grays == grays_before + 20, (
+            "the buffer must keep filling, so the first clip after a resume "
+            "has its pre-roll")
+
+        set_pause(False, path=str(path))
+        for i in range(12):
+            _tick(stage, clock, 2_000.0 + i, loud if i % 2 else quiet)
+        assert _fires(stage) > before, "the resume did not resume"
+        assert len(scored) > gate_calls_before, "the gate is asked again"
 
 
 def test_the_pause_is_seen_to_fail_when_the_check_is_removed(tmp_path):
@@ -650,11 +722,19 @@ def test_the_pause_is_seen_to_fail_when_the_check_is_removed(tmp_path):
     set_pause(True, path=str(path), why="bench", for_s=600.0,
               now=lambda: clock[0])
     unpaused = _stage(pause_enabled=False, wall=lambda: clock[0])
-    for i in range(20):
-        _tick(unpaused, clock, 1_100.0 + i, loud if i % 2 else quiet)
+    with _gate(motion=99.0) as scored:
+        for i in range(20):
+            _tick(unpaused, clock, 1_100.0 + i, loud if i % 2 else quiet)
     assert _fires(unpaused) >= 1, (
         "without the check the very same ticks fire, which is the fault the "
         "pause fixes")
+    # NOT 20: the post-roll and the 6.0 s cooldown swallow most of these
+    # ticks before the gate, which is the whole reason the paused arm asserts
+    # ZERO rather than "fewer". Measured here as 5 of 20 and asserted as
+    # "more than none", because the number is the cooldown's, not the pause's.
+    assert len(scored) >= 1, (
+        "without the check the gate IS reached, which is what the paused arm "
+        "asserts never happens")
     assert unpaused.counters.paused_ticks == 0
 
 

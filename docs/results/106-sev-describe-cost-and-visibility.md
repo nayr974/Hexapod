@@ -1431,11 +1431,37 @@ None of the ten new keys collides with a literal in any of the 20 registered
 files (checked file by file before they were named).
 
 `tools/row_keys_lint.py` in the worktree: **`20 registered files clean; 2
-line(s) carry '# row-keys-lint: ignore'`, rc 0.** And a `sev_call` fixture was
+line(s) carry '# row-keys-lint: ignore'`, rc 0.** `ruff check .`: **All checks
+passed** (the two pre-existing `tests/rules/test_context.py` errors were fixed
+upstream by `a892da88`). And a `sev_call` fixture was
 added to `tests/rules/test_row_keys.py`, so the round trip asserts
 `set(row) == SEV_CALL_WRITES` against the **real writer** — without it the
 surface would have been declared with nothing holding the writer to it, which
 is the fault that file exists for.
+
+**The whole `tests/` tree**, this worktree against a pristine `6da78b8a`
+checkout with the identical sparse set, **2026-09-25 07:4xZ, with NO `cv2` on
+either side — the mode `make test` runs in** (the earlier pass of this was
+taken with the overlay on both sides and is superseded; see the fault below):
+
+```
+cd <tree> && PYTHONPATH=<tree>/{perception,brain,mind,body}/src \
+  .venv/bin/python -m pytest tests -m "not slow and not live" -q -p no:randomly
+```
+
+| tree | passed | skipped | FAILED/ERROR lines |
+|---|---:|---:|---:|
+| pristine `6da78b8a` | 6,074 | 133 | 104 |
+| this branch | **6,127** (+53) | 133 | **104** |
+
+**The failure sets are identical — `comm` on the sorted id lists returns
+nothing in either direction — and `test_perception_part_d_sev.py` contributes
+zero of them.** The 104 are sparse-checkout artefacts (`bench/36/…/
+tolerance.json`, `console/`, `deploy/` absent), verified by reproducing one on
+the pristine tree; they do not exist in the full live tree.
+`tests/rules/test_perception_sev.py`, which genuinely needs the overlay, was
+re-run WITH it and is 34 passed. `make test` was NOT run here; that receipt is
+the worker session's, on the live tree.
 
 ## Must-fail receipts
 
@@ -1452,6 +1478,55 @@ in a transcript is not a receipt:
 | the pause's expiry | `test_the_expiry_is_seen_to_fail_against_an_unbounded_pause` reads the same file with `max_s=1e9` and asserts it is **still paused a day later** | yes |
 | the silence floor | `test_the_silence_floor_is_seen_to_fail_without_the_pause_stamp` clears `_last_pause_tick_at` each tick and asserts `sev_silent` **is** written | yes |
 | the `sev_dropped` counter | `test_the_legibility_is_seen_to_fail_against_clips_dropped` asserts `clips_dropped - sev_dropped == 13`, the live epoch's own disagreement | yes |
+| the pause sitting BEFORE the gate | the check moved to AFTER the gate (the paused branch scores `score_sequence` and throws the result away) → `assert 23 == 3`, "a paused tick scored the gate" | yes |
+
+**All of the above re-driven 2026-09-25 07:3xZ with NO `cv2` on the path at
+all** (`run-plain.sh`), which is the mode `make test` runs in — see the
+correction below.
+
+## The fault in this part's own receipt, and its root cause
+
+**Two of these tests were green in the worktree and RED in the live tree**, on
+`ModuleNotFoundError: No module named 'cv2'` at `sev.py`'s `motion_and_shift`:
+`test_a_paused_stage_never_fires_and_never_reaches_the_engine` and
+`test_the_pause_is_seen_to_fail_when_the_check_is_removed`. Both drove
+`SevStage.__call__` with an UNPAUSED control arm, so both reached the gate —
+`score_sequence` → `motion_and_shift` → `import cv2` for `phaseCorrelate`.
+
+**The cause was my own test runner, not the sparse checkout.** Following
+CLAUDE.md's overlay rule I had written the overlay INTO the command — cv2
+resolved out of the uv cache onto `PYTHONPATH` — because
+`tests/rules/test_perception_sev.py` carries `pytest.importorskip("cv2")` and
+genuinely needs `make test-overlay`. I then ran *everything* under it,
+including the baseline comparison, so both sides of my whole-tree diff had
+opencv and agreed with each other about the wrong environment. **The rule says
+name the overlay a tool needs; it does not say run the whole suite under it,
+and an overlay applied more widely than the tool that needs it hides exactly
+the tests that should not be using it.** A second runner (`run-plain.sh`,
+`bench`-side under the scratchpad) now exists for the `make test` mode and
+reproduced the live tree's failure on the first try.
+
+**The repair is option 1 — the tests no longer reach `cv2` at all**, so they
+stay in the default receipt. `score_sequence` is replaced at the module by
+`_gate`, a context manager, exactly as `_describe` already replaced
+`build_clip`; everything between them is the production path. **The
+`importorskip` fix was available and was not taken**, because it would have
+made `make test` green while silently dropping the pause guard — and one of
+the two is a `*_seen_to_fail` receipt, which skipped is a receipt nobody
+takes.
+
+**The repair made the guard stronger, not weaker.** `_gate` yields its own
+call log, so the paused arm now asserts the gate function was **never called**
+— which is what "checked in `SevStage.__call__` before the gate" means —
+instead of inferring it from a counter that did not move. A pause that ran the
+gate and discarded the result passed the old test; it is the new mutant in the
+table above and it fails at `assert 23 == 3`.
+
+**And the file's own header said "No overlay: nothing here … calls `cv2`" the
+whole time it was false.** The header now names both overlay functions, why
+each is replaced, and that the claim was once wrong — a docstring asserting a
+property nothing checks is the reader-with-no-writer fault in prose, which is
+the one a test cannot catch (CLAUDE.md, task 38's pre-flight).
 
 Three more were driven by hand in the worktree and restored (transcript
 receipts, recorded here because the code no longer carries them):
