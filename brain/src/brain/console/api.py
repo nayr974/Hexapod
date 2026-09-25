@@ -55,7 +55,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
 from . import knobs as knobmod
-from . import mind_views, overview_views, perception_views
+from . import mind_views, overview_views, perception_views, series_views
 from . import prompt_views as promptmod
 from . import voice as voicemod
 from .errors import ConsoleError
@@ -959,6 +959,47 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             )
         async with _overview_gate:
             return await asyncio.to_thread(overview_views.overview, api.store)
+
+    @router.get("/series", summary="the series catalogue: names, units, rates")
+    async def series_catalogue(request: Request) -> dict[str, Any]:
+        """So a page does not hard-code the list, and the caps have one source."""
+        api.authorize(request)
+        return series_views.catalogue()
+
+    @router.get("/series/{name}", summary="one bounded, whitelisted time series")
+    async def series_one(name: str, request: Request) -> dict[str, Any]:
+        """`?since=` ISO, `?limit=` rows. Newest last, bounded by rows AND bytes.
+
+        **The name is a whitelist key, not a query.** An arbitrary
+        `?table=&column=` would be a query builder pointed at the robot's own
+        store; an unknown name is a 404 naming what does exist.
+
+        Same gate as `/api/overview`: it sheds with 503 rather than queueing,
+        because the API must never block the turn path.
+        """
+        api.authorize(request)
+        if name not in series_views.SERIES:
+            raise ConsoleError(
+                404, f"no series named {name!r}",
+                {"why": "the series list is a whitelist, not a query",
+                 "series": list(series_views.NAMES)},
+            )
+        if _overview_gate.locked():
+            raise ConsoleError(
+                503,
+                "a composite read is already in flight; this route sheds "
+                "rather than queues so it can never block the turn path",
+                {"why": "a composite read is in flight", "retry_after_s": 1,
+                 "concurrency": OVERVIEW_CONCURRENCY},
+            )
+        params = request.query_params
+        async with _overview_gate:
+            return await asyncio.to_thread(
+                series_views.series, api.store, name,
+                since=params.get("since"),
+                limit=_int_param(params.get("limit"), series_views.DEFAULT_LIMIT,
+                                 1, series_views.MAX_LIMIT),
+            )
 
     @router.get("/runs", summary="the run ledger with gate decisions and timings")
     async def runs(request: Request) -> dict[str, Any]:

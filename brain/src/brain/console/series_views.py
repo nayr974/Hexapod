@@ -1,0 +1,291 @@
+"""`GET /api/series/{name}`: a bounded, whitelisted time series.
+
+TASK 112 B.2. The Organism View's charts want a number over time. This is the
+one route that serves them, and the whitelist is the point: an arbitrary
+`?table=&column=` would be a query builder pointed at the robot's own store.
+
+**THE UNIT IS IN EVERY POINT, never inferred from the name.** A reader must not
+have to know that `first_sound` means milliseconds. Each point is
+`{ts, v, unit}`, so a row copied out of its response still says what it is.
+That costs bytes and the byte cap accounts for it; the alternative — a unit
+named once at the top and lost the moment a point is passed to a chart
+helper — is how a ratio ends up plotted as a percentage.
+
+**THE FIRST-SOUND SERIES ARE SERVED BY ANCHOR AND NEVER POOLED.** Results 95:
+the same field means different things on different rows — attach-anchored on a
+reply row, speech_end-anchored where the key resolved — and the two differ by
+~1.4 s. Pooling them would produce a chart whose line is a mixture of two
+quantities, which is worse than either alone because it looks like one.
+`first_sound.speech_end` and `first_sound.attach` are separate series and each
+point carries its `anchor`.
+
+**A TRUNCATED RESPONSE SAYS SO.** `truncated` is a field, not an absence. A
+chart that silently ends at a cap is read as "nothing happened after this",
+which is a fact the response never had.
+
+**No text of Ryan's**, here as everywhere: numbers, stamps, units, labels.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import json as _json
+import logging
+from collections.abc import Mapping
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+#: Rows returned, unless `?limit=` asks for fewer. A chart at 1,200 px cannot
+#: show more points than it has pixels; 2,000 leaves room to downsample
+#: client-side and bounds the read.
+DEFAULT_LIMIT = 500
+MAX_LIMIT = 2000
+
+#: The response's own ceiling, checked as points are appended. A row is ~90 B
+#: with its unit, so 2,000 rows is ~180 KB; 512 KB is generous for the biggest
+#: series and still bounds what one poll can pull out of the store.
+MAX_BYTES = 512 * 1024
+
+#: How many source rows a series may scan to fill its window. A series whose
+#: source is one row per turn needs far fewer than one per tick, so the scan is
+#: capped per series below rather than globally.
+DEFAULT_SCAN = 8000
+
+
+def _iso(epoch_s: float) -> str:
+    return (_dt.datetime.fromtimestamp(epoch_s, _dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
+def _epoch(value: Any) -> float | None:
+    if isinstance(value, int | float):
+        return float(value)
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return _dt.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _payload(row: Mapping[str, Any]) -> dict[str, Any]:
+    body = row.get("json")
+    return body if isinstance(body, dict) else {}
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
+    return float(value) if isinstance(value, int | float) else None
+
+
+# --------------------------------------------------------------- the series
+#
+# Each entry says where its rows come from, how to get one point out of a row,
+# what the number IS, and how fast the rows arrive. The rate is not decoration:
+# it is what tells a reader how far back `since` can reach before the cap
+# truncates, and it is published in the contract beside the caps.
+
+
+def _marks_rows(store: Any, scan: int) -> list[dict[str, Any]]:
+    return list(store.query("ledger", where={"source": "gateway"},
+                            order="id desc", limit=scan))
+
+
+def _is_marks(row: Mapping[str, Any]) -> bool:
+    return _payload(row).get("event") == "turn_marks"
+
+
+def _first_sound(anchor: str):
+    """A point per reply whose first sound was measured FROM `anchor`."""
+
+    def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
+        if not _is_marks(row):
+            return None
+        body = _payload(row)
+        if body.get("first_heard_anchor") != anchor:
+            return None
+        #: Task 95 B.6: the speech_end-anchored value has its own field; the
+        #: attach-anchored one is the chain's, under its old name.
+        value = (body.get("speech_end_to_first_heard_ms") if anchor == "speech_end"
+                 else (body.get("chain") or {}).get("eos_to_first_heard_ms"))
+        ts = _epoch(body.get("anchor_ts") or row.get("ts"))
+        v = _num(value)
+        return (ts, v) if ts is not None and v is not None else None
+
+    return extract
+
+
+def _marks_field(field: str):
+    def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
+        if not _is_marks(row):
+            return None
+        body = _payload(row)
+        ts = _epoch(body.get("anchor_ts") or row.get("ts"))
+        v = _num(body.get(field))
+        return (ts, v) if ts is not None and v is not None else None
+
+    return extract
+
+
+def _ledger_field(source: str, field: str):
+    def rows(store: Any, scan: int) -> list[dict[str, Any]]:
+        return list(store.query("ledger", where={"source": source},
+                                order="id desc", limit=scan))
+
+    def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
+        body = _payload(row)
+        ts = _epoch(body.get("ts") or row.get("ts"))
+        v = _num(body.get(field))
+        return (ts, v) if ts is not None and v is not None else None
+
+    return rows, extract
+
+
+def _runs_column(column: str):
+    def rows(store: Any, scan: int) -> list[dict[str, Any]]:
+        return list(store.query("runs", order="id desc", limit=scan))
+
+    def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
+        ts = _epoch(row.get("ts"))
+        v = _num(row.get(column))
+        return (ts, v) if ts is not None and v is not None else None
+
+    return rows, extract
+
+
+_mood_valence = _ledger_field("mood", "valence")
+_mood_arousal = _ledger_field("mood", "arousal")
+_run_ttft = _runs_column("ttft_ms")
+_run_total = _runs_column("total_ms")
+
+#: name -> (rows(store, scan), extract(row) -> (ts, v) | None, unit, scan,
+#:          rows/hour expected, what it measures, extra per-point fields)
+SERIES: dict[str, dict[str, Any]] = {
+    "first_sound.speech_end": {
+        "rows": _marks_rows, "extract": _first_sound("speech_end"), "unit": "ms",
+        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "what": "end of his speech to the robot's first sound, anchored on the "
+                "VAD's speech_end (the true leg, task 95 B.6)",
+        "fields": {"anchor": "speech_end"},
+    },
+    "first_sound.attach": {
+        "rows": _marks_rows, "extract": _first_sound("attach"), "unit": "ms",
+        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "what": "the same span anchored on `attach`, which UNDERSTATES the true "
+                "leg by ~1.4 s (results 95). Never pooled with the above.",
+        "fields": {"anchor": "attach"},
+    },
+    "second_pass.ms": {
+        "rows": _marks_rows, "extract": _marks_field("second_pass_ms"), "unit": "ms",
+        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "what": "the second-pass transcriber's own latency per turn (task 108)",
+        "fields": {},
+    },
+    "mood.valence": {
+        "rows": _mood_valence[0], "extract": _mood_valence[1], "unit": "ratio_-1_1",
+        "scan": DEFAULT_SCAN, "per_hour": 120,
+        "what": "mood valence, -1 to 1", "fields": {},
+    },
+    "mood.arousal": {
+        "rows": _mood_arousal[0], "extract": _mood_arousal[1], "unit": "ratio_0_1",
+        "scan": DEFAULT_SCAN, "per_hour": 120,
+        "what": "mood arousal, 0 to 1", "fields": {},
+    },
+    "run.ttft_ms": {
+        "rows": _run_ttft[0], "extract": _run_ttft[1], "unit": "ms",
+        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "what": "time to first token per run", "fields": {},
+    },
+    "run.total_ms": {
+        "rows": _run_total[0], "extract": _run_total[1], "unit": "ms",
+        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "what": "total run time", "fields": {},
+    },
+}
+
+NAMES = tuple(sorted(SERIES))
+
+
+def catalogue() -> dict[str, Any]:
+    """Every series, its unit, what it measures and its expected rate.
+
+    Served so a page does not hard-code the list, and so the caps and rates the
+    contract publishes have exactly one source.
+    """
+    return {
+        "series": [
+            {"name": name, "unit": spec["unit"], "what": spec["what"],
+             "rows_per_hour_expected": spec["per_hour"],
+             "scan_cap": spec["scan"]}
+            for name, spec in sorted(SERIES.items())
+        ],
+        "default_limit": DEFAULT_LIMIT,
+        "max_limit": MAX_LIMIT,
+        "max_bytes": MAX_BYTES,
+    }
+
+
+def series(store: Any, name: str, *, since: str | None = None,
+           limit: int | None = None) -> dict[str, Any]:
+    """One series, newest last, bounded by rows AND bytes.
+
+    `truncated` says which bound stopped it, so a chart never reads a cap as
+    "nothing happened after this".
+    """
+    spec = SERIES.get(name)
+    if spec is None:
+        raise KeyError(name)
+
+    want = DEFAULT_LIMIT if limit is None else max(1, min(int(limit), MAX_LIMIT))
+    floor = _epoch(since)
+
+    try:
+        rows = spec["rows"](store, spec["scan"])
+    except Exception:  # noqa: BLE001 - a chart shows what it can and says the rest
+        log.warning("console: series %s could not be read", name, exc_info=True)
+        rows = []
+    scanned = len(rows)
+
+    points: list[dict[str, Any]] = []
+    approx_bytes = 0
+    truncated: str | None = None
+    for row in rows:                                  # newest first
+        got = spec["extract"](row)
+        if got is None:
+            continue
+        ts, value = got
+        if floor is not None and ts < floor:
+            break                                     # rows are ordered, so stop
+        point = {"ts": _iso(ts), "v": value, "unit": spec["unit"], **spec["fields"]}
+        size = len(_json.dumps(point)) + 1
+        if approx_bytes + size > MAX_BYTES:
+            truncated = "bytes"
+            break
+        if len(points) >= want:
+            truncated = "limit"
+            break
+        points.append(point)
+        approx_bytes += size
+    if truncated is None and scanned >= spec["scan"]:
+        #: The scan itself hit its cap, so older rows exist that were never
+        #: looked at. Distinct from `limit`: the response is short because the
+        #: READ stopped, not because the caller asked for few.
+        truncated = "scan"
+
+    points.reverse()                                  # oldest first, for a chart
+    return {
+        "name": name,
+        "unit": spec["unit"],
+        "what": spec["what"],
+        "points": points,
+        "n": len(points),
+        #: None when the whole window fits. Otherwise `limit`, `bytes` or
+        #: `scan` -- WHICH bound stopped it, because the fix differs.
+        "truncated": truncated,
+        "since": since,
+        "limit": want,
+        "scanned_rows": scanned,
+        "rows_per_hour_expected": spec["per_hour"],
+    }

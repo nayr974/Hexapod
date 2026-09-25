@@ -36,6 +36,8 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/state/{table}?where=...&order=...&limit=...` | rows, via `Store.query`; `where` is a JSON object in the query string |
 | `GET /api/state/{table}/{key}` | one keyed row |
 | `GET /api/overview` | one composite poll, one key per domain (task 112 B.1) — see below |
+| `GET /api/series` | the series catalogue: names, units, rates (task 112 B.2) |
+| `GET /api/series/{name}?since=&limit=` | one bounded, whitelisted time series — see below |
 | `GET /api/runs?since=&limit=` | the run ledger with gate decisions and timings |
 | `GET /api/turns?session=&since=&limit=` | the transcript |
 | `GET /api/jobs?stamps=` | jobs with schedule, last run, after-guard state. *(task 21 Part D.3, added)* The nightly window's completion stamps (`nightly:<faculty>@<date>`, `weekly:<faculty>@<sunday>`) are **excluded by default**; `?stamps=1` includes them, and `stamps_hidden` counts what was left out |
@@ -108,6 +110,55 @@ turn path, and a queue of polls from several open browser tabs would sit in
 front of the robot's own store work. Two concurrent reads of the same four
 tables would return the same badges a moment apart, so the second buys nothing
 and costs the turn path.
+
+## The series feed (task 112 B.2)
+
+`GET /api/series` — the catalogue: every name, its unit, what it measures, its
+expected row rate and its scan cap. Served so a page does not hard-code the
+list and the numbers below have exactly one source.
+
+`GET /api/series/{name}?since=&limit=` — one series, **oldest first** so a
+chart can plot it directly.
+
+**The name is a whitelist key, not a query.** An arbitrary `?table=&column=`
+would be a query builder pointed at the robot's own store. An unknown name is
+**404** naming what does exist.
+
+**Every point carries its own unit**: `{ts, v, unit, …}`, `ts` ISO with `Z`.
+The unit is never inferred from the name — a point copied out of its response
+still says what it is, which is how a ratio avoids being plotted as a
+percentage.
+
+| series | unit | measures | rows/hour expected | scan cap |
+|---|---|---|---|---|
+| `first_sound.speech_end` | `ms` | end of speech to first sound, **speech_end-anchored** (the true leg, task 95 B.6) | ~60 | 8,000 |
+| `first_sound.attach` | `ms` | the same span **attach-anchored**, which understates by ~1.4 s | ~60 | 8,000 |
+| `second_pass.ms` | `ms` | the second-pass transcriber's latency per turn (task 108) | ~60 | 8,000 |
+| `mood.valence` | `ratio_-1_1` | mood valence | ~120 | 8,000 |
+| `mood.arousal` | `ratio_0_1` | mood arousal | ~120 | 8,000 |
+| `run.ttft_ms` | `ms` | time to first token per run | ~60 | 8,000 |
+| `run.total_ms` | `ms` | total run time | ~60 | 8,000 |
+
+**The two first-sound series are never pooled.** Results 95: the same field
+means different things on different rows and the two differ by ~1.4 s. A
+pooled line would be a mixture of two quantities that looks like one. Each
+point also carries `anchor`, so they cannot be merged downstream by accident.
+
+**How far back `since` can reach.** A series at *r* rows/hour with a scan cap
+of *S* covers about *S/r* hours — so the 60/hour series reach back ~5½ days
+and the 120/hour ones ~2¾ days before the scan stops. Past that the response
+is `truncated: "scan"`, not empty.
+
+**Caps and truncation.** `limit` defaults to 500, max 2,000; the response body
+is capped at 512 KB; the source scan is capped per series above.
+**`truncated` is a field, not an absence** — `null` when the whole window fits,
+otherwise `"limit"`, `"bytes"` or `"scan"`, because which bound stopped it
+determines the fix. `scanned_rows` says how deep the read went. A chart that
+silently ended at a cap would read as "nothing happened after this", which is
+a fact the response never had.
+
+**Concurrency**: the same gate as `/api/overview` — sheds with **503** and
+`retry_after_s: 1`, never queues.
 
 ## Write paths
 
