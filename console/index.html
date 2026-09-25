@@ -456,7 +456,14 @@ function dt(s) { return el("dt", null, s); }
 function dd(s) { return el("dd", null, s === undefined || s === null ? "-" : String(s)); }
 function fill(cardEl, ...kids) {
   while (cardEl.childNodes.length > 1) cardEl.removeChild(cardEl.lastChild);
-  for (const k of kids) if (k) cardEl.appendChild(k);
+  // Flatten like el() does: the Prompt view passes `usr.blocks.map(...)`, an
+  // array, as one kid, and appendChild(array) throws "Argument 1 does not
+  // implement interface Node" (Ryan, 2026-09-25 17:1xZ, the "This prompt"
+  // card). A string kid becomes a text node for the same reason.
+  for (const k of kids.flat(Infinity)) {
+    if (k === null || k === undefined || k === false) continue;
+    cardEl.appendChild(typeof k === "object" ? k : document.createTextNode(String(k)));
+  }
 }
 function dot(sel, cls) { const d = $(sel); if (d) d.className = "dot " + cls; }
 
