@@ -310,3 +310,41 @@ is **not** diagnosed here. Recorded so it is not lost.
 produced partials, committed on the silence threshold and finalised,
 twice, for a real speaker. **What it still does not confirm** is the
 readiness barrier under a SIGTERM -- that remains gx10-2's own receipt.
+
+### Part C, the consumer's read of TTS (gx10-1, 2026-09-25 05:46:52.375Z)
+
+gx10-2 restarted the TTS unit at 05:41:52Z and had it serving at
+05:42:42Z (49.8 s driven recovery, ~44 s of it the container start). The
+brain's own probe, over the link, to the address the running brain is
+configured with:
+
+    tts      192.168.200.2:8013    answered=True   HTTP 200   3.1 ms
+    stt      192.168.200.2:18801   answered=True   HTTP 404   1.1 ms
+    tier_b   192.168.200.2:8004    answered=True   HTTP 401   1.7 ms
+
+**The same two limits as the STT read apply**: a GET on `/health` shows
+the port answers, not that a synthesis completes, and a probe taken in a
+silence says nothing about behaviour under an open session.
+
+**BUT THE STRONGER WITNESS EXISTS THIS TIME, and it is five of them.**
+Ryan's spoken replies since 05:42:42Z, from each reply's `attach` anchor
+(ids by `run_id`; no text read):
+
+    run             first_clause   first_audio   first_heard   clause->byte
+    r8836e582c2b0      1146.586      1870.926      1969.931       724.3 ms
+    r03a3bc9083d7      1281.921      1925.063      2014.726       643.1 ms
+    r9e7614b7a3fe       679.040      1361.361      1462.808       682.3 ms
+    rf89fc8d5c48f      1258.436      1865.942      1931.625       607.5 ms
+    rc62623f11cdd       508.544      1092.226      1175.35        583.7 ms
+
+**Five real syntheses after the restart, every one delivering audio he
+heard.** The clause-to-first-byte leg reads **583.7-724.3 ms**, which sits
+on results 95 A's leg 6 for the same box (p50 **592.1**, p90 641.3) --
+so the restarted unit is not merely answering, it is synthesising at its
+normal cost. `first_audio` to `first_heard` is **65.7-101.4 ms**, the
+Pi's own playback leg, also unchanged.
+
+**What this still does not confirm** is the `/health` barrier under a
+SIGTERM: that is gx10-2's own receipt, driven on its box. What it
+confirms from here is that the consumer reached the unit and got speech
+out of it, five times, for a real speaker.
