@@ -161,6 +161,37 @@ fault stays named in `docs/rules/tools.md`.
   offered and absent from the table; `echo` registered and not offered);
   the table is not the offered set.
 
+## The live event and the ruling (2026-09-25 03:28Z, efe83b1f)
+
+Turn 7544 at 03:20:26Z on the landed configuration: 0 tool calls, 0 tool
+deltas, a 788-character spoken reply naming `web_search` twice, "my
+tools" and a prompt file that does not exist, promising a search and
+doing none; the TTS said it all to Ryan. Narration and a promise without
+a call in one turn, two of the four triggers he named. It is an EVENT,
+not a rate: M21 1 of 471 pre-block against 1 of 13 post-block, p 0.053;
+the bench predicts the block narrates LESS (A1 9/155 against D 3/153);
+the no-call rate is unmoved; D's silent misses against A1's announced
+ones read p 0.11 and 0.16, so "the block raised confabulation" is not
+established and the earlier stronger wording is withdrawn. Power: a
+D-sized rise (13 percent) is decidable at n 23 no-call turns (10 banked;
+about 10:30Z); a 3x rise needs 2,470 (seven weeks); a 2x rise is not
+reachable, ever, so "wait for more data" is not a plan at 2x.
+
+RULED: (1) the 104 fix (both halves) LANDS NOW as the remedy for what
+happened, at the next gated restart under the quiet rule, because it
+targets the generator of the promise regardless of the block question;
+the live arm's 0-of-9 read starts from that restart with the three
+classes. (2) The style block STAYS: one event at p 0.053 against a marker
+the bench says moved the other way is not a number, and landing a
+removal on it would be the n = 4 reasoning this project has been burned
+by. (3) The confabulation read is re-taken at ~10:30Z when n reaches 23,
+on the body as it then is (the 104 fix in), and the M21c marker is
+widened to every prompt file name. (4) Task 104 item 4 gains the
+grounding field: a char count and hash of the room/gist block that went
+into each request, so "the block was present" and "the block was empty"
+can be told apart after the fact without recording one character of the
+scene; CONFAB stays a mechanical upper bound a human reads.
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
