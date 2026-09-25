@@ -150,3 +150,146 @@ def test_a_genuinely_new_run_still_resets():
     assert t.first_sound(RUN_A) is not None
     t.note(frame(RUN_B, played=0, state="start"), now=20.0)
     assert t.first_sound(RUN_A) is None
+
+
+# ================================================================
+# Task 95 Part B, second round (2026-09-25). gx10-1's Part A read found the
+# guard fix above was not enough: the mark was still taken on the PREVIOUS
+# run's id, `first_heard` anchored on ITSELF (15 exact zeros), and once the
+# `speech_end` anchor was required there were no usable readings at all. The
+# true span is p50 3,134.6 ms.
+#
+# Each of the three below is driven against the unchanged code first.
+# ================================================================
+
+
+def _marks_row(marks, **kw):
+    kw.setdefault("session_id", "reachy")
+    kw.setdefault("socket_id", "s1")
+    kw.setdefault("run_id", RUN_A)
+    kw.setdefault("now_monotonic", 100.0)
+    kw.setdefault("now_wall", 1_700_000_000.0)
+    return build_turn_marks_row(marks, **kw)
+
+
+def test_the_heard_block_is_asked_for_the_current_run_not_the_one_that_just_ended():
+    """`_audio_run_id` survives a terminal ON PURPOSE, so a late cancel can name
+    the reply that just ended -- `session.py:3529` says so in the file's own
+    words, about a different method, and calls reading it there "exactly what
+    declined replies 2 and 3".
+
+    `_finish_turn` used it as a FALLBACK when the socket had no current reply,
+    which dates this turn's first sound against the previous reply's run. That
+    is not a smaller error than the one already fixed; it is the same error one
+    layer up.
+    """
+    from brain.gateway_voice.config import VoiceConfig
+    from brain.gateway_voice.session import VoiceSession
+
+    asked: list[str | None] = []
+
+    async def _send_json(frame):
+        return None
+
+    async def _send_bytes(data):
+        return None
+
+    s = VoiceSession(send_json=_send_json, send_bytes=_send_bytes,
+                     config=VoiceConfig(), stt_engine=None, tts_engine=None,
+                     ledger=lambda row: None)
+    s._heard_block = lambda run_id: asked.append(run_id) or None
+    s._turn_run_id = None
+    s._audio_run_id = RUN_B          # the reply that ALREADY ENDED
+    s._finish_turn("test")
+
+    assert asked, "_finish_turn did not ask for a heard block at all"
+    assert asked[0] != RUN_B, (
+        "the first-sound mark was taken on the run that just ended "
+        f"({RUN_B}); a stale run dates this turn against the last one")
+    assert asked[0] is None
+
+
+def test_first_heard_never_anchors_on_itself():
+    """With no ordered mark present, the anchor fell through to `min(present)`
+    -- and if `first_heard` was the only mark, it became its own anchor, so
+    `eos_to_first_heard_ms` was EXACTLY 0. gx10-1 counted 15 of them.
+
+    Zero is the one value this span can never legitimately take: it says the
+    robot's first sound reached the room at the instant Ryan stopped talking.
+    """
+    row = _marks_row({"first_heard": 50.0})
+    assert row["anchor"] != "first_heard", (
+        "first_heard became its own anchor, which makes the span 0 by "
+        "construction")
+    assert row["chain"]["eos_to_first_heard_ms"] != 0
+
+
+def test_a_first_heard_reading_is_refused_unless_its_anchor_is_speech_end():
+    """The span is only the thing Ryan feels when it is measured from the VAD's
+    `speech_end`. Anchored on `commit` or `final` it is a shorter, different
+    quantity wearing the same field name, and gx10-1's read found those mixed
+    into the same column.
+
+    The reader is where this is enforced, because the row must still record
+    what it saw.
+    """
+    from brain.gateway_voice.marks import first_heard_ms
+
+    good = _marks_row({"speech_end": 10.0, "first_heard": 13.2})
+    assert first_heard_ms(good) == pytest.approx(3200.0, abs=1.0)
+
+    commit_anchored = _marks_row({"commit": 10.0, "first_heard": 13.2})
+    assert commit_anchored["chain"]["eos_to_first_heard_ms"] is not None, (
+        "precondition: the row still computes a span off whatever anchor won")
+    assert first_heard_ms(commit_anchored) is None, (
+        "a span anchored on commit is not eos-to-first-heard and must not be "
+        "read as one")
+
+
+def test_a_first_heard_reading_below_the_floor_is_refused():
+    """The 300 ms floor, second after the anchor check. Nothing in the chain --
+    STT final, the model's first token, TTS, the link, ALSA -- can deliver
+    sound in under 300 ms, so a smaller reading is an instrument fault and not
+    a fast turn. gx10-1's true p50 is 3,134.6 ms, an order of magnitude above
+    the floor, so this rejects faults without touching real readings.
+    """
+    from brain.gateway_voice.marks import FIRST_HEARD_FLOOR_MS, first_heard_ms
+
+    assert FIRST_HEARD_FLOOR_MS == 300.0
+    too_fast = _marks_row({"speech_end": 10.0, "first_heard": 10.1})   # 100 ms
+    assert first_heard_ms(too_fast) is None
+    just_over = _marks_row({"speech_end": 10.0, "first_heard": 10.31})  # 310 ms
+    assert first_heard_ms(just_over) == pytest.approx(310.0, abs=1.0)
+
+
+# ------------------------------------------------- Part C: the unclaimed leg
+
+
+def test_the_gap_between_the_stt_final_and_the_request_is_split_three_ways():
+    """gx10-1's read left ~690 ms between the STT's final and the request
+    leaving the brain with no span over it, so a regression there could not be
+    attributed. Three marks and four spans divide it, and none carries text.
+    """
+    from brain.gateway_voice.marks import MARK_NAMES
+
+    for name in ("stt_final", "turn_built", "request_sent"):
+        assert name in MARK_NAMES
+
+    row = _marks_row({
+        "speech_end": 10.0, "stt_final": 10.40, "final": 10.55,
+        "turn_built": 10.62, "request_sent": 11.09,
+    })
+    chain = row["chain"]
+    assert chain["stt_final_to_final_ms"] == pytest.approx(150.0, abs=1.0)
+    assert chain["final_to_turn_built_ms"] == pytest.approx(70.0, abs=1.0)
+    assert chain["turn_built_to_request_sent_ms"] == pytest.approx(470.0, abs=1.0)
+    #: The three thirds reconcile with the whole leg, which is what makes a
+    #: displaced one visible rather than merely recorded.
+    assert chain["stt_final_to_request_sent_ms"] == pytest.approx(690.0, abs=1.0)
+    assert (chain["stt_final_to_final_ms"] + chain["final_to_turn_built_ms"]
+            + chain["turn_built_to_request_sent_ms"]) == pytest.approx(
+                chain["stt_final_to_request_sent_ms"], abs=0.1)
+
+    #: No text on any of them -- the marks are instants.
+    for key in ("stt_final", "turn_built", "request_sent"):
+        assert isinstance(row["marks_ms"][key], float)

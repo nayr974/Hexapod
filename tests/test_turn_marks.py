@@ -206,19 +206,32 @@ def test_the_row_carries_the_marks_the_run_and_the_pcm(tmp_path) -> None:
     # Every mark this turn produced, by the session's own names. `speech_end`
     # needs VAD and `first_partial` needs a partial; this turn had neither, and
     # a mark that did not happen is absent rather than zero.
+    #
+    # TASK 95 PART C (2026-09-25) added the three below. This set is
+    # EXHAUSTIVE on purpose -- it is the contract for what a completed turn
+    # records -- so a new mark belongs here or it does not belong on the row.
+    # A driven turn reaches all three: `stt_final` in `_note_engine_final`,
+    # `turn_built` and `request_sent` either side of `engine.submit`.
     marks = row["marks_ms"]
     assert set(marks) == {
         "commit",
+        "stt_final",
         "final",
         "submit",
+        "turn_built",
+        "request_sent",
         "first_delta",
         "first_clause",
         "first_audio",
         "last_audio",
     }
     assert marks["commit"] == 0.0  # the anchor is its own zero
-    for name in ("final", "submit", "first_delta", "first_clause", "first_audio", "last_audio"):
+    for name in ("final", "submit", "first_delta", "first_clause", "first_audio",
+                 "last_audio", "stt_final", "turn_built", "request_sent"):
         assert marks[name] >= 0.0, name
+    #: The Part C legs are in order on a real turn: the engine's final, then
+    #: the endpointer's, then the turn built, then the request away.
+    assert marks["stt_final"] <= marks["final"] <= marks["turn_built"] <= marks["request_sent"]
 
     # The stub speaks 24 kHz silence in 20 ms frames; two clauses were spoken.
     assert row["sample_rate"] == 24000
