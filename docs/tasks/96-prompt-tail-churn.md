@@ -187,6 +187,21 @@ inside the 60 s bound (`app.py:1385`, hard-coded), and the releases seen
 are two kinds, `audio.end` twice and `terminal final` once (7580); it does
 not mean no reply ended without an audio.end. Longest hold 3,019 ms.
 
+## The health field's reading rule, corrected (2026-09-25 17:10Z, gx10-1)
+
+`deferred` and `resumed` do NOT pair 1:1, by design: `_seal_pending` is a
+dict keyed by SESSION (`app.py:3869`, an overwrite), `_seal_deferred`
+increments on every deferral attempt, and the release (`:3927-3937`)
+counts pending records released, one per session; two turns deferring on
+one session before a release give deferred +2 and resumed +1, and the
+single seal that follows covers the whole region, losing nothing. The
+invariant is `pending` EMPTY and `backstop` 0; `deferred - resumed` is the
+coalescing count, not a loss count; a non-zero backstop is the thing to
+look at, named by the replies that ended without a release inside 60 s.
+At 17:0xZ the field read 14 / 7 / pending [] / backstop 0 across two
+sessions (reachy, reachy-iv): healthy. The earlier 3/3 "every deferral
+resumed" happened to pair because his replies were far apart.
+
 ## Part C: publish and read (gx10-1)
 
 C.1. The next gated restart after the commit lands (one re-align and
