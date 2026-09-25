@@ -665,3 +665,67 @@ job. Declaring the key in `row_keys.py` fixed both.
 
 Lands on gx10-1 at a later gated restart.
 
+## gx10-2, B.6 — the true leg, computed from the key (2026-09-25)
+
+gx10-1's read: `eos_to_first_heard_ms` on a reply row is **attach-anchored**,
+understating the leg by ~1.4 s — **1,381 / 1,460 ms against the true 2,813 /
+2,858** on turns 7582 / 7584, all positive, the negative regression not
+recurring.
+
+**Why it was attach-anchored.** `eos` in `_CHAIN` is an alias for whichever
+anchor won, and `_ANCHOR_ORDER` makes a reply row's winner `attach` — on
+exactly the rows that carry `first_heard`. So the field was never wrong about
+what it computed; it was wrong about what its name implies.
+
+### What landed
+
+The old name keeps its old meaning. Every row already written and every
+existing reader means the attach-anchored span by `eos_to_first_heard_ms`, and
+re-pointing it would silently change a column mid-history. The true leg is
+carried beside it:
+
+| field | |
+|---|---|
+| `chain.eos_to_first_heard_ms` | unchanged — attach-anchored on a reply row |
+| **`speech_end_to_first_heard_ms`** | the true leg, or `None` |
+| **`first_heard_anchor`** | which mark it was measured from |
+
+**It is arithmetic, not a join, and that is the point.** `speech_end_key` (B.5)
+is a wall-clock stamp on the same clock pair as `anchor_ts`, and
+`first_heard`'s offset from the anchor is already in `marks_ms`. So the span
+from the *other* row's `speech_end` to *this* row's first sound is computable
+where the row is built, and **no reader has to hold two rows to get the number
+Ryan feels**. `_epoch` is added as `_iso`'s inverse for the one span measured
+across rows.
+
+Three cases, each with its own test:
+
+* **reply row with a key** — the true leg, `first_heard_anchor='speech_end'`.
+  The test asserts both values on one row: attach-anchored 1,400 ms beside a
+  true 2,800 ms, which is gx10-1's ~1.4 s understatement reproduced in a
+  fixture.
+* **reply row with no key** — `speech_end_to_first_heard_ms` is `None` and
+  `first_heard_anchor` says `attach`. Absent, never wrong: a row that cannot
+  know the true leg must not publish its attach-anchored value under the true
+  name.
+* **a row that is itself `speech_end`-anchored** — the mic socket's own row
+  carrying both marks. Its chain value already *is* the true leg, so it is
+  used directly and labelled `speech_end` rather than routed through a key it
+  does not have.
+
+### How the three were driven
+
+`git stash push` on **`marks.py` and `row_keys.py` alone**, keeping the tests,
+so the check could not pass against the code it was meant to test — the method
+arm 2's shebang trap taught. Exactly the three B.6 tests failed; B.5's six
+passed throughout, which is the right result and says the two are independent.
+
+`make lint` clean. `make test`: **6,259 passed, 0 failed.**
+
+Both keys are declared in `row_keys.py` and always written (`None` when
+absent), for the reason task 108's block records: the row's shape is a
+contract, and a key that appears and disappears makes every reader branch.
+
+Lands on gx10-1 at a later gated restart; results 95's day read wants the true
+number.
+

@@ -52,6 +52,7 @@ missing -- an aborted turn writes the row it has rather than no row at all.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import logging
 from collections.abc import Callable, Mapping
@@ -59,12 +60,14 @@ from typing import Any
 
 from ..row_keys import (
     DIARIZATION_EVENT,
+    MARKS_FIRST_HEARD_ANCHOR,
     MARKS_MIC,
     MARKS_SECOND_PASS_CHARS,
     MARKS_SECOND_PASS_MS,
     MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
     MARKS_SPEECH_END_KEY,
+    MARKS_SPEECH_END_TO_FIRST_HEARD,
     MARKS_STREAMING_CHARS,
     MARKS_STT_SOURCE,
     MARKS_TEXTS_DIFFER,
@@ -288,6 +291,17 @@ def _ms(start: float | None, end: float | None) -> float | None:
     return round((end - start) * 1000.0, 3)
 
 
+def _epoch(stamp: str) -> float:
+    """The inverse of `_iso`, for the one span that is measured across rows.
+
+    Task 95 B.6. `speech_end_key` arrives as the stamp the OTHER row carries,
+    so the true first-sound leg needs it back as a number. Both stamps are
+    written by `_iso` from the same clock pair, so this is exact rather than a
+    parse of someone else's format.
+    """
+    return _dt.datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+
+
 def _iso(epoch_s: float) -> str:
     """The store's timestamp format: UTC ISO 8601 with milliseconds."""
     stamp = _dt.datetime.fromtimestamp(epoch_s, _dt.UTC)
@@ -405,6 +419,32 @@ def build_turn_marks_row(
         },
         "chain": {name: _ms(at.get(a), at.get(b)) for name, a, b in _CHAIN},
     }
+    # TASK 95 B.6: THE TRUE LEG, computed here because everything it needs is
+    # already on this row. `speech_end_key` is a wall-clock stamp on the same
+    # clock pair as `anchor_ts`, and `first_heard`'s offset from the anchor is
+    # in `marks_ms` -- so the span from the OTHER row's speech_end to this
+    # row's first sound is arithmetic, not a join, and no reader has to hold
+    # two rows to get the number Ryan feels.
+    fh_anchor: str | None = None
+    fh_true: float | None = None
+    if FIRST_HEARD in present:
+        if anchor_name == "speech_end":
+            #: This row carries both marks, so its own chain value already IS
+            #: the true leg. Said explicitly rather than routed through the
+            #: key, which is absent on the mic socket's own row.
+            fh_anchor = "speech_end"
+            fh_true = row["chain"].get("eos_to_first_heard_ms")
+        else:
+            key = row.get(SPEECH_END_KEY)
+            fh_anchor = anchor_name
+            if key and row.get("anchor_ts"):
+                with contextlib.suppress(Exception):
+                    fh_true = round(
+                        (_epoch(row["anchor_ts"]) + (row["marks_ms"][FIRST_HEARD] / 1000.0)
+                         - _epoch(str(key))) * 1000.0, 3)
+                    fh_anchor = "speech_end"
+    row[MARKS_SPEECH_END_TO_FIRST_HEARD] = fh_true
+    row[MARKS_FIRST_HEARD_ANCHOR] = fh_anchor
     if heard is not None:
         # TASK 44: what the LISTENER got, on the row that already exists per
         # turn. `first_heard` above is the instant; this is the evidence behind

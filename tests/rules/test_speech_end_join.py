@@ -19,6 +19,7 @@ Both tests below fail against the code before B.5.
 
 from __future__ import annotations
 
+import pytest
 from brain.gateway_voice.marks import build_turn_marks_row, join_speech_end
 
 WALL = 1_700_000_000.0
@@ -156,3 +157,73 @@ def test_peek_does_not_clear_because_one_turn_writes_more_than_one_row():
     reg.note("reachy", "2026-09-25T00:00:00.000Z")
     assert reg.peek("reachy") == "2026-09-25T00:00:00.000Z"
     assert reg.peek("reachy") == "2026-09-25T00:00:00.000Z"
+
+
+# ================================================================
+# Task 95 B.6: the TRUE leg, computed from the key join.
+#
+# `eos_to_first_heard_ms` on a reply row is ATTACH-anchored, because `eos` in
+# the chain is an alias for whichever anchor won and a reply row's winner is
+# `attach` (`_ANCHOR_ORDER`). gx10-1 measured the understatement at ~1.4 s:
+# attach-anchored 1,381 / 1,460 ms against the true 2,813 / 2,858 on turns
+# 7582 / 7584. The B.5 key already names the `speech_end` mark this reply
+# answers, and nothing computed the leg with it.
+#
+# Both tests below fail against the tree before B.6.
+# ================================================================
+
+
+def test_the_reply_row_carries_the_true_leg_from_the_key_not_its_own_anchor():
+    """THE TWO-ROW SHAPE. The microphone socket's row has the true
+    `speech_end`; the speaking socket's row has `first_heard` and an `attach`
+    anchor. The true leg spans the two, and only the key can pair them.
+    """
+    heard = anchor_row("s-mic", 100.0)                 # speech_end at 100.0
+    spoken = build_turn_marks_row(
+        {"attach": 101.4, "first_audio": 101.5, "first_heard": 102.8},
+        session_id="reachy", socket_id="s-speak", run_id="run-7",
+        now_monotonic=1000.0, now_wall=WALL,
+        speech_end_key=heard["anchor_ts"])
+
+    #: The attach-anchored value STAYS under its own name -- it is what every
+    #: existing reader and every row already written means by it.
+    assert spoken["anchor"] == "attach"
+    assert spoken["chain"]["eos_to_first_heard_ms"] == pytest.approx(1400.0, abs=1.0)
+
+    #: And the true leg is carried beside it, ~1.4 s larger, which is the
+    #: understatement gx10-1 measured.
+    assert spoken["speech_end_to_first_heard_ms"] == pytest.approx(2800.0, abs=2.0)
+    assert spoken["first_heard_anchor"] == "speech_end"
+
+    got, how = join_speech_end(spoken, [heard])
+    assert how == "key" and got is heard
+
+
+def test_without_a_key_the_true_leg_is_absent_and_says_which_anchor_it_had():
+    """Absent, never wrong. A row with no key cannot know the true leg, and
+    must not quietly publish its attach-anchored value under the true name."""
+    spoken = build_turn_marks_row(
+        {"attach": 101.4, "first_heard": 102.8},
+        session_id="reachy", socket_id="s-speak", run_id="run-7",
+        now_monotonic=1000.0, now_wall=WALL)
+
+    assert spoken["speech_end_to_first_heard_ms"] is None
+    assert spoken["first_heard_anchor"] == "attach", (
+        "it says what it DID have, so a reader knows why the true leg is None")
+
+
+def test_a_row_that_is_itself_speech_end_anchored_needs_no_join():
+    """The mic socket's own row, when it carries both marks: its anchor IS
+    `speech_end`, so the true leg is its own chain value and the label says so
+    rather than pretending a key was used."""
+    row = build_turn_marks_row(
+        {"speech_end": 100.0, "first_heard": 102.8},
+        session_id="reachy", socket_id="s1", run_id="r1",
+        now_monotonic=1000.0, now_wall=WALL)
+
+    assert row["anchor"] == "speech_end"
+    assert row["first_heard_anchor"] == "speech_end"
+    assert row["speech_end_to_first_heard_ms"] == pytest.approx(2800.0, abs=1.0)
+    assert row["speech_end_to_first_heard_ms"] == pytest.approx(
+        row["chain"]["eos_to_first_heard_ms"], abs=0.01), (
+        "on this row the two agree, because the anchor is the same mark")

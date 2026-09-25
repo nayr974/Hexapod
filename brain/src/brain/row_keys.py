@@ -348,7 +348,9 @@ __all__ = [
     "MARKS_SECOND_PASS_MS",
     "MARKS_SECOND_PASS_STATUS",
     "MARKS_SECOND_PASS_TRUNCATED",
+    "MARKS_FIRST_HEARD_ANCHOR",
     "MARKS_SPEECH_END_KEY",
+    "MARKS_SPEECH_END_TO_FIRST_HEARD",
     "MARKS_STREAMING_CHARS",
     "MARKS_STT_SOURCE",
     "MARKS_TEXTS_DIFFER",
@@ -1332,6 +1334,24 @@ MARKS_MIC = "mic"
 #: a pairing that failed -- absent, never wrong.
 MARKS_SPEECH_END_KEY = "speech_end_key"
 
+#: TASK 95 B.6: the TRUE end-of-utterance to first-sound leg, and which mark
+#: it was measured from.
+#:
+#: WHY IT IS NOT `chain.eos_to_first_heard_ms`. `eos` in the chain is an ALIAS
+#: for whichever anchor won, and a reply row's winner is `attach`
+#: (`_ANCHOR_ORDER`), so that field is attach-anchored on exactly the rows
+#: that carry `first_heard`. gx10-1 measured the understatement at ~1.4 s:
+#: 1,381 / 1,460 ms against the true 2,813 / 2,858 on turns 7582 / 7584. The
+#: old name keeps its old meaning -- every row already written and every
+#: existing reader means the attach-anchored span by it -- and the true leg is
+#: carried beside it under a name that says what it is measured from.
+#:
+#: `None` when the row has no `speech_end` to measure from, which is not the
+#: same as a leg of zero. `first_heard_anchor` then says which mark it DID
+#: have, so a reader knows why.
+MARKS_SPEECH_END_TO_FIRST_HEARD = "speech_end_to_first_heard_ms"
+MARKS_FIRST_HEARD_ANCHOR = "first_heard_anchor"
+
 #: TASK 108: which transcriber produced the text the brain acted on, and what
 #: the other one said about it -- never either text. The hazard is explicit:
 #: "No text of Ryan's in any row or log (chars and a differ flag only)."
@@ -1361,6 +1381,7 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_TRANSCRIPT_CHARS, MARKS_TRANSCRIPT_WORDS, MARKS_PCM_BYTES,
     MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,
     MARKS_MIC, MARKS_SPEECH_END_KEY,
+    MARKS_SPEECH_END_TO_FIRST_HEARD, MARKS_FIRST_HEARD_ANCHOR,
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_STREAMING_CHARS,
     MARKS_SECOND_PASS_CHARS, MARKS_TEXTS_DIFFER,
     MARKS_SECOND_PASS_TRUNCATED, MARKS_SECOND_PASS_STATUS,
@@ -1376,6 +1397,8 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,
     #: gx10-1's live first-sound reader joins on it (task 95 B.5).
     MARKS_SPEECH_END_KEY,
+    #: Task 95 B.6: results 95's day read wants the TRUE leg.
+    MARKS_SPEECH_END_TO_FIRST_HEARD, MARKS_FIRST_HEARD_ANCHOR,
     #: Task 108 Part C reads the distribution and the differ rate.
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_TEXTS_DIFFER,
 })
