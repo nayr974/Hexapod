@@ -90,7 +90,8 @@ ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bi
     --port 18804 \
     --no-ui \
     --asr-model /home/ryan/build/nemo-speech/models/nvidia/parakeet-tdt-0.6b-v3/541d1f99c6b0c3cd0b11a95167540bb8edefd82b/parakeet-tdt-0.6b-v3.q8_0.gguf \
-    --device cuda:0
+    --device cuda:0 \
+    --access-log
 
 # ACTIVE MUST MEAN SERVING (task 107). Bounded at 120 s inside
 # TimeoutStartSec=300: this model loaded and answered in well under 30 s
@@ -104,6 +105,19 @@ ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bi
 # simple -sf form is correct and is what the other two speech units use.
 ExecStartPost=/bin/sh -c 'for i in $(seq 1 120); do curl -sf -m 2 http://${HEXAPOD_BIND_ADDR}:18804/health >/dev/null && exit 0; sleep 1; done; echo "second pass on ${HEXAPOD_BIND_ADDR}:18804 did not answer /health in 120 s" >&2; exit 1'
 
+# --access-log ABOVE IS EVIDENCE, NOT DIAGNOSTICS, and it was added before
+# the flag was ever turned on rather than after someone asked. Task 108 lands
+# in two gated restarts on gx10-1: the first with BRAIN_VOICE_SECOND_PASS OFF,
+# where the claim to be checked is that NO request reached this engine, and
+# the second with it ON, where it is that they do and when the first one
+# arrived. Without a request log this box can only say "no connection at this
+# instant", which is not the same statement and is the weaker one that has
+# already cost this project twice (results 105 B.9).
+#
+# It logs the completed HTTP request line -- peer, method, path, status -- and
+# NO BODY, so no audio and no text of Ryan's reaches it. That is the task's
+# hazard and it is why the plain text format is used rather than anything
+# richer.
 Restart=always
 RestartSec=5s
 TimeoutStartSec=300
