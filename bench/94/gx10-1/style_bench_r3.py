@@ -727,6 +727,21 @@ def print_plan(units: list[dict], trees: dict) -> None:
 
 
 def main() -> int:
+    # Round three's own run was invisible from outside for sixty-eight minutes:
+    # stdout block-buffers at 8192 bytes when it is not a tty, a clean 95-unit
+    # run emits ~7.2 KB, and the per-unit gate reads are verbose=False by
+    # design, so `run-r3.log` stayed 0 bytes until the process exited and the
+    # progress of a one-hour bench could not be read by anyone but the process.
+    # An instrument that records nothing until the thing it watches is over has
+    # not recorded it.  Added AFTER the round-three run; it changes flushing
+    # only.  rows-r3.json was produced by this file at sha256
+    # 8cafd0090c838692dcc9defd82e579ce08c0c4a0426468cfc85c6fa198918974,
+    # i.e. this file without these lines.
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+        sys.stderr.reconfigure(line_buffering=True)
+    except Exception:                                          # noqa: BLE001
+        pass
     ap = argparse.ArgumentParser()
     ap.add_argument("--prompts", type=int, default=36)
     ap.add_argument("--max-attempts", type=int, default=4)

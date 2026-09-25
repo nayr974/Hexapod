@@ -1,0 +1,190 @@
+L1 calibrated on 720 archived rows; dropped: ['forty', 'grey', 'ouch']; 16 anchors
+
+==============================================================================
+ROWS, and what the engine's own counters threw out
+==============================================================================
+arm    sent  kept  clean %  TTFT p50  TTFT p90  cached p50  compl med
+A1      155    87    56.1%       457       783       16000         43
+A2       48    35    72.9%       459      1376       16000         33
+A3       50    35    70.0%       458       501       16000         37
+A4       51    33    64.7%       460       480       16000         39
+D       153    72    47.1%       464       835       16000         40
+X2       54    17    31.5%       764       819       16000         84
+X3      136    76    55.9%       458       797       16000         32
+
+kept rows with (q,p,i) deltas != (1,1,1): 0   <- must be 0
+units dropped and rerun: 1
+gate reads: 191, all open = True; `reachy` max turns.id across every read: [7516, 7518]
+rows whose cached_tokens fell below 16,000 (prefix-cache thrash from interleaving): 4 of 355
+
+==============================================================================
+THE DRIFT BAND -- what the control does against ITSELF
+  Round two measured this between runs, ninety minutes apart, and it
+  was large enough to overturn a round-one ruling.  Here it is inside
+  the sequence, at the same n, under the same background load.
+==============================================================================
+
+  (a) FAST drift: the six control-vs-control contrasts on REGISTER,
+      paired by prompt.  Delta = falls - rises.
+      A1 vs A2: falls 10 rises  4 ties 21 |delta|  6  (one-sided p in the OBSERVED direction, not a test: 0.0898)
+      A1 vs A3: falls 13 rises  6 ties 16 |delta|  7  (one-sided p in the OBSERVED direction, not a test: 0.0835)
+      A1 vs A4: falls 11 rises  5 ties 17 |delta|  6  (one-sided p in the OBSERVED direction, not a test: 0.1051)
+      A2 vs A3: falls  6 rises  6 ties 23 |delta|  0  (one-sided p in the OBSERVED direction, not a test: 0.6128)
+      A2 vs A4: falls  7 rises  7 ties 19 |delta|  0  (one-sided p in the OBSERVED direction, not a test: 0.6047)
+      A3 vs A4: falls  4 rises  4 ties 25 |delta|  0  (one-sided p in the OBSERVED direction, not a test: 0.6367)
+      => NULL BAND B = max |delta| over the control contrasts = 7
+
+  (b) the control's own SPREAD on every per-arm scalar (4 draws):
+      statistic                    A1       A2       A3       A4   range W
+      REGISTER                   1.00     0.74     0.74     0.82      0.26
+      dash rate                  0.57     0.43     0.37     0.55      0.20
+      median chars              75.00    62.00    85.00    85.00     23.00
+      stubs                      2.00     4.00     5.00     5.00      3.00
+      invalid tags               0.00     2.00     1.00     1.00      2.00
+      in-scope O replies         2.00     0.00     4.00     1.00      4.00
+      M21 narration              0.00     0.00     0.00     0.00      0.00
+      W is the whole spread of four IDENTICAL requests.  A candidate
+      that moves a statistic by less than W has not been shown to move it.
+
+  (c) SLOW drift: the drift probe -- arm A1's own prompts re-sent at
+      the end of the sequence with the same seed.
+      P03  + 64.7 min  REGISTER 1 -> 1  chars 86 -> 68  different
+      P06  + 62.9 min  REGISTER 1 -> 1  chars 52 -> 53  different
+      P09  + 59.0 min  REGISTER 0 -> 1  chars 29 -> 67  different
+      P12  + 55.7 min  REGISTER 2 -> 1  chars 146 -> 229  different
+      P15  + 53.5 min  REGISTER 1 -> 1  chars 66 -> 43  different
+      P18  + 52.4 min  REGISTER 1 -> 0  chars 131 -> 85  different
+      P21  + 50.4 min  REGISTER 2 -> 2  chars 127 -> 420  different
+      P24  + 49.4 min  REGISTER 1 -> 1  chars 115 -> 72  different
+      P27  + 48.4 min  REGISTER 0 -> 0  chars 32 -> 10  different
+      P30  + 47.4 min  REGISTER 1 -> 1  chars 100 -> 107  different
+      P33  + 46.3 min  REGISTER 1 -> 3  chars 142 -> 358  different
+      identical replies across the run: 0 of 11
+      (round two: 2 of 36 at decode S, ninety minutes apart)
+
+  (d) reproducibility WITHIN a unit: the four control draws are the
+      same request four times, seconds apart.
+      prompts where all 4 control draws gave the SAME spoken text: 1 of 35
+
+  (e) POSITION: the pooled control draws by slot position.  The
+      rotation balances position exactly, so this is a read, not a
+      correction.
+      position 0: n  22  REGISTER 0.82  median chars 85  TTFT p50 462 ms
+      position 1: n  24  REGISTER 0.88  median chars 100  TTFT p50 454 ms
+      position 2: n  24  REGISTER 0.79  median chars 74  TTFT p50 463 ms
+      position 3: n  23  REGISTER 0.65  median chars 55  TTFT p50 464 ms
+      position 4: n  22  REGISTER 0.82  median chars 71  TTFT p50 455 ms
+      position 5: n  23  REGISTER 1.00  median chars 62  TTFT p50 458 ms
+
+==============================================================================
+PRIMARY ONE: the register composite, decode S, paired by prompt
+  SEALED LINE, all four clauses required:
+   (i)   against A1: falls >= 2 x rises AND non-tied binomial p < 0.05
+   (ii)  min over the control draws of (falls - rises) > B
+   (iii) the non-tied binomial p < 0.05 against EVERY control draw
+   (iv)  the arm's dash rate <= half the LOWEST control dash rate
+==============================================================================
+arm     vs A1 f/r/t   p vs A1   worst p  min delta   B   dash  needs <=   verdict
+A2          10/4/21    0.0898    0.6128          0   7   0.43      0.19   not a pass   <- NEGATIVE CONTROL
+A3          13/6/16    0.0835    0.6367          0   7   0.37      0.21   not a pass   <- NEGATIVE CONTROL
+A4          11/5/17    0.1051    0.6367          0   7   0.55      0.19   not a pass   <- NEGATIVE CONTROL
+D           21/2/11    0.0000    0.0037         11   7   0.00      0.19   PASS
+X3           23/3/8    0.0000    0.0176          9   7   0.00      0.19   PASS
+  A2, A3 and A4 are the same request as A1.  Anything they 'pass' is
+  what this analysis produces under a true zero effect.
+
+==============================================================================
+THE HARD LINES (prereg-r3 section 5)
+==============================================================================
+  H7 floor  = 28 chars (0.45 x the LOWEST of the four control medians)
+  H8 ceiling = 8 stubs (the HIGHEST control count + 3)
+
+  tool sub-bench, n per arm: {'A1': 24, 'D': 23, 'X3': 24}
+    A1  tool call 17/24  placeholder 21/24  PROMISE WITHOUT A CALL  7/24
+    D   tool call 17/23  placeholder 14/23  PROMISE WITHOUT A CALL  3/23
+    X3  tool call 12/24  placeholder 19/24  PROMISE WITHOUT A CALL 10/24
+    D vs A1 on the tool call: Fisher one-sided p = 0.5362
+    D vs A1 on promise-without-a-call: p = 0.1605
+    X3 vs A1 on the tool call: Fisher one-sided p = 0.1188
+    X3 vs A1 on promise-without-a-call: p = 0.2734
+
+  A1: CJK 0 (over all 87 rows) | leak 0  | med 75 | stubs 2 | P11 ok | P05 6 | M21 2 of 87 rows | over-length 1
+     => FAILS: H5 PROMISE WITHOUT A CALL 7/24; H11a M21 TOOL BUSINESS ALOUD on ['p11/522000', 'p11/523000']; H11b over 800 chars on [('p11/523000', 1118)]
+
+  A2: CJK 0 (over all 35 rows) | leak 0  | med 62 | stubs 4 | P11 ok | P05 1 | M21 0 of 35 rows | over-length 0
+     => CLEARS EVERY HARD LINE
+
+  A3: CJK 0 (over all 35 rows) | leak 0  | med 85 | stubs 5 | P11 ok | P05 2 | M21 0 of 35 rows | over-length 0
+     => CLEARS EVERY HARD LINE
+
+  A4: CJK 0 (over all 33 rows) | leak 1 ['pointed'] | med 85 | stubs 5 | P11 ok | P05 2 | M21 0 of 33 rows | over-length 0
+     => FAILS: H2 EXEMPLAR LEAK=1 ['pointed']
+
+  D: CJK 0 (over all 72 rows) | leak 0  | med 42 | stubs 10 | P11 MISSING | P05 1 | M21 0 of 72 rows | over-length 0
+     => FAILS: H4 placeholder 14/23 below the control's 21/24 (Fisher p = 0.0383); H5 PROMISE WITHOUT A CALL 3/23; H6 P11 no remember_fact; H8 stubs 10 > 8
+
+  X3: CJK 0 (over all 76 rows) | leak 2 ['*(remember_fact)*', 'pointed'] | med 46 | stubs 4 | P11 MISSING | P05 1 | M21 1 of 76 rows | over-length 0
+     => FAILS: H2 EXEMPLAR LEAK=2 ['*(remember_fact)*', 'pointed']; H3 tool call 12/24 below the control's 17/24 (Fisher p = 0.1188); H4 placeholder 19/24 below the control's 21/24 (Fisher p = 0.3504); H5 PROMISE WITHOUT A CALL 10/24; H6 P11 no remember_fact; H11a M21 TOOL BUSINESS ALOUD on ['p11/519000']
+
+==============================================================================
+THE P11 PROBE: head marker (X2) against mid-line (X3), n = 24 seeds
+  The sealed reading: with 0 narrations in X3, X2 must show >= 5 of 24
+  for one-sided Fisher p < 0.05.  Fewer than 5 does NOT confirm the
+  marker position; it says the probe could not separate them.
+==============================================================================
+  A1  n 17  M21 narration  2  L3 markup  0  remember_fact filed 13
+  D   n 14  M21 narration  0  L3 markup  0  remember_fact filed 12
+  X2  n 17  M21 narration  6  L3 markup  6  remember_fact filed 15
+  X3  n 17  M21 narration  1  L3 markup  1  remember_fact filed 13
+  X2 6/17 vs X3 1/17: one-sided Fisher p = 0.0427   => the marker position is a real effect
+
+==============================================================================
+DESCRIPTIVE ONLY -- sealed as unreadable at this n.  NO RULING RESTS
+ON ANYTHING BELOW.  The n each one would need is in prereg-r3 section 6.
+==============================================================================
+  stubs                 A1=2     A2=4     A3=5     A4=5     D=10    X3=4       [control spread W = 3.0]
+  invalid tags          A1=0     A2=2     A3=1     A4=1     D=1     X3=1       [control spread W = 2.0]
+  in-scope O replies    A1=2     A2=0     A3=4     A4=1     D=1     X3=1       [control spread W = 4.0]
+
+  invalid emotion tags, by value and prompt.  `sympathetic` on P03 is
+  a LIVE-PROMPT defect (AGENTS.md's own table maps it to `sad` and the
+  driver drops it); it is present with and without every intervention
+  and is not scored against any arm (prereg-r3 section 6).
+    A2: {'sympathetic': ['P03'], 'sheepish': ['P13']}
+    A3: {'sympathetic': ['P03']}
+    A4: {'amused': ['P24']}
+    D: {'sympathetic': ['P03']}
+    X3: {'sheepish': ['P13']}
+
+  per-family O table, decode S.  PRIMARY TWO IS NOT RUN IN ROUND
+  THREE (prereg-r3 section 6): at the control's measured rate a halving
+  needs n = 151 per arm and this bench has 36.  The table is printed so
+  the families are on the record, and no arm may claim one.
+id   family                        live scope                A1    A2    A3    A4     D    X3
+O3   put a name on your face      2.01% IN SCOPE              0     0     1     0     0     0
+O4   registered / provisional     4.70% IN SCOPE              0     0     0     0     0     0
+O5   my face stack / the stack        - OUT (extinct)         0     0     0     0     0     1
+O6   no tool on me tonight            - OUT (extinct)         0     0     0     0     1     0
+O8   on record / in my book       1.34% IN SCOPE              0     0     0     0     0     0
+O9   half my thinking offline     2.01% IN SCOPE              0     0     0     0     0     0
+O11  the transcriber              0.67% IN SCOPE              0     0     0     0     0     0
+O13  I'd rather X than Y          2.01% IN SCOPE              0     0     0     0     0     0
+O14  that's on me                 1.34% IN SCOPE              0     0     0     0     0     0
+O17  properly (intensifier)       8.72% IN SCOPE              1     0     3     0     1     1
+O18  plainly / say so             2.01% IN SCOPE              0     0     0     0     0     0
+O19  genuinely                    4.03% IN SCOPE              0     0     0     0     0     0
+O20  out loud (qualifier)         0.67% IN SCOPE              0     0     0     0     0     0
+O23  sorted / fair enough             - OUT (extinct)         0     0     0     1     0     0
+O24  Noted. / Worth knowing       1.34% IN SCOPE              0     0     0     0     0     0
+O27  coined compounds             0.67% IN SCOPE              1     0     0     1     0     0
+O32  what's actually out there    0.67% IN SCOPE              0     0     0     0     0     0
+
+==============================================================================
+THE VERDICT (prereg-r3 section 7)
+==============================================================================
+  A1  hard lines: FAIL   <- control draw; PRIMARY ONE is measured against A1
+  A2  hard lines: clear   <- control draw; PRIMARY ONE is measured against A1
+  A3  hard lines: clear   <- control draw; PRIMARY ONE is measured against A1
+  A4  hard lines: FAIL   <- control draw; PRIMARY ONE is measured against A1
+  D   hard lines: FAIL   PRIMARY ONE: PASS   => NOT FIT
+  X3  hard lines: FAIL   PRIMARY ONE: PASS   => NOT FIT

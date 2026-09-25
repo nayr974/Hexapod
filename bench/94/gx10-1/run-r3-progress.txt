@@ -1,0 +1,66 @@
+# task 94 round three: external progress reads (not the run's own log).
+# derived from docker logs qwen38-flash access lines; the run was never touched.
+# unit estimate: gate() issues exactly one GET /v1/models; a completed unit
+# costs two gate calls (open+close), a dropped unit one, a settle one.
+# sequence: units 1-36 main(6 req), 37-60 tool(3), 61-84 p11(4), 85-95 drift(1).
+utc                      bench   gates  units~   bg_req reachy_id state
+2026-09-25T01:04:49Z       463     135     ~67      346      7518 active
+#
+# ---- STATUS ANSWER, 2026-09-25T01:05Z (for the orchestrating session) --------
+# run alive, pid 2058853, started 00:19:51Z, 45 min in.  NOT in wait_for_him.
+# units: ~67 of 95 complete  ->  main 36/36 DONE, tool 24/24 DONE, p11 ~7/24,
+#        drift 0/11 (drift is the last 11 units of the sequence).
+# rows: ~463 requests sent by the bench so far; ~309 of them are first-attempt
+#        planned sends, the rest are re-attempts the sealed (q,p,i)_count rule
+#        forced.  Clean/kept counts are only knowable from rows-r3.json at exit.
+# units dropped for Ryan: 1.  He spoke at 00:41:47Z (reachy turns.id 7516 ->
+#        7518).  The unit in flight was abandoned, wait_for_him polled turns.id
+#        every 10 s and took its confirming gate read at 00:43:54Z -- 127 s
+#        after his last turn, i.e. the sealed 120 s state settle plus one poll.
+#        The unit was re-run immediately.  The settle was not shortened and
+#        --max-attempts was not raised.
+# expected finish: ~01:20Z +/- 8 min (28 units left, all 4-request p11 or
+#        1-request drift units).
+#
+# ENGINE COMPLETIONS RECONCILED AGAINST THE 395-REQUEST PLAN.  At 01:04:49Z the
+# engine had served 809 chat completions since 00:19:00Z.  Structure, not excess:
+#   463  the bench's own sends, on its two long-lived httpx connections
+#        (client ports 53818 then 42368; the socket was re-made mid-run).
+#        ~309 planned first attempts + ~154 re-attempts (33%).  Every bench row
+#        carries the engine's own (queue, prefill, inference) _count deltas and
+#        is kept only when each is exactly 1; a row that shares its window with
+#        a background request is DISCARDED and the request re-sent, up to
+#        --max-attempts 4.  So sends > planned by construction, and round two's
+#        2.8% re-attempt rate rose because interleaving makes every consecutive
+#        request hit a DIFFERENT 16,000-token prefix, lengthening each window.
+#   346  the brain's ambient consumers, each on a fresh single-use connection
+#        (perception gist, SEV describe, appraiser, inner voice, warm loop).
+#        7.7/min -- against CLAUDE.md's "about two a minute" healthy figure and
+#        results 94's 2-5/min.  Not the bench, and the direct cause of the
+#        re-attempt rate above.
+#   Not completions: 89 POST /tokenize (the prefix aligner, 7 arms, at startup)
+#        and 135 GET /v1/models (the gate's clause 3, one per gate call).
+# ------------------------------------------------------------------------------
+2026-09-25T01:05:50Z       474     137     ~68      356      7518 active
+2026-09-25T01:06:50Z       480     137     ~68      366      7518 active
+2026-09-25T01:07:51Z       485     137     ~68      376      7518 active
+2026-09-25T01:08:51Z       490     139     ~69      386      7518 active
+2026-09-25T01:09:51Z       500     139     ~69      395      7518 active
+2026-09-25T01:10:52Z       509     141     ~70      405      7518 active
+2026-09-25T01:11:52Z       516     141     ~70      416      7518 active
+2026-09-25T01:12:53Z       523     143     ~71      425      7518 active
+2026-09-25T01:13:53Z       532     143     ~71      435      7518 active
+2026-09-25T01:14:53Z       539     145     ~72      445      7518 active
+2026-09-25T01:15:54Z       548     147     ~73      454      7518 active
+2026-09-25T01:16:54Z       555     147     ~73      464      7518 active
+2026-09-25T01:17:55Z       565     149     ~74      473      7518 active
+2026-09-25T01:18:55Z       574     149     ~74      481      7518 active
+2026-09-25T01:19:56Z       583     151     ~75      490      7518 active
+2026-09-25T01:20:56Z       589     153     ~76      498      7518 active
+2026-09-25T01:21:56Z       593     153     ~76      505      7518 active
+2026-09-25T01:22:57Z       599     155     ~77      512      7518 active
+2026-09-25T01:23:57Z       610     157     ~78      516      7518 active
+2026-09-25T01:24:58Z       622     163     ~81      517      7518 active
+2026-09-25T01:25:58Z       632     169     ~84      517      7518 active
+2026-09-25T01:26:59Z       639     173     ~86      523      7518 active
+2026-09-25T01:27:59Z       650     192     ~95      525      7518 inactive
