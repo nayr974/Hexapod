@@ -1039,6 +1039,11 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     "ambient", "console", "decode_pacing", "gates", "history", "history_reseed",
     "history_summary", "integrations", "mind", "nightly", "prefix_block",
     "prefix_tokens", "prefix_tools", "prefix_warm", "prefix_warm_deferrals",
+    #: Task 96 B, and declared here rather than only written, because
+    #: `/health` is a SURFACE in this file and an undeclared key on it
+    #: fails `test_the_writer_writes_exactly_what_is_declared` -- which
+    #: is what caught task 95 B.5's `speech_end_key`.
+    "history_seal_deferrals",
     "prelude", "realign", "recall", "rewarm", "schema_version", "session_id",
     # Task 46 item 3: the periodic warm's loop -- `ticks`, `warms`, `held` by
     # reason, and the last row's measured `uncached`. NOT in `HEALTH_READS`:
