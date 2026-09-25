@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Offline author checks; tmpfs copies only; Docker/systemd sentinels fail calls."""
-import copy
 import difflib
 import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
@@ -43,7 +42,10 @@ subprocess.run(['bash', '-n', str(launcher)], check=True)
 # The actor/policy code is unchanged, not merely similarly named.
 begin = '# MiaAI\'s watchdog, UNCHANGED, as a transient --user service'
 end = 'if [ "$MTP_TOKENS" = 0 ]; then\n  echo "   D7 MTP 0: the block MAY MOVE'
-assert original[original.index(begin):original.index(end)] == expected[expected.index(begin):expected.index(end)]
+assert (
+    original[original.index(begin) : original.index(end)]
+    == expected[expected.index(begin) : expected.index(end)]
+)
 
 bin_dir = WORK / 'sentinels'
 bin_dir.mkdir(exist_ok=True)
@@ -51,12 +53,16 @@ sentinel_log = WORK / 'forbidden-calls.txt'
 sentinel_log.write_text('')
 for command in ('docker', 'systemctl', 'systemd-run'):
     p = bin_dir / command
-    p.write_text('#!/bin/sh\nprintf "%s\\n" "$0" >> ' + shlex.quote(str(sentinel_log)) + '\nexit 97\n')
+    p.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$0" >> ' + shlex.quote(str(sentinel_log)) + "\nexit 97\n"
+    )
     p.chmod(0o700)
 
 recipe = Path('/home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/start.sh').read_text()
 # Execute the exact pinned recipe's isolated arithmetic, not a copied formula.
-generation_code = recipe[recipe.index('VLLM_ARGS=()'):recipe.index('\ninfo ""', recipe.index('VLLM_ARGS=()'))]
+generation_code = recipe[
+    recipe.index("VLLM_ARGS=()") : recipe.index('\ninfo ""', recipe.index("VLLM_ARGS=()"))
+]
 
 stage_root = '/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1'
 historical = ['docker'] + helper.parse(ROOT / 'bench/58/gx10-2/B-launch-command.sh')
@@ -77,7 +83,9 @@ def fixture(mtp, seqs, batch):
     env_text = (ROOT / 'bench/58/gx10-2/B-smoke-boot.env').read_text()
     if mtp == 0:
         assert env_text.count('MTP_NUM_SPECULATIVE_TOKENS=3\n') == 1
-        env_text = env_text.replace('MTP_NUM_SPECULATIVE_TOKENS=3\n', 'MTP_NUM_SPECULATIVE_TOKENS=0\n')
+        env_text = env_text.replace(
+            "MTP_NUM_SPECULATIVE_TOKENS=3\n", "MTP_NUM_SPECULATIVE_TOKENS=0\n"
+        )
     env_file.write_text(env_text)
     with patch.dict(os.environ, MTP_TOKENS='0' if mtp == 0 else '',
                     MIA_MAX_NUM_SEQS=str(seqs), MIA_MAX_NUM_BATCHED_TOKENS=str(batch)):
@@ -106,7 +114,9 @@ def fixture(mtp, seqs, batch):
         set_value(argv, flag, value)
     for i, token in enumerate(argv):
         if token.startswith('/home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark/files/'):
-            argv[i] = token.replace('/home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark', stage, 1)
+            argv[i] = token.replace(
+                "/home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark", stage, 1
+            )
     return argv, stage
 
 
@@ -120,15 +130,26 @@ def run_case(name, mtp=0, seqs=8, batch=8192, overrides=None, mutate=None, succe
         mutate(argv)
     source = WORK / (name + '.sh')
     source.write_text('#!/bin/bash\n' + shlex.join(argv) + '\n')
-    env = {k: v for k, v in os.environ.items() if not k.startswith(('MIA_', 'D9_', 'D4_', 'D5_', 'D8_'))
-           and k not in ('MTP_TOKENS', 'STAGE_DIR', 'STAGE_ONLY', 'DRY_RUN')}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("MIA_", "D9_", "D4_", "D5_", "D8_"))
+        and k not in ("MTP_TOKENS", "STAGE_DIR", "STAGE_ONLY", "DRY_RUN")
+    }
     env.update(PATH=str(bin_dir) + ':' + os.environ['PATH'], DRY_RUN='1',
                D9_D10_ARGV_ONLY='1', D9_D10_INPUT=str(source), STAGE_DIR=stage,
                MTP_TOKENS='0' if mtp == 0 else '', MIA_MAX_NUM_SEQS=str(seqs),
                MIA_MAX_NUM_BATCHED_TOKENS=str(batch), PYTHONDONTWRITEBYTECODE='1')
     env.update(overrides or {})
-    result = subprocess.run(['bash', str(launcher)], env=env, capture_output=True, text=True, timeout=20)
-    assert (result.returncode == 0) == success, (name, result.returncode, result.stdout, result.stderr)
+    result = subprocess.run(
+        ["bash", str(launcher)], env=env, capture_output=True, text=True, timeout=20
+    )
+    assert (result.returncode == 0) == success, (
+        name,
+        result.returncode,
+        result.stdout,
+        result.stderr,
+    )
     assert not sentinel_log.read_text(), 'Docker/systemd called'
     checks.append({'case': name, 'exit': result.returncode,
                    'expected': 'pass' if success else 'refuse', 'stderr': result.stderr.strip()})
@@ -138,7 +159,9 @@ def run_case(name, mtp=0, seqs=8, batch=8192, overrides=None, mutate=None, succe
         successful[name] = final
         assert final[final.index('--host') + 1] == '127.0.0.1'
         assert '0.0.0.0' not in final
-        assert json.loads(final[final.index('--compilation-config')+1])['cudagraph_capture_sizes'] == [(1+mtp)*i for i in range(1,seqs+1)]
+        assert json.loads(final[final.index("--compilation-config") + 1])[
+            "cudagraph_capture_sizes"
+        ] == [(1 + mtp) * i for i in range(1, seqs + 1)]
 
 
 run_case('default', mtp=3, seqs=4, batch=2048, success=True)
@@ -163,13 +186,32 @@ for name, overrides in (
     ('offline-real', {'DRY_RUN': '0'}),
 ):
     run_case(name, overrides=overrides)
-run_case('wrong-captures', mutate=lambda a: set_value(a, '--compilation-config', '{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4]}'))
+run_case(
+    "wrong-captures",
+    mutate=lambda a: set_value(
+        a,
+        "--compilation-config",
+        '{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4]}',
+    ),
+)
 run_case('bad-host', mutate=lambda a: set_value(a, '--host', '::'))
 run_case('publish-all', mutate=lambda a: a.insert(2, '-P'))
 run_case('shell-substitution', mutate=lambda a: a.append('$(touch /dev/shm/D9-UNAUTHORIZED)'))
 run_case('duplicate-seqs', mutate=lambda a: a.extend(['--max-num-seqs', '8']))
-run_case('code-mount-writeable', mutate=lambda a: a.__setitem__(next(i for i,t in enumerate(a) if '/dist-packages/vllm/' in t), next(t for t in a if '/dist-packages/vllm/' in t).removesuffix(':ro')))
-run_case('code-mount-escape', mutate=lambda a: a.__setitem__(next(i for i,t in enumerate(a) if '/dist-packages/vllm/' in t), '/tmp/code.py:' + next(t for t in a if '/dist-packages/vllm/' in t).split(':',1)[1]))
+run_case(
+    "code-mount-writeable",
+    mutate=lambda a: a.__setitem__(
+        next(i for i, t in enumerate(a) if "/dist-packages/vllm/" in t),
+        next(t for t in a if "/dist-packages/vllm/" in t).removesuffix(":ro"),
+    ),
+)
+run_case(
+    "code-mount-escape",
+    mutate=lambda a: a.__setitem__(
+        next(i for i, t in enumerate(a) if "/dist-packages/vllm/" in t),
+        "/tmp/code.py:" + next(t for t in a if "/dist-packages/vllm/" in t).split(":", 1)[1],
+    ),
+)
 assert not Path('/dev/shm/D9-UNAUTHORIZED').exists()
 
 # Drive the actual stage-env function on an owned tmpfs copy, replacing only
@@ -179,11 +221,15 @@ stage.mkdir(exist_ok=True)
 env_path = stage / '.env'
 env_text = (ROOT / 'bench/58/gx10-2/B-smoke-boot.env').read_text().replace(
     'MTP_NUM_SPECULATIVE_TOKENS=3', 'MTP_NUM_SPECULATIVE_TOKENS=0')
-with patch.dict(os.environ, MTP_TOKENS='0', MIA_MAX_NUM_SEQS='8', MIA_MAX_NUM_BATCHED_TOKENS='8192'):
+with patch.dict(
+    os.environ, MTP_TOKENS="0", MIA_MAX_NUM_SEQS="8", MIA_MAX_NUM_BATCHED_TOKENS="8192"
+):
     with patch.object(helper, 'stage_path', return_value=stage):
         env_path.write_text(env_text)
         helper.stage_env(str(env_path))
-        assert env_path.read_text() == env_text.replace('MAX_NUM_SEQS=4', 'MAX_NUM_SEQS=8').replace('MAX_NUM_BATCHED_TOKENS=2048', 'MAX_NUM_BATCHED_TOKENS=8192')
+        assert env_path.read_text() == env_text.replace("MAX_NUM_SEQS=4", "MAX_NUM_SEQS=8").replace(
+            "MAX_NUM_BATCHED_TOKENS=2048", "MAX_NUM_BATCHED_TOKENS=8192"
+        )
         env_path.write_text(env_text + '\nMAX_NUM_SEQS=4\n')
         try:
             helper.stage_env(str(env_path))
@@ -192,15 +238,30 @@ with patch.dict(os.environ, MTP_TOKENS='0', MIA_MAX_NUM_SEQS='8', MIA_MAX_NUM_BA
         else:
             raise AssertionError('duplicate stage env accepted')
 
-delta = ''.join(difflib.unified_diff([t+'\n' for t in successful['mtp0-baseline']],
-                                   [t+'\n' for t in successful['mtp0-d9d10']],
-                                   fromfile='MTP0 baseline assembled argv', tofile='D9D10 assembled argv'))
+delta = "".join(
+    difflib.unified_diff(
+        [t + "\n" for t in successful["mtp0-baseline"]],
+        [t + "\n" for t in successful["mtp0-d9d10"]],
+        fromfile="MTP0 baseline assembled argv",
+        tofile="D9D10 assembled argv",
+    )
+)
 (OUT / 'delta.txt').write_text(delta)
-summary = {'base_sha256': maker.BASE_SHA, 'patched_sha256': hashlib.sha256(expected.encode()).hexdigest(),
-           'cases': checks, 'forbidden_calls': sentinel_log.read_text(),
-           'other_checks': ['patch applies with fuzz=0 to exact hash', 'bash -n',
-                            'watchdog/policy body unchanged', 'published env -> actual stage-env writer -> exact pinned Build vLLM args segment',
-                            'stage-env exact two-line edit and duplicate refusal']}
+summary = {
+    "base_sha256": maker.BASE_SHA,
+    "patched_sha256": hashlib.sha256(expected.encode()).hexdigest(),
+    "cases": checks,
+    "forbidden_calls": sentinel_log.read_text(),
+    "other_checks": [
+        "patch applies with fuzz=0 to exact hash",
+        "bash -n",
+        "watchdog/policy body unchanged",
+        "published env -> actual stage-env writer -> exact pinned Build vLLM args segment",
+        "stage-env exact two-line edit and duplicate refusal",
+    ],
+}
 (OUT / 'checks.json').write_text(json.dumps(summary, indent=2) + '\n')
-print(f'PASS {len(checks)} subprocess cases; query len(checks.json["cases"]); no Docker/systemd calls')
+print(
+    f'PASS {len(checks)} subprocess cases; query len(checks.json["cases"]); no Docker/systemd calls'
+)
 print(delta)

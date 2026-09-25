@@ -53,7 +53,11 @@ import pytest
 from brain.row_keys import ONSET_FILENAME
 from brain.speech_onset import (
     PATH_ENV as BRAIN_ONSET_PATH_ENV,
+)
+from brain.speech_onset import (
     OnsetWriter,
+)
+from brain.speech_onset import (
     default_state_path as brain_default_state_path,
 )
 from perception.row_keys import (
@@ -76,17 +80,21 @@ from perception.sev import (
     DROP_HELD,
     HOLD_AT_ASSEMBLE,
     HOLD_AT_SEND,
-    ONSET_PATH_ENV as SEV_ONSET_PATH_ENV,
     ONSET_WATCH_S,
     DescribeAborted,
     MotionScore,
     SevStage,
     TierAClient,
 )
+from perception.sev import (
+    ONSET_PATH_ENV as SEV_ONSET_PATH_ENV,
+)
 from perception.speech_onset import (
     NOT_BUSY_OFF,
     OnsetReader,
     OnsetState,
+)
+from perception.speech_onset import (
     default_state_path as perception_default_state_path,
 )
 

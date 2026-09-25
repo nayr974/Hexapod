@@ -141,8 +141,9 @@ import re
 import subprocess  # noqa: S404 -- argv is built here, never from a request
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 log = logging.getLogger("body.mixer")
 

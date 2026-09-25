@@ -177,7 +177,7 @@ async def one_turn(
     post_prob: float = 0.9,
     words: tuple[SpeakerWord, ...] = (),
     close_after_post: bool = False,
-    observer: "_Observer | None" = None,
+    observer: _Observer | None = None,
     acks: str | None = None,
 ) -> VoiceSession:
     """Speech, a partial, the commit, then `post` frames of whatever the

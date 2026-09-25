@@ -30,7 +30,6 @@ import time as _time
 from typing import Any
 
 import pytest
-
 from brain.body.rest_watch import (
     ROW_CADENCE,
     ROW_RESTING,

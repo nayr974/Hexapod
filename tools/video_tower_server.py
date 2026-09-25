@@ -59,7 +59,6 @@ import time
 import torch
 from pydantic import BaseModel
 from transformers.video_utils import VideoMetadata
-
 from vllm.model_executor.models.qwen3_vl import Qwen3VLProcessingInfo
 
 logger = logging.getLogger("video-tower")
@@ -161,7 +160,6 @@ def load_tower(model_path: str, device: str, dtype: torch.dtype):
 
     from safetensors.torch import safe_open
     from transformers import AutoConfig
-
     from vllm.model_executor.models.qwen3_vl import Qwen3_VisionTransformer
 
     hf_config = AutoConfig.from_pretrained(model_path)
@@ -416,7 +414,8 @@ def build_app(tower, hf_config, info, video_processor, device, dtype,
                 data = base64.b64decode(req.video_b64, validate=True)
             except Exception as exc:  # noqa: BLE001
                 raise HTTPException(status_code=400,
-                                    detail=f"video_b64 is not valid base64: {exc}")
+                                    detail=f"video_b64 is not valid base64: {exc}"
+                                    ) from exc
             source = f"<{len(data)} bytes posted>"
         else:
             # realpath BEFORE the prefix test, so "..", a symlink out of the
@@ -446,7 +445,8 @@ def build_app(tower, hf_config, info, video_processor, device, dtype,
             )
         except Exception as exc:  # noqa: BLE001
             logger.exception("encode failed for %s", source)
-            raise HTTPException(status_code=400, detail=f"{type(exc).__name__}: {exc}")
+            raise HTTPException(
+                status_code=400, detail=f"{type(exc).__name__}: {exc}") from exc
         finally:
             with _inflight_lock:
                 peak_inflight = max(peak_inflight, _inflight)

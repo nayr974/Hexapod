@@ -11,11 +11,11 @@ import hashlib
 import http.client
 import json
 import os
-from pathlib import Path
 import socket
 import stat
 import sys
 import time
+from pathlib import Path
 
 MODEL = 'local-inference-lab/Qwen3.8-Flash-Next-NVFP4'
 MIA = 'e74e7af934c19799eca5a2c0dc9f97bc6decd784'
@@ -24,12 +24,19 @@ MEMWATCH_SHA = '7c090fbc35575a4b49d79f17e91bbac6d058d7d7d46c1a57a0b7eda959a1fde7
 PKG = '/usr/local/lib/python3.12/dist-packages/vllm/'
 ROOT = Path('/home/ryan/.cache/qwen38-mia-runtime')
 ENV_ALLOW = {
-    'HF_HUB_OFFLINE': '1', 'TRANSFORMERS_OFFLINE': '1',
-    'VLLM_PLE_CPU_OFFLOAD': '1', 'VLLM_PLE_OFFLOAD_STEP_TIMEOUT': '300',
-    'VLLM_PLE_PACKED_TABLE_DIR': '/root/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4',
-    'VLLM_MTP_DRAFT_VOCAB': '/root/draft_vocab.txt',
-    'HF_HOME': '/root/.cache/huggingface', 'VLLM_USE_V2_MODEL_RUNNER': '1',
-    'VLLM_HOST_IP': '127.0.0.1', 'GLOO_SOCKET_IFNAME': 'lo',
+    "HF_HUB_OFFLINE": "1",
+    "TRANSFORMERS_OFFLINE": "1",
+    "VLLM_PLE_CPU_OFFLOAD": "1",
+    "VLLM_PLE_OFFLOAD_STEP_TIMEOUT": "300",
+    "VLLM_PLE_PACKED_TABLE_DIR": (
+    "/root/.cache/vllm/ple_cache/"
+    "local-inference-lab--Qwen3.8-Flash-Next-NVFP4"
+    ),
+    "VLLM_MTP_DRAFT_VOCAB": "/root/draft_vocab.txt",
+    "HF_HOME": "/root/.cache/huggingface",
+    "VLLM_USE_V2_MODEL_RUNNER": "1",
+    "VLLM_HOST_IP": "127.0.0.1",
+    "GLOO_SOCKET_IFNAME": "lo",
 }
 
 
@@ -39,7 +46,9 @@ def need(ok, message):
 
 
 def digest(obj):
-    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
 
 
 def env_map(entries):
@@ -137,7 +146,9 @@ def make_plan(source, image, expected_image, host):
     need(hc['NetworkMode'] == 'host' and hc['IpcMode'] == 'host', 'network/IPC drift')
     need(not hc.get('Privileged') and not hc.get('AutoRemove'), 'unsafe container lifecycle')
     need(not hc.get('PortBindings') and not hc.get('PublishAllPorts'), 'port publishing drift')
-    need(not hc.get('ContainerIDFile') and not hc.get('VolumesFrom'), 'unreviewed host side effects')
+    need(
+        not hc.get("ContainerIDFile") and not hc.get("VolumesFrom"), "unreviewed host side effects"
+    )
     need(not hc.get('LogConfig', {}).get('Config'), 'custom log options require separate review')
     need(hc['RestartPolicy'] == {'Name': 'unless-stopped', 'MaximumRetryCount': 0},
          'baseline restart policy must be qualified unless-stopped')
@@ -202,7 +213,11 @@ def file_receipts(plan, source):
     paths = [Path(m['Source']) for m in source['Mounts'] if m['Destination'].startswith(PKG)
              or m['Destination'] == '/root/draft_vocab.txt']
     paths += [Path(plan['memwatch']), Path(plan['stage']) / '.t58-stage']
-    hf = Path(next(m['Source'] for m in source['Mounts'] if m['Destination'] == '/root/.cache/huggingface'))
+    hf = Path(
+        next(
+            m["Source"] for m in source["Mounts"] if m["Destination"] == "/root/.cache/huggingface"
+        )
+    )
     hub = hf / 'hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4'
     ref = hub / 'refs/main'
     paths += [ref, hub / 'snapshots' / REV / 'config.json',
@@ -224,11 +239,28 @@ def file_receipts(plan, source):
             need(data == REV.encode(), 'checkpoint revision/ref mismatch')
         receipts[str(p)] = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, sha]
     # The PLE table is stat-only: never read/hash a large model artifact here.
-    cache = Path(next(m['Source'] for m in source['Mounts'] if m['Destination'] == '/root/.cache/vllm'))
-    table = cache / 'ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8'
+    cache = Path(
+        next(m["Source"] for m in source["Mounts"] if m["Destination"] == "/root/.cache/vllm")
+    )
+    table = (
+        cache
+        / (
+            "ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4"
+            "/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8"
+        )
+    )
     st = table.stat()
-    need(stat.S_ISREG(st.st_mode) and st.st_size == 28_800_138_240, 'packed PLE table missing/size mismatch')
-    receipts[str(table)] = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, 'STAT_ONLY_NOT_REHASHED']
+    need(
+        stat.S_ISREG(st.st_mode) and st.st_size == 28_800_138_240,
+        "packed PLE table missing/size mismatch",
+    )
+    receipts[str(table)] = [
+        st.st_dev,
+        st.st_ino,
+        st.st_size,
+        st.st_mtime_ns,
+        "STAT_ONLY_NOT_REHASHED",
+    ]
     return receipts
 
 
@@ -247,7 +279,10 @@ class Docker:
         response = conn.getresponse()
         data = response.read()
         conn.close()
-        need(200 <= response.status < 300, 'local Docker API rejected operation, HTTP ' + str(response.status))
+        need(
+            200 <= response.status < 300,
+            "local Docker API rejected operation, HTTP " + str(response.status),
+        )
         return json.loads(data) if data else None
 
     def container(self, identity):
@@ -279,15 +314,22 @@ def recheck(docker, plan, host, allow_stopped_restart_no=False):
             and observed['host']['RestartPolicy'] == {'Name': 'no', 'MaximumRetryCount': 0}):
         observed = copy.deepcopy(observed)
         observed['host']['RestartPolicy'] = {'Name': 'unless-stopped', 'MaximumRetryCount': 0}
-    need(digest(observed) == plan['source_behavior_sha256'], 'baseline config changed since capture')
-    need(digest(docker.image(plan['image_id'])['Config']) == plan['image_config_sha256'], 'image metadata changed')
+    need(
+        digest(observed) == plan["source_behavior_sha256"], "baseline config changed since capture"
+    )
+    need(
+        digest(docker.image(plan["image_id"])["Config"]) == plan["image_config_sha256"],
+        "image metadata changed",
+    )
     need(file_receipts(plan, source) == plan['files'], 'runtime file changed since capture')
     return source
 
 
 def create_stopped(docker, plan, host):
     source = recheck(docker, plan, host)
-    candidate_id = docker.call('POST', '/containers/create?name=' + plan['candidate_name'], plan['payload'])['Id']
+    candidate_id = docker.call(
+        "POST", "/containers/create?name=" + plan["candidate_name"], plan["payload"]
+    )["Id"]
     try:
         candidate = docker.container(candidate_id)
         compare_candidate(source, candidate, plan)
@@ -344,5 +386,9 @@ if __name__ == '__main__':
         main()
     except Exception as error:
         # Do not render daemon response bodies, Config.Env, or arbitrary input.
-        print('D9/D10 refused: ' + (str(error) if isinstance(error, ValueError) else type(error).__name__), file=sys.stderr)
+        print(
+            "D9/D10 refused: "
+            + (str(error) if isinstance(error, ValueError) else type(error).__name__),
+            file=sys.stderr,
+        )
         sys.exit(2)

@@ -30,7 +30,6 @@ import pytest
 from brain.context.recall import BLOCK_GUARD, MIN_QUERY_CHARS, recall_for_turn
 from brain.gateway import TextDelta, ToolCallDelta
 from brain.store import Store
-from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
 from brain.turn import (
     QUEUE_AGE_CAP_S,
     Admission,
@@ -40,6 +39,7 @@ from brain.turn import (
     SilenceHold,
     Turn,
 )
+from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
 
 pytestmark = pytest.mark.asyncio
 

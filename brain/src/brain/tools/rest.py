@@ -46,8 +46,8 @@ would put a second line in front of the one the model already said.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
-from typing import Any, Callable
+from collections.abc import Callable, Mapping
+from typing import Any
 
 from .registry import Tool
 

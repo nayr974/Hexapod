@@ -26,7 +26,6 @@ import pathlib
 from typing import Any
 
 import pytest
-
 from brain.context import align
 
 BODY = (pathlib.Path(__file__).parent / "data" / "vllm_metrics_18300.txt").read_text()
@@ -51,7 +50,7 @@ class _Client:
     def __init__(self, *a: Any, **kw: Any) -> None:
         pass
 
-    def __enter__(self) -> "_Client":
+    def __enter__(self) -> _Client:
         return self
 
     def __exit__(self, *a: Any) -> bool:

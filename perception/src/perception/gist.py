@@ -135,7 +135,17 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .speech_onset import OnsetReader, OnsetState
+from .ingest_head import (
+    RUN_LIVE,
+    RUN_LOOKBACK_S,
+    RUN_QUEUED,
+    RUN_ROWS_LIMIT,
+    RUN_TERMINAL,
+    FrameSlot,
+    _iso,
+    _split_url,
+    utcnow,
+)
 from .row_keys import (
     SPEAKING_BUSY,
     SPEAKING_DEADLINE_WALL,
@@ -148,17 +158,7 @@ from .row_keys import (
     SPEAKING_VERSION,
     SPEAKING_WRITTEN_WALL,
 )
-from .ingest_head import (
-    RUN_LIVE,
-    RUN_LOOKBACK_S,
-    RUN_QUEUED,
-    RUN_ROWS_LIMIT,
-    RUN_TERMINAL,
-    FrameSlot,
-    _iso,
-    _split_url,
-    utcnow,
-)
+from .speech_onset import OnsetReader, OnsetState
 
 log = logging.getLogger(__name__)
 
@@ -1405,8 +1405,8 @@ class GistStage:
             # after the encode and before the POST, so the window the watcher
             # can abort in is exactly the window the request is on the wire.
             with self._flight_lock:
-                self._flight = flight = {"started_at": result.started_at,
-                                         "t1": t1, "aborted": False}
+                self._flight = {"started_at": result.started_at,
+                                "t1": t1, "aborted": False}
             self._watch_wake.set()
             text, usage, finish_reason = self.client.complete(describe_messages(jpeg))
             result.call_ms = (time.perf_counter() - t1) * 1000.0

@@ -38,8 +38,8 @@ import jsonschema
 import pytest
 from body.shell import audio as audiomod
 from brain.body import BrainIdentity, ConvergeState, Hub, build_app, v2
-from brain.row_keys import MOOD_STATE_KEY
 from brain.console import EventBus, mount_console
+from brain.row_keys import MOOD_STATE_KEY
 from brain.store import Store
 from fastapi import FastAPI
 from fastapi.testclient import TestClient

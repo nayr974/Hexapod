@@ -15,17 +15,17 @@ Startup:
 """
 
 import asyncio
-import logging
-import sys
-import os
-import json
-import secrets
 import itertools
+import json
+import logging
+import os
+import queue
+import secrets
+import sys
 import threading
 import time
-import queue
-from datetime import datetime, timezone
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -83,7 +83,11 @@ def _precompute_all_embeddings():
             continue
 
         if not voice_cfg.get("ref_text"):
-            logger.warning("Skipping embedding precompute for %r: no ref_text (add a transcript to voices.json)", voice_name)
+            logger.warning(
+                "Skipping embedding precompute for %r: no ref_text "
+                "(add a transcript to voices.json)",
+                voice_name,
+            )
             continue
 
         logger.info("Background precomputing embedding for %r...", voice_name)
@@ -149,13 +153,16 @@ async def _require_bearer(request: Request, call_next):
 
 # Load generated voices
 try:
-    with open('/config/voices.json', 'r') as f:
+    with open('/config/voices.json') as f:
         voices_data = json.load(f)
 except FileNotFoundError:
     voices_data = {}
 
 # Build reusable response payloads
-_voice_list = [{'id': v, 'object': 'model', 'created': 1686935002, 'owned_by': 'qwen'} for v in voices_data.keys()]
+_voice_list = [
+    {"id": v, "object": "model", "created": 1686935002, "owned_by": "qwen"}
+    for v in voices_data.keys()
+]
 _models_response = {'object': 'list', 'data': _voice_list}
 
 # OpenWebUI model discovery (primary)
@@ -202,10 +209,11 @@ async def set_voice_seed(request: Request):
     voices_path = '/config/voices.json'
     with _voices_lock:
         try:
-            with open(voices_path, 'r', encoding='utf-8') as f:
+            with open(voices_path, encoding='utf-8') as f:
                 voices = json.load(f)
-        except FileNotFoundError:
-            raise HTTPException(status_code=404, detail="voices.json not found")
+        except FileNotFoundError as exc:
+            raise HTTPException(
+                status_code=404, detail="voices.json not found") from exc
 
         if voice_name not in voices:
             raise HTTPException(status_code=404, detail=f"Voice {voice_name!r} not found")
@@ -215,8 +223,10 @@ async def set_voice_seed(request: Request):
         else:
             try:
                 voices[voice_name]["seed"] = int(seed)
-            except (TypeError, ValueError):
-                raise HTTPException(status_code=400, detail="'seed' must be an integer or null")
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail="'seed' must be an integer or null") from exc
 
         with open(voices_path, 'w', encoding='utf-8') as f:
             json.dump(voices, f, indent=2, ensure_ascii=False)
@@ -311,7 +321,7 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
     t0 = time.perf_counter()
 
     def _stamp():
-        return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+        return datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
 
     def _ms(since):
         return round((time.perf_counter() - since) * 1000, 3)
@@ -415,18 +425,22 @@ async def _stream_chunks_timed(voice_cfg, text, voice_name, speed, instruct=None
                     return v
 
                 for seg in segments:
-                    for chunk, _sr, _timing in openai_server.tts_model.generate_voice_clone_streaming(
+                    for (
+                        chunk,
+                        _sr,
+                        _timing,
+                    ) in openai_server.tts_model.generate_voice_clone_streaming(
                         text=seg,
-                        language=voice_cfg.get('language', 'Auto'),
-                        ref_audio=voice_cfg.get('ref_audio'),
-                        ref_text=voice_cfg.get('ref_text', ''),
-                        chunk_size=voice_cfg.get('chunk_size', 12),
+                        language=voice_cfg.get("language", "Auto"),
+                        ref_audio=voice_cfg.get("ref_audio"),
+                        ref_text=voice_cfg.get("ref_text", ""),
+                        chunk_size=voice_cfg.get("chunk_size", 12),
                         instruct=openai_server._merge_instruct(voice_cfg, instruct),
                         voice_clone_prompt=_timed_vcp(),
                         non_streaming_mode=True,
-                        temperature=voice_cfg.get('temperature', 0.8),
-                        top_k=voice_cfg.get('top_k', 50),
-                        top_p=voice_cfg.get('top_p', 0.9),
+                        temperature=voice_cfg.get("temperature", 0.8),
+                        top_k=voice_cfg.get("top_k", 50),
+                        top_p=voice_cfg.get("top_p", 0.9),
                     ):
                         if t_setup_logged[0] is False:
                             t_setup_logged[0] = True
@@ -510,7 +524,7 @@ _GRAPH_RID = threading.local()
 def _gstamp():
     # _stamp() is nested inside _stream_chunks_timed and not
     # reachable here; same format so both log families sort together.
-    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
+    return datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'
 
 
 def _graph_rid():

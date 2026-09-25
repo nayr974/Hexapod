@@ -795,9 +795,70 @@ once already, in the order a swap meets them.
 9. A memory watch for the first hours (task 68's sampler shape:
    per-process RssAnon, the cgroup's `anon` against `file`, driver
    memory, the request counters) before any long bench.
+10. **The runtime's PROVENANCE, not its version string, and met before
+   item 3.** A checkpoint that will not start is not evidence about the
+   engine's version until the same version has been tried as a
+   different artefact. On this box the same nominal vLLM 0.28.0 is two
+   different things, and one of them cannot load a checkpoint the other
+   serves (results 101 A.2):
+
+   | vLLM 0.28.0 or equivalent | outcome on the 35B-A3B |
+   |---|---|
+   | pip/uv **wheel** in a venv (`/home/ryan/venvs/vllm`, 2026-09-06) | 12 loads, 12 killed in `profile_run` |
+   | **source build** in a container (`8e685d198`, image 2026-08-26) | serves, no patches, no PLE offload |
+   | upstream's **official image** `vllm/vllm-openai:v0.28.0` | serves on a GB10 at TP1, per vLLM's own recipe page |
+   | that official image **on this box** | UNTRIED, and it is the row that discriminates |
+
+   Twelve failures were read as "the build is the difference" and the
+   next step was a bisect from `8e685d198` down to 0.28.0; the recipe
+   page's own GB10 measurement (6,265 prefill / 97.7 decode tok/s on
+   0.28.0 from that image) makes the version number the wrong axis and
+   the bisect was struck. So: before concluding anything about a
+   version, try that version as the publisher shipped it.
+
+   The same read establishes that no released vLLM fixes this signature,
+   which a migration should not expect to solve by upgrading. The four
+   upstream items, by number, so a later reader can check their state
+   rather than trust this line:
+
+   * **PR #49760** — our exact failure in upstream's words ("the startup
+     profiling transient can ... hard-wedge the entire host"), for
+     integrated/unified-memory GPUs. Adds
+     `VLLM_UNIFIED_MEMORY_HOST_RESERVE_GB` (default 8) and an allocator
+     cap before `profile_run`. OPEN, needs-rebase, in no release. It is
+     a fail-clean **guard, not a cure** — our watchdog already fills that
+     role and fires earlier — and being unmerged it cannot explain why
+     the source build serves.
+   * **Issue #55569** — GB10, open. Allocator fragmentation from
+     ever-changing buffer sizes, not peak size;
+     `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` fixes it
+     generically. Never set in any of our twelve loads, and `profile_run`
+     does exactly the varying-size churn it blames. Untested here.
+   * **Issue #56830** — open at 0.29.0. On integrated GPUs the startup
+     profiler substitutes system-wide `psutil.virtual_memory().available`
+     for device metrics. **This is why a unified-memory load failure is
+     host-side with the GPU flat**, which is an instrument caveat as much
+     as a bug: do not read a flat GPU as "the GPU was not involved".
+   * **Issue #41619** — closed, not planned, and does NOT apply: it fails
+     in `_allocate_kv_cache_tensors()` after `determine_available_memory`
+     returns, whereas these loads died inside `profile_run` before any
+     mamba state existed. Kept here because the model family matches and
+     it will be found by anyone searching this signature.
+
+   On unified memory `--gpu-memory-utilization` bounds the resident
+   server, **not the load** (results 99; PR #49760's premise says the
+   same). Ours was 0.30 to 0.35, at or below the recipe's 0.5 cap for
+   Spark, so a load that exhausts the pool is not answered by lowering
+   it.
 
 ## Instrument caveats that have produced false readings
 
+- **A flat GPU during a unified-memory load failure does not mean the GPU
+  was uninvolved.** On integrated GPUs vLLM's startup profiler measures the
+  HOST pool through `psutil.virtual_memory().available`, not device metrics
+  (vLLM issue #56830, open at 0.29.0), so a `profile_run` that exhausts the
+  pool shows as host `MemAvailable` collapsing with the GPU unmoved. Twelve
+  loads on this box read that way (results 101 A.2, results 99 Parts G-L).
 - `runs` is a transition log: an orphan is the LATEST state per run_id,
   never a count of PENDING or STREAMING rows (results 68).
 - The engine's `Prefix cache hit rate` line is a windowed aggregate

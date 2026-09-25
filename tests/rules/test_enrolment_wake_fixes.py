@@ -775,7 +775,7 @@ def test_the_room_view_without_a_provisional_is_unchanged(tmp_path):
 def test_an_expired_provisional_renders_as_nobody(tmp_path):
     store, now = room_store(tmp_path, name="Ryan")
     try:
-        entities = store.query("entities", order="last_seen desc", limit=12)
+        _entities = store.query("entities", order="last_seen desc", limit=12)
         from brain.context.assembly import provisional_names
 
         payload = store.get("state", "enrolment.provisional")["json"]

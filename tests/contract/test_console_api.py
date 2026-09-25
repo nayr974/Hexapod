@@ -329,7 +329,6 @@ def test_the_speech_rows_carry_the_gate_and_reason_the_contract_promises(
     assert "Every row also carries `gate` and `reason`" in text
     assert "`turn_null_run`" in text, "the contract names where a dropped turn is recorded"
 
-    day = date.today().isoformat()
     seeded.append(
         "turns",
         {"session_id": "s-gate", "role": "assistant", "turn_seq": 1, "text": "spoken",
@@ -347,6 +346,13 @@ def test_the_speech_rows_carry_the_gate_and_reason_the_contract_promises(
         }},
         writer="test",
     )
+    # THE DAY COMES FROM THE ROW, NOT FROM A SECOND CLOCK. store.append
+    # stamps `ts` with utcnow() (store.py:102-104, UTC); this test used to
+    # ask date.today(), which is LOCAL, so it failed for the whole stretch
+    # each evening where the two dates differ -- about seven hours a day on
+    # this box (task 105 B.7). Reading the stamp the seeded row actually
+    # carries cannot drift from it, including across a midnight seam.
+    day = seeded.query("turns", order="id desc", limit=1)[0]["ts"][:10]
 
     body = client.get(f"/api/mind/speech?date={day}", headers=auth()).json()
     rows = [t for s in body["sessions"] for t in s["turns"]]
@@ -1634,7 +1640,7 @@ def test_the_counters_reach_the_ledger_once_a_minute_and_not_once_a_pull() -> No
     counters = PullCounters(_Store(), clock=lambda: clock[0])
 
     # 240 pulls inside one minute -- the Pi's own rate -- and one row.
-    for i in range(240):
+    for _ in range(240):
         clock[0] += 0.25
         counters.record(OBJECT_BEARING, found=True, ref="shelf")
     assert len(written) == 1                        # the very first pull

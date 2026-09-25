@@ -569,8 +569,8 @@ class ToolTurn:
                 return
             await asyncio.sleep(0.02)
         raise AssertionError(
-            "the reply never left the pipeline: tts requests=%r, bytes=%d"
-            % (self.tts.requests, self.sink.total)
+            f"the reply never left the pipeline: "
+            f"tts requests={self.tts.requests!r}, bytes={self.sink.total:d}"
         )
 
     def tool_loop_row(self) -> dict:
@@ -580,7 +580,7 @@ class ToolTurn:
             if r["source"] == "gateway"
         ]
         loop = [r for r in rows if r.get("event") == "tool_loop"]
-        assert len(loop) == 1, "exactly one tool_loop row per turn: %r" % (loop,)
+        assert len(loop) == 1, f"exactly one tool_loop row per turn: {loop!r}"
         return loop[0]
 
     def pacing_row(self) -> dict:
@@ -591,7 +591,7 @@ class ToolTurn:
             if r["source"] == "gateway"
         ]
         paced = [r for r in rows if r.get("event") == "decode_pacing"]
-        assert len(paced) == 1, "one decode_pacing row per turn: %r" % (paced,)
+        assert len(paced) == 1, f"one decode_pacing row per turn: {paced!r}"
         return paced[0]
 
     def index_of(self, kind: str, nth: int = 1) -> int:
@@ -601,7 +601,7 @@ class ToolTurn:
                 seen += 1
                 if seen == nth:
                     return i
-        raise AssertionError("no %s #%d in %r" % (kind, nth, self.events))
+        raise AssertionError(f"no {kind} #{nth:d} in {self.events!r}")
 
     async def close(self) -> None:
         # `aclose` releases the observer (`session.py:998-999`), which detaches
@@ -680,7 +680,7 @@ async def test_a_tool_turn_still_calls_its_tool(
         # THE FIELD THE LIVE FAILURE READS ZERO ON.
         row = turn.tool_loop_row()
         assert (row["iterations"], row["calls"]) == (1, 1), (
-            "the tool loop ran and did nothing, which is the live shape: %r" % (row,)
+            f"the tool loop ran and did nothing, which is the live shape: {row!r}"
         )
         assert turn.tool_calls == ["weather"]
 
@@ -694,7 +694,7 @@ async def test_a_tool_turn_still_calls_its_tool(
         # synthesised AFTER the tool returned.
         assert turn.index_of("tts_request", 1) < turn.index_of("tool_ran")
         assert turn.index_of("frame", 1) < turn.index_of("tool_ran"), (
-            "audio.start is owed before the tool: %r" % (turn.sink.kinds(),)
+            f"audio.start is owed before the tool: {turn.sink.kinds()!r}"
         )
         assert turn.index_of("pcm", 1) < turn.index_of("tool_ran")
         assert turn.index_of("tts_request", 2) > turn.index_of("tool_ran")
@@ -712,8 +712,8 @@ async def test_a_tool_turn_still_calls_its_tool(
         # nothing but the old `b"\x00\x00"` fails here rather than passing
         # the sequence above on silence the trim never had to look at.
         assert turn.sink.peak > TRIM_FLOOR_PEAK, (
-            "the socket was given silence, so the trim was bypassed: peak=%d"
-            % (turn.sink.peak,)
+            f"the socket was given silence, so the trim was bypassed: "
+            f"peak={turn.sink.peak:d}"
         )
     finally:
         await turn.close()
@@ -1019,9 +1019,9 @@ async def test_the_filler_is_heard_whole_at_the_live_state(
         assert paced["hold_release_mode"] == RELEASE_EVENT, paced
         assert paced["hold_release"] == "audio_sent", paced
         assert paced["hold_s"] < PACING_POLL_S, (
-            "the hold released on a poll, not on the audio mark: hold_s=%.3f s "
-            "against a %.2f s poll -- this arm is not driving `release=event`"
-            % (paced["hold_s"], PACING_POLL_S)
+            f"the hold released on a poll, not on the audio mark: "
+            f"hold_s={paced['hold_s']:.3f} s against a {PACING_POLL_S:.2f} s poll "
+            f"-- this arm is not driving `release=event`"
         )
 
         # 1. NOTHING CANCELLED. `_cancel_tts` writes a `speech_cancelled` row
@@ -1036,7 +1036,7 @@ async def test_the_filler_is_heard_whole_at_the_live_state(
             if isinstance(r, dict) and r.get("event") == "speech_cancelled"
         ]
         assert cancelled == [], (
-            "something cancelled the reply on a tool turn: %r" % (cancelled,)
+            f"something cancelled the reply on a tool turn: {cancelled!r}"
         )
         assert "audio.cancelled" not in turn.sink.kinds(), turn.sink.kinds()
 
@@ -1045,13 +1045,10 @@ async def test_the_filler_is_heard_whole_at_the_live_state(
         #    the pause subtraction -- both of which move the BYTE count, and
         #    are meant to -- cannot hide a lost syllable or invent one.
         assert turn.sink.audible == sum(turn.tts.produced_audible), (
-            "sound was lost between the engine and the socket: the engine made "
-            "%d audible samples (%r) and the socket was given %d"
-            % (
-                sum(turn.tts.produced_audible),
-                turn.tts.produced_audible,
-                turn.sink.audible,
-            )
+            f"sound was lost between the engine and the socket: the engine made "
+            f"{sum(turn.tts.produced_audible):d} audible samples "
+            f"({turn.tts.produced_audible!r}) and the socket was given "
+            f"{turn.sink.audible:d}"
         )
         assert turn.tts.produced_audible[0] > 0, "the filler made no sound at all"
 
@@ -1063,8 +1060,8 @@ async def test_the_filler_is_heard_whole_at_the_live_state(
         assert turn.tool_at is not None
         margin_ms = (turn.tool_at - turn.sink.first_audible_at) * 1000.0
         assert margin_ms > 0, (
-            "the tool ran %.0f ms before the filler was audible at the socket "
-            "(ttft %.3f s)" % (-margin_ms, ttft_s)
+            f"the tool ran {-margin_ms:.0f} ms before the filler was audible at "
+            f"the socket (ttft {ttft_s:.3f} s)"
         )
         # The ordering section 1 asserts, restated at the live state so that a
         # regression in it is visible here too and not only in the sequence.
