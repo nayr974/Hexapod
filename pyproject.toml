@@ -107,6 +107,17 @@ extend-exclude = [
     "bench",
     ".venv",
     "deploy/tts-qwen3-vc/run_server.py",
+    # deploy/tts-standin/model_{orig,patched}.py and sampling_orig.py are a
+    # VERBATIM/PATCHED PAIR and the pair's whole value is the small diff:
+    # model_orig.py is 1,406 lines, model_patched.py is 1,440, and they differ
+    # by FORTY. Reformatting either buries those forty lines, which is the same
+    # argument this list already makes for the motion lift -- "a diff in which
+    # the FIVE substantive changes are invisible". model_orig.py also carries
+    # seven line-number citations in docs/. 164 of deploy/'s 251 ruff errors
+    # live in these three files (task 105 Part A, 2026-09-25).
+    "deploy/tts-standin/model_orig.py",
+    "deploy/tts-standin/model_patched.py",
+    "deploy/tts-standin/sampling_orig.py",
     "deploy/drop-pagecache.py",
     "body/src/body/motion/bus.py",
     "body/src/body/motion/channels.py",
@@ -126,3 +137,22 @@ extend-exclude = [
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# tests/rules/test_enrolment_wake_replay.py holds twelve E501s of two kinds and
+# neither is formatting sloppiness (task 105 B.5, 2026-09-25):
+#
+#  * lines 57-61 are a MARKDOWN RESULTS TABLE inside the module docstring --
+#    the per-fixture rates task 32 measured. A table cannot be wrapped without
+#    destroying its columns, and `# noqa` cannot reach inside a string literal,
+#    so a per-line suppression is not even available for these.
+#  * lines 703-724 are VERBATIM RECORDED MODEL TRANSCRIPTS under the file's own
+#    `#: verbatim` comment -- the exchanges the model actually produced, kept so
+#    a reader can compare them against the recording. Splitting them into
+#    concatenated literals would preserve the string value and destroy the
+#    fidelity that makes them worth keeping.
+#
+# Ignored here rather than re-wrapped, on the same reasoning extend-exclude
+# above uses for the motion lift and the tts-standin pair: the line length is
+# inherent to the artifact, not to how it was typed.
+"tests/rules/test_enrolment_wake_replay.py" = ["E501"]
