@@ -723,6 +723,13 @@ other worker's box; a brief names the box it is for.
   solo runs see one failure 11 percent of the time and 750 are needed
   for 95; three green whole-tree runs were the expected outcome with all
   three defects present.
+  And a guard that must be SEEN raises past the handler it guards: on
+  2026-09-25 a no-outbound-sockets test fixture would have raised `OSError`
+  inside a probe whose own `except Exception: return None` exists so a
+  probe never costs a warm, so the guard would have been swallowed by
+  exactly the code it was built to catch and could never fail a test; it
+  raises `BaseException` (task 97 D.3). A guard is driven once through the
+  handler it sits under, not only in isolation.
   And a default that selects a PIPELINE is a fixture, not a default: a
   test helper that builds a bare config exercises whichever branch the
   dataclass default names, whatever the robot runs. On 2026-09-24 task
