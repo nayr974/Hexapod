@@ -133,6 +133,33 @@ rows, the second gated restart with the flag ON, the unit's env carrying
 address, the step line naming both and the deadline; Part C's day read
 from there.
 
+## OFF landing taken (2026-09-25 07:50Z, gx10-1): restart 07:48:59Z, child 3111332; the ON restart ruled
+
+HEAD 0f31d9cf (7f34d9dd an ancestor), tree clean, four clauses open, 7,221
+s since his last turn; 6,190 green. The flag is off by the code's own
+default: none of `BRAIN_VOICE_SECOND_PASS`, `_URL` (default
+http://192.168.200.2:18804/v1/audio/transcriptions), `_DEADLINE_MS` (250)
+or `_KEY` is set on the live child (environ read one prefix at a time,
+secret-named values masked; names from config.py:141,217 and
+second_pass.py:46). Sanity: no connection to :18804 (`ss -tnp`); the code
+present and inert (session.py:86, :602, :1416); the aligner unchanged,
+skipped 0, the reseal at slack 58 for the third consecutive restart. The
+marks-row check waits on his next turn (no turn since 05:48:35Z, none
+driven). 106 D backed out of the live perception tree (Restart=on-failure
+would publish it on a crash) onto its branch until green.
+
+RULED: the ON restart goes after gx10-2's hour read, NOT after his turns.
+He said build and enable; it is 01:00 his time and his next turn may be
+hours away, and the None-when-off shape is asserted by the suite and by
+the absence of any connection, which is the sanity the OFF landing was
+for. His first turn after the ON restart reads the ON path directly:
+`stt_source`, the pass's latency, the differ flag, the first-sound leg by
+anchor, and item 4's two fields, all on that one turn, named by id. The
+ON restart's unit env carries `BRAIN_VOICE_SECOND_PASS=1` and the key
+knob's value placed by the parser route from the same file the STT key
+lives in (never on an argv, never echoed); the URL and deadline stay at
+their defaults unless the step line says why not.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
