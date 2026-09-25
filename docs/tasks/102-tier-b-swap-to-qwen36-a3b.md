@@ -141,6 +141,20 @@ flight. mind.loom and mind.reverie have 0 post-swap rows (the slowest
 consumers, unmeasured). The 1 Hz record is gx10-2's to read (Tier B busy
 share and GPU utilisation during syntheses).
 
+C.5. (gx10-2's half, 2026-09-25 02:45Z, 8930ce9e.) The swap window from the unit's
+journal: process 1 (container 427031) served 00:06:53 to 00:08:09Z WITH NO
+KEY FORWARDED, and the 00:07:37Z gist landed on it: the first production
+call on the new model was answered by the unauthenticated instance (bound
+to the p2p address, so the exposure was the link and the 76 s); process 2
+(container 429979) started 00:08:11Z and has served since 00:13:20Z; my
+"serving 00:12:32 to 00:13:32Z" was wrong twice. The record since 00:14Z
+(9,007 samples): Tier B busy 1.2 / 0.6 / 1.0 percent by hour, MemAvailable
+min 56.36 GiB, pressure never above 0.00, watchdog breaches 0, the engine
+50,697 MiB steady; a synthesis drives the GPU to 95 to 96 percent while it
+decodes and 0 between turns (mean 2.32 percent), and moves MemAvailable
+not at all: TTS costs GPU time, not memory. No turn-latency figure taken
+from the record.
+
 ## Hazards
 
 A model swap on the speech box is a publish: the step line, the way back

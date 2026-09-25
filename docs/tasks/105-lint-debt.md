@@ -65,6 +65,12 @@ and the commit message says the line is load-bearing so the next pass does
 not delete it. `brain/tools/rest.py` may be fixed now as its own one-line
 commit (gx10-1: nothing holds it; task 104 has not started).
 
+B.5. (Ruled 2026-09-25 02:45Z.) The 12 E501s in tests/ that are a docstring table
+and verbatim transcripts are not re-wrapped: a `per-file-ignores` entry
+for E501 on those files in pyproject, with the reason beside it, so the
+table and the transcripts stay legible and the rule still gates every
+other file.
+
 ## Hazards
 
 Repo files only; nothing on either box's runtime; no `uv sync`
