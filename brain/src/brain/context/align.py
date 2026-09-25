@@ -676,7 +676,7 @@ class PrefixAligner:
         # already had. `reachable` is the LOWEST boundary this call could have
         # sealed at -- the next multiple at or above the base, or the caller's
         # own floor when that is higher. The floor matters: `SessionHistory`
-        # seals with `minimum=base + want * block` (`history.py:1810`), so a
+        # seals with `minimum=base + want * block` (`history.py:1827`), so a
         # seal a whole block above the base is that caller getting what it
         # asked for and must not read as a skipped boundary.
         reachable = max(n * math.ceil(c0 / n), floor_tokens)
