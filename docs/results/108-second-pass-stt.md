@@ -732,3 +732,53 @@ turn following a voice turn reads NULL on all seven fields.
 
 `make lint` clean. `make test`: **6,261 passed, 0 failed.** Lands with B.6 at
 gx10-1's next gated restart.
+
+### C.7 — `stt_source` on a reply-side row is trustworthy only on VOICE turns (2026-09-25 17:5xZ)
+
+**Caveat on C.1's table, added after the table was published.** C.1's turns are
+all genuine voice turns and **its numbers stand**. What follows is a limit on
+reading that column anywhere else, until 108 B.7 lands on gx10-2.
+
+The reply-side `turn_marks` row takes `stt_source`, `second_pass_status`,
+`second_pass_ms` and `texts_differ` **by copy from the mic-side row** over the
+`speech_end_key` join (task 95 B.5). **When no mic-side row joins for that turn,
+the copy carries the LAST KNOWN VALUE forward instead of writing NULL.**
+
+Measured on this box, same day:
+
+| ts | side | reason | `stt_source` | `second_pass_ms` |
+|---|---|---|---|---|
+| 16:48:09.767Z | mic | `tts_cancel` | `second_pass` | 113.9 |
+| 16:48:14.490Z | reply | `audio_end` | `second_pass` | 113.9 |
+| **17:20:09.531Z** | **reply** | `audio_end` | **`second_pass`** | **113.9** |
+| **17:24:57.950Z** | **reply** | `audio_end` | **`second_pass`** | **113.9** |
+
+The last two are **36 minutes** after the value they carry, on turns where no
+STT ran at all: `SELECT … reason='final' AND run_id IS NULL` returns **zero
+rows** after 16:48:09, and both turns were admitted `trigger='presence'` —
+turn 7600 from the arrival wake at 17:20:00.876Z (`kind=arrival:Ryan`) and turn
+7602 from a dwell wake at 17:24:43.375Z. The robot spoke to him; he did not
+speak to it. The second pass had nothing to do, and gx10-2 correctly logged no
+request at `:18804` in that window — the endpoint answers HTTP 404 in 0.9 ms,
+so nothing was broken on the wire or in the unit.
+
+**This is the `_audio_run_id` family** (task 95 Part A: a fallback that returns
+the last value rather than absent put negative `eos_to_first_heard_ms` on 300 of
+303 rows for six days). A join that falls back instead of returning NULL reports
+a plausible number for something that never happened, and a plausible number is
+harder to catch than a missing one.
+
+**Ruled to gx10-2 as 108 B.7**: the reply-side copy writes NULL for every
+second-pass field when no mic-side row joins for that turn, driven on a
+wake-triggered turn that follows a voice turn, **seen to fail first**. Until it
+lands, `stt_source` on a reply-side row is read only on turns with a mic-side
+`final`.
+
+**How this was found, because the route matters:** it was not found by reading
+the column. It was found because a peer reported that gx10-2 had logged no
+second-pass request while `turns` appeared to show recent conversation, and the
+two facts were reconciled rather than one of them believed. The apparent
+conversation was my own misreading — rows counted in `turns` for `session_id
+='reachy'` without reading `source` or the admitting trigger, so two
+wake-triggered user rows with no speech behind them were reported as his. The
+contradiction that error created is what exposed the carry-forward.
