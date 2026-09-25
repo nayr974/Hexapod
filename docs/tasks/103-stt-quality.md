@@ -137,6 +137,22 @@ the turn's id, whether the store holds one turn or two for it, and the
 STT session's commit timing, never the text again. Two samples, both
 proper names; the shapes so far are name-substitution and name-split.
 
+## The split's mechanism (2026-09-25 05:48Z, gx10-1, cfd78c33)
+
+The split is NOT in the store as two turns: no adjacent pair of his user
+turns between 05:39 and 05:45Z is closer than 16.250 s, so either the
+STT's own boundary handling merged it before the store saw it, or it fell
+after the 05:45:02Z read; the nearest candidate by shape (7559, 3 chars)
+sits 20.672 s after its predecessor and was not force-fitted. THE
+FINDING FOR B.3: the commit timing is 511.96 to 511.98 ms on every
+sampled turn, so `BRAIN_VOICE_MIN_SILENCE_S = 0.5` fires on SILENCE, not
+content: a name split across a boundary is a boundary drawn by half a
+second of pause inside the name, by something that never looks at the
+word. Right context 2 is one lever for it; the min-silence constant and
+any word-aware endpointing the STT exposes are the others, and all three
+are measured together on the real cut-off shape when B.2's cost is taken.
+Read again after 05:45Z for the split's own turn(s).
+
 ## Hazards
 
 Stand-in only until Part C; the live STT, its key file and its unit

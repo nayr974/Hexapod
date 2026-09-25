@@ -573,6 +573,23 @@ other worker's box; a brief names the box it is for.
   characters wide, which is why the 70-char ceiling fired on 18 percent
   of replies and put 182 of 199 mid-sentence openings on the record
   (task 74 R.3, 2026-09-23). A window is stated as its live bounds.
+- An agent editing `brain/` (or any package a live unit imports) on the
+  box that runs it works in a WORKTREE, never the live tree: a
+  half-applied refactor is un-importable for as long as it takes to
+  finish, and the unit's `Restart=on-failure` would restart a crashed
+  brain into that tree and keep failing. On 2026-09-25 05:5xZ an agent
+  deleted `DEFAULT_BLOCK_TOKENS` from `align.py` before
+  `context/__init__.py` stopped importing it, and the live tree raised
+  `ImportError` for about a minute while the robot served (gx10-1, task
+  96's block item; no crash, NRestarts 0). The worktree is a sparse
+  checkout of the packages and `tests/` on tmpfs or the scratchpad (small
+  text, never `bench/`), the landing sequence runs there, and the live
+  tree receives only a committed, green result by `git pull`. And `git
+  add -A` is not used for a commit that claims one thing: twice the same
+  night it staged another part's fifteen files and a merge's conflict
+  markers (`<<<<<<<` at three lines of a results file, caught before the
+  push); files are added by name, and a merge with markers is not a
+  state to stage past.
 - A prompt landing is repair, green, commit; apply, green, commit; gated
   restart, with the prompt's patch held as a file under `bench/NN/`
   between, never applied to the live tree before the whole tree is
