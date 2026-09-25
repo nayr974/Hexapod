@@ -1,0 +1,23 @@
+# task 109 Part B: the reasoning_tokens docstring reconciliation -- PROSE ONLY
+# taken 2026-09-25T08:14:21Z on gx10-1, tree 58a524d7 + 3 uncommitted prose edits
+
+$ git diff --stat
+ brain/src/brain/gateway/gateway.py   | 11 +++++++++--
+ brain/src/brain/gateway/ledger.py    | 28 +++++++++++++++++++++++-----
+ tests/contract/test_model_gateway.py | 18 ++++++++++++++----
+ 3 files changed, 46 insertions(+), 11 deletions(-)
+
+$ ruff check (the three files)
+All checks passed!
+
+$ python -c 'import brain.gateway.ledger, brain.gateway.gateway'
+import OK
+
+$ pytest tests/contract/test_model_gateway.py
+......s........                                                          [100%]
+86 passed, 1 skipped in 18.30s
+exit=0
+
+NOT a whole-tree run: an agent was writing in this tree, and a receipt taken
+from a tree an agent is writing to is a claim about no tree at all (CLAUDE.md).
+The whole-tree run before any restart is owed to the orchestrating session.

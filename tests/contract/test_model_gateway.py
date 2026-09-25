@@ -1070,10 +1070,20 @@ async def test_an_engine_that_sends_no_reasoning_count_leaves_the_row_none(
 ) -> None:
     """Absent is `None`, and `None` is not `0`.
 
-    `0` is "it was asked to think and thought nothing"; `None` is "it was not
-    asked", and a ratio with no denominator is not a measurement -- the
-    distinction `voice.vad_per_turn` already draws with its null. The two
-    cases are asserted side by side so neither can quietly become the other.
+    `None` is "the engine returned no count"; `0` is "the engine returned a
+    count of zero", which is what this engine reports on every thinking-OFF
+    call -- so `0` does NOT mean "asked to think and thought nothing", and
+    `None` does not mean "not asked". This very test proves it: the second
+    half drives an ordinary `turn()` and asserts the row reads `0`. What the
+    request asked for is `turn_request.thinking`, never this field.
+
+    A ratio with no denominator is not a measurement -- the distinction
+    `voice.vad_per_turn` already draws with its null. The two cases are
+    asserted side by side so neither can quietly become the other.
+
+    (Prose reconciled 2026-09-25 with `ledger.LedgerRow.reasoning_tokens` and
+    `gateway._Call.take_usage`, which gave opposite meanings for `0` against
+    `None` until results 109 Part A s6. Assertions unchanged.)
     """
     ledger = InMemoryLedger()
     stubs.a.state.script = [

@@ -184,8 +184,15 @@ class _Call:
         # 84 real responses -- `bench/32/route2/00-thinking-off.txt` and the
         # task 40 budget sweep, where the top-level key is absent on every
         # one). Absent stays absent: a call the engine sent no
-        # `completion_tokens_details` for leaves this `None`, which is "not
-        # asked to think" and is not the `0` a thinking-off call reports.
+        # `completion_tokens_details` for leaves this `None`, which means the
+        # ENGINE RETURNED NO COUNT -- not "not asked to think". A thinking-OFF
+        # call on this engine reports `0`, not nothing: 1,010 turn calls from
+        # 2026-09-18 to 09-25 read `0` and none read `None`, while every turn
+        # call before 09-18 read `None`, because the field arrived with an
+        # engine change. The request's own `thinking` flag
+        # (`turn/rows.py:631-633`) is the field that says what was asked.
+        # See `ledger.LedgerRow.reasoning_tokens`, which said the opposite of
+        # this comment until results 109 Part A s6 read the engine.
         c_details = usage.get("completion_tokens_details") or {}
         if isinstance(c_details, Mapping) and c_details.get("reasoning_tokens") is not None:
             self.reasoning = c_details["reasoning_tokens"]

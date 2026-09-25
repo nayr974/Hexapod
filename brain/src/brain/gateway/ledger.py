@@ -45,11 +45,29 @@ class LedgerRow:
     completion_tokens: int | None
     #: How many of `completion_tokens` were reasoning, from
     #: `usage.completion_tokens_details.reasoning_tokens` (`gateway.py`
-    #: `_Call.take_usage`). `None` when the engine sent no reasoning count at
-    #: all -- which is NOT `0`: `0` is a call that was asked to think and
-    #: thought nothing, `None` is a call whose engine never said. A ratio
-    #: against a `None` has no denominator, the same distinction
-    #: `voice.vad_per_turn` draws with its null.
+    #: `_Call.take_usage`). `None` and `0` are different answers, and NEITHER
+    #: of them says what the REQUEST asked for:
+    #:
+    #:   ``None``  the engine returned no reasoning count at all. On this box
+    #:             that is every turn call before 2026-09-18 (5,320 of them):
+    #:             the field arrived with an engine change, not with a knob.
+    #:   ``0``     the engine returned a reasoning count of zero. It is what
+    #:             this engine reports on every thinking-OFF call -- 1,010
+    #:             turn calls from 09-18 to 09-25, never once above zero -- so
+    #:             it does NOT mean "asked to think and thought nothing".
+    #:   ``> 0``   reasoning was actually emitted. Positive control on the same
+    #:             box and engine: 736 of 888 completion tokens on a
+    #:             `deep_think` call, 2026-09-23T18:12:22.863Z.
+    #:
+    #: What the request ASKED for is `turn_request.thinking`
+    #: (`turn/rows.py:631-633`), never this field. A ratio against a `None`
+    #: has no denominator, the same distinction `voice.vad_per_turn` draws
+    #: with its null.
+    #:
+    #: Reconciled 2026-09-25 with `gateway.py`'s own comment on the same
+    #: field and with `tests/contract/test_model_gateway.py`: the three gave
+    #: opposite meanings for `0` against `None` until results 109 Part A s6
+    #: read the engine. Prose only; no behaviour changed.
     reasoning_tokens: int | None
     finish_reason: str | None
     #: TASK 46 INSTRUMENT B, and it is on EVERY call because both paths make

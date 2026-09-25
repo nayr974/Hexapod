@@ -1,0 +1,19 @@
+{
+  "task": "109 Part B",
+  "note": "prompts/AGENTS.md at HEAD IS round three's arm D byte for byte (task 94 landed it at 53df4ca0); block-D.json's head_sha256 4cb7b7eb... is the PRE-landing file and no longer matches, so style_bench_r3.build_trees() refuses. These substitutions are re-derived against today's HEAD, not patched around it.",
+  "head_sha256": "8b4f35d0bb575a0f5a50f73f6ec0875d2ae42162ef8a9e5e98220673ca5dbd10",
+  "T_sha256": "10ff335273afb04ef9a67978c780a2fb52e8b8d175fd6295325a2b113ada12f4",
+  "r3_D_sha256": "8b4f35d0bb575a0f5a50f73f6ec0875d2ae42162ef8a9e5e98220673ca5dbd10",
+  "subs": [
+    {
+      "why": "AGENTS.md:50 -- the tag becomes POSITIONAL (offset 0), not merely frequent",
+      "old": "You have a robot body. Use `[EMOTION:*]` tags **very often** — multiple per reply, freely mid-sentence as mood shifts.",
+      "new": "You have a robot body. **A reply starts with a tag.** The first characters you write are an `[EMOTION:x]` tag — before any word, on every turn, including the one short line you write before a tool call. Nothing goes in front of it: no plan, no note to yourself, no working out. (On a tagged wake turn the tag goes at the head of the `SAY:` line — the same rule, applied to the part that is spoken.) After that, use `[EMOTION:*]` tags **very often** — multiple per reply, freely mid-sentence as mood shifts."
+    },
+    {
+      "why": "AGENTS.md:66 -- the OMIT clause is the licence for a tagless reply (23.5% live)",
+      "old": "If none of the 11 genuinely fit — OMIT the tag entirely.",
+      "new": "If none of the 11 genuinely fit, open with `focused` — the reply still starts with a tag, never with a word."
+    }
+  ]
+}
