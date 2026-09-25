@@ -1411,3 +1411,61 @@ verbatim in both 35B default-flag logs) but the cache evidence is **mixed**:
 window 8's arm wrote 12 entries within ~40 s of its kill, while nine kills in
 windows 2–5 wrote none. `TRITON_PRINT_AUTOTUNING=1` with worker RSS is the
 clean test, and it is task 101's, not a blocker — **the fix is the build**.
+
+---
+
+# Part L (task 102 Part B), 2026-09-25 00:03–00:14Z: the swap
+
+**Tier B on gx10-2 is now `unsloth/Qwen3.6-35B-A3B-NVFP4` on vLLM
+`v0.1.dev20073+g8e685d198`**, served by
+`deploy/gx10-2/tier-b-qwen36-a3b.service`. Ryan said **"go"** in the gx10-2
+terminal; the swap ran 00:03:22Z → 00:14:1xZ, **about eleven minutes of mute**.
+
+Confirmed from this box and independently from gx10-1 over the link at 00:15Z:
+`:8004` **401**, `:18801` **401**, `:8013` **200**.
+
+**Steady state with the whole stack up: MemAvailable 57.4 GiB, pressure 0.00**
+across eight samples; TTS `NRestarts=0`; the watchdog **0 breaches**.
+
+That settles the coexistence question the bench could never answer. TTS binds
+to the *unit* (`Requires=`), so a second engine beside the stack was never the
+production shape — and in the production shape the engine, STT and TTS run
+together with **57 GiB spare**.
+
+## Two defects of mine, caught during the swap
+
+**1. The engine came up unauthenticated.** The 4B takes `VLLM_API_KEY` from
+`speech-box.env` into its environment and vLLM reads it there. **A container
+does not inherit the host environment**, so the unit loaded the key for the
+*docker client* and never forwarded it: `:8004` answered **200 where the 4B
+answers 401**.
+
+Caught by comparing the new endpoint's status code against the **old one's**
+rather than checking only that it answered — *200 and 401 both mean "up"; only
+one means "the same server"*. Fixed with the bare `-e VLLM_API_KEY` form, which
+forwards the value without writing it into the unit or any log and is correct
+whether or not the key file exists. Restarted; 401 restored.
+
+**2. The way back in my own header was wrong**, and would have been wrong
+exactly when someone needed it. These overlays are installed with
+`systemctl --user link`, so `disable` removed
+`~/.config/systemd/user/tier-b-vllm.service` itself — the 4B unit now reads
+`not-found` and `enable --now` alone fails with *"Unit not found"*. The header
+now carries the four-command revert, **link step first**, including restoring
+TTS's `Requires=`. The 4B's unit **file** is untouched in the repo.
+
+My own memory note warned about this exact trap and I wrote the two-command
+version anyway.
+
+## The day's arithmetic
+
+Fifteen loads, twelve killed, three served. Twelve `Qwen3_5` attempts died
+inside `profile_run` on vLLM `0.28.0`; the same checkpoint serves on
+`8e685d198` with none of MiaAI's recipe. **The fix was a build, not a recipe** —
+and the only reason it was found is that a premise was checked: *"Flash-Next
+cleared the profile on the same stock vLLM 0.28"* was false by one `grep` of
+each engine's version line.
+
+Nine instrument-shaped errors were caught today — a check answering confidently
+about something other than what was asked. The first, at 16:41Z, was not caught
+and cost 54 minutes of silence and a power cycle.
