@@ -125,6 +125,23 @@ declined turn must clear it), and the expected exposure after (the 8 of
 waits on the design's read here. The +1,230 ms floor is the number that
 justifies both.
 
+## Ryan's ruling (2026-09-25 06:40Z), verbatim
+
+"I don't think anything can avoid this cost if we want to capture SEV
+events, just mitigate for it when speech is detected if it will
+interfere with an exchange."
+
+So: the describe's engine cost is ACCEPTED as the price of seeing events;
+no pre-filter, cooldown or cadence lever is pursued to reduce it (B.1's
+replay result stands as the reason, and the question is closed). Part E
+is the task: the hold that keeps a describe from interfering with an
+exchange once speech is detected, covering the onset-to-run gap the abort
+cannot see, with the abort as it stands for the rest. Part D's row and
+runtime pause stay (visibility and the bench's quiet), but the
+prompt-or-trigger question it would answer is now about SEV's OWN quality
+(why the model finds nothing), not about saving engine time, and is
+briefed on that footing if at all.
+
 ## Record
 
 `docs/results/106-sev-describe-cost-and-visibility.md`; CLAUDE.md's
