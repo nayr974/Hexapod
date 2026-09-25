@@ -54,6 +54,10 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     # Task 112 B.1: one composite poll for the Organism View's badges.
     ("GET", "/api/overview"),
     # Task 112 B.2: the catalogue and one whitelisted series.
+    # Task 112 B.3: the mind domains, the object list.
+    ("GET", "/api/mind/domains"),
+    ("GET", "/api/mind/domain/{name}"),
+    ("GET", "/api/perception/objects"),
     ("GET", "/api/series"),
     ("GET", "/api/series/{name}"),
     ("GET", "/api/runs"),

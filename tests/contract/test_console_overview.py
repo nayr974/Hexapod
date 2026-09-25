@@ -155,3 +155,30 @@ def test_the_gate_is_released_so_the_next_poll_succeeds(client):
 
     for _ in range(3):
         assert client.get("/api/overview", headers=auth()).status_code == 200
+
+
+def test_an_unreadable_table_is_null_and_never_zero(seeded, monkeypatch):
+    """THE BUG THIS FILE'S OWN RULE EXISTS TO PREVENT, committed by the module
+    that defines it.
+
+    The first version returned `[]` whether a table was empty or unreadable, so
+    a count over a missing table published **0** — a reading — for "unknown".
+    A store missing `entities` (an old migration, a partial fixture) is not a
+    robot with no objects in the room.
+    """
+    real = seeded.query
+
+    def refuse(table, *a, **kw):
+        if table == "entities":
+            raise RuntimeError("no such table")
+        return real(table, *a, **kw)
+
+    monkeypatch.setattr(seeded, "query", refuse)
+    body = overview_views.overview(seeded)
+
+    assert body["world"]["objects_n"] is None, "0 would be a reading"
+    assert body["remember"]["people_n"] is None
+    assert body["remember"]["things_n"] is None
+    assert "_table.entities" in body["absent"]
+    assert "world.objects_n" in body["absent"]
+    assert "could not be read" in body["absent"]["world.objects_n"]

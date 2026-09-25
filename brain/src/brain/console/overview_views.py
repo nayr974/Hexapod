@@ -68,10 +68,20 @@ ENTITY_CAP = 5000
 RUN_CAP = 2000
 
 
-def _rows(store: Any, table: str, **kw: Any) -> list[dict[str, Any]]:
+def _rows(store: Any, table: str, failed: set[str], **kw: Any) -> list[dict[str, Any]]:
+    """Rows, and `table` added to `failed` when the read did not happen.
+
+    **THE FAILURE HAS TO BE DISTINGUISHABLE FROM AN EMPTY TABLE**, and the
+    first version of this file got that wrong: it returned `[]` either way, so
+    a count over an unreadable table published `0` -- a reading -- for
+    "unknown". That is the exact failure `absent` exists to prevent, committed
+    by the module that defines it. A store missing the table entirely (an old
+    migration, a partial fixture) is not a robot with no objects in the room.
+    """
     try:
         return list(store.query(table, **kw))
     except Exception:  # noqa: BLE001 - a badge shows what it can and says the rest
+        failed.add(table)
         log.warning("console: %s could not be read for the overview", table,
                     exc_info=True)
         return []
@@ -110,14 +120,21 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     """One key per domain, every field sourced or `null` with its reason."""
     now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
     absent: dict[str, str] = {}
+    #: Tables whose read did not happen, so a count over them is `null` and
+    #: never 0.
+    failed: set[str] = set()
 
     # ---- the four reads -------------------------------------------------
     state = {r.get("key"): _payload(r)
-             for r in _rows(store, "state", where={"key": list(STATE_KEYS)})}
-    entities = _rows(store, "entities", limit=ENTITY_CAP)
-    runs = _rows(store, "runs", order="id desc", limit=RUN_CAP)
-    ledger = _rows(store, "ledger", where={"source": LEDGER_SOURCE},
+             for r in _rows(store, "state", failed, where={"key": list(STATE_KEYS)})}
+    entities = _rows(store, "entities", failed, limit=ENTITY_CAP)
+    runs = _rows(store, "runs", failed, order="id desc", limit=RUN_CAP)
+    ledger = _rows(store, "ledger", failed, where={"source": LEDGER_SOURCE},
                    order="id desc", limit=LEDGER_CAP)
+    for table in sorted(failed):
+        absent[f"_table.{table}"] = (
+            f"the `{table}` table could not be read, so every field derived "
+            f"from it is null rather than zero")
 
     def _event(row: Mapping[str, Any]) -> str:
         body = row.get("json")
@@ -140,7 +157,10 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
                 n += 1
         return round(n / (RATE_WINDOW_S / 60.0), 2)
 
-    def kind_n(kind: str) -> int:
+    def kind_n(kind: str) -> int | None:
+        #: `None`, not 0, when the table did not read. See `_rows`.
+        if "entities" in failed:
+            return None
         return sum(1 for e in entities if (e.get("kind") or "") == kind)
 
     # ---- world ----------------------------------------------------------
@@ -174,15 +194,18 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         absent["world.room_age_s"] = "state.room_now has no ts (or no row yet)"
     if world["n_present"] is None:
         absent["world.n_present"] = "state.room_now carries no n_present"
+    if world["objects_n"] is None:
+        absent["world.objects_n"] = absent["_table.entities"]
 
     # ---- perceive -------------------------------------------------------
     sev = newest("sev_event") or newest("sev_call")
     if sev is None:
         absent["perceive.sev_last_s"] = "no sev_event or sev_call row in the window"
     perceive = {
-        "faults": sum(1 for r in ledger if _event(r) == "camera_fault"),
+        "faults": None if "ledger" in failed
+        else sum(1 for r in ledger if _event(r) == "camera_fault"),
         "sev_last_s": _age((sev or {}).get("ts"), now),
-        "describes_per_min": rate_per_min("describe"),
+        "describes_per_min": None if "ledger" in failed else rate_per_min("describe"),
     }
 
     # ---- feel -----------------------------------------------------------
@@ -234,7 +257,8 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     # ---- act ------------------------------------------------------------
     today = _dt.datetime.fromtimestamp(now, _dt.UTC).date().isoformat()
     act = {
-        "runs_today": sum(1 for r in runs if str(r.get("ts") or "")[:10] == today),
+        "runs_today": None if "runs" in failed
+        else sum(1 for r in runs if str(r.get("ts") or "")[:10] == today),
         "last_run_state": (runs[0].get("state") if runs else None),
         "muted": bool((state.get("mute") or {}).get("muted"))
         if "mute" in state else None,
@@ -242,6 +266,11 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         #: attached. `/api/health` knows the engines, not the app.
         "robot_app": None,
     }
+    for name in ("faults", "describes_per_min"):
+        if perceive[name] is None and "ledger" in failed:
+            absent[f"perceive.{name}"] = absent["_table.ledger"]
+    if act["runs_today"] is None:
+        absent["act.runs_today"] = absent["_table.runs"]
     if act["last_run_state"] is None:
         absent["act.last_run_state"] = "no runs rows yet"
     if act["muted"] is None:
@@ -266,6 +295,9 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         absent["remember.becoming_date"] = "state mind.becoming has no date yet"
     if remember["episodes_n"] is None:
         absent["remember.episodes_n"] = "state mind.episodic carries no count"
+    for name in ("people_n", "things_n"):
+        if remember[name] is None:
+            absent[f"remember.{name}"] = absent["_table.entities"]
 
     # ---- quiet ----------------------------------------------------------
     #: The domain the brief leaves open. What exists: the engagement valve and

@@ -96,7 +96,7 @@ def test_the_catalogue_names_every_series_with_its_unit_and_rate(seeded):
     assert names == set(series_views.NAMES)
     for entry in cat["series"]:
         assert entry["unit"] and entry["what"]
-        assert isinstance(entry["rows_per_hour_expected"], int)
+        assert isinstance(entry["rows_per_day_measured"], int)
     assert cat["max_bytes"] and cat["max_limit"]
 
 
@@ -148,3 +148,32 @@ def test_the_series_route_sheds_with_503_too(client, monkeypatch):
 
 def test_it_needs_the_token(client):
     assert client.get("/api/series/mood.valence").status_code in (401, 403)
+
+
+def test_the_mood_keys_match_what_the_writer_actually_emits(seeded):
+    """THE QUIETEST POSSIBLE FAILURE, and the reason this test exists.
+
+    As first written these series read `valence` and `arousal`. The mood row's
+    keys are `v` and `a` -- the long names are the internal state's, and
+    `mind/mood.py:history_row` abbreviates them on the way to the ledger. The
+    series returned an EMPTY CHART FOREVER and never errored: no exception, no
+    log line, a clean 200 with `points: []`.
+
+    So this does not check a string against a string. It builds a row from the
+    writer itself and asserts the keys this module reads are in it -- if the
+    writer renames them, this fails, which a comment would not have.
+    """
+    from mind.mood import history_row
+
+    row = history_row({"valence": 0.4, "arousal": 0.6, "label": "curious",
+                       "bored": 0.1, "drives": {}}, 1_790_000_000.0)
+    assert series_views.MOOD_VALENCE_KEY in row, row.keys()
+    assert series_views.MOOD_AROUSAL_KEY in row, row.keys()
+    assert "valence" not in row and "arousal" not in row, (
+        "if the writer ever emits the long names, this module should read "
+        "those instead and this test is the place that says so")
+
+    #: and end to end: a row shaped like the writer's produces points.
+    seeded.append("ledger", {"source": "mood", "json": row}, writer="test")
+    body = series_views.series(seeded, "mood.valence")
+    assert [p["v"] for p in body["points"]] == [row[series_views.MOOD_VALENCE_KEY]]

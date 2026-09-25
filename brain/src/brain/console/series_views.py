@@ -155,52 +155,75 @@ def _runs_column(column: str):
     return rows, extract
 
 
-_mood_valence = _ledger_field("mood", "valence")
-_mood_arousal = _ledger_field("mood", "arousal")
+#: THE MOOD ROW'S KEYS ARE `v` AND `a`, NOT `valence` AND `arousal`.
+#: `mind/mood.py:history_row` (:1257-1270) writes
+#: `{event, ts, v, a, label, bored, r, drives}` -- the long names are the
+#: INTERNAL state's, and the row abbreviates them. gx10-1's live read: `$.v`
+#: and `$.a` resolve on 91 of 91 rows in 24 h, `$.valence` and `$.arousal` on
+#: 0 of 91.
+#:
+#: As first written this series read `valence`/`arousal` and would have
+#: returned an empty chart FOREVER without ever erroring -- the quietest
+#: possible failure, and the reason `test_the_mood_keys_match_the_writer`
+#: builds a row from `mood.history_row` itself rather than trusting these two
+#: strings. If the writer renames them, that test fails; this comment would
+#: not have.
+MOOD_VALENCE_KEY = "v"
+MOOD_AROUSAL_KEY = "a"
+_mood_valence = _ledger_field("mood", MOOD_VALENCE_KEY)
+_mood_arousal = _ledger_field("mood", MOOD_AROUSAL_KEY)
 _run_ttft = _runs_column("ttft_ms")
 _run_total = _runs_column("total_ms")
 
-#: name -> (rows(store, scan), extract(row) -> (ts, v) | None, unit, scan,
-#:          rows/hour expected, what it measures, extra per-point fields)
+#: name -> its source, its extractor, its unit, its scan cap, and HOW MANY
+#: ROWS A DAY IT ACTUALLY PRODUCED.
+#:
+#: `per_day` IS MEASURED, NOT ESTIMATED, and the distinction cost a wrong
+#: contract table: my first figures were per-HOUR guesses from each source's
+#: cadence and were 15 to 65x high. gx10-1 counted the 24 h to 2026-09-25
+#: 18:39Z on the live store. The day is BIMODAL -- about twenty minutes of
+#: Ryan speaking in twenty-four hours -- so an hourly rate is the wrong unit
+#: for anything downstream of his voice: it is either ~0 or ~180 and never the
+#: average. A day is the honest denominator.
 SERIES: dict[str, dict[str, Any]] = {
     "first_sound.speech_end": {
         "rows": _marks_rows, "extract": _first_sound("speech_end"), "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "scan": DEFAULT_SCAN, "per_day": 91,
         "what": "end of his speech to the robot's first sound, anchored on the "
                 "VAD's speech_end (the true leg, task 95 B.6)",
         "fields": {"anchor": "speech_end"},
     },
     "first_sound.attach": {
         "rows": _marks_rows, "extract": _first_sound("attach"), "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "scan": DEFAULT_SCAN, "per_day": 91,
         "what": "the same span anchored on `attach`, which UNDERSTATES the true "
                 "leg by ~1.4 s (results 95). Never pooled with the above.",
         "fields": {"anchor": "attach"},
     },
     "second_pass.ms": {
         "rows": _marks_rows, "extract": _marks_field("second_pass_ms"), "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "scan": DEFAULT_SCAN, "per_day": 21,
         "what": "the second-pass transcriber's own latency per turn (task 108)",
         "fields": {},
     },
     "mood.valence": {
         "rows": _mood_valence[0], "extract": _mood_valence[1], "unit": "ratio_-1_1",
-        "scan": DEFAULT_SCAN, "per_hour": 120,
+        "scan": DEFAULT_SCAN, "per_day": 91,
         "what": "mood valence, -1 to 1", "fields": {},
     },
     "mood.arousal": {
         "rows": _mood_arousal[0], "extract": _mood_arousal[1], "unit": "ratio_0_1",
-        "scan": DEFAULT_SCAN, "per_hour": 120,
+        "scan": DEFAULT_SCAN, "per_day": 91,
         "what": "mood arousal, 0 to 1", "fields": {},
     },
     "run.ttft_ms": {
         "rows": _run_ttft[0], "extract": _run_ttft[1], "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "scan": DEFAULT_SCAN, "per_day": 46,
         "what": "time to first token per run", "fields": {},
     },
     "run.total_ms": {
         "rows": _run_total[0], "extract": _run_total[1], "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_hour": 60,
+        "scan": DEFAULT_SCAN, "per_day": 46,
         "what": "total run time", "fields": {},
     },
 }
@@ -217,7 +240,7 @@ def catalogue() -> dict[str, Any]:
     return {
         "series": [
             {"name": name, "unit": spec["unit"], "what": spec["what"],
-             "rows_per_hour_expected": spec["per_hour"],
+             "rows_per_day_measured": spec["per_day"],
              "scan_cap": spec["scan"]}
             for name, spec in sorted(SERIES.items())
         ],
@@ -287,5 +310,5 @@ def series(store: Any, name: str, *, since: str | None = None,
         "since": since,
         "limit": want,
         "scanned_rows": scanned,
-        "rows_per_hour_expected": spec["per_hour"],
+        "rows_per_day_measured": spec["per_day"],
     }

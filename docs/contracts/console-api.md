@@ -36,6 +36,9 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/state/{table}?where=...&order=...&limit=...` | rows, via `Store.query`; `where` is a JSON object in the query string |
 | `GET /api/state/{table}/{key}` | one keyed row |
 | `GET /api/overview` | one composite poll, one key per domain (task 112 B.1) — see below |
+| `GET /api/mind/domains` | every mind domain, its count and age — counts only (task 112 B.3) |
+| `GET /api/mind/domain/{name}?limit=` | one mind domain: how many, how old, how long — **never the words** |
+| `GET /api/perception/objects?limit=` | located objects, map-frame pose; robot-relative bearing is `null` with its reason |
 | `GET /api/series` | the series catalogue: names, units, rates (task 112 B.2) |
 | `GET /api/series/{name}?since=&limit=` | one bounded, whitelisted time series — see below |
 | `GET /api/runs?since=&limit=` | the run ledger with gate decisions and timings |
@@ -111,6 +114,51 @@ front of the robot's own store work. Two concurrent reads of the same four
 tables would return the same badges a moment apart, so the second buys nothing
 and costs the turn path.
 
+## The mind domains and the object list (task 112 B.3)
+
+`GET /api/mind/domains` — every domain, its `n`, its `updated_age_s`, whether
+it is present. **No items.**
+
+`GET /api/mind/domain/{name}?limit=` — one domain's items as
+`{chars, words, age_s}` plus short enumerated labels (`label`, `kind`,
+`topic`, `state`, `status`) and an `id`. Whitelist; an unknown name is 404
+naming what exists. Domains: `preoccupation`, `curiosity`, `opinions`,
+`intentions`, `goals`, `interests`, `reverie`, `belief`.
+
+> **These routes never carry the text, and that is the whole design.** A
+> preoccupation, a curiosity, an opinion is *his words*. They carry lengths,
+> stamps, labels and counts — not truncated text, not a preview, not the first
+> forty characters. A label is only carried when it is **≤ 40 characters and
+> has no spaces**, i.e. an enumeration the mind chose, because a `label` field
+> holding a sentence is prose wearing a field name. Every response repeats the
+> rule in a `privacy` field so it cannot be read as an oversight.
+
+`GET /api/perception/objects?limit=` — `kind=object` entities with their
+map-frame pose, `last_seen_age_s`, confidence and source; plus
+`map_bearing_deg` and `map_range_m` **from the map origin**, and the body's
+current `yaw_deg`.
+
+> **`robot_bearing_deg` is always `null`, with its reason, and is not
+> computed.** `state.body_pose` carries `yaw_deg` and `pitch_deg` and **no
+> position** (`row_keys.BODY_POSE_WRITES`), and nothing else in the store
+> records where the robot is — so a bearing from the robot to an object is not
+> derivable here. A plausible-looking number would be the worst kind of wrong,
+> because it would be plotted. `GET /api/perception/object_bearing` asks the
+> Pi, which knows its own pose, and is where a real bearing comes from.
+
+### `/api/runs` gains two derived fields (task 112 B.3)
+
+`trigger` — the user turn's `source` (`voice`, `web`, `overheard`) joined on
+`run_id`, or `null` when no user turn carries one. `null`, not `"unknown"`: a
+run with no user turn is a different fact from a run triggered by nothing.
+
+`was_silent` — the run reached `SILENT`, **or** its turn's `speech_outcome`
+says `silent`. Either route counts; both already existed and neither had a
+column.
+
+Bounded: **one** `turns` query for the whole page (the run ids go in as an
+`IN`), never one per run.
+
 ## The series feed (task 112 B.2)
 
 `GET /api/series` — the catalogue: every name, its unit, what it measures, its
@@ -129,25 +177,43 @@ The unit is never inferred from the name — a point copied out of its response
 still says what it is, which is how a ratio avoids being plotted as a
 percentage.
 
-| series | unit | measures | rows/hour expected | scan cap |
+| series | unit | measures | rows/24 h (measured) | scan cap |
 |---|---|---|---|---|
-| `first_sound.speech_end` | `ms` | end of speech to first sound, **speech_end-anchored** (the true leg, task 95 B.6) | ~60 | 8,000 |
-| `first_sound.attach` | `ms` | the same span **attach-anchored**, which understates by ~1.4 s | ~60 | 8,000 |
-| `second_pass.ms` | `ms` | the second-pass transcriber's latency per turn (task 108) | ~60 | 8,000 |
-| `mood.valence` | `ratio_-1_1` | mood valence | ~120 | 8,000 |
-| `mood.arousal` | `ratio_0_1` | mood arousal | ~120 | 8,000 |
-| `run.ttft_ms` | `ms` | time to first token per run | ~60 | 8,000 |
-| `run.total_ms` | `ms` | total run time | ~60 | 8,000 |
+| `first_sound.speech_end` | `ms` | end of speech to first sound, **speech_end-anchored** (the true leg, task 95 B.6) | 91 | 8,000 |
+| `first_sound.attach` | `ms` | the same span **attach-anchored**, which understates by ~1.4 s | 91 | 8,000 |
+| `second_pass.ms` | `ms` | the second-pass transcriber's latency per turn (task 108) | 21 | 8,000 |
+| `mood.valence` | `ratio_-1_1` | mood valence (the row's key is **`v`**) | 91 | 8,000 |
+| `mood.arousal` | `ratio_0_1` | mood arousal (the row's key is **`a`**) | 91 | 8,000 |
+| `run.ttft_ms` | `ms` | time to first token per run | 46 | 8,000 |
+| `run.total_ms` | `ms` | total run time | 46 | 8,000 |
+
+**The unit is a DAY, not an hour, and that is not a formatting choice.** These
+counts are gx10-1's measurement over the 24 h to 2026-09-25 18:39Z on the live
+store. The day is **bimodal** — about twenty minutes of Ryan speaking in
+twenty-four hours — so an hourly rate for anything downstream of his voice is
+either ~0 or ~180 and never the average. A first table here carried per-hour
+estimates from each source's cadence and was **15 to 65x high**.
+
+**The counting predicates, so the numbers can be reproduced.** gx10-1 counted
+`turn_marks` rows with a non-null `chain` (first_sound) and with a non-null
+`stt_source` (second_pass). **This route's predicates are narrower**, and
+deliberately: a *series* point needs a value, so `first_sound.*` counts rows
+whose `first_heard_anchor` matches **and** whose value is numeric, and
+`second_pass.ms` counts rows with a numeric `second_pass_ms`. So a day's points
+are **at most** the counts above and may be fewer — the table is the ceiling,
+which is the right side to state for a reach estimate.
 
 **The two first-sound series are never pooled.** Results 95: the same field
 means different things on different rows and the two differ by ~1.4 s. A
 pooled line would be a mixture of two quantities that looks like one. Each
 point also carries `anchor`, so they cannot be merged downstream by accident.
 
-**How far back `since` can reach.** A series at *r* rows/hour with a scan cap
-of *S* covers about *S/r* hours — so the 60/hour series reach back ~5½ days
-and the 120/hour ones ~2¾ days before the scan stops. Past that the response
-is `truncated: "scan"`, not empty.
+**How far back `since` can reach.** A series at *r* rows/day with a scan cap
+of *S* covers about *S/r* days. At the measured rates that is **~88 days** for
+the 91/day series, ~174 for the 46/day ones and ~380 for `second_pass.ms` —
+the scan cap is nowhere near binding on this store today, and the honest
+consequence is that `truncated: "scan"` should be rare. If it starts appearing,
+the rate has changed and this table is stale.
 
 **Caps and truncation.** `limit` defaults to 500, max 2,000; the response body
 is capped at 512 KB; the source scan is capped per series above.

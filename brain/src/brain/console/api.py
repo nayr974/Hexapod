@@ -54,8 +54,14 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
+from . import (
+    domain_views,
+    mind_views,
+    overview_views,
+    perception_views,
+    series_views,
+)
 from . import knobs as knobmod
-from . import mind_views, overview_views, perception_views, series_views
 from . import prompt_views as promptmod
 from . import voice as voicemod
 from .errors import ConsoleError
@@ -960,6 +966,50 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         async with _overview_gate:
             return await asyncio.to_thread(overview_views.overview, api.store)
 
+    @router.get("/mind/domains", summary="every mind domain, its count and age")
+    async def mind_domains(request: Request) -> dict[str, Any]:
+        """Counts and ages only. No items, no text."""
+        api.authorize(request)
+        return await asyncio.to_thread(domain_views.mind_domains, api.store)
+
+    @router.get("/mind/domain/{name}", summary="one mind domain: how many, how old")
+    async def mind_domain(name: str, request: Request) -> dict[str, Any]:
+        """**Lengths, stamps and labels. Never the words.**
+
+        A preoccupation or a curiosity is Ryan's. This route says how many
+        there are, how old and how long; a view that showed what they say
+        would be a transcript, which the console's Prompt view is deliberately
+        not.
+        """
+        api.authorize(request)
+        if name not in domain_views.MIND_DOMAINS:
+            raise ConsoleError(
+                404, f"no mind domain named {name!r}",
+                {"why": "the domain list is a whitelist",
+                 "domains": list(domain_views.DOMAIN_NAMES)},
+            )
+        return await asyncio.to_thread(
+            domain_views.mind_domain, api.store, name,
+            limit=_int_param(request.query_params.get("limit"),
+                             domain_views.ITEM_LIMIT, 1, domain_views.ITEM_LIMIT),
+        )
+
+    @router.get("/perception/objects", summary="located objects and what is known of their bearing")
+    async def perception_objects(request: Request) -> dict[str, Any]:
+        """The map's objects, with the bearing question answered honestly.
+
+        A robot-relative bearing is NOT derivable from the store --
+        `state.body_pose` has yaw and pitch and no position -- so it is `null`
+        with its reason, and `/api/perception/object_bearing` (which asks the
+        Pi) is where a real one comes from.
+        """
+        api.authorize(request)
+        return await asyncio.to_thread(
+            domain_views.objects, api.store,
+            limit=_int_param(request.query_params.get("limit"),
+                             domain_views.ITEM_LIMIT, 1, domain_views.ITEM_LIMIT),
+        )
+
     @router.get("/series", summary="the series catalogue: names, units, rates")
     async def series_catalogue(request: Request) -> dict[str, Any]:
         """So a page does not hard-code the list, and the caps have one source."""
@@ -1014,6 +1064,9 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             where["run_id"] = params["run_id"]
         limit = _limit(params.get("limit"))
         rows = _query(api, "runs", where, params.get("order") or "id desc", limit)
+        #: TASK 112 B.3: `trigger` and `was_silent`, derived from the turns
+        #: rows that already carry them. ONE query for the whole page.
+        rows = domain_views.run_derivations(api.store, rows)
         return {"count": len(rows), "limit": limit, "runs": rows}
 
     @router.get("/turns", summary="the transcript")
