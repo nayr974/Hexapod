@@ -289,6 +289,69 @@ signatures — `Traceback (most recent`, `CUDA out of memory`, `EngineDeadError`
 `Application startup failed` — plus the unit going inactive and the port
 answering, which is what caught the serve.
 
+
+
+# The diff, and it nominates one difference
+
+Cheap: two short-lived reads, no GPU, no model, no port, no outage. Raw in
+`bench/101/gx10-2/env-diff.md`.
+
+Both installs report **`vllm 0.28.0`**, **`torch 2.13.0`**, **`triton 3.7.1`**,
+`torch.version.cuda 13.0`, and the same twenty-odd `nvidia-*` CUDA wheels.
+What differs:
+
+| package | image (serves) | venv (12 failures) |
+|---|---|---|
+| **`flashinfer-cubin`** | `0.6.16.post3` | **ABSENT** |
+| **`flashinfer-jit-cache`** | `0.6.16.post3+cu130` | **ABSENT** |
+| `flashinfer-python` | `0.6.16.post3` | `0.6.16.post3` (same) |
+| `transformers` | 5.15.1 | 5.16.1 |
+| `numpy` | 2.2.6 | 2.3.5 |
+| `nvidia-nccl-cu13` | 2.30.7 | 2.29.7 |
+| `nvidia-cudnn-frontend` | 1.27.0 | 1.28.0 |
+| python | 3.12.3 | 3.12.14 |
+
+## The nomination: FlashInfer has no precompiled kernels in the venv
+
+Asked directly of the venv's own interpreter:
+
+    flashinfer 0.6.16.post3
+    flashinfer_cubin       ABSENT -> kernels are JIT-compiled at runtime
+    flashinfer_jit_cache   ABSENT -> kernels are JIT-compiled at runtime
+
+**JIT compilation is host-side work** — `nvcc`/`ptxas` subprocesses and LLVM —
+and the failure signature is host-side to the point of being GPU-flat. Every
+term matches without having to be argued into place:
+
+| the signature (results 99) | what runtime kernel compilation predicts |
+|---|---|
+| host memory collapses, **GPU flat** | compilation is CPU/RAM, not device |
+| dies inside **`profile_run`** | the profiling forward pass is where attention kernels are first demanded |
+| 68–99 GiB, **twenty seconds** | many compiler processes at once |
+| **invariant to every flag** tried | no serving flag turns kernel compilation off |
+| the **image** serves | it ships the cubins, so nothing is compiled |
+| issue #56830's psutil substitution | explains why that host cost is what the profiler *measures* |
+
+It also subsumes A.1's Triton-autotune hypothesis rather than competing with
+it: the shape was right — compilation during the profile run — and the
+attribution was to the wrong compiler, with no GiB ever derived. This one names
+a specific missing artefact and is falsifiable in one command.
+
+**ARM 2, RE-AIMED AND CHEAP:** install `flashinfer-cubin` and
+`flashinfer-jit-cache` into the venv and re-run the venv load. If it serves,
+twelve failures were a missing build-time package and nothing about vLLM,
+GB10, unified memory, Mamba page sizing or any flag. If it still dies,
+`transformers` 5.16.1 against 5.15.1 is next, being the only other difference
+plausibly reaching model loading.
+
+**Not run tonight.** It needs a Tier B outage, one has just been spent, and
+gx10-1 is mid-restart-sequence with Ryan's voice path in it.
+
+**Stated as a hypothesis, not a result.** No load has tested it. What is
+measured is that the two environments differ in exactly these packages and
+that the venv's FlashInfer has no precompiled kernels; that the absence causes
+the failure is the claim arm 2 exists to check.
+
 ## Sources
 
 * PR #49760 — https://github.com/vllm-project/vllm/pull/49760
