@@ -655,6 +655,46 @@ class AssembledContext:
         return tuple(s.name for s in self.slots)
 
 
+#: TASK 110 B.2's knob: how many of the region's last lines to repeat
+#: immediately before the user's new line, inside the UNCACHED tail.
+#:
+#: DEFAULTS TO 0, WHICH IS TODAY. Unset or 0 renders no block at all -- not an
+#: empty one -- so a restart that does not name it changes nothing about the
+#: prompt. 2 is the arm results 109 B's finding asks for: the robot's last
+#: line and the user's previous one.
+#:
+#: WHAT IT COSTS, stated because it is not free like B.1's header was: these
+#: lines are already in the prompt once, inside the aligned region, and this
+#: repeats them BELOW the alignment boundary where nothing is cached. ~50 to
+#: 150 uncached tokens a turn, ~30 to 90 ms on the fit. The alignment does not
+#: move -- the tail is below it -- so there is no re-align and no re-warm.
+RECAP_TAIL_ENV = "BRAIN_RECAP_TAIL_LINES"
+RECAP_SLOT = "recap"
+RECAP_HEAD = "The last thing said, immediately before this:"
+
+
+def recap_tail_lines() -> int:
+    """How many lines the recap repeats. 0 -- no block -- unless the knob says.
+
+    Read at call time for the reason B.1's header is: an arm is selected by
+    the environment of the process running it.
+    """
+    import os
+
+    raw = (os.environ.get(RECAP_TAIL_ENV) or "").strip()
+    if not raw.isdigit():
+        return 0
+    return max(0, min(int(raw), 8))
+
+
+def render_recap(lines: list[str]) -> str:
+    """The recap block, or `""` when there is nothing to recap."""
+    if not lines:
+        return ""
+    return "\n".join([RECAP_HEAD, *lines])
+
+
+
 class ContextAssembler:
     """Builds the prompt for every turn; aligns the prefix once at startup."""
 
@@ -1030,6 +1070,11 @@ class ContextAssembler:
         #: for the console's Scene line. None on every path that did not read
         #: the store -- a warm, or a caller that rendered its own room block.
         room_gist: Mapping[str, Any] | None = None
+        #: TASK 110 B.2: fetched HERE rather than after the slots, because the
+        #: recap is built from it and must be the region the prompt itself
+        #: carries. One call, the same one that was below; nothing is read
+        #: twice.
+        region = self.refresh_history(session_id or "")
         if sealed_only:
             # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
             # No live blocks are even rendered -- not trimmed to nothing,
@@ -1062,11 +1107,30 @@ class ContextAssembler:
                 TailBlock("user", user, protected=True),
                 TailBlock(SYSTEM_CONTEXT_SLOT, (system_context or "").strip(), protected=True),
             ]
+            #: TASK 110 B.2. THE SLOT IS NOT CREATED AT ALL WHEN THERE IS
+            #: NOTHING TO RECAP, and that is stronger than creating an empty
+            #: one: with the knob off (the default) the slot LIST is
+            #: byte-identical to what it was, so
+            #: `test_live_blocks_are_read_from_the_store_in_the_rules_order`
+            #: -- which asserts the exact sequence -- passes untouched and
+            #: becomes the guard that the default really does change nothing.
+            #: An empty slot would have made that test need editing, which is
+            #: how a default quietly stops being the default.
+            #:
+            #: IMMEDIATELY BEFORE THE USER'S NEW LINE, which is the whole
+            #: point: the robot's own last line back within a few tokens of
+            #: the question. NOT protected -- under budget pressure the recap
+            #: is the right thing to drop, since its content is already in the
+            #: region above.
+            recap = render_recap(
+                region.recap_lines(recap_tail_lines()) if region is not None else [])
+            if recap:
+                slots.insert([s.name for s in slots].index("user"),
+                             TailBlock(RECAP_SLOT, recap))
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=self.tail_budget, count_tokens=self.count_tokens)
             directive = next(b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT)
         prefix = self.prefix
-        region = self.refresh_history(session_id or "")
         history_text = region.region_text() if region is not None else ""
         prefix_tokens = (self.aligned.tokens_after if self.aligned
                          else self.count_tokens(prefix))

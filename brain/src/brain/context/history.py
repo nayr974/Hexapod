@@ -1456,6 +1456,24 @@ class SessionHistory:
             self._text = "\n".join(parts)
         return self._text
 
+    def recap_lines(self, n: int) -> list[str]:
+        """The last `n` entry lines, oldest first, for task 110 B.2's recap.
+
+        **FROM THE REGION, WHICH IS THE ONE THE PROMPT IS BUILT FROM**, and not
+        from a copy taken earlier: `ContextAssembler.build` calls
+        `refresh_history` before it reads this, so the entries here are the
+        rows the store has now. A recap assembled from a stale copy would show
+        the turn before last and be worse than no recap, because it would look
+        right.
+
+        Returns fewer than `n` when the session has fewer, and `[]` on a
+        session with no exchange yet — the first turn has nothing to recap and
+        must carry no block at all.
+        """
+        if n <= 0 or not self.entries:
+            return []
+        return [e.line for e in self.entries[-n:]]
+
     def unsealed_text(self) -> str:
         """The lines appended since the last seal. Empty on a `per_turn` region
         that has just been sealed, which is the state every request sees."""
