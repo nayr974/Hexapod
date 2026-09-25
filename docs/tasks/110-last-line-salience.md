@@ -166,6 +166,27 @@ now; B.1 and B.2 are benched first and B.3 is built only if both leave the
 fault standing, as B.4 already said of (c); the 755 ms is the number that
 decides it.
 
+## B.5, from Ryan (2026-09-25 20:29Z), verbatim: "We should include short timestamps in the conversation log"
+
+The history region's lines are `label: text` with no time on them
+(`history.py:1201`); the `## Now` block carries the current minute and
+recall's lines carry minute stamps, so the model can place a recalled fact
+in time but not a line of its own conversation. B.5 (gx10-2 builds, gx10-1
+lands): a short stamp on every history line, local time `HH:MM` in the
+robot's timezone, with a day marker line (`--- Friday 26 Sep ---` or the
+like) when the date changes inside the region, behind
+`BRAIN_HISTORY_LINE_STAMPS` (default off in code; Ryan's word turns it ON at
+the landing). A stamp is fixed once the line is written, so the region
+stays cacheable; the cost is the stamp's tokens per line (measured on the
+real tokenizer, expected 3 to 4) and the day marker, stated in the results
+beside the region's line count, and the aligner's `skipped` and slack
+quoted at the landing since the region grows a little faster. Tests seen to
+fail first: a line carries its stamp from the row's own `ts` (never the
+time of rendering); the marker appears exactly at a date change and nowhere
+else; the knob off renders today's byte-identical line. Judged by Ryan's
+ear on temporal references ("earlier", "this morning", "yesterday") and
+by the 110 bench as an extra arm only if a slot is free.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench
