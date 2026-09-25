@@ -175,6 +175,28 @@ as gx10-1 reports and rightly not skipped past. Two denominators for the
 exposure (8/279 in A.2, 8/261 in E) are reconciled to ONE, named, before
 either is quoted onward; until then neither is.
 
+## Part D green and landed; the perception publish RULED NOW (2026-09-25 08:21Z)
+
+6,246 passed on the live tree. The cv2 failures fixed by option 1 (the
+tests no longer reach the overlay) and the guard made stronger: the gate
+replaced by a context manager yielding a call log, so the paused arm
+asserts the gate was never called; a new mutant (the pause check moved
+after the gate) fails with "a paused tick scored the gate", which the old
+assertion could not see. gx10-1's earlier diagnosis (the sparse cone) was
+wrong: the agent ran the WHOLE suite under the overlay, both sides of its
+baseline included, so the diff agreed with itself about the wrong
+environment; the rule goes to CLAUDE.md. The code is in the tree
+perception.service runs from under Restart=on-failure and perception has
+not restarted (NRestarts 0 since 09-24T08:24:30Z). RULED: take the
+announced perception publish NOW rather than leave it to a crash: Ryan is
+asleep, the counters reset is accepted and named in the step line with
+the last values before the stop, the eyes blind for the restart's
+length (named), the gallery and persons bookkeeping rebuilt; the step
+line names the commit, the new pid, and the first `perception.sev` row
+with `non_event_reason` when it writes; the runtime pause driven once
+(pause, a motion tick, no describe, unpause) and read in the same
+window.
+
 ## Record
 
 `docs/results/106-sev-describe-cost-and-visibility.md`; CLAUDE.md's
