@@ -53,7 +53,10 @@ cause":
 
 ### What the actual generator is, identified positively
 
-`prompts/TOOLS.md:143-160`, "Voice placeholders before tool calls":
+`prompts/TOOLS.md:149-165`, "Voice placeholders before tool calls"
+[CORRECTION 2026-09-25: first written as `:143-160`, which is the Memory
+section; the heading is at :149 and the section ends at :165. The reminder
+rule cited below at :146 is correct.]:
 
 > **ALWAYS emit one short line of *visible text* before any tool call likely
 > to take more than about a second** — `camera`, `deep_think`, `web_search`,
