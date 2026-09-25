@@ -251,6 +251,18 @@ bound, and the recovery came from the restart policy that has been the
 publish hazard all night; the 36 s between the failure and the retry is a
 window with nothing trying.
 
+## Part C's first rows (2026-09-25 16:56Z, gx10-1, from Ryan's 16:40Z exchange)
+
+`stt_source = second_pass` on every voice turn (3 of 3): the flag is on
+and acted on; gx10-2's log shows both requests 200. `second_pass_status`
+NULL throughout, the documented contract (set only on an HTTP-error
+branch); the error branch is live: 16:46:12Z wrote `second_pass_error`
+with status NULL, a transport error carrying no code. `differ` true (+1
+char), false, true, false, true. TTFT 1,729 / 546 / 478 ms with
+`tool_loop.iterations` 0 on all three. Ryan's ear, verbatim:
+"conversationally the robot is in good shape this morning, no missed
+words in transcription, quick to reply, tool usage working well."
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the

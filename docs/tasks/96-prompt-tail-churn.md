@@ -172,6 +172,21 @@ non-zero backstop named by reply. Open: bench/106/'s scripts unrecorded
 against the repo rule; the pause-row fix rides the next perception
 publish.
 
+## The lever's first live measurement (2026-09-25 16:56Z, gx10-1): it works
+
+Three deferrals on his three replies (7580, 7582, 7584); the warm followed
+every resume, none dropped. Deferral 2 is load-bearing: seal 16:40:20.320Z,
+warm complete 16:40:23.167Z, 1.31 s before his utterance, and that turn's
+`runs` row reads prompt 19,489 / cached 19,200, a full-cache hit on the
+block the deferred-then-resumed warm had just prefilled; the measured
+defect (deferred then DROPPED when he spoke) did not recur. Aligner:
+16075 -> 17600, 17645 -> 19200, 19249 -> 20800, 20989 -> 22400, skipped 0
+on all (189 of 189); ALIGN_HEAD 33 confirmed by arithmetic. READING RULE
+CORRECTED: `backstop 0` means every deferral was resolved by SOME release
+inside the 60 s bound (`app.py:1385`, hard-coded), and the releases seen
+are two kinds, `audio.end` twice and `terminal final` once (7580); it does
+not mean no reply ended without an audio.end. Longest hold 3,019 ms.
+
 ## Part C: publish and read (gx10-1)
 
 C.1. The next gated restart after the commit lands (one re-align and

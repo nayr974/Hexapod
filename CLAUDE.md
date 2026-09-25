@@ -40,6 +40,13 @@ other worker's box; a brief names the box it is for.
   software versions involved (driver, CUDA, kernel, vLLM or engine version,
   model repo and revision), and the time. Failures are recorded the same
   way as successes; a build that did not work is a result.
+- An event or field NAME is checked against the store's census before a
+  count of it is reported: `person.arrive` has never existed in this
+  store (the event is `person.enter`, 45 on 2026-09-25), and a zero of a
+  key with no writer was reported twice as a presence fault before the
+  census was read (gx10-1, 16:5xZ; the fifth instance in one day of
+  reasoning from the quantity beside the one wanted). `SELECT DISTINCT
+  json_extract(json,'$.event')` over the source and window is the census.
 - A count is reported with the query that produced it, in the same message.
   The rule exists because on 2026-09-12/13 four counts were sent that one
   query would have refuted: "no camera faults" (there were three, one 35 s

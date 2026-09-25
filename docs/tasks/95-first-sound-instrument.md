@@ -174,6 +174,19 @@ shown wrong and the key join right); a socket rotation mid-turn. Lands at
 a later gated restart; the 24 h read continues meanwhile on the time join
 with its caveat.
 
+## B.6 (ruled 2026-09-25 16:56Z): compute the true leg
+
+`eos_to_first_heard_ms` on the reply row is attach-anchored, not
+eos-anchored (`_ANCHOR_ORDER`), so it understates the end-of-utterance to
+first-sound leg by ~1.4 s (attach-anchored 1,381 / 1,460 ms against the
+true 2,813 / 2,858 on 7582 / 7584); all values positive, the negative
+regression not recurring. The `speech_end_key` join (B.5) exists and
+nothing computes the true leg with it. B.6 (gx10-2, small): the reader
+computes and the reply row carries the speech_end-anchored leg by the key
+join, labelled by anchor, with a test on the two-row shape seen to fail
+first; the attach-anchored value stays under its own name. Lands at a
+later gated restart.
+
 ## Hazards
 
 No store on gx10-2: the read is gx10-1's; the code is tested with

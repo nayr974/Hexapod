@@ -404,6 +404,14 @@ does not reach the spoken deliberation preamble, which is task 109.
 `room_block` has written 0 rows (it lives on `turn_request`, not
 `tool_loop`; no turn since the 05:59:39 restart).
 
+## Item 4's first rows (2026-09-25 16:56Z, gx10-1)
+
+`opens_with_promise` false on all 8 `tool_loop` rows since the 11:11:45Z
+restart, `calls` 0,0,0,0,2,2,0,1: the two turns needing tools made the
+calls; the TOOLS.md fix is not contradicted at n 8. `room_block` reached
+the model on all three of his turns (272 to 274 chars, a 41-char Scene
+line, distinct shas). Ryan: "tool usage working well."
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
