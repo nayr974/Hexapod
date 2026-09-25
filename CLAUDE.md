@@ -1300,9 +1300,14 @@ other worker's box; a brief names the box it is for.
   before it), while he is awake and talking; when he is away the direct
   read alone decides (gx10-1, 2026-09-25 01:54Z, held ten minutes after
   his 01:43:33Z turn).
-- `make lint` gates every push from 2026-09-25 (task 105 took the tree
-  from 300 to 0); `make test` joins it once the one clock-dependent test
-  is fixed (task 105 B.7). Three traps from that pass: a test that builds
+- `make lint` gates every push from 2026-09-25 (task 105: 300 to 0, of
+  which 115 were fixed in code and 185 scoped out by config, the vendored
+  TTS trio and two per-file E501 ignores; UP006/UP045/UP007, 118 errors,
+  were fixed zero times and return if those files are un-vendored);
+  `make test` joins it once `make test-orders` is green on the fixed date
+  test (task 105 B.7, 384bab36: the day comes off the seeded row's own
+  stamp, no clock consulted, driven across four zones with the old code
+  failing only in the skew window). Three traps from that pass: a test that builds
   a day from `date.today()` against rows stamped in UTC fails on the
   clock seven hours a day (`tests/contract/test_console_api.py:332`,
   17:00 PDT to midnight), and a gate that fails on the clock trains the

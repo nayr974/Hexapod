@@ -105,6 +105,59 @@ pytest's own lines are anchored (`^FAILED `). (c) A `>` inside a command
 created an empty file `20.00,` in the repo root; removed; a stray file is
 found by `git status` before every commit, which is the existing rule.
 
+## B.7 and B.8 done; the count corrected (ruled 2026-09-25 03:55Z, gx10-2's report)
+
+B.7 landed at 384bab36: the day comes off the stamp the seeded row itself
+carries (`seeded.query("turns", order="id desc", limit=1)[0]["ts"][:10]`),
+no clock consulted, which closes the seven-hour skew AND the midnight
+seam a second UTC clock would have left. Driven at 00:13Z across four
+zones: the old code failed only in America/Vancouver (local 09-24, UTC
+09-25, the skew window) and passed in the other three; the new code
+passed in all four. Limit stated: only the behind-UTC direction of skew
+was reachable at that hour; the ahead direction was not driven. RULED: no
+libfaketime drive; the fix consults no clock, so direction cannot enter,
+and the positive control (the old code failing exactly where the
+timezone puts it) is the evidence the rule asks for.
+
+THE COUNT CORRECTED: "300 to 0" is true and the least informative
+reading. Measured in a detached worktree at 6f9695a7: base tree + base
+config 300; base tree + FINAL config 115; final tree + final config 0. So
+115 errors were fixed in code and 185 (62 percent) were removed by the
+two B.5 config decisions (164 the vendored TTS trio, 21 the per-file E501
+ignores). UP006 (48), UP045 (46) and UP007 (24), 118 errors, were fixed
+ZERO times: all inside the excluded vendored files; that modernisation
+has not happened and returns if those files are un-vendored. CLAUDE.md's
+gate line rewritten with the split. Not its own task now: it conflicts
+with the reason for the exclusion (the 40-line diff's legibility), and
+nothing runs those files but the stand-in.
+
+Gate: `make test` 6,135 passed / 0 failed (343.60 s; the count moved
+6,134 to 6,135 because the failing test now passes, nothing added or
+skipped); `make lint` clean. `make test-orders` still running; its earlier
+failures on seeds 790858152 and 1280967365 are expected to be the date
+test and are NOT yet confirmed. RULED: the `make test` gate line is
+written when test-orders is green, not before. Results 105 at 5e1abbfc;
+384bab36 and 5e1abbfc local only, the push on Ryan's word in gx10-2's
+terminal.
+
+B.9. Two more instrument faults from the 03:40Z stack check, gx10-2's own
+catch, into results 105 beside B.8's three: `is-active stt-parakeet.service`
+answered "inactive" for a unit that does not exist (LoadState not-found;
+the real name is stt-nemo-speech; the LoadState-first rule, again); and
+a probe of :8004 on 127.0.0.1 read 000 because the listener is
+192.168.200.2 only, as the bind rule requires, so 000 from loopback is a
+healthy engine. The stack was healthy throughout (Tier B 401 on the p2p
+address, watchdog, STT, TTS, 1 Hz and contention timer active, 56 GiB,
+pressure 0.00, Tier B up 4 h).
+
+B.10. `bench/55/gx10-2/F-serve-nvfp4-access.log` (4.8 KB, untracked,
+mtime 09-20/21, task 55's) is committed by gx10-2 as it lies, no edit,
+with its line count and GET count against the committed task-58 copy in
+the message; results 58 records that the committed log was staged
+mid-write and read 19 GETs against gx10-1's 50, so a later copy of that
+file is the record that incident lacked, if it is that file. Nothing
+deleted.
+
 ## Hazards
 
 Repo files only; nothing on either box's runtime; no `uv sync`
