@@ -187,6 +187,29 @@ else; the knob off renders today's byte-identical line. Judged by Ryan's
 ear on temporal references ("earlier", "this morning", "yesterday") and
 by the 110 bench as an extra arm only if a slot is free.
 
+## A.2's harness (2026-09-25 20:57Z, gx10-1); one ruling before the run
+
+On this bench B.2 at 2 lines recaps TWO ROBOT LINES (`recap.labels`
+['Reachy', 'Reachy'] on every row), because R is appended to round three's
+synthetic tail whose last turn is the robot's; live traffic alternates, so
+the bench's B.2 is not production's composition. RULED: run at 2 as is,
+with `recap.labels` on every row and results 110 saying so prominently;
+the mechanism (R immediately before the question) is intact, the cost is
+the honest one for two lines, and the production shape is measured on
+Ryan's turns. The planning session's exact-balance rule for the 4-position
+rotation was arithmetically impossible at 75 cells (18.75 a position) and
+would have blocked the run; the agent computed the real distribution
+(each arm short at a different position, none systematically first or
+last) and a spread rule (0 exact, 1 stated, >= 2 refuse) replaces it.
+Dry run on the engine's tokenizer: B2's system message byte-identical to
+arm A's (same sha, 17,600 tokens) with the user message +254 chars and the
+recap 65 uncached tokens measured; B1's system sha different at the same
+17,600 with an identical user message; the recap survives the tail fit;
+every failure mode driven (a moved prefix, an absent recap, a trimmed
+recap; identical arms, a longer header, a moved tail); each unit must yield
+exactly the knob's line count or the run refuses naming the unit. Tree
+green at 6,324 with B.2 in it. SEV re-armed per cell by the harness.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench
