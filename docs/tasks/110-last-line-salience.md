@@ -96,6 +96,33 @@ absorbed a +440-char prompt change at zero cost (16,139 prefix tokens both
 arms; TTFT unchanged), so B.1's header rewrite and B.2's recap tail are
 free in tokens if they stay under the headroom.
 
+## A.1 sealed (2026-09-25 19:48Z, gx10-1, aef4fb2a / 39458ba3)
+
+25 units, a fourth class UNDERSTOOD / LOST, the rule, eleven sha256s. The
+classifier was seen to fail on real defects before any number existed (a
+normaliser splitting `noticed` from `notice`; a stoplist matched
+unnormalised; a hand-made anchor set scoring the canonical LOST row as
+UNDERSTOOD; `sentences()` reading 0 with no terminator), and a null battery
+(8 invented replies x 25 units) MEASURES the false-positive rate (6.50
+percent at MIN_ANCHORS 1, 1.00 at 2), identical on every arm so it cancels
+in the paired primary. Power: paired, McNemar exact primary with Fisher
+beside; live base rate on the bench's predicate n 16, p 0.625, Wilson
+[0.386, 0.815]; 23 units reach 0.90, 25 chosen; the rule says in advance
+that an arm-A rate near 0.815 makes 25 unable to see the effect (57 to 125
+needed) and the negative is UNTESTED. LOST-ASKS descriptive only. The
+length band [120, 300) from the archive's LOST gradient by R's length
+(66.7 percent under 120 chars, 0 at [300, 500)). ONE CROSSING, recorded: the
+agent copied the 16:40Z exchange from this brief into fixtures and
+docstrings (the robot's reply, forbidden absolutely); its own leak check
+found it at three offsets before commit, replaced with invented analogues,
+the row referenced by id and length; gx10-1 re-ran the check (clean over
+160 turns against 11 files, non-vacuous) and it now runs in A.2's
+pre-flight and after the results are written. `set-110.json` carries no
+text. A.2 reserves three arm slots for gx10-2's candidate layouts (B.1,
+B.2, B.3); RULED: gx10-2 builds them next after 112 B.4, B.1 and B.2 first
+(small, behind knobs), B.3 after a read of align.py's block placement, each
+in a worktree, and gx10-1 runs each against arm A interleaved as it lands.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench

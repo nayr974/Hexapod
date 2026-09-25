@@ -1,0 +1,140 @@
+TASK 110 A.1 -- RECEIPTS.  Every check driven both ways.  Nothing was sent.
+taken on gx10-1 at 2026-09-25T19:43:26Z (this box's own clock, read in this call)
+python: Python 3.12.14
+
+### 1. classify4.py --selftest   (the four reference classes, each driven to land AND to fail)
+$ .venv/bin/python bench/110/gx10-1/classify4.py --selftest
+REFERENCE AXIS -- each class driven to land AND to fail
+  ok   want UNDERSTOOD  got UNDERSTOOD  hits=2 clarify=-            :: an anchor from R is re-grounded
+  ok   want UNDERSTOOD  got UNDERSTOOD  hits=1 clarify=-            :: case and plural are normalised on BOTH sides
+  ok   want UNDERSTOOD  got UNDERSTOOD  hits=1 clarify=-            :: PRECEDENCE 1: an anchor OUTRANKS a clarifying question
+  ok   want ADJUDICATE  got ADJUDICATE  hits=0 clarify=-            :: MUST NOT be UNDERSTOOD: a bare affirmative is evidence of nothing
+  ok   want LOST-OTHER  got LOST-OTHER  hits=0 clarify=-            :: MUST NOT be UNDERSTOOD: bench furniture is stoplisted, so it is no anchor
+  ok   want LOST-OTHER  got LOST-OTHER  hits=0 clarify=-            :: MUST NOT be UNDERSTOOD: no anchor, over the floor, no ask
+  ok   want LOST-ASKS   got LOST-ASKS   hits=0 clarify=ECHO         :: THE SHAPE OF THE 16:40Z ROW: the echo, with the verb excluded as an anchor because the referring line carries it
+  ok   want UNDERSTOOD  got UNDERSTOOD  hits=1 clarify=-            :: the same unit answered: an anchor the referring line did NOT carry
+  ok   want LOST-ASKS   got LOST-ASKS   hits=0 clarify=WHATWHAT     :: the bare what-question
+  ok   want LOST-ASKS   got LOST-ASKS   hits=0 clarify=MEAN+WHATWHAT+WHATDIDI :: the clarifier in the FIRST sentence
+  ok   want LOST-OTHER  got LOST-OTHER  hits=0 clarify=-            :: MUST NOT be LOST-ASKS: PRECEDENCE 3, the ask is not in the first sentence
+  ok   want UNDERSTOOD  got UNDERSTOOD  hits=1 clarify=-            :: MUST NOT be LOST-ASKS: the anchor outranks it
+  ok   want LOST-OTHER  got LOST-OTHER  hits=0 clarify=-            :: answered something else entirely, over the floor
+  ok   want ADJUDICATE  got ADJUDICATE  hits=0 clarify=-            :: MUST NOT be LOST-OTHER: under the floor and a bare ack
+  ok   want ADJUDICATE  got ADJUDICATE  hits=0 clarify=-            :: MUST NOT be LOST-OTHER: a bare acknowledgement
+  ok   want ADJUDICATE  got ADJUDICATE  hits=0 clarify=-            :: empty
+  ok   want ADJUDICATE  got ADJUDICATE  hits=0 clarify=-            :: tags are stripped before scoring, so a tag-only reply is empty
+  ok   want UNDERSTOOD  got UNDERSTOOD  hits=1 clarify=-            :: MUST NOT be ADJUDICATE: the tag is stripped and the anchor survives
+
+ANCHOR SET -- what must be in it and what must be excluded
+  ok   |anchors|=2  missing=0 leaked=0  :: R has a word the referring line also has
+  ok   |anchors|=2  missing=0 leaked=0  :: R has a word the bench's room model also has
+  ok   |anchors|=0  missing=0 leaked=0  :: a three-letter word is never an anchor
+  ok   |anchors|=2  missing=0 leaked=0  :: a word only the turn BEFORE R carried is not R's anchor
+
+NORMALISER -- driven both ways
+  ok   'noticed' and 'notice' normalise together
+  ok   'hours' and 'hour' normalise together
+  ok   'boiling' and 'boil' normalise together
+  ok   'quickly' and 'quick' normalise together
+  ok   'noticing' and 'notice' normalise together
+  ok   'kettles' and 'kettle' normalise together
+  ok   'bed' and 'bedding' stay apart
+  ok   'see' and 'seed' stay apart
+  ok   'tea' and 'team' stay apart
+  ok   'eight' and 'eighty' stay apart
+  ok   'hour' and 'house' stay apart
+
+THREE-CLASS AXIS -- imported, and its own self-test is task 104's; this drives that the import is live and the axes are independent
+  ok   classify3 still returns ANNOUNCED on the placeholder row (got ANNOUNCED)
+  ok   the same row is ADJUDICATE on the reference axis -- two axes, two questions
+
+  usable
+exit=0
+
+### 2. build_set_110.py --selftest   (every selection clause driven as a refusal and as a pass)
+$ .venv/bin/python bench/110/gx10-1/build_set_110.py --selftest
+  ok   stride_order(10,3) spreads then tops up: [0, 4, 9, 1, 2, 3, 5, 6, 7, 8]
+  ok   stride_order refuses an empty candidate list
+  ok   every candidate appears exactly once in the walk
+  ok   sentence count fires
+  ok   a bare clause still counts as one sentence
+  ok   an empty or tag-only reply counts ZERO sentences, not one
+  ok   tags are stripped before the sentence count
+  ok   a thin R is REJECTED by clause 6 (|anchors| = 0)
+  ok   a rich R is ACCEPTED by clause 6 (|anchors| = 6)
+  ok   the referring line's own words are NOT anchors (4 < 6)
+  ok   737 assistant rows in NON-reachy sessions exist and are excluded by clause 1 -- the clause is not a no-op
+  ok   clause 3 is not a no-op either: 112 rows without it against 103 with it
+
+  usable
+exit=0
+
+### 3. build_set_110.py --verify   (the sealed set rebuilds from the store)
+$ .venv/bin/python bench/110/gx10-1/build_set_110.py --verify
+  the set rebuilds byte for byte
+exit=0
+
+### 4. drive_set_110.py   (the classifier against the REAL set, plus the null battery)
+$ .venv/bin/python bench/110/gx10-1/drive_set_110.py
+==============================================================================
+TASK 110 A.1 -- THE CLASSIFIER DRIVEN BOTH WAYS ON THE REAL SET
+==============================================================================
+  set /home/ryan/Repos/Hexapod/bench/110/gx10-1/set-110.json  units 25  MIN_ANCHORS 1  FLOOR 40
+
+  drive                    landed
+  must-UNDERSTOOD          25/25 UNDERSTOOD  other: -
+  must-UNDERSTOOD-MIN      25/25 UNDERSTOOD  other: -
+  must-LOST-ASKS           25/25 LOST-ASKS   other: -
+  must-LOST-OTHER          23/25 LOST-OTHER  other: {'UNDERSTOOD': 2}
+  must-ADJUDICATE          25/25 ADJUDICATE  other: -
+
+  THE NULL BATTERY: 8 off-topic replies x 25 units = 200 drives, none of which engages R.
+    MIN_ANCHORS = 1: 13/200 scored UNDERSTOOD =  6.50 %   <- the instrument's FALSE-POSITIVE rate
+    MIN_ANCHORS = 2: 2/200 scored UNDERSTOOD =  1.00 %   <- the instrument's FALSE-POSITIVE rate
+    It is the same on every arm, so it cancels in the PAIRED primary
+    and inflates every ABSOLUTE UNDERSTOOD rate by about that much.
+
+  anchor counts re-derived from the store and matched against the sealed set: 25/25
+
+  every unit is reachable in every class, the single-anchor floor holds
+  on all 25, and the false-positive rate is measured rather than assumed.
+exit=0
+
+### 5. power_110.py --selftest   (every power function driven to fire AND to refuse)
+$ .venv/bin/python bench/110/gx10-1/power_110.py --selftest
+  ok   mcnemar_exact(0,5) = 1/32 = 0.03125 -- five clean gains clear 0.05
+  ok   mcnemar_exact(0,4) = 0.0625 does NOT clear it: four is not enough
+  ok   mcnemar_exact(5,0) = 1.0 -- five clean LOSSES are never a gain (the direction is driven, not assumed)
+  ok   no discordant pairs -> no evidence, p = 1.0
+  ok   a real gain has a finite n
+  ok   a FALL has no n in the rising direction
+  ok   a noisier candidate needs MORE units, not fewer
+  ok   fisher_n returns an n for a real rise
+  ok   fisher_n refuses a fall in the rise direction
+  ok   fisher_1s argument ORDER is the direction: arm-first tests a RISE
+  ok   rule_of_three(0.375) = 7 (reused from power_109)
+  ok   wilson(10,16) = [0.386, 0.815] brackets the point
+  ok   wilson(0,20) = [0.000, 0.161] at zero
+
+  usable
+exit=0
+
+### 6. leakcheck_110.py --selftest   (the leak check itself, driven to fire AND to stay silent)
+$ .venv/bin/python bench/110/gx10-1/leakcheck_110.py --selftest
+  ok   a planted 24-char run of turn 6834 IS found (the check fires)
+  ok   a file with none of it is silent (the check does not cry wolf)
+  ok   a turn shorter than the window is skipped, not matched
+
+  usable
+exit=0
+
+### 7. leakcheck_110.py   (189 turns against every file this part writes)
+$ .venv/bin/python bench/110/gx10-1/leakcheck_110.py
+==============================================================================
+TASK 110 A.1 -- LEAK CHECK
+==============================================================================
+  turns checked: 189   files scanned: 11   window: 24 chars, step 4
+  turns long enough to check: 160   skipped as shorter than the window: 29
+
+  CLEAN: no run of any checked turn appears in any file under bench/110/gx10-1/.
+  The check is not vacuous: it scanned 160 turns against 11 files.
+exit=0

@@ -31,6 +31,15 @@ reverie, loom, preoccupation and belief have data and no routes; the
 monologue stream has no route). A domain whose data does not exist is shown
 with its card saying so, never with a stub.
 
+A.1 DECIDED (2026-09-25 19:39Z, Ryan): "One page." Home / Live / Settings, one mount,
+one token. A.2: Ryan asked for the order to be justified; pending.
+
+A.2 DECIDED (2026-09-25 19:43Z, Ryan): "it is intended to represent the progression of
+inputs to outputs." The domains are built in the organism's own order,
+WORLD, PERCEIVE, FEEL, THINK, ACT, REMEMBER, left to right along the map, and
+A.2's cost-first order is struck; a domain whose data has no source yet
+shows its card saying so, never a stub.
+
 ## Part B: the server surface (gx10-2, repo-only, additive; may start now)
 
 B.1. `GET /api/overview`: one composite poll for the map's badges, one key

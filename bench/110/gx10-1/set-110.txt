@@ -1,0 +1,46 @@
+TASK 110 A.1 -- THE BENCH SET, as built.  taken on gx10-1 at 2026-09-25T19:43:35Z
+
+$ .venv/bin/python bench/110/gx10-1/build_set_110.py
+==============================================================================
+TASK 110 A.1 -- THE BENCH SET
+==============================================================================
+
+SELECT: SELECT id, ts, length(text) FROM turns WHERE session_id='reachy' AND role='assistant' AND speech_outcome='spoken' AND length(text)>=120 AND length(text)<300 AND ts>='2026-09-20' ORDER BY id
+  candidates matching the SELECT            103
+  after excluding the base-rate R's         98  (-5)
+  units built                               25
+  rejections while walking: {'anchors': 13, 'multipart': 0, 'no_line': 1}
+
+unit  r_turn_id r_ts                       chars sent anch  line
+u01        6834 2026-09-20T00:21:15.942Z     150    3    8  L01 'Did you?'
+u02        6856 2026-09-20T07:41:12.013Z     182    2    9  L02 'Why that?'
+u03        6880 2026-09-20T20:47:00.714Z     189    3    5  L03 'Say that again?'
+u04        6892 2026-09-20T21:00:57.439Z     166    4    7  L04 'How do you know that?'
+u05        6934 2026-09-21T02:58:41.244Z     160    3    9  M01 'What do you mean by the second part?'
+u06        6951 2026-09-21T03:28:13.327Z     265    4   11  L05 'Since when?'
+u07        6983 2026-09-21T05:37:10.857Z     142    2    5  L06 'You sure about that?'
+u08        7089 2026-09-21T12:01:21.986Z     171    2   11  L07 'Where did that come from?'
+u09        7122 2026-09-21T19:45:00.674Z     120    3    5  L08 'What made you say that?'
+u10        7136 2026-09-21T19:57:39.164Z     126    3    5  M02 'And the first bit?'
+u11        7151 2026-09-21T20:01:01.012Z     155    5    6  L09 'Is that what you meant?'
+u12        7181 2026-09-22T00:36:33.667Z     283    4    7  L10 'Can you put that another way?'
+u13        7216 2026-09-22T03:20:09.460Z     166    2    6  L11 'Go on.'
+u14        7238 2026-09-22T08:01:49.488Z     153    1    6  L12 'Do you actually mean that?'
+u15        7266 2026-09-23T04:25:16.941Z     233    2    9  M03 'What was the last part again?'
+u16        7284 2026-09-23T06:19:41.985Z     265    3   12  L13 'You think so?'
+u17        7374 2026-09-23T17:34:36.186Z     241    3    9  L14 'Was that a guess?'
+u18        7396 2026-09-23T22:48:34.636Z     238    3   10  L15 'Really?'
+u19        7464 2026-09-24T05:57:53.957Z     198    2    8  L16 'Say more about that.'
+u20        7486 2026-09-24T08:18:34.955Z     168    3    5  M04 'Which part of that were you sure about?'
+u21        7506 2026-09-24T15:39:33.394Z     220    5   12  L17 'Is that still true?'
+u22        7526 2026-09-25T02:05:01.278Z     131    2    5  L18 'Who told you that?'
+u23        7570 2026-09-25T05:45:00.425Z     278    4   12  L19 'What made you bring that up?'
+u24        7603 2026-09-25T17:24:48.903Z     184    4    7  L20 'Could you be wrong about that?'
+u25        6836 2026-09-20T00:21:33.515Z     143    3    8  M05 'The second bit -- why that?'
+
+  anchors  min 5 median 8 max 12
+  R chars  min 120 median 171 max 283
+  distinct referring lines: 25 of 25 units
+  R ts span: 2026-09-20T00:21:15.942Z .. 2026-09-25T17:24:48.903Z
+
+(not written; pass --write)
