@@ -277,6 +277,20 @@ green, commit; gated restart; the patch held under `bench/104/gx10-1/`
 between. Owed unchanged: the ~10:30Z confabulation re-read at n 23, M21c
 widened, item 4's three durable fields, then 96 A, 95's re-read, 106.
 
+## Ryan's word on 7544 (2026-09-25 04:33Z)
+
+Ryan, verbatim: "FYI the hard line break at 03:20Z is not a new issue
+from the style changes, the robot exhibited this behavior before several
+times before today." So the narration-with-promise shape PREDATES the
+style block and the M21 marker's 1 of 471 pre-block is an undercount of
+what he heard: the marker matches tool names and prompt-file names in the
+spoken text, and his earlier instances may have taken shapes it does not
+match. For the ~10:30Z re-read: the pre-block base rate is read with the
+WIDENED M21c and the three classes over the whole 09-21 to 09-25 window,
+not only since the block, and the question is whether the 104 fix moves
+the rate, not whether the block did; the block question is closed by his
+word unless the re-read contradicts it.
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
