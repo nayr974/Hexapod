@@ -192,6 +192,91 @@ into each request, so "the block was present" and "the block was empty"
 can be told apart after the fact without recording one character of the
 scene; CONFAB stays a mechanical upper bound a human reads.
 
+## The landing held (2026-09-25 03:38Z, gx10-1's report)
+
+Both halves applied in gx10-1's working tree (+26/-5 lines, +276 tokens by
+`/tokenize`, 3,819 to 4,095, the prediction 266 + 9) and `make test` read
+1 failed / 6,137 passed, deterministic, green at HEAD, red with the edit:
+`tests/test_prefix_warm.py::test_a_withdrawal_moves_the_prefix_too`,
+`assert 7760 <= 7728` (tokens_before 7727, tokens_after 7760, filler 7,
+calls 4). The invariant is right: withdrawing a tool must not make the
+aligned prefix BIGGER, and with the edit it does; the +276 appears to move
+the base past an alignment boundary so the withdrawal rounds up a block.
+gx10-1 held the restart and put an agent on three readings: (1) a real
+aligner defect exposed (any prompt edit could trigger it; in production a
+silent +1,600 cached tokens a turn for ever), (2) the invariant right and
+this prompt sized to violate it, (3) the test brittle to size. The agent
+may not weaken the assertion (a changed test must still fail for the old
+reason, driven must-fail), may not revert the edit (needed to reproduce)
+and may not restart.
+
+RULED: the hold is right and the order is right: (1) lands first if it is
+(1), the prompt behind it; (2) or (3) with a clean repair lands tonight
+as the remedy. ONE ADDITION, operational: the brain unit is `Restart=on-failure`
+(`deploy/brain.service:416`; the `always` was the tower unit, corrected), so a dirty `prompts/TOOLS.md` in the live tree is published by
+a CRASH with nobody's hand on it, and "nobody may restart" is not a
+control anyone holds over that path. The reproduction moves to a copy
+(a `git worktree` on `/dev/shm` with a sparse checkout of `brain/`,
+`tests/` and `prompts/`, or the patch applied in the agent's own copy) and
+the live tree's `prompts/TOOLS.md` goes back to HEAD within minutes, so
+the tree the unit would restart from is a landed one until the landing
+is taken deliberately. The patch is kept as a file under `bench/104/`
+(small text) so nothing is lost. And the aligner's own log line at the
+eventual landing prints the base, the block and the padded total, since
+this is the first time the boundary has been seen to round the wrong
+way and the test is the only instrument that saw it.
+
+## LANDED (2026-09-25 04:05Z, gx10-1's report; restart 04:04:01Z)
+
+Restart at 04:04:01Z on HEAD 7400def3, tree clean, four clauses re-read
+immediately before, 1,232 s since his last turn; wrapper 2577765 / child
+2577770 holding the store on 3 fds; both halves live. The alignment was
+PREDICTED before the restart and read back off the process: `13688 ->
+14400, 678 filler` and `13815 -> 16000 (+2185)`, both exact; seal 14,400,
+served prefix 16,000, no block crossed, no turn pays +1,600.
+
+THE HOLD'S VERDICT: outcome (3), a brittle test, but two findings outrank
+it. (a) `align.py:518-520` returns a base already on a boundary with zero
+slack, and `:536` otherwise lands on the first boundary strictly above
+`c0 + overhead + 1`, so the padded total is monotone in the base EXCEPT at
+exact multiples, where it dips (18 of 18 observed values predicted); the
+test's two arms were bases one token apart and HEAD's exact multiple sat
+on the withdrawn arm, so green at HEAD and red after the edit were one
+phenomenon read from two sides. (b) The old assertion `tokens_after <=
+with_music` could not fail for the fault it was named for: a mutant that
+freezes the seal so a withdrawal never re-counts passes it on both trees;
+two of three mutants invisible to it, all three caught by the four
+assertions that replace it (the receipt that the repair is stricter).
+
+THE LATENT KERNEL, recorded: the last `ALIGN_HEAD` tokens below every
+boundary cannot reach it and pay the next one; ALIGN_HEAD is 34 real
+tokens (three live lines, three filler counts, all 34), so at block 1,600
+the trap is a 34-token window (2.1 percent) and production can lose at
+most one block; the test's four-block step is its `block 8 < head 26`.
+HEADROOM CORRECTED: the live bootstrap base was 13,412 (safe 953), not the
+13,539 `context:` figure, which includes the 127-token prelude; after this
+landing base 13,688, safe headroom 677. The task-55-D flag defused by
+asking the engine: `block_size=4`, `mamba_block_size=16`, 1,600 an exact
+multiple of both; the 1,568 in `tier-a-vllm.log` is a file last written
+09-08.
+
+OWED AND RULED: the log line at `align.py:555-557` / `assembly.py:795-798`
+cannot show a wrong-way round (`13412 -> 14400` and `14380 -> 16000` are
+one shape); tonight was verified by prediction, not by the instrument.
+The drafted patch (a `skipped = (count - n*ceil(c0/n)) // n` field, 0 on
+the live lines, 4 on the failing test; and the early-return line saying
+its slack is ZERO instead of "no filler added") LANDS as its own commit
+with a test driven to read 4 on the test's shape and 0 on the live shape,
+and goes live at the next restart taken for another reason; it does not
+earn a restart of its own.
+
+THE SEQUENCE, now a rule: the first attempt applied the prompt before the
+tests and left an unlanded prompt in the live tree ~15 min against a
+`Restart=on-failure` unit. The order is repair, green, commit; apply,
+green, commit; gated restart; the patch held under `bench/104/gx10-1/`
+between. Owed unchanged: the ~10:30Z confabulation re-read at n 23, M21c
+widened, item 4's three durable fields, then 96 A, 95's re-read, 106.
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute

@@ -559,6 +559,22 @@ other worker's box; a brief names the box it is for.
   characters wide, which is why the 70-char ceiling fired on 18 percent
   of replies and put 182 of 199 mid-sentence openings on the record
   (task 74 R.3, 2026-09-23). A window is stated as its live bounds.
+- A prompt landing is repair, green, commit; apply, green, commit; gated
+  restart, with the prompt's patch held as a file under `bench/NN/`
+  between, never applied to the live tree before the whole tree is
+  green: on 2026-09-25 the first attempt at task 104 applied the prompt
+  first, turned one test red, and left an unlanded prompt in the tree
+  the `Restart=on-failure` brain unit publishes on a crash for about
+  fifteen minutes (gx10-1, 03:5xZ). And the prefix aligner's total is
+  read as a PREDICTION before the landing and off the process after:
+  the padded total is monotone in the base except at exact multiples of
+  the block, where it dips, and the last `ALIGN_HEAD` (34 real) tokens
+  below every boundary cannot reach it and pay the next block, so the
+  log line `13412 -> 14400` and a wrong-way `14380 -> 16000` are one
+  shape until the skipped-block field lands; the bootstrap's headroom is
+  read from the bootstrap base (13,412 before the landing, safe 953),
+  never from the `context:` line, which includes the prelude (task 104,
+  04:04Z; the earlier ~586 was that error, made twice).
 - The quiet gate and `git status` are read in the same call as the
   restart whenever an agent is live in the tree, because a restart
   publishes the disk and an agent may write a line between the gate
@@ -1300,9 +1316,19 @@ other worker's box; a brief names the box it is for.
   before it), while he is awake and talking; when he is away the direct
   read alone decides (gx10-1, 2026-09-25 01:54Z, held ten minutes after
   his 01:43:33Z turn).
-- `make lint` gates every push from 2026-09-25 (task 105 took the tree
-  from 300 to 0); `make test` joins it once the one clock-dependent test
-  is fixed (task 105 B.7). Three traps from that pass: a test that builds
+- `make lint` gates every push from 2026-09-25 (task 105: 300 to 0, of
+  which 115 were fixed in code and 185 scoped out by config, the vendored
+  TTS trio and two per-file E501 ignores; UP006/UP045/UP007, 118 errors,
+  were fixed zero times and return if those files are un-vendored);
+  `make test` AND `make test-orders` gate it too from 2026-09-25 04:2xZ
+  (task 105 B.7, 384bab36: the day comes off the seeded row's own stamp,
+  no clock consulted, driven across four zones with the old code failing
+  only in the skew window; the two seeds that had failed, 790858152 and
+  1280967365, replayed BY NAME and passed, because three fresh seeds
+  passing says nothing about the two that failed). A rule that lives only
+  in the tool it was written for is not yet a rule: the LoadState-first
+  check was written into the watchdog gate by this task and then not
+  applied to a unit name typed by hand the same night (results 105 B.9). Three traps from that pass: a test that builds
   a day from `date.today()` against rows stamped in UTC fails on the
   clock seven hours a day (`tests/contract/test_console_api.py:332`,
   17:00 PDT to midnight), and a gate that fails on the clock trains the
