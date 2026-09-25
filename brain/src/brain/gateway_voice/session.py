@@ -3145,6 +3145,25 @@ class VoiceSession:
             else:
                 self._note_engine_final(event)
 
+    def _take_stt_source(self) -> dict[str, Any] | None:
+        """The second-pass block, and this session no longer has it.
+
+        TASK 108 B.7. **Taken, not read**, and the difference is the whole
+        defect: the block is set on the turn that ran a second pass, and if a
+        later row merely READS it, a turn that never called the second pass
+        publishes the previous turn's numbers under its own timestamp. gx10-1
+        found exactly that -- `stt_source='second_pass'` and
+        `second_pass_ms=113.9` identical on a 16:48Z voice turn and on
+        wake-triggered turns at 17:20Z and 17:24Z that had no speech at all.
+
+        Same family as the `_audio_run_id` fallback results 95 removed: a
+        value that survives its turn ON PURPOSE, consulted by a turn it does
+        not belong to. The fix is the same one -- take it with the turn, so
+        the next turn can only find `None`.
+        """
+        block, self._stt_source = self._stt_source, None
+        return block
+
     async def _maybe_second_pass(self, text: str) -> str:
         """Re-read the committed utterance, or return `text` unchanged.
 
@@ -4196,9 +4215,12 @@ class VoiceSession:
                         else SPEECH_ENDS.peek(self.session_id)
                     ),
                     speaker=_speaker_block(speakers),
-                    #: TASK 108, and taken with the rest of the turn's marks
-                    #: so it can never bleed into the next row.
-                    stt_source=self._stt_source,
+                    #: TASK 108 B.7: TAKEN, so it cannot bleed into the next
+                    #: row. This line read the field until B.7 and the comment
+                    #: above it claimed the property it did not implement --
+                    #: which is how a wake turn came to publish a voice turn's
+                    #: second-pass numbers.
+                    stt_source=self._take_stt_source(),
                     #: TASK 44: what the LISTENER got. `None` on every socket
                     #: and every reply the body reported no position for, which
                     #: is the deployed app and every test double -- absent, not

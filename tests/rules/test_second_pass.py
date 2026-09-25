@@ -258,3 +258,79 @@ def test_a_timeout_carries_no_status_either():
     r = run(post=slow, deadline_ms=100)
     assert r.source == SOURCE_TIMEOUT
     assert r.http_status is None
+
+
+# ------------------------------------------------- B.7: it must not bleed
+
+
+def _session():
+    from brain.gateway_voice.config import VoiceConfig
+    from brain.gateway_voice.session import VoiceSession
+
+    async def _json(frame):
+        return None
+
+    async def _bytes(data):
+        return None
+
+    rows: list[dict] = []
+    s = VoiceSession(send_json=_json, send_bytes=_bytes, config=VoiceConfig(),
+                     stt_engine=None, tts_engine=None, ledger=rows.append)
+    return s, rows
+
+
+def test_the_second_pass_block_is_TAKEN_with_the_marks_not_merely_read():
+    """TASK 108 B.7. The block is per-TURN and must leave with its turn.
+
+    gx10-1 found `stt_source='second_pass'` and `second_pass_ms=113.9`
+    IDENTICAL on a 16:48Z voice turn and on wake-triggered turns at 17:20Z and
+    17:24Z that had no speech at all. The field was set on the turn that ran a
+    second pass and then READ by every later row, so a turn that never called
+    the second pass published the previous turn's numbers as its own.
+
+    Same family as the `_audio_run_id` fallback results 95 removed: a value
+    that survives its turn on purpose, consulted by a turn it does not belong
+    to.
+    """
+    s, _rows = _session()
+    s._stt_source = {"stt_source": SOURCE_SECOND_PASS, "second_pass_ms": 113.9,
+                     "streaming_chars": 18, "second_pass_chars": 19,
+                     "texts_differ": True, "second_pass_truncated": False,
+                     "second_pass_status": None}
+
+    taken = s._take_stt_source()
+    assert taken is not None and taken["second_pass_ms"] == 113.9
+    assert s._stt_source is None, (
+        "TAKEN, not read: the next turn's row must not be able to find it")
+    assert s._take_stt_source() is None, "and it is gone, not merely stale"
+
+
+def test_a_turn_that_ran_no_second_pass_carries_NULL_not_the_last_turn_s():
+    """The wake-triggered turn that follows a voice turn. Every second-pass
+    field NULL, because nothing joined for THIS turn -- absent, never the
+    previous turn's value wearing this turn's timestamp."""
+    from brain.gateway_voice.marks import build_turn_marks_row
+
+    s, _rows = _session()
+    s._stt_source = {"stt_source": SOURCE_SECOND_PASS, "second_pass_ms": 113.9,
+                     "streaming_chars": 18, "second_pass_chars": 19,
+                     "texts_differ": True, "second_pass_truncated": False,
+                     "second_pass_status": None}
+
+    # turn 1: the voice turn. It takes the block.
+    row1 = build_turn_marks_row(
+        {"speech_end": 10.0, "final": 10.5}, session_id="reachy",
+        socket_id="s1", run_id="r1", now_monotonic=100.0, now_wall=1_700_000_000.0,
+        stt_source=s._take_stt_source())
+    assert row1["stt_source"] == SOURCE_SECOND_PASS
+    assert row1["second_pass_ms"] == 113.9
+
+    # turn 2: a wake turn, no speech, no second pass.
+    row2 = build_turn_marks_row(
+        {"final": 20.0}, session_id="reachy", socket_id="s1", run_id="r2",
+        now_monotonic=200.0, now_wall=1_700_000_100.0,
+        stt_source=s._take_stt_source())
+    for field in ("stt_source", "second_pass_ms", "streaming_chars",
+                  "second_pass_chars", "texts_differ", "second_pass_truncated",
+                  "second_pass_status"):
+        assert row2[field] is None, f"{field} carried forward from the voice turn"

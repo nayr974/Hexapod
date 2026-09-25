@@ -692,3 +692,43 @@ across the mic and reply rows.
 
 **All six values are positive**, so the `playback.py:436-441` negative
 regression is not recurring.
+
+## B.7 — the second-pass block bled into turns that never ran one, and it was my comment that lied
+
+gx10-1's read: `stt_source='second_pass'` and `second_pass_ms=113.9`
+**identical** on a 16:48Z voice turn and on wake-triggered turns at 17:20Z and
+17:24Z that had no speech at all.
+
+**The defect is one word.** `self._stt_source` is set in `_maybe_second_pass`
+on the turn that runs a second pass, and the row builder **read** it. Nothing
+cleared it, so every later row found the last one — a wake turn publishing a
+voice turn's numbers under its own timestamp.
+
+**The comment on that very line claimed the property it did not implement:**
+
+    #: TASK 108, and taken with the rest of the turn's marks
+    #: so it can never bleed into the next row.
+    stt_source=self._stt_source,
+
+I wrote that. It is read, not taken, and a reader checking the comment instead
+of the code would have concluded the field was safe. That is worse than no
+comment: the marks beside it really are taken
+(`marks, self.marks = self.marks, {}`), so the claim was plausible.
+
+**Same family as the `_audio_run_id` fallback results 95 removed**, and worth
+naming as such: a value that survives its turn *on purpose*, consulted by a
+turn it does not belong to. The fix is the same one — take it with the turn:
+
+    def _take_stt_source(self) -> dict[str, Any] | None:
+        block, self._stt_source = self._stt_source, None
+        return block
+
+So a turn that ran no second pass can only find `None`, and every second-pass
+field on its row is NULL rather than the previous turn's value.
+
+Two tests, both failing before (`session.py` stashed alone, tests kept): that
+the block is **taken** and gone on the second ask, and that a wake-triggered
+turn following a voice turn reads NULL on all seven fields.
+
+`make lint` clean. `make test`: **6,261 passed, 0 failed.** Lands with B.6 at
+gx10-1's next gated restart.
