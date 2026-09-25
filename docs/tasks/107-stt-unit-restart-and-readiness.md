@@ -47,6 +47,54 @@ a live service share an executable, which is the normal case; and a line
 that prints a sentence about what it did not do is worse than one that
 prints nothing, because the transcript then defeats the review.
 
+## Part A closed (2026-09-25 05:38Z, gx10-2, results 107 at 2dfc03e8); Part C added
+
+DRIVEN: one SIGTERM to MainPID 788157 at 05:36:28.944Z; /health 000 at
+28.977; systemd scheduled the restart at :34 (counter 1) and started at
+:36; /health 200 at 36.622Z. 7.6 s, no hand, RestartSec 5 + ~2.5 s start,
+against 22 s and NRestarts 0 before. A.1: Restart=always, RestartSec 15 s
+-> 5 s to match Tier B, reason in the header; `systemctl --user stop` is
+still honoured. A.2: ExecStartPost polls /health on
+`${HEXAPOD_BIND_ADDR}:18801`, BOUNDED at 120 s inside the 12 min
+TimeoutStartSec (a departure from Tier B's unbounded `until`, ACCEPTED:
+a bounded poll that fails the start is the better shape and Tier B's is
+the one to bring into line), in the idiom the unit already used for its
+TTS ExecStartPre at :355. The gap: before, active 05:28:24Z and /health
+200 at :32 (8 s active-but-deaf); after, ActiveEnterTimestamp
+05:35:56.000Z against first 200 at 56.059Z, with `systemctl restart` not
+returning until health answered; the two are a cold start and a warm one
+and are not a like-for-like timing, and the property bought is a zero
+window BY CONSTRUCTION, not a smaller number. Publish mute 2.5 s against
+the ~10 s announced. Route: the symlinked unit edited in place,
+`systemd-analyze --user verify` clean, daemon-reload, values read back
+from `systemctl show`. Owed: gx10-1's confirmation of STT over the link.
+
+## Part C: the same two edits on `tts-qwen3-vc.service` (gx10-2, now)
+
+gx10-2's finding: the three speech units still disagree, and TTS carries
+the identical defect in both halves (Restart=on-failure, RestartSec 15 s,
+no readiness barrier), so a SIGTERM to the TTS engine today leaves the
+robot mute with no automatic recovery, and its `active` is not serving.
+
+C.1. Restart=always, RestartSec 5 s, the reason in the header; the
+`Requires=`/`After=` on Tier B's successor unit unchanged.
+
+C.2. A bounded ExecStartPost polling the exact URL the brain probes for
+TTS readiness (name it from the brain's voice gateway source, not from
+memory) on the bound address, in this unit's own idiom, with the bound
+chosen from the unit's measured start (the TTS load is longer than STT's;
+read its last three starts from the journal before choosing).
+
+C.3. The same publish shape as Part A: step line with the expected mute
+(the TTS start time from the journal, not a guess), symlink edit,
+verify, daemon-reload, restart, values from `systemctl show`, the
+readiness URL 200, then ONE SIGTERM to MainPID with the recovery timed
+from the journal, in the same announced window. gx10-1 confirms TTS over
+the link after. The three-unit table in the results, agreeing, or naming
+what still differs and why (Tier B's unbounded `until` is the candidate:
+if it is brought to a bound, it is its own one-line commit with its
+reason, or left with the reason it stays).
+
 ## Hazards
 
 The live STT's key file and argv untouched; the bind address unchanged;
