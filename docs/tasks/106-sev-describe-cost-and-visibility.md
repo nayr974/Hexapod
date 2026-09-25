@@ -223,6 +223,25 @@ After a day of rows the `non_event_reason` split is read and the
 prompt-or-trigger question is briefed on SEV's own quality, per Ryan's
 ruling.
 
+## D.6, the first `non_event_reason` read (2026-09-25 12:46Z, gx10-1, results 106 D.6)
+
+n 31 calls since the 08:22:31Z publish, ALL inside one 11.7-minute occupied
+window (08:22:39 to 08:34:21Z; `person.leave` 08:34:33Z, no arrival since,
+no describe in the four hours to 12:42Z, which is the low-motion trigger's
+presence gate working, checked against perception alive, SEV not paused,
+and the bound filter). Split: `model_none` 23, `no_event_line` 0 (never
+written; the constant is reachable at sev.py:1397 and :1922 notes
+truncation lands there, so NOT YET OBSERVED, not unreachable; it needs a
+window with a truncating reply). Crosstab: lowmotion/non_event/model_none
+22, motion/event 6, lowmotion/event 1, motion/camera_narration 1,
+motion/non_event/model_none 1; so 22 of 23 low-motion fires found nothing
+and 7 of 8 motion fires found something, NOT the exact pairing the
+marginals (23/23, 8/8) suggested; gx10-1 caught its own near-send.
+`gate_motion` separates the triggers with no overlap at the 8.0
+threshold (lowmotion <= 4.819, motion >= 8.187). B.1's question (why
+low-motion fires find nothing) untouched at this n. The split's first
+reading says the trigger side, on one window.
+
 ## Record
 
 `docs/results/106-sev-describe-cost-and-visibility.md`; CLAUDE.md's
