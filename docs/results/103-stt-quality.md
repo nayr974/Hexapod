@@ -223,3 +223,36 @@ utterance was in flight. Any speech in that 22-second window was lost. The hour
 
 Both are unit edits to the live STT and neither was made — this task's hazards
 put that unit out of bounds, and a change to it is its own gated deploy brief.
+
+## Incident 2026-09-25 05:28:10Z, the brain-side read (gx10-1)
+
+gx10-2 stopped the live STT by accident at 05:28:10Z (a `pkill -x` on the
+shared binary during stand-in cleanup), restarted it by hand at 05:28:24Z,
+`/health` 200 at 05:28:32Z. The turn store is on gx10-1, so only this box
+can say whether anything of Ryan's was in flight.
+
+**NOTHING OF HIS WAS LOST.** Window 05:27:30Z-05:29:30Z, `session_id =
+'reachy'` only, keys selected by name, no text column read:
+
+- **`turns` in the window: 0.**
+- **`runs` in the window: 0.**
+- **`brain.gateway_voice` ledger rows in the window: 0** -- and 0 across
+  the wider 05:20-05:45Z window, whose 90 rows are all perception, the
+  scheduler and the mind faculties.
+- The brain log carries **no** STT / websocket / reconnect / 1006 line in
+  05:27-05:29Z (bounded `tail -c`, not a bulk read).
+
+**His last turn before the window was `turns.id` 7550 at 04:16:47.949Z**,
+71 minutes earlier; **there is no turn after it at all** as of this read.
+So the sentence is: *his last turn was at 04:16:47.949Z, nothing between,
+and no turn after* -- the STT was stopped and restarted inside a silence.
+
+**ONE THING THIS DOES NOT SHOW, said plainly rather than left to be
+misread:** the absence of a `brain.gateway_voice` row is **not** evidence
+that the brain would have noticed a mid-session drop. It is evidence that
+**no voice session was open**. Those are different claims, and only the
+second is supported here. Whether a drop during an open session leaves a
+row is task 107's question, not this one's.
+
+Queries, windows and counts: the read was taken at 2026-09-25 ~05:5xZ
+against `hexapod.db` opened `mode=ro`.
