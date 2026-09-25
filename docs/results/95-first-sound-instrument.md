@@ -588,3 +588,80 @@ since `socket_id` plus time already does it. It is needed to make the
 join **checkable** -- a shared key would let a reader detect the shift
 instead of trusting the ordering. That is a smaller claim than item (4)
 made, and it is the honest one.
+
+## gx10-2, B.5 — the reply names the mark it answers (2026-09-25)
+
+gx10-1's read settled item (4): the row it joins on `socket_id` is **per
+session** — one socket, 24 `turn_marks` rows over 20 minutes — so a `run_id`
+on the `speech_end` row was never the fix. The reply row names the mark
+instead.
+
+**The failure being removed is silent and cumulative**, which is why a key and
+not a better heuristic: an utterance that is never answered has a `speech_end`
+row and no reply row, and a slow reply is overtaken by the next utterance.
+Either way a nearest-in-time pairing hands a reply the wrong anchor, every
+later reading on that socket is measured from the wrong end of speech, and
+nothing in the output says so.
+
+### What landed
+
+* `row_keys.MARKS_SPEECH_END_KEY`, declared there and **re-exported** by
+  `marks.py` — that file's own comment records the fault of "a reader and a
+  writer with two strings for one key", so the constant has one home.
+* `build_turn_marks_row(..., speech_end_key=...)`, written as the wall-clock
+  stamp on the **same clock pair** `anchor_ts` uses, so the reply's key and the
+  anchor row's `anchor_ts` compare by string equality and never by arithmetic.
+* `marks.join_speech_end(reply, candidates, allow_key=True)` returning
+  `(row, how)` with `how` in `key` / `time` / `none`. **The label is the
+  point**: a time join is not wrong often, it is wrong silently, and a column
+  mixing the two is unreadable without knowing which produced each row.
+* `gateway_voice/speech_end_registry.SPEECH_ENDS` — one process-wide slot per
+  session, the same shape as `turn/committed.COMMITS`, `turn/heard.HEARD` and
+  `speech_outcome.RECORDER`, because the two halves are written by two sockets.
+  `peek`, not `take`: one turn writes more than one row (a cut, a null run, the
+  reply) and all of them answer the same mark, so clearing on the first would
+  silently drop the rest to a time join. A slot older than 30 s is refused —
+  a stale anchor would be labelled `key` and be wrong, which is worse than none.
+
+### The tests, and what kind of evidence each is
+
+Six, all failing before B.5 — on `ImportError`, because the code they call is
+new. That is weaker evidence than an assertion and is said so here.
+
+**One of them does better than that.** `test_a_slow_reply_takes_an_unanswered_
+utterance_s_anchor_on_a_time_join` runs **both joins on the same data** and
+asserts the time join takes the orphan:
+
+```
+assert by_time is orphan, (
+    "precondition: a time join DOES take the orphan here -- if this fails "
+    "the case no longer demonstrates the defect and must be rebuilt")
+assert by_key is answered
+```
+
+so the defect is demonstrated rather than claimed, and the precondition fails
+loudly if a future change makes the case stop exercising it.
+
+The others: a socket rotation mid-turn (the key crosses it, and never crosses a
+session); `none` rather than a guess when there is nothing to pair with; the
+registry handover end to end; a stale slot refused; and `peek` not clearing.
+
+**A verification of mine that proved nothing, and was redone.** The first
+fail-first check ran `git stash push` on three paths, one of which
+(`speech_end_registry.py`) was **untracked** — so nothing was stashed, the
+tests ran against the new code, and they passed. `git stash pop` then reported
+"No stash entries found", which is the only reason I noticed. Redone by
+reverting the tracked files and moving the new module aside, which does fail on
+import as reported above.
+
+### Two contract tests caught it, correctly
+
+`test_row_keys.py::test_the_writer_writes_exactly_what_is_declared[turn_marks]`
+and `test_turn_cut.py::test_the_turn_marks_row_is_unchanged_by_the_instrument`
+both failed on the undeclared field — the row-key contract doing exactly its
+job. Declaring the key in `row_keys.py` fixed both.
+
+`make lint` clean. `make test`: **6,174 passed, 0 failed.**
+
+Lands on gx10-1 at a later gated restart.
+

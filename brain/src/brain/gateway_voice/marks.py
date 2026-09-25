@@ -57,7 +57,12 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from ..row_keys import DIARIZATION_EVENT, MARKS_MIC, TURN_MARKS_EVENT
+from ..row_keys import (
+    DIARIZATION_EVENT,
+    MARKS_MIC,
+    MARKS_SPEECH_END_KEY,
+    TURN_MARKS_EVENT,
+)
 
 log = logging.getLogger(__name__)
 
@@ -92,6 +97,12 @@ WRITER = "brain.gateway_voice"
 #: `gateway_voice/session.py:_heard_block` and READ here, in `MARK_NAMES` and
 #: in `_CHAIN`'s two spans; it was three string literals in two files.
 FIRST_HEARD = "first_heard"
+
+#: TASK 95 B.5: the reply row's name for the `speech_end` mark it answers.
+#: FROM `row_keys.py` AND RE-EXPORTED, like the two event discriminators above
+#: and for the same reason that file gives: a reader and a writer with two
+#: strings for one key is a fault this tree has already had.
+SPEECH_END_KEY = MARKS_SPEECH_END_KEY
 
 #: The marks, in the order the turn produces them. `speech_end` is the VAD
 #: anchor of the docstring; the other eight are `VoiceSession.marks` verbatim.
@@ -221,6 +232,49 @@ def first_heard_ms(row: Mapping[str, Any]) -> float | None:
     value = float(value)
     return value if value >= FIRST_HEARD_FLOOR_MS else None
 
+
+def join_speech_end(
+    reply: Mapping[str, Any],
+    candidates: list[Mapping[str, Any]] | tuple[Mapping[str, Any], ...],
+    *,
+    allow_key: bool = True,
+) -> tuple[Mapping[str, Any] | None, str]:
+    """Pair a reply's row with the `speech_end` row it answers.
+
+    Returns `(row, how)` where `how` is **`key`**, **`time`** or **`none`**, so
+    every reading can say which join produced it. That label is the point: a
+    time join is not wrong often, it is wrong SILENTLY, and a column mixing
+    the two is unreadable without it.
+
+    `key` is exact: the reply carries the stamp of the mark it consumed and it
+    is matched against the anchor row's own `anchor_ts`. It crosses a socket
+    rotation, and it reaches past an utterance that was never answered.
+
+    `time` is the fallback for rows written before B.5 or by a path with no
+    commit to hand over: the nearest `speech_end`-anchored row on the same
+    session at or before the reply's anchor. **It takes the wrong row whenever
+    a slow reply is overtaken by a later utterance**, which is exactly what
+    the key exists to fix, and it never crosses sessions.
+    """
+    session = reply.get("session_id")
+    pool = [r for r in candidates
+            if r.get("session_id") == session and r.get("anchor") == "speech_end"]
+    if not pool:
+        return None, "none"
+    if allow_key:
+        key = reply.get(SPEECH_END_KEY)
+        if key:
+            for r in pool:
+                if r.get("anchor_ts") == key:
+                    return r, "key"
+    at = reply.get("anchor_ts")
+    if not at:
+        return None, "none"
+    earlier = [r for r in pool if (r.get("anchor_ts") or "") <= at]
+    if not earlier:
+        return None, "none"
+    return max(earlier, key=lambda r: r.get("anchor_ts") or ""), "time"
+
 def _ms(start: float | None, end: float | None) -> float | None:
     if start is None or end is None:
         return None
@@ -251,6 +305,7 @@ def build_turn_marks_row(
     speaker: Mapping[str, Any] | None = None,
     mic: Mapping[str, Any] | None = None,
     heard: Mapping[str, Any] | None = None,
+    speech_end_key: float | str | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
 
@@ -286,6 +341,24 @@ def build_turn_marks_row(
         "drive": bool(drive),
         "driven": bool(driven),
         "anchor": anchor_name,
+        # TASK 95 B.5: the identity of the `speech_end` mark THIS REPLY
+        # answers, as the wall-clock stamp that the microphone socket's own
+        # row carries in `anchor_ts`. One socket writes many rows (24 over 20
+        # minutes on one socket, gx10-1's read), and only the reply's row
+        # knows the run, so the two halves have to be paired. Pairing them on
+        # socket and time fails SILENTLY and cumulatively: an utterance that
+        # is never answered is handed to the next reply, and every later
+        # pairing on that socket is shifted. `None` when the gateway had no
+        # commit to hand over, and the reader then says it fell back to time.
+        SPEECH_END_KEY: (
+            None if speech_end_key is None
+            #: A str is already the stamp (the registry hands one over); a
+            #: float is this socket's own monotonic mark and is converted on
+            #: the same clock pair as `anchor_ts`, so the two are comparable
+            #: by string equality and never by arithmetic.
+            else speech_end_key if isinstance(speech_end_key, str)
+            else _iso(now_wall - (now_monotonic - float(speech_end_key)))
+        ),
         "anchor_ts": _iso(now_wall - (now_monotonic - anchor)) if anchor is not None else None,
         "transcript_chars": len(transcript or ""),
         "transcript_words": len((transcript or "").split()),
