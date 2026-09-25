@@ -123,6 +123,24 @@ B.2, B.3); RULED: gx10-2 builds them next after 112 B.4, B.1 and B.2 first
 (small, behind knobs), B.3 after a read of align.py's block placement, each
 in a worktree, and gx10-1 runs each against arm A interleaved as it lands.
 
+## B.1 built (2026-09-25 20:06Z, gx10-2, 25925b63; 6,313 / 0)
+
+`BRAIN_ALIGN_HEAD_CONTINUES=1`, default off, read at call time. Today's
+header: "(Padding only, so the stable prefix above ends on a whole attention
+block. It carries no instruction and no content; ignore it.)" The candidate:
+"(The lines above are your own recent speech, and the words below are
+padding that carries no content. The conversation continues directly after
+them.)" Held at 34 tokens BY MEASUREMENT: candidate phrasings searched
+against a real tokenizer until one read exactly 34 while saying both
+things and ending forward; a parametrised test counts both headers under
+every Qwen tokenizer on the box (3.5-4B, 3.8-Flash-Next, 3.6-35B-A3B,
+3.8-27B) and asserts equality; the embedding model (bge-small, 35 vs 36) is
+named as the exception. The aligner's own invariant, `align_filler(w)` a
+prefix of `align_filler(w+1)`, asserted under both headers. Nine tests fail
+with align.py alone stashed. Built on main behind the knob (right for a box
+that runs no brain; the worktree rule is gx10-1's). gx10-1 runs it against
+arm A on the sealed 25.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench
