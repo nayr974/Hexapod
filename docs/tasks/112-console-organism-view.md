@@ -108,6 +108,21 @@ mood.valence/arousal read the mood ledger payload's field names as written
 in code (empty rather than wrong if they differ live), and rows/hour are
 estimates from cadence, not measured. ACCEPTED as shaped. B.3 next.
 
+## B.2 corrected from the live store (2026-09-25 18:41Z, gx10-1's read)
+
+(1) The `mood` ledger row's keys are `event ts v a label bored r drives`;
+`valence` and `arousal` do not exist (0 of 91 rows in 24 h; `v` and `a` on 91
+of 91, typeof real; json_type object on all 1,448, so not the encoding
+trap). As built the two mood series return empty forever. Fix: read `v` and
+`a`, with a test seeded from the writer's constant. (2) Every rows/hour
+estimate was 15 to 65x high: over the 24 h to 18:39Z, mood 91 (3.8/h), 
+first_sound 91 (3.8), run FINAL 46 (1.9), second_pass 21 (0.9). The day is
+bimodal (about twenty minutes of his speech), so the catalogue column becomes
+"rows/24 h (a day, not an hour of talking)" and reach derives from it; the
+predicates (second_pass = turn_marks with non-null stt_source; first_sound =
+non-null chain; run = state FINAL) reconciled before the table is fixed.
+Both to gx10-2 in the B.3 push.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
