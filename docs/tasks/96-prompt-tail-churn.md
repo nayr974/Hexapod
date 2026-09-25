@@ -118,6 +118,35 @@ restart and reads the 12-of-99 mode against its control by the power
 line (a mode of 12 in 99 against 0 clears at about 25 of his turns), with
 the reseal line's `skipped` and slack quoted.
 
+## Lever (b) built (2026-09-25 10:54Z, gx10-2, 8e8de7ed; 6,250 / 0); the landing ruled
+
+`BRAIN_HISTORY_DEFER_RESEAL`, default OFF. Both entry points gated
+(`_schedule_per_turn_seal`, `_on_history_reseed`'s per-turn branch), each
+naming the other. `_defer_per_turn_seal` is `_defer_warm`'s shape: one
+pending record per session latest-wins, registration as `if not
+on_release(...)` because the valve can open between `held()` and
+registering. BACKSTOP DRIVEN: 60 s (today's window p50 ~13 s), then seal
+anyway, WARNING, counted in `seal_deferrals()`; the test lets no release
+come and asserts the seal and `backstop == 1`. Seven tests failing before
+(app.py alone stashed, tests kept). Stale citation separately (04abe9ab).
+CORRECTIONS to results 96 B's caller names: `rebuild_prelude_and_rewarm`
+is a module function in `context/prelude.py`, not a Brain method; in this
+tree `reseal_history`'s other callers are `summarise_history` (app.py:3566)
+and `_arm_summary_retry` (:4084), and `realign_and_rewarm` does not call
+it directly; the test asserts none of the four contains the deferral.
+
+RULED: (1) `seal_deferrals()` goes on `/health` beside
+`prefix_warm_deferrals` (two lines and a test; the contract's row-key
+implications named in the commit), gx10-2 now. (2) gx10-1 confirms the
+four callers on its own tree before landing, then lands OFF at a gated
+restart (a pure sanity pass: `/health` shows the field at zeros, the
+aligner's lines unchanged), then ON at the next gated restart with the
+knob in the unit's env by the file's convention, both while Ryan is
+quiet; the read is the 12-of-99 mode against its control by the power
+line, and `seal_deferrals()`'s deferred / resumed / backstop counts on
+`/health`, a non-zero backstop meaning replies ending without an
+`audio.end`, looked at rather than shrugged at.
+
 ## Part C: publish and read (gx10-1)
 
 C.1. The next gated restart after the commit lands (one re-align and
