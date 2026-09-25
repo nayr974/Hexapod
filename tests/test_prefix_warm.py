@@ -34,6 +34,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import math
 import pathlib
 from types import SimpleNamespace
 
@@ -41,7 +42,7 @@ import httpx
 import pytest
 from brain.app import WARM_PRIORITY, WARM_TEXT, Brain, Config
 from brain.context import ContextAssembler
-from brain.context.align import BlockSize
+from brain.context.align import ALIGN_HEAD, BlockSize
 from brain.context.tokenizer import tier_a_counter
 from brain.gateway import EngineError, UsageDelta
 from brain.row_keys import WARM_SEALED_TAIL
@@ -345,6 +346,47 @@ def aligned_brain(**cfg) -> tuple[Brain, FakeCounter]:
     return brain, counter
 
 
+#: `ALIGN_HEAD`'s own cost under the stub counter above (`len(text.split())`).
+#: It is the FIXED PRICE OF PADDING AT ALL: `align_filler(0)` is the empty
+#: string, so a base that is not already on a boundary cannot be moved without
+#: paying this header first, and `align.py:536` then aims at the first boundary
+#: strictly above `base + head + 1`.
+#:
+#: On the box the same quantity is **34 real tokens**, read three ways out of
+#: the live alignment lines (total minus base minus filler words, each filler
+#: word being exactly one token): `13198 -> 14400, 1168 filler words` and
+#: `13412 -> 14400, 954 filler words` and `14527 -> 16000, 1439 filler words`,
+#: 2026-09-24/25 in `~/.local/state/hexapod/log/brain.log`. Three different
+#: filler counts giving the same 34 is what rules out a per-word error.
+STUB_ALIGN_HEAD_TOKENS = len(ALIGN_HEAD.split())
+
+
+def sealed_total(base: int, block: int, *, head: int = STUB_ALIGN_HEAD_TOKENS) -> int:
+    """What `PrefixAligner.align` returns for a prefix counting `base` tokens.
+
+    Two branches, both read off the source rather than off a fixture:
+
+    * `align.py:518-520` -- a base already on a boundary needs no filler and
+      is returned UNPADDED, with zero slack.
+    * `align.py:536` -- anything else aims at
+      `block * ceil((base + head + 1) / block)`, because the header goes in
+      before the first filler word does.
+
+    **So the aligned total is not a monotone function of the base**, and the
+    only discontinuity is the early return: the last `head` tokens below every
+    boundary cannot reach that boundary and pay the next one instead, while
+    the boundary itself pays nothing. With `block=8` and `head=26` that is a
+    four-block step; on the box (`block=1600`, `head=34`) it is one block,
+    1,600 cached-prefix tokens on every turn for as long as the prompt sits
+    there, and 34 of the bootstrap's 988 tokens of headroom are in that zone.
+    Asserted here rather than papered over, so a change to either branch is a
+    failing test and not a silent block.
+    """
+    if base % block == 0:
+        return base
+    return block * math.ceil((base + head + 1) / block)
+
+
 def test_the_alignment_seals_the_prompt_the_turn_sends():
     """The seal is computed over the tools-bearing prompt, and the brain
     records WHICH specs it was computed with.
@@ -462,11 +504,29 @@ async def test_a_family_re_registered_with_the_same_tools_is_not_a_change():
 @pytest.mark.asyncio
 async def test_a_withdrawal_moves_the_prefix_too():
     """A family that goes is the same shift in the other direction: the
-    integration went unreachable and its tools left the head of the prompt."""
+    integration went unreachable and its tools left the head of the prompt.
+
+    **What this line used to assert, and why it was not the invariant**
+    (2026-09-25, reading task 104's `prompts/TOOLS.md` edit). It said
+    `tokens_after <= with_music`: a smaller tool set cannot cost more tokens.
+    That is true of the BASE count and false of the SEAL, and it passed at HEAD
+    by coincidence -- `FakeCounter` charges one token per spec, so the two arms
+    of this test are two bases one token apart, and at HEAD the withdrawn arm
+    happened to land on 7512, an exact multiple of the 8-token test block, and
+    was returned with no padding at all. Task 104's `+276` moved the whole
+    prompt tree and the exact multiple moved with it, onto the arm that KEEPS
+    the tool: with-music 7728 unpadded, withdrawn 7727 -> 7760. The withdrawal
+    did not get worse; the comparison was reading one arm's luck.
+
+    So the total is asserted against the aligner's own contract
+    (`sealed_total`), which holds at every base, and the monotonicity is
+    asserted where it is real: on `tokens_before`.
+    """
     brain = realignable()
     brain.tools.register_family("music", [tool("roon_play", family="music")])
     await brain._realign_task
     with_music = brain.aligned.tokens_after
+    base_with_music = brain.aligned.tokens_before
 
     brain._realign_after = 0.0
     brain.tools.withdraw_family("music")
@@ -474,7 +534,25 @@ async def test_a_withdrawal_moves_the_prefix_too():
     assert result["ran"] is True
     assert brain.aligned_tool_specs is not None
     assert "roon_play" not in [s["function"]["name"] for s in brain.aligned_tool_specs]
-    assert brain.aligned.tokens_after <= with_music
+
+    # The seal was recomputed against the SMALLER tool set. This is the
+    # quantity the old `<=` could not see: a realign that never re-counted
+    # would keep the four-tool base and the four-tool total, and `<=` passes on
+    # an unchanged total.
+    assert brain.aligned.tokens_before == base_with_music - 1, (
+        "the base is one token smaller, because one spec left the count")
+    assert brain.aligned.tokens_after % 8 == 0, "still a whole block"
+    # ... and it is the smallest block that base can reach, so a withdrawal
+    # never buys a block it did not need.
+    assert brain.aligned.tokens_after == sealed_total(brain.aligned.tokens_before, 8)
+    # The honest form of the old line, and a real bound: a withdrawal can cost
+    # at most the one boundary `ALIGN_HEAD` will not fit under, never more.
+    # `sealed_total(b) <= block*ceil(b/block) + block*ceil(head/block)` and
+    # `block*ceil(b/block)` is monotone, so this holds for every prompt tree.
+    assert brain.aligned.tokens_after <= with_music + 8 * math.ceil(
+        STUB_ALIGN_HEAD_TOKENS / 8), (
+        f"withdrawing a family cost more than one ALIGN_HEAD's worth of "
+        f"boundary: {with_music} -> {brain.aligned.tokens_after}")
 
 
 @pytest.mark.asyncio
