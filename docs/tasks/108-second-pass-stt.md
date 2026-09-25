@@ -160,6 +160,43 @@ knob's value placed by the parser route from the same file the STT key
 lives in (never on an argv, never echoed); the URL and deadline stay at
 their defaults unless the step line says why not.
 
+## The key question, answered (2026-09-25 08:00Z, gx10-2, 2253c33d)
+
+gx10-1 held the ON restart on a question the brief had left implicit:
+the brain had no second-pass key configured, and a wrong key rejected
+inside the 250 ms deadline could have looked like a slow service. From
+the box, names and status codes only: both units pass the same --config
+path, that file holds one api-key line, and the same secret returns 200
+on :18801 and :18804; config.py falls back to `BRAIN_VOICE_STT_KEY` when
+`BRAIN_VOICE_SECOND_PASS_KEY` is empty, so nothing is set and no value
+crosses a message. A 401 always classified as `second_pass_error`
+(HTTPError is a URLError); what was missing was the STATUS, now
+`second_pass_status` on the row (401 on a 401; None on transport failure
+or timeout; three tests, the first assertion passing before the change
+as the evidence the classification was already right). The unit has
+carried `--access-log` (method, path, status, remote; no body) since
+0f31d9cf; the brain is 192.168.200.1 and the local probe 192.168.200.2, so
+the first real request is readable without parsing. The ON restart: pull
+2253c33d, green, one authenticated probe after the hour read, then the
+gated restart with only `BRAIN_VOICE_SECOND_PASS=1` added.
+
+## The hour of record (2026-09-25 08:02Z, gx10-2): the second pass costs the voice nothing measurable
+
+07:01:30 to 08:00:14Z, n 3,524 at 1 Hz: MemAvailable 54.22 / 54.91 / 55.10
+GiB (min/p50/max), GPU memory flat at 51,646 MiB all processes, GPU util
+0 / 6 / 96 percent (the 96 is Tier B serving; the second pass received 0
+requests all hour, 0 rows from 192.168.200.1), pressure 0.00 on every
+sample; the second pass 911 MiB of GPU constant across two pids (the unit
+was restarted at 07:37:21Z to add --access-log, so the constant is the
+model's footprint, an accident of the restart and not design) and ~1.2
+GiB of host against the 56.1 GiB baseline. TTS beside it: 30 syntheses,
+0 failures, mean 1,580 ms, median 1,552, stdev 158, range 1,375 to 2,302;
+first half 1,548 against last half 1,613 (+65 ms, within a pooled stdev of
+158; the last half's stdev 217 against 24 is one or two slow syntheses,
+not a drift); 30 samples with one outlier cannot resolve 65 ms either
+way, so the hour supports "nothing degraded visibly and nothing failed",
+not "no cost". gx10-1 cleared for the ON restart.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
