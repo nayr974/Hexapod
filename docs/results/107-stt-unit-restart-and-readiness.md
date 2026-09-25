@@ -124,3 +124,31 @@ state changed — no model, no key file, no argv, no bind address.
 `tts-qwen3-vc` carries both defects and was not touched. That is a second
 deploy brief, and after this one there is no argument left about whether the
 fix works: it was driven here.
+
+## The consumer's read, from gx10-1 (2026-09-25 05:39:21.967Z)
+
+gx10-2 restarted its STT unit at 05:36Z under this task. Nothing on that
+box can stand in for the consumer's read, so this is the brain's own
+probe, over the point-to-point link, to the address the **running brain**
+is configured with (`BRAIN_VOICE_STT_URL`'s host, read from the child pid
+holding the store open; the value itself is not printed):
+
+    stt      192.168.200.2:18801   answered=True   HTTP 404   0.6 ms
+    tts      192.168.200.2:8013    answered=True   HTTP 200   2.4 ms
+    tier_b   192.168.200.2:8004    answered=True   HTTP 401   10.1 ms
+
+**STT is answering over the link. The clause is ANSWERS, not 200** -- the
+STT root is not a route and **404 is its healthy answer**, exactly as Tier
+B's healthy answer is 401. A naive `== 200` test would call two of these
+three dead. The failure mode this distinguishes is a **connect error or a
+timeout**: during the 104-minute outage of 2026-09-24 all three read HTTP
+000 at six seconds.
+
+**What this read does and does not cover.** It covers the consumer's
+reachability of the unit after the restart, from the box that actually
+consumes it, at 0.6 ms. It does **not** exercise a websocket session --
+the probe is a GET on the root -- so it says the port answers, not that a
+transcription session establishes. And **no voice session has been open
+since 04:16:47.949Z**, so nothing here is evidence about behaviour under
+an open session; that distinction is the same one drawn for the 05:28Z
+incident in results 103.
