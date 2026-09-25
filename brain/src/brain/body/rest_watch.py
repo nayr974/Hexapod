@@ -60,9 +60,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
-from ..row_keys import EVENT, BODY_REST_EVENT
+from ..row_keys import BODY_REST_EVENT, EVENT
 from ..turn.gates import FRAME_DEPTH_STEP
 from . import frames
 
