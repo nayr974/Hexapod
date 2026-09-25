@@ -169,6 +169,23 @@ and its inputs) and states the condition that actually reaches
 `_classify`; if it is the room's person count, the read needs a second
 PERSON in view, and the brief says so; a driver is the alternative.
 
+## C.1 answered at file:line (2026-09-25 08:48Z, gx10-1, a519491a)
+
+`solo = n_present <= 1` (`gates.py:900`), and `n_present` is its only
+input; `n_speakers` is computed (`:1490`) and reaches only `theta`
+(`:902`), never the bypass; the order at `:1511-1513` is `name_hit`, then
+`solo`, then `_classify`, so a solo verdict returns before the classifier
+is reachable. `n_present` is the CAMERA's: `n_present_from` (`:512-524`)
+reads `room_now` as people + unknowns, and FAILS OPEN TO SOLO (returns 1)
+when the room mapping is absent or its `ts` older than
+`floor_n_present_fresh_s` ("the floor gate must never mute a one-on-one
+chat over a dead perception file"), correct for the robot and fatal for
+the measurement: a blind-perception window cannot gather classifier rows
+either. This explains 7573 completely. THE DAY-TWO READ'S CONDITION, in
+these words: a second PERSON IN VIEW with `room_now` fresh (people +
+unknowns >= 2) and no name in the utterance (a `name_hit` also returns
+first). A second voice is not sufficient and never was.
+
 ## Hazards
 
 A model swap on the speech box is a publish: the step line, the way back

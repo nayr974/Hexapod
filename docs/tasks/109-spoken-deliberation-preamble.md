@@ -124,6 +124,16 @@ sessions); the denominators reconcile on one definition (1,157 / 1,088 /
 69), the union numerator is 7, and "81 of 97 aborted:first_clause" does
 not reproduce (93 all-time; 53 of 78 since 09-24).
 
+## The arm's quiet engine (2026-09-25 08:48Z, ruled)
+
+Task 106 D's runtime pause exists and is driven, so 109 B's arm pauses SEV
+for its window (no perception restart, no counter reset). RULED: use it,
+as the per-run deviation the pre-registration allows, with the yield
+read before and after and the `sev_paused` / `sev_resumed` rows' stamps
+bracketing the arm in the results; the arm still records the engine's
+`_count` deltas per row and its clean rate, since the pause quiets SEV and
+not the gist, the warm, the appraiser or the inner voice.
+
 ## Hazards
 
 Ryan's conversation: the reply text is read for offsets, marker counts
