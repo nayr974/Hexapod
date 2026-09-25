@@ -8,6 +8,14 @@ Scripts: `/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scrat
 `abortcost.py` `gap.py` `b1.py` `replay.py` `replay2.py` `attrib.py` `reg.py`
 `mdelta.py` `gwday.py` `poll.sh`, 204 KB total).
 
+**Corrected 2026-09-25 ~11:2xZ (records task).** Every script this file cites now
+lives in the repo at `bench/106/gx10-1/`, under the same names, byte for byte and
+unrun since. The scratchpad path above is where they ran, not where they are.
+Two additions the list above omits: `load.py`, the counter-reset scan that chose
+the epoch in "The window, and why", and `metrics_series.txt`, the derived table
+`poll.sh` wrote and `mdelta.py`, `attrib.py` and `reg.py` read.
+`bench/106/gx10-1/README.md` is the index.
+
 **Privacy.** No `turns.text`, no `partial`, no scene text, no `SELECT json` on a
 text-bearing source is in this file. Columns selected by name. `perception.sev`
 and `perception.tick` rows are `json_type()='object'` (checked); every
@@ -704,6 +712,11 @@ selected by name; `turns.text` was never selected and no `sev_event.text` or
 `json` column was printed. The live `/run/user/1000/hexapod/speech-onset.json`
 was read once (201 bytes, `busy:false`, `reason:"writer_start"`, `pid 2904876`).
 Scripts: `…/scratchpad/106/e1.py … e10.py`.
+
+**Corrected 2026-09-25 ~11:2xZ (records task).** That path is wrong: the ten were
+written to the scratchpad ROOT, never under `scratchpad/106/`. All ten are now in
+the repo at `bench/106/gx10-1/e1.py … e10.py`, and `README.md` there says what each
+of the six this file never names individually produced.
 
 ## E.0 — the brief's premise is refuted, by the source and by the rows
 
@@ -1574,6 +1587,14 @@ and an overlay applied more widely than the tool that needs it hides exactly
 the tests that should not be using it.** A second runner (`run-plain.sh`,
 `bench`-side under the scratchpad) now exists for the `make test` mode and
 reproduced the live tree's failure on the first try.
+
+**Corrected 2026-09-25 ~11:2xZ (records task).** Both runners are now in the repo
+at `bench/106/gx10-1/run-plain.sh` and `run.sh`, with `rk_block.py`, `rk2.py`,
+`dropq.py`, the ten `.ids` failure-set receipts and the 08:04Z pair of whole-tree
+captures. One caveat on the captures, recorded in `bench/106/gx10-1/README.md`:
+they end inside `short test summary info` without pytest's final
+`N passed, M skipped` line, so the **+53** delta and the 104-item failure set
+reproduce from them and the absolute 6,090 / 6,143 / 133 do not.
 
 **The repair is option 1 — the tests no longer reach `cv2` at all**, so they
 stay in the default receipt. `score_sequence` is replaced at the module by
