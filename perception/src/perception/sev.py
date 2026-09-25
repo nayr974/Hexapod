@@ -79,7 +79,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .gist import SpeechProbe, _env
@@ -637,6 +637,14 @@ PAUSE_OFF = "off"
 #: A missing file is not an error; it is what an unpaused box looks like.
 PAUSE_ERROR_REASONS = (PAUSE_UNREADABLE, PAUSE_UNPARSEABLE, PAUSE_SCHEMA)
 
+#: Why the CHANNEL exists, which is not why any particular pause was taken.
+#: It rides every `sev_paused` row under its own key (`channel_why`) and
+#: never under `why`, which belongs to whoever called `set_pause` -- see
+#: `SevStage._pause_tick`'s docstring for the drive that separated them.
+PAUSE_CHANNEL_WHY = ("a runtime pause, re-read every tick: PERCEPTION_SEV is "
+                     "a start-time switch and using it costs a perception "
+                     "restart, which resets every SEV counter (task 106 D.4)")
+
 
 def default_pause_path() -> str:
     """Beside the onset channel, and found the same way."""
@@ -664,6 +672,15 @@ class PauseState:
     read_us: float = 0.0
     #: Seconds left before the pause expires on its own. `None` when running.
     remaining_s: float | None = None
+    #: TASK 106 D.4, found by the 08:23:10.810Z drive. The DURATION THE
+    #: CALLER ASKED FOR, and `None` means the caller asked for none -- not
+    #: "unknown". It is not derivable from the pair above: `until_wall -
+    #: written_wall` is `PAUSE_MAX_S` both when nobody gave a deadline and
+    #: when somebody gave exactly 1800, so the one thing a reader of a bench
+    #: row needs -- is this window BOUNDED by its own writer, or merely
+    #: capped by the channel's ceiling? -- has to be recorded at the write
+    #: and cannot be reconstructed afterwards.
+    for_s: float | None = None
 
     def as_row(self) -> dict[str, Any]:
         return {
@@ -674,6 +691,7 @@ class PauseState:
             "written_wall": self.written_wall,
             "until_wall": self.until_wall,
             "remaining_s": self.remaining_s,
+            "for_s": self.for_s,
             "read_us": round(self.read_us, 1),
         }
 
@@ -732,9 +750,12 @@ class PauseReader:
             error = PAUSE_UNREADABLE
         state = self._verdict(raw, error)
         read_us = (time.perf_counter() - t0) * 1e6
-        state = PauseState(state.paused, state.reason, state.why, state.pid,
-                           state.written_wall, state.until_wall, read_us,
-                           state.remaining_s)
+        # `replace` and not a positional rebuild: the rebuild listed seven of
+        # the dataclass's fields by position, so a field added anywhere but
+        # the end silently landed in the wrong slot and a field added AT the
+        # end (`for_s`, task 106 D.4) was silently dropped here on every read.
+        # A stamp on the way out is one field's business, not eight.
+        state = replace(state, read_us=read_us)
         self.reads += 1
         self.read_us_last = read_us
         if read_us > self.read_us_max:
@@ -769,8 +790,17 @@ class PauseReader:
         if not isinstance(until, int | float):
             until = float(written) + self.max_s
         now = float(self._now())
+        asked = obj.get("for_s")
+        # A non-number (or an absent key, which is what every file written
+        # before task 106 D.4's fix looks like) is `None`: the caller asked
+        # for no deadline of its own. NOT a schema refusal -- the key is
+        # optional on purpose, so `PAUSE_VERSION` did not move and a pause
+        # file written by the running process stays readable across the
+        # publish that lands this.
+        for_s = float(asked) if isinstance(asked, int | float) else None
         common = dict(why=obj.get("why"), pid=obj.get("pid"),
-                      written_wall=float(written), until_wall=float(until))
+                      written_wall=float(written), until_wall=float(until),
+                      for_s=for_s)
         if now >= float(until):
             return PauseState(False, PAUSE_EXPIRED, **common)
         return PauseState(True, PAUSE_PAUSED,
@@ -793,6 +823,12 @@ class PauseReader:
             "paused_now": bool(last.paused) if last is not None else False,
             "reason": last.reason if last is not None else None,
             "remaining_s": last.remaining_s if last is not None else None,
+            # The CALLER's two values on the health surface as well as on the
+            # row (task 106 D.4): "who paused my eyes and how long did they
+            # ask for" is the first question of anyone who finds the robot
+            # quiet, and `remaining_s` alone answers neither.
+            "why": last.why if last is not None else None,
+            "for_s": last.for_s if last is not None else None,
             "default": "ON -- absent, unreadable, unparseable or expired is RUNNING",
         }
 
@@ -814,6 +850,13 @@ def set_pause(paused: bool, *, path: str | None = None, why: str = "",
     reader takes no lock, so a torn read must be impossible rather than
     merely unlikely. It is also why the reader treats an unparseable file as
     RUNNING -- belt as well as braces.
+
+    `for_s` IS WRITTEN AS WELL AS APPLIED (task 106 D.4, 2026-09-25). Until
+    the 08:23:10.810Z drive it was consumed here -- folded into `until_wall`
+    and never named -- so the `sev_paused` row could show the deadline and
+    not the ASK, and `until_wall - written_wall == PAUSE_MAX_S` reads the
+    same for "no deadline given" and for "1800 given". The key is optional
+    on the read side, so `PAUSE_VERSION` does not move for it.
     """
     target = path or default_pause_path()
     if not paused:
@@ -831,6 +874,7 @@ def set_pause(paused: bool, *, path: str | None = None, why: str = "",
         "pid": os.getpid(),
         "written_wall": when,
         "until_wall": when + ceiling,
+        "for_s": None if for_s is None else float(for_s),
     }).encode("utf-8")
     os.makedirs(os.path.dirname(target) or ".", exist_ok=True)
     tmp = target + ".tmp"
@@ -2381,6 +2425,20 @@ class SevStage:
         `described` flat across a window is indistinguishable from a dead
         detector -- `sev-detector.md` 15.9's silent death, which is the one
         fault this stage was built knowing about.
+
+        THE ROW'S `why` IS THE CALLER'S, AND ONLY THE CALLER'S (task 106
+        D.4, found by driving the live detector at 08:23:10.810Z). It used
+        to be this module's own rationale for the channel, a long constant
+        that shadowed the bench's `why="106 D publish drive"` one level down
+        at `pause.why`, so the field a reader names to ask "what was this
+        window for?" answered with something no caller had said -- and a
+        bench that pauses with a reason could not label its own window,
+        which is most of what a `why` is for. The rationale is NOT used as a
+        fallback: a constant standing in for a caller's intent is exactly
+        the shape being fixed (`intent_call.gate`, the same night), and a
+        reader cannot tell a stand-in from a statement. It keeps its own
+        key, `channel_why`, where it is unmistakably the module's; `why` is
+        `None` when the caller gave none, and `None` is an answer.
         """
         c = self.counters
         try:
@@ -2403,10 +2461,13 @@ class SevStage:
                 "describes": c.described,
                 "events": c.events,
                 "emits": c.emitted,
-                "why": ("a runtime pause, re-read every tick: "
-                        "PERCEPTION_SEV is a start-time switch and using it "
-                        "costs a perception restart, which resets every SEV "
-                        "counter (task 106 D.4)"),
+                # THE CALLER'S TWO VALUES, at the top level where a reader of
+                # the row names them. `for_s` is the ask and `None` means
+                # unbounded by its writer (the channel's own ceiling applies,
+                # and `pause.until_wall` is where it lands either way).
+                "why": state.why,
+                "for_s": state.for_s,
+                "channel_why": PAUSE_CHANNEL_WHY,
             })
         elif self._paused and not paused:
             since = self._paused_since
@@ -3735,7 +3796,8 @@ __all__ = [
     "CALL_MS_MAX", "DROP_CALL_FAILED", "DROPPED_ROW_REASONS",
     "NON_EVENT_NO_LINE", "NON_EVENT_REASONS", "NON_EVENT_SAID_NONE",
     "RESULT_CLASSES", "RESULT_EVENT",
-    "PAUSE_ABSENT", "PAUSE_ERROR_REASONS", "PAUSE_EXPIRED", "PAUSE_FILENAME",
+    "PAUSE_ABSENT", "PAUSE_CHANNEL_WHY", "PAUSE_ERROR_REASONS",
+    "PAUSE_EXPIRED", "PAUSE_FILENAME",
     "PAUSE_MAX_S", "PAUSE_OFF", "PAUSE_PATH_ENV", "PAUSE_PAUSED",
     "PAUSE_RUNNING", "PAUSE_SCHEMA", "PAUSE_UNPARSEABLE", "PAUSE_UNREADABLE",
     "PAUSE_VERSION", "PauseReader", "PauseState", "default_pause_path",

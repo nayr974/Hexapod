@@ -340,8 +340,13 @@ SEV_CALL = "sev_call"
 #: a window was quiet DELIBERATELY: without them a reader differencing
 #: `described` across a bench window cannot tell a pause from a dead
 #: detector, which is `sev-detector.md` 15.9's silent death wearing a new
-#: hat. `sev_paused` carries why and until when; `sev_resumed` carries how
-#: long the pause lasted and how many ticks it swallowed.
+#: hat. `sev_paused` carries the CALLER's `why` and `for_s` and the deadline
+#: they landed on (`pause.until_wall`); this module's own rationale for the
+#: channel rides under `channel_why` and never under `why`, because a
+#: constant standing in for a caller's intent is a field that looks like it
+#: carries intent and does not (task 106 D.4, the 08:23:10.810Z drive).
+#: `sev_resumed` carries how long the pause lasted and how many ticks it
+#: swallowed.
 SEV_PAUSED = "sev_paused"
 SEV_RESUMED = "sev_resumed"
 
