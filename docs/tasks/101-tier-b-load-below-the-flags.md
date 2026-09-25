@@ -192,6 +192,41 @@ step line. The migration checklist in
 (wheel killed / source build serves / official image untried) in gx10-2's
 next push, with the four tracker items by number.
 
+## Arm 1 ANSWERED (2026-09-25 08:20Z, gx10-2): vLLM 0.28.0 SERVES the 35B on this box; the axis is the venv wheel
+
+Announced outage 08:05:44Z to 08:18:11Z (12 min 27 s; TTS down with Tier
+B through its Requires=, task 102 A.4). Image `vllm/vllm-openai:v0.28.0`
+pulled detached (30.6 GB; df 194 to 166 GiB). Load 08:06:49Z, "Application
+startup complete" 08:12:18Z (about 5.5 min), the log carrying "version
+0.28.0" and "Initializing a V1 LLM engine (v0.28.0)"; the arm
+byte-identical to task 99's window 9 except the container name and the
+image (diffed with comments stripped). Watchdog floor 16 GiB / pressure
+20 / dwell 3, guarded from 0.0 s, never fired. IT SERVED: a real chat
+completion answered. So a pip/uv wheel of 0.28.0 in a venv fails where
+upstream's own 0.28.0 image serves, same box, checkpoint, revision and
+flags: THE AXIS IS THE WHEEL'S ENVIRONMENT, not the version; the struck
+bisect would have measured nothing. Way back: arm and watchdog stopped
+08:12:52Z, Tier B started 08:12:57Z and 401 at 08:17:18Z (its normal
+~4.5 min start), TTS 200 at 08:18:11Z; six units active, 55 GiB free.
+Log `~/.local/state/hexapod/log/101-arm1-20260925T080637Z.log`.
+
+RULED: arms 2 and 3 are RE-AIMED at the wheel's environment before either
+runs (what differs between the venv's 0.28.0 and the image's: the torch
+and CUDA wheels it was built against, the allocator config, the
+FlashInfer/Triton versions, the env the image sets), read from the two
+trees first, since the cheapest next arm is a diff and not a load; the
+migration checklist's provenance item gains the experimental
+confirmation. FOUND: `tier-b-qwen36-a3b-watchdog.service` stops with Tier
+B and is NOT restarted by starting Tier B, so Tier B ran unguarded from
+08:12:57 to gx10-2's hand at ~08:18Z with nothing saying so; RULED a
+`PartOf=`/`Wants=` binding so the watchdog follows its engine, driven once
+(stop and start Tier B's unit in the next natural window and read the
+watchdog's state both ways), gx10-2's own commit. The two 192.168.200.1
+requests at 08:06:56Z (401 then 400) were gx10-1's DELIBERATE probe pair
+(no key, then the STT key on an empty body), reported by gx10-1 before
+the restart; not a wrong-key fault; the access log did its job and the
+first real request is the one after them.
+
 ## Hazards
 
 Task 99's, all of them: the watchdog (floor 16, pressure 20) before any

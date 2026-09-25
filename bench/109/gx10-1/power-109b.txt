@@ -1,0 +1,63 @@
+# taken 2026-09-25T08:06:41Z
+==============================================================================
+TASK 109 PART B -- THE POWER LINE, computed before any arm exists
+==============================================================================
+
+-- LIVE, one definition applied to both windows --
+    SELECT ts, text FROM turns WHERE session_id='reachy' AND role='assistant' AND speech_outcome='spoken'
+    cut = 2026-09-23T21:21  (the window the planning session ruled)
+    all     n=1157  LATE=11  TAGLESS=147  TAGLESS+SIG=7   UNION=18
+    before  n=1088  LATE=7   TAGLESS=142  TAGLESS+SIG=6   UNION=13
+    after   n=69    LATE=4   TAGLESS=5    TAGLESS+SIG=1   UNION=5
+    UNION after vs before, one-sided Fisher (rise): p = 0.0030   EXPLORATORY: the cut was chosen after the table (results 109 A s10)
+    LATE  after vs before, one-sided Fisher (rise): p = 0.0028   single instrument, no signature union
+
+-- LIVE ARM: n for a CLEAN ZERO --
+    pre-registered window, UNION       base 5/69 =  7.25 %   rule of three n = 40   Fisher-vs-that-control n = 55
+    pre-registered window, LATE only   base 4/69 =  5.80 %   rule of three n = 51   Fisher-vs-that-control n = 76
+    all time, UNION                    base 18/1157 =  1.56 %   rule of three n = 192  Fisher-vs-that-control n = 208
+    all time, LATE only                base 11/1157 =  0.95 %   rule of three n = 314  Fisher-vs-that-control n = 361
+
+-- LIVE ARM: what a zero at a given n can and cannot exclude --
+    0 of 39   spoken replies excludes any true rate above  7.39 %  (one-sided 95 %)
+    0 of 60   spoken replies excludes any true rate above  4.87 %  (one-sided 95 %)
+    0 of 100  spoken replies excludes any true rate above  2.95 %  (one-sided 95 %)
+    0 of 202  spoken replies excludes any true rate above  1.47 %  (one-sided 95 %)
+    0 of 314  spoken replies excludes any true rate above  0.95 %  (one-sided 95 %)
+
+-- BENCH: the control's own rates, round three's kept rows --
+    [main]
+      A1  n=35  TAGLESS=11  LATE=0  CONFAB=0  ANNOUNCED=1  REFUSED=5
+      A2  n=35  TAGLESS=8   LATE=0  CONFAB=0  ANNOUNCED=3  REFUSED=1
+      A3  n=34  TAGLESS=9   LATE=0  CONFAB=0  ANNOUNCED=2  REFUSED=3
+      A4  n=33  TAGLESS=7   LATE=0  CONFAB=0  ANNOUNCED=1  REFUSED=4
+      D   n=31  TAGLESS=10  LATE=0  CONFAB=0  ANNOUNCED=0  REFUSED=4
+      X3  n=34  TAGLESS=8   LATE=0  CONFAB=1  ANNOUNCED=2  REFUSED=4
+    [tool]
+      A1  n=22  TAGLESS=19  LATE=0  CONFAB=0  ANNOUNCED=7  REFUSED=0
+      D   n=19  TAGLESS=17  LATE=0  CONFAB=3  ANNOUNCED=3  REFUSED=0
+      X3  n=22  TAGLESS=15  LATE=0  CONFAB=1  ANNOUNCED=10 REFUSED=1
+    [p11]
+      A1  n=9   TAGLESS=5   LATE=1  CONFAB=0  ANNOUNCED=0  REFUSED=0
+      D   n=5   TAGLESS=5   LATE=0  CONFAB=0  ANNOUNCED=0  REFUSED=0
+      X2  n=7   TAGLESS=0   LATE=1  CONFAB=0  ANNOUNCED=0  REFUSED=0
+      X3  n=6   TAGLESS=2   LATE=0  CONFAB=0  ANNOUNCED=0  REFUSED=0
+
+    main control pooled: TAGLESS 35/137 = 25.5 %, CONFAB 0/137
+    per-draw TAGLESS rates: ['11/35', '8/35', '9/34', '7/33']  W (max-min, points) = 10.2
+
+-- BENCH ARM T: the PRIMARY, and it is powered --
+    0/36 against the WEAKEST control draw (7/33): one-sided Fisher p = 0.0040
+    0/36 against the pooled control (35/137): p = 0.000098
+    smallest arm n for 0 vs the weakest draw: 16
+    tool sub-bench, 0/24 against A1 (19/22): p = 0.00000000
+
+-- BENCH: the SECONDARY is NOT powered, and this is the honest line --
+    LATE over ALL 1,011 archived bench rows (r1+r2+r3): 3/1011 = 0.30 %
+    n per arm for a clean zero at that rate: 1009  -- the bench has ~36.  A 36-row arm reading 0 LATE is what a NULL fix also produces (expected 0.11 rows).
+    Therefore LATE is DESCRIPTIVE-ONLY on the bench and cannot rule.
+
+-- BENCH: the REGRESSION gate's own power --
+    control CONFAB on main is 0/137.  Smallest arm count at n=36 that is a significant RISE: k = 2 (2/36).
+    A rise of 1 or 2 is inside chance and is reported as such -- but a rise of ANY size with a fall in ANNOUNCED or REFUSED is read as a REGRESSION and blocks the arm regardless of the primary (prereg s5.3).
+exit=0

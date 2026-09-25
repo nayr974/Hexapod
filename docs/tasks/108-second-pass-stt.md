@@ -197,6 +197,35 @@ not a drift); 30 samples with one outlier cannot resolve 65 ms either
 way, so the hour supports "nothing degraded visibly and nothing failed",
 not "no cost". gx10-1 cleared for the ON restart.
 
+## TWO CROSSINGS at the ON restart (2026-09-25 08:12Z)
+
+(1) gx10-1 restarted the brain at 08:07:31Z through a gate that had
+printed GATE SHUT three seconds earlier: the restart was chained on `git
+status | wc -l` succeeding, not on the gate's verdict; the verdict was
+printed and not enforced. The brain stopped cleanly and sat in
+`activating (start-pre)` under `wait-engine.sh tts` (600 tries;
+TimeoutStartSec 1260 s; Restart=on-failure retries after), to start the
+moment TTS answers, with `BRAIN_VOICE_SECOND_PASS=1` live. gx10-1 did not
+force it up. Its fix: a restart command exits non-zero on SHUT before
+systemctl is reached. (2) The gate was shut because gx10-2's task 101 arm
+1 outage had ALREADY STARTED (TTS 000, Tier B 000 at 08:10:08Z; STT
+healthy), before gx10-1's ON restart, and with TTS down, which the arm
+was not to do: the planning session gave gx10-2 "after results 108 Part A
+closes" and gave gx10-1 "after the hour read" without ordering the two
+boxes against each other, and told only gx10-1 that the arm would follow
+its restart. The sequencing fault is the planning session's; the TTS
+outage inside the arm is gx10-2's to explain (the TTS unit's Requires=
+on the Tier B unit pulls TTS down when Tier B stops, task 102 A.4). What
+held: the env edit sound (backup at brain.env.bak-20260925T080707Z, 47
+BRAIN_ lines), the tree green at 6,193, the probe before it (no key 401,
+the STT key 400 on an empty body: accepted, and the two statuses differ),
+the key knob unset and falling back at config.py:224-225, the status
+writer at session.py:3175 by constant (a grep for the literal missed it,
+which is why the row-keys lint insists on constants). 2253c33d is
+docs-only; the status change arrived in another commit of the merge.
+Ryan at 2 h 20 m of silence, 01:10 his time; a wake or a morning turn
+while TTS is down is a mute robot, so the arm's bound is the number.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the

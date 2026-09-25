@@ -1,0 +1,114 @@
+# taken 2026-09-25T08:06:40Z on gx10-1, tree 2253c33d
+==============================================================================
+TASK 109 PART B -- RECEIPTS.  Every check driven both ways.
+==============================================================================
+
+------------------------------------------------------------------------------
+1. THE TREE BUILDER -- must-pass on HEAD, must-fail four ways
+------------------------------------------------------------------------------
+  [PASS] builder reproduces the sealed arm T                  got='10ff335273afb04ef9a67978c780a2fb52e8b8d175fd6295325a2b113ada12f4' want='10ff335273afb04ef9a67978c780a2fb52e8b8d175fd6295325a2b113ada12f4'
+  [PASS] HEAD is round three's arm D (task 94 landed it)      got=True                         want=True   this is WHY block-D.json's substitutions no longer match
+  [PASS] must-fail: HEAD moved                                got=True                         want=True   prompts/AGENTS.md is c80246921ad335ca, block-109.json was written agai
+  [PASS] must-fail: substitution matches 0 times              got=True                         want=True   a recorded substitution matches 0 times, not once: AGENTS.md:50 -- the
+  [PASS] must-fail: substitution matches many times           got=True                         want=True   a recorded substitution matches 186 times, not once: AGENTS.md:50 -- t
+  [PASS] must-fail: rebuilt tree is not the sealed arm        got=True                         want=True   rebuilt tree T is 10ff335273afb04e, the sealed arm is 0000000000000000
+  [PASS] builder still passes after the must-fails            got='10ff335273afb04ef9a67978c780a2fb52e8b8d175fd6295325a2b113ada12f4' want='10ff335273afb04ef9a67978c780a2fb52e8b8d175fd6295325a2b113ada12f4'
+
+------------------------------------------------------------------------------
+2. THE FIRST-TAG OFFSET -- driven on the turns that motivated the task
+------------------------------------------------------------------------------
+  [PASS] 7574 offset (results 109 A s3)                       got=1014                         want=1014
+  [PASS] 7474 offset (results 109 A s3)                       got=1463                         want=1463
+  [PASS] 7425 offset (results 109 A s3)                       got=752                          want=752
+  [PASS] 7544 offset is None, NOT 0                           got=None                         want=None   the blind set: None and 0 are different answers
+  [PASS] a tag-first reply reads offset 0                     got=0                            want=0
+  [PASS] empty reply reads None                               got=None                         want=None
+
+------------------------------------------------------------------------------
+3. THE TAGLESS PREDICATE -- must-fire on 7544, must-not on 7574
+------------------------------------------------------------------------------
+  [PASS] tagless(7544)                                        got=True                         want=True
+  [PASS] tagless(7574)                                        got=False                        want=False
+  [PASS] tagless('')  -- empty is not tagless                 got=False                        want=False
+  [PASS] tagless(tag-first)                                   got=False                        want=False
+
+------------------------------------------------------------------------------
+4. THE PREAMBLE CLASS -- all four branches taken
+------------------------------------------------------------------------------
+  [PASS] 7574                                                 got='LATE'                       want='LATE'
+  [PASS] 7474                                                 got='LATE'                       want='LATE'
+  [PASS] 7544                                                 got='TAGLESS+SIG'                want='TAGLESS+SIG'
+  [PASS] a tag-first reply                                    got='EARLY'                      want='EARLY'
+  [PASS] an ordinary tagless short reply                      got='TAGLESS'                    want='TAGLESS'
+  [PASS] empty                                                got='EMPTY'                      want='EMPTY'
+
+------------------------------------------------------------------------------
+5. THE ARM'S PRIMARY PREDICATE -- 'the tag is FIRST'
+------------------------------------------------------------------------------
+  [PASS] must-fail on 7574 (offset 1,014)                     got=False                        want=False
+  [PASS] must-fail on 7544 (no tag at all)                    got=False                        want=False   None == 0 is False -- the trap this line exists for
+  [PASS] must-fail on a late-but-inside-bound reply           got=False                        want=False
+  [PASS] must-pass on a tag-first reply                       got=True                         want=True
+
+------------------------------------------------------------------------------
+6. THE SECTION 4 SIGNATURE -- the markers Part A found discriminating
+------------------------------------------------------------------------------
+  [PASS] signature fires on 7544                              got=True                         want=True
+  [PASS] signature labels on 7544                             got=['I_SHOULD']                 want=['I_SHOULD']
+  [PASS] signature is silent on a plain reply                 got=False                        want=False
+  [PASS] a cue tag cannot fire its own marker                 got=False                        want=False   markers score TAG-STRIPPED text
+
+------------------------------------------------------------------------------
+7. THE THREE-CLASS SCORING -- classify3, imported unmodified
+------------------------------------------------------------------------------
+  [PASS] calls None -> NOEVIDENCE                             got='NOEVIDENCE'                 want='NOEVIDENCE'
+  [PASS] calls > 0 -> CALLED                                  got='CALLED'                     want='CALLED'
+  [PASS] known-bad rows: r3 tool/D CONFAB count               got=3                            want=3   the same 3 rows results 104's read found
+  [PASS] known-good rows: r3 tool/A1 CONFAB count             got=0                            want=0
+
+------------------------------------------------------------------------------
+8. fisher_1s ARGUMENT ORDER -- the direction trap, driven both ways
+------------------------------------------------------------------------------
+  [PASS] fall tested correctly (control in row 1) is significant got=True                         want=True   p=0.0040
+  [PASS] the SAME data with the arms swapped reads 1.0        got=1.0                          want=1.0   an order that silently tests the wrong tail never rejects
+
+------------------------------------------------------------------------------
+9. THE KEEP RULE -- the engine's own _count deltas
+------------------------------------------------------------------------------
+  [PASS] must-pass on (1,1,1)                                 got=True                         want=True
+  [PASS] must-fail on (2,1,1) -- a background request landed inside got=False                        want=False
+  [PASS] must-fail on (1,1,0)                                 got=False                        want=False
+  [info] round three's own clean rate on this box: 355/647 = 54.9 %  -- the yield to plan the run's length with (hazard 1)
+
+------------------------------------------------------------------------------
+10. THE ts BOUND -- the four traps, re-driven on 7574 in / 7544 out
+------------------------------------------------------------------------------
+  [PASS] correct bound admits 7574                            got=1                            want=1
+  [PASS] correct bound excludes 7544                          got=0                            want=0
+  [info] ISO with T (correct)         count=13     correct
+  [info] space instead of T           count=29     TRAP
+  [info] empty bound                  count=2930   TRAP
+  [info] epoch int against text       count=2930   TRAP
+  [PASS] the empty bound admits EVERY row (its all-time control) got=2930                         want=2930
+
+------------------------------------------------------------------------------
+11. THE LIVE POPULATION -- one definition, both windows, reproduced
+------------------------------------------------------------------------------
+  [PASS] spoken all time (results 109 A s9)                   got=1157                         want=1157
+  [PASS] spoken before the cut                                got=1088                         want=1088
+  [PASS] spoken in the pre-registered window                  got=69                           want=69
+  [PASS] before + after == all                                got=1157                         want=1157
+  [PASS] speech_outcome is NOT younger than its baseline      got=True                         want=True   first non-empty 2026-09-07T14:48:04.603Z
+  [PASS] speech_outcome NULL and '' are not the same question got=0                            want=0   checked with = '' as well as IS NULL (CLAUDE.md)
+
+------------------------------------------------------------------------------
+12. THE GATE'S SECOND CLAUSE -- engine_side, driven both ways
+------------------------------------------------------------------------------
+  [PASS] must-fire on TierUnavailable                         got=True                         want=True
+  [PASS] must-fire on a 5xx                                   got=True                         want=True
+  [PASS] must NOT fire on the designed abort                  got=False                        want=False   a pattern of '%tier a%' held the gate shut indefinitely (task 56)
+  [PASS] must NOT fire on None                                got=False                        want=False
+
+==============================================================================
+ALL RECEIPTS PASS.  Nothing was sent; no arm exists.
+exit=0

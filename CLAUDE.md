@@ -606,6 +606,22 @@ other worker's box; a brief names the box it is for.
   read from the bootstrap base (13,412 before the landing, safe 953),
   never from the `context:` line, which includes the prelude (task 104,
   04:04Z; the earlier ~586 was that error, made twice).
+- A gate's verdict GATES: the command that restarts exits non-zero on
+  SHUT before `systemctl` is reached, never prints a verdict into a
+  chain that continues on some other command's exit. On 2026-09-25
+  08:07:28Z a gate printed GATE SHUT (TTS and Tier B answering 000) and
+  the restart ran three seconds later because the chain was gated on
+  `git status | wc -l`; the brain sat in start-pre until TTS returned
+  (gx10-1, task 108 ON landing). And an OUTAGE on one box and a RESTART
+  on the other are ordered by the planning session with an explicit
+  "after <box>'s message that X is done" in BOTH briefs, never by two
+  separate "after your own step" instructions: the same minute gx10-2's
+  task 101 arm 1 stopped Tier B (and TTS with it, through TTS's
+  Requires=) before gx10-1's restart, because each box had been given
+  its own condition and neither the other's (the planning session's
+  fault). And an arm that must leave the voice path up names, before
+  it starts, every unit its stop pulls down (`systemctl --user show -p
+  RequiredBy,BoundBy,ConsistsOf <unit>`), and states how those stay up.
 - The quiet gate and `git status` are read in the same call as the
   restart whenever an agent is live in the tree, because a restart
   publishes the disk and an agent may write a line between the gate
