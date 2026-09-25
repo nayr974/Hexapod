@@ -291,6 +291,40 @@ not only since the block, and the question is whether the 104 fix moves
 the rate, not whether the block did; the block question is closed by his
 word unless the re-read contradicts it.
 
+## The aligner instrument committed; the re-read's question restated (2026-09-25 04:35Z, gx10-1)
+
+`d03ee72e`, green at 6,143, no restart taken; live at the next restart
+for another reason. THE RULED FORMULA WAS WRONG: `(count - n*ceil(c0/n))
+// n` does not know `floor_tokens`, and `SessionHistory.seal` passes
+`minimum = base + want*block` on every history reseal, so 32 of the 37
+distinct alignment lines in the log tail are floor-bound and the formula
+would have warned on correct behaviour, worse than the silence. The
+implemented form is `reachable = max(n*ceil(c0/n), floor_tokens)`; it
+reads 0 on the live lines and 4 on the failing shape, and the false
+positive has its own must-fail test. No alignment decision changed: 492
+alignments hashed on the full decision vector, 0 of 492 differing (323
+through the warning path), the clean line byte-identical to the live
+04:04:01,979Z line; the pre-patch vector frozen under `bench/104/`.
+ALIGN_HEAD = 34 confirmed on all 37 distinct lines (filler 367 to 1,552);
+the finding is invariant 14 in `turn-latency-invariants.md`.
+
+THE RE-READ, restated from Ryan's word: the shape he remembers ("let me
+take a look" with no tool name and no call) is structurally invisible to
+M21 and to a widened M21c, which catch only the narrating variant; the
+instrument that sees his shape is the three-class ANNOUNCED count over
+no-call turns, which already reads 33 of 102 (32.4 percent) on his
+pre-fix traffic, consistent with "several times before today". His
+memory and that count agree; M21 disagrees with both. And the n = 23
+threshold was computed for a D-sized CONFABULATION effect; the fix's own
+comparison is 33/102 announced against what accumulates after 04:04:01Z,
+which at his 1.80 no-call turns an hour is days, not hours. RULED: the
+~10:30Z read reports the number the data supports and names which
+question it answers; the fix's verdict is the 0-of-9 live arm already
+ruled (a true zero clears one-sided p < 0.05 at 0 of 9 promise-shaped
+turns, about 2.4 days), not the 10:30Z read. The aligner instrument is
+exercised deliberately at the restart item 4's fields will want, not at
+one of its own.
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
