@@ -307,6 +307,23 @@ staged copy REMOVED (gx10-2's own creation, ~14 GB, `df` before and
 after) once the live venv imports both. The standing order covers it; no
 word of Ryan's is held for.
 
+## CLOSED (2026-09-25 08:47Z, gx10-2, bcf91993): the live venv carries the kernels
+
+08:44 to 08:46Z, no outage (the 4B unit not-found/inactive, checked
+before). Departure from the ruling's wording, correct: not `uv pip
+install` (flashinfer-cubin is not on PyPI and uv refuses it) but a
+DIRECTORY COPY of the artefacts out of `vllm/vllm-openai:v0.28.0` via the
+staged copy, said in those words in the commit and the 4B unit's header
+because "installed" and "copied in" are different facts. Verified by the
+venv's own interpreter: sys.prefix /home/ryan/venvs/vllm, both packages
+present at the image's versions and importing, `bin/vllm`'s shebang the
+live venv's. The header says why: the 4B got through the JIT compilation
+before because it is SMALL, luck about size and not a property of the way
+back. The staged copy removed after the live venv imported both (df 130
+to 159 GiB; the imports re-checked after the delete). Stack at 08:46Z:
+six units active, Tier B 401, TTS 200, STT 200, second pass 200, 55 GiB,
+pressure 0.00. Task 101 CLOSED. gx10-2's night closed.
+
 ## Hazards
 
 Task 99's, all of them: the watchdog (floor 16, pressure 20) before any
