@@ -1180,8 +1180,9 @@ system.
 Written 2026-09-25 06:5xZ (`date -u`, this box). **Nothing restarted, nothing
 signalled, no commit and no `git add` in `/home/ryan/Repos/Hexapod`.** All work
 in `git worktree` `/dev/shm/hexapod-106d`, branch `task106d`, off `45139cbd` and
-merged onto `6da78b8a` (which carries Part E above) before the receipts below
-were retaken -- a merge taken after a receipt voids the receipt (CLAUDE.md).
+merged onto `6da78b8a` (which carries Part E above) and then `0f31d9cf`, with
+the receipts retaken after each -- a merge taken after a receipt voids the
+receipt (CLAUDE.md).
 perception has been up since 2026-09-24T08:24:30Z throughout and its child pid
 did not change; the brain was not touched.
 
@@ -1439,10 +1440,15 @@ added to `tests/rules/test_row_keys.py`, so the round trip asserts
 surface would have been declared with nothing holding the writer to it, which
 is the fault that file exists for.
 
-**The whole `tests/` tree**, this worktree against a pristine `6da78b8a`
-checkout with the identical sparse set, **2026-09-25 07:4xZ, with NO `cv2` on
+**The whole `tests/` tree**, this worktree against a pristine **`0f31d9cf`**
+checkout with the identical sparse set, **2026-09-25 07:5xZ, with NO `cv2` on
 either side — the mode `make test` runs in** (the earlier pass of this was
-taken with the overlay on both sides and is superseded; see the fault below):
+taken with the overlay on both sides and is superseded; see the fault below).
+The live tree moved twice while this part was being written (`45139cbd` →
+`6da78b8a` → `0f31d9cf`, the second carrying task 108's `brain/row_keys.py`
+and `tests/rules/test_row_keys.py` — both files this part also touches), and
+the branch was merged onto each and the receipt retaken, because a merge taken
+after a receipt voids the receipt:
 
 ```
 cd <tree> && PYTHONPATH=<tree>/{perception,brain,mind,body}/src \
@@ -1451,8 +1457,8 @@ cd <tree> && PYTHONPATH=<tree>/{perception,brain,mind,body}/src \
 
 | tree | passed | skipped | FAILED/ERROR lines |
 |---|---:|---:|---:|
-| pristine `6da78b8a` | 6,074 | 133 | 104 |
-| this branch | **6,127** (+53) | 133 | **104** |
+| pristine `0f31d9cf` | 6,087 | 133 | 104 |
+| this branch | **6,140** (+53) | 133 | **104** |
 
 **The failure sets are identical — `comm` on the sorted id lists returns
 nothing in either direction — and `test_perception_part_d_sev.py` contributes
