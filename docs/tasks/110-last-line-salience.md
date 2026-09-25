@@ -260,6 +260,79 @@ sections 4 and 5 with the sensitivity reading at MIN_ANCHORS 2, the ADJ
 count on every table, and B2's cost (65 uncached tokens, +254 chars) beside
 its effect.
 
+## A.2's verdict as the sealed rule states it (2026-09-25 23:21Z, gx10-1); RULED: B.2 LANDS as the remedy
+
+B2 (recap tail): b 2, c 8, McNemar p 0.0547, clause (a) FAIL by 0.0047,
+(b) PASS under all three readings, (c) PASS, (d) FAIL (ADJ 1 to 7 against a
+null of |4|): NOT SHOWN. B1 (header) and the second control draw: b 7, c 2,
+p 0.9805: REFUTED, which at n 25 means indistinguishable from doing
+nothing (the negative control lands in the same band), and 5 of B1's 7
+b-units are the units the control lost to its own second draw. THE SEVEN
+ADJ ROWS: all took the under-floor limb (a cue tag present, offset 0, no
+clarify shape, 0 anchor hits at MIN_ANCHORS 1 and 2); three are u21 on all
+three seeds, a 27 / 27 / 18-char preamble to a `camera` call whose
+arguments section 7.9 dropped; four are 11 to 36 spoken chars, where
+section 2.2 pre-registered that a pronoun-only engagement lands. None can
+be settled (7.9 keeps no text). Bounded identically on every arm: ADJ as
+sealed p 0.0547; forced UNDERSTOOD b 1 c 10 p 0.0059; dropped from the unit
+b 1 c 8 n 24 p 0.0195. So B2's failure of (a) rests entirely on
+unlabellable rows counted as losses, and u21 (ADJ on every seed) is half of
+B2's b. The second control draw has 5 ADJ against 1, so (d)'s quantity
+moves 4 rows between two draws of one body. THE NULL BAND AS POWER: two
+byte-identical control arms differ by 11 of 75 rows, 9 of 25 units
+flipping (36 percent); power at n 25 was 0.487; needed n 46 at 0.80, 60 at
+0.90 by exact conditional McNemar; more UNITS not more seeds (40 x 3 gives
+0.974, 25 x 9 gives 0.903 at equal budget). Section 4.3's UNTESTED does not
+fire (the observed rate came in near the bottom of the interval), so B2 is
+NOT SHOWN, not untested. MIN_ANCHORS 2 agrees for B2 (not fragile) and
+disagrees for B1 and A2 (fragile). B2's cost beside its effect: +84
+uncached tokens, +39 ms TTFT at p50 (374.2 to 413.2); the aligned prefix
+unmoved on all four arms (17,600, skipped 0, slack 731). Nine gaps in the
+sealed rule, the principal one that section 2's "resolved by a reader on
+the box" cannot coexist with 7.9's "no text on any row", so no ADJ row can
+ever be adjudicated. The analyst's own sha re-check verified 13 rows while
+printing "all 14 match" (a regex skipping one table row), fixed and
+asserted; no number changed.
+
+RULED. (1) The verdict stands in results 110 as the rule states it: B2 NOT
+SHOWN, B1 and A2 REFUTED as indistinguishable from nothing. (2) B.2 LANDS
+ON THE LIVE BODY as the remedy for the fault Ryan reported, the same
+footing as 104's fix and 109's arm T: a +20 of 75 effect that both
+alternative readings of the unlabellable rows clear at 0.05, not fragile
+to the anchor threshold, for +39 ms and +84 uncached tokens a turn;
+`BRAIN_RECAP_TAIL_LINES=2` in brain.env at the next gated restart, folded
+with B.5's stamps, the step line printing both knobs off the child and the
+aligner's line; the way back is the knob. The live measurement is his
+ear on references to the robot's prior line and the UNDERSTOOD / LOST
+classifier on his exchanges of that shape, by id, against the 16 pre-fix
+exchanges (p 0.625) as the base, with the ADJ caveat carried. (3) B.1 is
+STRUCK. B.3 stays unbuilt. (4) The next seal, if the live arm is unclear:
+50 units x 3 seeds (power 0.90 at the observed variance; exact balance at
+five slots), a text-free derived field for ADJ rows so section 2 and 7.9
+can coexist, the REFUTED band redefined so the negative control cannot land
+in it, and the extension target bounded below by the units already run.
+(5) results 110's header is amended by gx10-1 to say the file holds both
+boxes' records (gx10-2's build record and gx10-1's bench), dated; the
+planning session rules it, so it is not one box rewriting another's
+framing unasked.
+
+## B.2 and B.5 LIVE (2026-09-25 23:30Z, gx10-1): brain restart 23:27:04Z, child 915793
+
+Results 110 landed (0da37851 / 13f79975, +562 lines, the header amended on
+the ruling). Gate open, quiet 18,475 s, the tree green at 6,339 before.
+Knobs off the child: BRAIN_RECAP_TAIL_LINES 2, BRAIN_HISTORY_LINE_STAMPS 1,
+BRAIN_GATE_REST enforce, BRAIN_HISTORY_DEFER_RESEAL 1, BRAIN_PREFIX_BLOCK
+1600, BRAIN_VOICE_SECOND_PASS 1, BRAIN_ALIGN_HEAD_CONTINUES unset (B.1
+struck). Aligner skipped 0 everywhere, bootstrap 13926 -> 16000 at slack
+567, unchanged; the history reseal 13799 -> 14400 slack 567. B.5's cost has
+eaten no slack YET because a fresh process's region holds only the
+bootstrap's entries; the live region's line count times 5 plus 8 a marker
+is taken when his conversation refills it, and results 110 says so rather
+than carrying a formula (the bench's shape: 13 lines, 73 tokens against
+731 slack). The prompt tree unchanged (arm T). Waiting on Ryan: his ear on
+the recap and the stamps; the UNDERSTOOD / LOST read on his exchanges; the
+live region's stamp cost.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench
