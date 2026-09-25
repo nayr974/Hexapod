@@ -164,6 +164,26 @@ checked for shape, bound and the absent-reason rule against the code, the
 row_keys declarations completed, one contract test per route confirmed
 present and seen to fail once on a wrong shape.
 
+## B.4 closed (2026-09-25 19:55Z, gx10-2, 6d142933; 6,304 / 0): 39 of 39 routes guarded
+
+Each handler made to `return {}` and the contract suite run; a route counts
+as guarded only if something failed (1 to 28 tests noticing per route; 38 by
+the harness, 1 by hand: `/api/speakers/{id}/relabel`, whose contract path
+says `{id}` and code `{speaker_id}`, normalised by PARAM_ALIASES). THE
+HARNESS WAS WRONG TWICE and both times said the same confident thing, that
+nothing tests these routes: swapping `route.endpoint` on the live app did
+nothing (FastAPI captures the handler at route build), and a `"(\d+)
+failed"` parse of pytest's tail found nothing when four tests had failed;
+caught by breaking /api/overview by hand and watching three of its own
+tests fail; the final harness counts pytest's anchored FAILED / ERROR lines
+(the results 105 lesson, applied after it cost two runs). Four undocumented
+bounds now in the contract: voice/clone 32 MiB; refresh_target 200 people /
+200 objects and +-60 degrees of yaw; events a 1,000-event ring and a 15 s
+heartbeat; PUT /api/voice/settings bounded by an allow-list of keys (the
+useful bound for a settings write). row_keys: the three new view modules
+are read-only and declare nothing; the one added surface key is
+`/health.history_seal_deferrals` in HEALTH_WRITES. Part B CLOSED.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six

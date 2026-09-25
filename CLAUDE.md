@@ -682,6 +682,15 @@ other worker's box; a brief names the box it is for.
   this slice" is what made the first an hour's find instead of a week's;
   the results file carries the same sentence in a list of untested
   rules, so the next slice knows what it is the first to exercise.
+- A mutation harness is itself a check and is seen to fail first: on
+  2026-09-25 a route-guard audit twice reported that nothing tested the
+  console routes (its endpoint swap on the live app did nothing, since
+  FastAPI captures the handler at route build; then its `(\d+) failed`
+  parse of pytest's tail found nothing while four tests had failed), a
+  plausible finding that would have condemned a working suite; caught by
+  breaking one route by hand and watching its known tests fail (task 112
+  B.4, gx10-2). pytest verdicts are read from anchored `FAILED ` and
+  `ERROR ` lines, never a summary parsed from a guessed position.
 - A check is seen to fail before it is trusted. A checker that reads a
   key the writer does not use passes for ever: task 34's `pcm_sec`
   against `pcm_seconds`, and task 35's replay rules R2 and R4 reading
