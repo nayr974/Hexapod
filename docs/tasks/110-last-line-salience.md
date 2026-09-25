@@ -85,6 +85,17 @@ landing sequence (worktree, green, commit, apply, green, commit, restart,
 the aligner's line quoted), the live arm read on Ryan's exchanges by the
 same UNDERSTOOD / LOST rule and his ear.
 
+## Note from 109 B (2026-09-25 18:58Z)
+
+A rule placed in the aligned base, 16,000 tokens before the generation
+point, bound on 79 of 80 arm-T rows that wrote a line, so the finding here
+is not that nothing before the filler has force; it is that the robot's
+own last LINE (content, not a rule) loses to the layout, and that a plain
+prohibition did not bind where a structural rule did. And the aligner
+absorbed a +440-char prompt change at zero cost (16,139 prefix tokens both
+arms; TTFT unchanged), so B.1's header rewrite and B.2's recap tail are
+free in tokens if they stay under the headroom.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench

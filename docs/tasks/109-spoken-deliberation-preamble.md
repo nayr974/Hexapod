@@ -134,6 +134,60 @@ bracketing the arm in the results; the arm still records the engine's
 `_count` deltas per row and its clean rate, since the pause quiets SEV and
 not the gist, the warm, the appraiser or the inner voice.
 
+## Part B's verdict (2026-09-25 18:58Z, gx10-1, results 109 at 19ac2554); RULED: arm T lands
+
+The seal intact; the analysis written after the rows, every threshold
+quoted by section. AS THE RULE STATES IT: arm T fails primary clause (i)
+over all rows (5 of 84) and clears (i) on main (36/36), (ii), (iii), (iv)
+and EVERY hard line H1 to H12; arm S (the sampler) fails (i), (ii), (iii)
+and H4, H5, H11a, H11b; the live body A1 fails H5, H11a, H11b. T's five
+failures are 4 EMPTY rows (no text at all, `finish_reason=tool_calls`, a
+bare tool call, where `first_tag_offset` is None and None == 0 is False)
+and 1 tagless; T has 0 tag-not-first rows in 84 against 11/3/2/6 on the
+controls and 9 on S; the control has 12 EMPTY rows on the same shape.
+Main tagless: T 0/36 against a pooled control 34/144 (23.6 percent, on
+round three's 25.5 power basis); Fisher 0.0057 / 0.0025 / 0.0005 / 0.0011
+per draw, 0.0002 pooled; the tool sub-bench 20/24 tagless on control
+against 0/24 on T (p 6.3e-10). Null band 8.3 points; T's advantage 19.4
+over the weakest draw; S's 8.3 does not exceed the band. Regression gate
+not tripped; no negative control passed. SIX GAPS in the sealed rule
+printed as gaps, the load-bearing one: section 4.2 says offset == 0 on
+every kept row, `tagless()` carves the empty reply out and P2 does not,
+and that carve-out is the whole of T's (i) failure. Gap 4: section 5.3's
+"the control's CONFAB is 0 on all four draws" is FALSE here (A2 1 on
+main, A1 1 on tool); no verdict changes; not to be quoted forward. The
+secondary (LATE) unpowered: 2 of 371, T 0 of 36, not read as a fix.
+Deviations: SEV paused for the run (yield 8.5 to 9.5/min; clean rate 97.9
+against round three's 54.9, so the clean-rate comparison is not
+like-for-like, no verdict depends on it); the receipts' stale window.
+Measured unasked: the aligner absorbed T's +440 chars at zero cost (both
+arms 16,139 prefix tokens, TTFT p50/p90 453/474 identical), so a prompt
+change of this size is free (task 110 note); T's replies are longer
+(median spoken 66 chars against 45 to 56; completion 41 tokens against 31).
+
+RULED. (1) The verdict stands AS THE RULE STATES IT in results 109: T fails
+(i) as written. (2) The gap is resolved PROSPECTIVELY, stated as a post-hoc
+reading and never as the sealed rule: an EMPTY reply (no text,
+finish_reason tool_calls) has nothing to be tag-first, so clause (i)
+applies to rows that wrote text; on that reading T is 80 of 80 with one
+tagless (the 1), and the reading goes into the live arm's pre-registered
+rule before the landing, not into this run's verdict. (3) ARM T LANDS as
+the live body: it clears every hard line where the live body fails three,
+clears (ii) to (iv), is 36/36 on main, and is the structural remedy for
+the fault Ryan heard aloud twice in three hours; under the landing sequence
+(worktree, green, commit; apply, green, commit; gated restart with the
+aligner's line quoted, `skipped` expected 0). (4) Arm S is STRUCK: its
+advantage does not exceed the null band and it fails four hard lines. (5)
+The live arm's measurement: the first-tag offset and the tagless rate on
+Ryan's spoken replies against the pre-registered 69-reply base (5 of 69
+with the union signature), a zero clearing at about 60 of his spoken
+replies, and Ryan's ear; the reply-length cost (66 against 45 to 56 chars)
+read on his turns beside it and put to him if it grows. (6) For task 110:
+a rule in the aligned base at 16,000 tokens of distance DID bind on 79 of
+80 T rows that wrote a line, so the morning's structural read is not
+"nothing before the filler has force"; the structural rule held where the
+plain prohibition did not, and 110 is built on that.
+
 ## Hazards
 
 Ryan's conversation: the reply text is read for offsets, marker counts

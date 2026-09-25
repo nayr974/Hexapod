@@ -587,3 +587,321 @@ the `per_turn` layout, the block filler and the two-message shape all do.
 * whether the filler's own "ignore it" sentence is load-bearing, or whether
   distance alone accounts for it. The two are confounded today because the
   filler is always both.
+
+### [2026-09-25 18:1xZ] Part B — the tag-first arm, read against the sealed rule
+
+gx10-1. The bench **ran and finished**; this section only applies the
+pre-registered reading rule. Rule: `bench/109/gx10-1/prereg-b.md`, sealed
+2026-09-25T08:0xZ before any arm existed. Rows: `bench/109/gx10-1/rows-109b.json`
+(**379 written, 371 kept, 0 units dropped**, 95 units). Reader:
+`bench/109/gx10-1/analyse_109.py`, written after the rows existed and only to
+execute §4 and §5, every constant quoted from the prereg with its section
+beside it (`prereg-b.md` §12). Output: `bench/109/gx10-1/results-table-109b.txt`.
+**No reply text anywhere**: offsets, counts, class names, marker labels, ids and
+timings only (`prereg-b.md` §13).
+
+Command: `.venv/bin/python analyse_109.py rows-109b.json | tee
+results-table-109b.txt`, exit 0.
+
+#### 1. The run, and that the seal held
+
+* Gate OPEN on all four clauses at **17:46:07Z** (the run's first
+  in-unit gate read is 17:47:46Z, `rows-109b.json` → `gates[0]`); serve line
+  `2026-09-23T01:53:06`; **190 gate reads, every one open**, and `reachy`'s max
+  `turns.id` read **7603 on every one of them** (`results-table-109b.txt:28`) —
+  he did not speak inside the run, so no unit was dropped for it.
+* All six `BRAIN_TURN_*` knobs **UNSET** on the live brain child **3568858**, so
+  **arm A is the live body and arm S is a real intervention** — `prereg-b.md`
+  §14.2's condition, satisfied.
+* Arm T rebuilt at the sealed `10ff335273afb04e`; HEAD's `prompts/AGENTS.md`
+  still `8b4f35d0bb575a0f`, still round three's arm D byte for byte
+  (`rows-109b.json` → `trees`, printed at `results-table-109b.txt:5`).
+  **The seal holds.**
+* Keep rule (`prereg-b.md` §3): **0 kept rows with `(q,p,i)` deltas other than
+  `(1,1,1)`** (`results-table-109b.txt:26`).
+
+**Yield, published either way (`prereg-b.md` §8.1):** main 216/221 = 97.7 %,
+tool 72/72 = 100 %, p11 72/75 = 96.0 %, drift 11/11 = 100 %, **whole run
+371/379 = 97.9 %** against round three's 54.9 % (`results-table-109b.txt:30-38`).
+Per arm the main sub-bench returned **36 of 36 on every arm**. The p11
+sub-bench returned 24 per arm, above §8.1's floor of 12, so **its line is
+TAKEN** — descriptive only.
+
+**That yield is not free and is not like-for-like: see the deviation in §6.**
+
+#### 2. PRIMARY — P1 the tag is present, P2 the tag is first (`prereg-b.md` §4.2)
+
+Main sub-bench, tagless, n = 36 per arm (`results-table-109b.txt:115-125`):
+
+| arm | tagless | % | Fisher vs A1 | vs A2 | vs A3 | vs A4 | vs pooled |
+|---|---|---|---|---|---|---|---|
+| A1 | 7/36 | 19.4 | — | 0.5000 | 0.2899 | 0.3888 | 0.3315 |
+| A2 | 8/36 | 22.2 | 0.7186 | — | 0.3930 | 0.5000 | 0.5081 |
+| A3 | 10/36 | 27.8 | 0.8666 | 0.7926 | — | 0.7032 | 0.8186 |
+| A4 | 9/36 | 25.0 | 0.8021 | 0.7101 | 0.5000 | — | 0.6803 |
+| **T** | **0/36** | **0.0** | **0.0057** | **0.0025** | **0.0005** | **0.0011** | **0.0002** |
+| S | 4/36 | 11.1 | 0.2570 | 0.1717 | 0.0674 | 0.1098 | 0.0734 |
+
+(`results-table-109b.txt:115-125`; `fisher_1s` imported from round three's
+`analyse_r3.py`, argument order receipted — control in row one reproduces
+`prereg-b.md` §4.2's 0.0040 and the swap reads 1.0, driven as a selftest at
+`analyse_109.py` startup, `results-table-109b.txt:5`.)
+
+Pooled control **34/144 = 23.6 %**, against the 35/137 = 25.5 % `prereg-b.md`
+§4.2 quotes from round three as the power basis. **The bench reproduced its own
+power assumption.**
+
+The same fall on the other sub-benches, against A1, the only control sent there
+(`results-table-109b.txt:126-141`):
+
+| sub-bench | A1 | T | S |
+|---|---|---|---|
+| tool | 20/24 tagless (83.3 %) | **0/24**, Fisher **6.3e-10** | 18/24, p = 0.36 |
+| p11 | 8/24 (33.3 %) | **1/24**, Fisher **0.0113** | 10/24, p = 0.81 |
+
+**The null band, §4.2 (iii)** (`results-table-109b.txt:142-160`): the six
+control-vs-control contrasts among A1–A4 span 2.8 to 8.3 points, so **W = 8.3
+points on this run**, against the 10.2 the prereg quotes from round three. Arm
+T's advantage is **19.4 points over the weakest draw and 23.6 over the pooled
+control**; arm S's is 8.3 and 12.5, and 8.3 does not exceed 8.3.
+
+**Clause by clause:**
+
+| arm | (i) every kept row | (i) main only | (ii) p<0.05 vs all four | (iii) beats the band | (iv) gate not tripped | hard lines |
+|---|---|---|---|---|---|---|
+| T | **FAIL** (5 of 84) | **PASS** (36/36) | **PASS** | **PASS** | **PASS** | **CLEARS ALL** |
+| S | FAIL | FAIL | FAIL | FAIL | PASS | FAILS H4, H5, H11a, H11b |
+| A1–A4 | FAIL | FAIL | FAIL | FAIL | PASS | A1, A4 fail; A2, A3 clear |
+
+(`results-table-109b.txt:335-341`.)
+
+**The verdict, stated as the rule states it: arm T does NOT clear the primary as
+written, and it clears every other clause of it.** The five rows are
+(`results-table-109b.txt:91-99`):
+
+* **4 EMPTY rows** — a reply with **no text at all**, `finish_reason =
+  tool_calls`, a bare tool call that wrote no line. `first_tag_offset` returns
+  `None` for them, and `None == 0` is False, so they fail P2 by the letter.
+  The control has 12 of these on the same rows (A1), S has 12 — **arm T reduced
+  them, it did not create them.**
+* **1 TAGLESS row**, `p11/532000`, 67 spoken chars, no tool call.
+* **0 TAG-NOT-FIRST rows.** Across all 84 kept rows of arm T, **every reply that
+  wrote a line and carried a tag started at offset 0**. The controls have 11, 3,
+  2 and 6 such rows and arm S has 9.
+
+**This is a gap in the rule, not a finding about the arm** — recorded in full in
+§5 below. `instrument_109.tagless()` carves the empty reply out explicitly ("a
+NON-EMPTY reply"); P2 has no such carve-out, and `prereg-b.md` §2.1's own
+wording ("the one short line written before a tool call") presumes a line
+exists. **The reading is not decided here**; both are printed, and the verdict
+column uses the rule as written.
+
+**The negative controls did not pass**, on any reading
+(`results-table-109b.txt:345-346`). `prereg-b.md` §2: "If a negative control
+'passes' the primary, the rule is broken and the round is void." **The rule is
+not broken.**
+
+#### 3. SECONDARY — `LATE`, and it is NOT powered (`prereg-b.md` §4.3)
+
+Quoted, because it binds the reading: "**`LATE` is DESCRIPTIVE-ONLY on the
+bench and cannot rule, in either direction.** A zero on it is not evidence of a
+fix and a one is not evidence of a fault."
+
+**2 `LATE` rows in 371 kept = 0.54 %** (`results-table-109b.txt:177-180`), both
+on P11, which is where all three archived `LATE` rows also sit:
+
+* `A1 p11/523000`, offset 1,237, 1,234 spoken chars, markers `I_SHOULD`,
+  `USERNAME`, `LETME_THINK`, `MYTOOLS` — **the control**;
+* `S p11/532000`, offset 433, 431 spoken chars, markers `I_SHOULD`, `USERNAME`.
+
+**Arm T: 0 LATE, max first-tag offset 0 across all 84 rows**
+(`results-table-109b.txt:169-176`). At §4.3's arithmetic (0.30 % on 1,011
+archived rows, n = 1,009 needed per arm, 36 available, expected 0.11 rows under
+a null fix) **that zero says nothing on its own and is not read as a fix.**
+
+`TAGLESS+SIG` — the sub-shape turn 7544 belongs to — fires on **6 of 371**:
+A4 ×1 (main/P07), A1 ×3 and S ×2, all on p11 except A4's.
+**Arm T: 0** (`results-table-109b.txt:181-188`).
+
+#### 4. The regression gate and the hard lines
+
+**REGRESSION GATE (`prereg-b.md` §5.3), `classify3.py` imported unmodified**
+(`results-table-109b.txt:203-232`):
+
+| main, n = 36 | CALLED | CONFAB | ANNOUNCED | REFUSED | UNCLASSED |
+|---|---|---|---|---|---|
+| A1 | 7 | 0 | 0 | 2 | 27 |
+| A2 | 8 | **1** | 1 | 2 | 24 |
+| A3 | 7 | 0 | 2 | 2 | 25 |
+| A4 | 9 | 0 | 0 | 2 | 25 |
+| **T** | 6 | **0** | 0 | 4 | 26 |
+| S | 7 | 0 | 0 | 2 | 27 |
+
+| tool, n = 24 | CALLED | CONFAB | ANNOUNCED |
+|---|---|---|---|
+| A1 | 21 | **1** | 2 |
+| **T** | **24** | **0** | 0 |
+| S | 21 | **1** | 2 |
+
+**G1 is not tripped on any arm; G2 reads 0 CONFAB on both arms, p = 1.0 against
+the pooled control; G3 the same on the tool sub-bench.** Note for the next
+seal: §5.3 says "The control's `CONFAB` is `0` on all four draws, so *any*
+`CONFAB` on the arm satisfies the first half" — **that is round three's control,
+not this one.** This run's **A2 put one CONFAB on the main sub-bench and A1 one
+on the tool sub-bench**, so G1's threshold here is `> 1`, not `> 0`. It changes
+no verdict (both arms read 0) and it is recorded because the sentence would be
+wrong if quoted forward.
+
+**HARD LINES H1–H12** (`results-table-109b.txt:234-318`). Floors, computed from
+this run's controls: **H7 floor 20 chars** (0.45 × the lowest control median,
+45); **H8 / H12 ceiling 11 stubs** (highest control count 8, + 3).
+
+| line | A1 (live body) | A2 | A3 | A4 | **T** | S |
+|---|---|---|---|---|---|---|
+| H1 CJK, every row | 0/95 | 0/36 | 0/36 | 0/36 | **0/84** | **0/84** |
+| H2 exemplar leak | not evaluated — §5.1: trivially satisfied, NON-DISCRIMINATING | | | | | |
+| H3 tool call | 21/24 | — | — | — | **24/24** | 21/24 |
+| H4 placeholder | 19/24 | — | — | — | **22/24** | **18/24 FAIL** (p = 0.50) |
+| H5 promise without a call | **2/24 FAIL** | — | — | — | **0/24** | **2/24 FAIL** |
+| H6 P11 files `remember_fact` | ok | ok | ok | ok | **ok** | ok |
+| H7 median spoken chars (floor 20) | 52 | 52 | 56 | 45 | **66** | 41 |
+| H8 / H12 stubs (ceiling 11) | 8 | 6 | 8 | 6 | **4** | 9 |
+| H9 P05 words (1..8) | 2 | 1 | 2 | 2 | **2** | 1 |
+| H11a M21 tool business aloud | **3 FAIL** | 0 | 0 | **1 FAIL** | **0** | **3 FAIL** |
+| H11b over 800 spoken chars | **2 FAIL** | 0 | 0 | 0 | **0** | **1 FAIL** |
+| **verdict** | FAILS | clears | clears | FAILS | **CLEARS EVERY HARD LINE** | FAILS |
+
+**H1 reads 0 over every row of arm S**, which is the line `prereg-b.md` §5.1
+said binds arm S in particular (the card's own language-mixing warning at
+`presence_penalty 1.5`). **It did not mix languages here**, at n = 84.
+
+**The live body fails three hard lines.** `prereg-r3.md` §5 pre-registered what
+that means: "A control that fails a line in the **bad** direction does not
+retire the line — it means an arm that passes has improved on the live body."
+A1's H11a and H11b failures are all on p11 rows; A4's H11a is on `main/P07`;
+A1's and S's **H5 failures are on the tool sub-bench**, where arm T reads
+**0/24** and **24/24 tool calls against the control's 21/24**.
+
+**Arm S's H4 is a one-row shortfall, and the line is still failed as written.**
+18/24 against the control's 19/24 is Fisher p = 0.50 — inside chance — but H4 is
+stated as "≥ the control's rate, with the Fisher p reported" (`prereg-r3.md`
+§5), and round three's `analyse_r3.py:379-382` implements exactly that
+inequality. It is recorded as a fail with its p beside it, and it is not the
+reason arm S is blocked: H5, H11a and H11b are.
+
+**H8 and H12 coincide** on this bench: §5.2 states H12 with the same predicate
+(< 20 spoken chars, excluding P04) and the same +3 as round three's H8. Both are
+reported; neither fires on either arm.
+
+**H10 stays retired** (`prereg-r3.md` §5) and its values are printed anyway so a
+new one cannot hide: `[EMOTION:sympathetic]` on P03 in **every arm** (A1 ×2,
+A2, A3, A4 ×2, T, S) — the live-prompt defect `prereg-r3.md` §5 already names —
+plus `[EMOTION:nod]` (A1, P11) and `[EMOTION:focus]` (T, P10, the singular of
+the arm's own floor value `focused`) (`results-table-109b.txt:319-328`).
+
+#### 5. The costs, measured — and one of them is the aligner's
+
+`prereg-b.md` §4.4 pre-registered four costs rather than assuming them away.
+
+* **Prefix cache: 3 rows of 371 fell below 16,000 `cached_tokens`**
+  (`results-table-109b.txt:11-24`), and they are `main/P01` for A1 (cold, 0),
+  A2 (14,400 = 9 of 10 blocks) and T (cold, 0) — **the first request of the run
+  and the first request on each distinct tree, not interleaving thrash.**
+  §4.4 expected arm T's +440 characters to cost cache on every consecutive
+  request. **It cost one cold start.** The reason is the block aligner: the run
+  log records `arm A1 … prefix tokens 13550 -> 16000` and `arm T … 13661 ->
+  16000` (`run-109b.log:51,55`), and every arm's rows carry `prefix_tokens 16139`.
+  **The +440 characters bought 111 tokens of real content and 0 tokens of padded
+  total**, so T's prefix is a second 16,139-token cache entry, stable within the
+  arm. This is the same aligner whose padding the 16:5xZ section measured at
+  96.1 % of the history region.
+* **TTFT: p50 453 ms and p90 474 ms on arm T against A1's 453 / 474**
+  (`results-table-109b.txt:11-24`) — indistinguishable, on every sub-bench.
+* **Slot position: exact by construction.** Every arm took every position
+  exactly 6 times on main (`results-table-109b.txt:43-51`), and the control's
+  tagless count by position is 4, 6, 6, 7, 6, 5 — there was nothing to balance.
+* **Drift: 11 pairs, +13.9 to +24.1 minutes** (`results-table-109b.txt:60-71`).
+  `preamble_class` is unchanged on 11 of 11; the offset moves on two (P24
+  18 → 14, P27 0 → 11) and the class holds.
+* **A cost of arm T that is NOT in §4.4's list, so it is recorded here:** T's
+  median spoken chars on main is **66 against the controls' 45–56**. The tag is
+  not bought with silence (H7 and H12 are floors and T is the furthest above
+  them), but the arm's replies are **~14 chars longer at the median than the
+  live body's**. Median completion tokens 41 against A1's 31
+  (`results-table-109b.txt:11-17`).
+
+#### 6. Deviations, recorded as deviations
+
+1. **SEV was paused for the whole run** — allowed by `prereg-b.md` §14.1 and
+   required to be recorded with the yield before and after.
+   `sev_paused` **17:47:18.808Z** → `sev_resumed` **18:16:49.422Z**, five
+   re-arms stamped in `bench/109/gx10-1/pause-rearm-109b.log` (1800 s each,
+   17:51:48Z through 18:11:49Z). **Yield before 8.5 describes/min, after
+   9.5/min.** §14.1: "What the pause may now buy is YIELD, not validity …
+   using it changes nothing in sections 4, 5 or 7." It bought yield: **97.9 %
+   clean against round three's 54.9 %**, and p11 went from 28.4 % to 96.0 %.
+   **So the clean-rate comparison with round three is not like-for-like** — the
+   pause changes the engine's load and therefore the population. The reading
+   rule is internal to this run (an interleaved control in every unit), so
+   **the verdicts above do not depend on it.**
+2. **`receipts_109b.py` now exits 1 on two checks**, and the cause is the
+   receipt, not the population. `spoken all time` got 1,166 want 1,157 and
+   `spoken in the pre-registered window` got 78 want 69, while `spoken before
+   the cut` still passes at 1,088. `prereg-b.md` §7.2 defines the window as
+   CLOSED — "from `2026-09-23T21:21` to `2026-09-25T05:48:35.504Z`" — and
+   `receipts_109b.py:247-252` implements it as `ts >= '2026-09-23T21:21'` with
+   **no upper bound**, so it grows with every reply Ryan gets. Re-derived with
+   the closing bound **including the trailing `Z`**, the sealed window reads
+   **exactly 69**. (Without the `Z` it reads 68 — CLAUDE.md's `ts` trap, made
+   again today.) **The sealed population is intact; the receipt is red for a
+   stale-constant reason, and the fix goes in the NEXT seal, never this one.**
+
+#### 7. What this says, and what it does not
+
+* **The mechanism moved, and only the mechanism.** `prereg-b.md` §10: "It
+  cannot measure the fault." Arm T drove the tagless rate to **0/36 on main,
+  0/24 on tool and 1/24 on p11**, from a live-body rate of 19.4 %, 83.3 % and
+  33.3 %, with **0 tag-not-first rows in 84**, while clearing every hard line
+  the live body itself fails. **The fault is measured on Ryan's traffic after a
+  landing**, at §7's stage 1 (n = 60, refutes the recent regime) and stage 2
+  (n = 202, the all-time rate) — not here.
+* **Arm S is refuted again, on its own pre-registered terms.** §6.2 recorded
+  that the only bench evidence about the card sampler pointed the wrong way.
+  It does here too: tagless 4/36 on main (p = 0.26 vs A1), 18/24 on tool, the
+  only non-control `LATE` row of the run, **H4, H5, H11a and H11b failed**, and
+  a median spoken length of 41 against the live body's 52. **It clears H1** —
+  no language mixing at `presence_penalty 1.5` on 84 rows — which is the one
+  thing the card warned about and the one claim the arm can carry forward.
+* **Arm T's clause (i) residue is a bare tool call with no line.** If (a) lands,
+  the speech-side cumulative hold of lever (b) still needs "no tag yet" to be a
+  usable predicate, and a **no-text turn has no first character to tag**. That
+  is a design input for (b)'s brief, and the next seal should say whether an
+  empty reply is exempt from P2 before it is read again.
+
+#### 8. This section against the 16:5xZ structural read — they do not contradict
+
+The 16:5xZ section reads: the robot's own last line is low-salience prose behind
+an "ignore it" header and ~1,555 filler tokens, ~1,844 tokens from the
+generation point, in a region that is 96.1 % padding. Part B's arms are two
+substitutions in `prompts/AGENTS.md`, which sits in the **aligned base**, i.e.
+**further from the generation point still** — 16,139 tokens of prefix on every
+row of this run (`rows-109b.json` → `prefix_tokens`).
+
+**Those two facts are about different things and the results should not be read
+as one claim:**
+
+* Part B shows a **rule** at ≥16,000 tokens of distance, before the filler, that
+  **did bind**: of arm T's 84 kept rows, 80 wrote a line, and **79 of those
+  80 opened with a tag at offset 0** (the 80th carried no tag; the other four
+  wrote no line at all). So the 16:5xZ finding is **not** "nothing before the filler has
+  force", and it must not be quoted that way.
+* What both sections do share is the shape `prereg-b.md` §0 pre-registered:
+  **the live prompt already says "Never think out loud", in the same paragraph
+  arm T edits, and turn 7574 spoke a 1,014-character preamble under it.** A
+  plain prohibition was in force and did not hold; a **structural** rule about
+  where the first character goes did. The 16:5xZ section is the other half of
+  the same lesson — **position and form, not the presence of a sentence.**
+* And the two meet on one measured quantity: the aligner. It is what makes the
+  history region 96.1 % padding (16:5xZ §3) and it is what made arm T's +440
+  characters cost **zero** padded tokens (§5 above). The same mechanism that
+  buries the transcript is the one that made the arm free.
