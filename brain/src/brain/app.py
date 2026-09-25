@@ -914,6 +914,22 @@ class Config:
     history_fold_backstop_blocks: int = HISTORY_FOLD_BACKSTOP_BLOCKS
     #: `BRAIN_HISTORY_RESEAL_MIN_S`: the throttle above.
     history_reseal_min_s: float = HISTORY_RESEAL_MIN_S
+    #: TASK 96 B lever (b). DEFAULTS TO TODAY. With it on, the per-turn
+    #: `grew` re-seal is deferred until the speech valve releases, so the seal
+    #: and its warm run back to back and a turn arriving mid-reply finds the
+    #: region UNSEALED rather than sealed-and-uncached.
+    #:
+    #: WHY THAT IS CHEAPER, from gx10-1's measurement (results 96 B): on 12 of
+    #: 12 turns that paid a whole extra 1,600-token block, his request arrived
+    #: BEFORE the warm was sent -- the seal had fired at `_finalize`, its warm
+    #: was deferred behind this same valve, and the warm was then dropped when
+    #: he spoke. The unsealed overhang a `grew` seal pads is p50 94 / p90 216 /
+    #: max 339 tokens, so those turns pay that instead of 1,600: 1,261-1,506
+    #: tokens and ~595-710 ms saved, on 12 of 99 turns.
+    #:
+    #: It ships OFF because it changes how every turn is sealed, and a restart
+    #: that does not name it must change nothing.
+    history_defer_reseal: bool = False
     #: `BRAIN_HISTORY_ROBOT_LABEL`: what the robot's own replayed lines are
     #: labelled with (`compaction.py:_who` returned "reachy"). A knob because
     #: this repo's persona files are placeholders and the name is not in them.
@@ -1076,6 +1092,7 @@ class Config:
             ),
             history_robot_label=get("BRAIN_HISTORY_ROBOT_LABEL", HISTORY_ROBOT_LABEL),
             history_layout=_history_layout(get("BRAIN_HISTORY_LAYOUT")),
+            history_defer_reseal=_flag(get("BRAIN_HISTORY_DEFER_RESEAL"), False),
             history_summary_max_tokens=max(
                 32, int(get("BRAIN_HISTORY_SUMMARY_MAX_TOKENS",
                             str(HISTORY_SUMMARY_MAX_TOKENS)))
@@ -1345,6 +1362,27 @@ class Brain:
         #: times while the robot is talking owes one warm when the audio
         #: stops, not ten. `session -> {"session", "seal_first"}`.
         self._warm_pending: dict[str, dict[str, Any]] = {}
+        #: TASK 96 B lever (b): the per-turn seal deferred behind the same
+        #: valve its warm already waits on, so the two run back to back. One
+        #: per session, latest wins -- ten seals under one reply owe ONE when
+        #: the audio stops, exactly as `_warm_pending` does above.
+        self._seal_pending: dict[str, dict[str, Any]] = {}
+        self._seal_hold: Any = None
+        self._seal_loop: Any = None
+        self._seal_backstop_task: Any = None
+        self._seal_deferred = 0
+        self._seal_resumed = 0
+        #: How many deferred seals the BACKSTOP had to take, because no
+        #: release ever came. Non-zero means replies are ending without an
+        #: `audio.end` and is worth a look; it is reported rather than
+        #: silently absorbed.
+        self._seal_backstop_fired = 0
+        #: The bound on a deferral. Results 96 B measured today's exposure
+        #: window at p50 ~13 s wide (`[_finalize, audio.end + warm]`), so a
+        #: normal release lands far inside this; 60 s is the "no release is
+        #: coming" case -- a cancel, a barge, a closed socket -- and bounds
+        #: how long the region may grow unsealed.
+        self._history_defer_backstop_s = 60.0
         #: The loop the deferral was taken on, so a release that arrives from
         #: anywhere hands the work back to it, and the valve the live release
         #: waiter sits on. Both set in `_defer_warm`.
@@ -3186,6 +3224,10 @@ class Brain:
             # fallback -- a turn arrived before the seal its predecessor owed
             # had finished -- so it takes the per-turn path, unthrottled, and
             # checks the ceiling on the way out.
+            # TASK 96 B lever (b): ENTRY POINT TWO OF TWO. See
+            # `_schedule_per_turn_seal`; both gates or neither.
+            if self._defer_per_turn_seal(session):
+                return
             self._history_task = loop.create_task(
                 self.per_turn_seal(session), name="history-per-turn")
             return
@@ -3261,6 +3303,27 @@ class Brain:
         if self._history_task is not None and not self._history_task.done():
             # The running task re-reads the region when it is done, so the
             # only thing that can be lost is the *session*: remember it.
+            self._history_owed = session_id
+            return
+        # TASK 96 B lever (b): ENTRY POINT ONE OF TWO. `_on_history_reseed`
+        # creates the same task and must carry the same gate -- a knob on one
+        # leaves the other firing mid-reply (results 96 B section 5b).
+        if self._defer_per_turn_seal(session_id):
+            return
+        self._history_owed = None
+        self._history_task = self._history_loop.create_task(
+            self.per_turn_seal(session_id), name="history-per-turn")
+
+    def _start_per_turn_seal(self, session_id: str) -> None:
+        """Create the seal task, with no deferral question asked.
+
+        The release and the backstop both land here: by the time either runs
+        the decision to defer has already been taken and spent, and asking the
+        valve again would defer the seal a second time behind the NEXT reply.
+        """
+        if self._stopped or self.assembler is None or self.aligned is None:
+            return
+        if self._history_task is not None and not self._history_task.done():
             self._history_owed = session_id
             return
         self._history_owed = None
@@ -3765,6 +3828,120 @@ class Brain:
         log.info("context: the prefix warm for session %s waits for the last "
                  "audio chunk", session)
         return True
+
+    def _defer_per_turn_seal(self, session: str) -> bool:
+        """Hold the per-turn `grew` seal until the speech valve releases.
+
+        TASK 96 B lever (b). Returns True when the seal is now owed to the
+        release and the caller must NOT create a task.
+
+        **The same shape as `_defer_warm` above, deliberately and not by
+        accident**: one pending record per session with latest-wins, the loop
+        the deferral was taken on, registration as `if not on_release(...)`
+        rather than check-then-add because the valve can open between asking
+        `held()` and registering, and the same answer in that race -- "seal
+        now", which is what returning False does. A second mechanism for the
+        same problem is how two of them drift apart.
+
+        **Only the per-turn entry points may ask.** `reseal_history`'s realign
+        and prelude callers must never defer: their base has MOVED, and a
+        delayed seal there is `StaleAlignmentError` territory
+        (`assembly.py:905-925`). That is enforced by them not calling this,
+        and asserted by a test that reads their source.
+
+        **A deferral that could never resolve is not taken.** If nothing arms
+        the release the pending record is dropped and False is returned, so the
+        seal happens now rather than never; and a release that never comes is
+        caught by the backstop.
+        """
+        if not self.config.history_defer_reseal:
+            return False
+        hold = self._speech_hold()
+        if hold is None:
+            return False
+        try:
+            if not hold.held():
+                return False
+        except Exception:  # noqa: BLE001 - a valve that cannot be read holds nothing
+            return False
+        already = session in self._seal_pending and self._seal_hold is hold
+        self._seal_pending[session] = {"session": session, "at": time.monotonic()}
+        self._seal_deferred += 1
+        with contextlib.suppress(RuntimeError):
+            self._seal_loop = asyncio.get_running_loop()
+        armed = False
+        try:
+            armed = bool(hold.on_release(self._on_seal_release))
+        except Exception:  # noqa: BLE001 - an old valve has no waiters
+            armed = False
+        if not armed and not already:
+            self._seal_pending.pop(session, None)
+            self._seal_deferred -= 1
+            return False
+        self._seal_hold = hold
+        self._arm_seal_backstop()
+        log.info("history: the per-turn seal for session %s waits for the last "
+                 "audio chunk (task 96 B)", session)
+        return True
+
+    def _arm_seal_backstop(self) -> None:
+        """One backstop task for however many deferrals are outstanding."""
+        if self._seal_backstop_task is not None and not self._seal_backstop_task.done():
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._seal_backstop_task = loop.create_task(
+            self._seal_backstop(), name="history-seal-backstop")
+
+    async def _seal_backstop(self) -> None:
+        """Seal anyway when no release comes, and SAY that is what happened.
+
+        A reply can end without an `audio.end` -- a cancel, a barge, a closed
+        socket -- and a deferred seal would then sit pending while the region
+        grows past its boundary. This is the bound on that.
+
+        The count is reported through `seal_deferrals()` because **a backstop
+        that has never been seen to fire is not known to work**, which is the
+        reader-with-no-writer family this tree keeps finding.
+        """
+        deadline = time.monotonic() + max(0.01, float(self._history_defer_backstop_s))
+        while not self._stopped:
+            await asyncio.sleep(0.05)
+            if not self._seal_pending:
+                return
+            if time.monotonic() >= deadline:
+                break
+        if self._stopped or not self._seal_pending:
+            return
+        owed = list(self._seal_pending)
+        self._seal_pending.clear()
+        self._seal_backstop_fired += len(owed)
+        log.warning("history: no audio release after %.1fs; the BACKSTOP is "
+                    "taking the deferred seal for %s (task 96 B)",
+                    self._history_defer_backstop_s, ", ".join(owed))
+        for session in owed:
+            self._start_per_turn_seal(session)
+
+    def _on_seal_release(self, reason: str = "") -> None:
+        """The valve let go: take the seals it was holding, once each."""
+        owed = list(self._seal_pending)
+        if not owed:
+            return
+        self._seal_pending.clear()
+        self._seal_resumed += len(owed)
+        log.info("history: audio released (%s); taking the deferred seal for %s",
+                 reason or "release", ", ".join(owed))
+        for session in owed:
+            self._start_per_turn_seal(session)
+
+    def seal_deferrals(self) -> dict[str, Any]:
+        """What `/health` and the tests read: pending, and the three counts."""
+        return {"pending": sorted(self._seal_pending),
+                "deferred": self._seal_deferred,
+                "resumed": self._seal_resumed,
+                "backstop": self._seal_backstop_fired}
 
     async def _wait_voice_warms(self) -> None:
         # One observer regardless of reseal count. External expiry/terminal
