@@ -1738,3 +1738,32 @@ listing earlier the same day.
 **Not established here:** why 22 of 23 low-motion fires find nothing. B.1's
 three candidate answers are untouched by n = 31; this window says only that the
 field records the reason and that one of its two values has never been seen.
+
+### D.6.1 — correction to D.6's wording (2026-09-25 14:4xZ)
+
+D.6 says "silence with an empty room is the designed behaviour here". **That is
+too broad, and the store refuted it two hours later.** Two `sev_call` rows
+arrived at **14:37:39.079Z** and **14:41:02.227Z** with the room still empty —
+no `person.arrive` at any point since the 08:34:33.639Z `person.leave`, checked
+in the same call.
+
+Both are `trigger='motion'`, `gate_motion` 8.17 and 9.841, i.e. above the 8.0
+threshold; both `non_event` / `model_none`. The presence gate
+(`_lowfire_allowed`, `sev.py:2595-2604`) is reached **only by the low-motion
+trigger**. A motion trigger above threshold fires whatever presence says, which
+is what D.6's own trigger table already showed and what its prose then talked
+past.
+
+The accurate statement: an empty room silences the **low-motion** trigger, not
+SEV. The four-hour gap D.6 reports (08:34:21Z to 12:42Z) was real and was the
+low-motion gate, but it ended the moment something moved hard enough, with
+nobody there.
+
+Running totals since the 08:22:31Z publish, as of 14:42Z: **n = 33,
+`model_none` 25, `no_event_line` still 0.** The zero's standing is unchanged —
+not yet observed, and now over a slightly larger window that still contains no
+truncating reply.
+
+This is the prose-qualifier fault: the *number* in D.6 was right and the
+*sentence* generalised past it. A qualifier that says what a number means is
+checked against the rows the same way the number was.
