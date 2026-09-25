@@ -1,0 +1,639 @@
+# Task 106 Parts A, B and C.1 (READ half) — gx10-1, read-only
+
+Written 2026-09-25 06:2xZ (`date -u`, this box). **No source file changed, nothing
+restarted or signalled, no commit, no `git add`.** Store opened
+`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`, `uri=True`, throughout.
+Scripts: `/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/106/`
+(`series.py` `hourly.py` `idle.py` `a1.py` `a14.py` `a2.py` `a2b.py` `a2c.py`
+`abortcost.py` `gap.py` `b1.py` `replay.py` `replay2.py` `attrib.py` `reg.py`
+`mdelta.py` `gwday.py` `poll.sh`, 204 KB total).
+
+**Privacy.** No `turns.text`, no `partial`, no scene text, no `SELECT json` on a
+text-bearing source is in this file. Columns selected by name. `perception.sev`
+and `perception.tick` rows are `json_type()='object'` (checked); every
+`model_gateway` row in the window is `json_type()='text'` (1200/1200) and is
+`json.loads`-ed twice. One environ read was taken, of five NAMED variables only,
+from pid 78468.
+
+**Processes, verified.** perception `MainPID=78446` (the `uv` wrapper), working
+child **78468**, identified from
+`/sys/fs/cgroup/.../perception.service/cgroup.procs`, not from a pattern. Unit
+active since **2026-09-24 08:24:30Z** (21.7 h, no restart). brain child of
+`MainPID=2866258`, unit active since **2026-09-25 05:59:37Z**. Engine
+`127.0.0.1:18300`, model `qwen3.8-flash-next`.
+
+---
+
+## The window, and why
+
+SEV's counters are cumulative **in the perception process** and reset on its
+restart. Resets (from `described` decreasing on consecutive `tick_summary`
+rows): 09-19 18:56, 09-19 20:07, 09-20 21:20, 09-22 ×5, 09-23 23:01,
+**09-24 08:24:30**. So the chosen window is one counter epoch with no reset in
+it:
+
+> **09-24T08:25:33Z → 09-25T06:06:00Z, 21.669 h covered of a 21.674 h span.**
+
+Why this one and not a calendar day:
+
+* It is the **only** epoch since 09-19 with `calls_failed = 0` — the engine
+  never dropped a SEV call in it. 09-19/20/21/22 carry 62 / 479 / 851 / 862
+  failed calls (engine outages, tasks 54/55); a day in which a quarter of the
+  calls failed is not a day's cost.
+* It spans a full diurnal cycle: 7 h of an empty room, an evening, and a night.
+* Tonight's contamination (four brain restarts, the Tier B swap, STT/TTS
+  restarts, whole-tree test runs) is **brain-side and Tier-B-side**. SEV lives in
+  perception, a different process. Measured, not assumed: SEV described 8 and 6
+  times in the minutes spanning the 05:59:37Z brain restart (tick rows
+  05:58:42 → 06:00:42, `described` 5413 → 5421 → 5427). A brain restart does not
+  touch it.
+* 09-21 was run as a cross-check and is in `series.py`'s output; it is rejected
+  for the 851 failed calls.
+
+**Splits that are real, and taken:** the room-empty stretch (08:25:33 → the
+first `person.enter` at 15:36:27Z) against the occupied stretch; the gx10-2
+speech-box outage 15:40–17:23Z; tonight 00:00–06:06Z. Numbers below.
+
+---
+
+## A.1 — the cost
+
+### A.1.1 Describes per hour, and the non-event fraction (`hourly.py`)
+
+Query: consecutive `perception.tick` / `tick_summary` rows (one per 60.0 s),
+`json_extract(json,'$.stage_counters.sev.<k>')`, differenced, reset-aware.
+
+| | |
+|---|---:|
+| describes | **5,463** in 21.669 h = **252.1 / h** (4.21 / min) |
+| `filtered_non_event` | **3,925 = 71.8 %** |
+| `filtered_camera_narration` | 235 = 4.3 % |
+| `filtered_static_onset` | 3 |
+| `filtered_ego_narration` | **0** |
+| events (`sev_event` rows) | 1,300 = 23.8 % |
+| emitted | 1,080 = 19.8 % |
+| `calls_failed` | 0 |
+
+Hourly, UTC: 08 306.6/h · 09–13 **0.0/h** (five consecutive hours, 0 describes)
+· 14 25.0 · 15 230.8 · 16 460.3 · 17 322.7 · 18 163.9 · 19 280.8 · 20 471.6
+· 21 236.8 · 22 223.8 · 23 393.6 · 00 466.6 · 01 377.7 · 02 442.6 · 03 413.6
+· 04 448.6 · 05 287.7 · 06 491.5 (partial).
+
+**Two regimes, by the room's own person rows (`idle.py`):**
+
+| regime | minutes | describes | mean | minutes at 0 | max |
+|---|---:|---:|---:|---:|---:|
+| room EMPTY (08:25:33 → 15:36:27Z) | 431 | 258 | **0.60/min** | 356 (83 %) | 7/min |
+| room OCCUPIED (15:36:27Z →) | 868 | 5,205 | **6.00/min** | 40 (5 %) | **10/min** |
+
+79 minutes sit at exactly **10/min**, the `COOLDOWN_S = 6.0` ceiling. The ceiling
+is reached, not approached.
+
+**The non-event fraction is ~72 % in every regime and at every rate** (`b1.py`),
+which is the finding that decides Part B:
+
+| describes in the minute | buckets | describes | non-event % | emitted % |
+|---|---:|---:|---:|---:|
+| 1–2 | 86 | 137 | 80.3 % | 8.8 % |
+| 3–4 | 218 | 722 | 70.4 % | 15.2 % |
+| 5–6 | 167 | 934 | 73.2 % | 19.4 % |
+| 7–8 | 211 | 1,602 | 65.5 % | 24.9 % |
+| 9–10 | 221 | 2,068 | 76.1 % | 18.3 % |
+
+No trend. The 76 % is **not** concentrated in the busy regime, so nothing that
+throttles the rate removes it preferentially. Day splits agree: 09-19 80.9 %,
+09-20 80.6 %, 09-21 69.5 %, 09-22 80.6 %, 09-23 74.5 %, 09-24 73.0 %,
+09-25 73.2 %. The speech-box outage hour of 09-24 reads 73.6 % — the same.
+
+**The trigger→call reconciliation is exact** for the epoch:
+`fires_motion 5334 + fires_lowmotion 269 = 5603` and
+`described 5463 + calls_failed 0 + clips_dropped 13 + skipped_speech 107 +
+skipped_inflight 13 + held_assemble 7 = 5603`. Motion is **95.2 %** of all fires.
+
+### A.1.2 The Tier A seconds they hold
+
+Two instruments, because the brief's "the engine's own timing" does not exist
+per request — `log_requests` is off and no snapshot existed before the day.
+
+**(a) The engine's own histograms**, a **1,080 s** live window
+06:07:35.520Z → 06:25:35.902Z, 19 scrapes of `127.0.0.1:18300/metrics`
+(`poll.sh`, `mdelta.py`, read 06:26Z). 135 completions, **7.50/min**:
+
+| `vllm:` metric | mean per request |
+|---|---:|
+| `request_prefill_time_seconds` | **1.700 s** |
+| `request_decode_time_seconds` | **1.473 s** |
+| `request_inference_time_seconds` | **3.172 s** |
+| `request_queue_time_seconds` | **0.000 s** |
+| `e2e_request_latency_seconds` | 3.291 s |
+| `time_to_first_token_seconds` | 1.818 s |
+| `request_generation_tokens` | ~30.3 |
+
+**Engine busy fraction = inference_sum / window = 0.397.** The window was read at
+240 s, 420 s, 540 s, 720 s, 840 s and 1,080 s and the per-request inference mean
+moved 3.178 → 3.207 → 3.258 → 3.202 → 3.202 → 3.172 s; it is stable to ~1.5 %, so
+the figure is not one scrape's accident.
+
+Attribution in that window (`attrib.py`): the bracketing tick rows give **56 SEV
+describes over 480 s (6.99/min)** and the ledger gives **5 Tier A gateway calls**
+(all `warm`, `prompt_tokens` 17,617 of which 17,600 cached, 8 completion tokens)
+plus 2 `mind.predict` that are Tier B on gx10-2. So **~92 % of the completions
+were SEV**. A two-variable least squares of inference-seconds on (SEV describes,
+gateway Tier A calls) over 13 intervals gives **3.181 s per describe**
+(`reg.py`); subtracting a warm at 0.3–0.8 s gives **3.36–3.42 s**. Take
+**3.2 s of engine inference per describe**, and note the client-side wall time is
+larger: `sev_event.call_ms` p50 **3,579 ms**, mean 3,682 ms (n=1,299), the gap
+being the upload of a **290 KB mean mp4** (max 601 KB) plus HTTP.
+
+**SEV's prefill is essentially uncached.** `prompt_tokens_cached_total` moved
+161,600 in a window whose 9–10 warms alone account for ~158,400 at 17,600 each;
+the residual over 89 describes is ≤36 tokens of ~2,400. `sev_event.prompt_tokens`
+takes exactly **three values** — 1,778 (n=2), **2,296 (n=1,145)**, 2,814 (n=152) —
+one per clip frame count, ~259 tokens a frame. Every describe is a fresh
+~2,400-token prefill.
+
+**Scaled to the day (5,463 describes × 3.2 s):**
+
+| | seconds | as a share of 21.669 h |
+|---|---:|---:|
+| all describes | 17,482 s = **4.86 h** | **22.4 %** |
+| the 3,925 `filtered_non_event` | 12,560 s = **3.49 h** | **16.1 %** |
+| all 4,163 filtered | 13,322 s = 3.70 h | 17.1 % |
+
+**Correction to the brief's figure.** Results 100's "~25 minutes of Tier A time
+in 68" used `sev_event.call_ms` (client wall time, 3.94 s median). On the
+engine's own prefill+decode the same 380 non-events are **~20.3 minutes**. Both
+are right about different clocks; the engine-held number is the smaller one.
+
+### A.1.3 Completion length does NOT distinguish a non-event from an event
+
+Over the whole population the engine reports **30.3 generation tokens per
+request**; `sev_event` rows (events only) read mean **36.6**, p50 36, max 55. A
+non-event reply is therefore roughly as long as an event reply — the model emits
+the full DOING / EVENT / SIGNIFICANCE block either way. **A filtered describe
+costs what an event describe costs.** There is no cheap-failure path.
+
+### A.1.4 Ryan's turns that began while a describe was in flight — **NOT ZERO**
+
+The brief's expectation ("results 54's hold and abort should make this zero") is
+**wrong as written**, and two different questions are being asked in the same
+units. Both are answered.
+
+**(i) Turns whose VOICE ONSET fell inside a describe.** This is what the abort
+exists to catch, so it cannot be zero — the abort *is* its count.
+`sev_aborted`: **70 all-time** (first 2026-09-20T21:44:45Z), **13 in the epoch**.
+66 of the 70 match a `reachy` `runs` PENDING beginning within 30 s
+(`abortcost.py`); 4 do not — VAD opens that never became a turn. Regimes:
+**68 `post_admission`, 2 `admission`, 0 `pre_send`**; `elapsed_since_send_ms` p50
+1,915 ms, max 8,358. `onset_to_read_ms` p50 **119 ms**, p90 171, max 189 — the
+50 ms watcher meets its budget. `sev_held` 73 all-time (71 at assemble,
+2 pre-send).
+
+**The abort costs the turn nothing measurable:**
+
+| arm | n | TTFT p50 | p90 |
+|---|---:|---:|---:|
+| turns that caused a `sev_aborted` | 66 | **774 ms** | 4,402 |
+| control: no abort or hold within 30 s | 125 | 1,337 ms | 3,472 |
+
+delta **−562 ms**, Mann-Whitney p = 0.152. **Power line:** sd(control) = 3,288 ms,
+MDE in means = **1,402 ms** at n = 66 vs 125 — so this arm could not have detected
+results 75's +814 ms, and the honest verdict is *no cost seen, underpowered
+below ~1.4 s*, not *no cost*. The point estimate is negative.
+
+**(ii) Turns whose Tier A REQUEST began while a describe was still decoding.**
+This is the one that costs TTFT, and it is **not zero and not covered by the
+abort**. Population: `runs` `session_id='reachy'`, `writer='brain.turn'`, state
+PENDING joined to its STREAMING row for `ttft_ms`; bench sessions excluded by
+`session_id` before anything was counted (`reachy-iv`, `bench19-speak`,
+`bench-56-*`, `ceiling-*` etc. are all out). Era = the SEV era,
+2026-09-19T05:35:08Z (first `sev.described` on a tick row) → now, **384 turns
+with a TTFT**.
+
+**25 of 457 PENDINGs (5.5 %) fall inside a describe that was still running** —
+and **all 25 are `event` describes, because a filtered describe leaves no row**.
+The true figure is ~4.2× that: event describes occupy
+1,300 × 3.68 s / 78,010 s = **6.1 %** of the epoch, which is what 5.5 % measures;
+all describes occupy 5,463 × 3.2 s / 78,010 s = **22.4 %**. **About one turn in
+four begins inside a describe, and the ledger can see one in twenty.**
+
+**Since the abort shipped** (09-20T21:44:45Z) the visible exposure fell from
+17/124 = 13.7 % to **8/279 = 2.9 %**, so the abort is working — but 8 is not 0,
+and the eight have one shape (`gap.py`):
+
+| turn PENDING | ttft_ms | describe started BEFORE pending | remaining at pending |
+|---|---:|---:|---:|
+| 2026-09-21T03:15:12.135Z | 8,820 | 2.91 s | 8.65 s |
+| 2026-09-22T00:32:51.825Z | 2,740 | 0.50 s | 4.98 s |
+| 2026-09-23T20:34:35.408Z | 948 | 2.38 s | 1.40 s |
+| 2026-09-24T00:59:12.449Z | 2,578 | 1.08 s | 4.88 s |
+| 2026-09-24T01:11:52.815Z | 2,474 | 0.50 s | 4.67 s |
+| 2026-09-24T03:10:00.163Z | 1,936 | 1.54 s | 3.98 s |
+| 2026-09-24T15:36:30.650Z | 1,840 | 2.83 s | 3.18 s |
+| 2026-09-25T01:43:33.672Z | 1,779 | 1.63 s | 4.74 s |
+
+**Every one of them started its describe 0.5–2.9 s BEFORE the turn's request.**
+That is the hole, and it is named: SEV's two gates are `_onset_read` ("has he
+begun to speak", `sev.py:2098` and `:2473`) and `_speech_busy`
+("is a `runs` row PENDING or STREAMING", `gist.py:547`, reached at
+`sev.py:2117`). **Between the end of his utterance and the brain writing the
+PENDING row — STT finalisation, results 52 Part D stage 1 put the run 2,638 ms
+p50 behind the first voiced frame — both gates read clear.** SEV launches into
+that window and is still decoding when the turn's request arrives. It is not a
+race the abort can win: the abort fires on onset, and by then the describe has
+not started yet.
+
+---
+
+## A.2 — what the non-event describes cost that anyone notices
+
+### The arm the brief specifies cannot be run
+
+"TTFT on Ryan's first request when a describe finished inside the previous
+second" has **n = 5** on the visible population (p50 1,127 ms against a clear arm
+of 280 at 784 ms, +343 ms). **Power line, written before the values were read:**
+sd(clear) = 4,159 ms, MDE in means = **5,258 ms** at n = 5 vs 280. Nothing is
+testable there. The arm would be n ≈ 21–27 if every describe left a row
+(a describe finishes every 14.3 s at 252/h, so P(one finished in the previous
+second) ≈ 7 % of 384 turns). Widened to 2.0 s it is n = 12, p50 1,143.5 ms,
++360 ms — still under its MDE. **A.2 as written is unanswerable with today's
+instrument, and that is B.2's argument in one line.**
+
+### The arm that IS powered: a describe still in flight at the request
+
+`a2.py`, `a2b.py`. Same population, same exclusions.
+
+| arm | n | TTFT p50 | p90 | mean | uncached p50 |
+|---|---:|---:|---:|---:|---:|
+| A describe in flight at PENDING | **25** | **2,014 ms** | 4,818 | 2,545 | 534 |
+| C no event describe within ±10 s | **280** | **784 ms** | 3,710 | 2,043 | 499 |
+
+* median difference **+1,230 ms**, bootstrap 95 % CI **[+935, +1,770] ms**
+  (20,000 resamples, seed 20260925), Mann-Whitney **z = 4.15, p = 3.35e-05**.
+* **Confounder controlled.** TTFT on this engine is driven by uncached prefix
+  tokens (n=95 at 1–400 → p50 585 ms; n=202 at 401–1,000 → 784; n=42 at >1,000 →
+  1,295). Restricted to the dominant band **uncached 200–800**: A n=20 p50 1,975
+  vs C n=217 p50 665, **+1,310 ms**, CI [+1,094, +1,870], p = 1.31e-05.
+* **Mechanism, and its limit.** TTFT rises **663 ms per second of the describe's
+  remaining time** at PENDING, Pearson r = 0.784. But remaining/total = 0.72, and
+  against the describe's *total* duration the fit is r = 0.742, slope 515 ms/s.
+  At n = 25 the two are collinear, so "contention with this describe" is
+  supported but **not separated from a common-load confounder**. I am not
+  claiming it is separated.
+* Arm C is **contaminated**: it means "no *event* describe within ±10 s", and
+  non-event describes are invisible, so roughly three quarters of the engine's
+  describe time is inside the control. That biases the delta **toward zero**, so
+  +1,230 ms is a floor.
+* `request_queue_time_seconds` is **0.000 s** across the live window — the cost
+  is not queueing behind the describe, it is sharing the batch with it.
+
+**The comparison the brief asks for.** Results 75's +814 ms is clause-0 TTFB on
+**gx10-2**, a gist contending with the TTS on that box. SEV's number is TTFT on
+**gx10-1**, the brain's own reply. They are different boxes and different
+stopwatches and should not be added; what is comparable is the shape and the
+size: **SEV's in-flight cost (+1,230 ms p50, +1,310 band-matched) is larger than
+the gist's (+814 ms p50) and lands on a ~4× more frequent event.**
+
+---
+
+## B.1 — why 76 % find nothing, and the levers
+
+### The trigger chain, read (`perception/src/perception/sev.py`)
+
+* `__call__`, `:1815`. Every tick: gray 160×90 (`:2016`), `_note_presence`
+  (`:1886`), push. If armed, wait `postroll_s` 2.5 and `_assemble`. Else if
+  `now - _last_fire_at < cooldown_s` **6.0** → `skipped_cooldown` (195,015 ticks
+  in the epoch; ticks, not fires). Else score the newest `MOTION_WINDOW` **3**
+  grays.
+* **The motion path, `:1852`:** `gate.motion >= MOTION_THRESH 8.0` → fire. The
+  source comment is explicit: *"THE MOTION PATH IS NOT GATED"* — presence lags an
+  arrival (`persons.MINT_FRAMES` 8 hits in `MINT_WINDOW_S` 5 s) and an arrival is
+  motion, so the first motion fire is what resumes the low-fire. **95.2 % of all
+  fires.**
+* **The low-fire, `:1864`:** due every `LOWMOTION_INTERVAL_S` 25.0 s since the
+  last fire **or skip**; gated by `_lowfire_allowed` on `room_now.n_present`
+  (task 47), **fails OPEN** (`lowfire_failopen` = **0** in the epoch, as results
+  100 found). 269 fires, 1,028 skips.
+* `_assemble`, `:2069`: `_speech_busy` (a live `runs` row) → `skipped_speech` 107;
+  `_onset_read` → `held_assemble` 7; `_pending`/`_in_flight` → `skipped_inflight`
+  13. Clip = preroll 2.0 + postroll 2.5 at `SAMPLE_HZ` 2.0 → 8 frames, ~4.0 s.
+* `_do`, `:2440`: frame floor, cv2, ego-motion `EGOMOTION_PX` 50.0, mux; second
+  `_onset_read` before the POST; `TierAClient.complete` (`:1428`, class at `:1340`) — a fresh
+  stdlib `http.client.HTTPConnection` per call, `priority` 1, `max_tokens` 256,
+  `temperature` 0.2, `enable_thinking` false, 25 s deadline.
+* `c.described += 1` at `:2538`, **after the reply, before any filter**.
+* `filter_event`, `:1067`: **`FILTER_NON_EVENT` is returned by TWO different
+  conditions** — `if not event or not event.strip()` (the reply carried no
+  `EVENT:` line at all) and `_NON_EVENT.match(text)` (the model said
+  none / nothing / no change). Then `_CAMERA_TALK`, `_EGO_TALK`, the donning
+  cross-check. A `filtered_non_event` describe **returns with no ledger row**.
+
+### Why 76 % find nothing — three answers, one of them unanswerable
+
+1. **The trigger's predicate and the filter's predicate are different
+   questions.** The trigger asks "did the mean gradient residual over three
+   160×90 grays clear 8.0" — a hand, a shift in a chair, a screen. The filter
+   asks "did the VLM name a new, non-camera, non-ego event". Ordinary continuous
+   activity clears the first and fails the second. 95 % of fires are motion
+   fires.
+2. **It is not a busy-regime artefact.** The non-event fraction is flat at
+   65–80 % across every describe rate (table in A.1.1) and across every day
+   since 09-19. Any lever that only throttles the rate removes events and
+   non-events in the same proportion.
+3. **Which of the two `FILTER_NON_EVENT` conditions fires is UNKNOWABLE today,
+   and it decides the fix.** `form` is `lines` on **6,240 of 6,240** `sev_event`
+   rows all-time — the `loose` and `prose` rungs of `parse_reply` have **never**
+   produced an event, by construction (a prose reply leaves `event=None`). So a
+   reply that drifted out of the asked-for shape is counted as
+   `filtered_non_event` and is indistinguishable, in the record, from the model
+   saying "nothing changed". If the 76 % is mostly shape drift the fix is the
+   prompt; if it is mostly "nothing changed" the fix is the trigger. **One
+   counter holds both and nobody can tell them apart.** This is the strongest
+   single argument for B.2.
+
+### The replay table (`replay.py`, `replay2.py`)
+
+Population: the epoch's **5,463 describes** (per-minute `tick_summary` deltas,
+full population) and its **1,299 `sev_event` rows** (exact times, the only
+describes whose outcome is on record). Misses are counted against the real
+events; a lever's saving is its declined describes.
+
+| lever | kept | declined | saving | events kept | **MISSED** | miss % | emitted missed |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| L1 roster changed this or previous minute | 4,489 | 974 | 17.8 % | 1,174 | **125** | 9.6 % | 74 |
+| L2 roster changed this minute | 4,199 | 1,264 | 23.1 % | 1,131 | **168** | 12.9 % | 104 |
+| L3′ **presence gate on the motion path** | 5,205 | **258** | **4.7 %** | 1,299 | **0** | **0.0 %** | **0** |
+| L4 gist cadence, ≤1 describe / 60 s | 903 | 4,560 | 83.5 % | 413 | **886** | 68.2 % | 747 |
+| L5 cooldown 6 → 10 s | 4,385 | 1,078 | 19.7 % | 994 | **305** | 23.5 % | 260 |
+| L5 cooldown 6 → 15 s | 3,255 | 2,208 | 40.4 % | 853 | **446** | 34.3 % | 388 |
+| L5 cooldown 6 → 25 s | 1,771 | 3,692 | 67.6 % | 683 | **616** | 47.4 % | 525 |
+| L6 frame-diff threshold | — | — | **UNKNOWABLE** | see below | see below | | |
+
+Method notes, because they bound what the table means:
+
+* **L1/L2** (roster = any `perception.objects` `object.enter`/`object.leave` row,
+  6,239 in the epoch) and **L3′** are evaluated at **one-minute** resolution for
+  the saving (the describe count is only known per minute) and at **exact event
+  time** for the misses. Sub-minute alignment is the only approximation.
+* **L4/L5** are cadence levers. Their saving is exact (a per-minute cap). Their
+  misses are replayed **on the event timeline** under the most generous possible
+  assumption — every kept slot is spent on a describe that would have found an
+  event — so the miss counts are **LOWER BOUNDS**. The true misses are larger.
+* **L3′** is presence reconstructed from the room's own
+  `person.enter`/`person.reappear`/`person.leave` rows as a key set, starting
+  from a known-empty state (the 08:24:30Z perception restart rebuilds the room —
+  `tick_started` shows the gallery and persons reloaded). **It is only sound on
+  this epoch**: over longer spans a stale `anon:`/`tr:` key never leaves and the
+  set never returns to empty (7 episodes in six days). The per-calendar-day runs
+  in `replay2.py` are **unsound for that reason and are not reported here.**
+
+**L6, the frame-diff threshold, has no replay and cannot have one today, and the
+reason is itself a finding.** The gate compares `score_sequence(buffer.window(3))`
+against 8.0. **That number is written nowhere.** The only motion on the record is
+`sev_event.motion`, the *clip* score — `score_sequence` over ~8 grays spanning
+4.0 s, a mean over 7 pairs — a different quantity on a different window. Its
+distribution over the day's events is **min 2.1, p10 4.0, p25 5.3, p50 7.1,
+p90 13.1, max 33.8**: **58 % of the day's real events have a clip motion BELOW
+the gate's own threshold of 8.0**, because averaging a 0.2 s movement over 4 s
+divides it down. A lever tuned on that column would delete 754 events (575
+emitted) at the threshold the gate already uses. And the saving is unknowable in
+either column, because **a filtered describe leaves no row and therefore no
+motion number**. Per the brief's own rule, L6 is **not a candidate**.
+
+### Verdict on Part B.1
+
+**No cheap pre-filter available today declines the non-events.** The only lever
+in the table with **zero misses** — presence-gating the motion path — saves
+**4.7 %**, because the room is occupied 67 % of the epoch. Every lever that saves
+materially deletes real events at 10–68 %, and the trade is worst where the
+saving is best. The 76 % is a property of **what the model answers**, not of any
+signal available before the call, and it cannot be improved by a trigger change
+without measuring which of the two `FILTER_NON_EVENT` conditions is firing —
+which needs B.2.
+
+L3′ is still worth having for a different reason: in the 7-hour empty stretch it
+declines **100 % of the describes for 0 events**, 258 calls = ~14 minutes of
+engine inference, and it is the honest fix for "motion in an empty room". Its
+real cost is not in this table: presence LAGS an arrival by up to `MINT_WINDOW_S`
+5 s, and the arrival is exactly the event SEV most wants. Measured:
+**0 of 6,212 events since 09-19 land in the 30 s before a presence episode's
+first person row** — but with only 7 reconstructable episodes that is an
+underpowered null, not a clearance, and any implementation needs the
+"first motion fire resumes the low-fire" comment at `sev.py:1853-1862` honoured.
+
+---
+
+## B.2 — the visibility fix: **the row, not the gateway**
+
+### What is actually broken, measured over the day (`gwday.py`)
+
+| | |
+|---|---:|
+| SEV describes on this engine | **5,463** |
+| gateway Tier A rows (`model_gateway`, `tier='a'`) | **840** (warm 636, appraiser 119, turn 75, history_summary 4, six one-offs) |
+| total Tier A calls on this engine | **6,303** |
+| **SEV's share** | **86.7 %** |
+| `perception.sev` rows written | 1,320 (1,300 `sev_event` + 13 `sev_aborted` + 7 `sev_held`) |
+| **ledger under-reports SEV's engine calls** | **4.14×** |
+| **ledger under-reports TOTAL Tier A calls on this engine** | **7.50×** |
+
+**Two corrections to the brief, both from measuring a day instead of 68 minutes:**
+
+* **"95 % of ambient Tier A is SEV" is a busy-window figure; the day's is
+  86.7 %.** Results 100's window had `warm` at 2 calls because Ryan was silent
+  and `PeriodicWarm` holds with `HELD_NO_VOICE`; over a full day the warm fires
+  636 times. 95 % is right for that window and overstates the day.
+* **4.7× → 4.14×** on the same definition over a full day. Same order, and the
+  number worth quoting is the third one: **anyone reading the gateway ledger for
+  "how many Tier A calls did this engine serve" is off by 7.5×.**
+
+### The recommendation: **SEV writes a `perception.sev` row per describe**
+
+Not the gateway route. Six costs, priced.
+
+**The row route — cost.**
+
+1. **Volume.** 5,463 rows/day against 1,320 today: **+4,143 rows/day**. Modelled
+   on `perception.gist`'s `gist_call` row, which is **439 bytes mean** and already
+   carries exactly the wanted fields and **`chars` and never the sentence**
+   (`event ok tier ts started_at call_ms encode_ms jpeg_bytes frame etag
+   prompt_tokens completion_tokens finish_reason chars error every_s aborted
+   reason abort at`). That is **+1.82 MB/day** against a ledger already writing
+   18–25 MB/day — **+8 %**. A full `sev_event` row is 1,352 bytes; the call row
+   must be the small one, not a copy of the event row.
+2. **Two instruments.** The complaint in the brief is right: a reader would have
+   `sev_call` (every call) beside `sev_event` (the ones that produced
+   something), and the second is a subset of the first. Mitigation is the one
+   `gist_call` already uses — the call row carries the **result class** and the
+   event row carries the event; a reader joins on the id, and `described` on the
+   tick row stays the count of record.
+3. **Write path.** `_queue_row` → `StoreSocketLedger`, one socket, no lock,
+   strict request/reply. 4,143 more rows/day is 0.05/s; `rows_lost` is 0 today
+   with `ROWS_MAX` capping the deque. Not a risk, but the deque bound is the
+   thing to re-read.
+
+**The fields the row must carry**, and the reason each is not optional:
+
+* `result_class` ∈ {`event`, `non_event_empty`, `non_event_said_none`,
+  `camera_narration`, `ego_narration`, `static_onset`} — **the split of
+  `FILTER_NON_EVENT` into its two real conditions is the single most valuable
+  field**, because it is the one that says whether the fix is the prompt or the
+  trigger, and today it does not exist in any form.
+* `form` (`lines`/`loose`/`prose`/`none`) and `raw_chars` — **chars, never the
+  text**. `parse_reply` already computes both; they are dropped on every
+  filtered describe.
+* `started_at`, `call_ms`, `prompt_tokens`, `completion_tokens`,
+  `finish_reason` — without `started_at` + `call_ms` on every call there is **no
+  in-flight interval for 76 % of describes**, which is precisely why A.1.4 and
+  A.2 above are lower bounds and why A.2's specified arm has n = 5.
+* `trigger`, `gate_motion` (the number the gate actually compared, which is
+  written nowhere today — see L6), `clip.frames`, `clip.bytes`.
+
+**The gateway route — cost, and why it loses.**
+
+1. **There is no route.** "The gateway is a module inside the brain process"
+   (`REWRITE-PLAN.md` 6.2, `brain/app.py:42`). Perception is a separate process;
+   SEV would need a **new brain HTTP endpoint** carrying a **290 KB mean
+   (601 KB max) mp4**, base64'd to ~390 KB, at up to **10/min**, through the
+   asyncio loop that serves Ryan's voice. That is a new failure surface on the
+   turn path to gain a ledger row.
+2. **It couples the robot's eyes to the brain's restarts.** Measured tonight:
+   SEV described 8 and 6 times in the minutes spanning the 05:59:37Z brain
+   restart. Through the gateway those describes are lost, and the perception
+   fault surface (`_check_silence`, `SILENT_AFTER_S` 75 s) would fire on every
+   brain restart.
+3. **The double-encoding trap, confirmed live**: 1,200 of 1,200 `model_gateway`
+   rows in the epoch are `json_type='text'`, so every future reader of SEV's rows
+   inherits the `json.loads`-twice requirement that has already cost this project
+   three briefs.
+4. **The abort seam would be rebuilt.** Task 54 B.3's socket shutdown is measured
+   and works (`onset_to_read_ms` p50 119 ms, 66/70 aborts matched to a turn, no
+   measurable TTFT cost). The gateway has its own ambient abort
+   (`AmbientAborted`, `gateway.py:320`, "Tier A at priority ≥ 1"), which is
+   arguably better-placed — but swapping a proven seam for an unproven one is a
+   second project, not a visibility fix.
+5. **The one thing the gateway route would genuinely add** — SEV inheriting the
+   brain's ambient hold, so a describe cannot start during the STT-final gap
+   found in A.1.4(ii) — **is obtainable without it**: SEV's `_speech_busy`
+   already reads `runs`, and the gap is that no row exists yet. The cheap fix is
+   a gateway-published "a turn is being transcribed" state, or extending
+   `voice.speaking`'s window across STT finalisation. **That is a Part C-shaped
+   question and is not implemented here.**
+
+**Recommendation: the row.** It is 1.8 MB/day, it reuses a shape already in the
+repo, it keeps perception independent of the brain, and it is the only one of the
+two that answers the question that actually blocks Part B — which of the two
+`FILTER_NON_EVENT` conditions is firing.
+
+---
+
+## C.1 — the knob to pause SEV: **it exists, and it is not a pause**
+
+**`PERCEPTION_SEV`.** `perception/src/perception/tick.py:992` (`SEV_ENV`), read
+at `:1257` as `_env_on(SEV_ENV)` with `default=True` (`:1005-1009`: absent or
+empty → the default). `PERCEPTION_SEV=0` makes `build_tick` skip the stage
+entirely and record `{"attached": false, "why": "PERCEPTION_SEV=off"}` (`:1256`),
+exactly as `PERCEPTION_FRAME_SNAPSHOT=off` renders today.
+
+**Its live state, read from the running process and not from a brief:**
+
+* `/proc/78468/environ`, **five named variables only**: `PERCEPTION_SEV`,
+  `PERCEPTION_SEV_ONSET`, `PERCEPTION_SEV_LOWFIRE_PRESENCE`, `PERCEPTION_GIST`,
+  `PERCEPTION_OBJECTS` — **all `<ABSENT>`**, so all at their defaults.
+* `grep -c '^PERCEPTION_SEV=' /home/ryan/.config/hexapod/perception.env` → **0**
+  (the unit's `EnvironmentFiles=`). The file sets `PERCEPTION_SEV_URL` and
+  `PERCEPTION_SEV_MODEL` and nothing else of SEV's.
+* The live `tick_started` row (2026-09-24T08:24:33.070Z) reads
+  `"sev":{"attached":true,…}` with `stages` = pose, detect, identify, assign,
+  update, objects, gist, **sev**, room, gaze, faces_feed; trigger
+  `motion_thresh 8.0, lowmotion_interval_s 25.0, cooldown_s 6.0, window 3,
+  gray [160,90]`; client `http://127.0.0.1:18300`, `priority 1`,
+  `max_tokens 256`, `keyed false`, `abortable true`.
+
+**Why it is not the knob a bench wants.** It is read **once, at process start**.
+Using it costs a **perception restart**, and the restart is not free:
+
+1. **It resets every SEV counter**, which is the instrument the bench window is
+   measured with (the reset table at the top of this file is the evidence — a
+   reset is visible as `described` going backwards). A bench that pauses SEV by
+   restarting perception destroys its own before-figure.
+2. **It rebuilds the room**: the `tick_started` row shows the gallery reloaded
+   (1 person, 12 vectors, 500 person rows), persons rehydrated (6 persons, 29
+   prototypes, 18 retired banks skipped), identity re-seeded. The arrival-wake
+   bookkeeping (task 35) runs again.
+3. **It blinds the robot** for the restart, and the way back is a second restart.
+
+**`PERCEPTION_STAGES`** is the only other stage switch and it takes `full` or
+`ingest` only (`tick.py:1095-1099`) — far too blunt.
+
+**So: the knob exists; a runtime pause does not.** What would be added — **and
+is not added here** — is a start-time-free pause: a `state` row or a knob the
+tick re-reads each tick (perception does not read the brain's `knobs` table
+today; `knobs` is brain-side only, 15 rows, all `gate.*`/`turn.*`/`robot.*`/
+`tts.*`), behind a **default of on**, checked in `SevStage.__call__` before the
+gate, so a bench arm can hold SEV for its window and release it without a
+restart and without resetting a counter.
+
+**And the second half of the brief's reason, which the data supports:** a quiet
+engine is not readable from the four-clause gate — but it **is** readable, right
+now, with no code change, from two places the bench can query directly:
+
+* **`vllm:num_requests_running` on `127.0.0.1:18300/metrics`** — a gauge that
+  answers "is this engine busy" at the instant of the read. In the live window it
+  read 1.0 on 4 of 10 samples against a measured 40.0 % busy fraction. This is
+  the honest fifth clause: it reads the engine, not a proxy for it.
+* **The two `tick_summary` rows bracketing the bench window** give the exact
+  describe count during it, reset-aware — which is how every number in this file
+  was derived, and it converts any bench arm into a SEV-exposure-labelled arm
+  after the fact.
+
+A presence predicate from `room_now` is **not** sufficient on its own: presence
+was true for 67 % of the epoch and the L3′ replay declines only 4.7 % of
+describes. Presence tells you when SEV is quiet on an empty room; it does not
+tell you the engine is quiet.
+
+---
+
+## What in the brief the data contradicts
+
+1. **"how many of Ryan's turns began while a describe was in flight … should be
+   zero."** It is not zero and it cannot be. The abort is the *response* to that
+   event, so its count (70 all-time, 13 in the epoch) *is* the count. The
+   separate, costly question — turns whose *request* began inside a describe — is
+   **25 of 457 visible, ~1 in 4 in truth**, and **8 of 279 since the abort
+   shipped**, all of them describes that started **0.5–2.9 s before** the request
+   in the STT-finalisation gap that neither gate covers.
+2. **"95 % of this box's ambient Tier A traffic is SEV."** 95 % is the 68-minute
+   window's figure, taken while `PeriodicWarm` was held for want of a voice
+   session. Over a full day it is **86.7 %** (5,463 of 6,303).
+3. **"the gateway ledger under-reports its engine calls 4.7×."** Over a full day,
+   **4.14×** on SEV's own calls, and **7.50×** on the engine's total Tier A call
+   count — the second number is the one a ledger reader is actually wrong about.
+4. **"~25 minutes of Tier A time in 68."** That is client wall time. On the
+   engine's own prefill+decode the same calls are **~20.3 minutes**. Both are
+   defensible; they are different clocks and should be labelled.
+5. **"it reads ~0.5/min idle."** The idle mean is 0.60/min, but it is itself a
+   mean over a bimodal idle: **83 % of empty-room minutes are exactly 0**, with
+   bursts to 7/min. Five consecutive hours (09:00–14:00Z) had **zero** describes.
+   Under occupancy it is 6.00/min with 79 minutes at exactly **10/min**, the
+   `COOLDOWN_S` ceiling, which is reached and not merely approached.
+6. **"a frame-diff threshold"** as a candidate lever: the gate's own motion number
+   is recorded nowhere, and the only motion column that exists (`sev_event.motion`,
+   the clip score over 4 s) sits **below the gate's threshold of 8.0 on 58 % of
+   the day's real events**. The two are not the same quantity and must not be
+   used for each other.
+
+## Smaller things noticed, not acted on
+
+* `SevCounters.call_ms` is a plain `list[float]` appended once per describe and
+  never read or trimmed (`sev.py:1638`, appended at `:2528` (`call_ms = (time.perf_counter() - t0) * 1000.0` then `c.call_ms.append`)). ~5,500 floats after
+  21.7 h — trivial today, unbounded by construction, and the only unbounded
+  series in a dataclass whose every other series is a `deque(maxlen=…)`.
+* `filtered` (237) and `filtered_non_event` (3,925) are siblings that do not sum
+  the way a reader expects: `filtered` counts only the non-`non_event` filters
+  (`sev.py:2554`), so `described = events + filtered + filtered_non_event`.
+  Worth a line wherever these are read.
+* `sev_dropped` rows stop at 2026-09-24T04:34:51Z (2,269 all-time, 2 since
+  09-24). Not investigated; `clips_dropped` is 13 in the epoch, so the drop paths
+  are simply idle — but a reader querying `sev_dropped` for a recent window gets
+  a zero that means "nothing dropped", not "nothing recorded".
