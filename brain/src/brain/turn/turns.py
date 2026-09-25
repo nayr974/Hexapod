@@ -302,6 +302,34 @@ class Run:
     #: continuous path never increments it, so the tool loop's post-tool
     #: passes would every one of them be request 0.
     requests_sent: int = 0
+    #: TASK 104 ITEM 4, THE GROUNDING FIELD. The `## Room model (live)` block
+    #: as the LAST `_messages_for` render put it into this turn's request --
+    #: the FITTED slot, after `fit_tail`, so it is the bytes the model got and
+    #: not the bytes the renderer produced -- and the `Scene (vlm, ...)` line
+    #: inside it, separately.
+    #:
+    #: LENGTH AND HASH, NEVER THE TEXT. The scene is what the camera saw of
+    #: Ryan's room and the roster is who was in it; both are his by the
+    #: privacy rule's tie-break, and both stay in the store's own tables. The
+    #: hash exists so two turns can be told to have carried the SAME block
+    #: without either block being readable from the row.
+    #:
+    #: WHY IT HAD TO BE RECORDED AT ALL: the CONFAB class -- the robot
+    #: answering as if it had looked -- cannot be recomputed after the fact,
+    #: because `perception.gist_call` records `chars: 72` and never the
+    #: sentence, exactly as the privacy rule requires, and the prompt folds
+    #: that sentence into every turn. So a scene claim with no `camera` call
+    #: may be perfectly grounded, and until this field there was nothing to
+    #: check it against, ever (results 104 §5).
+    #:
+    #: `room_sha`/`scene_sha` are `None` when the block or the line was NOT
+    #: rendered, which is not the hash of the empty string: `turn/rows.digest`
+    #: keeps that distinction deliberately. Ledger only, on the
+    #: `turn_request` row, one per request.
+    room_chars: int = 0
+    room_sha: str | None = None
+    scene_chars: int = 0
+    scene_sha: str | None = None
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None

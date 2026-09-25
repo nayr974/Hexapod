@@ -321,7 +321,13 @@ def test_the_writer_writes_exactly_the_keys_it_declares():
         run_id="r1", session_id=SESSION, tools_offered=9, tool_iterations=0,
         tool_calls_made=0, tool_ms=0, tool_cap_hit=False,
         tool_final_no_tools=False, tool_truncated=0, tool_deltas_seen=0,
-        tool_deltas_dropped=0, request1_finish_reason="stop")
+        tool_deltas_dropped=0, request1_finish_reason="stop",
+        # TASK 104 ITEM 4: the writer now reads the reply itself, so the double
+        # has to carry it. A `SimpleNamespace` is exactly the construction site
+        # CLAUDE.md's shared-type rule names -- it fails with an
+        # `AttributeError` rather than silently, which is why it is here and
+        # not a `getattr` default in the writer.
+        text=BARE_PROMISE)
 
     RunEngine._record_tool_loop(engine, run)
 
@@ -333,6 +339,10 @@ def test_the_writer_writes_exactly_the_keys_it_declares():
     assert row["json"][row_keys.TOOL_LOOP_EVENT_KEY] == row_keys.TOOL_LOOP_EVENT
     assert row["json"][row_keys.TOOL_LOOP_RUN_ID] == "r1"
     assert row["json"][row_keys.TOOL_LOOP_CALLS] == 0
+    # TASK 104 ITEM 4: the predicate's verdict on the reply, beside the calls
+    # it is read against. `BARE_PROMISE` opens with a promise and `calls` is 0,
+    # which is the fault this pair exists to count.
+    assert row["json"][row_keys.TOOL_LOOP_OPENS_WITH_PROMISE] is True
 
 
 # =====================================================================

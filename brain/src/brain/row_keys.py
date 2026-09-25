@@ -363,6 +363,7 @@ __all__ = [
     "TOOL_LOOP_EVENT_KEY",
     "TOOL_LOOP_RUN_ID",
     "TOOL_LOOP_CALLS",
+    "TOOL_LOOP_OPENS_WITH_PROMISE",
     "TOOL_LOOP_WRITES",
     "TOOL_LOOP_READS",
     "Surface",
@@ -1562,12 +1563,53 @@ TOOL_LOOP_RUN_ID = "run_id"
 #: out of the robot's memory.
 TOOL_LOOP_CALLS = "calls"
 
+#: `json.opens_with_promise`. TASK 104 ITEM 4, AND IT IS A CONTRACT CHANGE TO
+#: A LIVE ROW: one boolean, `context.history.opens_with_promise(run.text)`
+#: evaluated by the turn engine at the instant the row is written.
+#:
+#: WHY IT IS ON THE ROW AT ALL. The promise-without-a-call is measured today
+#: by re-running a text predicate offline over `turns.text`, which is Ryan's
+#: conversation, every time anyone wants the rate (results 104 §4.1 did
+#: exactly that, twice, with two predicates). The predicate already exists as
+#: LIVE PRODUCTION CODE -- task 73 D.1 calls it on the fold path for every
+#: assistant turn -- so its verdict is free at row time, and with it beside
+#: `calls` the conditional rate is `opens_with_promise AND calls = 0` in one
+#: query over the ledger alone.
+#:
+#: WHAT IT CAN AND CANNOT REVEAL. It is the answer to one yes/no question
+#: about the SHAPE of the robot's own opening clause -- did it match
+#: `_PROMISE_TIME` or `_PROMISE_INTENT`. It carries no character of the
+#: reply, none of Ryan's words, and nothing about the scene. It is not
+#: reversible: a `true` says the reply opened with one of a dozen fixed
+#: English openers and says nothing about the rest of the sentence.
+#:
+#: IT IS THE PREDICATE ON `run.text`, WHICH IS `turns.text` BYTE FOR BYTE
+#: (`engine._persist_assistant_turn` writes `"text": run.text`), so the field
+#: and an offline re-run agree by construction rather than by luck. Two
+#: honest caveats: on a run that ERRORED mid-reply the row sees the partial
+#: text the turn row will also carry; and the dead-air placeholder
+#: (`engine._speak_placeholder`) appends to `run.text`, so a turn whose model
+#: said nothing before its first tool call can open with the BRAIN's line --
+#: which is true of `turns.text` too, and is therefore the same population.
+TOOL_LOOP_OPENS_WITH_PROMISE = "opens_with_promise"
+
 #: Every key `RunEngine._record_tool_loop` writes, so a reader names one of
 #: these or it names nothing -- the `pcm_sec`/`pcm_seconds` shape.
 TOOL_LOOP_WRITES: frozenset[str] = frozenset({
     "event", "run_id", "session_id", "tools_offered", "iterations", "calls",
     "ms", "cap_hit", "final_no_tools", "truncated", "max_iterations",
     "tool_deltas_seen", "tool_deltas_dropped", "request1_finish_reason",
+    # TASK 104 ITEM 4, added 2026-09-25. A contract change to a live row:
+    # every row written from that restart carries this key and no row before
+    # it does, so a window spanning it branches on KEY PRESENCE and never on
+    # false (task 84's rule for the `tts_trace` change, in the other
+    # direction). `docs/contracts/store.md`'s `tool_loop` paragraph has the
+    # dated note.
+    #
+    # Spelled through the constant, unlike the fourteen above it: those
+    # predate the constant and their drift is caught by the round-trip test,
+    # but a key with a name has no excuse to be a second string here.
+    TOOL_LOOP_OPENS_WITH_PROMISE,
 })
 
 #: What the history fold reads off the row. A strict subset of the writes,

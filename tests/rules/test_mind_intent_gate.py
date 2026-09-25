@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from brain.mind_loop import residents
+from brain.mind_loop.loop import MindConfig, MindLoop
 from brain.store import Store
 
 TZ = ZoneInfo("America/Vancouver")
@@ -199,3 +200,148 @@ def test_row_carries_no_text(store):
     row = _rows(store)[0]
     for banned in ("text", "utterance", "intent", "fulfilling"):
         assert banned not in row
+
+
+# =====================================================================
+# THE PRODUCTION PATH, END TO END (task 104 item 4, the planning session's add)
+# =====================================================================
+#
+# WHAT WAS MISSING AND WHY IT MATTERS. Everything above proves the PREDICATE
+# and the WRITER. Nothing above proves that the running brain ever reaches
+# them: every row-level test calls `_record_intent_call` directly with an
+# injected `gate=`, which is the reader-with-no-writer fault one level up --
+# a checker that exercises a function nothing calls passes for ever.
+#
+# And the store says the branch has never been taken. EVERY `intent_call` row
+# the live store has held came from the MODEL branch (`residents.py:451`,
+# `gate=None`); ZERO from the gated branch (`:412-416`). Read-only, with the
+# query, at 2026-09-25T05:4xZ: 23 rows, 0 with `gate <> ''`, 23 with
+# `gate = ''`, `typeof` `text` on every one, spanning 2026-09-24T07:09:59Z to
+# 2026-09-25T03:21:46Z. (A brief carried "19" from a read four hours earlier;
+# the brain is live and the number moves, which is why the query is here and
+# the count is dated -- `docs/results/104-promise-without-a-call.md` §8.)
+#
+# 23 rows is not enough opportunity to conclude the gate is broken: the rule
+# of three puts the 95 % upper bound near 13 %, which argues against task 90's
+# 10/28 tuning-set rate and distinguishes nothing finer. So NOTHING HERE TUNES
+# THE GATE'S CONDITION. These tests prove the PATH is live, and the tuning
+# stays with task 90's owner.
+#
+# AND THE ROW'S "NULL" IS AN EMPTY STRING. `_record_intent_call` writes
+# `gate or ""` (`residents.py:373`), and `sqlite3` renders `''` and NULL
+# identically, which is how the column was first read as NULL on every row.
+# The discriminator is `gate = ''` against `gate != ''`, and both sides are
+# asserted below THROUGH THE PRODUCTION PATH so a reader can trust the
+# distinction rather than infer it.
+
+NOW_LOOP = 1_788_000_000.0
+
+
+class _StubGateway:
+    """`complete_json`, scripted -- `tests/rules/test_mind_loop.py`'s, cut down.
+
+    `requests` is the assertion that matters here: a gated utterance must
+    never reach it, because saving the call is half of what the gate is for.
+    """
+
+    def __init__(self, replies=None) -> None:
+        self.replies = list(replies or [])
+        self.requests: list[object] = []
+
+    async def complete_json(self, req):
+        self.requests.append(req)
+        return self.replies.pop(0) if self.replies else {}
+
+
+def _turn(store, text: str) -> int:
+    return store.append(
+        "turns",
+        {"session_id": "reachy", "role": "user", "text": text,
+         "speaker": "Ryan", "source": "voice"},
+        writer="test",
+    )
+
+
+def _loop(store, gateway):
+    """The real `MindLoop`, at its real defaults. `intent_enabled` is NOT set
+    here: the point is that the production default reaches the gate."""
+    return MindLoop(store=store, gateway=gateway,
+                    config=MindConfig(enabled=True, prompts_root="prompts"),
+                    clock=lambda: NOW_LOOP)
+
+
+def test_the_intent_extractor_is_on_by_default():
+    """`loop.py:358` said "It is off by default" for a task. It is not, and
+    the comment is now corrected: the knob only overrides this."""
+    assert MindConfig().intent_enabled is True
+
+
+@pytest.mark.asyncio
+async def test_the_gated_branch_is_reached_by_the_production_path(store):
+    """The test that did not exist: `MindLoop.tick_residents` -> mine ->
+    `extract_intents` -> `states_no_intention` -> the gated `_record_intent_call`.
+
+    Driven through the loop's own job function, so a change that severs the
+    path -- a knob flipped, a branch reordered, an `extractable` that stops
+    admitting imperatives -- fails here instead of quietly writing 19 more
+    rows that all say `gate = ''`.
+    """
+    _turn(store, "seed")
+    residents.mine_utterances(store, NOW_LOOP)      # first sight: cursor only
+    _turn(store, "Walk over to the bookshelf and stop there")
+
+    gateway = _StubGateway()
+    got = await _loop(store, gateway).tick_residents()
+
+    assert got["mined"] == 1
+    assert got["intents"]["gated"] == 1
+    assert got["intents"]["called"] == 0
+    assert gateway.requests == [], \
+        "the gate saves the model call, which is half of what it is for"
+
+    (row,) = _rows(store)
+    assert row["gate"] == "imperative to the robot"
+    assert row["gate"] != "", \
+        "the gated side of the `gate = '' vs gate != ''` discriminator"
+    assert row["called"] is False and row["yielded"] is False
+    assert row["chars"] == len("Walk over to the bookshelf and stop there")
+
+
+@pytest.mark.asyncio
+async def test_the_model_branch_is_reached_by_the_same_path(store):
+    """The other side of the discriminator, through the same function, so the
+    two are known to differ for the reason claimed and not by accident."""
+    _turn(store, "seed")
+    residents.mine_utterances(store, NOW_LOOP)
+    _turn(store, "I'll water the ferns on the sill tonight")
+
+    gateway = _StubGateway([{"intent": "water the ferns", "fulfilling": []}])
+    got = await _loop(store, gateway).tick_residents()
+
+    assert got["intents"]["called"] == 1
+    assert len(gateway.requests) == 1, "this one DOES reach the model"
+    assert got["intents"].get("gated", 0) == 0
+
+    (row,) = _rows(store)
+    assert row["gate"] == "", \
+        "written as `gate or \"\"`, and sqlite3 renders '' and NULL alike"
+    assert row["called"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_gated_utterance_is_not_offered_again_next_spin(store):
+    """The gate marks the utterance seen like any other outcome, so a refusal
+    is not a loop: a second spin reaches the model zero times and writes no
+    second row for the same line."""
+    _turn(store, "seed")
+    residents.mine_utterances(store, NOW_LOOP)
+    _turn(store, "Point your camera at the top shelf please")
+
+    gateway = _StubGateway()
+    loop = _loop(store, gateway)
+    await loop.tick_residents()
+    again = await loop.tick_residents()
+
+    assert again["intents"].get("gated", 0) == 0 and again["intents"]["called"] == 0
+    assert gateway.requests == []
+    assert len(_rows(store)) == 1, "one decision, one row"

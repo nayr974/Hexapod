@@ -350,3 +350,372 @@ file read (one `Environment` read on the brain unit was refused by the harness
 and not retried by another route; `/health.history` was consequently not read
 and `promises_cut`'s current in-process value is unknown — the ledger absence
 in §5 stands on its own).
+
+---
+
+# Task 104 ITEM 4 — three durable fields (gx10-1, 2026-09-25)
+
+Written by the item-4 agent. **Nothing was restarted and nothing was
+committed**; every path is listed below for the session that commits. No word
+of Ryan's conversation, of the robot's replies or of the scene is in this
+section, in any new source line, or in any row the new code writes.
+
+## 1. What landed, where it is written, and what reads it
+
+| field | row | written at | read by |
+|---|---|---|---|
+| `opens_with_promise` (bool) | `tool_loop`, `source='gateway'` | `brain/src/brain/turn/engine.py:_record_tool_loop`, from `brain.context.history.opens_with_promise(run.text)` | no in-process reader; a ledger query, beside `calls` on the same row |
+| `promises_cut` (int) | `history_reseed` | `brain/src/brain/context/history.py:SessionHistory.seal` → `HistoryReseed.as_dict()` → `Brain._record_history_row` | a ledger query; `/health.history` still publishes the live counter |
+| `promises_cut` (int) | `turn_request.fold` | `brain/src/brain/turn/engine.py:_fold_state`, one name added to its `names` tuple | a ledger query, per request |
+| `room_block` `{chars, sha, scene_chars, scene_sha}` | `turn_request` | `engine._note_room_block` off `AssembledContext.slots`, carried on `Run`, emitted by `turn/rows.py:build_turn_request_row` | a ledger query; the CONFAB predicate joins it on `run_id` to `tool_calls.name = 'camera'` (or, coarsely, `tool_loop.calls`) |
+
+`opens_with_promise` calls the **same object** the fold calls — asserted by
+identity, not by equality (`test_the_field_is_the_production_predicate_and_not_a_second_copy`),
+because results 104's own rule is that a second, silently different predicate
+would make every rate computed off the field a claim about code that does not
+exist.
+
+## 2. A CORRECTION TO THE BRIEF: the block's char count separates nothing
+
+The brief specified "the char count AND a hash of the room/gist block". Read
+against the source, that field cannot do the job it was specified for.
+**`blocks.render_room` never returns an empty string.** Every one of its paths
+— including all four blind ones (no row, a non-object payload, `camera_ok`
+false, a `ts` past `ROOM_FRESH_S` 360 s) — returns at least
+`## Room model (live)` plus a sentence. So `chars > 0` on essentially every
+turn, and on its own it cannot tell "the robot was told what the camera saw"
+from "it was not".
+
+The line that IS often absent is the Scene line. `blocks._gist_line` withholds
+it on four distinct conditions — no `gist` fold, empty text, an unreadable
+`ts`, an age past `GIST_MAX_AGE_S` **180 s against the block's own 360 s** —
+and that asymmetry is deliberate (the constant's own note: "an absent Scene
+line under a present block is the rule working rather than a fault"). **That
+line is the whole of what a scene claim could be grounded in.** So the field
+records four numbers, not two. `scene_chars 0` with `chars > 0`, joined on
+`run_id` to "and it did not look" — no `tool_calls` row with `name = 'camera'`
+for that run — is the CONFAB predicate, answerable after the fact for the
+first time.
+
+**A correction of my own inside that sentence, made before the commit.** It
+first read "`camera` absent from the same run's `tool_loop.tools`". There is
+no `tools` key on the `tool_loop` row: it carries `tools_offered`, a COUNT.
+`tools` is on `turn_request` and holds the names the registry OFFERED, not the
+ones the model asked for, so either reading would have counted the wrong
+turns. The same sentence was in `turn/rows.py`'s comment and is corrected
+there too. This is the reader-names-a-key-the-writer-does-not-write fault in
+prose, which is where it is hardest to see and where no lint reaches.
+
+The test that is this finding rather than an opinion:
+`test_the_scene_line_is_what_separates_grounded_from_confabulated` — two arms
+that differ only in the gist's age, `room_chars > 0` on both, `scene_chars > 0`
+on exactly one.
+
+## 3. Five faults of my own found while wiring it, all recorded
+
+Three here, one at §6 (found by writing its own must-fail receipt),
+and one in §2's own prose, corrected before the commit.
+
+**3.1 A field read before `fit_tail` would lie on exactly the turn that
+matters.** The `room` slot is **unprotected and is trimmed FIRST**
+(`blocks.fit_tail`'s documented order: `room -> self -> recall`), so a long
+turn can take the whole block out of the prompt while `render_room` has
+produced it. The field is therefore read off `AssembledContext.slots`, which is
+`fit_tail`'s return, not off the local `room` string. A trim also rejoins the
+block with spaces, so a trimmed Scene line is no longer a line — and it was not
+one to the model either, which is why reporting it absent is correct.
+
+**3.2 `ContextAssembler._scene`'s docstring claimed a property it does not
+have** — "lifted OUT OF THE RENDERED ROOM BLOCK … including the clamp and any
+trim the tail budget took". `build` hands `_record_prompt` the **pre-`fit_tail`**
+`room` string, and `fit_tail` works on `dataclasses.replace` copies, so a block
+the budget trimmed away still shows its Scene line in the console's Prompt tab.
+Corrected in place with the date and the reason; the clamp half of the sentence
+was true. The claim stood for a task because nothing had ever compared the two
+quantities. This is the "prose qualifier is not a check" family.
+
+**3.3 And one reader/writer pair with two string literals.** `_gist_line`
+wrote `f"Scene (vlm, ..."` and `_scene` matched `startswith("Scene (")`. Now
+`blocks.SCENE_PREFIX`, spelled once, used by the writer and by the one lift
+function (`blocks.scene_line`) that both readers call. The slot name `"room"`
+is likewise `assembly.ROOM_SLOT`, because the engine now reads that slot out of
+another package's dataclass — the hop `pcm_sec`/`pcm_seconds` fell down.
+
+## 4. Contract change, and where it is logged
+
+**All three are contract changes to live rows** (a key added to a row somebody
+reads). Following task 84's precedent — "A CONTRACT CHANGE WITH NOWHERE TO LOG
+IT, checked rather than assumed" — the check was made rather than the
+assumption: `docs/contracts/store.md` **does** contract the `tool_loop` row's
+key list, so that is where all three are dated, in a new
+`CHANGE-LOG for the tool_loop row, and the two gateway rows beside it`
+subsection. `turn_request`, `history_reseed` and `history_summary` had no
+paragraph anywhere and are named there for the first time.
+
+**The same subsection records a pre-existing drift rather than quietly
+repairing it.** store.md's `tool_loop` key list was missing `event`, `run_id`,
+`session_id`, `truncated` and all three of task 73 A.1's fields
+(`tool_deltas_seen`, `tool_deltas_dropped`, `request1_finish_reason`, live
+since 2026-09-23T11:17:39Z). A reader of an old row needs to know which keys
+its row can have, so the dates are in the contract and nothing was deleted.
+
+**The reading rule, and it is the one task 84 wrote down in the other
+direction: branch on KEY PRESENCE, never on the value.** A `tool_loop` row
+from before the next restart has no `opens_with_promise` at all, and `false` is
+a real verdict; a `turn_request` row from before it has no `room_block`, and
+`chars: 0` is a real state (a warm, no live source, or a block the tail budget
+trimmed away). `room_sha: null` is likewise NOT the hash of `""` —
+`turn/rows.digest` keeps `None in, None out` on purpose and this field is what
+needs it.
+
+## 5. What each field can and cannot reveal
+
+* **`opens_with_promise`** — one bit about the shape of the ROBOT's own opening
+  clause: did it match `_PROMISE_TIME` or `_PROMISE_INTENT`. It carries no
+  character of the reply, nothing of Ryan's words and nothing of the scene, and
+  it is not invertible: `true` says the reply opened with one of about a dozen
+  fixed English openers and says nothing about the rest of the sentence. It is
+  the predicate on `run.text`, which `_persist_assistant_turn` writes to
+  `turns.text` byte for byte, so the field and an offline re-run agree by
+  construction. Two honest caveats: a run that ERRORED mid-reply is judged on
+  the partial text the `turns` row will also carry, and `_speak_placeholder`
+  appends the brain's own dead-air line to `run.text`, so a turn whose model
+  said nothing before its first call can open with OUR line — which is true of
+  `turns.text` too, and is therefore the same population, not a divergence.
+* **`promises_cut`** — a count of turns, on both rows. It says how many
+  bare-promise replies the region declined to carry; it does not say which
+  turns, what they said, or what he had asked. It is monotone within a region
+  and resets with the region (`reset()`, a new service day), so a decrease
+  across rows means a reset, never a subtraction.
+* **`room_block`** — presence and identity, never content. `chars` is a
+  length; `sha` is a 16-hex-character SHA-256 prefix, the same width as
+  `system_sha`. A reader can tell that two turns carried the SAME block, or
+  different ones, and can tell a present block from an absent one and a present
+  Scene line from a withheld one. A reader **cannot** recover who was in the
+  room, what the camera saw, how many people there were, or any substring of
+  either: 16 hex characters is 64 bits over a space of scene sentences, and no
+  candidate list exists anywhere to match against, because
+  `perception.gist_call` records `chars` and never the sentence. The one
+  inference the hash does permit and that should be said out loud: given an
+  independently-known candidate block, a reader could CONFIRM it is the one
+  that was sent. That is the point of an identity field, and it requires the
+  candidate from somewhere else.
+  `test_the_grounding_field_carries_no_byte_of_the_scene_or_the_roster`
+  asserts this as a search — the rendered row is scanned for the fixture's own
+  roster name, for four phrases of the gist, for the header, for the user's
+  words, and for every 12-character window of the block itself.
+
+## 6. Must-fail receipts
+
+Nineteen mutations, each applied to the live tree, ONE test run, the file
+restored in a `finally`, and every touched file checked byte-identical to its
+pre-mutation sha256 afterwards. The harness is
+`bench/104/gx10-1/item4-mustfail.py` and prints the restore check before the
+verdicts. Control: `tests/rules/test_promise_and_scene_instruments.py` green
+(16 passed) on the unmutated tree.
+
+| # | the break | the test that went RED |
+|---|---|---|
+| 1 | the verdict hard-coded `False` | `test_the_promise_verdict_is_on_the_row_the_calls_are_on` |
+| 2 | the verdict computed as `tool_calls_made == 0` (the wrong question) | `test_the_verdict_is_false_where_the_reply_did_not_promise` |
+| 3 | the key written but removed from `TOOL_LOOP_WRITES` | `test_the_row_writes_exactly_the_keys_it_declares_including_the_new_one` |
+| 4 | the engine given its own second copy of the predicate | `test_the_field_is_the_production_predicate_and_not_a_second_copy` |
+| 5 | `promises_cut=` dropped from the `HistoryReseed` the seal returns | `test_the_fold_row_records_that_the_cut_fired` |
+| 6 | `promises_cut=dropped` (the two numbers confused) | `test_the_fold_row_records_that_the_cut_fired` |
+| 7 | `"promises_cut"` dropped from `_fold_state`'s names | `test_the_request_row_carries_the_counter_at_the_instant_it_went_out` |
+| 8 | `AssembledContext.slots` set to the PRE-`fit_tail` list (fault 3.1, faithfully) | `test_the_field_reads_the_fitted_slot_and_not_the_renderers_output` |
+| 9 | the whole block recorded as the scene (no split) | `test_the_scene_line_is_what_separates_grounded_from_confabulated` |
+| 10 | absence recorded as `digest("")` instead of `None` | `test_a_block_that_was_never_rendered_reads_as_absent_and_not_as_empty` |
+| 11 | the block's TEXT added to the row | `test_the_grounding_field_carries_no_byte_of_the_scene_or_the_roster` |
+| 12 | `scene_line` matching the marker anywhere in a line, not anchored | `test_the_scene_marker_is_one_constant_shared_by_its_writer_and_readers` |
+| 13 | the verdict hard-coded `False`, against the REAL engine | `test_tool_loop.py::test_the_row_says_the_reply_opened_with_a_promise` |
+| 14 | the key not written at all, against the exact-row assertion | `test_tool_loop.py::test_one_tool_loop_ledger_row_per_turn_that_was_offered_tools` |
+| 15 | the four fields assigned one at a time, so a raise half-writes them | `test_the_instrument_cannot_cost_the_turn_its_reply` |
+| 16 | the extractor off by default, as the stale comment claimed | `test_mind_intent_gate.py::test_the_gated_branch_is_reached_by_the_production_path` |
+| 17 | the gated utterance falls through to the model | same |
+| 18 | the gated row records no gate, so the two branches read alike | same |
+| 19 | a gated utterance is offered again every spin | `test_mind_intent_gate.py::test_a_gated_utterance_is_not_offered_again_next_spin` |
+
+**19 of 19 red. All six touched source files verified byte-identical after the
+run.**
+
+**And the existing suite caught the contract change before I did**, which is
+the guard working: `tests/rules/test_tool_loop.py`'s
+`test_one_tool_loop_ledger_row_per_turn_that_was_offered_tools` asserts the
+WHOLE `tool_loop` row as an exact dict, through a real `RunEngine` and a
+scripted gateway, and its own comment says why — "this assertion is exact, and
+a key added to the writer has to fail it rather than pass silently". It failed
+with `Left contains 1 more item: {'opens_with_promise': False}` on the first
+whole-neighbourhood run. Receipts 13 and 14 are that assertion and a new
+sibling driving the `True` side end to end, which is a stronger witness than
+the `SimpleNamespace` double: the field is set on the path the robot runs. The first attempt at #8 was a toothless mutant (it read a
+`getattr(built, "_unfitted_room", "")` that does not exist and fell through to
+the correct path) and read STILL GREEN; it was replaced with the one-line
+`slots=tuple(slots)` form and the test itself was hardened to compare against
+`LiveBlockSource.room_and_gist`'s own output rather than against a second
+`build`. A mutant that passes is a test that measures nothing, and the first
+one was mine.
+
+**One thing the harness found in the tests, not in the code.** The grounded arm
+first read `scene_chars 0`, because `ContextAssembler.build` stamps the turn
+from `self.clock()` and `_messages_for` takes no `now`, so a fixture whose `ts`
+is built from a fixed `NOW` renders the BLIND block under the real wall clock.
+The assembler's `clock` is now pinned in the fixture with that reason in its
+docstring. It is also an unplanned demonstration of §2: `room_chars` was
+non-zero on the blind block throughout.
+
+**A fourth fault of my own, found by writing receipt 15.** (§3 has the first
+three; §2's prose correction is the fifth.) `_note_room_block`
+runs on the turn path and `turn/rows.digest` ends in `text.encode("utf-8")`,
+which raises on a lone surrogate — and the block comes out of the store. The
+first version computed the hash OUTSIDE the guard, so a surrogate in the room
+block would have cost Ryan his reply; the second version had the hash inside
+the guard but assigned the fields one at a time, so a raise left `room_chars`
+set and `room_sha` stale — a row nobody could read. The four values are now
+computed into a tuple and assigned in one statement, and
+`test_the_instrument_cannot_cost_the_turn_its_reply` drives both halves: a
+`built` with no `slots` at all, and a slot whose text is `"\ud800"`.
+
+## 6.1 The before-control, so the reading rule is a fact and not a plan
+
+Read-only, `file:…hexapod.db?mode=ro` with `PRAGMA query_only=ON`, 2026-09-25,
+each count carried with its query and with its all-time control beside it (an
+`IS NOT NULL` that returns 0 against a table that is empty says nothing):
+
+    SELECT count(*) FROM ledger WHERE source='gateway'
+      AND json_extract(json,'$.event')='tool_loop'
+      AND json_extract(json,'$.opens_with_promise') IS NOT NULL;   -> 0
+    -- control, same predicate without the key:                       3,733
+
+    SELECT count(*) FROM ledger WHERE source='gateway'
+      AND json_extract(json,'$.event')='turn_request'
+      AND json_extract(json,'$.room_block') IS NOT NULL;           -> 0
+    -- control:                                                         234
+
+    SELECT count(*) FROM ledger
+     WHERE json_extract(json,'$.promises_cut') IS NOT NULL
+        OR json_extract(json,'$.fold.promises_cut') IS NOT NULL;   -> 0
+    -- control, history_reseed all-time:                              2,582
+
+So the key-presence rule is exact: **zero** rows in the whole store carry any
+of the three today, and every row written from the coordinator's restart
+onward carries all of them. (`tool_loop` and `turn_request` are
+`source='gateway'` and are NOT double-encoded, so `json_extract` reads them;
+the `model_gateway` rows that need the double `json.loads` are a different
+source and are not in these populations.)
+
+## 7. The row-keys lint, and whether the registry needed the new keys
+
+`make row-keys`: **`row-keys-lint: 20 registered files clean; 2 line(s) carry
+# row-keys-lint: ignore`**, exit 0, before and after.
+
+**The registry needed no change, and the reason is worth stating rather than
+assuming.** The lint reads only the files in `tools/row_keys_lint.py:REGISTRY`,
+each against only the SURFACES it is registered for, and neither `tool_loop`
+nor `turn_request` is a declared surface in `row_keys.SURFACES` — their
+declarations (`TOOL_LOOP_WRITES`, `TURN_REQUEST_WRITES`) are enforced by
+round-trip tests that assert set EQUALITY against the emitted row, which is the
+stronger check for a writer. `brain/src/brain/context/blocks.py` and
+`assembly.py` are registered (for `room_now` / `room_roster`), and the new code
+in them reads no declared key by a literal. `tests/rules/test_row_keys.py`
+holds `row_keys.LINTED` to exactly the surfaces' keys plus the linted event
+names and stays green.
+
+## 8. The intent pre-gate's production path (the planning session's addition)
+
+**The gap.** Everything in `tests/rules/test_mind_intent_gate.py` proved the
+PREDICATE (`states_no_intention`) and the WRITER (`_record_intent_call`, called
+directly with an injected `gate=`). Nothing proved the running brain reaches
+them — the reader-with-no-writer fault one level up, a checker exercising a
+function nothing calls. And the store agrees — **re-derived here rather than
+relayed**, read-only, with the query and the time, because the brief carried
+"19 rows" from an earlier read and **the table had moved to 23 while I
+worked** (the brain is live and Ryan is talking; this is CLAUDE.md's
+"a count quoted in a step line is run again if either it or the sentence is
+older"):
+
+    -- file:…hexapod.db?mode=ro, PRAGMA query_only=ON, 2026-09-25T05:4xZ
+    SELECT count(*) FROM ledger WHERE source='intent'
+      AND json_extract(json,'$.event')='intent_call';                  -> 23
+    ... AND json_extract(json,'$.gate') <> '';   -- the GATED branch   ->  0
+    ... AND json_extract(json,'$.gate')  = '';   -- the MODEL branch   -> 23
+    SELECT group_concat(DISTINCT typeof(json_extract(json,'$.gate')))
+      ... ;                                                        -> text
+    SELECT min(ts), max(ts) ... ;   -> 2026-09-24T07:09:59.029Z
+                                       2026-09-25T03:21:46.309Z
+
+**23 rows, all from the MODEL branch (`residents.py:451`, `gate=None`), zero
+from the gated branch (`:412-416`), and `typeof` is `text` on every one** —
+the empty string, never NULL, which is the whole `''`-renders-as-NULL point.
+The rule of three at n = 23 puts the 95 % upper bound near **13 %**, so the
+conclusion is unchanged and slightly tighter: it argues against task 90's
+10/28 and distinguishes nothing finer.
+
+**Three tests now drive the whole path** — `MindLoop.tick_residents` →
+`mine_utterances` → `extract_intents` → `states_no_intention` → the gated
+`_record_intent_call` — through the loop's own job function at its own
+defaults, with a stub gateway whose `requests` list is the assertion that the
+call was saved:
+
+* `test_the_gated_branch_is_reached_by_the_production_path` — an imperative to
+  the robot: `gated 1`, `called 0`, `gateway.requests == []`, one row with
+  `gate == "imperative to the robot"`.
+* `test_the_model_branch_is_reached_by_the_same_path` — a stated intention
+  through the SAME function: one request, one row with `gate == ""`. Both
+  sides of the discriminator, so the difference is known to be the branch and
+  not an accident.
+* `test_a_gated_utterance_is_not_offered_again_next_spin` — a refusal is not a
+  loop: a second spin writes no second row for the same line.
+
+**NOTHING HERE TUNES THE GATE'S CONDITION.** 23 rows is not enough
+opportunity (see the bound above). The tests prove the PATH is live; the
+tuning stays with task 90's owner.
+
+**The `''`-not-NULL reading rule is now asserted rather than inferred.**
+`_record_intent_call` writes `gate or ""` (`residents.py:373`) and `sqlite3`
+renders `''` and NULL identically, which is how the column was first read as
+NULL on all 19 rows. The two production-path tests assert `gate != ""` and
+`gate == ""` respectively, so the `gate = ''` vs `gate != ''` discriminator has
+a test behind it.
+
+**The stale comment at `loop.py:358`, corrected — and the correction was
+measured, not assumed.** It said the intent extractor "is off by default
+(`BRAIN_MIND_INTENT`)". `MindConfig.intent_enabled` defaults **True**
+(`loop.py:128`) and the knob only overrides that default (`:180`,
+`flag("BRAIN_MIND_INTENT", cls.intent_enabled)`). I did not take the default
+on the brief's word: **the name is ABSENT from the live brain's environ**,
+read 2026-09-25 off the child pid that holds the store open (MainPID 2577765 is
+the `uv run brain` wrapper; the brain is 2577770), by a reader that selects
+that ONE variable and prints only it, per CLAUDE.md's environ rule. So the
+extractor has been on, and the 23 rows are its. `deploy/brain.env.example`
+sets `BRAIN_MIND_INTENT=1`, which is the example file and not the live one —
+the live one does not carry the name at all, and the result is the same either
+way. `test_the_intent_extractor_is_on_by_default` is the assertion.
+
+This is the fourth instance today of the same family — a thing documented or
+written and never reached: `/health.mind.reflective` (documented since task 18,
+never wired), `promises_cut` (in-memory only across 17 restarts, §5), the
+`intent_call.gate` branch, and the stale comment that hid it.
+
+## 9. Paths touched (nothing committed, nothing restarted)
+
+    brain/src/brain/context/blocks.py      SCENE_PREFIX, scene_line(), _gist_line uses the constant
+    brain/src/brain/context/assembly.py    ROOM_SLOT, _scene lifts through scene_line, docstring corrected (3.2)
+    brain/src/brain/context/history.py     HistoryReseed.promises_cut (defaulted), passed by seal()
+    brain/src/brain/row_keys.py            TOOL_LOOP_OPENS_WITH_PROMISE, added to TOOL_LOOP_WRITES and __all__
+    brain/src/brain/turn/turns.py          Run.room_chars/room_sha/scene_chars/scene_sha (all defaulted)
+    brain/src/brain/turn/rows.py           TURN_REQUEST_ROOM_BLOCK, four kwargs, the row key, TURN_REQUEST_WRITES
+    brain/src/brain/turn/engine.py         the three writes, _note_room_block, imports
+    tests/rules/test_promise_and_scene_instruments.py   NEW, 16 tests
+    tests/rules/test_promise_history_cut.py            the round-trip double gains `text`, and asserts the new key
+    tests/rules/test_tool_loop.py                      the exact-row assertion gains the key; one new end-to-end test
+    docs/contracts/store.md                the CHANGE-LOG subsection, and the `gateway` source row
+    bench/104/gx10-1/item4-mustfail.py     the must-fail harness
+    brain/src/brain/mind_loop/loop.py      the stale "off by default" comment, corrected with the environ read
+    tests/rules/test_mind_intent_gate.py   three production-path tests, and the default assertion
+    docs/results/104-promise-without-a-call.md          this section
+
+**The restart is the coordinator's.** It is also the first live reading of
+tonight's aligner instrument (`d03ee72e`: `block`, `skipped`, `slack` and the
+WARNING), which has never spoken in production; a skipped-boundary warning at
+that restart is a finding, not a fault of this work.
