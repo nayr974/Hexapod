@@ -1132,6 +1132,16 @@ other worker's box; a brief names the box it is for.
   without the suffix, and the three traps fail in three directions: too
   few (T against space), too many (epoch against text), one second short
   (the `Z`).
+  A fifth, the wrong SHAPE: `json_array_length(json,'$.people')` returns 0
+  on a field that is an INTEGER (the store's `room_now.people` is a
+  count; `gates.py:446-456` reads both shapes deliberately) instead of
+  erroring, so a query for the wrong shape returns a convincing zero
+  exactly like a query for a key that does not exist, and on 2026-09-25
+  16:4xZ it "confirmed" a presence-blind fault that did not exist (the
+  first error was reading the absence of `person.arrive` transition
+  rows as the absence of presence; a transition is not a state, the
+  `runs` rule). A zero from a JSON accessor is checked with
+  `json_type(json,'$.field')` in the same query.
   And sqlite3's shell renders the empty string and NULL identically, so a
   column read as "NULL on every row" may be `''` on every row and a reader
   filtering `IS NULL` matches nothing for ever (`intent_call.gate`,
