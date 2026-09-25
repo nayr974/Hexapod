@@ -117,7 +117,14 @@ ExecStart=/usr/bin/docker run --rm --restart no \
 # this unit being active, not by any probe, so without this poll TTS could
 # start into an endpoint that is not answering yet. Type=simple holds the unit
 # in `activating` until ExecStartPost returns, and TimeoutStartSec bounds it.
-ExecStartPost=/bin/sh -c 'until curl -sf -o /dev/null --max-time 3 http://${HEXAPOD_BIND_ADDR}:8004/v1/models || curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://${HEXAPOD_BIND_ADDR}:8004/v1/models | grep -q 401; do sleep 2; done; echo "tier-b serving on ${HEXAPOD_BIND_ADDR}:8004"'
+# BOUNDED, not an unbounded `until`: a readiness poll that never gives up
+# cannot fail a start -- it just sits in `activating` until TimeoutStartSec
+# kills it, which reports a timeout rather than the poll's own message. 300
+# iterations x 2 s = 600 s, inside TimeoutStartSec=900, and about 2.2x the
+# 4.5 min this engine took from `Starting` to its first 401 on the swap
+# (2026-09-25 00:09 to 00:13:31Z). Brought into line with the STT and TTS
+# units' bounded polls, task 107 C; the probe itself is unchanged.
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 300); do curl -sf -o /dev/null --max-time 3 http://${HEXAPOD_BIND_ADDR}:8004/v1/models && exit 0; curl -s -o /dev/null -w "%{http_code}" --max-time 3 http://${HEXAPOD_BIND_ADDR}:8004/v1/models | grep -q 401 && exit 0; sleep 2; done; echo "tier-b on ${HEXAPOD_BIND_ADDR}:8004 did not serve in 600 s" >&2; exit 1'
 
 # Without this the unit stops and the container keeps running.
 ExecStop=-/usr/bin/docker stop -t 30 tier-b-qwen36-a3b
