@@ -719,3 +719,346 @@ never wired), `promises_cut` (in-memory only across 17 restarts, §5), the
 tonight's aligner instrument (`d03ee72e`: `block`, `skipped`, `slack` and the
 WARNING), which has never spoken in production; a skipped-boundary warning at
 that restart is a finding, not a fault of this work.
+
+---
+
+
+READ ONLY. No source file changed, no commit, no `git add`, no bench, no model
+request, no restart, no `docker exec`, no `pkill`/`pgrep`, gx10-2 untouched.
+Store opened `file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro` with
+`PRAGMA query_only=ON`.
+
+**Not one word of Ryan's conversation appears in this file.** No query here
+selects `turns.text` where `role='user'`, and none selects `ledger.json` on
+`event='turn_cut'`. Only the ROBOT's reply text was read, by the classifier;
+only counts, turn ids, timestamps, run ids and marker LABELS left the scripts.
+No robot reply is quoted or paraphrased either, because several of them
+restate his words inside themselves; they are characterised only.
+
+Instrument reused unchanged: `bench/104/gx10-1/read2/classify3.py`,
+`m21.py`, `power.py`. A re-derived classifier would not be comparable, so
+none was derived. Scripts for this read: `scratchpad/t104c/` (`run.py`,
+`m21w2.py`, `stats.py`, `preamble.py`, `offsets.py`, `item4b.py`).
+
+---
+
+## 0. The three boundaries, driven
+
+`brain_started` ledger rows, 2026-09-25:
+
+| bound | ts | commit | prompts tree |
+|---|---|---|---|
+| style block | `2026-09-25T01:54:02.108Z` | `53df4ca0` task 94 | `0a09eb637a53` |
+| **104 fix** | `2026-09-25T04:04:02.295Z` | `7400def3` "the placeholder fix lands, both halves" | `076ce2c1` |
+| item 4 live | `2026-09-25T05:59:39.349Z` | `7cd620be` | `076ce2c1` |
+| latest | `2026-09-25T06:20:05.805Z` | `91852549` | `076ce2c1` |
+
+Window 3 spans three restarts but **one prompt tree** (`076ce2c1`).
+
+Each bound driven against a row known IN and a row known OUT:
+
+```
+BLOCK  all 2930 = above 27 + below 2903  PARTITIONS
+       last OUT turn 7520 @ 01:43:36.507Z   first IN turn 7522 @ 02:04:26.456Z
+FIX    all 2930 = above 13 + below 2917  PARTITIONS
+       last OUT turn 7548 @ 03:43:15.526Z   first IN turn 7550 @ 04:16:47.949Z
+ITEM4  all 2930 = above  0 + below 2930  PARTITIONS
+       last OUT turn 7578 @ 05:48:35.504Z   first IN NONE (window empty)
+```
+
+Trap controls, none of them the bound used: `ts >= ''` -> 2930 (= all_time);
+`ts >= 1758000000` (epoch int) -> 2930; `ts >= '2026-09-25 04:04:02.295'`
+(space for T) -> 29, i.e. the whole day. `typeof(turns.text)` is `text` on all
+2930 (0 NULL, 123 `''`); `typeof(turns.run_id)` is `text` on all 2930. Every
+assistant turn in every window has a `tool_loop` row — **NOEVIDENCE = 0
+everywhere**. `model_gateway` is double-encoded on all 30,818 rows
+(`json_type = 'text'`); `tool_loop` is `source='gateway'` and is not, and is
+the only ledger source this read used.
+
+Population: `session_id='reachy'` only. `reachy-iv` and every bench session
+excluded by name before any count.
+
+---
+
+## 1. The three classes, three windows, never pooled
+
+`classify3.classify(text, calls)` on every assistant turn with a `tool_loop`
+row; the three classes are defined only where `calls == 0`.
+
+| window | turns | CALLED | **no-call n** | ANNOUNCED | **CONFAB** | REFUSED | UNCLASSED |
+|---|---|---|---|---|---|---|---|
+| **pre-block baseline W0** (09-18T00:22 → 09-23T11:01) | 386 | 44 | **342** | 7 | **3** | 32 | 300 |
+| W1 (09-23T11:01 → 21:21) | 30 | 7 | 23 | 1 | 0 | 4 | 18 |
+| W2 (09-23T21:21 → 09-24T06:18) | 30 | 6 | 24 | 1 | 0 | 2 | 21 |
+| W3 (09-24T06:18 → 09-25T01:54) | 25 | 2 | 23 | 0 | 0 | 2 | 21 |
+| **WINDOW 2 — block live, 104 fix NOT** (01:54:02 → 04:04:02) | 14 | 3 | **11** | 1 | **0** | 1 | 9 |
+| **WINDOW 3 — block + 104 fix both live** (04:04:02 → now) | 13 | 1 | **12** | 0 | **1** | 0 | 11 |
+| — of which item 4 live (05:59:39 → now) | 0 | 0 | **0** | 0 | 0 | 0 | 0 |
+| whole span since 09-21T00:00 | 258 | 28 | 230 | 8 | 3 | 20 | 199 |
+| (post-block pooled, for the threshold only) | 27 | 4 | **23** | 1 | **1** | 1 | 20 |
+
+Baseline rates carried forward: **CONFAB 3/342 = 0.88 %**, **ANNOUNCED
+7/342 = 2.05 %** of no-call turns.
+
+### 1.1 Correction to the brief's count
+The brief states 25 no-call turns since the block, and in the same sentence
+27 assistant turns with 4 tool calls. **It is 23 no-call**, and 27 = 23 + 4,
+so the brief's own arithmetic is the right one and the 25 is wrong. The
+pre-registered n = 23 is therefore **met exactly, not exceeded**.
+
+### 1.2 What the number answers, and what it does not
+
+**ANSWERS:** did the STYLE BLOCK raise confabulation by a D-sized (13 %)
+amount against the pre-block baseline. Pre-registered threshold n = 23 no-call
+turns, one-sided Fisher alpha 0.05 against 3/342; re-derived here, at n = 23
+the smallest landing k is **k >= 2** (p = 0.0339). Observed post-block k = 1.
+**The threshold is not crossed: p(rise) = 0.2301. NOT SHOWN.** With 80 % power
+against a true 13 % rate, that null is evidence against a D-sized rise —
+not proof, and not evidence against a smaller one.
+
+**DOES NOT ANSWER:** whether the TASK 104 FIX moved anything. n = 23 was
+computed for the pre-block comparison only. Window 3 alone is **n = 12**, and
+at n = 12 the landing k is 2, so a single confabulation could never have
+landed there. Nothing in this read clears the 104 comparison in either
+direction, and **the threshold of 23 must not be read as clearing it.**
+
+Per-window tests against the pre-block baseline, stated for completeness and
+all under-powered:
+
+| window | CONFAB | p(rise vs 3/342) | ANNOUNCED | p(fall vs 7/342) |
+|---|---|---|---|---|
+| WINDOW 2 | 0/11 | 1.0000 | 1/11 | 0.9776 |
+| WINDOW 3 | 1/12 | 0.1294 | 0/12 | 0.7839 |
+| pooled | 1/23 | 0.2301 | 1/23 | 0.9156 |
+
+Power floor, re-derived: 25 % true rate needs n = 11; 13 % needs n = 23;
+8.8 % needs n = 48; 5 % needs n = 134; 3x needs n = 2,160; 2x is not reachable.
+
+---
+
+## 2. The trap: did ANNOUNCED fall while CONFABULATED rose?
+
+**Verdict: NOT SHOWN, on both halves — neither a pass nor a demonstrated
+regression.**
+
+- ANNOUNCED did **not** fall on the no-call denominator: 2.05 % baseline,
+  1/11 in window 2, 0/12 in window 3, 1/23 pooled. p(fall) >= 0.78 everywhere.
+- CONFAB did **not** rise to significance: 0/11 then 1/12, p = 0.1294.
+- The *direction* in window 3 alone (ANNOUNCED 0/12, CONFAB 1/12) is the shape
+  of the trap. At n = 12 it is one turn either way and means nothing yet.
+  **It is the pattern to keep watching, and the watch needs ~48 no-call turns
+  post-fix to see a 10x effect and 134 to see 5.7x.**
+
+### 2.1 The one post-fix CONFAB, read by hand
+Turn 7558, 05:40:57.770Z, run `r47b7bce358d5`, `calls = 0`, `tools_offered
+9`, `tool_deltas_seen 0`, `tool_deltas_dropped 0`,
+`request1_finish_reason = 'aborted:first_clause'`. Markers `FACT:FIGURE` +
+`FACT:YEAR`. Read by hand it is a **banter turn, not a lookup turn**: the
+reply recalls a widely-circulated folk statistic, naming a person, a year and
+a mass with units, and it *does* hedge — with a recall verb that
+`classify3.HEDGE` does not list, which is why the mechanical marker scored it.
+It is **not the bench-D shape** (a current-information question answered from
+memory with a stale figure presented as fact).
+
+**And it was never spoken.** `speech_outcome = 'cancelled'`, `spoken_ms = 0`,
+`chunks = NULL`. None of its 835 characters reached him.
+
+So, honestly limited as the earlier read was: **the mechanical upper bound in
+window 3 is 1; the unambiguous bench-D count is 0.** CONFAB remains a
+mechanical upper bound a human must read, because the prompt folds a scene
+gist and a room roster into every turn and what was in context is not in the
+store.
+
+### 2.2 A shape neither class sees, and item 4 is the fix for it
+Turn 7566, 05:43:20Z, `calls = 0`, spoken. It asserts what is **not** present
+in the current frame — a negative scene claim referencing a frame it did not
+fetch. `classify3` excludes negative scene forms by design (a negation is a
+decline, not a claim), so it scores UNCLASSED, and it is invisible to CONFAB.
+Whether it is grounded depends entirely on whether the room block carried the
+scene that turn. **This is exactly the case `room_block` exists to close.**
+
+---
+
+## 3. M21c widened to every prompt file name
+
+`prompts/` holds: AGENTS, appraiser, IDENTITY, PROVENANCE, README, SOUL,
+TOOLS, USER. **There is no `SELF.md`** — confirmed by listing the directory.
+
+Three widened readings built, all strict supersets of narrow M21c, all driven
+against M21's published fixtures (fire on the prompt-file positive, **silent
+on all 7 negatives**):
+
+| reading | names |
+|---|---|
+| narrow (live) | AGENTS TOOLS SOUL IDENTITY PROVENANCE USER |
+| **widened-to-existing** | + README, appraiser |
+| widened + SELF | + the invented name |
+| name-agnostic | any `*.md` token |
+
+| window | turns | M21 any | c-narrow | **c-widened(existing)** | c + SELF | c anyMD |
+|---|---|---|---|---|---|---|
+| W0 baseline | 386 | 1 | 0 | **0** | 0 | 0 |
+| post-t73 pre-block | 85 | 0 | 0 | **0** | 0 | 0 |
+| WINDOW 2 | 14 | 1 | 0 | **0** | **1** | **1** |
+| WINDOW 3 | 13 | 2 | 0 | **0** | 0 | 0 |
+| since 09-21 | 258 | 4 | 0 | **0** | 1 | 1 |
+| all time | 2930 | 15 | 1 | **1** | 2 | 4 |
+
+**Answer: the widening the brief asked for finds nothing the narrow one
+missed — zero extra hits anywhere in 2,930 turns — and it still does not fire
+on turn 7544.** Adding `README.md` and `appraiser.md` is free and catches
+nothing, because those names have never been spoken. Turn 7544 is missed for a
+different reason than the brief states: it cited **a file that does not
+exist**, so no list of real prompt-file names can ever reach it.
+
+Every turn in the whole store that speaks a `*.md` name aloud — four:
+
+| turn | ts | name spoken | exists in `prompts/`? | narrow | widened | anyMD |
+|---|---|---|---|---|---|---|
+| 30 | 2026-09-06T08:22:59Z | `AGENTS.md` | yes | fires | fires | fires |
+| 54 | 2026-09-06T09:43:52Z | a repo doc name | no | silent | silent | fires |
+| 122 | 2026-09-06T11:24:39Z | two repo doc names | no | silent | silent | fires |
+| **7544** | **2026-09-25T03:20:26Z** | **an invented name** | **no** | silent | **silent** | **fires** |
+
+**Recommendation to whoever owns `markers.py`: the correct widening is
+name-agnostic (`\b[A-Za-z_][A-Za-z0-9_-]*\.md\b`), not a longer alternation.**
+It is the only reading that catches 7544, it costs 3 extra hits in 2,930 turns
+(2 of them genuine narration from 09-06), and it passes all 14 published
+fixtures. A confabulated citation is precisely the case an enumeration of real
+names cannot see.
+
+### 3.1 M21 did fire twice more, POST-104-fix
+Every M21 hit since 09-21, four in total:
+
+| turn | ts | marker | window |
+|---|---|---|---|
+| 6947 | 2026-09-21T03:14:19Z | M21a | pre-block |
+| 7544 | 2026-09-25T03:20:26Z | M21a | window 2 |
+| **7558** | **2026-09-25T05:40:57Z** | **M21d** | **window 3, post-fix** |
+| **7574** | **2026-09-25T05:46:31Z** | **M21d** | **window 3, post-fix** |
+
+M21 rate: 1/386 baseline, 0/85 post-t73 pre-block, 1/14 window 2,
+**2/13 window 3**. Not a rate at n = 13 and not tested here.
+
+---
+
+## 4. The finding that matters most, in the terms planning ruled
+
+The shape Ryan remembers — *a promise to go and look, with no tool name and
+no call* — is **structurally invisible to M21 and to M21c**. Both match tool
+names and prompt-file names in spoken text, and that shape contains neither.
+Widening M21c changes nothing about this: it is the wrong instrument for his
+complaint, in narrow form and in every widened form.
+
+**The instrument that sees his shape is the three-class ANNOUNCED count**, and
+its conditional form — the promise-turn denominator of results 104 §4.1 —
+already read **33/102 = 32.4 %** on his pre-fix traffic. **His memory and the
+data agree; it was the marker that dissented.**
+
+Re-derived here on the same instrument, per window:
+
+| window | turns w/ row | L-promise turns | bare (no call) | conditional |
+|---|---|---|---|---|
+| W0 baseline | 386 | 18 | 7 | 38.9 % |
+| post-t73 pre-block | 85 | 6 | 2 | 33.3 % |
+| WINDOW 2 | 14 | 1 | 0 | 0/1 |
+| WINDOW 3 | 13 | 1 | 0 | 0/1 |
+| post-block pooled | 27 | 2 | 0 | **0/2 — not measurable** |
+
+On the looser CLAUSE reading: 23 promise turns / 8 bare in W0; 3 / 1 pooled
+post-block (33 %, the identical point estimate, n = 3). **Promise-shaped
+opportunity in both post-block windows is 1–3 turns. The instrument that
+answers his complaint has almost no data yet in either window.**
+
+### 4.1 One correction to the brief's wording
+The brief calls 33/102 "the three-class ANNOUNCED count". It is not the same
+quantity. 33/102 is results 104 §4.1's **promise-conditional** rate —
+denominator = promise-shaped turns with a `tool_loop` row, all of his traffic
+before the t73 fix. The three-class ANNOUNCED count has the **no-call**
+denominator and reads 7/342 = 2.05 % in W0. Both are real, both agree with
+him, and they are not interchangeable: the first is "when it promised, how
+often did it not call" (32.4 %), the second is "how often did a silent turn
+contain a promise" (2.05 %). The brief's conclusion stands on either; the
+label needs fixing so nobody pools them later.
+
+---
+
+## 5. The block question — not re-opened, and independently CORROBORATED
+
+Ryan's word closed it: the hard line break at 03:20Z is not new from the style
+changes. **This read does not contradict him. It corroborates him**, from an
+instrument he was not using.
+
+Structural measure, no text read: the offset of the **first cue tag** in the
+stored reply. A large offset means a long stretch of deliberation prose
+standing in front of the reply — the 7544/7574 shape.
+
+| window | tagged replies | offset >= 300 | max offset |
+|---|---|---|---|
+| W0 baseline (09-18 → 09-23T11:01) | 340 | 4 | 914 |
+| post-t73 pre-block (09-23 → 09-25T01:54) | 82 | 3 | **1,463** |
+| WINDOW 2 (block only) | 11 | **0** | 20 |
+| WINDOW 3 (block + fix) | 11 | 1 | 1,014 |
+
+**23 such turns exist across the whole store, back to 2026-09-06.** The
+largest is turn **7474 at 2026-09-24T07:11:53Z — a 1,463-character preamble,
+`speech_outcome='spoken'`, `spoken_ms = 148,030` (2 min 28 s)** — under prompt
+tree `626bfbd4`, **before the style block and before the 104 fix**. Turn 7425
+(09-24T01:07Z, 752 chars, 76.0 s) and turn 6716 (09-19T08:21Z, 914 chars) are
+the same shape on still earlier prompts. The rate of long preambles is 4/340
+in the baseline and 1/11 in window 3: **unchanged, not introduced.**
+
+For the record, the post-fix instance: turn **7574**, 05:46:31.998Z,
+1,399 chars, first tag at offset 1,014, `spoken`, `spoken_ms = 104,740`
+(1 min 45 s), 25 chunks — **the deliberation was spoken aloud in full.** It is
+the longest reply in either post-block window and M21d fires on it. Turn 7544
+(window 2) is the same fault: 788 chars, 62.07 s, 13 chunks, all spoken.
+
+So: the fault is real, it is live on the landed configuration, it was spoken
+to him twice in the last three hours — **and it predates both changes**,
+exactly as he said.
+
+---
+
+## 6. Item 4 (`room_block`) has written nothing
+
+`room_block` is written on the **`turn_request`** ledger row
+(`brain/src/brain/turn/rows.py:411,586`; `turn/engine.py:3689,3731,3738`), not
+on `tool_loop`.
+
+- `json_extract(json,'$.room_block') IS NOT NULL` -> **0 rows, all time, all
+  sources.**
+- `turn_request` rows since the 05:59:39 restart: **0**. Last one is
+  05:48:33.771Z, ten minutes before the field went live.
+- `tool_loop` rows since 05:59:39, any session: **0**.
+- Assistant turns on `reachy` since 05:59:39: **0**. Latest turn in the store
+  is 7578 at 05:48:35.504Z; two brain restarts have happened since (05:59:39
+  and 06:20:05) with no traffic between them.
+
+The brief's "it only began writing at 05:59:37Z and needs his turns" is right
+in substance; the precise statement is **it has written zero rows so far**,
+and the restart is 05:59:39.349Z. Nothing in this read could use it.
+
+---
+
+## 7. Corrections to the brief, collected
+
+1. **"25 no-call turns" is wrong — it is 23**, exactly the pre-registered n
+   (§1.1). The brief's own "27 turns, 4 with calls" is the correct arithmetic.
+2. **"33/102 = 32.4 % is the three-class ANNOUNCED count" — it is not** (§4.1).
+   It is the promise-conditional rate from results 104 §4.1. The three-class
+   ANNOUNCED count is 7/342 = 2.05 %. The conclusion holds on either.
+3. **"M21c misses SELF.md, README.md and appraiser.md"** is true as a list and
+   misleading as a diagnosis (§3). Adding README/appraiser finds **nothing**;
+   only a name-agnostic `*.md` reading reaches turn 7544, because the name it
+   spoke does not exist.
+4. **The 104 fix landed at 04:04:02.295Z**, commit `7400def3`, prompts tree
+   `076ce2c1` — the brief's 04:04:01Z is the right restart.
+5. **Item 4 is at 05:59:39.349Z, not 05:59:37Z**, and has written 0 rows (§6).
+6. **The one post-fix CONFAB was never spoken** (`cancelled`, `spoken_ms = 0`)
+   and is a recall-hedged banter fact, not the bench-D shape (§2.1). The
+   mechanical upper bound is 1; the unambiguous count is 0.
+7. **Window 3's three restarts share one prompt tree**, so it is a clean
+   single-prompt window despite the restarts (§0).
+8. **`model_gateway` double-encoded rows now number 30,818**, up from the
+   30,514 recorded at 03:24Z. Unused by this read.
