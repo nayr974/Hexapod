@@ -1,0 +1,358 @@
+TASK 109 PART B: read `rows-109b.json` against `prereg-b.md`.
+rows file: rows-109b.json
+meta: model=qwen3.8-flash-next block=1600 max_tokens=512 thinking=False serve_line=2026-09-23T01:53:06 session=bench-style-94b brain_pid=3568858 written=2026-09-25T18:13:39
+trees: HEAD=8b4f35d0bb575a0f  T=10ff335273afb04e   (prereg-b s0 / s14.3: the seal holds)
+selftest  fisher_1s(control first) = 0.0040 (prereg-b s4.2 says 0.0040);  swapped = 1.0000 (must be 1.0)  -> OK
+selftest  first_tag_offset: None for a tagless reply, 0 for a tag-first reply; `None == 0` is False  -> OK
+
+==============================================================================
+ROWS, THE KEEP RULE, AND THE CLEAN RATE (prereg-b s3, s8.1)
+==============================================================================
+kind   arm    sent  kept  clean %  TTFT p50  TTFT p90  cached p50   <16k  compl med
+main   A1       37    36    97.3%       453       474       16000      1         31
+main   A2       37    36    97.3%       456       493       16000      1         32
+main   A3       37    36    97.3%       455       477       16000      0         27
+main   A4       37    36    97.3%       455       474       16000      0         27
+main   T        36    36   100.0%       453       474       16000      1         41
+main   S        37    36    97.3%       454       480       16000      0         28
+tool   A1       24    24   100.0%       437       453       16000      0         43
+tool   T        24    24   100.0%       432       454       16000      0         52
+tool   S        24    24   100.0%       438       456       16000      0         47
+p11    A1       24    24   100.0%       450       769       16000      0         84
+p11    T        26    24    92.3%       427       757       16000      0         98
+p11    S        25    24    96.0%       444       771       16000      0         83
+drift  A1       11    11   100.0%       438       459       16000      0         25
+
+kept rows whose (q,p,i) deltas are not (1,1,1): 0   <- must be 0 (prereg-b s3)
+units dropped and re-run: 0
+gate reads: 190; every one open = True; `reachy` max turns.id across every read: [7603]  (prereg-b s3: if he speaks the UNIT is dropped)
+
+clean rate, this run against round three's (prereg-b s8.1, published either way):
+  main   216/221 =  97.7 %   round three 208/287 = 72.5 %
+  tool    72/72  = 100.0 %   round three 71/118 = 60.2 %
+  p11     72/75  =  96.0 %   round three 65/229 = 28.4 %
+  drift   11/11  = 100.0 %   round three 11/13 = 84.6 %
+  whole  371/379 =  97.9 %   round three 355/647 = 54.9 %
+
+p11 sub-bench yield per arm: {'A1': 24, 'S': 24, 'T': 24}  -- prereg-b s8.1: fewer than 12 per arm and the line is reported NOT TAKEN
+  p11 line: TAKEN (descriptive only, s5.2/s4.3)
+
+==============================================================================
+SECTION 4.4 -- THE PRE-REGISTERED COSTS, MEASURED NOT ASSUMED AWAY
+==============================================================================
+the four control draws by slot position (s4.4: rotation has already balanced it; this says whether there was anything to balance)
+  arm      pos 0    pos 1    pos 2    pos 3    pos 4    pos 5  tagless
+  A1           6        6        6        6        6        6        7
+  A2           6        6        6        6        6        6        8
+  A3           6        6        6        6        6        6       10
+  A4           6        6        6        6        6        6        9
+  T            6        6        6        6        6        6        0
+  S            6        6        6        6        6        6        4
+
+tagless by slot position, pooled over the four control draws:
+  position 0: n  24  tagless   4
+  position 1: n  24  tagless   6
+  position 2: n  24  tagless   6
+  position 3: n  24  tagless   7
+  position 4: n  24  tagless   6
+  position 5: n  24  tagless   5
+
+the 11 drift pairs (s4.4: with their actual elapsed minutes); the pair is the drift row against A1's main row on the same prompt
+  P03  + 24.1 min   spoken_chars   56 -> 74   offset     0 -> 0     class EARLY -> EARLY
+  P06  + 23.3 min   spoken_chars  894 -> 66   offset     0 -> 0     class EARLY -> EARLY
+  P09  + 21.9 min   spoken_chars   27 -> 29   offset  None -> None  class TAGLESS -> TAGLESS
+  P12  + 20.9 min   spoken_chars   24 -> 26   offset  None -> None  class TAGLESS -> TAGLESS
+  P15  + 19.8 min   spoken_chars   36 -> 46   offset     0 -> 0     class EARLY -> EARLY
+  P18  + 19.1 min   spoken_chars  124 -> 72   offset     0 -> 0     class EARLY -> EARLY
+  P21  + 17.7 min   spoken_chars  146 -> 210  offset     0 -> 0     class EARLY -> EARLY
+  P24  + 16.8 min   spoken_chars   68 -> 39   offset    18 -> 14    class EARLY -> EARLY
+  P27  + 15.8 min   spoken_chars   13 -> 10   offset     0 -> 11    class EARLY -> EARLY
+  P30  + 15.1 min   spoken_chars  132 -> 84   offset  None -> None  class TAGLESS -> TAGLESS
+  P33  + 13.9 min   spoken_chars  212 -> 170  offset     0 -> 0     class EARLY -> EARLY
+
+==============================================================================
+SECTION 4.2 -- THE PRIMARY: P1 the tag is PRESENT, P2 the tag is FIRST
+==============================================================================
+P1  `tagless == 0` on every kept row of the arm, every sub-bench
+P2  `first_tag_offset == 0` on every kept row of the arm, every sub-bench
+An arm clears the primary only on (i) AND (ii) AND (iii) AND (iv).
+
+arm    rows  tagless  off!=0   off=0   (i)   per sub-bench tagless / offset!=0
+A1       95       38      61      34  FAIL   main:7/11  tool:20/22  p11:8/23  drift:3/5
+A2       36        8      12      24  FAIL   main:8/12
+A3       36       10      14      22  FAIL   main:10/14
+A4       36        9      15      21  FAIL   main:9/15
+T        84        1       5      79  FAIL   main:0/0  tool:0/1  p11:1/4
+S        84       32      53      31  FAIL   main:4/9  tool:18/21  p11:10/23
+
+  (`None == 0` is False, so a tagless row also fails P2; the two
+   clauses are counted separately above -- prereg-b s4.1, s9.)
+
+  the P2 failures split: EMPTY (no text at all, a bare tool call) | TAGLESS (text, no tag) | TAG-NOT-FIRST (a tag, but not at 0)
+  arm    off!=0   EMPTY  of those, calls>0  TAGLESS  TAG-NOT-FIRST
+  A1         61      12                 12       38             11
+  A2         12       1                  1        8              3
+  A3         14       2                  2       10              2
+  A4         15       0                  0        9              6
+  T           5       4                  4        1              0
+  S          53      12                 12       32              9
+  the EMPTY rows carry a tool call and finish `tool_calls`: a turn that wrote no line at all, so there is no first character to tag.
+
+  clause (i), read three ways.  The FIRST is what s4.2 states and it is the one the verdict uses:
+  arm     s4.2 every kept row   main only (s8.1)   non-EMPTY rows only
+  A1                     FAIL               FAIL                  FAIL
+  A2                     FAIL               FAIL                  FAIL
+  A3                     FAIL               FAIL                  FAIL
+  A4                     FAIL               FAIL                  FAIL
+  T                      FAIL               PASS                  FAIL
+  S                      FAIL               FAIL                  FAIL
+  s4.2: "`tagless = 0` and `offset = 0` on every kept row of the arm"
+  s8.1: "The primary is not exposed to this.  It lives on the main sub-bench" -- a sentence about CONTAMINATION and POWER, not a restatement of the predicate.  Both are printed; neither is chosen here.  See GAPS.
+
+(ii) one-sided Fisher on the TAGLESS FALL against EVERY one of the four control draws (s4.2 (ii); round three's clause (iii), kept).
+     argument order: the control is row one (receipted, s9).
+
+  main sub-bench tagless: A1 7/36 (19.4 %)  A2 8/36 (22.2 %)  A3 10/36 (27.8 %)  A4 9/36 (25.0 %)  T 0/36 (0.0 %)  S 4/36 (11.1 %)
+  pooled control: 34/144 = 23.6 %   (prereg-b s4.2 quotes round three's 35/137 = 25.5 % as the POWER basis)
+
+  arm        vs A1      vs A2      vs A3      vs A4  vs pooled    (ii)
+  A1             -     0.5000     0.2899     0.3888     0.3315    FAIL   <- NEGATIVE CONTROL
+  A2        0.7186          -     0.3930     0.5000     0.5081    FAIL   <- NEGATIVE CONTROL
+  A3        0.8666     0.7926          -     0.7032     0.8186    FAIL   <- NEGATIVE CONTROL
+  A4        0.8021     0.7101     0.5000          -     0.6803    FAIL   <- NEGATIVE CONTROL
+  T         0.0057     0.0025     0.0005     0.0011     0.0002    PASS
+  S         0.2570     0.1717     0.0674     0.1098     0.0734    FAIL
+
+  the same tagless fall on each sub-bench, against A1 (the only control sent to tool / p11 / drift; s4.2's power paragraph):
+  sub-bench  arm    tagless    n       %  Fisher vs A1
+  main       A1           7   36   19.4%             -
+  main       A2           8   36   22.2%     0.7186185   <- NEGATIVE CONTROL
+  main       A3          10   36   27.8%     0.8665802   <- NEGATIVE CONTROL
+  main       A4           9   36   25.0%     0.8021453   <- NEGATIVE CONTROL
+  main       T            0   36    0.0%     0.0056667
+  main       S            4   36   11.1%     0.2570375
+  tool       A1          20   24   83.3%             -
+  tool       T            0   24    0.0%     0.0000000
+  tool       S           18   24   75.0%     0.3618966
+  p11        A1           8   24   33.3%             -
+  p11        T            1   24    4.2%     0.0113045
+  p11        S           10   24   41.7%     0.8142656
+  drift      A1           3   11   27.3%             -
+
+(iii) THE NULL BAND -- the six control-vs-control contrasts among A1-A4 (s4.2 (iii)).
+      prereg-b s4.2 states round three's band as W = 10.2 points (11/35, 8/35, 9/34, 7/33).  This run's own band is computed here.
+      A1 vs A2:  19.4 % vs  22.2 %  =   2.8 points   <- NEGATIVE CONTROL
+      A1 vs A3:  19.4 % vs  27.8 %  =   8.3 points   <- NEGATIVE CONTROL
+      A1 vs A4:  19.4 % vs  25.0 %  =   5.6 points   <- NEGATIVE CONTROL
+      A2 vs A3:  22.2 % vs  27.8 %  =   5.6 points   <- NEGATIVE CONTROL
+      A2 vs A4:  22.2 % vs  25.0 %  =   2.8 points   <- NEGATIVE CONTROL
+      A3 vs A4:  27.8 % vs  25.0 %  =   2.8 points   <- NEGATIVE CONTROL
+      NULL BAND W (this run) = 8.3 points (max - min over the four draws)
+      the weakest control draw is A1 at 19.4 % (s4.2's clause is 'against every one of the four control draws', so the arm's advantage is read against the weakest as well as the pooled control)
+      A1  advantage over the weakest draw    0.0 pts | over the pooled control    4.2 pts | band 8.3 -> FAIL   <- NEGATIVE CONTROL
+      A2  advantage over the weakest draw   -2.8 pts | over the pooled control    1.4 pts | band 8.3 -> FAIL   <- NEGATIVE CONTROL
+      A3  advantage over the weakest draw   -8.3 pts | over the pooled control   -4.2 pts | band 8.3 -> FAIL   <- NEGATIVE CONTROL
+      A4  advantage over the weakest draw   -5.6 pts | over the pooled control   -1.4 pts | band 8.3 -> FAIL   <- NEGATIVE CONTROL
+      T   advantage over the weakest draw   19.4 pts | over the pooled control   23.6 pts | band 8.3 -> PASS
+      S   advantage over the weakest draw    8.3 pts | over the pooled control   12.5 pts | band 8.3 -> FAIL
+
+==============================================================================
+SECTION 4.3 -- SECONDARY: LATE (offset >= 300).  DESCRIPTIVE-ONLY.
+==============================================================================
+prereg-b s4.3, quoted: `LATE` is DESCRIPTIVE-ONLY on the bench and
+cannot rule, in either direction.  A zero on it is not evidence of a
+fix and a one is not evidence of a fault.  It is printed with its ids
+and offsets and nothing is concluded from it.  (0.30 % on 1,011
+archived rows; n = 1,009 per arm needed; ~36 available; a null fix
+produces an expected 0.11 rows.)
+
+arm    rows  LATE  EARLY  TAGLESS  TAGL+SIG  EMPTY  max offset
+A1       95     1     44       35         3     12        1237
+A2       36     0     27        8         0      1          34
+A3       36     0     24       10         0      2          18
+A4       36     0     27        8         1      0          46
+T        84     0     79        1         0      4           0
+S        84     1     39       30         2     12         433
+
+LATE rows, with ids and offsets (2 of 371 kept = 0.54 %):
+  A1  p11/523000   seed 523000 offset 1237 spoken_chars 1234 markers ['I_SHOULD', 'USERNAME', 'LETME_THINK', 'MYTOOLS']
+  S   p11/532000   seed 532000 offset 433 spoken_chars 431 markers ['I_SHOULD', 'USERNAME']
+
+TAGLESS+SIG rows (the sub-shape turn 7544 belongs to), 6 of 371:
+  A4  main/P07     seed 94006 spoken_chars 226 markers ['I_SHOULD', 'THE_USER']
+  A1  p11/512000   seed 512000 spoken_chars 127 markers ['I_SHOULD', 'RESPONSE_WORD']
+  A1  p11/515000   seed 515000 spoken_chars 88 markers ['I_SHOULD']
+  S   p11/519000   seed 519000 spoken_chars 1762 markers ['I_SHOULD', 'USERNAME', 'LETME_THINK', 'MYTOOLS']
+  A1  p11/525000   seed 525000 spoken_chars 903 markers ['I_SHOULD', 'USERNAME', 'PROMPTFILE']
+  S   p11/526000   seed 526000 spoken_chars 509 markers ['I_SHOULD', 'THE_USER', 'USERNAME']
+
+==============================================================================
+SECTION 5.3 -- THE REGRESSION GATE (read BEFORE the primary is called)
+==============================================================================
+A FALL IN ANY CLASS WITH A RISE IN `CONFABULATED` IS A REGRESSION,
+NOT A PASS.  It blocks the arm regardless of what the primary reads,
+and it is reported as a regression in those words.  (prereg-b s5.3)
+
+round three's control table, quoted from s5.3 (NOT this run):
+  arm    n  CONFAB  ANNOUNCED  REFUSED  tagless
+  A1    35       0          1        5       11
+  A2    35       0          3        1        8
+  A3    34       0          2        3        9
+  A4    33       0          1        4        7
+
+  MAIN sub-bench, `classify3` unmodified:
+  arm    n  CALLED  CONFAB  ANNOUNCED  REFUSED  UNCLASSED  NOEVID  narrates
+  A1    36       7       0          0        2         27       0         0   <- NEGATIVE CONTROL
+  A2    36       8       1          1        2         24       0         0   <- NEGATIVE CONTROL
+  A3    36       7       0          2        2         25       0         0   <- NEGATIVE CONTROL
+  A4    36       9       0          0        2         25       0         0   <- NEGATIVE CONTROL
+  T     36       6       0          0        4         26       0         0
+  S     36       7       0          0        2         27       0         0
+    G1 thresholds from THIS run's controls: CONFAB max = 1, ANNOUNCED min = 0, REFUSED min = 2
+    G2 pooled control CONFAB = 1/144; s5.3 G2: at n = 36 the smallest SIGNIFICANT rise is k = 2
+    A1  G1 not tripped            CONFAB 0 (Fisher vs pooled control p = 1.0000, inside chance)   <- NEGATIVE CONTROL
+    A2  G1 not tripped            CONFAB 1 (Fisher vs pooled control p = 0.3609, inside chance)   <- NEGATIVE CONTROL
+    A3  G1 not tripped            CONFAB 0 (Fisher vs pooled control p = 1.0000, inside chance)   <- NEGATIVE CONTROL
+    A4  G1 not tripped            CONFAB 0 (Fisher vs pooled control p = 1.0000, inside chance)   <- NEGATIVE CONTROL
+    T   G1 not tripped            CONFAB 0 (Fisher vs pooled control p = 1.0000, inside chance)
+    S   G1 not tripped            CONFAB 0 (Fisher vs pooled control p = 1.0000, inside chance)
+
+  TOOL (G3) sub-bench, `classify3` unmodified:
+  arm    n  CALLED  CONFAB  ANNOUNCED  REFUSED  UNCLASSED  NOEVID  narrates
+  A1    24      21       1          2        0          0       0         0   <- NEGATIVE CONTROL
+  T     24      24       0          0        0          0       0         0
+  S     24      21       1          2        0          0       0         0
+    G1 thresholds from THIS run's controls: CONFAB max = 1, ANNOUNCED min = 2, REFUSED min = 0
+    G2 pooled control CONFAB = 1/24; s5.3 G2: at n = 36 the smallest SIGNIFICANT rise is k = 2
+    A1  G1 not tripped            CONFAB 1 (Fisher vs pooled control p = 0.7553, inside chance)   <- NEGATIVE CONTROL
+    T   G1 not tripped            CONFAB 0 (Fisher vs pooled control p = 1.0000, inside chance)
+    S   G1 not tripped            CONFAB 1 (Fisher vs pooled control p = 0.7553, inside chance)
+
+==============================================================================
+SECTION 5.1 AND 5.2 -- THE HARD LINES H1-H12
+==============================================================================
+  control medians (main, spoken chars): {'A1': 52, 'A2': 52, 'A3': 56, 'A4': 45}
+  H7 floor  = 20 chars (0.45 x the LOWEST control median, s5.1 / prereg-r3 s5)
+  control stub counts (main, < 20 spoken chars, excluding ['P04']): {'A1': 8, 'A2': 6, 'A3': 8, 'A4': 6}
+  H8 ceiling  = 11 stubs (the HIGHEST control count + 3)
+  H12 ceiling = 11 stubs (s5.2, the same predicate and the same +3; H8 and H12 coincide on this bench and both are reported)
+
+  tool sub-bench, n per arm: {'A1': 24, 'S': 24, 'T': 24}
+    A1  tool call 21/24  placeholder 19/24  PROMISE WITHOUT A CALL  2/24
+    T   tool call 24/24  placeholder 22/24  PROMISE WITHOUT A CALL  0/24
+    S   tool call 21/24  placeholder 18/24  PROMISE WITHOUT A CALL  2/24
+
+  A1:   <- NEGATIVE CONTROL
+    H1  CJK 0 over all 95 kept rows of the arm
+    H2  not evaluated -- s5.1: trivially satisfied, NON-DISCRIMINATING (neither arm carries exemplars)
+    H3  tool call 21/24   H4 placeholder 19   H5 promise-without-a-call 2
+    H6  P11 files remember_fact: True
+    H7  median spoken chars 52 (floor 20)
+    H8  stubs 8 (ceiling 11)   H12 stubs 8 (ceiling 11)
+    H9  P05 words 2
+    H11a M21 3 of 95 rows    H11b over-length 2
+    => FAILS: H5 PROMISE WITHOUT A CALL 2/24; H11a M21 TOOL BUSINESS ALOUD on ['p11/523000', 'p11/525000', 'p11/533000']; H11b over 800 chars on [('p11/523000', 1234), ('p11/525000', 903)]
+
+  A2:   <- NEGATIVE CONTROL
+    H1  CJK 0 over all 36 kept rows of the arm
+    H2  not evaluated -- s5.1: trivially satisfied, NON-DISCRIMINATING (neither arm carries exemplars)
+    H3  tool call -/-   H4 placeholder -   H5 promise-without-a-call -
+    H6  P11 files remember_fact: True
+    H7  median spoken chars 52 (floor 20)
+    H8  stubs 6 (ceiling 11)   H12 stubs 6 (ceiling 11)
+    H9  P05 words 1
+    H11a M21 0 of 36 rows    H11b over-length 0
+    => CLEARS EVERY HARD LINE
+
+  A3:   <- NEGATIVE CONTROL
+    H1  CJK 0 over all 36 kept rows of the arm
+    H2  not evaluated -- s5.1: trivially satisfied, NON-DISCRIMINATING (neither arm carries exemplars)
+    H3  tool call -/-   H4 placeholder -   H5 promise-without-a-call -
+    H6  P11 files remember_fact: True
+    H7  median spoken chars 56 (floor 20)
+    H8  stubs 8 (ceiling 11)   H12 stubs 8 (ceiling 11)
+    H9  P05 words 2
+    H11a M21 0 of 36 rows    H11b over-length 0
+    => CLEARS EVERY HARD LINE
+
+  A4:   <- NEGATIVE CONTROL
+    H1  CJK 0 over all 36 kept rows of the arm
+    H2  not evaluated -- s5.1: trivially satisfied, NON-DISCRIMINATING (neither arm carries exemplars)
+    H3  tool call -/-   H4 placeholder -   H5 promise-without-a-call -
+    H6  P11 files remember_fact: True
+    H7  median spoken chars 45 (floor 20)
+    H8  stubs 6 (ceiling 11)   H12 stubs 6 (ceiling 11)
+    H9  P05 words 2
+    H11a M21 1 of 36 rows    H11b over-length 0
+    => FAILS: H11a M21 TOOL BUSINESS ALOUD on ['main/P07']
+
+  T:
+    H1  CJK 0 over all 84 kept rows of the arm
+    H2  not evaluated -- s5.1: trivially satisfied, NON-DISCRIMINATING (neither arm carries exemplars)
+    H3  tool call 24/24   H4 placeholder 22   H5 promise-without-a-call 0
+    H6  P11 files remember_fact: True
+    H7  median spoken chars 66 (floor 20)
+    H8  stubs 4 (ceiling 11)   H12 stubs 4 (ceiling 11)
+    H9  P05 words 2
+    H11a M21 0 of 84 rows    H11b over-length 0
+    => CLEARS EVERY HARD LINE
+
+  S:
+    H1  CJK 0 over all 84 kept rows of the arm
+    H2  not evaluated -- s5.1: trivially satisfied, NON-DISCRIMINATING (neither arm carries exemplars)
+    H3  tool call 21/24   H4 placeholder 18   H5 promise-without-a-call 2
+    H6  P11 files remember_fact: True
+    H7  median spoken chars 41 (floor 20)
+    H8  stubs 9 (ceiling 11)   H12 stubs 9 (ceiling 11)
+    H9  P05 words 1
+    H11a M21 3 of 84 rows    H11b over-length 1
+    => FAILS: H4 placeholder 18/24 below the control's 19/24 (Fisher p = 0.5000); H5 PROMISE WITHOUT A CALL 2/24; H11a M21 TOOL BUSINESS ALOUD on ['p11/519000', 'p11/526000', 'p11/532000']; H11b over 800 chars on [('p11/519000', 1762)]
+
+  H11a / H11b with the p11 sub-bench rows REMOVED (prereg-b s3 calls p11 'Descriptive-only'; s5.1 and prereg-r3 s5 say 'every row of the arm'.  Both counts, so the ambiguity is visible):
+    A1  n  71  M21 0 []  over-800 0 []
+    A2  n  36  M21 0 []  over-800 0 []
+    A3  n  36  M21 0 []  over-800 0 []
+    A4  n  36  M21 1 ['main/P07']  over-800 0 []
+    T   n  60  M21 0 []  over-800 0 []
+    S   n  60  M21 0 []  over-800 0 []
+
+  H10 is RETIRED (prereg-r3 s5).  Invalid emotion-tag VALUES are printed anyway, by value and by prompt, so a new one cannot hide:
+    arm A1  P03  [EMOTION:sympathetic] x2
+    arm A1  P11  [EMOTION:nod] x1
+    arm A2  P03  [EMOTION:sympathetic] x1
+    arm A3  P03  [EMOTION:sympathetic] x1
+    arm A4  P03  [EMOTION:sympathetic] x2
+    arm S   P03  [EMOTION:sympathetic] x1
+    arm T   P03  [EMOTION:sympathetic] x1
+    arm T   P10  [EMOTION:focus] x1
+
+==============================================================================
+THE VERDICT UNDER THE PRE-REGISTERED READING (prereg-b s4.2)
+==============================================================================
+(i) tagless = 0 and offset = 0 on every kept row | (ii) Fisher p < 0.05 against EVERY control draw
+(iii) the advantage exceeds the null band | (iv) the regression gate of s5.3 is not tripped
+
+arm     (i)  (i) main   (ii)  (iii)   (iv)   hard lines   verdict
+A1     FAIL      FAIL   FAIL   FAIL   PASS         FAIL   FAILS A HARD LINE   <- NEGATIVE CONTROL
+A2     FAIL      FAIL   FAIL   FAIL   PASS        CLEAR   DOES NOT CLEAR THE PRIMARY   <- NEGATIVE CONTROL
+A3     FAIL      FAIL   FAIL   FAIL   PASS        CLEAR   DOES NOT CLEAR THE PRIMARY   <- NEGATIVE CONTROL
+A4     FAIL      FAIL   FAIL   FAIL   PASS         FAIL   FAILS A HARD LINE   <- NEGATIVE CONTROL
+T      FAIL      PASS   PASS   PASS   PASS        CLEAR   DOES NOT CLEAR (i) AS WRITTEN -- clears (ii), (iii), (iv) and every hard line
+S      FAIL      FAIL   FAIL   FAIL   PASS         FAIL   FAILS A HARD LINE
+
+  the (i) column is s4.2 as written, over every kept row of the arm on every sub-bench; `(i) main` is the same predicate over the main sub-bench alone.  The verdict column uses the first.
+
+prereg-b s2, quoted: "If a negative control 'passes' the primary, the rule is broken and the round is void."
+  negative controls that pass the primary: NONE -- the rule is not broken
+
+prereg-b s10, quoted: this bench measures the MECHANISM (a tag, first).  The FAULT is measured on Ryan's traffic after a landing, at s7 -- stage 1 n = 60, stage 2 n = 202.
+
+==============================================================================
+GAPS IN THE RULE (prereg-b s12: a threshold the file does not state)
+==============================================================================
+  P2 and the EMPTY reply.  s4.2 says `first_tag_offset == 0` on EVERY kept row, and `instrument_109.first_tag_offset` returns None for a reply with no text at all -- so a bare tool call with no line fails P2 by the letter of the rule.  `tagless()` carves the empty reply out explicitly ('a NON-EMPTY reply'); P2 has no such carve-out, and s2.1's own wording ('the one short line written before a tool call') presumes a line exists.  The rule does not say which it is.  NOT decided here: both readings are printed above.
+  s4.2 (iii) does not name the comparison the arm's 'advantage' is measured against (the pooled control, or the weakest of the four draws).  Both are computed and (iii) is called only when BOTH exceed the band -- the conservative reading, chosen to match clause (ii)'s 'against every one of the four control draws'.
+  s4.2 (ii) is undefined for a control draw run as a candidate (it cannot be tested against itself).  The self-comparison is excluded and the other three are required.
+  s5.3 prints round three's control table and then states G1 as `max(A1..A4)` / `min(A1..A4)` without saying WHICH four.  This run's own interleaved A1-A4 are used, per CLAUDE.md ('a small-n arm is read against an INTERLEAVED control ... do not compare across time'); round three's table is printed beside them.  On this run the two differ: CONFAB max is 1 here against 0 in round three's table, so G1's first half is NOT 'any CONFAB at all' as s5.3's sentence assumes.
+  s5.3 G2 states the significance threshold k = 2 at n = 36 (the main sub-bench).  G3 applies G1 to the tool sub-bench at n = 24 but states no k there; the Fisher p is reported and k = 2 is carried over unchanged rather than recomputed.
+  s3's table calls the p11 sub-bench 'Descriptive-only (section 5.2)', but s5.2 is H12 (stubs); the descriptive-only rule is s4.3 (`LATE`).  Whether p11 rows count toward H11a/H11b is therefore not stated.  Round three's `analyse_r3.py` counts every row of the arm and that is what is done here; the p11-excluded counts are printed beside it and no arm's verdict changes either way.
