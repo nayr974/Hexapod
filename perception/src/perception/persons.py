@@ -28,6 +28,11 @@ lean on it and would be worse without it:
 ONE CONSTANT HERE IS A SEED, NOT A MEASUREMENT, AND IT IS LABELLED AS ONE.
 `ANON_THETA` is marked **re-derive** in section 5 and caveat 13 says why it
 cannot be done here. See the constant.
+
+CORRECTED 2026-09-25 (task 111 A.3): it WAS measured, the next day, in results
+36 Part F, and the answer was that no bar separates the populations -- "not a
+tuning waiting to happen". The paragraph above is kept as the 2026-09-12 state;
+the constant's own comment carries the measurement, the ruling and its citation.
 """
 
 from __future__ import annotations
@@ -65,6 +70,43 @@ log = logging.getLogger(__name__)
 #: are unlabelled JPEGs. So the seed is carried verbatim, the bracket is
 #: carried with it as `ANON_THETA_BRACKET`, and this is an open item, not a
 #: derived number. Nothing here should be read as a measurement.
+#:
+#: CORRECTED 2026-09-25 (task 111 A.3). EVERYTHING ABOVE IS THE 2026-09-12
+#: STATE AND THE QUESTION IT LEAVES OPEN WAS ANSWERED THE NEXT DAY. The
+#: distribution WAS measured -- `docs/results/36-phase-4-close-out.md` Part F,
+#: at 2026-09-13T21:57:46Z, on a frozen copy of the live table
+#: (`~/bench-archive/36/hexapod-36f-20260913T2157Z.db`, sha256
+#: `e96479ac...`, 58,474,496 B) because the live one was moving under the
+#: read; script `bench/36/gx10-1/cosine_distribution.py`, report
+#: `36f-cosine-distribution.json`. The labels did not come from a labelling
+#: session: they came from Ryan's own enrolled bank (his canonical twelve) and
+#: from the repair's own merge decisions, which is why "there is no labelled
+#: set on this box" was true of the method assumed and not of the question.
+#:
+#: WHAT IT FOUND (F.2, best SINGLE cosine, the quantity this constant is on --
+#: F.1 is worth reading first, since `gallery.MATCH_THRESHOLD` 0.4 is a top-3
+#: MEAN and is not this number): within his own bank, leave-one-out, n 12, min
+#: **0.4215** -- already below this bar; his re-mints, n 34, p50 0.4230; the
+#: deleted phantoms, n 68, p50 0.1528. And F.3: **no bar separates the
+#: populations.** At 0.40, 15 of 68 phantoms match him; at 0.55 and 0.60, none
+#: do and 26 then 28 of his own 34 re-mints are refused. Every bar is wrong in
+#: one direction or the other.
+#:
+#: SO THE RULING, `docs/results/36-phase-4-close-out.md:1359`, is that 0.48 is
+#: **"not a tuning waiting to happen: a number the evidence does not support
+#: changing"**. The value below is unchanged, and it is no longer waiting on a
+#: session: it is waiting on a different embedder or a crop-quality gate,
+#: because F.4 found the re-mint population bimodal and half of it is not a
+#: threshold problem at all (`anon:968b92`, n 5, p50 0.277 -- the embedder was
+#: looking at a hand over his face, and no bar rescues a vector that is not of
+#: the thing it is meant to be of).
+#:
+#: NOT CHANGED HERE, AND NAMED SO IT IS NOT MISSED: `AnonLedger.describe()`'s
+#: `theta_is` string still says "an UNTUNED SEED ... this box has none
+#: (gallery.NO_ENROLMENT)". It is a runtime field, not a comment, it is pinned
+#: by `tests/rules/test_perception_tracker.py:598-604`, and the store now holds
+#: one enrolment, so its second clause is false as well. Task 111 Part A is the
+#: comments; that string is a code change and is left for whoever takes it.
 ANON_THETA = 0.48
 
 #: rules 5, same row: the working bracket the source recorded around the seed.

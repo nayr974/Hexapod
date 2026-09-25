@@ -164,6 +164,26 @@ brief**: the file uses **12 and 13 twice each**, and **11 only once** (the
 2026-09-14 addition). The original consolidation runs (1)–(10); 11, 12 and 13
 are all later additions, two of them re-using numbers. Nothing is renumbered here.
 
+> **DATED CORRECTION, 2026-09-25 (task 111 A.1): IT IS RENUMBERED NOW, IN THE
+> HANDOFF.** The sentence above was true when this file landed. The list at
+> `docs/HANDOFF-PLANNING-SESSION.md` now uses 11, 12 and 13 once each; the rule
+> applied was **the earliest use keeps the number**, and the two 2026-09-17
+> duplicates took the next free numbers (34 was the highest in use, so 35 and
+> 36 were free). No item's text was rewritten, merged or dropped. The mapping,
+> published beside the list itself at the list's header:
+>
+> | cited as | item | now |
+> |---|---|---|
+> | (11, added 2026-09-14) | `perception_views.py:1115` hardcodes `IDENTITY_TF` | **11**, unchanged |
+> | (12, added 2026-09-15) | the console HTML has no `Cache-Control` | **12**, unchanged |
+> | (13, added 2026-09-15) | console JS syntax check in `make test` + a real browser engine | **13**, unchanged |
+> | (13, added 2026-09-17) | rename `sent` → `built`, add `reaches_robot(session_id)` | **35** |
+> | (12, added 2026-09-17) | a shell debug tap for received frames | **36** |
+>
+> So §6.2.10's "the console pair (next-slice 13 and 12 of 09-15)" is 13 and 12
+> still, and the task 111 brief's B.4 "12 of 09-17" and "13 of 09-17" are **36**
+> and **35**.
+
 | item (short) | state | citation | note |
 |---|---|---|---|
 | (1) `stage_counters` keyed by dotted path | **OPEN** | `perception/src/perception/tick.py:757, 760`; live keys still `persons.tracker.camera_motion`, `persons.ledger`, `sev.novelty`, `gaze.sink_detail` | No nesting change landed; the quoted form is still required. Hidden by `sev` being top-level, which is why every task-100/106 script works. |
@@ -184,8 +204,8 @@ are all later additions, two of them re-using numbers. Nothing is renumbered her
 | (12, added 09-15) console HTML has no `Cache-Control` | **OPEN** | `brain/src/brain/console/__init__.py:159` is a bare `StaticFiles(..., html=True)` mount; no middleware anywhere in `brain/src/brain/`; no proxy in `deploy/`; no test asserts it | ETag and Last-Modified are already set by Starlette; the fix is one header. |
 | (11, added 09-14) `perception_views.py:1115` hardcodes `IDENTITY_TF` | **OPEN, and the code names it as the blocker** | `brain/src/brain/console/perception_views.py:1115`, stamped `:1512, :1518, :1549, :1691`; named from the other side at `perception/src/perception/room.py:196-215` | Perception did its half (`room.py:865` writes `yaw_frame = BODY_FRAME` on the roster, deliberately leaving the durable row alone). **One blocker with (6) and §4's bearing fill.** |
 | (14, added 09-17) a word-count gate on user turns | **SUPERSEDED — confirmed** | Ryan's verbatim ruling in the list itself, `HANDOFF-PLANNING-SESSION.md:9761-9773`; no gate keys on user-turn word count today — the two word-count constants are `FIRST_CUT_MIN_WORDS = 8` (`gateway_voice/tts.py:200`, the robot's OWN first clause) and `ECHO_MIN_WORDS = 3` (`gates.py:134`, which *protects* short turns at `:377`) | Nothing owed. |
-| (13, added 09-17) rename `sent` → `built`, add `reaches_robot(session_id)` | **OPEN — nothing landed, not even the docstrings** | `brain/src/brain/body/hub.py:113-191` has no reachability predicate; counters still `sent` at `emotion.py:275, 346, 379, 490, 564`, `look.py:212, 228, 268`, `sfx.py:306-315, 343-349`; the two false docstrings verbatim at `emotion.py:342-343` and `:563`; the sfx filler still arms unconditionally (`sfx.py:501-529`) | **Trap**: `v2.reaches_robot_socket` (`brain/src/brain/body/v2.py:264`, exported `:1054`) is a **frame-TYPE** predicate for contract 4.13, not the session predicate this item asks for. Live corroboration: `body.emotion` rows sum `sent` **1,016** across 536 rows — a count of frames handed to `Hub.broadcast`, not frames that reached the robot. |
-| (12, added 09-17) a shell debug tap for received frames | **OPEN** | receive loop counts and discards at `body/src/body/shell/link.py:288-289`; `LinkStats` is counters only, `:197-218`; the coupling is intact — `BRAIN_DEBUG_FRAMES` (`brain/src/brain/app.py:1031`) is the sole guard on `_validate_out` (`brain/src/brain/body/server.py:342-343, 388-389`) | It did not ride a body wheel: `shell/app.py`/`link.py` last touched at `2f75fcfe` and `08738929`, and body is at 0.8.4. |
+| (13, added 09-17) rename `sent` → `built`, add `reaches_robot(session_id)` — **renumbered 35 on 2026-09-25** | **OPEN — nothing landed, not even the docstrings** | `brain/src/brain/body/hub.py:113-191` has no reachability predicate; counters still `sent` at `emotion.py:275, 346, 379, 490, 564`, `look.py:212, 228, 268`, `sfx.py:306-315, 343-349`; the two false docstrings verbatim at `emotion.py:342-343` and `:563`; the sfx filler still arms unconditionally (`sfx.py:501-529`) | **Trap**: `v2.reaches_robot_socket` (`brain/src/brain/body/v2.py:264`, exported `:1054`) is a **frame-TYPE** predicate for contract 4.13, not the session predicate this item asks for. Live corroboration: `body.emotion` rows sum `sent` **1,016** across 536 rows — a count of frames handed to `Hub.broadcast`, not frames that reached the robot. |
+| (12, added 09-17) a shell debug tap for received frames — **renumbered 36 on 2026-09-25** | **OPEN** | receive loop counts and discards at `body/src/body/shell/link.py:288-289`; `LinkStats` is counters only, `:197-218`; the coupling is intact — `BRAIN_DEBUG_FRAMES` (`brain/src/brain/app.py:1031`) is the sole guard on `_validate_out` (`brain/src/brain/body/server.py:342-343, 388-389`) | It did not ride a body wheel: `shell/app.py`/`link.py` last touched at `2f75fcfe` and `08738929`, and body is at 0.8.4. |
 | (15) the SEV detector / temporal events | **DONE — built and live** | built as task 42, `docs/results/42-sev-port.md`; continued in results 50, 52, 53, 54, 75, 106; rules `docs/rules/sev-detector.md`; store `sev_event` **843 rows today** | The list's closing line records only the rules *extraction*; the **build** is what closed it, and that is the citation to carry. |
 | (16) the scene gist is not in the prompt | **DONE the same day it was filed** | `81ddfd29` (2026-09-18); `brain/src/brain/context/blocks.py:114` `SCENE_PREFIX`, fold at `context/assembly.py:599`, console lift `:1358-1369`; token cost measured at `blocks.py:80` (41 tokens p50, block budget 110 → 150); confirmed live on Ryan's turns in `docs/results/108-second-pass-stt.md` §C.1.7 (`scene_chars 41` every turn, distinct `scene_sha`) | Later repair at `fb7e4d17` (task 104 item 4). |
 | (17) the inner voice's tool loop runs to its cap | **MOVED — premise refuted** | `tool_loop` by day: `cap_hit` **1 on 09-17, 1 on 09-18, 0 every day since** (626 rows since 09-18, max `calls` 8); the row now carries `max_iterations` beside `cap_hit` | "Reliably exhausts its budget" is two occurrences ever, both inside the 24 h that produced the item. |

@@ -375,17 +375,34 @@ class HealthMonitor:
         return out
 
     def _perception_health(self) -> dict[str, Any]:
-        """Phase 4. The socket is the store's; perception is its only client.
+        """The socket is the store's; perception is its only client.
 
-        `perception/` holds one empty `__init__.py` in this phase, so there is
-        nothing to be reachable: this reports the socket the brain published
-        (or `null` when `/run/hexapod` did not exist at start) and says
-        plainly that no perception process is expected yet.
+        CORRECTED 2026-09-25 (task 111 A.2). The Phase 4 sentence below --
+        "`perception/` holds one empty `__init__.py` in this phase, so there
+        is nothing to be reachable ... no perception process is expected yet"
+        -- was true when this was written and has been false since task 31
+        (2026-09-12). Perception is a real package on its own venv, running
+        as its own `--user` unit (`deploy/perception.service`), and it has
+        written **140,225** ledger rows under `source='perception'`
+        (2026-09-11T23:56:34.817Z -> 2026-09-25T19:54:38.797Z, read-only
+        count taken for task 111) including its `tick_started` process rows.
+
+        `available` STAYS FALSE AND THE KEY STILL MEANS WHAT IT SAID: the
+        brain never imports perception (`console/api.py:206-232` argues the
+        separation) and has no reachability probe for it, so this endpoint
+        cannot answer "is perception up". What changes is the `reason`, which
+        said no such process exists and now says where its health IS read --
+        the rows it writes into this store. Adding perception to `UNITS` (a
+        `systemctl` read and a probe) is the real fix and is a restart, so it
+        is not taken here.
         """
         socket = getattr(self.brain, "store_server", None)
         return {
             "available": False,
-            "reason": "perception is Phase 4; no perception process exists yet",
+            "reason": ("perception runs as its own unit (perception.service) on its own "
+                       "venv and writes to this store socket; the brain never imports "
+                       "it, so its health is read from the rows it writes to the store "
+                       "(source 'perception'), not from this endpoint"),
             "store_socket": str(socket.path) if socket is not None else None,
             "store_socket_up": socket is not None,
         }

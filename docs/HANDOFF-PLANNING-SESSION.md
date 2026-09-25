@@ -6,6 +6,12 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-25 20:57Z: 110 A.2's four-arm harness ready (gx10-1): B.2 on this bench recaps two robot lines (the synthetic tail ends on the robot), recorded on every row and ruled to run as is; my exact-balance rotation rule was impossible at 75 cells and the agent's spread rule replaces it; B1/B2's inverse assertions verified on the engine's tokenizer (B2 changes only the user message, +65 uncached tokens; B1 only the system sha); run cleared
+
+## 2026-09-25 20:37Z: gx10-1's crossing report half-retracted and the record amended in place (above): the agent used its worktree; the real deviation is ten finished files copied into the live tree uncommitted under a brief whose two rules could not both be met (gx10-1's brief); the handoff deletion stands and the CLAUDE.md rules stand on it, with the brief-conflict lesson added. The agent's Part A findings correct results 111 itself: the 64 ms is the dmix PERIOD and the 256 ms the RING (buffer_size 4096, period_size 1024), so results 40's file read stands and what falls is the depth every argument used (39 D.1 arm 3's over-claim becomes 0.064 s, ~1.3x, not 5x); the cite is audio.py:67-80 and :717-739; row 14's UNKNOWN is a missing sink (0 teardown events ever); ANON_THETA was answered by results 36 F (no bar separates the populations, "not a tuning waiting to happen"), and the labels came from his enrolled bank; the `theta_is` runtime field is now false and is named, not widened into. gx10-1 commits the ten files on its own green run, removes wt111, then B.1/B.2's bench
+
+## 2026-09-25 20:31Z: A CROSSING, HALF-RETRACTED by gx10-1 within the hour: the 111 Part A agent DID use a worktree (wt111 at 39458ba3), drove the tree green there, and then copied ten finished files into the live tree uncommitted, because gx10-1's brief said both "the live tree receives only a committed green result" and "do not commit", which cannot both be met (the brief's fault, the agent should have flagged the conflict first); the exposure was ten independently-importable finished files, not a half-applied edit. The handoff half STANDS: git diff --numstat read 30 / 8 before the restoration and 30 / 2 after, the six removed lines being three planning entries and their blanks, a read-modify-write race with my pulls. Worse: the handoff came back MISSING three planning entries (19:48Z rest gate enforcing, 19:55Z 112 B.4, 20:06Z 110 B.1), a read-modify-write race with my pulls; restored from git show HEAD: with anchors asserted; nothing committed while wrong; found only because the dirty tree blocked the B.2 pull. The agent stopped and accounts for each file; gx10-1 commits only what is complete and records the crossing. CLAUDE.md: no agent edits the handoff; an agent's shared-file edit is diffed against HEAD for deletions before commit. B.1/B.2's bench runs once the tree is clean
+
 ## 2026-09-25 20:29Z: Ryan, verbatim: "We should include short timestamps in the conversation log." Read as the history region's lines in the prompt (label: text today, no time; the Now block and recall carry minutes but the conversation does not). Task 110 B.5 written: HH:MM local on every history line with a day marker at a date change, behind BRAIN_HISTORY_LINE_STAMPS, on at the landing on his word; stamps fixed at write so the region stays cacheable; cost measured per line; gx10-2 builds first, gx10-1 lands at a gated restart
 
 ## 2026-09-25 20:28Z: 110 B.2 on origin (gx10-2, 0762fdf4): the recap tail behind BRAIN_RECAP_TAIL_LINES (default 0, non-numeric is off), the slot conditional so the default is byte-identical and the slot-order test guards it, built from the region never a copy. B.3 read and NOT built: head-padding the open block would re-prefill it every turn, up to ~755 ms, and touch the zero-slack cliff; ruled to bench B.1 and B.2 first and build B.3 only if both leave the fault standing. gx10-1 asked to run both arms against A on the sealed 25; gx10-2 to 111's rows (the head-tap mute first), then 112 Part C
@@ -9758,6 +9764,34 @@ results 36's list.
 
 ## The Phase 4 next-slice list (consolidated 2026-09-14 02:56Z), items outside Phase 5 that a perception or brain slice takes when one is next opened
 
+**RENUMBERED 2026-09-25 (task 111 A.1). THE LIST USED 12 AND 13 TWICE EACH AND
+11 ONCE; IT NOW USES EACH ONCE.** The original run is (1)-(10), consolidated
+2026-09-14; 11, 12 and 13 were later additions and the two made on 2026-09-17
+re-used numbers 12 and 13 that the 2026-09-15 additions already held. Nothing
+else is renumbered, no item's text is rewritten, and no item is merged or
+dropped. The rule applied: **the earliest use keeps the number**, and the two
+2026-09-17 duplicates take the next free numbers. 34 was the highest number in
+use (plus three unnumbered items of 2026-09-23, left unnumbered), so 35 and 36
+were free.
+
+THE MAPPING, old -> new, so every existing citation can be followed:
+
+| cited as | item | now |
+|---|---|---|
+| (11, added 2026-09-14) | `perception_views.py:1115` hardcodes `IDENTITY_TF` | **11**, unchanged |
+| (12, added 2026-09-15) | the console's HTML has no `Cache-Control` | **12**, unchanged |
+| (13, added 2026-09-15) | the console's inline script syntax-checked in `make test`, plus a real browser engine | **13**, unchanged |
+| (13, added 2026-09-17) | rename `sent` -> `built`, add `reaches_robot(session_id)` | **35** |
+| (12, added 2026-09-17) | a shell debug tap for received frames | **36** |
+
+Every citation of these five in the tree on 2026-09-25 carried its "added
+<date>" qualifier, so each resolves unambiguously through the table above:
+`docs/results/111-phase-5-carried-items.md:255` ("next-slice 13 and 12 of
+09-15" -> 13 and 12), `docs/HANDOFF-PLANNING-SESSION.md:9218` ("next-slice
+item 11" -> 11), and `docs/tasks/111-phase-5-closure.md` B.4 ("12 of 09-17"
+-> 36, "13 of 09-17" -> 35).
+
+
 (1) stage_counters is keyed by path with dots, and SQLite's json_extract
 reads a dot as a separator, so `$.stage_counters.persons.ledger.x` is
 NULL silently while the quoted form answers; fix by nesting by path
@@ -9811,7 +9845,7 @@ leak runs 1/10 on the one-word prompt against **3/10 on an ordinary
 long one** (n=10 each, 2026-09-17), so a word-count gate would have
 caught the turn that prompted the question and none of the three worst
 cases that night.
-(13, added 2026-09-17 from task 40 Part F's live half) The brain's
+(35, added 2026-09-17 from task 40 Part F's live half; RENUMBERED 2026-09-25 from 13) The brain's
 `sent` counters claim frames on the socket and count frames handed to
 `Hub.broadcast`, which for a session with no robot client is nobody.
 Read from the first live emotion run: `rab2b81e800f8` on session
@@ -9828,7 +9862,7 @@ a `reaches_robot(session_id)` predicate off the hub so the counter can
 split `built` from `no_robot`. The same predicate stops the sfx tap
 arming a filler loop for a run nothing will hear, which is the larger
 waste. One item, brain-side, one restart.
-(12, added 2026-09-17 from task 40's emotion-frame sender) The shell
+(36, added 2026-09-17 from task 40's emotion-frame sender; RENUMBERED 2026-09-25 from 12) The shell
 has no way to show what text it received: `shell/link.py` and
 `shell/app.py` keep no copy of a delta and `/status` carries only
 counters, so "the tag was on the wire" can be inferred from the tap's

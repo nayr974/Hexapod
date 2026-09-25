@@ -565,9 +565,23 @@ def test_health_covers_the_brain_the_units_the_store_and_the_integrations(
     assert body["versions"]["brain"] and body["versions"]["python"]
     assert isinstance(body["uptime_s"], float)
     assert body["integrations"] == {"credentials": None, "integrations": []}
+    # CORRECTED 2026-09-25 (task 111 A.2). This assertion pinned the sentence
+    # "perception is Phase 4; no perception process exists yet" in place for
+    # the thirteen days perception has been running and writing the room row
+    # (task 31, 2026-09-12) -- a contract test holding a false sentence true.
+    # Driven once against the OLD string with the new `_perception_health`:
+    # `1 failed in 0.08s`, the diff naming `reason` as the only differing key,
+    # so the assertion is known to test the sentence and not merely the shape.
+    # `available` is still False and still means what it meant: the brain never
+    # imports perception and has no reachability probe for it.
     assert body["perception"] == {
         "available": False,
-        "reason": "perception is Phase 4; no perception process exists yet",
+        "reason": (
+            "perception runs as its own unit (perception.service) on its own "
+            "venv and writes to this store socket; the brain never imports "
+            "it, so its health is read from the rows it writes to the store "
+            "(source 'perception'), not from this endpoint"
+        ),
         "store_socket": None,
         "store_socket_up": False,
     }
