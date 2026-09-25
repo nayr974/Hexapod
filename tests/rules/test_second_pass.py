@@ -1,0 +1,218 @@
+"""Task 108 B.2: the second pass's sequence, and that it fails open every way.
+
+Ryan, 2026-09-25: "Let's build and enable the second-pass transcriber."
+
+The streaming recogniser damages proper names and results 103 found no setting
+that reaches the shape. This path re-reads the committed audio with a stronger
+model -- but it sits in front of the one thing the robot cannot do without, so
+every branch here is about what happens when it does NOT work.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+from brain.gateway_voice.second_pass import (
+    MAX_BUFFER_BYTES,
+    SOURCE_ERROR,
+    SOURCE_SECOND_PASS,
+    SOURCE_STREAMING,
+    SOURCE_TIMEOUT,
+    UtteranceBuffer,
+    transcribe,
+)
+
+STREAM = "Did you find Wald?"
+BETTER = "Did you find Waldo?"
+PCM = b"\x00\x01" * 16000          # 2 s of 16 kHz PCM16
+
+
+def run(**kw):
+    kw.setdefault("url", "http://192.168.200.2:18804/v1/audio/transcriptions")
+    return asyncio.run(transcribe(PCM, STREAM, **kw))
+
+
+# ------------------------------------------------- (1) inside the deadline
+
+
+def test_a_second_pass_inside_the_deadline_is_the_text_the_brain_acts_on():
+    def fast(url, pcm, key, timeout):
+        return BETTER
+
+    r = run(post=fast, deadline_ms=250)
+    assert r.source == SOURCE_SECOND_PASS
+    assert r.text == BETTER
+    assert r.used_second_pass
+    assert r.streaming_chars == len(STREAM)
+    assert r.second_pass_chars == len(BETTER)
+    assert r.differs is True
+    assert r.latency_ms is not None
+
+
+def test_two_texts_that_agree_are_not_reported_as_differing():
+    """`differs` is the field a reader counts to ask whether the second pass is
+    earning its place; casing and trailing punctuation are not a disagreement
+    about the words."""
+    def same(url, pcm, key, timeout):
+        return STREAM.upper()
+
+    r = run(post=same)
+    assert r.source == SOURCE_SECOND_PASS
+    assert r.differs is False
+
+
+# ------------------------------------------------- (2) after the deadline
+
+
+def test_a_late_second_pass_is_discarded_and_the_streaming_final_is_used():
+    """And the late reply must not reach the NEXT turn. A stamp applied to the
+    turn after the one it belongs to is the exact fault results 95 spent two
+    rounds removing from the first-sound instrument."""
+    def slow(url, pcm, key, timeout):
+        import time
+        time.sleep(0.40)
+        return BETTER
+
+    r = run(post=slow, deadline_ms=120)
+    assert r.source == SOURCE_TIMEOUT
+    assert r.text == STREAM, "the brain acts on the streaming final"
+    assert r.second_pass_chars is None, "a late text is not recorded as a text"
+    assert r.differs is None
+    assert r.latency_ms is not None and r.latency_ms >= 120
+
+    #: The next turn is unaffected: a fresh call with a fast responder gets its
+    #: own answer and not the late one.
+    def fast(url, pcm, key, timeout):
+        return BETTER
+
+    nxt = run(post=fast, deadline_ms=250)
+    assert nxt.source == SOURCE_SECOND_PASS and nxt.text == BETTER
+
+
+# ------------------------------------------------- (3) it errors
+
+
+@pytest.mark.parametrize("boom", [
+    OSError("connection refused"),
+    ValueError("not json"),
+])
+def test_an_error_keeps_the_streaming_final_and_names_itself(boom):
+    def bad(url, pcm, key, timeout):
+        raise boom
+
+    r = run(post=bad)
+    assert r.source == SOURCE_ERROR
+    assert r.text == STREAM
+    assert r.differs is None
+
+
+def test_an_empty_transcript_is_not_an_improvement_on_a_final_with_words():
+    def empty(url, pcm, key, timeout):
+        return "   "
+
+    r = run(post=empty)
+    assert r.source == SOURCE_ERROR
+    assert r.text == STREAM
+
+
+def test_no_audio_means_no_request_at_all():
+    called = []
+
+    def never(url, pcm, key, timeout):
+        called.append(url)
+        return BETTER
+
+    r = asyncio.run(transcribe(b"", STREAM, url="http://x/y", post=never))
+    assert r.source == SOURCE_STREAMING
+    assert r.text == STREAM
+    assert called == [], "an empty utterance must not reach the network"
+
+
+# ------------------------------------------------- the bounded buffer
+
+
+def test_the_buffer_is_bounded_and_says_when_it_dropped_audio():
+    """A socket that never commits must not grow without bound, and a reader
+    has to know the second pass saw less than the streaming model did."""
+    b = UtteranceBuffer()
+    b.add(b"\x00" * (MAX_BUFFER_BYTES // 2))
+    assert not b.truncated
+    b.add(b"\x00" * MAX_BUFFER_BYTES)
+    assert b.truncated
+    assert len(b.take()) <= MAX_BUFFER_BYTES
+
+
+def test_the_buffer_keeps_the_END_of_an_overlong_utterance():
+    """Oldest first, because a late commit is about the tail."""
+    b = UtteranceBuffer()
+    b.add(b"A" * MAX_BUFFER_BYTES)
+    b.add(b"Z" * 1000)
+    out = b.take()
+    assert out.endswith(b"Z" * 1000)
+    assert len(out) <= MAX_BUFFER_BYTES
+
+
+def test_take_resets_so_one_utterance_is_never_sent_twice():
+    b = UtteranceBuffer()
+    b.add(b"\x11" * 640)
+    assert b.take() == b"\x11" * 640
+    assert b.take() == b""
+
+
+# ------------------------------------------------- (4) the flag is off
+
+
+def test_with_the_flag_off_no_request_is_made_and_no_block_is_written():
+    """The default. A restart that does not name the flag must change nothing:
+    no audio buffered, no socket opened, and no `stt_source` on the row -- its
+    `stt_source is None` is how a reader tells "the flag was off" from "the
+    second pass declined" (`second_pass_timeout`, `second_pass_error`), which
+    are different facts and must not collapse.
+    """
+    from brain.gateway_voice.config import VoiceConfig
+    from brain.gateway_voice.marks import build_turn_marks_row
+
+    cfg = VoiceConfig()
+    assert cfg.second_pass is False, "the flag ships OFF"
+
+    row = build_turn_marks_row(
+        {"speech_end": 10.0, "final": 10.5},
+        session_id="reachy", socket_id="s1", run_id="r1",
+        now_monotonic=100.0, now_wall=1_700_000_000.0)
+    #: PRESENT AND None, not absent: the row's shape is a contract
+    #: (`test_the_turn_marks_row_is_unchanged_by_the_instrument`), and a key
+    #: that appears and disappears makes every reader write a branch.
+    #: `stt_source is None` is "the flag was off"; `second_pass_timeout` is
+    #: the flag ON and the pass declining, and those are different facts.
+    assert row["stt_source"] is None
+    assert row["second_pass_ms"] is None
+    assert row["texts_differ"] is None
+
+
+def test_the_block_reaches_the_row_when_the_flag_is_on():
+    from brain.gateway_voice.marks import build_turn_marks_row
+
+    row = build_turn_marks_row(
+        {"speech_end": 10.0, "final": 10.5},
+        session_id="reachy", socket_id="s1", run_id="r1",
+        now_monotonic=100.0, now_wall=1_700_000_000.0,
+        stt_source={"stt_source": SOURCE_SECOND_PASS, "second_pass_ms": 21.0,
+                    "streaming_chars": 18, "second_pass_chars": 19,
+                    "texts_differ": True, "second_pass_truncated": False})
+    assert row["stt_source"] == SOURCE_SECOND_PASS
+    assert row["texts_differ"] is True
+    assert row["second_pass_ms"] == 21.0
+    #: and no text of his anywhere on the row
+    for v in row.values():
+        assert v not in (STREAM, BETTER)
+
+
+def test_the_declared_keys_and_the_written_keys_agree():
+    """The row-key contract is what caught B.5's undeclared field; this asserts
+    the new six are declared rather than waiting for that test to fail."""
+    from brain.row_keys import TURN_MARKS_WRITES
+
+    for name in ("stt_source", "second_pass_ms", "streaming_chars",
+                 "second_pass_chars", "texts_differ", "second_pass_truncated"):
+        assert name in TURN_MARKS_WRITES, name

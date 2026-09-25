@@ -67,6 +67,12 @@ from .. import speaking_state, speech_onset
 from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
+    MARKS_SECOND_PASS_CHARS,
+    MARKS_SECOND_PASS_MS,
+    MARKS_SECOND_PASS_TRUNCATED,
+    MARKS_STREAMING_CHARS,
+    MARKS_STT_SOURCE,
+    MARKS_TEXTS_DIFFER,
     SPEAKING_REASON_CANCELLED,
     SPEAKING_REASON_DRAINED,
     SPEAKING_REASON_ENQUEUE,
@@ -77,7 +83,7 @@ from ..turn import why  # noqa: F401
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
-from . import protocol
+from . import protocol, second_pass
 from .anchors import ANCHORS
 from .config import VoiceConfig
 from .cut import CUT_POLL_S, CUT_WAIT_S, CutTap, build_turn_cut_row
@@ -589,6 +595,12 @@ class VoiceSession:
         #: One `audio.start` is out and its `audio.end` is not: the whole
         #: reply, when driven; one clause otherwise.
         self._utterance_open = False
+        #: TASK 108: the committed utterance's audio for the second pass, and
+        #: the block its result puts on the marks row. Both stay empty and
+        #: None with the flag off, so a restart that does not name the flag
+        #: costs no memory and changes nothing.
+        self._second_pass_audio = second_pass.UtteranceBuffer()
+        self._stt_source: dict[str, Any] | None = None
         #: **This REPLY has reached its terminal**, not this socket. Set by
         #: the two paths that end a driven reply (`_end_audio`'s `audio.end`
         #: and `_cancel_tts`'s `audio.cancelled`) and cleared by the next
@@ -1396,6 +1408,13 @@ class VoiceSession:
                 return
         if not await self._ensure_stt():
             return
+        # TASK 108: the committed utterance, kept so a second model can
+        # re-read it. Only when the flag is on -- with it off nothing is
+        # buffered, so a restart that does not name the flag costs no memory
+        # and changes nothing. Bounded, and it records when the cap dropped
+        # audio (see `second_pass.UtteranceBuffer`).
+        if self.config.second_pass:
+            self._second_pass_audio.add(data)
         if self.stt is not None:
             try:
                 for event in await self.stt.push(data):
@@ -3125,6 +3144,39 @@ class VoiceSession:
             else:
                 self._note_engine_final(event)
 
+    async def _maybe_second_pass(self, text: str) -> str:
+        """Re-read the committed utterance, or return `text` unchanged.
+
+        The row records the SOURCE, the latency, both char counts and whether
+        they differ -- never either string, per the task's hazard.
+        """
+        pcm = self._second_pass_audio.take()
+        truncated = self._second_pass_audio.truncated
+        self._second_pass_audio.truncated = False
+        if not self.config.second_pass:
+            return text
+        result = await second_pass.transcribe(
+            pcm, text,
+            url=self.config.second_pass_url,
+            api_key=self.config.second_pass_key or None,
+            deadline_ms=self.config.second_pass_deadline_ms,
+        )
+        self._stt_source = {
+            MARKS_STT_SOURCE: result.source,
+            MARKS_SECOND_PASS_MS: result.latency_ms,
+            MARKS_STREAMING_CHARS: result.streaming_chars,
+            MARKS_SECOND_PASS_CHARS: result.second_pass_chars,
+            MARKS_TEXTS_DIFFER: result.differs,
+            #: The second pass saw less audio than the streaming model did,
+            #: so a difference between them is not evidence about the models.
+            MARKS_SECOND_PASS_TRUNCATED: bool(truncated),
+        }
+        if result.used_second_pass and result.differs:
+            log.info("voice: second pass replaced the final (%d -> %d chars, "
+                     "%.0f ms)", result.streaming_chars,
+                     result.second_pass_chars or 0, result.latency_ms or 0.0)
+        return result.text
+
     def _on_final(self, text: str, reason: str, rejected: bool) -> None:
         """The endpointer's single `emit_final`, once per turn."""
         self.marks["final"] = time.monotonic()
@@ -3132,6 +3184,13 @@ class VoiceSession:
 
     async def _emit_final(self, text: str, reason: str, rejected: bool) -> None:
         log.info("voice: turn ended (%s): %r", reason, text)
+        # TASK 108: THE SECOND PASS, AND IT ONLY EVER REPLACES THE FINAL.
+        # The partials path above is untouched -- onset, barge and the first
+        # clause still run off the streaming partials, because they have to
+        # happen before this could possibly answer. Fails open in every
+        # branch: `transcribe` returns `text` unchanged on a timeout, an
+        # error, an empty transcript or no audio.
+        text = await self._maybe_second_pass(text)
         self._turn_text = text
         # Task 34 D.2. The turn's word tags, reduced once, here, and consumed:
         # the next turn starts with none. `fields` is the contract's four,
@@ -4134,6 +4193,9 @@ class VoiceSession:
                         else SPEECH_ENDS.peek(self.session_id)
                     ),
                     speaker=_speaker_block(speakers),
+                    #: TASK 108, and taken with the rest of the turn's marks
+                    #: so it can never bleed into the next row.
+                    stt_source=self._stt_source,
                     #: TASK 44: what the LISTENER got. `None` on every socket
                     #: and every reply the body reported no position for, which
                     #: is the deployed app and every test double -- absent, not
