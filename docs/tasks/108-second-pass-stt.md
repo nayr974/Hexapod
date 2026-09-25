@@ -180,6 +180,23 @@ the first real request is readable without parsing. The ON restart: pull
 2253c33d, green, one authenticated probe after the hour read, then the
 gated restart with only `BRAIN_VOICE_SECOND_PASS=1` added.
 
+## The hour of record (2026-09-25 08:02Z, gx10-2): the second pass costs the voice nothing measurable
+
+07:01:30 to 08:00:14Z, n 3,524 at 1 Hz: MemAvailable 54.22 / 54.91 / 55.10
+GiB (min/p50/max), GPU memory flat at 51,646 MiB all processes, GPU util
+0 / 6 / 96 percent (the 96 is Tier B serving; the second pass received 0
+requests all hour, 0 rows from 192.168.200.1), pressure 0.00 on every
+sample; the second pass 911 MiB of GPU constant across two pids (the unit
+was restarted at 07:37:21Z to add --access-log, so the constant is the
+model's footprint, an accident of the restart and not design) and ~1.2
+GiB of host against the 56.1 GiB baseline. TTS beside it: 30 syntheses,
+0 failures, mean 1,580 ms, median 1,552, stdev 158, range 1,375 to 2,302;
+first half 1,548 against last half 1,613 (+65 ms, within a pooled stdev of
+158; the last half's stdev 217 against 24 is one or two slow syntheses,
+not a drift); 30 samples with one outlier cannot resolve 65 ms either
+way, so the hour supports "nothing degraded visibly and nothing failed",
+not "no cost". gx10-1 cleared for the ON restart.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
