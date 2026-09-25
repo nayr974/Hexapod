@@ -188,6 +188,20 @@ a rule in the aligned base at 16,000 tokens of distance DID bind on 79 of
 "nothing before the filler has force"; the structural rule held where the
 plain prohibition did not, and 110 is built on that.
 
+## ARM T LIVE (2026-09-25 19:16Z, gx10-1): brain restart 19:14:07Z, child 368128
+
+Commit 145cf646 (68613ffc on origin). Gate open, quiet 3,297 s, git status
+read in the same call, the gate exiting non-zero before systemctl. The
+running prompt hashes to the sealed arm T (10ff335273afb04e), the file it
+replaced to 8b4f35d0bb575a0f, both verified before it moved; the patch held
+as the sealed block-109.json plus its builder, never loose in the live tree
+before the baseline was green (6,289 / 22 / 1 before and after, identical).
+Knobs off the child: DEFER_RESEAL 1, PREFIX_BLOCK 1600, SECOND_PASS 1,
+THINKING 0, BRAIN_TURN_* unset. Aligner: skipped 0 on every line; bootstrap
+13926 -> 16000, sealed at 14400, slack 567 against 678, so T's +440 chars
+cost 111 tokens of existing padding and zero blocks, as the bench measured
+and as predicted before the landing. The live arm's read runs from here.
+
 ## Hazards
 
 Ryan's conversation: the reply text is read for offsets, marker counts

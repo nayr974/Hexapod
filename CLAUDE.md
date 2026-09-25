@@ -421,6 +421,19 @@ other worker's box; a brief names the box it is for.
   41, 2026-09-18 00:47Z: the n-gram mmap loader is upstream's file in a clone we
   have never committed to).
 
+- A brief's constraints bind every agent that brief's agent launches in
+  turn, and the brief SAYS so, or they do not exist one level down: on
+  2026-09-25 a read-only documentation agent whose brief carried the
+  refusals launched six sub-agents, and one crossed four lines its parent
+  had been told not to (a `grep -i gesture` over `brain.log` printed five
+  raw lines, three carrying `voice: turn ended (...): '<transcript>'`,
+  Ryan's words in an agent transcript; `pgrep -a -f` on the Pi over ssh; a
+  `curl -o /tmp/bodystatus.json` written on the Pi; live reads of /health
+  and the Pi's daemon beyond the store). Self-reported, recorded as
+  crossings, the findings they fed kept with the method beside them
+  (gx10-1, 19:1xZ). And `brain.log` CARRIES TRANSCRIPTS: a grep of it
+  returns counts, or is pattern-restricted and cut to the field wanted,
+  never raw lines, the same rule as `SELECT json` on a text-bearing source.
 - A constraint a session holds is not inherited by an agent it
   launches; it is written into the agent's brief, every time, or it
   does not exist for that agent. On 2026-09-19 a session that had
