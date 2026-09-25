@@ -682,3 +682,38 @@ not satisfy C.1.** It needs whatever `score.solo` actually reads, and that
 should be established at file:line before anyone waits on a second person
 to make the classifier measurable. **Recorded here rather than acted on**
 -- it is task 102's, not 96's.
+
+### [CORRECTION 2026-09-25] Part B named the wrong two callers
+
+Section 5(b) above says *"`reseal_history`'s other two callers —
+`realign_and_rewarm` and `rebuild_prelude_and_rewarm` — must NOT be
+deferred"* (lines 611-612). **Both names are wrong, and the conclusion is
+right.** gx10-2 caught it against its tree and I confirmed it against
+mine.
+
+**`reseal_history` has FOUR callers, not three:**
+
+    app.py:3235   _on_history_reseed      entry point, gated at :3229
+    app.py:3358   per_turn_seal           entry point, gated at :3311
+    app.py:3566   summarise_history       NOT gated -- correct
+    app.py:4084   _arm_summary_retry      NOT gated -- correct
+
+**`realign_and_rewarm` does not call `reseal_history` at all** (read its
+body, not a grep of the file), and **`rebuild_prelude_and_rewarm` is a
+module function at `context/prelude.py:350`, not a `Brain` method.** The
+pair that must stay ungated is **`summarise_history` and
+`_arm_summary_retry`**, for the reason the original sentence gave: their
+base has moved, which is `StaleAlignmentError` territory.
+
+**Why this is worth correcting rather than leaving as a near-miss: a
+future reader checking "are the right callers exempt?" against the
+original list would have been checking two functions that do not call
+`reseal_history`** — and would have found nothing wrong either way,
+because there is nothing there to find. **A check against the wrong name
+passes for the wrong reason**, which is the same shape as the `gate IS
+NULL` filter that matched zero rows for ever and the literal-versus-
+constant grep that read a live field as having no writer.
+
+`_defer_per_turn_seal` (`app.py:3846`) is called from **exactly two
+places, `:3229` and `:3311`**, and they are the two seal entry points.
+Verified on this tree before the lever was landed.
