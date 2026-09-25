@@ -256,6 +256,22 @@ run at 03:41Z:
 Zero failures. The count moved 6134 → 6135 because the failing test now passes,
 not because a test was added or skipped.
 
+`make test-orders` is green too, and the two seeds that failed before B.7 were
+replayed by name rather than trusted to a fresh random draw — three new seeds
+passing says nothing about those two:
+
+| run | seed | exit | collected | secs |
+|---|---|---|---|---|
+| shuffle 1 | 1997945740 | 0 | 6160 in 209 | 346.7 |
+| shuffle 2 | 976655679 | 0 | 6160 in 209 | 347.1 |
+| shuffle 3 | 738949814 | 0 | 6160 in 209 | 347.2 |
+| **replay** | **790858152** | **0** | 6160 in 209 | 344.9 |
+| **replay** | **1280967365** | **0** | 6160 in 209 | 344.4 |
+
+Both previously-failing seeds now pass, so those failures were the date test and
+not an order dependency. 6160 collected reconciles with the `make test` line as
+6135 passed + 25 skipped. Both halves of the gate are green.
+
 ## What this task did not do
 
 * No blanket `F841` sweep (B.4): `gist.py:1408` is a leftover *name* on a
