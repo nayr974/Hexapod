@@ -108,6 +108,40 @@ the definition written beside the writer (done in 7cd620be), the field
 kept; four bench readers read it, nothing in brain/ or tests/ does. Both
 results files carry dated corrections.
 
+## Parts B and C built (2026-09-25 06:11Z, gx10-2, 61607927); rulings
+
+make test 6,140 / 0, lint clean. Tests seen to fail first, graded: the two
+on existing behaviour fail on the assertion (`'run-bbbb' != 'run-bbbb'`,
+`'first_heard' != 'first_heard'`), both defects demonstrated; the three on
+new code fail on ImportError, weaker, said so. (1) `session.py:4020` now
+`_turn_run_id` alone. (2) DEPARTURE ACCEPTED as the intent: `first_heard`
+is excluded from anchor candidacy entirely (ordered lookup and the
+min(present) fallback), because ordering it last still lets it win when
+it is the only mark present and the 15 zeros return. (3) The reader
+`marks.first_heard_ms(row)`: anchor must be `speech_end` first, the 300
+ms floor second; the floor also excludes the self-anchored zeros already
+in the store, so the historical column cleans without a migration. Part
+C: `stt_final` (the engine's final, setdefault), `turn_built`,
+`request_sent`, four spans with `stt_final_to_request_sent_ms` so the
+thirds reconcile with the whole; `request_sent` is the submit call
+returning, not the byte on the wire, written in the mark's comment.
+`test_turn_marks.py`'s exhaustive set updated, not loosened, with an
+ordering assertion on a driven turn. A concurrent stash during a
+background test run produced a "6 failed" describing no tree; discarded
+and re-run alone, recorded.
+
+ITEM (4) NOT DONE, rightly: the only per-STT row is `build_diarization_row`
+(marks.py:275), per SESSION not per turn, so a run_id there would name
+one of many runs; and e7355b59 was not on origin to read which row was
+meant. RULED: gx10-1 names the row it joined on `socket_id` in results
+95 when it lands B and C; if that row is per-session, item (4) is STRUCK
+and the join stays `socket_id` plus time with that said in the reader;
+if per-turn, gx10-2 adds the key then. Nobody guesses.
+
+LANDING: gx10-1 pulls 61607927 into its worktree, green, then the gated
+restart (the quiet rule), and the 24 h read against the 3,134.6 ms p50
+with the anchor named on every row.
+
 ## Hazards
 
 No store on gx10-2: the read is gx10-1's; the code is tested with
