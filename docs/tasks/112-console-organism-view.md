@@ -1,0 +1,102 @@
+# Task 112: the console as the organism (Phase 7; gx10-2 builds the server surface and the SPA, gx10-1 lands and reads)
+
+Written 2026-09-25 by the planning session from Ryan's direction of the same
+day ("switch over to the remaining console views. The console is a
+substantial project. What we have now is okay for debugging, but the RRRobot
+project had a second view that was structured around the robot as an
+organism, showing the robot systems, different layers, and interactions
+between them") and the read in
+`docs/tasks/drafts/console-organism-view-research.md`. REWRITE-PLAN 6.5 is
+amended: the RRRobot `web2` SPA IS the Organism View, and its architecture,
+not only its feature list, is the spec. Order: after the Phase 5 closure
+brief (task 111) and the housekeeping items; Part B may start earlier on
+gx10-2 because it is additive API work that nothing else waits on.
+
+## Two decisions for Ryan (Part A), with the recommendation
+
+A.1. One page or two. RRRobot ran the old console and the Organism View side
+by side for three days and removed the old one because two UIs caused
+confusion (`app.py:1799`, 2026-06-15). RECOMMENDED: one served page with the
+spec's three modes, Home (the organism: map, six domains, entity pages),
+Live (the debugging wall, which is what `console/index.html` is today,
+re-homed as card-mode components), Settings (knobs, jobs, health, robot
+control, danger ops). Same token, same StaticFiles mount, no build step.
+
+A.2. Which domains first. RECOMMENDED by data already in the store: Act and
+Feel and Remember first (turns, runs, mind.* state and ledgers exist and
+mostly have routes), World and Perceive second (room, entities, faults exist;
+trackers, pose, activity and the valve have no route and some have no
+writer), Think last (rhythm, predict, curiosity, opinions, intentions,
+reverie, loom, preoccupation and belief have data and no routes; the
+monologue stream has no route). A domain whose data does not exist is shown
+with its card saying so, never with a stub.
+
+## Part B: the server surface (gx10-2, repo-only, additive; may start now)
+
+B.1. `GET /api/overview`: one composite poll for the map's badges, one key
+per domain, built from what exists today: world{camera_ok, room_age_s,
+n_present, objects_n, gist_age_s}, perceive{faults, sev_last_s,
+describes_per_min}, feel{valence, arousal, emotion, drives, rest},
+think{route_last, intent_last, preoccupation, rhythm_cell},
+act{runs_today, last_run_state, muted, robot_app}, remember{becoming_date,
+episodes_n, people_n, things_n}, quiet{...}. Every field named from a store
+table or state key that exists (the research draft names them); a field
+with no writer is `null` with its reason in the contract, never a stand-in.
+Bounded: read-only, one query per table at most, under 50 ms on the live
+store measured before it is landed, and a `Semaphore` shedding with 503 as
+RRRobot's did; the API never blocks the turn path (contract rule).
+
+B.2. `GET /api/series/{name}?since=&limit=`: a bounded time-series read over
+the ledger and state history for the named series (mood, drives, valve,
+presence per person, runs outcome per hour, rhythm cells, predictions,
+first-sound leg by anchor), whitelisted by name, capped in rows and bytes,
+returning `{name, rows:[{ts, ...}]}` with the ts as ISO. This is the feed
+every time panel and sparkline reads.
+
+B.3. Domain routes where the generic `/api/state` and `/api/ledger` are not
+enough: `/api/mind/{rhythm,predict,curiosity,opinions,intentions,people,
+story,things,reflect}` (list and by id), `/api/perception/objects` (entities
+kind object, with the bearing route joined), `/api/runs` gaining `trigger`
+and `was_silent` (derived from the runs and turns rows, no new writer).
+
+B.4. The contract: every route added to `docs/contracts/console-api.md` with
+its shape and its bound, declared in `row_keys.py` where it reads a row, and
+a contract test per route driven against a seeded store (the console API's
+existing test shape). Nothing of Ryan's text in any overview or series
+field: counts, stamps, labels and lengths only; the turn text stays on the
+`/api/turns` route it has today.
+
+## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
+
+C.1. M1: the shell with three modes and the status strip; the map (six
+nodes, heartbeat per node from `/api/overview`, pulses from the named SSE
+events the contract already carries: run_state, turn, perception, mood);
+the shared store (one overview poll, one EventSource, pause). The present
+views become Live's cards unchanged in content.
+
+C.2. M2 to M4: the domains in A.2's order, each as a parent card with
+section columns (the spec's M6 shape), each collection a table with
+cross-links, each entity page in the uniform shape (header with freshness,
+KPI row, time panel from `/api/series`, relations, actions, raw JSON).
+
+C.3. Visualisation: hand-rolled SVG first (sparkline, microbars, heat row,
+ribbon, as RRRobot's `sparks.js`, 58 lines); a chart library only if a panel
+needs it, served from self under the CSP.
+
+C.4. Every phase lands green with `tests/contract/test_console_spa.py`'s view
+list updated, and is looked at by Ryan on the console before the next phase
+starts; his reading of each domain page is the acceptance.
+
+## Hazards
+
+The console API never blocks the turn path; a route's cost is measured on
+the live store before it lands. The page is served from the tree by
+StaticFiles, so a commit to `console/` is live on the next request without a
+restart; a half-written page is therefore published by a pull, and the SPA
+is developed in a worktree and pulled only when green. No text of Ryan's in
+any new field. The CSP stays `default-src 'self'`.
+
+## Record
+
+`docs/results/112-console-organism-view.md` per phase; the contract file per
+route; REWRITE-PLAN 6.5 and Phase 7 updated at each phase's landing.
