@@ -160,6 +160,26 @@ knob's value placed by the parser route from the same file the STT key
 lives in (never on an argv, never echoed); the URL and deadline stay at
 their defaults unless the step line says why not.
 
+## The key question, answered (2026-09-25 08:00Z, gx10-2, 2253c33d)
+
+gx10-1 held the ON restart on a question the brief had left implicit:
+the brain had no second-pass key configured, and a wrong key rejected
+inside the 250 ms deadline could have looked like a slow service. From
+the box, names and status codes only: both units pass the same --config
+path, that file holds one api-key line, and the same secret returns 200
+on :18801 and :18804; config.py falls back to `BRAIN_VOICE_STT_KEY` when
+`BRAIN_VOICE_SECOND_PASS_KEY` is empty, so nothing is set and no value
+crosses a message. A 401 always classified as `second_pass_error`
+(HTTPError is a URLError); what was missing was the STATUS, now
+`second_pass_status` on the row (401 on a 401; None on transport failure
+or timeout; three tests, the first assertion passing before the change
+as the evidence the classification was already right). The unit has
+carried `--access-log` (method, path, status, remote; no body) since
+0f31d9cf; the brain is 192.168.200.1 and the local probe 192.168.200.2, so
+the first real request is readable without parsing. The ON restart: pull
+2253c33d, green, one authenticated probe after the hour read, then the
+gated restart with only `BRAIN_VOICE_SECOND_PASS=1` added.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
