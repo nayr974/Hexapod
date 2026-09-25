@@ -1235,3 +1235,237 @@ barrier), and whether it can meet the production shapes at all (four of five
 produced nothing, for reasons partly mine).
 
 **Not attempted:** Parts C, D and F.3.
+
+---
+
+# Part I, 21:48–22:47Z: Flash-Next serves, and the first Part B that measured the engine
+
+MiaAI's task 58 recipe, still complete on this box. Two loads (windows 6 and 7),
+both served.
+
+**The engine.** `qwen3.8-flash-next`, KV cache 16.73 GiB / 1,117,407 tokens,
+CUDA graphs captured, GPU resident 93,254 MiB. `init engine (profile, create kv
+cache, warmup model) took 77.39 s` — through the step that had killed eleven
+loads. Steady state over 480 samples: **mean MemAvailable 15.10 GiB, min 14.85,
+max pressure 0.53**, against results 58's 15.86 in September.
+
+**The floor ruling is why this is a result.** It settles at 15.1 GiB, *below*
+the 16 GiB floor used all night. At 16 the watchdog would have killed a
+correctly serving engine five seconds after startup. Reading task 58's recorded
+steady state **before** the window, and noticing it sat under my own floor, is
+the whole difference.
+
+## Part B measured the harness first, and then the engine
+
+The first run reported four of five shapes producing nothing and one absurd
+177,835 tok/s. **That was my harness, not the engine.** Two defects:
+
+1. It counted only `delta.content`. This model streams `delta.reasoning` first,
+   so a reasoning-only response registered no TTFT and fell out of the sample.
+2. It omitted `thinking`, which production **sets**: `gateway.py:1080` sends
+   `chat_template_kwargs {"enable_thinking": bool(req.thinking)}` and
+   `JsonRequest.thinking` defaults to `False` (`types.py:119`).
+
+With `enable_thinking: false`, every shape answers 20/20, zero reasoning-only,
+all finishing `stop`:
+
+```
+shape          TTFT p50   e2e p50    decode (window)      prompt  compl
+floor           377.2 ms   677.3 ms   46.6 tok/s (0.299s)   180     14
+intent          419.3 ms   732.5 ms   38.9 tok/s (0.309s)   271     12
+preoccupation   425.0 ms  1498.6 ms   48.5 tok/s (1.074s)   282     51
+gist            492.6 ms   681.5 ms   32.8 tok/s (0.187s)   420      6
+describe        502.4 ms  3164.1 ms   38.3 tok/s (2.668s)   457     97.5
+```
+
+Every rate is reported **with its divisor**; a rate whose window is hidden
+cannot be sanity-checked by its reader. `describe` fell from 9,588 ms with
+reasoning on to 3,164 ms with it off.
+
+**I had written "cannot do the job" off the first run.** That verdict was
+premature and planning caught it. The engine does the job; my instrument did not.
+
+## Coexistence: not proven, and for a reason the test created
+
+STT coexists cleanly (13.26 GiB, pressure 0.26). TTS **cycled** — five
+starts in 3.5 minutes, ~25 s up each, box oscillating 6.4–13.6 GiB.
+
+The cause is `tts-qwen3-vc.service:213`: **`Requires=tier-b-vllm.service`**,
+with its own comment from task 28 — *"a Tier B restart tears this unit down with
+it"*. Deliberate coupling. With `tier-b-vllm` stopped for the window, every
+start was torn down by the unsatisfied dependency. STT has no such `Requires`,
+only `After=`, which is exactly why STT was fine.
+
+**So the coexistence test could not have passed.** TTS binds to the *unit*, not
+to a Tier B endpoint. In production a swap points `tier-b-vllm.service` at the
+new engine and the dependency is satisfied. `HEXAPOD_TIER_B_WAIT=0` could never
+have helped: it skips the `ExecStartPre` barrier, not a systemd dependency.
+
+---
+
+# Part J: the build, not the recipe — a premise checked and found false
+
+Planning's inference was that Flash-Next cleared the profile on *the same stock
+vLLM 0.28*, which would place the fault in the `Qwen3_5` implementation. **The
+premise is false**, and one `grep` of each engine's own version line settles it:
+
+```
+Flash-Next container : vLLM v0.1.dev20073+g8e685d198   (source build, 2026-08-26 image)
+stock venv, 12 failures : vLLM v0.28.0                 (installed 2026-09-06)
+```
+
+The container also bind-mounts **nine** patch files over that package. So the
+comparison was never "same engine, different model" — it was a different build,
+patched, with PLE CPU offload against a 27 GB packed table.
+
+**Window 8 then separated flags from recipe.** The 35B-A3B on stock 0.28.0 with
+*every* transferable recipe flag — `kv_cache_dtype fp8`,
+`mamba_ssm_cache_dtype bfloat16`, `max_num_batched_tokens 2048`,
+`skip_mm_profiling`, `load_format safetensors`, `enable_chunked_prefill`, all
+six verified in vLLM's own non-default args — **died at 19.10 GiB on pressure
+20.42**, in the same profiling step.
+
+The Mamba dtype was not inert: attention block size 1072 with it, 1568 without.
+It simply did not save the load. **The recipe is not its flags.**
+
+---
+
+# Part K, 23:37–23:45Z: the 35B-A3B serves, on the build alone
+
+Window 9 took the *image* (hence the build) and dropped everything else —
+**no patch mounts, no PLE offload, no MTP** — verified before launch.
+
+```
+Initializing a V1 LLM engine (v0.1.dev20073+g8e685d198)
+Available KV cache memory: 16.51 GiB
+GPU KV cache size: 1,202,734 tokens, max concurrency 73.41x at 16,384
+init engine (profile, create kv cache, warmup model) took 91.41 s
+Application startup complete
+```
+
+**It went through `profile_run` and out into KV sizing and graph capture, which
+no 0.28.0 log ever reached.** And it is comfortable: **68.38 GiB free, pressure
+0.00**, container 10.91 of its 60 GiB cap, GPU 42,302 MiB. Flash-Next left 15.1.
+
+**The build is the difference. `0.28.0` is a regression for this architecture.**
+
+## It is also the fastest thing measured on this box
+
+```
+shape          TTFT p50   e2e p50    decode  | Flash-Next e2e | 4B e2e
+floor           102.0 ms   287.0 ms   75.9   |     677.3 ms   |   --
+intent          115.0 ms   355.2 ms   75.2   |     732.5 ms   | 1,625 ms
+gist            140.5 ms   212.1 ms   83.8   |     681.5 ms   | 1,130 ms
+describe        142.6 ms   929.0 ms   72.5   |   3,164.1 ms   |   --
+preoccupation   117.2 ms  1241.5 ms   72.1   |   1,498.6 ms   |   --
+```
+
+The floor classifier uses **287 ms of its 1.0 s deadline**.
+
+## Quality: the 4B's recall with better resolution-detection
+
+Intent: **FP 0/28, recall 12/12, stems 12/12, badjson 0, p50 357 ms** — equal to
+the 4B and Flash-Next on that set, at less than half Flash-Next's latency.
+
+```
+set       35B-A3B                    4B                  Flash-Next
+heldout   clean 3/3 unres 6/6 PASS   clean 3/3 unres 6/6  clean 3/3 unres 3/6
+v1        clean 2/3 unres 6/6 FAIL   clean 2/3 unres 6/6  clean 3/3 unres 2/6
+v2        clean 3/3 unres 6/6 PASS   clean 3/3 unres 6/6  clean 3/3 unres 2/6
+v3        clean 2/3 unres 6/6 FAIL   clean 2/3 unres 6/6  clean 3/3 unres 5/6
+```
+
+**2 of 3 wordings**, against the 4B's 1 of 3 — and it keeps **full recall**
+(6/6 everywhere) where Flash-Next collapsed to 2–5/6. Strictly better than the
+4B on this axis, and a different trade from Flash-Next's restraint-for-recall.
+
+It is chattier on quiet bundles (1–2 of 3). Its two misses are the **h07
+shape** — a resolved thread voiced anyway — which is exactly what D.6's
+resolution check was built for.
+
+**And that check is ON in production.** `ReflectiveConfig.preoccupation_recheck`
+defaults to `True` and `from_env()` reads `True`; task 100 D's start-up line
+records that `BRAIN_MIND_PREOCCUPATION_RECHECK` is absent from the child's
+environ and reads `on` from the code default. *(An earlier draft of this file
+said the check was "off by default". That was wrong — it confused
+`apply(recheck=None)`, the module's inert parameter, with the caller's knob.)*
+
+## The count, from the logs rather than recollection
+
+```
+15 load logs written: 9 x 27B, 4 x 35B-A3B, 2 x Flash-Next
+13 BREACH lines, of which ONE (22:37:42Z) is the TTS dip where the kill hit
+   EPERM and Flash-Next survived -- the defect arm, not a kill
+```
+
+**15 loads, 12 killed, 3 served.** Of 13 `Qwen3_5` attempts, twelve killed on
+0.28.0 and **one served** — window 9, on 8e685d198. The two Flash-Next loads
+both served, on the same build with its own recipe.
+
+## What is still open
+
+The **mechanism** of the 68–99 GiB phase on 0.28.0 is unresolved. gx10-1's
+call-order read refutes the Mamba page sizing; its Triton-autotune hypothesis is
+**not refuted** (the `attention block size to 2096` prediction is present
+verbatim in both 35B default-flag logs) but the cache evidence is **mixed**:
+window 8's arm wrote 12 entries within ~40 s of its kill, while nine kills in
+windows 2–5 wrote none. `TRITON_PRINT_AUTOTUNING=1` with worker RSS is the
+clean test, and it is task 101's, not a blocker — **the fix is the build**.
+
+---
+
+# Part L (task 102 Part B), 2026-09-25 00:03–00:14Z: the swap
+
+**Tier B on gx10-2 is now `unsloth/Qwen3.6-35B-A3B-NVFP4` on vLLM
+`v0.1.dev20073+g8e685d198`**, served by
+`deploy/gx10-2/tier-b-qwen36-a3b.service`. Ryan said **"go"** in the gx10-2
+terminal; the swap ran 00:03:22Z → 00:14:1xZ, **about eleven minutes of mute**.
+
+Confirmed from this box and independently from gx10-1 over the link at 00:15Z:
+`:8004` **401**, `:18801` **401**, `:8013` **200**.
+
+**Steady state with the whole stack up: MemAvailable 57.4 GiB, pressure 0.00**
+across eight samples; TTS `NRestarts=0`; the watchdog **0 breaches**.
+
+That settles the coexistence question the bench could never answer. TTS binds
+to the *unit* (`Requires=`), so a second engine beside the stack was never the
+production shape — and in the production shape the engine, STT and TTS run
+together with **57 GiB spare**.
+
+## Two defects of mine, caught during the swap
+
+**1. The engine came up unauthenticated.** The 4B takes `VLLM_API_KEY` from
+`speech-box.env` into its environment and vLLM reads it there. **A container
+does not inherit the host environment**, so the unit loaded the key for the
+*docker client* and never forwarded it: `:8004` answered **200 where the 4B
+answers 401**.
+
+Caught by comparing the new endpoint's status code against the **old one's**
+rather than checking only that it answered — *200 and 401 both mean "up"; only
+one means "the same server"*. Fixed with the bare `-e VLLM_API_KEY` form, which
+forwards the value without writing it into the unit or any log and is correct
+whether or not the key file exists. Restarted; 401 restored.
+
+**2. The way back in my own header was wrong**, and would have been wrong
+exactly when someone needed it. These overlays are installed with
+`systemctl --user link`, so `disable` removed
+`~/.config/systemd/user/tier-b-vllm.service` itself — the 4B unit now reads
+`not-found` and `enable --now` alone fails with *"Unit not found"*. The header
+now carries the four-command revert, **link step first**, including restoring
+TTS's `Requires=`. The 4B's unit **file** is untouched in the repo.
+
+My own memory note warned about this exact trap and I wrote the two-command
+version anyway.
+
+## The day's arithmetic
+
+Fifteen loads, twelve killed, three served. Twelve `Qwen3_5` attempts died
+inside `profile_run` on vLLM `0.28.0`; the same checkpoint serves on
+`8e685d198` with none of MiaAI's recipe. **The fix was a build, not a recipe** —
+and the only reason it was found is that a premise was checked: *"Flash-Next
+cleared the profile on the same stock vLLM 0.28"* was false by one `grep` of
+each engine's version line.
+
+Nine instrument-shaped errors were caught today — a check answering confidently
+about something other than what was asked. The first, at 16:41Z, was not caught
+and cost 54 minutes of silence and a power cycle.

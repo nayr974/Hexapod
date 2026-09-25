@@ -192,7 +192,7 @@ Description=TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :801
 Documentation=file:///home/ryan/repos/Hexapod/bench/06/engines/qwen3_tts_fq2/BUILD.md
 Documentation=file:///home/ryan/repos/Hexapod/docs/results/06-tts-two-experiments.md
 Documentation=file:///home/ryan/repos/Hexapod/deploy/models.md
-After=network.target docker.service tier-b-vllm.service
+After=network.target docker.service tier-b-qwen36-a3b.service
 Wants=network.target
 # The speech path is useless without a brain to speak for, and this engine must
 # never be the thing that starts first. Requires= also means a Tier B restart
@@ -210,7 +210,12 @@ Wants=network.target
 # intended coupling is restored -- a Tier B restart tears this unit down with it.
 # It was commented for task 26 only, and that task's own note said to uncomment
 # it when Tier B returned. This is that moment.
-Requires=tier-b-vllm.service
+# TASK 102 Part B, 2026-09-24, on Ryan's "go" in the gx10-2 terminal: this
+# points at the SUCCESSOR unit. The coupling itself is unchanged and still
+# deliberate (task 28: "a Tier B restart tears this unit down with it") -- only
+# the name moves. THE WAY BACK is this line reading tier-b-vllm.service again,
+# with tier-b-vllm enabled and tier-b-qwen36-a3b disabled.
+Requires=tier-b-qwen36-a3b.service
 
 [Service]
 Type=simple

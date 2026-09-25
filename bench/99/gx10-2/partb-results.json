@@ -42,5 +42,169 @@
       "errors": 0,
       "first_error": "no rows"
     }
+  },
+  "flashnext-nothink": {
+    "intent": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.30891908450030314,
+      "ttft_p50": 419.33090149723284,
+      "ttft_p90": 433.6897989996942,
+      "e2e_p50": 732.5375265008915,
+      "decode_tps_p50": 38.883817397865435,
+      "prompt_tokens": 271.0,
+      "completion_tokens": 12.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "preoccupation": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 1.074240218500563,
+      "ttft_p50": 424.9766310003906,
+      "ttft_p90": 435.9314150024147,
+      "e2e_p50": 1498.6083860003419,
+      "decode_tps_p50": 48.463310250775855,
+      "prompt_tokens": 282.0,
+      "completion_tokens": 51.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "gist": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.18732453049960895,
+      "ttft_p50": 492.62817849921703,
+      "ttft_p90": 501.80850900142104,
+      "e2e_p50": 681.5470560013637,
+      "decode_tps_p50": 32.77764110196637,
+      "prompt_tokens": 420.0,
+      "completion_tokens": 6.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "describe": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 2.6680857030005427,
+      "ttft_p50": 502.43383899942273,
+      "ttft_p90": 506.8313260017021,
+      "e2e_p50": 3164.065324001058,
+      "decode_tps_p50": 38.28896975269501,
+      "prompt_tokens": 457.0,
+      "completion_tokens": 97.5,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "floor": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.2991278070003318,
+      "ttft_p50": 377.20275450010377,
+      "ttft_p90": 385.3600529982941,
+      "e2e_p50": 677.3182520009868,
+      "decode_tps_p50": 46.60634197618686,
+      "prompt_tokens": 180.0,
+      "completion_tokens": 14.0,
+      "finishes": [
+        "stop"
+      ]
+    }
+  },
+  "35b-oldbuild": {
+    "intent": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.24001729100018565,
+      "ttft_p50": 114.9750304994086,
+      "ttft_p90": 116.88521199903334,
+      "e2e_p50": 355.23911350173876,
+      "decode_tps_p50": 75.16338226379148,
+      "prompt_tokens": 271.0,
+      "completion_tokens": 18.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "preoccupation": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 1.1233597629980068,
+      "ttft_p50": 117.22086950067023,
+      "ttft_p90": 132.96494200039888,
+      "e2e_p50": 1241.5207935009676,
+      "decode_tps_p50": 72.10512847535907,
+      "prompt_tokens": 282.0,
+      "completion_tokens": 81.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "gist": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.07158761199752917,
+      "ttft_p50": 140.47886750267935,
+      "ttft_p90": 141.99385000028997,
+      "e2e_p50": 212.14739099923463,
+      "decode_tps_p50": 83.81338990401886,
+      "prompt_tokens": 420.0,
+      "completion_tokens": 6.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "describe": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.7876288124989514,
+      "ttft_p50": 142.62431399947673,
+      "ttft_p90": 146.64124000046286,
+      "e2e_p50": 929.0204174994869,
+      "decode_tps_p50": 72.4540288541069,
+      "prompt_tokens": 457.0,
+      "completion_tokens": 57.0,
+      "finishes": [
+        "stop"
+      ]
+    },
+    "floor": {
+      "n": 20,
+      "errors": 0,
+      "answered": 20,
+      "reasoning_only": 0,
+      "median_decode_window_s": 0.1844548400003987,
+      "ttft_p50": 101.98748299990257,
+      "ttft_p90": 110.07148300268454,
+      "e2e_p50": 286.959057999411,
+      "decode_tps_p50": 75.89941180644773,
+      "prompt_tokens": 180.0,
+      "completion_tokens": 14.0,
+      "finishes": [
+        "stop"
+      ]
+    }
   }
 }

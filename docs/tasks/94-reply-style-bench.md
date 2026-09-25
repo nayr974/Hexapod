@@ -164,3 +164,20 @@ R.4. C.1 stands: the sampling change is not landed as a style fix; if
 it lands it is for P12 and cost, as a separate line with its own
 reason. C.2 stands: the block text Ryan approved lands only with an arm
 that clears the hard lines.
+
+## Ryan's ruling 2026-09-25 00:5xZ: round three is the last round
+
+Verbatim: "I think this should be the last effort on the style unless
+there's a strong concern. I'll evaluate the actual responses live on the
+robot subjectively after." So: round three finishes and is analysed
+against its sealed rules; the block Ryan approved (the 4.2 text minus the
+emotion line) LANDS at the next gated restart with whatever companions
+clear the hard lines (the rewritten exemplars if arm X3 clears them,
+the block alone if not; the sampling change not as a style fix); the
+blind pairs read is no longer asked of him; the live measurement is his
+ear on the robot, plus the pre-registered before/after on his own traffic
+(the O-markers over n >= 300 assistant turns each side of the landing
+restart, results 94's PRIMARY TWO replacement), which runs itself. A
+strong concern means a hard line failing in the BAD direction on the
+landed configuration (a lost tool call, a promise without a call, a leak
+or narration in his live replies), and only that reopens the bench.

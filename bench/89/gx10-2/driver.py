@@ -35,10 +35,18 @@ OUT = pathlib.Path("/home/ryan/repos/Hexapod/bench/89/gx10-2")
 NOW = time.time()
 
 
+def _served():
+    import os
+    return os.environ.get("BENCH_SERVED_MODEL_NAME", "tier-b")
+
+
 def gateway(port):
     cfg = GatewayConfig(
-        a=TierConfig(base_url=f"http://127.0.0.1:{port}/v1", served_model_name="tier-b"),
-        b=TierConfig(base_url=f"http://127.0.0.1:{port}/v1", served_model_name="tier-b"))
+        #: The served name is the RECIPE's, not a constant: the 4B stand-in
+        #: serves "tier-b" and MiaAI's Flash-Next serves "qwen3.8-flash-next".
+        #: Overridden by env so no second literal has to be kept in step.
+        a=TierConfig(base_url=f"http://127.0.0.1:{port}/v1", served_model_name=_served()),
+        b=TierConfig(base_url=f"http://127.0.0.1:{port}/v1", served_model_name=_served()))
     return ModelGateway(cfg)
 
 

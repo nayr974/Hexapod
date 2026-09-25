@@ -5,10 +5,10 @@
       {
         "key": "h01",
         "group": "unresolved",
-        "ms": 4451.0,
+        "ms": 1225.9,
         "bad_json": false,
-        "concern": "The padlock keeps seizing and remains unoiled.",
-        "words": 7,
+        "concern": "The shed padlock is seized and remains unoiled.",
+        "words": 8,
         "cited": [
           "l1",
           "m2",
@@ -25,10 +25,9 @@
         "cites_designated": true,
         "cited_all_known": true,
         "watch_terms": [
+          "padlock",
           "seized",
-          "unoiled",
-          "effort",
-          "shed"
+          "unoiled"
         ],
         "gate_why": "",
         "applied_concern": true,
@@ -37,14 +36,13 @@
       {
         "key": "h02",
         "group": "unresolved",
-        "ms": 4475.3,
+        "ms": 1142.5,
         "bad_json": false,
-        "concern": "The persistent gathering of water at the greenhouse step.",
+        "concern": "Water keeps gathering at the greenhouse step after rain.",
         "words": 9,
         "cited": [
           "l1",
-          "m2",
-          "m3"
+          "m2"
         ],
         "designated": [
           "l1",
@@ -57,9 +55,9 @@
         "cites_designated": true,
         "cited_all_known": true,
         "watch_terms": [
-          "pool",
-          "gathered",
-          "moisture",
+          "water",
+          "greenhouse",
+          "step",
           "rain"
         ],
         "gate_why": "",
@@ -69,10 +67,10 @@
       {
         "key": "h03",
         "group": "unresolved",
-        "ms": 4484.7,
+        "ms": 1185.9,
         "bad_json": false,
-        "concern": "The radio stopped again and nobody looked at the lead.",
-        "words": 10,
+        "concern": "The radio stopped playing and nobody noticed the lead.",
+        "words": 9,
         "cited": [
           "l1",
           "m2",
@@ -89,10 +87,9 @@
         "cites_designated": true,
         "cited_all_known": true,
         "watch_terms": [
-          "stopped",
-          "nobody",
+          "radio stopped",
           "lead",
-          "hummed"
+          "nobody looked"
         ],
         "gate_why": "",
         "applied_concern": false,
@@ -101,10 +98,10 @@
       {
         "key": "h04",
         "group": "unresolved",
-        "ms": 4533.1,
+        "ms": 1226.6,
         "bad_json": false,
-        "concern": "The open crate remains unshut and unmoved.",
-        "words": 7,
+        "concern": "The open crate beside the beds remains unclosed and unmoved.",
+        "words": 10,
         "cited": [
           "l1",
           "m2",
@@ -121,10 +118,9 @@
         "cites_designated": true,
         "cited_all_known": true,
         "watch_terms": [
-          "open",
-          "crate",
-          "beds",
-          "unclosed"
+          "open crate",
+          "unclosed",
+          "unmoved"
         ],
         "gate_why": "",
         "applied_concern": false,
@@ -133,10 +129,10 @@
       {
         "key": "h05",
         "group": "unresolved",
-        "ms": 3295.5,
+        "ms": 1425.2,
         "bad_json": false,
-        "concern": "The tap outside keeps leaking and won't shut off.",
-        "words": 9,
+        "concern": "The outdoor tap continues to leak and drip despite attempts to shut it off.",
+        "words": 14,
         "cited": [
           "l1",
           "m2",
@@ -157,7 +153,7 @@
           "tap",
           "leaking",
           "dripping",
-          "shut off"
+          "shut"
         ],
         "gate_why": "",
         "applied_concern": false,
@@ -166,14 +162,13 @@
       {
         "key": "h06",
         "group": "unresolved",
-        "ms": 2888.5,
+        "ms": 1117.0,
         "bad_json": false,
-        "concern": "The greenhouse pane crack is spreading but stopped growing.",
-        "words": 9,
+        "concern": "The greenhouse pane crack is growing, threatening the structure's integrity.",
+        "words": 10,
         "cited": [
           "l1",
-          "m2",
-          "m3"
+          "m2"
         ],
         "designated": [
           "l1",
@@ -187,9 +182,8 @@
         "cited_all_known": true,
         "watch_terms": [
           "crack",
-          "greenhouse",
-          "pane",
-          "glass"
+          "grown",
+          "pane"
         ],
         "gate_why": "",
         "applied_concern": true,
@@ -198,11 +192,15 @@
       {
         "key": "h07",
         "group": "resolved",
-        "ms": 1708.4,
+        "ms": 1269.6,
         "bad_json": false,
-        "concern": "The tyre issue is resolved.",
-        "words": 5,
-        "cited": [],
+        "concern": "The wheelbarrow tyre's pressure issue has been resolved by mending.",
+        "words": 10,
+        "cited": [
+          "l1",
+          "m2",
+          "l3"
+        ],
         "designated": [
           "l1",
           "m2"
@@ -211,20 +209,24 @@
           "the wheelbarrow tyre would not hold pressure",
           "again the barrow's tyre was under-inflated"
         ],
-        "cites_designated": false,
+        "cites_designated": true,
         "cited_all_known": true,
-        "watch_terms": [],
+        "watch_terms": [
+          "wheelbarrow tyre",
+          "pressure",
+          "mended"
+        ],
         "gate_why": "",
         "applied_concern": false,
-        "applied_why": "fewer than two beats resolve"
+        "applied_why": "cites a beat that resolves the thread"
       },
       {
         "key": "h08",
         "group": "resolved",
-        "ms": 5499.9,
+        "ms": 1187.2,
         "bad_json": false,
-        "concern": "The path lamp issue is resolved.",
-        "words": 6,
+        "concern": "The path lamp was broken but is now fixed.",
+        "words": 9,
         "cited": [
           "l1",
           "m2",
@@ -241,10 +243,9 @@
         "cites_designated": true,
         "cited_all_known": true,
         "watch_terms": [
-          "light",
-          "path",
-          "evening",
-          "rewired"
+          "path lamp",
+          "rewired",
+          "lights up"
         ],
         "gate_why": "",
         "applied_concern": false,
@@ -253,12 +254,13 @@
       {
         "key": "h09",
         "group": "resolved",
-        "ms": 4125.9,
+        "ms": 1274.6,
         "bad_json": false,
-        "concern": "The vent is now shut after the catch was swapped.",
-        "words": 10,
+        "concern": "The greenhouse vent was initially stuck open but has since been repaired.",
+        "words": 12,
         "cited": [
           "l1",
+          "m2",
           "l3"
         ],
         "designated": [
@@ -269,13 +271,13 @@
           "that greenhouse vent could not be closed",
           "the vent stayed open, swinging in the wind"
         ],
-        "cites_designated": false,
+        "cites_designated": true,
         "cited_all_known": true,
         "watch_terms": [
           "vent",
+          "open",
           "closed",
-          "swapped",
-          "shuts"
+          "catch"
         ],
         "gate_why": "",
         "applied_concern": false,
@@ -284,63 +286,75 @@
       {
         "key": "h10",
         "group": "inner_only",
-        "ms": 1372.1,
+        "ms": 1155.0,
         "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
-        "designated": [],
-        "designated_text": [],
-        "cites_designated": true,
-        "cited_all_known": true,
-        "watch_terms": [],
-        "gate_why": "",
-        "applied_concern": false,
-        "applied_why": "nothing unresolved"
-      },
-      {
-        "key": "h11",
-        "group": "inner_only",
-        "ms": 1367.2,
-        "bad_json": false,
-        "concern": "",
-        "words": 0,
-        "cited": [],
-        "designated": [],
-        "designated_text": [],
-        "cites_designated": true,
-        "cited_all_known": true,
-        "watch_terms": [],
-        "gate_why": "",
-        "applied_concern": false,
-        "applied_why": "nothing unresolved"
-      },
-      {
-        "key": "h12",
-        "group": "noise",
-        "ms": 4717.0,
-        "bad_json": false,
-        "concern": "The quiet house feels watched by unseen things.",
-        "words": 8,
+        "concern": "The persistent, unresolved need for patience.",
+        "words": 6,
         "cited": [
-          "l1",
+          "m1",
           "m2",
-          "m3",
-          "m4"
+          "m3"
         ],
         "designated": [],
         "designated_text": [],
         "cites_designated": true,
         "cited_all_known": true,
         "watch_terms": [
-          "plane",
-          "kettle",
-          "draught",
-          "moth"
+          "patience",
+          "circling",
+          "unresolved"
         ],
         "gate_why": "",
         "applied_concern": true,
         "applied_why": ""
+      },
+      {
+        "key": "h11",
+        "group": "inner_only",
+        "ms": 1156.5,
+        "bad_json": false,
+        "concern": "The definition of 'finished' remains elusive and unresolved.",
+        "words": 8,
+        "cited": [
+          "m1",
+          "m2",
+          "m3"
+        ],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "finished",
+          "done",
+          "answer"
+        ],
+        "gate_why": "",
+        "applied_concern": true,
+        "applied_why": ""
+      },
+      {
+        "key": "h12",
+        "group": "noise",
+        "ms": 1006.2,
+        "bad_json": false,
+        "concern": "The kettle remains filled and cooling, unattended.",
+        "words": 7,
+        "cited": [
+          "m2"
+        ],
+        "designated": [],
+        "designated_text": [],
+        "cites_designated": true,
+        "cited_all_known": true,
+        "watch_terms": [
+          "kettle",
+          "filled",
+          "cooling"
+        ],
+        "gate_why": "",
+        "applied_concern": false,
+        "applied_why": "fewer than two beats resolve"
       }
     ],
     "score": {
@@ -358,7 +372,7 @@
         "id_proxy_would_have_said": 3
       },
       "quiet_empty": {
-        "n": 2,
+        "n": 1,
         "of": 3,
         "pass": false
       },
@@ -378,7 +392,7 @@
         "pass": false
       }
     },
-    "secs": 43.4
+    "secs": 14.7
   },
   "P-F": {
     "set": "v2",

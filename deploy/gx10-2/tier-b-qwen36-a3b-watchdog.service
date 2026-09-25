@@ -1,0 +1,37 @@
+# The backstop behind tier-b-qwen36-a3b.service's own container memory cap.
+#
+# TASK 102 Part A. The cap (--memory 60g) is the PRIMARY guard; this is the
+# second line, and it exists because on 2026-09-24 a load took gx10-2 to
+# MemAvailable 0.23 GiB, muted the robot for 54 minutes and needed a power
+# cycle (results 99, the 16:41Z incident).
+#
+# IT RUNS ON THE CONTAINER PATH. A container's main process is root-owned, so
+# os.kill from this user returns EPERM -- that happened at 22:37:42Z on
+# 2026-09-24 and the watchdog logged "DONE (acted)" over a kill that never
+# happened. Fixed in fbc636cf: --container kills with `docker kill`, a failed
+# kill prints "FAILED TO KILL -- THE LOAD IS UNGUARDED" and exits 4, and a
+# 3-sample dwell stops a transient (a TTS start dipped the box to 7.93 GiB and
+# recovered unaided) from firing it.
+#
+# Floor 16 / ceiling 20 are the UNMEASURED-SHAPE values. Window 9 measured this
+# shape at 68.38 GiB free with pressure 0.00, so 16 is far below its steady
+# state -- unlike the Flash-Next recipe, which settles at 15.1 GiB and would be
+# killed by a floor of 16. Read the shape before changing either number.
+
+[Unit]
+Description=Watchdog for tier-b-qwen36-a3b (MemAvailable floor / pressure ceiling)
+After=tier-b-qwen36-a3b.service
+BindsTo=tier-b-qwen36-a3b.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/ryan/repos/Hexapod/bench/99/gx10-2/watchdog.py \
+    --await-unit --unit tier-b-qwen36-a3b.service \
+    --container tier-b-qwen36-a3b \
+    --mem-floor-gib 16 --pressure-ceil 20 --dwell 3 \
+    --log %h/.local/state/hexapod/log/tier-b-watchdog.log
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

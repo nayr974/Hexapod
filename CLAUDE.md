@@ -379,6 +379,19 @@ other worker's box; a brief names the box it is for.
   gate read that as clear and started the 27B beside the live engines
   (stopped within seconds); "I could not find it" and "it is not
   running" are different answers (task 99 G.1, 2026-09-24).
+- A container does not inherit the host's environment, and a swapped
+  endpoint is compared against the OLD one's answer, not merely checked
+  to answer: on 2026-09-25 the Tier B successor unit loaded the API key
+  for the docker client and never forwarded it, so :8004 answered 200
+  where the 4B had answered 401, an engine up and unauthenticated; caught
+  by comparing status codes (200 and 401 both mean up, only one means the
+  same server), fixed with the bare `-e VLLM_API_KEY` form so the value
+  is forwarded and never written (task 102 B, gx10-2). And a unit
+  installed with `systemctl --user link` is REMOVED by `disable`, so the
+  way back for a linked unit is `link` first, then `enable --now`: the
+  two-command way back written in the successor's header would have
+  failed with "Unit not found" at the moment it was needed; the four
+  commands, with TTS's `Requires=` restored, are the way back.
 - Third-party clones under `~/Repos` (`RRRobot`, `qwen3.8-Flash-DGX`,
   any other upstream checkout) are read-only. A change we need in one
   lives in this repo as a patch file under `deploy/` applied at image
@@ -710,6 +723,13 @@ other worker's box; a brief names the box it is for.
   solo runs see one failure 11 percent of the time and 750 are needed
   for 95; three green whole-tree runs were the expected outcome with all
   three defects present.
+  And a guard that must be SEEN raises past the handler it guards: on
+  2026-09-25 a no-outbound-sockets test fixture would have raised `OSError`
+  inside a probe whose own `except Exception: return None` exists so a
+  probe never costs a warm, so the guard would have been swallowed by
+  exactly the code it was built to catch and could never fail a test; it
+  raises `BaseException` (task 97 D.3). A guard is driven once through the
+  handler it sits under, not only in isolation.
   And a default that selects a PIPELINE is a fixture, not a default: a
   test helper that builds a bare config exercises whichever branch the
   dataclass default names, whatever the robot runs. On 2026-09-24 task
@@ -1060,6 +1080,15 @@ other worker's box; a brief names the box it is for.
   hashes that pass `git merge-base --is-ancestor <hash> HEAD` on that
   box, and a merge taken after a receipt voids the receipt (retaken at
   bd16ac39: 6113 against 6098).
+  And a byte-identical FILE is not a byte-identical TREE: a build is
+  identified by its version string, never by a spot check of one module.
+  On 2026-09-24 one quantization file was diffed identical between a
+  venv's vLLM 0.28.0 and a container's copy, the container's tree was
+  then reasoned about as 0.28.0, and a comparison of two models "on the
+  same engine" was built on it and relayed twice; the container's own
+  init line read v0.1.dev20073+g8e685d198, a source build a month older,
+  with nine modules bind-mounted over it (task 99 Part J, gx10-2's
+  catch).
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
@@ -1118,6 +1147,15 @@ other worker's box; a brief names the box it is for.
   lists and the box's own load are recorded on every bench arm
   whether or not the brief asks, because the question they answer is
   usually asked once the window has closed (task 50).
+  And a long run's log is line-buffered or flushed per unit, because a
+  Python process whose stdout is a file block-buffers 8 KiB and a quiet
+  bench emits less than that: on 2026-09-25 a 95-unit, hour-plus bench
+  showed a 0-byte log 35 minutes in while the engine served 22 completions
+  a minute for it, and progress was unreadable until exit; the run was not
+  restarted for a readable log (35 minutes of seeded work outranks it) and
+  the harness gained `flush=True` for the next one (task 94 round three,
+  gx10-1). An instrument that records nothing while its subject runs is the
+  "verify the instrument records it" rule in a new dress.
 - A prose qualifier is not a check. On 2026-09-20 three load-bearing
   numbers each carried a true, written condition that could not fail:
   "835 + 108 × frames ms" carried the word "admission" and was a
@@ -1236,6 +1274,14 @@ other worker's box; a brief names the box it is for.
   needs his yes. The quiet gate and the announced step line stay
   because they keep measurements clean and the record honest, not to
   protect uptime.
+  A gated restart waits on a longer quiet than a bench unit does, because
+  the cost it imposes on him is larger: a bench unit dropped for his turn
+  costs five rows and re-runs after a 120 s settle; a brain restart mutes
+  the robot for minutes and re-warms the prefix. The restart waits until
+  600 s have passed since his last turn (the gate re-read immediately
+  before it), while he is awake and talking; when he is away the direct
+  read alone decides (gx10-1, 2026-09-25 01:54Z, held ten minutes after
+  his 01:43:33Z turn).
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one
