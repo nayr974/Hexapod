@@ -155,6 +155,20 @@ decodes and 0 between turns (mean 2.32 percent), and moves MemAvailable
 not at all: TTS costs GPU time, not memory. No turn-latency figure taken
 from the record.
 
+## C.1's precondition, corrected (2026-09-25 08:45Z, from gx10-1's results 96)
+
+A second voice does not reach the floor classifier: on turn 7573
+(05:46:12.279Z) diarization attributed `speaker_2`, and the gate still
+read `floor:solo` on that turn with no classifier call (`floor:solo`
+speaker_1 at 05:45:47, speaker_2 at 05:46:12, None at 05:48:31; zero
+`model_gateway` rows with `tags.kind` since 05:40). Either the room model
+saw one person throughout or `score.solo` does not consult the speaker.
+RULED: before anyone waits on a second person for the day-two read, gx10-1
+establishes at file:line what `score.solo` reads (`gates.py:1510-1516`
+and its inputs) and states the condition that actually reaches
+`_classify`; if it is the room's person count, the read needs a second
+PERSON in view, and the brief says so; a driver is the alternative.
+
 ## Hazards
 
 A model swap on the speech box is a publish: the step line, the way back

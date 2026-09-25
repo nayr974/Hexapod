@@ -72,6 +72,52 @@ B.4. Scope: `brain/src/brain/context/blocks.py`, `assembly.py`,
 `gateway_voice/` (tasks 91, 94, 95 hold those). One commit per step or
 one for all, hashes to the planning session.
 
+## Part B's read (2026-09-25 08:45Z, gx10-1, results 96 at 13e4e5b7): (b) is the lever; the build ruled to gx10-2
+
+On 12 of 12 paying turns his request fell BEFORE THE WARM WAS EVER SENT:
+the warm was deferred behind the speech hold at the instant of the seal
+(`re-sealed (grew)` / `waits for the last audio chunk`) and dropped when
+he spoke. Control: of his other 97, 93 had a completed warm before the
+request, 4 needed none, 0 of 109 mid-warm. So (c) fires on 0 of 12 and
+saves nothing, and its arithmetic condemns it anyway (a bound worth
+waiting for, p90 3.9 s, is five times the prize; a safe bound, 750 ms,
+sits below the warm's p50 and pays the wait AND the block). (a) is not a
+knob: a block-paying warm prefills p50 2,313 uncached tokens inside his
+reply's decode, the cost of a warm's prefill against a reply's decode has
+never been measured (results 106's +1,230 ms for a describe is by batch
+sharing), it lands on all 132 deferred seals (72 percent) not the 12, and
+it reverses task 18 in two places; skipping only `_defer_warm` is refused
+by `AmbientHeld` and re-deferred. (b) is supported with its residual
+measured: the overhang a `grew` seal pads is p50 94 / p90 216 / max 339
+tokens, so his turn pays tail + 94 to 339 instead of tail + 1,600, about
+595 to 710 ms saved on 12 of 99; the exposure window moves from p50 ~13 s
+to p50 1.6 s against arrivals whose minimum gap after an `audio.end`
+release is 3.60 s (0 of 108 within 2.0 s).
+
+Corrections, gx10-1's and the planning session's: "four samples of slack
+58" was four readings of ONE state (the startup seal, unchanged because he
+had not spoken); ALIGN_HEAD costs 33 not 34 (the docstring's 34 is
+overhead + 1), the unreachable window is d in [1, 33], 0 of 184 reseals
+have landed in it, and a `grew` seal structurally cannot skip; the
+planning session's "a skipped reseal costs his next turn 1,600 uncached
+and is indistinguishable" was wrong on both halves (1,600 permanently
+cached tokens, TTFT ~0; Part A's check would have seen it), STRUCK; the
+naive `skipped` formula reads 0 on 184 of 184, so the guard is right and
+its justification was not; and Ryan's last voice turn is 05:45:47.641Z
+(ten landed 05:39:41 to 05:45:47Z), so C.2's post-change arm exists at n
+10, p50 299.5, k=1 0.
+
+RULED: gx10-2 builds (b) from results 96 B: the `grew` re-seal deferred so
+his next turn pays the overhang and not the block, behind a knob
+defaulting to today, gated on BOTH seal entry points and never on the
+realign or prelude callers, with tests on the sequence seen to fail first
+(a seal that grows with a warm deferred behind the speech hold and a turn
+arriving before the warm; the same with the warm completed, which must
+behave as today; a realign caller, untouched). gx10-1 lands at a gated
+restart and reads the 12-of-99 mode against its control by the power
+line (a mode of 12 in 99 against 0 clears at about 25 of his turns), with
+the reseal line's `skipped` and slack quoted.
+
 ## Part C: publish and read (gx10-1)
 
 C.1. The next gated restart after the commit lands (one re-align and

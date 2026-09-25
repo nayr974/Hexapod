@@ -613,8 +613,10 @@ other worker's box; a brief names the box it is for.
   fifteen minutes (gx10-1, 03:5xZ). And the prefix aligner's total is
   read as a PREDICTION before the landing and off the process after:
   the padded total is monotone in the base except at exact multiples of
-  the block, where it dips, and the last `ALIGN_HEAD` (34 real) tokens
-  below every boundary cannot reach it and pay the next block, so the
+  the block, where it dips, and the last `ALIGN_HEAD` (33 real; the
+  docstring's 34 is overhead + 1) tokens below every boundary cannot
+  reach it and pay the next block (0 of 184 reseals have landed there;
+  a `grew` seal structurally cannot), so the
   log line `13412 -> 14400` and a wrong-way `14380 -> 16000` are one
   shape until the skipped-block field lands; the bootstrap's headroom is
   read from the bootstrap base (13,412 before the landing, safe 953),
