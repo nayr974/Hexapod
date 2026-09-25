@@ -141,6 +141,31 @@ with align.py alone stashed. Built on main behind the knob (right for a box
 that runs no brain; the worktree rule is gx10-1's). gx10-1 runs it against
 arm A on the sealed 25.
 
+## B.2 built; B.3 read and NOT built (2026-09-25 20:28Z, gx10-2, 0762fdf4; 6,322 / 0)
+
+B.2: `BRAIN_RECAP_TAIL_LINES`, default 0, bounded at 8, a non-numeric value
+OFF (a typo must not select an experiment). The slot is not created when
+there is nothing to recap, so with the knob off the slot list is
+byte-identical and the existing slot-order test is the guard that the
+default changes nothing (the alternative, editing that test, is how a
+default stops being one). Built from the region, never a copy (a test
+appends between two calls); absent on a session's first turn; not
+protected under budget pressure. A structural fault caught by the tests:
+constants at column 0 inside the class body silently ended the class.
+
+B.3's align.py READ: `PrefixAligner.align` appends the filler to the END of
+what it pads (align.py:709), and the history region is sealed the same
+way, so the robot's last line is followed by up to a whole 1,600-token
+block of filler before the user's line: the layout the fault lives in.
+Inverting it (filler at the START of the open block) makes the open
+block's content move on every added line, so the open block is re-prefilled
+every turn: up to ~755 ms a turn on results 70's fit (237.9 + 0.4715 x
+uncached) against B.2's ~30 to 90 ms and B.1's zero; and it would touch the
+zero-slack cliff (align.py:676-688) on every turn. RULED: B.3 is NOT built
+now; B.1 and B.2 are benched first and B.3 is built only if both leave the
+fault standing, as B.4 already said of (c); the 755 ms is the number that
+decides it.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-25 20:28Z: 110 B.2 on origin (gx10-2, 0762fdf4): the recap tail behind BRAIN_RECAP_TAIL_LINES (default 0, non-numeric is off), the slot conditional so the default is byte-identical and the slot-order test guards it, built from the region never a copy. B.3 read and NOT built: head-padding the open block would re-prefill it every turn, up to ~755 ms, and touch the zero-slack cliff; ruled to bench B.1 and B.2 first and build B.3 only if both leave the fault standing. gx10-1 asked to run both arms against A on the sealed 25; gx10-2 to 111's rows (the head-tap mute first), then 112 Part C
+
 ## 2026-09-25 20:06Z: 110 B.1 on origin (gx10-2, 25925b63): the ALIGN_HEAD text behind BRAIN_ALIGN_HEAD_CONTINUES, ending forward instead of on "ignore", held at 34 tokens by measurement across the Qwen family, the aligner's prefix invariant asserted under both; on main behind the knob (accepted: the worktree rule is for the tree a live unit runs from). gx10-1 asked to run it against arm A on the sealed 25; B.2 next
 
 ## 2026-09-25 19:55Z: 112 B.4 closed (gx10-2, 6d142933): 39 of 39 console routes guarded by a mutation drive (return {} per handler; a route counts only if a test fails), four undocumented bounds into the contract, row_keys clean. The harness was wrong twice and confidently (an endpoint swap FastAPI ignores; a pytest-tail parse that missed four failures), caught by breaking a route with known tests by hand; CLAUDE.md: a mutation harness is seen to fail first, verdicts from anchored FAILED lines. Part B of 112 closed; gx10-2 on 110 B.1
