@@ -195,6 +195,47 @@ word distribution of Ryan's user turns (n, p50, p90, max, a week's
 window); the invented utterances (2.7 to 3.9 s) are not used for the
 second-pass timing because they would understate it.
 
+## Stage 1 closed (2026-09-25 06:42Z, gx10-2, results 103 at a892da88); Part C ruled
+
+1(a) THE SECOND PASS IS CHEAP: Parakeet resident beside a serving Tier B
+costs ~1.1 GiB (MemAvailable 56.1 to 55.0, steady over seven runs); at
+Ryan's percentiles p50 (32 chars) 17 ms, p95 (187) 37, p99 (575) 97, max
+(789) 116 warm / 180 cold. THE HONEST NEGATIVE: neither of his errors
+reproduces on clean audio; both sentences rendered through TTS transcribe
+correctly on the live model, so the substitution lives in his acoustics
+and nothing run says whether a second pass fixes it. Supported: with a
+600 ms pause spliced inside the name, streaming gives "Wald?" and the
+second pass gives "Waldo" in 14 ms. 1(b) 72 arms: 0 of 72 transcribed
+the name correctly at ANY right context, min-silence or pause length,
+including 0.3 and 0.4 s pauses that were never cut, so the name damage is
+NOT the endpointer's; a pause inside a name corrupts it whether or not a
+boundary falls there. min-silence cuts 7/12 at 0.5, 3/12 at 0.7, 0/12 at
+0.9. RIGHT CONTEXT 2 ARGUES AGAINST ITSELF: same 10/36 cuts as rc1, but
+rc1 loses the tail silently 10 of 10 while rc2 recovers it 5 times AS A
+WRONG WORD ("Wal" + "Although"; "wall?" + "Though"), which is exactly
+Ryan's "Wad? Oh" shape: a hallucinated second utterance. Not shipped for
+this shape. The two splice points disagree in 30 of 36 pairs (the shape
+of the error changes, never its presence). rc1 to rc2 on the twelve
+clean: WER 0 both, commit-to-final delta median -34.2 ms, which is work
+moving earlier under a faster-than-real-time harness, not speed. Three
+harness faults fixed before any number (690 ms leading silence firing
+the commit rule; empty utterances hiding the cut event; a readiness probe
+on the keyed route spinning on 401). gx10-2 pushed once with `make lint`
+failing on two merged-in lines it had linted before the merge; fixed in
+a892da88 with the AST compared: the gate runs on what is pushed.
+
+PART C, RULED: (1) The second pass goes to its own gateway brief, task
+108, as the one lever with evidence. (2) Right context stays at 1. (3)
+`BRAIN_VOICE_MIN_SILENCE_S` stays at 0.5: 0.7 would remove most cuts
+through a pause and cost every turn +200 ms of wait before the commit,
+and the cut names are not fixed by not cutting them (0 of 72), so the
+trade buys the split's absence and not the name; put to Ryan as a
+latency-against-splits choice, not taken. (4) Biasing, f16 and the
+endpointer are closed as levers for the name shape on this evidence. (5)
+His substitution error is unreproduced and stays open: the next Part A
+sample with its turn id, and task 108's live A/B, are the only
+instruments that reach it.
+
 ## Hazards
 
 Stand-in only until Part C; the live STT, its key file and its unit
