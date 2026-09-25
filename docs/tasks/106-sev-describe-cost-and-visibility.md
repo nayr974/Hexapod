@@ -242,6 +242,17 @@ threshold (lowmotion <= 4.819, motion >= 8.187). B.1's question (why
 low-motion fires find nothing) untouched at this n. The split's first
 reading says the trigger side, on one window.
 
+D.6.1 (2026-09-25 14:43Z, 8572ba15): the sentence "silence with an empty room is
+the designed behaviour" was too broad: the presence gate
+(`_lowfire_allowed`, sev.py:2595-2604) is reached only by the LOW-MOTION
+trigger; a motion trigger above the 8.0 threshold fires whatever presence
+says, and two did at 14:37:39 and 14:41:02Z with the room empty since
+08:34:33Z (gate_motion 8.17 and 9.841, both model_none). The number was
+right and the prose generalised past a column already printed (the
+prose-qualifier fault, gx10-1's third of the shape today). Running: n 33,
+model_none 25, no_event_line 0. Flagged, not chased: above-threshold
+motion in an empty room (ego-motion or a light change are the guesses).
+
 ## Record
 
 `docs/results/106-sev-describe-cost-and-visibility.md`; CLAUDE.md's
