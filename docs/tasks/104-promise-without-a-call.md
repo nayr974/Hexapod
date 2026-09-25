@@ -124,6 +124,43 @@ fault stays named in `docs/rules/tools.md`.
   comment at `loop.py:358` is stale. Folded into (4): a test through the
   production gated branch, the comment fixed.
 
+## Part B drafted; three rulings (2026-09-25 03:27Z, c047db72)
+
+- RULED ONE: land BOTH halves of the generator's fix: the placeholder
+  section (`TOOLS.md:149-165`, the number corrected from :143-160) rewritten
+  so the line is the first half of a turn that ends in the call, each
+  example shown with its call, the escape hatch closed ("never describe
+  what you didn't look at, or state a current fact you didn't search
+  for"), the reminder case handled by SCOPE (a wait that is about to
+  happen; `TOOLS.md:146` cited and blessed); AND the second copy at
+  `TOOLS.md:96` in the Camera section (the identical instruction and the
+  identical example phrase, the single most common failing reply), the
+  one-clause fix turned ON. A fix that leaves the same sentence intact
+  53 lines above is not a fix. Together +275 tokens, paid from the
+  bootstrap's filler (headroom ~586 after; the seal at 14,400 and the
+  prefix at 16,000 unchanged; THE WATCH: the turn the bootstrap crosses
+  14,400, every turn pays +1,600 cached tokens for ever, so the aligner's
+  counter is read at every prompt landing).
+- RULED TWO: round three's arms are no longer reproducible from HEAD
+  (AGENTS.md at HEAD is arm D byte for byte and the harness's guard
+  refuses, correctly); the redefined arms (A1/A2 = HEAD twice as the null
+  band; T1/T2 = TOOLS.md alone changed) with the sealed machinery imported
+  stand, recorded in results 94 as the reason round three cannot be
+  re-run unmodified.
+- RULED THREE: the live arm is the measurement; the bench runs second if
+  at all, with the engine's `_count` deltas and the clean rate stated, and
+  is not waited on; a quiet engine is task 106's. The three-class scoring
+  is the scorer (driven against round three's rows, reproducing the hand
+  read and printing NOT SHOWN on arm D's binary "pass"); the hedge-set
+  bug ("about"/"around" as prepositions) fixed and named.
+- Nothing lands before the confabulation read on the current body has a
+  number, except as the remedy if that read comes back bad. The draft
+  stays out of `prompts/` until then (the brain runs from the tree).
+- For `docs/rules/tools.md` beside the missing-reminder finding: nine
+  tools are offered live and the prompt's table lists eight (`rest`
+  offered and absent from the table; `echo` registered and not offered);
+  the table is not the offered set.
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
