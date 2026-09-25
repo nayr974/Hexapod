@@ -236,6 +236,14 @@ His substitution error is unreproduced and stays open: the next Part A
 sample with its turn id, and task 108's live A/B, are the only
 instruments that reach it.
 
+## Ryan's word on Part C (2026-09-25 06:49Z)
+
+"Let's build and enable the second-pass transcriber. Keep the silence
+threshold as a future option." Task 108 approved to build and enable; the
+min-silence 0.7 s option stays recorded here as a future choice, with its
+cost (+200 ms every turn) and what it buys (the split's absence, not the
+name), untaken.
+
 ## Hazards
 
 Stand-in only until Part C; the live STT, its key file and its unit

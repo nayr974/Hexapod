@@ -57,6 +57,17 @@ any new Part A samples with their turn ids read for which source served
 them. A difference that the second pass gets wrong is the finding that
 turns the flag back off.
 
+## Ryan's word (2026-09-25 06:49Z), verbatim: "Let's build and enable the second-pass transcriber. Keep the silence threshold as a future option."
+
+So task 108 is APPROVED to build and to ENABLE: gx10-2 starts Part A now
+(ahead of 95 B.5, which follows), then Part B; gx10-1 lands at a gated
+restart with the flag OFF for one restart's sanity (the unit answering,
+the marks row shape, zero requests with the flag off), then ON at the
+next gated restart, both step lines named; Part C's day read follows
+with the flag ON. The flag stays the way back. The min-silence change
+(0.5 to 0.7 s, results 103's trade) is recorded as a future option in
+task 103 Part C, not taken.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
