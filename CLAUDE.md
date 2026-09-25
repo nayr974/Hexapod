@@ -812,6 +812,19 @@ other worker's box; a brief names the box it is for.
   question about the Pi's playback, and the Pi was playing seconds of
   in-flight audio (task 83). Ground truth is built (a constructed clip,
   a stamp on the far side) before a lag or an absence is reported.
+- A process-wide singleton a test file touches is swapped and restored by
+  that file's own fixture, or the state outlives the file and fails an
+  unrelated test in another order: on 2026-09-25 `test_playback_gates.py`
+  emitted VAD onsets that marked the process's `speech_onset.writer()`
+  busy and reached no terminal, and two `test_yield.py` tests then saw the
+  deferred warm held for ever in two of three shuffled orders; the fixture
+  in that file already cleared two of the three singletons and its own
+  docstring stated the rule it missed (task 110 B.5's receipt, gx10-2).
+  The discriminator for "the new test file caused it" is to revert only
+  the CODE and keep the file, since adding a file changes what the
+  shuffler collects; a teardown `print` is unreadable unless that test
+  fails, so a probe appends to a file; and a grep for the writer's name
+  misses a caller that reaches it through another object.
 - Tests that share a harness are not coverage of the paths the
   harness does not drive; a state a component only observes is
   changed from outside it in at least one test. On 2026-09-18 the
