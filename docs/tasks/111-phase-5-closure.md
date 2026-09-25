@@ -190,6 +190,28 @@ E.5 the box reversal DROPPED from this closure; E.6 the secrets inventory
 DROPPED; E.7 the upstream report DROPPED. Console: one page (task 112
 A.1); the domain order is being justified to him (112 A.2).
 
+## A permission gate on the Pi work (2026-09-25 19:40Z, gx10-1)
+
+gx10-1's permission classifier denied a remote shell write to the Pi tonight
+(`rm` of the sub-agent's /tmp file, refused as Remote Shell Writes) and the
+denial was not routed around. A daemon config change (E.3) and the body
+wheel deploy (E.1's tap; the route's copy and install are both remote
+writes) are larger writes of the same class, so gx10-1 is assumed UNABLE to
+take either until Ryan adds a permission rule in gx10-1's own session for
+remote writes to the Pi under the deploy route. The read-only halves
+proceed (the daemon's config read; the wheel built on gx10-1). Sequenced on
+that basis; nothing is routed around and no peer relay is the approval.
+
+D.5 (added): the model-lock boot check compares the lock's snapshot
+`7c4f1bc1...` with the engine's, and the engine reports None, so the
+comparison can never pass in the direction it was built to detect; it has
+warned on every boot, 46 times in the log. An instrument item: the engine's
+snapshot read from where it actually is (its model dir or its /v1/models
+metadata) or the check retired with the reason. Found chasing arm T's one
+boot WARNING; a per-boot awk slice with head -400 read 0 occurrences on
+four boots where grep -c read 46, the bad-instrument shape again, caught by
+asking a second way.
+
 ## Order and cadence
 
 Part A this weekend (record only). Part E's questions to Ryan in one
