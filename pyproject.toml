@@ -156,3 +156,16 @@ select = ["E", "F", "I", "UP", "B"]
 # above uses for the motion lift and the tts-standin pair: the line length is
 # inherent to the artifact, not to how it was typed.
 "tests/rules/test_enrolment_wake_replay.py" = ["E501"]
+
+# deploy/model-performance-d9d10/make_patch.py holds six long lines that are the
+# SHELL-SCRIPT PATCH PAYLOAD: the text this script writes into a patch and
+# matches against its target. Re-wrapping a payload makes it no longer read as
+# what it patches, even when the string value is preserved.
+#
+# THE RULING WAS "noqa with the reason" AND noqa IS NOT AVAILABLE HERE. Five of
+# the six lines are INSIDE triple-quoted payload strings, so a trailing
+# `# noqa: E501` becomes payload TEXT rather than a comment. Attempted on
+# 2026-09-25 and caught by comparing the module's string constants before and
+# after: two payloads had changed. Reverted, and suppressed per-file instead --
+# the same mechanism, and the same reasoning, as the replay fixture above.
+"deploy/model-performance-d9d10/make_patch.py" = ["E501"]

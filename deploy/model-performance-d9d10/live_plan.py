@@ -244,7 +244,10 @@ def file_receipts(plan, source):
     )
     table = (
         cache
-        / "ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8"
+        / (
+            "ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4"
+            "/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8"
+        )
     )
     st = table.stat()
     need(
