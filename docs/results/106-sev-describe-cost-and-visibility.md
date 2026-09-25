@@ -1670,3 +1670,71 @@ then**, and are recorded as untested rather than as implemented:
    would have reached for on a bad day (`dropped_call_failed`) has never
    existed, on a reason holding 2,264 of the 2,269 `sev_dropped` rows on this
    box. Found by implementing D.5, not by reading the findings.
+
+---
+
+## D.6 — the first reading of `non_event_reason`, live (2026-09-25 12:4xZ)
+
+The first read of the field D.1 added, off the live store since the perception
+publish at **08:22:31Z** (`systemctl --user show perception -p
+ActiveEnterTimestamp`). Read-only, named columns only.
+
+```sql
+SELECT COALESCE(json_extract(json,'$.non_event_reason'),'<absent>') AS reason,
+       json_extract(json,'$.result_class') AS result_class,
+       json_extract(json,'$.trigger')      AS trigger,
+       COUNT(*) AS n
+FROM ledger
+WHERE source='perception'
+  AND json_extract(json,'$.event')='sev_call'
+  AND ts >= '2026-09-25T08:22:31'
+GROUP BY 1,2,3 ORDER BY n DESC;
+```
+
+**The split asked for: `model_none` 23, `no_event_line` 0, of n = 31 calls.**
+
+| trigger | result_class | non_event_reason | n |
+|---|---|---|---|
+| lowmotion | non_event | `model_none` | 22 |
+| motion | event | *absent* | 6 |
+| lowmotion | event | *absent* | 1 |
+| motion | camera_narration | *absent* | 1 |
+| motion | non_event | `model_none` | 1 |
+
+**n = 31 is one 11.7-minute occupied window, not a night.** All 31 rows fall
+between 08:22:39.594Z and 08:34:21.439Z (span 701.8 s); `person.leave` is
+written at **08:34:33.639Z** and there has been no `person.arrive` since, so
+SEV has issued no describe in the four hours to 12:42Z. That is the low-motion
+trigger's presence gate (`LOWFIRE_PRESENT`) doing what the RRRobot drift note
+at `sev.py:142-154` records it failing to do there — silence with an empty room
+is the designed behaviour here, not a stalled writer. Perception is alive
+throughout (`gist_call` and `tick_summary` at 12:41:5xZ, unit up since
+08:22:31Z, `NRestarts=0`), and SEV is not paused (`sev_paused` 08:23:10.810Z,
+`sev_resumed` 08:23:51.095Z, nothing since).
+
+**Do not read a distribution into this.** At n = 31 the useful statement is
+categorical, not proportional, and one number in it is a negative with no
+power: **`no_event_line` has never been written** — 0 of 31 in the window and 0
+of 31 all-time, the field having existed only since this publish. The constant
+is reachable in source (`NON_EVENT_NO_LINE`, `sev.py:1397`, reached on a reply
+carrying no EVENT line, which `:1922` notes truncation can cause), so 0 is
+"not yet observed", **not** "cannot happen". It needs a window with a
+truncating reply in it before it means anything.
+
+**One correction of the reading, caught in the crosstab.** The marginals are
+23 `model_none` against 23 `lowmotion`, and 8 found-something against 8
+`motion` — two exact ties that invite "every low-motion fire finds nothing,
+every motion fire finds something". **The crosstab refutes it**: one `lowmotion`
+call returned an event, and one `motion` call returned `model_none`. The
+correspondence is 22 of 23 and 7 of 8, not 23 of 23 and 8 of 8. Equal totals
+are not a pairing, and the only thing that distinguishes them is the joint
+count — the same fault shape as reading a name mismatch off a directory
+listing earlier the same day.
+
+`gate_motion` separates the two triggers cleanly and consistently with the
+8.0 threshold the docstring carries: every `lowmotion` row is ≤ 4.819, every
+`motion` row ≥ 8.187, no row between.
+
+**Not established here:** why 22 of 23 low-motion fires find nothing. B.1's
+three candidate answers are untouched by n = 31; this window says only that the
+field records the reason and that one of its two values has never been seen.
