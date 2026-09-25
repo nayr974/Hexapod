@@ -1,0 +1,225 @@
+# Task 103: STT quality levers (gx10-2)
+
+Brief: `docs/tasks/103-stt-quality.md`. Raw under `bench/103/gx10-2/`.
+Part A's flagged transcripts are Ryan's and had not arrived, so Part B used the
+brief's fallback set. Everything below ran on the stand-in; the live unit's
+model, key file and unit file were not edited.
+
+**An incident is recorded at the end of this file: I took the live STT down for
+22 seconds during this work. It is written up before the results are used.**
+
+# Part B
+
+## B.4 — vocabulary biasing: the interface EXISTS, is VALIDATED, and DOES NOTHING
+
+This is the finding of the night and it is a trap, because every cheap check
+says the feature works.
+
+`speech_contexts` is accepted in `session.update` on `/v1/realtime` — the route
+the robot uses — and as a form field on `/v1/audio/transcriptions`. It is not a
+`serve` flag: `--speech-context` is rejected by `serve` with `unknown option`,
+word-for-word what a nonsense key gets, so it is a **per-session request field**
+and switching it on would be a gateway change with no STT restart and no outage.
+
+The server genuinely parses it. Malformed payloads are refused **by name**,
+while a field the server does not know is accepted silently:
+
+| `session.update` field | result |
+|---|---|
+| well-formed `speech_contexts` | `session.updated` |
+| `"not-json"` | error: `speech_contexts must be a JSON array` |
+| `[{"phrases":"notarray"}]` | error: `speech_contexts[].phrases must be an array` |
+| `12345` | error: `speech_contexts must be a JSON array` |
+| `totally_bogus_field` | `session.updated` — ignored |
+
+**And it changes nothing.** Ten utterances, boosted against a ten-phrase list of
+this robot's own house words, produced transcripts identical to the unbiased
+arm in 10 of 10 cases, with identical WER. The errors it should have fixed are
+exactly the phrases in the list:
+
+| reference | what the recogniser returns, biased or not |
+|---|---|
+| Sortformer | `Sort former` |
+| Nemotron | `Nematron` |
+| coxa | `cocca` |
+| tripod gait | `tripod gate` |
+
+Three instruments were used to make sure the null was the feature's and not
+mine:
+
+1. **Boost sweep**, realtime route, `Sortformer` alone: boost 1, 5, 20, 100 and
+   1000 all returned `'Sort former Tag Two speakers in that turn.'` — byte
+   identical. A boost that is applied and too weak does not produce five
+   identical strings across three orders of magnitude.
+2. **The other route**: the same phrases on `/v1/audio/transcriptions`
+   returned the control's text.
+3. **The CLI**, which has its own documented flags: `transcribe
+   --speech-context Sortformer --speech-context-boost 20` returned the control's
+   text as well.
+
+The binary does contain the machinery's vocabulary — `max_boost`,
+`--max-boost`, `--word-score`, `boosting_tree_alpha`,
+`asr.rnnt.prompt_dictionary` — but **no subcommand documents or accepts any of
+them**: `--asr.rnnt.prompt_dictionary` is `unknown option` on both `serve` and
+`transcribe`, identically to `--asr.bogus.key=1`. So an implementation is
+present in the build and is not wired to any user-reachable path in
+NeMo-Speech.cpp 0.1.0.
+
+**Answer to B.4: no. Not a lever on this build.** It cannot be made one from our
+side — it needs an upstream release that connects the field to the decoder.
+What makes it dangerous is that a reader who checks only that the server accepts
+the field will report biasing as enabled, and the ledger would then show house
+words still wrong with no explanation. **Parsing is not applying.**
+
+## B.1 — f16 against q8_0: BLOCKED, and the reason is upstream
+
+The brief asks for "the same model as f16 (about 1.2 GB)". It does not exist.
+`nvidia/nemotron-speech-streaming-en-0.6b` publishes exactly one GGUF,
+`nemotron-speech-streaming-en-0.6b.q8_0.gguf`, beside `model.safetensors` and a
+`.nemo`. `nemo-speech pull REPO` takes no quantisation argument, and the
+0.1.0 tarball ships one executable with no convert or quantise subcommand, so
+there is no supported path from the `.nemo` to an f16 GGUF on this box.
+
+Two things are worth having anyway, because they answer Ryan's actual question
+("are we using a quantized version of the model?") better than the bench would
+have:
+
+* **The file is mixed precision, not 8-bit throughout.** `nemo-speech model
+  info` reports 653 tensors: **272 q8_0, 351 f32, 30 f16**. Under half the
+  tensors are quantised at all.
+* **NVIDIA publishes no quantisation cost.** The model card carries a full WER
+  table (average 6.93%, LibriSpeech test-clean 2.32, test-other 4.84 at the
+  1.12 s chunk) and reports no WER for the GGUF against the full-precision
+  model. So the quantisation's cost is unmeasured upstream as well as here.
+
+Producing an f16 GGUF is its own task with its own risk, and it is not obviously
+worth it against what B.2 shows below.
+
+## B.2 — a second pass with Parakeet TDT 0.6b v3: 21 ms, and it buys one word
+
+Parakeet TDT 0.6b v3 q8_0 was **already on the box** (713 MB, pulled earlier),
+so no checkpoint was downloaded. Served on a stand-in at `:18803`, the ten
+utterances re-transcribed from the committed audio, model warm:
+
+    second pass cost, warm:  mean 21 ms   median 20 ms   min 15   max 30
+
+WER, with numbers normalised so that ITN formatting is not counted as error
+(see the correction note below):
+
+| shape | n | streaming (nemotron q8_0) | second pass (parakeet) | better | worse |
+|---|---|---|---|---|---|
+| names | 6 | 0.130 | 0.113 | 1 | 0 |
+| homophones | 2 | 0.000 | 0.000 | 0 | 0 |
+| cut | 2 | 0.000 | 0.000 | 0 | 0 |
+| **overall** | 10 | **0.0779** | **0.0679** | 1 | 0 |
+
+One utterance improves: `coxa`, which the streaming model returns as `cocca`,
+Parakeet gets right. Nothing gets worse. So the second pass is **cheap and
+slightly positive**, and on this set its entire benefit is one word.
+
+That is a thin result to build a deploy on, and its cost is understated: 21 ms
+is the model's own time on a warm server with the audio already committed. The
+real cost on a turn adds the commit, the transfer and a second model resident
+in unified memory beside Tier B. It should be re-measured on the real path
+before Part C recommends it.
+
+**Two corrections to my own first output**, both caught before the numbers were
+used:
+
+* The per-row "BETTER" label fired on `n01`, where the two WERs are equal. I
+  compared an **unrounded** WER against a **rounded** one, so `0.428571... <
+  0.4286` was true. The shape totals were computed from the stored rounded
+  values and were unaffected.
+* `c01` first read as the second pass being WORSE: reference `seventeen`,
+  Parakeet returns `17`. That is inverse text normalisation, not a recognition
+  error, and counting it as one would have argued against the better model.
+  The table above normalises numbers before scoring.
+
+## B.3 — right context 2: no WER change here, and the latency was NOT measured
+
+The set was re-run with `--asr.streaming.rnnt_right_context=2`. Every WER is
+identical to right context 1, error for error, including all four house-word
+errors. So right context 2 does not touch the proper-name shape, which is what
+this set is made of.
+
+**B.3 is not answered by this set and I am not claiming it is.** Its question is
+lookahead against *recovered last words* on cut-off utterances (results 87: rc2
+recovers one utterance, at about 80 ms a step). The "cut" utterances here are
+complete sentences whose last word carries the information; they are not
+truncated, and both arms get them right at WER 0. Real cut-offs have to come
+from Part A, which is Ryan's.
+
+**The commit-to-final figures this harness prints are not latency and must not
+be quoted as such.** It sends 20 ms frames as fast as the socket accepts them
+rather than at 1x real time, so the model has already consumed the whole
+utterance before the commit. That is why they read 160 to 190 ms against results
+87's ~41 ms measured properly — a different quantity, not a regression.
+
+## Where Part B leaves the levers
+
+| lever | verdict | cost |
+|---|---|---|
+| B.4 vocabulary biasing | **not available** — field validated, inert at any boost, on every route | n/a |
+| B.1 f16 against q8_0 | **blocked** — no f16 GGUF exists, no converter ships | n/a |
+| B.2 second pass (Parakeet) | **works, thin** — one word in ten utterances | 21 ms warm, understated |
+| B.3 right context 2 | **untested for its own question** — no effect on the name shape | ~80 ms a step |
+
+The house-word errors that motivated this task are untouched by every lever
+tested. On this evidence the shape Ryan noticed is not reachable by a setting,
+and Part C should not promise one until Part A says which shape his errors
+actually are.
+
+---
+
+# INCIDENT: I took the live STT down for 22 seconds
+
+**05:28:10Z to 05:28:32Z, 2026-09-25.** Caused by me, during cleanup, and
+recorded here because a results file that omits it is not a record.
+
+To stop the stand-in I ran, in one line:
+
+    pkill -TERM -x nemo-speech 2>/dev/null; echo "  (not used -- stopping by PID instead)"
+
+Both halves ran. **The live STT's binary is also named `nemo-speech`**, so
+`-x nemo-speech` matched the robot's own process and killed it. The echo then
+printed a sentence asserting the opposite of what the line had just done.
+
+Three separate failures, and the third is the worst:
+
+1. **The standing rule is "stop processes by PID, never by pattern", written
+   after `pkill -f` twice killed something else on this box.** I knew it, and
+   the same command line contains a PID loop that would have been sufficient on
+   its own.
+2. `-x` felt safer than `-f` because it matches the exact process name. On a box
+   where the stand-in and the live service are the SAME BINARY, matching by name
+   cannot distinguish them. Only the PID can.
+3. **The output lied.** Anyone reading that transcript, including me, would take
+   "(not used — stopping by PID instead)" as evidence the pattern kill did not
+   happen. I spent this session cataloguing instruments that answer confidently
+   about something other than what was asked, and then printed one.
+
+**Why it did not self-heal:** the unit is `Restart=on-failure` (`:426`), and
+`SIGTERM` is a clean exit, so systemd did not restart it. `NRestarts=0`.
+It stayed down until I started it by hand. A TERM to this service leaves the
+robot deaf with no automatic recovery.
+
+**Recovery:** `systemctl --user start` at 05:28:24Z, `/health` 200 on
+`192.168.200.2:18801` at 05:28:32Z. The unit reports `active` the instant it is
+started — it has no `ExecStartPost` readiness barrier — so `active` is not
+`serving` here, and the eight seconds between them are invisible to anyone
+polling the unit rather than the port.
+
+**Impact: unknown from this box, and I am not going to claim it was none.** The
+brain and its turn store are on gx10-1; nothing here can say whether an
+utterance was in flight. Any speech in that 22-second window was lost. The hour
+(05:28Z) makes a live turn unlikely, which is not the same as ruling it out.
+
+**What should change, beyond me being more careful:**
+
+* An `ExecStartPost` readiness poll on this unit, as Tier B's has, so `active`
+  means serving.
+* `Restart=always` deserves a look for this unit specifically: on-failure means
+  a clean kill leaves the robot deaf indefinitely.
+
+Both are unit edits to the live STT and neither was made — this task's hazards
+put that unit out of bounds, and a change to it is its own gated deploy brief.
