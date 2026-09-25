@@ -109,6 +109,52 @@ C.3. If speech degrades audibly or `underruns_speech` rises against the
 day before, the way back is taken and the finding recorded; the 4B is
 not deleted.
 
+C.4. (Part C's first read, 2026-09-25 02:42Z, results 102 at 6aec70b5; the
+day-two read amended from it.) Readable now: every Tier B consumer with
+rows on both sides is 2.3 to 3.5x faster with identical prompt tokens
+(gist 848 to 362.5 ms p50 at 340 prompt tokens both sides, p90 1,140 to
+525; predict 4,592 to 1,323; preoccupation 5,265 to 1,643; intent 1,052
+to 371; the check 1,074 to 392), 177 engine requests with 0 length, 0
+abort, 0 error, 0 preemptions; Tier A TTFT on Ryan's turns untouched.
+NOT readable, and C.1 corrected: the floor classifier has produced NO
+verdict since 2026-09-21 because `gates.py:1510-1516` returns on solo or
+name-hit before `_classify`, so with one person in the room it is never
+called; it is absent, not slower, and the day-two read needs a second
+voice or a driver. The resolution check ran on 5 of 5 passes (374 to 395
+ms against 1,061 to 1,083) and refused nothing, because no pass offered a
+resolved concern: untested on the rows, neither confirmed nor refuted;
+the day-two read presents an h07-shaped concern deliberately. intent_call
+is n 4 in one burst, and its `gate` column is NULL on all 19 rows ever:
+task 90's pre-gate has never fired (a finding for task 104). Speech:
+nothing he would hear (TTS first byte 531/568/684 against 557/583/688;
+underruns_speech 0.857 a reply at n 7 against 0.708 at n 24, max 1
+against 3, not a difference this n can call; the field is younger than
+the baseline). CONFOUNDS named: the 4B's last day was not a clean 4B day
+(task 99's windows lost 134 of 360 gist calls; a 0-of-138 against
+226-of-360 comparison is STRUCK wherever it appears); the 60-token
+ceiling landed at the perception restart; three instruments are younger
+than the baseline; the 01:54Z style restart sits inside the post window.
+Swap record corrected: ~5 min 20 s from process start to serving (not the
+bench's 91 s), two engine starts in the window (the unauthenticated-200
+fix), 9 gist calls lost to connection refused, no turn of Ryan's in
+flight. mind.loom and mind.reverie have 0 post-swap rows (the slowest
+consumers, unmeasured). The 1 Hz record is gx10-2's to read (Tier B busy
+share and GPU utilisation during syntheses).
+
+C.5. (gx10-2's half, 2026-09-25 02:45Z, 8930ce9e.) The swap window from the unit's
+journal: process 1 (container 427031) served 00:06:53 to 00:08:09Z WITH NO
+KEY FORWARDED, and the 00:07:37Z gist landed on it: the first production
+call on the new model was answered by the unauthenticated instance (bound
+to the p2p address, so the exposure was the link and the 76 s); process 2
+(container 429979) started 00:08:11Z and has served since 00:13:20Z; my
+"serving 00:12:32 to 00:13:32Z" was wrong twice. The record since 00:14Z
+(9,007 samples): Tier B busy 1.2 / 0.6 / 1.0 percent by hour, MemAvailable
+min 56.36 GiB, pressure never above 0.00, watchdog breaches 0, the engine
+50,697 MiB steady; a synthesis drives the GPU to 95 to 96 percent while it
+decodes and 0 between turns (mean 2.32 percent), and moves MemAvailable
+not at all: TTS costs GPU time, not memory. No turn-latency figure taken
+from the record.
+
 ## Hazards
 
 A model swap on the speech box is a publish: the step line, the way back

@@ -75,7 +75,131 @@ B.3. Whichever clears its hard lines lands at a gated restart with the
 knobs printed; whichever does not is recorded with its numbers, and the
 fault stays named in `docs/rules/tools.md`.
 
+## Part A answered, Part B re-ruled (2026-09-25 03:07Z, results 104 at a26100af)
+
+- THE GENERATOR IS OUR PROMPT: `prompts/TOOLS.md:150-153` says in capitals
+  "ALWAYS emit one short line of visible text before any tool call likely
+  to take more than about a second" with three worked examples, and the
+  failing replies are those phrases verbatim; the instruction defines a
+  complete deliverable and never says the turn must not end there. It is
+  byte-identical to task 73's day (since task 08); task 73's fix is a
+  history cut that is live, intact, and never addressed this (the bench
+  has no folded history, so 7/24 says nothing about the cut; on Ryan's
+  traffic 33/102 before the cut's restart and 2/6 after, p 1.0).
+- THE NO-CALL ROWS ARE THREE CLASSES: announced-and-abandoned,
+  confabulated, honestly refused. A1 and D have the SAME no-call rate
+  (p 1.0); D moved misses from announced to SILENT (a table, lamp and
+  window described without a look; a web prompt answered from memory with
+  a stale figure and no search), and D is today's live body. A binary
+  promise marker scores that move as an improvement. Every measurement in
+  this task uses the three-way classification.
+- THE MISFILE DROPS OUT: Ryan has asked for a reminder 0 times in 3,155
+  turns, `remember_fact` was called on 0 of 35 deferred-cue turns, and no
+  reminder tool exists among the nine offered; `TOOLS.md:146` tells the
+  model to say it will do it and not file it, a promise with no call BY
+  INSTRUCTION, so B.1's post-check (b) would fire on every correct
+  reminder reply. B.2 is struck; the absence of a reminder capability is
+  named in `docs/rules/tools.md` and put to Ryan as a question.
+- RULED, Part B as it now stands: (1) the fix is an edit to TOOLS.md's
+  placeholder section making the line explicitly the FIRST HALF of a turn
+  that must end in the call (the examples kept, each shown followed by
+  its call; "a look you announce and do not take is a lie" named), a
+  re-align and re-warm restart with the quiet rule; (2) measured on the
+  LIVE ARM first: against his 33/102, a true zero clears one-sided p < 0.05
+  at 0 of 9 promise-shaped turns (about 2.4 days), with the three classes
+  counted on every no-call turn, so a move to confabulation cannot pass;
+  the 24-prompt bench second if at all; (3) before the edit lands, one
+  read on his live replies since 01:54Z: the three classes on today's
+  body (arm D), because a rise in silent confabulation on his own turns is
+  the strong concern Ryan named for the style block, and only that read
+  can say; (4) the durable record: a boolean on the existing `tool_loop`
+  row (promise shape, call made) and `promises_cut` on the fold's ledger
+  row, no text, so task 73's fix and this one have a record that they
+  fired (`promises_cut` is in zero ledger rows across 17 restarts).
+- `intent_call.gate` is the EMPTY STRING on all 19 rows, not NULL
+  (`residents.py:373` writes `gate or ""`); sqlite3 renders both alike,
+  so a reader filtering `IS NULL` matches nothing for ever; the pre-gate
+  is wired on a live path, never fired in 19 rows (a 95 percent upper
+  bound of ~16 percent), has no reader and no production-path test; the
+  comment at `loop.py:358` is stale. Folded into (4): a test through the
+  production gated branch, the comment fixed.
+
+## Part B drafted; three rulings (2026-09-25 03:27Z, c047db72)
+
+- RULED ONE: land BOTH halves of the generator's fix: the placeholder
+  section (`TOOLS.md:149-165`, the number corrected from :143-160) rewritten
+  so the line is the first half of a turn that ends in the call, each
+  example shown with its call, the escape hatch closed ("never describe
+  what you didn't look at, or state a current fact you didn't search
+  for"), the reminder case handled by SCOPE (a wait that is about to
+  happen; `TOOLS.md:146` cited and blessed); AND the second copy at
+  `TOOLS.md:96` in the Camera section (the identical instruction and the
+  identical example phrase, the single most common failing reply), the
+  one-clause fix turned ON. A fix that leaves the same sentence intact
+  53 lines above is not a fix. Together +275 tokens, paid from the
+  bootstrap's filler (headroom ~586 after; the seal at 14,400 and the
+  prefix at 16,000 unchanged; THE WATCH: the turn the bootstrap crosses
+  14,400, every turn pays +1,600 cached tokens for ever, so the aligner's
+  counter is read at every prompt landing).
+- RULED TWO: round three's arms are no longer reproducible from HEAD
+  (AGENTS.md at HEAD is arm D byte for byte and the harness's guard
+  refuses, correctly); the redefined arms (A1/A2 = HEAD twice as the null
+  band; T1/T2 = TOOLS.md alone changed) with the sealed machinery imported
+  stand, recorded in results 94 as the reason round three cannot be
+  re-run unmodified.
+- RULED THREE: the live arm is the measurement; the bench runs second if
+  at all, with the engine's `_count` deltas and the clean rate stated, and
+  is not waited on; a quiet engine is task 106's. The three-class scoring
+  is the scorer (driven against round three's rows, reproducing the hand
+  read and printing NOT SHOWN on arm D's binary "pass"); the hedge-set
+  bug ("about"/"around" as prepositions) fixed and named.
+- Nothing lands before the confabulation read on the current body has a
+  number, except as the remedy if that read comes back bad. The draft
+  stays out of `prompts/` until then (the brain runs from the tree).
+- For `docs/rules/tools.md` beside the missing-reminder finding: nine
+  tools are offered live and the prompt's table lists eight (`rest`
+  offered and absent from the table; `echo` registered and not offered);
+  the table is not the offered set.
+
+## The live event and the ruling (2026-09-25 03:28Z, efe83b1f)
+
+Turn 7544 at 03:20:26Z on the landed configuration: 0 tool calls, 0 tool
+deltas, a 788-character spoken reply naming `web_search` twice, "my
+tools" and a prompt file that does not exist, promising a search and
+doing none; the TTS said it all to Ryan. Narration and a promise without
+a call in one turn, two of the four triggers he named. It is an EVENT,
+not a rate: M21 1 of 471 pre-block against 1 of 13 post-block, p 0.053;
+the bench predicts the block narrates LESS (A1 9/155 against D 3/153);
+the no-call rate is unmoved; D's silent misses against A1's announced
+ones read p 0.11 and 0.16, so "the block raised confabulation" is not
+established and the earlier stronger wording is withdrawn. Power: a
+D-sized rise (13 percent) is decidable at n 23 no-call turns (10 banked;
+about 10:30Z); a 3x rise needs 2,470 (seven weeks); a 2x rise is not
+reachable, ever, so "wait for more data" is not a plan at 2x.
+
+RULED: (1) the 104 fix (both halves) LANDS NOW as the remedy for what
+happened, at the next gated restart under the quiet rule, because it
+targets the generator of the promise regardless of the block question;
+the live arm's 0-of-9 read starts from that restart with the three
+classes. (2) The style block STAYS: one event at p 0.053 against a marker
+the bench says moved the other way is not a number, and landing a
+removal on it would be the n = 4 reasoning this project has been burned
+by. (3) The confabulation read is re-taken at ~10:30Z when n reaches 23,
+on the body as it then is (the 104 fix in), and the M21c marker is
+widened to every prompt file name. (4) Task 104 item 4 gains the
+grounding field: a char count and hash of the room/gist block that went
+into each request, so "the block was present" and "the block was empty"
+can be told apart after the fact without recording one character of the
+scene; CONFAB stays a mechanical upper bound a human reads.
+
 ## Hazards
+
+The four-clause gate reads open at 7 to 10 ambient calls a minute
+(results 100 Part F), so this bench's arms need SEV paused for the arm or
+a motion/presence predicate read from `room_now` before the first
+request (task 106 Part C names the mechanism; until it exists, the arm
+records the engine's `_count` deltas and drops contaminated rows as task
+94 did, and states the clean rate).
 
 Nothing of Ryan's text in any row (promise shapes by marker name;
 reminders by cue flags and lengths). The bench runs on Tier A at the

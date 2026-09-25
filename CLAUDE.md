@@ -920,7 +920,15 @@ other worker's box; a brief names the box it is for.
   read after every restart and an orphan is cleared or the app
   restarted, never assumed.
 - The quiet gate is a quiet-session gate, not a quiet-engine gate.
-  The engine on gx10-1 serves about two requests a minute of
+  The engine on gx10-1 serves ambient traffic of about 0.5 requests a
+  minute idle and 7 to 10 a minute under sustained motion, capped at 10
+  by SEV's 6 s cooldown, every day since 09-19 (results 100 Part F,
+  2026-09-25; the earlier "about two a minute" was a mean over that
+  bimodal distribution and reading it as a healthy ceiling made an
+  ordinary evening look like an incident); 95 percent of it is SEV's
+  describe through its own stdlib client, which the gateway ledger
+  under-reports 4.7x because SEV writes a row only for a describe that
+  yields an event. The traffic is
   background traffic the brain's `runs` and `turns` tables cannot see
   (perception's gist stage, SEV, the warm loop, the appraiser, the
   inner voice), so a bench "at the gate" is exposed to it: on
@@ -961,7 +969,12 @@ other worker's box; a brief names the box it is for.
   gates fail open when the voice gateway is dead and the describe
   free-runs at its 6 s cooldown (12 to 169 calls an hour, 14x), so a
   bench's "clean rate" measured through such an hour is an artefact
-  (task 94 B's hold, gx10-1).
+  (task 94 B's hold, gx10-1). CORRECTED 2026-09-25 (results 100 Part F):
+  the 8.4-a-minute rate is NOT an outage signature; the same rate occurs
+  on every ordinary day under motion, and `lowfire_failopen`, the counter
+  the fail-open mechanism would move, read 0 in every bucket including
+  the outage's. A quiet engine cannot be read from the four-clause gate;
+  a Tier A bench needs SEV paused or a motion predicate (task 106).
   The second clause is bounded by the engine's own start, not by the
   window: "no engine-side ERROR run since the engine last began
   serving", because a fixed window false-positives on every planned
@@ -1020,6 +1033,11 @@ other worker's box; a brief names the box it is for.
   without the suffix, and the three traps fail in three directions: too
   few (T against space), too many (epoch against text), one second short
   (the `Z`).
+  And sqlite3's shell renders the empty string and NULL identically, so a
+  column read as "NULL on every row" may be `''` on every row and a reader
+  filtering `IS NULL` matches nothing for ever (`intent_call.gate`,
+  written as `gate or ""`, 2026-09-25); a NULL claim is checked with
+  `typeof()` or `IS NULL` against `= ''` in the same query.
   A fourth, the empty bound: a cutoff variable left at its empty default
   (`ts >= ''`) admits every row ever written; on 2026-09-24 a gate
   called directly, bypassing its argument parsing, ran its serve-line
@@ -1282,6 +1300,22 @@ other worker's box; a brief names the box it is for.
   before it), while he is awake and talking; when he is away the direct
   read alone decides (gx10-1, 2026-09-25 01:54Z, held ten minutes after
   his 01:43:33Z turn).
+- `make lint` gates every push from 2026-09-25 (task 105 took the tree
+  from 300 to 0); `make test` joins it once the one clock-dependent test
+  is fixed (task 105 B.7). Three traps from that pass: a test that builds
+  a day from `date.today()` against rows stamped in UTC fails on the
+  clock seven hours a day (`tests/contract/test_console_api.py:332`,
+  17:00 PDT to midnight), and a gate that fails on the clock trains the
+  push past it, so the day is derived from the row the test seeds; a
+  `# noqa` on a line INSIDE a triple-quoted payload string is payload, so
+  a lint edit in a file that writes files is checked by the bytes it
+  writes (the module's string constants before and after), never by its
+  diff, which read correct while two shell payloads had changed; and a
+  grep for `Error` over pytest output matches `_error` inside test names
+  and reads a collection list as a failure list, so pytest verdicts are
+  read from anchored lines (`^FAILED `) or the summary count (gx10-2,
+  2026-09-25 03:3xZ; the second and third are the instrument-shaped
+  family, eleven in one day on one box).
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one
