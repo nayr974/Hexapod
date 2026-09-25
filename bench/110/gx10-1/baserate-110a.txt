@@ -1,0 +1,236 @@
+TASK 110 A.1 -- THE BASE RATE ON ARM A, and the POWER LINE.
+taken on gx10-1 at 2026-09-25T19:43:35Z, read-only, nothing sent.
+
+$ .venv/bin/python bench/110/gx10-1/baserate_110.py --census --ids
+==============================================================================
+TASK 110 A.1 -- THE BASE RATE ON ARM A (the live layout), from the archive
+==============================================================================
+
+SESSION CENSUS, assistant rows, the grouping applied before any count:
+    SELECT session_id, count(*) FROM turns WHERE role='assistant' GROUP BY session_id ORDER BY 2 DESC
+    reachy                              2942   KEPT (his conversation)
+    reachy-iv                            105   excluded
+    bench19-speak                        101   excluded
+    ceiling-8                             82   excluded
+    ceiling-6                             66   excluded
+    history-probe                         60   excluded
+    ceiling-4                             55   excluded
+    ceiling-2                             54   excluded
+    fold-probe                            30   excluded
+    busy-probe                            18   excluded
+    partE-baseline                        13   excluded
+    partE-baseline2                       13   excluded
+    per-turn-8                            12   excluded
+    per-turn-8b                           12   excluded
+    t22-probe                             12   excluded
+    bench-56-A-178997794570a18e           10   excluded
+    bench-56-B-17899765356b5f0e           10   excluded
+    bench-56-C-178998036867a633           10   excluded
+    bench-56-D-1789975109a53922           10   excluded
+    per-turn-final                        10   excluded
+    t21b8                                  9   excluded
+    addendum-probe                         8   excluded
+    busy-probe-2                           7   excluded
+    busy-probe-1                           6   excluded
+    t21b2                                  5   excluded
+    parte-probe                            4   excluded
+    partf-probe                            3   excluded
+    partE-smoke                            2   excluded
+    preempt-probe3                         2   excluded
+    restart-probe                          2   excluded
+    addendum13-probe                       1   excluded
+    bench-73-d4-111722                     1   excluded
+    console-probe                          1   excluded
+    deepthink-probe                        1   excluded
+    preempt-probe                          1   excluded
+    preempt-probe2                         1   excluded
+
+POPULATION QUERY:
+    SELECT id, ts, role, text, speech_outcome FROM turns WHERE session_id='reachy' ORDER BY id
+    then: R spoken, the next turn a user turn <= 60 chars matching BACKREF, and an assistant reply after it.
+
+  admitted exchanges: 56
+    UNDERSTOOD     36    64.3 %
+    LOST-ASKS       1     1.8 %
+    LOST-OTHER     17    30.4 %
+    ADJUDICATE      2     3.6 %
+    LOST (ASKS+OTHER) 18/56 = 32.1 % of all admitted; 18/54 = 33.3 % of the DECIDED rows
+    ADJUDICATE 2/56 = 3.6 % -- the instrument's own blind fraction, published with every rate
+
+  by day (admitted / LOST):
+    2026-09-07    9 / 1
+    2026-09-08    2 / 1
+    2026-09-11    6 / 2
+    2026-09-12   12 / 2
+    2026-09-13    5 / 3
+    2026-09-14    2 / 2
+    2026-09-16    3 / 1
+    2026-09-17    1 / 1
+    2026-09-18    2 / 0
+    2026-09-19    3 / 2
+    2026-09-21    3 / 0
+    2026-09-23    5 / 1
+    2026-09-24    1 / 0
+    2026-09-25    2 / 2
+
+  anchor-set sizes on the admitted R's (the scoreability of a unit):
+    min 0  p25 4  median 8  p75 16  max 43   zero-anchor exchanges: 3
+
+  SENSITIVITY -- the instrument's own two biases, both directions:
+    (i) a unit whose anchor set is SMALL cannot show UNDERSTOOD.  This is
+        scoreability, not a value filter: the rows are not removed for their
+        outcome, they are removed because the instrument cannot read them.
+        anchors >= 0   n=56  UNDERSTOOD 36  LOST 18  ( 32.1 %)  ADJ 2
+        anchors >= 1   n=53  UNDERSTOOD 36  LOST 16  ( 30.2 %)  ADJ 1
+        anchors >= 3   n=48  UNDERSTOOD 36  LOST 11  ( 22.9 %)  ADJ 1
+        anchors >= 6   n=35  UNDERSTOOD 29  LOST 6   ( 17.1 %)  ADJ 0
+        anchors >= 10  n=26  UNDERSTOOD 25  LOST 1   (  3.8 %)  ADJ 0
+    (ii) LOST-OTHER is a CEILING on the fault, not a floor: a reply that
+         engages R by pronoun alone carries no anchor and lands there.
+         The reply-length distribution of LOST-OTHER says how much room
+         that leaves.
+        LOST-OTHER  n=17  reply chars: min 87 median 249 max 631
+        UNDERSTOOD  n=36  reply chars: min 96 median 375 max 968
+
+  CLARIFY marker census on the LOST-ASKS rows:
+    {'ECHO': 1, 'WHATDIDI': 1}
+
+  the id list, so the population can be rebuilt (CLAUDE.md: a base rate is published with its predicate and its id list, or not at all):
+    R=2938   u=2939   reply=2940   2026-09-07T15:33:40.650Z  Rchars=262   anchors=11  hits=5  UNDERSTOOD
+    R=2964   u=2965   reply=2966   2026-09-07T16:01:04.812Z  Rchars=337   anchors=13  hits=3  UNDERSTOOD
+    R=3036   u=3037   reply=3038   2026-09-07T18:00:32.005Z  Rchars=356   anchors=3   hits=1  UNDERSTOOD
+    R=3060   u=3061   reply=3062   2026-09-07T18:12:37.506Z  Rchars=369   anchors=13  hits=4  UNDERSTOOD
+    R=3130   u=3131   reply=3132   2026-09-07T18:38:32.891Z  Rchars=189   anchors=4   hits=0  ADJUDICATE
+    R=3212   u=3213   reply=3214   2026-09-07T20:11:06.235Z  Rchars=279   anchors=11  hits=3  UNDERSTOOD
+    R=3226   u=3231   reply=3232   2026-09-07T20:18:10.634Z  Rchars=296   anchors=7   hits=0  LOST-OTHER
+    R=3242   u=3245   reply=3246   2026-09-07T20:24:08.621Z  Rchars=314   anchors=11  hits=6  UNDERSTOOD
+    R=3282   u=3283   reply=3284   2026-09-07T21:27:52.257Z  Rchars=390   anchors=18  hits=5  UNDERSTOOD
+    R=3306   u=3307   reply=3308   2026-09-08T02:31:23.754Z  Rchars=15    anchors=0   hits=0  LOST-OTHER
+    R=3316   u=3317   reply=3318   2026-09-08T02:47:11.126Z  Rchars=341   anchors=13  hits=2  UNDERSTOOD
+    R=3434   u=3435   reply=3436   2026-09-11T04:25:43.293Z  Rchars=245   anchors=12  hits=4  UNDERSTOOD
+    R=3470   u=3471   reply=3472   2026-09-11T04:37:02.054Z  Rchars=682   anchors=29  hits=1  UNDERSTOOD
+    R=3490   u=3491   reply=3492   2026-09-11T04:47:03.034Z  Rchars=394   anchors=16  hits=6  UNDERSTOOD
+    R=3516   u=3517   reply=3518   2026-09-11T05:00:45.469Z  Rchars=131   anchors=4   hits=0  LOST-OTHER
+    R=4124   u=4125   reply=4126   2026-09-11T20:39:16.624Z  Rchars=381   anchors=17  hits=2  UNDERSTOOD
+    R=4186   u=4187   reply=4188   2026-09-11T22:49:52.136Z  Rchars=21    anchors=1   hits=0  LOST-OTHER
+    R=4202   u=4203   reply=4204   2026-09-12T00:54:42.463Z  Rchars=37    anchors=2   hits=0  LOST-OTHER
+    R=4204   u=4205   reply=4206   2026-09-12T00:59:36.489Z  Rchars=631   anchors=32  hits=20 UNDERSTOOD
+    R=4210   u=4211   reply=4212   2026-09-12T01:06:40.859Z  Rchars=204   anchors=5   hits=1  UNDERSTOOD
+    R=4212   u=4213   reply=4214   2026-09-12T01:07:11.111Z  Rchars=692   anchors=30  hits=7  UNDERSTOOD
+    R=4220   u=4221   reply=4222   2026-09-12T01:12:12.105Z  Rchars=284   anchors=15  hits=4  UNDERSTOOD
+    R=4346   u=4347   reply=4348   2026-09-12T02:29:46.876Z  Rchars=74    anchors=3   hits=1  UNDERSTOOD
+    R=4372   u=4373   reply=4374   2026-09-12T03:29:56.825Z  Rchars=644   anchors=35  hits=10 UNDERSTOOD
+    R=4394   u=4395   reply=4396   2026-09-12T03:44:25.727Z  Rchars=428   anchors=21  hits=3  UNDERSTOOD
+    R=4630   u=4631   reply=4632   2026-09-12T13:02:56.551Z  Rchars=78    anchors=2   hits=0  LOST-OTHER
+    R=4634   u=4635   reply=4636   2026-09-12T18:16:18.087Z  Rchars=272   anchors=11  hits=1  UNDERSTOOD
+    R=4660   u=4661   reply=4662   2026-09-12T18:40:14.401Z  Rchars=312   anchors=13  hits=6  UNDERSTOOD
+    R=4698   u=4701   reply=4702   2026-09-12T20:19:47.892Z  Rchars=335   anchors=17  hits=3  UNDERSTOOD
+    R=4725   u=4726   reply=4727   2026-09-13T00:38:39.114Z  Rchars=216   anchors=6   hits=0  LOST-OTHER
+    R=4727   u=4729   reply=4731   2026-09-13T00:39:07.069Z  Rchars=413   anchors=21  hits=3  UNDERSTOOD
+    R=4888   u=4889   reply=4890   2026-09-13T06:02:30.800Z  Rchars=3     anchors=0   hits=0  LOST-OTHER
+    R=4939   u=4940   reply=4941   2026-09-13T06:53:33.391Z  Rchars=146   anchors=8   hits=0  LOST-OTHER
+    R=4985   u=4986   reply=4987   2026-09-13T23:21:11.737Z  Rchars=34    anchors=0   hits=0  ADJUDICATE
+    R=5120   u=5121   reply=5122   2026-09-14T04:03:45.313Z  Rchars=129   anchors=5   hits=0  LOST-OTHER
+    R=5268   u=5269   reply=5270   2026-09-14T23:58:25.839Z  Rchars=67    anchors=1   hits=0  LOST-OTHER
+    R=5905   u=5907   reply=5908   2026-09-16T02:03:19.020Z  Rchars=212   anchors=7   hits=0  LOST-OTHER
+    R=5950   u=5951   reply=5952   2026-09-16T03:58:19.822Z  Rchars=223   anchors=10  hits=1  UNDERSTOOD
+    R=5994   u=5995   reply=5996   2026-09-16T04:33:36.322Z  Rchars=373   anchors=16  hits=3  UNDERSTOOD
+    R=6333   u=6334   reply=6336   2026-09-17T21:09:57.108Z  Rchars=21    anchors=1   hits=0  LOST-OTHER
+    R=6408   u=6409   reply=6410   2026-09-18T15:18:25.364Z  Rchars=158   anchors=6   hits=1  UNDERSTOOD
+    R=6458   u=6459   reply=6460   2026-09-18T21:51:23.987Z  Rchars=172   anchors=4   hits=1  UNDERSTOOD
+    R=6532   u=6533   reply=6534   2026-09-19T01:52:57.838Z  Rchars=94    anchors=7   hits=1  UNDERSTOOD
+    R=6606   u=6607   reply=6608   2026-09-19T05:09:24.027Z  Rchars=142   anchors=4   hits=0  LOST-OTHER
+    R=6732   u=6733   reply=6734   2026-09-19T08:25:47.150Z  Rchars=218   anchors=9   hits=0  LOST-OTHER
+    R=6961   u=6962   reply=6963   2026-09-21T04:19:37.672Z  Rchars=145   anchors=4   hits=2  UNDERSTOOD
+    R=6995   u=6996   reply=6997   2026-09-21T06:52:58.235Z  Rchars=181   anchors=8   hits=1  UNDERSTOOD
+    R=7142   u=7143   reply=7144   2026-09-21T19:59:03.598Z  Rchars=150   anchors=3   hits=1  UNDERSTOOD
+    R=7258   u=7260   reply=7262   2026-09-23T04:23:05.555Z  Rchars=169   anchors=7   hits=1  UNDERSTOOD
+    R=7262   u=7263   reply=7264   2026-09-23T04:23:38.376Z  Rchars=461   anchors=17  hits=5  UNDERSTOOD
+    R=7298   u=7300   reply=7302   2026-09-23T08:07:09.213Z  Rchars=96    anchors=4   hits=4  UNDERSTOOD
+    R=7314   u=7315   reply=7316   2026-09-23T08:11:42.304Z  Rchars=612   anchors=27  hits=0  LOST-OTHER
+    R=7398   u=7401   reply=7402   2026-09-23T22:49:00.268Z  Rchars=551   anchors=19  hits=2  UNDERSTOOD
+    R=7500   u=7501   reply=7502   2026-09-24T15:38:01.122Z  Rchars=714   anchors=43  hits=2  UNDERSTOOD
+    R=7564   u=7565   reply=7566   2026-09-25T05:43:00.432Z  Rchars=128   anchors=3   hits=0  LOST-OTHER
+    R=7582   u=7583   reply=7584   2026-09-25T16:40:17.266Z  Rchars=101   anchors=3   hits=0  LOST-ASKS
+
+$ .venv/bin/python bench/110/gx10-1/power_110.py
+==============================================================================
+TASK 110 A.1 -- THE POWER LINE, before any arm exists
+==============================================================================
+
+-- THE BASE RATE ON ARM A, from the archive, on the BENCH'S predicate --
+    predicate: reachy / assistant / spoken / len in [120,300) / anchors >= 5
+    n = 16  UNDERSTOOD 10  LOST-ASKS 0  LOST-OTHER 6  ADJUDICATE 0
+    p(UNDERSTOOD) = 0.625   95 % Wilson [0.386, 0.815]
+    p(LOST)       = 0.375
+    THE INTERVAL IS THE POINT: a base rate from 16 live exchanges is
+    not a precise number, so the n below is computed ACROSS the
+    interval and the largest is the one pre-registered.
+
+-- PAIRED (PRIMARY): units needed, McNemar exact, one-sided a=0.05 --
+     p_ctrl   p_arm   swap   units   (swap = units the candidate LOSES that the control won)
+      0.390    0.80   0.00      11
+      0.390    0.80   0.05      10
+      0.390    0.80   0.10      13
+      0.390    0.90   0.00       9
+      0.390    0.90   0.05       9
+      0.390    0.90   0.10      11
+      0.390    0.95   0.00       9
+      0.390    0.95   0.05       8
+      0.390    0.95   0.10      10
+      0.625    0.80   0.00      26
+      0.625    0.80   0.05      29
+      0.625    0.80   0.10      42
+      0.625    0.90   0.00      17
+      0.625    0.90   0.05      21
+      0.625    0.90   0.10      23
+      0.625    0.95   0.00      14
+      0.625    0.95   0.05      18
+      0.625    0.95   0.10      21
+      0.820    0.90   0.00      57
+      0.820    0.90   0.05      89
+      0.820    0.90   0.10     125
+      0.820    0.95   0.00      35
+      0.820    0.95   0.05      48
+      0.820    0.95   0.10      64
+
+-- UNPAIRED (cross-check): n PER ARM, Fisher one-sided, a=0.05 --
+     p_ctrl   p_arm   n/arm
+      0.390    0.80      11
+      0.390    0.90      10
+      0.390    0.95       6
+      0.625    0.80      42
+      0.625    0.90      15
+      0.625    0.95      10
+      0.820    0.90     114
+      0.820    0.95      42
+
+-- WHAT A NULL AT A GIVEN UNIT COUNT CANNOT SAY --
+     16 units: an all-gain candidate needs 5 discordant units to clear 0.05; at the point estimate it would show ~4. A null here excludes a gain of about 17.1 points or more only if the candidate is perfectly monotone.
+     20 units: an all-gain candidate needs 5 discordant units to clear 0.05; at the point estimate it would show ~6. A null here excludes a gain of about 13.9 points or more only if the candidate is perfectly monotone.
+     24 units: an all-gain candidate needs 5 discordant units to clear 0.05; at the point estimate it would show ~7. A null here excludes a gain of about 11.7 points or more only if the candidate is perfectly monotone.
+     30 units: an all-gain candidate needs 5 discordant units to clear 0.05; at the point estimate it would show ~8. A null here excludes a gain of about 9.5 points or more only if the candidate is perfectly monotone.
+     40 units: an all-gain candidate needs 5 discordant units to clear 0.05; at the point estimate it would show ~11. A null here excludes a gain of about 7.2 points or more only if the candidate is perfectly monotone.
+     60 units: an all-gain candidate needs 5 discordant units to clear 0.05; at the point estimate it would show ~16. A null here excludes a gain of about 4.9 points or more only if the candidate is perfectly monotone.
+
+-- THE ROW-LEVEL SECONDARY, and its clustering --
+    3 seeds per unit per arm.  The PRIMARY is at the
+    UNIT level, each unit's arm outcome the MAJORITY over its seeds
+    (odd, so no tie).  A row-level Fisher over all seeds is reported
+    BESIDE it and is NOT the primary: rows from one unit share R, the
+    referring line and the layout, so they are not n independent
+    observations and a row-level p overstates its own confidence.
+
+-- LOST-ASKS ALONE IS NOT POWERED, and this is the honest line --
+    live LOST-ASKS over every admitted exchange: 1/56 = 1.8 %
+    rule of three for a clean zero at that rate: n = 167 units
+    smallest arm n for 0 against that control: 1064
+    So LOST-ASKS -- the class Ryan's own row belongs to -- is
+    DESCRIPTIVE-ONLY on a bench of this size.  It is reported, it is
+    never the verdict, and a bench that sees zero of it has shown
+    nothing about it.
+
+-- THE REGRESSION GATE'S OWN POWER (the three-class axis) --
+    smallest_rise_k(24, 1, 24) = 6 -- at 24 units a CONFAB rise is only significant from that count up;
+    a rise of 1 or 2 is inside chance and is reported as such, and a
+    rise of ANY size alongside a fall is still read as a REGRESSION.
