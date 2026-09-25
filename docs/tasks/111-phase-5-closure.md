@@ -212,6 +212,15 @@ boot WARNING; a per-boot awk slice with head -400 read 0 occurrences on
 four boots where grep -c read 46, the bad-instrument shape again, caught by
 asking a second way.
 
+E.4 DECIDED (2026-09-25 19:43Z, Ryan): "Enforce the sleeping gate." `BRAIN_GATE_REST=enforce`
+(gates.py:345, 390; default shadow) goes into brain.env by the file's
+convention and lands at gx10-1's next gated restart under the standing
+order; the step line prints the knob off the child; the first `stir` and
+the first `wake` rulings under enforce are read from the gateway ledger by
+id when they occur (a stir emits the body frame for the first time), so the
+gate is seen to act and not only to log. Results 111 §6.3.12 closes on that
+read.
+
 ## Order and cadence
 
 Part A this weekend (record only). Part E's questions to Ryan in one
