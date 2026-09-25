@@ -316,6 +316,23 @@ boxes' records (gx10-2's build record and gx10-1's bench), dated; the
 planning session rules it, so it is not one box rewriting another's
 framing unasked.
 
+## B.2 and B.5 LIVE (2026-09-25 23:30Z, gx10-1): brain restart 23:27:04Z, child 915793
+
+Results 110 landed (0da37851 / 13f79975, +562 lines, the header amended on
+the ruling). Gate open, quiet 18,475 s, the tree green at 6,339 before.
+Knobs off the child: BRAIN_RECAP_TAIL_LINES 2, BRAIN_HISTORY_LINE_STAMPS 1,
+BRAIN_GATE_REST enforce, BRAIN_HISTORY_DEFER_RESEAL 1, BRAIN_PREFIX_BLOCK
+1600, BRAIN_VOICE_SECOND_PASS 1, BRAIN_ALIGN_HEAD_CONTINUES unset (B.1
+struck). Aligner skipped 0 everywhere, bootstrap 13926 -> 16000 at slack
+567, unchanged; the history reseal 13799 -> 14400 slack 567. B.5's cost has
+eaten no slack YET because a fresh process's region holds only the
+bootstrap's entries; the live region's line count times 5 plus 8 a marker
+is taken when his conversation refills it, and results 110 says so rather
+than carrying a formula (the bench's shape: 13 lines, 73 tokens against
+731 slack). The prompt tree unchanged (arm T). Waiting on Ryan: his ear on
+the recap and the stamps; the UNDERSTOOD / LOST read on his exchanges; the
+live region's stamp cost.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench
