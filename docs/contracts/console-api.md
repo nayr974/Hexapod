@@ -35,6 +35,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 |---|---|
 | `GET /api/state/{table}?where=...&order=...&limit=...` | rows, via `Store.query`; `where` is a JSON object in the query string |
 | `GET /api/state/{table}/{key}` | one keyed row |
+| `GET /api/overview` | one composite poll, one key per domain (task 112 B.1) — see below |
 | `GET /api/runs?since=&limit=` | the run ledger with gate decisions and timings |
 | `GET /api/turns?session=&since=&limit=` | the transcript |
 | `GET /api/jobs?stamps=` | jobs with schedule, last run, after-guard state. *(task 21 Part D.3, added)* The nightly window's completion stamps (`nightly:<faculty>@<date>`, `weekly:<faculty>@<sunday>`) are **excluded by default**; `?stamps=1` includes them, and `stamps_hidden` counts what was left out |
@@ -48,6 +49,65 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/prompt?session=&limit=` | *(task 98, added)* **the picker for the Prompt view**: the assembled contexts the brain still holds, newest first, one row per turn (`id`, `session_id`, `at`, `assemblies`, `prefix_tokens`, `tail_tokens`, `total_tokens`, `history_turns`, `truncated`, `scene_in_prompt`, and `said` — the first 120 characters of that turn's words, so a person can recognise the turn). No prompt text beyond `said`; `sessions[]` and `ring` carry the ring's bounds and counts |
 | `GET /api/prompt/latest?session=` | *(task 98, added)* **the context the robot was fed most recently**, whole: both messages verbatim, the blocks each message is made of, the seal, the scene, and the tokens. `?session=` picks a session; without it, the newest of any. **404** when nothing has been assembled yet |
 | `GET /api/prompt/{prompt_id}` | *(task 98, added)* one held context, the same document. `prompt_id` is the ring's own integer id (nothing hands a `run_id` to the assembler). **404** when it has been evicted or the brain has restarted since; **422** for an id that is not an integer. Both of these and the row above answer **503** on a brain with no context assembler |
+
+## The overview poll (task 112 B.1)
+
+`GET /api/overview` — the Organism View's badges in **one** call instead of
+seven. Read-only. No parameters.
+
+**Shape.** Seven domain keys, plus `ts`, `window_s` and `absent`:
+
+| key | fields |
+|---|---|
+| `world` | `camera_ok`, `room_age_s`, `n_present`, `objects_n`, `gist_age_s` |
+| `perceive` | `faults`, `sev_last_s`, `describes_per_min` |
+| `feel` | `valence`, `arousal`, `emotion`, `drives`, `rest` |
+| `think` | `route_last`, `intent_last`, `preoccupation`, `rhythm_cell` |
+| `act` | `runs_today`, `last_run_state`, `muted`, `robot_app` |
+| `remember` | `becoming_date`, `episodes_n`, `people_n`, `things_n` |
+| `quiet` | `engagement`, `rest_beats`, `muted` |
+
+**`absent` is part of the contract, not a debug aid.** Every `null` above
+appears in `absent` keyed `"<domain>.<field>"` with the reason it is null. A
+reader never has to decide whether a field is zero, unwritten or broken.
+**A field with no writer is `null`, never a stand-in**: a badge reading 0
+because nobody writes the number is worse than a badge reading nothing,
+because 0 is a reading.
+
+Fields with **no writer in the store today**, and so always `null`:
+
+* `act.robot_app` — nothing records whether the robot app is attached;
+  `/api/health` covers the engines, not the app.
+
+Fields **derived rather than stored**, named as such:
+
+* `world.camera_ok` — no stored boolean exists. `CameraHealth` raises and
+  clears `camera_fault` rows, so "ok" is the absence of a recent fault. With
+  **no** perception rows at all it is `null`, because the absence of a fault is
+  then not evidence of health.
+
+**`think.preoccupation` carries `{present, chars, age_s}` and never the text.**
+A preoccupation is Ryan's words. The badge needs to know there is one and how
+old; the words are not a badge. The same rule governs every field here — counts,
+stamps, labels, lengths, and no text of his anywhere in the response.
+
+**Ages, not timestamps** (`room_age_s`, `gist_age_s`, `sev_last_s`): the page
+wants "how stale is this", and computing it client-side would put the browser's
+clock in the answer. The raw stamps stay on each domain's own route.
+
+**Bounds.** Four reads, **one query per table at most** — `state` (all keys in
+one `IN`), `entities`, `runs`, `ledger`. Row caps: ledger 4,000, entities
+5,000, runs 2,000. Rates are over a 300 s window, reported as `window_s`.
+Measured **under 50 ms on a seeded store**, asserted by
+`tests/contract/test_console_overview.py`.
+
+**Concurrency: it sheds, it does not queue.** One composite read at a time
+(`OVERVIEW_CONCURRENCY = 1`); a second concurrent caller gets **503** with
+`retry_after_s: 1` and the reason, immediately. The API must never block the
+turn path, and a queue of polls from several open browser tabs would sit in
+front of the robot's own store work. Two concurrent reads of the same four
+tables would return the same badges a moment apart, so the second buys nothing
+and costs the turn path.
 
 ## Write paths
 

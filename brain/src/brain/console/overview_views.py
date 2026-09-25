@@ -1,0 +1,306 @@
+"""`GET /api/overview`: one composite poll for the Organism View's badges.
+
+TASK 112 B.1. The console's map wants one number per domain at a glance, and
+today that costs a page seven or eight separate calls. This is the one call.
+
+**THE RULES THIS ROUTE IS BUILT UNDER, and each of them is load-bearing:**
+
+* **Every field comes from a table or state key that EXISTS TODAY.** Nothing
+  here asks a writer to start writing. A field whose writer does not exist is
+  `null` and says why in `absent` -- never a zero, never an empty string, never
+  a plausible-looking stand-in. A badge showing 0 because nobody writes the
+  number is worse than a badge showing nothing, because 0 is a reading.
+* **One query per table at most.** The `state` table's many keys arrive in a
+  single `IN` read, not one read per key; `entities`, `runs` and `ledger` are
+  one each. Four queries answer seven domains.
+* **Read-only, and it never blocks the turn path.** No write, not even a
+  `source: console` row on the way out, and the caller holds a `Semaphore` that
+  sheds with 503 rather than queueing behind the robot's own work.
+* **No text of Ryan's, in any field.** Counts, stamps, labels, lengths and
+  enumerated states only. `objects_n` is a count; the objects' names are not
+  here. That is the task's hazard and it is why several obvious-looking fields
+  below carry a length instead of a value.
+
+**Ages, not timestamps, for the things a badge shows.** `room_age_s` rather
+than `room_ts`: the page wants "how stale is this" and computing it client-side
+would put the browser's clock in the answer. The raw stamp is on the domain's
+own route for anyone who needs it.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import logging
+from collections.abc import Mapping
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+#: The `state` keys this route reads, in ONE query. Adding a key here costs
+#: nothing; adding a query does.
+STATE_KEYS = (
+    "room_now", "mute", "rest", "body_pose",
+    "mind.mood", "mind.drives", "mind.route", "mind.intent",
+    "mind.preoccupation", "mind.rhythm_now", "mind.becoming",
+    "mind.episodic", "mind.people", "mind.engagement", "mind.rest_beats",
+)
+
+#: The ledger SOURCE whose rows carry these events. `ledger`'s columns are
+#: `id, ts, writer, source, json` -- there is NO `event` column, the event name
+#: lives inside the json payload (`store.md:103`). So the one read filters on
+#: `source`, which is a real column and therefore indexed, and the events are
+#: picked out of the payload in Python. Filtering on a column that does not
+#: exist raises `ColumnError`, which is how this was caught rather than
+#: silently returning nothing.
+LEDGER_SOURCE = "perception"
+#: The event names inside that source's payloads that a badge reads.
+LEDGER_EVENTS = ("gist_call", "sev_call", "sev_event", "describe", "camera_fault")
+
+#: How far back the rate fields look. A minute is too short to be stable and a
+#: day is not "now"; five minutes is what the map's badge means by "lately".
+RATE_WINDOW_S = 300.0
+
+#: The ledger read's row cap. The window above at a generous 10 rows/s would be
+#: 3,000; 4,000 leaves headroom and still bounds the read.
+LEDGER_CAP = 4000
+#: `entities` and `runs` caps. Both are counted, not listed.
+ENTITY_CAP = 5000
+RUN_CAP = 2000
+
+
+def _rows(store: Any, table: str, **kw: Any) -> list[dict[str, Any]]:
+    try:
+        return list(store.query(table, **kw))
+    except Exception:  # noqa: BLE001 - a badge shows what it can and says the rest
+        log.warning("console: %s could not be read for the overview", table,
+                    exc_info=True)
+        return []
+
+
+def _epoch(value: Any) -> float | None:
+    if isinstance(value, int | float):
+        return float(value)
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return _dt.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _age(ts: Any, now: float) -> float | None:
+    """Seconds since `ts`, or None. Never negative: a stamp from the future is
+    a clock fault, and 0 would hide it."""
+    at = _epoch(ts)
+    if at is None:
+        return None
+    return round(max(0.0, now - at), 1)
+
+
+def _payload(row: Any) -> dict[str, Any]:
+    body = (row or {}).get("json")
+    return body if isinstance(body, dict) else {}
+
+
+def _num(value: Any) -> float | None:
+    return float(value) if isinstance(value, int | float) else None
+
+
+def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
+    """One key per domain, every field sourced or `null` with its reason."""
+    now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
+    absent: dict[str, str] = {}
+
+    # ---- the four reads -------------------------------------------------
+    state = {r.get("key"): _payload(r)
+             for r in _rows(store, "state", where={"key": list(STATE_KEYS)})}
+    entities = _rows(store, "entities", limit=ENTITY_CAP)
+    runs = _rows(store, "runs", order="id desc", limit=RUN_CAP)
+    ledger = _rows(store, "ledger", where={"source": LEDGER_SOURCE},
+                   order="id desc", limit=LEDGER_CAP)
+
+    def _event(row: Mapping[str, Any]) -> str:
+        body = row.get("json")
+        return str(body.get("event") or "") if isinstance(body, Mapping) else ""
+
+    def newest(event: str) -> dict[str, Any] | None:
+        for row in ledger:                       # already newest-first
+            if _event(row) == event:
+                return row
+        return None
+
+    def rate_per_min(event: str) -> float | None:
+        cutoff = now - RATE_WINDOW_S
+        n = 0
+        for row in ledger:
+            at = _epoch(row.get("ts"))
+            if at is None or at < cutoff:
+                continue
+            if _event(row) == event:
+                n += 1
+        return round(n / (RATE_WINDOW_S / 60.0), 2)
+
+    def kind_n(kind: str) -> int:
+        return sum(1 for e in entities if (e.get("kind") or "") == kind)
+
+    # ---- world ----------------------------------------------------------
+    room = state.get("room_now") or {}
+    #: No writer keeps a camera-ok flag: `CameraHealth` raises `camera_fault`
+    #: rows and clears them, so "ok" is the ABSENCE of a recent fault rather
+    #: than a stored boolean. Derived here and named as derived.
+    fault = newest("camera_fault")
+    camera_ok = None
+    if fault is not None:
+        camera_ok = (_age(fault.get("ts"), now) or 0.0) > RATE_WINDOW_S
+    elif ledger:
+        camera_ok = True                          # rows exist, none is a fault
+    else:
+        absent["world.camera_ok"] = (
+            "no ledger rows at all, so the absence of a camera_fault is not "
+            "evidence the camera is well")
+
+    gist = newest("gist_call")
+    if gist is None:
+        absent["world.gist_age_s"] = "no gist_call row in the ledger window"
+
+    world = {
+        "camera_ok": camera_ok,
+        "room_age_s": _age(room.get("ts"), now),
+        "n_present": _num(room.get("n_present")) or _num(room.get("people_n")),
+        "objects_n": kind_n("object"),
+        "gist_age_s": _age((gist or {}).get("ts"), now),
+    }
+    if world["room_age_s"] is None:
+        absent["world.room_age_s"] = "state.room_now has no ts (or no row yet)"
+    if world["n_present"] is None:
+        absent["world.n_present"] = "state.room_now carries no n_present"
+
+    # ---- perceive -------------------------------------------------------
+    sev = newest("sev_event") or newest("sev_call")
+    if sev is None:
+        absent["perceive.sev_last_s"] = "no sev_event or sev_call row in the window"
+    perceive = {
+        "faults": sum(1 for r in ledger if _event(r) == "camera_fault"),
+        "sev_last_s": _age((sev or {}).get("ts"), now),
+        "describes_per_min": rate_per_min("describe"),
+    }
+
+    # ---- feel -----------------------------------------------------------
+    mood = state.get("mind.mood") or {}
+    drives = state.get("mind.drives") or {}
+    rest = state.get("rest") or {}
+    feel = {
+        "valence": _num(mood.get("valence")),
+        "arousal": _num(mood.get("arousal")),
+        #: A label, not prose.
+        "emotion": mood.get("emotion") if isinstance(mood.get("emotion"), str) else None,
+        #: The drive NAMES and their levels; no free text.
+        "drives": {k: _num(v) for k, v in drives.items() if isinstance(v, int | float)}
+        or None,
+        "rest": rest.get("state") if isinstance(rest.get("state"), str) else None,
+    }
+    for name in ("valence", "arousal", "emotion"):
+        if feel[name] is None:
+            absent[f"feel.{name}"] = "state mind.mood has no such field yet"
+    if feel["drives"] is None:
+        absent["feel.drives"] = "state mind.drives is empty or non-numeric"
+    if feel["rest"] is None:
+        absent["feel.rest"] = "state rest has no `state` field"
+
+    # ---- think ----------------------------------------------------------
+    route = state.get("mind.route") or {}
+    intent = state.get("mind.intent") or {}
+    preocc = state.get("mind.preoccupation") or {}
+    rhythm = state.get("mind.rhythm_now") or {}
+    think = {
+        "route_last": route.get("route") if isinstance(route.get("route"), str) else None,
+        "intent_last": intent.get("intent") if isinstance(intent.get("intent"), str) else None,
+        #: THE LENGTH, NOT THE TEXT. A preoccupation is Ryan's words; the badge
+        #: needs to know there IS one and how old, never what it says.
+        "preoccupation": (
+            {"present": True,
+             "chars": len(preocc["text"]),
+             "age_s": _age(preocc.get("ts"), now)}
+            if isinstance(preocc.get("text"), str) and preocc["text"]
+            else {"present": False, "chars": 0, "age_s": None}
+        ),
+        "rhythm_cell": rhythm.get("cell") if isinstance(rhythm.get("cell"), str) else None,
+    }
+    for name, src in (("route_last", "mind.route"), ("intent_last", "mind.intent"),
+                      ("rhythm_cell", "mind.rhythm_now")):
+        if think[name] is None:
+            absent[f"think.{name}"] = f"state {src} has no such field yet"
+
+    # ---- act ------------------------------------------------------------
+    today = _dt.datetime.fromtimestamp(now, _dt.UTC).date().isoformat()
+    act = {
+        "runs_today": sum(1 for r in runs if str(r.get("ts") or "")[:10] == today),
+        "last_run_state": (runs[0].get("state") if runs else None),
+        "muted": bool((state.get("mute") or {}).get("muted"))
+        if "mute" in state else None,
+        #: No writer: nothing in the store records whether the robot app is
+        #: attached. `/api/health` knows the engines, not the app.
+        "robot_app": None,
+    }
+    if act["last_run_state"] is None:
+        absent["act.last_run_state"] = "no runs rows yet"
+    if act["muted"] is None:
+        absent["act.muted"] = "state mute has no row yet"
+    absent["act.robot_app"] = (
+        "no writer: nothing in the store records the robot app's attachment; "
+        "/api/health covers the engines, not the app")
+
+    # ---- remember -------------------------------------------------------
+    becoming = state.get("mind.becoming") or {}
+    episodic = state.get("mind.episodic") or {}
+    people = state.get("mind.people") or {}
+    remember = {
+        "becoming_date": becoming.get("date")
+        if isinstance(becoming.get("date"), str) else None,
+        "episodes_n": _num(episodic.get("n"))
+        or (len(episodic["episodes"]) if isinstance(episodic.get("episodes"), list) else None),
+        "people_n": _num(people.get("n")) or kind_n("person"),
+        "things_n": kind_n("thing") or kind_n("object"),
+    }
+    if remember["becoming_date"] is None:
+        absent["remember.becoming_date"] = "state mind.becoming has no date yet"
+    if remember["episodes_n"] is None:
+        absent["remember.episodes_n"] = "state mind.episodic carries no count"
+
+    # ---- quiet ----------------------------------------------------------
+    #: The domain the brief leaves open. What exists: the engagement valve and
+    #: the rest beats, both state rows, plus whether the robot is muted.
+    engagement = state.get("mind.engagement") or {}
+    beats = state.get("mind.rest_beats") or {}
+    quiet = {
+        "engagement": engagement.get("state")
+        if isinstance(engagement.get("state"), str) else None,
+        "rest_beats": _num(beats.get("beats")),
+        "muted": act["muted"],
+    }
+    if quiet["engagement"] is None:
+        absent["quiet.engagement"] = "state mind.engagement has no `state` field yet"
+    if quiet["rest_beats"] is None:
+        absent["quiet.rest_beats"] = "state mind.rest_beats carries no count"
+    if quiet["muted"] is None:
+        #: The same value as `act.muted` and the same cause, named under BOTH
+        #: keys: the rule is that every null says why where it appears, and a
+        #: reader looking at `quiet` must not have to know it is a mirror.
+        absent["quiet.muted"] = absent.get(
+            "act.muted", "state mute has no row yet")
+
+    return {
+        "ts": _dt.datetime.fromtimestamp(now, _dt.UTC)
+        .isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        "world": world,
+        "perceive": perceive,
+        "feel": feel,
+        "think": think,
+        "act": act,
+        "remember": remember,
+        "quiet": quiet,
+        #: Every `null` above appears here with the reason it is null. A reader
+        #: never has to guess whether a field is 0, unwritten, or broken.
+        "absent": absent,
+        "window_s": RATE_WINDOW_S,
+    }

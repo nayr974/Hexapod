@@ -40,6 +40,7 @@ absent-token case is "no API", not "an open API".
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import hmac
 import json
@@ -54,7 +55,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
 from . import knobs as knobmod
-from . import mind_views, perception_views
+from . import mind_views, overview_views, perception_views
 from . import prompt_views as promptmod
 from . import voice as voicemod
 from .errors import ConsoleError
@@ -777,6 +778,17 @@ def _equal(a: str, b: str) -> bool:
     return hmac.compare_digest(a, b)
 
 
+#: TASK 112 B.1. ONE composite read at a time, and a caller that finds the gate
+#: shut is SHED with 503 rather than queued. The contract's rule is that the API
+#: never blocks the turn path: a queue of overview reads from several open
+#: browser tabs would do exactly that, and the store is the robot's own. One is
+#: the right number because the route is a snapshot -- two concurrent reads of
+#: the same four tables return the same badges a moment apart, so the second
+#: buys nothing and costs the turn path.
+OVERVIEW_CONCURRENCY = 1
+_overview_gate = asyncio.Semaphore(OVERVIEW_CONCURRENCY)
+
+
 def _limit(raw: str | None, default: int = DEFAULT_LIMIT) -> int:
     if raw is None or not str(raw).strip():
         return default
@@ -918,6 +930,35 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         if row is None:
             raise ConsoleError(404, f"{table}.{key} does not exist", {"table": table, "key": key})
         return {"table": table, "key": key, "row": knobmod.public(row) if table == "knobs" else row}
+
+    # ----------------------------------------------- the overview (task 112 B.1)
+
+    @router.get("/overview", summary="one composite poll, one key per domain")
+    async def overview(request: Request) -> dict[str, Any]:
+        """The Organism View's badges in one call, instead of seven.
+
+        **THE SEMAPHORE SHEDS RATHER THAN QUEUES, and that is the contract's
+        rule, not a nicety.** This route reads four tables; a page left open in
+        a browser tab polls it forever, and several tabs poll it at once. A
+        queue would put that behind the robot's own work — the API must never
+        block the turn path — so a caller that finds the gate shut is told 503
+        NOW and polls again, which is the honest answer to "the store is busy".
+
+        `Retry-After: 1` because the poll's own period is seconds; a page that
+        obeys it loses one frame of badges, not a session.
+        """
+        api.authorize(request)
+        if _overview_gate.locked():
+            raise ConsoleError(
+                503,
+                "the overview is already being read; this route sheds rather "
+                "than queues so it can never block the turn path",
+                {"why": "a composite read is in flight",
+                 "retry_after_s": 1,
+                 "concurrency": OVERVIEW_CONCURRENCY},
+            )
+        async with _overview_gate:
+            return await asyncio.to_thread(overview_views.overview, api.store)
 
     @router.get("/runs", summary="the run ledger with gate decisions and timings")
     async def runs(request: Request) -> dict[str, Any]:

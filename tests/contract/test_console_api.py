@@ -51,6 +51,8 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     # Read paths (state views)
     ("GET", "/api/state/{table}"),
     ("GET", "/api/state/{table}/{key}"),
+    # Task 112 B.1: one composite poll for the Organism View's badges.
+    ("GET", "/api/overview"),
     ("GET", "/api/runs"),
     ("GET", "/api/turns"),
     ("GET", "/api/jobs"),

@@ -1,0 +1,157 @@
+"""Task 112 B.1: `GET /api/overview`, one composite poll for the map's badges.
+
+The Organism View wants one number per domain at a glance. Today that costs a
+page seven or eight calls; this is the one call.
+
+The rules this route is built under, each asserted below:
+  * every field from a table or state key that EXISTS -- a field with no writer
+    is `null` and says why in `absent`, never a stand-in;
+  * one query per table at most;
+  * read-only, and it never blocks the turn path: the `Semaphore` SHEDS with
+    503 rather than queueing;
+  * under 50 ms on a seeded store;
+  * no text of Ryan's in any field.
+"""
+
+from __future__ import annotations
+
+import time
+
+from brain.console import overview_views
+
+DOMAINS = ("world", "perceive", "feel", "think", "act", "remember", "quiet")
+
+
+def test_the_shape_is_one_key_per_domain(seeded):
+    body = overview_views.overview(seeded)
+    for name in DOMAINS:
+        assert name in body, name
+        assert isinstance(body[name], dict), name
+    assert "ts" in body and body["ts"].endswith("Z")
+    assert "absent" in body and isinstance(body["absent"], dict)
+
+
+def test_a_field_with_no_writer_is_null_and_says_why(seeded):
+    """The rule that makes the page readable. A badge showing 0 because nobody
+    writes the number is WORSE than a badge showing nothing: 0 is a reading."""
+    body = overview_views.overview(seeded)
+
+    #: `robot_app` has no writer anywhere in the store, by inspection.
+    assert body["act"]["robot_app"] is None
+    assert "act.robot_app" in body["absent"]
+    assert "no writer" in body["absent"]["act.robot_app"]
+
+    #: And every null in a domain has an entry naming it.
+    for domain in DOMAINS:
+        for field, value in body[domain].items():
+            if value is None:
+                assert f"{domain}.{field}" in body["absent"], (
+                    f"{domain}.{field} is null with no reason given")
+
+
+def test_no_text_of_his_reaches_any_field(seeded):
+    """The task's hazard. Counts, stamps, labels, lengths -- never his words.
+    The seeded store carries 'hello there' on a turn; it must not appear."""
+    body = overview_views.overview(seeded)
+    blob = repr(body)
+    #: The seeded store's own turn texts, checked as whole phrases -- a bare
+    #: "hi" matches "this" and "which" and would fail for the wrong reason.
+    for phrase in ("hello there", "'hi'", '"hi"'):
+        assert phrase not in blob, phrase
+
+    #: A preoccupation is his words. The badge carries whether there is one,
+    #: how long it is and how old -- never the text.
+    pre = body["think"]["preoccupation"]
+    assert set(pre) == {"present", "chars", "age_s"}
+
+
+def test_it_makes_one_query_per_table_at_most(seeded):
+    """A composite poll that fans out into a query per state key would be
+    slower than the seven calls it replaces."""
+    seen: list[str] = []
+    real = seeded.query
+
+    def counting(table, *a, **kw):
+        seen.append(table)
+        return real(table, *a, **kw)
+
+    seeded.query = counting            # type: ignore[method-assign]
+    try:
+        overview_views.overview(seeded)
+    finally:
+        seeded.query = real            # type: ignore[method-assign]
+
+    assert len(seen) == len(set(seen)), f"a table was read twice: {seen}"
+    assert set(seen) <= {"state", "entities", "runs", "ledger"}, seen
+
+
+def test_it_is_under_fifty_milliseconds_on_a_seeded_store(seeded):
+    """The bound the brief names, measured rather than asserted. A poll a page
+    runs every few seconds has to be cheap or it becomes the load."""
+    overview_views.overview(seeded)                  # warm any lazy import
+    best = min(_timed(seeded) for _ in range(5))
+    assert best < 50.0, f"overview took {best:.1f} ms on a seeded store"
+
+
+def _timed(store) -> float:
+    t0 = time.monotonic()
+    overview_views.overview(store)
+    return (time.monotonic() - t0) * 1000.0
+
+
+def test_ages_are_never_negative(seeded):
+    """A stamp from the future is a clock fault, and 0 would hide it."""
+    body = overview_views.overview(seeded, now=0.0)   # everything is "future"
+    for domain in DOMAINS:
+        for field, value in body[domain].items():
+            if field.endswith("_s") and isinstance(value, int | float):
+                assert value >= 0.0, f"{domain}.{field} = {value}"
+
+
+# ------------------------------------------------- the route and its gate
+
+
+def test_the_route_answers_and_carries_every_domain(client):
+    from tests.contract.test_console_api import auth
+
+    r = client.get("/api/overview", headers=auth())
+    assert r.status_code == 200
+    body = r.json()
+    for name in DOMAINS:
+        assert name in body
+
+
+def test_it_needs_the_token_like_every_other_api_route(client):
+    assert client.get("/api/overview").status_code in (401, 403)
+
+
+def test_the_gate_SHEDS_with_503_rather_than_queueing(client, monkeypatch):
+    """THE RULE, DRIVEN. The API must never block the turn path, so a second
+    concurrent read is told 503 NOW instead of waiting behind the first.
+
+    A queue would be the easy thing to write and the wrong thing: several
+    browser tabs polling a composite read would sit in front of the robot's own
+    store work. Shedding is the honest answer to "the store is busy".
+    """
+    from brain.console import api as apimod
+
+    from tests.contract.test_console_api import auth
+
+    #: Hold the gate as a concurrent reader would.
+    monkeypatch.setattr(apimod._overview_gate, "locked", lambda: True)
+
+    r = client.get("/api/overview", headers=auth())
+    assert r.status_code == 503
+    body = r.json()
+    blob = repr(body)
+    assert "sheds" in blob or "shed" in blob, "it says WHY, not just 503"
+    assert "retry_after_s" in blob
+
+
+def test_the_gate_is_released_so_the_next_poll_succeeds(client):
+    """A shed must not latch. The page polls every few seconds and the next one
+    has to work."""
+    from tests.contract.test_console_api import auth
+
+    for _ in range(3):
+        assert client.get("/api/overview", headers=auth()).status_code == 200
