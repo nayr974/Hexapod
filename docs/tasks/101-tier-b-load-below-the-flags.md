@@ -145,6 +145,53 @@ cannot start on this box's vLLM and the swap waits for the engine.
   which (22:37:42Z, the TTS dip in window 7, EPERM, the engine survived)
   is the defect arm and not a kill. Results 99 carries this line.
 
+## A.2 answered (2026-09-25 04:24Z, gx10-2, results 101 at 71e878b1): the version is not the axis
+
+vLLM's own recipe page reports Qwen3.6-35B-A3B serving on a GB10 at TP1
+from `vllm/vllm-openai:v0.28.0` (re-measured 2026-08-31, 6,265 prefill /
+97.7 decode tok/s). Twelve loads died on OUR 0.28.0, which is a pip/uv
+WHEEL in a venv installed 09-06; the 8e685d198 source build in a container
+serves. The cell that discriminates, `vllm/vllm-openai:v0.28.0` on this
+box, has never been tried, so "the build is the difference" was right in
+substance and too coarse: it may be the wheel and its environment, not
+the version, and a bisect from 8e685d198 down to 0.28.0 would chase an
+axis with no signal. Util was 0.30 on nine loads and 0.35 on four, under
+the recipe's 0.5 cap, so that caveat is not it.
+
+No merged fix exists for the signature in any release; upgrading is not a
+route out. PR #49760 (open, needs-rebase 09-24) describes our failure for
+our platform class in upstream's words ("hard-wedge the entire host ...
+physical power-cycle"), caps the allocator by available host memory
+minus a reserve before profile_run; it confirms that util does not bound
+the load on unified memory, cannot explain why 8e685d198 serves, and is
+a guard our watchdog already provides earlier. Nothing to apply. Issue
+#55569 (GB10, open, 09-06) blames allocator fragmentation from varying
+buffer sizes, which profile_run's dummy runs produce, fixed there by
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`; never set on any of
+our twelve loads; a reason to test, not a cause (no fragmentation
+measurement on our failures). Issue #56830 (open at 0.29.0) explains the
+SHAPE: on integrated GPUs the profiler substitutes host `available` for
+device metrics, which is why all twelve died host-side with the GPU flat.
+Issue #41619 fails in KV-cache init, after the point our loads died;
+does not apply. The Triton-autotune hypothesis is uncorroborated and
+unrefuted, third.
+
+RULED: the bisect is STRUCK from the queue. The order when a window is
+taken: (1) the 35B in `vllm/vllm-openai:v0.28.0` with arm 8's flags under
+the watchdog on the container path; (2) `expandable_segments:True` on the
+venv 0.28.0; (3) the Triton contrast. Each is a load with an unknown
+transient on the speech box, so each runs in an ANNOUNCED OUTAGE with
+Tier B (and, for the venv arm, whatever else competes) stopped, the 1 Hz
+record beside it, never beside the live 35B; the image pull runs detached
+with `df` before and after. Not tonight and not urgent: the 35B serves,
+and the value of (1) is to the migration checklist (what the Qwen4 swap
+will meet), so it is taken in the next outage the speech box has for
+another reason, or a scheduled one in a quiet daytime hour, at gx10-2's
+step line. The migration checklist in
+`docs/rules/turn-latency-invariants.md` gains the three-row table
+(wheel killed / source build serves / official image untried) in gx10-2's
+next push, with the four tracker items by number.
+
 ## Hazards
 
 Task 99's, all of them: the watchdog (floor 16, pressure 20) before any
