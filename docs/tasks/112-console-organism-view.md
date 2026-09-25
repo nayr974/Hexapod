@@ -123,6 +123,38 @@ predicates (second_pass = turn_marks with non-null stt_source; first_sound =
 non-null chain; run = state FINAL) reconciled before the table is fixed.
 Both to gx10-2 in the B.3 push.
 
+## B.3 built, B.2 corrected, a B.1 fault fixed (2026-09-25 19:00Z, gx10-2, 22762b73; 6,304 / 0)
+
+B.3: `/api/mind/domains` (every domain's n, age, presence; no items) and
+`/api/mind/domain/{name}?limit=` (items as {chars, words, age_s} plus an id
+and short enumerated labels; eight domains: preoccupation, curiosity,
+opinions, intentions, goals, interests, reverie, belief); a label is
+carried only when <= 40 chars with no spaces (a sentence in a label field
+is prose wearing a field name; tested), and a `privacy` field repeats the
+rule. `/api/perception/objects`: map-frame pose, ages, confidence,
+map_bearing_deg and map_range_m from the map origin, the body's yaw;
+`robot_bearing_deg` ALWAYS null with its reason (state.body_pose has yaw
+and pitch and no position; a plotted wrong bearing is the worst wrong; the
+Pi's object_bearing route is where a real one comes from). `/api/runs`
+gains `trigger` (the user turn's source; null when absent, not "unknown")
+and `was_silent` (SILENT state OR speech_outcome, both routes tested), one
+turns query per page. B.2 corrected: keys `v` and `a`, and since they are
+literals at mind/mood.py:1267-1268 the test builds a row from
+`mood.history_row` and asserts the read keys are in it (a rename fails it);
+rates as rows/24 h (measured) with reach recomputed (~88 days for the
+91/day series; `truncated: scan` should be rare and its appearance means
+the table is stale); predicates reconciled and stated (gx10-1's non-null
+chain / stt_source counts are the ceiling; a series point needs a numeric
+value and a matching anchor, so points are at most those counts). B.1
+FAULT FOUND AND FIXED: `_rows` returned [] for an EMPTY table and for an
+UNREADABLE one alike, so a count over a missing table published 0 for
+unknown, the thing `absent` exists to prevent; reads now record failed
+tables and every count over them is null with `_table.<name>` as the cause.
+RULED B.4 as an AUDIT, not a fresh pass: every route in the contract
+checked for shape, bound and the absent-reason rule against the code, the
+row_keys declarations completed, one contract test per route confirmed
+present and seen to fail once on a wrong shape.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
