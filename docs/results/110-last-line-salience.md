@@ -173,8 +173,8 @@ behaviour (`bench/110/gx10-2/mutate_b5.py`, exit 0 = every mutant caught):
 |---|---|
 | stamp from `row_epoch` (the future clamp) | the future-`ts` test, both no-`ts` tests |
 | stamp from the render clock | 9 of 13 |
-| marker on every line | 6 of 13 |
-| marker on the first line too | 6 of 13 |
+| marker on every line | the marker test |
+| no marker at the region's start (the shape B.5 first shipped as) | 6 of 15 |
 | knob ignored, stamps always on | both knob-off tests |
 | hour not zero-padded (`%-H`) | 6 of 13 |
 | day compared in UTC, not his timezone | the local-midnight test |
@@ -194,25 +194,117 @@ stdout and reports a mutant that does not parse as BROKEN, which is neither
 caught nor a hole. This is the third time on this box that a mutation audit
 has reported a false hole before the audit itself was driven.
 
-### An ambiguity in the spec, raised and NOT resolved here
+### The one ambiguity, raised rather than decided, and the ruling
 
-The brief says the marker appears "exactly at a date change and nowhere
-else", and that is what is built: the **first** line of a region gets no
-marker, because no date has changed yet. The consequence is that the date of
-everything before the first date change is unstated -- the reader sees
-`09:14` with no day. The alternative (a marker on the first line too) states
-it for 8 tokens but is not what the brief says. Implemented literally,
-one line from the alternative, and referred to the planning session rather
-than chosen here.
+The brief said the marker appears "exactly at a date change and nowhere else".
+Built literally, that leaves the **first** line of a region with no marker,
+because no date has changed yet, so the date of everything before the first
+change is unstated and the reader sees a dayless `09:14`. Rather than choose,
+it was put to the planning session, which RULED: the region's start gets a
+marker too, making the rule "a marker at the region's start and at every date
+change". 8 tokens once per region, and `_last_day` is None both for a fresh
+region and for one rebuilt from the store, so the two still produce identical
+bytes. Landed with the ruling.
 
-### Gates (2026-09-25T21:21Z, all three on the settled tree)
+The ruling then WEAKENED a test, and the mutation audit is what noticed. With
+a marker at the region's start, the reset test above passed against the reset
+leak as well as against the fix: a reset that crosses a date prints a marker
+either way, since the stale day differs from the new one. The case the leak
+actually breaks is a reset that does NOT cross a date -- the service day turns
+at 04:00 local, so he speaks at 01:30, the boundary fires, he speaks at 09:00,
+and with the day left behind the new region opens with no marker while the
+rebuilt one opens with one. The test now uses those stamps. A test that still
+passes after the behaviour it guards has changed is the thing a mutation audit
+exists to find, and this one found it one edit after the ruling.
+
+### Gates (2026-09-25T23:04Z, the final tree, after the ruling and the fix)
 
 `make lint` clean. `make test`: **6337 passed**, 25 skipped, 1 xfailed,
-351.73 s. `make test-orders`: **3 orders, each green, each collecting the same
-6362 tests in 220 files** (seeds 960197024, 759811391, 952437247).
+359.72 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6362 tests in 220 files** (seeds 818049487, 913157958, 790758435), plus
+the two orders that had failed replayed BY NAME and green (14994299,
+2046511833) -- three fresh seeds passing says nothing about the two that
+failed.
+
+Four receipts were taken, and the first three were void, each for a stated
+reason: the first ran while the mutation audit rewrote `history.py` under it;
+the second was voided by merging gx10-1's five commits; the third predated
+both the planning session's marker ruling and the test-isolation fix. The
+three origin commits that landed during the fourth touch only `CLAUDE.md`,
+the handoff and the brief -- no importable file and no test -- so merging them
+does not void it, and that is stated rather than assumed.
 
 An earlier `make test-orders` was started before the mutation audit and ran
 while the audit rewrote `history.py` nine times underneath it; it was stopped
 by its task id and BOTH receipts were re-taken afterwards on a tree nothing
 was writing to. A receipt taken from a tree being written to is a claim about
 no tree at all, and a mutation harness is a writer like any agent.
+
+## A pre-existing order-dependent defect the B.5 receipt exposed
+
+**Not caused by B.5, and found only because of it.** `make test-orders` went
+red on two of three fresh orders after B.5's test file landed: the same two
+tests each time,
+
+* `tests/rules/test_yield.py::test_nothing_but_the_turns_own_request_is_issued_while_it_speaks` (:962)
+* `tests/rules/test_yield.py::test_ten_seals_under_one_reply_owe_one_warm` (:997)
+
+both at `assert await _until_true(lambda: bool(wire.warms()))` -- the deferred
+prefix warm never reaching the wire after `hold.release("audio.end")`.
+
+### It is not B.5's code, and the discriminator matters
+
+Adding a test FILE changes what the shuffler collects, so the seed's order is
+not comparable between with and without B.5. The clean discriminator is to
+remove only the CODE change and keep the test file, which leaves collection --
+and therefore the order -- identical. Done (`history.py` and `assembly.py`
+restored to `898ae335^`, everything else kept): **both failures reproduced**.
+B.5's code is not implicated; B.5's test file made a pre-existing defect
+reachable.
+
+### The mechanism, and the test that leaves it behind
+
+`brain/src/brain/speech_onset.py`'s `writer()` is a PROCESS singleton.
+`VoiceSession` takes it when none is injected (`gateway_voice/session.py:475`)
+and wires `vad.on_onset` to it at `:486`, so any
+`session.endpointer.vad.emit("speech_start")` marks the process busy, and only
+a run's terminal or the onset ceiling clears it. `VoiceAdmission.busy()` reads
+that snapshot first (`voice_admission.py:32-34`), and a busy read sends the
+deferred warm down the held path, so it never leaves.
+
+`tests/rules/test_playback_gates.py` emits onsets and reaches no terminal, so
+the state outlived the file. Instrumented in the failing order, the writer
+read `enabled=True busy_effective=True expired=False` on the FIRST
+`busy()` call inside both failing tests, and the transition was named:
+
+    BUSY writer=0x... busy=True expired=False deadline=1790374987.86
+         after tests/rules/test_playback_gates.py::test_the_onset_arms_and_the_run_length_decides
+
+### The fix, and where it belongs
+
+`clean_registries` in that file already existed for exactly this class of
+fault -- its docstring says "both are module singletons ... so a case that left
+state behind would be read by the next one" -- and it cleared two of the three
+process-wide singletons the file touches. It now swaps in its own
+`OnsetWriter` pointed at the case's tmp directory and restores the previous
+one, the same shape the four other onset-touching test files already use. It
+was missed for the reason such things are always missed: nothing in the file
+mentions the writer by name, which is also why a `grep` for `note_onset` over
+`tests/` did not list this file.
+
+**Production is not affected.** The onset's ceiling bounds `busy_effective`
+in a live process; the leak needed a test that marks an onset, never reaches a
+terminal, and then hands the process to another test inside the ceiling.
+
+### Two methodological notes from the hunt
+
+The first bisect was WRONG and said so cheaply: the three files a `grep` for
+`note_onset` listed were each run immediately before `test_yield.py` and none
+reproduced it, because the leaking file reaches the writer through the VAD and
+carries neither string. A name is searched in every spelling it takes, and a
+negative from a candidate list is only as good as the list.
+
+And the first instrumentation reported NOTHING -- a teardown hook's `print` is
+captured per test and shown only if that test failed, so a probe that prints
+is a probe that cannot be read. It was rewritten to append to a file, which is
+when it named the test in one run.

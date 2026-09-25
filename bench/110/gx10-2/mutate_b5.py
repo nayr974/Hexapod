@@ -9,10 +9,11 @@ orig = SRC.read_text()
 MUTANTS = [
     ("stamp from row_epoch (the future clamp)", "at = line_epoch(row)", "at = row_epoch(row)"),
     ("stamp from the render clock", "at = line_epoch(row)", "at = time.time()"),
-    ("marker on every line", "if self._last_day is not None and day != self._last_day:",
-     "if True:"),
-    ("marker on the first line too", "if self._last_day is not None and day != self._last_day:",
-     "if day != self._last_day:"),
+    ("marker on every line", "if day != self._last_day:", "if True:"),
+    #: the shape B.5 first shipped as, and the one the ruling replaced: no
+    #: marker at the region's start, so the first line's date is unstated.
+    ("no marker at the region's start", "if day != self._last_day:",
+     "if self._last_day is not None and day != self._last_day:"),
     ("knob ignored, stamps always on", "if history_line_stamps():", "if True:"),
     ("hour not zero-padded", 'return at.strftime("%H:%M")', 'return at.strftime("%-H:%M")'),
     ("day compared in UTC, not his timezone",

@@ -676,7 +676,7 @@ def is_bare_promise(text: str | None, tool_calls: int | None) -> bool:
 #: DEFAULTS TO OFF IN CODE. gx10-1 turns it on at the landing, on his word.
 HISTORY_LINE_STAMPS_ENV = "BRAIN_HISTORY_LINE_STAMPS"
 
-#: The marker written when the date changes inside the region.
+#: The marker written at the region's start and whenever the date changes.
 #:
 #: `--- Friday 26 Sep ---`, the brief's own spelling, rather than the ISO date:
 #: measured **7 or 8 tokens against 14** for `--- 2026-09-26 ---`, identical on
@@ -1305,7 +1305,15 @@ class SessionHistory:
             if at is not None:
                 day = line_day(at, self.tz)
                 line = f"{line_stamp(at, self.tz)} {line}"
-                if self._last_day is not None and day != self._last_day:
+                #: A marker at the region's START as well as at every date
+                #: change (the planning session's ruling, 2026-09-25, on the
+                #: literal reading this first shipped as): with it only at a
+                #: change, the first line's date was never stated and every
+                #: stamp before the first change was a dayless `09:14`. It is
+                #: 8 tokens once per region, and `_last_day` is None both for
+                #: a fresh region and for one rebuilt from the store, so the
+                #: two produce the same bytes here as everywhere else.
+                if day != self._last_day:
                     line = DAY_MARKER.format(day=day_label(at, self.tz)) + "\n" + line
                 self._last_day = day
         return HistoryTurn(row_id=row_id, run_id=run, role=role, label=label, line=line)

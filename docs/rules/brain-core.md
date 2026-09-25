@@ -470,8 +470,12 @@ check: `bench/18/partE/live_check.sh`.
 2026-09-25, from Ryan: "We should include short timestamps in the
 conversation log"). Behind `BRAIN_HISTORY_LINE_STAMPS`, default off in code,
 each line becomes `HH:MM label: text` in the robot's timezone, with
-`--- Friday 26 Sep ---` written into the line at a date change and nowhere
-else, so the first line of a region carries no marker. Cost, measured on all
+`--- Friday 26 Sep ---` written into the line at the region's START and at
+every date change (the planning session's ruling, 2026-09-25: with the marker
+only at a change, the first line's date was never stated and every stamp
+before the first change was a dayless `09:14`; 8 tokens once per region buys
+it, and `_last_day` is None both for a fresh region and for one rebuilt from
+the store, so the two still produce identical bytes). Cost, measured on all
 four Qwen tokenizers on gx10-2 and constant across the clock and four line
 shapes: **5 tokens a line** (the brief expected 3 to 4) and 7 or 8 for the
 marker over all 365 days of 2026; the full weekday name costs the same as its

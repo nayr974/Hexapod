@@ -55,9 +55,10 @@ def test_the_knob_turns_them_on(monkeypatch):
 
 
 def test_the_stamp_comes_from_the_rows_own_ts(stamps_on):
-    #: 16:14Z is 09:14 in PDT, the robot's timezone here.
+    #: 16:14Z is 09:14 in PDT, the robot's timezone here. The region's first
+    #: line also opens with the day marker, per the ruling.
     assert line_for(region(), row("hello", "2026-09-19T16:14:00Z")) == (
-        "09:14 Ryan: hello")
+        "--- Saturday 19 Sep ---\n09:14 Ryan: hello")
 
 
 def test_the_same_row_renders_the_same_bytes_however_much_later(stamps_on):
@@ -67,7 +68,8 @@ def test_the_same_row_renders_the_same_bytes_however_much_later(stamps_on):
     re-prefilled on every call.
     """
     r = row("hello", "2026-09-19T16:14:00Z")
-    assert line_for(region(), r) == line_for(region(), r) == "09:14 Ryan: hello"
+    assert line_for(region(), r) == line_for(region(), r) == (
+        "--- Saturday 19 Sep ---\n09:14 Ryan: hello")
 
 
 def test_a_row_stamped_AHEAD_of_this_boxs_clock_still_renders_its_own_ts(stamps_on):
@@ -83,7 +85,7 @@ def test_a_row_stamped_AHEAD_of_this_boxs_clock_still_renders_its_own_ts(stamps_
     ts = ahead.strftime("%Y-%m-%dT%H:%M:%SZ")
     want = ahead.astimezone(TZ).strftime("%H:%M")
 
-    assert line_for(region(), row("hi", ts)) == f"{want} Ryan: hi"
+    assert line_for(region(), row("hi", ts)).endswith(f"{want} Ryan: hi")
     #: and `row_epoch`, asked the same row, gives the answer that would have
     #: moved -- the two readers differ, deliberately.
     assert H.row_epoch(row("hi", ts)) == pytest.approx(
@@ -98,27 +100,30 @@ def test_a_row_with_no_usable_ts_gets_no_stamp_rather_than_an_invented_one(stamp
 
 def test_the_stamp_is_in_the_robots_timezone(stamps_on):
     at = row("hi", "2026-09-19T16:14:00Z")
-    assert line_for(region(tz=datetime.UTC), at).startswith("16:14 ")
-    assert line_for(region(tz=TZ), at).startswith("09:14 ")
+    assert line_for(region(tz=datetime.UTC), at).endswith("\n16:14 Ryan: hi")
+    assert line_for(region(tz=TZ), at).endswith("\n09:14 Ryan: hi")
 
 
 def test_it_is_zero_padded_so_the_column_does_not_move(stamps_on):
     r = region(tz=datetime.UTC)
-    assert line_for(r, row("hi", "2026-09-19T04:07:00Z")).startswith("04:07 ")
+    assert line_for(r, row("hi", "2026-09-19T04:07:00Z")).endswith("\n04:07 Ryan: hi")
 
 
 # ------------------------------------------------- the day marker
 
 
-def test_the_marker_appears_exactly_at_a_date_change(stamps_on):
+def test_the_marker_appears_at_the_regions_start_and_at_every_date_change(stamps_on):
+    """The planning session's ruling. The literal reading of the brief -- a
+    marker only where a date CHANGES -- left the first line's date unstated,
+    so every stamp before the first change was a dayless `09:14`."""
     r = region(tz=datetime.UTC)
     first = line_for(r, row("a", "2026-09-19T10:00:00Z"), 1)
     same = line_for(r, row("b", "2026-09-19T23:00:00Z"), 2)
     next_day = line_for(r, row("c", "2026-09-20T01:00:00Z"), 3)
     later = line_for(r, row("d", "2026-09-20T02:00:00Z"), 4)
 
-    assert "---" not in first, "no marker on the first line: no date has CHANGED"
-    assert "---" not in same, "and none within a day"
+    assert first == "--- Saturday 19 Sep ---\n10:00 Ryan: a", first
+    assert "---" not in same, "and none again within the same day"
     assert next_day == "--- Sunday 20 Sep ---\n01:00 Ryan: c"
     assert "---" not in later, "and none on the second line of the new day"
 
@@ -145,6 +150,7 @@ def test_an_unstamped_row_does_not_move_the_day(stamps_on):
     r = region(tz=datetime.UTC)
     line_for(r, row("a", "2026-09-19T10:00:00Z"), 1)
     assert line_for(r, {"text": "b", "role": "user", "speaker": "Ryan"}, 2) == "Ryan: b"
+    #: and the marker that follows is the DATE CHANGE's, not a second start's
     assert line_for(r, row("c", "2026-09-20T10:00:00Z"), 3).startswith("--- Sunday 20 Sep ---\n")
 
 
@@ -179,14 +185,25 @@ def test_the_cost_per_line_is_what_the_record_says():
 def test_a_new_service_day_forgets_the_old_one(stamps_on):
     """`reset()` empties the region, so the day it held goes with the entries.
 
-    Left behind, the first line of the new day carries a marker that the SAME
-    ROWS rebuilt after a restart would not, and a region with two spellings
-    misses its own cache by the marker and everything after it.
+    **THE RESET MUST NOT CROSS A DATE TO MATTER, AND THAT IS THE WHOLE TEST.**
+    The service day turns at 04:00 local, so the last line before a reset is
+    often already on the SAME calendar date as the first line after it: he
+    speaks at 01:30, the boundary fires, he speaks again at 09:00. With the day
+    left behind, `day != self._last_day` is false and the new region opens with
+    no marker at all -- while the same rows rebuilt from the store after a
+    restart, where `_last_day` starts None, open with one. One set of rows, two
+    spellings, and the rebuilt prefix misses the cache at that line and every
+    byte after it.
+
+    A reset that DOES cross a date hides the defect, because the stale day
+    differs from the new one and a marker is printed either way; the first
+    version of this test used 23:00 then 09:00 and passed against the leak.
     """
     r = region(tz=datetime.UTC)
-    line_for(r, row("a", "2026-09-19T23:00:00Z"), 1)
+    line_for(r, row("a", "2026-09-20T01:30:00Z"), 1)
     r.reset(boundary_seq=1)
-    assert line_for(r, row("b", "2026-09-20T09:00:00Z"), 2) == "09:00 Ryan: b"
+    assert line_for(r, row("b", "2026-09-20T09:00:00Z"), 2) == (
+        "--- Sunday 20 Sep ---\n09:00 Ryan: b")
 
 
 def test_the_same_rows_render_the_same_bytes_however_the_region_got_there(stamps_on):
@@ -196,7 +213,8 @@ def test_the_same_rows_render_the_same_bytes_however_the_region_got_there(stamps
     after = [row("b", "2026-09-20T09:00:00Z"), row("c", "2026-09-20T10:00:00Z")]
 
     live = region(tz=datetime.UTC)
-    line_for(live, row("a", "2026-09-19T23:00:00Z"), 1)
+    #: on the SAME date as `after`, which is the case the leak breaks
+    line_for(live, row("a", "2026-09-20T01:30:00Z"), 1)
     live.reset(boundary_seq=1)
     built = [line_for(live, r, i) for i, r in enumerate(after, 2)]
 
