@@ -1147,6 +1147,15 @@ other worker's box; a brief names the box it is for.
   lists and the box's own load are recorded on every bench arm
   whether or not the brief asks, because the question they answer is
   usually asked once the window has closed (task 50).
+  And a long run's log is line-buffered or flushed per unit, because a
+  Python process whose stdout is a file block-buffers 8 KiB and a quiet
+  bench emits less than that: on 2026-09-25 a 95-unit, hour-plus bench
+  showed a 0-byte log 35 minutes in while the engine served 22 completions
+  a minute for it, and progress was unreadable until exit; the run was not
+  restarted for a readable log (35 minutes of seeded work outranks it) and
+  the harness gained `flush=True` for the next one (task 94 round three,
+  gx10-1). An instrument that records nothing while its subject runs is the
+  "verify the instrument records it" rule in a new dress.
 - A prose qualifier is not a check. On 2026-09-20 three load-bearing
   numbers each carried a true, written condition that could not fail:
   "835 + 108 × frames ms" carried the word "admission" and was a
