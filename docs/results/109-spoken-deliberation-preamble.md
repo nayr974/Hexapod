@@ -452,3 +452,138 @@ Ryan's own account is corroborated. **What is in doubt is only my own
 earlier phrase "at an unchanged rate"** -- which Part A's evidence points
 against, and which I should not have written as settled from 4/340 vs
 1/11 counts that small.
+
+### [2026-09-25 16:5xZ] A reply that ignores its own last line — the structural read
+
+gx10-1, read-only, while the robot was live. Brain child pid **3568858**, unit
+active since 2026-09-25 11:11:45 UTC. **Nothing restarted, nothing sent to
+`reachy`, no commit.** No text of his or the robot's is in this section:
+positions, token counts, char-lengths, shas and file:line only.
+
+**The report.** At ~16:45Z Ryan said the robot did not have its own previous
+line in context: it spoke a line at 16:40:17Z (turn 7582, spoken, 4,930 ms, 2
+clauses), he asked about it at 16:40:24Z (turn 7583), and the 16:40:27Z reply
+(turn 7584) answered as though it had not said it.
+
+#### 1. The plumbing was exonerated FIRST, so nobody re-litigates the store
+
+* `turn_request` ledger id 644660 (16:40:24.532Z, run `r95499549c494`) carries
+  `history_row_ids = [7579, 7580, 7581, 7582]` — **the 16:40:17Z assistant turn
+  is in the prefix.**
+* **36 of 36 `reachy` exchanges today carry the previous same-session assistant
+  turn, 29 of them before the `BRAIN_HISTORY_DEFER_RESEAL` landing at
+  11:11:45Z.** Full query and the boundary-row exception in results 96, this
+  date, §4.
+* The deferred re-seal cannot remove content: `assembly.py:1069` refreshes the
+  region on every build and `history.py:1466-1476` renders sealed + unsealed.
+  Source argument in results 96 §4.
+
+**The turn was there. The question is where it was.**
+
+#### 2. Message shape: there is no assistant-role turn in the request at all
+
+`turn_request` 644660, `messages` (role + chars + sha per message; never the
+text, `turn/rows.py:645`):
+
+| # | role | chars |
+|---|---|---|
+| 0 | system | **69,222** |
+| 1 | user | 820 |
+
+`request_index` 2 of the same run adds one 77-char `assistant` message — that
+is the in-flight tool iteration, not history.
+
+**The robot's own prior replies are never `assistant`-role messages.** They are
+prose lines concatenated into the system string at `assembly.py:1069-1076`:
+`prefix += history_text` where `history_text = region.region_text()`.
+
+#### 3. Token layout of the 19,200-token system prefix
+
+From the three `history_reseed` rows and the three aligner lines (results 96,
+this date, §2); corroborated by `runs`: `prompt_tokens 19489 /
+cached_tokens 19200`, so system = 19,200 and the tail = 289 tokens.
+
+| segment | tokens | contents |
+|---|---|---|
+| aligned base (bootstrap files + prelude + its own filler) | 16,000 | — |
+| history header + intro + lines for turns **7579, 7580** | ~75 | `label: text` lines |
+| **filler run 1** (`ALIGN_HEAD` + 1,491 `ALIGN_WORDS`) | 1,525 | padding |
+| lines for turns **7581, 7582** | ~45 | `label: text` lines |
+| **filler run 2** (`ALIGN_HEAD` + 1,521 `ALIGN_WORDS`) | 1,555 | padding |
+| *(then the user message)* | 289 | now / room / self / recall / **his new line** / directive |
+
+Derivation: seal 1 aligned 16,075 → 17,600, so base = 16,000 and the first two
+history lines are ~75 tokens; seal 2 aligned 17,645 → 19,200, and 17,645 −
+17,600 = ~45 tokens for the next two lines — **the filler accumulates inside
+the sealed region** because `seal()` sets `_sealed_text =
+aligned.text[len(base_text)+2:]` (`history.py:1849`), i.e. lines **plus** the
+filler the aligner appended.
+
+The numbers that follow from it:
+
+* **The robot's own last line (turn 7582, 101 chars) ends ~1,555 tokens before
+  the end of the system message and ~1,844 tokens before the generation
+  point.** His new line sits in the last ~289 tokens.
+* **A seal boundary falls between the two exchanges** (block 1 closes after
+  filler run 1), and **a padding run falls between the last history line and
+  the user message**.
+* Conversation content in the whole region: **~120 tokens against 3,080 tokens
+  of filler — 96.1 % of the history region is padding.**
+
+#### 4. The filler tells the model to ignore everything after it
+
+`ALIGN_HEAD` (`context/align.py:118-119`), ours, so quoted in full:
+
+    "\n\n## Block alignment filler\n\n(Padding only, so the stable prefix above ends
+     on a whole attention block. It carries no instruction and no content; ignore it.)\n"
+
+followed by `align_filler(words)` (`align.py:132-138`), a deterministic cycle
+of `ALIGN_WORDS` (`align.py:125-129`) — short one-BPE-token function words.
+
+**Nothing re-establishes the transcript after it.** Read top-down, the model
+sees two conversation lines, then an explicit *ignore everything from here*
+header, then 1,521 filler words, then the tail with his new question.
+
+#### 5. Roles are distinguishable, but only by a text label
+
+`history.py:1201`:
+
+    line = f"{label}: {_clip(body, self.turn_chars)}"
+
+* assistant rows take `self.robot_label` — `BRAIN_HISTORY_ROBOT_LABEL`, default
+  `"reachy"` (`history.py:212`), and the knob IS set in `brain.env` (name read,
+  value not);
+* user rows take the collapsed bound speaker name, or `USER_LABEL = "user"`
+  when the row names no speaker (`history.py:207`, `:1200`).
+
+`HISTORY_TURN_CHARS = 1200` (`history.py:200`), so the 101-char reply was
+**not** clipped. `_clip` (`history.py:553`) only bites past 1,200 chars.
+
+So the distinction is present but it is one word of prose, inside a system
+message, at ~1,844 tokens of distance — not a role boundary the chat template
+marks.
+
+#### 6. What this is, stated so a brief can be built without re-measuring
+
+**A reply that ignores its own last line.** The mechanism is not a missing
+turn: it is that the robot's own last line is **low-salience prose, buried
+behind an "ignore it" header and 1,555 filler tokens, in a region that is
+96.1 % padding, with no `assistant`-role message anywhere in the request** —
+while the new user line is adjacent to the generation point.
+
+Ryan reports having seen it "a number of times", which the 29 pre-lever
+exchanges are consistent with: the shape predates 2026-09-25 entirely, because
+the `per_turn` layout, the block filler and the two-message shape all do.
+
+**Not measured, and named as the open questions:**
+
+* whether an `assistant`-role rendering of the last exchange (or a short
+  unpadded recap after the filler) changes the behaviour — that is an
+  experiment, not a reading, and it costs prefix cache;
+* the base rate. This section is **n = 1 exchange**. A rate needs a predicate
+  over `turns` that does not read his text, which is not obviously available,
+  and CLAUDE.md's rule applies: a population that cannot be rebuilt is not a
+  base rate.
+* whether the filler's own "ignore it" sentence is load-bearing, or whether
+  distance alone accounts for it. The two are confounded today because the
+  filler is always both.

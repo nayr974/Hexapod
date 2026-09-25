@@ -717,3 +717,181 @@ constant grep that read a live field as having no writer.
 `_defer_per_turn_seal` (`app.py:3846`) is called from **exactly two
 places, `:3229` and `:3311`**, and they are the two seal entry points.
 Verified on this tree before the lever was landed.
+
+### [2026-09-25 16:5xZ] The lever's first firing, live — and the regression it did NOT cause
+
+gx10-1, read-only. Store `file:…/hexapod.db?mode=ro`; `brain.service`
+`MainPID=3568849` (wrapper), brain child **3568858** (3 fds on the store),
+active since **2026-09-25 11:11:45 UTC**, `NRestarts=0` — the restart that
+turned `BRAIN_HISTORY_DEFER_RESEAL` on. **Nothing restarted, nothing sent to
+session `reachy`, no commit.** No text of his or the robot's is in this
+section; ids, roles, counts, char-lengths, shas and timings only.
+
+Ryan spoke at 16:40:03Z for the first time since 05:48:35Z, so these are the
+**first deferrals the lever has ever taken**. `/health.history_seal_deferrals`
+read `{"backstop":0,"deferred":3,"pending":[],"resumed":3}` at 16:42:14Z.
+
+#### 1. The finding that matters: the warm followed every resume, and none was dropped
+
+**That is the defect 96 B was built for** — the warm deferred at the seal and
+then DROPPED when he spoke, never slow and never in flight. It did not recur:
+
+| # | deferred | resumed (reason) | held | seal (`history_reseed`) | **warm completed** | warm's own numbers | next turn's `cached_tokens` |
+|---|---|---|---|---|---|---|---|
+| 1 | 16:40:05,322 | 16:40:05,323 (`terminal final`) | **1 ms** | 16:40:05.721 `first` 0→1 blk, 16000→17600 | **16:40:10,510** (4,788 ms) | prompt 17617 / cached 16000, history 2 turns / 1 blk | `rb3f27e0adbc9` **17600** |
+| 2 | 16:40:17,269 | 16:40:20,084 (`audio.end`) | **2,815 ms** | 16:40:20.320 `grew` 1→2, 17600→19200 | **16:40:23,167** (2,846 ms) | prompt 19217 / cached 17600, history 4 turns / 2 blk | `r95499549c494` **19200** |
+| 3 | 16:40:27,608 | 16:40:30,627 (`audio.end`) | **3,019 ms** | 16:40:30.871 `grew` 2→3, 19200→20800 | **16:40:36,294** (5,422 ms) | prompt 20817 / cached 19200, history 6 turns / 3 blk | `rc35d676efa3a` **20800** |
+
+The deferrals attach to assistant turns **7580** (`r76f2e75a210d`), **7582**
+(`rb3f27e0adbc9`) and **7584** (`r95499549c494`); each
+`waits for the last audio chunk` line lands 1–3 ms after that turn's own
+`turns.ts`, which is the view hook firing.
+
+**Deferral 2 is the load-bearing one.** Its warm finished at 16:40:23,167 —
+**1.31 s before his 16:40:24.478Z utterance** — and that turn's `runs` row
+reads **`prompt_tokens 19489 / cached_tokens 19200`**, a full-cache hit on the
+block the deferred-then-resumed warm had just prefilled. Deferred, resumed,
+warmed, and used, inside 7 s.
+
+Two further deferrals landed while this was being written (16:44:12,617 →
+resumed 16:44:38,904; 16:45:11,863), so the `deferred` counter is above the 3
+that `/health` showed at 16:42:14Z. A counter read is a reading with a time.
+
+Log lines (`~/.local/state/hexapod/log/brain.log`, `awk`/`grep` on the slice —
+never read whole, 456 MB):
+
+    grep -aE "^2026-09-25 16:(39|4[0-5])" | grep -aiE "warm|audio released|waits for the last audio chunk|prefix alignment"
+
+#### 2. The aligner lines
+
+    16:40:05,720  prefix alignment: 16075 -> 17600 tokens, 1491 filler words, 4 token counts, block 1600, skipped 0, slack 1491
+    16:40:20,320  prefix alignment: 17645 -> 19200 tokens, 1521 filler words, 4 token counts, block 1600, skipped 0, slack 1521
+    16:40:30,871  prefix alignment: 19249 -> 20800 tokens, 1517 filler words, 4 token counts, block 1600, skipped 0, slack 1517
+    16:40:59,020  prefix alignment: 16122 -> 17600 tokens, 1444 filler words, 4 token counts, block 1600, skipped 0, slack 1444   (session reachy-iv)
+    16:44:39,147  prefix alignment: 20989 -> 22400 tokens, 1377 filler words, 4 token counts, block 1600, skipped 0, slack 1377
+
+No `bootstrap sealed` line falls in the slice; the bootstrap seal predates it,
+at the 11:11:45Z start.
+
+* base → padded: 16,075→17,600; 17,645→19,200; 19,249→20,800; 20,989→22,400.
+* **`skipped` reads 0 on all five — now 189 of 189 reseals.** Consistent with
+  the structural argument that a `grew` seal cannot land in the last
+  `ALIGN_HEAD` tokens below a boundary.
+* `slack` equals `filler words` on every line.
+* **`ALIGN_HEAD = 33 real tokens` checks out** against all three `reachy`
+  lines: 17600−16075 = 1,525 against 1,491 + 33 = 1,524; 19200−17645 = 1,555
+  against 1,521 + 33 = 1,554; 20800−19249 = 1,551 against 1,517 + 33 = 1,550.
+  One token over on each, which is the word→token rounding, and **nowhere near
+  the docstring's 34** (overhead + 1).
+
+#### 3. `backstop: 0` — reachable, with a real writer, but it does NOT mean what the brief assumed
+
+**Correction, recorded as its own item.** `backstop: 0` means **every deferral
+was resolved by SOME release inside the bound**. It does **not** mean every
+reply ended with an `audio.end`: **one of the three released on
+`terminal final`**, not on audio (deferral 1, 16:40:05,323). The two statements
+are different and the row says which.
+
+The counter has a real writer and a non-zero is reachable:
+
+* `_seal_backstop` (`brain/src/brain/app.py:3898-3925`) increments
+  `self._seal_backstop_fired` at `:3919` and logs a WARNING naming the owed
+  sessions.
+* It is armed by `_arm_seal_backstop` on **every** deferral (`app.py:3882`).
+* It fires when `_seal_pending` is still non-empty after
+  `self._history_defer_backstop_s`, **hard-coded 60.0 s at `app.py:1385`**
+  (no env knob).
+* `seal_deferrals()` (`app.py:3934`) is what `/health` publishes.
+
+So a non-zero needs one deferral to go 60 s without a release. **Longest hold
+observed: 3,019 ms — 5 % of the bound.** The zero is known reachable, not a
+reader with no writer.
+
+#### 4. The lever did NOT cause the "it has lost its own last line" report
+
+Ryan reported at ~16:45Z that the robot did not have its own previous line in
+context. The lever had been on for 5.5 h and was the obvious suspect. **It is
+exonerated, on the source and on the rows, and the way back was not taken.**
+
+**Source.** `ContextAssembler.build()` (`context/assembly.py:959`) calls
+`self.refresh_history(session_id or "")` at **`:1069`** and takes
+`region.region_text()` from the region it just refreshed, on **every** build.
+`refresh_history` (`assembly.py:852-861`) reads the session's new `turns` rows
+in unconditionally. `region_text()` → `per_turn_body()`
+(`context/history.py:1466-1476`) returns `_sealed_text + "\n" + unsealed_text()
++ "\n"` — sealed **plus everything appended since the last seal**. The only
+code path that removes an entry is `drop_to_ceiling()` (`history.py:1494`,
+"the only place anything leaves the region"), and `seal()` states `per_turn`
+**never** drops (`history.py:1819-1822`).
+
+`_defer_per_turn_seal` (`app.py:3831-3885`) only decides **when**
+`per_turn_seal` → `reseal_history` runs, and `reseal_history`
+(`app.py:3647-3714`) does exactly two things: `assembler.seal_history()`
+(re-pad to the next block boundary) and `warm_prefix()`. **Neither touches
+which conversation turns the next prompt carries.**
+
+> **The deferred re-seal moves the re-padding and the warm, and never the
+> content. It cannot remove an already-written assistant turn from the next
+> prompt.**
+
+**Rows.** `turn_request` ledger id **644660**, ts 2026-09-25T16:40:24.532Z, run
+`r95499549c494`, `request_index` 1:
+
+* `history_row_ids = [7579, 7580, 7581, 7582]` — roles user, assistant, user,
+  assistant. **7582, the 16:40:17Z assistant turn, is present.**
+* `history_run_ids = ["r76f2e75a210d","r76f2e75a210d","rb3f27e0adbc9","rb3f27e0adbc9"]`
+* `fold = {sealed_blocks:2, max_blocks:8, sealed_tokens:3200, lines_words:38,
+  dropped:0, reseeds:2, last_row_id:7583, boundary_seq:7578,
+  layout:"per_turn", at_ceiling:false, promises_cut:0}`
+
+**Timing, independently.** The seal for 7582 was deferred at 16:40:17,269,
+resumed at 16:40:20,084 and **completed at 16:40:20,320 — 4.16 s BEFORE his
+16:40:24.478Z utterance.** Nothing was pending at that instant; `sealed_blocks
+= 2 / sealed_tokens = 3200` on the 16:40:24 request is that seal already
+landed. `/health`'s empty `pending` at 16:42:14Z says nothing about 16:40:24;
+the log lines do, and they agree.
+
+**The pre-lever control, which is the load-bearing half.** The knob was unset
+and OFF by default for the whole day before 11:11:45Z, and Ryan says he has
+seen this "a number of times". Predicate: *is the previous same-session
+assistant turn in `history_row_ids`?*
+
+    WITH r AS (SELECT id, ts, CASE WHEN json_type(json)='text'
+                                 THEN json_extract(json,'$') ELSE json END AS j
+                 FROM ledger WHERE source='gateway'
+                  AND ts >= '2026-09-25T00:00:00' AND ts <= '2026-09-25T23:59:59'),
+    tr AS (SELECT ts, json_extract(j,'$.run_id') AS run_id,
+                  json_extract(j,'$.session_id') AS sess,
+                  json_extract(j,'$.fold.last_row_id') AS last_row,
+                  json_extract(j,'$.history_row_ids') AS hist
+             FROM r WHERE json_extract(j,'$.event')='turn_request'
+              AND json_extract(j,'$.request_index')=1)
+    SELECT tr.ts, tr.run_id, tr.last_row,
+           CASE WHEN EXISTS (SELECT 1 FROM json_each(tr.hist)
+                              WHERE CAST(value AS INTEGER) =
+                                (SELECT MAX(t.id) FROM turns t
+                                  WHERE t.session_id='reachy' AND t.role='assistant'
+                                    AND t.id < tr.last_row))
+                THEN 'PRESENT' ELSE 'MISSING' END,
+           (tr.ts < '2026-09-25T11:11:45')
+      FROM tr WHERE tr.sess='reachy' ORDER BY tr.ts;
+
+**36 of 36 exchanges PRESENT — 29 of them pre-lever, 7 post.** The single
+non-PRESENT row is run `r76f2e75a210d` at 16:40:03.550Z, the first turn after
+the restart, with `history_row_ids=[]` and `boundary_seq=7578`: the region
+starts empty at a restart and everything ≤7578 lives below the boundary in the
+bootstrap prefix (system message 55,476 chars on that request). **That is the
+boundary mechanism, not a loss.**
+
+**So the fault Ryan describes does not show up as a missing turn in the prefix,
+pre-lever or post-lever. The plumbing is exonerated.** What it is instead is
+recorded in results 109, this date — a structural finding about where the
+robot's own last line SITS in the prompt, not whether it is there.
+
+**A trap that nearly produced a false regression report** is recorded in
+results 108 §C.6.5: the first pass of this control used `last_row_id - 1` as a
+stand-in for "the previous assistant turn" and reported 3 misses, all three
+false because ids 7555/7556, 7575/7576 and 7585/7586 belong to
+`session_id='reachy-iv'`. The same-session predicate above is the fix. Also
+§C.6.4: `brain.log` timestamps use a SPACE, not a `T`, and the first grep for
+the seal lines returned zero rows with no error.

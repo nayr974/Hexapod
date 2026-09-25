@@ -958,6 +958,25 @@ once already, in the order a swap meets them.
   discriminate (invariant 12, task 97 Part C).
 - A CPU timing number from gx10-1 that does not name its cores is two
   numbers 1.89x apart (invariant 13).
+- `eos_to_first_heard_ms` on the REPLY row is anchored on `attach`, not on
+  `speech_end`, so it is not the end-of-utterance → first-sound leg and
+  understates it by ~1.4 s. `marks.py`'s `_ANCHOR_ORDER` takes the first
+  ordered mark present and `first_heard` is excluded from candidacy outright
+  (`marks.py:324-332`, the task 95 fix); on a reply row the ordered mark that
+  wins is `attach`, and the eos lives on the SEPARATE mic-side row
+  (`reason='final'`, `anchor='speech_end'`, `run_id` NULL). **Nothing computes
+  the true leg today.** It has to be assembled across the `speech_end_key`
+  join (task 95 B.5) as
+  `(reply anchor_ts + eos_to_first_heard_ms) - (mic anchor_ts)`.
+  Measured 2026-09-25 on gx10-1: **2,813 ms and 2,858 ms true against 1,381.3
+  and 1,459.6 attach-anchored**, the difference being 1,432 and 1,398 ms of
+  commit + admit + build between the two anchors (results 108 Part C §C.1.5).
+  A first-sound number quoted without its ANCHOR is the stopwatch-naming rule
+  again: name what it stops on, and name what it starts on.
+  The same read confirmed the task 95 Part A negative regression
+  (`playback.py:436-441`, 300 of 303 rows negative for six days) is **not**
+  recurring: six values, all positive — 1,053.5, 1,381.3, 1,459.6, 1,632.1,
+  1,333.5 and 3,682.0 ms.
 
 ## Where to look first when a turn is slow
 

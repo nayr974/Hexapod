@@ -1062,3 +1062,58 @@ and the restart is 05:59:39.349Z. Nothing in this read could use it.
    single-prompt window despite the restarts (§0).
 8. **`model_gateway` double-encoded rows now number 30,818**, up from the
    30,514 recorded at 03:24Z. Unused by this read.
+
+---
+
+## 8. [2026-09-25 16:5xZ] Item 4's first live rows
+
+§6 above recorded that `opens_with_promise` had written **zero** rows: the
+field went live at 05:59:39.349Z and Ryan did not speak again until 16:40:03Z.
+He has now spoken. gx10-1, read-only, brain child pid 3568858, unit active
+since 2026-09-25 11:11:45 UTC.
+
+**Every `tool_loop` row written since that restart carries the key** — the
+contract change landed and a window spanning it branches on key PRESENCE, as
+`row_keys.py:TOOL_LOOP_WRITES` requires.
+
+**`opens_with_promise` is false on 8 of 8**, with `calls` 0, 0, 0, 0, 2, 2, 0, 1:
+
+| ts | run | session | `opens_with_promise` | `calls` | `iterations` | `request1_finish_reason` |
+|---|---|---|---|---|---|---|
+| 16:40:05.321Z | `r76f2e75a210d` | reachy | false | 0 | 0 | `stop` |
+| 16:40:17.266Z | `rb3f27e0adbc9` | reachy | false | 0 | 0 | `aborted:first_clause` |
+| 16:40:27.606Z | `r95499549c494` | reachy | false | 0 | 0 | `aborted:first_clause` |
+| 16:40:58.704Z | `r83bb95c3ce2a` | reachy-iv | false | 0 | 0 | `stop` |
+| 16:44:12.615Z | `rc35d676efa3a` | reachy | false | **2** | 2 | `aborted:first_clause` |
+| 16:45:11.861Z | `r4cb091b5088b` | reachy | false | **2** | 2 | `aborted:first_clause` |
+| 16:46:14.898Z | `r1d97d6bd15b5` | reachy | false | 0 | 0 | `aborted:first_clause` |
+| 16:46:29.035Z | `rd285a090cd12` | reachy | false | **1** | 1 | `aborted:first_clause` |
+
+    WITH r AS (SELECT ts, CASE WHEN json_type(json)='text'
+                            THEN json_extract(json,'$') ELSE json END AS j
+                 FROM ledger
+                WHERE ts >= '2026-09-25T16:39:00' AND ts <= '2026-09-25T16:47:00')
+    SELECT ts, json_extract(j,'$.run_id'), json_extract(j,'$.session_id'),
+           json_extract(j,'$.opens_with_promise'), json_extract(j,'$.calls'),
+           json_extract(j,'$.iterations'), json_extract(j,'$.request1_finish_reason')
+      FROM r WHERE json_extract(j,'$.event')='tool_loop' ORDER BY ts;
+
+**n = 8, and no rate is read into it.** The conditional rate the field exists
+to make cheap (`opens_with_promise AND calls = 0` in one query over the ledger)
+needs a population this is far too small to be, and §4.1's own 33/102 came
+from a very different n. CLAUDE.md's base-rate rule applies: a population that
+cannot be rebuilt is not a base rate, and one about Ryan's turns excludes the
+other sessions by `session_id` first — the `reachy-iv` row above is listed
+separately for exactly that reason.
+
+**What the eight rows do support** is the weaker and still useful statement
+that the `prompts/TOOLS.md` change (commit `7400def3`, prompts tree
+`076ce2c1`, live 04:04:02.295Z) **has not been contradicted**: zero
+promise-openings, and the three turns that needed tools made their calls rather
+than announcing them.
+
+Beside it, on the same turns, from `turn_request.room_block` (item 4's other
+half, `turn/rows.py:646`): the room-and-scene block was rendered and reached
+the model on every one of his turns — `chars` 274 / 273 / 272 with
+`scene_chars` 41, distinct `sha` and `scene_sha` per turn, none of them
+trimmed. Full per-turn read in results 108 Part C, this date.
