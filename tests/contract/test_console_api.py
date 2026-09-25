@@ -1634,7 +1634,7 @@ def test_the_counters_reach_the_ledger_once_a_minute_and_not_once_a_pull() -> No
     counters = PullCounters(_Store(), clock=lambda: clock[0])
 
     # 240 pulls inside one minute -- the Pi's own rate -- and one row.
-    for i in range(240):
+    for _ in range(240):
         clock[0] += 0.25
         counters.record(OBJECT_BEARING, found=True, ref="shelf")
     assert len(written) == 1                        # the very first pull

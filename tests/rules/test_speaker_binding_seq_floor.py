@@ -270,9 +270,14 @@ def test_migration_0013_gives_an_existing_row_the_floor_it_had_when_it_was_writt
         assert "seq_floor" not in columns, "the shape every database on the robot has"
         conn.executescript(MIGRATION.read_text())
         conn.commit()
+        # strict=True states an invariant that already holds: a cursor's
+        # description has exactly one entry per column and fetchone() returns
+        # exactly one value per column, so this can never raise. It is not a
+        # behaviour change -- strict=False would assert the opposite.
         row = dict(zip(
             [c[0] for c in conn.execute("SELECT * FROM speaker_bindings").description],
             conn.execute("SELECT * FROM speaker_bindings").fetchone(),
+            strict=True,
         ))
     finally:
         conn.close()

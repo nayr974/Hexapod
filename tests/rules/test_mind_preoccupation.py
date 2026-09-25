@@ -492,7 +492,7 @@ def test_recheck_sees_the_concern_and_the_cited_beats(store):
 
 def test_resolution_check_user_sends_only_the_last_three_beats(store):
     """`RESOLVED_CHECK_BEATS` is 3, and D.6 measured that width only."""
-    ids = three_beats(store)
+    _ids = three_beats(store)          # seeds the store; the ids are not needed here
     pass_ = preoccupation.prepare(store, NOW)
     beats = pass_.beats
     user = preoccupation.resolution_check_user("is the tyre still soft?", beats)

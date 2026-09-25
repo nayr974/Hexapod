@@ -68,8 +68,8 @@ def _overlay() -> list[str]:
     """
     if not UNIT.exists():                                  # pragma: no cover
         pytest.skip(f"no unit file at {UNIT} to read the overlay from")
-    line = next((l for l in UNIT.read_text(encoding="utf-8").splitlines()
-                 if l.startswith("ExecStart=") and "perception-tick" in l), None)
+    line = next((ln for ln in UNIT.read_text(encoding="utf-8").splitlines()
+                 if ln.startswith("ExecStart=") and "perception-tick" in ln), None)
     if line is None:                                       # pragma: no cover
         pytest.skip(f"no ExecStart line naming perception-tick in {UNIT}")
     flags: list[str] = []

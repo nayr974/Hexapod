@@ -273,7 +273,7 @@ async def test_no_warm_before_the_startup_warm_has_landed():
 # =====================================================================
 
 
-def pi_socket(session: str = "reachy") -> "object":
+def pi_socket(session: str = "reachy") -> object:
     """A real `VoiceSession`, armed through the production `__init__`.
 
     Byte-identical to the Pi's at this point, because the Pi's two sockets are

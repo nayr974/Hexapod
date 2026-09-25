@@ -96,7 +96,7 @@ def test_a_resolved_thread_still_reaches_apply_as_a_concern(store):
     which does is seen to change this, rather than passing silently.
     """
     lived(store, "the side gate was left unlatched", at=NOW - 2.8 * DAY)
-    m = moment(store, "the side gate stood open again", at=NOW - 1.1 * DAY)
+    _m = moment(store, "the side gate stood open again", at=NOW - 1.1 * DAY)
     r = lived(store, "the side gate was latched and checked shut", at=NOW - 0.4 * DAY)
     pass_ = preoccupation.prepare(store, NOW)
     assert pass_ is not None
