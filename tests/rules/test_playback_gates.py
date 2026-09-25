@@ -45,6 +45,8 @@ from brain.gateway_voice.playback import (
     PlaybackWindow,
 )
 
+from brain import speech_onset
+
 REPO = pathlib.Path(__file__).resolve().parents[2]
 RULES = REPO / "docs" / "rules" / "voice-gateway.md"
 
@@ -516,18 +518,38 @@ class _Sends:
 
 
 @pytest.fixture()
-def clean_registries():
-    """The two process-wide registries, emptied around each case.
+def clean_registries(tmp_path):
+    """The THREE process-wide singletons, emptied around each case.
 
-    Both are module singletons for the reason `heard.HEARD` is -- the socket
-    that decides and the socket that is silenced are different objects -- so a
-    case that left state behind would be read by the next one.
+    The first two are module singletons for the reason `heard.HEARD` is -- the
+    socket that decides and the socket that is silenced are different objects
+    -- so a case that left state behind would be read by the next one.
+
+    THE THIRD IS THE ONSET WRITER, and this fixture was written without it for
+    the reason such things are always missed: nothing here mentions it. A
+    `VoiceSession` takes the PROCESS's writer when none is injected
+    (`gateway_voice/session.py:475`) and `vad.on_onset` is wired to it at
+    `:486`, so every `session.endpointer.vad.emit("speech_start")` below marks
+    the process busy, and only a run's terminal clears it. Nothing in this file
+    reaches a terminal, so the state outlived the file: on 2026-09-25
+    `test_the_onset_arms_and_the_run_length_decides` left `busy_effective` true
+    and, in two of three shuffled orders, `tests/rules/test_yield.py`'s two
+    deferred-warm cases then read it through `VoiceAdmission.busy()` and the
+    warm they wait for never left (task 110 B.5's receipt; the leak is older
+    than the run that found it). Pointed at this case's own tmp directory, so
+    a suite run beside the live robot cannot read or write its state either.
     """
+    writer = speech_onset.OnsetWriter(str(tmp_path / "speech-onset.json"))
+    writer.start()
+    previous = speech_onset.set_writer(writer)
     PLAYBACK.clear()
     FLOOR.clear()
-    yield
-    PLAYBACK.clear()
-    FLOOR.clear()
+    try:
+        yield
+    finally:
+        PLAYBACK.clear()
+        FLOOR.clear()
+        speech_onset.set_writer(previous)
 
 
 def mic_socket(rows: list) -> VoiceSession:
