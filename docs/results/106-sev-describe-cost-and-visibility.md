@@ -637,3 +637,538 @@ tell you the engine is quiet.
   09-24). Not investigated; `clips_dropped` is 13 in the epoch, so the drop paths
   are simply idle — but a reader querying `sev_dropped` for a recent window gets
   a zero that means "nothing dropped", not "nothing recorded".
+
+---
+
+# Part E — the ambient hold: DESIGN ONLY
+
+Written 2026-09-25 06:4xZ (`date -u`, gx10-1). **Nothing was built.** No source file
+changed, nothing restarted or signalled, no commit, no `git add`. Store opened
+`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`, `uri=True`, columns
+selected by name; `turns.text` was never selected and no `sev_event.text` or
+`json` column was printed. The live `/run/user/1000/hexapod/speech-onset.json`
+was read once (201 bytes, `busy:false`, `reason:"writer_start"`, `pid 2904876`).
+Scripts: `…/scratchpad/106/e1.py … e10.py`.
+
+## E.0 — the brief's premise is refuted, by the source and by the rows
+
+Part E was briefed as *"SEV fires into the STT-finalisation gap: `_onset_read`
+says he has stopped speaking and `_speech_busy` says no run exists yet."*
+**Both halves are wrong, and the second one is wrong in a way that changes the
+whole design.**
+
+### E.0.1 The onset state does not clear at the end of an utterance
+
+`brain/src/brain/speech_onset.py` sets busy at the **first voiced frame**
+(`OnsetWriter.note_onset`, `:272-296`, called from
+`gateway_voice/session.py:2941-2949`, wired at `:477`) and clears it at exactly
+three places, none of which is the end of speech:
+
+* the **bound run's terminal** row — `note_run_state`, `:336-342`, tapped from
+  `turn/engine.py:4866`;
+* the bound run's **STREAMING** row, only under `BRAIN_SPEECH_ONSET_END=first_delta`
+  (`:343-353`); the default is `END_FINAL` (`:167`, `:215`);
+* the **ceiling**, `_expire_locked`, `:426-435`, deadline `open_wall + 30.0 s`
+  (`CEILING_S`, `:133`), enforced on the read side at
+  `perception/src/perception/speech_onset.py:282-283`.
+
+`note_onset` sets `_run_id = None` (`:290`), so a previous run's terminal cannot
+clear a fresh onset. **The busy window therefore spans the STT-finalisation gap
+by construction.** There is no gap of the kind the brief names.
+
+### E.0.2 All eight remaining cases are not Ryan's turns at all
+
+The eight rows of A.1.4(ii) were looked up by their PENDING timestamps:
+
+```sql
+SELECT id, ts, run_id, session_id, gate, admission_priority
+  FROM runs WHERE state='PENDING' AND writer='brain.turn' AND ts LIKE ?||'%';
+-- and, per run_id:
+SELECT role, source, ts FROM turns WHERE run_id=? ORDER BY id;   -- no text column
+```
+
+**All eight read `gate='gates:not-voice'`, `admission_priority=30`, and their
+user `turns` row has `source IS NULL`.** They are **presence wakes** — the robot
+speaking first because somebody arrived. Their ledger rows carry
+`turn_admitted` with `trigger='presence'` (67 of the 70 such runs in the era;
+one is `iv_proposal_deliver`) and a `wake_delivered` row from
+`brain.mind_loop`. Ryan had not spoken. No STT finalisation was in progress.
+Seven of the eight fire within **1.8–10.9 s of a `person.enter`/`person.reappear`
+row**; the eighth at 43.4 s.
+
+### E.0.3 The population was pooled across two admission classes
+
+A.1.4(ii) and A.2 take `runs` `writer='brain.turn'`, `session_id='reachy'`, and
+stop there. That pools two populations that a column separates:
+
+```sql
+SELECT p.gate, p.admission_priority, COUNT(*)
+  FROM runs p JOIN runs s ON s.run_id=p.run_id AND s.state='STREAMING'
+ WHERE p.state='PENDING' AND p.writer='brain.turn' AND p.session_id='reachy'
+   AND p.ts>='2026-09-19T05:35:08Z' AND s.ttft_ms IS NOT NULL
+ GROUP BY 1,2;
+```
+
+**320 turns at `admission_priority=100`** — every one of them
+`turns.source='voice'` (333 user rows) — and **64 at `gates:not-voice`**
+(63 at priority 30, 1 at 15). Re-running A.2's own arms inside each class
+(`e3.py`, `e7.py`; identical describe-interval construction, which reproduces
+the file's 25 / 8 / 2,014 / 784 / 280 exactly):
+
+| arm | n | in flight at PENDING | post-abort exposure | A p50 | C p50 | median Δ | MWU z |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **pooled (what A.2 reports)** | 384 | 25 (6.5 %) | **8 / 261 = 3.1 %** | 2,014 | 784 (n=280) | **+1,230** | 4.15 |
+| **voice, priority 100** | 320 | 12 (3.8 %) | **0 / 217 = 0.0 %** | 1,928 | 690 (n=245) | **+1,238** | 2.79 |
+| **presence wakes, `gates:not-voice`** | 64 | 13 (20.3 %) | **8 / 44 = 18.2 %** | 2,456 | 2,118 (n=35) | **+338** | **0.13** |
+
+All twelve voice-turn collisions are **before** the abort shipped
+(2026-09-20T21:44:45Z). **Since the abort shipped, the visible exposure of
+Ryan's voice turns is zero — 0 of 217.** The abort did not "mostly" close the
+hole it was built for; it closed it.
+
+The presence-wake arm's delta is **+338 ms, bootstrap 95 % CI
+[−15,097, +7,124] ms (20,000 resamples, seed 20260925), z = 0.13**, against
+sd(control) 3,850 ms and an **MDE in means of 3,501 ms** at n=13 vs 35. **It is
+consistent with zero and it could not have detected +1,230 ms.**
+
+So: the +1,230 ms headline is a **voice-turn** number measured on a window that
+is already closed, and the turns this Part E hold would protect are the ones
+where no cost has been demonstrated. That does not make the hold worthless — see
+E.6 and E.8 — but **nothing in this design may be sold on +1,230 ms.**
+
+### E.0.4 The real mechanism is a common cause, not a race
+
+A person walks in. That arrival is **motion**, and SEV's motion path is
+deliberately **not gated** (`sev.py:1852-1862`: "presence LAGS a person walking
+in … the first motion fire when somebody returns is what resumes the low-fire"),
+so the arrival fires a describe within one tick. The same arrival makes
+`persons` mint a wake, `RoomStage._drain_wakes` (`room.py:1216-1223`) writes a
+`wake` ledger row, the brain's presence consumer picks it up and submits the
+greeting. **The describe and the turn have the same trigger.** That is why the
+presence-wake class is enriched **3.3×** over the base rate — 20.3 % exposure
+against event describes occupying 6.1 % of the epoch (A.2) — while the voice
+class sits at 3.8 %, below it.
+
+It is also why A.2's "contention is supported but not separated from common
+load" caution is understated for this class: for a presence wake, describe and
+turn are **causally linked**, so a regression of TTFT on the describe's
+remaining time is confounded by the arrival itself.
+
+---
+
+## E.1 — the hold, in one sentence
+
+> **When perception's own room stage writes the `wake` row that will become the
+> robot's next turn, SEV stops describing until that turn's request has gone out
+> or a 12-second deadline passes — whichever comes first, and the deadline comes
+> first if anything at all goes wrong.**
+
+It is not an ambient hold on a transcription gap. It is a hold on a turn
+**perception itself asked for**, for the few seconds the brain takes to answer.
+
+---
+
+## E.2 — the state SEV reads, and the transport
+
+**There is no transport, and that is the design.**
+
+The fact "a turn is about to be issued" is **minted inside the perception
+process**, on the tick thread, at `RoomStage._drain_wakes`
+(`room.py:1216-1223`). `RoomStage` already holds the `SevStage` object —
+`self.sev = sev` at **`room.py:544`**, constructed that way at
+**`tick.py:1296-1297`** (`RoomStage(persons, …, sev=sev)`), and already used for
+`_sev_fold` at `room.py:708-723`. The hold is a method call on an attribute that
+exists today. Nothing is serialised, nothing is polled, nothing crosses a
+process boundary, and the brain is never asked.
+
+**Measured lead.** For the 69 presence-wake runs whose `wake_delivered` row can
+be joined back to the `wake` row it consumed:
+
+```sql
+-- per not-voice run: its wake_delivered row -> its wake_id -> that row's ts
+SELECT ts FROM ledger WHERE id = <wake_id>;   -- against the run's PENDING ts
+```
+
+| interval | p10 | p50 | p90 | max |
+|---|---:|---:|---:|---:|
+| `wake` row written → turn's PENDING | 0.99 s | **5.81 s** | 9.78 s | 64.75 s |
+| `wake_delivered` → PENDING | 0.000 s | **0.000 s** | 0.001 s | — |
+
+The brain has **no lead at all** — it submits in the same instant it decides
+(`presence.py:456-469` builds the `Turn`, `record` at `:472-504` writes the
+row). **The entire 5.8 s of warning exists only in perception.** Any design that
+waits for the brain to publish a state has thrown the lead away before it
+starts.
+
+### Why not the channel that already exists
+
+The obvious alternative is to extend `brain/speech_onset.py` to publish busy for
+any admitted turn, not just a voice onset, and let perception's existing
+`OnsetReader` (`perception/speech_onset.py:212-252`) and abort watcher
+(`sev.py:2259-2309`) do the rest. It is a good channel — atomic `os.replace`,
+a read-side deadline, an explicit fail-open rule, counters, and a proven abort
+seam. **It still loses, for one reason: `wake_delivered → PENDING` is 0.000 s.**
+The brain would set busy at the same instant the request leaves, which is
+exactly when A.1.4(ii)'s eight describes were already 0.5–2.9 s old. It would
+buy the abort and not the hold.
+
+It is worth having **as the second half** (E.3.4), not as the mechanism.
+
+### Failure modes, named
+
+Because there is no transport, the failure modes are not lost messages. They are:
+
+1. **Mis-prediction.** Perception holds for a turn the brain **declines**.
+   Measured: of 77 `wake` rows since 2026-09-19, **72 were submitted and 5 were
+   declined** (`wake_delivered` `spoke=0`, `why` = "stale by 46 s / 85 s / 86 s /
+   267 s"). That is **6.5 %**, and the declines arrive up to **267 s** late, far
+   past any deadline. **Perception never learns.** This is the whole reason
+   E.5's deadline is load-bearing rather than a backstop.
+2. **The wake row never lands.** `LedgerWakeSink.deliver` (`room.py:441-458`)
+   appends inside a `try` whose `except` **swallows** (`room.py:456-457`) and
+   then returns `False` unconditionally (`:458`) — `False` here means "not
+   delivered to a live consumer", **not** "the row was not written". An
+   implementer who sets the hold on `deliver()`'s return value gets it backwards
+   on every wake. **The hold must be set only on the append's success path**,
+   which means `deliver` needs a new signal; reusing the return value is the
+   trap.
+3. **`RoomStage.sev is None`** (the stage not attached, `PERCEPTION_SEV=0`).
+   No-op, exactly as `_sev_fold` is (`room.py:708-712`).
+4. **A wake minted by something other than the room stage.** One of the 70 runs
+   in the era is `iv_proposal_deliver` — an inner-voice proposal with no
+   perception wake row. **It gets no hold**, and this design does not try to give
+   it one.
+
+**Perception does not read the brain's `knobs` table today** (C.1 of this file:
+`knobs` is brain-side only, 15 rows, all `gate.*`/`turn.*`/`robot.*`/`tts.*`) and
+**this design does not make it start.**
+
+---
+
+## E.3 — where it is set and where it is cleared, at file:line
+
+Every line below was read at 2026-09-25 06:3xZ, not recalled.
+
+### E.3.1 The state
+
+Two fields on `SevStage`, beside the existing `_armed` / `_last_fire_at`
+(`sev.py:1777-1811` is the constructor's neighbourhood; `SevCounters` is the
+dataclass at `sev.py:1597-1638`):
+
+* `_wake_hold_until: float | None` — wall deadline, `None` when not held;
+* `_wake_hold_first_at: float | None` — when the **first** unexpired hold in
+  this chain was set, for the chain cap of E.5.
+
+Counters, on `SevCounters`: `wake_holds`, `skipped_wake_hold`,
+`wake_hold_expired`, `wake_hold_chain_capped`, `wake_aborts`. They reach
+`describe()` beside `held_assemble` at `sev.py:2861-2863`.
+
+### E.3.2 SET — exactly one place
+
+**`perception/src/perception/room.py:1216-1223`**, `RoomStage._drain_wakes`, on
+the tick thread, immediately after the wake row has been appended successfully
+(the append is `room.py:452-455`; see E.2 failure mode 2 for why the success
+signal must be new). Guarded by `if self.sev is not None`. It calls
+`self.sev.note_wake(at=wall)`, which takes `SevStage._lock` (`sev.py:1785`), sets `_wake_hold_until` and, if no chain is running,
+`_wake_hold_first_at`, and increments `wake_holds`.
+
+There is no second setter. A single setter is what makes E.4 enumerable.
+
+### E.3.3 CLEAR and READ — on the tick, unconditionally
+
+**`perception/src/perception/sev.py:1815`**, `SevStage.__call__`. The hold is
+evaluated **after** `self._check_silence(now)` (`:1820`) and the frame/buffer
+work, and **before** the cooldown check at **`sev.py:1850`** and the motion
+branch at **`sev.py:1852`**:
+
+```
+if self._wake_hold_until is not None:
+    if now >= self._wake_hold_until:        # THE ONLY UNCONDITIONAL CLEAR
+        self._wake_hold_until = None
+        self._wake_hold_first_at = None
+        c.wake_hold_expired += 1
+    else:
+        c.skipped_wake_hold += 1
+        return                              # after the buffer push, so the
+                                            # preroll survives the hold
+```
+
+**The placement is the whole safety argument.** The clear sits on a path that
+runs **every tick at 15 Hz whatever else is true**, so it cannot be starved by
+the hold it clears. Putting the check inside `_assemble` (`sev.py:2069`) instead
+would deadlock: `_assemble` also owns the `_speech_busy` probe (`sev.py:2087`,
+`gist.py:547`), so a hold that blocks `_assemble` blocks the only reader that
+could ever release it. **A hold whose clear is downstream of the hold is a hold
+that never clears.**
+
+The `return` is taken **after** `self.buffer.push_gray` / `push_jpeg`
+(`sev.py:1836`, `:1838`), so the 2.0 s preroll keeps filling and the first describe
+after the hold is not short a clip.
+
+### E.3.4 ABORT — the describe already running when the wake lands
+
+**`perception/src/perception/sev.py:2284`**, inside `_watch`, beside
+`if state.busy:` — the predicate becomes "the onset says busy **or** a wake hold
+is set". The abort itself is unchanged: `self.client.abort()` under
+`_flight_lock` at **`sev.py:2304`**, the identity re-check at `:2303`, the
+`_aborted` row at **`sev.py:2205`**. The watcher already polls at
+`ONSET_WATCH_S = 0.05` (`sev.py:467`) for exactly as long as a describe is in
+flight, and reads nothing while SEV is idle.
+
+The abort row must say **which** channel fired it — the existing regime field on
+`_aborted` takes a new value (`wake`) so `sev_aborted` rows stay separable from
+the 70 voice aborts already on the record.
+
+### E.3.5 What is NOT touched
+
+`_speech_busy` (`sev.py:2117` → `gist.py:547`), `_onset_read` (`sev.py:2131`),
+both onset read points (`sev.py:2098` at assemble, `sev.py:2473` before the
+POST), `OnsetReader`, `OnsetWriter`, the brain. **No brain change is required
+for E.1 to work.** If a brain-side half is wanted later, it is the one in E.2's
+"why not" — and it is a separate landing with its own results.
+
+---
+
+## E.4 — the cost of a hold left set, and every path that must clear it
+
+**A hold that is set and never cleared blinds the robot silently.** SEV stops
+describing, `described` stops advancing, the Happening block empties, and
+nothing says why. This file's own C.1 records what that looks like from the
+outside, and `sev-detector.md` 15.9 records the precedent: the ego guard
+"dropped every head-tracking clip, the feed went silent and nothing alerted — it
+was found by a human noticing the Happening block was empty."
+
+`SILENT_AFTER_S = 3.0 * LOWMOTION_INTERVAL_S = **75 s**` (`sev.py:375`) is the
+fault surface. A hold longer than 75 s **manufactures the very fault the silence
+detector exists to find**, and `_check_silence` (`sev.py:2313`) would report a
+dead producer that is merely gagged. **Any deadline in this design must be well
+under 75 s.** That is a hard ceiling read off the source, not a preference.
+
+### The enumeration
+
+| # | path | how it ends | clears by |
+|---|---|---|---|
+| 1 | **Normal**: wake row → brain submits → PENDING → run terminal | the run happens | **deadline** (E.5). The hold is not tied to the run's life; it ends when the request is out. |
+| 2 | **Declined admission**: the brain reads the wake and says no | `wake_delivered` `spoke=0`. **Measured: 5 of 77 wake rows, "stale by 46–267 s"** | **deadline only.** Perception is never told. This is the single most likely abnormal path and it is 6.5 % of wakes. |
+| 3 | **Cancelled run**: admitted, then barged or cut | `speech_outcome` `cancelled` (6 of 70), `cut` (1), `silent` (2) | **deadline.** The hold has usually already expired; nothing is owed. |
+| 4 | **Brain never running / brain restart with the hold set** | no consumer at all | **deadline.** The hold is perception-local, so a brain restart cannot strand it and cannot clear it either. Measured tonight: SEV described 8 and 6 times across the 05:59:37Z brain restart — perception does not notice brain restarts, in either direction. |
+| 5 | **The wake row was never written** (append raised, `room.py:456-457` swallowed) | nothing downstream | **the hold is never set** — see E.2 failure mode 2. This is why the setter sits on the append's success path. |
+| 6 | **Exception on the tick between set and clear** | `SevStage.__call__` raises | the stage swallows per-tick by design; the two floats survive and the **deadline** clears them on the next tick. Nothing here is a lock, a file, a socket or a row, so there is nothing to leak. |
+| 7 | **Perception restart with the hold set** | process exits | the hold is two in-memory floats; it **dies with the process**. Fail-open. It also destroys the counters, which C.1 already records as the cost of a perception restart. |
+| 8 | **A second wake arrives while held** | chained holds | `_wake_hold_until` is **refreshed, never stacked**, and `_wake_hold_first_at` caps the chain (E.5). Unbounded refresh is exactly how a bounded hold becomes a permanent one. |
+| 9 | **A wake storm** (a person pacing in and out) | many wakes | the chain cap fires, `wake_hold_chain_capped` counts it, and SEV describes again even though a wake is outstanding. Fail-open, deliberately. |
+| 10 | **The knob is off** (`PERCEPTION_SEV_WAKE_HOLD=0`) | never set | the setter is a no-op; today's behaviour byte for byte. Default **on**, read once at start like `PERCEPTION_SEV` (`tick.py:1257`, `:1281`), with C.1's caveat that turning it off costs a perception restart. |
+
+**The rule the table encodes:** *every path that sets the hold ends at the same
+clear.* There is one setter, one deadline, and no path whose clear depends on
+another process, another thread, a file, a socket, a row, or a probe that the
+hold itself suppresses. **Nothing but the deadline is load-bearing**, and rows
+2, 4 and 7 are the proof that it has to be that way — in each of them the brain
+is either silent, absent or answering 267 seconds late.
+
+**The check must be seen to fail before it is trusted.** Per this repo's rule,
+the deadline is driven once, before landing, against a wake row the brain never
+consumes (a wake minted with the presence consumer disabled): the hold must be
+seen to set, to suppress at least one describe, and to release on its own with
+`wake_hold_expired` incremented. A deadline that has only ever been exercised on
+the happy path is a deadline nobody has tested.
+
+---
+
+## E.5 — the deadline, and what it costs when it fires early
+
+**`WAKE_HOLD_S = 12.0 s`**, and the chain cap **`WAKE_HOLD_CHAIN_S = 24.0 s`**
+from the first set.
+
+### Why 12
+
+| bound | value | source |
+|---|---|---|
+| must cover the typical lead | p50 **5.81 s**, p90 **9.78 s** | `wake` row → PENDING, n=69, E.2 |
+| must be far under the silence fault | **75 s** | `SILENT_AFTER_S`, `sev.py:375` |
+| must be short against the decline latency | declines land at **46–267 s** | `wake_delivered` `spoke=0`, n=5 |
+| a describe it must outlive | `call_ms` p50 **3,579 ms** | A.1.2 |
+
+12 s covers p90 of the lead with margin for one describe's worth of jitter, and
+is 6× under the fault surface. The chain cap at 24 s means the worst case a wake
+storm can produce is **24 s of blindness**, still 3× under 75 s.
+
+### What an early fire costs
+
+**Exactly today's behaviour for that wake, and nothing worse.** When the
+deadline fires before the brain has submitted (the ~10 % of wakes with a lead
+over 9.8 s, and the 6.5 % the brain declines), SEV resumes describing and the
+turn — if it comes — may land inside a describe, which is the situation that
+exists today. **The hold is a strict improvement bounded by its own deadline; it
+can fail to help but it cannot make a turn slower.** That asymmetry is the
+reason to prefer a short deadline over a long one when the evidence for the
+benefit is as weak as E.0.3 shows it to be.
+
+### What a late fire costs
+
+A deadline long enough to cover the 64.75 s tail would blind SEV for over a
+minute at the exact moment a person arrived — **the event SEV most wants to
+describe** (B.1's verdict on L3′ says the same thing about presence gating) —
+and would run into `SILENT_AFTER_S`. It is not offered.
+
+### The measured price of the hold itself
+
+For the 69 matched wakes, the span from the `wake` row to the run's terminal is
+p50 **10.1 s**, p90 24.0 s, max 68.9 s, **901 s in total over 6.1 days**. Event
+describes that *started* inside those spans: **16**, i.e. **2.6/day**. Scaling
+by this file's own 4.14× invisibility factor gives **~11 describes/day**
+suppressed out of **5,463** — **about 0.2 %**, and about **148 s/day** of SEV
+being quiet, **0.17 % of the day**. With a 12 s deadline the real figure is
+lower still, because the hold ends at the deadline and not at the run's terminal.
+
+**This is a cheap hold.** Its cost is not engine time; its cost is *which*
+describes it declines — the arrival ones.
+
+---
+
+## E.6 — expected exposure after, with the arithmetic
+
+Visible exposure since the abort shipped (2026-09-20T21:44:45Z → 2026-09-25T06:06Z),
+turns with a `ttft_ms`:
+
+| class | n | in flight at PENDING | exposure |
+|---|---:|---:|---:|
+| voice (priority 100) | 217 | **0** | **0.0 %** |
+| presence wakes (`gates:not-voice`) | 44 | **8** | **18.2 %** |
+| **pooled** | **261** | **8** | **3.1 %** |
+
+Taking each of the eight and asking where the `wake` row sat relative to the
+describe's own start (`e10.py`):
+
+| turn PENDING | describe started, rel. PENDING | `wake` row, rel. PENDING | covered by |
+|---|---:|---:|---|
+| 2026-09-21T03:15:12.135Z | −2.91 s | −1.24 s | **abort** (1.67 s in, ~9.9 s remaining) |
+| 2026-09-22T00:32:51.825Z | −0.50 s | −5.83 s | **hold** |
+| 2026-09-23T20:34:35.408Z | −2.38 s | −4.22 s | **hold** |
+| 2026-09-24T00:59:12.449Z | −1.08 s | −9.46 s | **hold** |
+| 2026-09-24T01:11:52.815Z | −0.50 s | −52.14 s | hold — **but 52 s is past a 12 s deadline; NOT covered** |
+| 2026-09-24T03:10:00.163Z | −1.54 s | −7.50 s | **hold** |
+| 2026-09-24T15:36:30.650Z | −2.83 s | −2.24 s | **abort** (0.59 s in, ~5.4 s remaining) |
+| 2026-09-25T01:43:33.672Z | −1.63 s | −7.68 s | **hold** |
+
+**Arithmetic: 7 of 8 covered — 5 by the hold, 2 by the abort — and 1 lost to the
+12 s deadline.** Visible presence-wake exposure **18.2 % → 2.3 % (1 of 44)**;
+pooled **3.1 % → 0.4 %**. Raising the deadline to 60 s would take it to 8 of 8
+and cost 60 s of possible blindness per wake; **it is not recommended**, and the
+one row it buys is the argument for how little is at stake.
+
+**Three honest deflations of that number.**
+
+1. **It is a fit, not a prediction.** These are the same eight rows the design
+   was built from. What generalises is the mechanism — the `wake` row precedes
+   the request by p50 5.8 s on **69 of 69** matched wakes — not the 7/8.
+2. **The visible eight are a sixth of the truth.** 76 % of describes leave no
+   row, so the real presence-wake exposure is larger: 18.2 % visible against
+   event describes' 6.1 % occupancy, scaled by all-describe occupancy 22.4 %,
+   gives an estimate around **two thirds of presence wakes beginning inside
+   some describe** — *if* invisible describes cluster around an arrival the way
+   visible ones do, which **nothing today can check**. Part D's per-describe row
+   is what would check it. The hold acts before the call, so it removes the
+   invisible exposure as well as the visible.
+3. **Removing exposure is not the same as recovering latency.** See E.8.
+
+---
+
+## E.7 — what this does NOT fix, plainly
+
+* **It does not cover a describe already running when Ryan starts speaking.**
+  That is the abort's job, the abort already does it — `sev_aborted` 70
+  all-time, `onset_to_read_ms` p50 119 ms, 66 of 70 matched to a run — and
+  since it shipped, **0 of 217** of Ryan's voice turns have begun inside a
+  visible describe. Nothing in Part E touches that seam.
+* **It does not cover a turn perception cannot see coming.** A console or web
+  turn, an inner-voice proposal (`iv_proposal_deliver`, 1 of 70), a ritual, a
+  scheduled job: no VAD onset and no perception `wake` row, therefore no hold.
+  The brain-side half of E.2 would be the only way to reach those, and it buys
+  the abort and not the hold.
+* **It does not touch the 22.4 % of the engine's day that describes occupy.**
+  That is Part B, and B.1's replay found **no cheap pre-filter**: the only
+  zero-miss lever (presence-gating the motion path, L3′) saves **4.7 %**, and
+  every lever that saves materially deletes 10–68 % of real events.
+* **It does not make a describe cheaper.** It moves it, and the moved describe
+  still costs ~3.2 s of engine inference when it runs.
+* **It does not describe the arrival.** The hold's real price is that the
+  describe it declines is the one that would have said a person walked in —
+  the same tension B.1 records against L3′.
+* **It does not give anyone a per-describe row.** A.2's arm at n=5, the
+  contaminated control, and the 4.14× under-report all stay exactly as broken
+  as they are. That is Part D.
+
+---
+
+## E.8 — honest limits
+
+* **Do not claim the hold recovers 1,230 ms per affected turn.** It cannot:
+  +1,230 ms is the pooled figure, and split by admission class it is **+1,238 ms
+  on voice turns, whose exposure is already zero**, and **+338 ms on the
+  presence wakes this hold protects — z = 0.13, CI [−15,097, +7,124] ms, MDE
+  3,501 ms at n=13 vs 35.** The presence-wake arm is consistent with **no cost
+  at all**. The defensible claim is the one about exposure, not about
+  milliseconds: *this removes ~7 of the 8 remaining collisions, on a class of
+  turn where the latency cost of a collision has never been measured with
+  enough power to see it.*
+* **+1,230 ms remains a floor** on the pooled arm, because the control is
+  contaminated by the 76 % of describes that leave no row, which biases the
+  delta toward zero.
+* **Contention is still not separated from common load**, and for this class it
+  is *worse* than A.2 says: a presence wake and the describe it collides with
+  share a cause (the arrival), so the 663 ms/s regression on remaining describe
+  time is confounded by the arrival burst itself, not merely by ambient load.
+* **What would separate them**, in order:
+  1. **Part D's per-describe row.** Every call's `started_at` + `call_ms` makes
+     the in-flight interval knowable for all 5,463 describes instead of 1,300,
+     lifts the presence-wake arm's n by roughly 4×, and de-contaminates the
+     control. Without it, no arm in this family can reach its MDE.
+  2. **An interleaved control**, per this repo's rule that a control is
+     interleaved with its arms in one sequence and a small-count line is read
+     as a difference only against one: a describe fired at a **known offset**
+     before a synthetic wake turn, arms alternating, with the instrument on the
+     **turn's** TTFT. This is a bench, in a window Ryan gives, on a bench
+     session the Pi does not speak — never on the live session.
+  3. The arm results 54 A.2 named and nobody has run: a describe fired at a
+     known offset into a live turn's **decode**, instrumented on the turn's
+     inter-token gap. It bounds the cost of the *other* direction and is what
+     `BRAIN_SPEECH_ONSET_END=first_delta` is waiting on.
+* **Untested until it runs**, recorded here rather than left to be discovered:
+  the deadline's expiry path (E.4 rows 2, 4, 7) has never been exercised,
+  because no such hold exists; the chain cap has never been exercised; and the
+  abort's new `wake` regime has never fired. All three are first-exercise
+  branches and the results file that lands them says so.
+
+---
+
+## E.9 — what Parts A and B of this file the source contradicts
+
+Recorded here because this file is the record, and it is a claim about a live
+system.
+
+1. **A.1.4(ii), "SEV launches into [the STT-finalisation] window … both gates
+   read clear."** The source says otherwise: `brain/speech_onset.py:272-296`
+   sets busy at the first voiced frame and `:336-353`, `:426-435` are the only
+   clears, so `_onset_read` stays busy **through** STT finalisation. And the
+   eight cases never involved speech: all eight are `gate='gates:not-voice'`,
+   `admission_priority=30`, `turns.source IS NULL`, `turn_admitted`
+   `trigger='presence'`. **The gap named in A.1.4(ii) does not exist and was not
+   the cause.**
+2. **A.1.4(ii) and A.2 pool two admission classes.** 320 voice turns and 64
+   `gates:not-voice` share one population. Split, the exposure is 0.0 % and
+   18.2 %, and the +1,230 ms belongs to the class with zero exposure. This is
+   the repo's "a table with a column that separates the populations" fault, and
+   it survived into the file's headline.
+3. **"the abort is working — but 8 is not 0" understates it.** For the turns the
+   abort is for, it **is** 0: 0 of 217 since it shipped. The eight are turns the
+   abort was never aimed at.
+4. **B.2's item 5** proposes "a gateway-published 'a turn is being transcribed'
+   state, or extending `voice.speaking`'s window across STT finalisation" as the
+   cheap fix. Neither would have touched any of the eight: no transcription was
+   happening. The lead exists only in perception's own process.
+5. **What the file got right, and it is most of it.** The describe-interval
+   construction, the 25 / 8 / 2,014 / 784 / 280 figures, the ±10 s control, the
+   eight rows' start offsets and remaining times all reproduce exactly from an
+   independent script (`e3.py`, `e7.py`, `e10.py`). The extraction is sound; the
+   attribution was not.
