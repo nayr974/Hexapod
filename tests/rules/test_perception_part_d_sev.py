@@ -770,6 +770,108 @@ def test_the_pause_writes_one_row_per_edge_and_never_per_tick(tmp_path):
     assert stage.counters.pauses == 1
 
 
+def _paused_row(tmp_path, *, why=None, for_s=None, raw=None):
+    """One pause edge, one row. `raw` writes the file by hand instead of
+    through `set_pause`, which is how the missing-key and wrong-type arms
+    below reach `_verdict` with a body no caller can produce."""
+    quiet, loud = _grays()
+    path = tmp_path / "sev-pause"
+    clock = [1_000.0]
+    store = _Store()
+    stage = _stage(store=store, pause_enabled=True, wall=lambda: clock[0],
+                   pause=PauseReader(str(path), now=lambda: clock[0]))
+    if raw is None:
+        kw = {} if why is None else {"why": why}
+        set_pause(True, path=str(path), for_s=for_s, now=lambda: clock[0], **kw)
+    else:
+        path.write_text(json.dumps(raw))
+    for i in range(4):
+        _tick(stage, clock, 1_000.0 + i, loud if i % 2 else quiet)
+    stage._drain_rows()
+    rows = store.rows(SEV_PAUSED)
+    assert len(rows) == 1, "the arm did not produce the one edge row"
+    return rows[0], stage
+
+
+def test_the_pause_row_carries_the_callers_why_and_for_s(tmp_path):
+    """TASK 106 D.4, FOUND BY DRIVING THE LIVE DETECTOR AT 08:23:10.810Z.
+
+    `set_pause(True, why="106 D publish drive", for_s=120)` wrote a row whose
+    `why` was this module's own rationale for the channel and whose `for_s`
+    was absent, so **a bench that pauses with a reason could not label its
+    own window**, which is most of what a `why` is for. The caller's string
+    was one level down at `pause.why` and the 120 was nowhere: it had been
+    folded into `until_wall` at the write and never named, and
+    `until_wall - written_wall` reads `PAUSE_MAX_S` both for "no deadline
+    given" and for "1800 given", so a reader could not tell a BOUNDED pause
+    from one merely capped by the channel.
+
+    The second field tonight to look like it carried intent and not (after
+    `intent_call.gate`), so this is the test and not the fix.
+    """
+    from perception.sev import PAUSE_CHANNEL_WHY
+
+    row, _ = _paused_row(tmp_path, why="106 D publish drive", for_s=120.0)
+
+    # THE TOP LEVEL, which is where a reader of the row names them.
+    assert row["why"] == "106 D publish drive"
+    assert row["for_s"] == pytest.approx(120.0)
+    # AND THE RATIONALE IS STILL THERE, under its own key, unmistakably the
+    # module's and never standing in for the caller.
+    assert row["channel_why"] == PAUSE_CHANNEL_WHY
+    assert row["channel_why"] != row["why"]
+    # The nested record agrees, and carries the deadline the ask landed on.
+    assert row["pause"]["why"] == "106 D publish drive"
+    assert row["pause"]["for_s"] == pytest.approx(120.0)
+    assert row["pause"]["until_wall"] - row["pause"]["written_wall"] == \
+        pytest.approx(120.0)
+
+
+def test_a_caller_that_names_nothing_leaves_why_none_and_not_the_rationale(tmp_path):
+    """THE FALLBACK THAT IS NOT TAKEN, and it is a choice worth a test.
+
+    The generic text could have filled an empty `why`. It does not: a
+    constant standing in for a caller's intent is the very shape this fixes,
+    a reader cannot tell a stand-in from a statement, and `None` is an
+    answer -- "nobody said". `for_s` is `None` for the same reason, and the
+    pair `for_s is None` with a live `until_wall` is exactly how a reader
+    tells an unbounded pause (capped at `PAUSE_MAX_S` by the channel) from a
+    bounded one.
+    """
+    row, _ = _paused_row(tmp_path)
+    assert row["why"] is None
+    assert row["for_s"] is None
+    assert row["pause"]["why"] is None
+    assert row["pause"]["for_s"] is None
+    assert row["pause"]["until_wall"] - row["pause"]["written_wall"] == \
+        pytest.approx(PAUSE_MAX_S)
+
+
+@pytest.mark.parametrize("body", [
+    # MISSING, which is every pause file written before this landed -- and
+    # the case CLAUDE.md names: "a guard against a mismatch is driven once
+    # with the field MISSING as well as once with it wrong".
+    {"v": PAUSE_VERSION, "paused": True, "why": "old file", "pid": 1,
+     "written_wall": 1_000.0, "until_wall": 1_600.0},
+    # WRONG TYPE. A string is not a duration, and it must not become one.
+    {"v": PAUSE_VERSION, "paused": True, "why": "old file", "pid": 1,
+     "written_wall": 1_000.0, "until_wall": 1_600.0, "for_s": "600"},
+    {"v": PAUSE_VERSION, "paused": True, "why": "old file", "pid": 1,
+     "written_wall": 1_000.0, "until_wall": 1_600.0, "for_s": None},
+])
+def test_a_file_without_a_usable_for_s_still_pauses_and_reads_none(tmp_path, body):
+    """`for_s` IS OPTIONAL ON THE READ SIDE ON PURPOSE, so `PAUSE_VERSION`
+    did not move for it: a file the running perception wrote before this
+    lands must keep pausing across the publish, not fail the schema check
+    and silently resume the robot's eyes mid-bench.
+    """
+    row, stage = _paused_row(tmp_path, raw=body)
+    assert stage.paused() is True, "the added key changed the fail direction"
+    assert row["why"] == "old file"
+    assert row["for_s"] is None
+    assert row["pause"]["reason"] == PAUSE_PAUSED
+
+
 def test_a_pause_does_not_make_the_detector_look_dead(tmp_path):
     """TASK 47'S LESSON, ON A THIRD FLOOR. `_check_silence` faults on a
     describe rate of zero for three trigger intervals, and a deliberate
