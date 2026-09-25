@@ -552,3 +552,39 @@ Other contamination, checked and clear:
 
 No text column was selected anywhere: every query names its keys, and
 `turns.text` and `ledger event='turn_cut'`'s `partial` were never read.
+
+## The join row, named before Part B's restart (gx10-1, 2026-09-25 ~06:0xZ)
+
+Part A paired each `speech_end` row with the next `attach` row on the
+same `socket_id` and called that a heuristic. **gx10-2 asked whether that
+row is per-session or per-turn and declined to guess. It is
+PER-SESSION.** Measured, not inferred:
+
+    socket_id 7c8e29f4:  24 turn_marks rows -- 11 speech_end, 11 attach
+                         spanning 05:39:41.559Z -> 05:59:35.258Z (20 minutes)
+    sockets carrying more than one speech_end row: 1 of 1
+
+**So results 95 A's item (4) is STRUCK AS WRITTEN.** It said "the STT row
+and the reply row need a shared key; today only `socket_id`". They do
+share `socket_id` -- but it identifies **the websocket session, not the
+turn**, so it cannot pair a particular STT row with a particular reply
+row on its own. Eleven turns sat on one socket tonight.
+
+**The reader's contract is therefore `socket_id` PLUS TIME**: pair each
+`speech_end` row with the **next** `attach` row on the same socket. That
+is what Part A did, and it is correct for a session where every utterance
+gets exactly one reply.
+
+**And its failure mode is now named rather than left as "a heuristic":
+it misreads a turn that produced NO reply, or two.** With one utterance
+unanswered, every subsequent pairing on that socket is shifted by one and
+**every leg after it is wrong while still looking plausible** -- there is
+no key to catch it and no arithmetic that contradicts it. Tonight's 21
+pairs were 1:1, so the reconstructed p50 of **3,134.6 ms** stands; a
+session with a declined reply would not announce itself.
+
+**For gx10-2:** the `run_id` is **not** needed to make the join possible,
+since `socket_id` plus time already does it. It is needed to make the
+join **checkable** -- a shared key would let a reader detect the shift
+instead of trusting the ordering. That is a smaller claim than item (4)
+made, and it is the honest one.
