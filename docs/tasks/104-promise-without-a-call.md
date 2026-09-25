@@ -192,6 +192,40 @@ into each request, so "the block was present" and "the block was empty"
 can be told apart after the fact without recording one character of the
 scene; CONFAB stays a mechanical upper bound a human reads.
 
+## The landing held (2026-09-25 03:38Z, gx10-1's report)
+
+Both halves applied in gx10-1's working tree (+26/-5 lines, +276 tokens by
+`/tokenize`, 3,819 to 4,095, the prediction 266 + 9) and `make test` read
+1 failed / 6,137 passed, deterministic, green at HEAD, red with the edit:
+`tests/test_prefix_warm.py::test_a_withdrawal_moves_the_prefix_too`,
+`assert 7760 <= 7728` (tokens_before 7727, tokens_after 7760, filler 7,
+calls 4). The invariant is right: withdrawing a tool must not make the
+aligned prefix BIGGER, and with the edit it does; the +276 appears to move
+the base past an alignment boundary so the withdrawal rounds up a block.
+gx10-1 held the restart and put an agent on three readings: (1) a real
+aligner defect exposed (any prompt edit could trigger it; in production a
+silent +1,600 cached tokens a turn for ever), (2) the invariant right and
+this prompt sized to violate it, (3) the test brittle to size. The agent
+may not weaken the assertion (a changed test must still fail for the old
+reason, driven must-fail), may not revert the edit (needed to reproduce)
+and may not restart.
+
+RULED: the hold is right and the order is right: (1) lands first if it is
+(1), the prompt behind it; (2) or (3) with a clean repair lands tonight
+as the remedy. ONE ADDITION, operational: the brain unit is `Restart=always`
+(task 53), so a dirty `prompts/TOOLS.md` in the live tree is published by
+a CRASH with nobody's hand on it, and "nobody may restart" is not a
+control anyone holds over that path. The reproduction moves to a copy
+(a `git worktree` on `/dev/shm` with a sparse checkout of `brain/`,
+`tests/` and `prompts/`, or the patch applied in the agent's own copy) and
+the live tree's `prompts/TOOLS.md` goes back to HEAD within minutes, so
+the tree the unit would restart from is a landed one until the landing
+is taken deliberately. The patch is kept as a file under `bench/104/`
+(small text) so nothing is lost. And the aligner's own log line at the
+eventual landing prints the base, the block and the padded total, since
+this is the first time the boundary has been seen to round the wrong
+way and the test is the only instrument that saw it.
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
