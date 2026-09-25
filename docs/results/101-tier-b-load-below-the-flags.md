@@ -164,6 +164,131 @@ most discriminating first:
 Both loads need a quiet box and planning's word: Tier B is serving Ryan's robot
 and the standing rule forbids GPU-competing work. Neither was run for this read.
 
+
+
+# Arm 1 — the official v0.28.0 image. IT SERVES.
+
+Run 2026-09-25 in an announced outage, under the watchdog, on the container
+path. **The question A.2 raised is settled: vLLM 0.28.0 is not the blocker.**
+
+## What was run, and why only one thing could explain the difference
+
+`bench/101/gx10-2/arm1_official_v0280.sh` is task 99's window 9
+(`bench/99/gx10-2/standin_35b_oldbuild.sh`) with the image changed. Diffed
+with comments stripped **before** launching, the executable lines differ in
+exactly two places:
+
+    --name vllm-101a1-35b        (was vllm-w9-35b)
+    vllm/vllm-openai:v0.28.0     (was vllm/vllm-openai:qwen38-flash-next)
+
+Same checkpoint, same revision `739af1e7`, same flags, same `--memory 60g`,
+same port. The deliberate omission of `VLLM_USE_V2_MODEL_RUNNER` was carried
+over for the reason window 9 gives: the twelve failing 0.28.0 arms did not
+have it, so including it would confound the image with that variable.
+
+## The result
+
+    08:04:56Z  image pulled, 30.6 GB   (df: 194 -> 166 GiB avail)
+    08:06:49Z  load starts
+    08:12:18Z  "Application startup complete"
+    08:12:2xZ  GET /v1/models -> 200, and a real chat completion returned
+
+**About 5.5 minutes from launch to serving**, and it did not merely load — it
+generated. The log carries the version twice, from two processes:
+
+    (APIServer pid=1)  ...  version 0.28.0
+    (EngineCore pid=184) Initializing a V1 LLM engine (v0.28.0) with config:
+                         model='...unsloth--Qwen3.6-35B-A3B...'
+
+The watchdog resolved the load's MainPID in 0.0 s, guarded it at floor
+`MemAvailable < 16 GiB` and ceiling `pressure > 20` with a 3-sample dwell, and
+**never fired**. Free memory bottomed at 64 GiB with the load serving, against
+the 68–99 GiB *transient* that killed twelve venv loads.
+
+## What this settles, and what it strikes
+
+| vLLM 0.28.0 as… | outcome |
+|---|---|
+| a pip/uv **wheel in a venv** (2026-09-06) | 12 loads, 12 killed in `profile_run` |
+| upstream's **official image** `vllm/vllm-openai:v0.28.0` | **serves and generates** |
+| a **source build** in a container (`8e685d198`) | serves |
+
+So "the build is the difference" was right in substance and wrong in its unit:
+**the axis is the venv wheel's environment, not the version number.** The
+bisect from `8e685d198` down to 0.28.0 is struck — it would have measured an
+axis with no signal in it, and results 99's twelve failures say nothing about
+vLLM releases.
+
+Arms 2 and 3 are re-aimed accordingly: `expandable_segments` and the Triton
+contrast are now questions about **that wheel's environment**, not about the
+version. And the cheapest next step is not a load at all but a **diff** of the
+two 0.28.0 environments — torch and CUDA builds, allocator configuration,
+FlashInfer and Triton versions, the environment the image sets — with a load
+only for whichever difference the diff nominates.
+
+## The outage, and what it cost
+
+**08:05:44Z to 08:18:11Z — 12 min 27 s with no voice.**
+
+Stopping Tier B stops `tts-qwen3-vc` with it: `Requires=`, task 28's
+deliberate binding. **The brief asked that Ryan's voice path survive the arm
+and it could not.** The robot could still hear — STT carries `After=` only and
+stayed up and serving throughout — but could not speak or think.
+
+I named that consequence in the step line I printed **before** stopping, and
+that is not the same as sending it: gx10-1 was concurrently held in
+`ExecStartPre` waiting for TTS to answer, and a message before the window
+rather than a printed line would have surfaced the conflict in time. That half
+is mine.
+
+Bringing TTS back *during* the arm would have meant overriding the dependency
+and skipping its Tier B barrier (`HEXAPOD_TIER_B_WAIT=0`) — editing live
+config for a bench window — and by the time the question was asked the arm had
+four minutes left. Restoring was faster and safer.
+
+### The way back, timed
+
+    08:12:52Z  arm and watchdog stopped
+    08:12:57Z  Tier B started
+    08:17:18Z  Tier B serving (401 = keyed, up); its ExecStartPost gated it
+    08:17:27Z  TTS started
+    08:18:11Z  TTS /health 200
+
+### One unit did not come back by itself
+
+`tier-b-qwen36-a3b-watchdog.service` stops with Tier B and is **not** started
+by starting Tier B. Between 08:12:57Z and the hand that started it at ~08:18Z
+**the Tier B engine ran unguarded and nothing said so** — a guard that is
+silently absent is the same shape as a gate that is silently stale (task 72's
+`check-models`, and `guarded_load.sh` below). It needs a `PartOf=`/`Wants=`
+binding so it follows its engine both ways, driven in a natural Tier B window.
+
+## Found on the way: the load gate named a unit that no longer exists
+
+`bench/99/gx10-2/guarded_load.sh`'s live-engine gate listed
+`tier-b-vllm.service`, which has read `not-found` since task 102 renamed Tier
+B. The gate therefore refused **every** load with exit 5, "these unit names did
+not resolve" — correct behaviour on a wrong list, and a gate that always
+refuses is a gate that gets worked around. That is exactly how
+`check-models.sh` went unread from task 72 until today.
+
+Corrected to the current four (`tier-b-qwen36-a3b`, `tts-qwen3-vc`,
+`stt-nemo-speech`, and `stt-second-pass`, which is a fourth engine on this box
+since task 108) before the arm could use it.
+
+## An instrument of mine, caught mid-arm
+
+My first watch loop polled the load log for `Error` and stopped on the first
+match — which was `[ERROR] \`min_frames\` is part of Qwen3VLVideoProcessorInitKwargs,
+but not documented`, a transformers docstring warning. I nearly recorded the
+arm as failed 20 seconds in, while it was still loading normally.
+
+Same shape as results 105's finding 2, where a pattern matching a word inside a
+test *name* read collected tests as failures. Re-run against real failure
+signatures — `Traceback (most recent`, `CUDA out of memory`, `EngineDeadError`,
+`Application startup failed` — plus the unit going inactive and the port
+answering, which is what caught the serve.
+
 ## Sources
 
 * PR #49760 — https://github.com/vllm-project/vllm/pull/49760

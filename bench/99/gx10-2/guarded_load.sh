@@ -61,7 +61,17 @@ LOAD_LOG=${LOAD_LOG:-$HOME/.local/state/hexapod/log/99-standin-$(date -u +%Y%m%d
 # are different answers and only one of them is safe.
 LIVE=""
 MISSING=""
-for u in tier-b-vllm.service tts-qwen3-vc.service stt-nemo-speech.service; do
+# THE UNIT NAMES ARE CURRENT AS OF 2026-09-25 AND THE GATE FAILS CLOSED ON A
+# STALE ONE, WHICH IS WHY THIS LIST HAD TO BE FIXED BEFORE IT COULD BE USED.
+# `tier-b-vllm.service` was this list's first entry and has read `not-found`
+# since task 102 swapped Tier B to `tier-b-qwen36-a3b.service`; the gate
+# therefore refused every load with exit 5. That is the gate behaving
+# correctly on a wrong list -- and a gate that always refuses gets worked
+# around, which is exactly how check-models.sh went unread from task 72 to
+# today. `stt-second-pass.service` (task 108) is added because it is a fourth
+# engine on this box now.
+for u in tier-b-qwen36-a3b.service tts-qwen3-vc.service \
+         stt-nemo-speech.service stt-second-pass.service; do
   state=$(systemctl --user show -p LoadState --value "$u" 2>/dev/null || echo "")
   if [ "$state" != "loaded" ]; then
     MISSING="$MISSING $u"
