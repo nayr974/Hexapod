@@ -1300,6 +1300,22 @@ other worker's box; a brief names the box it is for.
   before it), while he is awake and talking; when he is away the direct
   read alone decides (gx10-1, 2026-09-25 01:54Z, held ten minutes after
   his 01:43:33Z turn).
+- `make lint` gates every push from 2026-09-25 (task 105 took the tree
+  from 300 to 0); `make test` joins it once the one clock-dependent test
+  is fixed (task 105 B.7). Three traps from that pass: a test that builds
+  a day from `date.today()` against rows stamped in UTC fails on the
+  clock seven hours a day (`tests/contract/test_console_api.py:332`,
+  17:00 PDT to midnight), and a gate that fails on the clock trains the
+  push past it, so the day is derived from the row the test seeds; a
+  `# noqa` on a line INSIDE a triple-quoted payload string is payload, so
+  a lint edit in a file that writes files is checked by the bytes it
+  writes (the module's string constants before and after), never by its
+  diff, which read correct while two shell payloads had changed; and a
+  grep for `Error` over pytest output matches `_error` inside test names
+  and reads a collection list as a failure list, so pytest verdicts are
+  read from anchored lines (`^FAILED `) or the summary count (gx10-2,
+  2026-09-25 03:3xZ; the second and third are the instrument-shaped
+  family, eleven in one day on one box).
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one
