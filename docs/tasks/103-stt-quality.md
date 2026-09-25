@@ -124,6 +124,19 @@ the bench already found unreachable by a setting, which makes the
 second-pass model (B.2) the only candidate with any evidence, and its
 cost on the real path the next measurement.
 
+## Part A, second sample (2026-09-25 05:43Z, from Ryan directly)
+
+Said: "Did you find Waldo?" Heard: "Did you find Wad? Oh". Shape: a
+proper name again, this time SPLIT across an end-of-utterance boundary
+("Waldo" -> "Wad?" + "Oh"), so the endpointer or the streaming commit
+cut inside the word and the second syllable became its own utterance.
+That is the cut-off shape B.3 could not test for want of real cut-offs;
+right context 2 (results 87: recovers a last word at ~80 ms a step) is
+now a candidate with a real case, beside the second pass. gx10-1 records
+the turn's id, whether the store holds one turn or two for it, and the
+STT session's commit timing, never the text again. Two samples, both
+proper names; the shapes so far are name-substitution and name-split.
+
 ## Hazards
 
 Stand-in only until Part C; the live STT, its key file and its unit
