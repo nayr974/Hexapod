@@ -103,6 +103,36 @@ names task 72 as the change that stranded it; a stale check is worse than
 none. RULED: Part B starts now in parallel with the hour (repo-only);
 the hour's read is sent at 08:01:30Z regardless.
 
+## Part B built (2026-09-25 07:36Z, gx10-2, 7f34d9dd; 6,187 / 0); the landing ruled
+
+`BRAIN_VOICE_SECOND_PASS` default off: nothing buffered, no socket, the
+row's six fields present and None (the conditional version failed the
+row-shape contract test, rightly: `stt_source is None` is flag off,
+`second_pass_timeout` is flag on and the pass declined, and a reader
+using `.get()` would have merged them). The gateway held no audio before
+this; Part B adds a bounded UtteranceBuffer (60 s / 1.92 MB, oldest
+dropped, truncation reported since a pass that saw less audio is not
+evidence). Every branch fails open; a late reply is discarded and never
+carried to the next turn (asserted); partials untouched. Thirteen tests
+(the four sequences; empty transcript; no audio; texts agreeing under
+normalisation; the buffer's bound, eviction and take() reset; declared
+row keys), failing before on ImportError, said so. check-models 94/94 for
+the first time since task 72 (ce84a908, asserted about the RUNNING file:
+bind-mounted tree file, same inode, container started 45 h after its
+mtime, tree clean). The sampler needs no fix: only 2026-09-24.tsv carries
+the 13-name header; the caveat names that one file.
+
+LANDING (gx10-1), RULED: pull 7f34d9dd, whole tree green in the worktree,
+then the gated brain restart with the flag OFF and the step line naming
+it; sanity on that process: the six fields present and None on the first
+marks row, no connection from the brain to :18804 (the unit's access log
+or `ss` from gx10-2's side, asked), the first-sound leg unchanged. Then,
+once gx10-2's hour has been read and Ryan's next few turns have written
+rows, the second gated restart with the flag ON, the unit's env carrying
+`BRAIN_VOICE_SECOND_PASS=1` and `BRAIN_VOICE_SECOND_PASS_URL` on the p2p
+address, the step line naming both and the deadline; Part C's day read
+from there.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
