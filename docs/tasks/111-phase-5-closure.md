@@ -228,6 +228,45 @@ and first wake by id, the stir's body frame on the Pi) waits for Ryan's
 first night home; the way back is shadow at a restart, taken unasked on a
 misfire.
 
+## B.3 built (2026-09-25 23:28Z, gx10-2, receipt running); the default ruled
+
+What was missing was only the caller: the brain's half (gesture.py's
+DoubleTap, the four thresholds, the warm-up, the ledger row, the one
+MuteSwitch call; server.py:669 routing the frame) has been complete since
+task 39 E and had never met a real body edge because `frames.py:282
+touch()` had no caller: two complete halves that never met, invisible to
+every test on either side because each injects its own input. The body
+gains `motion/touch.py`, the old app's LOWER half only (two OR-combined
+spike channels: accel high-passed against an EMA gravity baseline, and
+pose jerk from commanded-against-measured deviation, the only channel a
+Lite unit has; the motion-shadow gate), stdlib only under the AST-enforced
+no-dependency rule; the pairing, cooldown, warm-up and mute stay on the GX10
+(contracts 3.6 and 6.6). The body sends BOTH edges (the release synthesised
+on the poll after the press) so the brain's expiry branch is reachable. A
+correction to the old app's spelling: `_last_fast_t` None means SETTLED
+(the old app seeded 0.0 against a monotonic clock); a draft that left the
+gate shut until the robot first moved itself would have made a knock on a
+still robot the one unseeable case. The teardown gains a twelfth step,
+`touch_out`, 0.05 s taken from `pose_out` with the sum held at 10.00.
+Eleven tests through the real reporter, schema, parser, recogniser,
+MuteSwitch and Store; ten mutants caught after the audit found four holes
+(a deflection not held; a baseline drag shorter than its tau; no IMU-present
+settle test; no rotation-only knock), one of which spike-counting could
+not distinguish at all (the high pass is symmetric), so the assertion is
+the high-passed magnitude itself. UNTESTED UNTIL THE ROBOT: every read of
+the SDK object, and the thresholds against a real knock (inherited from
+the old app's 2026-07-11 measurement); a missing read degrades to the other
+channel with one log line per state change.
+
+RULED: `BODY_TOUCH` defaults OFF in code, and the deploy step turns it ON
+in the body's env at the deploy, the knob printed in the step line, so
+the wheel ships neutral and the enable is a recorded step Ryan is present
+for; the first window reads `/status.touch_out` (counters, both channels'
+states, whether a press is outstanding) with him tapping once; a robot
+that mutes itself unasked is the failure mode, and it is caught in that
+window or the env line comes out. The code default is the repo's
+discipline (the code says today; the env carries the operator's choice).
+
 ## Order and cadence
 
 Part A this weekend (record only). Part E's questions to Ryan in one
