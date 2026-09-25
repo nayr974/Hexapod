@@ -1,0 +1,423 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/state/{table}",
+    "failures": 2,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/state/{table}]",
+      "tests/contract/test_console_api.py::test_state_table_and_state_row"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/state/{table}/{key}",
+    "failures": 2,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/state/{table}/{key}]",
+      "tests/contract/test_console_api.py::test_state_table_and_state_row"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/overview",
+    "failures": 4,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/overview]",
+      "tests/contract/test_console_overview.py::test_the_route_answers_and_carries_every_domain",
+      "tests/contract/test_console_overview.py::test_it_needs_the_token_like_every_other_api_route",
+      "tests/contract/test_console_overview.py::test_the_gate_SHEDS_with_503_rather_than_queueing"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/mind/domains",
+    "failures": 1,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/mind/domains]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/mind/domain/{name}",
+    "failures": 2,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/mind/domain/{name}]",
+      "tests/contract/test_console_domains.py::test_the_routes_answer_and_an_unknown_domain_is_404"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/objects",
+    "failures": 1,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/objects]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/series",
+    "failures": 1,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/series]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/series/{name}",
+    "failures": 5,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/series/{name}]",
+      "tests/contract/test_console_series.py::test_an_unknown_name_is_404_naming_what_exists",
+      "tests/contract/test_console_series.py::test_the_catalogue_and_one_series_answer",
+      "tests/contract/test_console_series.py::test_the_series_route_sheds_with_503_too"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/runs",
+    "failures": 3,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/runs]",
+      "tests/contract/test_console_api.py::test_runs_turns_jobs_and_ledger",
+      "tests/contract/test_console_domains.py::test_api_runs_now_carries_the_two_derived_fields"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/turns",
+    "failures": 2,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/turns]",
+      "tests/contract/test_console_api.py::test_runs_turns_jobs_and_ledger"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/jobs",
+    "failures": 5,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/jobs]",
+      "tests/contract/test_console_api.py::test_runs_turns_jobs_and_ledger",
+      "tests/contract/test_console_api.py::test_the_jobs_listing_hides_the_nightly_and_weekly_stamps_by_default",
+      "tests/contract/test_console_api.py::test_the_stamps_flag_puts_them_back"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/ledger",
+    "failures": 2,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/ledger]",
+      "tests/contract/test_console_api.py::test_runs_turns_jobs_and_ledger"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/health",
+    "failures": 8,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/health]",
+      "tests/contract/test_console_api.py::test_the_token_is_compared_constant_time_and_both_carriers_work",
+      "tests/contract/test_console_api.py::test_health_covers_the_brain_the_units_the_store_and_the_integrations",
+      "tests/contract/test_console_api.py::test_the_health_object_is_cached_for_a_few_seconds"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/knobs",
+    "failures": 2,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/knobs]",
+      "tests/contract/test_console_api.py::test_the_knob_catalogue_is_seeded_and_listed"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/prompt",
+    "failures": 1,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/prompt]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/prompt/latest",
+    "failures": 1,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/prompt/latest]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/prompt/{prompt_id}",
+    "failures": 1,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/prompt/{prompt_id}]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/mind/affect",
+    "failures": 6,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/mind/affect]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_requires_the_token[/api/mind/affect]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_renders_on_an_empty_store[/api/mind/affect]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_renders_on_a_seeded_store[/api/mind/affect]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/mind/route",
+    "failures": 5,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/mind/route]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_requires_the_token[/api/mind/route]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_renders_on_an_empty_store[/api/mind/route]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_renders_on_a_seeded_store[/api/mind/route]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/mind/night",
+    "failures": 6,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/mind/night]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_requires_the_token[/api/mind/night]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_renders_on_an_empty_store[/api/mind/night]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_renders_on_a_seeded_store[/api/mind/night]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/mind/speech",
+    "failures": 6,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_the_speech_rows_carry_the_gate_and_reason_the_contract_promises",
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/mind/speech]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_requires_the_token[/api/mind/speech]",
+      "tests/contract/test_console_mind_views.py::test_every_mind_view_renders_on_an_empty_store[/api/mind/speech]"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/knobs/{name}",
+    "failures": 6,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[PUT-/api/knobs/{name}]",
+      "tests/contract/test_console_api.py::test_a_knob_write_outside_bounds_returns_422_with_the_bounds",
+      "tests/contract/test_console_api.py::test_a_knob_write_inside_bounds_is_stored_and_ledgered",
+      "tests/contract/test_console_api.py::test_a_restart_required_knob_returns_202_and_a_note"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/robot/{action}",
+    "failures": 11,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[POST-/api/robot/{action}]",
+      "tests/contract/test_console_api.py::test_robot_volume_150_is_rejected_and_40_is_stored_and_sent",
+      "tests/contract/test_console_api.py::test_robot_volume_writes_the_state_row_before_it_sends_the_frame",
+      "tests/contract/test_console_api.py::test_robot_mute_emits_a_frame_the_body_protocol_schema_validates"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/voice/clone",
+    "failures": 3,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[POST-/api/voice/clone]",
+      "tests/contract/test_console_api.py::test_voice_clone_writes_the_voices_directory_and_asks_for_a_restart",
+      "tests/contract/test_console_api.py::test_voice_clone_rejects_a_body_that_is_not_a_clone"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/voice/settings",
+    "failures": 2,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[PUT-/api/voice/settings]",
+      "tests/contract/test_console_api.py::test_voice_settings_are_stored_as_knobs"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/api/stt/substitutions",
+    "failures": 3,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[PUT-/api/stt/substitutions]",
+      "tests/contract/test_console_api.py::test_stt_substitutions_replace_the_table_and_are_validated",
+      "tests/contract/test_console_api.py::test_rule_4_every_write_lands_in_the_ledger_as_source_console"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/speakers/{id}/relabel",
+    "guarded": null,
+    "note": "handler not found by the mutator"
+  },
+  {
+    "method": "POST",
+    "path": "/api/session/reset",
+    "failures": 3,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[POST-/api/session/reset]",
+      "tests/contract/test_console_api.py::test_session_reset_runs_the_day_boundary_and_tells_the_robot",
+      "tests/contract/test_console_api.py::test_rule_4_every_write_lands_in_the_ledger_as_source_console"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/frame",
+    "failures": 11,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/frame]",
+      "tests/contract/test_console_api.py::test_the_perception_proxies_answer_the_unavailable_shape[GET-/api/perception/frame?source=body]",
+      "tests/contract/test_console_api.py::test_the_two_perception_routes_task_33_built_no_longer_answer_503",
+      "tests/contract/test_console_api.py::test_perception_frame_validates_its_source"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/mint-crop",
+    "failures": 1,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/mint-crop]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/room",
+    "failures": 8,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/room]",
+      "tests/contract/test_console_api.py::test_the_two_perception_routes_task_33_built_no_longer_answer_503",
+      "tests/contract/test_console_perception_views.py::test_every_perception_route_requires_the_token[/api/perception/room]",
+      "tests/contract/test_console_perception_views.py::test_every_perception_view_renders_on_an_empty_store[/api/perception/room]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/gallery",
+    "failures": 4,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/gallery]",
+      "tests/contract/test_console_api.py::test_the_perception_proxies_answer_the_unavailable_shape[GET-/api/perception/gallery?person=ryan]",
+      "tests/contract/test_console_perception_views.py::test_every_perception_route_requires_the_token[/api/perception/gallery]",
+      "tests/contract/test_console_perception_views.py::test_the_gallery_and_enroll_stubs_say_why_they_are_still_stubs"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/perception/enroll",
+    "failures": 3,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[POST-/api/perception/enroll]",
+      "tests/contract/test_console_api.py::test_the_perception_proxies_answer_the_unavailable_shape[POST-/api/perception/enroll]",
+      "tests/contract/test_console_perception_views.py::test_the_gallery_and_enroll_stubs_say_why_they_are_still_stubs"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/faces.json",
+    "failures": 3,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/faces.json]",
+      "tests/contract/test_console_api.py::test_the_faces_feed_is_counted_on_both_of_its_outcomes",
+      "tests/contract/test_console_perception_views.py::test_every_perception_route_requires_the_token[/api/perception/faces.json]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/object_bearing",
+    "failures": 28,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/object_bearing]",
+      "tests/contract/test_console_api.py::test_the_reverse_channel_routes_are_counted_on_health",
+      "tests/contract/test_console_api.py::test_a_broken_store_never_costs_the_robot_its_answer",
+      "tests/contract/test_console_api.py::test_the_contract_promises_object_bearing_resolves_a_person"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/attention/refresh_target",
+    "failures": 10,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/attention/refresh_target]",
+      "tests/contract/test_console_api.py::test_the_reverse_channel_routes_are_counted_on_health",
+      "tests/contract/test_console_perception_views.py::test_every_perception_route_requires_the_token[/api/perception/attention/refresh_target]",
+      "tests/contract/test_console_perception_views.py::test_refresh_target_on_an_empty_store_explores_the_coldest_reachable_bucket[0-3--50.0]"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/person",
+    "failures": 6,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/person]",
+      "tests/contract/test_console_perception_views.py::test_every_perception_route_requires_the_token[/api/perception/person]",
+      "tests/contract/test_console_perception_views.py::test_every_perception_view_renders_on_an_empty_store[/api/perception/person]",
+      "tests/contract/test_console_perception_views.py::test_a_person_page_for_a_key_nobody_has_seen_is_200"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/perception/faults",
+    "failures": 5,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/perception/faults]",
+      "tests/contract/test_console_perception_views.py::test_every_perception_route_requires_the_token[/api/perception/faults]",
+      "tests/contract/test_console_perception_views.py::test_every_perception_view_renders_on_an_empty_store[/api/perception/faults]",
+      "tests/contract/test_console_perception_views.py::test_the_fault_line_over_the_last_day"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/api/events",
+    "failures": 7,
+    "guarded": true,
+    "first_failures": [
+      "tests/contract/test_console_api.py::test_every_route_exists_and_requires_the_token[GET-/api/events]",
+      "tests/contract/test_console_api.py::test_the_stream_delivers_a_run_state_within_100ms_of_the_engine_emitting_one",
+      "tests/contract/test_console_api.py::test_the_stream_replays_after_a_reconnect_with_last_event_id",
+      "tests/contract/test_console_api.py::test_replay_past_the_ring_gives_what_is_left_and_says_there_is_a_gap"
+    ]
+  }
+]

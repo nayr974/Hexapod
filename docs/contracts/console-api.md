@@ -439,6 +439,23 @@ SSE event. The store holds the same truth as `state.integration.<name>`
   about six weeks. The response carries `stamps` (what was asked for) and
   `stamps_hidden` (how many the read skipped).
 
+## Bounds the audit found undocumented (task 112 B.4)
+
+Four routes carried a bound in code and none in this file. Stated here, read
+off the source rather than recalled:
+
+| route | bound | where |
+|---|---|---|
+| `POST /api/voice/clone` | **32 MiB** request body; a larger `Content-Length` is refused before the body is read | `console/voice.py:MAX_UPLOAD_BYTES` |
+| `PUT /api/voice/settings` | no size bound; bounded instead by an **allow-list of keys** — an unknown key is refused and named | `console/voice.py:SETTINGS_KNOBS` |
+| `GET /api/perception/attention/refresh_target` | **200 people, 200 objects** scanned; candidates outside **±60.0°** of yaw are not offered | `console/perception_views.py:PEOPLE_CAP`, `OBJECT_CAP`, `REFRESH_YAW_MAX_DEG` |
+| `GET /api/events` | **1,000-event** replay ring, **15 s** heartbeat; a client past the ring is told so rather than silently starting mid-stream | `console/events.py:RING_MAX`, `HEARTBEAT_S` |
+
+**`PUT /api/voice/settings` is the one that is bounded differently, not
+unbounded**, and the distinction is worth the row: an allow-list of keys
+bounds what a body can *mean*, which is the useful bound for a settings write,
+where a byte cap would not stop one wrong key.
+
 ## Rules
 
 1. The API never blocks the turn path: every handler reads the store or an
