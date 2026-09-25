@@ -68,6 +68,41 @@ with the flag ON. The flag stays the way back. The min-silence change
 (0.5 to 0.7 s, results 103's trade) is recorded as a future option in
 task 103 Part C, not taken.
 
+## Part A's service up (2026-09-25 07:04Z, gx10-2, ebb15141); rulings
+
+Unit installed and enabled: Restart=always / 5 s, TimeoutStartSec 300,
+ExecStartPost polling /health on `${HEXAPOD_BIND_ADDR}:18804` for 120 s,
+two ExecStartPre checks (the key file; the model at its pinned revision)
+so a bad start fails at start; the key from the same mode-600 YAML by the
+same parser as the streaming unit, on no argv; listening on
+192.168.200.2:18804 only (/health 200, /v1/models 401, loopback 000 as the
+binding working). No Requires= and no barrier on the voice path,
+deliberately: an optional improvement behind a flag defaulting off must
+neither tear anything down nor be torn down. First start under the
+watchdog (guard up first, MainPID resolved after 12.1 s, floor 16 GiB /
+pressure 20 with the dwell), no announced outage, with the reasoning:
+stage 1 and the record put the model at ~1.1 GiB against 56 GiB free, and
+the unit came up in 1 s. Restart policy DRIVEN before anything depended
+on it: SIGTERM by MainPID, down 06:59:59.658Z, serving 07:00:05.794Z, 6.6
+s, NRestarts 1. models.lock: the parakeet row moved from `opt`
+(`stt-tdt-rescore`) to `req` (`stt-second-pass`) after the sha256 and
+size were verified against the file on disk; models.md row 4c updated.
+The hour of record runs 07:01:30Z to 08:01:30Z with one short live TTS
+synthesis every two minutes as ordinary use; read positionally against
+the sampler's 12 names (its file carries a 13-name header over 12-field
+rows). 95 B.5 landed before this (6580ebde).
+
+FOUND, pre-existing: `check-models.sh` fails 93/94 on
+`deploy/tts-qwen3-vc/run_server.py` (expected 9,171 B, found 17,763 B)
+since task 72's c07bbb19 grew the file and the lock was never
+regenerated, so the tool has printed "Do not start them" for every unit
+since. RULED: gx10-2 regenerates that one lock row in its own commit,
+asserting that the tracked file is the one the TTS unit runs (the
+running process's file against the tree, by sha), and the commit message
+names task 72 as the change that stranded it; a stale check is worse than
+none. RULED: Part B starts now in parallel with the hour (repo-only);
+the hour's read is sent at 08:01:30Z regardless.
+
 ## Hazards
 
 A new service on the speech box is a load with an unknown transient: the
