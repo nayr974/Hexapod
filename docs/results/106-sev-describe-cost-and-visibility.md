@@ -210,15 +210,68 @@ PENDING joined to its STREAMING row for `ttft_ms`; bench sessions excluded by
 2026-09-19T05:35:08Z (first `sev.described` on a tick row) → now, **384 turns
 with a TTFT**.
 
-**25 of 457 PENDINGs (5.5 %) fall inside a describe that was still running** —
+#### THE DENOMINATOR, NAMED (corrected 2026-09-25 ~11:0xZ)
+
+The figure below — *how often a turn's request lands inside a describe* — was
+first written with **two** denominators: post-abort 8/279 here and 8/261 in
+Part E's table, consistent with each other but different questions. Its
+era-wide form carried a **third**, 457, which belongs to no window this file
+names. All three are now one, because a figure quoted onward has to mean one
+thing:
+
+> **The denominator is the turns that reached a first token**: `runs`
+> `state='PENDING'`, `writer='brain.turn'`, `session_id='reachy'`, joined to
+> its `STREAMING` row with `ttft_ms IS NOT NULL`, from the era bound. **384**
+> in the era, **261** since the abort shipped, **123** before it.
+
+**Why that one.** The exposure figure never travels alone: every other column
+it is quoted beside — the A and C TTFT medians, the +1,230 ms, the bootstrap
+CI, the MDE, and the voice/presence split of Part E — is measured on the turns
+that have a TTFT, and an exposure rate printed in the same row as a cost has
+to be over the turns whose cost could be read. It answers *how often does it
+happen where we could have measured what it cost.*
+
+**The quantity this is NOT.** *How often does it happen at all*, over every
+turn whose request began, is **8 of 279 = 2.9 %** since the abort (**25 of
+403 = 6.2 %** in the era, **17 of 124 = 13.7 %** before it). That is a
+different question and this file does not answer it with these numbers.
+The two are not in tension: the 18 post-abort turns with no `STREAMING` row
+(19 in the era) were re-tested against the same describe intervals and **0 of
+them landed inside one**, so the numerator is the same 8 on both populations
+and the 2.9 % differs from the 3.1 % only by a 6.9 % larger denominator
+(`bench/106/gx10-1/denom.py`, read-only, 2026-09-25):
+
+```sql
+-- the denominator, both ways, post-abort; the numerator is the same 8
+SELECT COUNT(*) FROM runs p                                 -- 279, "at all"
+ WHERE p.state='PENDING' AND p.writer='brain.turn'
+   AND p.session_id='reachy' AND p.ts>='2026-09-20T21:44:45';
+SELECT COUNT(*) FROM runs p                                 -- 261, THE ONE
+  JOIN runs s ON s.run_id=p.run_id AND s.state='STREAMING'
+ WHERE p.state='PENDING' AND p.writer='brain.turn'
+   AND p.session_id='reachy' AND p.ts>='2026-09-20T21:44:45'
+   AND s.ttft_ms IS NOT NULL;
+```
+
+**And 457 was never either of them.** It is the PENDING count from
+**`ts >= '2026-09-19'` — midnight**, 5 h 35 m before the era bound this
+paragraph names; over the era itself the all-PENDING count is **403**. A
+denominator taken over a window wider than its numerator's understates the
+rate by construction, which is why the same 25 read 5.5 % here and 6.5 % in
+Part E's table. CLAUDE.md's rule for it: *the window's start is read from the
+record that made it true*.
+
+**25 of 384 PENDINGs (6.5 %) fall inside a describe that was still running** —
 and **all 25 are `event` describes, because a filtered describe leaves no row**.
-The true figure is ~4.2× that: event describes occupy
-1,300 × 3.68 s / 78,010 s = **6.1 %** of the epoch, which is what 5.5 % measures;
-all describes occupy 5,463 × 3.2 s / 78,010 s = **22.4 %**. **About one turn in
-four begins inside a describe, and the ledger can see one in twenty.**
+The true figure is ~3.7× that: event describes occupy
+1,300 × 3.68 s / 78,010 s = **6.1 %** of the epoch, which is what 6.5 % measures
+(and the agreement of those two is the check on the method); all describes
+occupy 5,463 × 3.2 s / 78,010 s = **22.4 %**, so the true exposure is about
+6.5 % × 22.4/6.1 = **24 %**. **About one turn in four begins inside a describe,
+and the ledger can see one in fifteen.**
 
 **Since the abort shipped** (09-20T21:44:45Z) the visible exposure fell from
-17/124 = 13.7 % to **8/279 = 2.9 %**, so the abort is working — but 8 is not 0,
+17/123 = 13.8 % to **8/261 = 3.1 %**, so the abort is working — but 8 is not 0,
 and the eight have one shape (`gap.py`):
 
 | turn PENDING | ttft_ms | describe started BEFORE pending | remaining at pending |
@@ -600,9 +653,11 @@ tell you the engine is quiet.
    zero."** It is not zero and it cannot be. The abort is the *response* to that
    event, so its count (70 all-time, 13 in the epoch) *is* the count. The
    separate, costly question — turns whose *request* began inside a describe — is
-   **25 of 457 visible, ~1 in 4 in truth**, and **8 of 279 since the abort
-   shipped**, all of them describes that started **0.5–2.9 s before** the request
-   in the STT-finalisation gap that neither gate covers.
+   **25 of 384 visible (6.5 %), ~1 in 4 in truth**, and **8 of 261 since the
+   abort shipped**, all of them describes that started **0.5–2.9 s before** the
+   request in the STT-finalisation gap that neither gate covers. The denominator
+   is the turns that reached a first token, named and defended in A.2; *how
+   often it happens at all* is 8 of 279 and is a different question.
 2. **"95 % of this box's ambient Tier A traffic is SEV."** 95 % is the 68-minute
    window's figure, taken while `PeriodicWarm` was held for want of a voice
    session. Over a full day it is **86.7 %** (5,463 of 6,303).
@@ -720,6 +775,11 @@ the file's 25 / 8 / 2,014 / 784 / 280 exactly):
 | **pooled (what A.2 reports)** | 384 | 25 (6.5 %) | **8 / 261 = 3.1 %** | 2,014 | 784 (n=280) | **+1,230** | 4.15 |
 | **voice, priority 100** | 320 | 12 (3.8 %) | **0 / 217 = 0.0 %** | 1,928 | 690 (n=245) | **+1,238** | 2.79 |
 | **presence wakes, `gates:not-voice`** | 64 | 13 (20.3 %) | **8 / 44 = 18.2 %** | 2,456 | 2,118 (n=35) | **+338** | **0.13** |
+
+Every denominator in this table is **the turns that reached a first token**,
+which is the definition A.2 names and the one this file uses everywhere; 217 +
+44 = 261 and 320 + 64 = 384. (A.2 originally reported the post-abort row as
+8/279, the *all-PENDINGs* denominator — a different question, resolved there.)
 
 All twelve voice-turn collisions are **before** the abort shipped
 (2026-09-20T21:44:45Z). **Since the abort shipped, the visible exposure of
@@ -1029,7 +1089,8 @@ describes it declines — the arrival ones.
 ## E.6 — expected exposure after, with the arithmetic
 
 Visible exposure since the abort shipped (2026-09-20T21:44:45Z → 2026-09-25T06:06Z),
-turns with a `ttft_ms`:
+turns with a `ttft_ms` — **the denominator A.2 names**, so the percentages below
+and A.2's 3.1 % are the same figure:
 
 | class | n | in flight at PENDING | exposure |
 |---|---:|---:|---:|

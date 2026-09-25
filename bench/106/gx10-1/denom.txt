@@ -1,0 +1,16 @@
+# results 106 item 2: which denominator for 'a turn's request landed inside a describe'.
+# gx10-1, 2026-09-25 10:55Z, read-only against ~/.local/share/hexapod/hexapod.db
+# command: uv run python bench/106/gx10-1/denom.py
+ERA   (>=2026-09-19T05:35:08)
+  ALL PENDINGs            :  25 / 403 = 6.2 %
+  PENDINGs with a TTFT    :  25 / 384 = 6.5 %
+  the difference (no TTFT):   0 /  19  <- never tested by gap.py/e3.py
+POST-ABORT (>=2026-09-20T21:44:45)
+  ALL PENDINGs            :   8 / 279 = 2.9 %
+  PENDINGs with a TTFT    :   8 / 261 = 3.1 %
+  the difference (no TTFT):   0 /  18  <- never tested by gap.py/e3.py
+PRE-ABORT (era .. abort)
+  ALL PENDINGs         :  17 / 124 = 13.7 %
+  PENDINGs with a TTFT :  17 / 123 = 13.8 %
+  PENDINGs ts>='2026-09-19' (midnight)    = 457
+  PENDINGs ts>=era 05:35:08               = 403
