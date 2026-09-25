@@ -336,6 +336,20 @@ other worker's box; a brief names the box it is for.
   churn (task 55). A download's room is `df` before and after, the
   worker count is chosen for the disk not the link, and the guard that
   stops it is an emergency line, not a report threshold.
+- A venv install of vLLM on a GB10 carries `flashinfer-cubin` and
+  `flashinfer-jit-cache` or FlashInfer JIT-compiles its kernels in HOST
+  memory inside `profile_run` and the load dies with the GPU idle: twelve
+  Qwen3_5 loads on gx10-2 died that way across nine windows that
+  correctly eliminated every flag, because no flag reaches it; the same
+  venv with the two packages added (6.7 GB of cubins, copied out of
+  `vllm/vllm-openai:v0.28.0`; not on PyPI) served in 4 min 35 s (task
+  101 arm 2, 2026-09-25 08:41Z). Before blaming a model, a flag or the
+  memory, ask the venv's own interpreter for those two modules. And an
+  isolation copy of a venv made with `cp -a` keeps the ORIGINAL's
+  shebangs in `bin/`, so it runs the original interpreter until every
+  script is repointed; the copy is checked by asking which interpreter
+  its entry point runs and whether it sees the module the original
+  lacks, before the outage that depends on it (the same arm; caught).
 - A model load on a GB10 costs the whole unified pool what the LOADER
   needs, not what `--gpu-memory-utilization` reserves or what the
   weights weigh, and on the box that serves speech that cost is read

@@ -495,3 +495,58 @@ that arm 1 found is closed and seen to be closed.
 * Issue #41619 — https://github.com/vllm-project/vllm/issues/41619
 * Recipe, Qwen3.6-35B-A3B — https://recipes.vllm.ai/Qwen/Qwen3.6-35B-A3B
 * vLLM on the DGX Spark — https://vllm.ai/blog/2026-06-01-vllm-dgx-spark
+
+## The consumer's confirmation after arm 2 (gx10-1, 2026-09-25 08:44:35.776Z)
+
+gx10-2's arm 2 window closed at 08:41:21Z. From the box that actually
+consumes these services, over the point-to-point link, to the addresses
+the **running brain** is configured with:
+
+    tts      192.168.200.2:8013    answered=True   HTTP 200   3.1 ms
+    stt      192.168.200.2:18801   answered=True   HTTP 404   0.9 ms
+    tier_b   192.168.200.2:8004    answered=True   HTTP 401   1.0 ms
+
+**The clause is ANSWERS, not 200** -- 404 and 401 are these two services'
+healthy answers, and during the 104-minute outage of 09-24 all three read
+**HTTP 000 at six seconds**.
+
+**AND THE BRAIN RODE THE WHOLE WINDOW WITHOUT RESTARTING.** `ActiveState
+active`, `ActiveEnterTimestamp 08:18:11Z`, **`NRestarts 1`** -- that one
+being the 08:07-08:18 recovery, not this window. **No restart of mine was
+taken inside arm 2**, and that is the only reason it was uneventful: the
+readiness barrier is only consulted at a restart, so a brain already
+running is untouched by a Tier B outage. **A brain that had been
+restarted inside the window would have failed at its bound and waited on
+`Restart=on-failure`, exactly as at 08:07-08:18.**
+
+**What this says about the arm's finding, from this side:** nothing on
+gx10-1 saw the 35B load at all. The confirmation here is only that the
+stack came back. **The serving result is gx10-2's and the venv's, not
+this box's.**
+
+### The correction this records, for the next reader
+
+The twelve deaths were **a missing build-time package** --
+`flashinfer-cubin` and `flashinfer-jit-cache`, which the official image
+ships and the venv lacked -- so **FlashInfer JIT-compiled its kernels in
+host memory inside `profile_run`**.
+
+**My own hypothesis had the shape right and the compiler wrong.** Task
+101 Part A's read proposed ~150-170 **Triton** kernel compilations keyed
+on head counts, and explicitly labelled it a hypothesis rather than a
+derivation because "its memory lives in Triton/LLVM, not in vLLM's
+source". The mechanism was a compiler running at exactly that phase,
+invisible to every flag -- **the right shape, the wrong compiler, and
+falsifiable in one command where mine was not.**
+
+**And the read's NEGATIVE was correct for the reason it gave.** It could
+not name any allocation in 0.28.0 accounting for 68-99 GiB **because the
+answer was never in the source** -- it was in what the environment did and
+did not ship. **"Cannot be determined from the source" was the true answer
+to a question whose answer was not there**, and reporting the empty hand
+rather than fitting a number is what pointed at the build.
+
+**One rule earned by gx10-2 and worth carrying here:** `cp -a` of a venv
+**keeps the original's shebangs**, so a copy runs the *original*
+interpreter until it is repointed. A copied venv that "works" may be the
+one you were trying to leave behind.

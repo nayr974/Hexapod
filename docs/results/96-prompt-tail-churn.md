@@ -360,3 +360,325 @@ All read-only, all in the session scratchpad
 
 Nothing was written to the store, no source file changed, nothing committed, nothing
 restarted, no `docker exec`, and the only engine traffic was one `/metrics` GET.
+
+---
+
+
+READ ONLY. Store opened `file:...?mode=ro` with `PRAGMA query_only = ON`. No source
+file changed, nothing committed, nothing restarted, no `docker exec`, no model
+request, no write to the store. Log read with bounded `tail -c` only (40-120 MB of a
+455,854,646-byte `brain.log`). Scripts and outputs in `<scratchpad>/96B/`.
+
+## 0. The window, and the population
+
+| thing | value |
+|---|---|
+| engine serve line | 2026-09-23T01:53:05Z (results 96 Part A) |
+| his voice turns, serve line -> 2026-09-25T03:43:14Z | **n = 99**, p50 415, p90 1,826.8, **k=1 = 12** (reproduces Part A exactly) |
+| his voice turns, 04:04:01Z restart -> now | **n = 10**, p50 299.5, p90 419.7, **k=1 = 0**, window 05:39:41.563Z .. 05:45:47.641Z |
+| last `speaker_1` voice turn | **2026-09-25T05:45:47.641Z** (id 7571) |
+| reachy history reseals in the window | **n = 183** (grew 140, first 29, summary 14) |
+
+The 12-turn population is the PRE-04:04:01Z arm and nothing else.
+
+## 1. The re-seal trigger, at file:line
+
+`Store._fire_view_hooks` (`store.py:387`) -> hook `history-per-turn` registered at
+`app.py:3220` by `_arm_per_turn_seal` (`app.py:3196`) -> `_on_turn_row`
+(`app.py:3228`) fires on a `turns` row whose `role == 'assistant'` ->
+`_schedule_per_turn_seal` (`app.py:3255`) -> `per_turn_seal` (`app.py:3270`,
+refreshes the region at `:3294`) -> `reseal_history(throttle=False)`
+(`app.py:3584`) -> `ContextAssembler.seal_history` (`assembly.py:864`) ->
+`SessionHistory.seal` (`history.py:1776`), which calls
+`aligner.align(base, minimum=base_tokens + want * self.block)` at **`history.py:1827`**.
+
+So: **the trigger is the assistant `turns` row of every terminal turn**, written by
+`RunEngine._finalize`. Not a fold, not a room change, not his turn's end.
+`needs_reseal` under `per_turn` is "any line appended since the seal"
+(`history.py:1262-1288`).
+
+STALE CITATION: `align.py:679` cites this as `history.py:1810`. It is 1827.
+
+## 2. Where his request fell on the 12 that paid — the answer is unambiguous
+
+**BEFORE THE WARM EVER STARTED. 12 of 12. Not one had a warm in flight.**
+
+`reseal_history` issues the warm at `app.py:3639`, but `warm_prefix` calls
+`_defer_warm` first (`app.py:2265`, `_defer_warm` at `app.py:3693`): the speech
+hold is held because `_finalize` runs while the robot is still SPEAKING its reply,
+so the warm is registered pending and nothing is sent. When his turn is admitted,
+`RunEngine._abort_ambient_for` (`engine.py:735`) -> `Gateway.abort_ambient`
+(`gateway.py:698`) -> `drop_deferred` (`gateway.py:740`) ->
+`_drop_pending_warm` (`app.py:3790`) drops it.
+
+The log says so on all twelve, same shape every time:
+
+    03:18:59,189  history: session reachy re-sealed (grew) ... prefix 17600 -> 19200
+    03:18:59,190  context: the prefix warm for session reachy waits for the last audio chunk
+    03:19:16,204  context: the deferred prefix warm ... was dropped (voice:reachy)
+    03:19:16.230  his request: prompt 19438, cached 17600, uncached 1838
+
+| turn | request (UTC) | unc | seal | reseal->request | events between |
+|---|---|---|---|---|---|
+| 7327 | 2026-09-23T15:02:46.613Z | 1903 | 17600 | 1.28 s | deferred > DROPPED |
+| 7344 | 2026-09-23T15:07:56.239Z | 1894 | 20800 | 20.41 s | deferred > DROPPED |
+| 7355 | 2026-09-23T15:29:21.293Z | 2081 | 19200 | 5.32 s | deferred > DROPPED |
+| 7391 | 2026-09-23T19:52:50.295Z | 1990 | 22400 | 10.61 s | deferred > DROPPED |
+| 7412 | 2026-09-23T22:55:25.451Z | 2007 | 28800 | 22.82 s | deferred > DROPPED |
+| 7424 | 2026-09-24T01:06:49.741Z | 2051 | 24000 | 15.87 s | deferred > DROPPED |
+| 7430 | 2026-09-24T01:09:21.257Z | 1980 | 17600 | 0.98 s | deferred > DROPPED |
+| 7455 | 2026-09-24T02:49:51.005Z | 1818 | 28800 | 45.51 s | deferred > DROPPED |
+| 7479 | 2026-09-24T07:17:01.041Z | 1824 | 27200 | 3.92 s | deferred > DROPPED |
+| 7527 | 2026-09-25T02:05:10.306Z | 1964 | 22400 | 8.77 s | deferred > DROPPED |
+| 7537 | 2026-09-25T03:19:16.230Z | 1838 | 19200 | 17.04 s | deferred > DROPPED |
+| 7543 | 2026-09-25T03:20:13.308Z | 1993 | 24000 | 12.26 s | deferred > DROPPED |
+
+Control: of the other 97 turns, **93 had a warm on their seal completed before the
+request** and 4 had no covering warm and still did not pay (their seal was already
+the cached one).
+
+## 3. The gap distribution
+
+Reseal COMPLETE (ledger row ts) -> the warm ON ITS OWN NEW SEAL (a `consumer='warm'`
+row with `prompt_tokens` in [S, S+60], S = `prefix_tokens_after`), n = 159 of 183
+matched (24 never warmed on their own seal):
+
+| quantity | n | min | p10 | p25 | p50 | p75 | p90 | p95 | max |
+|---|---|---|---|---|---|---|---|---|---|
+| reseal -> warm START (s) | 159 | 0.01 | 0.01 | 0.03 | **6.26** | 13.64 | 24.38 | 33.86 | 122.7 |
+| reseal -> warm END, block cached (s) | 159 | 0.52 | 1.35 | 1.93 | **9.65** | 16.14 | 25.76 | 37.38 | 124.1 |
+
+It is bimodal because the speech hold splits it. From the log's own lines
+(seal -> `waits for the last audio chunk` -> `runs now (audio.end)` / `was dropped`),
+n = 183 seals:
+
+* **132 (72 %) DEFERRED behind the speech hold** — the seal lands while the robot
+  is still speaking its reply;
+  * 115 released at `audio.end`: seal -> valve p50 **11.45 s**, p90 29.78 s, max 122.7 s
+  * **17 dropped/aborted by a voice turn**: seal -> drop p50 12.17 s, p90 27.12 s, max 45.5 s
+* 51 (28 %) issued at once (`first` 27, `summary` 12, `grew` 12).
+
+Reseal -> HIS next request: the 12 that paid, p50 **11.4 s**, p90 22.6, min 0.98,
+max 45.5. The 97 that did not, p50 31.1 s, p90 637.3 s.
+
+Costs of the pieces:
+* seal itself (`at` -> ledger ts): p50 **222 ms**, p90 297, max 437.
+* covering warm `total_ms`: p50 **1,393 ms**, p90 3,873, p95 5,485, max 14,009 (148
+  of 159 actually paid a block).
+* any warm that pays a whole block (n = 512): `total_ms` p50 1,522 / p90 3,148 /
+  p95 4,139; `ttft_ms` p50 1,109 / p90 2,022; `uncached` p50 2,313.
+* a warm that is already cached (n = 1,344): `total_ms` p50 555, `ttft` p50 246.
+
+## 4. The reseal slack distribution, and the skip question
+
+**The four `slack 58` samples are ONE state read four times, not four samples.**
+All four are the startup `first` seal `17508 -> 17600, 58 filler words`, identical
+c0, identical filler count, 20 turns, at the four restarts — Ryan has not spoken
+since 05:45:47Z, so the region has not moved. n = 4 readings, n = 1 distinct state.
+
+**ALIGN_HEAD costs 33 on this box, not 34.** The instrument gives it exactly:
+`slack = max(0, count - c0 - overhead - 1)` (`align.py:684`), so
+`overhead = count - c0 - slack - 1`. All twelve new-instrument lines read **33**:
+712-678-1, 1473-1439-1, 92-58-1. The docstring's 34 is `(count - c0) - words`, which
+is `overhead + 1` (the filler block contributes `words + 1` tokens). Consequence for
+the window: `first = n*ceil((c0 + overhead + 1)/n)`, so a base `d` tokens below a
+boundary reaches it iff **d >= 34**; the unreachable window is **d in [1, 33]**,
+33 tokens of 1,600 (2.06 %). `d = 0` takes the early-return branch (slack 0, the
+cliff edge, no skip).
+
+Retrospective slack over the whole window (c0 and count parsed from all 184
+`prefix alignment` lines paired to their `re-sealed` line since the serve line):
+
+| d = distance of the base below the boundary it reached | n |
+|---|---|
+| **d in [1,33] — INSIDE the skip window** | **0** |
+| d in [34,99] | 5 — all `first`, `17541->17600` (d 59) and `17508->17600` (d 92) x4 |
+| d in [100,399] | 5 (3 `first`, 2 `summary`) |
+| d >= 400 | 174 |
+
+minimum d by reason: **first 59, summary 231, grew 1,261**.
+
+* **Has any reseal ever skipped? No.** `grep -c "prefix alignment SKIPPED"` over a
+  120 MB tail of `brain.log` = **0**. `blocks_after - blocks_before` is 1 on 172 and
+  2 on 12, and every one of the 12 is a `first`(11) or `summary`(1) seal whose
+  `want = estimated_blocks` was 2 — a floor the caller asked for, not a skip. No
+  `grew` seal has ever advanced more than one block.
+* **A `grew` reseal structurally cannot skip here.** Its floor is
+  `pt_before + 1600` with `pt_before` a multiple of 1,600, and the unsealed overhang
+  is p50 94 / p90 216 / max 339 tokens, so d is 1,261-1,506. A skip would need one
+  turn to add >= 1,567 tokens.
+* **The exposure is the `first` and `summary` seals**, whose `want` is a word-count
+  estimate. The live one sits at d = 92 with 58 of margin: **59 more tokens of
+  transcript and the startup seal goes to 19,200 instead of 17,600.**
+
+CORRECTION to the brief's cost model for a skip. A skipped reseal does **not** cost
+his next turn 1,600 uncached tokens by the same mechanism as the warm-timing mode,
+and it **is** distinguishable in the uncached count:
+
+* a skip moves the seal one extra block UP; the warm then caches that seal, and his
+  turns read `uncached = tail` as before. The standing cost is **1,600 extra
+  permanently-CACHED prefix tokens on every turn** (KV space and attention, not
+  prefill) plus one extra 1,600-token prefill on the warm that first covers it, plus
+  one of `history_max_blocks` consumed, which brings the summary fold forward. On
+  results 69's fit (`TTFT = 237.9 + 0.4715 x uncached`) cached tokens do not appear,
+  so its TTFT cost is ~0 and it is NOT the 754 ms mode.
+* if a skip and the warm-timing mode coincide, his turn pays **3,200**, not 1,600,
+  and Part A's own check (`uncached - (prompt mod 1600) in {0, 1600}`, true 99/99)
+  would have caught it. It did not fire, consistent with 0 skips.
+
+CORRECTION to the instrument trap as stated. The `reachable = max(n*ceil(c0/n),
+floor_tokens)` guard (`align.py:681-683`) is right, but the naive
+`(count - n*ceil(c0/n)) // n` reads **0 on 184 of 184** history reseals in this
+window and **0 on the last 37 distinct alignment lines** (at n = 1600 and at
+n = 1568). The floor and the naive boundary coincide on every live line, because
+`pt_before` is a multiple of the block and the overhang is under one block. The
+"32 of 37 would read skipped > 0" figure does not reproduce on this data.
+
+## 5. The three candidates, each costed both ways
+
+### (c) a request that finds a warm in flight waits, up to a bound — RULED OUT
+
+**It fires on 0 of 12.** On all twelve the warm had not been sent; it was pending
+behind the speech hold and was dropped at admission. There is no in-flight warm to
+wait for. Saving: **exactly zero on the measured population.**
+
+Were it to fire, the bound would have to come from the warm's own distribution: a
+covering warm is p50 1,393 ms, p90 3,873 ms, p95 5,485 ms, max 14,009 ms, and the
+warms that pay a block are p50 1,522 / p90 3,148. The prize is 754 ms. **A bound
+large enough to be worth waiting for (>= p90, 3.9 s) is five times the prize, and a
+bound small enough to be safe (750 ms) is under the warm's p50, so it would expire
+on more than half the occasions it fired** — paying the wait AND the block. It
+converts a 754 ms cache miss into a deliberate stall in front of Ryan's reply, and
+the stall is before the first token, where the robot is silent.
+
+### (a) warm at the instant of the re-seal, while the robot is still speaking
+
+Saves 10 of 12 (the two turns at 0.98 s and 1.28 s after the seal still land inside
+a p50 1.52 s warm; at p95 4.1 s it is 3 of 12 still exposed; at the warm's max
+14.0 s, 7 of 12).
+
+What it costs when it goes wrong:
+* It is **engine work inside his reply's decode**, not beside it. A warm that pays
+  a block prefills a p50 of **2,313 uncached tokens** with `ttft` p50 1,109 ms /
+  p90 2,022 ms. Results 106 A.2 measured a describe in flight at PENDING costing
+  **+1,230 ms p50 TTFT** (CI [+935, +1,770], z = 4.15, band-matched +1,310) and says
+  plainly that the cost is **sharing the batch, not queueing**
+  (`request_queue_time_seconds` 0.000 across that window). The warm here is larger
+  than a describe's prompt.
+* The failure is not a slower TTFT; it is a **gap in speech**. The decode feeding
+  the TTS is what slows. Nothing in `docs/results/` measures a warm's prefill
+  against the decode of a reply in flight, so this cost is **unmeasured**, and it
+  lands on every one of the 132 deferred seals (72 % of them), not on the 12.
+* It is not a knob over one line. It reverses task 18's 2026-09-07 ruling in two
+  independent places: `_defer_warm` (`app.py:3693`) AND the gateway's own ambient
+  admission, which raises `AmbientHeld` at `gateway.py:623` for any ambient call
+  while the hold is held, plus `VoiceAdmission.run_warm`. A knob that only skipped
+  `_defer_warm` would be refused by the gateway and land in the `AmbientHeld`
+  handler (`app.py:2434-2441`), which re-defers it — i.e. no change at all.
+
+### (b) defer the re-seal until the warm can follow it at once — THE ONE THE EVIDENCE SUPPORTS
+
+Take the seal at the valve's release (`audio.end`) instead of at `_finalize`. The
+seal and its warm then run back to back, and a turn arriving during the reply finds
+the region UNSEALED rather than sealed-and-uncached.
+
+What it saves, from the measurement: the unsealed overhang a `grew` seal pads is
+**p50 94, p75 144, p90 216, max 339 tokens**. So on the 12 his turn pays
+`tail + ~94..339` instead of `tail + 1,600`: **1,261 to 1,506 tokens saved, ~595 to
+710 ms at 0.4715 ms/token**, on 12 of 99 turns (12.1 %). The p90 of his whole
+uncached distribution falls from 1,826.8 to ~500.
+
+What it costs when it goes wrong:
+* **The exposure window moves, it does not vanish.** Today it is
+  `[_finalize, audio.end + warm]`, p50 ~13 s wide. Under (b) it is
+  `[audio.end, audio.end + seal + warm]`, p50 **1.6 s**, p90 **4.2 s**
+  (seal p50 222 / p90 297 ms, warm p50 1,393 / p90 3,873 ms). Measured against his
+  actual arrivals: the interval from an `audio.end` release to his next request has
+  **min 3.60 s, p05 6.43 s, p10 7.60 s; 0 of 108 within 2.0 s and 2 of 108 within
+  4.2 s.** So (b)'s residual window would have caught **0 of 12 at p50 and at most 1
+  of 108 at a p90 warm.**
+* **Every turn inside the reply pays the overhang** instead of nothing. Today a turn
+  arriving after the seal but after the warm too pays only the tail; under (b) a
+  turn arriving mid-reply pays `tail + 94..339`. That is the 17 dropped occasions,
+  and it is 17x cheaper than what they pay now. If he barges in repeatedly the
+  overhang accumulates (94 per turn), and the safety valve is already written:
+  `needs_reseal`'s at-ceiling branch tolerates up to a whole block of unsealed lines
+  (`history.py:1279-1286`).
+* **Two entry points must carry the gate, not one.** `_schedule_per_turn_seal`
+  (`app.py:3255`) is the per-turn path, but `_on_history_reseed` (`app.py:3145`),
+  signalled from inside `ContextAssembler.build`, creates the same
+  `per_turn_seal` task at `app.py:3190`. A knob on one leaves the other firing
+  mid-reply. `reseal_history`'s other two callers — `realign_and_rewarm` and
+  `rebuild_prelude_and_rewarm` — must NOT be deferred: their base has moved and a
+  delayed seal there is `StaleAlignmentError` territory (`assembly.py:905-925`).
+* **A deferral that never resolves loses the seal.** `_defer_warm` already has this
+  problem solved (`_warm_pending`, `on_release`, `_wait_voice_warms` polling at
+  `POLL_S = 0.05`, `voice_admission.py:17`); a deferred seal needs the same pending
+  record plus a backstop, or a reply that ends without an `audio.end` (a cancel, a
+  barge, a closed socket) leaves the region growing.
+* Longer between `_finalize` and the seal means more chance a tools realign or the
+  04:00 prelude rebuild moves the base underneath it. That is already refused
+  loudly (`StaleAlignmentError`) and re-taken by the realign's own re-seal, so it
+  costs one reseal, not a wrong one.
+
+A note on (b)'s variant: "take the seal but keep serving the previous seal's bytes
+until a warm confirms them cached" is the same thing — the seal only ever APPENDS
+filler (`history.py:1466-1476`, `per_turn_body`), so withholding the new bytes is
+byte-identical to not having sealed. (b) is the cheaper mechanics.
+
+## 6. Things in Part A or the brief the data contradicts
+
+1. **"Ryan has spoken no voice turn since the restart" (results 96 Part A, read at
+   05:29Z) is now out of date.** Ten `speaker_1` voice turns landed 05:39:41 ->
+   05:45:47Z. The post-TOOLS.md arm exists: **n = 10, p50 299.5, p90 419.7, k=1 = 0**.
+   Too small to rule on, but C.2's second arm is no longer empty, and the tail did
+   not grow with TOOLS.md's +276 tokens (it is in the stable prefix, not the tail).
+2. **The brief's "Ryan has not spoken since 05:48:35Z"** — 05:48:35 is an alignment
+   line. His last `speaker_1` voice turn is **05:45:47.641Z** (id 7571); 05:46:12 is
+   `speaker_2` and 05:48:31 has `speaker` NULL.
+3. **"four consecutive samples of slack 58"** — four readings of one unchanged state
+   (same c0 17508, same 58 filler words, same 20 turns), not four samples.
+4. **`ALIGN_HEAD` costs 33, not 34**, read off the new instrument's own arithmetic on
+   all 12 live lines. The unreachable window is d in [1,33].
+5. **A skipped reseal does not cost his next turn 1,600 uncached tokens**, and it is
+   not indistinguishable from the warm-timing mode: see section 4.
+6. **The naive `skipped` formula does not misfire on live data** (0 of 184, 0 of the
+   37 distinct lines, at either block value). The guard is correct; the "32 of 37"
+   figure does not reproduce.
+7. **`align.py:679` cites `history.py:1810`; the line is 1827.**
+8. Part A's "12 turns ... he spoke between a re-seal and its warm" is right, and now
+   exact: he spoke between a re-seal and a warm **that was never sent**.
+
+## Files
+
+`<scratchpad>/96B/`: `load.py`, `gap2.out`, `gap3.out`, `gap4.out`, `place.out`,
+`growth.out`, `seq.out`, `seq2.out`, `twelve.out`, `bcost.out`, `sim.out`,
+`align_lines.txt`, `pairs.txt`, `seq.txt`, `warmlog.txt`, `recs.pkl`.
+
+### Orchestrator's note: a second speaker was heard and the floor still read solo
+
+Part B's read found **`speaker_2` on turn 7573 at 05:46:12.279Z**, which I
+confirmed: ten `speaker_1` turns 05:39:41-05:45:47, then **`speaker_2`**,
+then one with `speaker = None` at 05:48:31.
+
+**This matters to task 102 C.1, which declared the floor classifier
+unmeasurable because "with one person in the room it is never called".**
+That framing is too kind to the instrument. Checked directly:
+
+    05:45:47  gate='presence:present rest:awake floor:solo'  (speaker_1)
+    05:46:12  gate='presence:present rest:awake floor:solo'  (speaker_2)
+    05:48:31  gate='presence:present rest:awake floor:solo'  (speaker None)
+    model_gateway rows carrying tags.kind since 05:40: 0
+
+**A second voice was heard, attributed to a distinct speaker, and the gate
+still read `floor:solo` on that very turn -- with no classifier call.** So
+the precondition is not "a second person in the room" as C.1 assumed; on
+this evidence **voice diarization alone does not reach it.** Either the
+room model saw one person throughout, or `score.solo` does not consult the
+speaker at all (`gates.py:1510-1516` returns before `_classify`).
+
+**Consequence for task 102's day-two read: asking for "a second voice" may
+not satisfy C.1.** It needs whatever `score.solo` actually reads, and that
+should be established at file:line before anyone waits on a second person
+to make the classifier measurable. **Recorded here rather than acted on**
+-- it is task 102's, not 96's.
