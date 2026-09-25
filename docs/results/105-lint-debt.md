@@ -189,6 +189,58 @@ A `>` intended as text was taken by the shell as a redirect and created an
 empty file `20.00,` in the repo root. Removed. The existing rule already covers
 it: `git status` is read before every commit, and a stray file shows there.
 
+## B.9 — two more instruments, from a stack check during this write-up
+
+Not lint, but the same failure and ruled into this record rather than left in
+a private note. At 03:40Z I checked the live stack and reported two faults to
+myself. **Both were my instruments; the stack was entirely healthy.**
+
+### 4. `is-active` on a name that is not a unit answers "inactive", not an error
+
+I asked for `stt-parakeet.service`. No such unit exists — the STT engine is
+`stt-nemo-speech.service`. `systemctl --user is-active` returned **`inactive`**,
+which reads exactly like a stopped engine, and I recorded STT as down.
+`LoadState` said `not-found`.
+
+The sharp part: **this task had already written that rule into the watchdog
+gate** — read `LoadState` before `ActiveState`, refuse on a name that does not
+resolve — after a guessed unit name once started a 27B beside three live
+engines. I enforced it in the tool and then did not apply it to a check I typed
+by hand. A rule that lives only in the tool it was written for is not yet a rule.
+
+Do not reconstruct these unit names from the model inside them.
+
+### 5. A loopback probe of a fabric-bound engine returns `000`, which is correct
+
+`curl http://127.0.0.1:8004/v1/models` returned `000` — no response — while the
+engine was serving normally. The listener is `192.168.200.2:8004` and nothing
+else, which is the standing rule working as designed: a server binds the one
+address its consumer is on, never `0.0.0.0`. So `000` from loopback is what a
+**healthy** correctly-bound engine looks like through the wrong instrument.
+On the address it binds it answers `401` — up, and correctly keyed.
+
+`ss -ltnp` shows the bound address in one line and would have prevented it.
+
+### What the stack actually read, once measured properly
+
+| unit | state |
+|---|---|
+| `tier-b-qwen36-a3b.service` | active, `:8004` → 401 |
+| `tier-b-qwen36-a3b-watchdog.service` | active |
+| `stt-nemo-speech.service` | active |
+| `tts-qwen3-vc.service` | active |
+| `hexapod-1hz.service`, `hexapod-contention.timer` | active |
+
+56 GiB available, memory pressure `0.00`, Tier B up 4 hours.
+
+Five findings in this task, and **all five are an instrument answering
+confidently about something other than what was asked** — a comment that was
+payload, a pattern that read names as results, a redirect that was meant as
+text, a unit name that did not exist, an address nothing was listening on.
+None of them announced itself as an error. Each was caught by checking the
+thing itself rather than the readout: the bytes written, the anchored line,
+`git status`, `LoadState`, `ss -ltnp`.
+
 ## The gate
 
 `make lint` is clean on the whole tree, so it can now gate the push.
