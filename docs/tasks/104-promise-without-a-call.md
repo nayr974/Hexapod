@@ -377,6 +377,33 @@ bootstrap has 678 tokens of slack; a reseal had 58. Item 4's fields:
 `room_block` appear on his next conversation (no turn driven; the live
 session is never a bench).
 
+## The re-read (2026-09-25 06:44Z, results 104 sections 1 to 7 at 40568782): NOT SHOWN both ways; the fault fired again after the fix
+
+n = 23 no-call turns post-block (the brief's 25 was wrong; 27 = 23 + 4).
+Confabulation against 3/342: post-block 1/23, p 0.2301, NOT SHOWN (80
+percent power against a 13 percent rise; not evidence against a smaller
+one). Announced fell while confabulated rose: NOT SHOWN on both halves.
+The 104 fix's own comparison is not cleared either way (window 3 is n 12;
+a single confabulation could never land there). Correction: 33/102 is the
+promise-CONDITIONAL rate (when it promised, how often no call, 32.4
+percent); the three-class ANNOUNCED count has the no-call denominator and
+reads 7/342 = 2.05 percent; both agree with Ryan, they are not pooled.
+Post-block promise-shaped opportunity is 1 to 3 turns: the instrument
+that answers his complaint has almost no data yet.
+
+THE BLOCK QUESTION CORROBORATED by an instrument he was not using: the
+offset of the first cue tag in the stored reply (a long deliberation
+preamble in front of the reply). 23 such turns (offset >= 300) exist
+across the store back to 09-06; 4/340 in the baseline, 1/11 in window 3:
+unchanged, not introduced. The largest, turn 7474 at 09-24T07:11:53Z,
+1,463 chars spoken for 2 min 28 s, predates both changes. AND THE FAULT
+FIRED AFTER THE 104 FIX: turn 7574 at 05:46:31.998Z, 1,399 chars, first
+tag at offset 1,014, spoken in full for 1 min 45 s (25 chunks); 7544 was
+788 chars for 62 s. The 104 fix targets the promise without a call; it
+does not reach the spoken deliberation preamble, which is task 109.
+`room_block` has written 0 rows (it lives on `turn_request`, not
+`tool_loop`; no turn since the 05:59:39 restart).
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
