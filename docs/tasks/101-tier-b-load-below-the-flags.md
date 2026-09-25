@@ -267,6 +267,46 @@ back as before; the watchdog binding gets its drive in this window (Tier
 B stopped and started once with the watchdog's state read both ways),
 since it is the natural window the binding was waiting for.
 
+## ANSWERED (2026-09-25 08:44Z, gx10-2, b601b991): the twelve failures were a missing build-time package
+
+Arm 2, window 08:30:52 to 08:41:21Z (10 min 29 s): task 99's WINDOW 8 (the
+venv arm that died in profile_run) re-run with two executable lines
+changed (the venv path and the port) from a `cp -a` copy of the live
+venv, its 195 packages compared identical to the original BEFORE
+`flashinfer-cubin` and `flashinfer-jit-cache` (6.7 GB of precompiled
+kernels, copied out of `vllm/vllm-openai:v0.28.0` because the cubin
+package is not on PyPI) were added. SERVES in 4 min 35 s, a real
+completion, free memory bottoming at 65 GiB. The table: venv without
+cubins 12 of 12 killed; venv with cubins serves; the image (ships them)
+serves; the source build serves. Nine load windows had eliminated free
+headroom, active parameters, architecture, compile cache, image count,
+modality, max-model-len, the encoder, batched tokens, the Mamba cache
+mode and the worker start method, each correctly, because none was it and
+no flag could reach it. Arm 3 not needed, not run. "Hypothesis" dropped.
+THE TRAP: `cp -a` preserves shebangs, so the copy's `bin/vllm` began
+`#!/home/ryan/venvs/vllm/bin/python`, the ORIGINAL; run as copied, the
+arm would have exercised the unmodified venv, died as the twelve did, and
+refuted the hypothesis with a clean log; caught before the outage by
+asking which interpreter the copy's entry point runs, 52 scripts
+repointed, isolation proved (the copy sees flashinfer_cubin, the original
+does not). Correction to the diff: torch does NOT differ (2.13.0+cu130 was
+`torch.__version__` against the metadata version, one fact read two
+ways). Checklist item 10 RESOLVED with the date and the one-line check.
+The watchdog binding DRIVEN in the window: after stop both inactive, after
+start both active, no hand. NOT DONE, deliberately: the LIVE venv (the
+4B's way back) still lacks the two packages; the ~14 GB staged copy left
+as evidence and staging.
+
+RULED: install the two artefacts into the LIVE venv now, from the staged
+copy, as its own step line (the 4B unit is not running, so no outage;
+`uv pip install` of the two wheels into that venv only, never the system
+Python; then the venv's own interpreter asked for `flashinfer_cubin` and
+`flashinfer_jit_cache`, and `bin/vllm`'s shebang read to confirm it is
+the live venv's); the way back's unit header gains the line; then the
+staged copy REMOVED (gx10-2's own creation, ~14 GB, `df` before and
+after) once the live venv imports both. The standing order covers it; no
+word of Ryan's is held for.
+
 ## Hazards
 
 Task 99's, all of them: the watchdog (floor 16, pressure 20) before any
