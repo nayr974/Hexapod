@@ -872,6 +872,30 @@ once already, in the order a swap meets them.
      mamba state existed. Kept here because the model family matches and
      it will be found by anyone searching this signature.
 
+   **RESOLVED 2026-09-25, and the answer is a package, not a version.**
+   Arm 1 served the 35B in upstream's own `vllm/vllm-openai:v0.28.0`, so the
+   version was never the blocker. Arm 2 then served it **in the failing venv's
+   own configuration** with two packages added: `flashinfer-cubin` and
+   `flashinfer-jit-cache`. Without them FlashInfer **JIT-compiles its kernels
+   at runtime** — host-side `nvcc`/`ptxas` and LLVM — inside the profiling
+   forward pass, which is where all twelve loads died: host memory collapsing
+   with the GPU flat, 68–99 GiB in twenty seconds, invariant to every flag,
+   because no serving flag turns kernel compilation off.
+
+   > **A venv install of vLLM on a GB10 must carry `flashinfer-cubin` and
+   > `flashinfer-jit-cache`, or it compiles kernels in host memory inside
+   > `profile_run` and the load dies with the GPU idle.** The container images
+   > ship them (6.7 GB of them); a `pip`/`uv` install of `vllm` does not pull
+   > them, and `flashinfer-cubin` is not on PyPI. Check with
+   > `python -c "import importlib.util as u; print(bool(u.find_spec('flashinfer_cubin')))"`
+   > before blaming the model, the flags or the memory.
+
+   Nine load windows eliminated free headroom, active parameters,
+   architecture, compile cache, image count, modality, `--max-model-len`, the
+   multimodal encoder, `--max-num-batched-tokens`, the Mamba cache mode and
+   the worker start method — every one correctly, because none of them was it.
+   The thing itself was not reachable by any flag and was never going to be.
+
    On unified memory `--gpu-memory-utilization` bounds the resident
    server, **not the load** (results 99; PR #49760's premise says the
    same). Ours was 0.30 to 0.35, at or below the recipe's 0.5 cap for

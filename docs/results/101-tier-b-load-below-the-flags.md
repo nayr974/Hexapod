@@ -300,6 +300,14 @@ Both installs report **`vllm 0.28.0`**, **`torch 2.13.0`**, **`triton 3.7.1`**,
 `torch.version.cuda 13.0`, and the same twenty-odd `nvidia-*` CUDA wheels.
 What differs:
 
+**A correction to this table, made when the copy was checked:** it first
+listed `torch` as differing, `2.13.0+cu130` against `2.13.0`. It does not.
+That was `torch.__version__` on the image side against the *metadata* version
+on the venv side — two different strings for one fact. The venv's
+`torch.__version__` is `2.13.0+cu130` too. A false difference produced by
+reading the same quantity two ways, which is the fault this file keeps
+recording.
+
 | package | image (serves) | venv (12 failures) |
 |---|---|---|
 | **`flashinfer-cubin`** | `0.6.16.post3` | **ABSENT** |
@@ -351,6 +359,111 @@ gx10-1 is mid-restart-sequence with Ryan's voice path in it.
 measured is that the two environments differ in exactly these packages and
 that the venv's FlashInfer has no precompiled kernels; that the absence causes
 the failure is the claim arm 2 exists to check.
+
+
+
+# Arm 2 — the hypothesis SERVES. The word "hypothesis" can now be dropped.
+
+**The venv that failed twelve times serves the 35B with FlashInfer's
+precompiled kernels added and nothing else changed.**
+
+## The arm
+
+`bench/101/gx10-2/arm2_venv_flashinfer.sh` is **task 99's window 8**
+(`standin_35b_recipe.sh` — the venv arm with the full recipe flag set, which
+died in `profile_run`) with two executable lines changed: the venv path and
+the port. Diffed against the known failure before launching. So the variable
+is the packages and not the flags.
+
+**The live venv was not touched.** It is the 4B's way back. The arm ran from
+`/home/ryan/venvs/vllm-arm2`, a `cp -a` on the same filesystem (df 166 → 158 →
+137 GiB), whose package set was compared against the original's and found
+**identical, 195 packages**, before the two artefacts were added. Those were
+**copied out of `vllm/vllm-openai:v0.28.0` itself** rather than resolved from
+an index — `flashinfer-cubin` is not on PyPI — so they are the exact artefacts
+that serve there and no version drifted. **6.7 GB of precompiled kernels**,
+which is itself the measure of the work the venv was doing at load time.
+
+### One trap that would have produced a silent null result
+
+`cp -a` preserves shebangs. The copy's `bin/vllm` began
+`#!/home/ryan/venvs/vllm/bin/python` — **the original** — so the arm would have
+run the unmodified venv, found no kernels, died as before, and been recorded as
+refuting the hypothesis. 52 scripts in the copy's `bin/` were repointed, and
+the isolation was then proved rather than assumed:
+
+    copy   -> /home/ryan/venvs/vllm-arm2   flashinfer_cubin True
+    orig   -> /home/ryan/venvs/vllm        flashinfer_cubin False
+
+## The result
+
+    08:31:07Z  load starts, under the watchdog (floor 16 GiB, ceil 20)
+    08:35:42Z  "Application startup complete"
+    08:35:4xZ  GET /v1/models 200, and a real chat completion returned
+
+**4 minutes 35 seconds to serving.** Free memory bottomed at **65 GiB**,
+against the 68–99 GiB transient that killed twelve loads on this same venv's
+configuration. The watchdog guarded from 0.0 s and never fired.
+
+It ran from the copy, proved by the log's own paths:
+
+    /home/ryan/venvs/vllm-arm2/lib/python3.12/site-packages/vllm/...
+        configs/E=256,N=512,device_name=NVIDIA_GB10,dtype=fp8_w8a8.json
+
+and used the kernels in question:
+
+    Using FlashInfer for top-p & top-k sampling.
+    Using FlashInferCutlassNvFp4LinearKernel for NVFP4 GEMM
+    Using 'FLASHINFER_CUTLASS' NvFp4 MoE backend
+
+## What this closes
+
+**The twelve failures were a missing build-time package.** Not vLLM's version,
+not GB10, not unified memory, not the Mamba page sizing, not
+`--gpu-memory-utilization`, not any flag — all of which were eliminated one at
+a time over nine load windows, correctly, because none of them was it.
+
+| | outcome |
+|---|---|
+| venv 0.28.0, no flashinfer cubins | 12 loads, 12 killed in `profile_run` |
+| venv 0.28.0, **cubins added** | **serves in 4m35s** |
+| image 0.28.0 (ships cubins) | serves in 5m30s |
+| source build `8e685d198` (ships cubins) | serves |
+
+Without the precompiled kernels FlashInfer JIT-compiles at runtime — host-side
+`nvcc`/`ptxas` and LLVM — inside the profiling forward pass, which is exactly
+where every load died, and vLLM issue #56830's `psutil` substitution explains
+why that host cost is what the profiler then measures and reports as
+unavailable memory.
+
+**Arm 3 (`transformers` 5.16.1 against 5.15.1) is not needed** and is not run.
+
+## The remaining work, not done here
+
+The **live** venv still lacks the two packages, so the 4B way back would still
+compile kernels at load. Installing them into it is the obvious fix and is
+**deliberately not done in this window**: it is the documented way back for
+Tier B, and changing it is its own step with its own step line. The staged copy
+is left in place as both the evidence and the staging for that change.
+
+## The outage, and the watchdog binding driven in it
+
+**08:30:52Z to 08:41:21Z — 10 min 29 s.** TTS down with Tier B again
+(`Requires=`), named in the step line before the stop, and this time the window
+was also **sent** before it was taken rather than only printed.
+
+The `Wants=` binding added earlier was driven both ways in this window, which
+is what it was waiting for:
+
+    after STOP   tier-b=inactive  watchdog=inactive    (its own BindsTo)
+    after START  tier-b=active    watchdog=active      (the new Wants=)
+
+**The watchdog came back with its engine and needed no hand** — the failure
+that arm 1 found is closed and seen to be closed.
+
+    08:36:14Z  Tier B started
+    08:40:35Z  Tier B serving (401); its ExecStartPost gated it
+    08:41:21Z  TTS /health 200
 
 ## Sources
 
