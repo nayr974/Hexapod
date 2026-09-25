@@ -46,6 +46,25 @@ Documentation=file:///home/ryan/repos/Hexapod/docs/results/99-tier-b-27b-bench.m
 # docker.service is a SYSTEM unit; a --user unit cannot Requires= it, and
 # `systemd-analyze --user verify` rejects the attempt. After= is ordering only
 # and is what tts-qwen3-vc.service uses for the same dependency.
+# TASK 101 ARM 1 FOUND THIS THE HARD WAY. The watchdog carries
+# `BindsTo=` this unit, so it STOPS when this stops -- but nothing pulled it
+# back UP when this started again, and `BindsTo` does not do that. On
+# 2026-09-25 the engine ran from 08:12:57Z until a hand started the guard at
+# ~08:18Z with NOTHING SAYING IT WAS UNGUARDED. A guard that is silently
+# absent is the same shape as a gate that is silently stale (task 72's
+# check-models, and guarded_load.sh's not-found unit name) -- it reads as
+# protection and is not.
+#
+# `Wants=` and not `Requires=`: a watchdog that fails to start must not stop
+# the robot's Tier B from serving. It follows this unit up, it follows it
+# down through its own BindsTo, and its absence degrades the guard rather
+# than the engine.
+#
+# NOT YET DRIVEN. Written here and applied with daemon-reload only; the pair
+# is to be started and stopped BOTH WAYS with the states read in the next
+# natural Tier B window, because a binding that has not been seen to fire is
+# a claim (task 107's SIGTERM drive is the precedent).
+Wants=tier-b-qwen36-a3b-watchdog.service
 After=network.target docker.service
 Wants=network.target
 
