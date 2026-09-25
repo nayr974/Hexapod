@@ -1,0 +1,47 @@
+# Task 105: the lint debt (gx10-2, repo-only work)
+
+Box: **gx10-2** (no engine, no store; repo files only; a good fit while
+its box carries the new Tier B under watch). Written 2026-09-25 by the
+planning session from gx10-1's note in task 97 Part E: `ruff check .`
+reports 300 pre-existing errors at HEAD, 37 under `tests/`.
+
+## Part A: the read
+
+A.1. `ruff check . --statistics` at HEAD by rule code and by top-level
+directory; which rules are style-only (import order, quotes, line
+length) and which are correctness-adjacent (unused variables, undefined
+names, bare excepts, mutable defaults); whether `make lint` exists and
+what it is meant to gate; the ruff version and config in use.
+
+## Part B: the fix, in commits that cannot collide with live work
+
+B.1. Order: `tests/` first (37), then `bench/` scripts, then `deploy/`
+and `perception/`, then `mind/`, then `brain/` LAST and only in files
+no other task holds (task 104 holds `brain/tools/` and the tool loop;
+task 100 holds `mind_loop/reflective.py` and `turn/gates.py`; task 96
+holds `context/`; ask before touching any of those). One commit per
+directory, mechanical fixes only (`ruff --fix` where safe, hand fixes
+for the rest), no behaviour change: a fix that changes a runtime line's
+meaning is not a lint fix and is refused. The whole tree's tests after
+each commit (`make test-orders` for the final one).
+
+B.2. Correctness-adjacent findings in runtime code (an undefined name, a
+bare except swallowing a real error, a mutable default) are NOT fixed
+here; they are listed in the results with file:line for their owning
+task, because each is a behaviour question.
+
+B.3. When the count is zero, `make lint` gates the push in CLAUDE.md's
+commit rule (a dated addition, proposed to the planning session, not
+written by the worker).
+
+## Hazards
+
+Repo files only; nothing on either box's runtime; no `uv sync`
+variants; the live venvs untouched. A commit into a file another task
+holds is the orchestrator-in-the-agent's-scope fault; the hold list
+above is read before every commit.
+
+## Record
+
+`docs/results/105-lint-debt.md`: the before/after counts by rule and
+directory, the correctness-adjacent list, the commits.
