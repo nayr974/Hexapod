@@ -622,7 +622,19 @@ CANNOT_ASSERT = (
      "rules 5, `ANON_THETA` (persons.py:40-42)",
      "NEEDS LABELLED FACES. The seed is untuned with a 0.38-0.5 bracket and there "
      "is no labelled set on this box to tune it on; a replay can show the pid "
-     "count it produced, which is evidence, not an assertion."),
+     "count it produced, which is evidence, not an assertion. "
+     "CORRECTED 2026-09-25 (task 111 A.3): SETTLED, AND NOT BY A REPLAY. The "
+     "sentence before this one is the 2026-09-12 state. results 36 Part F "
+     "measured the distribution on 2026-09-13T21:57:46Z from a frozen copy of "
+     "the live table (bench/36/gx10-1/cosine_distribution.py), labelled by "
+     "Ryan's own enrolled bank and the repair's merges rather than by a "
+     "labelling session, and F.3 found that NO bar separates the populations: "
+     "at 0.40, 15 of 68 phantoms match him; at 0.55 and 0.60 none do and 26 "
+     "then 28 of his own 34 re-mints are refused. The ruling at results "
+     "36:1359 is that 0.48 is 'not a tuning waiting to happen: a number the "
+     "evidence does not support changing'. This row stays in CANNOT_ASSERT "
+     "because a REPLAY still cannot assert it -- the question is closed, the "
+     "assertion is still not one a recorded sequence can make."),
 )
 
 

@@ -362,6 +362,36 @@ bubble from one drawing two.** What settles it: the quickjs harness in
 console for turn_seq 5497–5508. **Neither was run here** — no pytest, and the
 browser was not touched.
 
+> **DATED CORRECTION, 2026-09-25 (task 111 A.1): THE HARNESS IS NOT IN
+> `tests/`, AND NOTHING IN `tests/` DOES WHAT THIS SENTENCE PROMISES.** The
+> sentence above is kept; the citation in it is wrong and would send a reader
+> to a file that cannot settle the question.
+>
+> The quickjs harness is **`bench/51/gx10-1/console/check_transcript.py`**
+> (with its browser stand-in `bench/51/gx10-1/console/shim.js`). It cuts the
+> bundle's own `<script>` out of `console/index.html` and evaluates it under
+> quickjs, and it runs as
+> `uv run --with quickjs --project brain python bench/51/gx10-1/console/check_transcript.py`
+> — a `--with` overlay, not a suite test, because `quickjs` is not a
+> workspace dependency.
+>
+> `tests/contract/test_console_spa.py:129-135` asserts on the bundle's script
+> with `re` only: it parses nothing and evaluates nothing, so it cannot
+> distinguish one rendered bubble from two.
+>
+> **How this was established**, 2026-09-25 at HEAD `39458ba3`: `grep -rn
+> quickjs tests/` returns nothing; `git log -S'quickjs' -- tests/` is empty
+> (the string has never been in `tests/`); the only occurrences of `quickjs`
+> in the tree are `bench/51/gx10-1/console/check_transcript.py`, this file,
+> `docs/results/111-phase-5-carried-items.md`, `docs/tasks/111-phase-5-closure.md`
+> and `docs/HANDOFF-PLANNING-SESSION.md`.
+>
+> The unbuilt half is the standing item: a JS syntax check in `make test` plus
+> a real browser engine is Phase 4 next-slice item 13 of 2026-09-15, still
+> open both halves (`Makefile:50-52` is lint then pytest, no JS parse), and
+> `4ba62c99` on 2026-09-25 fixed a second console-dead-on-load bug that Ryan
+> found in his own browser with every test green.
+
 **3. `align.py` is unconfirmable from these rows at all.** `git show --stat
 0837e02` → `brain/src/brain/context/align.py` plus two test files; the change is
 to `metrics_totals` / `prefix_cache_totals`, the vLLM `/metrics` scrape.

@@ -170,6 +170,35 @@ with the same query, not used to predict ordinary-turn performance.
 - **D:** incomplete: existing model-lock comparison exists, lock still stale;
   align.py:421 accepts the operator pin without cross-checking the engine boot
   line. Actual block agreement today does not implement a mismatch warning.
+
+  > **DATED CORRECTION, 2026-09-25 (task 111 A.1). BOTH HALVES OF D ARE
+  > IMPLEMENTED AND THE THREE LINES ABOVE ARE STALE.** They are kept as the
+  > 2026-09-22 state; this is what a reader gets today.
+  >
+  > `brain/src/brain/engine_boot.py` exists: `parse_boot` reads the engine's
+  > own start line out of `docker logs` (it matches "Setting attention block
+  > size to N tokens"), and `compare_boot` sets `block_agrees`, `lock_agrees`
+  > and a `warnings` list, appending `f"prefix block {pin} differs from engine
+  > boot {boot['block']}"` at `engine_boot.py:70-71` and "model lock differs
+  > from engine boot repo/snapshot" at `:72-73` — the mismatch warning this
+  > bullet says is not implemented. It is scheduled at `brain/src/brain/app.py:2090`,
+  > run in `_verify_engine_boot` at `app.py:4199-4206` (which logs every
+  > warning through `log.warning("engine verification: %s", ...)`), and
+  > published on `/health` as `engine_verification` at `app.py:4267`. Five
+  > tests cover it in `tests/test_engine_boot_verification.py`. Landed at
+  > `8df78fac` ("brain: prepare staged task 57 budget, admission, warm and
+  > identity fixes").
+  >
+  > The fallback that caused the original fault is gone as well:
+  > `brain/src/brain/context/align.py:84-96` removes `DEFAULT_BLOCK_TOKENS`
+  > 1568 and the brain now refuses to start unpinned
+  > (`tests/rules/test_context.py:388-441`).
+  >
+  > **How this was established**: the files, functions and line numbers above
+  > were read at HEAD `39458ba3` on 2026-09-25, not taken from
+  > `docs/results/111-phase-5-carried-items.md`, which is where the staleness
+  > was noticed (its next-slice row 34). Nothing was restarted and no engine
+  > was asked anything.
 - **D9/D10:** no occurrences in the local recreate script, whose header says
   D1-D8; `rg -n 'D9|D10' deploy/qwen38-mia-recreate.sh` returns no matches.
   No evidence they landed here. Their absent Windows definitions prevent a

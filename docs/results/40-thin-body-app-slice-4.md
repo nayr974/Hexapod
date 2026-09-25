@@ -44,6 +44,53 @@ robot. An inherited number cited from a file that is not there is a reader with
 no writer wearing a filename — the slice's own fault family, found one more time
 in its own prose.
 
+> **DATED CORRECTION, 2026-09-25 (task 111 A.1): THE FILE READ ABOVE STANDS;
+> THE NUMBER EVERY BUFFER ARGUMENT USES DOES NOT.** Kept as written, because
+> the read was real and so was the citation fault it found. What follows is
+> what body **0.8.3** established on **2026-09-24** and what it does to the
+> arguments that rest on this section.
+>
+> **The app does not see 256 ms. It sees 64 ms.** The running shell reports
+> `audio_detail.backend.output_latency_s = 0.064` on `/status`
+> (2026-09-24T00:0xZ) — PortAudio's own `stream.latency` for the stream the
+> app opened. The correction is carried in the source at
+> `body/src/body/shell/audio.py:67-80` ("THE 256 ms FIGURE WAS CORRECTED ON
+> 2026-09-24 (body 0.8.3)") and again at **`:717-739`** ("HOW DEEP THAT BUFFER
+> IS, CORRECTED 2026-09-24"), landed in `9a6ba7d0`, "body 0.8.3: the per-reply
+> speaker record, the underrun line, and the 256 ms correction". (Note the
+> second citation: `docs/results/111-phase-5-carried-items.md` gives it as
+> `:712-726`; at HEAD `39458ba3` the block runs `:717-739`.)
+>
+> **The two readings do not contradict each other, and that is the point.**
+> The table above is the `~/.asoundrc` DECLARATION: `buffer_size 4096` at
+> 16 kHz = 256 ms of ring, `period_size 1024` = 64 ms. 0.064 s is exactly that
+> period. So the ring is as deep as this section read it, and the depth the
+> app is entitled to reason with is one period, a **quarter** of the figure
+> every argument took.
+>
+> **What moves.** results 39 D.1 arm 3 says the deployed `pushed - buffered`
+> model "over-claims by 0.256 s, more than 5× its own 50 ms constant": on the
+> app's own reading it over-claims by **0.064 s**, about 1.3× that constant.
+> D.2's "up to 3 s apart" keeps its mechanism — the send queue, not the device
+> — with 0.256 replaced by 0.064. No behaviour moves: `DevicePosition.played_samples`
+> reads the device and never used the figure, which is why this is a
+> docstring-and-record correction and not a fix.
+>
+> **What is still open.** HEAD's own docstring (`audio.py:727-739`) records
+> rules 19.7 as **unresolved**: `output_latency_s` says nothing about which
+> `buffer_size` line is in force today, and the three readings that would
+> settle it (`/etc/asound.conf` and `~/.asoundrc` on the Pi, and
+> `/proc/asound/card*/pcm*p/sub0/hw_params` while the app speaks) need a shell
+> on the robot. So "THE THIRD IS CLOSED" in row 20 below is true of the
+> 2026-09-17 read of the config file and **not** true of the question the row
+> names.
+>
+> **How this was established**: `body/src/body/shell/audio.py` and
+> `body/pyproject.toml` (body is **0.8.4**) read at HEAD `39458ba3` on
+> 2026-09-25; the 0.8.3 commit found with `git log -S"THE 256 ms FIGURE WAS
+> CORRECTED"`. Nothing was sent to the robot for this correction and no shell
+> was taken on it.
+
 **Also read, and it changes nothing here but is worth knowing**: ALSA on this Pi
 also carries PipeWire's drop-ins (`/etc/alsa/conf.d/50-pipewire.conf` and
 `99-pipewire-default.conf`), while `~/.asoundrc` sets `pcm.!default` to
@@ -2357,6 +2404,76 @@ is invented, none is dropped.
 | **20** | the big-endian byteswaps; `load_sounddevice` past its first `except`; whether the 256 ms dmix patch is still on `/etc/asound.conf` | **THE THIRD IS CLOSED — AND THE CITATION IT RESTED ON WAS WRONG.** results 40's "E.3 carried forward": **`/etc/asound.conf` does not exist on the robot**. The configuration is `/home/pollen/.asoundrc`, and **the number is right**: `reachymini_audio_sink` (dmix) and `reachymini_audio_src` (dsnoop) both `period_size 1024`, `buffer_size 4096`, `rate 16000` → 4096 ÷ 16000 = **256.0 ms exactly**, period 64 ms. So the inherited figure every buffer argument in results 39 Part D rests on is **confirmed**, and **its citation named a path that has never existed on this robot** — had the number been wrong, the citation could never have caught it. The live read agrees the shell names those two devices and not `default` (`mic_device reachymini_audio_src`, `speaker_device reachymini_audio_sink`, 09:31:09.329Z). **The other two thirds stay untested**: the big-endian byteswaps (no big-endian host is coming) and `load_sounddevice` past its first `except` |
 | **21** | **DoA on `sensors`** (the array discharged; what is untested is that the values go anywhere) | **RECORDED AS READ-AND-UNUSED, WITH THE CONSUMER NAMED — which is the disposition the row asked for, not an exercise.** The array is healthy and growing: at 09:31:09.329Z `present true`, **`reads 19,329`**, **`speech_reads 2,382`**, `errors 0`, `last_error null` (results 39 F.1's 10,777 / 581 / 0, later). **Nothing consumes the values**: no field of any frame the body sends carries a direction, and the named consumer — **the brain's two-person speaker binding** — is a later **brain** slice, not this one. So: present, read, unwired, with the consumer named and the wiring deliberately not done. **One cosmetic fault found while reading it**: `doa.absent_reason` still reads `"the array has not been probed yet"` beside `present: true` — a reason field left over from before the probe succeeded, the same reader-with-no-writer family this project keeps finding. Filed, not fixed |
 | **22** | `gates.CARRIED`'s own `exercised` flags | **UNTESTED, and the staleness results 39 named is still in the tree.** Read at HEAD (`brain/src/brain/gateway_voice/gates.py:610-658`): `THINKING_DELAY_S` is still `exercised=False` although it was exercised in production on 2026-09-15 at 22:55Z, and `ACK_CHIRP_GATE` is still `False` although the chirp shipped. **No test that fails when a flag disagrees with a counter has been added.** The flags are still hand-maintained and still wrong |
+
+### DATED CORRECTIONS TO THE 22-ROW TABLE, 2026-09-25 (task 111 A.1)
+
+**Additive. Every row above stays as it was written on 2026-09-17**; these four
+say what is true now and how it was established. The reason they are here rather
+than in the rows: a results file is a claim about a live system and the system
+changed under it (CLAUDE.md), and three of these four read as SETTLED to anyone
+who reads the table alone. Every citation below was checked at HEAD `39458ba3`
+on 2026-09-25; the store reads are read-only counts (`file:...?mode=ro`,
+`uri=True`), keys selected by name, no row text read.
+
+**Row 14, the teardown — "results 39's sentence is confirmed" is contradicted by
+a LATER SECTION OF THIS SAME FILE.** "AND 0.7.0's TEARDOWN DID NOT FINISH"
+(`40:2663`) records a teardown that printed steps **1/11 to 4/11** and then
+nothing: no steps 5 to 11, no summary line, the last line written fourteen
+seconds in and **four seconds past `TEARDOWN_BUDGET_S = 10.0`** — and **no
+abandonment line either**, which is what row 14 was about. So the table's
+"confirmed" is confirmed only of the 0.6.0 `stop-current-app` sample, and a
+reader of the table alone takes the teardown as healthy. The code is unchanged
+since (`git log --since=2026-09-17 -- body/src/body/shell/teardown.py
+body/src/body/main.py` is empty; `body/src/body/main.py:58-97`). **Production
+status today is UNKNOWN**, not untested: there is **no teardown sink** — zero
+ledger events matching `%teardown%` over the whole table — and the Pi journal is
+volatile and retains only from 2026-09-23T08:10Z. Row 15 (`after_abandonment`)
+is the same event and the same unreadability. Task 111 B.2 takes it, and the
+item it must deliver is the SINK, not another window.
+
+**Row 18, the `sfx` tool chirp and the console `beep` — the tool half's headline
+reads as the chirp working, and it was not working.** "THE TOOL HALF'S PREMISE
+IS REFUTED" was right that tool-calling turns had run; the cue still could not
+be heard. Task 73 found it **deterministically deleted** by the `audio.start`
+filler flush before it ever reached the speaker, fixed it, and Ryan confirmed by
+ear; results 77 Part A then replaced the synthesised bank with a real recording.
+The durable instrument is there now: **41** `body.sfx` rows with `bank='tool'`,
+2026-09-23T11:17:24.714Z → 2026-09-25T16:46:23.292Z (393 `body.sfx` rows in
+all). **The beep half is still OPEN and is stronger than the row could say**: the
+`robot_action` census is `mute` **83**, `unmute` **81**, `volume` **21** —
+**no `beep` row has ever been written**, `SELECT COUNT(*) ... WHERE
+json_extract(json,'$.action')='beep'` → **0** over the whole table. One console
+press closes it.
+
+**Row 19, the eyes driven by the `emotion` frame — CLOSED, by Part F of this file,
+about eleven hours after this table said UNTESTED, and never struck from it.**
+`40:3049-3057`: "The body received it, and the eyes moved" — `motion.emotion
+applied 3`, `eyes counts.emotion 4`, `last_emotion "affectionate"` on both
+surfaces at 2026-09-17T20:21Z. Durable since: **536** `body.emotion` ledger rows,
+2026-09-17T20:15:58.776Z → 2026-09-25T18:19:07.601Z. A file that answers its own
+table and does not go back to it is the same fault as a stale citation, in one
+document.
+
+**Row 20 — SPLIT: the third is SUPERSEDED, the first is still open, the second is
+part-stale.** (a) **The 256 ms figure**: corrected to **64 ms** by body 0.8.3 on
+2026-09-24; the full correction is at the head of this section ("DATED
+CORRECTION, 2026-09-25" under "E.3 carried forward"), and the short of it is that
+`~/.asoundrc`'s 4096-frame ring is as this file read it while the app's own
+PortAudio reading is one **period**, `output_latency_s = 0.064`
+(`body/src/body/shell/audio.py:67-80` and `:717-739`, `9a6ba7d0`). **"THE THIRD
+IS CLOSED" is true of the config read and not of the question**: HEAD's docstring
+still records rules 19.7 as unresolved. (b) **The big-endian byteswaps are still
+unexercised** and structurally so — this host and the Pi are both little-endian;
+the sites are `body/src/body/shell/sfx.py:246, 444` and
+`body/src/body/shell/audio.py:844, 1840, 1855`. (c) **`load_sounddevice` past its
+first `except` is part-stale**: its docstring at `audio.py:510-530` still says
+"UNTESTED UNTIL THE ROBOT: every line below the first `except`" and "this
+function has only ever raised here", and the **success** path has run on every
+robot start since the shell became the app — the speaker is demonstrably open
+(**78** `body.speaker` rows, 2026-09-24T00:59:22.439Z → 2026-09-25T18:19:11.119Z,
+with samples written and underruns counted), which is not reachable without that
+import returning. Only the `except OSError` branch (PortAudio's own `.so`
+missing) is unexercised, and the docstring does not say so.
 
 ### What this re-read changed, and it is four rows, not none
 

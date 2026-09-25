@@ -365,10 +365,23 @@ dac_time) × rate`, clamped. Against a modelled 256 ms dmix buffer the deployed
 `pushed − buffered` model **over-claims by 0.256 s**, more than **5×** its own
 50 ms constant.
 
+> **DATED CORRECTION, 2026-09-25 (task 111 A.1): 0.256 s IS THE WRONG DEPTH.**
+> The arithmetic is kept; the number in it is four times too large. body 0.8.3
+> established on 2026-09-24 that the running app reads
+> `audio_detail.backend.output_latency_s = **0.064**` — one 1024-frame period,
+> not the 4096-frame ring — so the over-claim is **0.064 s**, about **1.3×**
+> the 50 ms constant rather than more than 5×. The argument is unchanged and
+> the conclusion still holds (the model over-claims by the whole device depth
+> and nothing logs the error); its magnitude does not. Full correction at the
+> end of the "Untested until the robot" block below; source
+> `body/src/body/shell/audio.py:67-80` and `:717-739`, commit `9a6ba7d0`.
+
 ### D.2 A fourth failure, found while writing, and it reaches into Part E
 
 **`audio.end` means the GATEWAY stopped sending, not that the listener stopped
-hearing — up to 3 s apart** on a 256 ms buffer plus the queue. The `end` frame now
+hearing — up to 3 s apart** on a 256 ms buffer plus the queue. [**2026-09-25:
+0.064 s, not 0.256 s** — see the correction above. The mechanism is unchanged
+because the queue, not the device, is what makes the gap seconds wide.] The `end` frame now
 waits for the device to drain, with a 20 ms floor and a 5 s outer bound, and
 nothing blocks on it.
 
@@ -530,6 +543,43 @@ number been wrong, the citation could never have caught it: the path it named ha
 never existed on this robot. *An inherited number cited from a file that is not
 there is a reader with no writer wearing a filename* — this slice's own fault
 family, found one more time in this slice's own prose. Full reading in results 40.
+
+**SECOND DATED CORRECTION, 2026-09-25 (task 111 A.1) — and this one is to the
+NUMBER, not the citation.** The 2026-09-16 correction above closed the citation
+question and said "every buffer argument in Part D stands". **Every buffer
+argument in Part D rests on 256 ms and the app has never seen 256 ms.**
+
+body **0.8.3** (`9a6ba7d0`, 2026-09-24) records that the running shell reports
+`audio_detail.backend.output_latency_s = **0.064**` on `/status` — PortAudio's
+own `stream.latency` for the stream the app opened — and carries the correction
+in two places in the source, `body/src/body/shell/audio.py:67-80` ("THE 256 ms
+FIGURE WAS CORRECTED ON 2026-09-24 (body 0.8.3) … THE RUNNING APP DOES NOT READ
+256 ms") and `:717-739`.
+
+**The two readings agree about the file and disagree about the depth.** The
+`~/.asoundrc` table read for results 40 is a `buffer_size 4096` ring (256 ms at
+16 kHz) with a `period_size 1024` (64 ms). 0.064 s is exactly that period. So
+the ring is as deep as it was read, and **the depth the app is entitled to
+reason with is one period, a quarter of the figure every argument in Part D
+took**. Concretely: D.1 arm 3's over-claim is 0.064 s (≈ 1.3× the 50 ms
+constant), not 0.256 s (> 5×); D.2's "up to 3 s apart" keeps its mechanism,
+which was always the send queue and not the device.
+
+**No behaviour moves.** `DevicePosition.played_samples` reads the device and
+never used the figure; this is a correction to the record and to three
+docstrings. **And the third row of the untested list above is NOT closed by
+it**: HEAD's own docstring records rules 19.7 as unresolved, because
+`output_latency_s` says nothing about which `buffer_size` line is in force
+today, and the readings that would settle that (`/etc/asound.conf` and
+`~/.asoundrc` on the Pi, `hw_params` while the app speaks) need a shell on the
+robot.
+
+**How this was established**, 2026-09-25 at HEAD `39458ba3`:
+`body/src/body/shell/audio.py` and `body/pyproject.toml` (body is 0.8.4) read in
+the tree; the 0.8.3 commit found with `git log -S"THE 256 ms FIGURE WAS
+CORRECTED"`. Nothing was sent to the robot and no shell was taken on it. The
+staleness was flagged by `docs/results/111-phase-5-carried-items.md` §6.2.1 and
+re-derived here rather than accepted from it.
 
 (Also read, and on no path the shell uses: this Pi carries PipeWire's ALSA
 drop-ins while `~/.asoundrc` points `pcm.!default` at `hw:0,0`. The shell names
@@ -2272,6 +2322,20 @@ counters.
 * **`brain/src/brain/console/health.py:372`** still answers *"perception is Phase 4;
   no perception process exists yet"* while perception is running — a second check
   that measures nothing, on the same endpoint.
+
+  > **DATED CORRECTION, 2026-09-25 (task 111 A.2).** The line is now
+  > `health.py:388` (the citation rotted) and it was worse than "a check that
+  > measures nothing": it was **pinned in place** by a contract test,
+  > `tests/contract/test_console_api.py:561`, which asserted the exact
+  > sentence. Both were changed in one commit today: the reason now names
+  > perception's own unit and says its health is read from the rows it writes
+  > to the store (`source='perception'`, **140,225** rows,
+  > 2026-09-11T23:56:34.817Z → 2026-09-25T19:54:38.797Z). `available` stays
+  > `False` and still means what it meant — the brain never imports perception
+  > and has no reachability probe for it; putting perception in `UNITS` is the
+  > real fix and is a restart. **NOT YET LIVE**: this is a tree change, no
+  > restart was taken, so the running brain still answers the old sentence
+  > until Ryan restarts it.
 
 ---
 
@@ -4704,7 +4768,7 @@ closed by a commit in this session's log.
 | **The shell has no sfx guard of its own.** The brain's `speaking` suppression is the only thing between a chirp and a spoken reply; the body plays whatever `sfx` bank it is sent. The ack clip is 180 ms against a 575 ms fastest first chunk, so the margin is real — and it is a margin, not a gate | **task 40** — a shell change, and therefore a wheel and a reinstall |
 | **`superseded` and `superseded_merge` fall through `why._REASON_WHY`.** The map carries only the v1 spelling `superseded-merge`; v2's `ABORT_REASONS` are the underscored pair, so a v2 body's supersede lands on `WHY_BODY_ABORT` by the origin fallback instead of `WHY_SUPERSEDED`. Verified on code today. The chirp's own `CLOBBER_ABORT_REASONS` gets it right, which is how the two spellings were noticed | **task 40** (brain), with the fixture-day test the gateway's rules require |
 | **The `objects` fold.** `room.py:709` folds `objects.model.admitted()` — every object ever admitted — rather than the `located()` filter directly below it; `admitted` is sticky, never cleared, and rehydrated up to 1,000 at start. **8 MiB buys ~70,000 objects of headroom, not a cure**: the row grows monotonically and will re-cross any limit | **Phase 4 next-slice list** |
-| **`brain/console/health.py`'s `_perception_health`** still answers *"perception is Phase 4; no perception process exists yet"* while perception is running and writing the room row. A second check that measures nothing, on the same endpoint as the one that was fixed. (The line number this file gives, `:372`, moved when the store fix landed; it is the function, not the line) | **Phase 4 next-slice list** |
+| **`brain/console/health.py`'s `_perception_health`** still answers *"perception is Phase 4; no perception process exists yet"* while perception is running and writing the room row. A second check that measures nothing, on the same endpoint as the one that was fixed. (The line number this file gives, `:372`, moved when the store fix landed; it is the function, not the line) | **Phase 4 next-slice list** **[CORRECTED 2026-09-25, task 111 A.2: changed in the tree, together with the contract test that pinned the sentence (`tests/contract/test_console_api.py:561`), driven once against the old string to see it fail; the line is `health.py:388` now, not `:372`; NOT live until a restart.]** |
 | **Length-prefixed framing for the store socket.** Named at the constant in the same diff as the fix, and said there in as many words: *this raise is a bound, not a design* | **Phase 4 next-slice list** |
 | **Which client writes a line longer than 64 KiB** was the open question when the fault was found; the `objects` fold is now the answer's leading candidate and the two items should be read together | **Phase 4 next-slice list** |
 | **`begin_speech` re-arming on run end rather than on delta.** A run that streams and finishes while the previous reply is still playing, uncancelled, never gets a driven request — a console-submitted turn while the robot is talking. Any later delta recovers it | **Phase 4 next-slice list**, filed at F.1b; a shell change with a reinstall |

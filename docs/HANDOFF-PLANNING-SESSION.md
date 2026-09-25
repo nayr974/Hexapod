@@ -9762,6 +9762,34 @@ results 36's list.
 
 ## The Phase 4 next-slice list (consolidated 2026-09-14 02:56Z), items outside Phase 5 that a perception or brain slice takes when one is next opened
 
+**RENUMBERED 2026-09-25 (task 111 A.1). THE LIST USED 12 AND 13 TWICE EACH AND
+11 ONCE; IT NOW USES EACH ONCE.** The original run is (1)-(10), consolidated
+2026-09-14; 11, 12 and 13 were later additions and the two made on 2026-09-17
+re-used numbers 12 and 13 that the 2026-09-15 additions already held. Nothing
+else is renumbered, no item's text is rewritten, and no item is merged or
+dropped. The rule applied: **the earliest use keeps the number**, and the two
+2026-09-17 duplicates take the next free numbers. 34 was the highest number in
+use (plus three unnumbered items of 2026-09-23, left unnumbered), so 35 and 36
+were free.
+
+THE MAPPING, old -> new, so every existing citation can be followed:
+
+| cited as | item | now |
+|---|---|---|
+| (11, added 2026-09-14) | `perception_views.py:1115` hardcodes `IDENTITY_TF` | **11**, unchanged |
+| (12, added 2026-09-15) | the console's HTML has no `Cache-Control` | **12**, unchanged |
+| (13, added 2026-09-15) | the console's inline script syntax-checked in `make test`, plus a real browser engine | **13**, unchanged |
+| (13, added 2026-09-17) | rename `sent` -> `built`, add `reaches_robot(session_id)` | **35** |
+| (12, added 2026-09-17) | a shell debug tap for received frames | **36** |
+
+Every citation of these five in the tree on 2026-09-25 carried its "added
+<date>" qualifier, so each resolves unambiguously through the table above:
+`docs/results/111-phase-5-carried-items.md:255` ("next-slice 13 and 12 of
+09-15" -> 13 and 12), `docs/HANDOFF-PLANNING-SESSION.md:9218` ("next-slice
+item 11" -> 11), and `docs/tasks/111-phase-5-closure.md` B.4 ("12 of 09-17"
+-> 36, "13 of 09-17" -> 35).
+
+
 (1) stage_counters is keyed by path with dots, and SQLite's json_extract
 reads a dot as a separator, so `$.stage_counters.persons.ledger.x` is
 NULL silently while the quoted form answers; fix by nesting by path
@@ -9815,7 +9843,7 @@ leak runs 1/10 on the one-word prompt against **3/10 on an ordinary
 long one** (n=10 each, 2026-09-17), so a word-count gate would have
 caught the turn that prompted the question and none of the three worst
 cases that night.
-(13, added 2026-09-17 from task 40 Part F's live half) The brain's
+(35, added 2026-09-17 from task 40 Part F's live half; RENUMBERED 2026-09-25 from 13) The brain's
 `sent` counters claim frames on the socket and count frames handed to
 `Hub.broadcast`, which for a session with no robot client is nobody.
 Read from the first live emotion run: `rab2b81e800f8` on session
@@ -9832,7 +9860,7 @@ a `reaches_robot(session_id)` predicate off the hub so the counter can
 split `built` from `no_robot`. The same predicate stops the sfx tap
 arming a filler loop for a run nothing will hear, which is the larger
 waste. One item, brain-side, one restart.
-(12, added 2026-09-17 from task 40's emotion-frame sender) The shell
+(36, added 2026-09-17 from task 40's emotion-frame sender; RENUMBERED 2026-09-25 from 12) The shell
 has no way to show what text it received: `shell/link.py` and
 `shell/app.py` keep no copy of a delta and `/status` carries only
 counters, so "the tag was on the wire" can be inferred from the tap's
