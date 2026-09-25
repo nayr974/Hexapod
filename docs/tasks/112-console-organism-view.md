@@ -66,6 +66,29 @@ existing test shape). Nothing of Ryan's text in any overview or series
 field: counts, stamps, labels and lengths only; the turn text stays on the
 `/api/turns` route it has today.
 
+## B.1 built (2026-09-25 18:26Z, gx10-2, 286e82a3; 6,272 / 0)
+
+`GET /api/overview`: seven domain keys plus `ts`, `window_s` and `absent`;
+world{camera_ok, room_age_s, n_present, objects_n, gist_age_s},
+perceive{faults, sev_last_s, describes_per_min}, feel{valence, arousal,
+emotion, drives, rest}, think{route_last, intent_last, preoccupation,
+rhythm_cell}, act{runs_today, last_run_state, muted, robot_app},
+remember{becoming_date, episodes_n, people_n, things_n}, quiet{engagement,
+rest_beats, muted}. `absent` is part of the contract: every null appears
+there keyed domain.field with its reason (act.robot_app the one field with
+no writer). `world.camera_ok` is derived (the absence of a recent
+camera_fault row; null with no perception rows at all, since the absence of
+a fault is then not evidence). `think.preoccupation` is {present, chars,
+age_s}, never words; a test asserts the seeded turn text appears nowhere in
+the response. Four reads, one query per table (state in one IN, entities,
+runs, ledger by `source`, events picked from the payload), caps 4,000 /
+5,000 / 2,000, rates over 300 s reported as window_s, under 50 ms asserted;
+one read at a time, a concurrent caller gets 503 with retry_after_s, the
+shed does not latch. Two faults the tests caught: a filter on a `ledger`
+column that does not exist (the event is inside the payload; a permissive
+store would have returned nothing forever), and a mirrored null without its
+own reason. ACCEPTED as shaped; `quiet` as filled is right. B.2 next.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
