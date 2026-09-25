@@ -53,6 +53,18 @@ pyproject edit, ruled here). Correctness-adjacent, LISTED not fixed:
 and never used, for gist.py's owner (gx10-1) to read as dead or as a
 dropped result.
 
+B.4. (Ruled 2026-09-25 02:29Z.) NO BLANKET F841 SWEEP: an assigned-and-unused local
+is either a leftover name or a dropped result, opposite findings with
+the same lint code; each F841 gets a trace of the value's consumers
+before any edit, and a dropped result is a finding for its owner, not a
+lint fix. `gist.py:1408` is a leftover name on a LOAD-BEARING line (the
+chained `self._flight = flight = {...}` publishes the in-flight call for
+the voice-onset watcher, task 75 B.1; the watcher and the abort path read
+`self._flight` under the lock); the fix is to delete the middle name only,
+and the commit message says the line is load-bearing so the next pass does
+not delete it. `brain/tools/rest.py` may be fixed now as its own one-line
+commit (gx10-1: nothing holds it; task 104 has not started).
+
 ## Hazards
 
 Repo files only; nothing on either box's runtime; no `uv sync`
