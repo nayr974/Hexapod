@@ -106,8 +106,21 @@ MARK_NAMES = (
     "speech_end",
     "first_partial",
     "commit",
+    #: TASK 95 PART C (2026-09-25): the three marks inside the ~690 ms between
+    #: the STT's final and the request leaving the brain, which no span
+    #: claimed. `final` below is the ENDPOINTER's final, one per turn;
+    #: `stt_final` is the ENGINE's, which arrives first and is where the words
+    #: and speaker tags actually land. None of the three carries text.
+    "stt_final",
     "final",
     "submit",
+    #: The turn object exists, fixups applied, nothing sent yet.
+    "turn_built",
+    #: `engine.submit` has returned. NOTE the honest limit: this is the call
+    #: returning, not the byte leaving the socket, so it includes whatever the
+    #: engine does before it acks. It is the closest point available without
+    #: reaching into the engine, and it bounds the leg from the right side.
+    "request_sent",
     "attach",
     "queued",
     "floor",
@@ -142,6 +155,13 @@ _ANCHOR_ORDER = (
 #: `(name, start, end)` for every span the chain reports. `eos` is the anchor.
 _CHAIN = (
     ("eos_to_first_partial_ms", "eos", "first_partial"),
+    # TASK 95 PART C: the unclaimed leg, split three ways. gx10-1's read left
+    # ~690 ms between the STT final and the request leaving the brain with no
+    # span over it; these say which third it is in.
+    ("stt_final_to_final_ms", "stt_final", "final"),
+    ("final_to_turn_built_ms", "final", "turn_built"),
+    ("turn_built_to_request_sent_ms", "turn_built", "request_sent"),
+    ("stt_final_to_request_sent_ms", "stt_final", "request_sent"),
     ("eos_to_commit_ms", "eos", "commit"),
     ("eos_to_final_ms", "eos", "final"),
     ("final_to_send_ms", "final", "submit"),
@@ -165,6 +185,41 @@ _CHAIN = (
     ("audio_ms", "first_audio", "last_audio"),
 )
 
+
+
+#: TASK 95 (2026-09-25): the floor under `eos_to_first_heard_ms`, in ms.
+#: Nothing in the chain -- the STT final, the model's first token, the TTS,
+#: the link and ALSA -- delivers sound in under 300 ms, so a smaller reading
+#: is an instrument fault and not a fast turn. gx10-1's true p50 is
+#: 3,134.6 ms, an order of magnitude clear of it.
+FIRST_HEARD_FLOOR_MS = 300.0
+
+
+def first_heard_ms(row: Mapping[str, Any]) -> float | None:
+    """The end-to-end first-sound span, or `None` when the row cannot support it.
+
+    **The row records what it saw; this decides what may be READ as the number
+    Ryan feels.** Two refusals, in order:
+
+    1. **The anchor must be `speech_end`.** `eos` in the chain is an alias for
+       whichever anchor won, so a row anchored on `commit` or `final` still
+       fills `eos_to_first_heard_ms` -- with a shorter, different quantity
+       wearing the same field name. gx10-1's Part A read found those mixed
+       into one column, and requiring the anchor is what left zero usable
+       readings out of the ones that looked populated.
+    2. **The span must clear `FIRST_HEARD_FLOOR_MS`**, which also excludes the
+       self-anchored zeros from any row written before this change.
+
+    Negative values fail the floor and need no separate rule.
+    """
+    if row.get("anchor") != "speech_end":
+        return None
+    chain = row.get("chain") or {}
+    value = chain.get("eos_to_first_heard_ms")
+    if value is None:
+        return None
+    value = float(value)
+    return value if value >= FIRST_HEARD_FLOOR_MS else None
 
 def _ms(start: float | None, end: float | None) -> float | None:
     if start is None or end is None:
@@ -204,9 +259,19 @@ def build_turn_marks_row(
     this row to the robot's journal.
     """
     present = {name: float(marks[name]) for name in MARK_NAMES if name in marks}
-    anchor_name = next((name for name in _ANCHOR_ORDER if name in present), None)
-    if anchor_name is None and present:
-        anchor_name = min(present, key=lambda name: present[name])
+    # TASK 95 (2026-09-25): `first_heard` IS NEVER AN ANCHOR, INCLUDING THE
+    # FALLBACK. It is not in `_ANCHOR_ORDER`, so a row carrying it and nothing
+    # ordered fell through to `min(present)` and `first_heard` became its own
+    # anchor -- making `eos_to_first_heard_ms` exactly 0. gx10-1 counted 15 of
+    # those. Zero is the one value this span can never legitimately take: it
+    # says the first sound reached the room at the instant the speaker stopped.
+    # Excluding it from candidacy is what the brief's "behind speech_end"
+    # needs to mean, because ordering it last still lets it win when it is
+    # alone.
+    candidates = {n: v for n, v in present.items() if n != FIRST_HEARD}
+    anchor_name = next((name for name in _ANCHOR_ORDER if name in candidates), None)
+    if anchor_name is None and candidates:
+        anchor_name = min(candidates, key=lambda name: candidates[name])
     anchor = present.get(anchor_name) if anchor_name else None
     at: dict[str, float | None] = dict(present)
     if anchor is not None:

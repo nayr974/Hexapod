@@ -153,6 +153,26 @@ any word-aware endpointing the STT exposes are the others, and all three
 are measured together on the real cut-off shape when B.2's cost is taken.
 Read again after 05:45Z for the split's own turn(s).
 
+## B.2 and the cut-off levers: how measured (ruled 2026-09-25 06:11Z)
+
+Two stages, because they answer different questions. STAGE 1, stand-in
+(gx10-2, now, under the watchdog with the 1 Hz record): (a) the second
+pass's cost in the shape the live path would pay: Parakeet resident
+beside Tier B (its steady memory from the record), per-utterance latency
+warm and cold at the utterance lengths of Ryan's turns (the store's char
+distribution, from gx10-1, not invented), and what it fixes on the two
+Part A shapes; (b) the cut-off levers against CONSTRUCTED ground truth
+(the rule: a clip built with a known pause), a proper name with an
+internal pause swept 0.3 to 0.8 s in digital silence, at min-silence 0.5
+against 0.7 and 0.9, and right context 1 against 2, reading where each
+setting splits the name and what each costs in commit-to-final on the
+twelve clean utterances (the harness's timing is not latency; only the
+deltas between arms are read). STAGE 2, live path (gx10-1's side): only
+if stage 1 says a lever is worth building; the second pass is a voice
+gateway change with its own gated brief, and a min-silence or right
+context change is a knob on the live STT unit taken as an announced
+outage with the way back named. Stage 1 first; no live change tonight.
+
 ## Hazards
 
 Stand-in only until Part C; the live STT, its key file and its unit

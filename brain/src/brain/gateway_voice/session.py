@@ -1621,6 +1621,11 @@ class VoiceSession:
         ends on the watchdog with no engine final carries no tags rather than
         the previous turn's.
         """
+        # TASK 95 PART C: the ENGINE's final, which is where the words land
+        # and is earlier than the endpointer's `final`. `setdefault`, because
+        # an engine may emit more than one final in a turn and the leg starts
+        # at the first.
+        self.marks.setdefault("stt_final", time.monotonic())
         self._turn_words = tuple(event.words or ())
         self._turn_epoch = event.speaker_epoch
         self.endpointer.note_engine_final(event.text)
@@ -3271,7 +3276,14 @@ class VoiceSession:
         # pre-fixup words on purpose: it is what the gateway's own marks and
         # the barge-in record were measured against.
         fixups.fix_turn(turn)
+        # TASK 95 PART C: the turn object is assembled and fixed up; nothing
+        # has been sent.
+        self.marks["turn_built"] = time.monotonic()
         outcome = await self.engine.submit(turn)
+        # TASK 95 PART C: the submit call has returned. This is not the byte
+        # leaving the socket -- it includes whatever the engine does before it
+        # acks -- and the mark's comment in `marks.py` says so.
+        self.marks["request_sent"] = time.monotonic()
         if _dropped(outcome):
             # A gate said no. The engine acked with `run_id: null` and there
             # will be no terminal frame, so nothing else would ever close this
@@ -4017,7 +4029,15 @@ class VoiceSession:
         # the end of a reply through this method and not through that one.
         self._note_speaking(False, SPEAKING_REASON_DRAINED)
         # TASK 44. Read BEFORE `marks` is taken, because it adds one.
-        heard = self._heard_block(self._turn_run_id or self._audio_run_id)
+        # TASK 95 (2026-09-25): `self._turn_run_id` ONLY. The fallback to
+        # `_audio_run_id` that stood here dated this turn's first sound
+        # against the reply that had ALREADY ENDED -- `_audio_run_id` survives
+        # a terminal on purpose, and `_can_date_tag`'s docstring (:3529) calls
+        # reading it for dating "exactly what declined replies 2 and 3". When
+        # this socket has no current reply there is no run to date against,
+        # and `_heard_block` returns None for a run it cannot name. Absent,
+        # never wrong.
+        heard = self._heard_block(self._turn_run_id)
         marks, self.marks = self.marks, {}
         pcm_bytes, self._pcm_bytes = self._pcm_bytes, 0
         self._clause_index = -1
