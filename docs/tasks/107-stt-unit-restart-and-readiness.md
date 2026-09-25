@@ -95,6 +95,34 @@ what still differs and why (Tier B's unbounded `until` is the candidate:
 if it is brought to a bound, it is its own one-line commit with its
 reason, or left with the reason it stays).
 
+## Part C closed (2026-09-25 05:45Z, gx10-2, results 107 at 29224df6; Tier B's bound fbc5c7e2)
+
+MY BOUND METHOD WAS WRONG FOR THIS UNIT: the journal's last starts (108,
+100, 95, 0, 0 s) measure the ExecStartPre chain, chiefly the Tier B
+barrier at :332 (long when Tier B was still coming up, zero when it was
+serving), because with no ExecStartPost `Started` fires when `docker run`
+is spawned; none is the container's time to /health. The bound came from
+the budget (Tier B barrier up to 600 s inside TimeoutStartSec 780, so 120
+s), and the publish measured the container at 44.2 s to /health, not the
+34 s the STT unit's header documents: THE DOCUMENTED 34 s IS OPTIMISTIC
+by 10 s. URL from source: console/health.py:85 maps tts to /health; the
+address is BRAIN_VOICE_TTS_URL's (gateway_voice/config.py:136,197), the
+bound one; /health unauthenticated on both bindings, so no key near the
+unit line. DRIVE: one SIGTERM to MainPID 790260; mute 05:41:52.728Z to
+05:42:42.554Z, restart scheduled at :59, NRestarts 1: 49.8 s, no hand,
+which is RestartSec 5 + ~44 s container start. Stated plainly: the
+container is the cost, not the policy; automatic recovery means about
+fifty seconds mute, better than mute until noticed and not fast; if that
+matters it is a container-start question, not this unit's. Tier B's
+`until` bounded (300 x 2 s = 600 s inside 900; about 2.2x the swap's 4.5
+min) in its own commit with the reason (an unbounded poll cannot fail a
+start and surfaces a generic timeout instead of its own message); Tier B
+NOT restarted, file and daemon-reload only, the bound applies at its next
+start. The three units agree: always / 5 s / a readiness poll on the
+bound address; two named differences (Tier B probes /v1/models with 401
+as up; 600 s because its start is minutes). Owed: gx10-1's link reads
+for STT and TTS. Task 107 CLOSED.
+
 ## Hazards
 
 The live STT's key file and argv untouched; the bind address unchanged;
