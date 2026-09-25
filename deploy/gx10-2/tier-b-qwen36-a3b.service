@@ -4,10 +4,19 @@
 # consumer reaches it unchanged: served name `tier-b`, ${HEXAPOD_BIND_ADDR}:8004.
 #
 # ================== THE WAY BACK, BEFORE ANYTHING ELSE ==================
-# The existing tier-b-vllm.service IS THE WAY BACK and is NOT EDITED by this
-# task. To revert:
-#     systemctl --user disable --now tier-b-qwen36-a3b.service
-#     systemctl --user enable  --now tier-b-vllm.service
+# The existing tier-b-vllm.service IS THE WAY BACK. Its FILE is never edited.
+#
+# BUT `disable` REMOVED ITS SYMLINK. These overlays are installed with
+# `systemctl --user link`, so disabling tier-b-vllm.service on 2026-09-25
+# 00:14Z deleted ~/.config/systemd/user/tier-b-vllm.service and the unit now
+# reads `not-found`. `enable --now` alone would fail with "Unit not found".
+# THE WAY BACK IS THEREFORE FOUR COMMANDS, IN THIS ORDER:
+#     systemctl --user disable --now tier-b-qwen36-a3b.service \
+#                                    tier-b-qwen36-a3b-watchdog.service
+#     systemctl --user link /home/ryan/repos/Hexapod/deploy/gx10-2/tier-b-vllm.service
+#     # restore TTS's Requires=/After= to tier-b-vllm.service (Part B backed it
+#     # up; the lines are tts-qwen3-vc.service:195 and :218)
+#     systemctl --user daemon-reload && systemctl --user enable --now tier-b-vllm.service
 # TTS follows either way: tts-qwen3-vc.service Requires= tier-b-vllm.service by
 # name (that unit:213, task 28), so SWAPPING MEANS EDITING THAT Requires= TOO,
 # or TTS will hold the old unit up. That edit is named here and is NOT made by
@@ -51,6 +60,19 @@ Environment=HF_HOME=/home/ryan/.cache/huggingface
 ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
 # A restart collides with the previous container name otherwise (the TTS unit
 # carries the same line for the same reason).
+# THE KEY MUST BE FORWARDED EXPLICITLY. The 4B unit gets VLLM_API_KEY from
+# speech-box.env into its own environment and vLLM reads it there
+# (api_server.py:285). A CONTAINER DOES NOT INHERIT THE HOST ENVIRONMENT, so
+# without `-e VLLM_API_KEY` below this engine serves UNAUTHENTICATED where the
+# 4B required a key -- caught on the first swap, 2026-09-25 00:07Z, when :8004
+# answered 200 where the 4B answered 401.
+#
+# The BARE form `-e VLLM_API_KEY` (no `=value`) passes the value through from
+# the unit's environment and never writes it into the unit file or a log. With
+# the key file absent it forwards nothing, and vLLM's own filter
+#   [key for key in (args.api_key or [envs.VLLM_API_KEY]) if key]
+# drops an empty one -- so present and absent both do the right thing, exactly
+# as the 4B unit's comment says of its own arrangement.
 ExecStartPre=-/usr/bin/docker rm -f tier-b-qwen36-a3b
 
 # --restart no, NOT unless-stopped: systemd supervises this from OUTSIDE via
@@ -66,6 +88,7 @@ ExecStart=/usr/bin/docker run --rm --restart no \
     --ulimit memlock=-1 --ulimit stack=67108864 \
     --memory 60g --memory-swap 60g \
     -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+    -e VLLM_API_KEY \
     -e HF_HOME=/root/.cache/huggingface \
     -v /home/ryan/.cache/huggingface:/root/.cache/huggingface \
     -v /home/ryan/.cache/vllm:/root/.cache/vllm \
