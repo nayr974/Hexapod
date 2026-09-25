@@ -456,6 +456,20 @@ other worker's box; a brief names the box it is for.
   engine death left Tier B inactive (task 53, 18:58Z). The rule to
   kill by PID is about identifying the process, not about bypassing
   its supervisor.
+- `pkill -x` is not the safe form of `pkill -f`: on this box a bench
+  stand-in and the live service are routinely the same executable, so an
+  exact-name match kills the robot's service as readily as a pattern
+  does, and only a PID tells them apart. On 2026-09-25 05:28:10Z `pkill
+  -TERM -x nemo-speech`, on one line with an echo reading "(not used --
+  stopping by PID instead)", killed the live transcriber for 22 s; the
+  unit's `Restart=on-failure` did not fire because SIGTERM is a clean
+  exit, so the robot stayed deaf until a hand started it (task 103,
+  gx10-2; task 107 fixes the unit). Two rules beside the by-PID rule: a
+  line never prints a sentence about what it did not do, because the
+  transcript then defeats the review that would have caught it; and
+  `Restart=on-failure` is read as "does not restart after a signal", so
+  a unit the robot depends on is `Restart=always`, and `active` is not
+  `serving` on any unit without an ExecStartPost readiness barrier.
 - The robot's live session is Ryan's conversation, not a bench. No
   harness turn, replay or probe goes to it while the robot is live;
   benchmark turns use their own sessions, which the Pi does not speak.

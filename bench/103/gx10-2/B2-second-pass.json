@@ -1,0 +1,102 @@
+[
+  {
+    "id": "n01",
+    "shape": "names",
+    "ref": "Sortformer tagged two speakers in that turn.",
+    "stream": "Sort former Tag Two speakers in that turn.",
+    "second": "Sort Former tag two speakers in that turn.",
+    "wer_stream": 0.4286,
+    "wer_second": 0.4286,
+    "ms": 17.4
+  },
+  {
+    "id": "n02",
+    "shape": "names",
+    "ref": "Ask Nemotron to transcribe the last utterance again.",
+    "stream": "Ask Nematron to transcribe the last utterance. Again.",
+    "second": "Ask Nematron to transcribe the last utterance again.",
+    "wer_stream": 0.125,
+    "wer_second": 0.125,
+    "ms": 30.0
+  },
+  {
+    "id": "n03",
+    "shape": "names",
+    "ref": "The Parakeet model runs on the second box.",
+    "stream": "The parakeet model runs on the second box",
+    "second": "The Parakeet model runs on the second box.",
+    "wer_stream": 0.0,
+    "wer_second": 0.0,
+    "ms": 17.6
+  },
+  {
+    "id": "n04",
+    "shape": "names",
+    "ref": "Move the coxa joint before the femur and the tibia.",
+    "stream": "Move the cocca joint before the femur and the tibia",
+    "second": "Move the coxa joint before the femur and the tibia.",
+    "wer_stream": 0.1,
+    "wer_second": 0.0,
+    "ms": 28.4
+  },
+  {
+    "id": "n05",
+    "shape": "names",
+    "ref": "Hexapod, stand up and hold the tripod gait.",
+    "stream": "Hexapod stand up and hold the tripod gate",
+    "second": "Hexapod. Stand up and hold the tripod gate.",
+    "wer_stream": 0.125,
+    "wer_second": 0.125,
+    "ms": 17.5
+  },
+  {
+    "id": "n06",
+    "shape": "names",
+    "ref": "Send the gist to Tier B and wait for the reply.",
+    "stream": "Send the gist to Tier B. and wait for the reply.",
+    "second": "Send the gist to tier B and wait for the reply.",
+    "wer_stream": 0.0,
+    "wer_second": 0.0,
+    "ms": 22.3
+  },
+  {
+    "id": "h01",
+    "shape": "homo",
+    "ref": "Write the right value to the log.",
+    "stream": "Write the right value to the log.",
+    "second": "Write the right value to the log.",
+    "wer_stream": 0.0,
+    "wer_second": 0.0,
+    "ms": 25.5
+  },
+  {
+    "id": "h02",
+    "shape": "homo",
+    "ref": "They left their charger over there by the door.",
+    "stream": "They left their charger over there by the door.",
+    "second": "They left their charger over there by the door.",
+    "wer_stream": 0.0,
+    "wer_second": 0.0,
+    "ms": 21.4
+  },
+  {
+    "id": "c01",
+    "shape": "cut",
+    "ref": "The battery level is currently seventeen.",
+    "stream": "The battery level is currently seventeen.",
+    "second": "The battery level is currently 17.",
+    "wer_stream": 0.0,
+    "wer_second": 0.1667,
+    "ms": 15.9
+  },
+  {
+    "id": "c02",
+    "shape": "cut",
+    "ref": "Turn around and walk towards the doorway.",
+    "stream": "Turn around and walk towards the doorway.",
+    "second": "Turn around and walk towards the doorway.",
+    "wer_stream": 0.0,
+    "wer_second": 0.0,
+    "ms": 15.1
+  }
+]

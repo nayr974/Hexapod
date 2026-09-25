@@ -1,0 +1,112 @@
+[
+  {
+    "id": "n01",
+    "shape": "names",
+    "ref": "Sortformer tagged two speakers in that turn.",
+    "off": "Sort former Tag Two speakers in that turn.",
+    "on": "Sort former Tag Two speakers in that turn.",
+    "wer_off": 0.4286,
+    "wer_on": 0.4286,
+    "ms_off": 138.9,
+    "ms_on": 197.4
+  },
+  {
+    "id": "n02",
+    "shape": "names",
+    "ref": "Ask Nemotron to transcribe the last utterance again.",
+    "off": "Ask Nematron to transcribe the last utterance. Again.",
+    "on": "Ask Nematron to transcribe the last utterance. Again.",
+    "wer_off": 0.125,
+    "wer_on": 0.125,
+    "ms_off": 181.2,
+    "ms_on": 161.5
+  },
+  {
+    "id": "n03",
+    "shape": "names",
+    "ref": "The Parakeet model runs on the second box.",
+    "off": "The parakeet model runs on the second box",
+    "on": "The parakeet model runs on the second box",
+    "wer_off": 0.0,
+    "wer_on": 0.0,
+    "ms_off": 161.0,
+    "ms_on": 113.3
+  },
+  {
+    "id": "n04",
+    "shape": "names",
+    "ref": "Move the coxa joint before the femur and the tibia.",
+    "off": "Move the cocca joint before the femur and the tibia",
+    "on": "Move the cocca joint before the femur and the tibia",
+    "wer_off": 0.1,
+    "wer_on": 0.1,
+    "ms_off": 163.8,
+    "ms_on": 190.2
+  },
+  {
+    "id": "n05",
+    "shape": "names",
+    "ref": "Hexapod, stand up and hold the tripod gait.",
+    "off": "Hexapod stand up and hold the tripod gate",
+    "on": "Hexapod stand up and hold the tripod gate",
+    "wer_off": 0.125,
+    "wer_on": 0.125,
+    "ms_off": 182.5,
+    "ms_on": 183.3
+  },
+  {
+    "id": "n06",
+    "shape": "names",
+    "ref": "Send the gist to Tier B and wait for the reply.",
+    "off": "Send the gist to Tier B. and wait for the reply.",
+    "on": "Send the gist to Tier B. and wait for the reply.",
+    "wer_off": 0.0,
+    "wer_on": 0.0,
+    "ms_off": 159.3,
+    "ms_on": 189.9
+  },
+  {
+    "id": "h01",
+    "shape": "homo",
+    "ref": "Write the right value to the log.",
+    "off": "Write the right value to the log.",
+    "on": "Write the right value to the log.",
+    "wer_off": 0.0,
+    "wer_on": 0.0,
+    "ms_off": 116.1,
+    "ms_on": 123.2
+  },
+  {
+    "id": "h02",
+    "shape": "homo",
+    "ref": "They left their charger over there by the door.",
+    "off": "They left their charger over there by the door.",
+    "on": "They left their charger over there by the door.",
+    "wer_off": 0.0,
+    "wer_on": 0.0,
+    "ms_off": 172.7,
+    "ms_on": 128.6
+  },
+  {
+    "id": "c01",
+    "shape": "cut",
+    "ref": "The battery level is currently seventeen.",
+    "off": "The battery level is currently seventeen.",
+    "on": "The battery level is currently seventeen.",
+    "wer_off": 0.0,
+    "wer_on": 0.0,
+    "ms_off": 209.9,
+    "ms_on": 155.9
+  },
+  {
+    "id": "c02",
+    "shape": "cut",
+    "ref": "Turn around and walk towards the doorway.",
+    "off": "Turn around and walk towards the doorway.",
+    "on": "Turn around and walk towards the doorway.",
+    "wer_off": 0.0,
+    "wer_on": 0.0,
+    "ms_off": 136.6,
+    "ms_on": 164.9
+  }
+]
