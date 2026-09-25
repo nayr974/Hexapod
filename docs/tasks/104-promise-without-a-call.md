@@ -277,6 +277,54 @@ green, commit; gated restart; the patch held under `bench/104/gx10-1/`
 between. Owed unchanged: the ~10:30Z confabulation re-read at n 23, M21c
 widened, item 4's three durable fields, then 96 A, 95's re-read, 106.
 
+## Ryan's word on 7544 (2026-09-25 04:33Z)
+
+Ryan, verbatim: "FYI the hard line break at 03:20Z is not a new issue
+from the style changes, the robot exhibited this behavior before several
+times before today." So the narration-with-promise shape PREDATES the
+style block and the M21 marker's 1 of 471 pre-block is an undercount of
+what he heard: the marker matches tool names and prompt-file names in the
+spoken text, and his earlier instances may have taken shapes it does not
+match. For the ~10:30Z re-read: the pre-block base rate is read with the
+WIDENED M21c and the three classes over the whole 09-21 to 09-25 window,
+not only since the block, and the question is whether the 104 fix moves
+the rate, not whether the block did; the block question is closed by his
+word unless the re-read contradicts it.
+
+## The aligner instrument committed; the re-read's question restated (2026-09-25 04:35Z, gx10-1)
+
+`d03ee72e`, green at 6,143, no restart taken; live at the next restart
+for another reason. THE RULED FORMULA WAS WRONG: `(count - n*ceil(c0/n))
+// n` does not know `floor_tokens`, and `SessionHistory.seal` passes
+`minimum = base + want*block` on every history reseal, so 32 of the 37
+distinct alignment lines in the log tail are floor-bound and the formula
+would have warned on correct behaviour, worse than the silence. The
+implemented form is `reachable = max(n*ceil(c0/n), floor_tokens)`; it
+reads 0 on the live lines and 4 on the failing shape, and the false
+positive has its own must-fail test. No alignment decision changed: 492
+alignments hashed on the full decision vector, 0 of 492 differing (323
+through the warning path), the clean line byte-identical to the live
+04:04:01,979Z line; the pre-patch vector frozen under `bench/104/`.
+ALIGN_HEAD = 34 confirmed on all 37 distinct lines (filler 367 to 1,552);
+the finding is invariant 14 in `turn-latency-invariants.md`.
+
+THE RE-READ, restated from Ryan's word: the shape he remembers ("let me
+take a look" with no tool name and no call) is structurally invisible to
+M21 and to a widened M21c, which catch only the narrating variant; the
+instrument that sees his shape is the three-class ANNOUNCED count over
+no-call turns, which already reads 33 of 102 (32.4 percent) on his
+pre-fix traffic, consistent with "several times before today". His
+memory and that count agree; M21 disagrees with both. And the n = 23
+threshold was computed for a D-sized CONFABULATION effect; the fix's own
+comparison is 33/102 announced against what accumulates after 04:04:01Z,
+which at his 1.80 no-call turns an hour is days, not hours. RULED: the
+~10:30Z read reports the number the data supports and names which
+question it answers; the fix's verdict is the 0-of-9 live arm already
+ruled (a true zero clears one-sided p < 0.05 at 0 of 9 promise-shaped
+turns, about 2.4 days), not the 10:30Z read. The aligner instrument is
+exercised deliberately at the restart item 4's fields will want, not at
+one of its own.
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
