@@ -4253,6 +4253,12 @@ class Brain:
             # priority and the speech hold defers it, so how often that
             # happened is part of the warm's record.
             "prefix_warm_deferrals": self.warm_deferrals(),
+            #: TASK 96 B: the seal's deferrals beside the warm's, because they
+            #: wait on the SAME valve and a reader comparing them is the point
+            #: -- a `deferred` here with no matching `resumed` is a seal the
+            #: release never took, and a non-zero `backstop` means replies are
+            #: ending without an `audio.end`.
+            "history_seal_deferrals": self.seal_deferrals(),
             # TASK 46 ITEM 3: the periodic warm's loop. `held` by reason is
             # what answers "why has it never fired" without a log dive, and
             # `last.uncached` is the eviction this box actually measured

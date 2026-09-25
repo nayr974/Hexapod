@@ -46,7 +46,9 @@ def held_brain(*, held: bool = True, defer: bool = True):
     brain.gateway = WarmGateway()
     #: `_schedule_per_turn_seal` guards on an aligned prefix before it reaches
     #: the deferral; a brain with none has nothing to seal onto.
-    brain.aligned = SimpleNamespace(tokens=1600, text="")
+    brain.aligned = SimpleNamespace(
+        tokens=1600, text="", tokens_before=1600, tokens_after=1600,
+        padding_tokens=0)
     #: The loop the seal task is created on; a real brain sets this in its
     #: lifespan, and only a running loop will do -- which is why the two
     #: "behaves as today" tests are async: they assert a task is CREATED.
@@ -187,3 +189,34 @@ async def test_the_backstop_seals_a_reply_that_ends_without_a_release():
     d = brain.seal_deferrals()
     assert d["pending"] == [], "the backstop sealed it"
     assert d["backstop"] == 1, "and the count says the backstop is what did it"
+
+
+# ------------------------------------------------- /health
+
+
+@pytest.mark.asyncio
+async def test_health_reports_the_seal_deferrals_beside_the_warm_s():
+    """They wait on the SAME valve, so a reader compares them.
+
+    A `deferred` with no matching `resumed` is a seal the release never took;
+    a non-zero `backstop` means replies are ending without an `audio.end`.
+    Neither is visible if the counts stay inside the object.
+    """
+    from brain.row_keys import HEALTH_WRITES
+
+    assert "history_seal_deferrals" in HEALTH_WRITES, (
+        "/health is a declared surface in row_keys; an undeclared key fails "
+        "the writer-writes-what-is-declared contract")
+
+    brain, hold = held_brain()
+    h = brain.health()
+    assert h["history_seal_deferrals"] == {
+        "pending": [], "deferred": 0, "resumed": 0, "backstop": 0}
+    assert "prefix_warm_deferrals" in h, "beside the warm's, not instead of it"
+
+    brain._schedule_per_turn_seal("reachy")
+    h = brain.health()
+    assert h["history_seal_deferrals"]["pending"] == ["reachy"]
+    assert h["history_seal_deferrals"]["deferred"] == 1
+    #: A deferral is not a failure and must not leave /health unhealthy.
+    assert h["status"] in ("ok", "warming")
