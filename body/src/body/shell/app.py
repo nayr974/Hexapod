@@ -105,6 +105,7 @@ from ..motion import sdk as sdkmod
 from ..motion.manager import MovementManager
 from ..motion.pose_out import PoseReporter
 from ..motion.sdk import close_robot_sink, qualified_name
+from ..motion.touch import TouchReporter
 from . import audio as audiomod
 from . import camera as cameramod
 from . import clock as clockmod
@@ -200,10 +201,14 @@ TEARDOWN_BUDGET_S = 10.0
 #:                    app owns and a stop should close it at the first
 #:                    opportunity, not the last.
 #:   status     0.10  `Event.set()`.
+#:   touch_out  0.05  `Event.set()`, no join. Added by task 111 B.3 out of
+#:                    pose_out's 0.10, which is why pose_out now reads 0.05:
+#:                    the table is TWELVE steps since 2026-09-25 and still
+#:                    sums to 10.00.
 #:   link       0.50  `Event.set()` plus a websocket `close()`, the only
 #:                    socket close in the list that can meet a peer that is
 #:                    not answering.
-#:   pose_out   0.10  `Event.set()`.
+#:   pose_out   0.05  `Event.set()`. Was 0.10; half went to `touch_out`.
 #:   motion     3.50  the park (above), then two 2 s joins. The manager's own
 #:                    worst case is ParkVoice.MAX_DURATION_S + 0.5 + 2 + 2 =
 #:                    9.5 s, which on its own would eat half the daemon's
@@ -391,7 +396,17 @@ TEARDOWN_BOUNDS_S: dict[str, float] = {
     "audio": 0.75,
     "status": 0.10,
     "link": 0.50,
-    "pose_out": 0.10,
+    "pose_out": 0.05,
+    # TASK 111 B.3. A twelfth step, and it pays for itself the way this table
+    # requires: `TouchReporter.stop` is one `Event.set()` with no join, exactly
+    # like `pose_out`'s, so the 0.05 s comes OUT of pose_out's 0.10 and the
+    # total is unchanged at 10.00 -- which `validate_plan` checks to the
+    # microsecond and refuses otherwise. An `Event.set()` costs well under a
+    # microsecond, so 0.05 s is still five orders of magnitude of margin and
+    # neither step can feel the change. It sits beside pose_out for the same
+    # reason pose_out sits where it does: both READ the manager, so both stop
+    # before it.
+    "touch_out": 0.05,
     "motion": 3.00,
     # The SDK's client disconnect, its own step so the hypothesis is a line with
     # a duration rather than the summary's absence. Its 0.50 s comes OUT OF
@@ -488,6 +503,7 @@ class BodyShell:
         self.glances: idlemod.GlanceDriver | None = None
         self.motion_frames: motionframes.MotionFrames | None = None
         self.pose_out: PoseReporter | None = None
+        self.touch_out: TouchReporter | None = None
         #: Why the seam is not there, when `main()` tried to build one and
         #: could not. `None` means either "motion is off" or "it worked" --
         #: `motion_seam()` reports those two apart, this string only carries
@@ -560,6 +576,20 @@ class BodyShell:
                 self.clock,
                 on_poll=self._tick_gaze,
                 period_s=self.cfg.pose_period_s,
+            )
+        if self.motion is not None and self.cfg.touch_enabled:
+            #: TASK 111 B.3. `source` is the SDK object, which is the SAME
+            #: object as the motion sink -- `build_motion_seam` returns the
+            #: `ReachyMini` instance as `robot_sink` -- and it is where
+            #: `get_current_head_pose()` and `imu` live. Off the robot it is
+            #: None, and `TouchReporter` then reads neither channel and says
+            #: so once on /status rather than raising at 50 Hz.
+            self.touch_out = TouchReporter(
+                self.motion,
+                self.link.send,
+                protocol.touch,
+                source=self.robot_sink,
+                touch_hz=self.cfg.touch_hz,
             )
         #: The sound card's own two gains (task 40 Part B3). Built whether or
         #: not `BODY_AUDIO` is on, and deliberately NOT owned by the audio
@@ -1074,6 +1104,10 @@ class BodyShell:
             "eyes": self.eyes_detail(),
             "audio_detail": self.audio_detail(),
             "pose_out": None if self.pose_out is None else self.pose_out.snapshot(),
+            #: None means BODY_TOUCH is off or there is no motion system, which
+            #: is a different fact from a touch feature that is up and has seen
+            #: nothing -- the latter reports zeros and its two channels' states.
+            "touch_out": None if self.touch_out is None else self.touch_out.snapshot(),
             "status_frame": self.status.last_frame,
             "config": self.cfg.masked_summary(),
         }
@@ -1470,6 +1504,8 @@ class BodyShell:
             self.eyes.start()
         if self.pose_out is not None:
             self.pose_out.start()
+        if self.touch_out is not None:
+            self.touch_out.start()
         # NON-BLOCKING BY CONSTRUCTION, `eyes.start()`'s contract exactly: the
         # `amixer` calls, the parse and any raise happen on the service's own
         # worker, so a card that is slow, absent or wedged cannot delay the
@@ -1533,6 +1569,9 @@ class BodyShell:
           status, link  -- stop talking to the brain before anything it
                            describes goes away.
           pose_out      -- the reader of the manager, before the manager.
+          touch_out     -- the other reader of the manager, for the same
+                           reason, and it also reads the SDK object, so it
+                           stops before the `sdk` step closes that client.
           motion        -- parks the head. The only step that moves metal.
           eyes          -- AFTER the manager, so no emotion bump can arrive
                            at a stopping controller (results 38 F.28).
@@ -1575,6 +1614,8 @@ class BodyShell:
             _step("status", self.status, self.status.stop),
             _step("link", self.link, self.link.stop),
             _step("pose_out", self.pose_out, self.pose_out.stop if self.pose_out else None),
+            _step("touch_out", self.touch_out,
+                  self.touch_out.stop if self.touch_out else None),
             _step("motion", self.motion, self.motion.stop if self.motion else None),
             _step("sdk", self.robot_sink, _sdk_close),
             _step("eyes", self.eyes, self.eyes.stop if self.eyes else None),

@@ -370,3 +370,150 @@ agent's own text, as the rule requires, but the brief did **not** say that they
 bind every agent that agent launches in turn. A constraint written into one
 brief and not into the briefs that brief spawns is the same gap the rule exists
 for, one level down. CLAUDE.md now says so.
+
+## B.3 built: the head tap, and the caller `frames.touch` never had (gx10-2, 2026-09-25T23:27Z)
+
+Ryan, 2026-09-25 19:39Z, verbatim: "I want the head tap to mute and unmute."
+E.1 answered, so the touch poller is built and a tap toggles the same mute the
+console's button and the mute frame set. **Repo-only**: nothing is deployed to
+the Pi, and `BODY_TOUCH` is OFF in code.
+
+### What was missing was ONLY the caller
+
+The brain's half has been complete, tested and live since task 39 Part E:
+`brain/body/gesture.py` carries Ryan's 2026-09-15 decision, the four measured
+thresholds, the `DoubleTap` state machine, the warm-up on the BODY's clock, the
+`body.gesture` ledger row and the single `MuteSwitch` call. `server.py:669`
+already routed a `touch` frame to it. `frames.py:282 touch()` -- the builder --
+had no caller anywhere, so not one frame had ever been built, and the whole
+brain-side apparatus had never run against a real body edge. **That is the
+shape of this defect: two complete halves that had never met**, which is
+exactly what no test on either side could see, because every test on each side
+injects its own input.
+
+### The split, and the three things that are load-bearing about it
+
+`body/src/body/motion/touch.py` (new, 640 lines) is the old app's LOWER half:
+the two OR-combined spike channels, their EMAs, and the motion-shadow gate. The
+pairing, the 2 s cooldown, the 10 s warm-up and the mute stay on the GX10,
+which is what contract 3.6 requires ("edge-triggered, and the body judges
+NOTHING") and what 6.6 says of the thresholds.
+
+1. **The body sends BOTH EDGES.** A knock is an impulse, not a contact, so the
+   release is synthesised on the poll after the press carrying the elapsed
+   milliseconds. The far side's own docstring is why: "the body sends both
+   edges, so the detector sees the gaps it needs without a timer of its own". A
+   press-only body would not false-fire -- a stale first knock is re-armed
+   rather than paired -- but it would leave that expiry branch permanently
+   unreachable, which is the fault this repo keeps finding.
+2. **The warm-up did not come with the sensor**, so the body reports its edges
+   during start-up settling and the brain refuses to fire them. Asserted as a
+   sequence: a real double tap two seconds after boot leaves four frames on the
+   wire, one `body.gesture` row reading `suppressed: warmup`, and the mute
+   where it was; the same gesture after the warm-up fires.
+3. **A thread of its own, and the cost is stated rather than hidden.**
+   `pose_out.PoseReporter` offers an `on_poll` hook and riding it would be one
+   thread instead of two. Not taken: it would make the touch feature's liveness
+   depend on `BODY_POSE`'s -- an invisible coupling between two features Ryan
+   can switch independently -- and the three EMAs integrate against a `dt`
+   that `on_poll()` does not carry and that this loop clamps against a
+   scheduler stall. The cost is one daemon thread at 50 Hz doing a few
+   microseconds of arithmetic over cached reads.
+
+### One correction to the old app's spelling, found by reading not by a test
+
+`_last_fast_t` starts as `None`, and **None means SETTLED**. The old app seeded
+it `0.0` against a monotonic clock, which is settled from the first poll; my
+first draft wrote the gate as `_last_fast_t is not None and (now - ...) >=
+settle_s`, which leaves it SHUT until the robot moves itself once. A knock on a
+robot that has sat still since boot -- the likeliest first tap there is -- would
+have been the one case that could never be seen, and the feature would have
+looked like a flaky sensor rather than a wrong line. This is the
+"guard that cannot fire" shape, and it was caught by asking what the initial
+value means.
+
+### The teardown budget, which a twelfth step had to pay for
+
+`validate_plan` requires the bounds to sum to 10.00 s EXACTLY, so "a new step
+has to take its seconds from a step and say where in the diff". `touch_out`
+takes 0.05 s out of `pose_out`'s 0.10: both stops are one `Event.set()` with no
+join, which costs well under a microsecond, so 0.05 s is still five orders of
+magnitude of margin and neither step can feel it. The table is twelve steps
+now, and the prose that said eleven says twelve. It sits beside `pose_out`
+because both read the manager and both must stop before it -- and `touch_out`
+also reads the SDK object, so it stops before the `sdk` step closes that client.
+
+### Tests: eleven, and the audit that found four holes in them
+
+`tests/rules/test_body_touch_out.py` drives the real `TouchReporter`, validates
+every frame against `docs/contracts/body-protocol-v2.schema.json`, parses it
+with the brain's real `v2.parse`, and feeds a real `GestureRecogniser` over a
+real `MuteSwitch` against a real `Store`, so "the mute moved" is read back out
+of the store. The three the brief asked for are the three sequences:
+
+* two knocks 1.0 s apart mute the robot and two more unmute it (Ryan's "mute
+  and unmute", both halves, with the 2 s cooldown waited out between);
+* a real double tap two seconds after boot is detected and does not fire, and
+  the same gesture fires once the body is warm;
+* the robot's own move is not a tap -- with the deflection HELD after the move,
+  since the servos keep a steady-state error at the new pose -- and a knock
+  after it still is one.
+
+**All eleven passed on their first run**, which by this repo's rule is not yet
+evidence, so each assertion was additionally driven against a mutation of the
+finished behaviour (`bench/111/gx10-2/mutate_touch.py`, 10 mutants, exit 0 =
+all caught). The audit found FOUR HOLES:
+
+| hole | what was wrong |
+|---|---|
+| a stale `_prev` surviving the move | the test returned the head to rest BEFORE settling, so the deviation was falling and the rate was negative; the trap needs the deflection held |
+| the accel baseline following a spike | held the level 0.4 s against a 1.0 s tau, which drags it only a third of the way, so a following knock cleared the threshold either way |
+| the accel channel ignoring the settle gate | no test moved the robot with an IMU present -- the pose-channel test runs on a Lite unit with no IMU at all |
+| the pose error dropping its rotation leg | nothing drove a rotation-only knock, which is the only thing the secondary leg exists for |
+
+The second correction is worth its own line, because the first fix for it was
+also wrong: **counting spikes cannot distinguish that mutant at all.** The high
+pass is SYMMETRIC, so a baseline that crept up to the held level then reads the
+DROP back to gravity as a spike of its own and both versions arrive at two
+spikes. The assertion is now the high-passed magnitude itself after four
+seconds -- the property, measured -- with the spike count as a second, structural
+check.
+
+### Untested until the robot, named as such
+
+Every read of the SDK object: `get_current_head_pose()` and `imu`. Neither
+exists on this box; both are exercised through injected stand-ins, and a unit
+missing either degrades to the other channel with ONE log line per state CHANGE
+rather than raising at 50 Hz (a per-poll line would be 4.3 million a day into
+the Pi's volatile journal). The thresholds' relationship to a real human knock
+is INHERITED from the old app's 2026-07-11 hardware measurement, not re-measured
+here, and the first real tap is the first exercise of that inheritance.
+`/status.touch_out` carries the counters, the two channels' states and whether a
+press is outstanding, so that window is readable: `None` there means the feature
+is off or there is no motion system, which is a different fact from a feature
+that is up and has seen nothing.
+
+### The default, and how it gets turned on (the planning session's ruling, 2026-09-25)
+
+`BODY_TOUCH` stays OFF in code, and the DEPLOY STEP turns it on in the body's
+env with the knob printed in the step line. The wheel therefore ships neutral
+and the enable is a recorded step Ryan is present for, which is the repo's
+discipline in one line: **the code says what is true today and the env carries
+the operator's choice.** The cost raised against off-by-default -- that the
+wheel ships, Ryan taps, and nothing happens -- is met by making the enable part
+of the deploy rather than by changing the default.
+
+The first window is Ryan tapping once with `/status.touch_out` read: the
+counters, both channels' states, and whether a press is outstanding. **A
+self-mute in that window takes the env line back out**, which is the way back
+and needs no rebuild.
+
+### Gates (2026-09-25T23:5xZ)
+
+`make lint` clean. `make test`: **6349 passed**, 25 skipped, 1 xfailed,
+349.86 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6374 tests in 221 files** (seeds 277643356, 211171070, 1125020692).
+
+The ruling section above was appended after the receipt ran. It is prose in a
+results file -- no importable file and no test -- so it does not void it, and
+that is stated rather than assumed.

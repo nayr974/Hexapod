@@ -368,6 +368,20 @@ class Config:
     #: completion is not a rate and is not configurable.
     pose_period_s: float = 0.1
 
+    #: `BODY_TOUCH`. Contract 3.6's producer (`motion/touch.py`), from Ryan's
+    #: 2026-09-25 decision "I want the head tap to mute and unmute". OFF in
+    #: code, which is deliberate and not timidity: this is the first body
+    #: feature whose whole job is to fire on a physical event nobody has yet
+    #: reproduced on this hardware through THIS code, and its failure mode is
+    #: the robot muting itself while looking like a robot that is not
+    #: listening. It goes on at a deploy Ryan is present for, in one env line,
+    #: and `snapshot()` on /status is how that window is read.
+    touch_enabled: bool = False
+
+    #: `BODY_TOUCH_HZ`. The daemon publishes feedback at 50 Hz, so polling
+    #: faster only re-reads the same cached sample.
+    touch_hz: float = 50.0
+
     # --- the eyes (task 38 window 5) ---------------------------------------
     #: `BODY_EYES`. ON by default, and until task 40 B.1 it was the ONLY
     #: switch in this shell that was -- a decision made against the camera's
@@ -525,6 +539,7 @@ class Config:
             "motion_enabled": self.motion_enabled,
             "eyes_enabled": self.eyes_enabled,
             "audio_enabled": self.audio_enabled,
+            "touch_enabled": self.touch_enabled,
             # The URL, never the token. `voice_token_len` is the same masking
             # the brain token gets: enough to tell "unset" from "set to
             # something" without putting a secret in the journal.
@@ -630,6 +645,8 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     # process environment, so a motion switch readable only from `os.environ`
     # could not be set on the robot at all.
     cfg.motion_enabled = _as_bool(pick("BODY_MOTION"), cfg.motion_enabled)
+    cfg.touch_enabled = _as_bool(pick("BODY_TOUCH"), cfg.touch_enabled)
+    cfg.touch_hz = _as_float(pick("BODY_TOUCH_HZ"), cfg.touch_hz)
     cfg.pose_period_s = _as_float(
         pick("BODY_POSE_PERIOD_S"), cfg.pose_period_s
     )

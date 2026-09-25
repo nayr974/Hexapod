@@ -407,6 +407,65 @@ without hardware.
 | The 10 s diagnostic window | logs max pose deviation (mm / °) over N samples, spike count, max IMU high-pass vs threshold, max pose rate vs threshold | `touch.py:400-417`, `306-308` | — | **carry**: it is the line that made the 2026-07-11 hardware re-derive possible, because it prints the measured value **beside** the threshold it is being compared to |
 | What a double bump is *for* | one gesture only; a head-pet detector "lived here briefly — removed 2026-07-11, the pose-disturbance signal wasn't reliable enough" | `touch.py:1-4`; the callback is `on_double_bump` (`touch.py:226`, `396-398`), debounced by `TOUCH_BUMP_COOLDOWN_S` ("debounce the mute toggle", `config.py:573`) | quoted | **carry the negative result too**: a continuous-contact detector on this signal did not work, and the record of that saved re-trying it |
 
+### Implemented 2026-09-25, and SPLIT ACROSS THE TWO BOXES (task 111 B.3)
+
+From Ryan's decision of 2026-09-25 19:39Z, verbatim: "I want the head tap to
+mute and unmute." Until then `frames.py:282 touch()` had no caller, so no tap
+could arrive and the brain's recogniser -- complete since task 39 Part E -- had
+never been fed. The table above is now implemented, with the ownership split
+that contract 3.6 requires ("edge-triggered, and the body judges NOTHING"):
+
+| what | where it lives now |
+|---|---|
+| the two spike channels, their EMAs, thresholds and refractories | `body/src/body/motion/touch.py` (`AccelSpikes`, `PoseJerk`, `DisturbanceTracker`) |
+| the motion-shadow gate (`0.6 rad/s`, `0.35 s`) | the same file: it needs `manager.get_touch_snapshot()`, which is on the Pi |
+| the pairing, the `2.0 s` cooldown, the `10 s` warm-up, the mute | `brain/src/brain/body/gesture.py`, unchanged since task 39 Part E |
+
+Three things about the split are load-bearing:
+
+* **The body sends BOTH EDGES.** A knock is an impulse, not a contact, so the
+  release is synthesised on the poll after the press with the elapsed
+  milliseconds. It is not cosmetic: the far side's expiry branch reads it as
+  the non-spike sample that ages out a lone first knock, in its own words "so
+  the detector sees the gaps it needs without a timer of its own". A press-only
+  stream would not false-fire but would leave that branch unreachable.
+* **The warm-up did NOT come with the sensor.** It is on the far side, on the
+  BODY's clock via `status.uptime_s`, so a brain restart cannot mute the
+  gesture for ten seconds and a freshly booted body still has it suppressed.
+  The body therefore reports its edges during start-up settling and the brain
+  refuses to fire them, which is asserted as a sequence rather than as two
+  predicates.
+* **OR-ing the two channels here cannot manufacture a double tap**, because a
+  single knock that trips both lands inside the far side's `0.15 s` min gap and
+  is counted once there. So the lower half needs no ringing guard beyond each
+  channel's own refractory.
+
+ONE CORRECTION TO THE OLD APP'S SPELLING. `_last_fast_t` starts as `None`, and
+**None means SETTLED**. The old app seeded it `0.0` against a monotonic clock
+(`touch.py:252`), which is settled from the first poll; written here as a
+`is not None` guard it would have left the gate shut until the robot moved
+itself once, so a knock on a robot sitting still since boot -- the likeliest
+first tap there is -- would have been the one case that could never be seen.
+That is the "a guard that cannot fire" shape, caught by asking what the initial
+value means rather than by a test.
+
+Tests: `tests/rules/test_body_touch_out.py` (11), which drive the real reporter,
+validate every frame against the v2 schema, parse it with the brain's real
+`v2.parse` and feed a real `GestureRecogniser` over a real `MuteSwitch` and a
+real `Store` -- so "the mute moved" is read out of the store. All eleven passed
+on their first run, so each was additionally driven against a mutation of the
+finished behaviour (`bench/111/gx10-2/mutate_touch.py`, 10 mutants, all caught);
+that audit found four holes, two of them tests too weak to distinguish the
+mutant and two cases nothing drove at all (the robot's own gesture shaking the
+IMU, and a rotation-only knock, which is the only thing the secondary leg
+exists for).
+
+UNTESTED UNTIL THE ROBOT: every read of the SDK object -- `get_current_head_pose()`
+and `imu` -- and the thresholds' relationship to a real human knock, which is
+inherited from the old app's 2026-07-11 hardware measurement rather than
+re-measured. `BODY_TOUCH` is OFF in code for that reason; the first real tap is
+the first exercise of that inheritance.
+
 ## 16. Where this leaves the port
 
 Not a rule table — the things above that are load-bearing for slice 2 and would be quietly
