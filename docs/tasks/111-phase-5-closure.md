@@ -1,0 +1,202 @@
+# Task 111: closing Phase 5 and the Phase 4 leftovers (gx10-1 reads, deploys and lands; gx10-2 builds in the repo)
+
+Written 2026-09-25 by the planning session from `docs/results/111-phase-5-carried-items.md`
+(gx10-1, 63cb0698: 93 carried items, 31 DONE, 45 OPEN, 8 MOVED, 4 SUPERSEDED,
+5 part-closed, 1 UNKNOWN, each with the citation that establishes it; it
+supersedes `REWRITE-PLAN.md:1368-1471` for these items) and from results
+35's arrival read (d3858885). Ryan's direction, 2026-09-25: "Let's work to
+close out Phase 5, the housekeeping items, then switch over to the remaining
+console views." Cite results 111, never results 39/40 by line: six of their
+line citations are dead, and the Phase 4 consolidated list numbers 12 and 13
+twice.
+
+## What "closed" means here
+
+Every OPEN row in results 111 ends in one of three states, written into
+results 111 beside the row with its citation: DONE (built, landed, and the
+instrument that shows it fired at least once, or the record corrected), MOVED
+(to a named later task or phase with the reason, never "later"), or DROPPED
+by Ryan's ruling. A row is not closed by a test alone (the untested-rules
+family) and not by the code existing (four rows in results 111 were "it
+exists, so it must be shipped" with no production caller). Rows whose
+instrument lives only in the brain's memory (results 111 §6.4.1: rows 6 and
+7) close only when they gain a SINK (a ledger row or a health field), never
+by another observation window.
+
+## Part A: the record (gx10-1, first, cheap, no restart)
+
+A.1. Dated corrections into the results files results 111 §6.4.2 names:
+results 57:170-172 (next-slice 34 implemented since), results 51:359-363 (the
+quickjs harness mis-cited into tests/), results 40 E.3 rows 14, 18, 19, 20,
+and results 39 Part D's buffer arguments, which rest on a 256 ms dmix figure
+body 0.8.3 corrected to 64 ms (results 111 §6.2.1). The Phase 4 consolidated
+list renumbered so 11, 12, 13 are used once each, with the mapping.
+
+A.2. `brain/src/brain/console/health.py:388` still answers "perception is
+Phase 4; no perception process exists yet" while perception writes the room
+row, and `tests/contract/test_console_api.py:561` pins that exact string:
+both changed in one commit, the health line saying what perception is and
+where its health is read, the test asserting the new sentence and driven
+once against the old one (results 111 §6.5).
+
+A.3. The two source comments that still call settled questions open
+(`perception/persons.py:64-66` and `perception/replay.py:621-625` on
+`ANON_THETA`, results 111 §6.2.9) corrected to cite the ruling.
+
+## Part B: the body's open rows (gx10-2 builds in `body/` from the repo; gx10-1 deploys the wheel to the Pi by the route in CLAUDE.md, one version, one announced stop and start)
+
+B.1. The shell wheel's five carried items, none shipped in 0.8.0 to 0.8.4
+(results 111 §3): the filler's rendering (the beep volume knob wired to a
+knob a caller sets, the cadence halved, the ~2.5 s onset; `sfx.py:107`,
+`shell/audio.py:2524`, `sfx.py:485-501`); the eyes' idle cue (the brain never
+sends the frame and `_decide` returns before the tag can be None,
+`emotion.py:464-475`, so this is a brain-side change too); teardown step 5 on
+a closed SDK socket (`app.py:1578`, `manager.py:737-769`); a motion-fault rate
+limit (`motion/health.py:244`); the gains block's first second
+(`mixer.py:597, 807`, plus its contract line).
+
+B.2. The teardown's abandonment path (untested rows 14 and 15; results 111
+§6.2.4): results 40:2663 recorded a teardown stopping at step 4, four seconds
+past budget, with no abandonment line; the path is driven once on the bench
+shell with a step that hangs, the abandonment line seen, and a SINK added (a
+`body.teardown` ledger row or a status field) so production status stops
+being UNKNOWN.
+
+B.3. The double tap and `TOUCH_WARMUP_S` (rows 3, 4): `frames.py:282 touch()`
+has no caller, so no tap can arrive. RYAN DECIDES whether the head-tap
+feature is wanted; if yes, the touch poller (`REWRITE-PLAN.md:1467-1470`) is
+built and the two rows close by a real tap; if no, both rows and the poller
+are DROPPED and the gesture code says so.
+
+B.4. The remaining Pi-side rows (results 111 §2): the object look (Pi item 1:
+`as_target 0, open_loop 0, asks 0` after 398 `[LOOK:` turns; find why the
+brain never asks and fix or drop); the DoA consumer's `absent_reason`
+contradiction (item 10); `LOOK_AT_PERSONS` and
+`PERCEPTION_OBJECT_BEARING_PERSONS` both off and pinned by a test (item 14:
+RYAN DECIDES whether the robot should look at people by bearing); the empty
+voice final buying a run (next-slice 26: `turn_route.py:203-213` returns NEW
+before the empty-text check; fix with a test on an empty final); the emotion
+clear frame never sent and the mood frame's missing periodic sender
+(next-slice 18, 19); the shell debug tap for received frames (12 of 09-17);
+`reaches_robot(session_id)` and the `sent` to `built` rename (13 of 09-17).
+
+B.5. The daemon answers unauthenticated on the LAN (Pi item 15, confirmed
+2026-09-25T18:48Z from gx10-1 with no token): RYAN DECIDES between binding
+the daemon to the head link only and leaving it; the shell and wedge halves
+are DONE. The Pi's volatile journal and missing RTC (item 13) are stated as a
+property of the platform with the one consequence that matters (journal
+lines survive only since the last boot) and DROPPED unless Ryan wants a
+persistent journal.
+
+## Part C: the gateway's open rows (gx10-2 builds; gx10-1 lands at gated restarts)
+
+C.1. The playback gates' position source (untested rows 8, 9): `echo_position`
+and `echo_refuted_by_position` have 0 rows ever while `position_device_reads`
+is 4.3 million; the gate is driven once with a constructed echo that the
+position must refute, and the row is seen to be written.
+
+C.2. The crowd/name gate (row 11): `_barge_input` fills neither field
+(`session.py:2939-2969`, `gates.py:486-498`); filled from the diarizer's
+speaker count and the name hit, with a test on a two-speaker barge.
+
+C.3. The 80 ms `TTS_SPEAKER_PREFILL_MS` (row 12's open third), the store's
+`LineTooLong` reply path (row 16), `classify_error` / `FATAL_ERROR_CODES` (row
+17, 0 rows of any of its codes ever), the console `beep` (row 18), the
+byteswaps and `load_sounddevice` staleness (row 20), and `gates.CARRIED`'s
+four wrong `exercised` flags (row 22): each driven once by an input built to
+take its branch, per CLAUDE.md, or DROPPED with the reason if the branch
+cannot be reached by any real input.
+
+C.4. `HALLUCINATION_TIERS` (row 10, results 111 §6.2.3): parked on "no word
+timings", which have existed since 2026-09-12; either built on the timings
+now on the wire, benched against the twelve clean utterances and results
+103's constructed cut-offs, or DROPPED with that reason.
+
+C.5. The greeting on arrival (results 35's arrival read, d3858885): the
+arrival turn's prefix WARMED at `person.enter`, inside the ~5 s the presence
+poll already spends, so the greeting finds a hot cache (design first beside
+96 B's warm machinery: can the enter arm a warm without a wake; the cost when
+the arrival produces no turn); the six stale refusals after 166 to 387 s
+delivery gaps, with a valve left shut (`loop.py:291`, `reflective.py:404`) the
+surviving candidate, decided by an instrument not a guess; the 14 of 80
+silent arrivals by cause; the person key's `tr:` to `anon:` transition
+recorded so every wake joins (6 of 80 do not). A presence cadence only after
+the warm, for the mean.
+
+## Part D: perception's leftovers and the missing instruments (gx10-1)
+
+D.1. The bearing fill (Phase 4 leftover; next-slice 6 and 11): the roster's
+`yaw_deg`/`yaw_frame`/`head_yaw_deg` is a parallel key set and the durable
+`entities` column and the `object_bearing` route are untouched, 29,788 object
+rows identity-TF and position-free; `perception_views.py:1115` hardcodes
+`IDENTITY_TF` and names this as its blocker. The design read (what frame the
+object rows can carry given the head pose now arrives, `room.py:869-872`)
+before any write; then the column, the route and the console view in one
+change, or MOVED to Phase 6's perception half with the reason if it needs
+the base pose.
+
+D.2. The tracker's identity churn (last substantive change 2026-09-14):
+measured from the store first (how often one person becomes two keys in a
+visit; the `tr:` to `anon:` to `id:` migration results 35 hit), then fixed or
+MOVED with the number.
+
+D.3. `stage_counters` keyed by dotted path (next-slice 1), the object table's
+residual (6), task 36 D.2's state carry never non-zero (8d), the per-stage
+last-call age on perception's health (unnumbered (a)), SEV never keeping a
+clip (23; results 106 built the row, not the keep): each DONE, MOVED or
+DROPPED with its citation.
+
+D.4. The instruments with no sink or no correlation (results 111 §6.4.1 and
+next-slice 31, 32): rows 6 and 7's in-memory counters gain a ledger row or a
+health field; every `model_gateway` row gains a request id that the engine's
+log can be joined on (0 of 1,057 today carry one) and the queue depth at
+submit, so the ~5 s wait after an aborted ambient generation and the 7.8 s
+`cached_tokens 0` calls can be attributed; `prefix_tokens` compared against
+the engine's `prompt_tokens` at every warm (unnumbered 2026-09-23 03:52Z); the
+STT reconnect backoff's live instrument (8a); the re-embed job that two
+docstrings promise in the present tense (21): built or the docstrings
+corrected.
+
+## Part E: Ryan's decisions, collected (asked once, in plain words)
+
+E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
+E.2. Look at people by bearing: turn `LOOK_AT_PERSONS` on or leave it off (B.4).
+E.3. The Pi daemon answering unauthenticated on the LAN: bind it to the head
+link or leave it (B.5).
+E.4. `gate.rest` shadow to enforce: the sleeping work is done and the flip is
+his (results 111 §6.3.12).
+E.5. The box reversal (next-slice 25): Tier A, brain and perception on gx10-1
+with speech and Tier B on gx10-2 is today's layout; whether to revisit is a
+design choice, and it is DROPPED from this closure unless he reopens it.
+E.6. A secrets inventory (30): a list of every secret, where it lives and how
+it rotates, written once; recommended, one hour of gx10-1's, no secret value
+in it.
+E.7. Report the upstream vLLM defects results 68:794-822 enumerates (unnumbered
+(b)): file them or not; recommended yes, since arm 2 of task 101 gave them a
+clean reproduction.
+
+## Order and cadence
+
+Part A this weekend (record only). Part E's questions to Ryan in one
+message. Parts B, C and D as small commits with tests seen to fail first, in
+the two-box shape (gx10-2 builds in a worktree, gx10-1 lands at a gated
+restart or deploys the body wheel by the CLAUDE.md route), each row's close
+written into results 111 as it happens; a row that turns out larger than a
+day is MOVED with the reason, not carried silently. The closure is done when
+results 111 has no OPEN row, and the phase closes with Ryan's memory reset.
+
+## Hazards
+
+Every brief that spawns an agent carries the refusals AND says they bind
+every agent launched in turn (the 2026-09-25 crossings). `brain.log` carries
+transcripts: counts or a cut field, never raw lines. The Pi is touched only
+by the deploy route and read-only ssh named in the step; nothing written to
+it outside the deploy. A body deploy is one version, announced, with the
+daemon's two-call way back. Every landing under the prompt-landing sequence
+where prompts change and the worktree rule where `brain/` or `perception/`
+change.
+
+## Record
+
+`docs/results/111-phase-5-carried-items.md` gains a dated close per row;
+`REWRITE-PLAN.md` Phase 5 gains the close-out paragraph citing it.
