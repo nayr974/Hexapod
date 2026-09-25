@@ -8,7 +8,7 @@ restart reports of 06:18Z and 08:12Z. After tasks 94, 93 and 96 A.
 Four tests failed once each in the night's whole-tree runs and passed
 alone and on re-run, none reproduced: perception's crop budget (the
 known one), `tests/test_prefix_warm.py::test_the_deferred_warm_is_issued_once_when_the_last_chunk_is_out`,
-`tests/test_shell_wsclient.py::test_the_link_talks_to_a_real_server_end_to_end`,
+`tests/body/test_shell_wsclient.py` (six tests; the path corrected 2026-09-25, and the wsclient case is six tests, not one),
 and `tests/contract/test_voice_protocol_v1.py::test_the_flush_hook_speaks_the_clause_the_cutter_is_holding`.
 Three of the four are in the voice or body path. Four is a pattern, and a
 receipt that needs a re-run to read green is a weaker receipt than the
@@ -124,6 +124,23 @@ reach a live engine again (`test_the_deferred_warm_...` opens loopback
 8000 on every run today; harmless until something listens there). The
 fixture is driven once against a test built to open a socket, and the
 allowlist entries each carry their reason.
+
+## Part E: D.2 and D.3 landed (2026-09-25 00:16Z; 290dc373, 8d6fa6e5)
+
+E.1. `make test-orders` is the B.2 receipt: three seeded module-order
+runs, each green, each collecting the same 6160 in 209 files, one at GPU
+94 percent. E.2. D.3's audit found the brief's one loopback-dialling test
+was 57 tests across seven files making 183 connections to 127.0.0.1:8000
+per whole-tree run (a bare `Config(prompts_root=...)` taking
+`DEFAULT_TIER_A_URL`; the worst single test 28 connections). The guard
+raises `BaseException`, because the probe it guards ends `except
+Exception: return None` and an `OSError` would be swallowed by the code
+it exists to catch and could never be seen to fail; an allowlist entry
+is not a blanket pass (port 8000 can never be bound in a test, allowlist
+or not); the fixture runs before module import, since a module-level
+client dials at import; loopback is 127.0.0.0/8. Unrelated and unfixed:
+`ruff check .` reports 300 pre-existing errors at HEAD, 37 under
+`tests/`; if `make lint` is meant to be green it is not (its own item).
 
 ## Record
 
