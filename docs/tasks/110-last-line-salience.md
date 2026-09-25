@@ -210,6 +210,35 @@ recap; identical arms, a longer header, a moved tail); each unit must yield
 exactly the knob's line count or the run refuses naming the unit. Tree
 green at 6,324 with B.2 in it. SEV re-armed per cell by the harness.
 
+## B.5 built (2026-09-25 21:45Z, gx10-2, 898ae335 local, pushing after test-orders)
+
+The cost is 5 tokens a line, not 3 to 4: measured as the delta against the
+unstamped line on all four Qwen tokenizers, constant across times and line
+shapes (bench/110/gx10-2/b5_cost.py); the unpadded forms are 4 and the
+bracketed 7; 5 taken for the aligned column. The marker is 7 or 8 tokens
+and `--- Friday 26 Sep ---` costs the same as the abbreviated weekday on
+every day of 2026 (14 for the ISO date). The region's total is line count
+x 5 plus 8 per marker, the count being gx10-1's read. RULED: the region's
+FIRST line carries a marker too, so no stamp is dayless and a
+rebuilt-from-store region renders identically. Two defects found and
+fixed, both about a stamp being fixed at write: (1) the stamp must not go
+through `row_epoch`, which clamps a FUTURE stamp to now (right for the
+silence timer, task 18 E), because the boxes' clocks skew up to ~3 s and a
+row a second ahead would render at a moving `now`, changing the region's
+bytes every turn and breaking the seal silently; the first build did that
+under a docstring asserting otherwise; now `line_epoch` beside `row_epoch`
+over one `_ts_epoch`. (2) `reset()` at the 04:00 boundary emptied the region
+but kept the day, so the new day's first line carried a marker a
+rebuilt-from-store region would not, a day-long cache miss; found by asking
+what else empties the region. Drop-oldest can drop a marker and leave a day
+unstated; left as cosmetic since fixing it rewrites a surviving line.
+Fifteen tests plus nine mutants all caught; the mutation harness's third
+false hole on this box (an unparseable mutant read as NOT CAUGHT, now
+BROKEN). The first receipt was re-taken because the mutation audit was
+rewriting history.py under test-orders: a mutation harness is a writer
+like any agent. Results 110 created by gx10-2 (A.1 and the arms are
+gx10-1's, absent by ownership); the rule in docs/rules/brain-core.md.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench
