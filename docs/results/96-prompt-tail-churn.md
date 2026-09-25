@@ -895,3 +895,44 @@ false because ids 7555/7556, 7575/7576 and 7585/7586 belong to
 `session_id='reachy-iv'`. The same-session predicate above is the fix. Also
 §C.6.4: `brain.log` timestamps use a SPACE, not a `T`, and the first grep for
 the seal lines returned zero rows with no error.
+
+#### 4. `deferred` and `resumed` DO NOT PAIR — read `pending` and `backstop` instead
+
+**Recorded 2026-09-25 17:1xZ, after `/health` read
+`{"backstop":0,"deferred":14,"pending":[],"resumed":7}`.** Read with the
+obvious pairing assumption that is seven lost seals. It is not: the two
+counters count different things, by design, and the difference is a
+coalescing count.
+
+* `_seal_pending` is a dict **keyed by SESSION** — `app.py:3869` does
+  `self._seal_pending[session] = {...}`, an **overwrite**, not an append —
+  while `self._seal_deferred += 1` fires on **every deferral attempt**.
+* The release (`_on_seal_release`, `app.py:3927-3937`) does
+  `owed = list(self._seal_pending)` and then `self._seal_resumed += len(owed)`,
+  so `resumed` counts **pending records released, one per session**, never
+  deferrals.
+* Two turns deferring on the same session before a release therefore give
+  `deferred += 2` and `resumed += 1`. Nothing is lost: the single
+  `_start_per_turn_seal(session)` that follows seals that session's whole
+  region, so the second turn's seal is taken by the same call.
+
+**So the health condition is `pending` empty and `backstop` 0**, not
+`deferred == resumed`. `deferred − resumed` is the coalescing count. A
+non-zero `backstop` remains the thing to look at, and is named by the replies
+that ended without a release inside the 60 s bound (item 3 above), never
+merely counted.
+
+**This qualifies §1's reading of the first firing.** The 3 / 3 reported at
+16:42:14Z was numerically right, and it paired only because his three replies
+were spaced far enough apart that each released before the next deferred. The
+pairing was a property of that conversation's timing, not of the counters. At
+14 / 7 the same reading manufactures seven lost seals out of correct
+behaviour.
+
+**Owed, not done:** the same sentence belongs beside the field in
+`seal_deferrals()`' docstring (`app.py:3939-3944`), where the next reader will
+actually look. It is a docstring-only change to a package the live brain unit
+imports, so by the worktree rule it rides the next brain landing with the
+whole-tree run rather than going in unaccompanied — a restart publishes the
+tree on disk, and an edit whose only value is documentation does not earn its
+own publish.
