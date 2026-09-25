@@ -1033,6 +1033,11 @@ other worker's box; a brief names the box it is for.
   without the suffix, and the three traps fail in three directions: too
   few (T against space), too many (epoch against text), one second short
   (the `Z`).
+  And sqlite3's shell renders the empty string and NULL identically, so a
+  column read as "NULL on every row" may be `''` on every row and a reader
+  filtering `IS NULL` matches nothing for ever (`intent_call.gate`,
+  written as `gate or ""`, 2026-09-25); a NULL claim is checked with
+  `typeof()` or `IS NULL` against `= ''` in the same query.
   A fourth, the empty bound: a cutoff variable left at its empty default
   (`ts >= ''`) admits every row ever written; on 2026-09-24 a gate
   called directly, bypassing its argument parsing, ran its serve-line

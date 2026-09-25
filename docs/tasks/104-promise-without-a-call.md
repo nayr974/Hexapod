@@ -75,6 +75,55 @@ B.3. Whichever clears its hard lines lands at a gated restart with the
 knobs printed; whichever does not is recorded with its numbers, and the
 fault stays named in `docs/rules/tools.md`.
 
+## Part A answered, Part B re-ruled (2026-09-25 03:07Z, results 104 at a26100af)
+
+- THE GENERATOR IS OUR PROMPT: `prompts/TOOLS.md:150-153` says in capitals
+  "ALWAYS emit one short line of visible text before any tool call likely
+  to take more than about a second" with three worked examples, and the
+  failing replies are those phrases verbatim; the instruction defines a
+  complete deliverable and never says the turn must not end there. It is
+  byte-identical to task 73's day (since task 08); task 73's fix is a
+  history cut that is live, intact, and never addressed this (the bench
+  has no folded history, so 7/24 says nothing about the cut; on Ryan's
+  traffic 33/102 before the cut's restart and 2/6 after, p 1.0).
+- THE NO-CALL ROWS ARE THREE CLASSES: announced-and-abandoned,
+  confabulated, honestly refused. A1 and D have the SAME no-call rate
+  (p 1.0); D moved misses from announced to SILENT (a table, lamp and
+  window described without a look; a web prompt answered from memory with
+  a stale figure and no search), and D is today's live body. A binary
+  promise marker scores that move as an improvement. Every measurement in
+  this task uses the three-way classification.
+- THE MISFILE DROPS OUT: Ryan has asked for a reminder 0 times in 3,155
+  turns, `remember_fact` was called on 0 of 35 deferred-cue turns, and no
+  reminder tool exists among the nine offered; `TOOLS.md:146` tells the
+  model to say it will do it and not file it, a promise with no call BY
+  INSTRUCTION, so B.1's post-check (b) would fire on every correct
+  reminder reply. B.2 is struck; the absence of a reminder capability is
+  named in `docs/rules/tools.md` and put to Ryan as a question.
+- RULED, Part B as it now stands: (1) the fix is an edit to TOOLS.md's
+  placeholder section making the line explicitly the FIRST HALF of a turn
+  that must end in the call (the examples kept, each shown followed by
+  its call; "a look you announce and do not take is a lie" named), a
+  re-align and re-warm restart with the quiet rule; (2) measured on the
+  LIVE ARM first: against his 33/102, a true zero clears one-sided p < 0.05
+  at 0 of 9 promise-shaped turns (about 2.4 days), with the three classes
+  counted on every no-call turn, so a move to confabulation cannot pass;
+  the 24-prompt bench second if at all; (3) before the edit lands, one
+  read on his live replies since 01:54Z: the three classes on today's
+  body (arm D), because a rise in silent confabulation on his own turns is
+  the strong concern Ryan named for the style block, and only that read
+  can say; (4) the durable record: a boolean on the existing `tool_loop`
+  row (promise shape, call made) and `promises_cut` on the fold's ledger
+  row, no text, so task 73's fix and this one have a record that they
+  fired (`promises_cut` is in zero ledger rows across 17 restarts).
+- `intent_call.gate` is the EMPTY STRING on all 19 rows, not NULL
+  (`residents.py:373` writes `gate or ""`); sqlite3 renders both alike,
+  so a reader filtering `IS NULL` matches nothing for ever; the pre-gate
+  is wired on a live path, never fired in 19 rows (a 95 percent upper
+  bound of ~16 percent), has no reader and no production-path test; the
+  comment at `loop.py:358` is stale. Folded into (4): a test through the
+  production gated branch, the comment fixed.
+
 ## Hazards
 
 The four-clause gate reads open at 7 to 10 ambient calls a minute
