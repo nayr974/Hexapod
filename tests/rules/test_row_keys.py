@@ -120,6 +120,14 @@ def turn_marks_row() -> dict:
         pcm_bytes=48_000, sample_rate=24_000,
         now_monotonic=100.0, now_wall=1_789_000_000.0,
         speaker={"tag": "speaker_0"},
+        # TASK 108. Conditional on the row like `speaker` is, and declared
+        # like `speaker` is, so the canonical row has to carry it: with the
+        # flag off the whole block is ABSENT, which is how a reader tells
+        # that from a second pass that declined, and the contract still has
+        # to say what the block's keys are when it is present.
+        stt_source={"stt_source": "second_pass", "second_pass_ms": 21.0,
+                    "streaming_chars": 18, "second_pass_chars": 19,
+                    "texts_differ": True, "second_pass_truncated": False},
     )
 
 

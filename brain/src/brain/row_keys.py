@@ -325,7 +325,13 @@ __all__ = [
     "TICK_WINDOW_S",
     "TURN_MARKS_EVENT",
     "TURN_MARKS_READS",
+    "MARKS_SECOND_PASS_CHARS",
+    "MARKS_SECOND_PASS_MS",
+    "MARKS_SECOND_PASS_TRUNCATED",
     "MARKS_SPEECH_END_KEY",
+    "MARKS_STREAMING_CHARS",
+    "MARKS_STT_SOURCE",
+    "MARKS_TEXTS_DIFFER",
     "TURN_MARKS_WRITES",
     "TURN_CUT_EVENT",
     "TURN_CUT_READS",
@@ -1264,12 +1270,33 @@ MARKS_MIC = "mic"
 #: a pairing that failed -- absent, never wrong.
 MARKS_SPEECH_END_KEY = "speech_end_key"
 
+#: TASK 108: which transcriber produced the text the brain acted on, and what
+#: the other one said about it -- never either text. The hazard is explicit:
+#: "No text of Ryan's in any row or log (chars and a differ flag only)."
+#:
+#: `stt_source` is one of `streaming`, `second_pass`, `second_pass_timeout`,
+#: `second_pass_error`, so the distribution is a GROUP BY and not a parse.
+#: With the flag off the block is absent entirely, which is how a reader tells
+#: "the flag was off" from "the second pass declined" -- absent, never zero.
+MARKS_STT_SOURCE = "stt_source"
+MARKS_SECOND_PASS_MS = "second_pass_ms"
+MARKS_STREAMING_CHARS = "streaming_chars"
+MARKS_SECOND_PASS_CHARS = "second_pass_chars"
+MARKS_TEXTS_DIFFER = "texts_differ"
+#: The buffer's cap dropped audio, so the second pass saw less than the
+#: streaming model did and a difference between them is not evidence about
+#: the models.
+MARKS_SECOND_PASS_TRUNCATED = "second_pass_truncated"
+
 TURN_MARKS_WRITES: frozenset[str] = frozenset({
     EVENT, MARKS_RUN_ID, MARKS_SESSION_ID, MARKS_SOCKET_ID, MARKS_CLIENT_MSG_ID,
     MARKS_REASON, MARKS_DRIVE, MARKS_DRIVEN, MARKS_ANCHOR, MARKS_ANCHOR_TS,
     MARKS_TRANSCRIPT_CHARS, MARKS_TRANSCRIPT_WORDS, MARKS_PCM_BYTES,
     MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,
     MARKS_MIC, MARKS_SPEECH_END_KEY,
+    MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_STREAMING_CHARS,
+    MARKS_SECOND_PASS_CHARS, MARKS_TEXTS_DIFFER,
+    MARKS_SECOND_PASS_TRUNCATED,
 })
 
 #: `brain/turn/why.py:find_turn_marks_id` joins a dropped turn to its row on
@@ -1282,6 +1309,8 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,
     #: gx10-1's live first-sound reader joins on it (task 95 B.5).
     MARKS_SPEECH_END_KEY,
+    #: Task 108 Part C reads the distribution and the differ rate.
+    MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_TEXTS_DIFFER,
 })
 
 

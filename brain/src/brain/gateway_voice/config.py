@@ -24,6 +24,7 @@ from __future__ import annotations
 import dataclasses
 
 from . import protocol, stt, tts, turn_end, vad
+from . import second_pass as second_pass_mod
 
 __all__ = ["VoiceConfig"]
 
@@ -132,6 +133,25 @@ class VoiceConfig:
     eou_grace_s: float = turn_end.EOU_GRACE_S
     commit_timeout_s: float = turn_end.COMMIT_TIMEOUT_S
 
+    # -- the second pass (task 108) ---------------------------------------
+    #: DEFAULT OFF, and the flag is the way back. Ryan, 2026-09-25: "Let's
+    #: build and enable the second-pass transcriber." It is enabled by a step
+    #: line at a gated restart, not by shipping it on, so a restart that does
+    #: not name it changes nothing about how the robot hears.
+    second_pass: bool = False
+    #: The bound p2p address of `deploy/gx10-2/stt-second-pass.service`. NOT
+    #: loopback: the brain is on gx10-1 and the engine is on gx10-2, and a
+    #: loopback default here would silently never reach it (results 105 B.9,
+    #: where a loopback probe of a fabric-bound engine read as an outage).
+    second_pass_url: str = "http://192.168.200.2:18804/v1/audio/transcriptions"
+    #: Above the measured cold maximum of 180 ms at Ryan's longest turn
+    #: (results 103 stage 1(a)), so a miss is a fault and not merely a long
+    #: utterance.
+    second_pass_deadline_ms: float = second_pass_mod.DEADLINE_MS
+    #: Read from the environment like the other engine keys; the second-pass
+    #: unit is keyed exactly as the streaming one is.
+    second_pass_key: str = ""
+
     # -- TTS ---------------------------------------------------------------
     tts_url: str = "http://127.0.0.1:8013"
     tts_voice: str = "ref_voice"
@@ -194,6 +214,15 @@ class VoiceConfig:
             commit_timeout_s=float(
                 get("BRAIN_VOICE_COMMIT_TIMEOUT_S", turn_end.COMMIT_TIMEOUT_S)
             ),
+            second_pass=_flag(get("BRAIN_VOICE_SECOND_PASS"), False),
+            second_pass_url=get(
+                "BRAIN_VOICE_SECOND_PASS_URL",
+                "http://192.168.200.2:18804/v1/audio/transcriptions"),
+            second_pass_deadline_ms=float(get(
+                "BRAIN_VOICE_SECOND_PASS_DEADLINE_MS",
+                second_pass_mod.DEADLINE_MS)),
+            second_pass_key=(get("BRAIN_VOICE_SECOND_PASS_KEY", "")
+                             or get("BRAIN_VOICE_STT_KEY", "")),
             tts_url=get("BRAIN_VOICE_TTS_URL", "http://127.0.0.1:8013"),
             tts_voice=get("BRAIN_VOICE_TTS_VOICE", "ref_voice"),
             tts_model=get("BRAIN_VOICE_TTS_MODEL", "tts-1"),

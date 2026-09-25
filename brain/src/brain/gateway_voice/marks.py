@@ -60,7 +60,13 @@ from typing import Any
 from ..row_keys import (
     DIARIZATION_EVENT,
     MARKS_MIC,
+    MARKS_SECOND_PASS_CHARS,
+    MARKS_SECOND_PASS_MS,
+    MARKS_SECOND_PASS_TRUNCATED,
     MARKS_SPEECH_END_KEY,
+    MARKS_STREAMING_CHARS,
+    MARKS_STT_SOURCE,
+    MARKS_TEXTS_DIFFER,
     TURN_MARKS_EVENT,
 )
 
@@ -306,6 +312,7 @@ def build_turn_marks_row(
     mic: Mapping[str, Any] | None = None,
     heard: Mapping[str, Any] | None = None,
     speech_end_key: float | str | None = None,
+    stt_source: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
 
@@ -378,6 +385,19 @@ def build_turn_marks_row(
         # says which, and that is the whole reason it is an object and not an
         # int.
         MARKS_MIC: None if mic is None else dict(mic),
+        # TASK 108: which transcriber the brain acted on, and what the other
+        # one said about it -- COUNTS ONLY, never either text (the task's
+        # hazard is explicit). ALWAYS PRESENT, `None` when the flag is off,
+        # for `mic`'s reason above and because the row's shape is a contract
+        # that `test_the_turn_marks_row_is_unchanged_by_the_instrument`
+        # holds: a key that appears and disappears makes every reader write
+        # a branch. `stt_source is None` is "the flag was off"; a source of
+        # `second_pass_timeout` or `second_pass_error` is the flag on and the
+        # pass declining, and the two are different facts.
+        **{k: (None if stt_source is None else dict(stt_source).get(k))
+           for k in (MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS,
+                     MARKS_STREAMING_CHARS, MARKS_SECOND_PASS_CHARS,
+                     MARKS_TEXTS_DIFFER, MARKS_SECOND_PASS_TRUNCATED)},
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },
