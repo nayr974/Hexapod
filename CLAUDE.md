@@ -920,7 +920,15 @@ other worker's box; a brief names the box it is for.
   read after every restart and an orphan is cleared or the app
   restarted, never assumed.
 - The quiet gate is a quiet-session gate, not a quiet-engine gate.
-  The engine on gx10-1 serves about two requests a minute of
+  The engine on gx10-1 serves ambient traffic of about 0.5 requests a
+  minute idle and 7 to 10 a minute under sustained motion, capped at 10
+  by SEV's 6 s cooldown, every day since 09-19 (results 100 Part F,
+  2026-09-25; the earlier "about two a minute" was a mean over that
+  bimodal distribution and reading it as a healthy ceiling made an
+  ordinary evening look like an incident); 95 percent of it is SEV's
+  describe through its own stdlib client, which the gateway ledger
+  under-reports 4.7x because SEV writes a row only for a describe that
+  yields an event. The traffic is
   background traffic the brain's `runs` and `turns` tables cannot see
   (perception's gist stage, SEV, the warm loop, the appraiser, the
   inner voice), so a bench "at the gate" is exposed to it: on
@@ -961,7 +969,12 @@ other worker's box; a brief names the box it is for.
   gates fail open when the voice gateway is dead and the describe
   free-runs at its 6 s cooldown (12 to 169 calls an hour, 14x), so a
   bench's "clean rate" measured through such an hour is an artefact
-  (task 94 B's hold, gx10-1).
+  (task 94 B's hold, gx10-1). CORRECTED 2026-09-25 (results 100 Part F):
+  the 8.4-a-minute rate is NOT an outage signature; the same rate occurs
+  on every ordinary day under motion, and `lowfire_failopen`, the counter
+  the fail-open mechanism would move, read 0 in every bucket including
+  the outage's. A quiet engine cannot be read from the four-clause gate;
+  a Tier A bench needs SEV paused or a motion predicate (task 106).
   The second clause is bounded by the engine's own start, not by the
   window: "no engine-side ERROR run since the engine last began
   serving", because a fixed window false-positives on every planned

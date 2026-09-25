@@ -77,6 +77,13 @@ fault stays named in `docs/rules/tools.md`.
 
 ## Hazards
 
+The four-clause gate reads open at 7 to 10 ambient calls a minute
+(results 100 Part F), so this bench's arms need SEV paused for the arm or
+a motion/presence predicate read from `room_now` before the first
+request (task 106 Part C names the mechanism; until it exists, the arm
+records the engine's `_count` deltas and drops contaminated rows as task
+94 did, and states the clean rate).
+
 Nothing of Ryan's text in any row (promise shapes by marker name;
 reminders by cue flags and lengths). The bench runs on Tier A at the
 four-clause gate with the restart's quiet rule for any restart. Prompt
