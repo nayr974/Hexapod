@@ -59,6 +59,53 @@ zero on the live arm clears one-sided p < 0.05 at about 60 spoken
 replies of his; the first-tag offset is the reading rule, pre-registered
 here at the bound A.1 chooses.
 
+## Part A answered (2026-09-25 07:44Z, results 109 at 6da78b8a); Part B ruled
+
+THE GENERATOR: the model writing first-person deliberation as ordinary
+content. Not a reasoning field: `thinking=False` on all 257 turn requests,
+`reasoning_tokens` 0 on every turn call since 09-18 with a live positive
+control (736 on a deep_think call), and a `ReasoningDelta` is discarded at
+`turn/engine.py:3268-3271` before TTS. Lever (c) REFUTED. The markers that
+discriminate at matched length are `I_SHOULD` (65 against 5.9 percent),
+`RESPONSE_WORD` (40x) and `THE_USER` (28x); tool names do not, prompt-file
+names and "my tools" fire on zero of the 23. 7544 is NOT in the 23 (no
+labelled tag at all, the instrument cannot see it): two sub-shapes, the
+tagged preamble and the tagless reply. A per-clause bound could NOT have
+caught it: 7574's preamble arrived as 17 clauses, the first 65 chars, the
+largest 170; a speech-side hold must be cumulative (258 of 311 s saved at
+N 300, touching 1.07 percent of tagged replies) and is not implementable
+until a tag is guaranteed, because 7.8 to 23 percent of replies carry no
+labelled tag. Sampling: the voice turn sends NO sampler (null or {} on
+all rows, temperature None) and decodes at the checkpoint's thinking-mode
+defaults (temperature 1.0, top_p 0.95) with thinking off; task 94 A built
+the module. Corrections to this brief: 12 of the 23 were never spoken;
+the spoken rate is 11/1,157 (offset instrument) or 17/1,157 (with the
+tagless signature); a true zero clears at ~200 to 314 all-time, ~60 only
+inside the 69-reply window since 09-23T21:21 if that window is
+pre-registered. THE RATE CLAIM: on the spoken denominator the recent
+prompt trees carry the shape 5/69 against 12/1,088 before (6.6x, p
+0.0023), robust to most cut points and not a length artefact; recorded as
+EXPLORATORY (the cut chosen after the table; the denominators not yet
+reconciled from outside: 2,342/79 on `first_audio` against 1,088/69),
+not established. Ryan's statement (the shape predates the changes) stands
+and does not license "the rate is unchanged"; both can be true.
+
+RULED Part B: (a) the tag-first cue protocol is the lever, the
+prerequisite for (b), benched on the style harness with the three-class
+scoring, an interleaved control and the first-tag offset as the reading
+rule; (d) the sampler SENT (temperature and top_p from task 94 A's module
+at the non-thinking recommended values, read from the model card, not
+guessed) benched beside (a) on the same harness as its own arm, since
+both are request-or-prompt-side; (c) struck; (b) built on (a) only after a
+tag is guaranteed, cumulative, bound from the ordinary-reply offset
+distribution. Pre-registered reading rule for the live arm: the 69-reply
+window since 09-23T21:21 as the base (5/69), a zero at ~60 of his spoken
+replies clears one-sided p < 0.05, and the two denominators reconciled
+(session reachy, spoken, one instrument) before the base is quoted. The
+two docstrings disagreeing on `reasoning_tokens` 0 against None
+(`gateway/ledger.py:47-53`, `gateway/gateway.py:186-188`) reconciled in
+the same change.
+
 ## Hazards
 
 Ryan's conversation: the reply text is read for offsets, marker counts

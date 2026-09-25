@@ -142,6 +142,39 @@ prompt-or-trigger question it would answer is now about SEV's OWN quality
 (why the model finds nothing), not about saving engine time, and is
 briefed on that footing if at all.
 
+## Part E designed; its premise refuted; RULED not built (2026-09-25 07:44Z, results 106 E.0 to E.9 at ad0a6320)
+
+THE PREMISE WAS WRONG, both halves: the onset state is set at the first
+voiced frame and cleared only at the bound run's terminal (or the 30 s
+ceiling), so the busy window SPANS the STT-finalisation gap by
+construction (`speech_onset.py:272-296, 336-353, 426-435`); and all eight
+remaining collisions are PRESENCE WAKES (`gate='gates:not-voice'`,
+`admission_priority=30`, user turn `source IS NULL`, seven within 1.8 to
+10.9 s of a person.enter/reappear row), the robot speaking first because
+somebody arrived; Ryan had not spoken. A.1.4(ii) and A.2 pooled two
+admission classes a column separates (320 voice at priority 100; 64
+not-voice). Since the abort shipped, 0 of 217 of Ryan's voice turns began
+inside a visible describe. Split by class the +1,230 ms is +1,238 on
+voice turns (exposure already zero) and +338 on presence wakes (z 0.13,
+CI -15,097 to +7,124, MDE 3,501 ms at n 13 vs 35): consistent with no
+cost. The design that remains is a hold inside the perception process
+(RoomStage already holds the SevStage object) from the `wake` row to the
+turn's request or a 12 s deadline, removing about 7 of the 8 collisions
+on a class where the cost has never been seen, at the price of declining
+the describe that would have said a person walked in.
+
+RULED: Ryan's instruction ("mitigate for it when speech is detected if it
+will interfere with an exchange") is ALREADY MET by the abort: 0 of 217
+voice turns exposed. Part E's hold is NOT built: it protects the robot's
+own presence wakes, not an exchange, its latency cost is unmeasured and
+consistent with zero, and its price is the arrival it would not describe.
+Recorded as designed and declined, with the arithmetic; reopened only if
+the presence-wake collision is ever measured to cost something Ryan
+notices. Part D (the row, the pause) stays, held red on the cv2 receipt
+as gx10-1 reports and rightly not skipped past. Two denominators for the
+exposure (8/279 in A.2, 8/261 in E) are reconciled to ONE, named, before
+either is quoted onward; until then neither is.
+
 ## Record
 
 `docs/results/106-sev-describe-cost-and-visibility.md`; CLAUDE.md's
