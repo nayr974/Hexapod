@@ -99,6 +99,22 @@ hammered it at 116.8 log lines a minute; predict's own recovery time is
 the precedent). A test on the sequence: fail, re-arm at 300 s, succeed,
 the normal refractory resumes. Ryan may move RETRY_S.
 
+## Part F: the ambient Tier A rate (added 2026-09-25 01:38Z from round three's run)
+
+F.1. During round three (00:19 to 01:27Z, no outage, clause 4 open at all
+191 gate reads) the brain's background Tier A traffic ran at 7.6 calls a
+minute (517 completions in 68 minutes) against CLAUDE.md's "about two a
+minute" and results 94's 2 to 5; the outage-signature rate with no
+outage. First reconcile: subtract the bench's own non-arm requests (the
+per-unit warm/counter call at `style_bench_r3.py:812`, any gate-read
+request) from the 517, from the gateway ledger by consumer tag and by the
+bench's session id; then, if the rate stands, the table of consumers by
+calls per minute over that hour against the same hour the day before
+(SEV, the warm loop, the appraiser, the gist's Tier A path if any,
+predict, the recheck), and which one rose. A rate that rose with the 4B
+to 35B swap at 00:14Z (faster Tier B answers letting a loop spin faster)
+is a candidate to check by time of onset.
+
 ## Record
 
 `docs/results/100-outage-hardening.md`; the gate clause into
