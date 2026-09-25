@@ -147,6 +147,31 @@ line, and `seal_deferrals()`'s deferred / resumed / backstop counts on
 `/health`, a non-zero backstop meaning replies ending without an
 `audio.end`, looked at rather than shrugged at.
 
+## LIVE (2026-09-25 11:15Z, gx10-1): the lever ON since 11:11:45Z
+
+Two gated restarts 35 s apart on 886d0f88 (6,259 green), the gate exiting
+non-zero before systemctl each time. OFF: brain up 11:11:10Z, child
+3567918, knob unset, `/health.history_seal_deferrals` at zeros, aligner
+unchanged (13688 -> 14400 slack 678; 14527 -> 16000 slack 1439; skipped
+0). ON: the knob added to brain.env by the file's convention with a
+reasoning block (the measured cause, the expected 595 to 710 ms back on
+~12 percent of his turns, the residual window p50 ~13 s to ~1.6 s against
+a 3.60 s minimum arrival gap, which two entry points are gated and which
+two are not, the way back); brain up 11:11:45Z, child 3568858,
+`BRAIN_HISTORY_DEFER_RESEAL=1` on the child, health at zeros (no turn
+since), aligner byte-identical. Two instrument faults of gx10-1's, caught
+in the minute: the ON command's `||` printed "GATE SHUT -- NO RESTART"
+after a successful restart because the environ read raced the child pid
+(a verdict string printed by a branch that did not evaluate the verdict,
+the 08:07Z fault with the opposite sign; the step line taken from a
+second read); and `/health` curl'ed on :8600 read 000 where the brain's
+port is 18792 (000 from the wrong port and from a dead service are one
+string). The read: the 12-of-99 mode against its control by the power
+line once he has spoken into the ON arm, and the health counts, a
+non-zero backstop named by reply. Open: bench/106/'s scripts unrecorded
+against the repo rule; the pause-row fix rides the next perception
+publish.
+
 ## Part C: publish and read (gx10-1)
 
 C.1. The next gated restart after the commit lands (one re-align and
