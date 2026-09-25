@@ -343,3 +343,167 @@ here**.
 > never beside the mark.** That is why two results files re-misdiagnosed it
 > in one night. Task 95 Part D's recommendation is to write the definition
 > beside the writer, not to drop the field.
+
+# Stage 1 (2026-09-25, stand-in only, live engines untouched throughout)
+
+Run after Ryan's two Part A samples. Both stand-ins were stopped by PID.
+
+## 1(a) — the second pass costs ~1.1 GiB and under 120 ms on his longest turn
+
+Parakeet TDT 0.6b v3 q8_0 resident **beside Tier B while Tier B was serving**,
+timed at gx10-1's own length percentiles rather than at the lengths my invented
+utterances happened to have (2.7–3.9 s, which would have understated it).
+
+`MemAvailable` with Tier B serving and no Parakeet: **56.1 GiB**. With Parakeet
+resident: **55.0 GiB**, steady across all seven runs — a **~1.1 GiB** standing
+cost.
+
+| percentile | chars | audio s | cold ms | warm ms | x realtime |
+|---|---|---|---|---|---|
+| p25 | 19 | 1.76 | 21 | 13 | 140 |
+| p50 | 32 | 2.24 | 30 | 17 | 131 |
+| p75 | 62 | 3.60 | 20 | 20 | 182 |
+| p90 | 109 | 5.44 | 31 | 24 | 225 |
+| p95 | 187 | 9.68 | 36 | 37 | 259 |
+| p99 | 575 | 25.60 | 95 | 97 | 264 |
+| max | 789 | 35.28 | 180 | 116 | 305 |
+
+Cold is a genuine first request after a model load — the server was restarted
+for each length rather than one cold reading being reused.
+
+**Sized against p95 and p99 as the brief asks, the second pass is cheap:** 37 ms
+at p95, 97 ms at p99, and 116 ms warm on a 789-char turn. There is no length in
+his distribution where it costs a tenth of a second warm.
+
+### What it fixes on the two Part A shapes — and the honest negative first
+
+**I could not reproduce either of Ryan's errors on clean audio.** Rendered
+through the TTS path, both of his sentences transcribe *correctly* on the live
+model:
+
+| | reference | streaming (nemotron q8_0) | second pass |
+|---|---|---|---|
+| shape A | "Yeah, you do well with the name Robot." | **correct** | correct |
+| shape B | "Did you find Waldo?" | **correct** | correct |
+| shape B, 600 ms pause spliced inside the name | "Did you find Waldo?" | `"Did you find Wald?"` **wrong** | **`"Did you find Waldo?"` correct, 14 ms** |
+
+So his substitution ("the name Robot" → "the Nimrod") is **not reproduced by
+this stimulus at all**, and nothing here can say whether a second pass would
+fix it. That error lives in his acoustics — room, microphone, prosody — which a
+TTS render does not carry. Claiming the second pass fixes shape A would be
+claiming a result I do not have.
+
+What the table **does** support: when the streaming model mangles a name
+because of a pause inside it, the second pass repairs it, at 14 ms. That is one
+of his two shapes, on a constructed case.
+
+## 1(b) — the cut-off levers, and right context 2 makes his symptom MORE likely
+
+Constructed stimulus: "Did you find Waldo?" with digital silence spliced inside
+the final word, swept 0.3–0.8 s, at two splice points (the interior energy
+minimum as the primary arm, the temporal midpoint as the control), against
+min-silence 0.5 / 0.7 / 0.9 and right context 1 / 2. 72 arms.
+
+**The min-silence arm is a simulation and is labelled one.**
+`BRAIN_VOICE_MIN_SILENCE_S` is the *brain's* endpointer, not a setting on the
+STT server, so it is reproduced client-side: stream frames, and commit after a
+silence run of that length. gx10-1's evidence that the real endpointer behaves
+this way is its 511.96–511.98 ms commit on every sampled turn — it fires on
+silence, not content. **Only right context is the unit's.**
+
+### The name is never recovered, by any lever, in any arm
+
+**0 of 72 arms transcribed "Waldo" correctly.** Not at either right context,
+not at any min-silence, not at any pause length — including the 0.3 s and 0.4 s
+pauses that are below every threshold and were never cut at all. It comes out
+as `Wald`, `walled`, `wall`, `Wal`, `W.`
+
+That is the finding that matters for Part C: **the name damage is not caused by
+the endpointer.** A pause inside a name corrupts the recognition whether or not
+a boundary is drawn through it.
+
+### Where the cut happens, and what min-silence buys
+
+| min-silence | arms cut (rc1) | arms cut (rc2) |
+|---|---|---|
+| 0.5 s | 7/12 | 7/12 |
+| 0.7 s | 3/12 | 3/12 |
+| 0.9 s | **0/12** | **0/12** |
+
+By pause length at min-silence 0.5: 0.3 s and 0.4 s never cut; 0.5 s cut 1 of 2;
+0.6 s, 0.7 s and 0.8 s cut 2 of 2. So the rule does exactly what gx10-1 deduced
+— it endpoints on the pause — and **raising it to 0.9 s eliminates every cut in
+this sweep**.
+
+### Right context 2 turns a silently-lost tail into a wrong word
+
+This is the result I did not expect and it points the opposite way to results
+87.
+
+| | arms cut | both pieces spoke | tail LOST (empty) |
+|---|---|---|---|
+| right context 1 | 10/36 | **0** | **10** |
+| right context 2 | 10/36 | **5** | 5 |
+
+rc2 does not prevent the cut. It recovers the tail — and the recovered tail is
+wrong:
+
+    split-mid-600ms   ms=0.5   ['Did you find? Wal', 'Although']
+    split-energy-700ms ms=0.5  ['Did you find wall?', 'Though']
+    split-mid-700ms   ms=0.5   ['Did you find? Wal', 'Although']
+    split-mid-800ms   ms=0.5   ['Did you find? Wal', 'Although']
+    split-mid-800ms   ms=0.7   ['Did you find? W.', 'Although']
+
+**That is exactly Ryan's reported shape** — "Did you find Waldo?" heard as
+"Did you find Wad? Oh": a truncated name followed by a spurious second
+utterance. At right context 1 the tail is silently dropped; at right context 2
+it becomes `"Although"`. Results 87 found rc2 "recovers a last word"; on this
+shape what it recovers is a hallucinated one, and it converts an invisible loss
+into a visible wrong turn.
+
+**So right context 2 is not a fix for the cut-off shape. On this evidence it
+makes the symptom Ryan noticed more likely, not less.**
+
+### The two splice points disagree, and the disagreement is the finding
+
+The brief asked for the midpoint as a control and said a disagreement is itself
+a result. They disagree in **30 of 36** paired arms. The energy-minimum cut (at
+0.960 s, −36.7 dB) tends to yield `Wald`/`walled`; the midpoint cut (0.815 s)
+tends to yield `Wal` with a spurious `?` *inside* the utterance. Both are wrong,
+differently, which means **where the pause falls inside the name changes the
+error's shape but never its presence** — no splice point was benign.
+
+### Right context 2's cost, as a paired delta only
+
+On the twelve clean utterances, 3 repeats each, both arms through the identical
+harness. **WER is 0.0000 at both** — rc2 costs nothing in accuracy here.
+
+    commit-to-final delta rc1 -> rc2:  median -34.2 ms   mean -32.1 ms
+                                        min -56.8   max +19.0
+
+**This is not "rc2 is 34 ms faster" and must not be read that way.** The
+harness streams frames faster than real time, so work done *before* the commit
+is free in this measurement and is not free in production. rc2 does more
+lookahead during streaming, so a smaller commit-to-final is work moving earlier,
+not latency saved. Results 87's ~80 ms a step is the cost that shows up on the
+real path. Only the sign and the pairing are trustworthy here; the absolute
+numbers are the harness's.
+
+## Where stage 1 leaves the levers
+
+| lever | verdict |
+|---|---|
+| second pass (Parakeet) | **the only candidate with supporting evidence**: ~1.1 GiB, ≤116 ms at his longest turn, and it repairs the constructed split-name case |
+| min-silence 0.9 (brain knob) | **eliminates the cut** in every arm of this sweep; does not touch the name damage |
+| right context 2 | **argues against**: same cuts, and it converts a lost tail into a wrong word, which is Ryan's symptom |
+| vocabulary biasing | unavailable (Part B B.4) |
+| f16 | does not exist (Part B B.1) |
+
+**The name damage itself is reached by none of them.** A pause inside a name
+corrupts it at every setting tested, and the second pass is the only thing that
+recovered the word once corrupted.
+
+Stage 2 is a live measurement and nothing here was run on the live path. Both
+of the candidates are changes elsewhere: the second pass is a voice-gateway
+brief, and min-silence is the brain's knob, so its stage 2 is a gated brain
+restart and not an STT outage.

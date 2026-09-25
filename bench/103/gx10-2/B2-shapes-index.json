@@ -1,0 +1,14 @@
+[
+  {
+    "id": "shapeA",
+    "text": "Yeah, you do well with the name Robot.",
+    "file": "/home/ryan/bench-archive/103/shapeA.wav",
+    "duration_s": 3.6
+  },
+  {
+    "id": "shapeB",
+    "text": "Did you find Waldo?",
+    "file": "/home/ryan/bench-archive/103/shapeB.wav",
+    "duration_s": 1.84
+  }
+]

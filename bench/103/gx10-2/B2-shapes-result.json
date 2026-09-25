@@ -1,0 +1,29 @@
+[
+  {
+    "id": "shapeA",
+    "ref": "Yeah, you do well with the name Robot.",
+    "streaming": "Yeah, you do well with the name Robot.",
+    "second": "Yeah, you do well with the name robot.",
+    "second_ms": 18.0,
+    "streaming_ok": true,
+    "second_ok": true
+  },
+  {
+    "id": "shapeB",
+    "ref": "Did you find Waldo?",
+    "streaming": "Did you find Waldo?",
+    "second": "Did you find Waldo?",
+    "second_ms": 16.3,
+    "streaming_ok": true,
+    "second_ok": true
+  },
+  {
+    "id": "shapeB-split-600ms",
+    "ref": "Did you find Waldo?",
+    "streaming": "Did you find Wald?",
+    "second": "Did you find Waldo?",
+    "second_ms": 14.2,
+    "streaming_ok": false,
+    "second_ok": true
+  }
+]

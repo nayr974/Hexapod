@@ -1,0 +1,110 @@
+{
+  "mem_available_baseline_gib": 56.1,
+  "rows": [
+    {
+      "id": "len-p25",
+      "percentile": "p25",
+      "chars": 19,
+      "duration_s": 1.76,
+      "cold_ms": 20.8,
+      "warm_ms": [
+        12.6,
+        14.3,
+        9.8
+      ],
+      "warm_median_ms": 12.6,
+      "mem_available_with_parakeet_gib": 55.03,
+      "realtime_factor": 140.0
+    },
+    {
+      "id": "len-p50",
+      "percentile": "p50",
+      "chars": 32,
+      "duration_s": 2.24,
+      "cold_ms": 30.4,
+      "warm_ms": [
+        18.2,
+        17.1,
+        9.6
+      ],
+      "warm_median_ms": 17.1,
+      "mem_available_with_parakeet_gib": 55.0,
+      "realtime_factor": 130.9
+    },
+    {
+      "id": "len-p75",
+      "percentile": "p75",
+      "chars": 62,
+      "duration_s": 3.6,
+      "cold_ms": 19.9,
+      "warm_ms": [
+        26.8,
+        19.8,
+        12.6
+      ],
+      "warm_median_ms": 19.8,
+      "mem_available_with_parakeet_gib": 54.97,
+      "realtime_factor": 181.5
+    },
+    {
+      "id": "len-p90",
+      "percentile": "p90",
+      "chars": 109,
+      "duration_s": 5.44,
+      "cold_ms": 31.4,
+      "warm_ms": [
+        31.1,
+        24.2,
+        18.0
+      ],
+      "warm_median_ms": 24.2,
+      "mem_available_with_parakeet_gib": 55.03,
+      "realtime_factor": 224.9
+    },
+    {
+      "id": "len-p95",
+      "percentile": "p95",
+      "chars": 187,
+      "duration_s": 9.68,
+      "cold_ms": 36.2,
+      "warm_ms": [
+        37.4,
+        50.3,
+        23.0
+      ],
+      "warm_median_ms": 37.4,
+      "mem_available_with_parakeet_gib": 55.08,
+      "realtime_factor": 258.8
+    },
+    {
+      "id": "len-p99",
+      "percentile": "p99",
+      "chars": 575,
+      "duration_s": 25.6,
+      "cold_ms": 95.5,
+      "warm_ms": [
+        97.1,
+        116.5,
+        96.6
+      ],
+      "warm_median_ms": 97.1,
+      "mem_available_with_parakeet_gib": 55.04,
+      "realtime_factor": 263.7
+    },
+    {
+      "id": "len-max",
+      "percentile": "max",
+      "chars": 789,
+      "duration_s": 35.28,
+      "cold_ms": 180.4,
+      "warm_ms": [
+        133.8,
+        115.7,
+        102.9
+      ],
+      "warm_median_ms": 115.7,
+      "mem_available_with_parakeet_gib": 55.01,
+      "realtime_factor": 304.9
+    }
+  ]
+}
