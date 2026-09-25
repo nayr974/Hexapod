@@ -61,6 +61,55 @@ recommendation per shape; nothing lands without its own gated deploy
 brief (the STT unit is the robot's; a swap of its model or a second pass
 is a publish on the speech box, with the way back named).
 
+## Part B closed (2026-09-25 05:33Z, gx10-2, results 103 at 7bb00c0a); Part C waits on Part A
+
+INCIDENT FIRST: the live STT was down 22 s at 05:28:10Z during cleanup.
+`pkill -TERM -x nemo-speech` on one line with an echo saying "(not used --
+stopping by PID instead)": both halves ran, the stand-in and the live
+service are the SAME BINARY, `-x` killed the robot's transcriber, and the
+echo asserted the opposite of what the line had done. Started by hand
+05:28:24Z, /health 200 at 05:28:32Z. Impact unknown (the turn store is on
+gx10-1; gx10-1 reads the window). Two unit properties found, unchanged:
+`Restart=on-failure` does not fire on SIGTERM (clean exit), so a kill
+leaves the robot deaf with NRestarts 0; and the unit reads `active` ~8 s
+before /health answers (no ExecStartPost barrier), so active is not
+serving. Both go to task 107.
+
+B.4 IS A TRAP: `speech_contexts` is accepted and PARSED on /v1/realtime
+(malformed payloads refused by name) and changes nothing: 10 of 10
+transcripts byte-identical to the unbiased arm at boost 1/5/20/100/1000,
+on the batch route and via the CLI's own flags, with the errors it should
+have fixed being exactly the boosted house words (Sortformer -> "Sort
+former", Nemotron -> "Nematron", coxa -> "cocca", tripod gait -> "tripod
+gate"); the boosting knobs exist as strings in the binary and no
+subcommand accepts them. Present, not wired, not a lever on 0.1.0; a
+per-session request field, so if a release wires it the change is the
+gateway's, no STT restart. Parsing is not applying.
+
+B.1 BLOCKED upstream: no f16 GGUF exists for the repo, `pull` takes no
+quantisation argument, no converter ships. Two facts worth more than the
+bench: the GGUF is MIXED precision (272 q8_0, 351 f32, 30 f16 of 653
+tensors; under half quantised), and NVIDIA publishes no WER for the GGUF
+against full precision, so the quantisation's cost is unmeasured upstream
+too. That is the answer to Ryan's "are we using a quantized version":
+partly, and nobody has measured what it costs.
+
+B.2 works and is thin: Parakeet TDT 0.6b v3 (already on the box) fixes one
+word in ten utterances (coxa) and breaks none, WER 0.0779 -> 0.0679 with
+numbers normalised, 21 ms warm; cost understated (warm server, committed
+audio, a second model resident beside Tier B); re-measured on the real
+path before Part C names it. B.3 NOT answered: rc2 error-for-error
+identical to rc1 on a set whose "cut" utterances were complete sentences;
+needs Part A's real cut-offs. The harness's commit-to-final is not
+latency (frames faster than real time) and is never read against results
+87's 41 ms. Two self-corrections: a BETTER label on equal WERs (unrounded
+against rounded); c01's "worse" was ITN (seventeen vs 17).
+
+RULED: every lever tested leaves the house-word errors untouched, so Part
+C promises nothing until Part A says what Ryan's errors are. Part A is
+his: a handful of bad transcripts from the console's turns view with
+what he actually said, when he has a moment; the shapes sort from there.
+
 ## Hazards
 
 Stand-in only until Part C; the live STT, its key file and its unit
