@@ -121,87 +121,6 @@ state changed — no model, no key file, no argv, no bind address.
 
 # Part C — the same two edits on `tts-qwen3-vc`, and Tier B brought into line
 
-<<<<<<< HEAD
-`tts-qwen3-vc` carries both defects and was not touched. That is a second
-deploy brief, and after this one there is no argument left about whether the
-fix works: it was driven here.
-
-## The consumer's read, from gx10-1 (2026-09-25 05:39:21.967Z)
-
-gx10-2 restarted its STT unit at 05:36Z under this task. Nothing on that
-box can stand in for the consumer's read, so this is the brain's own
-probe, over the point-to-point link, to the address the **running brain**
-is configured with (`BRAIN_VOICE_STT_URL`'s host, read from the child pid
-holding the store open; the value itself is not printed):
-
-    stt      192.168.200.2:18801   answered=True   HTTP 404   0.6 ms
-    tts      192.168.200.2:8013    answered=True   HTTP 200   2.4 ms
-    tier_b   192.168.200.2:8004    answered=True   HTTP 401   10.1 ms
-
-**STT is answering over the link. The clause is ANSWERS, not 200** -- the
-STT root is not a route and **404 is its healthy answer**, exactly as Tier
-B's healthy answer is 401. A naive `== 200` test would call two of these
-three dead. The failure mode this distinguishes is a **connect error or a
-timeout**: during the 104-minute outage of 2026-09-24 all three read HTTP
-000 at six seconds.
-
-**What this read does and does not cover.** It covers the consumer's
-reachability of the unit after the restart, from the box that actually
-consumes it, at 0.6 ms. It does **not** exercise a websocket session --
-the probe is a GET on the root -- so it says the port answers, not that a
-transcription session establishes. And **no voice session has been open
-since 04:16:47.949Z**, so nothing here is evidence about behaviour under
-an open session; that distinction is the same one drawn for the 05:28Z
-incident in results 103.
-
-### The stronger confirmation: Ryan's own turns, 05:39:41Z onward
-
-He spoke about eighteen seconds after the probe above, which is a real
-transcription session and not a GET on a root. **Counts and timings only;
-no text of his was read.**
-
-    turns.id 7551  05:39:41.563Z  user       final 10 chars
-    turns.id 7553  05:39:58.593Z  user       final 34 chars
-
-Both on `socket_id 7c8e29f4`, with a `stt_diarization` row at 05:39:33.593Z
-opening the session. The STT's own legs, from each row's `speech_end`
-anchor:
-
-    7551:  first_partial 436.2 ms   commit 511.962 ms   final 553.6 ms
-    7553:  first_partial -910.9 ms  commit 511.913 ms   final 558.4 ms
-
-**So the restarted unit transcribes, not merely answers.** `commit` at
-511.9-512.0 ms is `BRAIN_VOICE_MIN_SILENCE_S = 0.5` behaving exactly as
-task 82/83 set it, and the final follows within 47 ms of the commit.
-
-**AND THESE ROWS CONFIRM RESULTS 95 A's DIAGNOSIS LIVE, on turns taken
-after it was written.** The `speech_end` rows report
-
-    7551  first_heard = -4,972,457.055 ms   (-82.9 MINUTES)
-    7553  first_heard =    -13,953.569 ms
-
-while the paired `attach` rows carry the real figure, 1,370.1 ms and
-1,793.7 ms after attach. Reconstructed across the pair:
-
-    7551:  eos->attach 1,701.0 + attach->first_heard 1,370.1 =  3,071.1 ms
-    7553:  eos->attach 1,850.0 + attach->first_heard 1,793.7 =  3,643.7 ms
-
-**Both land inside results 95 A's reconstructed 2.6-4.8 s band (p50
-3,134.6 ms), and both match what Ryan reported hearing in results 44.**
-The field itself is off by 83 minutes on one of them.
-
-**A SECOND STAMP FAULT, NOT THE ONE 95 A NAMED:** `7553` reports
-**`first_partial = -910.9 ms`** -- a partial transcript arriving nine
-hundred milliseconds *before* the end of speech it is anchored to. On
-7551 the same leg reads +436.2 ms. A negative first_partial is not the
-`_audio_run_id` fallback at `session.py:4020`; it is its own question and
-is **not** diagnosed here. Recorded so it is not lost.
-
-**What this does confirm, plainly:** the restarted STT opened a session,
-produced partials, committed on the silence threshold and finalised,
-twice, for a real speaker. **What it still does not confirm** is the
-readiness barrier under a SIGTERM -- that remains gx10-2's own receipt.
-=======
 Same shape, same drive. **The voice engine now recovers from a signal in 49.8 s
 with no hand**, where before it would have stayed mute exactly as the STT did.
 
@@ -310,4 +229,84 @@ bound applies at its next start and the swap-day engine kept serving throughout.
 
 gx10-1 confirming STT and TTS over the link from the brain's side. Nothing on
 this box substitutes for that.
->>>>>>> origin/main
+
+`tts-qwen3-vc` carries both defects and was not touched. That is a second
+deploy brief, and after this one there is no argument left about whether the
+fix works: it was driven here.
+
+
+## The consumer's read, from gx10-1 (2026-09-25 05:39:21.967Z)
+
+gx10-2 restarted its STT unit at 05:36Z under this task. Nothing on that
+box can stand in for the consumer's read, so this is the brain's own
+probe, over the point-to-point link, to the address the **running brain**
+is configured with (`BRAIN_VOICE_STT_URL`'s host, read from the child pid
+holding the store open; the value itself is not printed):
+
+    stt      192.168.200.2:18801   answered=True   HTTP 404   0.6 ms
+    tts      192.168.200.2:8013    answered=True   HTTP 200   2.4 ms
+    tier_b   192.168.200.2:8004    answered=True   HTTP 401   10.1 ms
+
+**STT is answering over the link. The clause is ANSWERS, not 200** -- the
+STT root is not a route and **404 is its healthy answer**, exactly as Tier
+B's healthy answer is 401. A naive `== 200` test would call two of these
+three dead. The failure mode this distinguishes is a **connect error or a
+timeout**: during the 104-minute outage of 2026-09-24 all three read HTTP
+000 at six seconds.
+
+**What this read does and does not cover.** It covers the consumer's
+reachability of the unit after the restart, from the box that actually
+consumes it, at 0.6 ms. It does **not** exercise a websocket session --
+the probe is a GET on the root -- so it says the port answers, not that a
+transcription session establishes. And **no voice session has been open
+since 04:16:47.949Z**, so nothing here is evidence about behaviour under
+an open session; that distinction is the same one drawn for the 05:28Z
+incident in results 103.
+
+### The stronger confirmation: Ryan's own turns, 05:39:41Z onward
+
+He spoke about eighteen seconds after the probe above, which is a real
+transcription session and not a GET on a root. **Counts and timings only;
+no text of his was read.**
+
+    turns.id 7551  05:39:41.563Z  user       final 10 chars
+    turns.id 7553  05:39:58.593Z  user       final 34 chars
+
+Both on `socket_id 7c8e29f4`, with a `stt_diarization` row at 05:39:33.593Z
+opening the session. The STT's own legs, from each row's `speech_end`
+anchor:
+
+    7551:  first_partial 436.2 ms   commit 511.962 ms   final 553.6 ms
+    7553:  first_partial -910.9 ms  commit 511.913 ms   final 558.4 ms
+
+**So the restarted unit transcribes, not merely answers.** `commit` at
+511.9-512.0 ms is `BRAIN_VOICE_MIN_SILENCE_S = 0.5` behaving exactly as
+task 82/83 set it, and the final follows within 47 ms of the commit.
+
+**AND THESE ROWS CONFIRM RESULTS 95 A's DIAGNOSIS LIVE, on turns taken
+after it was written.** The `speech_end` rows report
+
+    7551  first_heard = -4,972,457.055 ms   (-82.9 MINUTES)
+    7553  first_heard =    -13,953.569 ms
+
+while the paired `attach` rows carry the real figure, 1,370.1 ms and
+1,793.7 ms after attach. Reconstructed across the pair:
+
+    7551:  eos->attach 1,701.0 + attach->first_heard 1,370.1 =  3,071.1 ms
+    7553:  eos->attach 1,850.0 + attach->first_heard 1,793.7 =  3,643.7 ms
+
+**Both land inside results 95 A's reconstructed 2.6-4.8 s band (p50
+3,134.6 ms), and both match what Ryan reported hearing in results 44.**
+The field itself is off by 83 minutes on one of them.
+
+**A SECOND STAMP FAULT, NOT THE ONE 95 A NAMED:** `7553` reports
+**`first_partial = -910.9 ms`** -- a partial transcript arriving nine
+hundred milliseconds *before* the end of speech it is anchored to. On
+7551 the same leg reads +436.2 ms. A negative first_partial is not the
+`_audio_run_id` fallback at `session.py:4020`; it is its own question and
+is **not** diagnosed here. Recorded so it is not lost.
+
+**What this does confirm, plainly:** the restarted STT opened a session,
+produced partials, committed on the silence threshold and finalised,
+twice, for a real speaker. **What it still does not confirm** is the
+readiness barrier under a SIGTERM -- that remains gx10-2's own receipt.
