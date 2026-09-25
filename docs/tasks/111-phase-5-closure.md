@@ -221,6 +221,13 @@ id when they occur (a stir emits the body frame for the first time), so the
 gate is seen to act and not only to log. Results 111 §6.3.12 closes on that
 read.
 
+E.4 LIVE (2026-09-25 19:48Z, gx10-1): deliberate gated restart at 19:46:51Z (quiet 5,262
+s), child 423879, `BRAIN_GATE_REST=enforce` off the child, arm T's prompt and
+the aligner unchanged (skipped 0, slack 567). The closing read (first stir
+and first wake by id, the stir's body frame on the Pi) waits for Ryan's
+first night home; the way back is shadow at a restart, taken unasked on a
+misfire.
+
 ## Order and cadence
 
 Part A this weekend (record only). Part E's questions to Ryan in one
