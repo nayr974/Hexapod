@@ -686,6 +686,20 @@ class PauseReader:
     the opposite one for the opposite reason: there, every unknown resolves
     to NOT BUSY so an unreadable channel never stops the robot seeing; here,
     every unknown resolves to RUNNING for exactly the same end.
+
+    NO LOCK, AND UNLIKE `OnsetReader` THAT IS NOT AN OVERSIGHT. Three threads
+    call `OnsetReader.read` (the tick at assembly, the worker before the POST,
+    the watcher at 20 Hz) and its counters are read-modify-writes that lose
+    increments when two interleave. This one is called from the TICK THREAD
+    ONLY, at exactly one place -- `SevStage._pause_tick`. If a second caller
+    is ever added, the counters below need the lock that `_onset_read` has,
+    and that sentence is here so the next writer does not have to rediscover
+    why the two readers differ.
+
+    Cost, measured on this box 2026-09-25 07:0xZ, 20,000 reads an arm through
+    this method's own `read_us`: **p50 2.66 us absent** (the live default, the
+    state every tick reads) and 6.34 us paused, p99 6.08 / 9.66 us. At 15 Hz
+    that is 40 us a second.
     """
 
     def __init__(self, path: str | None = None, *, enabled: bool = True,

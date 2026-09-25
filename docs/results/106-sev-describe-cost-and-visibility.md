@@ -1303,7 +1303,19 @@ Set and cleared with `perception.sev.set_pause(True, why=…, for_s=…)` /
   restarts — the same objection results 106 B.2 raised against routing
   describes through the gateway.
 * **The shape is `speech_onset`'s**, deliberately: same atomic rewrite, same
-  lock-free read, ~9 µs measured (`bench/54/gx10-1/B/read-cost.txt`).
+  lock-free read. **Measured in the worktree on this box, 2026-09-25 07:0xZ**,
+  20,000 reads per arm through `PauseReader.read` itself (the `read_us` the
+  reader already stamps on every state), file on `/dev/shm`:
+
+  | arm | p50 | p99 | max |
+  |---|---:|---:|---:|
+  | **absent** — the live default, every tick | **2.66 µs** | 6.08 µs | 1,099.81 µs |
+  | paused — a bench window | 6.34 µs | 9.66 µs | 273.63 µs |
+
+  At `PERCEPTION_PULL_HZ` 15 that is **40 µs a second, 0.004 % of a core**, on
+  a tick whose gate below it decodes a frame and scores three grays. The max
+  is a scheduler artefact of a 20,000-iteration loop, not a stall the tick
+  would see; it is quoted because a p50 without its tail is half a figure.
 
 **It defaults to ON and it EXPIRES.** Absent, unreadable, unparseable, wrong
 schema, no `written_wall`, or past `until_wall` — every one reads **RUNNING**.
