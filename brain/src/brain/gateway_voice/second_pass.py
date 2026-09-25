@@ -115,6 +115,12 @@ class SecondPassResult:
     streaming_chars: int
     second_pass_chars: int | None
     differs: bool | None
+    #: The HTTP status when the engine answered with one, else `None`. A 401
+    #: is a WRONG KEY and must be diagnosable from the row: an auth failure
+    #: that reads only as "error" sends an operator to tune a deadline that
+    #: was never the problem. The status is not a secret; the key is, and no
+    #: key, text or body goes on the row or in the log.
+    http_status: int | None = None
 
     @property
     def used_second_pass(self) -> bool:
@@ -178,10 +184,15 @@ async def transcribe(
                                 n_stream, None, None)
     except (urllib.error.URLError, OSError, ValueError, json.JSONDecodeError) as e:
         ms = (time.monotonic() - t0) * 1000.0
-        log.info("voice: second pass failed (%s); keeping the streaming final",
-                 type(e).__name__)
+        #: `HTTPError` subclasses `URLError`, so an auth failure already lands
+        #: here rather than in the timeout branch -- the status is what was
+        #: missing, not the classification.
+        status = getattr(e, "code", None)
+        log.info("voice: second pass failed (%s%s); keeping the streaming final",
+                 type(e).__name__, f" {status}" if status else "")
         return SecondPassResult(SOURCE_ERROR, streaming_text, round(ms, 1),
-                                n_stream, None, None)
+                                n_stream, None, None,
+                                http_status=int(status) if status else None)
     ms = (time.monotonic() - t0) * 1000.0
     if not (text or "").strip():
         #: An empty transcript is not an improvement on a final that has words.

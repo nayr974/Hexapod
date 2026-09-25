@@ -346,6 +346,7 @@ __all__ = [
     "TURN_MARKS_READS",
     "MARKS_SECOND_PASS_CHARS",
     "MARKS_SECOND_PASS_MS",
+    "MARKS_SECOND_PASS_STATUS",
     "MARKS_SECOND_PASS_TRUNCATED",
     "MARKS_SPEECH_END_KEY",
     "MARKS_STREAMING_CHARS",
@@ -1338,6 +1339,11 @@ MARKS_TEXTS_DIFFER = "texts_differ"
 #: streaming model did and a difference between them is not evidence about
 #: the models.
 MARKS_SECOND_PASS_TRUNCATED = "second_pass_truncated"
+#: The engine's HTTP status when it answered with one, else `None`. A 401 is
+#: a wrong key and has to be diagnosable from the row without anyone reading a
+#: log: an auth failure that reads only as "error" sends an operator to tune a
+#: deadline that was never the problem. The status is not a secret.
+MARKS_SECOND_PASS_STATUS = "second_pass_status"
 
 TURN_MARKS_WRITES: frozenset[str] = frozenset({
     EVENT, MARKS_RUN_ID, MARKS_SESSION_ID, MARKS_SOCKET_ID, MARKS_CLIENT_MSG_ID,
@@ -1347,7 +1353,7 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_MIC, MARKS_SPEECH_END_KEY,
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_STREAMING_CHARS,
     MARKS_SECOND_PASS_CHARS, MARKS_TEXTS_DIFFER,
-    MARKS_SECOND_PASS_TRUNCATED,
+    MARKS_SECOND_PASS_TRUNCATED, MARKS_SECOND_PASS_STATUS,
 })
 
 #: `brain/turn/why.py:find_turn_marks_id` joins a dropped turn to its row on

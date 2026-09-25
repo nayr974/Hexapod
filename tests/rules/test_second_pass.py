@@ -216,3 +216,45 @@ def test_the_declared_keys_and_the_written_keys_agree():
     for name in ("stt_source", "second_pass_ms", "streaming_chars",
                  "second_pass_chars", "texts_differ", "second_pass_truncated"):
         assert name in TURN_MARKS_WRITES, name
+
+
+# ------------------------------------------------- a 401 is not a slow service
+
+
+def test_a_401_reads_as_an_error_with_its_status_not_as_a_timeout():
+    """A wrong or missing key must be DIAGNOSABLE from the row.
+
+    An auth failure that lands in the timeout path is indistinguishable from a
+    slow engine, and the operator then tunes a deadline that was never the
+    problem. The HTTP status is not a secret -- the key is, and no key, text or
+    body goes on the row.
+    """
+    import urllib.error
+
+    def unauthorised(url, pcm, key, timeout):
+        raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+
+    r = run(post=unauthorised, deadline_ms=250)
+    assert r.source == SOURCE_ERROR, "a 401 is an error, never a timeout"
+    assert r.text == STREAM, "and it still fails open"
+    assert r.http_status == 401, "the status is on the result, so the row can carry it"
+
+
+def test_a_transport_failure_has_no_status_rather_than_a_made_up_one():
+    def refused(url, pcm, key, timeout):
+        raise OSError("connection refused")
+
+    r = run(post=refused)
+    assert r.source == SOURCE_ERROR
+    assert r.http_status is None, "absent, never a stand-in value"
+
+
+def test_a_timeout_carries_no_status_either():
+    def slow(url, pcm, key, timeout):
+        import time
+        time.sleep(0.30)
+        return BETTER
+
+    r = run(post=slow, deadline_ms=100)
+    assert r.source == SOURCE_TIMEOUT
+    assert r.http_status is None

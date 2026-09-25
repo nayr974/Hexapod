@@ -127,7 +127,8 @@ def turn_marks_row() -> dict:
         # to say what the block's keys are when it is present.
         stt_source={"stt_source": "second_pass", "second_pass_ms": 21.0,
                     "streaming_chars": 18, "second_pass_chars": 19,
-                    "texts_differ": True, "second_pass_truncated": False},
+                    "texts_differ": True, "second_pass_truncated": False,
+                    "second_pass_status": 200},
     )
 
 
