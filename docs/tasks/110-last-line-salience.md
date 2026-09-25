@@ -239,6 +239,27 @@ rewriting history.py under test-orders: a mutation harness is a writer
 like any agent. Results 110 created by gx10-2 (A.1 and the arms are
 gx10-1's, absent by ownership); the rule in docs/rules/brain-core.md.
 
+## A.2 ran (2026-09-25 22:45Z, gx10-1): raw classes, verdict pending the analyst
+
+Finished 21:19:26Z, read at 22:42Z (83 min idle: the detached job had no
+scheduled read; gx10-1's own fault, named). 75 of 75 cells, 305 rows, 300
+kept, drop rate 1.6 percent; SEV paused per cell and resumed itself; leak
+checks clean. UNDERSTOOD / LOST-OTHER / LOST-ASKS / ADJUDICATE: A1 (live)
+28 / 33 / 13 / 1; A2 (second control draw) 17 / 40 / 13 / 5; B1 (header)
+19 / 39 / 15 / 2; B2 (recap tail) 48 / 18 / 2 / 7. McNemar one-sided over
+25 units: A2 vs A1 b7 c2 p 0.9805 (the null band); B1 vs A1 b7 c2 p 0.9805,
+identical to the null band, so B1 is indistinguishable from doing nothing;
+B2 vs A1 b2 c8 p 0.0547. Flagged, not concluded: p 0.0547 is not < 0.05, by
+0.0047; ADJ rose on B2 from 1 to 7, the fourth PASS clause failing on its
+own; and the null band is enormous, two byte-identical control arms
+differing by 11 rows (28 against 17, 37 against 23 percent), which makes
+B2's +20 more credible than the p alone and means the bench's power was
+overestimated. The verdict is applied as the rule states it; any
+reinterpretation is prospective and labelled. The analyst runs against
+sections 4 and 5 with the sensitivity reading at MIN_ANCHORS 2, the ADJ
+count on every table, and B2's cost (65 uncached tokens, +254 chars) beside
+its effect.
+
 ## Hazards
 
 Ryan's conversation: the archive's replies by id and length for the bench
