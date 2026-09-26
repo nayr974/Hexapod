@@ -454,6 +454,67 @@ gx10-1's substring-match fault (`grep "Store("` matching `LedgerStore(`)
 recorded in its words: a class name grepped as a substring is not a search
 for that class, the every-spelling rule inverted.
 
+## The perception publish DONE (2026-09-26 10:58Z record; gx10-1's step line 10:53:21Z)
+
+Receipt on the tree restarted from: 6,445 passed, 22 skipped, 1 xfailed,
+exit 0; perception/ and tests/ 0 dirty in the same call as the restart;
+tree 73780e8e. Perception wrapper 3223310 / child 3223331 (up since
+2026-09-25 08:22:31Z) to wrapper 2302712 / child 2302728 at
+2026-09-26T10:53:21Z, NRestarts 0. Publishes fd93a831 (D.7), aa457ea7 (E.9's
+lever OFF), 8b2177a5 and d5060648 (the 106 pause-row fix), 64b52429 (Part
+A's ANON_THETA comments). Read off the running process:
+PERCEPTION_SEV_MOTIONFIRE_GRACE_S unset (0.0, E.9 OFF), PERCEPTION_SEV_PAUSE_PATH
+unset (D.7's default); E.9's counters present at 0 (`skipped_motion_absent`,
+`motionfire_failopen`), which is how the new code is known live; sev.ticks
+1,319,974 to 829 and described 2,023 to 1 (the pre-restart stage_counters
+saved); the first sev_call after the restart (10:53:29.001Z) carries
+`non_event_reason model_none`. Method note, gx10-1's: a `ts >=
+'…10:53:21'` filter's first row was the DYING process's final
+tick_summary, written in the restart's own second, and read for a moment
+as the new code not being live; the boundary second holds the old process
+on its way out. Added to CLAUDE.md's ts-bound family.
+
+FINDING, not part of the publish: a test writes into the LIVE keyframe
+directory. `/run/user/1000/hexapod-perception/sev-keyframes/` holds 12
+one-byte files stamped within 13 ms at 10:50:55Z, during the receipt's
+`make test` with the old child live; `tests/rules/test_perception_part_d_sev.py:159-164`'s
+`_stage()` isolates three things ("no worker thread, no speech probe and
+no pause file") and not the fourth, never passing `keyframe_dir`, so every
+emitting test through it writes `sev_<hex>.jpg` to `default_keyframe_dir()`,
+indistinguishable by name from real keyframes to any consumer listing the
+directory; the sibling `test_perception_sev.py` passes `tmp_path / "kf"`
+in three places. Same class as this morning's `test_playback_gates.py`, in
+the directory D.7 had just moved so another process could not interfere
+with it. RULED: gx10-1 fixes it BEFORE the brain restart's receipt (which
+would otherwise write twelve more): in a worktree, `_stage()` takes a
+`keyframe_dir` argument every caller passes from `tmp_path`, plus a guard
+test that the default directory is untouched by the file's tests (seen to
+fail against the old factory), green, committed, pulled; and the 12
+one-byte files are removed by name after each is confirmed 1 byte and
+inside the receipt's window (they are this box's own run's litter, not
+data). Then the mincore read, the pull, the gated brain restart.
+
+## The keyframe leak fixed, the litter gone (2026-09-26 11:25Z record; gx10-1; on origin as c5fb64c7: a8584d8f was the pre-push local hash and does not resolve here; my record first said "in HEAD" because the check that would have refused it printed `fatal` into a chain that went on to write, the verification-that-does-not-gate fault in my own hand; corrected 11:27Z)
+
+The receipt that matters: the live keyframe directory listed 12 files
+before a full `make test` on the fixed tree and 12 after, listings
+identical, mtime unchanged at 10:50:55.732; 6,448 passed (6,445 plus the
+three new tests). The twelve then removed by name, each verified 1 byte
+and inside the 13 ms window, a `find` for anything outside that predicate
+returning 0; the directory left empty and present. Two things better than
+the brief: `_stage` takes `tmp_path` positionally and first, so a
+forgotten fixture is a TypeError at the call, the failure made impossible
+rather than detected; and the tripwire monkeypatches
+`sev.default_keyframe_dir` (the one fallback both `SevStage.__init__` and
+`write_keyframe` share) and asserts at every test's teardown, autouse, that
+it was never CALLED. Against a listing guard: a listing can only recognise
+litter it can name (these twelve differed from robot output by size alone,
+a test emitting a real JPEG would have been invisible); the call fires on
+tests merely POINTED at the live path (30 of the 32 reds in the must-fail
+run never emit); and its must-fail receipt costs nothing, where a
+directory guard's must-fail receipt would BE the damage. `sev.py`
+unchanged; the writer was right.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

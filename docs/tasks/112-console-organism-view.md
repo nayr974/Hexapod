@@ -669,6 +669,73 @@ corrected where wrong and confirmed where right, the live mute included.
 Part C next: the file-layout message before C.1's first commit, after
 reading A.1 and A.2 on origin.
 
+## 0016's mincore read: unchanged; and the page-cache premise does not hold on this engine (2026-09-26 11:38Z record; gx10-1's report, 11:34 to 11:36Z)
+
+BEFORE 11:34:42Z: 36 files, 25,839,731 pages, 884 resident (0.0034 percent,
+0.003 of 98.57 GiB). AFTER 11:36:34Z, 0016 applied to a /dev/shm `.backup`
+copy (521 MB, ledger 662,315 rows, index +21 MB in 0.69 s): 884 of
+25,839,731, identical per file (shard 00035 844 of 680,394; 00036 40 of
+2,361). buff/cache 14 GiB both reads; MemAvailable 11.33; pressure 0.00;
+Tier A /v1/models 200 at 11:36:53Z. The instrument validated before the zero
+was believed: a 64 MB owned file read 16,384 of 16,384 resident, then 0 of
+16,384 after `posix_fadvise(DONTNEED)` (task 53 D.4's control); the script
+calls libc mmap/mincore/munmap directly and never READS the file (a read
+would populate the cache it measures; a first ctypes attempt failed on a
+PROT_READ buffer). Script at bench/112/gx10-1/mincore.py. THE FINDING: the
+engine serving now (pid 317119, `vllm serve
+local-inference-lab/Qwen3.8-Flash-Next-NVFP4 … --safetensors-load-strategy
+lazy`, no `--speculative-config`) HAS NO N-GRAM TABLE; the 47.68 GiB table
+in CLAUDE.md's page-cache rule belonged to the QAD checkpoint, and the
+weights hold 3.5 MB of 98.57 GiB in cache. On this engine there is nothing
+resident on the NVMe for a 21 MB write to evict; 0016 needs no announced
+outage, and the reason is stronger than "21 MB is small". The rule is NOT
+relaxed (the next engine may mmap a table again; its instrument clause is
+what established this); a dated note goes beside it. The three plans on
+the copy: the series' filtered query BEFORE `SEARCH … USING INDEX
+ledger_source_ts (source=?) | USE TEMP B-TREE FOR ORDER BY`, AFTER `SEARCH …
+USING INDEX ledger_source_event_id (source=? AND <expr>=?)` (no temp
+b-tree); the source-only control and a production ledger reader both MOVE
+from `ledger_source_ts` onto the new index and keep the temp b-tree, so
+every production ledger reader's plan changes though 0016 was written for
+the series; a reader passing `order="id desc"` is unaffected in order,
+which is the population the eight red tests were about. The ms figures
+(269.6 to 10.5) are NOT quoted as latency: BEFORE ran first on a fresh copy
+and warmed it for AFTER. The copy removed (/dev/shm back to 1.7 G).
+gx10-1 proceeds to the pull and the gated restart.
+
+## gx10-1 pulled to a7a5edd7; the restart held for a gate that gates (2026-09-26 11:48Z record)
+
+The pull was docs only (112's code had arrived at the 10:42:11Z pull,
+73780e8e). 0016 is UNAPPLIED, read by version order: schema_migrations top
+is 15 retired_reason, `state.schema_version` 15, the only ledger index
+`ledger_source_ts`; and the nightly could not have applied it, because
+`git reflog --date=iso` puts 0016's file in the live tree at 10:42:11Z, six
+and a half hours after 04:00. D6 RESOLVES in HEAD (b3ca2c85 an ancestor;
+`_preoccupation_badge` at overview_views.py:143-158 reads `concerns`,
+requires a non-empty list, returns `{present, n, age_s}` off the freshest
+`last`): D6 CLOSED here; the card plan's line is gx10-1's to close when its
+agent is out of bench/112/gx10-1/. Gates in hand: lint clean; 6,455 passed,
+22 skipped, 1 xfailed in 374.62 s from 11:38:29Z; brain.service repo file
+identical to the installed one (units-install a no-op); Tier A /v1/models
+200 on 127.0.0.1:18300. gx10-1's own note: a first probe read 000 on :8000;
+the engine's argv says `--port 18300`, and a wrong-port 000 reads exactly
+like a dead service (the third near-filing this session); the port is now
+in the gate. WHY HELD: no standalone quiet gate exists on the box (the
+four clauses live only inside bench harnesses 104, 109, 94, 73), which is
+how 08:07:28Z happened; an agent is building bench/112/gx10-1/quiet_gate.py
+(latest state per run_id for clause 1; the serve line bounding clause 2
+with `aborted_for_voice` excluded; 18300 for clause 3; one probe each to
+STT ws :18801 and TTS :8013 for clause 4 with 404/401/426 healthy and only
+000 dead), its deliverable the receipt: each clause driven to OPEN and to
+SHUT against fixtures built by calling the writer, exit codes printed, and
+a port where nothing listens to prove it tells "answered non-200" from
+"did not answer". Ryan away, so the 600 s clause does not bind and the
+direct read decides. The restart then goes in one chained call (gate, git
+status, systemctl, non-zero before systemctl on SHUT), the step line
+naming the new child pid, a7a5edd7, the knobs off the child's environ, and
+0016's application from schema_migrations afterwards; mincore.py commits
+once the agent is out of that directory.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
@@ -689,6 +756,37 @@ needs it, served from self under the CSP.
 C.4. Every phase lands green with `tests/contract/test_console_spa.py`'s view
 list updated, and is looked at by Ryan on the console before the next phase
 starts; his reading of each domain page is the acceptance.
+
+## Part C's file layout and the bundle cap (2026-09-26 10:53Z, gx10-2's message before C.1's first commit); RULED
+
+Measured on console/index.html at HEAD: 92,935 B raw, 27,390 B gzipped (js
+82,548 / 23,860, 87 percent of the gzip); caps 131,072 / 32,768; headroom
+5,378 B gzipped, about 332 lines of JS at this file's density. C.1 alone
+(three-mode shell, status strip, six-node map with heartbeats and four
+pulse sources, the shared store) does not fit, and C.2/C.3 are several
+times C.1. The cap's own comment (test_console_spa.py:39-44) says it is a
+tripwire for a toolchain change sized for one more view, not a page-weight
+budget; Part C is exactly the growth it was not written to block. RULED as
+gx10-2 proposed: ONE FILE (atomic under StaticFiles; a split can pair a new
+index.html with an old app.js mid-pull); MAX_BYTES 131,072 to 393,216 and
+MAX_GZIP_BYTES 32,768 to 98,304 (3x today's use, and 96 KiB gzipped still
+arrives instantly over the head link); a new
+`test_no_line_is_minified_or_vendored` with a 600-char ceiling (measured:
+1,652 lines, median 58, longest 522; a minified or pasted library is one
+line of tens of thousands), which is the direct check the size cap was a
+proxy for, beside the existing no-build-step and nothing-outside-this-box
+tests; the cap comment rewritten to say it is a weight budget with the
+tripwire named as the line-length test. Two conditions: the cap raise and
+the new test land as their OWN commit before C.1's first, so no limit is
+raised in the commit that needs it (gx10-2's own concern); and the
+line-length test is seen to fail first, against a fixture line of 601+
+chars, with the failure in results 112. Layout accepted as stated: one
+<style>, one <script>; sections store, router, map, domain cards, entity
+pages, SVG primitives, the Live wall's components moved not rewritten;
+domains left to right WORLD, PERCEIVE, FEEL, THINK, ACT, REMEMBER (Ryan's
+order, "the progression of inputs to outputs"); a domain with no source
+shows the API's `absent` reason, never a stub; developed in a worktree and
+pulled only when green. C.1 may start.
 
 ## Hazards
 

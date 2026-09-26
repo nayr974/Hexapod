@@ -69,6 +69,7 @@ import json
 import pathlib
 import shutil
 
+import perception.sev as sev_module
 import pytest
 from perception.row_keys import SEV_CALL, SEV_DROPPED, SEV_EVENT, SEV_PAUSED, SEV_RESUMED
 from perception.sev import (
@@ -156,12 +157,95 @@ class _Faces:
                                    "frame_wh": (1920, 1080)})()
 
 
-def _stage(client=None, store=None, **kw) -> SevStage:
-    """A stage with no worker thread, no speech probe and no pause file."""
+@pytest.fixture(autouse=True)
+def _keyframes_never_default(monkeypatch, tmp_path):
+    """THE TRIPWIRE: no test in this file may reach `default_keyframe_dir()`.
+
+    `_stage` passing `keyframe_dir` fixes the twenty-five call sites that exist
+    today; this fixture is what stops the defect returning through the
+    twenty-sixth. It replaces `sev.default_keyframe_dir` -- the ONE function
+    that both `SevStage.__init__` (`sev.py:2370`) and `write_keyframe`
+    (`sev.py:2109`) fall back to -- with a tripwire that records every call and
+    returns a path under `tmp_path`, and it fails the test at its own teardown
+    if the tripwire was ever reached.
+
+    WHY THIS SHAPE AND NOT THE OTHER ONE. The alternative guard reads the real
+    `default_keyframe_dir()` and asserts that nothing this file created is in
+    it. That is weaker in two ways and unsafe in a third:
+
+      * it can only recognise litter it can NAME, and a test's keyframe is
+        byte-for-byte the shape the robot writes -- the twelve files of
+        2026-09-26 10:50:55 were told from real keyframes only by their SIZE
+        (1 byte against ~291 KB), which a test emitting a real JPEG would not
+        give away;
+      * it fires only for a test that EMITS, because only `write_keyframe`
+        creates the directory, so a stage merely POINTED at the live path
+        passes it -- and being pointed there is the whole defect;
+      * and to be SEEN TO FAIL it must be run against a factory that writes
+        into the live directory, so the receipt costs exactly the damage the
+        fix exists to prevent.
+
+    The tripwire has none of those. It fires on the CALL, so a stage is caught
+    before it writes; it is order-independent, because every test checks it at
+    its own teardown rather than one test the shuffler may collect first (the
+    `test_playback_gates.py` lesson: a file-wide guard that runs once is a
+    guard with an order); and its must-fail receipt is taken with nothing
+    written outside `tmp_path`, because the default is redirected BEFORE the
+    pre-fix factory is exercised against it.
+
+    It never reads, writes, lists or removes anything under the live path. The
+    one thing it does with the real value is compare it as a string to the
+    sentinel, which is also the assertion that the two are not the same path by
+    accident.
+    """
+    sentinel = str(tmp_path / "DEFAULT-KEYFRAME-DIR-WAS-REACHED")
+    assert sentinel != sev_module.default_keyframe_dir(), (
+        "the sentinel is the real default directory; the guard would be blind")
+    reached: list[str] = []
+
+    def _tripwire() -> str:
+        reached.append(sentinel)
+        return sentinel
+
+    monkeypatch.setattr(sev_module, "default_keyframe_dir", _tripwire)
+    yield reached
+    assert not pathlib.Path(sentinel).exists(), (
+        f"a keyframe was written to the DEFAULT directory. Unpatched that is "
+        f"{sev_module.__name__}.default_keyframe_dir(), the live perception "
+        f"unit's own sev-keyframes directory. Build the stage through "
+        f"_stage(tmp_path, ...).")
+    assert not reached, (
+        f"this test reached default_keyframe_dir() {len(reached)} time(s), so "
+        f"it would have pointed a stage at the live perception unit's "
+        f"sev-keyframes directory. Build the stage through "
+        f"_stage(tmp_path, ...), which passes keyframe_dir.")
+
+
+def _stage(tmp_path, *, client=None, store=None, **kw) -> SevStage:
+    """A stage with no worker thread, no speech probe, no pause file AND NO
+    KEYFRAME DIRECTORY BUT ITS OWN.
+
+    The fourth isolation is the one this factory used to leave out. It named
+    three and `keyframe_dir` was not among them, so every emitting test here
+    wrote its keyframe to `sev.default_keyframe_dir()` -- and task 111 D.7
+    moved that to `$XDG_RUNTIME_DIR/hexapod-perception/sev-keyframes`, the
+    LIVE perception unit's own directory. On 2026-09-26 10:50:55 a `make test`
+    run left twelve 1-byte `sev_<hex>.jpg` files there, 13 ms apart, beside the
+    robot's real ~291 KB ones: litter indistinguishable from robot output to
+    anything listing that directory, written while perception was serving.
+
+    `tmp_path` is therefore not decoration; it is the isolation. It is taken
+    positionally and first, exactly as `tests/rules/test_perception_sev.py`'s
+    own `_stage` takes it, so the two files have one pattern and not two, and
+    so a caller cannot forget it -- omitting it is a TypeError at the call,
+    not a file in the robot's runtime directory. The guard in
+    `_keyframes_never_default` below catches what a signature cannot: a stage
+    built here by some other route that still falls back to the default.
+    """
     kw.setdefault("pause_enabled", False)
     return SevStage(_Faces(), client=client or _Client(), store=store or _Store(),
                     pose=None, start=False, yield_to_speech=False,
-                    onset_enabled=False, **kw)
+                    onset_enabled=False, keyframe_dir=str(tmp_path / "kf"), **kw)
 
 
 def _clip() -> Clip:
@@ -241,12 +325,12 @@ def test_the_split_is_seen_to_fail_against_the_pre_fix_labelling():
     assert filter_event("", None) != filter_event("NONE", None)
 
 
-def test_every_describe_writes_a_row_and_a_filtered_one_says_which_condition():
+def test_every_describe_writes_a_row_and_a_filtered_one_says_which_condition(tmp_path):
     """THE 4.14x, CLOSED. Four describes, one event and three different
     non-events; four `sev_call` rows and one `sev_event` row."""
     store = _Store()
     client = _Client()
-    stage = _stage(client=client, store=store)
+    stage = _stage(tmp_path, client=client, store=store)
     for text in (REPLY_EVENT, REPLY_SAID_NONE, REPLY_NO_LINE, REPLY_PROSE):
         client.text = text
         _describe(stage)
@@ -269,12 +353,12 @@ def test_every_describe_writes_a_row_and_a_filtered_one_says_which_condition():
     assert all(r["result_class"] in RESULT_CLASSES for r in calls)
 
 
-def test_the_call_row_and_the_event_row_share_an_id():
+def test_the_call_row_and_the_event_row_share_an_id(tmp_path):
     """ONE INSTRUMENT, NOT TWO. `sev_call` is every describe, `sev_event` is
     the subset that survived, and the join is `id` -- results 106 B.2's own
     mitigation for the only real objection to the row."""
     store = _Store()
-    stage = _stage(store=store)
+    stage = _stage(tmp_path, store=store)
     _describe(stage)
     stage._drain_rows()
     call = store.rows(SEV_CALL)[0]
@@ -284,7 +368,7 @@ def test_the_call_row_and_the_event_row_share_an_id():
     assert call["emitted"] is event["emitted"]
 
 
-def test_the_row_carries_the_gate_motion_which_was_written_nowhere():
+def test_the_row_carries_the_gate_motion_which_was_written_nowhere(tmp_path):
     """L6's blocker, closed. The gate compares `score_sequence` over three
     grays against `MOTION_THRESH`; `sev_event.motion` is the CLIP score over
     ~8 grays spanning 4.0 s, a mean over seven pairs. 58 % of the day's real
@@ -292,7 +376,7 @@ def test_the_row_carries_the_gate_motion_which_was_written_nowhere():
     lever tuned on it would delete 754 events. Both are on the row and they
     are different numbers."""
     store = _Store()
-    stage = _stage(store=store)
+    stage = _stage(tmp_path, store=store)
     _describe(stage)
     stage._drain_rows()
     call = store.rows(SEV_CALL)[0]
@@ -303,7 +387,7 @@ def test_the_row_carries_the_gate_motion_which_was_written_nowhere():
         "different windows and must never be used for each other")
 
 
-def test_a_failed_call_leaves_no_call_row_because_it_is_not_a_describe():
+def test_a_failed_call_leaves_no_call_row_because_it_is_not_a_describe(tmp_path):
     """THE BOUNDARY. `described` counts a describe after a reply came back;
     a call the engine dropped is a `sev_dropped` row and NOT a `sev_call`
     row, so `count(sev_call) == described` holds in both directions."""
@@ -317,7 +401,7 @@ def test_a_failed_call_leaves_no_call_row_because_it_is_not_a_describe():
             return {}
 
     store = _Store()
-    stage = _stage(client=_Dead(), store=store)
+    stage = _stage(tmp_path, client=_Dead(), store=store)
     _describe(stage)
     stage._drain_rows()
     assert store.rows(SEV_CALL) == []
@@ -332,7 +416,7 @@ def test_a_failed_call_leaves_no_call_row_because_it_is_not_a_describe():
 # =====================================================================
 
 
-def test_the_call_row_carries_lengths_and_never_the_sentence():
+def test_the_call_row_carries_lengths_and_never_the_sentence(tmp_path):
     """THE ABSOLUTE ONE. `docs/contracts/store.md` rule 2 never prunes
     `ledger`; `brain/context/recall.py`'s `LEDGER_SOURCES` makes a
     `perception` row recall's corpus and `ledger_fts` indexes the whole
@@ -345,7 +429,7 @@ def test_the_call_row_carries_lengths_and_never_the_sentence():
     """
     store = _Store()
     client = _Client(text=REPLY_EVENT)
-    stage = _stage(client=client, store=store)
+    stage = _stage(tmp_path, client=client, store=store)
     _describe(stage)
     stage._drain_rows()
     blob = json.dumps(store.rows(SEV_CALL)[0])
@@ -357,12 +441,12 @@ def test_the_call_row_carries_lengths_and_never_the_sentence():
     assert row["event_chars"] == len("stands up")
 
 
-def test_the_privacy_check_is_seen_to_fail_on_a_row_that_carries_the_text():
+def test_the_privacy_check_is_seen_to_fail_on_a_row_that_carries_the_text(tmp_path):
     """SEEN TO FAIL. The check above is only worth having if it fires on a
     row with the sentence in it -- including one that hides the sentence
     inside a nested block, which is the shape a key-by-key check misses."""
     store = _Store()
-    stage = _stage(store=store)
+    stage = _stage(tmp_path, store=store)
     _describe(stage)
     stage._drain_rows()
     row = dict(store.rows(SEV_CALL)[0])
@@ -398,10 +482,10 @@ def test_the_bound_is_seen_to_fail_against_a_plain_list():
     assert len(series) != CALL_MS_MAX
 
 
-def test_the_series_that_costs_the_memory_now_answers_something():
+def test_the_series_that_costs_the_memory_now_answers_something(tmp_path):
     """A bounded series nobody reads is still a series nobody reads. The
     median, the max and the depth ride `describe()`."""
-    stage = _stage()
+    stage = _stage(tmp_path)
     for _ in range(3):
         _describe(stage)
     counters = stage.describe()["counters"]
@@ -415,14 +499,14 @@ def test_the_series_that_costs_the_memory_now_answers_something():
 # =====================================================================
 
 
-def test_described_reconciles_against_the_row_and_against_the_counters():
+def test_described_reconciles_against_the_row_and_against_the_counters(tmp_path):
     """`filtered` counts only the non-`non_event` filters, so
     `described == events + filtered + filtered_non_event` -- which is not
     what those three names say. `filtered_all` is the identity as a number,
     and `describe_n` is the identity on the row itself."""
     store = _Store()
     client = _Client()
-    stage = _stage(client=client, store=store)
+    stage = _stage(tmp_path, client=client, store=store)
     script = [REPLY_EVENT, REPLY_SAID_NONE, REPLY_NO_LINE,
               "DOING: x\nEVENT: the camera pans left\nSIGNIFICANCE: 0.4",
               REPLY_EVENT]
@@ -451,12 +535,12 @@ def test_described_reconciles_against_the_row_and_against_the_counters():
     assert len(rows) == max(ns) - min(ns) + 1 == c.described
 
 
-def test_the_non_event_split_sums_to_the_bucket_it_split():
+def test_the_non_event_split_sums_to_the_bucket_it_split(tmp_path):
     """A SPLIT AND NOT A SECOND OPINION. If a third condition is ever added
     to `filter_event` without a name, this fails instead of the new case
     silently rejoining the bucket."""
     client = _Client()
-    stage = _stage(client=client)
+    stage = _stage(tmp_path, client=client)
     for text in (REPLY_SAID_NONE, REPLY_NO_LINE, REPLY_PROSE, REPLY_EVENT):
         client.text = text
         _describe(stage)
@@ -472,14 +556,14 @@ def test_the_non_event_split_sums_to_the_bucket_it_split():
 # =====================================================================
 
 
-def test_finish_reason_rides_the_row():
+def test_finish_reason_rides_the_row(tmp_path):
     """`length` at `MAX_TOKENS` 256 is a leading candidate for
     `no_event_line`: the reply is DOING, then EVENT, then SIGNIFICANCE, so a
     truncation loses the EVENT line. Without the engine's own word the two
     are one bucket."""
     store = _Store()
     client = _Client(text=REPLY_NO_LINE, finish_reason="length")
-    stage = _stage(client=client, store=store)
+    stage = _stage(tmp_path, client=client, store=store)
     _describe(stage)
     stage._drain_rows()
     row = store.rows(SEV_CALL)[0]
@@ -487,7 +571,7 @@ def test_finish_reason_rides_the_row():
     assert row["non_event_reason"] == NON_EVENT_NO_LINE
 
 
-def test_a_two_value_client_still_works_with_finish_reason_defaulted():
+def test_a_two_value_client_still_works_with_finish_reason_defaulted(tmp_path):
     """THE SHARED-TYPE RULE'S OTHER HALF, DRIVEN. `complete()` returns three
     values now; `bench/54/gx10-1/C/mutants54.py` wraps it twice and a client
     double in a bench script is not in any grep of `perception/`. The unpack
@@ -495,7 +579,7 @@ def test_a_two_value_client_still_works_with_finish_reason_defaulted():
     describe path -- and a branch nobody has watched take is a branch that
     measures nothing, so it is driven here."""
     store = _Store()
-    stage = _stage(client=_Client(tuple_len=2), store=store)
+    stage = _stage(tmp_path, client=_Client(tuple_len=2), store=store)
     _describe(stage)
     stage._drain_rows()
     row = store.rows(SEV_CALL)[0]
@@ -671,7 +755,7 @@ def test_a_paused_stage_never_fires_and_never_reaches_the_engine(tmp_path):
     clock = [1_000.0]
     store = _Store()
     client = _Client()
-    stage = _stage(client=client, store=store, pause_enabled=True,
+    stage = _stage(tmp_path, client=client, store=store, pause_enabled=True,
                    wall=lambda: clock[0],
                    pause=PauseReader(str(path), now=lambda: clock[0]))
 
@@ -723,7 +807,7 @@ def test_the_pause_is_seen_to_fail_when_the_check_is_removed(tmp_path):
     clock = [1_000.0]
     set_pause(True, path=str(path), why="bench", for_s=600.0,
               now=lambda: clock[0])
-    unpaused = _stage(pause_enabled=False, wall=lambda: clock[0])
+    unpaused = _stage(tmp_path, pause_enabled=False, wall=lambda: clock[0])
     with _gate(motion=99.0) as scored:
         for i in range(20):
             _tick(unpaused, clock, 1_100.0 + i, loud if i % 2 else quiet)
@@ -748,7 +832,7 @@ def test_the_pause_writes_one_row_per_edge_and_never_per_tick(tmp_path):
     path = tmp_path / "sev-pause"
     clock = [1_000.0]
     store = _Store()
-    stage = _stage(store=store, pause_enabled=True, wall=lambda: clock[0],
+    stage = _stage(tmp_path, store=store, pause_enabled=True, wall=lambda: clock[0],
                    pause=PauseReader(str(path), now=lambda: clock[0]))
 
     set_pause(True, path=str(path), why="bench-106", for_s=600.0,
@@ -780,7 +864,7 @@ def _paused_row(tmp_path, *, why=None, for_s=None, raw=None):
     path = tmp_path / "sev-pause"
     clock = [1_000.0]
     store = _Store()
-    stage = _stage(store=store, pause_enabled=True, wall=lambda: clock[0],
+    stage = _stage(tmp_path, store=store, pause_enabled=True, wall=lambda: clock[0],
                    pause=PauseReader(str(path), now=lambda: clock[0]))
     if raw is None:
         kw = {} if why is None else {"why": why}
@@ -886,7 +970,7 @@ def test_a_pause_does_not_make_the_detector_look_dead(tmp_path):
     path = tmp_path / "sev-pause"
     clock = [1_000.0]
     store = _Store()
-    stage = _stage(store=store, pause_enabled=True, silent_after_s=75.0,
+    stage = _stage(tmp_path, store=store, pause_enabled=True, silent_after_s=75.0,
                    wall=lambda: clock[0],
                    pause=PauseReader(str(path), now=lambda: clock[0]))
     set_pause(True, path=str(path), for_s=10_000.0, now=lambda: clock[0])
@@ -911,7 +995,7 @@ def test_the_silence_floor_is_seen_to_fail_without_the_pause_stamp(tmp_path):
     path = tmp_path / "sev-pause"
     clock = [1_000.0]
     store = _Store()
-    stage = _stage(store=store, pause_enabled=True, silent_after_s=75.0,
+    stage = _stage(tmp_path, store=store, pause_enabled=True, silent_after_s=75.0,
                    wall=lambda: clock[0],
                    pause=PauseReader(str(path), now=lambda: clock[0]))
     set_pause(True, path=str(path), for_s=10_000.0, now=lambda: clock[0])
@@ -927,16 +1011,16 @@ def test_the_silence_floor_is_seen_to_fail_without_the_pause_stamp(tmp_path):
         "without the floor the fault must fire, or the floor guards nothing")
 
 
-def test_the_pause_state_is_on_health_beside_the_switch_it_replaces():
+def test_the_pause_state_is_on_health_beside_the_switch_it_replaces(tmp_path):
     """"SEV can be quieted without a restart" is a readable fact and not a
     claim in a docstring -- `TierAClient.describe`'s `abortable` rule."""
-    stage = _stage(pause_enabled=False)
+    stage = _stage(tmp_path, pause_enabled=False)
     block = stage.describe()["pause"]
     assert block["enabled"] is False
     assert "PERCEPTION_SEV" in block["start_time_switch"]
     assert "counter" in block["restart_costs"]
     assert "set_pause" in block["set"]
-    live = _stage(pause_enabled=True).describe()["pause"]
+    live = _stage(tmp_path, pause_enabled=True).describe()["pause"]
     assert live["path"].endswith("sev-pause")
     assert live["default"].startswith("ON")
 
@@ -977,7 +1061,7 @@ def test_the_health_surface_carries_the_callers_why_and_for_s(tmp_path):
     assert other["reason"] == block["reason"]
 
 
-def test_a_stand_in_pause_reader_never_answers_under_the_callers_why_key():
+def test_a_stand_in_pause_reader_never_answers_under_the_callers_why_key(tmp_path):
     """`why` ON THIS SURFACE IS THE PAUSER'S, ON BOTH BRANCHES OR NEITHER.
 
     `pause_describe`'s fallback (a reader with no `describe()`, the shape a
@@ -990,7 +1074,7 @@ def test_a_stand_in_pause_reader_never_answers_under_the_callers_why_key():
     class _NoDescribe:
         enabled = True
 
-    stage = _stage(pause=_NoDescribe())
+    stage = _stage(tmp_path, pause=_NoDescribe())
     block = stage.describe()["pause"]
     assert "why" not in block, "the stage's own word under the pauser's key"
     assert "no describe()" in block["no_describe"]
@@ -1077,13 +1161,13 @@ def test_set_pause_writes_atomically_and_leaves_no_temp(tmp_path):
 # =====================================================================
 
 
-def test_call_failed_is_a_named_drop_reason_with_a_counter():
+def test_call_failed_is_a_named_drop_reason_with_a_counter(tmp_path):
     """IT WAS A BARE STRING, and it is 2,264 of the 2,269 `sev_dropped` rows
     this box has ever written. `describe()["counters"]` iterates
     `DROP_REASONS`, so the DOMINANT drop reason had no counter at all while
     the four that have fired five times between them did."""
     assert DROP_CALL_FAILED in DROP_REASONS
-    counters = _stage().describe()["counters"]
+    counters = _stage(tmp_path).describe()["counters"]
     assert f"dropped_{DROP_CALL_FAILED}" in counters
     for reason in DROP_REASONS:
         assert f"dropped_{reason}" in counters
@@ -1106,7 +1190,7 @@ def test_the_counter_named_sev_dropped_counts_sev_dropped_rows(tmp_path):
     assert DROP_CALL_FAILED in DROPPED_ROW_REASONS
 
     store = _Store()
-    stage = _stage(store=store)
+    stage = _stage(tmp_path, store=store)
     stage.counters.by_drop[DROP_ABORTED] = 13
     stage.counters.clips_dropped = 13
     counters = stage.describe()["counters"]
@@ -1123,16 +1207,16 @@ def test_the_counter_named_sev_dropped_counts_sev_dropped_rows(tmp_path):
         def describe(self):
             return {}
 
-    stage2 = _stage(client=_Dead(), store=(s2 := _Store()))
+    stage2 = _stage(tmp_path, client=_Dead(), store=(s2 := _Store()))
     _describe(stage2)
     stage2._drain_rows()
     assert stage2.describe()["counters"][SEV_DROPPED] == len(s2.rows(SEV_DROPPED)) == 1
 
 
-def test_the_legibility_is_seen_to_fail_against_clips_dropped():
+def test_the_legibility_is_seen_to_fail_against_clips_dropped(tmp_path):
     """SEEN TO FAIL: `clips_dropped` is the number a reader reached for, and
     on the live epoch it disagrees with the ledger by exactly the aborts."""
-    stage = _stage()
+    stage = _stage(tmp_path)
     stage.counters.by_drop[DROP_ABORTED] = 13
     stage.counters.clips_dropped = 13
     counters = stage.describe()["counters"]
@@ -1141,13 +1225,81 @@ def test_the_legibility_is_seen_to_fail_against_clips_dropped():
 
 
 # =====================================================================
+# D.6 -- the keyframe directory: this file writes into no directory but
+#        its own `tmp_path`, and the receipt that the guard can fail
+# =====================================================================
+
+
+def test_the_factory_points_every_stage_at_its_own_tmp_path(tmp_path):
+    """The fix, read off the surface a reader would look at.
+
+    Taken from `describe()` and not from the attribute alone, because
+    `describe()["keyframes"]["dir"]` is what `/health` publishes and therefore
+    what anyone auditing where the keyframes go will read.
+    """
+    stage = _stage(tmp_path)
+    where = pathlib.Path(stage.describe()["keyframes"]["dir"])
+    assert where == tmp_path / "kf"
+    assert tmp_path in where.parents
+
+
+def test_an_emitting_describe_writes_its_keyframe_under_tmp_path(tmp_path):
+    """The end-to-end half: one real describe, and the file lands HERE.
+
+    The twelve files of 2026-09-26 came off exactly this path -- `_do` -> emit
+    -> `write_keyframe` -- so the test that proves the fix is the one that
+    drives it and then looks for the file. A signature check alone would not:
+    `keyframe_dir` could be accepted and ignored.
+    """
+    store = _Store()
+    stage = _stage(tmp_path, store=store)
+    _describe(stage)
+    stage._drain_rows()
+    assert store.rows(SEV_EVENT), "no event row: the describe did not emit"
+    written = sorted((tmp_path / "kf").glob("*.jpg"))
+    assert len(written) == 1, f"expected one keyframe under tmp_path, got {written}"
+
+
+def test_the_tripwire_is_seen_to_fail_against_the_old_factory(
+        tmp_path, _keyframes_never_default):
+    """THE RECEIPT, in the file's own `*_seen_to_fail` idiom.
+
+    `_stage`'s body as it stood before this change, restored verbatim: three
+    isolations named in its docstring (`start=False`, `yield_to_speech=False`,
+    `pause_enabled=False`) and no `keyframe_dir`. Built that way the stage
+    takes the fallback, so the tripwire fires -- which is the guard's own
+    failure condition, asserted here as a pass.
+
+    The damage is not part of the receipt. The fixture has already redirected
+    the default, so the pre-fix factory exercised here resolves to a path under
+    `tmp_path` and the live directory is never named, opened or written. The
+    external half -- the whole file run with `_stage` reverted and every
+    emitting test red at teardown -- is in the results file.
+
+    The last line disarms the tripwire this test deliberately tripped, so the
+    fixture's teardown stays meaningful for this test too: leaving it armed
+    would fail this test for the very reason it exists to demonstrate.
+    """
+    pre_fix = SevStage(_Faces(), client=_Client(), store=_Store(), pose=None,
+                       start=False, yield_to_speech=False, onset_enabled=False,
+                       pause_enabled=False)
+    sentinel = str(tmp_path / "DEFAULT-KEYFRAME-DIR-WAS-REACHED")
+    assert _keyframes_never_default == [sentinel], (
+        "the pre-fix factory did not reach default_keyframe_dir(), so the "
+        "guard above is asserting nothing")
+    assert pre_fix.keyframe_dir == sentinel, (
+        "the stage did not take the fallback it was built to take")
+    del _keyframes_never_default[:]
+
+
+# =====================================================================
 # the ledger surface, and the results file that records all of this
 # =====================================================================
 
 
-def test_every_sev_row_kind_is_named_on_the_stages_own_surface():
+def test_every_sev_row_kind_is_named_on_the_stages_own_surface(tmp_path):
     """A row kind nobody can find is a row kind nobody reads."""
-    events = _stage().describe()["ledger"]["events"]
+    events = _stage(tmp_path).describe()["ledger"]["events"]
     for name in (SEV_EVENT, SEV_CALL, SEV_DROPPED, SEV_PAUSED, SEV_RESUMED):
         assert name in events
 

@@ -206,6 +206,15 @@ other worker's box; a brief names the box it is for.
   absence is believed: the same sweep's `du -shx ~/.cache/*` hit its
   timeout mid-walk and showed 147M with no uv or pip entries where
   3.7G sat.
+- (Premise dated: the n-gram table below belonged to the QAD checkpoint.
+  The engine serving on 2026-09-26, `Qwen3.8-Flash-Next-NVFP4` with
+  `--safetensors-load-strategy lazy` and no `--speculative-config`, mmaps
+  no table and holds 3.5 MB of 98.57 GiB of weights in cache, 884 of
+  25,839,731 pages by `mincore` before and after a 21 MB index build on a
+  copy (task 112, gx10-1, 11:36Z). The rule stands for the next engine
+  that mmaps one; at each engine swap the resident set is read with
+  `mincore` and this note re-dated, and a write's outage is decided by
+  that reading, not by the rule's old figure.)
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified
   pool with no separate VRAM; the engine holds about 84 GiB and only
@@ -1174,6 +1183,12 @@ other worker's box; a brief names the box it is for.
   `/v1/models` 200 at the read; a zero under a failed third clause is
   reported as the outage, never as quiet, and a bench does not start
   on it.
+  And a probe's 000 is read against the target's LIVE argv (host and
+  port) before it is read as dead: on 2026-09-26 a gate probed :8000 for an
+  engine serving on `--port 18300` and a wrong-port 000 read exactly like
+  a dead service, the third near-filing of an outage that was a port in one
+  session (task 112, gx10-1); the gate carries the port it read from the
+  argv, never a remembered one.
   The gate's FOURTH clause, 2026-09-24: a turn must be able to BEGIN,
   which the three clauses cannot see. With the speech box dead (gx10-2
   wedged 16:41Z, STT and TTS unreachable for an hour), Ryan's words never
@@ -1271,6 +1286,25 @@ other worker's box; a brief names the box it is for.
   filtering `IS NULL` matches nothing for ever (`intent_call.gate`,
   written as `gate or ""`, 2026-09-25); a NULL claim is checked with
   `typeof()` or `IS NULL` against `= ''` in the same query.
+  A sixth, the boundary second across a restart: the first row at or
+  after a restart's second can be the DYING process's final write (on
+  2026-09-26 a perception `tick_summary` at 10:53:21.703Z, the restart's
+  own second, read as the old counters and the new ones absent, for a
+  moment "the new code is not live"); a post-restart read starts from the
+  new child's own first row, identified by pid or by the reset, never from
+  the second the restart was ordered (task 111, gx10-1).
+  And a test factory that isolates three side effects and not the fourth
+  writes into a live directory: `_stage()` in test_perception_part_d_sev.py
+  left twelve one-byte `sev_<hex>.jpg` files in the running perception
+  unit's keyframe directory during a receipt, indistinguishable by name
+  from real keyframes; every path a factory's product can write is a
+  parameter the test supplies from `tmp_path`, and the guard fires on the
+  CALL of the default-path fallback, never on a listing of the directory:
+  a listing recognises only litter it can name, a call guard catches tests
+  merely pointed at the live path (30 of 32 reds in its must-fail run
+  never emitted), and its must-fail receipt costs nothing where a
+  directory guard's would be the damage (c5fb64c7, the singleton-fixture
+  family, 2026-09-26).
   A fourth, the empty bound: a cutoff variable left at its empty default
   (`ts >= ''`) admits every row ever written; on 2026-09-24 a gate
   called directly, bypassing its argument parsing, ran its serve-line
