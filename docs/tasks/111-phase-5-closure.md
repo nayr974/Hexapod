@@ -616,6 +616,35 @@ line: the gate has no default Tier A URL; it reads the engine's live argv
 via `docker inspect` `.Path` + `.Args` (`.Config.Cmd` lacks the `serve`
 token on this container) and FAILS clause 3 rather than falling back.
 
+## D.6 ON ORIGIN (2026-09-26 14:21Z record; gx10-2: 5ebe05b6, merged 3b16dde0, both ancestors here); a LIVE change on landing
+
+Gates: lint clean; 6,482 passed, 25 skipped, 1 xfailed; three orders green at
+6,507 in 223 files. Built as ruled: look.py reads the compensated angle
+when `yaw_frame` says `body`, falls through to today's behaviour when it
+says `head_camera`, never refuses; THE FRAME DECIDES, not the presence of a
+number (reading `body_yaw_deg` because it is non-null would be the same
+defect with a different number); no arithmetic at the call site; the frame
+on the log line (`look_at: 'shelf' -> 2.2 deg in body (head 30.0, pose age
+0.04)`); tests at 0, +30, -30, the fall-through asserted byte for byte on
+whole frames. CORRECTION, gx10-2's own: its commit message, results 111
+and its last message said every object row reads `head_camera` until
+perception runs with a pose; gx10-1's D.1 landing refuted that (the Pi
+publishes pose continuously), so D.6 is a LIVE behaviour change on landing:
+every resolving look is aimed in the body frame from the moment it lands,
+near-nil today with the head at zero, and the log line's expected reading
+is `in body`; `in head_camera` on a fresh LOOK after landing means
+something upstream of look.py. The claim came from the 29,861 pre-0017 rows
+at `head_camera`: a statement about the rows in the store is not a
+statement about the writer; corrected in results 111 by a dated section.
+Mutation audit five mutants, 0 holes, 0 broken; the call-site
+re-derivation mutant is behaviourally identical (same instant's numbers),
+so it is asserted over the source (no `math.`, no `degrees`/`radians`/
+`atan2`, no reach for `azimuth_rad`) with the test's docstring naming that
+a weaker guarantee than a driven one. FOR gx10-1: a pull and a gated brain
+restart (look.py is the brain's); perception needs none; the first `[LOOK:`
+turns after the restart should log `in body`. gx10-2 to the `tr:` to
+`anon:` edge, the last of the order.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
