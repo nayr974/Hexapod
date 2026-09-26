@@ -858,6 +858,45 @@ face rejoins in each, so the pair's effect is a measured number before he
 chooses the window's length; and the recommendation to him names both
 constants, never one.
 
+## B.2, B.1.1 and the pair sweep built on gx10-2 (2026-09-26 21:43Z record; uncommitted, one union receipt running, push about 25 min out); the pair sweep corrects my summary
+
+B.2 DONE: the four pose columns on PERSON rows at `room.entity_rows`, same
+arithmetic and frame discipline as the object path, pose taken once per
+tick; no migration and no ACL change (0017's columns are not kind-gated and
+`acl.PERCEPTION` already admits them, checked); written WITH `yaw` and never
+without it (a column not named is a column not cleared); the console reads
+them on `/api/perception/person` and the person page; tests at 0/+30/-30
+seen to fail first; seven mutants, 0 holes. B.1.1 DONE: `held` and
+`bumps_from_residual` in HeadPoseMotion.counters; five mutants; the first
+version read zero on a creep it was watching because it asked "was
+something held THIS tick" and the holding happens on the ticks before the
+one that crosses. THE PAIR SWEEP: the cosine at which a returning face
+rejoins, by time away, today (10 s, 1.5 s) / hold only (300, 1.5) / the pair
+(300, 300): at 3 s away 0.485 / 0.485 / 0.43; at 30 s NEVER / 0.485 / 0.43;
+at 120 s NEVER / 0.485 / 0.43 (0.005 steps; 0.485 is the last passing value,
+the boundary [0.480, 0.485), ANON_THETA exactly). So my summary ("the hold
+alone moves the bar not at all") was true and incomplete: today a face away
+longer than the 10 s hold cannot rejoin at ANY cosine, its evidence gone;
+the hold turns NEVER into AT THETA (whether a returning face can rejoin);
+the window widens how far it may have drifted, to 0.43. Ryan is asked for
+both, each buying a different thing. gx10-2 fixed its own results text (it
+had written that evidence carries a face below theta; the lowered bar is
+the hysteresis, and a drift sweep that never leaves the frame keeps `recent`
+true, which is why it measured 0.43 and mistook the mechanism). The gate
+found task 32's room-writer test red because B.2 gave `entity_rows` a
+dependency its SimpleNamespace stand-in lacked; the stand-in grew (a
+`_head_pose` returning the no-pose path), not the method. RULED next for
+gx10-2 after the push, Ryan-independent: (1) C.1 of this task, the
+acceptance instrument as a repo tool (`tools/churn_metric.py` from
+bench/111/gx10-1/churn_per_visit.py: visits and multi-key visits at GAP_S 30
+over a stated window, the all-time control, the per-GAP_S table, the
+two-proportion test against a stated base, read-only, names never printed,
+tests against writer-built fixtures), so the seven-days-after read is one
+command whenever he rules; (2) the person page's MINT STORY: the
+`person.minted` row rendered on the console's person page (the rejected
+score, the reason, status, motion flag, live-pid count) so he can see why
+each stranger was created; picker checked against the route first.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
