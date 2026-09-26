@@ -1403,6 +1403,29 @@ function personPage(key, root) {
       return;
     }
     const who = card("Who");
+    // TASK 113 B.2: the same four the object page shows, in the same words and
+    // the same order, because a person row and an object row now carry the
+    // same geometry and a reader should not have to learn it twice.
+    const where = card("Where");
+    where.appendChild(kpis([
+      ["camera yaw", p.bearing_deg === null || p.bearing_deg === undefined
+                     ? null : p.bearing_deg + "\u00b0"],
+      ["frame", p.frame],
+      ["body yaw", p.body_yaw_deg === null || p.body_yaw_deg === undefined
+                   ? null : p.body_yaw_deg + "\u00b0"],
+      ["yaw frame", p.yaw_frame],
+      ["head yaw", p.head_yaw_deg === null || p.head_yaw_deg === undefined
+                   ? null : p.head_yaw_deg + "\u00b0"],
+      ["pose age", p.pose_age_s === null || p.pose_age_s === undefined
+                   ? null : Math.round(p.pose_age_s * 1000) + " ms"],
+    ]));
+    if (!p.yaw_frame || p.yaw_frame === "head_camera") {
+      where.appendChild(el("p", { class: "note dim2" },
+        "No pose was recorded with this bearing, so the only angle here is the "
+        + "camera's \u2014 an angle the robot's own head can move."));
+    }
+    box.appendChild(where);
+
     who.appendChild(kpis([
       ["pid", p.pid], ["name", p.name], ["introduced", String(!!p.introduced)],
       ["enrolled by", p.enrolled_by], ["confidence", p.confidence],

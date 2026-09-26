@@ -539,6 +539,11 @@ class HeadPoseMotion:
         #: holds every tick and never emits is a pan too slow to matter OR a
         #: threshold that has drifted; the counter is what tells them apart.
         self.held = 0
+        #: TASK 113 B.1.1: how many applied shifts existed ONLY because the
+        #: residual was carried -- a shift that crossed the gate on the back of
+        #: ticks that would each have been discarded. `bumps` cannot say it:
+        #: one large movement and a slow creep look identical there.
+        self.bumps_from_residual = 0
         self.shifts = 0
         self.applied = 0
         self.skipped_no_pose = 0
@@ -612,6 +617,12 @@ class HeadPoseMotion:
         # pieces. Priced before it was built: the picture is never validated at
         # any pan rate, and a real person still validates, at worst 0.285 s
         # later.
+        #: Whether anything was PENDING coming into this tick. Not "was
+        #: something held on this tick": the holding happened on the ticks
+        #: BEFORE the one that finally crosses, and on that tick `held` does
+        #: not move at all -- which is why the first version of this counter
+        #: read zero on a creep it was watching.
+        had_pending = self._residual != (0.0, 0.0)
         dx += self._residual[0]
         dy += self._residual[1]
         if abs(dx) + abs(dy) < VIEWPOINT_SHIFT_PX:
@@ -625,7 +636,19 @@ class HeadPoseMotion:
             return (0.0, 0.0)
         self._residual = (0.0, 0.0)
         self.last_shift = (dx, dy)
+        bumps_before = self.bumps
         self._maybe_bump(dx, dy)
+        #: TASK 113 B.1.1: THE FIX CARRIES ITS OWN WITNESS.
+        #:
+        #: The whole finding was a blind band that nothing on the tick row
+        #: could see, and B.1 on its own is no different: a bump from one large
+        #: shift and a bump from an accumulated residual are the same number in
+        #: `bumps`. This counts the second kind, so a reader of the tick row can
+        #: tell "the head moved a lot" from "the head crept and we finally
+        #: applied it" -- and can see the fix working at all, which today needs
+        #: a face to appear before anything else about this task does.
+        if had_pending and self.bumps > bumps_before:
+            self.bumps_from_residual += 1
         return dx, dy
 
     def _maybe_bump(self, dx: float, dy: float) -> None:
@@ -673,6 +696,14 @@ class HeadPoseMotion:
                 "shifts": self.shifts,
                 "skipped_no_pose": self.skipped_no_pose,
                 "bumps": self.bumps,
+                # TASK 113 B.1: how many ticks were HELD because the measured
+                # delta was under `VIEWPOINT_SHIFT_PX`, and how many applied
+                # shifts existed only because those were carried rather than
+                # discarded. Without the second, B.1 has no witness on the tick
+                # row at all: a bump from one large shift and a bump from an
+                # accumulated creep are the same number in `bumps`.
+                "held": self.held,
+                "bumps_from_residual": self.bumps_from_residual,
             },
         }
 

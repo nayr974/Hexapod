@@ -454,3 +454,47 @@ def test_the_mint_guard_costs_no_presence():
         assert row["entered_at_s"] == row["minted_at_s"], (
             "entry and mint have come apart; presence may now depend on the "
             "ledger, which is what this test exists to notice")
+
+
+# ------------------- the pair: the hold AND the hysteresis window
+
+
+def test_the_hold_alone_restores_the_rejoin_but_not_the_lowered_bar():
+    """gx10-1's placement of A.2's 0.43, priced as a pair.
+
+    `PROV_TTL_S` decides whether there is anything left to match against;
+    `ANON_HYSTERESIS_WINDOW_S` decides which BAR it is matched at. So:
+
+      * today, a face away 30 s cannot rejoin at any cosine -- its evidence
+        is gone;
+      * with the hold alone it rejoins, but at THETA, because `recent` is
+        false after 1.5 s and the bar is the full one;
+      * with both, it rejoins at the lowered bar.
+
+    The hold is not useless on its own -- it turns "never" into "at theta" --
+    and it does not move the bar. Both halves matter and the test asserts both.
+    """
+    away = 30.0
+    today = S.rejoin_cos(away)
+    assert today["today"] is True
+    assert today["never_rejoins"] is True, today
+
+    hold = S.rejoin_cos(away, prov_ttl_s=300.0)
+    assert hold["never_rejoins"] is False
+    assert hold["rejoin_at_cos"] == pytest.approx(S.LIVE["ANON_THETA"], abs=0.01)
+
+    pair = S.rejoin_cos(away, prov_ttl_s=300.0, window_s=300.0)
+    assert pair["rejoin_at_cos"] < hold["rejoin_at_cos"], (pair, hold)
+    assert pair["rejoin_at_cos"] == pytest.approx(
+        S.LIVE["ANON_THETA"] - 0.05, abs=0.01)
+
+
+def test_a_face_back_within_the_hysteresis_window_gets_the_lowered_bar_today():
+    """The window is 1.5 s, so this is the only absence today's code treats
+    leniently -- and it is why the drift sweep, which never leaves the frame,
+    measured 0.43 rather than theta."""
+    quick = S.rejoin_cos(3.0)
+    assert quick["never_rejoins"] is False
+    assert quick["rejoin_at_cos"] == pytest.approx(S.LIVE["ANON_THETA"], abs=0.01)
+    assert S.drift_split(0.43)["pids"] == 1, (
+        "the in-frame drift no longer gets the lowered bar")

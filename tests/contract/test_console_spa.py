@@ -675,6 +675,19 @@ def test_the_bundle_carries_no_dead_branches(script: str) -> None:
         assert dead not in script, f"dead branch: {dead}"
 
 
+def test_both_entity_pages_show_the_same_four_pose_fields(script: str) -> None:
+    """Task 113 B.2. A person row and an object row carry the same geometry
+    now, so both pages show it in the same words -- a reader should not have to
+    learn the frame rule twice -- and both say, when the frame is the camera's,
+    that the angle is one the robot's own head can move."""
+    for fn in ("function objectPage(", "function personPage("):
+        body = script.split(fn, 1)[1].split("\nfunction ", 1)[0]
+        for field in ("body_yaw_deg", "yaw_frame", "head_yaw_deg", "pose_age_s"):
+            assert field in body, f"{fn} does not show {field}"
+        assert "head_camera" in body, f"{fn} does not check the frame"
+        assert "No pose was recorded" in body, f"{fn} does not say why"
+
+
 def test_the_mind_pages_say_they_carry_no_words(script: str) -> None:
     """The rule `/api/mind/domain/{name}` exists to keep, printed where a reader
     of the page can see it: a preoccupation, a curiosity, an opinion is his and

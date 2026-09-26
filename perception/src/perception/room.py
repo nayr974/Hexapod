@@ -986,6 +986,11 @@ class RoomStage:
         """
         states = dict(snapshot.get("identity_states") or {})
         rows: dict[str, dict[str, Any]] = {}
+        #: TASK 113 B.2. The pose half, once per tick, for the same reason
+        #: `objects.py:entity_rows` takes it once: `PoseReader.latest` is where
+        #: the staleness judgement is made, and asking it per person would let
+        #: two people in one frame disagree about whether there was a pose.
+        head, head_age = self._head_pose(wall)
         for entity in self.persons.people.entities.values():
             # TASK 35 PART C: A ROW KEYED ON A TRACK ID IS NOT WRITTEN HERE,
             # AND PART C'S PRESENCE CORRECTION IS WHY THE QUESTION CAME UP.
@@ -1043,7 +1048,32 @@ class RoomStage:
                 row["label"] = entity.identity
             if getattr(entity, "bbox", None) is not None:
                 x1, _, x2, _ = entity.bbox
-                row["yaw"] = round(bearing_rad((x1 + x2) / 2.0, self._frame_w), 4)
+                bearing = bearing_rad((x1 + x2) / 2.0, self._frame_w)
+                row["yaw"] = round(bearing, 4)
+                # TASK 113 B.2: THE FOUR POSE COLUMNS ON A PERSON ROW, exactly
+                # as task 111 D.1 put them on an object row and as the ROSTER
+                # entry has carried them since task 38 E.2. A person row and an
+                # object row are read by one function (`_bearing_of`), so one
+                # of them carrying the compensated angle and the other not is
+                # how a reader ends up compensating one and not the other.
+                #
+                # WHY THIS MATTERS BEYOND TIDINESS (task 113): the guard's
+                # fallback signal is an angle that is stable in the WORLD, and
+                # a camera pan cannot fake one. The image-frame bearing can be
+                # moved by the robot's own head; `body_yaw_deg` cannot.
+                #
+                # They are written WITH `yaw` and never without it. `Store.set`
+                # writes only the columns it is given, so a column not named is
+                # a column not cleared -- and a `body_yaw_deg` left behind from
+                # a tick that had a bbox, beside a `yaw` from the same tick, is
+                # at least internally consistent. Splitting them would leave two
+                # angles from two different moments on one row.
+                body_yaw = (None if head is None
+                            else round(head.yaw_deg - math.degrees(bearing), 2))
+                row["body_yaw_deg"] = body_yaw
+                row["yaw_frame"] = IDENTITY_TF if body_yaw is None else BODY_FRAME
+                row["head_yaw_deg"] = None if head is None else round(head.yaw_deg, 2)
+                row["pose_age_s"] = None if head is None else head_age
             rows[entity.key] = row
         # the lingering identities: present in nobody's frame, not absent
         live = {e.identity for e in self.persons.people.entities.values() if e.identity}

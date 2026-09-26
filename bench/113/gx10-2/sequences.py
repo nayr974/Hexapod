@@ -866,3 +866,57 @@ def guard_price(*, moving: bool = False, ticks: int = 600,
         "entered_at_s": None if entered_at is None else round(entered_at * dt, 3),
         "presence_unchanged": present_every_tick,
     }
+
+
+# ------------------------------- the pair: the hold AND the hysteresis window
+#
+# gx10-1 placed A.2's measured 0.43: it is rules 5's HYSTERESIS BAR,
+# `theta - ANON_HYSTERESIS_OFFSET if recent else theta` (`persons.py:793`), and
+# `recent` is `ANON_HYSTERESIS_WINDOW_S` **1.5 s** -- not `PROV_TTL_S`. The
+# drift sweep above keeps the face in frame every tick, so `recent` is always
+# true and the bar is always the lowered one, which is why 0.43 is what it
+# measured.
+#
+# **A face returning after more than 1.5 s is judged at 0.48**, so extending the
+# hold alone moves the bar not at all: `PROV_TTL_S` decides whether there is
+# anything left to match against and `ANON_HYSTERESIS_WINDOW_S` decides which
+# bar it is matched at. Option 2 is a PAIR of constants, and this is the sweep
+# that prices them together.
+
+
+def rejoin_cos(away_s: float, *, prov_ttl_s: float | None = None,
+               window_s: float | None = None, lo: float = 0.20,
+               hi: float = 0.80, step: float = 0.005) -> dict[str, Any]:
+    """The cosine at which a face returning after `away_s` rejoins its own pid.
+
+    Both constants are read from the module and put back, and every row says
+    which values it ran at, so no reader takes a swept row for a measurement of
+    today. The search walks DOWN from `hi`: the rejoin threshold is the lowest
+    cosine that still gives one pid, and stepping down finds the boundary
+    rather than assuming which side of it a guess lands on.
+    """
+    old_ttl, old_window = P.PROV_TTL_S, P.ANON_HYSTERESIS_WINDOW_S
+    ttl = old_ttl if prov_ttl_s is None else prov_ttl_s
+    window = old_window if window_s is None else window_s
+    found = None
+    try:
+        P.PROV_TTL_S = ttl
+        P.ANON_HYSTERESIS_WINDOW_S = window
+        cos = hi
+        while cos >= lo:
+            rig = Rig()
+            _dwell(rig, 40)
+            for _ in range(max(0, int(round(away_s / TICK_S)))):
+                rig.tick([])
+            _dwell(rig, 40, emb=drifted(A, cos))
+            if len(rig.finish().pids) == 1:
+                found = round(cos, 4)
+                cos = round(cos - step, 4)
+                continue
+            break
+    finally:
+        P.PROV_TTL_S, P.ANON_HYSTERESIS_WINDOW_S = old_ttl, old_window
+    return {"away_s": away_s, "prov_ttl_s": ttl, "hysteresis_window_s": window,
+            "today": (ttl == old_ttl and window == old_window),
+            "rejoin_at_cos": found,
+            "never_rejoins": found is None}

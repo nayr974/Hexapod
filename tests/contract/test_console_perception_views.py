@@ -1492,3 +1492,29 @@ def test_the_person_story_joins_across_the_tr_to_anon_rung(fixture_store):
     # `tr:` episode actually starts from
     from_old = pv.person(fixture_store, "tr:41", now=_at(600.0))["events"]
     assert any(r.get("event") == "person.key_migrated" for r in from_old)
+
+
+def test_the_person_page_serves_the_compensated_angle(fixture_store):
+    """TASK 113 B.2. The person page reads the four off the person ROW, as the
+    object page reads them off an object row. `yaw_frame` defaults to the
+    CAMERA and never to nothing: a missing frame is not a body frame."""
+    fixture_store.set("entities", ANON_KEY, {
+        "kind": "person", "label": "Ryan", "face_person_id": PID,
+        "yaw": -0.3493, "frame": "head_camera", "last_seen": _iso(_at(600.0)),
+        "confidence": 1.0, "source": "head",
+        "body_yaw_deg": 22.0, "yaw_frame": "body",
+        "head_yaw_deg": 2.0, "pose_age_s": 0.06,
+    }, writer="perception.room")
+    body = pv.person(fixture_store, ANON_KEY, now=_at(600.0))
+    assert body["yaw_frame"] == "body"
+    assert body["body_yaw_deg"] == pytest.approx(22.0)
+    assert body["head_yaw_deg"] == pytest.approx(2.0)
+    assert body["pose_age_s"] == pytest.approx(0.06)
+
+
+def test_a_person_with_no_pose_answers_the_camera_frame(fixture_store):
+    """The common case, and the default that matters: a row with none of the
+    four reads `head_camera`, not null."""
+    body = pv.person(fixture_store, ID_KEY, now=_at(600.0))
+    assert body["yaw_frame"] == "head_camera"
+    assert body["body_yaw_deg"] is None

@@ -496,3 +496,46 @@ def test_a_pose_gap_drops_the_residual_with_the_reference():
     assert motion.shift(0.0) == (0.0, 0.0)
     assert motion.skipped_no_pose == 1
     assert motion._residual == (0.0, 0.0), "the residual outlived its reference"
+
+
+def test_a_carried_shift_is_distinguishable_from_one_big_movement():
+    """TASK 113 B.1.1: the fix carries its own witness.
+
+    The whole finding was a blind band nothing on the tick row could see, and
+    B.1 alone is no different -- a bump from one large shift and a bump from an
+    accumulated creep are the same number in `bumps`. `bumps_from_residual`
+    counts the second kind, so a reader can tell "the head moved" from "the
+    head crept and we finally applied it".
+    """
+    from perception.body_pose import VIEWPOINT_SHIFT_PX, pose_shift_px
+
+    per_deg = abs(pose_shift_px(d_yaw_deg=1.0, d_pitch_deg=0.0)[0])
+
+    #: A creep: every tick under the gate, so every applied shift exists only
+    #: because the residual was carried.
+    creep, _ = _slow_pan((VIEWPOINT_SHIFT_PX / 3.0) / per_deg, ticks=30)
+    assert creep.held > 0
+    assert creep.bumps_from_residual > 0, "the carry has no witness"
+    assert creep.bumps_from_residual <= creep.bumps
+
+    #: One large movement per tick: nothing is ever held, so no bump owes
+    #: anything to a residual, and the counter stays at zero while `bumps`
+    #: does not.
+    big, _ = _slow_pan((VIEWPOINT_SHIFT_PX * 4.0) / per_deg, ticks=10)
+    assert big.held == 0
+    assert big.bumps_from_residual == 0, (
+        "a bump from one large shift is being counted as a carried one")
+
+
+def test_the_counters_publish_the_hold_and_the_carry():
+    """Both numbers reach the tick row, or the fix is invisible in service --
+    which is how the band it fixes went unseen in the first place."""
+    from perception.body_pose import VIEWPOINT_SHIFT_PX, pose_shift_px
+
+    per_deg = abs(pose_shift_px(d_yaw_deg=1.0, d_pitch_deg=0.0)[0])
+    motion, _ = _slow_pan((VIEWPOINT_SHIFT_PX / 3.0) / per_deg, ticks=30)
+    counters = motion.describe()["counters"]
+    assert counters["held"] == motion.held > 0
+    assert counters["bumps_from_residual"] == motion.bumps_from_residual > 0
+    assert set(counters) >= {"shifts", "skipped_no_pose", "bumps",
+                             "held", "bumps_from_residual"}

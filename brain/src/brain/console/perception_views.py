@@ -787,6 +787,28 @@ def person(store: Any, key: str, *, now: float | None = None,
         "bearing_rad": (row or {}).get("yaw"),
         "bearing_deg": _deg((row or {}).get("yaw")),
         "frame": (row or {}).get("frame"),
+        # TASK 113 B.2: the compensated angle, read off the person ROW the same
+        # way the object page reads it off an object row. Falls back to the
+        # roster entry, which has carried these four since task 38 E.2 -- so a
+        # person in frame right now is answered from the live tick and one who
+        # is not is answered from their row. `yaw_frame` says WHICH angle the
+        # reader has, and it defaults to the CAMERA rather than to nothing: a
+        # missing frame is not a body frame.
+        "body_yaw_deg": _num_or_none(
+            (row or {}).get("body_yaw_deg")
+            if (row or {}).get("body_yaw_deg") is not None
+            else (live or {}).get(ROSTER_YAW_DEG)),
+        ROSTER_YAW_FRAME: ((row or {}).get(ROSTER_YAW_FRAME)
+                           or (live or {}).get(ROSTER_YAW_FRAME)
+                           or IDENTITY_TF),
+        ROSTER_HEAD_YAW_DEG: _num_or_none(
+            (row or {}).get(ROSTER_HEAD_YAW_DEG)
+            if (row or {}).get(ROSTER_HEAD_YAW_DEG) is not None
+            else (live or {}).get(ROSTER_HEAD_YAW_DEG)),
+        ROSTER_POSE_AGE_S: _num_or_none(
+            (row or {}).get(ROSTER_POSE_AGE_S)
+            if (row or {}).get(ROSTER_POSE_AGE_S) is not None
+            else (live or {}).get(ROSTER_POSE_AGE_S)),
         "source": (row or {}).get("source"),
         "first_seen": first_seen,
         "last_seen": last_seen,

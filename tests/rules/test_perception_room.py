@@ -823,3 +823,138 @@ def test_the_section_nine_gaps_are_gaps_in_the_render_and_not_in_our_row():
     assert "One person not yet introduced is here." in text
     assert "unidentified" not in text
     assert row["roster"][0]["key"] in text and "(person)" in text
+
+
+# ------------------- task 113 B.2: the pose half on a PERSON entity row
+
+
+def _posed_rig(head_yaw_deg, *, reporting=True):
+    """A `Rig` whose room stage has a real `PoseReader` over a real
+    `state.body_pose` row, built by the BRAIN's own writer.
+
+    Hand-writing the pose payload would agree with a reader that had the field
+    names wrong, which is the fault this whole task keeps finding.
+    """
+    from brain.body.telemetry import body_pose_row
+    from perception.body_pose import PoseReader
+
+    rig = Rig()
+    seq = [0]
+
+    def get(table, key):  # noqa: ARG001
+        if not reporting:
+            return None
+        seq[0] += 1
+        return {"json": body_pose_row(
+            yaw_deg=head_yaw_deg, pitch_deg=0.0, moving=False,
+            ts="2026-09-26T11:00:00.000Z", received_at=rig.wall[0], seq=seq[0])}
+
+    reader = PoseReader(get, clock=lambda: rig.wall[0])
+    rig.room.pose = reader
+    rig.pose = reader
+    return rig
+
+
+def _seen(rig, seconds=MINT_WINDOW_S + 1.0):
+    """Drive a person into the room model until the ledger mints them a pid,
+    ticking the POSE reader too.
+
+    Long enough for the MINT, because `entity_rows` deliberately skips a row
+    with neither an identity nor a pid -- a `tr:` key "is a tombstone the
+    minute it is written". Six ticks is not a person; it is a track.
+
+    `PoseReader` is a stage -- `latest()` returns what it last READ -- so a rig
+    that built one and never ran it would exercise the no-pose path while
+    believing it exercised the other.
+    """
+    end = rig.mono[0] + seconds
+    while rig.mono[0] < end:
+        rig.pose(slot("ok"))
+        rig.tick([face(x=1600.0, emb=A)])
+
+
+@pytest.mark.parametrize("head_yaw", [0.0, 30.0, -30.0])
+def test_a_person_row_carries_the_bearing_through_the_head_pose(head_yaw):
+    """TASK 113 B.2. The four columns task 111 D.1 put on an OBJECT row, on a
+    person row, by the same arithmetic.
+
+    A person row and an object row are read by one function (`_bearing_of`), so
+    one carrying the compensated angle and the other not is how a reader ends
+    up compensating one and not the other. At head yaw 0 the two frames agree,
+    which is why 0 is tested and is not enough on its own; +30 and -30 catch
+    the arithmetic and a mirrored axis.
+    """
+    rig = _posed_rig(head_yaw)
+    _seen(rig)
+    rows = _stored(rig)
+    person = next(r for r in rows if r["key"].startswith(("id:", "anon:")))
+    assert person["yaw"] is not None
+    assert person["yaw_frame"] == "body"
+    assert person["head_yaw_deg"] == pytest.approx(head_yaw)
+    assert person["pose_age_s"] is not None
+    assert person["body_yaw_deg"] == pytest.approx(
+        head_yaw - math.degrees(person["yaw"]), abs=0.01)
+
+
+def test_with_no_pose_a_person_row_says_the_camera_frame():
+    """The common case -- a body that is not reporting. The four are null and
+    `yaw_frame` names the camera, which is what tells a consumer "nobody told
+    me where the head was" apart from "the head was at zero"."""
+    rig = _posed_rig(0.0, reporting=False)
+    _seen(rig)
+    person = next(r for r in _stored(rig) if r["key"].startswith(("id:", "anon:")))
+    assert person["yaw"] is not None
+    assert person["body_yaw_deg"] is None
+    assert person["head_yaw_deg"] is None
+    assert person["pose_age_s"] is None
+    assert person["yaw_frame"] == IDENTITY_TF
+
+
+def test_the_person_row_and_the_roster_agree_on_one_angle():
+    """The roster has carried these four since task 38 E.2 and the entity row
+    now does too. Two publishers of one geometry, compared on one tick rather
+    than each trusted against its own arithmetic."""
+    rig = _posed_rig(-18.0)
+    _seen(rig)
+    person = next(r for r in _stored(rig) if r["key"].startswith(("id:", "anon:")))
+    roster = rig.room.last_payload["roster"][0]
+    assert roster["yaw_frame"] == person["yaw_frame"] == "body"
+    assert roster["yaw_deg"] == pytest.approx(person["body_yaw_deg"], abs=0.01)
+    assert roster["head_yaw_deg"] == pytest.approx(person["head_yaw_deg"])
+
+
+def test_the_two_angles_on_a_person_row_are_from_one_tick():
+    """`Store.set` writes only the columns it is given, so a column not named
+    is a column not cleared. The compensated angle is written WITH `yaw` and
+    never without it, or a row would carry two bearings from two moments."""
+    import ast
+    import inspect
+    import textwrap
+
+    from perception.room import RoomStage
+
+    src = textwrap.dedent(inspect.getsource(RoomStage.entity_rows))
+    tree = ast.parse(src)
+
+    def columns_in(node) -> set[str]:
+        out = set()
+        for inner in ast.walk(node):
+            if (isinstance(inner, ast.Subscript)
+                    and isinstance(inner.slice, ast.Constant)
+                    and isinstance(inner.slice.value, str)):
+                out.add(inner.slice.value)
+        return out
+
+    #: Found through the AST and not by splitting the text at the `if`. A
+    #: textual "appears after the branch" cannot tell a statement INSIDE the
+    #: branch from one dedented out of it -- a mutant that moved the block out
+    #: passed the first version of this test for exactly that reason.
+    bbox_branch = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If) and "bbox" in ast.dump(node.test):
+            bbox_branch = node
+            break
+    assert bbox_branch is not None, "the bbox branch is gone"
+    inside = columns_in(bbox_branch)
+    for column in ("yaw", "body_yaw_deg", "yaw_frame", "head_yaw_deg", "pose_age_s"):
+        assert column in inside, f"{column} is not written inside the bbox branch"

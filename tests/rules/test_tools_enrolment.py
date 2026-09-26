@@ -624,7 +624,13 @@ async def test_the_room_writer_no_longer_erases_a_name_it_did_not_write(store):
         persons=types.SimpleNamespace(people=types.SimpleNamespace(
             entities={stranger.key: stranger, named.key: named},
             identity_last_seen={})),
-        _frame_w=1920.0)
+        _frame_w=1920.0,
+        #: Task 113 B.2 gave `entity_rows` the pose half, so a stand-in for
+        #: `RoomStage` has to answer for it. `(None, None)` is the no-pose path
+        #: -- a body that is not reporting, which is most runs -- and it is the
+        #: right one here because this test is about the LABEL column and must
+        #: not start depending on a head pose to say what it says.
+        _head_pose=lambda wall: (None, None))
     rows = RoomStage.entity_rows(fake, {}, mono=10.0, wall=1_700_000_000.0)
 
     assert "label" not in rows["anon:abc123"], "a stranger's row must not touch the column"

@@ -1803,7 +1803,80 @@ wrong error in both directions at once.
 
 ---
 
-# Part B.1 built, and A.2's remaining sequences (gx10-2)
+# Part B (gx10-2): the instruments, and the two defects they exposed
+
+Four items, in the order they were built. Two are INSTRUMENTS -- they change
+what is recorded and nothing about what the robot does -- and two are defect
+fixes with no behaviour trade. None of the policy choices is here: the mint
+guard, the in-memory hold and the bank floor are Ryan's, and this part is what
+puts a number beside each.
+
+| | what it is | what it changes |
+|---|---|---|
+| B.0 | the merge record survives a restart | a row that was being overwritten |
+| B.0.2 | `person.minted`, with the cosine the match was refused at | a number that existed nowhere |
+| B.1 | the sub-threshold pose residual is carried | a measured delta that was discarded |
+| B.2 | the four pose columns on PERSON rows | a row that had half the geometry |
+
+## B.0: the merge record was destroyed by the READER
+
+`persons_store.save` strips only `at` and has always kept the rest. **`load`
+read the stored map for `into` alone** and seeded `ledger.merged` with a
+three-field stub, so the first save after a restart wrote the stub back over
+the full record and `by`, `had`, `absorbed`, `refused` and `rekeyed` were gone
+for ever. **Consolidate has no other sink**: nothing else records how many
+prototypes a merge absorbed or refused, so once they were overwritten there was
+nowhere left to ask. All 48 of 48 live records had lost them.
+
+A fix aimed at `save` would have changed nothing. `load` carries the whole
+stored record through now, and the comment claiming the map was "restored onto
+the ledger as well as applied" is corrected: it was true of `into`.
+
+**`at` stays absent, and that is not the same bug.** It is `time.monotonic()`,
+the box's uptime; a stamp that survived a reboot as a SMALLER number than it was
+would be worse than no stamp.
+
+Beside it: `merge_into`'s records name who made them (`by`), which consolidate's
+own have carried since task 35 -- two merges that mean different things must not
+read the same afterwards -- and `CONSOLIDATE_MIN_PAIRS` now documents that it
+counts PAIRS over the cross product, so `m * n >= 3` is a precondition before
+the cosine floor is consulted. No behaviour change in either.
+
+Four mutants, 0 holes. **Mutant one is today's code**, and the test drives the
+whole cycle -- merge, save, reload, SAVE AGAIN, reload -- because one save and
+one load would have passed on the old code for the fields the stub happened to
+carry.
+
+## B.0.2: `person.minted`, and the number that existed nowhere
+
+`_assign_one` `continue`s past every pid under its bar, so **the cosine a
+refused match scored was retained nowhere at all** -- not in a row, not in
+memory. Of A.3's 164 pairs where the ledger held a face LIVE and minted another
+pid anyway, the store cannot say whether the match failed narrowly or not at
+all, and it could not have.
+
+One row per mint: `best_cos`, `best_pid`, `best_was_live`, `live_pids`,
+`theta`, `reason`, and the TRACK's `status` and `motion_validated`. Counts and
+flags; no embedding, asserted.
+
+**Assembled in `PersonsStage`, because neither half can write it alone**: the
+ledger knows the cosine it refused and how many pids were live, the tracker
+knows the status and whether the bbox ever moved. Those last two are what price
+the mint guard.
+
+**`reason` has two values and not three.** The mint path cannot refuse for
+concurrency -- `_live_tokens` is consulted only in the merge and consolidate
+paths, never between the match search and the mint -- so `concurrent` would be
+a value with no writer, which is the fault this task exists to fix.
+`best_was_live` carries the fact instead. **Not** in `ROOM_EVENT_TYPES`: an
+instrument, and ROOM.md does not need a line saying a stranger was minted.
+
+Nine mutants, 0 holes; mutant one is today's code and two turn a recorder into a
+gate. Two earlier tests were made PRECISE rather than deleted: they asserted
+`motion_validated` and `_live_tokens` do not OCCUR in those modules, and B.0.2
+legitimately reads both to record them. **The claim that matters is that nothing
+outside the tracker DECIDES on them**, so both parse the source and check the
+identifier never reaches a conditional.
 
 ## B.1: the sub-threshold residual is carried, not dropped
 
@@ -1857,6 +1930,94 @@ went in` and was short by exactly the pending residual. The invariant is
 **`emitted + pending == went in`**, which is the difference between "carried"
 and "dropped" written as a number.
 
+## B.1.1: the fix carries its own witness
+
+`HeadPoseMotion.counters` published `shifts`, `skipped_no_pose` and `bumps`,
+and **a bump from one large shift is the same number as a bump from an
+accumulated creep**. So B.1 had no witness on the tick row at all: the fix for
+a blind band was itself invisible.
+
+`held` (ticks the shift was held) and `bumps_from_residual` (applied shifts
+that existed only because the residual was carried) are in the counters now. A
+reader can tell "the head moved a lot" from "the head crept and we finally
+applied it", and can see the fix working without waiting for a face to appear.
+
+**The counter read zero on a creep it was watching, before it was right.** The
+first version asked "was something held on THIS tick", and the holding happens
+on the ticks BEFORE the one that finally crosses -- on that tick `held` does not
+move at all. It asks whether anything was PENDING coming into the tick now.
+
+Five mutants, 0 holes; mutant one is today's code, and one of them makes a big
+movement look like a creep. A sixth was withdrawn as **behaviourally
+equivalent**: it moved the pending read one line down, between the fold-in and
+the clear, where `_residual` still holds the same value. It scored a hole that
+was not one, and the read that actually breaks -- one after the CLEAR -- is the
+mutant in its place.
+
+## B.2: the four pose columns on a PERSON row
+
+Task 111 D.1 put `body_yaw_deg`, `yaw_frame`, `head_yaw_deg` and `pose_age_s`
+on OBJECT rows; the roster has carried them since task 38 E.2; **person rows
+had neither half.** A person row and an object row are read by one function
+(`_bearing_of`), so one carrying the compensated angle and the other not is how
+a reader ends up compensating one and not the other.
+
+**No migration.** 0017's columns are on `entities` and are not kind-gated, and
+`acl.PERCEPTION` already admits them -- checked rather than assumed.
+
+Written at `room.entity_rows`, by the same arithmetic as the object path and
+with the pose taken ONCE per tick for the reason `objects.py` takes it once:
+`PoseReader.latest` is where the staleness judgement is made, and asking it per
+person would let two people in one frame disagree about whether there was a
+pose.
+
+**They are written WITH `yaw` and never without it.** `Store.set` writes only
+the columns it is given, so a column not named is a column not cleared -- and a
+`body_yaw_deg` left behind from a tick that had a bbox, beside a `yaw` from the
+same tick, is at least internally consistent. Splitting them would leave two
+angles from two different moments on one row. Asserted through the AST, not by
+splitting the source at the `if`: a textual "appears after the branch" cannot
+tell a statement inside it from one dedented out, and a mutant that moved the
+block out passed the first version of that test for exactly that reason.
+
+**Why it matters beyond tidiness**: the mint guard's fallback signal is an
+angle that is stable in the WORLD, and a camera pan cannot fake one. The
+image-frame bearing can be moved by the robot's own head; `body_yaw_deg`
+cannot. It is also the person bearing A.5 could not correct.
+
+The console reads them as the object page does, on `/api/perception/person` and
+on the SPA's person page -- the same four in the same words, and the same note
+when the frame is the camera's. The route falls back to the roster entry, so a
+person in frame right now is answered from the live tick and one who is not is
+answered from their row; `yaw_frame` defaults to the CAMERA and never to
+nothing, because **a missing frame is not a body frame**.
+
+Seven mutants, 0 holes; mutant one is today's code, and the sweep is at head yaw
+0, +30 and -30 -- 0 because the two frames agree there and it catches the defect
+only through `yaw_frame`, both signs because a mirrored axis passes every test
+that looks one way.
+
+**Two of those mutants were wrong before they were right, and one of them
+matters.** The mirrored-axis mutant anchored on the bare expression
+`head.yaw_deg - math.degrees(bearing)` -- which `room._person` carries too, and
+earlier in the file, so a `replace(..., 1)` mutated the ROSTER and left the
+entity row alone. The mutant was aimed at a copy of the line it named. And the
+audit then reported a hole that **did not reproduce**: applying the corrected
+mutant by hand caught it, and a clean re-run agreed at 7 of 7. A hole that does
+not reproduce is its own warning -- it means the harness's state at that moment
+was not what I believed it to be -- and it is recorded rather than smoothed
+over.
+
+**One test outside this task went red, and it was right to.**
+`test_the_room_writer_no_longer_erases_a_name_it_did_not_write` drives
+`entity_rows` through a deliberately minimal `SimpleNamespace` stand-in for
+`RoomStage`, and B.2 gave the method a dependency the stand-in did not answer
+for. The stand-in grew a `_head_pose` returning `(None, None)` -- the no-pose
+path, which is most runs -- rather than the method growing a guard: a fake that
+cannot answer for what the real class needs is a fake that has stopped standing
+in for it. The test's own subject, the `label` column, is untouched and must not
+start depending on a head pose to say what it says.
+
 ## The fork: geometry alone does not mint
 
 A.3's largest class is "the ledger held a face LIVE and minted another pid
@@ -1878,12 +2039,56 @@ geometry.
     cos 0.44  1 pid      cos 0.42   2 pids
     cos 0.43  1 pid      cos 0.41   2 pids
 
-**The measured boundary is between 0.43 and 0.425, and `ANON_THETA` is 0.48.** A
-face below theta is still matched against the VISIT's `evidence`, which
-`_assign_one` fills on every generous match, so the cosine at which a person
-stops being themselves is where the evidence stops carrying them — **lower than
-the constant, and not derivable from it.** A threshold change aimed at 0.48
-would be aimed at a number that is not the one deciding.
+**The measured boundary is between 0.43 and 0.425, and `ANON_THETA` is 0.48.**
+
+**CORRECTION, from gx10-1's placement of this number (and my first reading of it
+was wrong).** I wrote that the visit's `evidence` carries the face below theta.
+The 0.43 is not that: it is rules 5's **hysteresis bar**, `theta -
+ANON_HYSTERESIS_OFFSET if recent else theta` (`persons.py:793`), and
+0.48 − 0.05 = 0.43 exactly. `recent` is **`ANON_HYSTERESIS_WINDOW_S` 1.5 s**,
+not `PROV_TTL_S` 10 s.
+
+My sweep drifts a face that is in frame on every tick, so `recent` is always
+true and the bar is always the lowered one — which is why 0.43 is what it
+measured. **A face returning after more than 1.5 s is judged at 0.48**, and the
+evidence being alive does not change the bar it is judged against.
+
+What that means for the option: **extending the hold alone moves the bar not at
+all.** `PROV_TTL_S` decides whether there is still something to match against;
+`ANON_HYSTERESIS_WINDOW_S` decides which bar it is matched at. They are a pair,
+and a change to one of them is half a change.
+
+## Option 2 priced as a PAIR, not a constant
+
+The cosine at which a face returning after `away` rejoins its own pid. Both
+constants are read from the module and put back, and every row says which
+values it ran at:
+
+    away     today (10 s, 1.5 s)   hold only (300 s, 1.5 s)   the PAIR (300, 300)
+     3 s          0.485                    0.485                    0.43
+    30 s          NEVER                    0.485                    0.43
+   120 s          NEVER                    0.485                    0.43
+
+(The search steps down in 0.005, so 0.485 is the last passing value and the
+boundary lies in [0.480, 0.485) — `ANON_THETA` exactly.)
+
+**Three readings, and the middle one is the correction.**
+
+* **Today**, a face away for more than the 1.5 s hysteresis window and more
+  than the 10 s hold cannot rejoin at ANY cosine. Its evidence is gone and
+  there is nothing to match against.
+* **The hold alone is not useless, and it does not move the bar.** It turns
+  "never" into "at theta" — the face can rejoin again at 30 s and at 120 s —
+  but it rejoins at **0.485**, because `recent` is false after 1.5 s and the
+  bar is the full one. gx10-1's "extending the hold alone moves the bar not at
+  all" is exactly right about the BAR, and the measurement adds that the
+  possibility of rejoining at all is restored.
+* **The pair** gives 0.43 at every distance: the hold keeps something to match
+  against, the window lowers what it is matched at.
+
+So the two constants buy different things and Ryan should be asked for both
+together: `PROV_TTL_S` buys **whether** a returning face can rejoin,
+`ANON_HYSTERESIS_WINDOW_S` buys **how far it may have drifted** when it does.
 
 ## The mint guard's price
 
