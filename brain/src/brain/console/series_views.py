@@ -144,8 +144,35 @@ def _ledger_field(source: str, field: str):
 
 
 def _runs_column(column: str):
+    """A point per RUN, not per run ROW.
+
+    **TASK 112 B.5: THIS PLOTTED EVERY RUN TWICE.** `runs` holds one row per
+    state TRANSITION (`docs/contracts/store.md`), and `ttft_ms` is a field on the
+    `Run` object -- set once at the first token (`turn/engine.py:3273`) and then
+    carried onto the STREAMING row and the FINAL row alike. So each run
+    contributed two identical points, the line had twice the density it looked
+    like, and the catalogue's `per_day` was counting rows.
+
+    Deduped by `run_id`, keeping the FIRST row seen. The rows arrive
+    `order="id desc"`, so that is the NEWEST row for the run -- its terminal
+    state where it has one, and its latest state where the run never finished,
+    which is the same "latest state per run_id" rule the quiet gate is required
+    to use for the same reason.
+    """
+
     def rows(store: Any, scan: int) -> list[dict[str, Any]]:
-        return list(store.query("runs", order="id desc", limit=scan))
+        out: list[dict[str, Any]] = []
+        seen: set[Any] = set()
+        for row in store.query("runs", order="id desc", limit=scan):
+            run_id = row.get("run_id")
+            #: A row with no `run_id` cannot be deduped and is kept: dropping it
+            #: would be a silent filter, and it is a fault worth seeing.
+            if run_id is not None:
+                if run_id in seen:
+                    continue
+                seen.add(run_id)
+            out.append(row)
+        return out
 
     def extract(row: Mapping[str, Any]) -> tuple[float, float] | None:
         ts = _epoch(row.get("ts"))
@@ -218,12 +245,24 @@ SERIES: dict[str, dict[str, Any]] = {
     },
     "run.ttft_ms": {
         "rows": _run_ttft[0], "extract": _run_ttft[1], "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_day": 46,
+        "scan": DEFAULT_SCAN,
+        #: WAS 46, which counted run ROWS. One run writes several and both of
+        #: these columns ride every one of them, so the point count is about
+        #: half the row count. 23 is 46 HALVED on that reasoning and NOT a fresh
+        #: measurement -- gx10-1 re-measures it against the live table, and it is
+        #: stated as derived rather than observed.
+        "per_day": 23,
         "what": "time to first token per run", "fields": {},
     },
     "run.total_ms": {
         "rows": _run_total[0], "extract": _run_total[1], "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_day": 46,
+        "scan": DEFAULT_SCAN,
+        #: WAS 46, which counted run ROWS. One run writes several and both of
+        #: these columns ride every one of them, so the point count is about
+        #: half the row count. 23 is 46 HALVED on that reasoning and NOT a fresh
+        #: measurement -- gx10-1 re-measures it against the live table, and it is
+        #: stated as derived rather than observed.
+        "per_day": 23,
         "what": "total run time", "fields": {},
     },
 }

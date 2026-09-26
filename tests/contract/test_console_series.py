@@ -311,3 +311,45 @@ def test_the_attach_row_never_reaches_the_TRUE_LEG_series(seeded):
     attach = series_views.series(seeded, "first_sound.attach")
     assert true_leg["points"] == [], "an attach row is not a true-leg reading"
     assert [p["v"] for p in attach["points"]] == [1400.0]
+
+
+# ==========================================================================
+# TASK 112 B.5: one point per RUN, not per run ROW
+# ==========================================================================
+
+
+def _run_rows(store, *, run_id, ttft, total):
+    """A run's TRANSITIONS, as the engine writes them: `ttft_ms` rides both.
+
+    `turn/engine.py:3273` sets `run.ttft_ms` at the first token and then
+    `_append_run_row(run, STREAMING)`; the FINAL row carries the same field off
+    the same object. Two rows, one measurement.
+    """
+    #: `runs.ts` is the STORE's column, not the caller's, so it is not passed.
+    for state in ("STREAMING", "FINAL"):
+        store.append("runs", {"run_id": run_id, "session_id": "reachy",
+                              "state": state, "ttft_ms": ttft,
+                              "total_ms": total}, writer="test")
+
+
+def test_a_run_is_ONE_point_however_many_rows_it_wrote(seeded):
+    """**THIS PLOTTED EVERY RUN TWICE**, so the line had twice the density it
+    looked like and the catalogue's per-day rate counted rows."""
+    #: 3821.0 rather than 410.0: the `seeded` fixture already holds a run at
+    #: 410, and a count that includes it measures the fixture, not the dedupe.
+    _run_rows(seeded, run_id="r-b5", ttft=3821.0, total=1900.0)
+
+    ttft = series_views.series(seeded, "run.ttft_ms")
+    mine = [p["v"] for p in ttft["points"] if p["v"] == 3821.0]
+    assert mine == [3821.0], f"one point per run, got {mine}"
+
+
+def test_two_runs_are_two_points(seeded):
+    """The dedupe is by `run_id` and not a blanket unique-by-value."""
+    _run_rows(seeded, run_id="r-b5-one", ttft=3821.0, total=1900.0)
+    _run_rows(seeded, run_id="r-b5-two", ttft=3821.0, total=1900.0)
+
+    ttft = series_views.series(seeded, "run.ttft_ms")
+    assert len([p for p in ttft["points"] if p["v"] == 3821.0]) == 2, (
+        "two runs with the same TTFT are two readings, not one"
+    )
