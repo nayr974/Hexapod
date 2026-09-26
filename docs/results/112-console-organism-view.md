@@ -301,3 +301,58 @@ reader to notice, since a shared receipt cannot attribute a failure.
 | `overview.quiet.engagement` has no writer | **REAL** (route 3) |
 | `quiet.rest_beats` reads a `beats` count | **REAL**, wrong key (route 3, found on the way) |
 | `/api/mind/route.decisions[]` ten dead fields | **REAL but FOUR**, not ten (route 4) |
+
+## B.5 group 2: five wrong shapes, all confirmed against their writers
+
+Route 1 (the mute) landed earlier. The other five, each censused in the writer's
+source before any repair:
+
+| field | what it published | the writer |
+|---|---|---|
+| `feel.drives` | `{"ts": <epoch>}` served as the robot's drives | `residents.py:583` writes `{"ts", "levels", "chronic"}`; a top-level comprehension keeps only the scalar |
+| `world.n_present` | an EMPTY ROOM as "no writer tells me" | `0 or None` is None, and the fallback `people_n` is dead (`room.py:671` writes `people`) |
+| `world.camera_ok` | an inference from the ledger's silence | `room.py:670` writes it into `room_now` every tick |
+| `remember.things_n` | the object count under a second name | there is no `thing` kind; the writer uses `object` and `person` |
+| `run.ttft_ms` / `total_ms` | every run TWICE | `runs` is one row per transition and `ttft_ms` rides STREAMING and FINAL alike |
+
+### The two that are worth more than their fix
+
+**`world.camera_ok`'s comment asserted a writer's absence.** It read "No writer
+keeps a camera-ok flag: `CameraHealth` raises `camera_fault` rows and clears
+them, so 'ok' is the ABSENCE of a recent fault rather than a stored boolean.
+Derived here and named as derived." Every clause is about a writer, and the
+writer it describes is not the one that exists. The derivation was honest about
+being a derivation and wrong about why it had to be one. The written flag now
+wins; the derivation survives only as the no-row answer; and `camera_ok_from`
+names which answered, because the two can disagree and a card reader needs to
+know which they are looking at.
+
+**`kind_n` is a capped scan read as a count.** `entities` is read with
+`limit=5000`, no `where` and no `order`, so past that cap it counts an arbitrary
+five thousand rows and serves the answer as a total. `world.entities_capped`
+now says when every entity-derived count on the page is a floor -- one flag in
+one place, because two copies could disagree.
+
+`people_n`'s `or` is KEPT and now says why: `mind.people`'s own `n` and the
+entity scan are two measurements of one thing, not a dead key. Not every `or`
+on this surface is a bug, and saying which are is part of the repair.
+
+### Gates for group 2 (2026-09-26T07:1xZ), and a disclosure about them
+
+`make lint` clean. `make test`: **6430 passed**, 25 skipped, 1 xfailed,
+353.31 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6455 tests in 222 files** (637902124, 1282337317, 1650208081).
+
+Commits: `ff2c0149` (routes 5-8, the overview shapes) and `95a785f6` (route 9,
+the run dedupe).
+
+**I edited a source file while that receipt was running**, which is the fault I
+had recorded twice already this session and warned myself about in the same
+sitting: a comment block sat on the `scan` line instead of above the `per_day`
+it describes, and I moved it mid-run. Rather than assert it was harmless I
+proved it: the pre-edit text was reconstructed and both versions parsed, and
+`ast.dump` is IDENTICAL, so the receipted tree and the pushed tree differ in
+comment text only. That is evidence and not an opinion, and it is the same
+instrument the lint-inside-a-payload-string rule asks for -- check the bytes that
+matter, not the diff. The habit that prevents it is not a better intention; it is
+not touching the tree between starting a receipt and reading it.
