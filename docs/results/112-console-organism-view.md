@@ -343,8 +343,10 @@ on this surface is a bug, and saying which are is part of the repair.
 353.31 s. `make test-orders`: **3 fresh orders, each green, each collecting the
 same 6455 tests in 222 files** (637902124, 1282337317, 1650208081).
 
-Commits: `ff2c0149` (routes 5-8, the overview shapes) and `95a785f6` (route 9,
-the run dedupe).
+Commits: `ff2c0149` (routes 5-8, the overview shapes) and `5925e1b0` (route 9,
+the run dedupe). `95a785f6` was route 9 before the amend below rewrote it and
+is quoted nowhere: a hash in a record resolves in the tree or it is not a
+record.
 
 **I edited a source file while that receipt was running**, which is the fault I
 had recorded twice already this session and warned myself about in the same
