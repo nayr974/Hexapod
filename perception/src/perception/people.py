@@ -1154,7 +1154,11 @@ class PersonsStage:
                               else None),
                 # Task 35 Part B.2: rules 3's attention flag, as the track
                 # computed it (median over the window, with hysteresis). The
-                # ledger reads it in `bank_is_open` and nowhere else.
+                # ledger reads it in the bank gate and nowhere else -- since
+                # task 113 B.0.3 that is `persons.bank_gate_arms`, which
+                # `bank_is_open` also calls and which is what
+                # `AnonLedger._assign_one` asks, because the counters need to
+                # know WHICH arm of the conjunction shut.
                 attentive=track.attentive,
                 brightness=face_brightness(frame, track.bbox),
                 # Task 32 Part A.2: the crop's sharpness, measured once in

@@ -2106,3 +2106,61 @@ person the robot cannot yet name is still a person in the room.
 
 That is the whole cost, and it is Ryan's to weigh: a couple of seconds before a
 stranger becomes an id, against a wall picture never becoming one at all.
+
+## 15. gx10-2's two A.3 lines, and the mechanism behind the 0.43 (2026-09-26)
+
+Both arrived from gx10-2's A.2 harness against the real module. Recorded with
+what this box read, and the second one is sharper than it came.
+
+### 15a. A spatial fork does not mint, so class A's 164 are the DRIFT path
+
+gx10-2's harness: **two tracks on one person produce one pid**, not two, unless the
+embedder disagrees about the faces. So a spatial fork is not the mechanism behind
+class A — the 164 pairs where the ledger's surface was still live when a new key
+appeared (§A.3) are the **drift** path: the same face, assigned away from its own
+pid because the cosine moved.
+
+That narrows Part B's target. It also means rules 4's concurrent-detection exclusion
+(`presence.py:1597-1602`), which §A.3 named as one of two possible causes of class
+A's 120 `anon:` successors, is **not** the cause for the ones the harness reproduces;
+the match failing is.
+
+### 15b. The drift splits at 0.43, and that is a NAMED CONSTANT, not a sweep artefact
+
+gx10-2 reports the drift splitting at cosine **0.43** rather than at `ANON_THETA`
+**0.48**. Read here, that number is in the source with a stated purpose:
+
+    ANON_THETA                 = 0.48                    (persons.py:110)
+    ANON_HYSTERESIS_WINDOW_S   = 1.5                     (:127)
+    ANON_HYSTERESIS_OFFSET     = 0.05                    (:128)
+    the effective bar          persons.py:793
+      bar = self.theta - ANON_HYSTERESIS_OFFSET if recent else self.theta
+                               = 0.43 when recent, 0.48 when not
+
+`recent` is rules 5's "Hysteresis", carried as an offset, whose reason is quoted in
+the file: *"a person matched within `1.5 s` is preferred at `theta - 0.05`, so a
+boundary face doesn't flap between assign & mint."*
+
+**AND THE WINDOW IS 1.5 s, NOT THE EVIDENCE'S 10 s. That is the whole of why the
+hold and the constant are one lever, and it is more specific than "one lever".**
+`PROV_TTL_S` 10.0 is how long the visit's evidence *exists*; `ANON_HYSTERESIS_WINDOW_S`
+1.5 is how long the *preferential bar* applies. So a face returning after, say, 3 s
+has its evidence alive and still must clear **0.48**, because it is no longer
+`recent`. The two numbers govern different things and only the shorter one governs
+the bar the drift actually fails.
+
+**The consequence for Ryan's option 2.** §A.3 priced "hold the transient evidence
+longer" at 24 / 62 / 84 / 100 pairs for 30 / 60 / 120 / 300 s. Those are
+**necessary-condition** counts — the surface existing — and this says the sufficient
+condition has a second gate: past 1.5 s the returning face is judged at 0.48, the
+bar §A.3 measured 33 of 34 both-banked pairs falling below. **So extending the hold
+alone moves the bar not at all**; it makes a face available to a comparison it will
+mostly still fail. Either the hysteresis window travels with the hold, or the hold
+buys much less than its pair count suggests.
+
+That is a correction to how §A.3's option-2 table should be read, not to its
+numbers: the counts stand as ceilings and this names the gate that stands between
+the ceiling and the effect. It is also why the honest form of the recommendation is
+a **pair** of constants — the hold and the hysteresis window — rather than one, and
+why neither is a policy choice about privacy: no additional face is kept on disk by
+either.

@@ -55,6 +55,7 @@ from perception.persons import (
     MINT_WINDOW_S,
     PROV_TTL_S,
     Person,
+    bank_gate_arms,
     bank_is_open,
 )
 from perception.room import RoomStage
@@ -620,3 +621,292 @@ def test_the_two_counters_are_not_left_behind_at_the_top_level():
     described = rig.persons.describe()["ledger"]
     assert "absorbs" not in described and "bank_withheld" not in described
     assert {"absorbs", "bank_withheld"} <= set(described["counters"])
+
+
+# =====================================================================
+# 7. TASK 113 B.0.3 -- WHICH ARM OF THE CONJUNCTION SAID NO
+# =====================================================================
+#
+# B.0.1 got `bank_withheld` onto the row and had to write into the row's own
+# comment that "which of the two is not recorded here". That is the number Part
+# B is about to put in front of Ryan, and the two arms are not one cost:
+#
+#   the DWELL arm       the face has not been here `ANON_WAKE_DWELL_S` yet. A
+#                       person who stays is banked in a moment; this is the
+#                       guard's DELAY, and every real visit pays some of it.
+#   the ATTENTION arm   the face is past the dwell and rules 3 says the head
+#                       has not faced the robot inside `ATTENTION_WINDOW_S`.
+#                       Waiting longer fixes nothing; this is the guard's
+#                       REFUSAL, the identity cost of a person who is there and
+#                       does not look. results 113 A.3 could not measure it at
+#                       all -- `attentive` is durable nowhere, so
+#                       `bench/113/gx10-1/bank_floors.log`'s bankability table
+#                       has a column reading UNMEASURABLE instead of a number.
+#
+# `bank_withheld` STAYS THE TOTAL, so nothing that already reads it changes
+# meaning, and the three sub-counters are DISJOINT: a "no" closed by both arms
+# is named (`bank_withheld_both`), never counted twice, because two increments
+# would inflate exactly the figure the other two are read against.
+#
+# THE INVARIANT IS THE TEST. `_arms_partition` below asserts
+#
+#     bank_withheld_dwell + bank_withheld_attention + bank_withheld_both
+#         == bank_withheld
+#
+# at every scrape in this section. One assertion catches a double count, a
+# missing case AND a counter wired to the wrong branch; three separate per-arm
+# tests catch none of those, because each would build the state its own arm
+# wants and agree with itself (CLAUDE.md: "agreement among tests that each
+# build their own favourable state is not coverage").
+#
+# EACH ARM IS DRIVEN WITH THE OTHER CONDITION'S STATE ASSERTED, so no case can
+# pass for the wrong reason: the dwell case asserts the track attentive, the
+# attention case asserts the dwell past the floor, and the both case asserts
+# both. The yaw that shuts attention is 0.5, B.0.1's discriminator -- outside
+# `ATTENTION_YAW_MAX` and inside rules 4's 0.7 embed gate, so the face still
+# embeds and still mints and the only thing missing is the attention.
+
+
+#: The `face()` default, named because these tests assert it is INSIDE the
+#: attention gate -- an arm that is satisfied by accident is an arm that can
+#: stop being satisfied without any test going red.
+LOOKING = 0.1
+#: B.0.1's discriminating yaw for the attention arm. See the section header.
+AWAY = 0.5
+
+
+def _arms_partition(counters: dict, *, where: str) -> None:
+    """The three arms are disjoint and they sum to the total. Asserted, not
+    assumed, at every scrape: it is the one arithmetic the four numbers must
+    satisfy, and every individual figure still looks plausible when it fails."""
+    arms = (counters["bank_withheld_dwell"], counters["bank_withheld_attention"],
+            counters["bank_withheld_both"])
+    assert sum(arms) == counters["bank_withheld"], (
+        f"{where}: dwell+attention+both {arms} sums to {sum(arms)} against a "
+        f"total of {counters['bank_withheld']} -- either a 'no' was counted "
+        "twice (the `both` case added to an arm as well), a case is missing, or "
+        "an arm is wired to the wrong branch")
+
+
+def _track_attentive(rig: Rig) -> list[bool]:
+    """rules 3's flag as the TRACK holds it, which is the input the gate reads
+    (`people.py`'s `Observation.attentive`). Read from the writer rather than
+    re-derived from the yaw here, because re-deriving it would be a second
+    answer to the question the gate asks."""
+    return [t.attentive for t in rig.persons.tracker.detected()]
+
+
+def test_the_bank_gate_reports_both_arms_and_cannot_disagree_with_itself():
+    """`bank_gate_arms` through all four corners, with `bank_is_open` beside it.
+
+    The one-decider property, as a test. `bank_is_open` is now
+    `bank_gate_arms(...).is_open` and computes nothing of its own, so the two
+    can never give different answers about one (dwell, attentive) pair -- which
+    is the failure mode the alternative had, re-evaluating the arms at the
+    counter's call site beside a gate that evaluates them again.
+    """
+    p = Person(pid="x", visit_start=0.0)
+    for attentive in (True, False):
+        for now in (ANON_WAKE_DWELL_S + 1.0, ANON_WAKE_DWELL_S - 0.001):
+            arms = bank_gate_arms(p, attentive=attentive, now=now)
+            assert arms.dwell_ok is (now >= ANON_WAKE_DWELL_S)
+            assert arms.attentive_ok is attentive
+            assert arms.is_open is (attentive and now >= ANON_WAKE_DWELL_S)
+            # the bool the rest of the tree reads, and the record's own
+            # truthiness, are the same answer -- a record whose truthiness is
+            # not its verdict is a trap that reads correctly
+            assert bank_is_open(p, attentive=attentive, now=now) is arms.is_open
+            assert bool(arms) is arms.is_open
+    # exactly one corner opens the gate
+    assert sum(1 for a in (True, False) for n in (ANON_WAKE_DWELL_S + 1.0,
+                                                  ANON_WAKE_DWELL_S - 0.001)
+               if bank_gate_arms(p, attentive=a, now=n).is_open) == 1
+
+
+def test_withheld_on_the_dwell_arm_alone_with_the_attention_satisfied():
+    """ARM 1: the delay. Attentive throughout, under the dwell.
+
+    The other condition is ASSERTED, twice over: the yaw is inside
+    `ATTENTION_YAW_MAX`, and the track's own flag -- the thing the gate reads --
+    is True. So the only arm shut is the dwell, and a count landing anywhere but
+    `bank_withheld_dwell` is a counter on the wrong branch.
+    """
+    rig = Rig()
+    assert LOOKING <= ATTENTION_YAW_MAX, (
+        "the yaw must be inside the attention gate or this run is not testing "
+        "the dwell arm alone")
+    rig.run(ANON_WAKE_DWELL_S - 2.0, [face(emb=A, yaw=LOOKING)])
+
+    person = next(iter(rig.ledger.persons.values()))
+    assert _track_attentive(rig) == [True], (
+        "the attention arm is not satisfied, so a withheld count here says "
+        "nothing about the dwell")
+    assert person.dwell_s(rig.mono[0]) < ANON_WAKE_DWELL_S, (
+        "the dwell arm is satisfied, so nothing here is withheld for it")
+    assert person.banked_at is None and not person.prototypes
+
+    c = _summary_counters(rig)
+    _arms_partition(c, where="the dwell arm alone")
+    assert c["bank_withheld_dwell"] > 0, (
+        "an attentive face at the absorb bar, held under the dwell for "
+        f"{ANON_WAKE_DWELL_S - 2.0} s, withheld nothing on the dwell arm")
+    assert c["bank_withheld_attention"] == 0, (
+        "the attention arm counted a withholding while the track was attentive")
+    assert c["bank_withheld_both"] == 0, (
+        "`both` counted a withholding while one arm was demonstrably open")
+    assert c["bank_withheld_dwell"] == c["bank_withheld"], (
+        "one arm shut, so every 'no' in this run belongs to it")
+    assert c["absorbs"] == 0
+    assert (c["bank_withheld_dwell"], c["bank_withheld_attention"],
+            c["bank_withheld_both"]) == (
+        rig.ledger.bank_withheld_dwell, rig.ledger.bank_withheld_attention,
+        rig.ledger.bank_withheld_both), "the row's values are not the gate's own"
+
+
+def test_withheld_on_the_attention_arm_alone_past_the_dwell():
+    """ARM 2: the refusal, read as a DELTA between two scrapes of one process.
+
+    Two scrapes, not one, and for the reason the counters' own comment gives: a
+    face that walks in is under the dwell AND not yet attentive, so a single
+    cumulative read past the dwell contains the arrival's `both` counts as well
+    (measured: 16 of them, the 2.0 s between an 18 s scrape and the floor). The
+    base scrape is taken once the dwell is ALREADY satisfied, so every "no" in
+    the delta can only be the attention arm.
+    """
+    rig = Rig()
+    assert ATTENTION_YAW_MAX < AWAY < 0.7, (
+        "the yaw must be outside the attention gate and inside rules 4's 0.7 "
+        "embed gate, or this run is not testing the attention arm")
+    rig.run(ANON_WAKE_DWELL_S + 2.0, [face(emb=A, yaw=AWAY)])
+    person = next(iter(rig.ledger.persons.values()))
+    assert person.dwell_s(rig.mono[0]) > ANON_WAKE_DWELL_S, (
+        "the dwell arm is not satisfied at the base scrape, so the delta below "
+        "cannot be attributed to attention")
+    assert _track_attentive(rig) == [False], (
+        "the track is attentive, so nothing after this is withheld for rules 3")
+    base = _summary_counters(rig)
+    _arms_partition(base, where="the attention arm, base scrape")
+
+    rig.run(10.0, [face(emb=A, yaw=AWAY)])
+    assert person.dwell_s(rig.mono[0]) > ANON_WAKE_DWELL_S
+    assert _track_attentive(rig) == [False]
+    after = _summary_counters(rig)
+    _arms_partition(after, where="the attention arm, second scrape")
+
+    delta = {k: after[k] - base[k] for k in after}
+    assert delta["bank_withheld_attention"] > 0, (
+        "ten seconds of a face past the dwell that never faced the robot "
+        "withheld nothing on the attention arm")
+    assert delta["bank_withheld_dwell"] == 0, (
+        "the dwell arm counted a withholding past the dwell floor")
+    assert delta["bank_withheld_both"] == 0, (
+        "`both` counted a withholding with the dwell demonstrably satisfied")
+    assert delta["bank_withheld_attention"] == delta["bank_withheld"], (
+        "one arm shut across this window, so it owns every 'no' in it")
+    assert after["absorbs"] == 0, (
+        "the gate banked for a track that never faced the robot")
+    assert after["bank_withheld_dwell"] == 0, (
+        "attention was never satisfied in this process, so no 'no' in it can "
+        "belong to the dwell arm alone")
+
+
+def test_withheld_with_both_arms_shut_is_one_no_counted_once():
+    """ARM 3: both, NAMED and not double-counted.
+
+    A fresh face at a yaw that never faces the robot is under the dwell AND not
+    attentive -- both arms shut, asserted -- which is the ordinary shape of an
+    arrival's first seconds and the reason the case is named rather than folded
+    into one of the arms.
+
+    The assertion that matters is the LAST one: `bank_withheld_both` equals the
+    total. An implementation that incremented the dwell arm and the attention
+    arm for this one shut conjunction would leave every other assertion in this
+    file standing and double the number Part B hands Ryan.
+    """
+    rig = Rig()
+    rig.run(ANON_WAKE_DWELL_S - 2.0, [face(emb=A, yaw=AWAY)])
+
+    person = next(iter(rig.ledger.persons.values()))
+    assert person.dwell_s(rig.mono[0]) < ANON_WAKE_DWELL_S, "the dwell arm is open"
+    assert _track_attentive(rig) == [False], "the attention arm is open"
+    assert person.banked_at is None and not person.prototypes
+
+    c = _summary_counters(rig)
+    _arms_partition(c, where="both arms shut")
+    assert c["bank_withheld_both"] > 0, (
+        "both arms were shut for the whole run and `both` never moved")
+    assert (c["bank_withheld_dwell"], c["bank_withheld_attention"]) == (0, 0), (
+        "a 'no' closed by both arms was ALSO counted against a single arm, "
+        "which is the double count that inflates the total")
+    assert c["bank_withheld_both"] == c["bank_withheld"], (
+        "one shut conjunction is one 'no': the named `both` count must be the "
+        f"whole total here, got {c['bank_withheld_both']} of "
+        f"{c['bank_withheld']}")
+    assert c["absorbs"] == 0
+
+
+def test_the_three_arms_partition_one_process_with_all_three_nonzero():
+    """The invariant where it can actually fail: all three arms non-zero.
+
+    Every test above satisfies the sum identity with two of the three terms at
+    zero, and two zeros make a partition easy to get right by accident. This
+    drives ONE visit through all three states and an open gate, in order --
+
+        0-10 s   a face at `AWAY`, fresh          both arms shut
+        10-18 s  the same face turns to `LOOKING` the dwell arm alone
+        18-22 s  still looking, past the dwell    the gate OPENS (`absorbs`)
+        22-28 s  turns away again, past the dwell the attention arm alone
+
+    -- so the identity is asserted over a process in which each term is a
+    different, non-zero number, and the sum is checked against `assignments`,
+    the population the four counters partition (every observation that matched a
+    person; the withheld and absorbed ones are those that also cleared
+    `ABSORB_MIN_COS`).
+    """
+    rig = Rig()
+    rig.run(10.0, [face(emb=A, yaw=AWAY)])
+    rig.run(8.0, [face(emb=A, yaw=LOOKING)])
+    person = next(iter(rig.ledger.persons.values()))
+    assert person.dwell_s(rig.mono[0]) < ANON_WAKE_DWELL_S, (
+        "the middle phase must still be under the dwell or the dwell arm never "
+        "fires alone")
+    rig.run(4.0, [face(emb=A, yaw=LOOKING)])
+    assert person.banked_at is not None, "the gate never opened in this run"
+    rig.run(6.0, [face(emb=A, yaw=AWAY)])
+    assert _track_attentive(rig) == [False]
+    assert person.dwell_s(rig.mono[0]) > ANON_WAKE_DWELL_S
+
+    # ONE person, so nothing here is a sum over two visits
+    assert len(rig.ledger.persons) == 1
+
+    c = _summary_counters(rig)
+    _arms_partition(c, where="all three arms in one process")
+    arms = (c["bank_withheld_dwell"], c["bank_withheld_attention"],
+            c["bank_withheld_both"])
+    assert all(a > 0 for a in arms), (
+        f"an arm never fired, so the identity above holds trivially: {arms}")
+    assert c["absorbs"] > 0, "the gate never said yes, so `absorbs` is untested here"
+    assert (arms, c["bank_withheld"], c["absorbs"]) == (
+        (rig.ledger.bank_withheld_dwell, rig.ledger.bank_withheld_attention,
+         rig.ledger.bank_withheld_both),
+        rig.ledger.bank_withheld, rig.ledger.absorbs), (
+        "the row's values are not the gate's own")
+    assert 0 < c["absorbs"] + c["bank_withheld"] <= rig.ledger.assignments, (
+        "the yes arm and the three no arms do not partition the assignments "
+        "that cleared the absorb bar")
+
+
+def test_the_three_arms_are_under_counters_where_the_tick_row_looks():
+    """The B.0.1 fault, checked for the three names it did not have yet: a
+    counter outside `counters` reaches the replay report and no ledger row ever
+    written (`json LIKE '%absorbs%'` 0 all-time, results 113 A.3)."""
+    rig = Rig()
+    rig.run(ANON_WAKE_DWELL_S + 10.0, [face(emb=A, yaw=AWAY)])
+    described = rig.persons.describe()["ledger"]
+    names = {"bank_withheld_dwell", "bank_withheld_attention",
+             "bank_withheld_both"}
+    assert names <= set(described["counters"])
+    assert not (names & set(described)), (
+        "a key at both paths is a key a reader finds stale at one of them")
+    assert names <= set(_summary_counters(rig)), (
+        "the names are in `counters` and still not on the row the reader has")
