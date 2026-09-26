@@ -706,8 +706,9 @@ records the re-derivation itself (`IOU_MATCH` 0.2 -> 0.5, `PERSON_TTL_S` 60 ->
   push — the files are handed back.
 - Every store read was `mode=ro`; the `LedgerStore` proxy's `set` raises and its
   attempt counter read 0 on both loads.
-- `bench/113/gx10-1/` totals **236 KB** across three files, all far under 5 MB,
-  so nothing went to `~/bench-archive/113/`.
+- `bench/113/gx10-1/` totals **524 KB** across six files (three from Part A,
+  three from Part A.3), all far under 5 MB, so nothing went to
+  `~/bench-archive/113/`.
 - Scratchpad
   (`/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad`)
   reads **86 M** by `du -sh` at the close, of which **244 KB** is this task's
@@ -753,3 +754,398 @@ go into the table.
    be attributed to `merge_into` rather than `consolidate`, and
    `consolidate`'s merges have no other sink (`persons.py:1011-1014`). Worth
    fixing before Part B, whose acceptance will want to see consolidate fire.
+
+---
+
+# Part A.3: numbers on Ryan's two options (2026-09-26, gx10-1, read-only)
+
+Ruled after Part A was accepted (`7b87f853`): Part B is a decision about WHEN a
+face is banked, it has a privacy dimension, and it is Ryan's. It reaches him as
+two options — **bank sooner** (more faces kept on disk) or **hold the transient
+evidence in memory longer** (persists nothing), or both. This puts numbers on
+both, over the SAME 486 pairs, with the same visit construction (imported from
+`churn_pairs`, not re-written).
+
+- script: `bench/113/gx10-1/bank_floors.py`
+  (sha256 `feb7b917ec3945c419ca14bee7c61885d39e8d086a86d53f5f7b6bd18c794fbe`)
+- log: `bench/113/gx10-1/bank_floors.log`, 16,760 B
+  (sha256 `07554210a5393a2e7243efccec811d2453271661063c02eb9a486684b95f004c`)
+- table: `bench/113/gx10-1/bank_floors.tsv`, 486 rows x 35 columns, 225,041 B
+  (sha256 `e86e6c25071e5544abc697997a9041f2322e48454eec5ee34d679b6ae2cce5e6`)
+- run stamped by the script off this box's clock: **2026-09-26T17:42:59.005Z**,
+  exit 0, `mode=ro`, no restart, no publish. `docs/rules/perception.md` was NOT
+  touched (the coordinator is in that file).
+
+## A.3.0 The answer in four lines
+
+1. **Bank sooner barely moves the churn.** Dropping the dwell floor from 20 s to
+   **5 s** makes the predecessor bankable on **17 more pairs of 486 (3.5 %)**; to
+   10 s, **4 pairs**; to 15 s, **2**. The dwell distribution is bimodal — p50
+   **3.46 s**, p75 **223.2 s** — so there is almost nothing between 5 and 20 s to
+   catch.
+2. **Holding the evidence longer buys about five times as much**, and persists
+   nothing: over the current `PROV_TTL_S` 10 s, a **30 s** hold newly covers
+   **24** pairs, **60 s** covers **62**, **120 s** covers **84**, **300 s**
+   covers **100 (20.6 % of 486)**.
+3. **The two options do not cover the same pairs, and the biggest class is
+   neither of them.** On **164 pairs (33.7 %)** the predecessor was *still being
+   seen* when the successor appeared, and on **61 more (12.6 %)** its evidence
+   was still alive under today's 10 s rule. So **225 of the 343 measurable pairs
+   (65.6 %)** had a live, matchable face in the ledger and a new key was made
+   anyway. Neither option's mechanism was the binding constraint on those.
+4. **Both figures are ceilings, not cures.** A surface that exists still has to
+   clear `ANON_THETA` 0.48, and Part A measured 33 of the 34 both-banked pairs
+   below 0.38 today. Whether the live comparison would have cleared it is Part
+   A's named limit and is not in the record.
+
+## A.3.1 The gate, read from source — both clauses, and where "attentive" is decided
+
+`bank_is_open(person, *, attentive, now)` is declared at **`persons.py:186`** and
+its whole body is one line at **`persons.py:214`**:
+
+    return bool(attentive) and person.dwell_s(now) >= ANON_WAKE_DWELL_S
+
+a **conjunction**, so both halves are read:
+
+| clause | value | source |
+|---|---|---|
+| `ANON_WAKE_DWELL_S` | 20.0 | `persons.py:175` |
+| dwell is **continuous**; `DWELL_CONTINUOUS_GAP_S` restarts it | 5.0 | `persons.py:163`, restarted in `Person.touch` at `:396`; `Person.dwell_s` at `:382` is `now - visit_start` |
+| `attentive` is decided by | `Track._update_attention` | **`track.py:779-789`**: the **median** yaw ratio over `ATTENTION_WINDOW_S` 1.5 s (`track.py:157`) against `ATTENTION_YAW_MAX` 0.35 (`:145`), plus `ATTENTION_YAW_HYST` 0.12 (`:150`) while already attentive, needing `ATTENTION_MIN_SAMPLES` 2 (`:162`) |
+| it reaches the ledger as | `Observation.attentive` (`persons.py:289`), filled from `track.attentive` at **`people.py:1132`**, read in `bank_is_open` and nowhere else (`persons.py:689`) |
+| `PROV_TTL_S`, the evidence horizon | 10.0 | `persons.py:143`, applied in `_expire_evidence` at `:921-931` |
+
+The gate's docstring gives `ANON_WAKE_DWELL_S` its second job in its own words —
+"rules 5's `ANON_WAKE_DWELL_S` already says how long a stranger must be there
+before the robot is allowed to care about them; this asks the same question about
+the bank, with the same number, plus rules 3's attention" — so the 20 s is one
+constant doing two jobs, and the attention clause is deliberate, not incidental.
+
+**The gate was driven through all four corners of its conjunction** in the
+self-check, so it is seen to fail before it is trusted:
+
+    attentive=True  dwell= 21.0 -> True
+    attentive=True  dwell= 19.0 -> False
+    attentive=False dwell= 21.0 -> False
+    attentive=False dwell= 19.0 -> False
+
+## A.3.2 The attentive clause is NOT recoverable from this store, and that is a coverage number
+
+Census, with the queries, before any count of it:
+
+    SELECT COUNT(*) FROM ledger WHERE json LIKE '%attentive%'   -> 57
+      of which: 56 are source='perception' event='tick_started'
+                 1 is  source='gateway'   event='speaker_unbound'
+    and the one perception hit sits at $.stages.feed.face_fields[4] == "attentive"
+      -- a FIELD-NAME LIST on the boot row, not a value.
+    SELECT COUNT(*) FROM ledger WHERE json LIKE '%yaw_ratio%'   -> 56  (same rows)
+    control, the per-event key census over the presence rows (Part A section 1):
+      no `attentive` key on person.enter / .leave / .reappear / .identity_resolved
+    json_type(json,'$.attentive') over those rows -> [(None, 3720)]
+
+The field itself is published to **`faces.json`**, a `RuntimeDirectory` file
+rewritten every tick with no history. **So attentiveness at the moment of a
+predecessor's last sighting is known on 0 of 486 pairs.** The table below
+therefore carries the "with attentive" column as **UNMEASURABLE**, and the
+per-pair column reads `UNKNOWN (not recorded)` — **never "not attentive"**. The
+gate's own truth table is why that distinction is load-bearing: `False` and
+unknown produce the same output, so treating unknown as `False` would look
+identical to a measurement and be one.
+
+### The two counters that would have answered this directly have no durable sink
+
+`AnonLedger.absorbs` (`persons.py:572`, incremented `:690`) and
+`AnonLedger.bank_withheld` (`:577`, incremented `:693`) are exactly "the bank
+gate said yes" and "the bank gate said no". They are in
+`AnonLedger.describe()` (`persons.py:1238-1239`) and:
+
+    SELECT COUNT(*) FROM ledger WHERE json LIKE '%absorbs%'        -> 0
+    SELECT COUNT(*) FROM ledger WHERE json LIKE '%bank_withheld%'  -> 0
+    control, a name that IS published:
+    SELECT COUNT(*) FROM ledger WHERE json LIKE '%wakes_withheld_labelled%' -> 17701
+
+That is the in-memory-counter family of results 111 section 7.4 in a new place,
+and it is why everything below is reconstructed from the presence timeline.
+**Publishing these two into `tick_summary.stage_counters['persons.ledger']` would
+answer option 1 directly from the next day forward**, at the cost of two keys.
+
+## A.3.3 The reconstruction, and why it is trustworthy
+
+Neither "last sighting" nor "dwell" is recorded. `person.leave.present_s` is, and
+Part A established the leave's lag. The arithmetic is:
+
+    last_sighting = leave_ts - 42.0
+    first_seen    = leave_ts - present_s
+    dwell_upper   = present_s - 42.0
+
+with 42.0 = `PERSON_TTL_S` 30.0 (`persistence.py:179`) + `PERSON_LEAVE_HOLD_S`
+12.0 (`people.py:141`), both required by `_maybe_leave` (`people.py:785-806`).
+The 42 is exact rather than a range because `persistence` is **set** to 1.0 on
+each sighting (`persistence.sight_person`) and decays **linearly** by `dt/ttl`
+(`persistence.decay`), so it crosses `PERSON_FORGET_TH` 0.05 at age 28.5 s and
+the `age > 30` clause is the binding one for every entity.
+
+**Three confirmations, two of them independent of the source reading:**
+
+1. `MIN(present_s)` over **all 933** `person.leave` rows is **42.001**, and
+   `present_s < 42.0` on **0 of 933**. An entity sighted exactly once has
+   `first_seen == last_sighting`, so its `present_s` IS the lag.
+
+       SELECT typeof(...), COUNT(*), MIN(...), MAX(...) FROM ledger WHERE
+         source='perception' AND json_extract(json,'$.event')='person.leave'
+         -> [('real', 933, 42.001, 10728.605)]
+       json_type control -> [('real', 933)]
+       IS NULL / = '' control -> (0, 0, 933)
+
+2. The **fixture**, built by calling the writer (`Track.observe` →
+   `PeopleModel.tick` → `RoomStage._ledger_event`), on a track detected 0.0 to
+   12.0 s:
+
+       writer's leave at 54.125 s, present_s 54.125
+       reconstructed last sighting 12.125  (true 12.000, error +0.125 s)
+       reconstructed first seen     0.000  (true  0.000, error +0.000 s)
+       reconstructed dwell         12.125  (true 12.000, error +0.125 s)
+       the lag the writer produced: 42.125 s against the 42 s source predicts
+
+3. The two routes to the overlap class agree in the direction the mechanism
+   predicts — see A.3.6.
+
+**`dwell_upper` is an UPPER BOUND on the ledger's continuous dwell**, not the
+dwell: `Person.dwell_s` restarts on any gap over `DWELL_CONTINUOUS_GAP_S` 5.0,
+while the room-model entity survives misses up to `PERSON_TTL_S` 30 s without
+leaving, and nothing records intra-episode misses. The bound is the optimistic
+direction for option 1, which is the honest way round — a floor the bound says
+would not have helped certainly would not have.
+
+### Which stamp each pair used
+
+    dwell / last sighting recoverable:  343 of 486 (70.6 %)
+    UNKNOWN:                            143, every one because the predecessor's
+      last event in the visit is not a person.leave: {person.enter: 119,
+      person.reappear: 24}  (an unclosed episode has no present_s to read)
+
+    the successor's first-sighting stamp:
+      365  b's first leave at/after its enter, minus present_s   (exact)
+       94  UPPER BOUND: b's enter (b never left in the record)
+       27  UPPER BOUND: b's enter (its next leave reconstructs to AFTER the
+             enter, so it belongs to a later episode)  <- see A.3.7 correction 1
+
+    the interval's stamp, per pair:
+      266  sighting to sighting (exact)
+       77  sighting to ENTER (upper bound on the interval)
+      143  UNKNOWN: a's last sighting is not recoverable
+
+## A.3.4 OPTION 1, bank sooner
+
+    dwell_upper_s over the 343 recoverable pairs:
+      min 0.00  p25 0.22  p50 3.46  p75 223.23  p90 1588.36  max 9852.21
+
+**The distribution is bimodal and the floors sit in the empty middle.** Half the
+predecessors were in view for under 3.5 s; a quarter for over 3.7 minutes.
+
+| dwell floor | pairs >= floor | % of 486 | % of the 343 recoverable | with the attentive clause |
+|---|---|---|---|---|
+| 5 s | 166 | 34.2 % | 48.4 % | **UNMEASURABLE** |
+| 10 s | 153 | 31.5 % | 44.6 % | UNMEASURABLE |
+| 15 s | 151 | 31.1 % | 44.0 % | UNMEASURABLE |
+| 20 s (today) | 149 | 30.7 % | 43.4 % | UNMEASURABLE |
+
+Per **pid**, because a bank is durable — a pid that banks in one visit still
+holds it in the next, which is the view that maps onto Part A's "360 of 384 pids
+hold nothing":
+
+| dwell floor | pids >= floor | % of 384 |
+|---|---|---|
+| 5 s | 83 | 21.6 % |
+| 10 s | 75 | 19.5 % |
+| 15 s | 74 | 19.3 % |
+| 20 s (today) | 72 | 18.8 % |
+
+**What a lower floor BUYS — the band between the new floor and today's 20 s:**
+
+    floor  5 s -> 17 pairs newly bankable   (3.5 % of 486)
+    floor 10 s ->  4 pairs                  (0.8 %)
+    floor 15 s ->  2 pairs                  (0.4 %)
+
+### The current-world anchor, which the ruling required to reproduce
+
+    20 s WITHOUT the attentive clause, per pid:  72 of 384
+    pids actually holding a bank today:          24 of 384   (Part A: 360 hold nothing)
+
+**CONSISTENT**, and it is the only relation a conjunction with an unmeasured
+second clause can have: the upper bound (72) is >= the observed count (24). The
+48-pid gap is the attentive clause **plus** the 14-day TTL, retirement and the
+0.6 absorb bar, and this measurement cannot separate them. Had the bound come out
+**below** 24 the script would have printed a DISAGREEMENT block and this section
+would say so instead of reconciling it; the branch is in the source and was not
+taken.
+
+## A.3.5 OPTION 2, hold the evidence longer
+
+The quantity is the interval from the predecessor's **last sighting** to the
+successor's **first sighting** — not to its `person.leave`, which Part A showed
+is 42 s late by construction and would have understated every band by that much.
+The current horizon is `PROV_TTL_S` **10 s**, added to the ruling's four bands as
+the baseline, because without it the table says what a hold would *cover* and not
+what it would *buy*.
+
+| band | pairs | % of 486 | cumulative % of the 343 recoverable |
+|---|---|---|---|
+| <= 0 (still in sight) | 164 | 33.7 % | 47.8 % |
+| <= 10 s (**today's horizon**) | 61 | 12.6 % | 65.6 % |
+| <= 30 s | 24 | 4.9 % | 72.6 % |
+| <= 60 s | 38 | 7.8 % | 83.7 % |
+| <= 120 s | 22 | 4.5 % | 90.1 % |
+| <= 300 s | 16 | 3.3 % | 94.8 % |
+| > 300 s | 18 | 3.7 % | 100.0 % |
+| UNKNOWN | 143 | 29.4 % | — |
+
+**What a longer hold BUYS — the band above today's 10 s and at or below the new
+horizon:**
+
+    hold  30 s ->  24 pairs newly covered  ( 4.9 % of 486,  7.0 % of the recoverable)
+    hold  60 s ->  62 pairs               (12.8 %, 18.1 %)
+    hold 120 s ->  84 pairs               (17.3 %, 24.5 %)
+    hold 300 s -> 100 pairs               (20.6 %, 29.2 %)
+
+So at comparable settings **the hold buys about five times what the floor does**
+(62 pairs at a 60 s hold against 17 at a 5 s floor) and it persists nothing.
+
+## A.3.6 The two options cover DIFFERENT pairs, and the largest class is neither
+
+`_expire_evidence` (`persons.py:921-931`) drops a pid's evidence only once
+`(now - person.last_seen) > PROV_TTL_S`, and `Person.touch` (`persons.py:388-405`) stamps
+`last_seen` on every assignment. So the classes below are the **mechanism's**,
+not a choice of bins:
+
+| class | pairs | % of 486 | what it means |
+|---|---|---|---|
+| **A: the surface was LIVE** (the predecessor was still being seen) | **164** | 33.7 % | neither option's mechanism binds |
+| **B: alive under today's 10 s** | **61** | 12.6 % | already covered; neither option needed |
+| **C: a longer hold would reach it** | **100** | 20.6 % | option 2's entire reach |
+| **D: past 300 s** | **18** | 3.7 % | only a durable bank reaches it |
+| UNKNOWN | 143 | 29.4 % | no last-sighting stamp |
+
+**225 of the 343 measurable pairs (65.6 %) are class A or B: the ledger had a
+live, matchable face and a new key was made anyway.** Split by the successor's
+prefix, which names the mechanism that failed while the surface was live:
+
+    120  anon:  a NEW PID was minted beside a live one -- so the match failed, or
+                rules 4's concurrent-detection exclusion refused the join
+                ("a merge candidate must NOT be another currently-detected
+                track ... Two faces detected in the same frame are two distinct
+                people by construction", presence.py:1597-1602)
+     22  tr:    no pid was minted at all -- the track never cleared the mint
+                floor or never carried an embedding. A different mechanism
+                again: the MINT, not the match.
+     22  id:    the key became a NAME -- a rekey, not a churn failure
+
+**CAVEAT, with its number:** 52 of the 164 class-A pairs have b's reconstructed
+first sighting **before the visit started**, because `PersonEntity.first_seen` is
+the TRACK's and a rekey or a merge inherits the older one. For those the stamp is
+the entity's history rather than a fresh appearance; the class-A reading holds *a
+fortiori* (the surface was live) but the **interval** is not a re-sighting delay.
+No tighter durable stamp exists.
+
+**And the pairs only a durable bank reaches:** class D is 18 pairs, of which
+**1** has a predecessor that would be bankable even at a 5 s floor. So option 1's
+unique contribution over a 300 s hold is a single pair in this population.
+
+### A second route to class A
+
+A decisive number that agrees with a hypothesis is re-derived before it leaves
+the box. Part A computed the overlap class from a **different** successor stamp
+(b's *enter*, corrected by the 42 s leave lag) and read 126 of 486. This run uses
+b's leave-derived **first sighting**, which is earlier than its enter, so it must
+find **more** overlaps. On the 266 pairs where both stamps exist:
+
+    overlapping by b's ENTER (Part A's route):        60
+    overlapping by b's FIRST SIGHTING (this route):  132
+
+and the lag that accounts for the difference is measured, not asserted: b's enter
+minus b's first sighting, n 266, min 0.49 **p50 3.12** p75 49.47 p90 456.75 max
+8390.01 s. The p50 of 3.12 s is rules 5's **3.0 s unknown-enter hold**; the long
+tail is the inherited `first_seen` of the caveat above.
+
+### Cross-tabulation, dwell floor x re-sighting band
+
+|  | <=0 | <=10s | <=30s | <=60s | <=120s | <=300s | >300s | UNKNOWN |
+|---|---|---|---|---|---|---|---|---|
+| dwell >= 5 s | 119 | 22 | 5 | 13 | 4 | 2 | 1 | 0 |
+| >= 10 s | 110 | 21 | 5 | 11 | 4 | 2 | 0 | 0 |
+| >= 15 s | 108 | 21 | 5 | 11 | 4 | 2 | 0 | 0 |
+| >= 20 s | 106 | 21 | 5 | 11 | 4 | 2 | 0 | 0 |
+| dwell < 5 s | 45 | 39 | 19 | 25 | 18 | 14 | 17 | 0 |
+| dwell UNKNOWN | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 143 |
+
+**The ceiling caveat, on both columns.** These are **necessary-condition counts,
+not cure counts**. A surface that exists still has to clear `ANON_THETA` 0.48,
+and Part A measured 33 of the 34 both-banked pairs below 0.38 today. Whether the
+live comparison would have cleared it cannot be established from the record
+(Part A's named limit: `evidence` is not retained), so every figure here is an
+**upper bound** on what its option could fix.
+
+### Control, in the same call
+
+    all-time   pairs  486 | bankable >=10s  153 | resight <=60s  274
+    last 7 d   pairs  122 | bankable >=10s   56 | resight <=60s   68
+    last 14 d  pairs  486 | bankable >=10s  153 | resight <=60s  274
+
+14 d equals all-time for the reason Part A section 2 established (the store holds
+13.70 d of presence rows); the 7-day row is what shows the bound discriminates.
+
+## A.3.7 Fixtures, and two corrections to my own instrument
+
+**Every band has a fixture built by calling the writer**, and the band is read off
+the *reconstructed* quantity, never off the input:
+
+    dwell bands (a track detected for N seconds, the reconstruction checked):
+      2.0 s -> 2.12  clears none      7.0 s -> 7.12  clears [5]
+     12.0 s -> 12.12 clears [5,10]   17.0 s -> 17.12 clears [5,10,15]
+     25.0 s -> 25.12 clears [5,10,15,20]
+    re-sighting bands (b's start offset relative to a's last detection):
+      -5 s -> -5.12 '<=0 (still in sight)'    +5 s ->   4.88 '<=30s'
+     +20 s -> 19.88 '<=30s'                  +50 s ->  49.88 '<=60s'
+    +100 s -> 99.88 '<=120s'                +250 s -> 249.88 '<=300s'
+    +400 s -> 399.88 '>300s'
+    bands NOT reached by a fixture: none
+    MUST-FAIL control: presence rows carrying a `dwell_s` or `attentive` key:
+      0 of 2 -- a reader that took either from a presence row would find
+      nothing for ever, which is why this part reconstructs instead.
+
+**Correction 1, found by an out-of-range value.** The successor's first-sighting
+stamp took "b's first `person.leave` at or after b's enter" without checking that
+the leave belonged to the episode that enter opened. On one pair the
+reconstruction landed **83,618 s after** the enter — 23 hours the wrong way —
+because the leave was a later episode's and its `present_s` is measured from a
+later `first_seen`. An entity's `first_seen` always precedes its own enter, so
+that ordering is now a **guard**: a stamp that fails it is refused (27 pairs) and
+falls back to the enter as a labelled upper bound, rather than adjusted. Class A
+moved 160 → 164, class C 93 → 100, class D 32 → 18. The out-of-range value is the
+only thing that found it; the bands had looked entirely plausible.
+
+**Correction 2, a table that would have manufactured an answer.** The first cut
+of the re-sighting table used the ruling's four bands alone. With no band at
+today's `PROV_TTL_S` 10 s it reported what a hold would **cover** as though it
+were what a hold would **buy**: on the final figures the `<=30s` band is 85 pairs
+(61 + 24) and the truthful buy for a 30 s hold is **24**, because 61 of the 85 are
+already covered today. The current horizon is now the leading band and every
+"buys" line is computed as the open interval above it.
+
+## A.3.8 What A.3 could not establish
+
+1. **The attentive clause, historically.** Not recorded (A.3.2). **Settled
+   forward** by publishing `absorbs` and `bank_withheld` into
+   `tick_summary.stage_counters['persons.ledger']` — two keys — or backward not
+   at all.
+2. **The ledger's true continuous dwell.** `dwell_upper` is the entity's sighted
+   span; intra-episode misses over `DWELL_CONTINUOUS_GAP_S` 5.0 leave no record.
+   Every option-1 figure is therefore optimistic by an unknown amount.
+3. **143 pairs (29.4 %) have no last-sighting stamp at all**, because their
+   predecessor's episode never closed with a `person.leave`. They are absent from
+   both tables and are counted as UNKNOWN, never as a zero.
+4. **Whether the cosine would have cleared theta** on any pair either option
+   made comparable — Part A's named limit, unchanged.
+5. **Whether a class-A pair is one person or two.** Same limit as Part A section
+   11: the presence timeline is the only occupancy record. The replay
+   (`perception-tick --record` / `--replay`) is the route.
