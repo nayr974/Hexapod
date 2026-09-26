@@ -744,3 +744,19 @@ understood is what makes it more than a re-run.
 
 It is another task's test file (task 88's) and I edited it, which is flagged for
 review like the eight ordering edits.
+
+### Gates for D6 and B.6 (2026-09-26T10:5xZ)
+
+`make lint` clean. `make test`: **6450 passed**, 25 skipped, 1 xfailed,
+355.70 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6475 tests in 223 files** (296252818, 161455518, 1321425834).
+
+Commits: `b3ca2c85` (D6), `97c39c6f` (B.6), `ccde7183` (the eight ordering
+fixes), `2710b928` (the two corrected additions), `caf86bdf` (the intermittent).
+
+**Four receipts were spent to get one.** The first went red in eight tests across
+three files B.6 never touched; the second was void because I had corrected the
+dry run and the migration header between them; the third went red on one order
+with the perception intermittent. Each red was a real find and none of them was
+the change under test being wrong -- which is what a whole-tree gate is for, and
+the most expensive thing in this task was also the most useful.
