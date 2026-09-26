@@ -464,6 +464,65 @@ exclusion fires when the OLD track is still alive under the new detection
 (a fork), which is class A's `anon:` mechanism synthetically. (5) UNKNOWN
 143 stays named; nothing is imputed.
 
+## A.5 READ (2026-09-26 18:10Z record; gx10-1, 4c087e00); the store corroborates Ryan; RULINGS
+
+Of 517 pids with a presence record, 468 have a span of 45 s or less and 210
+a span of exactly zero (one event ever); the 39 s mode is enter-to-leave for
+a pid seen once (42 minus the 3 s unknown hold), by construction. Geometry:
+single linkage over 778 entity bearings gives 132 clusters but size is not a
+site (the largest, 247 pids, spans 14.56 degrees); a SITE (three or more pids
+within 3x the local bar) gives 57 sites, 311 pids, the largest tight ones at
+-48.3, -44.9, -44.0, +45.6, +39.7, +38.5 degrees on a lens of half-width
+48.44, the extreme edge, with 0 resolved pids in any and a median life of
+39 s; all 5 resolved pids sit within 40 degrees of the axis. Four
+corrections to my terms, two verified by gx10-1 before relaying:
+MIN_BBOX_MOTION_PX is 4.1667 rescaled, not 5.0; D.1's four pose columns are
+on 67 OBJECT rows and 0 of 871 person rows, so the head-yaw correction is
+unavailable for the whole person population and every A.5 bearing is
+camera-frame; STATIC is an UPPER bound on phantoms, not the lower bound I
+ruled (two bearing samples can only under-state motion; the flag itself is
+not a column); and "present across days with no conversation" can never
+fire (he spoke every day), the usable form being the gap to the nearest
+turn. THE FIND: `motion_validated` is not persisted but IMPLIED: track.py:835
+demotes `unknown_stable` unless the flag is true, and mint.json carries
+`status`, so a mint at `unknown_stable` necessarily moved; 78 of 130 mints
+prove it (45 post-compensation), `known` bypasses the guard, `identifying`
+implies nothing (UNKNOWN on 52, never False). So the MINT GUARD NEEDS NO NEW
+FIELD: a mint requiring `unknown_stable` refuses 52 of 130 mints at no row,
+no sighting, no presence; and STATIC is 7 of 55 decidable pids (12.7
+percent), the same number bounding what an admission guard would refuse
+and catch, supporting the guard at the mint. The third class fires on ONE
+pid: resolved to his identity once over a 6.4 h life with the nearest turn
+1 h 38 m away, the only resolved pid whose every stamp is beyond 420 s from
+any turn, and results 35 had already recorded that pid resolving to him
+"while clearing nothing at the 0.6 absorb bar": the strongest CANDIDATE for
+the picture on the wall, not a finding. Limits stated: 705 of 810 pids are
+UNDECIDABLE (673 because the mint ring dropped the bearing), so the 486
+pairs cannot be split by phantom class at this coverage; the resolved
+control is n 5 and structurally blind (`mint_crops.drop` deletes on
+resolution); lighting per pid is held only for the 24 banked. Two
+instrument notes: `entities.ts` equals `last_seen` on 459 of 778 person
+rows, so `entity_life_s` reads about zero and is kept as a named-limit
+column; the must-fail control was first written vacuously over an empty
+list (task 35's R2/R4 fault) and now asserts 393 real writes first. For
+Ryan: the robot has minted 517 people, 468 seen under 45 seconds, 311
+clustering at 57 fixed points, the biggest at the very edge of its vision
+where nobody has ever been recognised.
+
+RULINGS. (1) A.4 is STRUCK: at 7 decidable static pids there is nothing to
+narrow against, and Ryan's word already says the ids are minted persons.
+(2) The mint guard for Ryan's decision is the no-new-field form: a pid is
+minted only for a track at `unknown_stable` (motion validated) or `known`;
+an `identifying` track keeps being counted present and mints when it
+moves; cost, a real person's pid arrives later, never never; A.2's phantom
+and slow-person sequences price it synthetically. (3) B.0.1 is gx10-1's
+(already in a worktree); gx10-2 drops it and keeps B.0, B.0.2 and A.2. (4)
+The one candidate pid is put to Ryan as a question about the room (is there
+a picture with a face at the far left edge of the robot's view), never as
+a label. (5) The bearings' camera frame and D.1's absence on person rows
+are a named limit; extending D.1's four columns to person rows is a later
+item, not this task's.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
