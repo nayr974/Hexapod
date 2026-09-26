@@ -829,6 +829,35 @@ rides the next perception publish with B.2; the finding was that a blind
 band existed and nothing could see it, so the fix carries its own witness.
 gx10-1 next folds the two A.3 lines into results 113.
 
+## Option 2 is a PAIR of constants, and has no privacy cost (2026-09-26 21:10Z record; gx10-1, 85dd5381, results 113 section 15)
+
+The 0.43 is a named constant with a stated purpose, not a sweep artefact:
+`bar = self.theta - ANON_HYSTERESIS_OFFSET if recent else self.theta`
+(persons.py:793; ANON_THETA 0.48 at :110, ANON_HYSTERESIS_WINDOW_S 1.5 at
+:127, ANON_HYSTERESIS_OFFSET 0.05 at :128), rules 5's hysteresis so a
+boundary face does not flap between assign and mint. AND THE WINDOW IS 1.5 s,
+NOT THE EVIDENCE'S 10 s: PROV_TTL_S governs how long the evidence EXISTS,
+ANON_HYSTERESIS_WINDOW_S how long the preferential BAR applies, and only the
+shorter governs the bar the drift fails; a face returning after three
+seconds has its evidence alive and is judged at 0.48, the bar 33 of 34
+both-banked pairs fell below. So extending the hold ALONE moves the bar not
+at all: it makes a face available to a comparison it will mostly still
+fail; either the hysteresis window travels with the hold, or the hold buys
+much less than its pair count suggests. A.3's 24/62/84/100 stand as
+ceilings; this names the gate between the ceiling and the effect. Also
+settled: rules 4's concurrent-detection exclusion is NOT the cause of class
+A's anon successors the harness reproduces; the match failing is. FOR RYAN,
+restated: option 1 (bank sooner) is a privacy decision worth one pair in
+this population; option 2 is a PAIR of constants (the evidence hold and the
+hysteresis window, moved together) with NO privacy cost, since no additional
+face is kept on disk by extending either, and a ceiling of 100 of 486 pairs.
+RULED: A.2 gains one sweep after B.1.1 (gx10-2): the drift sequence with the
+returning face at 3, 30 and 120 s under (hold 300 s, window 1.5 s) against
+(hold 300 s, window 300 s) against today, reporting the cosine at which the
+face rejoins in each, so the pair's effect is a measured number before he
+chooses the window's length; and the recommendation to him names both
+constants, never one.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
