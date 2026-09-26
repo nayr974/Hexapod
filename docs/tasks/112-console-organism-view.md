@@ -1158,6 +1158,33 @@ LOOK Ryan triggers is likelier to resolve an old NULL-framed row (30,932)
 than a `body` one (66), so D.6's `in body` reading depends on the looked-at
 object having been re-seen since 14:01Z; his return-list item says so.
 
+## C.5 DONE (2026-09-26 17:21Z record; gx10-2: 5573bc89, merged e9983af9, both ancestors here); Part C CLOSED but for Ryan's reading
+
+Gates: lint clean; 6,566 passed, 25 skipped, 1 xfailed; three orders green at
+6,591 in 224 files. Size 157,641 B / 46,701 B gzipped (47 percent); longest
+line 522 through every phase. (1) The heat row is DRAWN, and the writer
+corrected this brief: the rhythm grid is NOT 7x48; `cell_key`
+(rhythm.py:116-119) is `wkdy|wknd:<hour>`, two classes by 24 hours, 48
+cells (RRRobot's day-by-half-hour shape arrived ahead of the Hexapod
+reading, the second time after sparks.js's index axis). `GET /api/mind/rhythm`
+in the contract, guarded, bounded by construction (the writer makes exactly
+48 cells), two state reads, counts and probabilities only. A cell never
+folded is `null`, never 0.0 (a zero probability is a reading, an unfolded
+hour is not; `n` is 0 for both), drawn HATCHED not pale. Fixture by calling
+`day_cells` then `fold_day`, three weekdays only so the weekend stays
+unfolded; its first version was wrong by the timezone offset (`cell_key`
+reads the hour in DEFAULT_TZ) and now asks the writer which cells it
+folded. (2) Settings names what it lacks: backend has no route; danger ops
+deliberately absent, Ryan's to want, asserted including that none was wired
+quietly. (3) results 112 is the record: Part C at heading level, a per-phase
+size table, and a closing section on what Part C learned about its own
+instruments. Two findings: a mutant left the Settings card inside `if (0)`
+and passed a text-only test, so the test requires the card appended as a
+statement and a whole-bundle test refuses `if (0)`/`if (false)`; and a new
+route has THREE transcriptions (the contract table, CONTRACT_PATHS,
+CONTRACT_ROUTES), two updated by hand and the third caught by the gate, the
+cost of a route being three edits and a gate that notices two.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

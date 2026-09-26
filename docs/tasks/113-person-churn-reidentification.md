@@ -125,6 +125,47 @@ band, which would inflate the very reading that points at the ledger's
 minting. The pairwise figure is the composition `max over B's prototypes of
 A.best_cos(b)`, stated as a composition.
 
+## Part A.2: the synthetic sequence harness (gx10-2, in parallel with Part A; no live store, no restart)
+
+Part A reads history and can only see what the store kept. Part A.2 asks
+the CURRENT code directly which mechanisms are CAPABLE of turning one
+person into two keys, by driving the deployed stages (the tracker in
+`track.py`, the anonymous ledger in `persons.py` with an in-memory store,
+`people.PeopleModel.tick`) on scripted detections and embeddings under the
+live constants, with a fake clock. One scripted sequence per candidate
+mechanism, each with a CONTROL that must produce exactly one key:
+
+- occlusion: one face detected continuously, then absent for G seconds
+  (G swept over 1, 3, 5, 8, 15, 30, 60), then back at the same bbox with the
+  same embedding; control G = 0;
+- displacement: absent for 5 s and back at a bbox displaced by D of the
+  frame width (D swept over 0, 0.1, 0.25, 0.5), so RESURRECT_IOU's reach is
+  measured, not asserted;
+- profile: present continuously but the embedding drifts to cosine C against
+  the first (C swept over 0.9, 0.6, 0.48, 0.38, 0.2), so ANON_THETA's and
+  ANON_THETA_PRE's effect on a live track is measured;
+- pan: the camera-motion shift (`CameraMotion.shift`) moves every bbox by
+  the same displacement over 2 s while the face stays, with and without the
+  compensation the tracker already has;
+- frame gap: detections stop for G seconds with NO absence event from the
+  ingest (a stalled camera), then resume;
+- the known-identity variants of each (a gallery match on the track, so the
+  identity linger's rules apply) beside the anonymous ones.
+
+For each sequence: the keys per visit, the events emitted (by name, from
+the writer's own `Event(` census), which mechanism joined or failed to join
+(resurrection, ledger match, consolidate, linger), at which constant's
+value the second key first appears. Every sweep's first row must read one
+key (the control), or the harness is wrong before it is trusted; a sequence
+that produces a second key is a mechanism the current code has, whether or
+not history shows it. The harness is a test module under `tests/rules/`
+(so Part B's changes run against the same sequences) plus a table in
+`bench/113/gx10-2/`; results section in `docs/results/113`. Built by
+calling the writers, never a hand-written row; constants read from the
+modules, never retyped; the fake clock is the stages' own `clock=`
+injection (the replay's pattern in `replay.py`). Part B's tests are this
+harness with the sequences that Part A's numbers say matter.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
