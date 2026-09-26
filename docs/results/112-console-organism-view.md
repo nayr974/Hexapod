@@ -712,3 +712,35 @@ some un-ordered read, and nothing will warn.
 This is also the clearest argument for the whole-tree gate. Every targeted test I
 wrote for B.6 passed; the regression was in three files about the body and the
 mind, and only `make test` could see it.
+
+### An intermittent the receipt caught, and it was NOT mine
+
+One order of three went red on
+`test_perception_part_d.py::test_a_gist_that_hits_the_ceiling_is_visible_on_the_row_and_in_the_log`
+(seed 87446986). **Replaying that seed passed**, so it was never
+order-dependence, and the seed replay is the repo's tool for exactly that -- a
+green replay is evidence about the ORDER, not about the test.
+
+So I ran the one test standalone forty times: **1 of 40 failed**. It flakes in
+complete isolation, which rules out the module order and rules out my changes
+together, and makes it a pre-existing intermittent at roughly 2.5 percent -- which
+is about a 7 percent chance of reddening any one whole-tree order, and matches
+what the receipt did.
+
+THE MECHANISM, and it is the documented family. `_Client.complete` sets
+`self.done` on its FIRST line, before it returns the reply. The test waited on
+`client.done.wait(5.0)` and then asserted on `stage.last`: two different
+quantities, produced on two threads, so the wait returned as soon as the worker
+had ENTERED the call and the single drain that followed often found nothing
+published. That is task 97 C.2's rule -- a bounded wait waits on the CONJUNCTION
+of everything the assertions after it read -- in a test written after the rule.
+
+Fixed by polling `stage.last` and draining on each turn, with `client.done` kept
+as a separate precondition, because "the call was made at all" is worth asserting
+apart from "its result arrived". **0 of 80 standalone runs after**, against 1 in
+40 before; at the old rate 80 runs would have shown a failure about 87 percent of
+the time, so this is good evidence and not proof, and the mechanism being
+understood is what makes it more than a re-run.
+
+It is another task's test file (task 88's) and I edited it, which is flagged for
+review like the eight ordering edits.

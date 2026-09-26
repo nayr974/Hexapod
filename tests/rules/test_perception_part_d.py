@@ -876,8 +876,24 @@ def test_a_gist_that_hits_the_ceiling_is_visible_on_the_row_and_in_the_log(caplo
             with caplog.at_level(logging.WARNING, logger="perception.gist"):
                 caplog.clear()
                 stage(_slot())
-                assert client.done.wait(5.0)
-                stage(_slot())                       # the next tick drains it
+                #: TASK 112 B.6 fixed a ~2.5 percent INTERMITTENT here (1 in 40
+                #: standalone runs, and one whole-tree order in three). The wait
+                #: was `client.done.wait(5.0)` and the assertion below reads
+                #: `stage.last` -- two quantities, and `_Client.complete` sets
+                #: `done` at its FIRST line, before it returns the reply. So the
+                #: wait returned once the worker had ENTERED the call and the
+                #: single drain that followed often found nothing published yet.
+                #:
+                #: A bounded wait waits on the CONJUNCTION of everything the
+                #: assertions after it read (task 97 C.2's rule), so it polls
+                #: `stage.last` and drains on each turn. `client.done` stays as a
+                #: precondition, because "the call was made at all" is still worth
+                #: asserting separately from "its result arrived".
+                assert client.done.wait(5.0), "the worker never called the client"
+                deadline = time.monotonic() + 5.0
+                while stage.last is None and time.monotonic() < deadline:
+                    stage(_slot())                   # each tick drains it
+                    time.sleep(0.01)
             assert stage.last is not None
             assert stage.last.finish_reason == reason
             assert stage.last.as_dict()["finish_reason"] == reason
