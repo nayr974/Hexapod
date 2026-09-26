@@ -199,6 +199,35 @@ without it, prints a §7.2 DEVIATION banner, marks every row, and never clears
 a pause it did not write.  The yield before and after is a ledger read and
 belongs to A.3; this file records the stamps, not a verdict.
 
+§7.2b THE BRAIN'S CHILD PID IS RECORDED AND A CHANGE REFUSES THE RUN
+--------------------------------------------------------------------
+Today's near-miss, which is the reason this guard exists.  `brain.service`
+declares `RuntimeDirectory=hexapod` with `RuntimeDirectoryPreserve=no`, so
+**systemd DELETES `/run/user/1000/hexapod` every time the brain unit stops** --
+and §7.2's pause file (`/run/user/1000/hexapod/sev-pause`) lives in it.  So a
+**brain restart silently RESUMES SEV**: the reader treats an absent file as
+RUNNING by design, which is what makes the pause safe to take from a bench at
+all, so there is no exception, no error and no row saying anything happened.  A
+run that paused SEV and spanned a restart would keep recording `paused` from
+its own earlier read-back -- and the next cell's re-arm would write the file
+again, into a freshly recreated directory, and read back `paused` -- while the
+engine's ambient load came back underneath an unknown number of cells: a
+contaminated population that announces nothing.  On 2026-09-25 SEV was paused
+17:47-18:16Z and 20:58-21:19Z against brain restarts at 19:14, 19:46 and
+23:27Z; **none overlapped, by luck alone**, and CLAUDE.md now carries the rule:
+a bench that pauses SEV records the brain's child pid at its start and end and
+refuses its rows if they differ.
+
+So the pid that HOLDS THE STORE OPEN -- round three's `SB.brain_pid()`, the
+same resolver `SB.load_env()` reads the environ with, never the `uv run brain`
+wrapper and never a second resolution written here -- is read at the start, at
+the §7.2 pause, **at every cell** and at the end, carried on every row as
+`brain_pid` and in the meta as `brain_pid_guard`, and a change **refuses the
+run with exit 13**: the rows are kept and marked `rows_trustworthy=false`, no
+row is silently dropped, and no "probably fine" verdict is written.  The guard
+runs under `--no-pause-sev` too, because a restart also invalidates every
+number this process aligned off that environ.
+
 WHAT WAS DRIVEN BEFORE THIS FILE WAS HANDED OVER, AND WHAT WAS NOT
 -------------------------------------------------------------------
 A script published unrun is a claim.  Driven on gx10-1, 2026-09-25, by the
@@ -212,6 +241,8 @@ author:
   * `--recap-lines 0` (B2 would be arm A renamed)         exit 7
   * EITHER knob exported into the shell                   refused at start-up
   * four slots with neither --plan nor --partial-sequence exit 10
+  * the brain's child pid changing during a run          exit 13 (§7.2b,
+    driven by a forced pid change, never yet by a real restart)
   * THE CELL LOOP, with `SB.send` STUBBED so no completion was sent: 3 units x
     3 seeds x 4 arms = 36 rows, scored, scrubbed and written, both leak checks
     run, the paired summary computed.  Exit 0.
@@ -222,6 +253,18 @@ author:
     region with no entries, which is the first-turn path), and its knob read
     inside and outside `arm_env`.
   * the SEV pause channel driven both ways on a temp path.
+
+Driven on gx10-1, 2026-09-26, when §7.2b was added:
+
+  * `--plan` (four arms), which now carries §7.2b's drive  exit 0
+  * `--drive-pid-refusal` (a FORCED pid change)            exit 13
+  * §7.2b in the pre-flight, on every `--plan`: the pid holding across four
+    reads (passes), the pid CHANGING at the third (refuses, names both pids,
+    returns 13), the pid becoming UNRESOLVABLE mid-run (refuses; that is the
+    mid-restart shape, the field MISSING rather than wrong), unresolvable at
+    the start (refuses before an arm is spent), and a pid that differs from
+    the one the environ was read from (refuses).  All five with an INJECTED
+    resolver, so `--plan` still reads no /proc.
 
 MEASURED IN THE DRY RUN, on u01, against the live engine's own tokenizer:
 B.2's recap costs **65 uncached tokens** and 254 chars (its docstring says ~50
@@ -242,6 +285,7 @@ import argparse
 import atexit
 import contextlib
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -496,6 +540,16 @@ def preflight(*, verbose: bool = True) -> dict:
     except SystemExit as e:
         fails.append(f"§7.7 prompt tree: {e}")
         print(f"    FAIL §7.7 prompt tree: {e}")
+
+    # §7.2b THE BRAIN-CHILD-PID GUARD, DRIVEN.  Offline and injected, so the
+    # pre-flight's promise holds: no /proc, no engine, no network.  A guard
+    # not seen to refuse is not a guard, and this one is the only thing
+    # standing between a brain restart and a population that records `paused`
+    # about a file systemd deleted.
+    out["brain_pid_guard_drive"] = drive_brain_pid_guard()
+    if not out["brain_pid_guard_drive"]["ok"]:
+        fails.append("§7.2b the brain-child-pid guard could not be seen to "
+                     "refuse")
 
     # INHERITED FROM ROUND THREE AND RECORDED AS NON-DISCRIMINATING, exactly
     # as 109 B recorded it: `exemplar_guard` scores an EXEMPLAR BLOCK, and no
@@ -1166,6 +1220,326 @@ def drive_sev(log) -> dict:
             "path": tmp}
 
 
+# ------------------------------------- §7.2b THE BRAIN'S CHILD PID GUARD ----
+# CLAUDE.md, 2026-09-25: "a bench that pauses SEV records the brain's child
+# pid at its start and end and refuses its rows if they differ."  The reason
+# is a near-miss of the same day, and it is not really about the brain:
+#
+#   `brain.service` declares `RuntimeDirectory=hexapod` with
+#   `RuntimeDirectoryPreserve=no`, so SYSTEMD DELETES `/run/user/1000/hexapod`
+#   every time the brain unit STOPS -- and §7.2's pause file lives in it.  So
+#   A BRAIN RESTART SILENTLY RESUMES SEV: `PauseReader` treats an absent file
+#   as RUNNING by design (that design is what makes the pause safe to take
+#   from a bench at all), so there is no exception, no error and no row
+#   saying anything happened.  A run that spanned a restart would keep
+#   recording `paused` from its OWN EARLIER READ-BACK -- the re-arm at the
+#   next cell writes the file again and reads back `paused`, in a freshly
+#   recreated directory -- while the engine's ambient load came back for the
+#   minutes in between: 7 to 10 requests a minute of it (results 106), a
+#   contaminated population that announces nothing.
+#
+#   On 2026-09-25 SEV was paused 17:47-18:16Z and 20:58-21:19Z against brain
+#   restarts at 19:14, 19:46 and 23:27Z.  None overlapped.  BY LUCK ALONE.
+#
+# So the pid that HOLDS THE STORE OPEN is read at the START, AT EVERY CELL and
+# at the END, carried on every row and in the meta, and a change REFUSES the
+# run with its own exit code.  It is not a warning and no row is quietly
+# dropped: the rows on either side of a restart are not one population, their
+# `sev` fields are a read-back from a file that was deleted underneath them,
+# and everything this process aligned was read off the environ of a process
+# that no longer exists (`BRAIN_PREFIX_BLOCK`, the layout, the arm knobs).
+# The guard runs under `--no-pause-sev` too, for that second reason.
+#
+# THE RESOLVER IS ROUND THREE'S, IMPORTED, NEVER RE-DERIVED HERE:
+# `style_bench_r3.brain_pid()` (`bench/94/gx10-1/style_bench_r3.py:81`) is
+# already a reusable function and is already the one `SB.load_env()` uses for
+# its environ read, so this file has no second resolution of the brain.  The
+# unit's `MainPID` is the `uv run brain` wrapper (0 fds on `hexapod.db`); the
+# brain is the child that holds it open.
+BRAIN_PID_EXIT = 13
+
+
+def brain_child_pid(*, quiet: bool = True) -> int:
+    """ROUND THREE'S resolver, reused.  The CHILD, never the `uv run` wrapper.
+
+    It prints the fd count it resolved by, which is wanted once at the start
+    and is noise on 75 re-reads, so the re-reads swallow the line and keep
+    the pid.  Nothing else about it is wrapped: a second resolution of the
+    brain in a second file is exactly how two strings for one key happen.
+    """
+    if not quiet:
+        return int(SB.brain_pid())
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        pid = int(SB.brain_pid())
+    return pid
+
+
+def _scripted_pid(seq: list):
+    """A fabricated resolver for the drives: one value per call, last repeats.
+
+    An element that is an exception is RAISED, which is how the drives reach
+    the mid-restart shape (`brain_pid()` raises `SystemExit` when the unit has
+    no MainPID or no child holds the store).
+    """
+    box = {"i": 0}
+
+    def resolve():
+        v = seq[min(box["i"], len(seq) - 1)]
+        box["i"] += 1
+        if isinstance(v, BaseException):
+            raise v
+        return v
+
+    return resolve
+
+
+def brain_pid_read(resolve) -> dict:
+    """One reading: the pid, its stamp, and WHY if it could not be read.
+
+    An unresolvable pid is a REFUSAL, not an exception: `brain_pid()` raises
+    `SystemExit` when the unit has no MainPID or when no child holds the
+    store, which is exactly what a brain mid-restart looks like -- the case
+    this guard exists for.  A guard against a mismatch is driven with the
+    field MISSING as well as with it wrong (CLAUDE.md, after
+    `playback.py:436-441` could not fire on a `None`).
+    """
+    try:
+        return {"pid": int(resolve()), "at": SB.iso(), "how": "resolved"}
+    except KeyboardInterrupt:
+        raise
+    except (Exception, SystemExit) as exc:                       # noqa: BLE001
+        return {"pid": None, "at": SB.iso(),
+                "how": f"UNRESOLVED ({type(exc).__name__}: {exc})"}
+
+
+def _brain_pid_chk(st: dict, got: dict, where: str, *, start=None) -> dict:
+    """One comparison, carrying BOTH pids and both stamps, so the refusal can
+    name them without reaching back into the state."""
+    s = st["start"] if start is None else start
+    return {"ok": (got["pid"] is not None and s is not None
+                   and got["pid"] == s),
+            "where": where, "start": s, "start_at": st["start_at"],
+            "start_how": st["start_how"], "now": got["pid"],
+            "now_at": got["at"], "now_how": got["how"],
+            "checks": st["checks"]}
+
+
+def brain_pid_begin(resolve=None, *, env_pid=None) -> dict:
+    """The START reading.  `env_pid` is the pid the environ was read from.
+
+    Two ways to be refused before an arm is spent: the pid cannot be resolved
+    at all, or it is not the pid `SB.load_env()` read the brain's knobs from
+    -- which means the brain restarted between that read and this one, and
+    every number aligned since describes a dead process.
+    """
+    resolve = brain_child_pid if resolve is None else resolve
+    first = brain_pid_read(resolve)
+    st = {"resolve": resolve, "start": first["pid"], "start_at": first["at"],
+          "start_how": first["how"], "env_pid": (None if env_pid is None
+                                                 else int(env_pid)),
+          "checks": 0, "reads": [{**first, "where": "the run's start"}],
+          "last": first, "verdict": "OPEN"}
+    if first["pid"] is None:
+        st["verdict"] = "REFUSED"
+        st["refusal"] = _brain_pid_chk(st, first, "the run's start")
+    elif st["env_pid"] is not None and st["env_pid"] != first["pid"]:
+        st["verdict"] = "REFUSED"
+        st["refusal"] = _brain_pid_chk(
+            st, first, "the run's start (against the pid the brain's environ "
+                       "was read from)", start=st["env_pid"])
+    return st
+
+
+def brain_pid_check(st: dict, where: str) -> dict:
+    """Read it again.  `ok` False is a REFUSAL; nothing may continue past it."""
+    got = brain_pid_read(st["resolve"])
+    st["checks"] += 1
+    st["last"] = got
+    st["reads"].append({**got, "where": where})
+    out = _brain_pid_chk(st, got, where)
+    if not out["ok"]:
+        st["verdict"] = "REFUSED"
+        st["refusal"] = out
+    return out
+
+
+def brain_pid_row(st: dict) -> dict:
+    """What every row carries: both pids and the reading's own stamp."""
+    return {"start": st["start"], "now": st["last"]["pid"],
+            "at": st["last"]["at"], "how": st["last"]["how"],
+            "same": st["last"]["pid"] == st["start"], "checks": st["checks"]}
+
+
+def brain_pid_meta(st: dict) -> dict:
+    """The JSON-safe record: every reading the run took, minus the callable."""
+    return {k: v for k, v in st.items() if k != "resolve"}
+
+
+def brain_pid_refuse(st: dict, chk: dict, *, sev_path: str = "",
+                     drive: bool = False) -> int:
+    """The loud refusal, and THE ONE PLACE `BRAIN_PID_EXIT` is written.
+
+    Returns the exit code rather than printing a verdict into a chain that
+    continues: a gate's verdict GATES (CLAUDE.md, 2026-09-25 08:07:28Z).  The
+    drives call this same function, so what they see fire is the refusal the
+    run takes, down to the code.
+    """
+    print("!" * 78)
+    if drive:
+        print("!! DRIVE, NOT A RUN: the pids below are fabricated and no "
+              "/proc was read.  This")
+        print("!! is §7.2b's refusal being SEEN TO FIRE.")
+    print("!! REFUSING: THE BRAIN'S CHILD PID IS NOT THE ONE THIS RUN "
+          "STARTED WITH.")
+    print(f"!! start  {chk['start']}  ({chk['start_at']}Z, {chk['start_how']})")
+    print(f"!! now    {chk['now']}  ({chk['now_at']}Z, {chk['now_how']})")
+    print(f"!! read at: {chk['where']}  ({chk['checks']} re-read(s) since the "
+          f"start)")
+    print("!! WHAT IT IMPLIES: `brain.service` carries "
+          "RuntimeDirectory=hexapod with")
+    print("!! RuntimeDirectoryPreserve=no, so systemd DELETED the runtime "
+          "directory when the")
+    print("!! brain unit stopped -- and §7.2's pause file lives in it"
+          + (f":\n!!   {sev_path}" if sev_path else "."))
+    print("!! An absent pause file reads RUNNING, with no error and no row, "
+          "so THE PAUSE MAY")
+    print("!! HAVE BEEN SILENTLY CLEARED for part of this run while the rows "
+          "went on recording")
+    print("!! `paused` from their own read-back.  The engine's ambient load "
+          "(7 to 10 requests")
+    print("!! a minute under motion, 86.7 % of it SEV's describe, about "
+          "+1,230 ms TTFT --")
+    print("!! results 106) came back underneath an unknown number of cells.")
+    print("!! THE ROWS ARE NOT TRUSTWORTHY: they are not one population, "
+          "their `sev` fields")
+    print("!! are a read-back from a file that may no longer have existed, "
+          "and every number")
+    print(f"!! this run aligned was read off the environ of pid "
+          f"{st.get('env_pid') or chk['start']}, which is not the brain any "
+          f"more.")
+    print("!! No row is dropped and no verdict is written: the rows file is "
+          "kept, marked")
+    print("!! rows_trustworthy=false, and THIS RUN IS NOT A RESULT.  Re-take "
+          "the window.")
+    print(f"!! exit {BRAIN_PID_EXIT}")
+    print("!" * 78)
+    return BRAIN_PID_EXIT
+
+
+def drive_brain_pid_guard() -> dict:
+    """§7.2b SEEN TO REFUSE, offline, on EVERY `--plan`.
+
+    A guard not seen to fail is not a guard, and this repo has several scars
+    where the check read a key the writer never wrote (task 34's `pcm_sec`,
+    task 35's replay rules R2 and R4, which printed a pass over an empty
+    list, twice).  The resolver is INJECTED, so nothing here reads /proc, no
+    live brain is needed and `--plan` still contacts nothing.
+
+      the pid holds across four reads      -> every check ok, verdict OPEN
+      it CHANGES at the third read         -> refused, both pids named,
+                                              `brain_pid_refuse` returns 13
+      it becomes UNRESOLVABLE              -> refused (the mid-restart shape;
+                                              the field MISSING, not wrong)
+      it is unresolvable at the START      -> refused before an arm is spent
+      it differs from the environ's pid    -> refused before an arm is spent
+    """
+    out: dict = {}
+
+    st = brain_pid_begin(_scripted_pid([4242]), env_pid=4242)
+    holds = [brain_pid_check(st, f"cell {i + 1}")["ok"] for i in range(4)]
+    out["holds"] = {"start": st["start"], "checks": holds,
+                    "verdict": st["verdict"], "ok": all(holds)}
+
+    st2 = brain_pid_begin(_scripted_pid([4242, 4242, 4242, 5150]),
+                          env_pid=4242)
+    seen = [brain_pid_check(st2, f"cell {i + 1}/75 u{i + 1:02d}")
+            for i in range(4)]
+    changed = [c for c in seen if not c["ok"]]
+    code = (brain_pid_refuse(st2, changed[0],
+                             sev_path="/run/user/1000/hexapod/sev-pause",
+                             drive=True) if changed else None)
+    oks = [c["ok"] for c in seen]
+    # `begin` consumes the first value, so the forced change lands on the
+    # THIRD check: the first two must PASS and the third must refuse.  A guard
+    # that refuses everything is not a guard either, so both halves are
+    # asserted rather than "something refused".
+    out["forced_change"] = {"start": st2["start"], "oks": oks,
+                            "refused_at": changed[0]["where"] if changed else None,
+                            "named": [changed[0]["start"], changed[0]["now"]] if changed else None,
+                            "exit_code": code, "verdict": st2["verdict"],
+                            "ok": (bool(changed) and code == BRAIN_PID_EXIT
+                                   and oks[:3] == [True, True, False])}
+
+    st3 = brain_pid_begin(_scripted_pid(
+        [4242, SystemExit("no child of 1234 holds hexapod.db open; refusing "
+                          "to guess")]), env_pid=4242)
+    gone = brain_pid_check(st3, "cell 2/75 u02")
+    out["unresolvable_mid_run"] = {"ok": not gone["ok"] and gone["now"] is None,
+                                   "how": gone["now_how"],
+                                   "verdict": st3["verdict"]}
+
+    st4 = brain_pid_begin(_scripted_pid(
+        [SystemExit("brain.service has no MainPID; the brain is not "
+                    "running")]))
+    out["unresolvable_at_start"] = {"ok": st4["verdict"] == "REFUSED"
+                                    and st4["start"] is None,
+                                    "how": st4["start_how"]}
+
+    st5 = brain_pid_begin(_scripted_pid([5150]), env_pid=4242)
+    out["environ_pid_mismatch"] = {
+        "ok": st5["verdict"] == "REFUSED"
+        and st5["refusal"]["start"] == 4242 and st5["refusal"]["now"] == 5150,
+        "named": [st5["refusal"]["start"], st5["refusal"]["now"]]
+        if st5.get("refusal") else None}
+
+    out["ok"] = all(v["ok"] for k, v in out.items() if isinstance(v, dict))
+    print("  §7.2b THE BRAIN-CHILD-PID GUARD, SEEN TO REFUSE (fabricated "
+          "resolvers; no /proc):")
+    print(f"    the pid holds:              checks {out['holds']['checks']} "
+          f"verdict {out['holds']['verdict']}")
+    print(f"    FORCED CHANGE 4242 -> 5150: refused at "
+          f"{out['forced_change']['refused_at']!r}, named "
+          f"{out['forced_change']['named']}, exit "
+          f"{out['forced_change']['exit_code']}")
+    print(f"    unresolvable mid-run:       refused, now=None "
+          f"({out['unresolvable_mid_run']['ok']})")
+    print(f"    unresolvable at the start:  refused "
+          f"({out['unresolvable_at_start']['ok']})")
+    print(f"    environ pid mismatch:       refused, named "
+          f"{out['environ_pid_mismatch']['named']}")
+    print(f"    -> {'the guard can pass AND can refuse' if out['ok'] else 'BROKEN'}")
+    return out
+
+
+def drive_brain_pid_exit() -> int:
+    """`--drive-pid-refusal`: the refusal's EXIT STATUS, read from a process.
+
+    The in-process drive above proves the verdict; this proves the code the
+    shell sees, through the same `brain_pid_refuse` the run calls.  A red
+    receipt was reported as green on 2026-09-26 by reading `$?` after a pipe,
+    so this mode exists to be run bare and have its own status read.
+    """
+    print("DRIVING §7.2b's REFUSAL END TO END: a fabricated resolver whose "
+          "pid changes at the")
+    print("second re-read.  No /proc, no engine, no store, no network.")
+    st = brain_pid_begin(_scripted_pid([4242, 4242, 5150]), env_pid=4242)
+    chk = {"ok": True}
+    for i in range(4):
+        chk = brain_pid_check(st, f"the forced change, re-read {i + 1}")
+        print(f"  re-read {i + 1}: start {chk['start']} now {chk['now']} -> "
+              f"{'same' if chk['ok'] else 'CHANGED'}")
+        if not chk["ok"]:
+            break
+    if chk["ok"]:
+        print("THE DRIVE DID NOT REFUSE.  That is itself a failure: the "
+              "forced change was not seen.")
+        return 1
+    return brain_pid_refuse(st, chk,
+                            sev_path="/run/user/1000/hexapod/sev-pause",
+                            drive=True)
+
+
 def uncached_tokens(usage) -> int | None:
     """`prompt_tokens - cached_tokens` off the engine's own usage block.
 
@@ -1297,10 +1671,19 @@ def main() -> int:
     ap.add_argument("--out", default="")
     ap.add_argument("--plan", action="store_true",
                     help="print the sequence and exit; no engine, no network")
+    ap.add_argument("--drive-pid-refusal", action="store_true",
+                    help="drive §7.2b's refusal with a FORCED pid change and "
+                         f"exit {BRAIN_PID_EXIT}; fabricated resolver, reads "
+                         f"no /proc.  Nothing else runs")
     ap.add_argument("--dry-run", action="store_true",
                     help="seal one unit per arm, build one body per arm, read "
                          "the gate once; send no completion")
     a = ap.parse_args()
+
+    # BEFORE anything else: this mode exists to be run bare and have its own
+    # exit status read, and it must not depend on a store, an engine or a pid.
+    if a.drive_pid_refusal:
+        return drive_brain_pid_exit()
 
     SB.SID = SID
     SB.SCR = pathlib.Path(str(SB.SCR).replace("t94r3", "t110a"))
@@ -1438,6 +1821,17 @@ def main() -> int:
     SB.SERVE_LINE = a.serve_line
 
     print(f"\nbrain pid (the child holding the store): {SB.PID}")
+    # §7.2b THE GUARD OPENS HERE, against the pid `SB.load_env()` just read the
+    # brain's knobs from.  A restart between that read and this one already
+    # invalidates everything below, so it refuses before an arm is spent.
+    bpg = brain_pid_begin(env_pid=SB.PID)
+    if bpg.get("refusal"):
+        return brain_pid_refuse(bpg, bpg["refusal"])
+    print(f"§7.2b brain child pid at the run's start: {bpg['start']} "
+          f"({bpg['start_at']}Z).  Re-read at every cell and at the end; a "
+          f"change refuses the run (exit {BRAIN_PID_EXIT}), because a brain "
+          f"restart deletes §7.2's pause file and an absent file reads "
+          f"RUNNING.")
     print(f"engine {SB.MODEL} at {SB.URL}, block {SB.BLOCK}, "
           f"max_tokens {SB.MAX_TOKENS}, thinking {SB.THINKING}")
     print(f"the arm knobs on the LIVE brain: {live_knobs} "
@@ -1626,6 +2020,12 @@ def main() -> int:
                 "model": SB.MODEL, "url": SB.URL, "block": SB.BLOCK,
                 "max_tokens": SB.MAX_TOKENS, "thinking": SB.THINKING,
                 "serve_line": SB.SERVE_LINE, "brain_pid": SB.PID,
+                # §7.2b: the pid at the start, every re-read the run took, and
+                # the verdict.  `brain_pid` above is the pid the environ was
+                # read from; `brain_pid_guard` is whether it was still the
+                # brain when the last row was written.
+                "brain_pid_guard": brain_pid_meta(bpg),
+                "rows_trustworthy": True,
                 "arms": {arm: {"label": ARMS_110[arm][0],
                                "env": ARMS_110[arm][1],
                                "root": REPO + "/prompts",
@@ -1683,6 +2083,14 @@ def main() -> int:
             drive_sev(None)
             print("    the DRY RUN did not pause the live SEV; it drove the "
                   "channel on a temp path only.")
+            bpd = brain_pid_check(bpg, "the dry run's end")
+            meta["brain_pid_guard"] = brain_pid_meta(bpg)
+            print(f"\n  §7.2b brain child pid: start {bpd['start']} "
+                  f"({bpd['start_at']}Z) -> now {bpd['now']} "
+                  f"({bpd['now_at']}Z) -> "
+                  f"{'HELD' if bpd['ok'] else 'CHANGED'}")
+            if not bpd["ok"]:
+                return brain_pid_refuse(bpg, bpd, sev_path=sevp["path"])
             print("\n  the gate, read ONCE (four clauses, one call):")
             g = SB.gate(cl, conn)
             print("\n  DRY RUN COMPLETE: no completion was sent, no row was "
@@ -1716,8 +2124,19 @@ def main() -> int:
             print("REFUSING: the SEV pause channel could not be seen to fire "
                   "AND to clear; §7.2 would be a label, not a state.")
             return 11
+        # §7.2b READ AGAIN AT THE PAUSE: the seals and the arm matrix above
+        # took minutes, and the pause about to be written is only meaningful
+        # in the runtime directory of the process that was there at the start.
+        bpp = brain_pid_check(bpg, "the §7.2 pause")
+        if not bpp["ok"]:
+            meta["brain_pid_guard"] = brain_pid_meta(bpg)
+            pauselog.write(f"{SB.iso()}Z REFUSED before pausing: brain child "
+                           f"pid {bpp['start']} -> {bpp['now']}\n")
+            pauselog.close()
+            return brain_pid_refuse(bpg, bpp, sev_path=sevp["path"])
         meta["sev"] = {"path": sevp, "channel_driven": drove,
-                       "requested": not a.no_pause_sev}
+                       "requested": not a.no_pause_sev,
+                       "brain_pid_at_pause": bpp["now"]}
         if a.no_pause_sev:
             print("!" * 78)
             print("!! §7.2 DEVIATION: SEV IS NOT BEING PAUSED.  The engine on "
@@ -1755,6 +2174,29 @@ def main() -> int:
                                              BS.BENCH_CONTEXT) for u in units}
         for ci, cell in enumerate(cells):
             uid = cell["unit_id"]
+            # §7.2b AT EVERY CELL, AND BEFORE THE RE-ARM.  Per cell rather
+            # than only at the ends because a change caught at cell 40 costs
+            # 40 cells and the same change reported after 300 requests costs
+            # the run; and before the re-arm because the re-arm would WRITE a
+            # fresh pause into a freshly recreated directory and read back
+            # `paused`, which is the exact reading that would make the
+            # contamination invisible.  The cost is two short subprocesses and
+            # one fd scan against a cell of four completions and a quiet gate:
+            # milliseconds against minutes, so there is no reason to space it.
+            bpc = brain_pid_check(bpg, f"cell {ci + 1}/{len(cells)} "
+                                       f"{cell['unit']} (before the re-arm)")
+            if not bpc["ok"]:
+                if not a.no_pause_sev:
+                    sev_resume_once(sevp["path"], pauselog)
+                pauselog.write(f"{SB.iso()}Z REFUSED at cell {cell['unit']}: "
+                               f"brain child pid {bpc['start']} -> "
+                               f"{bpc['now']}\n")
+                meta["brain_pid_guard"] = brain_pid_meta(bpg)
+                meta["rows_trustworthy"] = False
+                out_write(a, meta, rows, gates, dropped, pf, cells)
+                pauselog.close()
+                return brain_pid_refuse(bpg, bpc, sev_path=sevp["path"])
+            bp_now = brain_pid_row(bpg)
             # §7.2 RE-ARMED BY THE THING DOING THE WORK, at a point it reaches
             # anyway, and READ BACK.  A cell is minutes and the arm is 1,800 s.
             if a.no_pause_sev:
@@ -1775,6 +2217,7 @@ def main() -> int:
                     print(f"  GATE SHUT at {cell['unit']} -- stopping.")
                     if not a.no_pause_sev:
                         sev_resume_once(sevp["path"], pauselog)
+                    meta["brain_pid_guard"] = brain_pid_meta(bpg)
                     out_write(a, meta, rows, gates, dropped, pf, cells)
                     return 2
                 start_id = g["reachy_max_turn_id"]
@@ -1834,7 +2277,11 @@ def main() -> int:
                             "recap": recap_facts(
                                 body["messages"][-1]["content"], asmb),
                             "uncached_tokens": uncached_tokens(r.get("usage")),
-                            "load": load, "sev": sev_now, "ts": SB.iso(),
+                            "load": load, "sev": sev_now,
+                            # §7.2b on EVERY row: which brain the row's SEV
+                            # reading belongs to (`same` is false on no kept
+                            # row, because the run refuses at the cell).
+                            "brain_pid": bp_now, "ts": SB.iso(),
                         })
                         r["kept"] = r["clean"]
                         crows.append(r)
@@ -1870,6 +2317,22 @@ def main() -> int:
                 k = sum(1 for x in rows if x["kept"])
                 print(f"  .. {ci + 1}/{len(cells)} cells, {k} clean rows, "
                       f"{len(dropped)} cells dropped")
+
+        # ---- §7.2b THE END READ, which is the other half of the rule -------
+        bpe = brain_pid_check(bpg, "the run's end")
+        meta["brain_pid_guard"] = brain_pid_meta(bpg)
+        if not bpe["ok"]:
+            if not a.no_pause_sev:
+                sev_resume_once(sevp["path"], pauselog)
+            pauselog.write(f"{SB.iso()}Z REFUSED at the end: brain child pid "
+                           f"{bpe['start']} -> {bpe['now']}\n")
+            meta["rows_trustworthy"] = False
+            out_write(a, meta, rows, gates, dropped, pf, cells)
+            pauselog.close()
+            return brain_pid_refuse(bpg, bpe, sev_path=sevp["path"])
+        print(f"\n§7.2b the brain's child pid HELD at {bpg['start']} across "
+              f"{bpg['checks']} reads, {bpg['start_at']}Z -> {bpe['now_at']}Z: "
+              f"§7.2's pause file was never deleted underneath this run.")
 
     # NEVER clear a pause this process did not write: with --no-pause-sev
     # the file on disk is somebody else's state, and `set_pause(False)`
