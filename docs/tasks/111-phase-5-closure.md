@@ -229,6 +229,31 @@ directory does not exist; RULED gx10-1 takes the read that settles it
 (tmpfs across a boot, or `KEYFRAME_KEEP_S`'s sweep) when D's draft is
 landed.
 
+## D.7 (NEW, 2026-09-26 00:07Z): perception's runtime files live in a directory the brain's unit deletes
+
+The keyframe UNKNOWN settled (gx10-1): `brain.service:234` has
+`RuntimeDirectory=hexapod` with `RuntimeDirectoryPreserve=no`, so systemd
+deletes and recreates `/run/user/1000/hexapod` every time the brain unit
+stops (right for the brain's socket, its own comment says); perception
+writes its keyframes AND the SEV pause file into the same directory, and
+`perception.service:53` names the coupling as a feature. Ruled out: no
+reboot since 2026-09-10; the sweep unlinks files, never the directory. So
+the 23:27:04Z brain restart deleted the keyframes, and A BRAIN RESTART
+SILENTLY RESUMES SEV (the reader treats an absent pause file as running, by
+design; no error, no row). Two pauses and three restarts today did not
+overlap by luck; had they, the rows would have carried `paused` from a
+read-back taken before the restart, a contaminated population announcing
+nothing. RULED: perception's runtime state moves to a directory perception
+owns: `default_pause_path()` and `default_keyframe_dir()` default to
+`~/.local/state/hexapod/` (the pause path's own fallback when
+XDG_RUNTIME_DIR is unset) or a perception `RuntimeDirectory` of its own,
+never the brain's; the brain's `speech-onset.json` stays where it is (it
+is the brain's). gx10-2 builds it after D.6 and before D.1 (the benches
+depend on it), with a test that a pause survives the brain directory being
+removed; gx10-1 lands it at the perception publish D.1 will also need, or
+its own if D.1 is far. Until it lands, a bench that pauses SEV records the
+brain's pid at start and end and refuses its rows if they differ.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

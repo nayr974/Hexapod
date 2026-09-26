@@ -1104,6 +1104,16 @@ other worker's box; a brief names the box it is for.
   `_count` counters (queue, prefill, inference) and is kept only when
   each is exactly 1; a row without those detectors absorbs the
   background silently.
+- A bench that pauses SEV does not span a brain restart, and records the
+  brain's pid at its start and end: the SEV pause file and perception's
+  keyframes live in `/run/user/1000/hexapod`, which is the BRAIN unit's
+  `RuntimeDirectory` (`brain.service:234`, `RuntimeDirectoryPreserve=no`),
+  so every brain stop deletes them and SEV silently resumes (the reader
+  treats an absent file as running, no row); on 2026-09-25 two pauses and
+  three restarts missed each other by luck, and a restart inside a window
+  would have left rows reading `paused` over an unpaused engine (task 111
+  D.7, gx10-1). The fix is the path moving to a directory perception owns;
+  until it lands the pid check is the guard.
 - A quiet gate that reads zero runs is open only if a run COULD have
   started: a dead engine and a quiet session produce the same zero
   and mean opposite things. On 2026-09-21 00:2xZ a gate read "GATE
