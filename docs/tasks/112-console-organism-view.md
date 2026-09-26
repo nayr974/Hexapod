@@ -454,6 +454,41 @@ wearing a filter; and if it comes to a column, the INDEX is the
 migration's real cost (661,439 rows) and pays only if the planner picks
 it, which is the same `EXPLAIN`.
 
+## B.5 COMPLETE except B.6 (2026-09-26 08:42Z, gx10-2: group 5 at bb64d580, the per_day removal f0d83a03, both in HEAD; receipt 6,443 passed, three orders green)
+
+Groups 1 to 5, eleven routes, five receipts, all on origin; `per_day` is
+gone at origin HEAD (three comment mentions remain, no key; grep 2026-09-26 08:42Z).
+Group 5's eight items, each read at its writer first: `feel.emotion` read
+`mood.emotion` where mood.py writes `suggested_emotion`; `feel.rest` asked
+a bool-and-float row for a string and becomes `resting` and `rest_depth`;
+`think.route_last` read a `route` field `mind.route` does not have (its
+keys are counters and `pressure`) and `think.intent_last` read
+`state.mind.intent`, which has no writer (the only `mind.intent` in the
+tree is a gateway tag), both dropped with one reason naming
+`/api/mind/route`'s `lane`; `describes_per_min` counted event `describe`,
+which nothing emits (a stage METHOD), and now counts `sev_call`; the
+affect marks matched five names of which four have no writer, only
+`wake` does; `objects[].map_bearing_deg` / `map_range_m` derived from x/y
+perception never writes now carry a reason in `absent`. The truncation
+flag: `scanned >= cap` cannot tell a read that stopped early from a
+source holding exactly cap rows, so a complete response reported itself
+truncated; each reader now asks for one row PAST the cap, and getting it
+back is the only proof an older row exists (tests at cap and cap+1). Two
+fixture faults of gx10-2's, caught by tests: the first rest fixture wrote
+through `write_state`, which prefixes to `state.mind.rest`, a row the
+console never reads (now `RestScalar.save`, asserted against the gate's
+own `snapshot()`); and the affect test seeded `wake`, which both the old
+list and the repaired reader accept, so it proved nothing (the
+discriminating row carries a dead name). gx10-2's own reading of the
+pattern, kept: three fixtures this session sat exactly where the two
+implementations agree (D.7's reset across a date, route 2's pure
+speech_end row, this), because the tidiest input is usually the one on
+which a wrong reader and a right one give the same answer. Added to
+CLAUDE.md's fixture rule. B.6 next on gx10-2: a live-shaped local copy
+(661k rows at the 94/6 ratio), both EXPLAIN plans verbatim, the migration
+committed with a dry run for gx10-1's mincore read; nothing lands on the
+live store from gx10-2.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six

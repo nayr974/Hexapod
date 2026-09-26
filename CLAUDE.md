@@ -717,6 +717,13 @@ other worker's box; a brief names the box it is for.
   existed while `perception/room.py:670` writes the flag every tick (the
   same day, gx10-1's verdicts at 091a4a39); a "no writer" comment is
   checked against the writer's source like the claim it is.
+  And a fixture is chosen where the OLD reader and the NEW one disagree,
+  never where they agree: on 2026-09-26 three fixtures in one session
+  (a reset across a date, a pure speech_end row, an affect test seeding
+  `wake`, the one name both a dead five-name list and its repair accept)
+  sat exactly where a wrong reader and a right one give the same answer,
+  because the tidiest input usually does; the discriminating row is the
+  untidy one (task 112 group 5, gx10-2's own reading).
   And the `state` table's row
   KEYS carry Ryan's content (curiosity and fact slugs): a census counts
   them by prefix and never lists them.
