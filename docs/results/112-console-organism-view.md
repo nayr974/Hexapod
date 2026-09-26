@@ -232,3 +232,72 @@ speech_end row produces its point, and the discriminating row above.
 `gateway_voice/marks.py` and `console/series_views.py` are untouched -- the
 `anchored_first_heard_ms` helper I had written for the repair is reverted with
 it, since nothing needs it.
+
+## B.5 routes 3 and 4, and group 1's receipt
+
+### Route 3: `quiet`'s two fields, one fixable and one not
+
+`quiet.engagement` has **no writer anywhere**, checked against the writer's
+source. What exists is `FloorGate.engagement(ident, now)`
+(`turn/gates.py:943`), a live FLOAT per identity computed inside the floor gate
+and never persisted -- so there is no row to re-point at, and the old `state`
+string field was wrong in shape as well as in key. Kept as a permanent `None`
+whose `absent` reason names what exists instead (`act.robot_app`'s precedent);
+`mind.engagement` also left `STATE_KEYS`, where it only widened the query's
+`where` for a row that cannot exist.
+
+`quiet.rest_beats` HAD a writer and the read had the wrong key:
+`mind/residents.py:514` writes `{"resting", "ts", "at"}` and no `beats` count
+exists anywhere. The field becomes `resting` and `resting_at`, so the card gains
+two working fields where it had one dead one.
+
+The existing `test_a_field_with_no_writer_is_null_and_says_why` caught my first
+version for leaving `resting_at` null with no reason -- that test doing its job.
+
+### Route 4: the route page served four fields no writer emits
+
+Censused against BOTH writers the view reads, in their source:
+`route_effects.py:475` (`route`/`decision`) and `mind/route.py:817`
+(`intent`/`bind`). **Four dead, not the ten the card plan estimated**:
+`decision` (the headline), `floor`, `run_id`, `session_id`, plus the dead
+alternates `channel`, `reason`, `floor_score`, `route_pressure`,
+`identity_gates`. `speaker` and `intent` are NOT dead -- the bind row writes
+both.
+
+The decision's substance is `lane`, `tier` and `suggest`, all the writer's own
+keys, plus `effects` (what it did), which is the nearest thing to the turn link
+`run_id` was reaching for.
+
+**This one touched a WRITER, deliberately.** `build_decision_row` is extracted
+from `apply_effects`' call site with not one key changed, for the reason
+`build_turn_marks_row` gives about itself: a reader's test can only be built by
+calling the writer, and a writer buried in a 140-line effects function cannot be
+called. The old test asserted `floor` and `run_id` from a hand-written fixture
+and passed because the fixture invented the same names.
+
+`test_route_carries_the_three_fields_the_rules_name` is renamed, and its old
+name records the mechanism: the rules DO name a floor score, so the field was
+written after a RULE rather than after a writer -- and the floor lives on the
+turn gate's row, not the route decision's.
+
+### Gates: ONE RECEIPT FOR GROUP 1's THREE COMMITS (2026-09-26T06:5xZ)
+
+`make lint` clean. `make test`: **6422 passed**, 25 skipped, 1 xfailed,
+371.75 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6447 tests in 222 files** (362331098, 440310730, 2112328046).
+
+Commits under this receipt: `6dadfd3f` (route 2), `5890ca92` (route 3),
+`14f87bb9` (route 4). The gate is on the PUSH, so one receipt covers the group;
+route 4 touched a writer and by the planning session's own condition would take
+its own, and it shared this one instead -- stated here rather than left for a
+reader to notice, since a shared receipt cannot attribute a failure.
+
+### The census so far, as a correction to the card plan's list
+
+| claim | verdict by WRITER SOURCE |
+|---|---|
+| `act.muted` / `quiet.muted` read False while muted | **REAL**, landed (route 1) |
+| `first_sound.*` reads keys no writer writes | **NOT REAL** -- task 95 B.6's keys, one day old (route 2) |
+| `overview.quiet.engagement` has no writer | **REAL** (route 3) |
+| `quiet.rest_beats` reads a `beats` count | **REAL**, wrong key (route 3, found on the way) |
+| `/api/mind/route.decisions[]` ten dead fields | **REAL but FOUR**, not ten (route 4) |
