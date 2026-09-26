@@ -1051,6 +1051,13 @@ other worker's box; a brief names the box it is for.
   caught by the dry run's printed plan, neither by a test. The archive
   copy precedes the write; an invariant that refuses the plan is part
   of the repair, not of the review.
+  And a migration's dry run removes the BOOKKEEPING ROW as well as the
+  schema it rolls back: on 2026-09-26 a pre-migration table was rebuilt at
+  19 columns with `state.schema_version` set back, but `applied_version`
+  reads `schema_migrations`, where the new version stood recorded from the
+  database's creation, so the runner correctly did nothing and the check
+  reported "version 17" over the old table (task 111 D.1, gx10-2). A dry
+  run that does not remove the bookkeeping row is a dry run of nothing.
 - No agent edits `docs/HANDOFF-PLANNING-SESSION.md`: it is the planning
   session's file, appended by one writer, and a shared append-only log is
   the worst target for a read-modify-write. On 2026-09-25 20:1xZ an agent
