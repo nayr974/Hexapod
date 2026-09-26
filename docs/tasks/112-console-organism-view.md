@@ -430,6 +430,30 @@ and is preferred if its plan is acceptable. The series then filter by
 source and event before the cap, `scanned_span_h` stays as the reach, and
 the contract's `truncated: "scan"` note is rewritten as common, not rare.
 
+## B.6's condition CORRECTED (2026-09-26 07:46Z; gx10-1)
+
+My ruling folded the index migration into "the next announced brain
+restart" as the protective window. A brain restart is not an engine
+outage: the engine on gx10-1 answered `/v1/models` 200 through four brain
+restarts today, so a bulk write inside a brain restart evicts the engine's
+page cache while the engine serves, exactly the case the rule forbids.
+And the store is 518 MB on disk (126,595 pages, 661,439 ledger rows), two
+orders below the writes the rule was written against (7 GiB in 43 s, a 16
+GB `docker cp`, a 167 GiB checkpoint), so the condition may be moot.
+CORRECTED RULING: the window is decided by measurement, not scheduled.
+When gx10-2's migration lands with its dry run, gx10-1 runs the dry run on
+a COPY of the store, prints the plan, and reads `mincore` on the engine's
+shard before and after with `buff/cache` beside it (never `MemAvailable`
+or a `meminfo` delta; task 53 D.4). If the engine's resident pages move,
+the migration waits for an ENGINE outage; if they do not, it is an
+ordinary write and runs at any quiet moment. Two requirements added to
+B.6: the `EXPLAIN QUERY PLAN` of the json-path `where` is read BESIDE the
+current plan, because `ledger` already carries `ledger_source_ts` on
+`(source, ts)` and a json predicate that cannot use it is a full scan
+wearing a filter; and if it comes to a column, the INDEX is the
+migration's real cost (661,439 rows) and pays only if the planner picks
+it, which is the same `EXPLAIN`.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
