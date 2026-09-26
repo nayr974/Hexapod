@@ -581,6 +581,28 @@ been in the tree since 2026-09-13 (afd4700b); gx10-1 reads 0015's row
 explicitly so the restart step line names every migration the open will
 run.
 
+## The 0015 question answered (2026-09-26 09:33Z, gx10-1)
+
+0015 IS applied (`15 retired_reason`, 2026-09-13T20:51:25.987Z); gx10-1's
+read had sorted `schema_migrations` by `name DESC` on a table keyed
+`version INTEGER PRIMARY KEY`, so the alphabetically highest name read as
+newest. A numbered sequence sorted by its label is not a sequence (the
+ts-as-text family). The store is at version 15, the tree's newest file is
+0015, and the next open runs 0016 alone. Benign gap: version 3 exists in
+neither the store nor the tree; `migrate()` runs every discovered file with
+`version > current` against the applied high-water mark
+(`store/migrate.py:76-96`) and cannot be confused by a hole; recorded so
+nobody reads "3 is missing" as a failed migration. One interaction for the
+bundle's notes: `migrate()` raises `SchemaVersionError` and REFUSES TO
+START when the database is newer than the build (taking
+`max(schema_migrations, state.schema_version)`), so "pull, restart
+perception (applies 0016), revert the pull, restart brain" would leave the
+brain refusing to start until the tree came forward; both units run from
+one tree here, so not a hazard tonight, but the failure mode is a refusal
+rather than a degraded start. Bundle sequence stands: mincore on a copy,
+pull, whichever unit restarts first applies 0016 alone, the step line
+naming it and the process from the migration's own row.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
