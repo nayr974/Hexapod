@@ -247,7 +247,7 @@ against.
 
 The `first_sound.*` keys the plan called invented (`$.first_heard_anchor`,
 `$.speech_end_to_first_heard_ms`) are task 95 B.6's, written unconditionally
-on every turn_marks row at `marks.py:465-466` since 2026-09-25 (975fc51c),
+on every turn_marks row at `marks.py:446-447` (this file first said 465-466; corrected 2026-09-26 07:23Z) since 2026-09-25 (975fc51c),
 declared at row_keys.py:1364-1365 and asserted by test_speech_end_join.py.
 A row census over 10,237 historical rows reads 0 for a one-day-old key,
 and `fh_true` is None until a speech_end join lands, so the series is
@@ -267,6 +267,109 @@ turn_marks census may share the model_gateway decode problem); (3) the
 card plan's method gains the rule: a census cannot distinguish never
 written from newer than the rows; the discriminator is the writer's source.
 gx10-1 owns the plan's correction; gx10-2 the repairs that survive.
+
+## B.5 groups 1 and 2 on origin (2026-09-26 06:58Z, gx10-2, head 5c218372)
+
+Six routes under two receipts (6,422 and 6,430; three fresh orders each).
+The card plan's list corrected by writer source: `act.muted` REAL and
+landed; `first_sound.*` NOT REAL (B.6's young keys); `quiet.engagement`
+REAL, no writer anywhere; `route.decisions` REAL but FOUR dead fields not
+ten (`speaker` and `intent` have a writer, the intent source's bind row);
+`feel.drives`, `world.n_present`, `world.camera_ok`, `remember.things_n` and
+`run.ttft_ms` all REAL; and one unlisted, `quiet.rest_beats` reading a
+`beats` count no writer emits. Three findings worth more than their fixes:
+`world.camera_ok`'s comment asserted a writer's absence while room.py:670
+writes the flag every tick (the same shape as the route page's `floor`
+named after a rule, and the census reading a young field as unwritten:
+three ways of describing a writer without asking it); `kind_n` is a
+capped scan read as a count and `world.entities_capped` now says when every
+entity-derived count is a floor, while `people_n`'s `or` is two measurements
+of one thing and is KEPT with a note (a repair that removes the sound ones
+with the dead ones is a different wrong); `build_decision_row` extracted
+from `apply_effects` to make route 4's fixture callable, the one writer
+touched, no key changed, shared group 1's receipt, stated. Two faults of
+gx10-2's recorded: a source edit (a comment block moved) while group 2's
+receipt ran, proved harmless by identical `ast.dump` rather than asserted;
+and an amend that changed a hash already written into results 112,
+corrected in its own commit. Remaining: group 3 (the scan cap, expected
+real and understated) and group 4 (the six MIND_DOMAINS edits).
+
+## The card plan's verdicts landed (2026-09-26 07:23Z, gx10-1, 091a4a39); six things the repairs do not support; RULED
+
+A dated verdict per item and a summary table: 13 of 26 settled (10 DEFECT
+landed, 2 YOUNG FIELD, 0 DECODE ARTEFACT: turn_marks is plain JSON on
+10,237 of 10,237), 13 open, only two of them in a named remaining group.
+gx10-1's own overstatements named: D13's ten dead route fields are FOUR
+(five were dead alternates in `or` chains whose left side resolves), and
+the census beneath it read `source='route'` while the view reads
+`ROUTE_SOURCES = ("route", "intent")`; D14's "never been called" was
+wrong (`build_null_run_row` has two production callers; the BRANCH has
+never fired). Corrections to this file and the handoff: the B.6 writer is
+`marks.py:446-447` (verified at HEAD, three places said 465-466);
+`quiet.rest_beats` is D8 item for item, not new; `quiet.engagement` was
+not removed but is served as a permanent null with a reason, what was
+removed is `mind.engagement` from `STATE_KEYS`. Six things the repairs do
+not support, with rulings:
+
+1. `decisions[].intent` is TEXT-BEARING and served: up to 60 characters
+   of model-extracted content derived from Ryan's utterance
+   (`route.py:679`, `INTENT_TEXT_CHARS`; `residents.py:450`), served at
+   `mind_views.py:239` (verified). RULED: the console is Ryan's own UI
+   behind his token and its conversation log already shows his turns, so
+   the field STAYS SERVED; it is on the card plan's text-bearing list
+   (section 1d) and that list binds every fixture, results file, census
+   and agent transcript: a fixture for route 4 carries a placeholder
+   string, never a row's intent; a census of the route source counts and
+   never prints. gx10-2 checks the landed route 4 fixture and bench/112
+   for any row-derived intent text in the same commit as group 3.
+2. `speaker` and `intent` "have a writer" is true of a function and
+   false of the system: `record_bind` (`route.py:808`) has no production
+   caller (only `tests/rules/test_mind_route.py:588`; verified) and the
+   store holds 0 `bind` rows. RULED: the fields stay, null until wired,
+   and the card plan marks them ABSENT with that prerequisite; whether the
+   bind is wired is a mind question for the planning session, not a
+   console repair.
+3. Route 9 halved BOTH run series when only `ttft_ms` was doubled:
+   `total_ms` points equal `COUNT(DISTINCT run_id)` exactly on every day
+   (09-25: 135 rows, 45 runs, 90 ttft, 45 total; 09-24: 149/51/94/51),
+   so 46 was the per-run figure and 23 understates a day by half. RULED:
+   gx10-2 restores `total_ms` to one point per FINAL row, with a fixture
+   built by the writer showing ttft written twice and total once, seen to
+   fail on the halved reader.
+4. ELEVEN numbered items are in neither group 3 nor 4 and are unrepaired
+   at HEAD (`overview_views.py:292, 303, 319, 315, 325, 59/281, 339, 278`;
+   `mind_views.py:157`; `domain_views.py:215-217`), nine of them
+   one-spelling fixes the plan's section 6 lists in a single line. RULED:
+   GROUP 5, gx10-2, after group 3 and before group 4: one commit per
+   route as before, fixtures by the writer, the plan's per-item verdict
+   line updated by gx10-1 as each lands.
+5. The method section gains: a comment claiming a field has no writer is
+   the census fault inherited as documentation (`room.py:670` writes
+   `camera_ok` every tick). Added to CLAUDE.md's fixture rule.
+6. The `marks.py` citation corrected in CLAUDE.md and this file.
+
+## Ruling 3 CORRECTED (2026-09-26 07:28Z; gx10-1's measurement at 139308dd)
+
+The per-FINAL restore I ruled is a no-op: `total_ms` appears only on the
+FINAL row, so its points equal `COUNT(DISTINCT run_id)` on every one of
+seven days (163/163, 42/42, 128/128, 45/45, 84/84, 51/51, 45/45) with or
+without the dedupe, while `ttft_ms` really was plotted about twice. Route
+9's REPAIR was right; the NUMBER beside it is wrong, and cannot be a
+constant: runs a day ranged 42 to 163 in the week (19-day median 128), so
+`per_day: 23` understates by 2x to 7x and 46 fit a quiet day only. The
+bimodal-mean trap of results 100 F. RULED: `per_day` constants leave
+`series_views.py`; the reach a series reports is the SPAN of the rows the
+scan actually returned (first to last `ts` of that source inside the cap),
+read from the table at request time, which is group 3's "recompute the
+reach honestly" applied to the run series too; the doc comment carries
+gx10-1's measurement with its date so nobody derives a third figure. The
+struck instruction ("restore total_ms to one point per FINAL") is
+withdrawn from gx10-2. Ruling 1 carries gx10-1's distinction verbatim in
+the plan: the console may show the intent text to Ryan; every fixture,
+results file, census and agent transcript treats it as `turns.text`.
+Ruling 2's prerequisite is "wire the bind" (`record_bind` exists at
+`route.py:808-827`; no production caller; 0 rows), never "write the
+writer".
 
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
