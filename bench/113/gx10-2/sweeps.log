@@ -11,174 +11,174 @@ constants, read from the modules:
 
 === occlusion (stranger) -- x is seconds with no detection
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     1     0    72     1  one key: the tracker never let go  enter
-       0.5     1     1     0    72     1  one key: the tracker never let go  enter
-       1.0     1     1     0    72     1  one key: the tracker never let go  enter
-       2.0     1     1     0    72     1  one key: the tracker never let go  enter
-       3.0     1     1     0    72     1  one key: the tracker never let go  enter
-       4.0     1     1     0    72     1  one key: the tracker never let go  enter
-       5.0     1     1     0    72     1  one key: the tracker never let go  enter
-       8.0     1     1     0    72     1  one key: the tracker never let go  enter
-      12.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated
-      20.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated
-      30.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated
+       0.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       0.5     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       1.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       2.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       3.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       4.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       5.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       8.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+      12.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated,minted
+      20.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated,minted
+      30.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated,minted
   never split: one key at every value swept
 
 === occlusion (known identity) -- x is seconds with no detection
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.5     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       1.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       2.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       3.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       4.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       5.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       8.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      12.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      20.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      30.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
+       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.5     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       1.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       2.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       3.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       4.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       5.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       8.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      12.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      20.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      30.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
   never split: one key at every value swept
 
 === displacement (stranger) -- x is pixels moved during a 5 s absence
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     1     0    72     1  one key: the tracker never let go  enter
-      50.0     1     1     0    72     1  one key: the tracker never let go  enter
-     100.0     1     1     0    72     1  one key: the tracker never let go  enter
-     150.0     1     1     0    72     1  one key: the tracker never let go  enter
-     200.0     1     1     0    72     1  one key: the tracker never let go  enter
-     300.0     1     1     0    72     1  one key: the tracker never let go  enter
-     500.0     1     1     0    72     1  one key: the tracker never let go  enter
-     900.0     1     1     0    72     1  one key: the tracker never let go  enter
+       0.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+      50.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     100.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     150.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     200.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     300.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     500.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     900.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
   never split: one key at every value swept
 
 === displacement (known identity) -- x is pixels moved during a 5 s absence
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      50.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     100.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     150.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     200.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     300.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     500.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     900.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
+       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      50.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     100.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     150.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     200.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     300.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     500.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     900.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
   never split: one key at every value swept
 
 === drift (stranger) -- x is cosine between the old embedding and the new
      value   ppl  keys  bank  held  mint  joined by / events
-       1.0     1     1     0    72     1  one key: the tracker never let go  enter
-      0.95     1     1     0    72     1  one key: the tracker never let go  enter
-       0.9     1     1     0    72     1  one key: the tracker never let go  enter
-       0.8     1     1     0    72     1  one key: the tracker never let go  enter
-       0.7     1     1     0    72     1  one key: the tracker never let go  enter
-       0.6     1     1     0    72     1  one key: the tracker never let go  enter
-       0.5     1     1     0    32     1  one key: the tracker never let go  enter
-      0.48     1     1     0    32     1  one key: the tracker never let go  enter
-      0.45     1     1     0    32     1  one key: the tracker never let go  enter
-       0.4     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated
-       0.3     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated
-       0.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated
+       1.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+      0.95     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       0.9     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       0.8     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       0.7     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       0.6     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       0.5     1     1     0    32     1  one key: the tracker never let go  enter,minted
+      0.48     1     1     0    32     1  one key: the tracker never let go  enter,minted
+      0.45     1     1     0    32     1  one key: the tracker never let go  enter,minted
+       0.4     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated,minted
+       0.3     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated,minted
+       0.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated,minted
   never split: one key at every value swept
 
 === drift (known identity) -- x is cosine between the old embedding and the new
      value   ppl  keys  bank  held  mint  joined by / events
-       1.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      0.95     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.9     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.8     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.7     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.6     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.5     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      0.48     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      0.45     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.4     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.3     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
+       1.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      0.95     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.9     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.8     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.7     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.6     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.5     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      0.48     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      0.45     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.4     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.3     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
   never split: one key at every value swept
 
 === pan_uncompensated (stranger) -- x is pixels of pan, tracker NOT told
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     1     0    72     1  one key: the tracker never let go  enter
-     100.0     1     1     0    72     1  one key: the tracker never let go  enter
-     200.0     1     1     0    72     1  one key: the tracker never let go  enter
-     300.0     1     1     0    72     1  one key: the tracker never let go  enter
-     500.0     1     1     0    72     1  one key: the tracker never let go  enter
-     900.0     1     1     0    72     1  one key: the tracker never let go  enter
+       0.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     100.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     200.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     300.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     500.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     900.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
   never split: one key at every value swept
 
 === pan_uncompensated (known identity) -- x is pixels of pan, tracker NOT told
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     100.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     200.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     300.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     500.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     900.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
+       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     100.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     200.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     300.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     500.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     900.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
   never split: one key at every value swept
 
 === pan_compensated (stranger) -- x is pixels of pan, tracker told
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     1     0    72     1  one key: the tracker never let go  enter
-     100.0     1     1     0    72     1  one key: the tracker never let go  enter
-     200.0     1     1     0    72     1  one key: the tracker never let go  enter
-     300.0     1     1     0    72     1  one key: the tracker never let go  enter
-     500.0     1     1     0    72     1  one key: the tracker never let go  enter
-     900.0     1     1     0    72     1  one key: the tracker never let go  enter
+       0.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     100.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     200.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     300.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     500.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+     900.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
   never split: one key at every value swept
 
 === pan_compensated (known identity) -- x is pixels of pan, tracker told
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     100.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     200.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     300.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     500.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-     900.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
+       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     100.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     200.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     300.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     500.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+     900.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
   never split: one key at every value swept
 
 === frame_gap (stranger) -- x is seconds of stale camera, person never leaves
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     1     0    72     1  one key: the tracker never let go  enter
-       0.5     1     1     0    72     1  one key: the tracker never let go  enter
-       1.0     1     1     0    72     1  one key: the tracker never let go  enter
-       2.0     1     1     0    72     1  one key: the tracker never let go  enter
-       3.0     1     1     0    72     1  one key: the tracker never let go  enter
-       5.0     1     1     0    72     1  one key: the tracker never let go  enter
-       8.0     1     1     0    72     1  one key: the tracker never let go  enter
-      12.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated
+       0.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       0.5     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       1.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       2.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       3.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       5.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+       8.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+      12.0     1     2     0    64     2  one person, 2 keys, every hop joined by an edge enter,key_migrated,minted
   never split: one key at every value swept
 
 === frame_gap (known identity) -- x is seconds of stale camera, person never leaves
      value   ppl  keys  bank  held  mint  joined by / events
-       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       0.5     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       1.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       2.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       3.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       5.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-       8.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      12.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
+       0.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       0.5     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       1.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       2.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       3.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       5.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+       8.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      12.0     1     2     0    32     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
   never split: one key at every value swept
 
 === dwell_then_gap (stranger) -- x is seconds of attentive dwell before a 6 s occlusion
      value   ppl  keys  bank  held  mint  joined by / events
-       5.0     1     1     0    72     1  one key: the tracker never let go  enter
-      10.0     1     1     0   112     1  one key: the tracker never let go  enter
-      15.0     1     1     0   152     1  one key: the tracker never let go  enter
-      19.0     1     1     0   184     1  one key: the tracker never let go  enter
-      20.0     1     1     0   192     1  one key: the tracker never let go  enter
-      21.0     1     1     1   192     1  one key: the tracker never let go  enter
-      25.0     1     1     1   192     1  one key: the tracker never let go  enter
-      40.0     1     1     1   192     1  one key: the tracker never let go  enter
+       5.0     1     1     0    72     1  one key: the tracker never let go  enter,minted
+      10.0     1     1     0   112     1  one key: the tracker never let go  enter,minted
+      15.0     1     1     0   152     1  one key: the tracker never let go  enter,minted
+      19.0     1     1     0   184     1  one key: the tracker never let go  enter,minted
+      20.0     1     1     0   192     1  one key: the tracker never let go  enter,minted
+      21.0     1     1     1   192     1  one key: the tracker never let go  enter,minted
+      25.0     1     1     1   192     1  one key: the tracker never let go  enter,minted
+      40.0     1     1     1   192     1  one key: the tracker never let go  enter,minted
   never split: one key at every value swept
 
 === dwell_then_gap (known identity) -- x is seconds of attentive dwell before a 6 s occlusion
      value   ppl  keys  bank  held  mint  joined by / events
-       5.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      10.0     1     2     0   112     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      15.0     1     2     0   152     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      19.0     1     2     0   184     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      20.0     1     2     0   192     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      21.0     1     2     1   192     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      25.0     1     2     1   192     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
-      40.0     1     2     1   192     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved
+       5.0     1     2     0    72     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      10.0     1     2     0   112     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      15.0     1     2     0   152     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      19.0     1     2     0   184     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      20.0     1     2     0   192     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      21.0     1     2     1   192     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      25.0     1     2     1   192     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
+      40.0     1     2     1   192     1  one person, 2 keys, every hop joined by an edge enter,identity_resolved,minted
   never split: one key at every value swept

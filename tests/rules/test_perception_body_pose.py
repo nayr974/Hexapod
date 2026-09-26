@@ -379,3 +379,120 @@ def test_the_two_viewpoint_forget_clause_was_unreachable_and_now_is_not():
 
     assert object_should_leave(0.05, 0) is False       # the old, frozen world
     assert object_should_leave(0.05, 2) is True        # with the head moving
+
+
+# ------------------------ task 113 B.1: the sub-threshold residual is carried
+
+
+def _slow_pan(deg_per_tick: float, ticks: int = 20):
+    """Drive `HeadPoseMotion` through a steady pan and collect its shifts."""
+    clock = Clock()
+    state = {"yaw": 0.0, "seq": 0}
+
+    def get(table, key):  # noqa: ARG001
+        state["seq"] += 1
+        return row(yaw=state["yaw"], received_at=clock.t, seq=state["seq"])
+
+    reader = PoseReader(get, clock=clock)
+    motion = HeadPoseMotion(reader)
+    reader.poll()
+    motion.shift(0.0)
+    out = []
+    for _ in range(ticks):
+        state["yaw"] += deg_per_tick
+        reader.poll()
+        out.append(motion.shift(0.0)[0])
+    return motion, out
+
+
+def test_a_sub_threshold_pan_is_carried_and_eventually_applied():
+    """TASK 113 B.1, and the defect is that the delta was CONSUMED.
+
+    `shift` advances its reference unconditionally and `track.py` applies the
+    result only at or above `VIEWPOINT_SHIFT_PX`, so a delta under the gate was
+    measured, reported, discarded, and then unrecoverable. On today's code
+    every shift below is a zero and the rotation is simply lost; the sum of
+    what comes out is far less than the rotation that went in.
+    """
+    from perception.body_pose import VIEWPOINT_SHIFT_PX, pose_shift_px
+
+    per_deg = abs(pose_shift_px(d_yaw_deg=1.0, d_pitch_deg=0.0)[0])
+    #: A third of the gate, so nothing lands on today's code and the carry
+    #: must take three ticks to cross.
+    deg = (VIEWPOINT_SHIFT_PX / 3.0) / per_deg
+    motion, shifts = _slow_pan(deg, ticks=30)
+
+    landed = [s for s in shifts if s != 0.0]
+    assert landed, "no shift was ever applied: the residual is not carried"
+    assert motion.held > 0, "nothing was held; this pan is not sub-threshold"
+    for value in landed:
+        assert abs(value) >= VIEWPOINT_SHIFT_PX, (
+            "a shift was emitted below the gate the tracker applies it under")
+
+    #: THE ROTATION IS CONSERVED, and the invariant is `emitted + PENDING`,
+    #: not `emitted` alone: a run that stops mid-pan leaves a residual held
+    #: rather than applied, and that is the carry working rather than a loss.
+    #: The first version of this assertion omitted the pending term and was
+    #: short by exactly it -- which is the difference between "carried" and
+    #: "dropped" written as a number.
+    went_in = abs(30 * deg * per_deg)
+    came_out = sum(abs(s) for s in shifts) + abs(motion._residual[0])
+    assert came_out == pytest.approx(went_in, rel=0.02), (came_out, went_in)
+
+
+def test_a_held_tick_reports_no_shift_and_not_the_held_amount():
+    """`last_shift` is what was APPLIED. A held tick applied nothing, so a
+    reader of the counters is never told a shift went out that did not -- the
+    pending amount is in `_residual` and `held` counts the ticks."""
+    from perception.body_pose import VIEWPOINT_SHIFT_PX, pose_shift_px
+
+    per_deg = abs(pose_shift_px(d_yaw_deg=1.0, d_pitch_deg=0.0)[0])
+    deg = (VIEWPOINT_SHIFT_PX / 3.0) / per_deg
+    motion, shifts = _slow_pan(deg, ticks=2)
+    assert shifts[-1] == 0.0
+    assert motion.held >= 1
+    assert motion.last_shift == (0.0, 0.0), (
+        "a held tick reported a shift it did not apply")
+    assert motion._residual[0] != 0.0, "nothing is pending after a hold"
+
+
+def test_a_pan_above_the_gate_is_unchanged_by_the_carry():
+    """The half that must not move: a pan already above the threshold lands on
+    every tick exactly as it did, and nothing is ever held."""
+    from perception.body_pose import VIEWPOINT_SHIFT_PX, pose_shift_px
+
+    per_deg = abs(pose_shift_px(d_yaw_deg=1.0, d_pitch_deg=0.0)[0])
+    deg = (VIEWPOINT_SHIFT_PX * 2.0) / per_deg
+    motion, shifts = _slow_pan(deg, ticks=10)
+    assert motion.held == 0
+    assert all(abs(s) >= VIEWPOINT_SHIFT_PX for s in shifts), shifts
+
+
+def test_a_pose_gap_drops_the_residual_with_the_reference():
+    """A held residual from before a gap is a delta whose other end no longer
+    exists, and resuming from it would deliver the gap as one tick's shift --
+    the failure the drop of `_last` already exists to prevent."""
+    from perception.body_pose import VIEWPOINT_SHIFT_PX, pose_shift_px
+
+    per_deg = abs(pose_shift_px(d_yaw_deg=1.0, d_pitch_deg=0.0)[0])
+    deg = (VIEWPOINT_SHIFT_PX / 3.0) / per_deg
+    clock = Clock()
+    state = {"yaw": 0.0, "seq": 0}
+
+    def get(table, key):  # noqa: ARG001
+        state["seq"] += 1
+        return row(yaw=state["yaw"], received_at=clock.t, seq=state["seq"])
+
+    reader = PoseReader(get, clock=clock)
+    motion = HeadPoseMotion(reader)
+    reader.poll()
+    motion.shift(0.0)
+    state["yaw"] += deg                       # one sub-threshold tick, held
+    reader.poll()
+    assert motion.shift(0.0) == (0.0, 0.0)
+    assert motion.held == 1
+
+    clock.t += 5.0                            # the pose stream stops
+    assert motion.shift(0.0) == (0.0, 0.0)
+    assert motion.skipped_no_pose == 1
+    assert motion._residual == (0.0, 0.0), "the residual outlived its reference"
