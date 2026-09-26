@@ -454,6 +454,196 @@ wearing a filter; and if it comes to a column, the INDEX is the
 migration's real cost (661,439 rows) and pays only if the planner picks
 it, which is the same `EXPLAIN`.
 
+## B.5 COMPLETE except B.6 (2026-09-26 08:42Z, gx10-2: group 5 at bb64d580, the per_day removal f0d83a03, both in HEAD; receipt 6,443 passed, three orders green)
+
+Groups 1 to 5, eleven routes, five receipts, all on origin; `per_day` is
+gone at origin HEAD (three comment mentions remain, no key; grep 2026-09-26 08:42Z).
+Group 5's eight items, each read at its writer first: `feel.emotion` read
+`mood.emotion` where mood.py writes `suggested_emotion`; `feel.rest` asked
+a bool-and-float row for a string and becomes `resting` and `rest_depth`;
+`think.route_last` read a `route` field `mind.route` does not have (its
+keys are counters and `pressure`) and `think.intent_last` read
+`state.mind.intent`, which has no writer (the only `mind.intent` in the
+tree is a gateway tag), both dropped with one reason naming
+`/api/mind/route`'s `lane`; `describes_per_min` counted event `describe`,
+which nothing emits (a stage METHOD), and now counts `sev_call`; the
+affect marks matched five names of which four have no writer, only
+`wake` does; `objects[].map_bearing_deg` / `map_range_m` derived from x/y
+perception never writes now carry a reason in `absent`. The truncation
+flag: `scanned >= cap` cannot tell a read that stopped early from a
+source holding exactly cap rows, so a complete response reported itself
+truncated; each reader now asks for one row PAST the cap, and getting it
+back is the only proof an older row exists (tests at cap and cap+1). Two
+fixture faults of gx10-2's, caught by tests: the first rest fixture wrote
+through `write_state`, which prefixes to `state.mind.rest`, a row the
+console never reads (now `RestScalar.save`, asserted against the gate's
+own `snapshot()`); and the affect test seeded `wake`, which both the old
+list and the repaired reader accept, so it proved nothing (the
+discriminating row carries a dead name). gx10-2's own reading of the
+pattern, kept: three fixtures this session sat exactly where the two
+implementations agree (D.7's reset across a date, route 2's pure
+speech_end row, this), because the tidiest input is usually the one on
+which a wrong reader and a right one give the same answer. Added to
+CLAUDE.md's fixture rule. B.6 next on gx10-2: a live-shaped local copy
+(661k rows at the 94/6 ratio), both EXPLAIN plans verbatim, the migration
+committed with a dry run for gx10-1's mincore read; nothing lands on the
+live store from gx10-2.
+
+## The card plan's final tally (2026-09-26 08:46Z, gx10-1, 57a6cbfd); D6 still open, RULED into B.6
+
+Of the plan's twenty-six: 17 DEFECT repaired, 2 YOUNG FIELD, 1 empty
+population (D14: `turn_null_run` has two production call sites whose
+branch has never fired, 0 rows all-time; a card saying "never happened" is
+a reading, not a gap), 2 outside the taxonomy, 1 open (D6), and B.6's
+predicate outstanding. Of the fifteen "no writer ever wrote it": twelve
+real, two young fields, one empty population, one of the twelve overstated
+2.5x in its field count; the three misses are one fault, a census cannot
+tell "nobody writes this" from "nobody has written it yet" or "the
+branch never fired". Two understatements: `affect.marks[]` matched five
+names of which four were dead (the symptom right, the cause fourfold
+light), and the rest beats do exist as moments with `source="rest"`, a
+different row and a different card question; an absent field and a field
+looking in the wrong place are different defects. D6 OPEN: route 11 fixed
+the DOMAIN reader (`items: None` to `concerns`) and the OVERVIEW reader at
+`overview_views.py:345-356` is a second call site still reading
+`preocc["text"]` and `preocc.get("ts")` (verified at HEAD) where the row
+carries `concerns[]` of `{id, concern, beat_ids, strength, born, last}`, so
+a live preoccupation reads `{present: False, chars: 0, age_s: None}`. Its
+comment ("THE LENGTH, NOT THE TEXT ... never what it says") is the
+privacy discipline applied exactly right on a field it has never once
+received: care and correctness are independent. RULED: D6 lands with B.6
+on gx10-2, not as its own group: the overview reads `len(concerns)` and
+the age of the newest `last`; `concern` is Ryan's words and the badge
+carries a count and an age, never a char count of the text either, since
+the length of one concern is closer to content than the length of a
+text blob was; the fixture is built by calling the preoccupation writer,
+and the discriminating row is one the old reader reports absent.
+
+## B.6 built, receipt re-running (2026-09-26 09:28Z, gx10-2's report; hashes pending); a store-wide finding
+
+Shape: `store._EXPR_COLUMNS` gives `where` keys that are SQL expressions
+over a column, written in the store and nowhere else; `("ledger","event")
+-> json_extract(json,'$.event')` is the only entry and the path is never a
+caller's argument; migration 0016 indexes `(source, json_extract(json,
+'$.event'), id DESC)`; no new column, no row rebuild, schema.sql carries
+it. Plans from the dry run on 661,439 live-shaped rows with the series'
+own SQL and bound parameters: filtered 52.2 to 10.1 ms, the un-filtered
+control 184.6 to 21.8 ms, +19 MB built in 0.33 s; the `id DESC` member
+removes the sort. THE FINDING: the index changed the IMPLICIT row order,
+and eight tests in three files B.6 never touched went red
+(test_body_telemetry.py x5, test_body_pose_out.py, test_mind_intent_gate.py):
+each read `query("ledger", where={"source": ...})` with no `order` and
+asserted write order, which held only while the read was a table scan.
+No production reader is affected, checked call by call (every
+`query("ledger", ...)` in brain/, mind/ and perception/ passes
+`order="id desc"`; the two with no order filter by `id` on the primary key;
+a first grep said otherwise because it matched the first line of wrapped
+calls). The eight pass `order="id asc"` with a comment naming this task,
+and `docs/contracts/store.md` now states that `query` without `order` has
+no order. REVIEWED and accepted: the edits are in other tasks' test files,
+small, each commented. Three corrections to gx10-2's own claims, in
+results 112: "COVERING" was wrong (a check that selected `id` alone; the
+series selects `json`, so the payload comes off the row; the 5.2x is real);
+the first dry run was a shell script with a simplified select that
+reported `SCAN ledger` where the application gets `SEARCH ... USING INDEX`
+(a dry run that simplifies the query reports a plan nobody gets; it is
+Python now, issuing the series' own SQL through the same driver); and the
+first fallback was PERMANENT (`_where` raises ColumnError on a non-column,
+so its own `except` would have degraded to the source-only scan on every
+call for ever, a fix that never fires). D6 landed as its own commit
+(b3ca2c85): the badge carries `n` and the freshest `last`, no length.
+NOTE for the landing: `Store` runs `migrate()` at open (`store.py:160`), so
+0016 applies on the brain's next restart by itself; gx10-1's mincore read
+on a copy precedes that restart and the restart's step line names 0016.
+
+## 0016's landing, corrected by gx10-1 (2026-09-26 09:31Z)
+
+Perception opens the store read-write too (`Store(` constructed in
+`perception/tick.py`, `migrate()` at open), so WHICHEVER unit restarts
+first after the pull applies 0016, and perception has a restart owed for
+D.7; an unplanned restart (`Restart=on-failure` on the brain, perception
+for any reason) applies it unannounced. Not a reason to hold anything at
+19 MB, but the mincore read on a copy precedes the PULL, not merely the
+restart; gx10-1 measures first, pulls second, names 0016 on whichever
+publish comes first and says which process ran it, read from the
+migration's own row. Expectation stated before the read: `mincore`
+unchanged; reported either way. Two further points from gx10-1: the
+contract line (a `query` without `order` has no defined order and is not
+asserted on) is the durable part, already in `docs/contracts/store.md` per
+gx10-2; and `source` now leads two indexes (`ledger_source_ts` on
+`(source, ts)` and 0016), so the planner chooses per query, and the
+quiet gate's ledger query is a different question from the series' and
+the one nobody wants slower. RULED: gx10-2 adds the quiet gate's own SQL
+(bound parameters, same driver) to the dry run's plan set, before and
+after 0016, in results 112. Open: gx10-1 read `schema_migrations` newest
+as `turn_scoped_binding_key` (0014) while `0015_retired_reason.sql` has
+been in the tree since 2026-09-13 (afd4700b); gx10-1 reads 0015's row
+explicitly so the restart step line names every migration the open will
+run.
+
+## The 0015 question answered (2026-09-26 09:33Z, gx10-1)
+
+0015 IS applied (`15 retired_reason`, 2026-09-13T20:51:25.987Z); gx10-1's
+read had sorted `schema_migrations` by `name DESC` on a table keyed
+`version INTEGER PRIMARY KEY`, so the alphabetically highest name read as
+newest. A numbered sequence sorted by its label is not a sequence (the
+ts-as-text family). The store is at version 15, the tree's newest file is
+0015, and the next open runs 0016 alone. Benign gap: version 3 exists in
+neither the store nor the tree; `migrate()` runs every discovered file with
+`version > current` against the applied high-water mark
+(`store/migrate.py:76-96`) and cannot be confused by a hole; recorded so
+nobody reads "3 is missing" as a failed migration. One interaction for the
+bundle's notes: `migrate()` raises `SchemaVersionError` and REFUSES TO
+START when the database is newer than the build (taking
+`max(schema_migrations, state.schema_version)`), so "pull, restart
+perception (applies 0016), revert the pull, restart brain" would leave the
+brain refusing to start until the tree came forward; both units run from
+one tree here, so not a hazard tonight, but the failure mode is a refusal
+rather than a degraded start. Bundle sequence stands: mincore on a copy,
+pull, whichever unit restarts first applies 0016 alone, the step line
+naming it and the process from the migration's own row.
+
+## Corrections from both boxes at the 10:41Z check-in (2026-09-26 10:44Z)
+
+B.6 is NOT on origin: five commits sit local on gx10-2, green at 6,450 with
+the third orders receipt running (b3ca2c85 D6, 97c39c6f B.6, ccde7183 the
+eight ordering fixes, 2710b928 the two additions corrected, caf86bdf a
+pre-existing intermittent). My message to gx10-1 said D6 was "landed" on
+a hash that does not resolve on origin; gx10-1 refused it and verified in
+the pulled tree that overview_views.py:352 still reads `text`. Committed on
+a worker's box is not landed, and I wrote it as if it were. BOTH OF MY
+ADDITIONS TO B.6 WERE MIS-PREMISED and gx10-2 corrected rather than
+implemented them: (1) the quiet gate has no ledger query (its clauses read
+`runs` plus two HTTP probes; 0016 indexes `ledger` only); the shape worth
+planning is the production ledger readers' (mind/people.py:243,291,
+mind/episodic.py:266), now in the dry run, 91.0 to 16.7 ms; (2) perception
+does NOT open the store; it reaches it over the socket
+(brain/store/server.py; perception/body_pose.py:12; tick.py:1362 builds a
+LedgerStore sink, not a Store), and `Store.open`'s only callers outside
+tests are the docstring and brain/scheduler/nightly.py. So 0016 applies at
+the BRAIN's next open, planned or unplanned, and the mincore read on a copy
+still precedes gx10-1's pull. The entry above that says perception
+migrates is wrong on that point; this one supersedes it. gx10-2's own
+catch: its synthetic store put non-gateway rows on source `mood`, so the
+production-reader plan read 0 rows and was one commit from being filed as
+a measurement over an empty result; it uses `perception` now. The third
+receipt's one red: a perception gist test that flakes 1 in 40 standalone
+(task 97 C.2's family in a test written after the rule: `_Client.complete`
+sets `done` on its first line before returning, the test waited on `done`
+and asserted on `stage.last`); fixed by polling what the assertion reads,
+0 of 80 after (87 percent power at the old rate). Both edit sets to other
+tasks' tests (the eight `order="id asc"`, this wait) REVIEWED and accepted.
+B.7 RESOLVED: the "B.6, B.7" in my brain-bundle list were task 95 B.6
+(975fc51c, 09-25 10:48Z) and task 108 B.7 (b9a3071d, 09-25 11:02Z), both in
+the tree the 03:36:47Z restart published, so both are LIVE and the list was
+stale; the brain bundle is 112's routes (B.5 groups 1-5), 112 B.6 and D6,
+and 0016 at the open. The embed half of D.4's verification moves to Ryan's
+return list: the last `embed` row is 2026-09-25T18:19:07.620Z, the second
+of his last turn, and seven hours since the restart produced 33
+complete_json and 198 stream_turn rows all carrying a chatcmpl- id and
+zero embeds (recall embeds on his turns only); stream_turn 198 of 198.
+Route 9's verdict line closes on the tree (f0d83a03 in HEAD).
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six

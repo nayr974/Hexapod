@@ -717,6 +717,13 @@ other worker's box; a brief names the box it is for.
   existed while `perception/room.py:670` writes the flag every tick (the
   same day, gx10-1's verdicts at 091a4a39); a "no writer" comment is
   checked against the writer's source like the claim it is.
+  And a fixture is chosen where the OLD reader and the NEW one disagree,
+  never where they agree: on 2026-09-26 three fixtures in one session
+  (a reset across a date, a pure speech_end row, an affect test seeding
+  `wake`, the one name both a dead five-name list and its repair accept)
+  sat exactly where a wrong reader and a right one give the same answer,
+  because the tidiest input usually does; the discriminating row is the
+  untidy one (task 112 group 5, gx10-2's own reading).
   And the `state` table's row
   KEYS carry Ryan's content (curiosity and fact slugs): a census counts
   them by prefix and never lists them.
@@ -1365,6 +1372,21 @@ other worker's box; a brief names the box it is for.
   matching gx10-1's last fetch to the millisecond). A log staged
   mid-write is a record of the instant it was staged wearing the
   authority of a run.
+- A `query` without `order` has NO order, and an index changes the
+  implicit one: on 2026-09-26 migration 0016 added an index on `ledger`
+  `(source, json_extract(json,'$.event'), id DESC)` for the console's
+  series and eight tests in three files the change never touched went red,
+  each asserting write order on an un-ordered `query("ledger", where=
+  {"source": ...})` that had held only while the read was a table scan
+  (task 112 B.6, gx10-2; production readers all pass `order`, checked call
+  by call after a grep matched only the first line of wrapped calls). The
+  next index will change some un-ordered read and nothing will warn, so a
+  reader that needs an order passes one, and only the whole tree's run
+  could see it: every targeted test B.6 wrote passed. And a dry run
+  that simplifies the query reports a plan nobody gets (a shell script
+  with a shorter select list read `SCAN` where the application gets
+  `SEARCH ... USING INDEX`); the plan is read from the application's own
+  SQL through the same driver with bound parameters.
 - A publish is preceded by the whole tree's tests, never only the
   changed module's. On 2026-09-18 23:29Z an instrument added
   `system_sha` as a required field on `LedgerRow` and updated one of
