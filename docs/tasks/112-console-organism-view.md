@@ -983,6 +983,44 @@ JSONs) removed. (d) `hexsrc` (a vLLM source extraction from the task 50/53
 image reads, 25 files, a dist-info RECORD) removed; third-party source, no
 content of ours. (e) The 29 still wait for the qgate worktree.
 
+## C.2 ON ORIGIN (2026-09-26 13:06Z record; gx10-2: 0a18bda5, merged f2eceeea, both ancestors here); the pid-from-listing near-miss
+
+Gates: lint clean; 6,464 passed, 25 skipped, 1 xfailed; three orders green
+at 6,489 in 223 files; the merge after touched CLAUDE.md only, no re-run.
+Built: one page per domain in Ryan's order, reached from the map's nodes
+and Home's nav; the headline numbers ARE the map's node rows through the
+same `field()`, so map and page cannot disagree; every section names the
+route it reads as a path literal; sections load independently (a 503 in one
+leaves the page standing); `#/think/<domain>` child pages in the uniform
+shape; the router learned sub-paths; jobs and the robot controls in
+Settings (`#/robot`), Overview keeping the unit table as a reading. Four
+findings, three of them holes: (1) a 404 from `/api/state/{table}/{key}`
+(a key with no row: `mind.preoccupation`, `body_pose`, `mind.people`)
+rendered as a RED ERROR; now the 404 alone is absence and every other
+status still errors, asserted both ways; caught by rendering. (2)
+`test_every_api_path_the_spa_calls_is_a_route_in_the_contract` skipped every
+literal with a query string (its regex required a closing quote), and (3)
+once widened it FAILED: `/api/mind/affect`, `/api/mind/route`,
+`/api/mind/night`, `/api/mind/speech` were never transcribed into
+`CONTRACT_PATHS`, so four of task 23's routes had never been checked;
+transcribed, and the new sections' query strings go through `qs()`. (4) the
+six domain views were pushed from a loop and invisible to the view-list
+regex (fourteen asserted, twenty rendered); the table is asserted directly
+and `NODES` and `DOMAINS` asserted identical. Mutation audit ten mutants, 0
+holes, 0 broken (one test repaired first: a slice at the next `VIEWS.push(`
+swept two helper definitions into the view above). Size 131,221 B / 38,578
+B gzipped; longest line 522. NEAR-MISS, gx10-2's, recorded as a crossing
+that did no harm: cleaning up its throwaway server it ran `ss -ltnp |
+grep -oE 'pid=[0-9]+' | head -1 | … kill`, the FIRST pid of every
+listening socket on the box, unfiltered; it hit the right process and could
+have hit the second pass (:18804) or nemo-speech (:18801), the 2026-09-25
+deafness by another route; both STT units checked untouched after
+(second-pass MainPID 925291, NRestarts 0, 1 d 05 h). Its proposed rule is
+written into CLAUDE.md by the planning session. gx10-1: C.2 is a pull and
+nothing else; the Overview wall's unit buttons are now at `#/robot`. Ryan
+has shots of a domain page and a child page, numbers invented. gx10-2 to
+D.1.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
