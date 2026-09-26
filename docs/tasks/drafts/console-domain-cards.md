@@ -1487,3 +1487,75 @@ is a **permanent null with a reason**, not removed (what was removed is
 `mind.engagement` from `STATE_KEYS`); and the `marks.py:465-466` citation is
 corrected to **446-447** in CLAUDE.md and task 112 — at HEAD, 465-466 is blank
 lines and a `def`, and `marks.py` has not changed since the keys landed.
+
+### 8g. Groups 3 and 4 landed — and the cap cost route 10 asked this box for (2026-09-26)
+
+**S8 / S9 — the scan cap: DEFECT, repaired, and the repair is better than the one
+this plan proposed.** `7a4cc9bb` does not correct the reach arithmetic; it
+**replaces it with a measurement**: every response now carries `scanned_from` and
+`scanned_span_h`, read from the oldest and newest rows it actually scanned, and
+`None` when nothing was scanned — *"because 0.0 hours would be a reading"*. That
+cannot go stale the way `S/r` did. It also records a consequence the contract had
+backwards: **`truncated: "scan"` is not rare**, and a reader who believed it was
+would have read a capped response as a complete one.
+
+**It refused to raise the cap and asked gx10-1 for the live cost first, because
+gx10-2 has no brain store. Measured here:**
+
+| `scan` | `turn_marks` points | span |
+|---:|---:|---:|
+| **8,000** (today) | **2** | 14.3 h |
+| 20,000 | 65 | 28.3 h |
+| 80,000 | 237 | 63.9 h |
+| 200,000 | 623 | 132.3 h |
+
+**The `gateway` source is 416,077 `body.pose` rows against 10,237 `turn_marks` —
+94 % of every scan is rows no series uses.** So the cap route buys **321 rows read
+per point delivered** at 200,000, where an indexed event column or a json-path
+predicate would read one. **Raising the cap is confirmed as the wrong lever by
+measurement and not only by argument**, and the 25× cap increase that reaches five
+days would read a quarter of the entire ledger to do it.
+
+One thing the table shows that the argument did not: **the yield is worse than
+linear at the short end and better at the long end** — 8,000 rows returned **2**
+points where 20,000 returned 65, because today's newest 8,000 gateway rows land in
+a `body.pose`-dense quiet stretch. So the present reach is not merely short, it is
+**unstable**: the same cap returns 2 points or 65 depending on what the robot was
+doing. That is the argument for `scanned_span_h` over any constant, and it is why
+route 10's fix is the right shape.
+
+**The store change is scoped and not taken**: the event lives inside the json
+payload and `store.query`'s `where` takes column names only, so this needs a
+json-path predicate or an indexed event column. Not a console repair.
+
+**T4 / T5 / T8 — the MIND_DOMAINS items: DEFECT, repaired, and MY §6
+RECOMMENDATION WAS WRONG.** I wrote that the cheapest large win was *"six
+`MIND_DOMAINS` map edits recovering six dead Think pages"*. `88524a15` censused
+entry by entry against each writer and it is **three map edits, two prerequisites
+and two removals** — not six edits, and not six pages.
+
+- **Three edits**: `preoccupation` had `items: None`, sending the reader down its
+  singleton branch to `body["text"]` while `preoccupation.py:169` writes
+  `concerns`, a **list** — so the page reported `n: 0` for ever; `belief` read
+  `beliefs` where `belief.py:115` writes `conjectures`; `opinions`' **name was
+  right and its shape was not**.
+- **And the reader learned that a dict keyed by id is a collection.**
+  `mind.opinions` and `conjectures` are both dicts, and a reader accepting only a
+  list **recorded "carries no list" about a row carrying every item it asked
+  for** — the wrong-shape fault from the other direction, and the same family as
+  `json_array_length` on an integer reading 0.
+- **Two prerequisites, which are not map edits**: `mind.curiosity`'s row is
+  `{top_question, top_salience, ts, resolved_refractory}` with the curiosities in
+  individual `curiosity.<slug>` state rows, and **`mind.reverie` has no row at
+  all** — `reverie.py` has a writer *name* and no `STATE` constant. Both need a
+  state-prefix scan the route does not have, and both now carry a `needs` reason
+  **naming the capability** instead of an empty list that reads as a measurement
+  of nothing. **And it honoured §1d**: those keys are slugified from his
+  conversation, so the reason says a card counts them by prefix and never lists
+  them.
+- **Two removals**: nothing writes `mind.goals` or `mind.interests`.
+
+**S10 / route 9's line stays OPEN.** The `per_day` removal is committed on gx10-2
+as `f0d83a03` and is **not on origin**; `series_views.py` still carries nine
+`per_day` constants at HEAD. The line is updated when it lands, not on the strength
+of a hash that does not resolve here.

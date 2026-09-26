@@ -371,6 +371,89 @@ Ruling 2's prerequisite is "wire the bind" (`record_bind` exists at
 `route.py:808-827`; no production caller; 0 rows), never "write the
 writer".
 
+## B.5 groups 3 and 4 on origin (2026-09-26 07:38Z, gx10-2: 7a4cc9bb, 88524a15, both in HEAD; one receipt, 6,436 passed, three orders green)
+
+Group 4 is LANDED, not outstanding (my queue had put it after group 5):
+three map edits, two prerequisites recorded as such (`curiosity` and
+`reverie` need a state-prefix scan, not a rename; `mind.reverie` has no
+row at all, reverie.py carries a writer name and no STATE constant), two
+removals (`goals`, `interests`: no writer anywhere). "Six dead pages for
+six map edits" was my count and is corrected to 3 + 2 + 2. The prefix
+scans are a capability, not a map edit: NOT scoped now; they become a
+Part C item when C.2 reaches the Think domain's curiosity and reverie
+cards. Group 3's fold-in (the `per_day` removal, every series, the
+catalogue, the response, the contract row, the endpoint summary; a caller
+divides `n` by `scanned_span_h`) is committed on gx10-2 as f0d83a03 with
+its receipt running and NOT YET ON ORIGIN: at origin HEAD 5a822729
+`series_views.py` still carries seven `per_day` constants and
+`rows_per_day_measured` (grep, 2026-09-26 07:38Z). gx10-2's own statement of
+the per_day fault, kept as written: it halved a measured 46 into 23 under
+a line it had itself written saying the value is measured, not
+estimated; a figure derived from a measurement is not a measurement. The
+intent-text check done: both fixtures carry invented placeholders, and
+bench/112's route-audit.json's four longest strings are pytest node ids
+(131 to 137 chars), no row content. The two record corrections applied
+and verified against the file. Next: group 5's eleven, one commit per
+route, each read against its writer's source first.
+
+## The cap's live cost, measured on the brain store (2026-09-26 07:42Z, gx10-1, adf97c11); B.6 RULED
+
+Route 10 refused to raise the scan cap and asked gx10-1 for the cost on the
+live store, since gx10-2 has no brain store. Measured: scan 8,000 returns 2
+turn_marks points over 14.3 h; 20,000 returns 65 over 28.3 h; 80,000
+returns 237 over 63.9 h; 200,000 returns 623 over 132.3 h. The `gateway`
+source holds 416,077 `body.pose` rows against 10,237 `turn_marks`, so 94
+percent of every scan is rows no series uses, 321 rows read per point at
+200,000, and the yield is UNSTABLE at the short end (2 or 65 points from
+the same cap depending on what the robot was doing), which is the argument
+for `scanned_span_h` over any constant. Raising the cap is refuted by
+measurement. The store change is scoped and not taken: the event lives
+inside the json payload and `store.query`'s `where` takes column names
+only, so a series needs a json-path predicate or an indexed event column.
+gx10-1's own section 6 recommendation ("six map edits") recorded as wrong
+in its own words; the MIND_DOMAINS reader also learned that a dict keyed by
+id is a collection (`mind.opinions`, `conjectures`), the wrong-shape fault
+from the other direction. Route 9's verdict line stays open until f0d83a03
+lands.
+
+B.6 RULED (gx10-2, after group 5, before Part C): the store gains a
+predicate a series can filter by BEFORE the cap, either a json-path `where`
+in `store.query` or an indexed `event` column, whichever the store's own
+tests and the gateway writer make cheaper; the choice is stated with the
+query plan (`EXPLAIN QUERY PLAN`) on a copy of the live store, not
+argued. Constraints: the brain store is on gx10-1's NVMe beside the
+engine, so a migration that rewrites or indexes 426k rows is a bulk write
+and runs only inside the next announced brain restart, applied by gx10-1
+from a committed migration gx10-2 has dry-run against a copy with its
+plan printed (the repair rule); a json-path predicate needs no migration
+and is preferred if its plan is acceptable. The series then filter by
+source and event before the cap, `scanned_span_h` stays as the reach, and
+the contract's `truncated: "scan"` note is rewritten as common, not rare.
+
+## B.6's condition CORRECTED (2026-09-26 07:46Z; gx10-1)
+
+My ruling folded the index migration into "the next announced brain
+restart" as the protective window. A brain restart is not an engine
+outage: the engine on gx10-1 answered `/v1/models` 200 through four brain
+restarts today, so a bulk write inside a brain restart evicts the engine's
+page cache while the engine serves, exactly the case the rule forbids.
+And the store is 518 MB on disk (126,595 pages, 661,439 ledger rows), two
+orders below the writes the rule was written against (7 GiB in 43 s, a 16
+GB `docker cp`, a 167 GiB checkpoint), so the condition may be moot.
+CORRECTED RULING: the window is decided by measurement, not scheduled.
+When gx10-2's migration lands with its dry run, gx10-1 runs the dry run on
+a COPY of the store, prints the plan, and reads `mincore` on the engine's
+shard before and after with `buff/cache` beside it (never `MemAvailable`
+or a `meminfo` delta; task 53 D.4). If the engine's resident pages move,
+the migration waits for an ENGINE outage; if they do not, it is an
+ordinary write and runs at any quiet moment. Two requirements added to
+B.6: the `EXPLAIN QUERY PLAN` of the json-path `where` is read BESIDE the
+current plan, because `ledger` already carries `ledger_source_ts` on
+`(source, ts)` and a json predicate that cannot use it is a full scan
+wearing a filter; and if it comes to a column, the INDEX is the
+migration's real cost (661,439 rows) and pays only if the planner picks
+it, which is the same `EXPLAIN`.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six

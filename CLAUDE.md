@@ -1254,6 +1254,11 @@ other worker's box; a brief names the box it is for.
   rows as the absence of presence; a transition is not a state, the
   `runs` rule). A zero from a JSON accessor is checked with
   `json_type(json,'$.field')` in the same query.
+  The inverse, 2026-09-26: a reader that accepts only a LIST recorded
+  "carries no list" about rows carrying every item it asked for, because
+  `mind.opinions` and `conjectures` are dicts keyed by id (task 112 route
+  11); a wrong shape yields a confident absent as readily as a convincing
+  zero, so an "absent" is checked against `json_type` of the field too.
   And sqlite3's shell renders the empty string and NULL identically, so a
   column read as "NULL on every row" may be `''` on every row and a reader
   filtering `IS NULL` matches nothing for ever (`intent_call.gate`,
