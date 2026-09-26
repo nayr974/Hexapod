@@ -679,6 +679,18 @@ other worker's box; a brief names the box it is for.
   BOTH directions: the same policy that would publish a dirty tree with
   nobody's hand on it is the one that put the robot back; the publish
   hazard's fix is the worktree rule, never a narrower restart policy.
+- The quiet gate is `tools/quiet_gate.py` (task 112, gx10-1, on origin at
+  8c131218), stdlib-only, run in the SAME chained call as the restart:
+  `python3 tools/quiet_gate.py --window-seconds 900 && systemctl --user
+  restart brain` (exit 0 OPEN, 1 SHUT, 2 usage or an untrustworthy bound;
+  `--window-seconds` required, no default, because `ts >= ''` admits every
+  row). It has no default engine address: Tier A's port is read from the
+  engine's live argv via `docker inspect` `.Path` and `.Args` (not
+  `.Config.Cmd`, which lacks the `serve` token), and an unreadable argv
+  FAILS clause 3 rather than falling back, so a wrong-port 000 cannot read
+  as a dead engine. Its 62 tests drive every clause OPEN and SHUT through
+  the entry point against writer-built fixtures. The four copies inside
+  bench harnesses (104, 109, 94, 73) are history, not gates.
 - A gate's verdict GATES: the command that restarts exits non-zero on
   SHUT before `systemctl` is reached, never prints a verdict into a
   chain that continues on some other command's exit. On 2026-09-25
