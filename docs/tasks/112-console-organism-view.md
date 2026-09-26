@@ -268,6 +268,32 @@ card plan's method gains the rule: a census cannot distinguish never
 written from newer than the rows; the discriminator is the writer's source.
 gx10-1 owns the plan's correction; gx10-2 the repairs that survive.
 
+## B.5 groups 1 and 2 on origin (2026-09-26 06:58Z, gx10-2, head 5c218372)
+
+Six routes under two receipts (6,422 and 6,430; three fresh orders each).
+The card plan's list corrected by writer source: `act.muted` REAL and
+landed; `first_sound.*` NOT REAL (B.6's young keys); `quiet.engagement`
+REAL, no writer anywhere; `route.decisions` REAL but FOUR dead fields not
+ten (`speaker` and `intent` have a writer, the intent source's bind row);
+`feel.drives`, `world.n_present`, `world.camera_ok`, `remember.things_n` and
+`run.ttft_ms` all REAL; and one unlisted, `quiet.rest_beats` reading a
+`beats` count no writer emits. Three findings worth more than their fixes:
+`world.camera_ok`'s comment asserted a writer's absence while room.py:670
+writes the flag every tick (the same shape as the route page's `floor`
+named after a rule, and the census reading a young field as unwritten:
+three ways of describing a writer without asking it); `kind_n` is a
+capped scan read as a count and `world.entities_capped` now says when every
+entity-derived count is a floor, while `people_n`'s `or` is two measurements
+of one thing and is KEPT with a note (a repair that removes the sound ones
+with the dead ones is a different wrong); `build_decision_row` extracted
+from `apply_effects` to make route 4's fixture callable, the one writer
+touched, no key changed, shared group 1's receipt, stated. Two faults of
+gx10-2's recorded: a source edit (a comment block moved) while group 2's
+receipt ran, proved harmless by identical `ast.dump` rather than asserted;
+and an amend that changed a hash already written into results 112,
+corrected in its own commit. Remaining: group 3 (the scan cap, expected
+real and understated) and group 4 (the six MIND_DOMAINS edits).
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
