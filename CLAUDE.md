@@ -1183,6 +1183,12 @@ other worker's box; a brief names the box it is for.
   `/v1/models` 200 at the read; a zero under a failed third clause is
   reported as the outage, never as quiet, and a bench does not start
   on it.
+  And a probe's 000 is read against the target's LIVE argv (host and
+  port) before it is read as dead: on 2026-09-26 a gate probed :8000 for an
+  engine serving on `--port 18300` and a wrong-port 000 read exactly like
+  a dead service, the third near-filing of an outage that was a port in one
+  session (task 112, gx10-1); the gate carries the port it read from the
+  argv, never a remembered one.
   The gate's FOURTH clause, 2026-09-24: a turn must be able to BEGIN,
   which the three clauses cannot see. With the speech box dead (gx10-2
   wedged 16:41Z, STT and TTS unreachable for an hour), Ryan's words never

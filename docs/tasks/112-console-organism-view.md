@@ -703,6 +703,39 @@ which is the population the eight red tests were about. The ms figures
 and warmed it for AFTER. The copy removed (/dev/shm back to 1.7 G).
 gx10-1 proceeds to the pull and the gated restart.
 
+## gx10-1 pulled to a7a5edd7; the restart held for a gate that gates (2026-09-26 11:48Z record)
+
+The pull was docs only (112's code had arrived at the 10:42:11Z pull,
+73780e8e). 0016 is UNAPPLIED, read by version order: schema_migrations top
+is 15 retired_reason, `state.schema_version` 15, the only ledger index
+`ledger_source_ts`; and the nightly could not have applied it, because
+`git reflog --date=iso` puts 0016's file in the live tree at 10:42:11Z, six
+and a half hours after 04:00. D6 RESOLVES in HEAD (b3ca2c85 an ancestor;
+`_preoccupation_badge` at overview_views.py:143-158 reads `concerns`,
+requires a non-empty list, returns `{present, n, age_s}` off the freshest
+`last`): D6 CLOSED here; the card plan's line is gx10-1's to close when its
+agent is out of bench/112/gx10-1/. Gates in hand: lint clean; 6,455 passed,
+22 skipped, 1 xfailed in 374.62 s from 11:38:29Z; brain.service repo file
+identical to the installed one (units-install a no-op); Tier A /v1/models
+200 on 127.0.0.1:18300. gx10-1's own note: a first probe read 000 on :8000;
+the engine's argv says `--port 18300`, and a wrong-port 000 reads exactly
+like a dead service (the third near-filing this session); the port is now
+in the gate. WHY HELD: no standalone quiet gate exists on the box (the
+four clauses live only inside bench harnesses 104, 109, 94, 73), which is
+how 08:07:28Z happened; an agent is building bench/112/gx10-1/quiet_gate.py
+(latest state per run_id for clause 1; the serve line bounding clause 2
+with `aborted_for_voice` excluded; 18300 for clause 3; one probe each to
+STT ws :18801 and TTS :8013 for clause 4 with 404/401/426 healthy and only
+000 dead), its deliverable the receipt: each clause driven to OPEN and to
+SHUT against fixtures built by calling the writer, exit codes printed, and
+a port where nothing listens to prove it tells "answered non-200" from
+"did not answer". Ryan away, so the 600 s clause does not bind and the
+direct read decides. The restart then goes in one chained call (gate, git
+status, systemctl, non-zero before systemctl on SHUT), the step line
+naming the new child pid, a7a5edd7, the knobs off the child's environ, and
+0016's application from schema_migrations afterwards; mincore.py commits
+once the agent is out of that directory.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
