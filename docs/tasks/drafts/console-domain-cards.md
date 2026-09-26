@@ -1424,3 +1424,66 @@ gx10-2's handoff names two groups remaining: **group 3 (the scan cap)** and
 (each is one spelling, and §8e names the writer for each), and no group owns
 them.** Item 3 of §6 lists most of them in one line, which is presumably how
 they came to be read as one item and then as none.
+
+### 8f. Verdict lines updated on the planning session's rulings (2026-09-26, `7b5f168b`)
+
+**S10 / `run.ttft_ms` and `run.total_ms` — the dedupe is RIGHT and `per_day: 23`
+is WRONG, and the code asks this box for the number.** `series_views.py:250-266`
+says in terms: *"23 is 46 HALVED on that reasoning and NOT a fresh measurement —
+gx10-1 re-measures it against the live table, and it is stated as derived rather
+than observed."* This is that measurement.
+
+| day | distinct runs | `ttft_ms` rows | `total_ms` rows |
+|---|---:|---:|---:|
+| 09-19 | 163 | 318 | **163** |
+| 09-20 | 42 | 76 | **42** |
+| 09-21 | 128 | 228 | **128** |
+| 09-22 | 45 | 80 | **45** |
+| 09-23 | 84 | 164 | **84** |
+| 09-24 | 51 | 94 | **51** |
+| 09-25 | 45 | 90 | **45** |
+
+**`total_ms` rows equal distinct runs on every one of seven days.** So `ttft_ms`
+really was plotted twice and the dedupe fixes it; **for `total_ms` the dedupe is
+a no-op**, because that column only ever appears on the FINAL row. Both series
+are one point per run after it.
+
+**And a single `per_day` constant cannot represent this series.** Runs per day
+ranged **42 to 163** in the last week, with a **19-day median of 128**. So
+**`23` understates a day by between 2× and 7×**, and `46` was in the right region
+for a quiet day and wrong for a busy one. This is the bimodal-mean trap that made
+"about two engine requests a minute" read as a healthy ceiling (results 100 F): a
+mean over a distribution with two modes describes neither. **The column should
+either carry the median with its range, or be relabelled as an order of magnitude
+rather than a rate.** The number is gx10-2's to land with its per-FINAL restore;
+the measurement is here so it is not derived a second time.
+
+**D12 / `decisions[].speaker` and `.intent` — ABSENT, prerequisite named:
+`record_bind` is unwired.** Ruled to stay served and null. The prerequisite is not
+a writer that must be written — **the writer exists** at `mind/route.py:808-827`
+with its keys at `:819-824` — it is that **nothing in production calls it**: the
+only caller is `tests/rules/test_mind_route.py:588`, and the store holds **0
+`bind` rows**. Whether to wire the bind is a mind question the planning session
+holds, not a console repair. So the card renders two permanently-null fields and
+says why, which is the honest state and not a defect.
+
+**D12's other half — `decisions[].intent` STAYS SERVED, and is on §1d's
+text-bearing list.** Ruled: the console is Ryan's own UI behind his token and its
+conversation log already shows his turns. **That ruling is about the console and
+not about us.** The field carries up to 60 characters of model-extracted content
+derived from his utterance (`INTENT_TEXT_CHARS`, `mind/route.py:679`;
+`residents.py:440`'s own comment is "give the utterance back so the next spin
+extracts it"), so **it binds every fixture, results file, census and agent
+transcript on this box** exactly as `turns.text` does. A card that shows it to him
+is fine; a census that prints it into a results file is not.
+
+**GROUP 5 ruled for the eleven ungrouped items** (after group 3, before group 4).
+Their verdict lines stay **open** and are updated as each lands; the lines are in
+§8e with the served code cited, so none of them can become "one item and then
+none" a second time.
+
+**Also recorded:** `quiet.rest_beats` is **D8** and not a new item; `quiet.engagement`
+is a **permanent null with a reason**, not removed (what was removed is
+`mind.engagement` from `STATE_KEYS`); and the `marks.py:465-466` citation is
+corrected to **446-447** in CLAUDE.md and task 112 — at HEAD, 465-466 is blank
+lines and a `def`, and `marks.py` has not changed since the keys landed.
