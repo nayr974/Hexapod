@@ -64,13 +64,25 @@ seven. Read-only. No parameters.
 
 | key | fields |
 |---|---|
-| `world` | `camera_ok`, `room_age_s`, `n_present`, `objects_n`, `gist_age_s` |
+| `world` | `camera_ok`, `camera_ok_from`, `room_age_s`, `n_present`, `objects_n`, `entities_capped`, `gist_age_s` |
 | `perceive` | `faults`, `sev_last_s`, `describes_per_min` |
-| `feel` | `valence`, `arousal`, `emotion`, `drives`, `rest` |
-| `think` | `route_last`, `intent_last`, `preoccupation`, `rhythm_cell` |
+| `feel` | `valence`, `arousal`, `emotion`, `drives`, `resting`, `rest_depth` |
+| `think` | `preoccupation`, `rhythm_cell` |
 | `act` | `runs_today`, `last_run_state`, `muted`, `robot_app` |
-| `remember` | `becoming_date`, `episodes_n`, `people_n`, `things_n` |
-| `quiet` | `engagement`, `rest_beats`, `muted` |
+| `remember` | `becoming_date`, `episodes_n`, `people_n` |
+| `quiet` | `engagement`, `resting`, `resting_at`, `muted` |
+
+The table above is **task 112 B.5's** list, not B.1's. B.5 checked every field
+against its writer and the list changed: `think.route_last` and
+`think.intent_last`, `remember.things_n` and the `feel.rest` string are **gone**
+(no writer, or a reading of a table nobody fills), `feel.rest` became
+`resting` and `rest_depth` from `mind.rest_beats`, `quiet.rest_beats` became
+`resting` and `resting_at`, and `world.camera_ok_from` and
+`world.entities_capped` were added because a derived boolean must say what it
+was derived from and a capped count must say it was capped. The removals keep
+their `absent` entries (`think.route_last` has one) so a reader who asks for the
+old name is told why it is not there. Asserted field by field in
+`tests/contract/test_console_overview.py`.
 
 **`absent` is part of the contract, not a debug aid.** Every `null` above
 appears in `absent` keyed `"<domain>.<field>"` with the reason it is null. A
@@ -91,9 +103,13 @@ Fields **derived rather than stored**, named as such:
   **no** perception rows at all it is `null`, because the absence of a fault is
   then not evidence of health.
 
-**`think.preoccupation` carries `{present, chars, age_s}` and never the text.**
-A preoccupation is Ryan's words. The badge needs to know there is one and how
-old; the words are not a badge. The same rule governs every field here — counts,
+**`think.preoccupation` carries `{present, n, age_s}` and never the text, and
+never its length either.** A preoccupation is Ryan's words. The badge needs to
+know there is one, how many, and how old; the words are not a badge, and
+**`chars` was removed in B.5 because the length of one concern is a fingerprint
+of it** -- with one open preoccupation, a character count is a measurement of
+that sentence. `n` is how many are open, which is a count of rows and not a
+measure of what they say. The same rule governs every field here — counts,
 stamps, labels, lengths, and no text of his anywhere in the response.
 
 **Ages, not timestamps** (`room_age_s`, `gist_age_s`, `sev_last_s`): the page
