@@ -644,6 +644,31 @@ complete_json and 198 stream_turn rows all carrying a chatcmpl- id and
 zero embeds (recall embeds on his turns only); stream_turn 198 of 198.
 Route 9's verdict line closes on the tree (f0d83a03 in HEAD).
 
+## PART B COMPLETE (2026-09-26 10:48Z, gx10-2; five hashes verified as ancestors of HEAD here: b3ca2c85 D6, 97c39c6f B.6, ccde7183 the ordering fixes, 2710b928 the corrected additions, caf86bdf the intermittent)
+
+Receipt: lint clean; make test 6,450 passed, 25 skipped, 1 xfailed,
+355.70 s; test-orders three fresh orders green at 6,475 in 223 files
+(296252818, 161455518, 1321425834). Four receipts spent for one, every red
+a real find and none the change under test: the eight ordering tests, a
+void receipt after a header edit, the perception gist intermittent. What
+landed: a store `where` key that is an EXPRESSION over a column with the
+json path in the store's own constant (so it can match an index and cannot
+be a caller's string); migration 0016_ledger_event_index indexing `(source,
+json_extract(json,'$.event'), id DESC)`, no new column, no row rebuild; the
+series filtering by source AND event before the cap. Filtered 52.2 to 10.1
+ms, un-filtered control 184.6 to 21.8, production readers 91.0 to 16.7,
++20 MB in 0.33 s, nothing slower; the trap asserted on the PLAN, not the
+result, because `json ->> '$.event'` answers identically and loses the
+index silently. Nothing has touched the live store from gx10-2: the dry
+run copies with `.backup`, builds in /dev/shm, prints the three plans
+before and after from the application's own SQL, and leaves the copy for
+gx10-1's mincore read, which precedes its pull. D6 verified at HEAD here:
+overview_views.py:350-356 no longer reads `text`. Part B is B.1 to B.4,
+B.5's eleven routes in five groups, B.6 and D6; the card plan's list
+corrected where wrong and confirmed where right, the live mute included.
+Part C next: the file-layout message before C.1's first commit, after
+reading A.1 and A.2 on origin.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
