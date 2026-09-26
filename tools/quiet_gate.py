@@ -5,7 +5,8 @@ WHAT IT DOES AND DOES NOT DO. It reads four clauses in ONE call and prints
 them, then exits 0 on OPEN and NON-ZERO on SHUT. It restarts nothing, stops
 nothing, and writes nothing: the store is opened read-only
 (`sqlite3.connect("file:...?mode=ro", uri=True)`) and the only other I/O is
-three HTTP GETs, one `docker inspect` and two bounded `docker logs` reads.
+three HTTP GETs, two `docker inspect` reads and two bounded `docker logs`
+reads.
 CLAUDE.md, "A gate's verdict GATES": the caller puts this command in front of
 `systemctl` with `&&`, so a SHUT stops the chain on THIS command's exit status
 and never on some other command's. It does NOT read `git status`; a restart
@@ -17,9 +18,10 @@ WHY IT IS NOT A brain IMPORT. The gate deliberately imports nothing from
 as it takes to finish (CLAUDE.md, the worktree rule, 2026-09-25 05:5xZ), and a
 gate that cannot run in that minute is a gate that is missing when it is most
 needed. So every name the store's writer uses is copied here WITH the
-file and line it was copied from, and the mutation harness beside this file
-(`quiet_gate_receipts.py`) is the thing that imports the writer, builds the
-fixture rows by CALLING it, and proves the spellings still agree.
+file and line it was copied from, and `tests/test_quiet_gate.py` is the thing
+that imports the writer, builds the fixture rows by CALLING it, and proves the
+spellings still agree. THE TESTS IMPORT THE WRITER; THE TOOL DOES NOT. Nothing
+under `brain/` may become an import of this file.
 
 =============================== THE FOUR CLAUSES ===============================
 
@@ -108,12 +110,44 @@ CLAUSE 2 -- no engine-side ERROR run since the engine last began SERVING.
     A CLAUSE THAT CANNOT BE EVALUATED IS NOT A CLAUSE THAT PASSED. If the
     serve line cannot be established, clause 2 is FAILED and the gate is SHUT.
 
-CLAUSE 3 -- Tier A answers `/v1/models` 200.
-    `BRAIN_TIER_A_URL=http://127.0.0.1:18300`. THE PORT IS 18300. Not 8000,
-    not 8600, not 18792: a `000` from a wrong port is indistinguishable from a
-    dead service, and this session has twice read one as an outage. The gate
-    distinguishes "answered non-200" (a server is there, the clause still
-    fails) from "did not answer" (connect error or timeout) and prints which.
+CLAUSE 3 -- Tier A answers `/v1/models` 200, AT THE PORT THE ENGINE IS SERVING
+ON.
+    THE PORT IS READ FROM THE LIVE ENGINE, NEVER HARD-CODED. A `000` from a
+    wrong port is indistinguishable from a dead service, and on 2026-09-26 a
+    probe of `:8000` against an engine serving on `--port 18300` was nearly
+    filed as a dead engine -- the third near-filing of an outage that was a
+    port in one session (CLAUDE.md, task 112). A remembered port is the fault,
+    so the gate carries none: `read_engine_argv` asks `docker inspect` for the
+    container's own `Path` and `Args` (the live argv, exactly what the process
+    was exec'd with) and `tier_a_url_from_argv`, a PURE FUNCTION over that
+    list, takes `--host` and `--port` out of it.
+      * `docker exec` is REFUSED and stays refused; `docker inspect` is a
+        permitted read and needs no exec.
+      * `pgrep -f`, `pgrep -a -f` and every other pattern match are REFUSED as
+        a way to find the engine: `pgrep -f` matches the SEARCHER's own command
+        line and has twice reported nonsense on this box (CLAUDE.md, task 40
+        B.4, and the same worker four hours later). The container NAME is the
+        handle. `tests/test_quiet_gate.py` asserts this file contains no
+        `pgrep`.
+      * A `--tier-a-url` given explicitly WINS, and the reading says
+        `OPERATOR OVERRIDE`, so nobody reads an override as a measurement.
+      * WHEN THE ARGV CANNOT BE READ THE CLAUSE FAILS. It does NOT fall back
+        to 18300: "I could not find it" and "it is not running" are different
+        answers (CLAUDE.md, task 99 G.1), and a gate whose fallback happens to
+        be right today is a gate that is silently wrong at the next swap.
+      * An absent `--port` is unreadable for the same reason: vLLM's own
+        default (8000) is not evidence about THIS engine.
+      * An absent `--host`, `0.0.0.0` or `::` means every interface, so the
+        probe goes to loopback and the reading says so; the argv's own host is
+        printed either way. The live engine runs `--network host` with
+        `--host 127.0.0.1`, so its loopback port is the brain's own path to it.
+    The clause distinguishes "answered non-200" (a server is there, the clause
+    still fails) from "did not answer" (connect error or timeout) and prints
+    which -- and those two have separate tests, because they are separate
+    answers.
+    The live reading, 2026-09-26 12:5xZ: `vllm serve
+    local-inference-lab/Qwen3.8-Flash-Next-NVFP4 ... --host 127.0.0.1 --port
+    18300`, 43 argv tokens, from `docker inspect qwen38-flash`.
 
 CLAUSE 4 -- STT and TTS ANSWERING, one request each, in the same call.
     With the speech box dead (gx10-2 wedged 2026-09-24 16:41Z), Ryan's words
@@ -171,10 +205,21 @@ because equal is the instrument, not the answer.
                     that could not be evaluated).
   2  usage, or the gate could not build a bound it trusts.
 
-Written 2026-09-26 for `bench/112/gx10-1/`. Run with
-`/home/ryan/Repos/Hexapod/.venv/bin/python`. Receipts, including the
-must-open/must-shut exercise of every clause, are in
-`quiet_gate_receipts.py` and `quiet_gate_receipts.txt` beside this file.
+HOW IT IS INVOKED. It is stdlib-only and needs no venv:
+
+    python3 tools/quiet_gate.py --window-seconds 900 && systemctl --user restart brain
+
+`--window-seconds` is required (trap 4). Everything else has a default that
+names the live system EXCEPT Tier A's URL, which is read from the engine (see
+clause 3). Exit 0 is OPEN, 1 is SHUT, 2 is usage or an untrustworthy bound.
+
+Written 2026-09-26 as `bench/112/gx10-1/quiet_gate.py`, where it gated one
+brain restart (12:14:10Z, all four clauses OPEN); promoted to `tools/` the same
+day so that `make lint` covers it (`bench` is in ruff's `extend-exclude`,
+`pyproject.toml:107`) and so that its receipts became
+`tests/test_quiet_gate.py` -- the last four copies of these clauses were lost
+to their benches. The bench receipts it grew from are
+`bench/112/gx10-1/quiet_gate_receipts.py` and `quiet_gate_receipts.txt`.
 """
 
 from __future__ import annotations
@@ -188,6 +233,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from typing import Any
 
 # --------------------------------------------------------------------- names
@@ -200,7 +246,9 @@ TERMINAL_STATES = ("FINAL", "SILENT", "ABORTED", "ERROR")
 NON_TERMINAL_STATES = tuple(s for s in ALL_STATES if s not in TERMINAL_STATES)
 
 DEFAULT_DB = "/home/ryan/.local/share/hexapod/hexapod.db"
-DEFAULT_TIER_A = "http://127.0.0.1:18300"          # BRAIN_TIER_A_URL. 18300.
+# THERE IS DELIBERATELY NO DEFAULT TIER A URL. See clause 3 in the docstring:
+# the port is read from the engine's own argv, and an unreadable argv FAILS the
+# clause instead of falling back to a remembered port.
 DEFAULT_STT = "ws://192.168.200.2:18801/v1/realtime"
 DEFAULT_TTS = "http://192.168.200.2:8013"
 DEFAULT_CONTAINER = "qwen38-flash"
@@ -489,6 +537,135 @@ def find_serve_line(container: str, scan_seconds: int, tail_lines: int,
     )
 
 
+# ------------------------------------------------- the engine's port, from it
+
+#: One `docker inspect` whose `--format` IS a JSON object, so the result parses
+#: in one go: `.Path` is the executable and `.Args` everything after it, which
+#: together are the live argv of the process in the container. `.Config.Cmd`
+#: is NOT used: it is the argv as the image and the `docker run` line asked
+#: for, and a container can be running something else.
+INSPECT_ARGV_FORMAT = '{"path": {{json .Path}}, "args": {{json .Args}}}'
+
+#: An address that means "every interface" is probed on loopback, because that
+#: is where this box's own consumer (the brain) reaches it.
+_EVERY_INTERFACE = {"0.0.0.0": "127.0.0.1", "": "127.0.0.1", "*": "127.0.0.1",
+                    "::": "::1"}
+
+
+class EngineArgvUnreadable(Exception):
+    """The engine's argv could not be read, or carries no port.
+
+    Raised, never defaulted: this is the "I could not find it" answer, and it
+    is a different answer from "it is not running" (CLAUDE.md, task 99 G.1).
+    """
+
+
+def _last_flag_value(argv: Sequence[str], name: str) -> str | None:
+    """The LAST value given for `--name`, in either spelling, or None.
+
+    Both spellings, because both are real: this box's engine is launched with
+    `--host 127.0.0.1 --port 18300` and `--port=18300` is the same flag. LAST
+    wins, because that is what argparse does with a repeated option, so the
+    gate reads the port the engine is actually using.
+
+    A DANGLING `--port` at the end of the argv, or one followed by another
+    flag, yields None and erases an earlier value rather than falling back to
+    it: the argv is then not something this function understands, and saying
+    so is the whole point of it.
+    """
+    value: str | None = None
+    prefix = f"{name}="
+    for i, token in enumerate(argv):
+        if token == name:
+            nxt = argv[i + 1] if i + 1 < len(argv) else None
+            value = None if nxt is None or nxt.startswith("-") else nxt
+        elif token.startswith(prefix):
+            value = token[len(prefix):]
+    return value
+
+
+def tier_a_url_from_argv(argv: Sequence[str]) -> tuple[str, str]:
+    """`(url, how it was read)` out of an engine's argv. PURE: a list in.
+
+    Pure on purpose, so its test is a table of CAPTURED argv samples and never
+    a call to the live docker -- a test that asks the live box fails on a box
+    with no engine, and a gate that fails on the environment trains the push
+    past it (CLAUDE.md, the `date.today()` incident).
+    """
+    tokens = list(argv)
+    if not tokens:
+        raise EngineArgvUnreadable("the engine's argv is empty")
+    port = _last_flag_value(tokens, "--port")
+    if port is None:
+        raise EngineArgvUnreadable(
+            f"no --port in the engine's argv ({len(tokens)} tokens read). "
+            "The port is NOT assumed: vLLM's own default is not evidence "
+            "about this engine."
+        )
+    if not port.isdigit() or not (0 < int(port) < 65536):
+        raise EngineArgvUnreadable(f"--port is not a port number: {port!r}")
+    raw_host = _last_flag_value(tokens, "--host")
+    note = ""
+    if raw_host is None:
+        host, note = "127.0.0.1", "no --host in the argv (it binds every interface)"
+    elif raw_host in _EVERY_INTERFACE:
+        host = _EVERY_INTERFACE[raw_host]
+        note = f"--host {raw_host} is every interface"
+    else:
+        host = raw_host
+    authority = f"[{host}]" if ":" in host else host
+    detail = f"--port {port}, --host {raw_host if raw_host is not None else '(absent)'}"
+    if note:
+        detail += f"; probing {host} because {note}"
+    return f"http://{authority}:{port}", detail
+
+
+def read_engine_argv(container: str, timeout: float) -> tuple[list[str] | None, str]:
+    """The container's LIVE argv, from `docker inspect`. `(argv, source)`.
+
+    NEVER `pgrep -f`: it matches the searcher's own command line. NEVER
+    `docker exec`, which is refused. The container NAME is the handle, and
+    `docker inspect` reads the daemon's own record of what it exec'd.
+    """
+    source = f"docker inspect {container}"
+    try:
+        rc, out, err = _docker(["inspect", "--format", INSPECT_ARGV_FORMAT, container],
+                               timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, f"{source}: unavailable ({type(exc).__name__})"
+    if rc != 0:
+        return None, f"{source}: exit {rc}: {err.strip()[:120]}"
+    try:
+        payload = json.loads(out.strip() or "{}")
+        argv = [str(payload["path"]), *(str(a) for a in payload["args"] or ())]
+    except (ValueError, KeyError, TypeError) as exc:
+        return None, f"{source}: unparseable inspect output ({type(exc).__name__})"
+    return argv, source
+
+
+def resolve_tier_a(args: argparse.Namespace) -> dict[str, Any]:
+    """Where clause 3 will probe, and how that was decided.
+
+    `--tier-a-url` wins and is LABELLED an override. Otherwise the engine's
+    own argv decides, and if it cannot be read the answer is None -- which
+    clause 3 turns into FAILED, not into a default.
+    """
+    if args.tier_a_url:
+        return {"url": args.tier_a_url, "source": "--tier-a-url (OPERATOR OVERRIDE)",
+                "detail": "given on the command line; NOT read from the engine",
+                "argv_tokens": None}
+    argv, source = read_engine_argv(args.engine_container, args.docker_timeout)
+    if argv is None:
+        return {"url": None, "source": source,
+                "detail": "the engine's argv could not be read", "argv_tokens": None}
+    try:
+        url, detail = tier_a_url_from_argv(argv)
+    except EngineArgvUnreadable as exc:
+        return {"url": None, "source": source, "detail": str(exc),
+                "argv_tokens": len(argv)}
+    return {"url": url, "source": source, "detail": detail, "argv_tokens": len(argv)}
+
+
 # ------------------------------------------------------------ clauses 3 and 4
 
 
@@ -515,8 +692,20 @@ def probe(url: str, timeout: float) -> dict[str, Any]:
                 "failure": type(exc).__name__}
 
 
-def clause3(tier_a_url: str, timeout: float) -> dict[str, Any]:
-    url = tier_a_url.rstrip("/") + "/v1/models"
+def clause3(resolved: dict[str, Any], timeout: float) -> dict[str, Any]:
+    name = "Tier A answers /v1/models 200 at the port read from its own argv"
+    if resolved["url"] is None:
+        return {
+            "name": name, "verdict": FAILED,
+            # NO PORT NUMBER APPEARS IN THIS MESSAGE, not even as an example:
+            # a remembered port beside a failed read is how the wrong port gets
+            # copied out of a log and into the next probe.
+            "reading": f"NO PORT TO PROBE: {resolved['detail']}. A clause that "
+                       "cannot be evaluated is not a clause that passed, and no "
+                       "port is assumed.",
+            "probe": None, "tier_a": resolved,
+        }
+    url = resolved["url"].rstrip("/") + "/v1/models"
     got = probe(url, timeout)
     if not got["answered"]:
         verdict, why = SHUT, f"DID NOT ANSWER ({got.get('failure')})"
@@ -525,8 +714,8 @@ def clause3(tier_a_url: str, timeout: float) -> dict[str, Any]:
     else:
         verdict, why = SHUT, f"ANSWERED {got['status']}, not 200"
     return {
-        "name": "Tier A answers /v1/models 200",
-        "verdict": verdict, "reading": why, "probe": got,
+        "name": name,
+        "verdict": verdict, "reading": why, "probe": got, "tier_a": resolved,
     }
 
 
@@ -567,7 +756,7 @@ def read_gate(args: argparse.Namespace) -> dict[str, Any]:
         c2 = clause2(db, serve, source, note)
     finally:
         db.close()
-    c3 = clause3(args.tier_a_url, args.http_timeout)
+    c3 = clause3(resolve_tier_a(args), args.http_timeout)
     c4 = clause4(args.stt_url, args.tts_url, args.http_timeout)
     clauses = [c1, c2, c3, c4]
     bounds_ok = all(t["passed"] for t in selftests)
@@ -631,7 +820,12 @@ def render(result: dict[str, Any]) -> str:
     lines += [
         "",
         f"CLAUSE 3  {c3['verdict']:6}  {c3['name']}",
-        f"            {c3['probe']['probed']} -> {c3['reading']}",
+        f"            tier A url: {c3['tier_a']['url']}  [{c3['tier_a']['source']}]",
+        f"            {c3['tier_a']['detail']}"
+        + (f"  ({c3['tier_a']['argv_tokens']} argv tokens)"
+           if c3["tier_a"]["argv_tokens"] else ""),
+        f"            {c3['probe']['probed'] if c3['probe'] else '(not probed)'}"
+        f" -> {c3['reading']}",
         "",
         f"CLAUSE 4  {c4['verdict']:6}  {c4['name']}",
         f"            {c4['stt']['url']} -> {c4['stt']['status']}"
@@ -654,7 +848,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="clause 1's window, in seconds. REQUIRED; no default, "
                         "because ts >= '' admits every row ever written.")
     p.add_argument("--db", default=DEFAULT_DB)
-    p.add_argument("--tier-a-url", default=DEFAULT_TIER_A)
+    # NO DEFAULT, deliberately (clause 3): given, it is an OPERATOR OVERRIDE;
+    # omitted, the port comes from the engine's own argv, and an argv that
+    # cannot be read FAILS the clause rather than falling back to 18300.
+    p.add_argument("--tier-a-url", default=None,
+                   help="OPERATOR OVERRIDE for clause 3's target. Omit it and "
+                        "the gate reads --host and --port from the engine "
+                        "container's own live argv, by NAME and never by "
+                        "pattern (see the docstring).")
     p.add_argument("--stt-url", default=DEFAULT_STT)
     p.add_argument("--tts-url", default=DEFAULT_TTS)
     p.add_argument("--engine-container", default=DEFAULT_CONTAINER)

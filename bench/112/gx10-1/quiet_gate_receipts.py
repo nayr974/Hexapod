@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
 """Drive `quiet_gate.py` to OPEN and to SHUT on every one of its four clauses.
 
+SUPERSEDED 2026-09-26, AND NOT RUNNABLE AS IT STANDS. The gate this harness
+drives was promoted out of this directory to `tools/quiet_gate.py` the same
+day -- so that `make lint` covers it and its receipts become tests -- and
+`GATE` below still names the path it was at. Its receipts are now
+`tests/test_quiet_gate.py`, which drives the same clauses through the gate's
+entry point, builds the same rows by calling the same writer, and adds the
+port-from-argv reading this harness predates. NOTHING HERE IS EDITED BEYOND
+THIS NOTE: this file and `quiet_gate_receipts.txt` beside it are the record of
+the run behind the brain restart at 2026-09-26T12:14:10Z.
+
 CLAUDE.md: "A gate clause is driven once against a row that must open it and
 once against a row that must close it before it is trusted", and "A mutation
 harness is itself a check and is seen to fail first". Both are the deliverable,

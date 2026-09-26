@@ -1,0 +1,1440 @@
+"""`tools/quiet_gate.py`: every clause driven to OPEN and to SHUT.
+
+WHY THIS FILE EXISTS. The four-clause quiet gate has been written four times
+and each copy was lost to its bench, so each rewrite re-learned the same faults
+(task 55 C.1's dead engine reading as quiet; task 56's `LIKE '%tier a%'` that
+matched the priority system working; task 71's count of historical PENDING rows;
+2026-09-24's empty bound; 2026-09-26's wrong-port `000`). The gate is now a repo
+tool and these are its receipts, promoted from
+`bench/112/gx10-1/quiet_gate_receipts.py`, whose own output is
+`bench/112/gx10-1/quiet_gate_receipts.txt`.
+
+FOUR PROPERTIES THIS FILE KEEPS, each one a rule it would otherwise break:
+
+1. EVERY CASE IS DRIVEN THROUGH THE ENTRY POINT: `quiet_gate.main(argv)`, argv
+   in and exit code out, never by calling a clause function. "A gate is driven
+   through its entry point" (CLAUDE.md, the empty-bound trap, 2026-09-24: a gate
+   called directly, bypassing its argument parsing, ran its serve-line clause at
+   `''` and counted all 16 historical rows as current). The only functions
+   called directly are `tier_a_url_from_argv` and `read_engine_argv`, which are
+   the argv reader's own unit tests, and the argv reader is PURE for exactly
+   that reason.
+
+2. EVERY FIXTURE ROW IS BUILT BY CALLING THE WRITER. `runs` rows go through
+   `RunEngine._append_run_row` into a real `Store`, so the column set, the
+   `state` spelling (`RunState.stored`) and the `ts` format are the writer's.
+   The `error` strings are built by calling the gateway's own factories
+   (`_map_transport`, `_engine_error`, `_Ambient.error`) and, for `AmbientHeld`,
+   the raise site itself (`ModelGateway._check_ambient_hold`). Never a
+   hand-written dict shaped like the row: on 2026-09-26 eleven console readers
+   were green against fixtures that shared the reader's invented spelling, and
+   the one series whose test imported the writer was the one that worked.
+   TWO THINGS ARE HAND-WRITTEN, and both are named where they are used:
+     * `error_text`, the `f"{type(exc).__name__}: {exc}"` expression at
+       `brain/src/brain/turn/engine.py:2663` -- there is no function to call.
+       `test_the_hand_written_error_format_is_still_the_writers_own` asserts the
+       expression is still in the writer's source, which is the check the bench
+       harness ran against the live store's own rows and cannot be run here
+       without depending on the live box.
+     * the `UPDATE runs SET ts` in `_store_with_a_coarse_ts_column`, which
+       truncates a WRITER-WRITTEN stamp to drive the bound self-test's refusal.
+       No writer produces a malformed column.
+
+3. EVERY FIXTURE SITS WHERE A RIGHT GATE AND A WRONG GATE DISAGREE, never where
+   they agree, "because the tidiest input usually does" (CLAUDE.md, task 112
+   group 5). The wrong gate is named in each test and its reading is ASSERTED,
+   not described: `_wrong_shape` runs the SQL the wrong gate would have run and
+   the test asserts it answers differently. The three wrong shapes are the ones
+   that really shipped (W1, W2, W3 below).
+
+4. IT IS HERMETIC. No test probes the live engine, reads the live store or asks
+   the live docker. `_no_live_docker` is autouse and makes any unstubbed docker
+   call an error, so a test that forgets its stub fails instead of quietly
+   measuring the box; servers bind `127.0.0.1` on an ephemeral port and are
+   stopped by the handle the test holds, never by a pattern; the argv samples
+   are captured text. A gate that fails on the environment trains the push past
+   it (CLAUDE.md, the `date.today()` incident).
+
+PROCESS-WIDE STATE THIS FILE TOUCHES, swapped and restored by its own fixtures
+(CLAUDE.md, `test_playback_gates.py`'s leak, 2026-09-25):
+  * `brain.speech_onset`'s writer singleton, because `_append_run_row` taps it
+    on every transition and one fixture deliberately ends on PENDING, which
+    would leave the process's onset state bound busy for whatever ran next.
+    Swapped with `set_writer`, the tree's own idiom.
+  * `quiet_gate._docker`, the module's one subprocess chokepoint.
+Both are `monkeypatch`/fixture swaps, restored in every order; `make
+test-orders` is what would catch it if they were not.
+
+THE OUTBOUND-SOCKET GUARD. `tests/conftest.py` blocks outbound sockets, and
+these tests start HTTP servers. The resolution is the mechanism the guard
+itself documents: this file's path is in `NET_ALLOWLIST` with its reason. That
+is not a weakening -- an allowlisted test may still reach only a loopback port
+THIS process bound, so the entry cannot let a test here touch a live engine,
+and `test_the_probe_of_a_dead_port_is_not_the_same_answer_as_a_non_200` proves
+the dead-port idiom still works under it.
+"""
+
+from __future__ import annotations
+
+import ast
+import contextlib
+import datetime as dt
+import http.server
+import importlib.util
+import json
+import socket
+import sqlite3
+import sys
+import threading
+import time
+import tokenize
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from brain.gateway.errors import AmbientHeld
+from brain.gateway.gateway import ModelGateway, _Ambient, _engine_error, _map_transport
+from brain.store.store import Store
+from brain.turn.engine import WRITER as ENGINE_WRITER
+from brain.turn.engine import RunEngine
+from brain.turn.states import RunState
+from brain.turn.turns import Run, Turn, new_run_id
+
+from brain import speech_onset
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+TOOL_PATH = REPO_ROOT / "tools" / "quiet_gate.py"
+#: The engine source OF THE WRITER THAT RAN, not of this tree: the venv
+#: installs `brain` editable, so under a worktree the imported writer is a
+#: different file from `REPO_ROOT/brain/...`, and the expression this file
+#: reproduces by hand must match the writer that built its fixtures.
+ENGINE_SOURCE = Path(sys.modules[RunEngine.__module__].__file__).resolve()
+
+
+def _load_gate():
+    """Load the tool BESIDE THIS FILE, by path, and not from anywhere else.
+
+    This is also the proof that a run in a worktree exercised the worktree's
+    gate: the module is loaded from `parents[1]/tools/quiet_gate.py`, so it is
+    the copy in the same tree as this test and cannot silently be the live
+    tree's (the "agreement with itself about the wrong environment" fault,
+    CLAUDE.md task 106 D). It is deliberately not registered in `sys.modules`:
+    the object belongs to this file.
+    """
+    spec = importlib.util.spec_from_file_location("quiet_gate_under_test", TOOL_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+GATE = _load_gate()
+
+
+# --------------------------------------------------------------- argv samples
+#
+# CAPTURED, not typed: `docker inspect --format
+# '{"path": {{json .Path}}, "args": {{json .Args}}}' qwen38-flash` on gx10-1,
+# 2026-09-26T12:51:59Z, the engine that has served since 2026-09-23T01:53:06Z.
+# The test is a table over these, never a call to the live docker, so it passes
+# on a box with no engine.
+
+LIVE_ENGINE_ARGV: list[str] = [
+    "vllm", "serve", "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+    "--enable-prompt-tokens-details", "--served-model-name", "qwen3.8-flash-next",
+    "--tensor-parallel-size", "1", "--gpu-memory-utilization", "0.753",
+    "--max-num-seqs", "4", "--max-num-batched-tokens", "2048",
+    "--max-model-len", "262144", "--kv-cache-dtype", "fp8",
+    "--mamba-ssm-cache-dtype", "bfloat16", "--load-format", "safetensors",
+    "--safetensors-load-strategy", "lazy", "--enable-chunked-prefill",
+    "--reasoning-parser", "qwen3", "--enable-auto-tool-choice",
+    "--tool-call-parser", "qwen3_coder", "--distributed-executor-backend", "mp",
+    "--compilation-config",
+    '{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,3,4]}',
+    "--scheduling-policy", "priority", "--enable-log-requests",
+    "--mm-processor-cache-gb", "0", "--host", "127.0.0.1", "--port", "18300",
+]
+
+#: The same box's RETAINED container (`qwen38-flash-retained-654c40bdb5f6`,
+#: exited 3 days ago), captured in the same call. A second real sample, so the
+#: table is not one engine's argv wearing the authority of a format. Its 41
+#: tokens are the 43 above without `--mm-processor-cache-gb 0`, which is how it
+#: is reproduced here rather than copied a second time; the length is asserted
+#: because a derivation that silently stopped matching the capture would be a
+#: sample of nothing.
+RETAINED_ENGINE_ARGV: list[str] = [
+    t for t in LIVE_ENGINE_ARGV if t not in ("--mm-processor-cache-gb", "0")
+]
+assert len(LIVE_ENGINE_ARGV) == 43 and len(RETAINED_ENGINE_ARGV) == 41
+
+#: `docker inspect`'s own stdout for the live container, verbatim in shape: the
+#: `--format` string is a JSON object, so this is what `read_engine_argv`
+#: parses.
+LIVE_INSPECT_STDOUT = json.dumps(
+    {"path": LIVE_ENGINE_ARGV[0], "args": LIVE_ENGINE_ARGV[1:]}
+) + "\n"
+
+
+def _argv_without(argv: list[str], flag: str) -> list[str]:
+    """`argv` with `--flag` and its value removed. Used to build a sample the
+    reader must REFUSE, out of the one it accepts, so the two differ by exactly
+    the thing under test."""
+    out: list[str] = []
+    skip = False
+    for token in argv:
+        if skip:
+            skip = False
+            continue
+        if token == flag:
+            skip = True
+            continue
+        out.append(token)
+    return out
+
+
+def _argv_with_port(argv: list[str], port: int) -> list[str]:
+    """`argv` with its port replaced, so a test can point the captured sample
+    at a server it started itself. Asserts the substitution happened: a sample
+    that stopped carrying `--port` would otherwise make the test vacuous."""
+    assert "--port" in argv, "the captured sample must carry --port"
+    out = list(argv)
+    out[out.index("--port") + 1] = str(port)
+    return out
+
+
+# --------------------------------------------------------- the writer, called
+
+_APPEND_RUN_ROW = RunEngine._append_run_row
+
+
+class _EngineShim:
+    """Exactly the two attributes `_append_run_row` reads off `self`
+    (`brain/src/brain/turn/engine.py:4924-4961`, `WRITER` at `:316`). The row
+    dict, the `state.stored` spelling and the `ts` stamp are the writer's."""
+
+    def __init__(self, store: Store) -> None:
+        self.store = store
+        self.writer = ENGINE_WRITER
+
+
+def write_run_row(store: Store, run: Run, state: RunState) -> None:
+    _APPEND_RUN_ROW(_EngineShim(store), run, state)
+
+
+def new_run(session: str = "fixture-quiet-gate", trigger: str = "voice") -> Run:
+    """A run on a FIXTURE session id. Never `reachy`: the live session is not a
+    bench, and a population about Ryan's turns excludes bench sessions."""
+    turn = Turn(text="", session_id=session, trigger=trigger)
+    return Run(run_id=new_run_id(), session_id=session, turn=turn,
+               generation=0, started_at=0.0)
+
+
+def error_text(exc: BaseException) -> str:
+    """HAND-WRITTEN, and the only such expression here: the one statement that
+    turns an exception into `runs.error`, `engine.py:2663` (and `:2426`,
+    `:2791`, `:3106`). There is no function to call.
+    `test_the_hand_written_error_format_is_still_the_writers_own` is what keeps
+    it honest."""
+    return f"{type(exc).__name__}: {exc}"
+
+
+def connect_error() -> BaseException:
+    """`TierUnavailable: tier a is not answering: ...` -- gateway.py:1266."""
+    return _map_transport(httpx.ConnectError("[Errno 111] Connection refused"),
+                          tier="a", deadline_s=None)
+
+
+def transport_error() -> BaseException:
+    """`TierUnavailable: tier a dropped the connection: ...` -- gateway.py:1274."""
+    return _map_transport(httpx.ReadError("peer closed connection"),
+                          tier="a", deadline_s=None)
+
+
+def ambient_aborted() -> BaseException:
+    """The gateway's own `AmbientAborted`, message and all (gateway.py:360-367).
+
+    Its message CONTAINS the words "tier a", which is why a `LIKE '%tier a%'`
+    gate held shut indefinitely (task 56).
+    """
+    amb = _Ambient("stream_turn", SimpleNamespace(
+        tier="a", priority=1, tags={"consumer": "appraiser"}))
+    amb.abort("voice")
+    return amb.error()
+
+
+class _SpeakingHold:
+    """The yield rule's valve, saying the robot is speaking."""
+
+    reason = "the robot is speaking"
+
+    def held(self) -> bool:
+        return True
+
+    def note_held(self, who: str) -> None:
+        pass
+
+
+def ambient_held() -> BaseException:
+    """`AmbientHeld` from THE RAISE SITE (`gateway.py:646-650`), not retyped.
+
+    There is no factory for this message, so the raise site is driven: the only
+    attribute `_check_ambient_hold` reads off `self` is `ambient_hold`.
+    """
+    req = SimpleNamespace(tier="a", priority=1, tags={"consumer": "appraiser"})
+    try:
+        ModelGateway._check_ambient_hold(
+            SimpleNamespace(ambient_hold=_SpeakingHold()), req)
+    except AmbientHeld as exc:
+        return exc
+    raise AssertionError("the gateway's own hold did not raise AmbientHeld")
+
+
+# ----------------------------------------------------------------- the wrong gates
+#
+# The three shapes that really shipped. Each test that uses one asserts it
+# DISAGREES with the gate, so the fixture is known to discriminate.
+
+W1_COUNT_PENDING_ROWS = (
+    "SELECT count(*) FROM runs WHERE state IN ('PENDING','STREAMING') AND ts >= :bound"
+)
+W2_ANY_TERMINAL_ROW_IS_DONE = (
+    "SELECT count(DISTINCT run_id) FROM runs WHERE ts >= :bound AND run_id NOT IN "
+    "(SELECT run_id FROM runs WHERE state IN ('FINAL','SILENT','ABORTED','ERROR'))"
+)
+W3_LIKE_TIER_A = (
+    "SELECT count(*) FROM runs WHERE state='ERROR' AND ts >= :serve AND error LIKE '%tier a%'"
+)
+
+
+def _wrong_shape(db: Path, sql: str, **params: object) -> int:
+    """What a wrong gate would have read off the same fixture."""
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+    try:
+        return int(con.execute(sql, params).fetchone()[0])
+    finally:
+        con.close()
+
+
+def _sqlite_answer(sql: str) -> int:
+    """A comparison asked of SQLite itself, with literals and no rows.
+
+    Traps 1, 2 and 3 all present as a comparison that DOES NOT COMPARE, and
+    whether they bite today's rows depends on what the store happens to hold
+    (on 2026-09-26 the newest `runs` row was 17 h old, so two of the traps read
+    0 exactly like a working bound). Asked as literals, the trap IS the
+    expected answer, on any box and on any day.
+    """
+    con = sqlite3.connect(":memory:")
+    try:
+        return int(con.execute(sql).fetchone()[0])
+    finally:
+        con.close()
+
+
+def _right_and_wrong_bound_counts(db: Path, raw: str, normalised: str) -> tuple[int, int]:
+    """The ERROR rows a raw bound admits, against the ones the gate's own
+    normalised bound admits. Trap 1, 2 and 3 all present as a comparison that
+    does not compare, so the comparison is asked of SQLite directly."""
+    sql = "SELECT count(*) FROM runs WHERE state='ERROR' AND ts >= :bound"
+    return (_wrong_shape(db, sql, bound=raw), _wrong_shape(db, sql, bound=normalised))
+
+
+# --------------------------------------------------------------------- servers
+
+
+class _FixedStatus(http.server.BaseHTTPRequestHandler):
+    """Answers every GET with one status and no body."""
+
+    status = 200
+
+    # `do_GET` is BaseHTTPRequestHandler's own spelling, not ours to rename.
+    def do_GET(self) -> None:
+        self.send_response(self.status)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args: object) -> None:
+        """Silent: a test's server log is noise, and a request line can carry
+        a path somebody typed."""
+
+
+@contextlib.contextmanager
+def answering(status: int = 200):
+    """A server on `127.0.0.1` and an EPHEMERAL port, stopped by the handle.
+
+    `127.0.0.1`, never `0.0.0.0`: "a server a bench or a task brings up binds
+    to the one address its consumer is on" (CLAUDE.md). Stopped by the object
+    this function holds, never by a pattern -- `pkill -x` killed the live
+    transcriber for 22 s on 2026-09-25.
+    """
+    handler = type("_Answering", (_FixedStatus,), {"status": status})
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True,
+                              name=f"quiet-gate-test-{status}")
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def dead_port() -> int:
+    """A port nothing listens on, and one THIS process bound -- which is what
+    makes it reachable under the outbound-socket guard and what proves nothing
+    else was there (`tests/conftest.py`, `_bound_here`)."""
+    sock = socket.socket()
+    try:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+    finally:
+        sock.close()
+
+
+# -------------------------------------------------------------------- fixtures
+
+
+@pytest.fixture(autouse=True)
+def _own_onset_writer(tmp_path):
+    """Swap the process's speech-onset writer, and put it back.
+
+    `_append_run_row` taps `speech_onset.writer().note_run_state` on every
+    transition (`engine.py:4942-4944`), and `_store_shut_on_a_new_pending`
+    deliberately ends on PENDING -- which would leave the process's onset state
+    bound busy for whatever test ran next, exactly the defect
+    `test_playback_gates.py` left for `test_yield.py` in two of three shuffled
+    orders (CLAUDE.md, 2026-09-25). `set_writer` is the tree's own idiom for
+    it (`tests/rules/test_playback_gates.py:542-552`).
+    """
+    previous = speech_onset.set_writer(
+        speech_onset.OnsetWriter(str(tmp_path / "speech-onset.json")))
+    try:
+        yield
+    finally:
+        speech_onset.set_writer(previous)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_docker(monkeypatch):
+    """No test reaches the live docker; one that tries FAILS.
+
+    The gate's whole subprocess surface is `_docker`, so this is the one seam.
+    A test that needs an argv or a serve line installs its own stub over this
+    one and `monkeypatch` restores both in order. Without this fixture a test
+    that forgot `--serve-since` would quietly measure the box and pass on
+    gx10-1 alone -- and a test that depends on the live box is the fault this
+    file is under instruction to avoid.
+    """
+    def _refuse(args: list[str], timeout: float):
+        raise AssertionError(
+            "a test reached the live docker: docker " + " ".join(str(a) for a in args[:2]))
+
+    monkeypatch.setattr(GATE, "_docker", _refuse)
+
+
+@pytest.fixture(scope="module")
+def tier_a_ok():
+    """One server answering 200, used as Tier A, STT and TTS by the store
+    tests, so that THE OTHER THREE CLAUSES ARE OPEN and an exit code of 1 is
+    attributable to the clause under test."""
+    with answering(200) as url:
+        yield url
+
+
+@pytest.fixture
+def all_open(tier_a_ok):
+    """The argv that makes clauses 3 and 4 OPEN without touching the box."""
+    return ["--tier-a-url", tier_a_ok, "--stt-url", tier_a_ok, "--tts-url", tier_a_ok]
+
+
+# ------------------------------------------------------------- the entry point
+
+EARLY = "2026-01-01T00:00:00.000Z"
+
+
+def run_gate(capsys, argv: list[str]) -> tuple[int, dict | None]:
+    """`main(argv)` -> `(exit code, the printed JSON)`. The entry point, and
+    nothing but: argv in, exit code out. argparse's own `SystemExit` is an exit
+    code too, which is how the usage cases are read."""
+    try:
+        code = int(GATE.main(["--json", *argv]))
+    except SystemExit as exc:
+        code = 2 if exc.code is None else int(exc.code)
+    out = capsys.readouterr().out
+    start = out.find("\n{\n")
+    payload = None
+    if start >= 0:
+        with contextlib.suppress(json.JSONDecodeError):
+            payload = json.loads(out[start + 1:])
+    return code, payload
+
+
+def clause(payload: dict | None, number: int) -> dict:
+    assert payload is not None, "the gate printed no JSON reading"
+    return payload["clauses"][number - 1]
+
+
+def verdicts(payload: dict | None) -> list[str]:
+    assert payload is not None
+    return [c["verdict"] for c in payload["clauses"]]
+
+
+# ------------------------------------------------------------- store fixtures
+
+
+def _open_store(path: Path) -> Store:
+    return Store.open(path)
+
+
+def _store_open_on_a_finished_run(path: Path) -> str:
+    """PENDING, STREAMING, then FINAL, all in the window: the shape every
+    completed run leaves behind for ever. A right gate reads the LATEST state
+    per `run_id` and is OPEN; W1, which counts rows in PENDING or STREAMING,
+    reads 2 and is SHUT. 3,921 PENDING and 3,764 STREAMING rows sat in the live
+    store on 2026-09-26 and the wrong shape was read at every gate of a night
+    (CLAUDE.md, task 71)."""
+    with _open_store(path) as store:
+        run = new_run()
+        write_run_row(store, run, RunState.PENDING)
+        run.state = RunState.STREAMING
+        write_run_row(store, run, RunState.STREAMING)
+        run.total_ms = 1234
+        write_run_row(store, run, RunState.FINAL)
+        return run.run_id
+
+
+def _store_shut_on_a_new_pending(path: Path) -> str:
+    """A terminal row FOLLOWED BY a new PENDING. The other side of the same
+    disagreement: W2, which calls a `run_id` finished once it has any terminal
+    row, reads this as quiet. (The engine emits no second PENDING for one run;
+    this is an ORDER the writer does not produce, and it is here because it is
+    where the two readings differ.)"""
+    with _open_store(path) as store:
+        run = new_run()
+        run.total_ms = 900
+        write_run_row(store, run, RunState.FINAL)
+        write_run_row(store, run, RunState.PENDING)
+        return run.run_id
+
+
+def _store_with_three_finished_runs(path: Path) -> int:
+    """Three completed runs: six PENDING/STREAMING rows in the window, none in
+    flight. The live store's 7,685-row shape, hermetically."""
+    with _open_store(path) as store:
+        for _ in range(3):
+            run = new_run()
+            write_run_row(store, run, RunState.PENDING)
+            write_run_row(store, run, RunState.STREAMING)
+            run.total_ms = 700
+            write_run_row(store, run, RunState.FINAL)
+    return 6
+
+
+def _error_run(store: Store, exc: BaseException, trigger: str = "proactive") -> str:
+    run = new_run(trigger=trigger)
+    run.error = error_text(exc)
+    write_run_row(store, run, RunState.ERROR)
+    return run.run_id
+
+
+def _wrong_shape_text(db: Path, sql: str) -> object:
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
+    try:
+        return con.execute(sql).fetchone()[0]
+    finally:
+        con.close()
+
+
+def _store_with_errors_either_side_of_a_serve_line(path: Path) -> dict[str, str]:
+    """Engine-side errors, then a serve line, then the designed aborts.
+
+    Task 56's fault as a fixture: a warm that hit a LOADING engine logged
+    `TierUnavailable` 81 s before the serve line and held the gate shut for
+    ever. The two bounds are taken from the ROWS' OWN STAMPS, never from a
+    clock this test reads separately -- the store's `ts` carries milliseconds
+    and these writes take far less than one, so a stamp read beside them can
+    land on the same millisecond and the fixture stops discriminating (which is
+    what the bench harness's first run reported, 2026-09-26 12:06Z).
+    """
+    with _open_store(path) as store:
+        quiet = new_run()
+        write_run_row(store, quiet, RunState.PENDING)
+        quiet.total_ms = 800
+        write_run_row(store, quiet, RunState.FINAL)          # clause 1 stays OPEN
+        engine_ids = {
+            _error_run(store, exc) for exc in (
+                connect_error(), transport_error(),
+                _engine_error("a", 503, b'{"error":{"message":"engine overloaded"}}'))
+        }
+        # ONE MILLISECOND IS THE WHOLE FIXTURE. Without this the six rows land
+        # on the same stamp, `serve_before` and `serve_after` are equal and
+        # neither clause-2 exercise discriminates anything -- which is what the
+        # first run of this file reported, as the bench harness's first run had
+        # (2026-09-26 12:06Z and 13:04Z). The assertions below are the
+        # instrument; the sleep is not.
+        time.sleep(0.005)
+        benign_ids = {
+            _error_run(store, exc) for exc in (
+                ambient_aborted(), ambient_held(),
+                # A 4xx WHOSE BODY CONTAINS "503": a gate that hunts for a 5xx
+                # anywhere in the text calls this engine-side, and the
+                # structural parse of the writer's own format does not.
+                _engine_error("a", 400, b'{"error":{"message":"upstream said HTTP 503"}}'))
+        }
+        rows = store.query("runs", where={"state": "ERROR"}, order="id asc")
+        engine_side = [str(r["ts"]) for r in rows if r["run_id"] in engine_ids]
+        benign = [str(r["ts"]) for r in rows if r["run_id"] in benign_ids]
+    # The fixture is CHECKED, not assumed: with the bounds taken off the rows,
+    # `serve_after` must exclude every engine-side row and include no benign one.
+    assert len(engine_side) == 3 and len(benign) == 3, (engine_side, benign)
+    assert max(engine_side) < min(benign), (engine_side, benign)
+    return {"serve_before": min(engine_side), "serve_after": min(benign)}
+
+
+def _store_with_only_designed_aborts(path: Path) -> str:
+    """Only `AmbientAborted` and `AmbientHeld` rows. The priority system and
+    the yield rule working, both carrying the words "tier a" in their message.
+    A `LIKE '%tier a%'` gate reads SHUT here -- and on gx10-1 right now, on 7
+    such rows (3 AmbientAborted, 4 AmbientHeld since the engine's serve line,
+    read 2026-09-26 12:51Z)."""
+    with _open_store(path) as store:
+        for exc in (ambient_aborted(), ambient_aborted(), ambient_held()):
+            _error_run(store, exc)
+        rows = store.query("runs", where={"state": "ERROR"}, order="id asc")
+        return str(rows[0]["ts"])
+
+
+def _store_with_a_coarse_ts_column(path: Path, expression: str) -> str:
+    """A writer-written row whose `ts` is then coarsened by `expression`.
+
+    HAND-WRITTEN, and the only SQL write in this file: no writer produces a
+    malformed column, and the bound self-test's refusal ("a bound of a
+    different precision is refused, not silently used") cannot otherwise be
+    driven through the entry point.
+
+    TWO EXPRESSIONS, because one of them could not tell the self-test's checks
+    apart. `substr(ts,1,19)` trips the PRECISION check and the trailing-`Z`
+    check at once, so deleting either one left the test green: a mutant that
+    dropped the precision comparison survived (2026-09-26 13:2xZ, this file's
+    own seen-to-fail run). `substr(ts,1,19)||'Z'` is 20 characters and still
+    ends in `Z`, so only the precision comparison can refuse it. "A test per
+    guard cannot see a fault in their composition" runs the other way too: a
+    fixture that trips two guards proves neither.
+    """
+    run_id = _store_open_on_a_finished_run(path)
+    con = sqlite3.connect(path)
+    try:
+        con.execute(f"UPDATE runs SET ts = {expression}")  # noqa: S608 - a literal, above
+        con.commit()
+    finally:
+        con.close()
+    return run_id
+
+
+# =========================================================== the bound, traps
+
+
+def test_the_window_bound_is_a_required_argument(capsys, tmp_path, all_open):
+    """Trap 4. `ts >= ''` admits every row ever written, and on 2026-09-24 a
+    gate run without its argument parsing counted all 16 historical
+    `TierUnavailable` rows as current. There is no default to fall back to."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    code, payload = run_gate(capsys, ["--db", str(db), "--serve-since", EARLY, *all_open])
+    assert code == 2
+    assert payload is None, "a usage error produces no verdict at all"
+
+
+def test_a_window_of_zero_seconds_is_refused(capsys, tmp_path, all_open):
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "0", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 2
+    assert payload is None
+
+
+def test_an_empty_serve_bound_is_refused(capsys, tmp_path, all_open):
+    """Trap 4 again, on the other bound: the 2026-09-24 gate's own input."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", "", *all_open])
+    assert code == 2
+    assert payload is None
+
+
+def test_an_epoch_serve_bound_is_refused(capsys, tmp_path, all_open):
+    """Trap 2, the dangerous direction: an epoch cutoff against a TEXT column
+    returns EVERYTHING, because any text compares greater than any integer in
+    SQLite, and a 7-day window written that way returned the all-time count
+    and looked like data (task 89 B.5)."""
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    epoch = int(dt.datetime.now(dt.UTC).timestamp())
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", str(epoch), *all_open])
+    assert code == 2
+    assert payload is None
+    # The disagreement, asserted: the epoch bound as an INTEGER admits every
+    # ERROR row in the store, while the real bound admits only the three after
+    # the serve line.
+    sql = "SELECT count(*) FROM runs WHERE state='ERROR' AND ts >= :bound"
+    assert _wrong_shape(db, sql, bound=epoch) == 6
+    assert _wrong_shape(db, sql, bound=bounds["serve_after"]) == 3
+
+
+def test_a_space_separated_serve_bound_is_normalised_to_the_stores_T_shape(
+        capsys, tmp_path, all_open):
+    """Trap 1. `datetime('now',...)` returns a SPACE where the column has a
+    `T`, and `T` sorts above a space, so the comparison silently does not
+    filter: 63 rows were reported in a fifteen-minute window that held none
+    (task 39). The gate uses no SQLite date function at all and normalises the
+    operator's bound to the column's own shape."""
+    db = tmp_path / "runs.db"
+    _store_with_errors_either_side_of_a_serve_line(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", "2020-01-01 00:00:00", *all_open])
+    assert code == 1, "every ERROR row is after a bound in 2020, so clause 2 is SHUT"
+    assert verdicts(payload) == ["OPEN", "SHUT", "OPEN", "OPEN"]
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] == "2020-01-01T00:00:00.000Z"
+    assert len(c2["serve_line"]) == 24
+    assert c2["engine_side_since_serve"] == 3
+    # The disagreement, as the comparison itself: a row three hours BEFORE a
+    # space-separated bound is admitted by it, because `T` (0x54) sorts above a
+    # space (0x20); the normalised bound excludes it.
+    assert _sqlite_answer("SELECT '2026-09-26T09:00:00.000Z' >= '2026-09-26 11:51:57'") == 1
+    assert _sqlite_answer("SELECT '2026-09-26T09:00:00.000Z' >= '2026-09-26T11:51:57.000Z'") == 0
+
+
+def test_a_second_precision_Z_bound_keeps_its_own_boundary_second(capsys, tmp_path, all_open):
+    """Trap 3, one second short. `'.'` (0x2E) sorts below `'Z'` (0x5A), so
+    `'...41.475Z' >= '...41Z'` is FALSE and a bound written with a trailing `Z`
+    at a coarser precision drops every row in its own boundary second
+    (2026-09-24, 27 rows against 28).
+
+    THE DISCRIMINATING CASE: the serve line is given at second precision WITH
+    the `Z`, in the same second as the first engine-side ERROR row. The gate
+    truncates to the column's precision and SEES the row -- clause 2 SHUT. A
+    gate that passed the operator's bound through would read the row as older
+    than the serve line and call the engine quiet.
+    """
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    coarse = bounds["serve_before"][:19] + "Z"
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", coarse, *all_open])
+    assert code == 1
+    assert verdicts(payload) == ["OPEN", "SHUT", "OPEN", "OPEN"], \
+        "the SHUT must come from clause 2 alone"
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] == bounds["serve_before"][:19] + ".000Z"
+    assert c2["engine_side_since_serve"] == 3
+    trap, right = _right_and_wrong_bound_counts(db, coarse, c2["serve_line"])
+    assert trap < right, (trap, right)
+
+
+@pytest.mark.parametrize(
+    ("expression", "length"),
+    [
+        # 20 characters and STILL ending in `Z`, so the precision comparison is
+        # the only check that can refuse it. See the fixture's docstring.
+        ("substr(ts, 1, 19) || 'Z'", 20),
+        ("substr(ts, 1, 19)", 19),
+    ],
+)
+def test_a_bound_of_a_precision_the_column_does_not_carry_is_refused(
+        capsys, tmp_path, all_open, expression, length):
+    """The bound self-test, driven to FAIL. It runs on every invocation inside
+    the connection that will answer the clauses, and a gate that cannot trust
+    its bound produces no verdict: exit 2, not a comfortable OPEN."""
+    db = tmp_path / "runs.db"
+    _store_with_a_coarse_ts_column(db, expression)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 2
+    assert payload is not None and payload["bound_self_tests_passed"] is False
+    assert payload["bound_self_tests"][0]["column_length"] == length
+    assert payload["bound_self_tests"][0]["bound_length"] == 24
+
+
+def test_the_bound_self_test_passes_on_a_store_the_writer_wrote(capsys, tmp_path, all_open):
+    """The control for the test above: the same self-test on the writer's own
+    column shape. A refusal that fires on everything is not a check."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    assert payload is not None and payload["bound_self_tests_passed"] is True
+    assert all(t["column_length"] == t["bound_length"] for t in payload["bound_self_tests"])
+
+
+# ================================================================== clause 1
+
+
+def test_clause_1_is_open_when_a_runs_latest_state_is_terminal(capsys, tmp_path, all_open):
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    assert verdicts(payload) == ["OPEN"] * 4
+    assert clause(payload, 1)["in_flight"] == 0
+    # W1, the shape that shipped: it counts the two non-terminal rows this
+    # finished run left behind and would hold the gate shut.
+    assert _wrong_shape(db, W1_COUNT_PENDING_ROWS, bound=EARLY) == 2
+
+
+def test_clause_1_is_shut_when_a_runs_latest_state_is_non_terminal(capsys, tmp_path, all_open):
+    db = tmp_path / "runs.db"
+    run_id = _store_shut_on_a_new_pending(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 1
+    assert verdicts(payload) == ["SHUT", "OPEN", "OPEN", "OPEN"], \
+        "the SHUT must come from clause 1 alone"
+    c1 = clause(payload, 1)
+    assert c1["in_flight"] == 1
+    assert [r["run_id"] for r in c1["in_flight_runs"]] == [run_id]
+    assert c1["in_flight_runs"][0]["state"] == "PENDING"
+    # W2, the other shape: this run HAS a terminal row, so a gate asking that
+    # question calls it finished and opens.
+    assert _wrong_shape(db, W2_ANY_TERMINAL_ROW_IS_DONE, bound=EARLY) == 0
+
+
+def test_clause_1_does_not_count_historical_pending_and_streaming_rows(
+        capsys, tmp_path, all_open):
+    """`runs` holds one row per state TRANSITION, so every completed run leaves
+    a PENDING and a STREAMING row behind for ever -- 7,685 of them in the live
+    store on 2026-09-26. The clause is the LATEST state per `run_id`."""
+    db = tmp_path / "runs.db"
+    left_behind = _store_with_three_finished_runs(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    assert clause(payload, 1)["in_flight"] == 0
+    assert _wrong_shape(db, W1_COUNT_PENDING_ROWS, bound=EARLY) == left_behind == 6
+
+
+def test_clause_1_reports_the_window_against_its_all_time_control(capsys, tmp_path, all_open):
+    """"A windowed count is checked against its all-time control in the same
+    call; equal is the instrument, not the answer" -- so the gate prints both
+    and flags the equality."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    c1 = clause(payload, 1)
+    assert c1["rows_in_window"] == 3 and c1["rows_all_time"] == 3
+    assert c1["window_equals_all_time"] is True
+
+
+# ================================================================== clause 2
+
+
+def test_clause_2_is_open_for_engine_side_errors_before_the_serve_line(
+        capsys, tmp_path, all_open):
+    """Task 56: a fixed window false-positives on every planned boot, which is
+    exactly when the brain most needs restarting. The bound is the engine's own
+    serve line."""
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", bounds["serve_after"], *all_open])
+    assert code == 0
+    c2 = clause(payload, 2)
+    assert c2["engine_side_since_serve"] == 0
+    assert c2["error_rows_since_serve"] == 3 and c2["error_rows_all_time"] == 6
+    # W3 reads the three rows AFTER the serve line -- two designed aborts and
+    # our own 400 -- and holds the gate shut.
+    assert _wrong_shape(db, W3_LIKE_TIER_A, serve=bounds["serve_after"]) == 3
+
+
+def test_clause_2_is_shut_for_engine_side_errors_since_the_serve_line(
+        capsys, tmp_path, all_open):
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", bounds["serve_before"], *all_open])
+    assert code == 1
+    assert verdicts(payload) == ["OPEN", "SHUT", "OPEN", "OPEN"], \
+        "the SHUT must come from clause 2 alone"
+    c2 = clause(payload, 2)
+    assert c2["engine_side_since_serve"] == 3
+    # Class names and counts, never the error text.
+    assert sorted(c2["breakdown"]) == [
+        "ENGINE-SIDE EngineError HTTP 503 (tier a)",
+        "ENGINE-SIDE TierUnavailable (tier a)",
+        "not engine-side AmbientAborted",
+        "not engine-side AmbientHeld",
+        "not engine-side EngineError HTTP 400 (tier a)",
+    ]
+
+
+def test_clause_2_does_not_count_the_designed_aborts_or_the_yield_rule(
+        capsys, tmp_path, all_open):
+    """`AmbientAborted ... aborted_for_voice` is the priority system working
+    and `AmbientHeld` is the yield rule, raised before anything is sent. A
+    `LIKE '%tier a%'` pattern matched them and held a gate shut indefinitely
+    (CLAUDE.md, task 56); both messages contain the words "tier a", which is
+    why this fixture discriminates and a tidier one would not."""
+    db = tmp_path / "runs.db"
+    first = _store_with_only_designed_aborts(db)
+    serve = first[:19] + ".000Z"
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", serve, *all_open])
+    assert code == 0
+    c2 = clause(payload, 2)
+    assert c2["engine_side_since_serve"] == 0
+    assert c2["error_rows_since_serve"] == 3
+    assert c2["breakdown"] == {"not engine-side AmbientAborted": 2,
+                               "not engine-side AmbientHeld": 1}
+    # The wrong gate, on the same rows: SHUT, indefinitely.
+    assert _wrong_shape(db, W3_LIKE_TIER_A, serve=serve) == 3
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "engine_side"),
+    [
+        # OUR OWN bad request, not the engine failing. Its body carries "503"
+        # on purpose: a gate that hunts for three digits anywhere in the text
+        # calls this engine-side. The status is taken from the writer's own
+        # FIXED POSITION instead.
+        (400, b'{"error":{"message":"upstream said HTTP 503"}}', 0),
+        (404, b'{"error":{"message":"no such model"}}', 0),
+        (500, b'{"error":{"message":"internal"}}', 1),
+        (503, b'{"error":{"message":"engine overloaded"}}', 1),
+    ],
+)
+def test_clause_2_reads_an_engine_errors_status_from_its_fixed_position(
+        capsys, tmp_path, all_open, status, body, engine_side):
+    db = tmp_path / "runs.db"
+    with _open_store(db) as store:
+        _error_run(store, _engine_error("a", status, body))
+        rows = store.query("runs", where={"state": "ERROR"}, order="id asc")
+        serve = str(rows[0]["ts"])[:19] + ".000Z"
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", serve, *all_open])
+    c2 = clause(payload, 2)
+    assert c2["engine_side_since_serve"] == engine_side
+    assert code == (1 if engine_side else 0)
+    assert f"HTTP {status}" in " ".join(c2["breakdown"])
+
+
+def test_clause_2_fails_when_the_serve_line_cannot_be_established(
+        capsys, monkeypatch, tmp_path, all_open):
+    """"A clause that cannot be evaluated is not a clause that passed." The
+    stub answers the way `docker inspect` answered for a name that does not
+    resolve on gx10-1 (`exit 1`, `error: no such object: ...`)."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+
+    def _missing(args, timeout):
+        return 1, "", "error: no such object: no-such-container-quiet-gate\n"
+
+    monkeypatch.setattr(GATE, "_docker", _missing)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--engine-container", "no-such-container-quiet-gate",
+                                      *all_open])
+    assert code == 1
+    c2 = clause(payload, 2)
+    assert c2["verdict"] == "FAILED"
+    assert c2["serve_line"] is None
+    assert "could not establish" in c2["reason"]
+
+
+def test_the_serve_line_is_read_from_stderr_as_well_as_stdout(
+        capsys, monkeypatch, tmp_path, all_open):
+    """uvicorn writes `Application startup complete` to the container's STDERR,
+    and the gate's first run (2026-09-26 12:01Z) read clause 2 as FAILED
+    because it scanned stdout alone while the hand command that found the line
+    had merged the two with `2>&1`."""
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = "2026-09-26T00:00:00.000000000Z"
+    stderr_line = f"{bounds['serve_after']} INFO:     Application startup complete.\n"
+
+    def _docker(args, timeout):
+        if args[0] == "inspect":
+            return 0, started + "\n", ""
+        return 0, "", stderr_line          # logs: the serve line on STDERR only
+
+    monkeypatch.setattr(GATE, "_docker", _docker)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db), *all_open])
+    assert code == 0
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] == bounds["serve_after"]
+    assert c2["engine_side_since_serve"] == 0
+
+
+def test_the_latest_serve_line_is_taken_so_an_in_container_restart_is_seen(
+        capsys, monkeypatch, tmp_path, all_open):
+    """Two serve lines, one at boot and one from a later restart inside the
+    container: the LATER one bounds the clause, or every error from before it
+    holds the gate shut for ever."""
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    early = "2026-09-26T00:00:00.000Z INFO:     Application startup complete.\n"
+    late = f"{bounds['serve_after']} INFO:     Application startup complete.\n"
+
+    def _docker(args, timeout):
+        if args[0] == "inspect":
+            return 0, "2026-09-26T00:00:00.000000000Z\n", ""
+        # The gate reads TWO bounded slices: the boot slice (`--since`
+        # StartedAt) sees the boot's line only, and the backwards `--tail` read
+        # sees both -- which is exactly why the tail read exists.
+        return (0, early, "") if "--since" in args else (0, early + late, "")
+
+    monkeypatch.setattr(GATE, "_docker", _docker)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db), *all_open])
+    assert code == 0
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] == bounds["serve_after"], "the LATER serve line bounds the clause"
+    assert "3 serve line(s) seen; latest taken" in c2["serve_line_note"]
+    assert c2["engine_side_since_serve"] == 0
+
+
+# ================================================================== clause 3
+
+
+def test_clause_3_is_open_when_tier_a_answers_200_and_an_override_says_so(capsys, tmp_path):
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    with answering(200) as url:
+        code, payload = run_gate(capsys, [
+            "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+            "--tier-a-url", url, "--stt-url", url, "--tts-url", url])
+    assert code == 0
+    c3 = clause(payload, 3)
+    assert c3["verdict"] == "OPEN" and c3["reading"] == "answered 200"
+    assert "OPERATOR OVERRIDE" in c3["tier_a"]["source"], \
+        "an override is labelled one, so nobody reads it as a measurement"
+    assert c3["probe"]["probed"].endswith("/v1/models")
+
+
+def test_clause_3_probes_the_port_it_read_from_the_engines_argv(
+        capsys, monkeypatch, tmp_path, tier_a_ok):
+    """The fault this closes: on 2026-09-26 a probe of `:8000` against an
+    engine serving on `--port 18300` read `000`, indistinguishable from a dead
+    service. The port comes out of the container's live argv, and the argv used
+    here is the captured sample with ONE token changed -- the port of a server
+    this test started."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    port = int(tier_a_ok.rsplit(":", 1)[1])
+    argv = _argv_with_port(LIVE_ENGINE_ARGV, port)
+    assert "18300" not in argv, "the sample's own port must have been replaced"
+
+    def _docker(args, timeout):
+        if "{{json .Args}}" in args[2]:
+            return 0, json.dumps({"path": argv[0], "args": argv[1:]}), ""
+        return 0, "2026-09-26T00:00:00.000000000Z\n", ""
+
+    monkeypatch.setattr(GATE, "_docker", _docker)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--stt-url", tier_a_ok, "--tts-url", tier_a_ok])
+    assert code == 0
+    c3 = clause(payload, 3)
+    assert c3["verdict"] == "OPEN"
+    assert c3["tier_a"]["url"] == f"http://127.0.0.1:{port}"
+    assert c3["tier_a"]["source"] == "docker inspect qwen38-flash"
+    assert c3["tier_a"]["argv_tokens"] == len(argv)
+    assert f"--port {port}" in c3["tier_a"]["detail"]
+
+
+def test_clause_3_fails_and_assumes_nothing_when_the_argv_cannot_be_read(
+        capsys, monkeypatch, tmp_path, tier_a_ok):
+    """"I could not find it" and "it is not running" are different answers
+    (task 99 G.1). The clause FAILS -- and 18300 appears nowhere in the
+    reading, because a fallback that happens to be right today is a gate that
+    is silently wrong at the next swap."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+
+    def _docker(args, timeout):
+        return 1, "", "error: no such object: qwen38-flash\n"
+
+    monkeypatch.setattr(GATE, "_docker", _docker)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--stt-url", tier_a_ok, "--tts-url", tier_a_ok])
+    assert code == 1
+    c3 = clause(payload, 3)
+    assert c3["verdict"] == "FAILED"
+    assert c3["tier_a"]["url"] is None and c3["probe"] is None
+    assert "18300" not in json.dumps(c3) and "8000" not in json.dumps(c3)
+
+
+def test_clause_3_fails_when_the_argv_carries_no_port(
+        capsys, monkeypatch, tmp_path, tier_a_ok):
+    """An absent `--port` is unreadable, not vLLM's default: that default is
+    8000, which is the exact wrong port the whole clause exists to stop."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    argv = _argv_without(LIVE_ENGINE_ARGV, "--port")
+    assert "--port" not in argv
+
+    def _docker(args, timeout):
+        if "{{json .Args}}" in args[2]:
+            return 0, json.dumps({"path": argv[0], "args": argv[1:]}), ""
+        return 0, "2026-09-26T00:00:00.000000000Z\n", ""
+
+    monkeypatch.setattr(GATE, "_docker", _docker)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--stt-url", tier_a_ok, "--tts-url", tier_a_ok])
+    assert code == 1
+    c3 = clause(payload, 3)
+    assert c3["verdict"] == "FAILED"
+    assert "no --port" in c3["tier_a"]["detail"]
+    assert c3["tier_a"]["argv_tokens"] == len(argv)
+    assert "8000" not in json.dumps(c3)
+
+
+def test_the_probe_of_a_dead_port_is_not_the_same_answer_as_a_non_200(
+        capsys, tmp_path, tier_a_ok):
+    """The two readings the whole gate turns on, side by side in one test so
+    they cannot drift into each other: a server that ANSWERED non-200 is a
+    server that is there, and a port nothing listens on is `000`. Conflating
+    them is how a wrong port reads as a dead engine."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    base = ["--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+            "--stt-url", tier_a_ok, "--tts-url", tier_a_ok]
+
+    dead = f"http://127.0.0.1:{dead_port()}"
+    code_dead, payload_dead = run_gate(capsys, [*base, "--tier-a-url", dead])
+    with answering(503) as url:
+        code_503, payload_503 = run_gate(capsys, [*base, "--tier-a-url", url])
+
+    assert code_dead == 1 and code_503 == 1
+    c3_dead, c3_503 = clause(payload_dead, 3), clause(payload_503, 3)
+    assert c3_dead["verdict"] == c3_503["verdict"] == "SHUT"
+    assert c3_dead["reading"].startswith("DID NOT ANSWER")
+    assert c3_dead["probe"]["answered"] is False and c3_dead["probe"]["status"] == "000"
+    assert c3_503["reading"] == "ANSWERED 503, not 200"
+    assert c3_503["probe"]["answered"] is True and c3_503["probe"]["status"] == 503
+    assert c3_dead["reading"] != c3_503["reading"]
+
+
+# ================================================================== clause 4
+
+
+@pytest.mark.parametrize("status", [401, 404, 426, 200])
+def test_clause_4_reads_any_http_status_as_answering(capsys, tmp_path, status):
+    """With the speech box dead (gx10-2 wedged 2026-09-24 16:41Z) Ryan's words
+    never reached the brain, no `runs` row was created to be in flight or to
+    fail, Tier A answered 200, and the first three clauses read OPEN through
+    the whole hour. So the fourth clause asks whether a turn can BEGIN -- and
+    ANY status means a server is there.
+
+    THE BRIEF THAT ORDERED THIS SAID 426/400/404 AND WAS NOT EXHAUSTIVE: the
+    live STT and TTS both answer 401 (gx10-1, 2026-09-26 12:51Z), which is why
+    this is a parametrised test and not a comment.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    with answering(status) as url, answering(200) as tier_a:
+        stt = "ws://" + url.removeprefix("http://") + "/v1/realtime"
+        code, payload = run_gate(capsys, [
+            "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+            "--tier-a-url", tier_a, "--stt-url", stt, "--tts-url", url])
+    assert code == 0
+    c4 = clause(payload, 4)
+    assert c4["verdict"] == "OPEN"
+    assert c4["stt"]["answered"] is True and c4["stt"]["status"] == status
+    assert c4["tts"]["answered"] is True and c4["tts"]["status"] == status
+    # A `ws://` URL is probed over HTTP at the same authority and path.
+    assert c4["stt"]["probed"].startswith("http://") and \
+        c4["stt"]["probed"].endswith("/v1/realtime")
+
+
+@pytest.mark.parametrize("dead_side", ["stt", "tts"])
+def test_clause_4_is_shut_when_either_speech_endpoint_does_not_answer(
+        capsys, tmp_path, dead_side):
+    """BOTH sides, because a clause that checks the STT and forgets the TTS
+    passes every test written for the STT."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    dead = f"http://127.0.0.1:{dead_port()}"
+    # Tier A answers 200 and the live speech endpoint answers 401, as both
+    # really do on this box: clause 3 wants a 200 and clause 4 wants an answer.
+    with answering(200) as tier_a, answering(401) as alive:
+        stt = dead if dead_side == "stt" else alive
+        tts = dead if dead_side == "tts" else alive
+        code, payload = run_gate(capsys, [
+            "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+            "--tier-a-url", tier_a, "--stt-url", stt, "--tts-url", tts])
+    assert code == 1
+    assert verdicts(payload) == ["OPEN", "OPEN", "OPEN", "SHUT"], \
+        "the SHUT must come from clause 4 alone"
+    c4 = clause(payload, 4)
+    assert c4[dead_side]["answered"] is False
+    assert c4["stt" if dead_side == "tts" else "tts"]["answered"] is True
+    assert "NOT ANSWERING" in c4["reading"]
+
+
+# ======================================= the argv reader, over captured samples
+
+
+@pytest.mark.parametrize("sample", [LIVE_ENGINE_ARGV, RETAINED_ENGINE_ARGV])
+def test_the_argv_reader_takes_the_port_out_of_a_captured_sample(sample):
+    url, detail = GATE.tier_a_url_from_argv(sample)
+    assert url == "http://127.0.0.1:18300"
+    assert "--port 18300" in detail and "--host 127.0.0.1" in detail
+    # The sample carries a JSON blob as one token; a token that is not a flag
+    # cannot be mistaken for one.
+    assert any(t.startswith("{") for t in sample)
+
+
+def test_the_argv_reader_takes_the_equals_spelling_too():
+    argv = ["vllm", "serve", "m", "--host=127.0.0.1", "--port=18300"]
+    assert GATE.tier_a_url_from_argv(argv)[0] == "http://127.0.0.1:18300"
+
+
+def test_the_last_port_wins_as_argparse_would():
+    argv = ["vllm", "serve", "m", "--port", "8000", "--host", "127.0.0.1", "--port", "18300"]
+    assert GATE.tier_a_url_from_argv(argv)[0] == "http://127.0.0.1:18300"
+
+
+@pytest.mark.parametrize(
+    ("host", "expected", "note"),
+    [
+        ("0.0.0.0", "http://127.0.0.1:18300", "every interface"),
+        ("::", "http://[::1]:18300", "every interface"),
+        ("127.0.0.2", "http://127.0.0.2:18300", ""),
+    ],
+)
+def test_an_address_meaning_every_interface_is_probed_on_loopback(host, expected, note):
+    url, detail = GATE.tier_a_url_from_argv(["vllm", "serve", "m", "--host", host,
+                                             "--port", "18300"])
+    assert url == expected
+    assert host in detail
+    assert (note in detail) if note else ("every interface" not in detail)
+
+
+def test_an_absent_host_is_loopback_and_says_so():
+    url, detail = GATE.tier_a_url_from_argv(["vllm", "serve", "m", "--port", "18300"])
+    assert url == "http://127.0.0.1:18300"
+    assert "no --host in the argv" in detail
+
+
+@pytest.mark.parametrize(
+    ("argv", "why"),
+    [
+        ([], "empty"),
+        (_argv_without(LIVE_ENGINE_ARGV, "--port"), "no --port"),
+        (["vllm", "serve", "m", "--host", "127.0.0.1", "--port"], "no --port"),
+        (["vllm", "serve", "m", "--port", "--host", "127.0.0.1"], "no --port"),
+        (["vllm", "serve", "m", "--port", "18300", "--port"], "no --port"),
+        (["vllm", "serve", "m", "--port", "notaport"], "not a port number"),
+        (["vllm", "serve", "m", "--port", "0"], "not a port number"),
+        (["vllm", "serve", "m", "--port", "65536"], "not a port number"),
+    ],
+)
+def test_an_argv_the_reader_does_not_understand_raises_instead_of_defaulting(argv, why):
+    """Every one of these is an "I could not find it", and none of them is a
+    port. A dangling `--port` ERASES an earlier value on purpose: the argv is
+    then not something this function understands, and saying so is the point."""
+    with pytest.raises(GATE.EngineArgvUnreadable) as excinfo:
+        GATE.tier_a_url_from_argv(argv)
+    assert why in str(excinfo.value)
+
+
+def test_read_engine_argv_parses_the_captured_inspect_output(monkeypatch):
+    """The impure half, against `docker inspect`'s own stdout for the live
+    container. `.Path` + `.Args` IS the live argv."""
+    seen: list[list[str]] = []
+
+    def _docker(args, timeout):
+        seen.append(list(args))
+        return 0, LIVE_INSPECT_STDOUT, ""
+
+    monkeypatch.setattr(GATE, "_docker", _docker)
+    argv, source = GATE.read_engine_argv("qwen38-flash", 15.0)
+    assert argv == LIVE_ENGINE_ARGV
+    assert source == "docker inspect qwen38-flash"
+    # The CONTAINER NAME is the handle, and `docker exec` is never reached.
+    assert seen == [["inspect", "--format", GATE.INSPECT_ARGV_FORMAT, "qwen38-flash"]]
+
+
+@pytest.mark.parametrize(
+    ("rc", "out", "err", "why"),
+    [
+        (1, "", "error: no such object: qwen38-flash\n", "exit 1"),
+        (0, "not json at all\n", "", "unparseable"),
+        (0, '{"path": "vllm"}\n', "", "unparseable"),
+    ],
+)
+def test_read_engine_argv_says_it_could_not_read_rather_than_guessing(
+        monkeypatch, rc, out, err, why):
+    monkeypatch.setattr(GATE, "_docker", lambda args, timeout: (rc, out, err))
+    argv, source = GATE.read_engine_argv("qwen38-flash", 15.0)
+    assert argv is None
+    assert why in source
+    assert "18300" not in source and "8000" not in source
+
+
+def test_a_docker_that_is_not_there_is_a_reason_and_not_a_traceback(monkeypatch):
+    """A gate never raises: the box may have no docker at all."""
+    def _explode(args, timeout):
+        raise FileNotFoundError("docker")
+
+    monkeypatch.setattr(GATE, "_docker", _explode)
+    argv, source = GATE.read_engine_argv("qwen38-flash", 15.0)
+    assert argv is None and "FileNotFoundError" in source
+
+
+# ============================================ the tool's own load-bearing shape
+
+
+def test_the_gate_imports_nothing_from_brain():
+    """LOAD-BEARING, and the reason the gate is a copy and not an import: a
+    half-applied refactor leaves `brain` un-importable for about a minute
+    (gx10-1, 2026-09-25 05:5xZ), and that is exactly the minute a gate is
+    wanted. THE TESTS IMPORT THE WRITER; THE TOOL DOES NOT."""
+    tree = ast.parse(TOOL_PATH.read_text())
+    imported: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.append(node.module)
+    assert imported, "the AST walk found no imports at all, so it proves nothing"
+    offenders = [name for name in imported if name == "brain" or name.startswith("brain.")]
+    assert offenders == [], offenders
+
+
+def _identifiers_and_operators(path: Path) -> str:
+    """The tool's code with every string literal and comment dropped: what is
+    left is names and punctuation, where a function called `pgrep_engine` would
+    live."""
+    with path.open() as handle:
+        return " ".join(
+            token.string for token in tokenize.generate_tokens(handle.readline)
+            if token.type not in (tokenize.COMMENT, tokenize.STRING)
+        )
+
+
+def _strings_that_are_not_docstrings(path: Path) -> list[str]:
+    """Every string constant in the tool except the docstrings.
+
+    A pattern match is necessarily a STRING (`["pgrep", "-f", name]`), and the
+    docstrings are the prose that FORBIDS one -- so a check over the whole file
+    matches the warning and a check over the code alone matches neither. This
+    file's first attempt did the latter and a mutant that added
+    `["pgrep", "-f", container]` survived it (2026-09-26 13:2xZ).
+    """
+    tree = ast.parse(path.read_text())
+    prose: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef
+                          | ast.AsyncFunctionDef):
+            continue
+        first = node.body[0] if node.body else None
+        if (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)):
+            prose.add(id(first.value))
+    return [node.value for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str)
+            and id(node) not in prose]
+
+
+def test_the_gate_never_looks_for_a_process_by_pattern():
+    """`pgrep -f` matches the SEARCHER's own command line and has twice
+    reported nonsense on this box (task 40 B.4, and the same worker four hours
+    later with the pattern inside its own command). The fix is a different tool,
+    never a more careful pattern: the container NAME. `pkill` is here for the
+    same reason -- the gate stops nothing, and `pkill -x` killed the live
+    transcriber for 22 s on 2026-09-25."""
+    code = _identifiers_and_operators(TOOL_PATH)
+    literals = _strings_that_are_not_docstrings(TOOL_PATH)
+    assert "subprocess" in code, "the tokenizer found no code at all, so this proves nothing"
+    assert any("inspect" in s for s in literals), \
+        "the AST found no payload strings, so this proves nothing"
+    for forbidden in ("pgrep", "pkill", "killall"):
+        assert forbidden not in code, forbidden
+        assert not [s for s in literals if forbidden in s], forbidden
+
+
+def test_every_docker_call_a_whole_gate_read_makes_is_a_permitted_read(
+        capsys, monkeypatch, tmp_path, tier_a_ok):
+    """`docker exec` is refused and stays refused; `docker inspect` and `docker
+    logs` are the permitted reads. Read at RUNTIME, over a whole gate call that
+    reads both the serve line and the argv, because the serve-line reader
+    builds its argument lists in a variable and a source-level check would have
+    to guess at them."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    port = int(tier_a_ok.rsplit(":", 1)[1])
+    argv = _argv_with_port(LIVE_ENGINE_ARGV, port)
+    calls: list[list[str]] = []
+
+    def _docker(args, timeout):
+        calls.append([str(a) for a in args])
+        if args[0] == "inspect" and "{{json .Args}}" in args[2]:
+            return 0, json.dumps({"path": argv[0], "args": argv[1:]}), ""
+        if args[0] == "inspect":
+            return 0, "2026-09-26T00:00:00.000000000Z\n", ""
+        return 0, "", "2026-09-26T00:00:01.000Z INFO:     Application startup complete.\n"
+
+    monkeypatch.setattr(GATE, "_docker", _docker)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db),
+        "--stt-url", tier_a_ok, "--tts-url", tier_a_ok])
+    assert code == 0
+    assert verdicts(payload) == ["OPEN"] * 4
+    assert [call[0] for call in calls] == ["inspect", "logs", "logs", "inspect"], calls
+    assert all(GATE.DEFAULT_CONTAINER in call for call in calls), calls
+
+
+def test_the_hand_written_error_format_is_still_the_writers_own():
+    """The one expression this file reproduces by hand, checked against the
+    writer's source. The bench harness checked it against the live store's own
+    39 ERROR rows; a test cannot do that without depending on the live box, so
+    it reads the statement instead."""
+    source = ENGINE_SOURCE.read_text()
+    assert 'run.error = f"{type(exc).__name__}: {exc}"' in source
+    # And the expression this file uses produces that shape.
+    assert error_text(ValueError("x")) == "ValueError: x"
+
+
+def test_the_state_names_copied_into_the_gate_are_still_the_writers():
+    """Every name in the gate is a COPY with its `file:line`, and a copy that
+    has drifted is a reader naming a state no writer writes. So the copies are
+    compared against `brain.turn.states` -- which this test imports and the
+    tool must not."""
+    assert GATE.ALL_STATES == tuple(state.name for state in RunState)
+    assert set(GATE.TERMINAL_STATES) == {s.name for s in RunState if s.terminal}
+    assert set(GATE.NON_TERMINAL_STATES) == {s.name for s in RunState if not s.terminal}
+    assert GATE.NON_TERMINAL_STATES == ("PENDING", "STREAMING")
+    # `runs.state` carries the member NAME (`RunState.stored`), never the wire
+    # spelling, which is lowercase.
+    assert {s.stored for s in RunState} == set(GATE.ALL_STATES)
+
+
+def test_the_timestamp_shape_copied_into_the_gate_round_trips_the_writers_own(tmp_path):
+    """The bound is built in Python to the precision the column carries. The
+    proof is a stamp the WRITER wrote: normalising it must not change it."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    written = str(_wrong_shape_text(db, "SELECT max(ts) FROM runs"))
+    assert GATE.normalise_store_ts(written) == written
+    assert len(written) == 24 and written[10] == "T" and written.endswith("Z")
+    assert len(GATE._iso_ms(dt.datetime.now(dt.UTC))) == len(written)
+
+
+def test_the_tool_under_test_is_the_one_beside_this_file():
+    """The receipt that a run in a worktree measured that worktree. The module
+    was loaded from `parents[1]/tools/quiet_gate.py`, so if this file is the
+    worktree's then so is the gate; a run whose gate came from the live tree
+    would fail here (CLAUDE.md, task 106 D's "agreement with itself about the
+    wrong environment")."""
+    assert Path(GATE.__file__).resolve() == TOOL_PATH.resolve()
+    assert Path(GATE.__file__).resolve().parents[1] == Path(__file__).resolve().parents[1]
