@@ -1,0 +1,326 @@
+# task 113 Part A, gx10-1, run at 2026-09-26T17:15:08.688Z
+# store /home/ryan/.local/share/hexapod/hexapod.db opened file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro
+# GAP_S 30.0  GRACE_S 4.0  WINDOW_DAYS 14  PAIR_EXCLUSIONS ()
+
+==============================================================================
+CENSUS 0: the ts column's own shape, before any bound is built
+  SELECT typeof(ts), length(ts), COUNT(*) ... source='perception' -> [('text', 24, 146154)]
+  MIN(ts), MAX(ts) -> ('2026-09-11T23:56:34.817Z', '2026-09-26T17:14:59.665Z')
+
+CENSUS 1: every event name under source='perception' matching 'person%',
+          all-time, against the brief's list of five
+    person.enter                     2009
+    person.leave                     933
+    person.identity_resolved         426
+    person.reappear                  352
+  the brief's five, each asked for on its own (any source | perception):
+    person.enter                       2009 |   2009
+    person.leave                        933 |    933
+    person.reappear                     352 |    352
+    person.identity_resolved            426 |    426
+    person.key_migrated                   0 |      0   <-- ZERO ROWS
+    person.arrive                         0 |      0   <-- ZERO ROWS
+  control, a wider net for any name the brief omits:
+    perception     person.enter                     2009
+    perception     person.leave                     933
+    perception     person.identity_resolved         426
+    perception     person.reappear                  352
+
+CENSUS 2: the FIELD names on the presence rows (names only, never values),
+          with json_type so an absent key is told from a present-but-null one
+    person.enter  (2009 rows)
+        pid              present on  2009   json_type=null on 86
+        key              present on  2009   json_type=null on 0
+        identity         present on  2009   json_type=null on 1991
+        event            present on  2009   json_type=null on 0
+        at               present on  2009   json_type=null on 0
+        retired_from     present on  1293   json_type=null on 0
+    person.reappear  (352 rows)
+        pid              present on   352   json_type=null on 1
+        key              present on   352   json_type=null on 0
+        identity         present on   352   json_type=null on 114
+        event            present on   352   json_type=null on 0
+        away_s           present on   352   json_type=null on 0
+        at               present on   352   json_type=null on 0
+        retired_from     present on    21   json_type=null on 0
+    person.leave  (933 rows)
+        present_s        present on   933   json_type=null on 0
+        pid              present on   933   json_type=null on 50
+        key              present on   933   json_type=null on 0
+        identity         present on   933   json_type=null on 610
+        event            present on   933   json_type=null on 0
+        at               present on   933   json_type=null on 0
+        retired_from     present on    26   json_type=null on 0
+    person.identity_resolved  (426 rows)
+        was_key          present on   426   json_type=null on 0
+        pid              present on   426   json_type=null on 0
+        key              present on   426   json_type=null on 0
+        identity         present on   426   json_type=null on 0
+        event            present on   426   json_type=null on 0
+        at               present on   426   json_type=null on 0
+    $.detail (the Event dataclass's dict; flattened at the writer):
+        json_type(json,'$.detail') -> [(None, 3720)]
+
+CENSUS 3: the instruments the pair rows use, each checked for its own name
+    body.pose        rows  421471  2026-09-15T00:11:42.222Z .. 2026-09-26T15:27:58.496Z  sources [('gateway', 421471)]
+    camera_fault     rows    2049  2026-09-12T18:30:02.947Z .. 2026-09-24T00:40:50.261Z  sources [('perception', 2049)]
+    tick_summary     rows   19560  2026-09-12T01:35:07.685Z .. 2026-09-26T17:14:58.296Z  sources [('perception', 19560)]
+    the dotted stage_counters key needs QUOTING; the unquoted path is the control:
+      quoted   '$.stage_counters."persons.tracker.camera_motion".bumps' non-null -> (16207, 19560)
+      unquoted '$.stage_counters.persons.tracker.camera_motion.bumps' non-null -> (0, 19560)
+    json_type(json) by source, the double-encoding control (model_gateway is 'text'):
+      [('object', 604104)]
+
+CENSUS 4: face_prototypes, the durable half of the ledger
+    rows / distinct person_key / last_seen range / typeof(last_seen):
+      (83, 24, '2026-09-13T05:25:55.059Z', '2026-09-25T18:22:54.888Z')
+      [('text', 83)]
+    person_key prefixes (a prefix census, never a listing):
+      [('anon:', 83, 24)]
+==============================================================================
+
+presence rows read: 3720   (query: PRESENCE_SQL, this file)
+episodes built: 2485   migration edges collapsed: {'was_key': 426, 'retired_from': 1340}
+episode key prefixes: {'anon': 810, 'id': 1589, 'tr': 86}
+window: visits starting >= 2026-09-11T18:23:33.256Z (max presence ts 2026-09-25T18:23:33.256Z, min 2026-09-12T01:34:40.868Z, span 13.70 d)
+  NOTE: the 14-day window starts BEFORE the first presence row, so the population and the all-time control are THE SAME ROWS. That is a fact about the store (it holds 13.70 d of presence history), not a bound that failed to filter -- the 7-day control below is what shows the bound discriminates.
+
+LEDGER BANKS, through `LedgerStore.load` (the ledger's own loader):
+  LedgerStore.load, live: available=True
+      cutoff: 2026-09-12T17:15:10.823Z
+      expired: 0
+      loaded: True
+      persons: 6
+      persons_without_state: 0
+      prototypes: 29
+      retired_banks_skipped: 18
+      retired_pids: 48 pids
+      rows: 83
+      state_carried_from_merged: 0
+      state_rows: 6
+      wake_fired: 2
+      why: 
+      loaded pids 6, prototypes 29, EVIDENCE 0 (transient; see the header)
+      write attempts through the proxy: 0
+  LedgerStore.load, all-banks (merged map withheld): available=True
+      cutoff: 2026-09-12T17:15:10.824Z
+      expired: 0
+      loaded: True
+      persons: 24
+      persons_without_state: 18
+      prototypes: 83
+      retired_banks_skipped: 0
+      retired_pids: 0 pids
+      rows: 83
+      state_carried_from_merged: 0
+      state_rows: 6
+      wake_fired: 2
+      why: 
+      loaded pids 24, prototypes 83, EVIDENCE 0 (transient; see the header)
+      write attempts through the proxy: 0
+
+instruments: body.pose rows 421471 (2026-09-15T00:11:42.222Z .. 2026-09-26T15:27:58.496Z); camera_fault 2049 (2026-09-12T18:30:02.947Z .. 2026-09-24T00:40:50.261Z); tick_summary 19560 (2026-09-12T01:35:07.685Z .. 2026-09-26T17:14:58.296Z)
+  pose endpoint staleness bound POSE_MAX_AGE_S 5s
+  COVERAGE LIMIT: body.pose begins after the window's start, so a pair before its first row has motion UNKNOWN, never 'no motion'.
+
+POSITIVE CONTROLS for the two readers that can return a convincing zero:
+  faults_across over a 60 s window around a KNOWN camera_fault row (2026-09-13T11:23:18.204Z): camera_fault_rows 5, states 'error', fault_in_gap True -- must be non-zero
+  motion_across over a 20 s window from a KNOWN moving=true pose row (2026-09-16T03:10:51.837Z): pose_rows 44, yaw_span_deg 11.454, moving_frac 0.5, motion_known True -- must be non-zero and known
+  motion_across over a window BEFORE body.pose's first row: pose_rows 0, motion_known False, motion_gt_10deg None -- must read UNKNOWN, never False
+
+all-time (CONTROL): visits 1187 | >1 key 201 (16.9%) | >1 RESIDUAL key 197 (16.6%)
+    keys/visit histogram: {1: 986, 2: 126, 3: 33, 4: 13, 5: 11, 6: 4, 7: 3, 8: 1, 9: 5, 13: 2, 17: 1, 18: 1, 70: 1}
+last 14 d (POPULATION): visits 1187 | >1 key 201 (16.9%) | >1 RESIDUAL key 197 (16.6%)
+    keys/visit histogram: {1: 986, 2: 126, 3: 33, 4: 13, 5: 11, 6: 4, 7: 3, 8: 1, 9: 5, 13: 2, 17: 1, 18: 1, 70: 1}
+last 7 d (the bound's discriminating control; results 111 read 387 visits / 75 multi-key here): visits 387 | >1 key 75 (19.4%) | >1 RESIDUAL key 73 (18.9%)
+    keys/visit histogram: {1: 312, 2: 51, 3: 14, 4: 4, 5: 3, 6: 1, 7: 1, 9: 1}
+
+distinct id: keys in the whole presence timeline: 1 (printed as id:<n>, never as a label)
+per-pair table: /home/ryan/Repos/Hexapod/bench/113/gx10-1/pairs.tsv (486 rows, 50 columns)
+anon: keys whose row pid differs from the key's own suffix: 1 of 972 pid reads (the `retired_from` redirect rewrites the key and leaves the pid)
+
+PAIRS: all-time (CONTROL) 486   last 14 d (POPULATION) 486
+
+PIDS in the pair table: 384 distinct
+  with a durable bank in face_prototypes (all-banks load): 24
+  with a bank the LIVE loader would read (retired ones skipped): 6
+  with no bank at all: 360 (93.8%)
+  retired into another pid (LIVE ledger.merged; the all-banks load's map is empty by construction): 32
+  merge route of those: {'<route not recorded>': 32}
+  NAMED UNKNOWN -- WHICH ROUTE MERGED THEM IS NOT RECOVERABLE. `persons_store.load` seeds `ledger.merged` with a three-field stub (`pid`, `into`, `restored_from_store`) at `:499-500`, and `save` republishes `ledger.merged` verbatim at :680, so the FIRST save after any restart overwrites the original record's `by`, `had`, `absorbed`, `refused` and `rekeyed`. Read live: 48 of 48 records in `state.perception.persons.merged` carry only those three fields. So 'merge_into merged it' cannot be distinguished from 'consolidate merged it' for any historical pid, because the field that separates them is not retained.
+  bank-size histogram over the pair table's pids (prototypes -> pids): {0: 360, 1: 12, 2: 5, 4: 1, 5: 1, 6: 1, 10: 1, 12: 3}
+  CONSOLIDATE_MIN_PAIRS is 3 PROTOTYPE PAIRS at cos >= 0.6, so two banks of size m and n can reach it only if m*n >= 3: pairs in this table whose two banks COULD satisfy it at all: 38 of 486
+
+PAIRS whose two banks agree at >= 0.38 TODAY (the ledger's bracket's floor): 1
+    visit  784 anon:0ae227 -> anon:5bdbe6  gap_s    -37.06 [overlap(<0)]  cos_ab 0.7256 cos_ba 0.7256  protos 1/1  edge_joined 0
+
+COSINE SYMMETRY: 34 pairs have a cosine in both directions; max |cos_ab - cos_ba| = 0.0
+  (equal is EXPECTED here and is not an assumption: `evidence` loaded 0 on every pid, so both directions max over the same two bank sets. If `evidence` were ever non-empty the two would part and both numbers would be needed.)
+
+MULTI-KEY VISITS: 201; distinct id: keys per visit -> {0: 57, 1: 144} (results 111's discriminator: every multi-key visit resolved to at most ONE identity -- reproduced here as max 1 id: key per visit)
+  prefix census over the multi-key visits' keys: {'anon': 470, 'id': 144, 'tr': 73}
+
+MOTION COVERAGE: 344 of 486 pairs read UNKNOWN. Of those, 314 are before body.pose's first row (2026-09-15T00:11:42.222Z) and 30 are inside its span with no row within POSE_MAX_AGE_S 5s of either endpoint (the feed's own gaps). (314 pairs in total predate the feed.)
+  SECOND, INDEPENDENT MOTION INSTRUMENT (perception's own pose-derived viewpoint bumps, `stage_counters."persons.tracker.camera_motion".bumps`, delta across the gap): readable on 283 of 486 pairs; non-zero on 86
+
+== POPULATION (last 14 d) ==
+  gap_s band (the brief's definition)   (n 486)
+      overlap(<0)                  260   53.5%
+      0-4                           34    7.0%
+      4-10                          36    7.4%
+      10-30                         68   14.0%
+      30-120                        50   10.3%
+      >120                          38    7.8%
+  gap band with the 42s leave lag removed   (n 486)
+      overlap(<0)                  126   25.9%
+      0-4                           63   13.0%
+      4-10                          49   10.1%
+      10-30                         82   16.9%
+      30-120                       124   25.5%
+      >120                          42    8.6%
+  which event k_i's LAST one was   (n 486)
+      person.leave                 343   70.6%
+      person.enter                 119   24.5%
+      person.reappear               24    4.9%
+  prototype agreement TODAY (bank-only)   (n 486)
+      same pid (one bank)           11    2.3%
+      no pid one/both side          92   18.9%
+      no prototypes one/both       349   71.8%
+      >=0.48 (ANON_THETA)            1    0.2%
+      [0.38,0.48)                    0    0.0%
+      <0.38                         33    6.8%
+  successor key prefix   (n 486)
+      anon                         364   74.9%
+      tr                            66   13.6%
+      id                            56   11.5%
+  predecessor key prefix   (n 486)
+      anon                         331   68.1%
+      id                           107   22.0%
+      tr                            48    9.9%
+  head motion > 10.0 deg in the gap: 127 of 142 pairs WITH a pose reading (89.4%); motion UNKNOWN on 344 of 486
+  ingest fault in the gap: 1 of 486 pairs with a reading (0.2%); UNKNOWN on 0
+  joined by a recorded edge: 14 of 486 (2.9%)
+
+  CROSS-TABULATION: gap band x prototype agreement (the lever table)
+        same pid (one   no pid one/bot  no prototypes   >=0.48 (ANON_T     [0.38,0.48)           <0.38   total
+  overlap(<0)                  7              48             182               1               0              22     260
+  0-4                          3               8              23               0               0               0      34
+  4-10                         1               8              24               0               0               3      36
+  10-30                        0               9              53               0               0               6      68
+  30-120                       0               5              43               0               0               2      50
+  >120                         0              14              24               0               0               0      38
+
+  CROSS-TABULATION: the LEAVE-LAG-CORRECTED gap band x prototype agreement
+        same pid (one   no pid one/bot  no prototypes   >=0.48 (ANON_T     [0.38,0.48)           <0.38   total
+  overlap(<0)                  7              22              78               0               0              19     126
+  0-4                          3              23              37               0               0               0      63
+  4-10                         1              12              29               1               0               6      49
+  10-30                        0               8              69               0               0               5      82
+  30-120                       0              13             108               0               0               3     124
+  >120                         0              14              28               0               0               0      42
+
+  CROSS-TABULATION: gap band x successor prefix (tr: = resurrection failed, anon: = the ledger minted)
+              anon          id          tr   total
+  overlap(<0)            192          27          41     260
+  0-4                     24           7           3      34
+  4-10                    26           3           7      36
+  10-30                   45          19           4      68
+  30-120                  49           0           1      50
+  >120                    28           0          10      38
+
+== CONTROL (all-time) ==
+  gap_s band (the brief's definition)   (n 486)
+      overlap(<0)                  260   53.5%
+      0-4                           34    7.0%
+      4-10                          36    7.4%
+      10-30                         68   14.0%
+      30-120                        50   10.3%
+      >120                          38    7.8%
+  gap band with the 42s leave lag removed   (n 486)
+      overlap(<0)                  126   25.9%
+      0-4                           63   13.0%
+      4-10                          49   10.1%
+      10-30                         82   16.9%
+      30-120                       124   25.5%
+      >120                          42    8.6%
+  which event k_i's LAST one was   (n 486)
+      person.leave                 343   70.6%
+      person.enter                 119   24.5%
+      person.reappear               24    4.9%
+  prototype agreement TODAY (bank-only)   (n 486)
+      same pid (one bank)           11    2.3%
+      no pid one/both side          92   18.9%
+      no prototypes one/both       349   71.8%
+      >=0.48 (ANON_THETA)            1    0.2%
+      [0.38,0.48)                    0    0.0%
+      <0.38                         33    6.8%
+  successor key prefix   (n 486)
+      anon                         364   74.9%
+      tr                            66   13.6%
+      id                            56   11.5%
+  predecessor key prefix   (n 486)
+      anon                         331   68.1%
+      id                           107   22.0%
+      tr                            48    9.9%
+  head motion > 10.0 deg in the gap: 127 of 142 pairs WITH a pose reading (89.4%); motion UNKNOWN on 344 of 486
+  ingest fault in the gap: 1 of 486 pairs with a reading (0.2%); UNKNOWN on 0
+  joined by a recorded edge: 14 of 486 (2.9%)
+
+  CROSS-TABULATION: gap band x prototype agreement (the lever table)
+        same pid (one   no pid one/bot  no prototypes   >=0.48 (ANON_T     [0.38,0.48)           <0.38   total
+  overlap(<0)                  7              48             182               1               0              22     260
+  0-4                          3               8              23               0               0               0      34
+  4-10                         1               8              24               0               0               3      36
+  10-30                        0               9              53               0               0               6      68
+  30-120                       0               5              43               0               0               2      50
+  >120                         0              14              24               0               0               0      38
+
+  CROSS-TABULATION: the LEAVE-LAG-CORRECTED gap band x prototype agreement
+        same pid (one   no pid one/bot  no prototypes   >=0.48 (ANON_T     [0.38,0.48)           <0.38   total
+  overlap(<0)                  7              22              78               0               0              19     126
+  0-4                          3              23              37               0               0               0      63
+  4-10                         1              12              29               1               0               6      49
+  10-30                        0               8              69               0               0               5      82
+  30-120                       0              13             108               0               0               3     124
+  >120                         0              14              28               0               0               0      42
+
+  CROSS-TABULATION: gap band x successor prefix (tr: = resurrection failed, anon: = the ledger minted)
+              anon          id          tr   total
+  overlap(<0)            192          27          41     260
+  0-4                     24           7           3      34
+  4-10                    26           3           7      36
+  10-30                   45          19           4      68
+  30-120                  49           0           1      50
+  >120                    28           0          10      38
+
+== SELFCHECK, in the same run ==
+  constants read from the writers: MINT_FRAMES 8, MINT_WINDOW_S 5.0, PERSON_TTL_S 30.0, PERSON_LEAVE_HOLD_S 12.0, leave-lag floor 42s
+    case 'overlap: b enters while a is still held present'
+      writer rows 4 {'person.enter': 2, 'person.leave': 2}; episodes 2; visits 1 keys/visit [2]
+        anon:fixa1 -> anon:fixb1   gap_s    -34.25 [overlap(<0)]   minus leave lag      7.75 [4-10]   k_i's last event person.leave
+    case "0-4 s: b's enter lands just after a's leave"
+      writer rows 4 {'person.enter': 2, 'person.leave': 2}; episodes 2; visits 1 keys/visit [2]
+        anon:fixa2 -> anon:fixb2   gap_s      0.25 [0-4]   minus leave lag     42.25 [30-120]   k_i's last event person.leave
+    case '4-10 s'
+      writer rows 4 {'person.enter': 2, 'person.leave': 2}; episodes 2; visits 1 keys/visit [2]
+        anon:fixa3 -> anon:fixb3   gap_s      5.75 [4-10]   minus leave lag     47.75 [30-120]   k_i's last event person.leave
+    case '10-30 s'
+      writer rows 4 {'person.enter': 2, 'person.leave': 2}; episodes 2; visits 1 keys/visit [2]
+        anon:fixa4 -> anon:fixb4   gap_s     15.75 [10-30]   minus leave lag     57.75 [30-120]   k_i's last event person.leave
+    case '30-120 s: needs a third, long-lived key to bridge the visit'
+      writer rows 6 {'person.enter': 3, 'person.leave': 3}; episodes 3; visits 1 keys/visit [3]
+        anon:fixx5 -> anon:fixa5   gap_s   -236.25 [overlap(<0)]   minus leave lag   -194.25 [overlap(<0)]   k_i's last event person.leave
+        anon:fixa5 -> anon:fixb5   gap_s     70.75 [30-120]   minus leave lag    112.75 [30-120]   k_i's last event person.leave
+    case '>120 s: same shape, a longer bridge'
+      writer rows 6 {'person.enter': 3, 'person.leave': 3}; episodes 3; visits 1 keys/visit [3]
+        anon:fixx6 -> anon:fixa6   gap_s   -356.25 [overlap(<0)]   minus leave lag   -314.25 [overlap(<0)]   k_i's last event person.leave
+        anon:fixa6 -> anon:fixb6   gap_s    190.75 [>120]   minus leave lag    232.75 [>120]   k_i's last event person.leave
+    case 'a tr: successor: a track with no pid at all'
+      writer rows 4 {'person.enter': 2, 'person.leave': 2}; episodes 2; visits 1 keys/visit [2]
+        anon:fixa7 -> tr:ccc7   gap_s      5.75 [4-10]   minus leave lag     47.75 [30-120]   k_i's last event person.leave
+  bands the fixtures landed in: ['0-4', '10-30', '30-120', '4-10', '>120', 'overlap(<0)']
+  successor prefixes the fixtures produced: ['anon', 'tr']
+  bands NOT reachable by any fixture: none
+  MUST-FAIL control: rows carrying the key 'type' (the Event dataclass's field, not the row's): 0 of 2 -- a reader that asked for '$.type' would count 0 for ever
+  entity_key, from the writer: no pid -> tr:, pid -> anon: (rules 5's keying ladder)
+  SELFCHECK PASS: every gap band was reached by a fixture built from the writers
