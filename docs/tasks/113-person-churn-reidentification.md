@@ -592,6 +592,32 @@ unvalidated through a slow 10-degree pan, and does a real person still
 validate. Whether the guard is worth landing without B.1 is part of Ryan's
 decision, stated with the blind band's width.
 
+## B.1 is a PREREQUISITE, not a candidate (2026-09-26 18:48Z; gx10-1, 5e95a5c1, results 113 section 14; RULED)
+
+Mechanism verified: `HeadPoseMotion.shift` advances its reference
+unconditionally (`previous, self._last = self._last, pose`,
+body_pose.py:536-572), so the pose delta is consumed whether or not it is
+applied, and track.py:955 discards it below the gate; the sub-threshold
+residual is LOST, not accumulated. The band through the writer's own
+`pose_shift_px` on the 1920x1080 decode: VIEWPOINT_SHIFT_PX 0.8333 px is a
+per-tick yaw of 0.05721 degrees, at 14 Hz a pan of 0.8010 degrees per
+second, so ANY PAN SLOWER THAN 0.80 DEG/S IS NEVER COMPENSATED, and
+MIN_BBOX_MOTION_PX 4.1667 px is exactly five sub-threshold ticks, so a static
+object crosses the motion bar in 0.357 s under such a pan. That regime is a
+slow scan or a drifting hold, most of what this robot does. It also weakens
+A.5's evidence: the 45 "post-compensation" mints prove the bbox moved while
+a pose was applied, not that every tick was compensated; `unknown_stable`
+proves motion of the bbox, attributable to the subject only above 0.80
+deg/s. The phantom COUNT stands (468 of 517, 57 sites) since it never
+touched the flag. RULED: a guard built on a flag a slow pan can set would
+refuse real people and admit pictures, the wrong error in both directions,
+worse than the status quo; so the sequence to Ryan is B.0.1 and B.0.2
+(instruments), then B.1 (the residual carried across ticks so slow pans
+compensate), then the mint guard, B.1 a prerequisite; if B.1 proves
+expensive the guard needs a signal a pan cannot fake, the pose-corrected
+bearing, which is D.1's columns extended to person rows. A.2's pan variant
+with the residual carried prices B.1 first.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
