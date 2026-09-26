@@ -494,7 +494,7 @@ one-byte files are removed by name after each is confirmed 1 byte and
 inside the receipt's window (they are this box's own run's litter, not
 data). Then the mincore read, the pull, the gated brain restart.
 
-## The keyframe leak fixed, the litter gone (2026-09-26 11:25Z record; gx10-1, a8584d8f, in HEAD)
+## The keyframe leak fixed, the litter gone (2026-09-26 11:25Z record; gx10-1; on origin as c5fb64c7: a8584d8f was the pre-push local hash and does not resolve here; my record first said "in HEAD" because the check that would have refused it printed `fatal` into a chain that went on to write, the verification-that-does-not-gate fault in my own hand; corrected 11:27Z)
 
 The receipt that matters: the live keyframe directory listed 12 files
 before a full `make test` on the fixed tree and 12 after, listings

@@ -1288,7 +1288,7 @@ other worker's box; a brief names the box it is for.
   a listing recognises only litter it can name, a call guard catches tests
   merely pointed at the live path (30 of 32 reds in its must-fail run
   never emitted), and its must-fail receipt costs nothing where a
-  directory guard's would be the damage (a8584d8f, the singleton-fixture
+  directory guard's would be the damage (c5fb64c7, the singleton-fixture
   family, 2026-09-26).
   A fourth, the empty bound: a cutoff variable left at its empty default
   (`ts >= ''`) admits every row ever written; on 2026-09-24 a gate
