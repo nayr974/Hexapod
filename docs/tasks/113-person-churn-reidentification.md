@@ -547,6 +547,114 @@ person who never moves four pixels, unquantified until B.0.2 has a day of
 rows. Recommended sequence if he would rather not choose blind: B.0.1 and
 B.0.2 land at the next perception publish, one day of rows, then the guard.
 
+## gx10-2's check-in (2026-09-26 18:43Z record): B.0 and B.0.2 built, A.2 partly; three commits local pending one receipt; two spec corrections; two findings that bear on Part B
+
+Local on gx10-2, unpushed until the merge receipt returns: 8fb1d89d (B.0 and
+A.2; 6,593 passed, three orders at 6,618 in 225 files), 3dd4bf48 (B.0.2;
+6,599, 6,624), 6ea7bfb2 (the merge with A.3 and A.5, receipt running). The
+results 113 conflict resolved by keeping both boxes' parts in task order.
+B.0 DONE at the reader as corrected (load carries the whole record; the
+:464-466 comment corrected; `merge_into`'s records carry `by`;
+CONSOLIDATE_MIN_PAIRS documented as a cross-product count); four mutants, 0
+holes, mutant one being today's code. B.0.2 DONE with the added fields:
+`best_cos`, `best_pid`, `best_was_live`, `live_pids`, `theta`, `reason`,
+`status`, `motion_validated`, assembled in `PersonsStage` because the ledger
+knows the cosine and the tracker knows the status. TWO SPEC CORRECTIONS,
+mine: (1) `reason` has TWO values, not three; the mint path cannot refuse for
+concurrency (`_live_tokens` is consulted only in the merge and consolidate
+paths, :915, :1007, the whole span checked), so `concurrent` would have been
+a value with no writer, the fault this task exists to fix; `best_was_live`
+carries the fact instead. (2) The best cosine over live pids was NOT
+computed at all before (`_assign_one` continues past each pid under its bar
+without keeping the score), so B.0.2's number did not previously exist even
+in memory. A.2 built: the harness over the deployed stages; occlusion,
+displacement, coarse drift, pan compensated and not, frame gap,
+dwell-then-gap, the phantom and its pan variant, the bank floor and the
+evidence lifetime, a test module, tables, results. NOT built, next in this
+order: the FORK variant, the DENSE drift sweep, the mint-guard pricing pair.
+TWO FINDINGS: (a) an occlusion splits the pid at PROV_TTL_S, not at the
+tracker's miss limit: 8 s of no detection is one pid, 12 s is two, on a
+track the tracker never lost, and the pair is joined only by task 111's
+`was_key` edge, so the 486 pairs were counted on a store that could not
+record this join (a line for A.3's population note, gx10-1). (b) A picture on
+a wall is minted at tick 8 (1.0 s), admitted, entered, and holds a durable
+prototype after 50 s with `motion_validated` False throughout; under a head
+pan the blind band is exact: `VIEWPOINT_SHIFT_PX` 0.8333 px is the gate below
+which a shift is NOT applied and `MIN_BBOX_MOTION_PX` is 4.1667 px, so a pan
+too slow to compensate still validates a picture as a moving person, and A
+GUARD CANNOT REST ON THE MOTION CHECK ALONE. RULED: Part B gains a second
+candidate beside the mint guard, B.1, the tracker carrying the sub-threshold
+residual of the camera-motion shift across ticks (so a slow pan accumulates
+to a shift instead of being dropped tick by tick), which would make the
+existing picture-frame discriminator sound under slow pans; A.2's pan
+variant prices it: with the residual carried, does the phantom stay
+unvalidated through a slow 10-degree pan, and does a real person still
+validate. Whether the guard is worth landing without B.1 is part of Ryan's
+decision, stated with the blind band's width.
+
+## B.1 is a PREREQUISITE, not a candidate (2026-09-26 18:48Z; gx10-1, 5e95a5c1, results 113 section 14; RULED)
+
+Mechanism verified: `HeadPoseMotion.shift` advances its reference
+unconditionally (`previous, self._last = self._last, pose`,
+body_pose.py:536-572), so the pose delta is consumed whether or not it is
+applied, and track.py:955 discards it below the gate; the sub-threshold
+residual is LOST, not accumulated. The band through the writer's own
+`pose_shift_px` on the 1920x1080 decode: VIEWPOINT_SHIFT_PX 0.8333 px is a
+per-tick yaw of 0.05721 degrees, at 14 Hz a pan of 0.8010 degrees per
+second, so ANY PAN SLOWER THAN 0.80 DEG/S IS NEVER COMPENSATED, and
+MIN_BBOX_MOTION_PX 4.1667 px is exactly five sub-threshold ticks, so a static
+object crosses the motion bar in 0.357 s under such a pan. That regime is a
+slow scan or a drifting hold, most of what this robot does. It also weakens
+A.5's evidence: the 45 "post-compensation" mints prove the bbox moved while
+a pose was applied, not that every tick was compensated; `unknown_stable`
+proves motion of the bbox, attributable to the subject only above 0.80
+deg/s. The phantom COUNT stands (468 of 517, 57 sites) since it never
+touched the flag. RULED: a guard built on a flag a slow pan can set would
+refuse real people and admit pictures, the wrong error in both directions,
+worse than the status quo; so the sequence to Ryan is B.0.1 and B.0.2
+(instruments), then B.1 (the residual carried across ticks so slow pans
+compensate), then the mint guard, B.1 a prerequisite; if B.1 proves
+expensive the guard needs a signal a pan cannot fake, the pose-corrected
+bearing, which is D.1's columns extended to person rows. A.2's pan variant
+with the residual carried prices B.1 first.
+
+## B.0.1 merged on gx10-1 (2026-09-26 18:58Z record; local 61280ca5, push waiting on test-orders); a worktree hazard for CLAUDE.md; B.0.3 RULED
+
+`absorbs` and `bank_withheld` move into the `counters` dict inside
+`AnonLedger.describe()` (persons.py:1323, :1332) and out of the top level,
+so `tick.PerceptionTick.stage_counters`'s walk keys them under
+`stage_counters["persons.ledger"]` with no name list; tick.py's stale
+docstring claim about describe() repaired. Live tree after the merge: lint
+clean, 6,571 passed, 0 anchored failures; +233/-11 across persons.py,
+tick.py and two test files; no overlap, no deletions. The must-fail taken
+properly: with only persons.py reverted, four anchored FAILED lines with
+KeyError on each key, baseline green first, the file restored and
+sha256-verified. Both arms of the conjunction driven, the withheld case
+withheld for a STATED reason (yaw 0.5 outside the attention gate and inside
+the embed gate, dwell asserted past the floor, so only `attentive` holds
+it). Row-keys: not declared, a positive ruling (stage counters are a
+plumbing fault, not a spelling one; the round trip asserts the top level).
+Six corrections to gx10-1's own brief, one a hazard: `UV_PROJECT_ENVIRONMENT`
+alone is necessary but NOT sufficient in a worktree, since with cwd inside
+it `uv run` would sync the worktree's members into the LIVE venv, rewriting
+its `.pth` files to point at a tree about to be deleted; the pair is
+`UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`, with the four `.pth` sha256s as
+the instrument (unchanged across every gate; the unguarded case not tested,
+stated). The others: body_pose.py:594 is an increment, the publishes are
+:402/:616; persons.py:572/:577 are initialisers, the increments :691/:694;
+the task 111 precedent was an event name, not a counter; and the control
+counter read 17,701, 17,706, 17,768, 17,770 at four times, a monotone count
+each right for its moment. Two limits: untested on the robot until the
+perception restart (the first valid row is the new child's own); and
+`bank_withheld` is a conjunction's single "no", not split by arm. RULED
+B.0.3 (gx10-1, after the push): split `bank_withheld` into
+`bank_withheld_dwell` and `bank_withheld_attention` (a third for both, or
+the two exclusive of each other with the both case named), because those
+are the two halves of the identity cost; same discipline, must-fail per arm,
+rides the same perception publish. The stale results 113 line (A.3's
+section citing persons.py:1238-1239) is gx10-1's to fold when it next
+touches the file.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

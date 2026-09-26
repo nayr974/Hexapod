@@ -1713,3 +1713,70 @@ calls it:
    (`face_prototypes.bucket`'s first field, `BRIGHTNESS_EDGES` (0.30, 0.65)), so
    the lighting hypothesis is not separable here. That is the one of his three
    this census cannot address at all.
+
+## 14. Two notes from gx10-2's A.2, checked here (2026-09-26)
+
+Both arrived from the other box as claims and are recorded with what this box
+read, because a correction is checked like the claim it corrects.
+
+### 14a. A.3's population note: an occlusion splits a pid at 10 s, not at the tracker's miss limit
+
+gx10-2's A.2 reports that an occlusion splits a pid at `PROV_TTL_S` **10 s** rather
+than at the tracker's miss limit — 8 s of no detection is one pid, 12 s is two, on a
+track **the tracker itself never lost** — and that the resulting pair is joined only
+by task 111's `was_key` edge.
+
+**The consequence for Part A's population, which is why it belongs here.** The 486
+pairs were counted on a store that **could not record that join**: `person.key_migrated`
+has 0 rows over the whole window, because its writer landed on 2026-09-26 and
+perception's running child predates the file (§1 and §11). So a sequence that today
+would leave an edge behind appears in Part A as an unexplained key change. This does
+not move any number in Parts A, A.3 or A.5 — no pair was excluded for lacking an edge,
+and `edge_joined` is a column rather than a filter — but a re-run over a window that
+includes the live writer will show some of these pairs joined, and **that is the
+instrument arriving, not the churn falling.**
+
+### 14b. The implied-flag guard cannot rest on the motion check alone: a slow pan hides in the apply gate
+
+gx10-2 reports that under a head pan the blind band is exact. Checked here, from
+source and by computation:
+
+    VIEWPOINT_SHIFT_PX  = rescale_px(1.0) = 0.8333 px   (persistence.py:364, :372)
+    the apply gate      track.py:955  `if abs(dx) + abs(dy) >= VIEWPOINT_SHIFT_PX: translate(...)`
+    MIN_BBOX_MOTION_PX  = rescale_px(5.0) = 4.1667 px   (pixel_scale.py)
+
+**And the sub-threshold residual is LOST, not accumulated.** `HeadPoseMotion.shift`
+(`body_pose.py:536-572`) advances its reference **unconditionally** —
+`previous, self._last = self._last, pose` — so the delta is consumed whether or not it
+is applied, and the next tick measures from the new pose. A shift below the gate is
+discarded at `track.py:955` and never comes back.
+
+Computed through the writer's own `pose_shift_px` on the 1920x1080 decode:
+
+    the apply gate is a per-tick yaw of      0.05721 deg
+    at PERCEPTION_PULL_HZ 14 that is a pan of 0.8010 deg/s
+      -> ANY PAN SLOWER THAN 0.80 deg/s IS NEVER COMPENSATED
+    the motion bar is exactly                5.0 sub-threshold ticks
+      -> a STATIC object crosses MIN_BBOX_MOTION_PX after 0.357 s of such a pan
+
+So a picture on a wall is validated as a moving person by a head pan slow enough that
+no single tick clears the gate, in under four tenths of a second. This is not a
+marginal band: 0.8 deg/s is a deliberate slow scan or a drifting hold, not a fast
+look, and the guard is blind in exactly the regime a robot looking around slowly
+occupies.
+
+**What it does to A.5's classes.** It is a second reason `motion_validated` over-states
+motion, and it compounds the one already recorded: A.5's STATIC is an **upper** bound on
+phantoms because two bearing samples can only under-state motion, and this says the
+flag itself can be set by the camera rather than the subject even in the
+post-compensation era. The 45 mints described in A.5 as "post-compensation and so prove
+the thing moved" are **weakened by exactly this**: they prove the bbox moved while a
+pose was being applied, not that every tick of their life was compensated. The honest
+reading is that `unknown_stable` proves motion **of the bbox**, and the attribution of
+that motion to the subject holds only above 0.8 deg/s of head rate.
+
+**Therefore the mint guard cannot rest on the motion check alone**, and B.1 — carrying
+the sub-threshold residual across ticks so a slow pan is compensated in aggregate — is
+a prerequisite for the guard rather than an improvement beside it. A guard built on a
+flag that a slow pan can set would refuse real people and admit pictures, which is the
+wrong error in both directions at once.

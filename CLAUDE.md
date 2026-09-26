@@ -667,6 +667,15 @@ other worker's box; a brief names the box it is for.
   markers (`<<<<<<<` at three lines of a results file, caught before the
   push); files are added by name, and a merge with markers is not a
   state to stage past.
+  And a worktree's `uv run` is guarded by BOTH `UV_PROJECT_ENVIRONMENT`
+  (the live venv) and `UV_NO_SYNC=1`: with cwd inside the worktree,
+  `UV_PROJECT_ENVIRONMENT` alone makes the worktree the project whose
+  members uv syncs into the live venv, reinstalling `perception`, `brain`,
+  `mind` and `body` editable from `/dev/shm` and rewriting the live venv's
+  `.pth` files to point at a tree about to be deleted (task 113 B.0.1,
+  gx10-1, 2026-09-26; the guard stated as the reason it guarded, the
+  unguarded case not run). The instrument is the sha256 of the four `.pth`
+  files, read before and after every gate in the worktree.
 - A prompt landing is repair, green, commit; apply, green, commit; gated
   restart, with the prompt's patch held as a file under `bench/NN/`
   between, never applied to the live tree before the whole tree is
