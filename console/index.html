@@ -217,6 +217,13 @@ section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5re
 .ribbon i.ok{background:var(--ok)} .ribbon i.bad{background:var(--bad)}
 .ribbon i:last-child{border-right:0}
 .rlegend{margin-top:.3rem}
+/* C.5: the rhythm grid. One heat row per class, hours left to right. */
+.heatwrap{display:grid;gap:.3rem;margin-top:.5rem}
+.heatrow{display:grid;grid-template-columns:5rem 1fr 5rem;gap:.5rem;align-items:center}
+.heatrow .hk{font-size:11px;color:var(--dim)}
+.heatrow .hnow{text-align:right;color:var(--accent);font-family:var(--mono);font-size:10.5px}
+.heatrow .heat{flex-wrap:nowrap}
+.heatrow .heat i{flex:1 1 0;min-width:0}
 </style>
 </head>
 <body>
@@ -1150,7 +1157,52 @@ const DOMAINS = [
             return el("td", null, d.present ? badge("yes", "ok") : el("span", { class: "dim2" }, "no"));
           })
       }],
-      ["Rhythm", stateRow("mind.rhythm_now")],
+      ["Rhythm", {
+        route: "/api/mind/rhythm",
+        load: () => api("/api/mind/rhythm"),
+        body: r => {
+          //: 2 x 24, not 7 x 48: `rhythm.cell_key` folds the weekdays together
+          //: and keeps whole hours. One heat row per class, hours left to
+          //: right, and the cell the robot is IN marked -- a grid that does
+          //: not say where you are is a grid you have to count along.
+          const here = (r.now || {}).cell;
+          const cells = r.cells || [];
+          const rows = (r.shape ? r.shape.classes : ["wkdy", "wknd"]).map(k => {
+            const mine = cells.filter(c => c["class"] === k);
+            return el("div", { class: "heatrow" },
+              el("div", { class: "hk" }, k === "wknd" ? "weekend" : "weekday"),
+              heatRow(mine.map(c => ({
+                // `presence_p` is null for an hour never folded, and heatRow
+                // draws a null as ABSENT rather than as a low value. `n` is 0
+                // for an unfolded hour AND for one folded with nobody there,
+                // so the count cannot carry that difference and the value must.
+                v: c.presence_p,
+                label: k + " " + c.hour + ":00, " + c.n
+                       + (c.n === 1 ? " day" : " days") + " folded",
+              })), { hi: 1 }),
+              el("div", { class: "hk hnow" }, here && here.indexOf(k + ":") === 0
+                 ? "now " + here.split(":")[1] + ":00" : ""));
+          });
+          return el("div", null,
+            el("div", { class: "tiles" },
+              tile("days folded", r.days_folded),
+              tile("cell now", here || "\u2014"),
+              tile("confidence", (r.now || {}).confidence || "\u2014"),
+              tile("deviations", (r.now || {}).deviations)),
+            el("div", { class: "heatwrap" }, rows),
+            el("p", { class: "note dim2" },
+              "presence, hour by hour, 0 to 1. A hatched cell is an hour the "
+              + "nightly fold has never seen \u2014 not an hour he was away."),
+            ((r.now || {}).kinds || []).length
+              ? el("div", { class: "row" }, r.now.kinds.map(k => badge(k, "warn")))
+              : null,
+            Object.keys(r.absent || {}).length
+              ? el("ul", { class: "note absent" }, Object.keys(r.absent).map(k =>
+                  el("li", null, el("code", null, k), " ", r.absent[k])))
+              : null);
+        }
+      }],
+      ["Rhythm row", stateRow("mind.rhythm_now")],
       ["Preoccupation", stateRow("mind.preoccupation", (j, kv) => el("div", null, kv,
         el("p", { class: "note" }, "The row is shown as it is stored. ",
           el("a", { href: "#/think/preoccupation" }, "The domain page"),
@@ -2137,6 +2189,22 @@ VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
       }));
     fill(panel, robotPanel(h));
   };
+  //: TASK 112 C.5. The spec's Settings also names BACKEND and DANGER OPS, and
+  //: neither is built. They are listed rather than omitted, because a
+  //: switchboard with a missing switch and no note looks like a switchboard
+  //: with every switch -- the same rule as a badge that reads 0 for a number
+  //: nobody writes, one level up.
+  root.appendChild(card("Not built here",
+    el("dl", { class: "kv" },
+      dt("backend"),
+      dd("no route: the engine's address and model are in the unit's "
+         + "environment, and nothing serves or accepts them"),
+      dt("danger ops"),
+      dd("deliberately absent: a reset, a redeploy or a wipe is Ryan's to "
+         + "want before it is anybody's to build")),
+    el("p", { class: "note dim2" },
+      "Start, stop, restart, volume, mute and unmute are above and are the "
+      + "whole of what this console can do to the robot.")));
   load();
   const t = setInterval(load, 10000);
   return { stop() { clearInterval(t); } };

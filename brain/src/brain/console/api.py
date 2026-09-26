@@ -972,6 +972,17 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.authorize(request)
         return await asyncio.to_thread(domain_views.mind_domains, api.store)
 
+    @router.get("/mind/rhythm", summary="the rhythm baseline as a grid")
+    async def mind_rhythm(request: Request) -> dict[str, Any]:
+        """Counts and probabilities. No words.
+
+        Bounded by construction rather than by a cap: the grid is exactly
+        `2 x 24` cells because `rhythm.cell_key` makes exactly that many, so
+        there is no limit to get wrong and no scan to shed. Two `state` reads.
+        """
+        api.authorize(request)
+        return await asyncio.to_thread(domain_views.mind_rhythm, api.store)
+
     @router.get("/mind/domain/{name}", summary="one mind domain: how many, how old")
     async def mind_domain(name: str, request: Request) -> dict[str, Any]:
         """**Lengths, stamps and labels. Never the words.**

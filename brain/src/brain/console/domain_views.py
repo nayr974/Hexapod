@@ -342,3 +342,123 @@ def run_derivations(store: Any, runs: list[Mapping[str, Any]]) -> list[dict[str,
             "was_silent": (run.get("state") == "SILENT") or (outcome == "silent"),
         })
     return out
+
+
+# --------------------------------------------------------------- the rhythm
+
+
+#: TASK 112 C.5. `mind/rhythm.py` is the writer and the writer is what this was
+#: read off, not a row census: `cell_key` (`rhythm.py:116-119`) is
+#: `f"{'wknd' if weekday >= 5 else 'wkdy'}:{hour}"`, so the grid is **two
+#: classes by twenty-four hours, 48 cells** -- NOT the 7x48 of RRRobot's
+#: heatmap, which was day-of-week by half-hours. The brief's note carried
+#: RRRobot's shape across; this route carries the one the robot actually keeps.
+RHYTHM_BASELINE_KEY = "mind.rhythm_baseline"
+RHYTHM_NOW_KEY = "mind.rhythm_now"
+RHYTHM_CLASSES = ("wkdy", "wknd")
+RHYTHM_HOURS = 24
+
+#: Every field `fold_day` writes on a coarse cell (`rhythm.py:228-250`), with
+#: the count beside each probability. **The count is not decoration**: an
+#: unvisited hour and an hour seen once at p=0 are the same colour and are not
+#: the same fact, and `n` is the only thing that tells them apart.
+RHYTHM_CELL_FIELDS = (
+    ("presence_p", "n"),
+    ("music_p", "music_n"),
+    ("heard_per_hr", "heard_n"),
+)
+
+
+def mind_rhythm(store: Any, *, now: float | None = None) -> dict[str, Any]:
+    """The rhythm baseline as a grid, and where the robot is in it.
+
+    Counts and probabilities. No text: a deviation carries its `kind` and its
+    cell, which are labels, and this route serves neither the brief's words nor
+    anybody else's.
+    """
+    now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
+    absent: dict[str, str] = {}
+    baseline = _state_body(store, RHYTHM_BASELINE_KEY, absent)
+    current = _state_body(store, RHYTHM_NOW_KEY, absent)
+
+    coarse = baseline.get("cells_coarse")
+    coarse = coarse if isinstance(coarse, Mapping) else {}
+    if not coarse:
+        absent["cells"] = (
+            f"state {RHYTHM_BASELINE_KEY} carries no `cells_coarse` yet; the "
+            "baseline is folded by the nightly rhythm faculty, one day at a time"
+        )
+
+    cells: list[dict[str, Any]] = []
+    for klass in RHYTHM_CLASSES:
+        for hour in range(RHYTHM_HOURS):
+            key = f"{klass}:{hour}"
+            row = coarse.get(key)
+            row = row if isinstance(row, Mapping) else {}
+            cell: dict[str, Any] = {"cell": key, "class": klass, "hour": hour}
+            for value_field, count_field in RHYTHM_CELL_FIELDS:
+                count = _int_or_none(row.get(count_field))
+                cell[count_field] = 0 if count is None else count
+                #: **NULL, not 0.0, for a cell never folded.** A probability of
+                #: zero is a reading -- "this hour has been seen and he was not
+                #: here" -- and an unfolded hour is not that. The count beside
+                #: it is 0 either way, so the value is the only place the
+                #: difference can live.
+                cell[value_field] = (
+                    _float_or_none(row.get(value_field)) if cell[count_field] else None
+                )
+            cells.append(cell)
+
+    here = current.get("cell") if isinstance(current.get("cell"), str) else None
+    if here is None:
+        absent["now.cell"] = f"state {RHYTHM_NOW_KEY} has no `cell` yet"
+    deviations = current.get("deviations")
+    deviations = deviations if isinstance(deviations, list) else []
+    folded = baseline.get("days_folded")
+    folded = folded if isinstance(folded, list) else []
+
+    return {
+        "view": "rhythm",
+        "shape": {"classes": list(RHYTHM_CLASSES), "hours": RHYTHM_HOURS,
+                  "cells": len(cells)},
+        "cells": cells,
+        "now": {
+            "cell": here,
+            "confidence": current.get("confidence")
+            if isinstance(current.get("confidence"), str) else None,
+            "deviations": len(deviations),
+            "kinds": sorted({str(d.get("kind")) for d in deviations
+                             if isinstance(d, Mapping) and d.get("kind")}),
+        },
+        "days_folded": len(folded),
+        "updated_age_s": _age(baseline.get("updated"), now),
+        "absent": absent,
+        "privacy": "counts and probabilities only; a deviation carries its kind "
+                   "and its cell, never any words",
+    }
+
+
+def _state_body(store: Any, key: str, absent: dict[str, str]) -> Mapping[str, Any]:
+    row = None
+    try:
+        row = store.get("state", key)
+    except Exception:  # noqa: BLE001 - a console read never costs a turn
+        absent[key] = f"the `state` read for {key} failed"
+        return {}
+    if not row:
+        absent[key] = f"state {key} has no row yet"
+        return {}
+    body = row.get("json")
+    return body if isinstance(body, Mapping) else {}
+
+
+def _int_or_none(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return int(value)
+
+
+def _float_or_none(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return round(float(value), 4)

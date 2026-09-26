@@ -69,6 +69,7 @@ CONTRACT_PATHS = {
     "/api/overview",
     "/api/mind/domains",
     "/api/mind/domain/{}",
+    "/api/mind/rhythm",
     # Task 23's four history views. They are in the contract's table and were
     # NEVER transcribed here, and nobody noticed because every one of them is
     # called with a query string and the extraction above used to skip those.
@@ -628,6 +629,50 @@ def test_an_optional_block_is_never_appended_raw(script: str) -> None:
     object page rendered one card and died. Every optional block is guarded."""
     assert "appendChild(missingList(" not in script, (
         "an optional block is appended without a guard")
+
+
+def test_settings_names_what_it_does_not_have(script: str) -> None:
+    """Task 112 C.5. The spec's Settings names backend and danger ops; neither
+    is built, and a switchboard with a missing switch and no note looks like a
+    switchboard with every switch. They are LISTED as absent, with the reason,
+    and the danger-ops reason is that they are Ryan's to want first."""
+    robot = script.split('id: "robot", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
+    # The card is APPENDED, as a statement, not merely mentioned: a substring
+    # test passes on a card left in a dead branch, which is how the first
+    # version of this test scored a hole that was real.
+    assert re.search(r'^\s*root\.appendChild\(card\("Not built here"', robot, re.M), (
+        "the card is not appended unconditionally")
+    assert "backend" in robot and "danger ops" in robot
+    # Asserted on phrases the source does not split across a `+`: a test that
+    # depends on where a string was wrapped fails on a reflow and says nothing
+    # about the behaviour.
+    assert "deliberately absent" in robot
+    assert "anybody's to build" in robot
+    # and it did not quietly grow one
+    for op in ("/api/session/reset", "/api/robot/deploy"):
+        assert op not in robot, f"{op} is wired into Settings"
+
+
+def test_the_rhythm_panel_draws_the_grid_the_writer_keeps(script: str) -> None:
+    """C.5's draw-or-delete, decided at the writer: `rhythm.cell_key` makes
+    `wkdy|wknd:<hour>`, so the grid is 2 x 24 and the heat row is drawn per
+    class. A `null` is an hour never folded and `heatRow` draws it as absent,
+    which is the difference `n` alone cannot carry."""
+    think = script.split('"/api/mind/rhythm"', 1)[1].split("}],", 1)[0]
+    assert "heatRow(" in think, "the rhythm panel does not draw the heat row"
+    assert "c.presence_p" in think
+    assert "days folded" in think
+    # the primitive is used, so it is not dead code kept for its own sake
+    assert script.count("heatRow(") >= 2, "heatRow is defined and never called"
+
+
+def test_the_bundle_carries_no_dead_branches(script: str) -> None:
+    """`if (0)` and `if (false)` are how code stays in a file after it stops
+    running, and they are how a test that reads the source is fooled: the thing
+    it looks for is still there and no longer happens. Neither belongs in a
+    file this small."""
+    for dead in ("if (0)", "if(0)", "if (false)", "if(false)"):
+        assert dead not in script, f"dead branch: {dead}"
 
 
 def test_the_mind_pages_say_they_carry_no_words(script: str) -> None:

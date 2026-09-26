@@ -249,3 +249,104 @@ def test_goals_and_interests_are_not_whitelisted_at_all(seeded):
     assert "goals" not in domain_views.MIND_DOMAINS
     assert "interests" not in domain_views.MIND_DOMAINS
     assert "goals" not in domain_views.DOMAIN_NAMES
+
+
+# ------------------------------------------- task 112 C.5: the rhythm grid
+
+
+def _folded_baseline(days=3):
+    """A baseline built by CALLING THE WRITER, not by writing a dict.
+
+    `mind.rhythm.day_cells` counts a day's samples into coarse cells and
+    `fold_day` folds them into the baseline, and those two are what this route
+    reads. A hand-written `cells_coarse` would agree with a reader that had the
+    field names wrong, which is the whole reason this fixture goes the long way
+    round.
+    """
+    import datetime as dt
+
+    from mind import rhythm
+
+    baseline = rhythm.empty_baseline()
+    seen: set[str] = set()
+    # 2026-09-21 is a Monday, so three days gives `wkdy` cells only -- and
+    # that asymmetry is deliberate: a fixture with every cell filled cannot
+    # tell "never folded" from "folded and empty".
+    for day in range(days):
+        date = dt.date(2026, 9, 21) + dt.timedelta(days=day)
+        base = dt.datetime(date.year, date.month, date.day, 9, 0,
+                           tzinfo=dt.UTC).timestamp()
+        samples = [rhythm.Sample(ts=base + i * 600, present=(i % 3 != 0),
+                                 camera_ok=True) for i in range(6)]
+        cells = rhythm.day_cells(samples, heard_at=[base + 120.0])
+        seen.update(cells)
+        baseline = rhythm.fold_day(baseline, date.isoformat(), cells,
+                                   now=base + 3600.0)
+    #: WHICH cells those are is the WRITER's to say, not this test's:
+    #: `cell_key` reads the hour in `DEFAULT_TZ`, so a UTC timestamp does not
+    #: name the cell it lands in. The first version of this fixture asserted
+    #: `wkdy:9` for a 09:00 UTC sample and was wrong by the offset.
+    return baseline, seen
+
+
+def test_the_rhythm_grid_is_two_classes_by_twenty_four_hours(store):
+    """Read off the WRITER: `rhythm.cell_key` is `wkdy|wknd:hour`, so the grid
+    is 48 cells and not RRRobot's 7x48 (day-of-week by half-hours), which is
+    what the brief's note carried across."""
+    body = domain_views.mind_rhythm(store)
+    assert body["shape"] == {"classes": ["wkdy", "wknd"], "hours": 24, "cells": 48}
+    assert len(body["cells"]) == 48
+    assert {c["cell"] for c in body["cells"]} == {
+        f"{k}:{h}" for k in ("wkdy", "wknd") for h in range(24)}
+
+
+def test_an_unfolded_cell_is_null_and_not_a_probability_of_zero(store):
+    """The discriminating case, and the reason this fixture folds weekdays
+    only: an hour never folded and an hour folded with nobody there are the
+    same colour on a heat row and are NOT the same fact. `n` is 0 for both, so
+    the value is the only place the difference can live."""
+    baseline, folded_keys = _folded_baseline()
+    store.set("state", "mind.rhythm_baseline", {"json": baseline}, writer="test")
+    body = domain_views.mind_rhythm(store)
+    cells = {c["cell"]: c for c in body["cells"]}
+
+    assert folded_keys, "the fixture folded nothing"
+    for key in folded_keys:
+        assert cells[key]["n"] > 0, key
+        assert isinstance(cells[key]["presence_p"], float), key
+
+    # Never folded: the whole weekend class, and every hour untouched. The
+    # fixture is three weekdays on purpose -- a grid with every cell filled
+    # cannot tell "never folded" from "folded and empty".
+    untouched = [c for k, c in cells.items() if k not in folded_keys]
+    assert len(untouched) == 48 - len(folded_keys)
+    assert any(k.startswith("wknd:") for k in cells if k not in folded_keys)
+    for cell in untouched:
+        assert cell["n"] == 0, cell["cell"]
+        assert cell["presence_p"] is None, "an unfolded hour reads as p=0"
+        assert cell["music_p"] is None
+        assert cell["heard_per_hr"] is None
+
+
+def test_the_rhythm_route_says_why_a_grid_is_empty(store):
+    """No baseline is not an empty rhythm: it is a rhythm nobody has folded
+    yet, and the route says which."""
+    body = domain_views.mind_rhythm(store)
+    assert "mind.rhythm_baseline" in body["absent"]
+    assert "cells" in body["absent"] and "nightly" in body["absent"]["cells"]
+    assert body["days_folded"] == 0
+    assert all(c["presence_p"] is None for c in body["cells"])
+
+
+def test_the_rhythm_route_carries_no_words(store):
+    """A deviation has a `kind` and a cell, which are labels. The route serves
+    the COUNT and the kinds and never anything a person said."""
+    store.set("state", "mind.rhythm_now", {"json": {
+        "cell": "wkdy:9", "confidence": "coarse",
+        "deviations": [{"kind": "presence", "cell": "wkdy:9", "note": "SHOULD NOT APPEAR"}],
+    }}, writer="test")
+    body = domain_views.mind_rhythm(store)
+    assert body["now"]["cell"] == "wkdy:9"
+    assert body["now"]["deviations"] == 1
+    assert body["now"]["kinds"] == ["presence"]
+    assert "SHOULD NOT APPEAR" not in repr(body)

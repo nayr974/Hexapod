@@ -761,9 +761,42 @@ with the perception intermittent. Each red was a real find and none of them was
 the change under test being wrong -- which is what a whole-tree gate is for, and
 the most expensive thing in this task was also the most useful.
 
-## Part C
+# Part C — the SPA
 
-### The bundle cap, raised before C.1 (2026-09-26)
+The Organism View itself: one page, three modes, six domains, and the drawings
+that make a domain page readable. Ryan decided the two questions Part A asked --
+"One page" (A.1) and, on the order of the domains, "it is intended to represent
+the progression of inputs to outputs" (A.2) -- and every phase below is built
+against those two sentences.
+
+**The phases, and what the bundle cost at each.** The caps are 393,216 B raw and
+98,304 B gzipped, raised once before C.1 and not since:
+
+| phase | what landed | raw | gzipped | longest line |
+|---|---|---|---|---|
+| end of Part B | the debugging wall | 92,935 | 27,390 | 522 |
+| C.1 | shell, three modes, shared store, the map | 112,850 | 34,006 | 522 |
+| C.2 | six domain pages, the mind child page, Settings | 131,221 | 38,578 | 522 |
+| C.3 | four SVG primitives, drawn into Feel and Act | 143,854 | 42,837 | 522 |
+| L3 | the entity pages for objects and people | 153,872 | 45,549 | 522 |
+| C.5 | the rhythm grid, and Settings' absences named | 157,641 | 46,701 | 522 |
+
+**C.1 alone was 34,006 B gzipped, over the OLD 32,768 B cap**, with no domain
+page, entity page or drawing in it -- which is what makes the raise a
+measurement rather than an estimate. The longest line never moves: 522
+characters, in C.1, C.2, C.3 and L3 alike, because every line is hand-written
+and the tripwire that says so is a per-line ceiling rather than a total.
+
+**What each phase found is in its own section below.** The pattern worth naming
+here, because it repeats: **four of the five phases found a defect by RENDERING
+the page, not by testing it** -- a 404 drawn as a fault, a self-inflicted 503, a
+table reading the wrong key, an `appendChild(null)` that killed a page after one
+card. The tests were green through every one of them, and in two cases the tests
+were green *because* the instrument was wrong. That is what the last section is
+about.
+
+
+## The bundle cap, raised before C.1 (2026-09-26)
 
 Part C could not start under the cap. Measured on `console/index.html` at the end
 of Part B:
@@ -819,7 +852,7 @@ The raise and the new test are their own commit, landed **before** C.1's first,
 so no limit is raised in the commit that needs it. Both conditions were
 planning's; both were already the plan.
 
-### C.1 built: the shell, the modes, the store and the map (2026-09-26, gx10-2)
+## C.1 built: the shell, the modes, the store and the map (2026-09-26, gx10-2)
 
 **Three modes, one address space.** `#/<view>` is still the whole address and
 the mode is DERIVED from the view rather than stored beside it, so every link
@@ -880,7 +913,7 @@ nothing in the contract's stream is emitted when a memory is written -- so its
 edge never flashes, and the legend says so rather than leaving a reader to think
 the node is broken.
 
-#### Looked at, not just asserted
+### Looked at, not just asserted
 
 A throwaway brain on `127.0.0.1:18793` (its own temp store, its own made-up
 token, never the live store) with the page driven through headless Firefox over
@@ -919,7 +952,7 @@ the timer without telling the subscribers, so the footer kept reading "polled
 ... every 5 s" on a page that had stopped polling -- the one thing a pause button
 must not do. Fixed by notifying on the state change.
 
-#### Mutation audit of the new tests
+### Mutation audit of the new tests
 
 Ten mutants, **0 holes, 0 broken**: a view in a fourth mode; a view with no mode;
 the map in the wrong order; a second poller of the composite route; no back-off
@@ -932,7 +965,7 @@ made the test raise `ValueError` from `body.index("=== null")` instead of
 failing on its assertion. It was a real catch with a useless message, and the
 test now asserts both strings are present before it compares their positions.
 
-#### The size, against the cap raised two commits earlier
+### The size, against the cap raised two commits earlier
 
     total   112,850 B raw   34,006 B gzipped   (caps 393,216 / 98,304)
     js       99,409 B       29,559 B           1,824 lines
@@ -945,7 +978,7 @@ would not have fitted, which is what the raise was argued from and is now a
 measurement rather than an estimate. The longest line is unchanged at 522: every
 line C.1 added is hand-written.
 
-### C.2 built: the six domain pages, the child page, and the move into Settings (2026-09-26, gx10-2)
+## C.2 built: the six domain pages, the child page, and the move into Settings (2026-09-26, gx10-2)
 
 **L1, one page per domain**, reached from the map's node names (C.1 left them
 inert because the pages did not exist) and from Home's nav, in Ryan's order.
@@ -984,7 +1017,7 @@ unit table as a READING**, because which engine is up is the first thing a perso
 looking at the wall wants; what it loses is the buttons. A control a person has
 to hunt for in two places is a control they use in the wrong one.
 
-#### A 404 was rendering as a fault
+### A 404 was rendering as a fault
 
 Caught by rendering, not by a test. `GET /api/state/{table}/{key}` answers **404
 for a key with no row**, and the section renderer put that in a red error box --
@@ -998,7 +1031,7 @@ not a fault"), and **every other status still reaches the error box** -- asserte
 both ways, because a renderer that swallowed all errors would have passed a test
 that only checked the 404 path.
 
-#### Two holes in the test file, both found by widening one regex
+### Two holes in the test file, both found by widening one regex
 
 1. **`test_every_api_path_the_spa_calls_is_a_route_in_the_contract` skipped every
    literal with a query string.** Its regex required a closing quote, so
@@ -1021,7 +1054,7 @@ that only checked the 404 path.
    table is now asserted directly, and the map's `NODES` and the pages' `DOMAINS`
    are asserted to be the same six in the same order.
 
-#### Mutation audit
+### Mutation audit
 
 Ten mutants, **0 holes, 0 broken**: the domain pages out of Ryan's order; the
 domain views pushed into the wrong mode; a 404 swallowed as every error; the 404
@@ -1036,7 +1069,7 @@ between two views -- into the view above them, so the assertion could never have
 passed. It now stops at the next view or the next top-level function, whichever
 comes first.
 
-#### A near-miss worth recording: an unfiltered pid
+### A near-miss worth recording: an unfiltered pid
 
 Cleaning up the throwaway server before the gate, I ran
 
@@ -1057,7 +1090,7 @@ the port I started it on, the pidfile, or the `$!` of the process I launched.
 Recorded here rather than acted on alone, because CLAUDE.md's rules are the
 planning session's to write.
 
-### C.3 built: four hand-rolled SVG primitives, and two defects they exposed
+## C.3 built: four hand-rolled SVG primitives, and two defects they exposed
 
 Sparkline, microbars, heat row, ribbon. No library: a chart library arrives as a
 vendored bundle, which is what the line-length tripwire watches for. Drawn into
@@ -1087,7 +1120,7 @@ falls back to index spacing and the axis says `all at one instant — x is order
 so a reader knows what x means on that drawing. Found by rendering; the first
 version drew a 240-segment path straight down the middle of the box.
 
-#### Two defects the render exposed, one of them shipped in C.2
+### Two defects the render exposed, one of them shipped in C.2
 
 1. **The domain pages fired their sections in parallel, and made their own 503s.**
    `/api/overview` and `/api/series` share one `Semaphore(1)` and **shed** rather
@@ -1119,7 +1152,7 @@ version drew a 240-segment path straight down the middle of the box.
    in the answer. The picker is checked against the route rather than against a
    name somebody typed twice.
 
-#### Mutation audit
+### Mutation audit
 
 Seven mutants, **0 holes, 0 broken**: the picker defect reintroduced on runs;
 the same on the ledger panels; sections fired in parallel again; an empty series
@@ -1137,7 +1170,7 @@ actually arrives, and caught by the line-length tripwire rather than by the name
 check. **The name check is documented as weak** in its own comment rather than
 left to look like the other assertions.
 
-#### The size
+### The size
 
     total   143,854 B raw   42,837 B gzipped   (caps 393,216 / 98,304)
     lines   2,676;  longest 522, 2nd 246, median 54   (ceiling 600)
@@ -1145,7 +1178,7 @@ left to look like the other assertions.
 44% of the gzip budget after C.1, C.2 and C.3. The longest line is unchanged at
 522 across all three phases: every line is hand-written.
 
-### The entity pages (L3) for objects and people
+## The entity pages (L3) for objects and people
 
 One function's worth of shape, drawn twice. `entityHead`, `kpis`, `rawBlock` and
 `missingList` are shared, because "the uniform shape" is a promise about WHERE a
@@ -1170,7 +1203,7 @@ page shows the rekey ladder as LINKS (`also_keyed`, `merged_into`,
 `merged_from`) and a story that, since task 111, can see across the `tr:` ->
 `anon:` rung.
 
-#### Three defects the render found
+### Three defects the render found
 
 1. **`appendChild(null)` threw and killed the page.** `missingList` returns null
    when nothing is missing; `el()` filters nulls out of its children and a bare
@@ -1190,7 +1223,7 @@ not exist: 0 errors in all three, and a missing key is a PAGE ("no row under
 this key") rather than a red box, for the same reason the domain sections absorb
 a 404.
 
-#### The mutation audit was lying, and the harness now refuses to
+### The mutation audit was lying, and the harness now refuses to
 
 Seven mutants, **0 holes, 0 broken** -- reached through three rounds, and the
 middle one is the part worth keeping.
@@ -1223,3 +1256,103 @@ function". The test counts now -- every `card("Raw"` must be matched by a
 
 A duplicate `/api/perception/person` in the transcribed route list was caught by
 `make lint`, not by me: the person page reads a route the console already had.
+
+
+## C.5: the heat row drawn, and Settings' absences named
+
+**(1) Drawn, because the grid has a writer.** Read at
+`mind/rhythm.py` rather than from a row census, and the reading corrected the
+brief: `cell_key` (`:116-119`) is `f"{'wknd' if weekday >= 5 else 'wkdy'}:{hour}"`,
+so the baseline is **two classes by twenty-four hours, 48 cells** -- not the
+`7 x 48` of RRRobot's heatmap, which was day-of-week by half-hours. The shape
+did not come across with the idea, and the note in the brief carried the old
+one.
+
+`GET /api/mind/rhythm` serves it: every cell with its three probabilities and
+the count beside each (`presence_p`/`n`, `music_p`/`music_n`,
+`heard_per_hr`/`heard_n`), where the robot is now, how many days the nightly
+faculty has folded, and `absent` for anything missing. **Bounded by
+construction rather than by a cap** -- the writer makes exactly 48 cells, so
+there is no limit to get wrong and no scan to shed -- and it is two `state`
+reads. Counts and probabilities only: a deviation carries its `kind` and its
+cell, which are labels.
+
+**A cell never folded is `null`, never `0.0`.** A probability of zero is a
+reading -- "this hour has been seen and he was not here" -- and an unfolded hour
+is not that. `n` is 0 for both, so the value is the only place the difference
+can live, and the heat row draws a null HATCHED rather than pale: a pale cell
+reads as a low number, which is the badge fault in a colour.
+
+The fixture is built by calling the writer -- `rhythm.day_cells` then
+`fold_day` -- and folds **three weekdays only**, so the weekend class stays
+unfolded and the hatching has something to be. A grid with every cell filled
+cannot tell "never folded" from "folded and empty". The first version of that
+fixture asserted `wkdy:9` for a 09:00 UTC sample and was wrong by the timezone
+offset: `cell_key` reads the hour in `DEFAULT_TZ`, so a UTC timestamp does not
+name the cell it lands in, and the test now asks the writer which cells it
+folded instead of assuming.
+
+Rendered: two rows of 24, weekday with 5 folded and 19 hatched, the weekend
+entirely hatched, the current cell marked on its row, and the tooltips telling
+`0 days folded: no reading` from `3 days folded: 0.6667`.
+
+**(2) Settings names what it does not have.** The spec's Settings also lists
+backend and danger ops, and neither is built. They are LISTED as absent with the
+reason -- backend has no route at all, and **a reset, a redeploy or a wipe is
+Ryan's to want before it is anybody's to build** -- because a switchboard with a
+missing switch and no note looks like a switchboard with every switch. Asserted,
+including that no danger op has quietly been wired in.
+
+**The audit found one more thing about source-reading tests.** A mutant that
+left the card in an `if (0)` passed a test that only looked for its text: the
+thing the test looks for is still there and no longer happens. The test now
+requires the card to be APPENDED as a statement, and a new whole-bundle test
+refuses `if (0)` and `if (false)` outright -- dead branches do not belong in a
+file this small, and they are how a source-reading test gets fooled.
+
+Five mutants, 0 holes, 0 broken, under the baseline guard.
+
+**A new route has THREE transcriptions to keep in step, and I found the third
+the hard way.** `docs/contracts/console-api.md`'s table, `test_console_spa.py`'s
+`CONTRACT_PATHS` (what the SPA may call) and `test_console_api.py`'s
+`CONTRACT_ROUTES` (what the OpenAPI document must match, method-exact). I
+updated the first two and the whole-tree gate caught the third:
+`in the app and not in the contract: [('GET', '/api/mind/rhythm')]`. Each of the
+three is a transcription on purpose -- "a test that reads the value it checks
+asserts nothing" -- so the cost of adding a route is three edits and a gate that
+notices when it was two.
+
+## What Part C learned about its own instruments
+
+Three findings that are not about the console at all. They are recorded here
+because each one made a check report success while proving nothing, and in every
+case the thing that caught it was outside the check.
+
+**1. A mutation audit with a red baseline proves nothing and looks exactly like
+one that proves everything.** Building the entity pages I strengthened a test,
+ran the audit, and got 6 of 6 caught. The test was **already failing on the
+unmutated file** -- my own object page built its Raw card inline instead of
+calling `card()` -- so every run went red for a reason that had nothing to do
+with the mutation and not one mutant was actually tested. A red is a red; the
+harness could not tell the difference and neither could I from its output. Both
+harnesses now run the test on the unmutated file FIRST and stop, loudly, if it
+is red. C.3's audit was re-run under the guard and stands.
+
+**2. A harness that restores a file can un-write your work, and a green suite
+will not tell you.** Running C.3's older harness after the entity pages landed
+restored `console/index.html` to *its own* snapshot, silently reverting them.
+Every test still passed, because a reverted file is a file that passes. What
+caught it was a diff against the snapshot I expected to be there.
+
+**3. An instrument that checks for emptiness must be shown an empty input.** My
+look harness counted `tbody tr` to report a table's rows -- and `table()` emits
+its "no rows" placeholder as a `<tr>`, so an empty table reported **one row**. I
+read "Runs | /api/runs | rows 1" in C.2's report and believed it, and three list
+panels stayed broken for a phase. A measurement that cannot tell nothing from
+something is this project's recurring fault; I wrote one into the instrument I
+was using to look for exactly that.
+
+The generalisation the three share is the one already in CLAUDE.md for processes
+and holds: **the thing being checked has to be named and confirmed, not inferred
+from something that moves** -- a baseline assumed green, a file assumed
+untouched, a count assumed to mean rows.

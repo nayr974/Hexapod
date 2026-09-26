@@ -57,6 +57,8 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     # Task 112 B.3: the mind domains, the object list.
     ("GET", "/api/mind/domains"),
     ("GET", "/api/mind/domain/{name}"),
+    # Task 112 C.5: the rhythm baseline as a grid.
+    ("GET", "/api/mind/rhythm"),
     ("GET", "/api/perception/objects"),
     ("GET", "/api/series"),
     ("GET", "/api/series/{name}"),
