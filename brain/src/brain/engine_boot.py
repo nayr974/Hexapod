@@ -65,10 +65,28 @@ def compare_boot(boot: dict[str, Any], pin: int | None,
         result['warnings'].append('engine boot verification unavailable')
         return result
     result['block_agrees'] = pin is not None and pin == boot['block']
-    result['lock_agrees'] = (not lock.get('error') and lock.get('repo') == boot['repo']
-                             and lock.get('snapshot') == boot['snapshot'])
+    if lock.get('error'):
+        # TASK 111 D.5: a lock that could not be READ is not a lock that
+        # DISAGREES. `lock_agrees` stays None -- the same contract the three
+        # outcomes above keep, and the task-99 G.1 rule ("I could not find it"
+        # and "it is not running" are different answers) in boolean form. It
+        # used to be False here, which made an unreadable manifest and a wrong
+        # one the same verdict.
+        result['warnings'].append(
+            f"the model lock could not be read ({lock['error']}); the engine "
+            f"booted {boot['repo']}@{boot['snapshot']}")
+    else:
+        result['lock_agrees'] = (lock.get('repo') == boot['repo']
+                                 and lock.get('snapshot') == boot['snapshot'])
     if not result['block_agrees']:
         result['warnings'].append(f"prefix block {pin} differs from engine boot {boot['block']}")
-    if not result['lock_agrees']:
-        result['warnings'].append('model lock differs from engine boot repo/snapshot')
+    if result['lock_agrees'] is False:
+        # TASK 111 D.5: BOTH VALUES. This read "model lock differs from engine
+        # boot repo/snapshot" and named neither, so the one warning in this
+        # brain that has a real snapshot on both sides could not be acted on
+        # without going back to the log it came from.
+        result['warnings'].append(
+            f"model lock differs from engine boot: the lock has "
+            f"{lock.get('repo')}@{lock.get('snapshot')}, the engine booted "
+            f"{boot['repo']}@{boot['snapshot']}")
     return result
