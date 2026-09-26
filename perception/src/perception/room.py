@@ -726,16 +726,33 @@ class RoomStage:
 
     def _objects(self) -> list[dict[str, Any]]:
         """The admitted objects, for rules 9's Objects line. Bearings only --
-        `IDENTITY_TF` again: there is no position to put here."""
+        `IDENTITY_TF` again: there is no position to put here.
+
+        TASK 111 D.1: the pose half moves with the entity row, or this fold and
+        that row would be two readings of one object in two frames, and
+        `_bearing_of` would be picking between them. The four keys are the
+        roster entry's and the `entities` row's, spelled once.
+        """
         if self.objects is None:
             return []
         try:
-            return [{"key": e.key, "label": e.label,
-                     "confidence": round(max(0.0, min(1.0, e.persistence)), 4),
-                     "bearing_rad": round(e.bearing_rad, 4),
-                     "bearing_deg": round(math.degrees(e.bearing_rad), 2)}
-                    for e in sorted(self.objects.model.admitted(),
-                                    key=lambda e: -e.persistence)]
+            head, head_age = self._head_pose(self._wall())
+            out = []
+            for e in sorted(self.objects.model.admitted(), key=lambda e: -e.persistence):
+                body_yaw = (None if head is None
+                            else round(head.yaw_deg - math.degrees(e.bearing_rad), 2))
+                out.append({
+                    "key": e.key, "label": e.label,
+                    "confidence": round(max(0.0, min(1.0, e.persistence)), 4),
+                    "bearing_rad": round(e.bearing_rad, 4),
+                    "bearing_deg": round(math.degrees(e.bearing_rad), 2),
+                    "frame": IDENTITY_TF,
+                    "yaw_deg": body_yaw,
+                    "yaw_frame": IDENTITY_TF if body_yaw is None else BODY_FRAME,
+                    "head_yaw_deg": None if head is None else round(head.yaw_deg, 2),
+                    "pose_age_s": None if head is None else head_age,
+                })
+            return out
         except Exception:  # noqa: BLE001
             log.warning("perception.room: object fold failed", exc_info=True)
             return []

@@ -284,7 +284,23 @@ CREATE TABLE IF NOT EXISTS entities (
     -- `phantom_bank_2026-09-13` here on the banks it clears. A row with either
     -- column set is retired; a row with neither is live. Same ACL rule as
     -- `merged_into`: the enrolment kind may write it, perception may not.
-    retired_reason TEXT
+    retired_reason TEXT,
+    -- Migration 0017 (task 111 D.1): the bearing THROUGH the head pose, and
+    -- the pose it was taken at. `yaw`/`frame` above keep their meaning for
+    -- ever -- camera-relative radians, `head_camera` -- and these four are the
+    -- compensated angle beside them, mirroring `perception/room.py`'s roster
+    -- entry so one geometry has one spelling. `body_yaw_deg` is
+    -- `head.yaw_deg - degrees(bearing)`, positive LEFT; `yaw_frame` says which
+    -- frame to READ (`body` with a pose, `head_camera` without, and a consumer
+    -- that skips this check is task 111 D.6's defect written again);
+    -- `head_yaw_deg` is the pose used and `pose_age_s` how old it was. All four
+    -- are NULL with no pose, which is every run against a body that is not
+    -- reporting, and on every row written before 0017.
+    body_yaw_deg   REAL,
+    yaw_frame      TEXT CHECK (yaw_frame IS NULL OR yaw_frame IN
+                       ('head_camera', 'body')),
+    head_yaw_deg   REAL,
+    pose_age_s     REAL
 );
 
 CREATE INDEX IF NOT EXISTS entities_kind ON entities (kind);

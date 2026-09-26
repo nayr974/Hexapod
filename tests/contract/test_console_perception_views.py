@@ -69,6 +69,14 @@ TASK_34_OBJECT_FIELDS = frozenset({
     "last_bearing_age_s", "yaw_deg", "azimuth_deg", "admitted", "frame",
     "missing",
 })
+#: Task 111 D.1 / migration 0017: the compensated bearing and the pose it was
+#: taken at. Added to the frozen set the way task 36 C.2 added `located` --
+#: served in BOTH states of the flag and on a person answer as well as an
+#: object one, because the rule this set enforces is that no field comes and
+#: goes, and `look.py` reads one shape for both kinds.
+D1_POSE_FIELDS = frozenset({
+    "body_yaw_deg", "yaw_frame", "head_yaw_deg", "pose_age_s",
+})
 REFRESH_TARGET = "/api/perception/attention/refresh_target"
 
 #: Task 32's enrolment, as it really is on gx10-1: the LABEL is on the
@@ -1344,7 +1352,7 @@ def test_with_the_flag_off_an_object_answer_is_task_34s_document_exactly(
     # the rule under this test actually says: no field may come and go with
     # the flag. The frozen set is task 34's plus that one, and
     # `docs/contracts/console-api.md` carries it.
-    assert set(body) == TASK_34_OBJECT_FIELDS | {"located"}
+    assert set(body) == TASK_34_OBJECT_FIELDS | {"located"} | D1_POSE_FIELDS
 
 
 def test_with_the_flag_on_the_object_answer_gains_kind_and_nothing_else(
@@ -1354,7 +1362,7 @@ def test_with_the_flag_on_the_object_answer_gains_kind_and_nothing_else(
     field to an OBJECT answer, and it is the diagnostic one."""
     body = client.get(f"{OBJECT_BEARING}?ref=shelf", headers=auth()).json()
     assert body["kind"] == "object"
-    assert set(body) - {"kind"} == TASK_34_OBJECT_FIELDS | {"located"}
+    assert set(body) - {"kind"} == TASK_34_OBJECT_FIELDS | {"located"} | D1_POSE_FIELDS
 
 
 def test_the_call_can_override_the_flag_without_an_environment(
@@ -1407,3 +1415,56 @@ def test_the_contract_carries_the_field_task_36_adds_and_the_rule_behind_it() ->
     assert "`located`" in text
     assert "OBJECT_FORGET_TH" in text and "0.10" in text
     assert "counts INSTANCES" in text
+
+
+# ------------------------------------ task 111 D.1: the compensated bearing
+
+
+def test_a_pre_0017_object_row_answers_with_the_camera_frame_and_says_so(
+    fixture_store,
+):
+    """Every one of the store's 29,861 object rows predates migration 0017.
+
+    They carry no pose, so the answer must say `head_camera` and offer no
+    compensated angle -- and `yaw_deg`, which the Pi's 60-degree envelope is
+    read against, must be exactly what it was before D.1 existed.
+    """
+    body = pv.object_bearing(fixture_store, "shelf", now=_at(600.0))
+    assert body["found"] is True
+    assert body["frame"] == "head_camera"
+    assert body["yaw_frame"] == "head_camera"
+    assert body["body_yaw_deg"] is None
+    assert body["head_yaw_deg"] is None
+    assert body["pose_age_s"] is None
+    # unchanged, and asserted against the row rather than a remembered number
+    row = fixture_store.get("entities", "obj:shelf:156")
+    assert body["yaw_deg"] == pytest.approx(
+        round(pv._command_yaw_deg(row["yaw"]), 1))
+
+
+def test_the_compensated_angle_is_READ_off_the_row_and_never_recomputed(
+    fixture_store,
+):
+    """The whole point of D.1 being write-side.
+
+    The row is written with a `body_yaw_deg` that is NOT what today's head yaw
+    would give -- which is exactly the real case, a bearing taken during an
+    earlier pan -- and the answer must carry the ROW's number. A brain that
+    recomputed from the current pose would produce the other one, and that is
+    task 111 D.6's defect wearing a new name.
+    """
+    fixture_store.set("entities", "obj:shelf:156", {
+        "kind": "object", "label": "shelf", "yaw": -0.6596, "frame": "head_camera",
+        "last_seen": _iso(_at(600.0)), "confidence": 0.9896, "source": "head",
+        # taken when the head was at +42, which today's pose would not give
+        "body_yaw_deg": 79.79, "yaw_frame": "body",
+        "head_yaw_deg": 42.0, "pose_age_s": 0.05,
+    }, writer="perception.objects")
+    body = pv.object_bearing(fixture_store, "shelf", now=_at(600.0))
+    assert body["yaw_frame"] == "body"
+    assert body["body_yaw_deg"] == pytest.approx(79.79)
+    assert body["head_yaw_deg"] == pytest.approx(42.0)
+    assert body["pose_age_s"] == pytest.approx(0.05)
+    # and the camera-frame answer is untouched by any of it
+    assert body["yaw_deg"] == pytest.approx(
+        round(pv._command_yaw_deg(-0.6596), 1))

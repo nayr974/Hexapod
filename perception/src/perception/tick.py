@@ -1228,8 +1228,13 @@ def build_stages(
     object_record: dict[str, Any] = {"attached": False, "why": f"{OBJECTS_ENV}=off"}
     gist_record: dict[str, Any] = {"attached": False, "why": f"{GIST_ENV}=off"}
     if _env_on(OBJECTS_ENV):
+        # `pose` is TASK 111 D.1: the object rows carry the bearing through the
+        # head pose as well as the camera-frame one, compensated at the write
+        # because that is the only moment both numbers exist -- `state.body_pose`
+        # is one replaced row with no history. Same reader as `room` and `gaze`
+        # take, so one staleness rule serves them all.
         objects = ObjectsStage(faces, store=sink, clock=clock, wall=wall,
-                               persons=persons)
+                               persons=persons, pose=pose)
         object_record = {"attached": True, **objects.describe()}
     if _env_on(GIST_ENV):
         client = TierBClient()

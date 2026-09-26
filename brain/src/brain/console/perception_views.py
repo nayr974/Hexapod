@@ -102,10 +102,14 @@ from ..row_keys import (
     ROOM_UNKNOWNS,
     ROSTER_ATTENTIVE,
     ROSTER_BEARING_RAD,
+    ROSTER_HEAD_YAW_DEG,
     ROSTER_IN_VIEW,
     ROSTER_LAST_SEEN_AGE_S,
     ROSTER_PERSISTENCE,
+    ROSTER_POSE_AGE_S,
     ROSTER_PRESENT_S,
+    ROSTER_YAW_DEG,
+    ROSTER_YAW_FRAME,
     SCENE_LIGHTING_CHANGE,
 )
 from ..tools.enrolment import (
@@ -1299,8 +1303,29 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
             "last_seen": row.get("last_seen"),
             "age_s": _age_s(row.get("last_seen"), now),
             "admitted": key in live,
+            # TASK 111 D.1, migration 0017: the bearing through the head pose,
+            # as the ROW recorded it, with the pose it used. Read off the row
+            # and never recomputed here -- the brain has today's head yaw at
+            # best, and this bearing may have been taken during another pan.
+            #: The roster spells these three exactly so, and `row_keys`
+            #: declares them: one geometry, one spelling, in both places.
+            #: `body_yaw_deg` is NOT `ROSTER_YAW_DEG` -- this answer already
+            #: has a `yaw_deg`, the camera-relative command angle the Pi's
+            #: envelope is read against, so the compensated one needs a name
+            #: of its own here and it says which frame it is in.
+            "body_yaw_deg": _num_or_none(row.get("body_yaw_deg")),
+            ROSTER_YAW_FRAME: row.get(ROSTER_YAW_FRAME) or IDENTITY_TF,
+            ROSTER_HEAD_YAW_DEG: _num_or_none(row.get(ROSTER_HEAD_YAW_DEG)),
+            ROSTER_POSE_AGE_S: _num_or_none(row.get(ROSTER_POSE_AGE_S)),
         })
     return out
+
+
+def _num_or_none(value: Any) -> float | None:
+    """A number, or None. `False` is not 0.0 here, as everywhere else."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
 
 
 #: Task 35 Part H. `[LOOK:<x>]` is overwhelmingly a person: over the store's
@@ -1364,6 +1389,15 @@ def _located_people(snapshot: Mapping[str, Any] | None, *,
                            and not isinstance(confidence, bool) else 0.0),
             "last_seen": entry.get("last_seen"),
             "age_s": age,
+            #: TASK 111 D.1. The roster has carried these four since task 38
+            #: E.2 (`room.py:864-867`); they are read here so that `look.py`
+            #: reads ONE shape for a person and for an object. A second shape
+            #: for the same question is how one of them ends up compensated and
+            #: the other not.
+            "body_yaw_deg": _num_or_none(entry.get(ROSTER_YAW_DEG)),
+            ROSTER_YAW_FRAME: entry.get(ROSTER_YAW_FRAME) or IDENTITY_TF,
+            ROSTER_HEAD_YAW_DEG: _num_or_none(entry.get(ROSTER_HEAD_YAW_DEG)),
+            ROSTER_POSE_AGE_S: _num_or_none(entry.get(ROSTER_POSE_AGE_S)),
         })
     return out
 
@@ -1510,6 +1544,12 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
                 # A roster row IS the live tick's admission, by construction.
                 "admitted": True,
                 "frame": IDENTITY_TF,
+                # TASK 111 D.1, and the same four keys the object answer
+                # carries: `look.py` reads one shape for both.
+                "body_yaw_deg": best["body_yaw_deg"],
+                ROSTER_YAW_FRAME: best[ROSTER_YAW_FRAME],
+                ROSTER_HEAD_YAW_DEG: best[ROSTER_HEAD_YAW_DEG],
+                ROSTER_POSE_AGE_S: best[ROSTER_POSE_AGE_S],
                 "missing": missing,
             }
     if not matches:
@@ -1547,6 +1587,24 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
         # ever meets a field that comes and goes.
         "located": bool(fresh),
         "frame": IDENTITY_TF,
+        # TASK 111 D.1. `yaw_deg` above is CAMERA-relative and stays so for
+        # ever: the Pi's parser is a second consumer whose 60-degree envelope
+        # is read against it (`:1432-1435`), and changing it would move that
+        # envelope under a reader this repo does not own.
+        #
+        # These four are the compensated angle beside it, as the ROW recorded
+        # it at the tick the bearing was taken. `yaw_frame` is what a consumer
+        # reads to know which one it has: `body` when the row carries a pose,
+        # `head_camera` when it does not. **A consumer that reads
+        # `body_yaw_deg` without checking `yaw_frame` is task 111 D.6's defect
+        # written a second time** -- and a consumer that adds the CURRENT head
+        # yaw to `yaw_deg` is it written a third time, because this bearing may
+        # have been recorded during a different pan and `located: false` says
+        # the answer came from memory.
+        "body_yaw_deg": best["body_yaw_deg"],
+        ROSTER_YAW_FRAME: best[ROSTER_YAW_FRAME],
+        ROSTER_HEAD_YAW_DEG: best[ROSTER_HEAD_YAW_DEG],
+        ROSTER_POSE_AGE_S: best[ROSTER_POSE_AGE_S],
         "missing": missing,
     }
     if people_enabled:

@@ -120,7 +120,14 @@ def test_the_rule_table_is_the_one_the_contract_names():
 
     entities = PERCEPTION.set_rules["entities"]
     assert entities.columns == frozenset(
-        {"kind", "label", "x", "y", "z", "yaw", "frame", "last_seen", "confidence", "source"}
+        {"kind", "label", "x", "y", "z", "yaw", "frame", "last_seen", "confidence",
+         "source",
+         # Migration 0017 / task 111 D.1: the bearing through the head pose and
+         # the pose it used. Perception's numbers, taken by perception's own
+         # reader at perception's own tick -- the brain cannot compute them
+         # afterwards, because `state.body_pose` is one replaced row with no
+         # history, and that is why this ceiling has to allow them.
+         "body_yaw_deg", "yaw_frame", "head_yaw_deg", "pose_age_s"}
     )
     # The pid, on a person and on nothing else. `enrolled_by` is in neither set.
     assert entities.allowed_columns("person") == entities.columns | {"face_person_id"}

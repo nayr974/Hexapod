@@ -30,6 +30,7 @@ THE SEVEN THINGS THESE PIN:
 from __future__ import annotations
 
 import datetime as _dt
+import inspect
 import json
 import math
 import pathlib
@@ -426,8 +427,13 @@ def test_the_object_row_carries_only_columns_the_acl_admits_and_the_acl_agrees()
     assert row["label"] == "lamp"
     assert row["frame"] == IDENTITY_TF
     assert row["source"] == "head"
+    # Task 111 D.1 / migration 0017 added four. `yaw` and `frame` are unchanged
+    # in meaning and in value; the compensated angle rides beside them under its
+    # own names. `test_the_acl_admits_every_column_the_stage_writes` holds this
+    # set against the ACL itself rather than against a list typed twice.
     assert set(row) == {"kind", "label", "confidence", "last_seen", "source",
-                        "frame", "yaw"}
+                        "frame", "yaw",
+                        "body_yaw_deg", "yaw_frame", "head_yaw_deg", "pose_age_s"}
     assert "x" not in row and "y" not in row and "z" not in row
     # The brain's own gate, the same call `StoreServer` makes.
     PERCEPTION.check("set", {"table": "entities",
@@ -957,3 +963,224 @@ def test_a_failed_call_is_recorded_and_never_replaces_the_last_good_one():
         assert stage.fold()["text"] == "a lamp and a desk."
     finally:
         stage.close()
+
+
+# --------------------------------------------- task 111 D.1: the body bearing
+
+
+def _pose(head_yaw_deg, *, reporting=True, wall=1_800_000_000.0):
+    """A real `PoseReader` over a real `state.body_pose` row.
+
+    Built by calling the BRAIN's own writer (`body_pose_row`) rather than by
+    hand: a hand-written pose dict would agree with a reader that had the
+    field names wrong.
+    """
+    from brain.body.telemetry import body_pose_row
+    from perception.body_pose import PoseReader
+
+    seq = [0]
+
+    def get(table, key):
+        if not reporting:
+            return None
+        seq[0] += 1
+        return {"json": body_pose_row(
+            yaw_deg=head_yaw_deg, pitch_deg=0.0, moving=False,
+            ts="2026-09-26T11:00:00.000Z", received_at=wall, seq=seq[0])}
+
+    return PoseReader(get, clock=lambda: wall)
+
+
+def _pose_moving(head, *, wall=1_800_000_000.0):
+    """A `PoseReader` whose yaw is read out of `head[0]` at every tick, so a
+    test can swing the head between ticks."""
+    from brain.body.telemetry import body_pose_row
+    from perception.body_pose import PoseReader
+
+    seq = [0]
+
+    def get(table, key):
+        seq[0] += 1
+        return {"json": body_pose_row(
+            yaw_deg=head[0], pitch_deg=0.0, moving=True,
+            ts="2026-09-26T11:00:00.000Z", received_at=wall, seq=seq[0])}
+
+    return PoseReader(get, clock=lambda: wall)
+
+
+def _admitted_row(pose, *, bearing_px=1400):
+    """One admitted object's entity row, written through the real stage.
+
+    The `PoseReader` is TICKED, because it is a stage: `latest()` returns what
+    the reader last read, and `tick.py` has it in the stage list ahead of
+    everything that asks it. A test that built a reader and never ran it would
+    see `None` and would be exercising the NO-pose path while believing it was
+    exercising the other one.
+    """
+    store = _Store()
+    now = [0.0]
+    stage, faces = _stage(store, lambda: now[0],
+                          _Detector([_det("lamp", bearing_px, 300)]), pose=pose)
+    pose(_slot())
+    stage(_slot())
+    now[0] = 1.0
+    faces.last.etag = "y"
+    pose(_slot())
+    stage(_slot())                                    # second sighting -> admitted
+    rows = stage.entity_rows()
+    assert len(rows) == 1
+    return stage, next(iter(rows.values()))
+
+
+@pytest.mark.parametrize("head_yaw", [0.0, 30.0, -30.0])
+def test_the_object_row_carries_the_bearing_through_the_head_pose(head_yaw):
+    """TASK 111 D.1. `body_yaw_deg = head_yaw - degrees(bearing)`.
+
+    At head yaw 0 the two frames coincide, which is exactly why 0 is not a
+    sufficient test on its own: it is the one angle at which a missing
+    compensation and a correct one agree. +30 and -30 are the discriminating
+    cases, and the sign is asserted in both directions because a mirrored axis
+    passes every test that only ever looks one way.
+    """
+    _, row = _admitted_row(_pose(head_yaw))
+    camera_bearing_deg = math.degrees(row["yaw"])
+    assert row["yaw_frame"] == "body"
+    assert row["head_yaw_deg"] == pytest.approx(head_yaw)
+    assert row["pose_age_s"] is not None and row["pose_age_s"] >= 0.0
+    assert row["body_yaw_deg"] == pytest.approx(head_yaw - camera_bearing_deg, abs=0.01)
+
+
+def test_the_camera_frame_columns_are_untouched_by_the_compensation():
+    """`yaw` and `frame` keep their meaning for ever, so no existing reader
+    changes on the day a pose first arrives. Asserted by reading the SAME
+    object with and without a pose and comparing those two columns."""
+    _, with_pose = _admitted_row(_pose(30.0))
+    _, without = _admitted_row(_pose(0.0, reporting=False))
+    assert with_pose["yaw"] == without["yaw"]
+    assert with_pose["frame"] == without["frame"] == "head_camera"
+    # and the compensation did happen, or this test would pass on a no-op
+    assert with_pose["body_yaw_deg"] != without["body_yaw_deg"]
+
+
+def test_with_no_pose_the_four_are_null_and_the_frame_says_the_camera():
+    """A run against a body that is not reporting -- which is most of them.
+
+    `yaw_frame` is what tells a consumer "nobody told me where the head was"
+    apart from "the head was at zero": two states that one number cannot
+    carry, and the reason a consumer reads the frame and not the presence of a
+    value.
+    """
+    _, row = _admitted_row(_pose(0.0, reporting=False))
+    assert row["body_yaw_deg"] is None
+    assert row["head_yaw_deg"] is None
+    assert row["pose_age_s"] is None
+    assert row["yaw_frame"] == "head_camera"
+    assert row["yaw"] is not None            # the camera bearing is still there
+
+
+def test_a_pan_does_not_rewrite_a_stationary_object():
+    """`_mark_of` stays on the CAMERA frame, deliberately.
+
+    The compensated angle moves whenever the head moves, so bucketing the
+    change test on it would rewrite every admitted object on every pan -- a
+    stationary shelf written tens of times a minute because the robot looked
+    around it. What a consumer acts on is still "this class, at about this
+    angle in front of the camera".
+    """
+    # Driven, not inspected: the head SWINGS 40 degrees over a stationary
+    # object and the write count must not move. A `_mark_of` keyed on the
+    # compensated angle would write on every one of these ticks.
+    head = [0.0]
+    pose = _pose_moving(head)
+    store = _Store()
+    now = [0.0]
+    # `heartbeat_s` is put out of reach: the 5 s heartbeat is a CORRECT rewrite
+    # and it fired twice over this sweep on the first run of this test, which
+    # would have made the assertion below read as a pan-driven rewrite. What is
+    # under test is whether the HEAD MOVING writes a row, and nothing else may
+    # be able to write one while it is asked.
+    stage, faces = _stage(store, lambda: now[0],
+                          _Detector([_det("lamp", 1400, 300)]), pose=pose,
+                          heartbeat_s=1e9)
+    for step in range(6):
+        now[0] = float(step)
+        faces.last.etag = f"e{step}" if faces.last is not None else None
+        pose(_slot())
+        stage(_slot())
+    settled = len([r for r in store.sets if r[0] == "entities"])
+    for step in range(6, 14):                 # the head sweeps; the lamp does not
+        now[0] = float(step)
+        head[0] = (step - 6) * 5.0            # 0 -> 40 degrees
+        faces.last.etag = f"e{step}"
+        pose(_slot())
+        stage(_slot())
+    after = len([r for r in store.sets if r[0] == "entities"])
+    assert after == settled, (
+        f"{after - settled} rewrite(s) across a 40-degree pan of a stationary "
+        "object: the change test is keyed on an angle that moves with the head")
+    # and the mark takes the camera bearing: a head yaw is not an argument.
+    assert set(inspect.signature(obj.ObjectsStage._mark_of).parameters) == {"label", "yaw"}
+
+
+def test_the_acl_admits_every_column_the_stage_writes():
+    """The ceiling and the write, checked against each other rather than each
+    against a list somebody typed twice."""
+    from brain.store.acl import PERCEPTION
+
+    _, row = _admitted_row(_pose(15.0))
+    allowed = PERCEPTION.set_rules["entities"].columns
+    for column in row:
+        assert column in allowed, f"{column} is written and not in the ACL"
+
+
+def test_the_object_bearing_and_the_gaze_target_are_one_angle():
+    """One geometry, now THREE publishers, compared rather than each trusted.
+
+    `objects.entity_rows`, `room._objects` and `gaze.head_frame_target` all
+    turn a bearing and a head yaw into a body-frame angle. Two spellings of one
+    geometry is how an axis ends up mirrored in one place and not the other --
+    `room._person` and `gaze` are already asserted equal
+    (`test_perception_gaze.py::test_the_roster_bearing_and_the_gaze_target_are
+    _one_angle`), and D.1 adds a third that has to join them.
+    """
+    from perception.gaze import head_frame_target
+
+    head_yaw, centre_x = 30.0, 1400.0
+    _, row = _admitted_row(_pose(head_yaw), bearing_px=centre_x)
+    yaw_from_gaze, _ = head_frame_target(
+        centre_x=centre_x, centre_y=300.0,
+        head_yaw_deg=head_yaw, head_pitch_deg=0.0)
+    assert row["body_yaw_deg"] == pytest.approx(yaw_from_gaze, abs=0.01)
+
+
+def test_the_entity_row_and_the_room_fold_carry_the_same_compensated_angle():
+    """D.1's own condition: `room._objects` moves with the row, "or
+    `_bearing_of` mixes two frames".
+
+    The same admitted object, read two ways on one tick, must give one angle
+    under one frame name.
+    """
+    from perception.room import RoomStage
+
+    pose = _pose(-18.0)
+    store = _Store()
+    now = [0.0]
+    stage, faces = _stage(store, lambda: now[0],
+                          _Detector([_det("lamp", 1400, 300)]), pose=pose)
+    pose(_slot())
+    stage(_slot())
+    now[0] = 1.0
+    faces.last.etag = "y"
+    pose(_slot())
+    stage(_slot())
+
+    room = RoomStage(None, faces=faces, store=store, wall=lambda: 1_800_000_000.0,
+                     pose=pose, objects=stage, entities=False)
+    fold = room._objects()
+    row = next(iter(stage.entity_rows().values()))
+    assert len(fold) == 1
+    assert fold[0]["yaw_frame"] == row["yaw_frame"] == "body"
+    assert fold[0]["yaw_deg"] == pytest.approx(row["body_yaw_deg"], abs=0.01)
+    assert fold[0]["head_yaw_deg"] == pytest.approx(row["head_yaw_deg"])
+    # and the camera-frame reading is the same one angle too
+    assert fold[0]["bearing_rad"] == pytest.approx(row["yaw"], abs=1e-4)

@@ -191,8 +191,15 @@ class ClientAcl:
 #: requires on every write. `x`/`y`/`z` are never written today (the identity
 #: frame has no pose) and are in the ceiling anyway, because a pose is
 #: perception's to write the day the map frame carries one.
+#: Migration 0017 (task 111 D.1) adds four more, and they belong here for the
+#: same reason `yaw` and `frame` do: they are perception's numbers, taken by
+#: perception's own pose reader at perception's own tick, at the one moment the
+#: bearing and the head pose are both in hand. The brain cannot compute them
+#: afterwards -- `state.body_pose` is one replaced row with no history -- which
+#: is why the compensation is write-side and why this ceiling has to allow it.
 _ENTITY_COLUMNS = frozenset(
-    {"kind", "label", "x", "y", "z", "yaw", "frame", "last_seen", "confidence", "source"}
+    {"kind", "label", "x", "y", "z", "yaw", "frame", "last_seen", "confidence", "source",
+     "body_yaw_deg", "yaw_frame", "head_yaw_deg", "pose_age_s"}
 )
 
 #: Migration 0011's columns on `face_prototypes`. `key`, `ts`, `updated_at`,

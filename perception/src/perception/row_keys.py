@@ -767,9 +767,16 @@ OBJECT_CONFIDENCE = "confidence"
 OBJECT_BEARING_RAD = "bearing_rad"
 OBJECT_BEARING_DEG = "bearing_deg"
 
+#: TASK 111 D.1. The pose half, spelled exactly as `roster[]` spells it, for
+#: the reason above: `_bearing_of` serves a person entry and an object entry
+#: with one function, and the compensated angle has to survive that the same
+#: way the camera one does. `ROSTER_FRAME` is the frame `bearing_rad` is in --
+#: always `head_camera` -- and is written out now rather than assumed, because
+#: a row carrying TWO angles has to say which is which.
 ROOM_OBJECTS_WRITES: frozenset[str] = frozenset({
     OBJECT_KEY, OBJECT_LABEL, OBJECT_CONFIDENCE, OBJECT_BEARING_RAD,
-    OBJECT_BEARING_DEG,
+    OBJECT_BEARING_DEG, ROSTER_FRAME,
+    ROSTER_YAW_DEG, ROSTER_YAW_FRAME, ROSTER_HEAD_YAW_DEG, ROSTER_POSE_AGE_S,
 })
 
 #: `console/perception_views.py:room` marks each durable `entities` object row

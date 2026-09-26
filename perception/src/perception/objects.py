@@ -91,6 +91,7 @@ reason: `blocks.py:282-305` reads them as metres in the map frame.
 from __future__ import annotations
 
 import logging
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -113,7 +114,14 @@ from .persistence import (
     sight_object,
 )
 from .pixel_scale import DECODED_W
-from .room import ENTITY_SOURCE, HEARTBEAT_S, IDENTITY_TF, _iso, bearing_rad
+from .room import (
+    BODY_FRAME,
+    ENTITY_SOURCE,
+    HEARTBEAT_S,
+    IDENTITY_TF,
+    _iso,
+    bearing_rad,
+)
 from .row_keys import OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED
 
 log = logging.getLogger(__name__)
@@ -534,13 +542,22 @@ class ObjectsStage:
                  store: Any = None, clock: Callable[[], float] = time.monotonic,
                  wall: Callable[[], float] = time.time,
                  fps: float = OBJECT_FPS, person_gate_s: float | None = None,
-                 persons: Any = None, writer: str = OBJECT_WRITER,
+                 persons: Any = None, pose: Any = None, writer: str = OBJECT_WRITER,
                  heartbeat_s: float = ENTITY_HEARTBEAT_S,
                  entities: bool = True, build: bool = True,
                  rehydrate: bool = True,
                  rehydrate_limit: int = OBJECT_REHYDRATE_LIMIT) -> None:
         self.faces = faces
         self.persons = persons
+        #: TASK 111 D.1. `body_pose.PoseReader`, or None. With one, every object
+        #: row carries the bearing THROUGH the head pose beside the camera-frame
+        #: one, and the pose it used. Without one the four columns are NULL and
+        #: `yaw_frame` says `head_camera`, which is the truth about that row.
+        #: The same reader `room.py` takes, and read here exactly as it reads it
+        #: -- `PoseReader.latest` is the ONE place the staleness judgement is
+        #: made, so the roster and the object rows cannot disagree about whether
+        #: there was a pose this tick.
+        self.pose = pose
         self.store = store
         self._clock = clock
         self._wall = wall
@@ -737,12 +754,59 @@ class ObjectsStage:
 
     # ---- the rows ----------------------------------------------------
 
+    def _head_pose(self, wall: float) -> tuple[Any, float | None]:
+        """The pose to compensate with, and how old it is. TASK 111 D.1.
+
+        `room.RoomStage._head_pose`, verbatim in behaviour and for its reason:
+        `PoseReader.latest` is the one place the `POSE_STALE_S` judgement is
+        made, for every consumer. A second staleness rule here is how the
+        roster and the object rows end up disagreeing about whether there was a
+        pose on a tick.
+
+        `wall` is this tick's `time.time()` and is the ONLY clock that may be
+        differenced against the row's `received_at`; see `body_pose.py`.
+        """
+        if self.pose is None:
+            return None, None
+        head = self.pose.latest(now=wall)
+        if head is None:
+            return None, None
+        return head, round(head.age_s(now=wall), 4)
+
     def entity_rows(self) -> dict[str, dict[str, Any]]:
-        """One row per ADMITTED object. Columns: exactly what the ACL allows."""
+        """One row per ADMITTED object. Columns: exactly what the ACL allows.
+
+        TASK 111 D.1: the compensated bearing rides beside the camera one.
+        `yaw` and `frame` keep their meaning for ever -- camera-relative
+        radians, `head_camera` -- so no consumer's reading of an existing key
+        changes on the day a pose first arrives. The compensated angle has its
+        own keys and its own frame name, which is `room.py`'s rule and the
+        reason the roster row is shaped the way it is.
+
+        **Why the compensation is here and not at the brain's call site.** The
+        brain has the CURRENT head yaw at best, and the bearing it would be
+        compensating may have been taken at another head yaw entirely -- an
+        object answer with `located: false` is an answer from memory. Adding
+        today's yaw to a bearing recorded during another pan swaps one silent
+        frame error for another. Here, both numbers are in hand at once. And
+        `state.body_pose` is one replaced row with no history, so nothing can
+        ask afterwards what the head was doing when this bearing was taken;
+        that is why `head_yaw_deg` and `pose_age_s` are written down rather
+        than looked up.
+        """
         wall = self._wall()
         now = self._clock()
+        head, head_age = self._head_pose(wall)
         rows: dict[str, dict[str, Any]] = {}
         for entity in self.model.admitted():
+            #: `bearing_rad` is positive RIGHT and contract 3.5's `yaw_deg` is
+            #: positive LEFT, so the body-frame angle is `head_yaw - bearing`.
+            #: The same subtraction, for the same reason, as
+            #: `room.py:830-832` and `gaze.head_frame_target`; the three are
+            #: asserted equal on one input, because two spellings of one
+            #: geometry is how an axis ends up mirrored in one place only.
+            body_yaw = (None if head is None
+                        else round(head.yaw_deg - math.degrees(entity.bearing_rad), 2))
             rows[entity.key] = {
                 "kind": ENTITY_KIND,
                 "label": entity.label,
@@ -751,12 +815,28 @@ class ObjectsStage:
                 "source": ENTITY_SOURCE,
                 "frame": IDENTITY_TF,
                 "yaw": round(entity.bearing_rad, 4),
+                # Migration 0017. All four NULL with no pose, and `yaw_frame`
+                # then names the camera -- a consumer reads THAT to know which
+                # angle it has, never the presence of a number.
+                "body_yaw_deg": body_yaw,
+                "yaw_frame": IDENTITY_TF if body_yaw is None else BODY_FRAME,
+                "head_yaw_deg": None if head is None else round(head.yaw_deg, 2),
+                "pose_age_s": None if head is None else head_age,
             }
         return rows
 
     @staticmethod
     def _mark_of(label: str, yaw: float) -> tuple:
-        """What a CONSUMER decides on: the class and the bearing bucket."""
+        """What a CONSUMER decides on: the class and the bearing bucket.
+
+        TASK 111 D.1 DELIBERATELY LEAVES THIS ON THE CAMERA FRAME. The
+        compensated angle moves whenever the HEAD moves, so bucketing on it
+        would rewrite every admitted object on every pan -- a stationary shelf
+        re-written tens of times a minute because the robot looked around it.
+        What a consumer acts on is still "this class, at about this angle in
+        front of the camera", and that is what decides whether the row changed.
+        The compensated columns ride along on the writes this rule allows.
+        """
         return (label, round(float(yaw) / BEARING_EPS_RAD))
 
     def _write_entities(self) -> None:
