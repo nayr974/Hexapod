@@ -248,3 +248,66 @@ def test_the_console_and_the_switch_never_disagree(seeded):
     for value in (True, False, True):
         switch.set(value, source="console")
         assert overview_views.overview(seeded)["act"]["muted"] is switch.read()
+
+
+# ==========================================================================
+# TASK 112 B.5 route 3: the two `quiet` fields, one fixable and one not
+# ==========================================================================
+
+
+def test_resting_comes_from_the_writers_own_key(seeded):
+    """**BUILT BY CALLING THE WRITER.** `mind/residents.py` writes
+    `{"resting", "ts", "at"}` under `mind.rest_beats`; the console read
+    `beats.get("beats")`, a count no writer has ever written, so the field was
+    null for ever while the row beside it said plainly whether he was resting.
+    """
+    from mind.residents import REST_STATE, write_state
+
+    write_state(seeded, REST_STATE,
+                {"resting": True, "ts": 1_790_000_000.0,
+                 "at": "2026-09-25T10:00:00.000Z"},
+                writer="test-b5")
+
+    quiet = overview_views.overview(seeded)["quiet"]
+    assert quiet["resting"] is True
+    assert quiet["resting_at"] == "2026-09-25T10:00:00.000Z"
+
+
+def test_a_resting_false_row_is_a_VALUE_and_not_an_absence(seeded):
+    from mind.residents import REST_STATE, write_state
+
+    write_state(seeded, REST_STATE,
+                {"resting": False, "ts": 1_790_000_000.0,
+                 "at": "2026-09-25T10:00:00.000Z"},
+                writer="test-b5")
+
+    got = overview_views.overview(seeded)
+    assert got["quiet"]["resting"] is False
+    assert "quiet.resting" not in got["absent"]
+
+
+def test_the_writers_row_carries_no_beats_count_at_all(seeded):
+    """The assertion that pins the old reader as wrong rather than unlucky."""
+    from mind.residents import REST_STATE, write_state
+
+    write_state(seeded, REST_STATE,
+                {"resting": True, "ts": 1.0, "at": "2026-09-25T10:00:00.000Z"},
+                writer="test-b5")
+    row = seeded.get("state", REST_STATE)
+    assert "beats" not in (row or {}).get("json", {}), (
+        "the console read `beats`; the writer has never emitted such a key"
+    )
+
+
+def test_engagement_is_permanently_null_and_says_what_exists_instead(seeded):
+    """No writer ANYWHERE -- checked against `turn/gates.py`, not a row census.
+
+    Engagement is a live float per identity inside the floor gate and is never
+    persisted, so there is no row to re-point at and the old `state` string field
+    was wrong in shape as well as in key. The slot stays, saying why, which is
+    `act.robot_app`'s precedent.
+    """
+    got = overview_views.overview(seeded)
+    assert got["quiet"]["engagement"] is None
+    assert "floor gate" in got["absent"]["quiet.engagement"]
+    assert "never written" in got["absent"]["quiet.engagement"]

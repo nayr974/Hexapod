@@ -42,7 +42,9 @@ STATE_KEYS = (
     "room_now", "mute", "rest", "body_pose",
     "mind.mood", "mind.drives", "mind.route", "mind.intent",
     "mind.preoccupation", "mind.rhythm_now", "mind.becoming",
-    "mind.episodic", "mind.people", "mind.engagement", "mind.rest_beats",
+    "mind.episodic", "mind.people", "mind.rest_beats",
+    #: `mind.engagement` was here and is gone: nothing writes it, so it only
+    #: ever widened this query's `where` for a row that cannot exist.
 )
 
 #: The ledger SOURCE whose rows carry these events. `ledger`'s columns are
@@ -335,20 +337,42 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
             absent[f"remember.{name}"] = absent["_table.entities"]
 
     # ---- quiet ----------------------------------------------------------
-    #: The domain the brief leaves open. What exists: the engagement valve and
-    #: the rest beats, both state rows, plus whether the robot is muted.
-    engagement = state.get("mind.engagement") or {}
+    #: TASK 112 B.5. Both fields here were wrong, in the two different ways this
+    #: surface gets things wrong, and only one of them was fixable.
+    #:
+    #: `engagement` HAS NO WRITER AT ALL -- checked against the writer's source
+    #: and not a row census, since a young field reads 0 the same way. What
+    #: exists is `FloorGate.engagement(ident, now)` (`turn/gates.py:943`), a live
+    #: FLOAT per identity computed inside the floor gate and never persisted. So
+    #: there is no row to re-point at and no `state` string anywhere: the field
+    #: was wrong in key AND in shape. Kept as a permanent `None` with the reason
+    #: naming what exists instead, which is `act.robot_app`'s precedent below --
+    #: a card slot that says why it is empty beats a slot that quietly is.
+    #:
+    #: `rest_beats` HAS a writer and this read had the wrong key:
+    #: `mind/residents.py:514` writes `{"resting", "ts", "at"}` under
+    #: `mind.rest_beats` and no `beats` count exists. The honest field is
+    #: whether he is resting, which is what the row is about.
     beats = state.get("mind.rest_beats") or {}
+    resting = beats.get("resting")
     quiet = {
-        "engagement": engagement.get("state")
-        if isinstance(engagement.get("state"), str) else None,
-        "rest_beats": _num(beats.get("beats")),
+        "engagement": None,
+        "resting": bool(resting) if isinstance(resting, bool) else None,
+        "resting_at": beats.get("at") if isinstance(beats.get("at"), str) else None,
         "muted": act["muted"],
     }
-    if quiet["engagement"] is None:
-        absent["quiet.engagement"] = "state mind.engagement has no `state` field yet"
-    if quiet["rest_beats"] is None:
-        absent["quiet.rest_beats"] = "state mind.rest_beats carries no count"
+    absent["quiet.engagement"] = (
+        "no writer: engagement is a live float inside the floor gate "
+        "(turn/gates.py:943) and is never written to a state row"
+    )
+    if quiet["resting"] is None:
+        absent["quiet.resting"] = "state mind.rest_beats has no row yet"
+    if quiet["resting_at"] is None:
+        absent["quiet.resting_at"] = (
+            "state mind.rest_beats has no row yet"
+            if quiet["resting"] is None
+            else "state mind.rest_beats carries no `at` stamp"
+        )
     if quiet["muted"] is None:
         #: The same value as `act.muted` and the same cause, named under BOTH
         #: keys: the rule is that every null says why where it appears, and a
