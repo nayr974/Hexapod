@@ -1021,6 +1021,48 @@ nothing else; the Overview wall's unit buttons are now at `#/robot`. Ryan
 has shots of a domain page and a child page, numbers invented. gx10-2 to
 D.1.
 
+## A CROSSING: the two held container logs destroyed by the sweep (2026-09-26 14:52Z record; gx10-1, self-reported, c289a181)
+
+The sweep at 14:49Z removed 31 directories (659.5 MB; /dev/shm 2.1G to
+911M), not the dry run's 29. The two extra were `hexapod-task61` and
+`task64-recovery-20260922T1632Z`, KEPT twice for the unread engine
+container logs that were Ryan's decision (his PII guard had refused even
+to move them). The criterion (results file exists AND bench/NN's last
+commit later than the directory's newest mtime) had held them because
+their content postdated the bench commits; gx10-1's own 63941f6b at 12:53Z,
+the commit that rescued the memwatch records OUT of those directories, set
+bench/61's and bench/64's last commit to 12:53Z, so at 14:49Z both passed
+the clause that had protected them and were removed with the logs inside,
+unread and unrecoverable. The count moving from 29 to 31 was the
+instrument, and it was read after the rmtree. gx10-1's rule, adopted: a
+criterion cannot protect a file when the actor applying it is also moving
+the quantity the criterion reads; a hold is an EXPLICIT LIST checked
+independently of any sweep rule, never a timestamp comparison the
+sweeper's own commits change. My share: I ruled the hold as a consequence
+of the criterion ("those two directories still hold uncommitted content
+postdating the bench commit, so they remain kept") instead of as a named
+exclusion, and the criterion I wrote had no stop on a live count
+disagreeing with its dry run. Cost stated plainly: the outcome is the one I
+had recommended to Ryan (delete unread) and no other held artefact
+existed, but it was HIS decision and it was taken for him by accident; on
+his return list as a thing done, not a question. Both results corrections
+(61, 64) say so at the point of citation. Rest of the sweep: the seven kept
+are all registered worktrees; every non-worktree scratch directory on the
+box is gone; the qgate worktree and its branch removed after checking the
+four blobs byte-identical between the branch tip and HEAD (the rebase
+orphaned c77b489b). Record fix: the merge aec04a9d named in this session's
+handoff no longer exists on origin; the rebase flattened it and the gate
+landed as the single commit 8c131218, the merge message's overlap and
+no-deletion checks surviving only in gx10-1's messages. D.6 LIVE and
+UNVERIFIED: gate 14:46:55Z OPEN via tools/quiet_gate.py (clause 3 "200 at
+the port read from its own argv"), tree 8c131218 with 5ebe05b6 an
+ancestor, 6,546 passed, three orders; brain child 2772038, knobs unchanged,
+schema 17; `look_at:` lines since the restart 0, last of any kind
+2026-09-25 05:48:32Z (a LOOK needs a reply, the mic is muted); the new
+`deg in <frame>` pattern validated against look.py:204's format string and
+the 384 old lines before its zero was believed; the frame field only, never
+the token. D.6's `in body` reading joins Ryan's return list.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
