@@ -77,6 +77,10 @@ CONTRACT_PATHS = {
     "/api/mind/night",
     "/api/mind/speech",
     "/api/perception/objects",
+    # The object page's own route (task 112's entity pages).
+    # `/api/perception/person` is already in this list below -- the person page
+    # reads a route the console already had.
+    "/api/perception/object_bearing",
     "/api/series",
     "/api/series/{}",
     "/api/runs",
@@ -568,6 +572,62 @@ def test_an_empty_series_is_not_drawn_as_a_flat_line(script: str) -> None:
     assert spark.index("!pts.length") < spark.index("Math.min")
     note = script.split("function seriesNote(", 1)[1].split("\n}", 1)[0]
     assert "r.truncated" in note and "not the beginning" in note
+
+
+def test_both_entity_pages_wear_the_one_uniform_shape(script: str) -> None:
+    """The spec's L3 shape is a promise about WHERE a reader finds a thing, so
+    the object page and the person page are drawn through the same helpers.
+    Two independent renderers would be two places for that promise to drift."""
+    for fn in ("function objectPage(", "function personPage("):
+        body = script.split(fn, 1)[1].split("\nfunction ", 1)[0]
+        assert "entityHead(" in body, fn
+        assert "kpis(" in body, fn
+        assert "rawBlock(" in body, fn
+        # And it does not build those parts ITSELF beside the shared ones,
+        # which is how "uniform" rots: a page keeps calling the helper and
+        # quietly grows its own header or its own raw block next to it.
+        # Checking only that the helper is named passed a mutant that had
+        # added an `h2` of its own and left the call in a dead branch.
+        assert 'el("h2"' not in body, f"{fn} builds its own header"
+        assert 'el("pre"' not in body, f"{fn} builds its own raw block"
+        # EVERY "Raw" card is given a raw block. Counting is what closes the
+        # gap: a page with two of them can drop one -- the main path's, say --
+        # and still satisfy "the helper is named somewhere in this function",
+        # which is all the assertions above ask for.
+        assert body.count('card("Raw"') <= body.count("rawBlock("), (
+            f"{fn} has a Raw card with nothing in it")
+
+
+def test_every_key_in_a_collection_links_to_its_own_page(script: str) -> None:
+    """"every rendered name cross-links to its L3 page" -- the spec's rule. A
+    page nobody can reach from the page above it is a page nobody reaches."""
+    for kind in ("obj", "person"):
+        assert f'"#/world/{kind}/" + encodeURIComponent(' in script, kind
+
+
+def test_a_key_with_no_row_is_a_page_and_not_an_error(script: str) -> None:
+    """A reader following a stale link gets told the row is gone, not a red
+    box. The 404 from `/api/state/{table}/{key}` is absorbed here for the same
+    reason the domain sections absorb it: an absence is not a fault."""
+    body = script.split("function objectPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "e.status === 404" in body and "throw e" in body
+    assert "no row under this key" in body
+
+
+def test_a_dash_on_an_entity_page_always_carries_a_reason(script: str) -> None:
+    """The entity page is where a reader goes when a BADGE did not answer their
+    question, so it must not answer with a bare dash either. Where the route
+    gives no reason, the page says the plain truth rather than nothing."""
+    body = script.split("function kpis(", 1)[1].split("\n}", 1)[0]
+    assert "not set on this row" in body, "a dash can have an empty tooltip"
+
+
+def test_an_optional_block_is_never_appended_raw(script: str) -> None:
+    """`missingList` returns null when nothing is missing. `el()` filters nulls
+    out of its children; a bare `appendChild(null)` THROWS, and it did -- the
+    object page rendered one card and died. Every optional block is guarded."""
+    assert "appendChild(missingList(" not in script, (
+        "an optional block is appended without a guard")
 
 
 def test_the_mind_pages_say_they_carry_no_words(script: str) -> None:

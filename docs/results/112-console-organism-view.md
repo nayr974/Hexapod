@@ -1144,3 +1144,82 @@ left to look like the other assertions.
 
 44% of the gzip budget after C.1, C.2 and C.3. The longest line is unchanged at
 522 across all three phases: every line is hand-written.
+
+### The entity pages (L3) for objects and people
+
+One function's worth of shape, drawn twice. `entityHead`, `kpis`, `rawBlock` and
+`missingList` are shared, because "the uniform shape" is a promise about WHERE a
+reader finds a thing and two independent renderers are two places for that
+promise to drift. Reached by clicking a key in World's collections -- the spec's
+"every rendered name cross-links to its L3 page" -- and checked that way in the
+render rather than by typing the URL, because a page with no link into it is a
+page nobody reaches.
+
+**Every picker was checked against its route before a line of rendering was
+written**, which is the standing lesson from C.3:
+
+    /api/perception/person?key=   a dict; its lists are also_keyed, events, missing
+    /api/state/entities/{key}     `row`
+    /api/perception/object_bearing a flat dict with `missing`
+
+The object page shows **task 111 D.1's four** where a reader can act on them:
+the camera yaw, the body yaw beside its `yaw_frame`, the head pose it was taken
+at and how old that pose was -- and when the frame is `head_camera` it says, in
+words, that a look aimed at this row is aimed in the camera frame. The person
+page shows the rekey ladder as LINKS (`also_keyed`, `merged_into`,
+`merged_from`) and a story that, since task 111, can see across the `tr:` ->
+`anon:` rung.
+
+#### Three defects the render found
+
+1. **`appendChild(null)` threw and killed the page.** `missingList` returns null
+   when nothing is missing; `el()` filters nulls out of its children and a bare
+   `appendChild` does not. The object page drew one card and stopped. Guarded,
+   and asserted: no `appendChild(missingList(` anywhere in the bundle.
+2. **A dash with an empty tooltip.** The entity page is where a reader goes when
+   a BADGE did not answer their question, so answering with a bare dash is the
+   same failure one level in. Where the route gives no reason the page now says
+   the plain truth -- "not set on this row; this route gives no reason for it" --
+   rather than nothing.
+3. **A list rendered through `String()` is blank when empty.** `prototypes`
+   showed as nothing rather than `0`. A KPI wants a count, and blank is not a
+   reading.
+
+Rendered against a seeded store and an empty one, and against a key that does
+not exist: 0 errors in all three, and a missing key is a PAGE ("no row under
+this key") rather than a red box, for the same reason the domain sections absorb
+a 404.
+
+#### The mutation audit was lying, and the harness now refuses to
+
+Seven mutants, **0 holes, 0 broken** -- reached through three rounds, and the
+middle one is the part worth keeping.
+
+The uniform-shape test checked that `entityHead(` and `rawBlock(` appear in each
+page's source. A mutant that added an `h2` of its own and left the call in a
+dead branch passed it. I strengthened the test to forbid a page building
+`el("h2"` or `el("pre"` of its own -- which is how "uniform" actually rots, a
+page still calling the helper and quietly growing a header beside it -- and the
+audit came back 6 of 6 caught.
+
+**It was 6 of 6 caught because the test was RED on the unmutated file.** My own
+object page built `el("section", {class:"card"}, el("h2", null, "Raw"), ...)`
+inline instead of calling `card("Raw", ...)`, so every run went red for a reason
+that had nothing to do with the mutation, and **every mutant was scored as
+caught without any of them being tested at all.** The whole-tree gate found it;
+the audit could not, by construction.
+
+So the harness now runs the test on the UNMUTATED file first and stops the
+audit if it is red. A mutation audit whose baseline is failing proves exactly
+nothing, and there was no way to tell that from its output. The guard is in both
+harnesses, and C.3's audit was re-run under it and stands (7 of 7, honestly this
+time).
+
+With an honest baseline, one **real** hole appeared and is now closed: the
+person page has two raw blocks (the `exists: false` branch and the main path),
+and dropping the main one still satisfied "the helper is named somewhere in this
+function". The test counts now -- every `card("Raw"` must be matched by a
+`rawBlock(` -- and both halves of that mistake are in the mutant list.
+
+A duplicate `/api/perception/person` in the transcribed route list was caught by
+`make lint`, not by me: the person page reads a route the console already had.

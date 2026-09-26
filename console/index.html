@@ -1062,7 +1062,8 @@ const DOMAINS = [
       ["Objects", listRows("/api/perception/objects", { limit: 50 }, r => r.objects,
         ["key", "label", "frame", "x", "y", "bearing", "seen"],
         (o, c) => {
-          if (c === "key") return el("td", { class: "mono" }, o.key);
+          if (c === "key") return el("td", null,
+            el("a", { class: "mono", href: "#/world/obj/" + encodeURIComponent(o.key) }, o.key));
           if (c === "label") return el("td", null, o.label || "—");
           if (c === "frame") return el("td", { class: "dim" }, o.frame || "—");
           if (c === "x") return el("td", { class: "mono" }, o.x === null ? "—" : o.x.toFixed(2));
@@ -1075,7 +1076,8 @@ const DOMAINS = [
       ["People", listRows("/api/state/entities", { where: '{"kind":"person"}', limit: 50 }, r => r.rows,
         ["key", "label", "source", "seen", "confidence"],
         (p, c) => {
-          if (c === "key") return el("td", { class: "mono" }, p.key);
+          if (c === "key") return el("td", null,
+            el("a", { class: "mono", href: "#/world/person/" + encodeURIComponent(p.key) }, p.key));
           if (c === "label") return el("td", null, p.label || "—");
           if (c === "source") return el("td", { class: "dim" }, p.source || "—");
           if (c === "seen") return el("td", { class: "dim" }, p.last_seen ? ago(p.last_seen) : "—");
@@ -1203,6 +1205,213 @@ const DOMAINS = [
     ] }
 ];
 
+// ------------------------------------------------------- L3: entity pages
+// C.2's shape, built in C.3's slice: header with freshness, a KPI row, the
+// panels that domain has, relations, and the raw JSON at the foot. ONE
+// function draws both an object and a person, because "the uniform shape" is
+// a promise about what a reader finds where, and two functions is two places
+// for that promise to drift.
+//
+// **Every picker below was checked against its route before this was written**
+// -- `/api/perception/person` answers a dict whose lists are `also_keyed`,
+// `events` and `missing`; `/api/state/entities/{key}` answers `row`;
+// `/api/perception/object_bearing` answers a flat dict. That check is the
+// lesson of C.3: three panels read `rows` from routes that answer `runs`,
+// `ledger` and `objects`, and an empty table is a legitimate rendering, so
+// nothing complained.
+
+//: The header every L3 page wears: what this is, when it was last seen, and
+//: the key itself in the mono the rest of the console uses for keys.
+function entityHead(title, sub, freshness, back) {
+  return el("section", { class: "card" },
+    el("h2", null, title),
+    el("p", { class: "note" },
+      el("a", { href: back.href }, "‹ " + back.label), " · ",
+      el("span", { class: "mono" }, sub)),
+    el("p", { class: "fresh" }, freshness));
+}
+
+//: A KPI row. A null is a dash with its reason where the route gives one, the
+//: same rule as the map's badges -- an entity page is where a reader goes when
+//: a badge did not answer their question, so it must not answer with a zero.
+function kpis(pairs, absent) {
+  return el("div", { class: "tiles" }, pairs.map(([k, v, why]) => {
+    if (v === null || v === undefined) {
+      const reason = why || (absent || {})[k]
+        || "not set on this row -- this route gives no reason for it";
+      const t = tile(k, "—", "dim2");
+      t.title = reason;
+      return t;
+    }
+    return tile(k, Array.isArray(v) ? v.length : v);
+  }));
+}
+
+const rawBlock = (data) => el("details", { class: "blk" },
+  el("summary", null, "raw"), el("pre", null, j(data)));
+
+//: `missing` is `/api/perception/*`'s own list of what it could not answer and
+//: why. It is rendered, not swallowed: a page that quietly drops it is a page
+//: that looks complete when it is not.
+function missingList(missing) {
+  const rows = missing || [];
+  if (!rows.length) return null;
+  return el("ul", { class: "note absent" }, rows.map(m => el("li", null,
+    el("code", null, (m && m.what) || String(m)),
+    " ", (m && (m.why || m.reason)) || "")));
+}
+
+function objectPage(key, root) {
+  const box = el("div");
+  root.appendChild(box);
+  const draw = (r, bearing) => {
+    const row = (r && r.row) || null;
+    box.textContent = "";
+    if (!row) {
+      box.appendChild(entityHead(key, "/api/state/entities/" + key,
+        "no row under this key", { href: "#/world", label: "World" }));
+      box.appendChild(el("section", { class: "card" }, el("p", { class: "note" },
+        "Nothing has written ", el("code", null, key), " yet.")));
+      return;
+    }
+    box.appendChild(entityHead(row.label || key, key,
+      row.last_seen ? "last seen " + ago(row.last_seen) + " · written " + ago(row.ts)
+                    : "written " + ago(row.ts),
+      { href: "#/world", label: "World" }));
+    const card1 = card("Reading");
+    card1.appendChild(kpis([
+      ["confidence", row.confidence],
+      ["camera yaw", row.yaw === null ? null : Number(row.yaw).toFixed(4) + " rad"],
+      ["frame", row.frame],
+      // TASK 111 D.1's four. `yaw_frame` is printed BESIDE the angle and not
+      // instead of it: which frame an angle is in is the reading, not a note
+      // about it.
+      ["body yaw", row.body_yaw_deg === null ? null : row.body_yaw_deg + "°"],
+      ["yaw frame", row.yaw_frame],
+      ["head yaw", row.head_yaw_deg === null ? null : row.head_yaw_deg + "°"],
+      ["pose age", row.pose_age_s === null ? null : Math.round(row.pose_age_s * 1000) + " ms"],
+      ["source", row.source],
+    ]));
+    if (!row.yaw_frame || row.yaw_frame === "head_camera") {
+      card1.appendChild(el("p", { class: "note dim2" },
+        "No pose was recorded with this bearing, so the only angle here is the "
+        + "camera's. A look aimed at this row is aimed in the camera frame "
+        + "(task 111 D.6)."));
+    }
+    box.appendChild(card1);
+
+    const card2 = card("What a look would be told");
+    card2.appendChild(el("p", { class: "note mono" }, "/api/perception/object_bearing"));
+    if (!bearing) {
+      card2.appendChild(el("p", { class: "note dim2" }, "the route did not answer"));
+    } else if (!bearing.found) {
+      card2.appendChild(el("p", { class: "note" },
+        el("strong", null, "not found"), " — ", bearing.reason || "no reason given"));
+    } else {
+      card2.appendChild(kpis([
+        ["yaw", bearing.yaw_deg + "°"],
+        ["frame", bearing.yaw_frame],
+        ["body yaw", bearing.body_yaw_deg === null ? null : bearing.body_yaw_deg + "°"],
+        ["confidence", bearing.bearing_conf],
+        ["located", String(bearing.located)],
+        ["matches", bearing.n_matches],
+      ]));
+    }
+    const miss = missingList(bearing && bearing.missing);
+    if (miss) card2.appendChild(miss);
+    box.appendChild(card2);
+
+    box.appendChild(card("Raw", rawBlock({ entity: row, object_bearing: bearing })));
+  };
+  Promise.all([
+    api("/api/state/entities/" + encodeURIComponent(key))
+      .catch(e => { if (e.status === 404) return { row: null }; throw e; }),
+    api("/api/perception/object_bearing" + qs({ ref: key })).catch(() => null),
+  ]).then(([r, b]) => draw(r, b)).catch(e => {
+    if (e instanceof Unauthorized) return;
+    box.appendChild(el("div", { class: "err" }, (e.status || "") + " " + (e.message || e)));
+  });
+  return null;
+}
+
+function personPage(key, root) {
+  const box = el("div");
+  root.appendChild(box);
+  api("/api/perception/person" + qs({ key })).then(p => {
+    box.textContent = "";
+    box.appendChild(entityHead(p.display || p.name || p.key || key, p.key || key,
+      (p.last_seen ? "last seen " + ago(p.last_seen) : "never seen in view")
+      + (p.retired ? " · RETIRED" : ""),
+      { href: "#/world", label: "World" }));
+    if (!p.exists) {
+      box.appendChild(el("section", { class: "card" },
+        el("p", { class: "note" }, "No entity row under ",
+          el("code", null, p.requested_key || key), ".")));
+      box.appendChild(card("Raw", rawBlock(p)));
+      return;
+    }
+    const who = card("Who");
+    who.appendChild(kpis([
+      ["pid", p.pid], ["name", p.name], ["introduced", String(!!p.introduced)],
+      ["enrolled by", p.enrolled_by], ["confidence", p.confidence],
+      ["in view", String(!!p.in_view)], ["on roster", String(!!p.on_roster)],
+      ["attentive", p.attentive === null ? null : String(p.attentive)],
+      ["first seen", p.first_seen ? ago(p.first_seen) : null],
+      ["seen", p.last_seen_age_s === null ? null : agoS(p.last_seen_age_s)],
+    ]));
+    box.appendChild(who);
+
+    const bank = p.bank || {};
+    const b = card("Face bank");
+    b.appendChild(kpis([
+      ["banked", bank.banked], ["slots", bank.slots], ["free", bank.free],
+      ["prototypes", bank.prototypes], ["bytes", bank.embedding_bytes],
+    ]));
+    if (bank.note) b.appendChild(el("p", { class: "note dim2" }, bank.note));
+    box.appendChild(b);
+
+    // RELATIONS. The rekey ladder is the whole of a person's identity here:
+    // `also_keyed` is the other row for the same human, and `merged_into` /
+    // `merged_from` are the retirement pointers. Each is a LINK, because the
+    // spec's rule is that every rendered name reaches its own page.
+    const rel = card("Also this person");
+    const others = (p.also_keyed || []).map(o => (o && (o.key || o)) || null).filter(Boolean);
+    if (!others.length && !p.merged_into && !p.merged_from) {
+      rel.appendChild(el("p", { class: "note dim2" }, "no other row for this person"));
+    } else {
+      rel.appendChild(el("div", { class: "row" }, [
+        others.map(k => el("a", { class: "b acc", href: "#/world/person/" + encodeURIComponent(k) }, k)),
+        p.merged_into ? el("a", { class: "b", href: "#/world/person/" + encodeURIComponent(p.merged_into) },
+                           "merged into " + p.merged_into) : null,
+        p.merged_from ? el("a", { class: "b", href: "#/world/person/" + encodeURIComponent(p.merged_from) },
+                           "merged from " + p.merged_from) : null,
+      ]));
+    }
+    if (p.retired_reason) {
+      rel.appendChild(el("p", { class: "note warn" }, "retired: " + p.retired_reason));
+    }
+    box.appendChild(rel);
+
+    // THE STORY, which since task 111 can see across the `tr:` -> `anon:` rung:
+    // `person.key_migrated` carries `was_key` and the join is on it.
+    const story = card("Story");
+    story.appendChild(el("p", { class: "note mono" }, "/api/perception/person"));
+    story.appendChild(table(["at", "event", "key", "was"], p.events || [],
+      (e, c) => {
+        if (c === "at") return el("td", { class: "dim" }, e.at ? ago(e.at) : "—");
+        if (c === "event") return el("td", { class: "mono" }, e.event || "—");
+        if (c === "key") return el("td", { class: "mono dim" }, e.key || "—");
+        return el("td", { class: "mono dim2" }, e.was_key || e.retired_from || "");
+      }));
+    box.appendChild(story);
+    box.appendChild(card("Raw", el("div", null, missingList(p.missing), rawBlock(p))));
+  }).catch(e => {
+    if (e instanceof Unauthorized) return;
+    box.appendChild(el("div", { class: "err" }, (e.status || "") + " " + (e.message || e)));
+  });
+  return null;
+}
+
 //: One domain page. Every section loads on its own, so one route answering 503
 //: or 404 leaves the rest of the page standing -- the alternative is a page
 //: that goes blank because a corner of it is unwritten.
@@ -1312,6 +1521,10 @@ for (const spec of DOMAINS) {
     // its own children, so a deep link into a child lands in the right mode and
     // the right nav entry without a second routing table.
     if (spec.id === "think" && path && path.length) return mindDomainPage(path[0], root);
+    if (spec.id === "world" && path && path.length > 1) {
+      if (path[0] === "obj") return objectPage(path.slice(1).join("/"), root);
+      if (path[0] === "person") return personPage(path.slice(1).join("/"), root);
+    }
     return domainPage(spec, root);
   }});
 }
