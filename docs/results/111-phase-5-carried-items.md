@@ -326,6 +326,1014 @@ Phase 7. It is now **pinned in place by a contract test**:
 the health line must change the test in the same commit, which is the "a check
 that measures nothing, now with a guard" shape this project keeps finding.
 
+# 7. Part D's closes (task 111 Part D, gx10-1, 2026-09-25/26)
+
+Every figure the brief handed this part was re-derived from the live store or
+the source rather than inherited. **Four moved under the text, one was a wrong
+shape, and one premise was wrong about which check is broken.** The corrections
+are in §7.6.
+
+## 7.1 D.1 — the bearing fill: DONE as a DESIGN, the change SPECIFIED, and it does NOT need the base pose
+
+**Disposition: the design read is DONE and the change is specified below. It is
+NOT moved to Phase 6: it needs the HEAD pose, which arrives, and not the BASE
+pose, which does not exist.** (Row at §4's `the bearing fill` line and §5a's
+items (6) and (11).)
+
+**What arrives now, verified from the store, not inherited.**
+
+    sqlite3 -readonly "file:$HOME/.local/share/hexapod/hexapod.db?mode=ro" \
+      "SELECT kind, frame, COUNT(*) n, SUM(x IS NULL) x_null, SUM(y IS NULL) y_null,
+              SUM(z IS NULL) z_null, SUM(yaw IS NULL) yaw_null,
+              MIN(last_seen), MAX(last_seen)
+         FROM entities GROUP BY kind, frame ORDER BY n DESC;"
+      -> object/head_camera  29861  x_null 29861  y_null 29861  z_null 29861
+                                    yaw_null 0
+                                    2026-09-12T18:36:28.717Z -> 2026-09-25T23:32:23.721Z
+         person/head_camera    868  x/y/z null 868, yaw_null 17
+         person/(null)           3
+
+**The 29,788 is now 29,861** (the row is upserted live; results 111 landed hours
+earlier). The shape the brief asserts holds: every object row is `head_camera`
+and position-free. **But the brief's "position-free" hides the fact that matters:
+`yaw` is NOT NULL on all 29,861.** The durable column already carries a bearing.
+It is a *camera-frame* bearing, which is the whole defect — `perception/src/
+perception/objects.py:752-753` writes `frame=IDENTITY_TF` and
+`yaw=entity.bearing_rad`, and `stages.objects.bearing` on the boot row records
+the formula as `theta = atan((cx - W/2) / f_x), f_x = (W/2)/tan(HFOV/2)` with
+`frame='head_camera'`, `hfov_deg=98.0`, `focal_px_at_1920=834.52`. There is
+nothing to *fill*; there is a frame to *change*.
+
+**The head pose arrives, continuously, and is in scope on the same tick.**
+
+    -- the brain's writer side
+    SELECT key, writer, updated_at FROM state WHERE key='body_pose';
+      -> body_pose | brain.body | 2026-09-25T23:33:52.405Z
+    -- its fields, by name (json_tree, no SELECT json)
+      $.ts (text) · $.yaw_deg 0.0205 · $.pitch_deg 14.185 · $.moving false
+      $.received_at 1790379232.40561 · $.pose_seq 3678
+
+    -- perception's reader side, off the live tick_summary
+    SELECT json_extract(json,'$.stage_counters.pose.poses_seen'),
+           json_extract(json,'$.stage_counters.pose.absent'),
+           json_extract(json,'$.stage_counters.pose.stale_still'),
+           json_extract(json,'$.stage_counters.pose.stale_moving')
+      FROM ledger WHERE source='perception'
+       AND json_extract(json,'$.event')='tick_summary'
+     ORDER BY ts DESC LIMIT 1;
+      -> 499613 | 0 | 324 | 17     (window 60.015 s, 831 ticks)
+
+    -- the all-time control, in the same read
+    SELECT COUNT(*), MIN(ts), MAX(ts) FROM ledger WHERE source='perception'
+      AND json_extract(json,'$.event')='tick_summary'
+      AND COALESCE(json_extract(json,'$.stage_counters.pose.poses_seen'),0) > 0;
+      -> 15129 | 2026-09-15T00:12:03.716Z | 2026-09-25T23:46:23.661Z
+      (against 18511 tick_summary rows all-time)
+
+So the pose has been present on essentially every tick for ten days, `absent 0`
+on the current process, and `objects.entity_writes` is 71,762 on that same
+process — **every one of those 71,762 writes had a fresh head pose in the same
+tick and wrote `head_camera` anyway.**
+
+**What frame the object rows CAN carry. The arithmetic, and it is a subtraction.**
+
+    bearing_deg      = degrees(atan((cx - W/2)/f_x))   positive RIGHT (optical axis)
+    head_yaw_deg     = state.body_pose.yaw_deg         positive LEFT, head frame
+    body_bearing_deg = head_yaw_deg - bearing_deg      positive LEFT, BODY frame
+
+That spelling already exists twice — `perception/src/perception/room.py:831-833`
+(the roster's `yaw_deg`) and `perception/src/perception/gaze.py:328-331`
+(`head_frame_target`) — and `tests/rules/test_perception_gaze.py::test_the_roster_
+bearing_and_the_gaze_target_are_one_angle` holds the two equal on one input.
+
+| frame | reachable? | why |
+|---|---|---|
+| `head_camera` | yes, always | bbox + `pixel_scale.focal_px`. Today. |
+| **`body`** (contract 4.10.1's head frame) | **yes, at WRITE time, with a pose under `POSE_STALE_S = 0.3`** | `head_yaw − bearing`. Both terms in hand. |
+| `map` / room / world | **NO** | needs the robot's position AND heading. `perception/row_keys.py:887-890` `BODY_POSE_WRITES` is `{ts, yaw_deg, pitch_deg, moving, received_at, pose_seq}` — no position. `base_state` (`docs/contracts/body-protocol-v2.md:1137-1146`) carries `{moving, heading_deg}`, is brain→body, and its own contract says `heading_deg` is null "which is every day until Phase 6". |
+
+**So the reason that would have MOVED this row does not hold.** It needs the head
+pose, not the base pose. `map` is Phase 6 and no brain-side work reaches it.
+
+**THE CHANGE, specified, in one landing (a WORKTREE, never the live tree).**
+
+Write side, and it must come first, because `state.body_pose` is ONE replaced row
+with no history (`brain/src/brain/body/telemetry.py:119-141`, surface declared
+`brain/src/brain/row_keys.py:2186-2187`) and perception's ring is 32 deep in its
+own memory (`body_pose.py:144`). **A reader looking at a row whose `last_seen` is
+an hour old cannot recover the head yaw of that instant from anything in the
+store.** Reader-side compensation is not merely worse, it is impossible.
+
+1. `perception/src/perception/objects.py:533-542` `ObjectsStage.__init__` gains
+   `pose=`, and `perception/src/perception/tick.py:1229-1230` passes `pose=pose`
+   — exactly as `RoomStage` (`tick.py:1306-1307`), `GazeStage` (`:1316`) and
+   `SevStage` (`:1287`) already receive it. `objects` is today the one stage
+   deliberately without it. **Do NOT reach through
+   `self.persons.tracker.motion.reader`**: it works, and `tick.py:1185-1190`
+   already scolds that exact reach-through.
+2. `perception/src/perception/objects.py:741-754` `entity_rows()` reads the pose
+   ONCE per call (one pose per tick, as `room._head_pose` does) and writes a
+   SECOND yaw beside the camera one rather than repurposing `yaw`. The ACL
+   (`brain/src/brain/store/acl.py:195`) allows exactly
+   `{kind,label,x,y,z,yaw,frame,last_seen,confidence,source}`, so a new column is
+   a migration; repurposing `yaw` needs none but makes all 29,861 existing rows'
+   meaning ambiguous. **Take the migration.** Carry `moving` and the pose age with
+   it, or the reader is trusting a number it cannot grade (`body_pose.py:127-136`:
+   300 ms is tens of degrees at full slew and ~0 when still).
+3. `perception/src/perception/objects.py:758-760` `_mark_of` — **the cost nobody
+   costed.** The write gate buckets on `(label, yaw // BEARING_EPS_RAD)`. A
+   body-frame yaw makes a stationary shelf's stored angle change on every head
+   pan, so a change-detector built to avoid 13 writes a second would fire
+   continuously. Gate on the CAMERA-frame bucket (unchanged) and let the
+   body-frame value ride the write, as `confidence` already does (`:783-785`).
+4. `perception/src/perception/room.py:727-741` `_objects()` — the live
+   `room_now.objects[]` fold emits `bearing_rad`/`bearing_deg` with **no frame
+   key at all** (verified from the live row: the object entries carry exactly
+   `key, label, confidence, bearing_rad, bearing_deg`). If the durable column
+   moves and this fold does not, `perception_views._bearing_of`
+   (`brain/src/brain/console/perception_views.py:1195-1211`) **silently mixes two
+   frames**, because it prefers the live value and falls back to the column. This
+   is the single highest-risk line in the change.
+5. `perception/src/perception/room.py:212-215` `BODY_FRAME_BLOCKED_ON` is the
+   constant that exists only to record the block; it is rewritten or deleted.
+
+Read side (the brain, and this is the half that needs the restart):
+
+6. `brain/src/brain/console/perception_views.py:1115` `IDENTITY_TF` becomes a
+   FALLBACK, and the route reads `row.get("frame")`. The column is read three
+   times in that file today — `:499`, `:532`, `:779`, all display views — and
+   **never** on either bearing route.
+7. `perception_views.py:1245-1305` `_located_objects` must carry `row.get("frame")`
+   out on each candidate; `object_bearing` only ever sees this helper's output.
+8. `perception_views.py:1508` and `:1546` — **the sign trap.** `yaw_deg` is
+   `_command_yaw_deg(azimuth)` = `COMMANDED_YAW_SIGN * degrees(wrap_pi(azimuth))`
+   with `COMMANDED_YAW_SIGN = -1.0` (`:1101-1102`, function `:1173-1178`), i.e.
+   `-bearing_deg`. A body-frame angle is ALREADY positive-left, so applying
+   `_command_yaw_deg` to it mirrors the head. The conversion becomes conditional
+   on the frame.
+9. The four stamps: `perception_views.py:1512`, `:1518`, `:1549`, `:1691`.
+   `:1691` is `refresh_target`, whose `±60°`/`±120°` envelopes
+   (`REFRESH_YAW_MAX_DEG:1419`, `EXPLORE_RANGE_DEG:1423`) are camera-frame clamps
+   today and become absolute head-channel limits — a behaviour change on where
+   the head goes, to be decided, not inherited.
+
+Console and docs: `brain/src/brain/console/index.html:1319-1328` (`bearingBar`
+hardcodes `50 + (deg/60)*50`), `:123-124` (the same ±60° claim in CSS),
+`:1496-1498` (the Objects card's prose states the frame), `:1476`
+(`roster_frame`); `brain/src/brain/console/domain_views.py:203`, `:229-234`
+(`robot_bearing_deg: None` with a reason string that stays true for `map` and
+needs rewording for `body`); `docs/contracts/console-api.md:259` (the route's
+field list omits `frame` although it is served), `:41`, `:137`, `:688-693` (the
+explore-buckets caveat is RESOLVED by this work and should be retired, not
+edited); `docs/contracts/store.md:106` (calls the whole `entities` pose
+"map-frame", already wrong). **No file under `docs/contracts/` or `docs/rules/`
+contains the string `head_camera`** — nothing contractual pins it.
+
+**COST**: two signature lines, one call site, one None-guard, one ACL migration,
+one write-gate decision, six brain-side reader lines, four console lines, and one
+perception restart plus one brain restart. Tests that must change (named, not
+edited): `tests/contract/test_console_perception_views.py:775`, `:1117`
+(`assert body["frame"] == "head_camera"`), `:1330`;
+`tests/rules/test_body_look_at.py:66,71,79,85`;
+`tests/rules/test_perception_room.py:377,639,640,706`;
+`tests/rules/test_perception_part_d.py:427,492`;
+`tests/rules/test_perception_gaze.py:393`;
+`tests/contract/test_console_api.py:1760,1766`.
+
+**THE TEST**: mirror `test_perception_room.py`'s pose rig onto the object row —
+`frame == BODY_FRAME` with a fresh pose, `frame == IDENTITY_TF` with none AND
+with one past `POSE_STALE_S`, and the object row's angle equal to
+`room._person`'s `yaw_deg` and `gaze.head_frame_target`'s yaw **on one shared
+input**, extending
+`test_the_roster_bearing_and_the_gaze_target_are_one_angle` to a third caller so
+three spellings of one geometry cannot drift. Driven once against the old
+behaviour so the failure is on the record beside the pass.
+
+**ONE OPEN CHOICE, stated rather than decided**: a bearing is measured at a
+FRAME's instant, and `entity_rows()` runs on the TICK.
+`ObjectEntity.bearing_rad` (`objects.py:246`) was set when the box was last
+associated, possibly several ticks and one head pan earlier. The correct pose is
+`PoseReader.at(frame_time)` (`body_pose.py:367`, which the 32-deep ring exists
+for), not `latest()`. Compensating with `latest()` reintroduces the same error
+class at a smaller magnitude. If `at()` is chosen, the entity must carry the
+frame time its bearing came from.
+
+### 7.1.1 A LIVE DEFECT found by the D.1 read, independent of the fill
+
+`brain/src/brain/body/look.py:153` takes `answer["yaw_deg"]` — which is
+`-bearing_deg`, i.e. the body-frame formula with `head_yaw` silently set to 0 —
+and `:174-175` hands it to `v2.build_look_at(yaw_deg=...)`. Contract 4.11
+(`docs/contracts/body-protocol-v2.md:1056-1058`) says `look_at` is "a one-shot
+head-frame look the brain has already resolved … the body does not resolve
+anything", and the body obeys it as an ABSOLUTE:
+`body/src/body/motion/consumer.py:247-249` →
+`body/src/body/motion/manager.py:452-454` "pulls head.yaw + body_yaw hard toward
+`yaw_deg`". **So the brain sends a camera-frame delta into a slot the contract
+and the body both read as an absolute. They agree only when the head is at yaw
+0, and the error is exactly `head_yaw_deg`.** `look.py` reads no pose and imports
+nothing that could supply one. `perception/src/perception/gaze.py:307-310` names
+this exact failure in prose — "an implementation that returned the bare bearing
+would be a delta, the body would drive to it as an absolute, and the head would
+stop at the bearing instead of at the face — converging only when the head
+happened to be at zero, which is exactly where every desk test starts" — while a
+sibling module commits it. Verified at source by the orchestrator, not only by
+the reading agent. **This is the strongest argument for doing D.1 at all**, and
+it is wrong today on every `[LOOK:<object>]` the brain resolves.
+
+## 7.2 D.2 — the tracker's identity churn: MEASURED. 16.9% of visits all-time, 19.4% in the last 7 days, and EVERY ONE of them is one person, not a crowd
+
+**Disposition: MOVED to Phase 6's perception half, with the number.** Re-identification
+is the fix and no re-identification work has shipped since 2026-09-14
+(`b181f10f`); the number below says the churn is real but bounded and that the
+migration edges the store records do not touch it.
+
+Query: `bench/111/gx10-1/churn_per_visit.py` (read-only, `mode=ro`; prints ids,
+counts and timings only). A VISIT is built from the presence timeline, not a
+clock bucket: every `person.enter`/`person.reappear` opens an episode for that
+`key`, the next `person.leave` for the same key closes it, an unclosed episode
+closes at its last event + 4.0 s (rules 1's in-view grace), and a visit is a
+maximal union of episodes separated by less than GAP_S of nobody-present.
+Reported at four GAP_S so the number is not an artefact of one boundary, with
+the all-time control in the same run.
+
+    presence rows read: 3720   episodes built: 2485
+    episode key prefixes: {anon: 810, id: 1589, tr: 86}
+    migration edges collapsed: was_key 426, retired_from 1340
+
+| GAP_S | window | visits | mean keys/visit | max | visits >1 key | >1 RESIDUAL key (after collapsing every recorded edge) |
+|---|---|---|---|---|---|---|
+| 30 | all-time | 1187 | 1.41 | 70 | **201 (16.9%)** | 197 (16.6%) |
+| 30 | last 7 d | 387 | 1.32 | 9 | **75 (19.4%)** | 73 (18.9%) |
+| 120 | all-time | 646 | 1.88 | 87 | 190 (29.4%) | 186 (28.8%) |
+| 120 | last 7 d | 258 | 1.53 | 20 | 69 (26.7%) | 67 (26.0%) |
+| 600 | all-time | 235 | 3.55 | 146 | 108 (46.0%) | 105 (44.7%) |
+| 600 | last 7 d | 122 | 2.17 | 26 | 50 (41.0%) | 48 (39.3%) |
+| 1800 | all-time | 85 | 8.21 | 246 | 63 (74.1%) | 61 (71.8%) |
+| 1800 | last 7 d | 49 | 3.98 | 27 | 37 (75.5%) | 36 (73.5%) |
+
+Raw keys/visit histogram at GAP_S 30, all-time:
+`{1: 986, 2: 126, 3: 33, 4: 13, 5: 11, 6: 4, 7: 3, 8: 1, 9: 5, 13: 2, 17: 1, 18: 1, 70: 1}`;
+last 7 days: `{1: 312, 2: 51, 3: 14, 4: 4, 5: 3, 6: 1, 7: 1, 9: 1}`.
+
+**THE DISCRIMINATOR, because without it a crowd reads as churn: of the 201
+multi-key visits, 201 resolved to at most ONE identity. All of them. Same at
+every GAP_S and in the 7-day window (75 of 75, 190 of 190, 108 of 108, 50 of
+50).** So every multi-key visit is one person becoming N keys. The worst single
+visit (2026-09-13T05:25:54Z, 4,332 s, 70 keys — 10 `tr:`, 59 `anon:`, 1 `id:`)
+carried 75 distinct `pid`s and one resolved identity.
+
+**Two findings about the edges, one of which corrects the record.**
+
+1. **The `tr:` → `anon:` edge is recorded NOWHERE, confirmed.** 86 `tr:` episodes;
+   **0** joined to any other key by any recorded edge; and all 136 `tr:` presence
+   rows carry `pid` NULL. Results 35's finding stands exactly.
+2. **But `person.enter` DOES carry `retired_from` on 1,293 of 2,009 rows** — a
+   second recording of the `anon:` → `id:` edge beside
+   `person.identity_resolved.was_key` (426 rows). **Every one of those 1,293 is an
+   `anon:` prefix; not one is a `tr:`.** So the store records the migration it did
+   not need to record twice and does not record the one that matters.
+3. **Collapsing every recorded edge removes 4 of the 201 multi-key visits (2 of
+   75 in the last 7 days).** The within-visit churn is almost entirely between
+   keys with NO recorded edge at all, so "record the `tr:`→`anon:` transition"
+   (task 111 C.5's fourth clause) fixes the JOIN for arrival wakes but would move
+   this number by a few points at most. **The fix for this row is
+   re-identification, not another edge**, and that is why it MOVES.
+
+Key-prefix census behind the above (`person.enter` / `.leave` / `.reappear` /
+`.identity_resolved`): enter `anon 612 · id 1311 · tr 86`; leave
+`anon 534 · id 349 · tr 50`; reappear `anon 94 · id 258`;
+identity_resolved `id 426`, `was_key` `anon -> id` on all 426.
+
+## 7.3 D.3 — the four rows (five items)
+
+### (1) `stage_counters` keyed by dotted path — OPEN, and DONE is two lines away
+
+**Disposition: OPEN, with the change priced. Recommend landing it in a worktree
+rather than MOVING it.**
+
+Verified live from the last 200 `tick_summary` rows: 14 distinct
+`stage_counters` keys, of which **seven are dotted path strings** —
+`persons.tracker`, `persons.tracker.camera_motion`, `persons.ledger`,
+`gaze.sink_detail`, `sev.novelty`, `sev.buffer`, `sev.confirm` (results 111 named
+four; there are seven). The values are one level deep: `dict[str, dict[str, scalar]]`.
+The nesting is inside the KEY STRING, which is why
+`$.stage_counters.persons.ledger.identity_pid_kept` reads NULL and only
+`$.stage_counters."persons.ledger".identity_pid_kept` reads a value
+(`docs/results/36-phase-4-close-out.md:1506-1520`).
+
+Cost: **two production lines** — `perception/src/perception/tick.py:757` and
+`:760` (the dotted concatenation in `walk()`) — and **one** test assertion block,
+`tests/rules/test_perception_stage_counters.py:51-59`. **Zero production readers
+in `brain/`**: `grep -rn stage_counters brain/src` finds only the mirrored
+constant (`row_keys.py:915`) and the `TICK_SUMMARY_READS`/`WRITES` key-set lint
+(`:938`, `:946`); the health route declines to read perception at all
+(`brain/src/brain/console/health.py:377-405`). **`TICK_SUMMARY_READS` therefore
+declares a read that is implemented nowhere** — worth its own line.
+
+Two hazards to write down before the change, not after: (a) nesting introduces a
+name-collision class dotted keys cannot have (a scalar named the same as a child
+path segment), and `out["dropped"]` (`tick.py:808-811`) already has that shape;
+(b) every bench/SQL reader using the quoted form breaks at the flip, and the flip
+is a perception restart, i.e. a publish. `bench/NN/` is not rewritten
+(results 111 §5a item (10)), so those scripts stay as dated records.
+
+### (6) the object table's residual — MOVED, split in two, and the split matters
+
+**Disposition: MOVED, as two halves that must not be recorded as one OPEN.**
+
+- **The durable half is the SAME blocker as (11) and §4's bearing fill** —
+  `perception/src/perception/room.py:193-215` `BODY_FRAME_BLOCKED_ON` names it as
+  a constant. It closes with D.1's change, in the same two restarts.
+- **The volatile half is separable and reader-safe**: adding pose-compensated keys
+  to `room.py:727-741` `_objects()`, mirroring what the roster already got at
+  `room.py:855-867`. Verified from the live `state.room_now`: the object entries
+  carry exactly `key, label, confidence, bearing_rad, bearing_deg` — no frame key
+  of any kind. Its only consumer is `room_now`'s Objects line for rules 9.
+- The residual's own name is measured: `stages.objects.located = 0` on the boot
+  row. **No object has ever been located.** 29,861 rows, `yaw` on all of them,
+  position on none.
+
+### (8d) task 36 D.2's state carry never non-zero — DONE, reclassified
+
+**Disposition: DONE (built, landed, driven by two tests), with the counter
+reclassified from "waiting on the next merge" to "a guard whose expected value is
+0 for ever".**
+
+The figure verified, **at the nested path results 111 cites only by field name**:
+
+    SELECT COUNT(*),
+           SUM(json_extract(json,'$.stages.persons_store.load.state_carried_from_merged')
+               IS NOT NULL),
+           SUM(COALESCE(json_extract(json,
+               '$.stages.persons_store.load.state_carried_from_merged'),0)),
+           MAX(COALESCE(json_extract(json,
+               '$.stages.persons_store.load.state_carried_from_merged'),0))
+      FROM ledger WHERE source='perception'
+       AND json_extract(json,'$.event')='tick_started';
+      -> 58 tick_started rows | 41 carry the key | sum 0 | max 0
+    -- control, because a wrong path returns a convincing zero:
+    SELECT COUNT(*) FROM ledger WHERE json LIKE '%state_carried_from_merged%';
+      -> 41, all source='perception', event='tick_started'
+
+**results 111's note is wrong on the consolidate half.** The carry can only fire
+when one state row holds, simultaneously, a `merged` pointer for pid P and a
+`persons` entry for P (`persons_store.py:273-321`, `:304-306`). Production
+forecloses it both ways: `perception/src/perception/persons.py:847`
+(`merge_into`) and `:988` (consolidate) both DELETE the person from memory
+*before* the pointer is recorded at `:901` / `:1011-1014`, and
+`persons_store.py:688` writes `persons` and `merged` in ONE payload, one row. So
+a consolidate merge can never make it non-zero. Corroborated on the live row:
+
+    persons entries 6 · merged entries 48 · intersection(persons pids, merged keys) 0
+                                          · intersection(persons pids, merged[*].pid) 0
+
+The only in-tree writer that CAN produce the pair is the out-of-band repair
+`bench/35/gx10-1/repair_one_bank.py:451-468`, which mutates `payload["merged"]`
+and leaves `payload["persons"]` alone — and that repair ran once, on 2026-09-13.
+Two tests already drive the carry to 1:
+`tests/rules/test_perception_tombstone_writes.py:481` and `:546`. **A guard whose
+expected production value is zero is not an untested rule; it is a tested guard.**
+
+### unnumbered (a) per-stage last-call age on perception's health — MOVED, PREMISE CORRECTED
+
+**Disposition: MOVED to Phase 6's perception half, restated, because it cannot be
+DONE as worded: the quantity it names is structurally zero and would not have
+caught the wedge it was written for.**
+
+- There is **no perception HTTP health route at all** — no FastAPI, no uvicorn,
+  no http.server anywhere in `perception/src/perception/`;
+  `perception/src/perception/tick.py:38` states the design (a ledger row a
+  minute instead of a debug server). On the brain side,
+  `brain/src/brain/console/health.py:377-405` `_perception_health()` reads
+  nothing from perception and returns a fixed `reason`.
+- **The per-stage dispatch loop calls every stage on every tick, unconditionally**
+  (`tick.py:592-599`; `:583` "No early return on any camera state"). A
+  dispatch-level last-call age is therefore ~0 at all times. Verified from the
+  live `tick_summary.stages`: `n` is 832 for every stage in a 60.015 s / 831-tick
+  window except `decode` (636, the unchanged-frame path). **`gist` reads
+  `n=832` even though the gist stage is the one that wedged for 7 h 24 m.**
+- **And the natural carrier is itself one of the wedged writers**: results 68 records
+  `gist_call` AND `tick_summary` both stopping at 19:08Z for 7 h 23 m 48.7 s while
+  `object.leave` kept flowing. An age published on `tick_summary` is unreadable
+  exactly when it matters. The surface proven live through that outage is
+  `state.room_now` (`room.py:941-953`, change + heartbeat).
+- **The generalisation target already exists and should be copied, not invented**:
+  `sev_silent` (`sev.py:2925-3008`, threshold `silent_after_s`, live value 75.0 s
+  off the boot row) watches the DESCRIBE rate not the emit rate, takes the max of
+  three floors — last describe, last deliberate low-fire skip, last paused tick —
+  re-reports every 60 s, and pairs with a `sev_recovered` row carrying the whole
+  silence. The **deliberate-skip floor** is the part a generic mechanism must
+  carry or it screams all night. Its per-stage age is already published:
+  `stages.sev.health.since_describe_s`, `since_emit_s`, `silent_after_s`, `fault`.
+
+Restate the item as: *a per-stage last-**effective-action** age, with a
+deliberate-skip floor, published on a surface that survives a periodic wedge
+(`state.room_now`), plus a bounded fault row and a recovery row modelled on
+`sev_silent`.*
+
+### (23) SEV never keeping a clip — MOVED, and it is TWENTY TIMES cheaper than feared
+
+**Disposition: MOVED to a later perception task, with the cost measured so the
+device question is settled rather than open.**
+
+Nothing about a keep is built. `perception/src/perception/sev.py:1705-1707`
+writes `sev-<hex>.mp4` under `default_scratch_dir()` and `:1718-1722` unlinks it
+in a `finally`; the production caller `:3087` passes no `scratch_dir` and
+`SevStage` has no such parameter or env knob. `default_scratch_dir()`
+(`sev.py:1606-1610`) is `$XDG_RUNTIME_DIR/hexapod` else `/dev/shm` — **tmpfs,
+i.e. RAM**, for milliseconds.
+
+`KEYFRAME_KEEP_S = 1800.0` (`sev.py:336`) governs the single mid-frame JPEG, never
+the mp4, and it IS honoured — `write_keyframe` (`sev.py:1944-1991`) prunes by
+mtime at `:1978-1986`, called at `:3238-3240` only on an emitted event. Live
+values off the boot row: `stages.sev.keyframes.dir =
+/run/user/1000/hexapod/sev-keyframes`, `keep_s = 1800.0`, `retention = "time,
+never a count (section 12)"`.
+
+**An observation to chase, not a close**: that directory does not exist. `ls -la
+/run/user/1000/hexapod/` holds only `faces.json`, `speech-onset.json`,
+`store.sock` (136 K used of a 13 G tmpfs), and `find /run/user/1000 /dev/shm
+-maxdepth 3 -name '*keyframe*'` returns nothing — while `sev_event.keyframe` is a
+non-null path on 5,511 of 6,480 rows, the last at 2026-09-25T23:16:30.936Z. So
+the keyframe half may retain nothing either. **UNKNOWN, with the reason: the
+source read was of `write_keyframe`, not of the emitted path's flag state, and
+the directory's absence has a second candidate explanation (a sweep or a boot
+that never emitted).** One targeted read settles it and this part did not take it.
+
+What results 106 built, at the emit site: the `sev_call` row, one **per
+describe** — `perception/row_keys.py:333`, builder `sev.py:3266-3360`, emitted at
+`sev.py:3216-3224` (the filtered path, "the line that made 76 % of SEV's engine
+calls invisible") and `:3256-3263` (the event path), sharing an `id` with
+`sev_event`. The clip rides it as **two integers**, `clip_frames` and
+`clip_bytes` (`sev.py:3352-3353`), by the deliberate no-prose rule at `:3290-3301`.
+**Visibility, not retention** — results 111 §5b is right.
+
+**THE COST, MEASURED, and it refutes the estimate the source read produced from
+results 42's 598 kB median and `sev.py:3303`'s 5,463/day prose:**
+
+    -- from sev_call (1884 rows, all 2026-09-25, the day the row landed)
+    clip_bytes: min 136104 · p50 316008 · p95 399257 · max 477911 · mean 310670
+    clip_frames: min 5 · p50 8 · max 9
+    -- from sev_event.clip.bytes, emitted events only
+    min 134904 · p50 291608 · p95 484275 · max 866454 · mean 311041
+    -- emitted events per day
+    09-19 765 · 09-20 593 · 09-21 974 · 09-22 526 · 09-23 1054 · 09-24 852 · 09-25 747
+
+At the existing 1800 s retention and the busiest day's rate (2026-09-23, 1,054
+emitted events): **~22 clips resident, ~6.4 MB.** Keeping every emitted clip for
+a whole busy day: **0.31 GB** — not the 68 MB / 3.3 GB the unpriced estimate
+predicted. 1,884 describes in one day at ~300 kB each is **~12 writes an hour, a
+trickle, not the bulk write the page-cache rule is about** (CLAUDE.md's rule and
+`deploy/drop-pagecache.py:1-12`). **So the device question is small, and 6.4 MB
+of tmpfs is smaller still — a keep at the existing 1800 s does not need to leave
+RAM at all**, which also means it does not survive a restart. That is the real
+trade: *re-describable within 30 minutes and free*, or *re-describable across a
+restart and on the engine's NVMe*.
+
+What must exist, three things, none of which do: (1) `scratch_dir` plumbed
+through `SevStage` into `build_clip` (`sev.py:3087`) and the `finally` unlink at
+`:1718-1722` made conditional; (2) a TIME-based sweep in `write_keyframe`'s shape
+(`sev.py:1978-1986`) with its own `CLIP_KEEP_S` — `sev.py:333-336`'s section-12
+reasoning (retention is time, never a count, because a count cap evicts in ~2.4
+min under SEV-busy load, exactly when event-wakes fire) applies unchanged and
+should be reused, not re-argued; (3) an index from `sev_call.id` / `sev_event.id`
+to the path, which is free because the keyframe convention already derives the
+path from the event id (`sev.py:1962-1966`), so `<event_id>.mp4` needs no new
+contract. And the sweep must never raise into the emit path, as
+`write_keyframe` already does not (`sev.py:1955-1958`).
+
+The consumer exists and is validated: `bench/54/gx10-1/D3/collide54.py:198,572,807`
+and `bench/56/gx10-1/build_flood_clips.py:17,85,188` already read staged mp4s
+from disk and post them with the production `clip_messages` builder. **Nothing
+was sent to any engine for this reading.** `perception/` itself has no
+re-describe path.
+
+## 7.4 D.4 — the instruments with no sink or no correlation, SPECIFIED not built
+
+### Rows 6 and 7 — a SINK, not another window
+
+**Row 6** (`brain/src/brain/body/sfx.py:318-319`, `ack_suppressed_speaking` /
+`ack_suppressed_clobbered`; incremented at `:470` and `:476` in `SfxTap._chirp`).
+Only reader: `snapshot()` (`:332-357`) → `app.py:4312` on `/health`. A restart
+zeroes them.
+**WHERE IT WRITES**: the same class's existing sink, `_write_row`
+(`sfx.py:592-615`), event `body.sfx` (`row_keys.py:1638`), through the injected
+`self.ledger` (`sfx.py:271/277`), which in the live process is `app.py:1688-1692`
+→ `store.append("ledger", source='gateway', writer='brain.body')`. It is called
+from `_send` only, i.e. **one row per frame SENT — and a suppression sends no
+frame, which is exactly the hole.** Call it from the two `return` branches with a
+`suppressed` field naming the cause, or add a second event constant beside
+`BODY_SFX_EVENT`.
+**COST**: one dict + one `store.append` per suppressed ack, at conversation rate,
+**off the frame path** (no frame is waiting). `_write_row` already swallows and
+counts into `rows` / `row_errors` (`:604-608`), so the failure mode is a counter,
+never a lost chirp.
+**THE TEST**: `tests/rules/test_body_sfx.py` already builds both branch inputs —
+`note_speech(True, …)` + an ack-bearing terminal (`:708`, `:628-629`) and a
+`run_state` terminal `_person_cut_it_off` accepts (`:664-665`) — and already has
+the ledger-assertion shape at `:229` and the never-costs-a-frame shape at `:261`.
+
+**Row 7** (`brain/src/brain/gateway_voice/session.py:571` `_tts_failed`, `:579`
+`_driven_unavailable`, `:584` `_tts_failures`; set at `:2289-2290` in `_open_tts`
+when `tts_engine.health()` raises, cleared at `:2298-2304`). `_tts_failures` is
+read by **two log lines only** — and the docstring at `:2280-2281` says so:
+"read by nothing that decides anything". There is **no `VoiceSession.health()`**;
+the `/health` `"voice"` block (`app.py:4471-4552`) is built entirely from
+module-level singletons because per-socket objects are unreachable from `Brain`.
+**WHERE IT WRITES**: `_speech_dropped` (`session.py:2228-2257`), event
+`speech_dropped`, helper `brain/src/brain/turn/why.py:372
+build_dropped_speech_row`, through `self.ledger` (`session.py:379/405`, resolved
+at `brain/src/brain/gateway_voice/server.py:123-125`). A reply that cannot be
+spoken IS a dropped speech, and the row already carries `why, role, run_id,
+session_id, socket_id, queue_depth, queued_ms, unspoken_chars, spoke, listening,
+gate, stamps`. **Stated rather than papered over: `_speech_dropped` returns early
+without a `run_id` (`:2229`), and `_open_tts` runs per reply — the run id must be
+threaded in or the guard relaxed, deliberately.**
+**COST**: one row per reply that could not be spoken, on a path that has already
+awaited a failing health check, so the row is free relative to the failure.
+**THE TEST**: `tests/rules/test_tts_failure_is_one_reply.py` already drives a
+`health()` that raises; add a list-`append` ledger via `mount_voice(ledger=…)`
+(`server.py:100-104`) and assert one row with `tts_failures == 1`, then `2`, then
+that a passing `health()` writes nothing.
+
+### Every `model_gateway` row needs a joinable request id and the queue depth at submit
+
+**THE FIGURE, VERIFIED — AND THE CITED METHOD COULD NOT HAVE ESTABLISHED IT.**
+
+    SELECT COUNT(*),
+           SUM(json_extract(json,'$.run_id')     IS NOT NULL),
+           SUM(json_extract(json,'$.request_id') IS NOT NULL),
+           SUM(json_type(json)='text')
+      FROM ledger WHERE source='model_gateway' AND ts >= '2026-09-25';
+      -> 1217 rows | run_id 0 | request_id 0 | double-encoded 1217
+    -- all-time control, same query without the bound:
+      -> 31559 rows | run_id 0 | request_id 0 | double-encoded 31559
+
+**All 31,559 `model_gateway` rows are double-encoded** (`json_type(json)='text'`),
+so `json_extract(json,'$.anything')` returns NULL for EVERY key — including
+`prompt_tokens`, which is on all 31,559. The conclusion survives a correct decode
+(a full key census after `json.loads` twice finds no `run_id` and no
+`request_id`), but the figure as cited cannot tell an absent key from the
+encoding. The control is `json_type(json)`, exactly as CLAUDE.md says.
+**The count today is 1,217, not 1,057** — it grew over the day.
+
+The full key set, by name, after decoding: `ts, method, tier, priority,
+prefix_id, deadline_s, ttft_ms, total_ms, prompt_tokens, cached_tokens,
+completion_tokens, finish_reason, error, error_message, tags` on all 31,559;
+`reasoning_tokens` 11,303; `system_sha` 10,497; `periodic` 5,263; `sealed_tail`
+5,196; `prefix_cache_queries`/`hits`/`uncached`/`uncached_clean` 4,988;
+`warm_pass`/`warm_pass_limit`/`warm_pass_state` 2,755. **No id-like key, no queue
+field.** `prefix_id` is on all 31,559 but identifies the PREFIX, not the request.
+
+**THE ID: it is already on the wire, inbound, and the client throws it away.**
+`brain/src/brain/gateway/gateway.py:1053-1057` `_headers` sends
+`Content-Type` + `Authorization` only — no `X-Request-Id` — and `_body`
+(`:1077`) carries no `request_id`. But `_post` does `data = resp.json()` at
+`:1017` and reads only `data["choices"][0]` and `data["usage"]`; `data["id"]` is
+never read. On the stream, `_deltas` (`:1187-1217`) reads only
+`chunk["choices"][*]["delta"]`; `chunk["id"]` is never read. Response headers are
+never inspected on either path. A real body is on the record —
+`bench/26/gx10-1/C1-priority-test.txt:12` begins
+`{"id":"chatcmpl-bc10d1b125cf1a4a", …}`. **So the cheapest correlation is INBOUND
+(`engine_id`), not an outbound header.**
+**WHERE IT WRITES**: a slot on `_Call.__slots__` (`gateway.py:152-153`) and a
+declared COLUMN on `LedgerRow` (`brain/src/brain/gateway/ledger.py:31-110`,
+beside `system_sha` at `:86`), set from `data.get("id")` at `:1017-1021` and from
+the first chunk at `:819-820`. Both existing emit sites build the row afterwards,
+so no new sink. **It must be a declared column, not an `extra`: the merge at
+`ledger.py:115-118` silently DROPS an extra key that collides with a column.**
+**COST**: one `dict.get` per non-streaming response; on the stream, guard it
+(`if call.engine_id is None`) because `_deltas` runs ~11×/s per reply. Zero extra
+HTTP, zero locks, ~28 bytes a row.
+**THE TEST**: the fake engine in `tests/contract/test_model_gateway.py` already
+returns full bodies (`:99-102`, `:162-165`, `:242-250`) — give it an `"id"`,
+assert the row's `engine_id` matches on both `complete` and `stream_turn`, and
+assert it is `None` on the error path (the row is written from the `finally` with
+no body at all).
+
+**THE QUEUE DEPTH: `gateway.py:283` DOES NOT PARSE `/metrics`.** results 111 §5b
+cites it as a `/metrics` parse; it is **prose inside `_Ambient`'s docstring**
+quoting a measurement. There is no `/metrics` code in `brain/gateway/` at all.
+The one parser is `brain/src/brain/context/align.py:378 parse_metrics_totals`,
+whose loop (`:400-427`) keeps only `vllm:prefix_cache_queries_total`,
+`vllm:prefix_cache_hits_total` and the `_sum`/`_count` halves of two histograms;
+every other line is rejected at `:415-420`. **`num_requests_running` /
+`num_requests_waiting` are a third shape — a bare gauge, neither a named counter
+nor a `_sum`/`_count` pair — so they cannot be read through the existing
+`histograms` parameter and the parser needs a new branch.**
+Availability at submit: **no.** `stream_turn` (`:748`) and `_post` (`:982`) hold
+no metrics reader; the gateway deliberately does not import the store or
+`context` (`ledger.py:11-14`). A per-submit read is **an extra HTTP round trip to
+a different endpoint** (`GET {cfg.root_url}/metrics` against the chat call's
+`{root_url}/v1/chat/completions`), and `_scrape_metrics` uses a **synchronous**
+`httpx.Client` (`align.py:365-370`), so it would block the event loop that serves
+the microphone, or need a thread hop on the turn's own TTFT path. `align.py:286-290`
+records the prior failure by name: `/metrics` scraped six times inside a
+five-second stall, two of those bracketing a request's whole TTFT.
+**SPECIFY INSTEAD: a background sampler** on the period the periodic warm
+already uses, writing `queue_running` / `queue_waiting` through the existing
+`ledger_extra` mechanism (`gateway.py:235 _with_extra`, `ledger.py:110 extra`).
+**Zero requests added to the turn path.** Its shape is already benched:
+`bench/106/gx10-1/metrics_series.txt:1-2,25-26,49-50` is a committed series of
+both gauges at 60 s cadence.
+**THE TEST**: a pure-parser test against a fixture body carrying
+`vllm:num_requests_running 1.0` / `vllm:num_requests_waiting 0.0` (two lines
+copied from that series), plus a negative test that `align.py:390-395`'s
+fail-soft contract still holds on an empty or HTML body — gauges absent, not an
+exception, because alignment runs on the startup path.
+
+**WHAT THE ID WOULD ATTRIBUTE, re-measured**, with the predicate corrected: **the
+live `tier` value is `'a'`, not `'tier-a'`.** The wrong predicate returned 0 rows
+*and its all-time control also returned 0*, which is what caught it.
+
+    tier values, all time: {a: 16580, embed: 9783, b: 5196}
+    since 2026-09-24, tier 'a': 1918 rows
+      cached_tokens IS NULL  83      <- NOT the same as zero
+      cached_tokens == 0     30      (results 111: 29)
+      of those, ttft_ms > 5000 ms: 16   (results 111: 15)
+      max ttft_ms 31253.878             (results 111: 31,253.9 — matches)
+    all-time control, tier 'a': 16580 rows | cached_tokens NULL 7728 | ==0 333
+      | >5000 ms 231 | max ttft_ms 80731.989
+
+The four worst since 09-24 are all `complete_json` at `priority 2` with
+`prompt_tokens` 1,112–2,302 (31.25 s, 25.29 s, 19.81 s, 19.41 s), and the next
+two are `stream_turn` at `priority 1` with `prompt_tokens` 17,617 finishing on
+`length` (11.96 s, 11.89 s). **A spec note: the instrument must distinguish
+`cached_tokens IS NULL` (83 rows, the engine sent no usage block) from
+`cached_tokens == 0`. A reader that coalesces them reports 113.**
+
+### `prefix_tokens` compared against the engine's `prompt_tokens` at every warm
+
+Both numbers are **already in scope in one function**: `Brain.warm_prefix`
+(`brain/src/brain/app.py:2180`). `result["prompt_tokens"]` is assigned at `:2429`
+from the terminal `UsageDelta` and is still in scope in the `finally` at
+`:2549-2556`; `self.aligned.tokens_after` (the `/health` `prefix_tokens`,
+`app.py:4275`, `row_keys.py:1036`) is a `self` attribute throughout. `result` is
+published as `prefix_warm` (`row_keys.py:1037`), so no new surface is needed.
+**WHERE IT WRITES**: better, `app.py:2352 _with_shape` — the `ledger_extra`
+provider resolved at gateway row time (`gateway.py:235-258`), which receives the
+built row and therefore `row.prompt_tokens`, putting the delta on the **durable**
+`model_gateway` row rather than on `/health`'s single `last`. That is the argument
+`ledger.py:97-103` already makes for why `extra` exists ("thirty-five warms in a
+night left one readable number").
+**COST**: one subtraction and one comparison. **Zero HTTP, zero `/tokenize`, zero
+locks**; ~2 int keys a warm row.
+**DO NOT CONFUSE IT WITH `StaleAlignmentError`.** That raise is at
+`brain/src/brain/context/assembly.py:960` inside `seal_history` and compares
+`tokens_after` against a **fresh re-count of the same text by the same
+`/tokenize` counter** (`:959-960`) — two readings by the brain's own tokenizer.
+It costs one extra `/tokenize` POST per seal (`:957-958`). The new check is a
+**cross-instrument** comparison and `StaleAlignmentError` would pass cleanly while
+it fires. **And the identity must be STATED, because it is not equality**: the
+warm's prompt is prefix + sealed history + an empty user message
+(`app.py:2245-2257`), so the relation is
+`prompt_tokens == prefix_tokens + history_tokens + SEALED_TAIL_TOKENS` (floor 17
+on this template, `app.py:2272-2274`).
+**THE TEST**: `tests/test_warm_ledger_probe.py`, `tests/test_prefix_warm.py`,
+`tests/test_warm_sealed_tail.py` already drive the branch. The input that must
+take it is a fake gateway whose terminal `UsageDelta.prompt_tokens` DISAGREES by
+more than the sealed tail — assert the delta field lands AND that
+`seal_history` does not raise, proving the two checks are independent. Second
+case: `UsageDelta(prompt_tokens=None)` → the field ABSENT, not `0`
+(`gateway.py:834-838` yields the delta whether or not the engine sent usage, and
+`app.py:2348-2349` already has a `"usage_unavailable"` pass state).
+
+### The STT reconnect backoff's live instrument (8a)
+
+`ConnectBackoff` (`brain/src/brain/gateway_voice/stt.py:361`; `:395` `failures`,
+`:398` `suppressed`, `:399` `_until`; constants `:357-359` = 0.25 s start, 5.0 s
+ceiling, ×2.0). Decision at `NemoSpeechWsEngine.open`, `stt.py:767-780`: `held =
+backoff.held_for()`, and if held, `note_suppressed()` then raise **without
+touching the network**. **`suppressed` is read by exactly two places in the tree:
+its own increment at `:427` and one test at
+`tests/rules/test_speaker_tag_and_backoff.py:399`.** `failures` reaches
+`brain.log` only by string interpolation into the `SttError` message (`:772`).
+`stt.py` has **no ledger at all**; the engine object is constructed with no sink.
+So task 103's 22 s STT kill on 2026-09-25T05:28:10Z exercised this and left no
+record — which is the row.
+**WHERE IT WRITES — and this one is nearly free.** `Brain.stt` IS the engine
+instance (`app.py:2026`, passed to `mount_voice` at `:2050`), so
+`self.stt.backoff.failures` / `.suppressed` are **already reachable from
+`Brain.health()`** and slot straight into the `"voice"` dict at `app.py:4471-4552`
+beside `"stt_url"` (`:4476`). No singleton needed, unlike row 7. Add
+`ConnectBackoff.snapshot()` returning `failures, suppressed, hold_s, held_for(),
+dials, last_failure_at`.
+For the durable half: event name beside `DIARIZATION_EVENT`
+(`row_keys.py:1279`), helper beside `build_diarization_row`
+(`brain/src/brain/gateway_voice/marks.py:467`), through the sink `mount_voice`
+already resolves (`server.py:123-125`). Its subject is already the STT socket, so
+the join keys (`session_id`, `socket_id`, `speaker_epoch`, `rotation`) are the
+right ones — **but it is deduped at `session.py:1533-1535` on
+`(epoch, state, empty)`, so a backoff row must not fold into that key.**
+**COST**: the `/health` half is zero on the hot path. The durable half writes on
+**TRANSITION** (the first suppression of a burst, and the recovery), never per
+suppressed dial: 2 rows for the 47-reopen case, not 43. Per-dial rows would be
+15/s during an outage, which is the wrong shape for a SQLite insert under the
+store's lock, and the spec says so out loud.
+**THE TEST**: the driving input exists verbatim with an injectable clock
+(`stt.py:390`), so no timers —
+`tests/rules/test_speaker_tag_and_backoff.py:369` drives 47 Pi reopens at the
+measured 64 ms cadence and already asserts `dials == 4`, `suppressed == 43`,
+`failures == 4`, `hold_s == 2.0`. Assert the sink there: 43 suppressions produce
+TWO rows, or one health field reading `suppressed=43, failures=4`. `:405` is the
+recovery transition; `:446` proves the sink must read the ENGINE's backoff, not a
+session's.
+
+### The re-embed job (21): CORRECT THE DOCSTRINGS — there are exactly two, and they are found
+
+**Disposition: the docstrings are corrected; the job is not built. This closes
+the row as DONE-by-correction.**
+
+The two, verbatim:
+- `brain/src/brain/turn/engine.py:4179-4181`, in `RunEngine._embed_row`: "A crash
+  between the `turns` row and this loses a vector, not a memory — the turn is
+  durable and **a re-embed job can find rows with no `embeddings` row**
+  (`bench/11/partC/ASSEMBLY-NOTE.md`)."
+- `brain/src/brain/context/recall.py:450-453`, in `embed_turn`: "Awaited or fired
+  off — the store row is already durable either way, so a crash between the two
+  loses a vector, not a memory, and **a re-embed job can find the rows with no
+  `embeddings` row and fill them**."
+
+No such code exists. `grep -rn 'reembed\|re-embed\|re_embed\|backfill\|embed_missing'
+brain/src brain/pyproject.toml` returns five hits, none a job: the two docstrings,
+`store/migrations/0004_recall.sql:27` (FTS rebuild prose), and
+`store/migrations/0013_speaker_binding_seq_floor.sql:49,71` (a one-shot speaker
+backfill). `[project.scripts]` (`brain/pyproject.toml:29-33`) declares exactly
+one entry point, `brain = "brain.app:main"`. There is no gap query anywhere — no
+`LEFT JOIN embeddings`, no `NOT EXISTS` — and the only writer is
+`recall.py:391 write_embeddings_for`, called forward from `embed_turn`, one row
+at a time.
+
+**Correcting is strictly cheaper and it is not close**: two prose edits, zero
+runtime, zero surface, zero tests. Building means a gap query, a gateway `embed`
+caller with a tier and priority decision (an embed is ~6 ms of CPU,
+`engine.py:4177`, but goes through `gateway.embed`, `recall.py:456`, so N rows is
+N calls that must not compete with a voice turn), a `JobSpec` + `jobs.yaml` entry
++ handler under `brain/src/brain/scheduler/nightly.py:539`, **and a `/health`
+field and a ledger event so the job is not itself an instrument with no sink.**
+The corrected sentences keep the fact (the turn is durable; only the vector is
+lost) and drop the false reassurance, and both point at this row so the promise is
+recorded once as an open item rather than twice as a completed one.
+
+The corroboration results 111 carries stands, with its stated limit: turns 7,605
+(7,390 non-blank) against 7,187 rows in `embeddings_rowids`; the exact 373/169
+predicate is unreadable from outside the brain because `embeddings` is a `vec0`
+virtual table and this box's sqlite3 CLI has no `vec0` module.
+
+## 7.5 D.5 — the model-lock check: THE PREMISE IS WRONG ABOUT WHICH CHECK IS BROKEN, and the snapshot IS readable
+
+**Disposition: the check is NOT retired. The snapshot is read from where it
+actually is. And the brief's diagnosis — "the engine reports no snapshot, so the
+check can never pass in the direction it was built to detect" — is right about
+the symptom and wrong about the cause: it is not unpassable by construction, it
+is unpassable for THIS ENGINE'S ARGV.**
+
+**Two checks, and the brief points at the working one.** The warning that fires
+on every boot is NOT `engine_boot.py`'s. Its text lives at
+`brain/src/brain/app.py:561-563` and is logged at `:2702-2703`
+(`log.warning("start: %s", row["reason"])`), from `compare_lock_to_engine`, whose
+engine side is a **`GET /v1/models` probe** (`engine_identity`, `app.py:340-388`;
+`out["root"] = first.get("root")` at `:377`, split by `hf_repo_and_snapshot` at
+`:379`). `engine_boot.py`'s own `compare_boot` (`:60-74`) is a **different**
+comparison, over `docker logs`, whose warning reads "model lock differs from
+engine boot repo/snapshot" (`:73`) — and which **does** have a snapshot to work
+with, because `parse_boot` (`:13-19`) matches
+`model='…/models--X/snapshots/<sha>'` out of the boot log.
+
+**THE FIGURE: 48, not 46, and the engine has NOT always reported None.**
+
+    -- brain.log, counts only, no lines printed
+    grep -c -F 'different snapshot'    -> 48   (rc 0)
+    grep -c -F 'the engine has None'   -> 48   (rc 0)
+    grep -c -F 'same repo'             -> 48   (rc 0)
+      (brain.log: 6,979,452 lines, 460,009,128 bytes)
+
+    -- the ledger's own carrier
+    SELECT COUNT(*), MIN(ts), MAX(ts) FROM ledger WHERE source='gateway'
+      AND json_extract(json,'$.event')='models_lock_engine_disagree';
+      -> 52 | 2026-09-21T03:10:21.585Z | 2026-09-25T23:27:05.996Z
+      (results 111 §5a recorded 49; it is 52 now)
+    by day: 09-21 4 · 09-22 16 · 09-23 14 · 09-24 7 · 09-25 11
+
+**48 of the 52 carry the "same repo … different snapshot" reason with
+`engine_snapshot = None`, every one from 2026-09-22T07:01:27Z on. THE OTHER FOUR
+ARE A DIFFERENT REASON, AND TWO OF THEM CARRY A REAL 40-CHARACTER ENGINE
+SNAPSHOT:**
+
+    2026-09-21T03:10:21.583Z  engine_root = '/root/.cache/huggingface/hub/
+                                models--wrldsuksgo2mars--Qwen3.8-Flash-Next-EXL3-K4.25-v1/
+                                snapshots/73a050c27b8c…'   engine_snapshot = '73a050c2…'
+    2026-09-21T06:49:23.147Z  engine_root = '/root/.cache/huggingface/hub/
+                                models--nvidia--Qwen3.8-Flash-Next-NVFP4/
+                                snapshots/2061e0b0c5d9…'   engine_snapshot = '2061e0b0…'
+    every row from 09-22T07:01:27Z on (48):
+                              engine_id       = 'qwen3.8-flash-next'
+                              engine_repo     = 'local-inference-lab/Qwen3.8-Flash-Next-NVFP4'
+                              engine_root     = 'local-inference-lab/Qwen3.8-Flash-Next-NVFP4'
+                              engine_snapshot = None
+                              lock_snapshot   = '7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd'
+                              lock_path       = 'deploy/models.lock'   lock_files = 50
+
+**The None case is a DESIGNED outcome, stated in the source.**
+`compare_lock_to_engine` is `app.py:519-563`; the row carries
+`"engine_snapshot": engine.get("snapshot")` (`:537`) and `"engine_root":
+engine.get("root")` (`:622`, the probe's `root` verbatim, unparsed at the row,
+built in `start_rows` `:612-625`; `MODELS_LOCK_DISAGREE_EVENT` is `:275`). The
+guard at `:546-549` requires `lock.get("snapshot") is not None and
+lock.get("snapshot") == engine.get("snapshot")`, commented "A snapshot the engine
+does not report (a root that is not cache-shaped) is not evidence of a match".
+**So a None snapshot is the designed answer to a non-cache-shaped root, not a
+bug in the comparison — which is the argument for fixing the ARGV or adding a
+second source, and against rewriting the comparison.**
+
+**And `engine_snapshot` is parsed out of a PATH**, by `hf_repo_and_snapshot`
+(`app.py:308-338`): it looks for a `models--` segment (`:331`) and takes
+`parts[i+2]` when `parts[i+1] == 'snapshots'` (`:333-334`); with no `models--`
+segment it returns `(str(root), None)` (`:336`), which `:322-324` documents as
+deliberate — "a root that is not cache-shaped comes back as `(root, None)` rather
+than as a guess". `root` is `args.model` verbatim
+(`vllm/entrypoints/openai/models/serving.py:67-77`,
+`api_server.py:355-358, 366, 479-481`), and **`ModelCard`
+(`vllm/entrypoints/openai/engine/protocol.py:94-102`) has eight fields and no
+`revision`, no `snapshot`, no commit** — corroborated against the live engine's
+own recorded answer, `bench/59/gx10-1/engine-cutover-20260922/boot-acceptance.json`
+`/gate/models/data[0]`. **The check USED to pass**: the pre-cutover engine's root
+was cache-shaped (`bench/53/gx10-1/F0/models-before.json`,
+`root=/hf/hub/models--RadixArk--…/snapshots/7b719225…`). **It broke at the task-58
+cutover to the MiaAI launcher, not by a code change.**
+
+Why the argv gives a bare repo id: `deploy/qwen38-mia-recreate.sh:555-559` sets
+`MODEL_ID`, `MODEL_REV=7c4f1bc1…`, `HF_CACHE`, `MODEL_DIR`, `SNAP` — and
+`MODEL_REV`/`SNAP` are used **only by the preflight** (`:874-893`, incl. the
+`refs/main` check at `:889-893`), never passed to the engine. The argv that runs
+(`~/Repos/Qwen3.8-Flash-Next-Single-DGX-Spark/start.sh:749-782`) mounts
+`$HF_CACHE_DIR:/root/.cache/huggingface` (`:773`) and passes `$MODEL_ID`
+(`:778`); `start.sh` resolves the snapshot itself (`:350-395`) but uses it only
+for the PLE table and weight sizing. No `--revision`, no `--hf-overrides`.
+Corroborated by `deploy/model-performance-d9d10/argv.py:76-77` and
+`bench/58/gx10-1/B-launch.log:127`.
+
+**WHERE THE SNAPSHOT ACTUALLY IS — two places, both on this host, one already
+read by this process.**
+
+1. **On disk, and it MATCHES the lock.** `/home/ryan/.cache/huggingface/hub/
+   models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/` holds exactly one
+   `snapshots/` entry, `7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd`, and
+   `refs/main` (40 bytes, ryan:ryan 0664, mtime 2026-09-21 17:46:32Z) reads the
+   same sha. One snapshot dir, so the resolution is unambiguous. The brain can
+   read it: `deploy/brain.service` is a `--user` unit running as `ryan` with no
+   `User=`, no `ProtectHome=`, no `PrivateTmp=`, and the lock's own column 1
+   already records that host path.
+2. **In the docker boot log, which the brain ALREADY reads.**
+   `bench/58/gx10-1/B-first-boot-20260921T191422Z.log:8` and `:40` carry the
+   resolved path twice per boot — `:40` is `model='/root/.cache/huggingface/hub/
+   models--local-inference-lab--…/snapshots/7c4f1bc1…', … revision=None` — which
+   is exactly what `engine_boot.py:15` matches. `read_boot` (`:22-57`) already
+   pays three `docker` subprocesses at ≤2 s each, scheduled at `app.py:2090`.
+
+**SPECIFY, in two changes.**
+
+- **Change 1, the minimum, keeps the start row honest.** `lock_tier_a`
+  (`app.py:392-443`) already parses the lock's column-1 paths and throws the path
+  away at `:423`; have it also return `repo_dir` (the path up to, excluding,
+  `/snapshots/`) — **no new env knob, no new constant.** Add a `disk_snapshot(repo_dir)`
+  beside `hf_repo_and_snapshot` that reads `repo_dir/refs/main`, returns 40-hex or
+  `None`, and never raises (the same discipline as `:373-385`). In
+  `compare_lock_to_engine`, when `engine["snapshot"] is None` **and**
+  `engine["repo"] == lock["repo"]` — the only case where the substitution is
+  sound — compare against the disk value and record **which source answered** in
+  a new key `engine_snapshot_source ∈ {"/v1/models root", "refs/main on disk",
+  None}`. **Never swap sources silently: the qualifier goes in the data, not the
+  prose.** COST: one 40-byte read added to `_record_start` (`app.py:1797`), which
+  already does one GET, two `git` reads and one file read (`:576-582`).
+- **Change 2, the authoritative half.** The value that describes *this running
+  engine's own boot* is `parse_boot`'s snapshot, already in the process after
+  `app.py:4199-4206` — but `_record_start` runs at `:1797` and
+  `_verify_engine_boot` is only scheduled at `:2090`, so the start row cannot use
+  it. **Take 2(a): leave the start row with the disk witness and make the
+  BOOT-LOG verdict the escalating one.** `engine_boot.py:68-69`'s `lock_agrees`
+  already IS that comparison; sharpen its warning at `:73` to name both values
+  (today it names neither — a warning a reader cannot act on) and **write the
+  disagreement to the ledger as `models_lock_engine_disagree` rather than only
+  `log.warning` + `/health`.** Do NOT take 2(b) (awaiting the boot read before
+  `_record_start`): it puts three docker subprocesses on the startup path before
+  the listener, against `app.py:287-289` / `:2647-2660`.
+- **Independent reason Change 2 matters: `engine_boot`'s verdict has NO DURABLE
+  SINK AT ALL.** Verified: `SELECT COUNT(*) FROM ledger WHERE json LIKE
+  '%block_agrees%'` → 0, and the same for `lock_agrees`, `engine_verification`
+  and `boot_snapshot`. It lives only on `/health` (`app.py:4267`). **It is itself
+  a D.4-class instrument with no sink**, and results 111 §5a records item 34 as
+  "DONE, both halves" citing it — true of the code, and it reads as covering the
+  check that is warning.
+- **What must not break**: `engine_boot.py:67`, `:70-71` (the block half) is
+  untouched, and both functions' "None is a value" contract stays
+  (`engine_boot.py:63-66`, `app.py:524-529`) — **"we did not ask" must never
+  equal "they disagree"**, the task-99 G.1 rule.
+
+**THE TEST, both directions, each seen to fail first.**
+`tests/rules/test_brain_started_row.py` already has the fixtures (`_engine()`
+`:80-93`, `test_a_root_that_is_not_cache_shaped_is_not_guessed_at` `:104-110`):
+(i) **agreeing** — engine root the bare repo id, lock repo the same, a `tmp_path`
+repo dir whose `refs/main` holds the lock's sha ⇒ `agrees is True`,
+`engine_snapshot_source == "refs/main on disk"`, **no
+`models_lock_engine_disagree` row**. This is the test that reproduces today's
+boot and is RED before the change. (ii) **disagreeing** — `refs/main` holds a
+different 40-hex ⇒ `agrees is False`, the reason names both values and the
+source. (iii) **unreadable** — `refs/main` absent ⇒ `agrees is None`, not
+`False`. (iv) **no substitution when the engine DID answer a path** — cache-shaped
+root with sha X against disk Y ⇒ X wins, source `"/v1/models root"` (this guards
+`deploy/qwen38-flash-recreate.sh`, which is still the way back). (v) **the
+repo-mismatch branch still wins** — no disk read attempted.
+And in `tests/test_engine_boot_verification.py`, extend
+`test_warning_distinguishes_mismatch_agreement_and_unavailable` (`:44-55`) to feed
+`parse_boot` a **verbatim two-line slice of
+`bench/58/gx10-1/B-first-boot-20260921T191422Z.log:8,40`** rather than the
+hand-written `models--a--b/snapshots/abc` stub every fixture uses today, and
+assert `lock_agrees is True` against the real `deploy/models.lock`'s `tier-a`
+pair, `False` with one character of the sha changed. **That is the check seen to
+pass on the live input, which nothing in the suite does today** — and it is the
+test that would have caught this at the cutover.
+
+**Do NOT retire the check.** The fault it exists for is task 36 K.1's — the lock
+pinned one checkpoint while the engine served another for two days
+(`app.py:246-252`) — and the box currently holds **two** repos named
+`Qwen3.8-Flash-Next-NVFP4` differing only in the org (`RadixArk` and
+`local-inference-lab`, plus the retired EXL3), which is precisely when a
+snapshot-level check is worth most.
+
+**ONE THING NOT ESTABLISHED, named as owed.** Whether `engine_boot`'s
+`lock_agrees` is in fact `True` on the *current live* boot is a PREDICTION from
+`bench/58`'s logs of the same image and runtime commit, not a reading. The one
+command that settles it is the `docker logs --since <StartedAt>` that
+`engine_boot.py:45-46` already runs; this part did not take it, and the
+`/health` read that would show the published verdict was not taken either.
+
+## 7.6 The figures this part re-derived, and the six that were wrong or moved
+
+| figure, as the brief or results 111 gave it | as measured, 2026-09-25/26 | verdict |
+|---|---|---|
+| 29,788 object rows identity-TF and position-free | **29,861**; all `frame='head_camera'`, x/y/z NULL on all — **and `yaw` NOT NULL on all 29,861** | grew; and the row already carries a camera-frame bearing, which the phrase "position-free" hides |
+| the head pose "now arrives" (`room.py:869-872`) | **verified**: `state.body_pose` by `brain.body`, `pose_seq` 3,678; perception `pose.poses_seen` 499,613 with `absent 0`; continuous since **2026-09-15T00:12:03.716Z** across 15,129 of 18,511 `tick_summary` rows | confirmed, with a date the record did not carry |
+| 0 of 1,057 `model_gateway` rows carry a request id | **0 of 1,217 today, 0 of 31,559 all-time** — but **all 31,559 are double-encoded** (`json_type(json)='text'`), so the cited `json_extract` would return NULL for every key including ones that exist | conclusion right, method could not have established it |
+| 46 model-lock warnings, "every boot" | **48** in brain.log and **48 of 52** `models_lock_engine_disagree` rows | grew by two boots |
+| `models_lock_engine_disagree` 49 rows | **52** | grew |
+| "the engine has None", implied always | **None on 48 of 48 warning rows — but TWO of the 52 carry a real 40-char snapshot** (2026-09-21), read out of a cache-shaped `engine_root` | the premise's cause is wrong: readable, just not from today's argv |
+| 41 `tick_started` rows carry `state_carried_from_merged`, sum 0 | **verified — at the NESTED path** `$.stages.persons_store.load.state_carried_from_merged`; the top-level path reads 0-carry | right, and the citation needs the path |
+| since 09-24, tier-a `cached_tokens = 0` = 29, of which 15 > 5,000 ms, max 31,253.9 ms | **30**, of which **16** > 5,000 ms, max **31,253.878 ms** — and **83 further rows are `cached_tokens IS NULL`**, which is not zero | grew by one; and the null case was missing |
+| `gateway.py:283` parses `/metrics` | **it does not** — it is prose in `_Ambient`'s docstring. The only parser is `context/align.py:378`, and the gauges are a third shape it cannot read | wrong citation |
+| results 111 §4/§5b: 8d waits on "the next repair **or consolidate** merge" | a consolidate merge can **never** make it non-zero (`persons.py:988` deletes before `:1011` records, one payload at `persons_store.py:688`); live intersection 0 | wrong on the consolidate half |
+| SEV clip keep ≈ 598 kB median × 5,463/day ≈ 3.3 GB/day | **p50 291,608 B on emitted events, 526–1,054 emitted/day** ⇒ **~22 clips / 6.4 MB** resident at the existing 1800 s, **0.31 GB** for a whole busy day | ~10× cheaper; the device question is small |
+| `stage_counters` dotted keys: four named | **seven** — `persons.tracker`, `persons.tracker.camera_motion`, `persons.ledger`, `gaze.sink_detail`, `sev.novelty`, `sev.buffer`, `sev.confirm` | undercounted |
+
+## 7.7 Instrument faults this part made and caught, recorded rather than absorbed
+
+1. **A wrong SHAPE returned a convincing zero.**
+   `json_extract(json,'$.state_carried_from_merged')` on `tick_started` read
+   "0 of 58 rows carry the key". The key is at
+   `$.stages.persons_store.load.state_carried_from_merged`, on 41 rows. Caught by
+   a `json LIKE '%state_carried_from_merged%'` control that returned 41.
+2. **A wrong PREDICATE returned zero, and so did its own all-time control** —
+   which is what caught it. `tier='tier-a'` returned 0 rows for the
+   `cached_tokens` read; the live value is `'a'` (census: `a 16580, embed 9783,
+   b 5196`). CLAUDE.md's "always run the all-time control in the same query" paid
+   here exactly as written: a zero in the window AND a zero all-time is an
+   instrument, not a finding.
+3. **A double-encoded source made a key census impossible by `json_extract`.**
+   Every `model_gateway` row is `json_type(json)='text'`, so the `0 of 1,057`
+   citation's method returns NULL for every key. Re-taken by decoding twice in
+   python.
+4. **A follow-up brief went to the WRONG AGENT.** The store evidence about
+   `engine_root` was sent to the agent reading D.3, not the one reading D.5 (the
+   ids differ by their prefix and were confused at the send). The D.3 agent had
+   already delivered its own report, read `app.py:480-640` before standing down,
+   and returned the four citations now in §7.5's first paragraph — so the error
+   cost nothing and added two. Recorded because a misdirected brief is the same
+   class as a misdirected query: it could as easily have had an agent doing work
+   it was told not to. **Nothing in §7.5's argv or sha findings is attributable to
+   that agent's read; they are the D.5 read's.**
+5. **The sqlite3 CLI and the python library disagree on one row.**
+   `json_each(state.json)` over `state.key='perception.persons'` raises
+   "malformed JSON" in `sqlite3` 3.45.1 while `json_valid(json)` reads 1 and the
+   same walk succeeds through python's `sqlite3` module. It failed LOUDLY, so
+   nothing was mis-reported; recorded so the next reader reaches for python
+   rather than believing an error about the data.
+
+## 7.8 What Part D did NOT take, named
+
+- No `/health` read on this box, and no `docker logs` / `docker inspect`. So
+  `engine_boot.lock_agrees`'s live value is a prediction (§7.5), and rows 6 and
+  7's in-memory counters were not read off the running process — which is the
+  whole point of the row: **they need a sink, not another window.**
+- Nothing sent to any engine, to session `reachy`, or to the Pi. No unit
+  started, stopped or restarted. No bench, replay or probe.
+- `brain.log` was read with `grep -c -F` only; **no line of it was printed**, and
+  the counts in §7.5 are the only thing taken from it.
+- `sev_event.text`, `sev_event.doing`, `turns.text`, `tts_trace` and
+  `ledger event='turn_cut'` `partial` were never selected. The `sev_event` census
+  in §7.3 is key NAMES and per-key row counts; `text` appears there as a name and
+  a count, never a value.
+
+
 ---
 
 ## Provenance, and the crossings that produced part of it
