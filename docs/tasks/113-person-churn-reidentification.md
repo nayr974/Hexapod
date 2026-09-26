@@ -618,6 +618,43 @@ expensive the guard needs a signal a pan cannot fake, the pose-corrected
 bearing, which is D.1's columns extended to person rows. A.2's pan variant
 with the residual carried prices B.1 first.
 
+## B.0.1 merged on gx10-1 (2026-09-26 18:58Z record; local 61280ca5, push waiting on test-orders); a worktree hazard for CLAUDE.md; B.0.3 RULED
+
+`absorbs` and `bank_withheld` move into the `counters` dict inside
+`AnonLedger.describe()` (persons.py:1323, :1332) and out of the top level,
+so `tick.PerceptionTick.stage_counters`'s walk keys them under
+`stage_counters["persons.ledger"]` with no name list; tick.py's stale
+docstring claim about describe() repaired. Live tree after the merge: lint
+clean, 6,571 passed, 0 anchored failures; +233/-11 across persons.py,
+tick.py and two test files; no overlap, no deletions. The must-fail taken
+properly: with only persons.py reverted, four anchored FAILED lines with
+KeyError on each key, baseline green first, the file restored and
+sha256-verified. Both arms of the conjunction driven, the withheld case
+withheld for a STATED reason (yaw 0.5 outside the attention gate and inside
+the embed gate, dwell asserted past the floor, so only `attentive` holds
+it). Row-keys: not declared, a positive ruling (stage counters are a
+plumbing fault, not a spelling one; the round trip asserts the top level).
+Six corrections to gx10-1's own brief, one a hazard: `UV_PROJECT_ENVIRONMENT`
+alone is necessary but NOT sufficient in a worktree, since with cwd inside
+it `uv run` would sync the worktree's members into the LIVE venv, rewriting
+its `.pth` files to point at a tree about to be deleted; the pair is
+`UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`, with the four `.pth` sha256s as
+the instrument (unchanged across every gate; the unguarded case not tested,
+stated). The others: body_pose.py:594 is an increment, the publishes are
+:402/:616; persons.py:572/:577 are initialisers, the increments :691/:694;
+the task 111 precedent was an event name, not a counter; and the control
+counter read 17,701, 17,706, 17,768, 17,770 at four times, a monotone count
+each right for its moment. Two limits: untested on the robot until the
+perception restart (the first valid row is the new child's own); and
+`bank_withheld` is a conjunction's single "no", not split by arm. RULED
+B.0.3 (gx10-1, after the push): split `bank_withheld` into
+`bank_withheld_dwell` and `bank_withheld_attention` (a third for both, or
+the two exclusive of each other with the both case named), because those
+are the two halves of the identity cost; same discipline, must-fail per arm,
+rides the same perception publish. The stale results 113 line (A.3's
+section citing persons.py:1238-1239) is gx10-1's to fold when it next
+touches the file.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
