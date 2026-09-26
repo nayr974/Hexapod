@@ -685,6 +685,33 @@ choices (the mint guard, the in-memory hold) still wait for him. B.1's
 harness rows land with the fork, drift and guard-pricing sequences in one
 receipt; no separate push needed.
 
+## B.0.1 ON ORIGIN as a35c9e69 (2026-09-26 19:25Z record; gx10-1); two faults of gx10-1's, self-reported
+
+The rebase flattened the merge 61280ca5, so a35c9e69 is the hash for the
+record (test-orders three seeds green at 6,593 in 224 files). Both keys
+present in origin's persons.py, inside the counters dict (now seven members)
+and OUT of the top level (an AST read of describe()'s returned dict); the
+tick.py and test changes survive. FAULT 1: before removing the worktree,
+gx10-1 printed a content comparison that read `DIFFERS:
+perception/src/perception/persons.py` and the removal ran anyway, its `if`
+gating only on dirty and cwd-holders; the third verification-that-did-not-
+gate of the session (the newline-for-&& commit, the 29-versus-31 sweep).
+Nothing lost, established four ways: the DIFFERS was gx10-2's 1843db50
+arriving in the same rebase (+53 lines, B.0's load fix and merge_into's
+signature). FAULT 2: the receipt was taken on 61280ca5's tree, the rebase
+merged gx10-2's B.0, B.0.2 and A.2 underneath, and the push went out BEFORE
+the union was re-tested, so for about twelve minutes origin carried a
+combination neither box had exercised (gx10-2 had tested 6,599 on its side,
+gx10-1 6,571 on its own); retaken on the union: lint clean, 6,604 passed, 0
+anchored failures. Nothing broke, which was luck. Recorded in CLAUDE.md's
+receipt rule: the union is tested BEFORE the push, never after. B.0.3
+accepted with the both-case named rather than double-counted (a conjunction
+closed by both arms is one "no"); the stale results 113 citation folds into
+the same touch (:1374/:1383 inside counters). Manifest for the perception
+publish: B.0, B.0.1, B.0.2, B.1, B.0.3, the tr edge's writer; perception
+first, then the gated brain restart for the reader and the rhythm route.
+/dev/shm back to 911M.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

@@ -1457,6 +1457,13 @@ other worker's box; a brief names the box it is for.
   hashes that pass `git merge-base --is-ancestor <hash> HEAD` on that
   box, and a merge taken after a receipt voids the receipt (retaken at
   bd16ac39: 6113 against 6098).
+  And a `pull --rebase` before a push IS such a merge when it brings in the
+  other box's code: on 2026-09-26 a receipt taken on one box's tree was
+  pushed after a rebase had merged the other box's three commits underneath
+  it, so origin carried a union neither box had run for twelve minutes
+  (6,571 and 6,599 tested separately; 6,604 on the union, retaken after);
+  the union's receipt precedes the push, and a rebase that changed any code
+  path restarts it (task 113 B.0.1, gx10-1, self-reported).
   And a byte-identical FILE is not a byte-identical TREE: a build is
   identified by its version string, never by a spot check of one module.
   On 2026-09-24 one quantization file was diffed identical between a
