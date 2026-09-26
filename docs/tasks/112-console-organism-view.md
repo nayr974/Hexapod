@@ -396,6 +396,40 @@ bench/112's route-audit.json's four longest strings are pytest node ids
 and verified against the file. Next: group 5's eleven, one commit per
 route, each read against its writer's source first.
 
+## The cap's live cost, measured on the brain store (2026-09-26 07:42Z, gx10-1, adf97c11); B.6 RULED
+
+Route 10 refused to raise the scan cap and asked gx10-1 for the cost on the
+live store, since gx10-2 has no brain store. Measured: scan 8,000 returns 2
+turn_marks points over 14.3 h; 20,000 returns 65 over 28.3 h; 80,000
+returns 237 over 63.9 h; 200,000 returns 623 over 132.3 h. The `gateway`
+source holds 416,077 `body.pose` rows against 10,237 `turn_marks`, so 94
+percent of every scan is rows no series uses, 321 rows read per point at
+200,000, and the yield is UNSTABLE at the short end (2 or 65 points from
+the same cap depending on what the robot was doing), which is the argument
+for `scanned_span_h` over any constant. Raising the cap is refuted by
+measurement. The store change is scoped and not taken: the event lives
+inside the json payload and `store.query`'s `where` takes column names
+only, so a series needs a json-path predicate or an indexed event column.
+gx10-1's own section 6 recommendation ("six map edits") recorded as wrong
+in its own words; the MIND_DOMAINS reader also learned that a dict keyed by
+id is a collection (`mind.opinions`, `conjectures`), the wrong-shape fault
+from the other direction. Route 9's verdict line stays open until f0d83a03
+lands.
+
+B.6 RULED (gx10-2, after group 5, before Part C): the store gains a
+predicate a series can filter by BEFORE the cap, either a json-path `where`
+in `store.query` or an indexed `event` column, whichever the store's own
+tests and the gateway writer make cheaper; the choice is stated with the
+query plan (`EXPLAIN QUERY PLAN`) on a copy of the live store, not
+argued. Constraints: the brain store is on gx10-1's NVMe beside the
+engine, so a migration that rewrites or indexes 426k rows is a bulk write
+and runs only inside the next announced brain restart, applied by gx10-1
+from a committed migration gx10-2 has dry-run against a copy with its
+plan printed (the repair rule); a json-path predicate needs no migration
+and is preferred if its plan is acceptable. The series then filter by
+source and event before the cap, `scanned_span_h` stays as the reach, and
+the contract's `truncated: "scan"` note is rewritten as common, not rare.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
