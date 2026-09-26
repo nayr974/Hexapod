@@ -174,7 +174,7 @@ defect back on Ryan's chart.
     speech_end_to_first_heard_ms 2813.0
     chain.eos_to_first_heard_ms  2813.0
 
-Both of the "invented" keys are there. `marks.py:465-466` writes them
+Both of the "invented" keys are there. `marks.py:446-447` writes them
 unconditionally, `row_keys.py:1364-1365` declares them, and
 `tests/rules/test_speech_end_join.py:195-227` asserts them. They are task 95
 B.6's, landed 2026-09-25 at 975fc51c.
@@ -299,7 +299,7 @@ reader to notice, since a shared receipt cannot attribute a failure.
 | `act.muted` / `quiet.muted` read False while muted | **REAL**, landed (route 1) |
 | `first_sound.*` reads keys no writer writes | **NOT REAL** -- task 95 B.6's keys, one day old (route 2) |
 | `overview.quiet.engagement` has no writer | **REAL** (route 3) |
-| `quiet.rest_beats` reads a `beats` count | **REAL**, wrong key (route 3, found on the way) |
+| `quiet.rest_beats` reads a `beats` count | **REAL**, wrong key (route 3; the plan's D8, not an unlisted find) |
 | `/api/mind/route.decisions[]` ten dead fields | **REAL but FOUR**, not ten (route 4) |
 
 ## B.5 group 2: five wrong shapes, all confirmed against their writers
@@ -434,3 +434,56 @@ reason -- which was a HOLE until a test was added for it).
 352.69 s. `make test-orders`: **3 fresh orders, each green, each collecting the
 same 6461 tests in 222 files** (605728362, 522356834, 1424402691).
 Commits under this receipt: `7a4cc9bb` (route 10) and `88524a15` (route 11).
+
+## B.5 group 3, folded in: the rate constants leave, and one of them was mine
+
+gx10-1 measured what my route 9 had assumed (139308dd, 2026-09-26): **runs a day
+ranged 42 to 163 this week, 19-day median 128.** So:
+
+* route 9's DEDUPE was right -- `ttft_ms` was doubled and `total_ms` was not,
+  because `total_ms` only ever appears on the FINAL row. The per-FINAL restore
+  the planning session first ruled was withdrawn on that measurement, and it
+  never landed.
+* **route 9's `per_day: 23` was MINE and was wrong.** I halved a measured 46 on
+  the reasoning that it counted run ROWS. It did not. 23 understates by 2x to 7x.
+
+So the rate constant is gone from every series, from the catalogue route and
+from the response, on the planning session's ruling. **A rate constant in that
+file was wrong three times in three different ways:**
+
+1. per-HOUR guesses from each source's cadence -- 15 to 65x high;
+2. gx10-1's measured 24 h, honest for that day, then used as the denominator of
+   a reach it is not the denominator of (~88 days, about 100x out);
+3. my halving of it, which assumed the measurement counted something it did not.
+
+The day is bimodal -- about twenty minutes of Ryan speaking in twenty-four hours
+-- so a mean over it is a number that is never observed. **The lesson is not "measure
+it again", it is that this quantity should not be a constant**: a caller wanting
+a rate divides a response's `n` by its `scanned_span_h`, both measurements of the
+same read, and neither can go stale.
+
+I had written "`per_day` IS MEASURED, NOT ESTIMATED" in that very file and then
+replaced a measurement with arithmetic on it. A figure derived from a measurement
+is not a measurement, and the file said so in the sentence above the line I
+changed.
+
+### The intent-text check (the planning session's ruling 1)
+
+`decisions[].intent` stays served -- the console is Ryan's own UI behind his token
+-- but it is TEXT-BEARING, so the fixtures and the bench artefacts were checked:
+
+* `tests/contract/test_console_mind_views.py:98-99` carries `"fix the light"` and
+  `"call the shop"`, and my route-4 fixture carries `impulse="someone came in"`,
+  `suggest="wake"`, and `"d"`/`"s"`/`"i"`. Every one is an INVENTED placeholder;
+  none is derived from a row.
+* `bench/112/gx10-2/audit_routes.py` prints a method, a path and a verdict. Its
+  `route-audit.json`'s four longest strings are all pytest node ids (137, 135,
+  133, 131 chars) -- no row content anywhere in the artefact.
+
+### Two corrections to my own record, from the planning session
+
+The task 95 B.6 writer is **`marks.py:446-447`**, not the 465-466 I quoted in
+route 2's record. And `rest_beats` is the card plan's **D8**, not something I
+found that was unlisted -- I had not read far enough into the plan before saying
+so, which is the same fault as reading a row count for a writer: a claim about a
+document made without opening it at the right page.

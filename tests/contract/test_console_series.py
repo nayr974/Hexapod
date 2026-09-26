@@ -129,13 +129,26 @@ def test_since_bounds_the_window(seeded):
     assert [p["v"] for p in body["points"]] == [3.0, 4.0, 5.0]
 
 
-def test_the_catalogue_names_every_series_with_its_unit_and_rate(seeded):
+def test_the_catalogue_names_every_series_with_its_unit_and_cap(seeded):
+    """TASK 112 B.5: this was `..._its_unit_and_rate` and asserted a per-day
+    RATE CONSTANT, which is gone.
+
+    That constant was wrong three times over -- per-hour guesses 15 to 65x high,
+    then a measured day used as the denominator of a reach it is not the
+    denominator of, then my own halving of the run series to 23 when gx10-1
+    measured 42 to 163 runs a day this week (median 128). No single number fits a
+    bimodal day, so the catalogue publishes none and every response carries the
+    window it actually scanned.
+    """
     cat = series_views.catalogue()
     names = {s["name"] for s in cat["series"]}
     assert names == set(series_views.NAMES)
     for entry in cat["series"]:
         assert entry["unit"] and entry["what"]
-        assert isinstance(entry["rows_per_day_measured"], int)
+        assert isinstance(entry["scan_cap"], int)
+        assert "rows_per_day_measured" not in entry, (
+            "a rate constant is what this route stopped publishing"
+        )
     assert cat["max_bytes"] and cat["max_limit"]
 
 

@@ -39,7 +39,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/mind/domains` | every mind domain, its count and age — counts only (task 112 B.3) |
 | `GET /api/mind/domain/{name}?limit=` | one mind domain: how many, how old, how long — **never the words** |
 | `GET /api/perception/objects?limit=` | located objects, map-frame pose; robot-relative bearing is `null` with its reason |
-| `GET /api/series` | the series catalogue: names, units, rates (task 112 B.2) |
+| `GET /api/series` | the series catalogue: names, units, scan caps (task 112 B.2) |
 | `GET /api/series/{name}?since=&limit=` | one bounded, whitelisted time series — see below |
 | `GET /api/runs?since=&limit=` | the run ledger with gate decisions and timings |
 | `GET /api/turns?session=&since=&limit=` | the transcript |
@@ -161,9 +161,18 @@ Bounded: **one** `turns` query for the whole page (the run ids go in as an
 
 ## The series feed (task 112 B.2)
 
-`GET /api/series` — the catalogue: every name, its unit, what it measures, its
-expected row rate and its scan cap. Served so a page does not hard-code the
-list and the numbers below have exactly one source.
+`GET /api/series` — the catalogue: every name, its unit, what it measures and
+its scan cap. Served so a page does not hard-code the list and the numbers below
+have exactly one source.
+
+**It publishes NO row rate** (amended 2026-09-26, task 112 B.5). A rate constant
+was wrong three times over: per-hour guesses 15 to 65x high; then a measured day
+used as the denominator of a reach it is not the denominator of; then a halving
+of the run series to 23 when runs a day measured **42 to 163 this week, 19-day
+median 128** (gx10-1, 139308dd). The day is bimodal — about twenty minutes of
+Ryan speaking in twenty-four hours — so a mean over it is a number that is never
+observed. A caller wanting a rate divides a response's `n` by its
+`scanned_span_h`, both of which are measurements of the same read.
 
 `GET /api/series/{name}?since=&limit=` — one series, **oldest first** so a
 chart can plot it directly.

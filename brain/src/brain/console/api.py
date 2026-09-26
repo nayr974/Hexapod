@@ -1010,7 +1010,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                              domain_views.ITEM_LIMIT, 1, domain_views.ITEM_LIMIT),
         )
 
-    @router.get("/series", summary="the series catalogue: names, units, rates")
+    @router.get("/series", summary="the series catalogue: names, units, scan caps")
     async def series_catalogue(request: Request) -> dict[str, Any]:
         """So a page does not hard-code the list, and the caps have one source."""
         api.authorize(request)

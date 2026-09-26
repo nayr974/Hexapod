@@ -151,7 +151,7 @@ def _runs_column(column: str):
     `Run` object -- set once at the first token (`turn/engine.py:3273`) and then
     carried onto the STREAMING row and the FINAL row alike. So each run
     contributed two identical points, the line had twice the density it looked
-    like, and the catalogue's `per_day` was counting rows.
+    like. The catalogue's rate constant went with it -- see `SERIES`.
 
     Deduped by `run_id`, keeping the FIRST row seen. The rows arrive
     `order="id desc"`, so that is the NEWEST row for the run -- its terminal
@@ -202,45 +202,57 @@ _mood_arousal = _ledger_field("mood", MOOD_AROUSAL_KEY)
 _run_ttft = _runs_column("ttft_ms")
 _run_total = _runs_column("total_ms")
 
-#: name -> its source, its extractor, its unit, its scan cap, and HOW MANY
-#: ROWS A DAY IT ACTUALLY PRODUCED.
+#: name -> its source, its extractor, its unit and its scan cap.
 #:
-#: `per_day` IS MEASURED, NOT ESTIMATED, and the distinction cost a wrong
-#: contract table: my first figures were per-HOUR guesses from each source's
-#: cadence and were 15 to 65x high. gx10-1 counted the 24 h to 2026-09-25
-#: 18:39Z on the live store. The day is BIMODAL -- about twenty minutes of
-#: Ryan speaking in twenty-four hours -- so an hourly rate is the wrong unit
-#: for anything downstream of his voice: it is either ~0 or ~180 and never the
-#: average. A day is the honest denominator.
+#: **THERE IS NO `per_day` HERE ANY MORE, AND THAT IS THE POINT** (task 112 B.5,
+#: 2026-09-26). A rate constant in this file was wrong three times in three
+#: different ways, and the third was mine:
+#:
+#:   1. per-HOUR guesses from each source's cadence, 15 to 65x high;
+#:   2. replaced by gx10-1's measured 24 h to 2026-09-25 18:39Z -- honest for
+#:      that day, then used as the denominator of a reach it is not the
+#:      denominator of (~88 days, about 100x out; see `scanned_span_h`);
+#:   3. my own halving of the run series to 23, on the reasoning that 46 counted
+#:      run ROWS. It did not: gx10-1 measured runs a day ranging **42 to 163
+#:      this week, 19-day median 128** (139308dd, 2026-09-26), so 23 understates
+#:      by 2x to 7x and NO SINGLE NUMBER FITS. The day is bimodal -- about twenty
+#:      minutes of Ryan speaking in twenty-four hours -- so a mean over it is a
+#:      number that is never observed.
+#:
+#: So the rate is not published as a constant at all. Every response reports
+#: `scanned_from` and `scanned_span_h`, measured from the rows its own scan
+#: returned, and a caller wanting a rate divides what it got by the window it
+#: got it over. A measurement cannot go stale; a constant about a bimodal
+#: quantity is stale the day after it is written.
 SERIES: dict[str, dict[str, Any]] = {
     "first_sound.speech_end": {
         "rows": _marks_rows, "extract": _first_sound("speech_end"), "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_day": 91,
+        "scan": DEFAULT_SCAN,
         "what": "end of his speech to the robot's first sound, anchored on the "
                 "VAD's speech_end (the true leg, task 95 B.6)",
         "fields": {"anchor": "speech_end"},
     },
     "first_sound.attach": {
         "rows": _marks_rows, "extract": _first_sound("attach"), "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_day": 91,
+        "scan": DEFAULT_SCAN,
         "what": "the same span anchored on `attach`, which UNDERSTATES the true "
                 "leg by ~1.4 s (results 95). Never pooled with the above.",
         "fields": {"anchor": "attach"},
     },
     "second_pass.ms": {
         "rows": _marks_rows, "extract": _marks_field("second_pass_ms"), "unit": "ms",
-        "scan": DEFAULT_SCAN, "per_day": 21,
+        "scan": DEFAULT_SCAN,
         "what": "the second-pass transcriber's own latency per turn (task 108)",
         "fields": {},
     },
     "mood.valence": {
         "rows": _mood_valence[0], "extract": _mood_valence[1], "unit": "ratio_-1_1",
-        "scan": DEFAULT_SCAN, "per_day": 91,
+        "scan": DEFAULT_SCAN,
         "what": "mood valence, -1 to 1", "fields": {},
     },
     "mood.arousal": {
         "rows": _mood_arousal[0], "extract": _mood_arousal[1], "unit": "ratio_0_1",
-        "scan": DEFAULT_SCAN, "per_day": 91,
+        "scan": DEFAULT_SCAN,
         "what": "mood arousal, 0 to 1", "fields": {},
     },
     "run.ttft_ms": {
@@ -251,7 +263,6 @@ SERIES: dict[str, dict[str, Any]] = {
         #: half the row count. 23 is 46 HALVED on that reasoning and NOT a fresh
         #: measurement -- gx10-1 re-measures it against the live table, and it is
         #: stated as derived rather than observed.
-        "per_day": 23,
         "what": "time to first token per run", "fields": {},
     },
     "run.total_ms": {
@@ -262,7 +273,6 @@ SERIES: dict[str, dict[str, Any]] = {
         #: half the row count. 23 is 46 HALVED on that reasoning and NOT a fresh
         #: measurement -- gx10-1 re-measures it against the live table, and it is
         #: stated as derived rather than observed.
-        "per_day": 23,
         "what": "total run time", "fields": {},
     },
 }
@@ -271,15 +281,16 @@ NAMES = tuple(sorted(SERIES))
 
 
 def catalogue() -> dict[str, Any]:
-    """Every series, its unit, what it measures and its expected rate.
+    """Every series, its unit, what it measures and its scan cap.
 
-    Served so a page does not hard-code the list, and so the caps and rates the
-    contract publishes have exactly one source.
+    Served so a page does not hard-code the list, and so the caps the contract
+    publishes have exactly one source. It publishes no RATE: see `SERIES`.
     """
     return {
         "series": [
             {"name": name, "unit": spec["unit"], "what": spec["what"],
-             "rows_per_day_measured": spec["per_day"],
+             #: NO RATE: see the note above `SERIES`. Every response carries the
+             #: window it actually scanned instead.
              "scan_cap": spec["scan"]}
             for name, spec in sorted(SERIES.items())
         ],
@@ -372,8 +383,6 @@ def series(store: Any, name: str, *, since: str | None = None,
         "scanned_from": _iso(oldest) if oldest is not None else None,
         "scanned_span_h": (None if oldest is None
                            else round((newest - oldest) / 3600.0, 2)),
-        #: The SERIES' own measured rate. It is NOT the denominator of the reach
-        #: -- see `scanned_span_h` -- and is kept because "how many points a day
-        #: does this produce" is its own question.
-        "rows_per_day_measured": spec["per_day"],
+        #: A caller wanting a rate divides `n` by `scanned_span_h`. There is no
+        #: published constant for it to disagree with.
     }
