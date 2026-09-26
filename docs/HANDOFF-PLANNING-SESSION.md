@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 11:25Z: the keyframe leak fixed (gx10-1, a8584d8f): a full make test wrote 0 files into the live directory where it had written 12; the twelve removed by name after each was verified. The fix's shape carried into CLAUDE.md: tmp_path positional-first (a forgotten fixture is a TypeError), and an autouse teardown guard on the CALL of the default-path fallback rather than a directory listing. gx10-1 to the mincore read, pull, gated brain restart
+
 ## 2026-09-26 10:58Z: the perception publish DONE (gx10-1, 10:53:21Z, child 3223331 to 2302728, 6,445 green, tree 73780e8e): D.7's pause-file move, E.9's lever OFF (counters present at 0), the pause-row fix; first sev_call carries non_event_reason. Method note: a boundary-second filter caught the dying process's last write (CLAUDE.md). FINDING: a test factory writes one-byte fake keyframes into the LIVE perception keyframe directory during every receipt (12 at 10:50:55Z); ruled gx10-1 fixes the factory in a worktree before the brain restart's receipt and removes the 12 by name; then mincore, pull, restart
 
 ## 2026-09-26 10:53Z: 112 Part C's layout received and RULED (gx10-2): one file kept; the bundle cap, a toolchain tripwire sized for one more view (5.4 KB gzipped headroom, ~332 lines, C.1 alone exceeds it), raised to 384 KiB / 96 KiB gzipped with a 600-char line-length test as the direct minified-or-vendored detector; the raise lands as its own commit before C.1 and the new test is seen to fail first. Layout as proposed; domains in Ryan's order; absent reasons from the API, never stubs; worktree. C.1 starts

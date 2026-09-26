@@ -1283,8 +1283,13 @@ other worker's box; a brief names the box it is for.
   left twelve one-byte `sev_<hex>.jpg` files in the running perception
   unit's keyframe directory during a receipt, indistinguishable by name
   from real keyframes; every path a factory's product can write is a
-  parameter the test supplies from `tmp_path`, and the default directory
-  is asserted untouched (the singleton-fixture family, 2026-09-26).
+  parameter the test supplies from `tmp_path`, and the guard fires on the
+  CALL of the default-path fallback, never on a listing of the directory:
+  a listing recognises only litter it can name, a call guard catches tests
+  merely pointed at the live path (30 of 32 reds in its must-fail run
+  never emitted), and its must-fail receipt costs nothing where a
+  directory guard's would be the damage (a8584d8f, the singleton-fixture
+  family, 2026-09-26).
   A fourth, the empty bound: a cutoff variable left at its empty default
   (`ts >= ''`) admits every row ever written; on 2026-09-24 a gate
   called directly, bypassing its argument parsing, ran its serve-line

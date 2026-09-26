@@ -494,6 +494,27 @@ one-byte files are removed by name after each is confirmed 1 byte and
 inside the receipt's window (they are this box's own run's litter, not
 data). Then the mincore read, the pull, the gated brain restart.
 
+## The keyframe leak fixed, the litter gone (2026-09-26 11:25Z record; gx10-1, a8584d8f, in HEAD)
+
+The receipt that matters: the live keyframe directory listed 12 files
+before a full `make test` on the fixed tree and 12 after, listings
+identical, mtime unchanged at 10:50:55.732; 6,448 passed (6,445 plus the
+three new tests). The twelve then removed by name, each verified 1 byte
+and inside the 13 ms window, a `find` for anything outside that predicate
+returning 0; the directory left empty and present. Two things better than
+the brief: `_stage` takes `tmp_path` positionally and first, so a
+forgotten fixture is a TypeError at the call, the failure made impossible
+rather than detected; and the tripwire monkeypatches
+`sev.default_keyframe_dir` (the one fallback both `SevStage.__init__` and
+`write_keyframe` share) and asserts at every test's teardown, autouse, that
+it was never CALLED. Against a listing guard: a listing can only recognise
+litter it can name (these twelve differed from robot output by size alone,
+a test emitting a real JPEG would have been invisible); the call fires on
+tests merely POINTED at the live path (30 of the 32 reds in the must-fail
+run never emit); and its must-fail receipt costs nothing, where a
+directory guard's must-fail receipt would BE the damage. `sev.py`
+unchanged; the writer was right.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
