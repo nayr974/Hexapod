@@ -351,9 +351,11 @@ script in a worktree); on the live tree they are `exited 139`, a SIGSEGV in
 the perception-tick child under GPU pressure (task 97 C's family), an
 INTERMITTENT, green on every make test tonight and named as such. NOT LIVE
 yet: d5060648 and 8b2177a5 need the perception publish, which waits for
-D.7 and D.1 so the counters reset once. Cleared from the box: task 97c2's
-orphaned sampler.py (27.9 h in a vte-spawn scope, not in any unit),
-verified by pid and cgroup before the kill.
+D.7 and D.1 so the counters reset once. Task 97c2's orphaned sampler.py (28 h in a vte-spawn scope, not in any
+unit) was killed by pid, verified before and after; gx10-1 first reported it
+cleared when only the verification had been done, and corrected itself
+within three minutes (a verification written up as a completion, the
+"starting X" rule one step smaller).
 
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
