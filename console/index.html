@@ -141,6 +141,41 @@ input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem
 .scene{border-left:3px solid var(--accent);background:var(--panel2);border-radius:6px;
   padding:.45rem .6rem;margin-bottom:.5rem}
 .scene .line{font:13px/1.5 var(--mono);color:var(--accent);word-break:break-word}
+/* Task 112 Part C: the Organism View. The mode switch, the status strip and
+   the map. Home is the organism; Live is the wall this file was; Settings is
+   the switchboard. */
+#modes{display:flex;gap:.15rem;border:1px solid var(--line);border-radius:7px;padding:.12rem}
+#modes button{background:none;border:0;border-radius:5px;padding:.22rem .7rem;
+  color:var(--dim);font-weight:600}
+#modes button:hover{background:var(--panel2);color:var(--fg)}
+#modes button.on{background:var(--accent);color:#fff}
+#pause.on{border-color:var(--warn);color:var(--warn)}
+/* The map reads left to right as the progression of inputs to outputs
+   (A.2, Ryan: "it is intended to represent the progression of inputs to
+   outputs"), with the chevrons as real elements between the nodes so a narrow
+   window wraps the arrows with the nodes instead of pointing off the edge. */
+.map{display:flex;gap:.4rem;align-items:stretch;flex-wrap:wrap}
+.map .flow{align-self:center;flex:0 0 auto;color:var(--dim2);font-size:17px;
+  user-select:none}
+.node{flex:1 1 14rem;min-width:12.5rem;background:var(--panel);
+  border:1px solid var(--line);border-radius:9px;padding:.5rem .6rem;min-width:0;
+  position:relative;overflow:hidden}
+.node > .hd{display:flex;gap:.4rem;align-items:baseline;margin-bottom:.35rem}
+.node > .hd .nm{font-size:11.5px;font-weight:700;letter-spacing:.11em;
+  text-transform:uppercase}
+.node > .hd .why{flex:1;text-align:right;font:10.5px/1.6 var(--mono);color:var(--dim2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .kv{font-size:12px;gap:.1rem .55rem}
+.node .kv dd{font-size:12px}
+/* A pulse is one named SSE event arriving for this node. It is a flash of the
+   top edge and not a redraw: the numbers come from the poll, and a node that
+   re-rendered on every delta would be unreadable while the robot talks. */
+.node::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;
+  background:var(--accent);opacity:0;transition:opacity .9s ease-out}
+.node.lit::before{opacity:1;transition:none}
+.node .none{font-size:11.5px;color:var(--dim2);line-height:1.45}
+.node .none b{color:var(--dim);font-weight:600}
+.fresh{font:10.5px/1.6 var(--mono);color:var(--dim2)}
 </style>
 </head>
 <body>
@@ -168,8 +203,21 @@ input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem
 
 <header class="hidden" id="chrome">
   <h1>Hexapod console</h1>
+  <!-- A.1 (Ryan, 2026-09-25: "One page"): three modes, one mount, one token.
+       The address stays `#/<view>`, so every link already written keeps
+       working and every page in every mode is deep-linkable. The mode is
+       DERIVED from the current view rather than stored beside it -- two places
+       holding which mode you are in is two places to disagree. -->
+  <div id="modes"></div>
   <nav id="nav"></nav>
   <span class="spacer"></span>
+  <!-- The status strip the spec's chrome calls for: mute, rest, the poll, the
+       stream, the brain. It READS mute and never writes it. The microphone's
+       switch is Ryan's, and a chip that can flip it is a chip that can flip it
+       by accident; the robot page keeps the control. -->
+  <span class="chip" id="c-mute">mute -</span>
+  <span class="chip" id="c-rest">rest -</span>
+  <button id="pause" title="Pause the shared overview poll">pause</button>
   <span class="chip" id="c-session">session -</span>
   <span class="chip" id="c-stream"><span class="dot" id="d-stream"></span>stream</span>
   <span class="chip" id="c-brain"><span class="dot" id="d-brain"></span>brain</span>
@@ -261,6 +309,7 @@ const qs = o => {
 // ------------------------------------------------------------------- the gate
 function showGate(msg) {
   stream.stop();
+  hub.sleep();                       // no poll behind a gate; `wake` also refuses without a token
   $("#gate").classList.remove("hidden");
   $("#chrome").classList.add("hidden");
   $("#view").classList.add("hidden");
@@ -327,11 +376,124 @@ const stream = {
   }
 };
 
+// -------------------------------------------------------- the shared store
+// One overview poll for the whole page (the spec's store; C.1). Every view and
+// the status strip subscribe here instead of polling for themselves, because
+// `/api/overview` sheds at a concurrency of ONE: two pollers would 503 each
+// other rather than go twice as fast, and the route sheds so it can never sit
+// in front of the robot's own store work. The EventSource above is the other
+// half of the store and was already shared.
+const hub = {
+  data: null, at: 0, err: null, shed: 0, paused: false,
+  every: 5000, timer: null, busy: false, subs: new Set(),
+  sub(fn) {
+    this.subs.add(fn);
+    if (this.data) this.tell(fn);
+    this.wake(0);
+    return () => { this.subs.delete(fn); if (!this.subs.size) this.sleep(); };
+  },
+  tell(fn) { try { fn(this.data, this); } catch (e) { console.error(e); } },
+  all() { for (const fn of Array.from(this.subs)) this.tell(fn); },
+  sleep() { if (this.timer) { clearTimeout(this.timer); this.timer = null; } },
+  wake(ms) {
+    this.sleep();
+    if (!this.subs.size || this.paused || !tok()) return;
+    this.timer = setTimeout(() => this.poll(), ms === undefined ? this.every : ms);
+  },
+  setPaused(v) {
+    this.paused = !!v;
+    const b = $("#pause");
+    if (b) {
+      b.classList.toggle("on", this.paused);
+      b.textContent = this.paused ? "paused" : "pause";
+      b.title = this.paused ? "Resume the shared overview poll"
+                            : "Pause the shared overview poll";
+    }
+    if (this.paused) this.sleep(); else this.wake(0);
+    // Tell the subscribers. Without this the page keeps whatever it last said
+    // about the poll -- a footer reading "polled ... every 5 s" on a page that
+    // has stopped polling, which is the one thing a pause button must not do.
+    this.all();
+  },
+  async poll() {
+    if (this.busy) return;
+    this.busy = true;
+    let wait = this.every;
+    try {
+      this.data = await api("/api/overview");
+      this.at = Date.now(); this.err = null; this.shed = 0;
+    } catch (e) {
+      if (e instanceof Unauthorized) { this.busy = false; return; }   // gate is up
+      if (e.status === 503) {
+        // It sheds rather than queues, so a client that retried at once would
+        // BE the queue the route refuses to be. Wait what it asks for.
+        this.shed = Date.now();
+        wait = Math.max(1000, (((e.detail || {}).retry_after_s) || 1) * 1000);
+      } else {
+        this.err = e;
+      }
+    }
+    this.busy = false;
+    this.all();
+    this.wake(wait);
+  }
+};
+
+// The status strip. It is the one permanent subscriber, so the poll runs while
+// any page is open, and it READS mute -- never writes it (see the markup).
+function strip(o) {
+  const set = (sel, text, why, cls) => {
+    const n = $(sel); if (!n) return;
+    n.textContent = text;
+    n.title = why || "";
+    n.className = "chip" + (cls ? " " + cls : "");
+  };
+  const why = f => ((o && o.absent) || {})[f] || "";
+  const muted = o && o.act ? o.act.muted : undefined;
+  set("#c-mute", muted === true ? "mic muted" : muted === false ? "mic live" : "mic —",
+      muted === null || muted === undefined ? why("act.muted") : "", muted ? "warn" : "");
+  const rest = o && o.quiet ? o.quiet.resting : undefined;
+  set("#c-rest", rest === true ? "resting" : rest === false ? "awake" : "rest —",
+      rest === null || rest === undefined ? why("quiet.resting")
+        : (o.quiet.resting_at ? "since " + o.quiet.resting_at : ""), "");
+}
+$("#pause").addEventListener("click", () => hub.setPaused(!hub.paused));
+
 // ----------------------------------------------------------------- the router
+// Three modes (A.1: "One page"), ONE address space. `#/<view>` is the whole
+// address and the mode is DERIVED from the view rather than stored beside it,
+// so a link into any page lands in the right mode and there is no second place
+// to disagree about which mode you are in. Every `#/<view>` written before
+// Part C still resolves, because no view was renamed.
 const VIEWS = [];
+const MODES = [
+  { id: "home", label: "Home" },          // the organism: the map, then the domains
+  { id: "live", label: "Live" },          // the debugging wall this file was
+  { id: "settings", label: "Settings" }   // the switchboard
+];
+const HOME_VIEW = "home";
+function viewFor(hash) {
+  const want = (hash || "").replace(/^#\/?/, "").split("?")[0];
+  return VIEWS.find(x => x.id === want)
+      || VIEWS.find(x => x.id === HOME_VIEW) || VIEWS[0];
+}
+function navFor(mode) {
+  const n = $("#nav");
+  n.textContent = "";
+  const mine = VIEWS.filter(v => v.mode === mode);
+  // A mode with one page needs no page list. Home has one page until C.2 puts
+  // the six domain pages beside the map.
+  if (mine.length < 2) return;
+  for (const v of mine) {
+    const a = el("a", { href: "#/" + v.id }, v.label);
+    a.dataset.id = v.id;
+    n.appendChild(a);
+  }
+}
 function route() {
-  const want = (location.hash || "#/overview").replace(/^#\/?/, "").split("?")[0] || "overview";
-  const v = VIEWS.find(x => x.id === want) || VIEWS[0];
+  const v = viewFor(location.hash);
+  if (mode !== v.mode) { mode = v.mode; navFor(mode); }
+  for (const b of document.querySelectorAll("#modes button")) b.classList.toggle("on", b.dataset.mode === v.mode);
   for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("on", a.dataset.id === v.id);
   const root = $("#view");
   root.textContent = "";
@@ -340,6 +502,7 @@ function route() {
   try { current = v.render(root) || null; } catch (e) { root.appendChild(el("div", { class: "err" }, String(e))); }
 }
 let current = null;
+let mode = null;
 
 function fail(root, e) {
   if (e instanceof Unauthorized) return;
@@ -347,8 +510,237 @@ function fail(root, e) {
     "" + (e.status || "") + " " + (e.message || e) + (e.detail ? " — " + j(e.detail) : "")));
 }
 
+// ======================================================== 0. HOME: THE MAP
+// The organism, left to right, in the order Ryan gave (A.2, 2026-09-25: "it is
+// intended to represent the progression of inputs to outputs"): WORLD,
+// PERCEIVE, FEEL, THINK, ACT, REMEMBER. Every number comes from the one
+// `/api/overview` poll in `hub`, and **every null shows the reason the API
+// gives for it and never a zero** -- the contract's rule, because a badge
+// reading 0 because nobody writes the number is worse than a badge reading
+// nothing: 0 is a reading.
+//
+// The dot is SOURCEDNESS AND FAULTS, not wellness: red when the domain reports
+// a fault, green when it has at least one reading at all, grey when nothing in
+// it is written yet. It does not say the robot is well, and the legend under the
+// map says so, because a green dot that means less than a reader thinks is the
+// one badge worse than no badge.
+//
+// It is DERIVED from the rows and not written per node. It was six hand-written
+// rules and they did not agree with each other: on an empty store Act read
+// green -- `runs_today` is 0, which is a reading -- while World read grey with
+// `objects_n` 0 for exactly the same reason. Six rules meant the dot meant six
+// things, which is the failure this whole surface exists to avoid.
+
+//: Which SSE events pulse which node. The stream is the map's liveness and the
+//: poll is its numbers: a node that re-rendered on every `assistant_delta`
+//: would be unreadable while the robot talks, so an event flashes the node's
+//: top edge and changes nothing else. REMEMBER HAS NO EVENT -- nothing in the
+//: contract's stream is emitted when a memory is written -- so its edge never
+//: flashes, and that is a fact about the stream and not a fault in the node.
+const PULSE = {
+  world: ["perception"], perceive: ["perception", "frame"], feel: ["mood"],
+  think: ["turn"], act: ["run_state"], remember: []
+};
+
+//: What counts as a FAULT, per domain: the field and the reading that is one.
+//: This is the ONLY per-domain judgement in the dot; a domain with no entry here
+//: has no fault reading to report, which is a fact about the API and not a gap
+//: in the map.
+const FAULT = {
+  world: d => d.camera_ok === false,
+  perceive: d => d.faults > 0,
+  act: d => d.last_run_state === "failed"
+};
+
+const NODES = [
+  { id: "world", label: "World", rows: ["camera", "people", "objects", "room", "gist"] },
+  { id: "perceive", label: "Perceive", rows: ["faults", "last describe", "describes"] },
+  { id: "feel", label: "Feel", rows: ["emotion", "valence", "arousal", "drives", "rest"] },
+  { id: "think", label: "Think", rows: ["preoccupied", "rhythm cell"] },
+  { id: "act", label: "Act", rows: ["runs today", "last run", "mic", "robot app"] },
+  { id: "remember", label: "Remember", rows: ["becoming", "episodes", "people"] }
+];
+
+//: How each row of each node is read out of the domain's own object. A field
+//: the API sends as `null` is NOT looked up here: `field()` renders the dash
+//: and the reason first, so a formatter can never be handed a null and turn it
+//: into a zero, a "false" or an empty string by accident.
+const CELL = {
+  world: {
+    "camera": ["camera_ok", (v, d) => v ? "ok" : "fault",
+               (v, d) => d.camera_ok_from ? "from " + d.camera_ok_from : ""],
+    "people": ["n_present", v => String(v)],
+    "objects": ["objects_n", (v, d) => String(v) + (d.entities_capped ? " (capped)" : ""),
+                (v, d) => d.entities_capped ? "the entities read hit its cap, so this is a floor" : ""],
+    "room": ["room_age_s", v => agoS(v)],
+    "gist": ["gist_age_s", v => agoS(v)]
+  },
+  perceive: {
+    "faults": ["faults", v => String(v)],
+    "last describe": ["sev_last_s", v => agoS(v)],
+    "describes": ["describes_per_min", (v, d, o) => v.toFixed(2) + "/min",
+                  (v, d, o) => "over the last " + Math.round(o.window_s) + " s"]
+  },
+  feel: {
+    "emotion": ["emotion", v => String(v)],
+    "valence": ["valence", v => sign(v)],
+    "arousal": ["arousal", v => sign(v)],
+    "drives": ["drives", v => Object.keys(v).sort()
+                 .map(k => k + " " + Number(v[k]).toFixed(2)).join(" \u00b7 ") || "none"],
+    "rest": ["resting", (v, d) => (v ? "resting" : "awake")
+               + (d.rest_depth === null ? "" : " " + Number(d.rest_depth).toFixed(2))]
+  },
+  think: {
+    "preoccupied": ["preoccupation", v => v.present
+        ? v.n + (v.n === 1 ? " concern" : " concerns") + (v.age_s === null ? "" : ", " + agoS(v.age_s))
+        : "none",
+      () => "how many and how old; a preoccupation is his words and the words are not a badge"],
+    "rhythm cell": ["rhythm_cell", v => String(v)]
+  },
+  act: {
+    "runs today": ["runs_today", v => String(v)],
+    "last run": ["last_run_state", v => String(v)],
+    "mic": ["muted", v => v ? "muted" : "live"],
+    "robot app": ["robot_app", v => String(v)]
+  },
+  remember: {
+    "becoming": ["becoming_date", v => String(v)],
+    "episodes": ["episodes_n", v => String(v)],
+    "people": ["people_n", v => String(v)]
+  }
+};
+
+//: An age in seconds as a person reads it. The API sends ages and not stamps
+//: (the contract: "computing it client-side would put the browser's clock in
+//: the answer"), so this never touches `Date`.
+const agoS = s => {
+  if (s === null || s === undefined) return "-";
+  if (s < 90) return Math.round(s) + "s ago";
+  if (s < 5400) return Math.round(s / 60) + "m ago";
+  if (s < 172800) return Math.round(s / 3600) + "h ago";
+  return Math.round(s / 86400) + "d ago";
+};
+const sign = v => (v >= 0 ? "+" : "") + Number(v).toFixed(2);
+
+//: One row. The null path comes FIRST and carries the API's own reason, in the
+//: title and nowhere else the layout can be pushed around by its length.
+function field(node, label, o) {
+  const spec = CELL[node.id][label];
+  const dom = o[node.id] || {};
+  const v = dom[spec[0]];
+  if (v === null || v === undefined) {
+    const why = (o.absent || {})[node.id + "." + spec[0]] || "no reason given";
+    return [el("dt", null, label),
+            el("dd", { class: "dim2", title: why }, "—")];
+  }
+  let text, note = "";
+  try {
+    text = spec[1](v, dom, o);
+    if (spec[2]) note = spec[2](v, dom, o) || "";
+  } catch (e) { text = String(v); }
+  return [el("dt", null, label), el("dd", { title: note }, text)];
+}
+
+VIEWS.push({ id: "home", mode: "home", label: "Map", render(root) {
+  const map = el("div", { class: "map" });
+  const cells = {};
+  NODES.forEach((n, i) => {
+    const dot = el("span", { class: "dot" });
+    const why = el("span", { class: "why" });
+    const kv = el("dl", { class: "kv" });
+    const none = el("div", { class: "none hidden" });
+    const box = el("div", { class: "node" },
+      el("div", { class: "hd" }, dot, el("span", { class: "nm" }, n.label), why),
+      kv, none);
+    cells[n.id] = { dot, why, kv, none, box };
+    map.appendChild(box);
+    if (i < NODES.length - 1) map.appendChild(el("span", { class: "flow" }, "›"));
+  });
+  const legend = el("p", { class: "note" },
+    "Left to right is the progression of inputs to outputs. The dot is ",
+    el("strong", null, "red on a fault, green when the domain has a reading, grey when nothing in it is written yet"),
+    " — it is not a judgement that the robot is well. A dash is a field with no reading; hover it for the reason the API gives. ",
+    "An edge flashes when the stream carries an event for that domain; ",
+    el("strong", null, "Remember has no event in the stream"), ", so its edge never flashes.");
+  const foot = el("p", { class: "fresh" }, "waiting for the first poll");
+  // `quiet` is the seventh key and not a seventh node: it is about the whole
+  // animal rather than one domain. It is read out once here rather than put in
+  // the chrome of every page, and `engagement` has no writer at all -- a live
+  // float inside the floor gate -- so it is a permanent dash with its reason.
+  const quiet = el("dl", { class: "kv" });
+  root.appendChild(el("section", { class: "card" }, el("h2", null, "The organism"),
+    map, legend, foot));
+  root.appendChild(el("section", { class: "card" }, el("h2", null, "Quiet"), quiet));
+
+  const draw = (o, h) => {
+    if (h.err) { foot.textContent = "poll failed: " + (h.err.status || "") + " " + (h.err.message || h.err); }
+    else if (h.paused) { foot.textContent = "paused" + (o ? " — showing the poll from " + o.ts : ""); }
+    else if (!o) { foot.textContent = "waiting for the first poll"; }
+    else {
+      foot.textContent = "polled " + o.ts + " every " + (h.every / 1000) + " s"
+        + (h.shed && Date.now() - h.shed < 15000 ? " — a read shed (503) and it waited" : "");
+    }
+    if (!o) return;
+    quiet.textContent = "";
+    for (const key of ["engagement", "resting", "resting_at", "muted"]) {
+      const v = (o.quiet || {})[key];
+      quiet.appendChild(el("dt", null, key.replace("_", " ")));
+      quiet.appendChild(v === null || v === undefined
+        ? el("dd", { class: "dim2", title: (o.absent || {})["quiet." + key] || "" }, "\u2014")
+        : el("dd", null, typeof v === "boolean" ? (v ? "yes" : "no") : String(v)));
+    }
+    for (const n of NODES) {
+      const c = cells[n.id], dom = o[n.id] || {};
+      c.kv.textContent = "";
+      let absent = 0;
+      for (const label of n.rows) {
+        const pair = field(n, label, o);
+        c.kv.appendChild(pair[0]); c.kv.appendChild(pair[1]);
+        if (pair[1].textContent === "—") absent += 1;
+      }
+      c.why.textContent = absent ? absent + "/" + n.rows.length + " unsourced" : "";
+      // The dot, after the rows, because it is computed from them.
+      const fault = FAULT[n.id] ? FAULT[n.id](dom) : false;
+      c.dot.className = "dot " + (fault ? "bad" : absent < n.rows.length ? "ok" : "");
+      // When the WHOLE node is unsourced, hovering each dash is no way to read
+      // it: the reasons go on the card. This is the brief's "a domain whose
+      // data has no source shows its card saying so, never a stub".
+      c.none.textContent = "";
+      if (absent === n.rows.length) {
+        c.none.classList.remove("hidden");
+        for (const label of n.rows) {
+          const key = n.id + "." + CELL[n.id][label][0];
+          c.none.appendChild(el("div", null, el("b", null, label + ": "),
+            (o.absent || {})[key] || "no reason given"));
+        }
+      } else {
+        c.none.classList.add("hidden");
+      }
+    }
+  };
+
+  const lit = {};
+  const flash = id => {
+    const c = cells[id]; if (!c) return;
+    c.box.classList.remove("lit");
+    void c.box.offsetWidth;                      // restart the transition
+    c.box.classList.add("lit");
+    clearTimeout(lit[id]);
+    lit[id] = setTimeout(() => c.box.classList.remove("lit"), 60);
+  };
+  const off = [hub.sub(draw)];
+  for (const id in PULSE) {
+    for (const ev of PULSE[id]) {
+      const fn = () => flash(id);
+      stream.on(ev, fn);
+      off.push(() => { const a = stream.handlers[ev] || []; const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); });
+    }
+  }
+  return { stop() { for (const f of off) f(); for (const k in lit) clearTimeout(lit[k]); } };
+}});
+
 // ============================================================ 1. OVERVIEW
-VIEWS.push({ id: "overview", label: "Overview", render(root) {
+VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
   const top = card("Brain"), units = card("Units"), integ = card("Integrations");
   const sess = card("Session"), run = card("Last run"), robot = card("Robot");
   root.appendChild(el("div", { class: "grid" }, top, sess));
@@ -523,7 +915,7 @@ function robotPanel(h) {
 }
 
 // ================================================== 2. LIVE (transcript + runs)
-VIEWS.push({ id: "live", label: "Live", render(root) {
+VIEWS.push({ id: "live", mode: "live", label: "Live", render(root) {
   const info = card("Stream"), tr = card("Transcript"), rs = card("Runs"), gt = card("Gate trace"), ev = card("Events");
   root.appendChild(info);
   root.appendChild(el("div", { class: "grid" }, tr, el("div", { class: "gate-wrap", style: "gap:.9rem;display:flex" }, rs, gt)));
@@ -708,7 +1100,7 @@ VIEWS.push({ id: "live", label: "Live", render(root) {
 // IN-MEMORY ring in the brain: the last 20 assembled contexts per session,
 // gone at the next restart. Nothing here is stored anywhere, and the page
 // holds the text only while it is on screen.
-VIEWS.push({ id: "prompt", label: "Prompt", render(root) {
+VIEWS.push({ id: "prompt", mode: "live", label: "Prompt", render(root) {
   const pickCard = card("Turns"), aboutCard = card("This prompt");
   const sceneCard = card("Scene — what the camera saw"), sysCard = card("System message");
   const userCard = card("The turn (the user message)");
@@ -852,7 +1244,7 @@ VIEWS.push({ id: "prompt", label: "Prompt", render(root) {
   return null;
 }});
 
-VIEWS.push({ id: "ledgers", label: "Ledgers", render(root) {
+VIEWS.push({ id: "ledgers", mode: "live", label: "Ledgers", render(root) {
   const runsCard = card("Runs"), jobsCard = card("Jobs"), ledCard = card("Ledger");
   root.appendChild(runsCard); root.appendChild(jobsCard); root.appendChild(ledCard);
 
@@ -973,7 +1365,7 @@ VIEWS.push({ id: "ledgers", label: "Ledgers", render(root) {
 function lab(text, node) { return el("label", null, text, node); }
 
 // ============================================================== 4. KNOBS
-VIEWS.push({ id: "knobs", label: "Knobs", render(root) {
+VIEWS.push({ id: "knobs", mode: "settings", label: "Knobs", render(root) {
   const c = card("Knobs");
   root.appendChild(c);
   const body = el("div");
@@ -1060,7 +1452,7 @@ function readEditor(k, node) {
 }
 
 // ============================================================== 5. HEALTH
-VIEWS.push({ id: "health", label: "Health", render(root) {
+VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
   const top = card("Health"), engines = card("Engines"), rest = card("Brain"), raw = card("Raw");
   root.appendChild(top); root.appendChild(engines);
   root.appendChild(el("div", { class: "grid" }, rest)); root.appendChild(raw);
@@ -1158,7 +1550,7 @@ const missingNote = r => (r.missing && r.missing.length)
       " — the sections below are what the store had, not a quiet day")
   : null;
 
-VIEWS.push({ id: "affect", label: "Affect", render(root) {
+VIEWS.push({ id: "affect", mode: "live", label: "Affect", render(root) {
   const c = card("Affect history");
   root.appendChild(c);
   (async () => {
@@ -1186,7 +1578,7 @@ VIEWS.push({ id: "affect", label: "Affect", render(root) {
   })();
 }});
 
-VIEWS.push({ id: "route", label: "Route", render(root) {
+VIEWS.push({ id: "route", mode: "live", label: "Route", render(root) {
   const c = card("Route and intentions");
   root.appendChild(c);
   (async () => {
@@ -1214,7 +1606,7 @@ VIEWS.push({ id: "route", label: "Route", render(root) {
   })();
 }});
 
-VIEWS.push({ id: "nights", label: "Nights", render(root) {
+VIEWS.push({ id: "nights", mode: "live", label: "Nights", render(root) {
   const c = card("Nights");
   root.appendChild(c);
   const input = el("input", { type: "date", value: new Date().toISOString().slice(0, 10) });
@@ -1250,7 +1642,7 @@ VIEWS.push({ id: "nights", label: "Nights", render(root) {
   load();
 }});
 
-VIEWS.push({ id: "speech", label: "Speech", render(root) {
+VIEWS.push({ id: "speech", mode: "live", label: "Speech", render(root) {
   const c = card("A day's speech");
   root.appendChild(c);
   const input = el("input", { type: "date", value: new Date().toISOString().slice(0, 10) });
@@ -1327,7 +1719,7 @@ const bearingBar = deg => {
     el("span", { class: "mono" }, Number(deg).toFixed(1) + "°"));
 };
 
-VIEWS.push({ id: "room", label: "Room", render(root) {
+VIEWS.push({ id: "room", mode: "live", label: "Room", render(root) {
   const cam = card("The camera"), who = card("The room now"), what = card("Objects");
   const ev = card("Recent events"), page = card("Person");
   page.classList.add("hidden");
@@ -1541,7 +1933,7 @@ VIEWS.push({ id: "room", label: "Room", render(root) {
   return { stop() { clearInterval(timer); if (url) URL.revokeObjectURL(url); dropCrops(); } };
 }});
 
-VIEWS.push({ id: "faults", label: "Faults", render(root) {
+VIEWS.push({ id: "faults", mode: "live", label: "Faults", render(root) {
   const c = card("The perception fault line");
   root.appendChild(c);
   const hours = el("select", null, [1, 6, 24, 72, 168, 336].map(h =>
@@ -1603,7 +1995,7 @@ VIEWS.push({ id: "faults", label: "Faults", render(root) {
 }});
 
 // ============================================================== 6. NOT YET
-VIEWS.push({ id: "notyet", label: "Not yet", render(root) {
+VIEWS.push({ id: "notyet", mode: "live", label: "Not yet", render(root) {
   const items = [
     ["Face galleries", ["GET /api/perception/gallery?person="],
      "Still 503, and not for want of a view: no crop of a NAMED person is stored anywhere. face_prototypes.embedding is a 2048-byte vector and the aligned tile lives for one tick, so a gallery means deciding to persist face images of the people in this house \u2014 a Phase 7 decision. Task 35 Part D writes a crop on every ANONYMOUS mint and deletes it the moment an enrolment names that pid, which is the opposite of an enrolled gallery; it is on the Room view's person page, beside the bank's shape (task 33 Part C)."],
@@ -1628,10 +2020,17 @@ VIEWS.push({ id: "notyet", label: "Not yet", render(root) {
 }});
 
 // ------------------------------------------------------------------ start-up
-for (const v of VIEWS) {
-  const a = el("a", { href: "#/" + v.id }, v.label);
-  a.dataset.id = v.id;
-  $("#nav").appendChild(a);
+// The mode switch. A mode button goes to the FIRST view of its mode, so the
+// modes are always reachable even while a mode has one page; the page list
+// under it is built by the router from whichever mode is current.
+for (const m of MODES) {
+  const b = el("button", { title: m.label }, m.label);
+  b.dataset.mode = m.id;
+  b.addEventListener("click", () => {
+    const first = VIEWS.find(v => v.mode === m.id);
+    if (first) location.hash = "#/" + first.id;
+  });
+  $("#modes").appendChild(b);
 }
 window.addEventListener("hashchange", () => {
   // Self-heal: a token that arrived while the gate was up (a second tab, or
@@ -1642,8 +2041,12 @@ window.addEventListener("hashchange", () => {
 });
 
 function boot() {
-  if (!location.hash) location.replace("#/overview");
+  // Home is the landing page: A.1 decided one page whose front is the organism,
+  // and the wall it used to land on is one click away under Live.
+  if (!location.hash) location.replace("#/home");
   stream.start();
+  hub.sub(strip);          // the strip is the permanent subscriber: see `hub`
+  hub.setPaused(false);
   route();
 }
 if (tok()) { hideGate(); boot(); } else { showGate(); }

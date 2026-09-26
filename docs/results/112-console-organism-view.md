@@ -818,3 +818,129 @@ test and not by the size.
 The raise and the new test are their own commit, landed **before** C.1's first,
 so no limit is raised in the commit that needs it. Both conditions were
 planning's; both were already the plan.
+
+### C.1 built: the shell, the modes, the store and the map (2026-09-26, gx10-2)
+
+**Three modes, one address space.** `#/<view>` is still the whole address and
+the mode is DERIVED from the view rather than stored beside it, so every link
+written before Part C still resolves and lands in the right mode, and there is
+no second place to disagree about which mode you are in. Home is the organism
+(the map; C.2 adds the six domain pages beside it), Live is the eleven views
+this file already was, unchanged in content, and Settings is Knobs and Health.
+Home is the landing page now: `location.replace("#/home")`, the one `location`
+write in the file.
+
+**Jobs and the robot controls are still inside Live's views**, not in Settings.
+The spec puts them in Settings; moving them is moving card CONTENT, which is
+C.2's shape, and doing half of it now would leave two places to look. Named here
+so it is a deferral and not an oversight.
+
+**The shared store.** One `/api/overview` poll at 5 s for the whole page, one
+EventSource, and a pause. `/api/overview` sheds at a concurrency of ONE, so two
+pollers in a page would 503 each other rather than go twice as fast; the test
+asserts there is exactly one caller of the route in the bundle. A 503 is not an
+error here -- it waits the `retry_after_s` the route sends, because a client
+that retried at once would BE the queue the route refuses to be. The status
+strip is the one permanent subscriber, so the poll runs while any page is open.
+
+**The strip reads mute and cannot write it.** The microphone's switch is Ryan's;
+a chip in the chrome of every page that can flip it is a chip that can flip it
+by accident. `test_the_status_strip_reads_mute_and_never_writes_it` asserts the
+strip's own function contains no `api(`, no `fetch(`, no `POST` and no
+`/api/robot`, scoped to that function because the Health view legitimately has
+robot controls.
+
+**The map.** Six nodes left to right in Ryan's order -- WORLD, PERCEIVE, FEEL,
+THINK, ACT, REMEMBER -- with the chevrons as real elements between them so a
+narrow window wraps the arrows with the nodes instead of pointing off the edge.
+Every number comes from the one poll; **every null renders the reason the API
+gives and never a zero**, and the cell renderer takes the null path FIRST so a
+formatter can never be handed a null and turn it into 0, `false` or `""`. When a
+whole node is unsourced its reasons go on the card rather than into six hover
+titles -- the brief's "a domain whose data has no source shows its card saying
+so, never a stub". `quiet` is read out once in its own card rather than put in
+the chrome forever, because it is about the whole animal and not one domain, and
+`engagement` is a permanent dash there with its reason.
+
+**The dot was wrong and is now derived.** It began as six hand-written rules,
+one per node, and **they did not agree with each other**: rendered against an
+empty store, Act read green -- `runs_today` is 0, which is a true reading -- and
+World read grey with `objects_n` 0 for exactly the same reason. Six rules meant
+the dot meant six things, which is the failure this whole surface exists to
+avoid. It is now derived from the rows and uniform: red when the domain reports
+a fault (the one per-domain judgement, a three-entry table), green when it has
+at least one reading, grey when nothing in it is written yet. The legend on the
+page says that in those words and says it is not a judgement that the robot is
+well.
+
+**A pulse is the stream; the numbers are the poll.** A node that re-rendered on
+every `assistant_delta` would be unreadable while the robot talks, so an event
+flashes the node's top edge and changes nothing else. REMEMBER HAS NO EVENT --
+nothing in the contract's stream is emitted when a memory is written -- so its
+edge never flashes, and the legend says so rather than leaving a reader to think
+the node is broken.
+
+#### Looked at, not just asserted
+
+A throwaway brain on `127.0.0.1:18793` (its own temp store, its own made-up
+token, never the live store) with the page driven through headless Firefox over
+geckodriver, as `bench/13/spa/shots.py` does it: the token seeded into
+`sessionStorage` as a script ARGUMENT so it never touches a URL. Run twice,
+against a SEEDED store and an EMPTY one, because a map that is all-sourced or
+all-absent is exactly where a wrong renderer and a right one agree.
+
+    landed on           #/home, modes [Home*, Live, Settings], 0 nav entries
+    strip               mic muted | awake | pause | stream open
+    seeded store        World/Perceive/Think all sourced; Feel 1/5, Act 1/4,
+                        Remember 1/3 unsourced, each dash carrying its reason
+    empty store         Feel 5/5 unsourced -> 5 reasons ON THE CARD, not a stub;
+                        every other node green on the readings it does have
+    pulse               mood->Feel  run_state->Act  perception->World+Perceive
+                        turn->Think  frame->Perceive  heartbeat->nothing
+    pause               label "paused", footer frozen over 12 s at a 5 s cadence,
+                        and moving again within 7 s of resume
+    errors              0 error divs in the view on every page
+
+The pulse was driven through **the real SSE path**: the throwaway server got a
+local `POST /look/emit/{name}` that publishes on the bus, and the page watched
+which node's class changed with a `MutationObserver`. The first attempt reached
+into the page's `stream` object from WebDriver and could not -- a top-level
+`const` is a global LEXICAL binding and not a property of `window`, so
+`execute/sync` cannot see it. That is worth knowing: **the bundle's internals are
+not reachable from a WebDriver probe**, and anything a look harness wants to
+check has to be visible in the DOM or go through a real request.
+
+The seed is hand-written, so the NUMBERS in those runs are evidence about the
+rendering and not about the writers. What the writers do is B.5's ground, already
+measured there.
+
+**The pause button was caught by this and not by a test.** `setPaused` stopped
+the timer without telling the subscribers, so the footer kept reading "polled
+... every 5 s" on a page that had stopped polling -- the one thing a pause button
+must not do. Fixed by notifying on the state change.
+
+#### Mutation audit of the new tests
+
+Ten mutants, **0 holes, 0 broken**: a view in a fourth mode; a view with no mode;
+the map in the wrong order; a second poller of the composite route; no back-off
+when the route sheds; an unmute button in the status strip; no null branch at
+all; the formatter called before the null branch; the API's reason not read; a
+601-char line. Every one was caught by the test named for it.
+
+The first run scored one BROKEN rather than a catch: removing the null branch
+made the test raise `ValueError` from `body.index("=== null")` instead of
+failing on its assertion. It was a real catch with a useless message, and the
+test now asserts both strings are present before it compares their positions.
+
+#### The size, against the cap raised two commits earlier
+
+    total   112,850 B raw   34,006 B gzipped   (caps 393,216 / 98,304)
+    js       99,409 B       29,559 B           1,824 lines
+    css      10,148 B
+    lines    2,055;  longest 522, 2nd 246, median 56  (ceiling 600)
+
+**C.1 alone is 34,006 B gzipped, over the old 32,768 B cap.** The shell, the
+store and one map -- with no domain page, no entity page and no SVG in it yet --
+would not have fitted, which is what the raise was argued from and is now a
+measurement rather than an estimate. The longest line is unchanged at 522: every
+line C.1 added is hand-written.

@@ -64,6 +64,14 @@ MAX_LINE_CHARS = 600
 CONTRACT_PATHS = {
     "/api/state/{}",
     "/api/state/{}/{}",
+    # Task 112 Part B: the Organism View's own routes. Transcribed from the
+    # contract's table like the rest, for the reason above.
+    "/api/overview",
+    "/api/mind/domains",
+    "/api/mind/domain/{}",
+    "/api/perception/objects",
+    "/api/series",
+    "/api/series/{}",
     "/api/runs",
     "/api/turns",
     "/api/jobs",
@@ -101,6 +109,9 @@ CONTRACT_PATHS = {
 #: is judged by Ryan from the console's history views" — so task 23 built them
 #: and the "Not yet" card no longer names them.
 VIEW_IDS = (
+    # Task 112 Part C.1: Home is the organism and the landing page, so the map
+    # is the first view in the list as well as the first mode.
+    "home",
     # Task 98's Prompt view sits beside Live, where a person looking at what the
     # robot just did looks for what it was told.
     "overview", "live", "prompt", "ledgers", "knobs", "health",
@@ -298,14 +309,14 @@ def test_the_token_never_reaches_the_address_bar(script: str) -> None:
 
     The document's own URL is `/console/#/<view>` and nothing else: the hash is
     the router's, the query string is never written, and the one `location`
-    write in the file is `location.replace("#/overview")`.
+    write in the file is `location.replace("#/home")`.
     """
     for line in script.splitlines():
         stripped = line.strip()
         if re.search(r"(location|history\.(push|replace)State|\.href\s*=)", stripped):
             assert "tok()" not in stripped, f"the token reaches the URL: {stripped}"
     writes = re.findall(r"location\.(?:replace|assign|href\s*=)[^\n]*", script)
-    assert writes == ['location.replace("#/overview");'], writes
+    assert writes == ['location.replace("#/home");'], writes
 
 
 def test_the_only_url_carrier_is_the_sse_stream_the_contract_defines(
@@ -346,10 +357,90 @@ def test_a_401_clears_the_token_and_shows_the_gate_again(script: str) -> None:
 
 
 def test_the_views_are_the_ones_the_plan_lists_in_its_order(script: str) -> None:
-    """`REWRITE-PLAN.md` 6.5's order, then task 23's four history views, then
-    the Phase 7 "not yet" view."""
+    """Part C's Home, then `REWRITE-PLAN.md` 6.5's order, then task 23's four
+    history views, then the Phase 7 "not yet" view."""
     ids = re.findall(r'VIEWS\.push\(\{\s*id:\s*"([a-z]+)"', script)
     assert tuple(ids) == VIEW_IDS
+
+
+# ------------------------------------------------- Part C.1: the three modes
+
+
+#: A.1, decided by Ryan on 2026-09-25 ("One page"): Home is the organism, Live
+#: is the debugging wall this file was, Settings is the switchboard.
+MODES = ("home", "live", "settings")
+
+
+def test_every_view_belongs_to_exactly_one_of_the_three_modes(script: str) -> None:
+    """One page, three modes, and no view outside them.
+
+    The mode lives on the view and nowhere else: the router derives which mode
+    is current from the view the hash names, so a view with no mode is a page
+    that cannot be reached and a fourth mode is a page list with no button.
+    """
+    pushes = re.findall(r'VIEWS\.push\(\{\s*id:\s*"([a-z]+)",\s*mode:\s*"([a-z]+)"', script)
+    assert len(pushes) == len(VIEW_IDS), (
+        f"{len(pushes)} views declare a mode, {len(VIEW_IDS)} views exist")
+    assert tuple(vid for vid, _ in pushes) == VIEW_IDS
+    for vid, mode in pushes:
+        assert mode in MODES, f"{vid} is in mode {mode!r}, which is not one of {MODES}"
+    declared = re.findall(r'\{ id: "([a-z]+)", label: "[A-Za-z]+" \}', script)
+    assert tuple(declared) == MODES, declared
+    # Every mode has at least one page, or its button goes nowhere.
+    for mode in MODES:
+        assert any(m == mode for _, m in pushes), f"mode {mode} has no view"
+
+
+def test_the_map_is_the_six_domains_in_the_order_ryan_gave(script: str) -> None:
+    """A.2, decided by Ryan on 2026-09-25: "it is intended to represent the
+    progression of inputs to outputs". That order is the spec, so it is asserted
+    and not left to whoever next edits the array."""
+    ids = re.findall(r'\{ id: "([a-z]+)", label: "[A-Za-z]+", rows: \[', script)
+    assert tuple(ids) == ("world", "perceive", "feel", "think", "act", "remember")
+
+
+def test_the_map_polls_the_composite_route_from_exactly_one_place(script: str) -> None:
+    """`/api/overview` sheds at a concurrency of ONE (the contract), so two
+    pollers in one page would 503 each other rather than go twice as fast. The
+    shared store is the only caller, and every view subscribes to it."""
+    callers = re.findall(r'api\(\s*"/api/overview"', script)
+    assert len(callers) == 1, f"{len(callers)} callers of /api/overview"
+    assert "hub.sub(" in script, "nothing subscribes to the shared store"
+    # And it backs off when the route sheds instead of retrying at once.
+    assert "retry_after_s" in script
+
+
+def test_the_status_strip_reads_mute_and_never_writes_it(script: str) -> None:
+    """The microphone's switch is Ryan's. The strip shows it and cannot flip it.
+
+    Asserted over the strip's own function rather than over the file, because
+    the Health view legitimately has robot controls; what must not exist is a
+    write behind a chip in the chrome of every page.
+    """
+    body = script.split("function strip(", 1)[1].split("\n}", 1)[0]
+    for forbidden in ("api(", "fetch(", "POST", "/api/robot", "confirm("):
+        assert forbidden not in body, f"the status strip can write: {forbidden}"
+    assert '"act.muted"' in body or "act.muted" in body
+
+
+def test_a_null_badge_shows_the_reason_and_never_a_number(script: str) -> None:
+    """The contract's rule, on the rendering side: "A field with no writer is
+    null, never a stand-in". So the map's cell renderer takes the null path
+    FIRST and never hands a null to a formatter that could turn it into 0,
+    "false" or "".
+    """
+    body = script.split("function field(", 1)[1].split("\n}", 1)[0]
+    # Both must be present, and named, or the ordering assertion below would
+    # pass by raising on a renderer that no longer checks at all.
+    assert "=== null" in body, "the cell renderer does not test for null"
+    assert "spec[1](" in body, "the cell renderer calls no formatter"
+    null_check = body.index("=== null")
+    formatter = body.index("spec[1](")
+    assert null_check < formatter, "a null can reach the formatter"
+    assert "o.absent" in body, "the reason the API gives is not read"
+    # The reason has a fallback, so a null with no entry in `absent` still says
+    # something rather than rendering an empty title.
+    assert "no reason given" in body
 
 
 def test_every_api_path_the_spa_calls_is_a_route_in_the_contract(script: str) -> None:
