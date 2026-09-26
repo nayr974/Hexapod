@@ -427,3 +427,10 @@ says a real card counts them by prefix and never lists them.
 
 Four mutants, all caught (the old map twice, the dict support, and the `needs`
 reason -- which was a HOLE until a test was added for it).
+
+### Gates for groups 3 and 4 (2026-09-26T08:2xZ)
+
+`make lint` clean. `make test`: **6436 passed**, 25 skipped, 1 xfailed,
+352.69 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6461 tests in 222 files** (605728362, 522356834, 1424402691).
+Commits under this receipt: `7a4cc9bb` (route 10) and `88524a15` (route 11).
