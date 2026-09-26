@@ -487,3 +487,25 @@ route 2's record. And `rest_beats` is the card plan's **D8**, not something I
 found that was unlisted -- I had not read far enough into the plan before saying
 so, which is the same fault as reading a row count for a writer: a claim about a
 document made without opening it at the right page.
+
+### Gates for group 3's fold-in (2026-09-26T09:0xZ)
+
+`make lint` clean. `make test`: **6436 passed**, 25 skipped, 1 xfailed,
+353.66 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6461 tests in 222 files** (392191700, 497740582, 1571375817). Commit
+`f0d83a03`.
+
+### The cap, measured by gx10-1 after I refused to raise it (section 8g, adf97c11)
+
+| scan | turn_marks points | window |
+|---|---|---|
+| 8,000 | 2 | 14.3 h |
+| 20,000 | 65 | -- |
+| 80,000 | 237 | -- |
+| 200,000 | 623 | 132 h |
+
+The `gateway` source holds **416,077 `body.pose` rows against 10,237
+`turn_marks`**, so **94 percent of every scan is rows no series uses**, and the
+same cap returns 2 points or 65 depending on what the robot was doing. The
+refusal to raise it is confirmed by measurement rather than by my argument: ten
+times the rows for a number that still depends on the day.
