@@ -556,3 +556,10 @@ implementations agree -- D.7's reset, route 2's pure speech_end row, and this.
 
 Six mutants, all caught (`bench/112/gx10-2/mutate_g5.py` shape, run from the
 scratchpad); the mark test was a HOLE until the dead-name row was added.
+
+### Gates for group 5 (2026-09-26T10:0xZ)
+
+`make lint` clean. `make test`: **6443 passed**, 25 skipped, 1 xfailed,
+353.65 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6468 tests in 222 files** (6595772, 1304550888, 204116915). Commit
+`bb64d580`.
