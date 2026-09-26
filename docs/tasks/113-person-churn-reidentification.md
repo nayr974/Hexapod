@@ -523,6 +523,30 @@ a label. (5) The bearings' camera frame and D.1's absence on person rows
 are a named limit; extending D.1's four columns to person rows is a later
 item, not this task's.
 
+## The mint guard's third cost: IDENTITY, not presence (2026-09-26 18:12Z; gx10-1, adopted)
+
+"Mint only for `unknown_stable` or `known`" costs no presence but can cost
+identity: `motion_validated` needs 4 centres and a 4.1667 px compensated
+range, so a person sitting still or far enough back that their sway is
+under four pixels never reaches `unknown_stable`, is counted present, and
+gets no pid, no bank, no prototype, and no possibility of being recognised
+on a later visit; the robot would know somebody is there and be unable to
+learn who. The guard selects against the visitor who sits down, the long
+tail of A.3's bimodal dwell. Weaker than it sounds, both halves in front of
+Ryan: the bar is once-ever over the whole track on the compensated centre
+(a head turn, a shift in the chair), which is why upstream chose it as a
+picture-frame discriminator; and 104 of 130 mints were attentive with 78
+proving motion, attentiveness and motion not being independent for a real
+person. RULED: B.0.2's `person.minted` row also carries the track's `status`
+and `motion_validated` at the moment of minting, so one day of rows says how
+many real mints are `identifying`-only, the count the guard would refuse,
+measured rather than argued. The framing for Ryan is three costs and one
+benefit: about 52 of 130 mints refused at no presence cost; at most 12.7
+percent of decidable pids caught as static; a possible identity denied to a
+person who never moves four pixels, unquantified until B.0.2 has a day of
+rows. Recommended sequence if he would rather not choose blind: B.0.1 and
+B.0.2 land at the next perception publish, one day of rows, then the guard.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
