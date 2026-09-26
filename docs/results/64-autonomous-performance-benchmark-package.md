@@ -238,9 +238,22 @@ than the last commit touching `bench/64/` (17:16:05), which is exactly what that
 clause is for.
 
 **The container log from the same window is NOT committed and NOT in the archive.**
-It remains at
+**IT WAS DELETED UNREAD ON 2026-09-26 AT 14:49Z, BY ACCIDENT, AND IT IS NOT
+RECOVERABLE.** It had been at
 `/dev/shm/task64-recovery-20260922T1632Z/archive/qwen38-flash-20260922T200517-container.log`
-(699 KB, 3,000 lines), unread. An engine's container log can carry request text; a
-move to `~/bench-archive/64/` was attempted on 2026-09-26 and **denied by this
-session's own PII guard**, which is the right answer for an unread file of that
-kind. Left in place, unhandled, for Ryan to decide.
+(699 KB, 3,000 lines), unread and held for Ryan, because an engine's container log
+can carry request text; a move to `~/bench-archive/64/` was attempted the same day
+and **denied by this session's own PII guard**.
+
+It was destroyed by the same tmpfs sweep described in the correction to results
+61, by the same mechanism: the sweep keeps a directory whose newest mtime is later
+than the last commit touching its `bench/NN/`, and commit `63941f6b` at
+2026-09-26T12:53:00Z — which committed the full memwatch record named above out of
+that very directory — moved `bench/64/`'s last commit forward past the
+directory's 2026-09-22 contents. The clause that had kept this directory twice
+was invalidated by the act of rescuing the file beside it.
+
+The outcome is the one that had been recommended to Ryan, but it was his decision
+and it was taken by accident. **A hold belongs on an explicit list checked
+independently of a sweep's criterion, never on a timestamp the sweeper's own
+commits move.**
