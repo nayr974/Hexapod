@@ -1121,6 +1121,8 @@ def build_stages(
     from .sev import (
         LOWFIRE_NEEDS_PRESENCE,
         LOWFIRE_PRESENCE_ENV,
+        MOTIONFIRE_ABSENT_GRACE_S,
+        MOTIONFIRE_GRACE_ENV,
         ONSET_ENV,
         ONSET_WATCH_ENV,
         ONSET_WATCH_S,
@@ -1288,6 +1290,22 @@ def build_stages(
                            store=sink, clock=clock, wall=wall,
                            lowfire_needs_presence=_env_on(
                                LOWFIRE_PRESENCE_ENV, LOWFIRE_NEEDS_PRESENCE),
+                           # TASK 111 E.9: THE MOTION TRIGGER'S PRESENCE GATE,
+                           # AND IT DEFAULTS OFF (`MOTIONFIRE_ABSENT_GRACE_S`
+                           # 0.0). `_env_float` is the right reader and not
+                           # `_env_on`: the knob IS the grace window in
+                           # seconds, so there is no way to turn the gate on
+                           # without saying how long the grace is, and
+                           # `_env_float` already answers the default on an
+                           # absent, empty, non-numeric or non-positive value
+                           # -- which for this knob is OFF, the behaviour
+                           # running today. Ryan's decision on E.9 is this one
+                           # line in `perception.env` and a perception
+                           # restart; results 106 D.6.2/D.6.3 are the numbers
+                           # it is judged by and `sev.MOTIONFIRE_ABSENT_GRACE_S`
+                           # carries them.
+                           motionfire_absent_grace_s=_env_float(
+                               MOTIONFIRE_GRACE_ENV, MOTIONFIRE_ABSENT_GRACE_S),
                            onset_enabled=_env_on(ONSET_ENV, True),
                            onset_watch_s=_env_float(ONSET_WATCH_ENV,
                                                     ONSET_WATCH_S))
