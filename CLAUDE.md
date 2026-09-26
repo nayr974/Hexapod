@@ -1271,6 +1271,20 @@ other worker's box; a brief names the box it is for.
   filtering `IS NULL` matches nothing for ever (`intent_call.gate`,
   written as `gate or ""`, 2026-09-25); a NULL claim is checked with
   `typeof()` or `IS NULL` against `= ''` in the same query.
+  A sixth, the boundary second across a restart: the first row at or
+  after a restart's second can be the DYING process's final write (on
+  2026-09-26 a perception `tick_summary` at 10:53:21.703Z, the restart's
+  own second, read as the old counters and the new ones absent, for a
+  moment "the new code is not live"); a post-restart read starts from the
+  new child's own first row, identified by pid or by the reset, never from
+  the second the restart was ordered (task 111, gx10-1).
+  And a test factory that isolates three side effects and not the fourth
+  writes into a live directory: `_stage()` in test_perception_part_d_sev.py
+  left twelve one-byte `sev_<hex>.jpg` files in the running perception
+  unit's keyframe directory during a receipt, indistinguishable by name
+  from real keyframes; every path a factory's product can write is a
+  parameter the test supplies from `tmp_path`, and the default directory
+  is asserted untouched (the singleton-fixture family, 2026-09-26).
   A fourth, the empty bound: a cutoff variable left at its empty default
   (`ts >= ''`) admits every row ever written; on 2026-09-24 a gate
   called directly, bypassing its argument parsing, ran its serve-line
