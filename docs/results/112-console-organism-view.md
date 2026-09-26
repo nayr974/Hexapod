@@ -600,9 +600,37 @@ SERIES' OWN query with bound parameters:
 | AFTER, filtered | `SEARCH USING INDEX ledger_source_event_id (source=? AND <expr>=?)`, no sort | **10.1** |
 | AFTER, control | `... (source=?)` + TEMP B-TREE | **21.8** |
 
-5.2x on the filtered query, 8.5x on the un-filtered control, +19 MB of index
-built in 0.33 s. Nothing gets slower. The `id DESC` member is what removes the
-sort.
+| BEFORE, a production reader | the same plan | 91.0 |
+| AFTER, a production reader | `... (source=?)` + TEMP B-TREE | **16.7** |
+
+About 5x on the series' query, 8x on the un-filtered control and 5x on the shape
+every production ledger reader uses, for ~20 MB of index built in 0.33 s. Nothing
+gets slower. The `id DESC` member is what removes the sort from the filtered plan.
+
+### Two of gx10-1's additions were mis-premised, and the checks are cheap
+
+**The quiet gate has no ledger query to plan.** Its clauses read `runs` (no
+non-terminal run in the window; no engine-side ERROR run since the serve line)
+plus two HTTP probes -- CLAUDE.md's four clauses -- and 0016 indexes `ledger`
+only. So the gate cannot be reached by this index at all. What IS worth planning
+is the shape every production ledger reader uses (`mind/people.py:243,291`,
+`mind/episodic.py:266`), and that is now in the dry run's plan set: 91.0 -> 16.7 ms.
+
+**Perception does not open the store.** It reaches it over the socket
+(`brain/store/server.py`; `perception/body_pose.py:12` says so, and
+`tick.py:1362` builds a `LedgerStore` sink, not a `Store`). `Store.open`'s only
+callers outside tests and benches are `brain/store/__init__.py`'s docstring
+example and `brain/scheduler/nightly.py`. So the unit whose restart applies 0016
+is the BRAIN's and no other -- and the half of the point that stands is the one
+that matters: `Store.open` migrates (`store.py:161`), so it applies at the next
+open including an UNPLANNED restart, which is exactly why gx10-1's `mincore` read
+must happen on a copy BEFORE it pulls rather than after the migration. The
+restart's step line names 0016.
+
+**And my own synthetic store made the third plan meaningless at first**: its
+non-gateway rows were on source `mood`, so the production-reader query returned 0
+rows and I nearly filed a plan over an empty result as a measurement. The builder
+uses `perception` now, which is what the live store has.
 
 ### Three corrections I had to make to my own claims
 

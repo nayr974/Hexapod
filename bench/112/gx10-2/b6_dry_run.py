@@ -38,6 +38,17 @@ import time
 FILTERED = ("SELECT id, ts, json FROM ledger WHERE source = ? "
             "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT ?")
 CONTROL = "SELECT id, ts, json FROM ledger WHERE source = ? ORDER BY id DESC LIMIT ?"
+#: The shape every PRODUCTION ledger reader uses -- `mind/people.py:243,291`,
+#: `mind/episodic.py:266` and the console's own source-only scans: a `source`
+#: filter with an explicit `order="id desc"` and a limit. Listed separately from
+#: CONTROL, though the text is the same, because it is the query nobody wants
+#: slower and the one `source` now leads two indexes for.
+#:
+#: NOT the quiet gate. Its clauses read `runs` -- no non-terminal run in the
+#: window, no engine-side ERROR run since the serve line -- plus two HTTP probes,
+#: and 0016 indexes `ledger` only, so it cannot reach the gate. gx10-1 asked for
+#: the gate's plan; the gate has no ledger query to plan.
+PRODUCTION_READER = CONTROL
 SCAN = 8_001
 MIG = (pathlib.Path(__file__).resolve().parents[3]
        / "brain/src/brain/store/migrations/0016_ledger_event_index.sql")
@@ -55,8 +66,11 @@ def timed(db: sqlite3.Connection, sql: str, params: tuple) -> tuple[int, float]:
 
 def report(db: sqlite3.Connection, when: str) -> None:
     for label, sql, params in (
-        ("the series' filtered query", FILTERED, ("gateway", "turn_marks", SCAN)),
-        ("the control, source only ", CONTROL, ("gateway", SCAN)),
+        ("the series' filtered query ", FILTERED, ("gateway", "turn_marks", SCAN)),
+        ("the control, source only  ", CONTROL, ("gateway", SCAN)),
+        #: gx10-1's addition: `source` now leads two indexes, so the query every
+        #: production reader makes is planned here too, before and after.
+        ("a production ledger reader", PRODUCTION_READER, ("perception", SCAN)),
     ):
         n, ms = timed(db, sql, params)
         print(f"  {when:6} {label}")

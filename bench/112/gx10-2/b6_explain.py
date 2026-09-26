@@ -50,10 +50,17 @@ def build(path: str) -> None:
         else:
             rows.append((ts, "brain.body", "gateway",
                          '{"event":"body.pose","yaw_deg":1.5,"moving":true}'))
+    #: The rest on `perception`, which is the live store's other big source and
+    #: the one every production ledger reader queries (`mind/people.py`,
+    #: `mind/episodic.py`). It was `mood` in a first draft, and the dry run's
+    #: production-reader plan then read 0 rows -- a plan over an empty result,
+    #: which is no measurement at all.
     for n in range(other):
         i += 1
         ts = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(t0 + i * 0.2)) + ".000Z"
-        rows.append((ts, "mind", "mood", '{"event":"mood_tick","v":0.1}'))
+        rows.append((ts, "perception", "perception",
+                     '{"event":"sev_call","ms":3170}' if n % 4 else
+                     '{"event":"gist_call","ms":812}'))
     db.executemany("INSERT INTO ledger (ts, writer, source, json) VALUES (?,?,?,?)", rows)
     db.commit()
     db.execute("ANALYZE")

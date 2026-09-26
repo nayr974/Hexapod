@@ -67,6 +67,34 @@
 -- IT IS ALSO IN `schema.sql`, so a fresh database has it without running
 -- migrations, and this file is `IF NOT EXISTS` so running it over one is a
 -- no-op.
+--
+-- WHEN IT APPLIES, WHICH IS NOT A SEPARATE STEP. `Store.open` migrates
+-- (`store/store.py:161`), so this lands the first time the store is opened after
+-- the tree carries it -- and that includes an UNPLANNED restart, which is why
+-- gx10-1's `mincore` read has to happen on a COPY before it pulls rather than
+-- after the migration. The restart's step line names 0016.
+--
+-- ONLY THE BRAIN OPENS THE FILE, and a draft of this note said perception did
+-- too. It does not: perception reaches the store over the socket
+-- (`brain/store/server.py`; `perception/body_pose.py:12` says so, and
+-- `tick.py:1362` builds a `LedgerStore` sink, not a `Store`). `Store.open`'s only
+-- callers outside tests and benches are `brain/store/__init__.py`'s docstring
+-- example and `brain/scheduler/nightly.py`. So the unit whose restart applies
+-- this is the brain's, and no other.
+--
+-- WHEN IT APPLIES, WHICH IS NOT A SEPARATE STEP. `Store.open` migrates
+-- (`store/store.py:161`), so this lands the first time the store is opened after
+-- the tree carries it -- and that includes an UNPLANNED restart, which is why
+-- gx10-1's `mincore` read has to happen on a COPY before it pulls, not after the
+-- migration. The restart's step line names 0016.
+--
+-- ONLY THE BRAIN OPENS THE FILE, and an earlier draft of this note said
+-- perception did. It does not: perception reaches the store over the socket
+-- (`brain/store/server.py`; `perception/body_pose.py:12` says so, and
+-- `tick.py:1362` builds a `LedgerStore` sink, not a `Store`). `Store.open`'s only
+-- callers outside tests and benches are `brain/store/__init__.py`'s docstring and
+-- `brain/scheduler/nightly.py`. So the unit whose restart applies this is the
+-- brain's, and no other.
 
 BEGIN;
 
