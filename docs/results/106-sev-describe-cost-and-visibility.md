@@ -1767,3 +1767,64 @@ truncating reply.
 This is the prose-qualifier fault: the *number* in D.6 was right and the
 *sentence* generalised past it. A qualifier that says what a number means is
 checked against the rows the same way the number was.
+
+### D.6.3 — what a presence gate or a raised threshold would cost (2026-09-26 02:0xZ)
+
+For task 111 E.9, so Ryan decides with numbers. The window is the 08:22:31Z
+publish onward; **occupied** is the two presence clusters read from the events
+(`08:22:34.494Z → 08:34:33.639Z` and `16:39:54.945Z → 18:23:33.256Z`, the last
+leave), **empty** is everything else. `trigger='motion'` rows only — the
+low-motion trigger is already presence-gated and fired 23 times all day.
+
+| | n | min | p10 | p50 | p90 | p99 | max | events |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **occupied** | 622 | 8.02 | 8.72 | **13.53** | 25.85 | 35.69 | 47.20 | **127 = 20.4 %** |
+| **empty** | 1,289 | 8.00 | 8.24 | **10.46** | 20.04 | 28.85 | 38.32 | **22 = 1.7 %** |
+
+**The yield differs twelvefold (20.4 % against 1.7 %) and `gate_motion` does not
+separate them.** The distributions overlap through their whole range:
+
+| threshold | keeps, occupied | keeps, empty |
+|---:|---:|---:|
+| 10.0 | 458/622 (73.6 %) | 677/1,289 (52.5 %) |
+| 12.0 | 352/622 (56.6 %) | 533/1,289 (41.3 %) |
+| 15.0 | 255/622 (41.0 %) | 323/1,289 (25.1 %) |
+| 20.0 | 149/622 (24.0 %) | 131/1,289 (10.2 %) |
+
+**So a raised threshold is the worse of the two candidates**, and by a wide
+margin: at 20.0 it discards **76 % of the occupied calls** — the ones that yield
+one event in five — to remove 90 % of the empty ones. There is no value of
+`gate_motion` that keeps the room's events and drops the empty room's work,
+because what moves in an empty room moves as hard as what moves in an occupied
+one. The threshold is not the discriminator; **presence is.**
+
+**And the 22 empty-room events say a presence gate would cost almost nothing
+real.** Twenty-one of the 22 fall between **18:26:26Z and 18:40:42Z** — inside
+seventeen minutes of the 18:23:33Z leave — and exactly **one** is later, at
+**23:16:30.936Z**. By class: 18 `event`, 4 `camera_narration`; `event_chars`
+23–67, all `form: lines`. So the empty room's events are overwhelmingly the tail
+of a departure, not a room that keeps producing news; the single genuinely-later
+one is the whole of what a presence gate would have lost in 7.5 hours.
+
+Two of the 22 sit at `gate_motion` **8.509** and **8.339**, barely over the 8.0
+threshold — so they would also be the first casualties of raising it, which is
+the second reason that candidate reads worse the closer it is looked at.
+
+**The cost this is weighed against** (D.6.2): after the 18:23:33Z leave, **1,286
+describes over 7.47 hours, 1,264 finding nothing, 3,570 s — 59.5 minutes of
+Tier A on an empty room.**
+
+**Not decided here.** Ryan ruled on the SEV cost once already, and his words were
+about interference with an exchange: *"I don't think anything can avoid this cost
+if we want to capture SEV events, just mitigate for it when speech is detected if
+it will interfere with an exchange."* An empty room at 20:00 has no exchange to
+interfere with, so this is a different question and it is E.9's, not this file's.
+
+**One instrument fault of mine, caught before it was reported.** My first pass
+built the presence episodes by depth-counting enters against leaves, and read
+**1,908 occupied against 2 empty** — the reverse of the truth. Enters are written
+**per track**, not per person, so 12 opens against 6 closes never returned to
+depth zero and every row after 16:39 counted as occupied. Caught because the
+"empty" arm came back with n=2 against a span of seven hours, which cannot be
+true. The split above uses the leave boundaries instead, which is what the
+earlier D.6.2 reading used.
