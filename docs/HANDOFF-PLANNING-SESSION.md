@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 15:58Z: 112 C.3 LIVE on the console (gx10-1 15:55:57Z: pulled to 27d77517, 143,854 bytes byte-identical, 33 spa tests green, no restart). The array-key fix confirmed source to source (api.py:1070 returns `runs`, :1141 `ledger`; `rows` is `/state/{table}`'s key at :923, the envelope key is per route) and on the live routes (`rows` absent from all three envelopes; each panel now receives a full page under its key: 25, 60, 120, which are the LIMITS not totals, said so). The token moved by writing into a 0600 curl --config file, shredded after, never in argv or transcript. Nothing else moved
+
 ## 2026-09-26 15:54Z: 112 C.3 ON ORIGIN (gx10-2, 152b320e; 6,553 green, three orders): hand-rolled sparkline, microbars, heat row and ribbon on Feel and Act, x as time not index, capped series labelled. The render found a C.2 defect: three of four list panels read the wrong array key and showed "no rows" over rows, hidden by a look harness that counted the placeholder row as a row; fixed, with a test that checks every picker against the route's answer (CLAUDE.md). 44 percent of the gzip budget used. Next there: the objects and people entity pages
 
 ## 2026-09-26 15:26Z: my "brain-side, rides the next brain restart" for the tr edge was half right (gx10-1): perception WRITES the field, the brain's console reads it, so a brain-only restart would publish a reader over an unwritten field. Ruled: both units at the next due restart, perception first, both pids and both trees in the step line. Tree green after the pull (6,551), so a crash-republish today is of verified code
