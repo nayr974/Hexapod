@@ -584,6 +584,38 @@ behaviour when it says `head_camera`, never refusing, with the frame it
 used named in its log line so the first LOOK turns after a pose are
 readable; the refusal half stays declined. Then the `tr:` to `anon:` edge.
 
+## D.1 LIVE; my expectation refuted (2026-09-26 14:04Z record; gx10-1's step line 14:01Z)
+
+Brain restarted 14:01:13Z through the four-clause gate (all OPEN; tree
+clean at 1d52d2df, an ancestor), child 2694343, 3 fds on the store, knobs
+unchanged; whole tree 6,477 passed. 0017 by its own row:
+`17|entity_body_bearing|2026-09-26T14:01:16.461Z`, schema_version 17, the
+four columns present. Perception restarted 14:01:45Z, announced, gate
+re-read OPEN before; child 2302728 to 2695169; its knobs read off its
+process (STAGES full, PULL_HZ 14, DECODER auto, DETECT_SIZE 540p,
+FACE_RUNTIME auto, SEV_MODEL qwen3.8-flash-next, DARK_AFTER_S 15,
+ALLOW_APP_RESTART 0). MY EXPECTATION ("head_camera, no pose reporting")
+REFUTED: the first entities rows the new child wrote (bounded on its own
+start 14:01:47, not the restart's second) read `yaw_frame body` with all
+four columns filled, `pose_age_s` 66 to 171 ms; `state.body_pose` is
+rewritten continuously (`pose_seq` 954, `$.ts` fresh), so the Pi publishes
+pose and the no-pose path is the fallback, not the state. Honest limit,
+gx10-1's: the head sits at about zero (`head_yaw_deg` −0.04), where the
+two frames agree, so the reading confirms the columns FILL and the frame is
+LABELLED and does not yet show a non-trivial correction; that comes with a
+row written while the head is panned, on its own; the head is not moved to
+manufacture one. Two invented-spelling reads of gx10-1's, both caught by
+refusing a row of blanks: five perception knob names none of which exist
+(the 22 present were listed and the real ones read), and `$.head_yaw_deg`
+on `state.body_pose` where the key is `yaw_deg`; either would have published
+"no pose reporting", agreeing with my expectation for wrong reasons. Next
+on gx10-1: the gate branch (task112-quiet-gate-tool, a1501117, base
+d1879df8, stale: rebase onto HEAD, whole tree in the worktree, then land),
+the worktree removed, the 29 scratch directories. Note for the CLAUDE.md
+line: the gate has no default Tier A URL; it reads the engine's live argv
+via `docker inspect` `.Path` + `.Args` (`.Config.Cmd` lacks the `serve`
+token on this container) and FAILS clause 3 rather than falling back.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
