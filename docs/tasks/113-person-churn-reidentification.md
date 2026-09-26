@@ -105,6 +105,26 @@ moved; RESURRECT_MIN_COS 0.40 fails on a profile). If instead most pairs are
 and consolidate's 0.6 floor is the lever. If neither, the cross-tabulation
 says what is.
 
+## Part A amended (2026-09-26 16:50Z; gx10-1's read of `best_cos`)
+
+`Person.best_cos` (persons.py:401) maxes over the durable bank AND the
+visit's transient `evidence`, and `evidence` expires with the visit. So a
+cosine computed today over a pair from days ago is the BANK-ONLY agreement,
+not the surface the ledger matched against when the pair occurred, and the
+two differ exactly when a pid's evidence carried a face its bank never kept,
+which is one of the candidate mechanisms. The cosine column is a
+RECONSTRUCTION and the results say "the two pids' durable prototypes agree
+at X today", never "the ledger saw them agree at X". Three things settled by
+the agent, not assumed: whether a loaded historical pid's `evidence` is
+empty (if so the bank-only reading is a hard limit, stated as one); the
+symmetry computed on a sample in both directions, an asymmetry being a
+finding about `evidence`; and `Provisional.best_cos` returning 0.0 on an
+empty set, so the prototype COUNT travels beside every cosine and a pair at
+exactly 0.0 is checked for which it is before it sorts into the disagreeing
+band, which would inflate the very reading that points at the ledger's
+minting. The pairwise figure is the composition `max over B's prototypes of
+A.best_cos(b)`, stated as a composition.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
