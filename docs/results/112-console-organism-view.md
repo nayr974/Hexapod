@@ -80,3 +80,79 @@ routes do not write.
   per-24 h instead, because the day is bimodal — about twenty minutes of
   Ryan's speech in it — and an hourly rate downstream of his voice is either
   ~0 or ~180 and never the average.
+
+## B.5 route 1: the mic read UNMUTED while it was muted (gx10-2, 2026-09-26T03:5xZ)
+
+gx10-1's card plan found it (`docs/tasks/drafts/console-domain-cards.md`,
+60f2ca39) and it is the live one: `act.muted` and `quiet.muted` published `False`
+while Ryan's microphone had been muted since 18:19Z on 2026-09-25. **This is a
+repair of my own Part B**, and the audit I was most confident in is the thing
+that failed worst -- see the note at the end.
+
+### The mechanism, which took three wrong things agreeing
+
+1. `state.mute`'s json is a **bare scalar**: `body/mute.py` writes
+   `{"json": muted}` with the boolean itself, and `brain/store/__init__.py:11`
+   uses exactly that as the package's worked example of a `state` row.
+2. `overview_views._payload` returns `body if isinstance(body, dict) else {}`,
+   so for `mute` it returned `{}` -- **a lie for a scalar-valued key**.
+3. The reader asked that `{}` for `muted`, a key no writer has ever written, got
+   `None`, and published `bool(None)`.
+
+And it published it CONFIDENTLY: the `absent` reason is guarded by
+`if act["muted"] is None`, and `False` is not `None`, so no reason was recorded.
+A field with no writer at least renders empty; this one rendered an answer.
+
+### The fix is read-side only, and it is one spelling shared
+
+`MuteSwitch.read` always had it right (`bool((row or {}).get("json"))`). The
+console had a SECOND expression for the same question, which is the
+reader-and-writer-share-the-key rule pointed at two readers instead. The read is
+now `muted_from_row(row)` in `body/mute.py`, called by both -- and it returns
+`bool | None`, because "no row" and "a row holding False" are different answers
+and only one of them is an absence. `MuteSwitch.read` maps `None` to `False`,
+which IS its documented fail-open ("a robot that cannot read its mute must
+default to hearing").
+
+`_payload` keeps its coercion, since every other consumer wants a mapping, and
+its docstring now says why `{}` is a lie for a scalar key. Of the fifteen
+`STATE_KEYS` only `mute` is scalar -- checked against the writers, not assumed:
+`beeps`, `volume` and `session_id` are the store's other scalar keys and none is
+read here.
+
+**`state.mute`'s VALUE is untouched.** The mic has been muted since 18:19Z,
+almost certainly by Ryan on his way out, and it is his to undo.
+
+### Tests: fixtures BUILT BY CALLING THE WRITER
+
+Four, and every row under test comes from a real `MuteSwitch.set`, so the reader
+is checked against what the ROBOT writes rather than against what I would have
+written. Against the old reader:
+
+| test | old reader |
+|---|---|
+| a muted robot is reported MUTED | **FAILS** `assert False is True` |
+| the console and the switch never disagree | **FAILS** `assert False is True` |
+| an unmuted robot is reported unmuted, and that is not an absence | passes |
+| no row at all is null with its reason | passes |
+
+The last two passing is worth stating rather than hiding: **the old reader was
+right by accident in two of the four cases**, which is exactly why nothing
+noticed for as long as the robot happened to be unmuted.
+
+### Why B.4's mutation audit passed over this
+
+Because the mutants and the fixtures shared the invented spelling. A mutation
+audit over fixtures the same hand wrote tests only that the reader agrees with
+the fixture; it cannot see a reader and a writer that disagree, because the
+writer is not in the loop at all. The one series that works -- mood -- is the one
+whose test I built from `mind.mood.history_row`, the writer itself, so the
+correct method was in my hands and I did not generalise it. Every fixture in this
+part is built by calling the writer from here on, and that is now a CLAUDE.md
+line rather than a lesson in one file.
+
+### Gates for B.5 route 1 (2026-09-26T04:0xZ)
+
+`make lint` clean. `make test`: **6413 passed**, 25 skipped, 1 xfailed,
+386.44 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6438 tests in 222 files** (1853607293, 1533726842, 1219749799).

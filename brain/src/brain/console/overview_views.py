@@ -108,12 +108,38 @@ def _age(ts: Any, now: float) -> float | None:
 
 
 def _payload(row: Any) -> dict[str, Any]:
+    """The row's json when it is a MAPPING, else `{}`.
+
+    **AND `{}` IS A LIE FOR A SCALAR-VALUED KEY, WHICH IS HOW B.5's LIVE DEFECT
+    WORKED.** `state.mute`'s json is the bare boolean (`body/mute.py`), so this
+    returned `{}`, the reader asked it for `muted`, got None, and published
+    `False` -- unmuted, while the microphone was muted -- with no `absent` reason
+    either, because False is not None.
+
+    So the coercion stays -- every other consumer here wants a mapping, and of
+    the fifteen `STATE_KEYS` only `mute` is scalar (checked against the writers:
+    `beeps`, `volume` and `session_id` are the store's other scalar keys and none
+    is read here). A scalar key is read through its OWN writer's reader instead;
+    `_muted_of` is that, and the next such key gets the same treatment rather
+    than a `.get` on this `{}`.
+    """
     body = (row or {}).get("json")
     return body if isinstance(body, dict) else {}
 
 
+
 def _num(value: Any) -> float | None:
     return float(value) if isinstance(value, int | float) else None
+
+
+def _muted_of(state_rows: Any) -> bool | None:
+    """The mute, through `body/mute.py`'s own reader. See `act.muted`."""
+    from ..body.mute import MUTE_STATE_KEY, muted_from_row
+
+    for row in state_rows or ():
+        if row.get("key") == MUTE_STATE_KEY:
+            return muted_from_row(row)
+    return None
 
 
 def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
@@ -125,8 +151,8 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     failed: set[str] = set()
 
     # ---- the four reads -------------------------------------------------
-    state = {r.get("key"): _payload(r)
-             for r in _rows(store, "state", failed, where={"key": list(STATE_KEYS)})}
+    state_rows = _rows(store, "state", failed, where={"key": list(STATE_KEYS)})
+    state = {r.get("key"): _payload(r) for r in state_rows}
     entities = _rows(store, "entities", failed, limit=ENTITY_CAP)
     runs = _rows(store, "runs", failed, order="id desc", limit=RUN_CAP)
     ledger = _rows(store, "ledger", failed, where={"source": LEDGER_SOURCE},
@@ -260,8 +286,15 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         "runs_today": None if "runs" in failed
         else sum(1 for r in runs if str(r.get("ts") or "")[:10] == today),
         "last_run_state": (runs[0].get("state") if runs else None),
-        "muted": bool((state.get("mute") or {}).get("muted"))
-        if "mute" in state else None,
+        #: TASK 112 B.5, AND THIS ONE WAS LIVE: it read
+        #: `bool((state.get("mute") or {}).get("muted"))`, a key no writer has
+        #: ever written, on a `_payload` that had already turned the bare
+        #: boolean into `{}` -- so it published False while the microphone was
+        #: muted, and published it confidently, since False is not None and no
+        #: `absent` reason was recorded. `muted_from_row` is now the ONE
+        #: spelling of this read, shared with `MuteSwitch.read`, which always
+        #: had it right.
+        "muted": _muted_of(state_rows),
         #: No writer: nothing in the store records whether the robot app is
         #: attached. `/api/health` knows the engines, not the app.
         "robot_app": None,
@@ -274,6 +307,8 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     if act["last_run_state"] is None:
         absent["act.last_run_state"] = "no runs rows yet"
     if act["muted"] is None:
+        #: Only ever "no row". A written `False` is now a value and not an
+        #: absence, which is the distinction the old reader could not make.
         absent["act.muted"] = "state mute has no row yet"
     absent["act.robot_app"] = (
         "no writer: nothing in the store records the robot app's attachment; "

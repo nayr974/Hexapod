@@ -182,3 +182,69 @@ def test_an_unreadable_table_is_null_and_never_zero(seeded, monkeypatch):
     assert "_table.entities" in body["absent"]
     assert "world.objects_n" in body["absent"]
     assert "could not be read" in body["absent"]["world.objects_n"]
+
+
+# ==========================================================================
+# TASK 112 B.5: the mute, which read False while the microphone was muted
+# ==========================================================================
+#
+# THE FIXTURES HERE ARE BUILT BY CALLING THE WRITER. That is the rule this
+# defect produced: `act.muted` read `.get("muted")` on a dict, a key no writer
+# has ever written, and B.4's mutation audit passed anyway because the mutants
+# and the fixtures shared the invented spelling. A hand-written fixture tests
+# that the reader agrees with the test author; a fixture built by the writer
+# tests that the reader agrees with the ROBOT.
+
+
+def _switch(store):
+    """A real `MuteSwitch`, so the row under test is the row the robot writes."""
+    from brain.body.mute import MuteSwitch
+
+    return MuteSwitch(store, broadcast=lambda frame, session=None: 0,
+                      writer="test-b5")
+
+
+def test_a_muted_robot_is_reported_MUTED(seeded):
+    """**THE LIVE DEFECT.** Muted since 18:19Z on 2026-09-25 and reported unmuted.
+
+    `state.mute`'s json is the bare boolean (`body/mute.py`), the console's
+    `_payload` turned it into `{}`, and `.get("muted")` on that is None, so
+    `bool(None)` published False -- confidently, because False is not None and no
+    `absent` reason was recorded.
+    """
+    _switch(seeded).set(True, source="console")
+
+    got = overview_views.overview(seeded)
+    assert got["act"]["muted"] is True
+    assert got["quiet"]["muted"] is True
+    assert "act.muted" not in got["absent"]
+
+
+def test_an_unmuted_robot_is_reported_unmuted_and_that_is_not_an_absence(seeded):
+    """A written `False` is a VALUE. The old reader could not tell it from "no
+    row", and both came out as False with `absent` silent either way."""
+    _switch(seeded).set(False, source="console")
+
+    got = overview_views.overview(seeded)
+    assert got["act"]["muted"] is False
+    assert got["quiet"]["muted"] is False
+    assert "act.muted" not in got["absent"], (
+        "written and unmuted is an answer, not a missing row"
+    )
+
+
+def test_no_row_at_all_is_null_with_its_reason(seeded):
+    """And only this case is an absence."""
+    got = overview_views.overview(seeded)
+    assert got["act"]["muted"] is None
+    assert got["absent"]["act.muted"] == "state mute has no row yet"
+
+
+def test_the_console_and_the_switch_never_disagree(seeded):
+    """One spelling, two readers: `muted_from_row` is shared with
+    `MuteSwitch.read`, which always had it right. They disagreed for as long as
+    there were two expressions."""
+    switch = _switch(seeded)
+    for value in (True, False, True):
+        switch.set(value, source="console")
+        assert overview_views.overview(seeded)["act"]["muted"] is switch.read()

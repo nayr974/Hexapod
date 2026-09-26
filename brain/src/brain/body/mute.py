@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -50,7 +51,33 @@ __all__ = [
     "MUTE_STATE_TABLE",
     "MUTE_SOURCES",
     "MuteSwitch",
+    "muted_from_row",
 ]
+
+def muted_from_row(row: Any) -> bool | None:
+    """**THE ONE SPELLING** of "what does this `state` row say about the mute".
+
+    TASK 112 B.5. The mute's json is a BARE SCALAR -- `set(MUTE_STATE_TABLE,
+    MUTE_STATE_KEY, {"json": muted})` below writes the boolean itself, and
+    `brain/store/__init__.py:11` uses exactly that as the package's worked
+    example of a `state` row. `MuteSwitch.read` read it correctly and the
+    console re-implemented the read as `.get("muted")` on a dict, which is a key
+    no writer has ever written. The console's own `_payload` then turned the
+    scalar into `{}`, so the answer was `bool(None)` -- **False while the
+    microphone was muted**, with no `absent` reason either, because `False` is
+    not `None`. A reader and a writer share the read as one function, never as
+    two expressions; this is that function.
+
+    `None` means NO ROW HAS EVER BEEN WRITTEN, which a caller must be able to
+    tell from a written `False`: the console says "no row yet" where the robot
+    must say "hearing". `bool()` of the payload is deliberate -- the writer
+    coerces with `bool(muted)` before storing, so anything else in there is a
+    foreign writer and truthiness is the honest reading of it.
+    """
+    if not isinstance(row, Mapping) or "json" not in row:
+        return None
+    return bool(row["json"])
+
 
 #: The store row that IS the mute. `brain/store/__init__.py:11` uses it as the
 #: package's worked example of a `state` row, which is a fair measure of how
@@ -160,7 +187,10 @@ class MuteSwitch:
         except Exception:  # noqa: BLE001
             log.exception("mute: state.mute could not be read; reporting unmuted")
             return False
-        return bool((row or {}).get("json"))
+        #: `None` (no row) becomes False here, which IS the fail-open above.
+        #: The distinction is kept in `muted_from_row` for the console, which
+        #: has to say "no row yet" rather than "hearing".
+        return muted_from_row(row) or False
 
     # -- the write ----------------------------------------------------------
 
