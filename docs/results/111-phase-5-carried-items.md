@@ -1910,8 +1910,23 @@ of `set_pause` outside the module's own docstring is gx10-1's
 is therefore unaffected either way. Recorded rather than invented; adding a
 route is not in this row.
 
-### Gates for D.7 (2026-09-26T02:2xZ)
+### Gates for D.7 (re-taken after the merge, 2026-09-26T02:4xZ)
 
-`make lint` clean. `make test`: **6356 passed**, 25 skipped, 1 xfailed,
-351.34 s. `make test-orders`: **3 fresh orders, each green, each collecting the
-same 6381 tests in 221 files** (1996337190, 1086287438, 3305840).
+`make lint` clean. `make test`: **6377 passed**, 25 skipped, 1 xfailed,
+381.44 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6402 tests in 221 files** (1125040842, 765402955, 1816676690).
+
+Taken twice. The first (6356 passed; orders 1996337190, 1086287438, 3305840) was
+voided by merging gx10-1's seven commits, which touched `app.py`,
+`session.py`, `row_keys.py`, `turn/why.py`, `engine_boot.py` and `body/sfx.py` --
+importable code, so unlike the earlier docs-only merges this one genuinely voided
+it and the whole receipt was re-run rather than argued about.
+
+**The merge conflicted in `tests/rules/test_perception_part_d_sev.py`** and both
+sides had ADDED tests at the same point. Resolved by keeping all of them: their
+two new ones (`test_the_health_surface_carries_the_callers_why_and_for_s`,
+`test_a_stand_in_pause_reader_never_answers_under_the_callers_why_key`) and my
+rename, dropping only the old `test_the_default_path_is_beside_the_onset_channel`
+header that the rename replaces. Checked for silent deletions the way CLAUDE.md
+requires -- every `def test_` name on `origin/main`'s side compared against the
+resolved file -- and the ONLY name missing is the one deliberately renamed.
