@@ -645,6 +645,32 @@ restart (look.py is the brain's); perception needs none; the first `[LOOK:`
 turns after the restart should log `in body`. gx10-2 to the `tr:` to
 `anon:` edge, the last of the order.
 
+## The `tr:` to `anon:` edge ON ORIGIN (2026-09-26 15:17Z record; gx10-2, through 5b4538a9, an ancestor here); gx10-2's worklist complete
+
+Gates: lint clean; 6,549 passed, 25 skipped, 1 xfailed; three orders green at
+6,574 in 224 files, on the tree merged with c289a181 (real code: the gate
+tool and its tests, so the whole thing was re-run rather than reasoned).
+The edge: one field, `was_key`, in the rung above's spelling, emitted at
+people.py's migration, the only moment both keys exist. Its own event,
+`person.key_migrated`, NOT `person.identity_resolved`: no identity was
+resolved, and `identity_resolved` is one of `people.ROOM_EVENT_TYPES`, the
+four the room renderer puts in ROOM.md, so reusing it would have put
+"identity resolved" lines about strangers into what the robot is told
+about its room, a behaviour change smuggled under a bookkeeping one.
+Declared in both row_keys modules; not in ROOM_EVENT_TYPES; in the console's
+ROOM_EVENTS, because the person page's story joins on `key` OR `was_key`.
+Five mutants, 0 holes; the one worth having: adding the edge to
+ROOM_EVENT_TYPES passes any test that only checks the edge is recorded, and
+the room text would have changed. gx10-2's observation, adopted: its
+positional-pid near-miss and gx10-1's sweep crossing are one finding from
+two directions, an identity taken from a position in a listing and a
+protection taken from a quantity the actor was moving; the thing acted on
+is NAMED, never derived from something that moves. RULED next for gx10-2:
+112 C.3 (the hand-rolled SVG primitives: sparkline, microbars, heat row,
+ribbon; the Feel page's mood series and the Act page's timings first),
+then the entity pages for objects and people in the uniform shape (the
+remaining L3s); C.4's acceptance is Ryan's reading on return, on the whole.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

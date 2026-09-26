@@ -284,6 +284,9 @@ other worker's box; a brief names the box it is for.
   it reads; and a live removal count that differs from its dry run is
   asserted equal BEFORE the first rm, a stop and not a figure to explain
   afterwards.
+  This and the positional-pid entry above are one rule from two
+  directions (gx10-2's reading): the thing acted on, a process or a hold,
+  is NAMED, never derived from a listing or a quantity that moves.
 - A deploy that changes an engine's argv sweeps `docs/results/` for
   claims about that argv in the same push, with a dated correction
   beside each: on 2026-09-20 07:40Z `--enable-mm-embeds` went live and
