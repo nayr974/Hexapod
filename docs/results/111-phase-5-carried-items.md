@@ -2032,8 +2032,13 @@ filter was wrong, not the test -- and a fail-first that silently covers fewer
 tests than intended is the same shape as a grep for one spelling of a name.
 Re-run with every name spelled out, both row tests fail.
 
-### Gates for D.4's request id (2026-09-26T03:1xZ)
+### Gates for D.4's request id (re-taken after the merge, 2026-09-26T03:3xZ)
 
-`make lint` clean. `make test`: **6382 passed**, 25 skipped, 1 xfailed,
-388.34 s. `make test-orders`: **3 fresh orders, each green, each collecting the
-same 6407 tests in 221 files** (126855411, 753700810, 964474995).
+`make lint` clean. `make test`: **6409 passed**, 25 skipped, 1 xfailed,
+392.20 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6434 tests in 222 files** (1091683475, 1642464938, 773965358).
+
+Taken twice, the first (6382 passed; 126855411, 753700810, 964474995) voided by
+merging gx10-1's E.9 lever, which touched `row_keys.py`, `sev.py`, `tick.py` and
+added a test file -- importable code, so it voided the receipt and the whole
+thing was re-run.
