@@ -1768,6 +1768,50 @@ This is the prose-qualifier fault: the *number* in D.6 was right and the
 *sentence* generalised past it. A qualifier that says what a number means is
 checked against the rows the same way the number was.
 
+### D.6.2 — the day's split, and an engine-hour on an empty room (2026-09-26 01:53Z)
+
+**Written into this file 2026-09-26 02:2xZ, having existed only in a message and
+in `docs/tasks/106-sev-describe-cost-and-visibility.md:256` until then.** That is
+the task 33 E.1 shape — a reading recorded in a brief and not in results — and it
+was caught by an agent checking the citations this file's own D.6.3 rests on, not
+by me. The numbers below are unchanged; only their home is.
+
+**The split since the 08:22:31Z publish, n = 1,932** (the all-time control equals
+it, correctly: the field is new):
+
+| reason | result_class | n |
+|---|---|---:|
+| `model_none` | non_event | **1,782** |
+| *absent* | event | 121 |
+| *absent* | camera_narration | 29 |
+
+By trigger: **motion 1,909** (1,760 non-event), **lowmotion 23** (22 non-event).
+Overall non-event rate **93.4 %**, against 74 % on the first 31 rows.
+
+**`no_event_line` is 0 of 1,933**, and at this n that is a negative with power
+rather than a shrug: the rule of three puts the upper bound near **0.16 %**. The
+constant remains reachable in source (`NON_EVENT_NO_LINE`, `sev.py:1397`;
+truncation can reach it), so it is still "not yet observed" rather than
+unreachable — but the truncation path is rare rather than unmeasured.
+
+**AND IT IS NOT ONE OCCUPIED STRETCH.** His voice turns in the window: **9, all
+between 16:40:14Z and 16:48:09Z**. Presence: 11 enters, 6 leaves, 1 reappear,
+**last leave 18:23:33.256Z and nothing since**. Hourly: 08:31, 14:2, 16:141,
+17:413, 18:408, 19:449, 20:159, 21:117, 22:90, 23:74, 00:37, 01:12.
+
+**So after the room emptied: 1,286 describes over 7.47 hours, 1,264 finding
+nothing, at a mean 2.78 s each — 3,570 s, or 59.5 minutes of Tier A on an empty
+room.** Nearly an engine-hour in one evening to conclude 1,264 times that nothing
+had changed.
+
+**Reconciliation with D.6.3, because the two disagree by two rows and a reader
+will subtract them.** D.6.3's occupied/empty table sums to 622 + 1,289 = **1,911**
+motion rows; this section says **1,909** of 1,932. The readings were taken at
+01:53Z and 02:0xZ respectively and two motion rows arrived between them. Benign,
+and stated because an unexplained two is indistinguishable from an error in
+either population.
+
+
 ### D.6.3 — what a presence gate or a raised threshold would cost (2026-09-26 02:0xZ)
 
 For task 111 E.9, so Ryan decides with numbers. The window is the 08:22:31Z
