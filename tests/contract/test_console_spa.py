@@ -36,13 +36,27 @@ BUNDLE = REPO_ROOT / "console" / "index.html"
 CONTRACT = REPO_ROOT / "docs" / "contracts" / "console-api.md"
 TOKEN = "console-token-for-the-tests"
 
-#: The bound. The bundle measured 50,165 B / 14,862 B gzipped when it was
-#: written; the cap is generous enough that a Phase 7 view can be added and
-#: tight enough that a build step or a vendored library cannot arrive
-#: unnoticed. A bundle over this is not a failure of taste, it is a change of
-#: toolchain, and the brief's decision was "no build step, no node".
-MAX_BYTES = 128 * 1024
-MAX_GZIP_BYTES = 32 * 1024
+#: The bound. This is a WEIGHT BUDGET, and only that: a ceiling on what the
+#: head link ships to a browser on the LAN. It used to be asked to do a second
+#: job -- "tight enough that a build step or a vendored library cannot arrive
+#: unnoticed" -- and it was bad at that job, because size cannot tell 60 KB of
+#: this file's prose-heavy code from 60 KB of someone else's minified code.
+#: `test_no_line_is_minified_or_vendored` below is the direct detector now, and
+#: it is the one that fires on a change of toolchain. Raised for task 112 Part
+#: C, which turns one debugging wall into three modes: the bundle measured
+#: 50,165 B / 14,862 B gzipped when it was written and 92,935 B / 27,390 B at
+#: the end of Part B, which left 5,378 B of gzip -- about 330 lines of JS at
+#: this file's own density -- against a Part C surface several times that.
+MAX_BYTES = 384 * 1024
+MAX_GZIP_BYTES = 96 * 1024
+
+#: The toolchain tripwire the size cap was standing in for. Minified and
+#: vendored JavaScript is long-lined: a library pasted inline arrives as one
+#: line of tens of thousands of characters, and no amount of it is invisible
+#: under a per-line ceiling the way it was invisible under a total. Hand-written
+#: code does not come near this. Measured over the bundle at the end of Part B:
+#: 1,652 lines, median 58 chars, longest 522, second-longest 246.
+MAX_LINE_CHARS = 600
 
 #: `docs/contracts/console-api.md`'s route list, with every path parameter
 #: normalised to `{}`. Transcribed, for the reason `test_console_api.py` gives:
@@ -183,6 +197,26 @@ def test_the_bundle_stays_small(source: str) -> None:
     packed = gzip.compress(raw, 9)
     assert len(raw) <= MAX_BYTES, f"{len(raw)} B is over the {MAX_BYTES} B cap"
     assert len(packed) <= MAX_GZIP_BYTES, f"{len(packed)} B gzipped is over the cap"
+
+
+def test_no_line_is_minified_or_vendored(source: str) -> None:
+    """The toolchain decision, checked directly rather than through the size.
+
+    A bundler, a minifier or a library pasted inline all show up the same way:
+    one enormously long line. This is the assertion `test_the_bundle_stays_small`
+    used to be making by proxy, and it keeps making it after the cap is raised.
+    """
+    long_lines = [
+        (n, len(line))
+        for n, line in enumerate(source.splitlines(), start=1)
+        if len(line) > MAX_LINE_CHARS
+    ]
+    assert not long_lines, (
+        "minified or vendored code in the bundle: "
+        + ", ".join(f"line {n} is {width} chars" for n, width in long_lines)
+        + f" (the ceiling is {MAX_LINE_CHARS}); hand-written code does not"
+        " reach this, so a line this long is a build step or a library"
+    )
 
 
 # ------------------------------------------------- nothing outside this box

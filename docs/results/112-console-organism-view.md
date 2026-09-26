@@ -760,3 +760,61 @@ dry run and the migration header between them; the third went red on one order
 with the perception intermittent. Each red was a real find and none of them was
 the change under test being wrong -- which is what a whole-tree gate is for, and
 the most expensive thing in this task was also the most useful.
+
+## Part C
+
+### The bundle cap, raised before C.1 (2026-09-26)
+
+Part C could not start under the cap. Measured on `console/index.html` at the end
+of Part B:
+
+    total   92,935 B raw   27,390 B gzipped
+    js      82,548 B       23,860 B   (87.1% of the gzip)
+    css      7,956 B        2,698 B
+    html     2,399 B        1,137 B
+    old caps 131,072 B     32,768 B
+    left     38,137 B        5,378 B  -- 16% of the gzip cap
+
+At this file's own compression (3.5x) and its own density (~56 B/line over 1,469
+lines of JS), 5,378 B of gzip is **about 330 more lines of JavaScript**. C.1 alone
+is a three-mode shell, a status strip, a six-node map and the shared store; the
+existing Live wall took 1,469 lines to be one debugging wall. C.2's six domain
+cards, collection tables and entity pages, and C.3's SVG primitives, are several
+times C.1 again.
+
+The cap's own comment said what it was for: "tight enough that a build step or a
+vendored library cannot arrive unnoticed. A bundle over this is not a failure of
+taste, it is a change of toolchain." So it was a **proxy tripwire**, sized for one
+more view, and the growth it blocks here is a whole second mode rather than a
+toolchain change. Size is also a poor detector of the thing it was watching for:
+it cannot tell 60 KB of this file's prose-heavy code from 60 KB of someone else's
+minified code.
+
+Ruled by planning (task 112, `d854802b`) as proposed: one file stays, the caps go
+to **384 KiB raw / 96 KiB gzipped** (3x today's usage), and the proxy is replaced
+by the direct detector -- `test_no_line_is_minified_or_vendored`, a 600-char
+per-line ceiling. Minified and vendored JavaScript is long-lined: a library pasted
+inline arrives as one line of tens of thousands of characters, and no amount of it
+hides under a per-line ceiling the way it hid under a total. Measured over the
+bundle: **1,652 lines, median 58 chars, longest 522, second-longest 246.** The
+existing `test_the_bundle_is_one_file_with_no_build_step` (no `package.json`, no
+`node_modules`, no `dist`, no `src`, `console/` holding exactly `README.md` and
+`index.html`) and `test_the_bundle_references_nothing_outside_this_box` are
+unchanged and still carry the rest of the decision.
+
+**Seen to fail first.** With a 601-char line appended to the bundle:
+
+    E  AssertionError: minified or vendored code in the bundle: line 1653 is 601
+    E  chars (the ceiling is 600); hand-written code does not reach this, so a
+    E  line this long is a build step or a library
+    E  assert not [(1653, 601)]
+    FAILED tests/contract/test_console_spa.py::test_no_line_is_minified_or_vendored
+
+and the boundary checked in both directions: a **600**-char line passes, **601**
+fails. `test_the_bundle_stays_small` passed throughout, which is the point -- the
+line that would have arrived unnoticed under the old cap too is caught by the new
+test and not by the size.
+
+The raise and the new test are their own commit, landed **before** C.1's first,
+so no limit is raised in the commit that needs it. Both conditions were
+planning's; both were already the plan.
