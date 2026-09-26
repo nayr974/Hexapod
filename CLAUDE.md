@@ -507,6 +507,17 @@ other worker's box; a brief names the box it is for.
   engine death left Tier B inactive (task 53, 18:58Z). The rule to
   kill by PID is about identifying the process, not about bypassing
   its supervisor.
+- A pid comes FROM THE THING BEING STOPPED (the port it was started on,
+  its pidfile, its unit, or the `$!` of a process this session launched and
+  the child that process reports), never from a POSITION in a listing of
+  everything: on 2026-09-26 a clean-up ran `ss -ltnp | grep -oE 'pid=[0-9]+'
+  | head -1 | … kill`, the first pid of every listening socket on the speech
+  box, unfiltered; it hit the throwaway server it meant and could as easily
+  have hit the second pass on :18804 or nemo-speech on :18801, the 22 s
+  deafness of 2026-09-25 by another route (task 112 C.2, gx10-2,
+  self-reported; both STT units checked untouched). The by-PID rule's
+  wording did not catch it because nothing was matched; a positional pick is
+  worse than a pattern.
 - `pkill -x` is not the safe form of `pkill -f`: on this box a bench
   stand-in and the live service are routinely the same executable, so an
   exact-name match kills the robot's service as readily as a pattern
