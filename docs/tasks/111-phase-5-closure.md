@@ -418,6 +418,22 @@ diffing every `def test_` name against origin's side. Lands at the
 perception publish with D.1 (and gx10-1's E.9 lever and the 106 pause-row
 fix).
 
+## D.4's request id on origin (2026-09-26 03:29Z, gx10-2, a6e11a21)
+
+Correction to the brief: `data["id"]` was never read AND there was no such
+LedgerRow column, so the row is the column as well as the read. The column
+has NO DEFAULT, on task 46 Part S's precedent (a defaulted `system_sha` let
+one construction site build an incomplete row for four hours); both sites
+name their value, the embed's None since an embed sees no HTTP response.
+`LEDGER_FIELDS` caught the new column, as it exists to. Both halves read
+(non-streaming, and `_deltas_of` for every turn call); the id repeats per
+chunk so the taker keeps the FIRST, and anything not a non-empty string is
+ignored. Five tests, each against a mutation; a `-k` filter that matched
+one spelling reported one failure instead of two (the grep-one-spelling
+shape) and was re-run with every name spelled out. Receipt 6,409 / 25 / 1
+and three fresh orders after merging E.9's lever. gx10-1 lands it at the
+next brain restart. gx10-2 then on 112 B.5, the mute reader first.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
