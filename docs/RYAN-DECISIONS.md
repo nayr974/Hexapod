@@ -1,0 +1,138 @@
+# Decisions waiting on Ryan
+
+A running log, in plain words, of every choice that is yours and not the
+workers'. The planning session appends an entry the moment a question is put
+to you and moves it to "Answered" when you rule, with your words verbatim.
+Nothing operational waits on this file; the items here are design choices,
+judgements about the robot's behaviour, or things only you can see or hear.
+
+Started 2026-09-26 (you were away for the weekend). Newest at the top of
+each section.
+
+## Open
+
+### 1. Phantom guard at the mint (task 113)
+**What:** the robot creates a person id for any face detected eight times in
+five seconds, including a picture on the wall or background detail. The fix
+is to mint an id only for a face the tracker has seen move (or already
+recognises). The slow-pan tracker fix this depends on is live since 21:01Z.
+**Cost, measured:** a picture is never minted. A real stranger's id arrives
+about 2.6 s later than today. Presence is unchanged: the robot knows someone
+is in the room at the same moment either way. A person who never moves four
+pixels over a whole visit would be counted present but never get an id;
+history cannot count how often that happens, but a day of the new per-mint
+record will.
+**Recommendation:** yes. If you would rather see the count first, wait a day
+after 2026-09-26 21:01Z and ask for it.
+
+### 2. Hold face evidence longer, and lengthen the lenient window (task 113)
+**What:** a face out of view for more than 10 s cannot be re-matched at any
+similarity; its short-lived evidence is gone. And for 1.5 s after a match the
+robot accepts a similarity of 0.43 instead of 0.48, which most of your
+lighting-changed faces need. Two settings, moved together: the evidence hold
+(`PROV_TTL_S`, 10 s today, proposed 300 s) and the lenient window
+(`ANON_HYSTERESIS_WINDOW_S`, 1.5 s today, proposed to match the hold).
+**Cost, measured:** nothing new is stored on disk by either. Ceiling of about
+100 of the 486 lost identities measured over two weeks. The hold decides
+whether a returning face can rejoin at all; the window decides how far its
+appearance may have drifted when it does.
+**Recommendation:** yes to both, 300 s each. You choose the window's length if
+you want something shorter than the hold.
+
+### 3. Save faces sooner (task 113)
+**What:** today a face is saved for later matching only after 20 s of facing
+the camera. Lowering that floor would save faces of people who were only
+briefly present.
+**Cost, measured:** it would have helped in 17 of 486 cases at a 5 s floor,
+and only ONE case that item 2 does not also cover. It keeps more faces on
+disk, which is a privacy choice.
+**Recommendation:** no.
+
+### 4. A picture at the far left edge of the robot's view?
+**What:** one anonymous identity was recognised as you exactly once over a
+six-hour stretch when your nearest conversation was an hour and a half away,
+and a report two weeks ago had already flagged the same identity. The largest
+clusters of never-recognised "people" sit at the extreme left and right edges
+of the camera's view (about 45 to 48 degrees off axis).
+**Question:** is there a picture or poster with a face near the far left or
+far right edge of what the robot sees from its usual spot?
+
+### 5. The two deleted engine logs (tasks 61 and 64)
+**What was done:** two engine container logs held in memory on the brain box
+for your decision were deleted unread by the brain box's own clean-up sweep
+on 2026-09-26 at 14:49Z. The hold rested on a date comparison that the box's
+own earlier commit had moved. Both memory recordings they sat beside were
+already saved. The outcome is the one I had recommended, but the decision
+was yours and was taken for you by accident.
+**Nothing to decide;** here so you know.
+
+### 6. The muted microphone
+**What:** the console mute has been on since 2026-09-25 18:19:17Z, set ten
+seconds after your last turn, almost certainly by you on leaving. Nobody has
+touched it. The robot cannot hear until you release it.
+
+### 7. Pi write permission in the brain box's session
+**What:** the brain box's Claude session was denied permission to write files
+on the Pi over ssh. Until you add a rule in that session, two things cannot
+deploy: the head tap to mute and unmute (built, `BODY_TOUCH` goes on in the
+env at deploy), and the daemon bind (task 111 E.3).
+
+### 8. Your look at the new console
+**What:** the organism view is live: Home with the six-domain map (World,
+Perceive, Feel, Think, Act, Remember), a page per domain, object and person
+detail pages, charts on Feel and Act, the robot controls under Settings.
+Screenshots were sent with invented numbers. Your reading is the acceptance;
+say what is wrong or missing.
+
+### 9. Your ear on the speech changes
+**What:** live since 2026-09-26 03:36Z: the tag-first cue protocol (task 109),
+the two-line recap of the robot's last reply in its prompt (task 110), short
+timestamps in the conversation log, the second-pass transcriber (task 108),
+and the empty-final fix. Say whether the robot references its own previous
+line correctly, whether transcription is better, and whether anything reads
+worse.
+
+### 10. The first LOOK after the aiming fix
+**What:** the robot now aims a look in its body frame when the object's row
+carries a pose (task 111 D.6). Ask it to look at something it has seen since
+2026-09-26 14:01Z; older rows fall back to the old behaviour. The log line
+says `in body` when the fix applied.
+
+### 11. What [LOOK:] should mean, and the empty-room camera gate (task 111 E.8, E.9)
+**E.8:** the robot's look tool fails when the named object has not been seen
+in the last 60 s. Recommended: look toward where it was last seen.
+**E.9:** a lever is built and off that stops the camera describer firing on
+an empty room (motion without presence), with about a 20-minute grace after
+the last person leaves. Turning it on is a knob flip. An empty room cost an
+engine-hour a day before.
+
+### 12. A short camera recording for task 113
+**What:** when convenient and in front of the robot, one recording of you
+arriving, turning your head away and back, stepping out of frame and back
+within ten seconds, and standing still while the robot pans. It replays
+through the real pipeline to prove the identity fixes. Not held for.
+
+### 13. The rest gate's first wake
+**What:** the sleeping gate is enforcing (task 111). Its first real stir and
+wake with you present is a reading nobody else can take.
+
+### 14. The Phase 5 memory reset
+**What:** you said the robot's memory is cleared once brain and cortex
+development is done. Phase 5 closure ends with it. Say when.
+
+### 15. What comes after task 113
+**What:** Phase 6 as planned (depth camera, base) is out of the rewrite's
+scope by your word; the console (Phase 7) is built. Task 113 is the first
+perception slice beyond that. What you want next is a planning question for
+your return.
+
+### 16. Smaller, when you get to them
+- Danger ops (reset, redeploy, wipe) in the console's Settings: built only if
+  you want them.
+- Looking at people (`LOOK_AT_PERSONS`) is off by your word; say when.
+- The embed half of the request-id check completes itself the first time you
+  talk to the robot.
+
+## Answered
+
+(none yet)

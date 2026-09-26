@@ -1617,6 +1617,12 @@ other worker's box; a brief names the box it is for.
   nominal p is reported as nominal, with the boundary it clears and the
   one it does not.
 - Review results by reading the files, then write the next brief.
+- Every question put to Ryan is appended to `docs/RYAN-DECISIONS.md` the
+  moment it is asked (what, the measured cost, the recommendation, what is
+  ready), in plain words, and moved to its "Answered" section with his words
+  verbatim when he rules; the handoff's return list points at that file
+  rather than repeating it (Ryan, 2026-09-26: "Keep a log of the decisions or
+  choices I need to follow up on as I am away right now").
 - A brief's operational verb (an install, a reload, a restart, a copy)
   is read against the target box's own files before it is written, and
   a verb that is right on one box is named as that box's. On 2026-09-23

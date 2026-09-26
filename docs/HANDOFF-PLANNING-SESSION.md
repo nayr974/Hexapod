@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 23:58Z: Ryan, verbatim: "Keep a log of the decisions or choices I need to follow up on as I am away right now". docs/RYAN-DECISIONS.md created with sixteen entries (the three task 113 choices with recommendations, the wall-picture question, the deleted logs as a thing done, the mute, the Pi permission, the console look, the speech changes, the first LOOK, E.8/E.9, the recording, the rest gate, the memory reset, what comes after 113, the small items). CLAUDE.md rule: every question to him goes there when asked; the return list points at it
+
 ## 2026-09-26 23:52Z: 113 publish 2 (perception child 3851332, 23:49:31Z) and the brain restart (child 3870436, 23:50:55Z) TAKEN on 16dc5dd3, every pre-check gating, the directives-only unit check in first use. B.1.1's first row: 537 of 804 head-motion shifts (67 percent) were sub-threshold and are now held where before they were discarded; the blind band measured in a still room. Four rules wait for a face or a head movement (minted row, key edge, person yaw_frame, bumps_from_residual under a pan); nobody in the room for 29 h. test-orders to be run for the record on a quiet stretch
 
 ## 2026-09-26 23:42Z: 113 B.2, B.1.1 and the pair sweep (gx10-2, 0548c80b) and C.1, tools/churn_metric.py (e12244d0), on origin. The second perception publish and brain restart are due on gx10-1; gx10-2 to the person page's mint story. Check-in 23:41Z: both boxes active within the hour, no nudge
