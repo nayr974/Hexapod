@@ -230,3 +230,38 @@ a weaker guarantee than a driven one.
 The byte-for-byte fall-through is asserted by rebuilding the frame with
 `v2.build_look_at` from the route's own `yaw_deg` and comparing whole frames,
 not fields.
+
+### D.6's premise CORRECTED by gx10-1's landing (2026-09-26 14:04Z)
+
+I wrote, in D.6's commit message and in the section above, that "every object
+row in the store reads `head_camera` until perception has run against a body
+reporting a pose". **That is refuted.** gx10-1's read after the D.1 landing: the
+first `entities` rows the new perception child wrote carry `yaw_frame body` with
+all four columns filled and `pose_age_s` 66 to 171 ms, and `state.body_pose` is
+rewritten continuously (`pose_seq` 954). The Pi publishes pose. **The no-pose
+path is the fallback, not the state.**
+
+What that changes, and what it does not:
+
+* **The code is right either way**, because the frame decides and not the
+  presence of a number. That is the whole reason it was built to read
+  `yaw_frame` rather than to test for a null.
+* **D.6 is a live behaviour change on landing, not a latent one.** Every look
+  that resolves will be aimed in the body frame from the moment it lands, where
+  before it was aimed in the camera frame and called absolute. That is the fix,
+  and it is worth saying plainly that it takes effect immediately rather than
+  waiting for a pose that has been arriving all along.
+* **It will not be VISIBLE yet**, which is gx10-1's own honest limit: the head
+  sits at about zero (`head_yaw_deg` −0.04), the one attitude at which the two
+  frames agree, so the correction is currently near-nil. A non-trivial
+  correction needs a row written while the head is panned, and the head is not
+  to be moved to manufacture one.
+* **The log line is now the thing to read.** It carries the frame precisely so
+  the first `[LOOK:` turns after this lands say which branch answered without a
+  trip to the store -- and with the pose live, the expected reading is `in body`.
+
+My claim came from gx10-1's own earlier figure -- all 29,861 object rows at
+`located 0` and `frame head_camera` -- which is true of rows written BEFORE 0017
+and says nothing about what perception writes after it. A statement about the
+rows in the store is not a statement about the writer, which is this task's own
+recurring lesson arriving one more time.
