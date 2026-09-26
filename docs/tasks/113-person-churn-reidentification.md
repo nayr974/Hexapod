@@ -347,6 +347,39 @@ for the historical population (D.1's columns on 66 rows only) the
 correction is unavailable and is a named limit. A.3 running; A.5 follows on
 the same agent.
 
+## The motion guard IS a picture-frame discriminator, and the two eras (2026-09-26 17:41Z record; gx10-1)
+
+Both checks resolved from source and live counters. TODAY the compensation
+is real: tick.py:1172 constructs `HeadPoseMotion(pose)` for the
+`TrackManager`, and `Track.translate` (:700-710) shifts the bbox, the whole
+centre history and the landmarks by the camera-motion delta, so a wall
+picture under a pan does not accumulate centre spread. `MIN_BBOX_MOTION_PX`
+5.0 carries upstream's own reason, "picture frames and other static YuNet
+hallucinations never cross this bar" (presence.py:1146-1150 via
+pixel_scale.py:70, rescaled 0.8333x), `MIN_BBOX_MOTION_SAMPLES` 4, once set
+stays set. The newest tick_summary (17:38:59Z): `persons.tracker.camera_motion`
+shifts 180,310, skipped_no_pose 40, bumps 27,749; per-process cumulative
+(3.62 h at 14 Hz is about 182,500 ticks). So the tracker ALREADY HAS the
+phantom discriminator Ryan needs, designed as one, and only `unknown_stable`
+consults it. BUT `HeadPoseMotion` degrades to `NoCameraMotion` (0, 0) when
+the pose is missing or older than `POSE_STALE_S` (track.py:460-465), the
+camera-motion counter is absent on 3,353 of 19,584 tick rows, and the pose
+feed begins 2026-09-15T00:11:42Z against presence history from 09-12: in the
+uncompensated era a pan moved a static object's centre far past 5 px, so a
+wall picture WOULD have been motion-validated, and once set it stays set.
+Consequences for A.5, adopted: STATIC ("never motion_validated") is a LOWER
+BOUND on phantoms, said in those words; every class split at
+2026-09-15T00:11:42Z with a pid spanning the boundary its own third group;
+`motion_validated` lives in the track's snapshot dict (track.py:882) and if
+that snapshot is not persisted the discriminator is a named limit for the
+historical population, not a column; where a pose exists STATIC is against
+the head-yaw-corrected bearing. For Part B: `skipped_no_pose` (40 in
+180,310 today) is the instrument for how often a guard built on motion
+compensation would be blind; the degradation is silent, so the guard reads
+the counter rather than trusting the mechanism. The guard's shape sharpens:
+admission and the mint consult `motion_validated` for UNKNOWN tracks, the
+constant and its reason already in the tree.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
