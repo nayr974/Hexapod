@@ -489,6 +489,36 @@ CLAUDE.md's fixture rule. B.6 next on gx10-2: a live-shaped local copy
 committed with a dry run for gx10-1's mincore read; nothing lands on the
 live store from gx10-2.
 
+## The card plan's final tally (2026-09-26 08:46Z, gx10-1, 57a6cbfd); D6 still open, RULED into B.6
+
+Of the plan's twenty-six: 17 DEFECT repaired, 2 YOUNG FIELD, 1 empty
+population (D14: `turn_null_run` has two production call sites whose
+branch has never fired, 0 rows all-time; a card saying "never happened" is
+a reading, not a gap), 2 outside the taxonomy, 1 open (D6), and B.6's
+predicate outstanding. Of the fifteen "no writer ever wrote it": twelve
+real, two young fields, one empty population, one of the twelve overstated
+2.5x in its field count; the three misses are one fault, a census cannot
+tell "nobody writes this" from "nobody has written it yet" or "the
+branch never fired". Two understatements: `affect.marks[]` matched five
+names of which four were dead (the symptom right, the cause fourfold
+light), and the rest beats do exist as moments with `source="rest"`, a
+different row and a different card question; an absent field and a field
+looking in the wrong place are different defects. D6 OPEN: route 11 fixed
+the DOMAIN reader (`items: None` to `concerns`) and the OVERVIEW reader at
+`overview_views.py:345-356` is a second call site still reading
+`preocc["text"]` and `preocc.get("ts")` (verified at HEAD) where the row
+carries `concerns[]` of `{id, concern, beat_ids, strength, born, last}`, so
+a live preoccupation reads `{present: False, chars: 0, age_s: None}`. Its
+comment ("THE LENGTH, NOT THE TEXT ... never what it says") is the
+privacy discipline applied exactly right on a field it has never once
+received: care and correctness are independent. RULED: D6 lands with B.6
+on gx10-2, not as its own group: the overview reads `len(concerns)` and
+the age of the newest `last`; `concern` is Ryan's words and the badge
+carries a count and an age, never a char count of the text either, since
+the length of one concern is closer to content than the length of a
+text blob was; the fixture is built by calling the preoccupation writer,
+and the discriminating row is one the old reader reports absent.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
