@@ -655,6 +655,36 @@ rides the same perception publish. The stale results 113 line (A.3's
 section citing persons.py:1238-1239) is gx10-1's to fold when it next
 touches the file.
 
+## B.0, A.2 and B.0.2 ON ORIGIN (1843db50); B.1 PRICED and RULED (2026-09-26 19:10Z record; gx10-2)
+
+Merge receipt green: lint clean, 6,599 passed, three orders at 6,624 in 225
+files. B.1 priced in the harness only, at the deployed 14 Hz: today a
+picture on the wall is validated at every pan rate below the gate (1.571 s
+at 0.20 deg/s, 0.857 s at 0.40, 0.500 s at 0.79) and never at 0.81 and
+above; with the residual carried the picture is NEVER validated at any
+rate; a real person validates at every rate at 0.571 s against 0.286 to
+0.571 s today, the worst case 0.285 s later, asserted under half a second.
+B.1 is not a trade: it removes the phantom path entirely for a quarter of a
+second of validation delay at the fastest pans. The 0.80 deg/s reproduced
+from the code side after a correction of gx10-2's own: VIEWPOINT_SHIFT_PX is
+a PER-TICK threshold, so the angular rate it corresponds to depends on the
+pull rate (0.05721 deg per tick is 0.4577 deg/s at 8 Hz, 0.5721 at 10 Hz,
+0.8009 at the deployed 14 Hz); the blind band widens as the robot looks
+faster, so a future pull-rate change moves it without anybody touching the
+threshold; the harness takes the rate as a parameter and prints it on every
+row. Implemented entirely inside a `CameraMotion`, the seam TrackManager
+already takes (hold what is below the gate, add it to the next tick, emit
+when it crosses), the threshold imported. RULED: B.1 is a DEFECT FIX (a
+measured delta discarded rather than carried) with no behaviour trade, so
+it does not wait for Ryan's decision: gx10-2 builds it in perception behind
+the same seam, tests seen to fail on today's code at 0.79 deg/s and to pass
+at 0.81 both ways, the harness's table re-run against the real module, and
+it lands at the perception publish with B.0, B.0.1, B.0.2 (and B.0.3 when
+gx10-1 has it), perception first; Ryan may veto on return. The policy
+choices (the mint guard, the in-memory hold) still wait for him. B.1's
+harness rows land with the fork, drift and guard-pricing sequences in one
+receipt; no separate push needed.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
