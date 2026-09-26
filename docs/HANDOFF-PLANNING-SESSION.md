@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 12:55Z: the scratch sweep dry-run (gx10-1): 29 of 47 directories removable, none removed yet. The keep clause recovered two uncommitted 1 Hz engine-load records: bench/61 lacked a whole second boot (the host-memory phase's own record), and bench/64's committed memwatch is a 189-line byte-exact prefix of a 2,209-line run, so results 64's readings stop at 17:14Z of a three-hour run (the task 58 fault again). Pushed 63941f6b. Ruled: dated corrections in results 61 and 64; the two container logs go to ~/bench-archive with sha256, never committed; empty dirs and __pycache__ go; the unidentified dirs listed by name and size only
+
 ## 2026-09-26 12:44Z: C.1 LIVE on the console (gx10-1 12:31Z: 200, 112,850 bytes, byte-identical, no restart; the bundle is unauthenticated by design, so no token was handled). Worktree sweep removed one of nine; a cwd check caught a running agent's 525 MB worktree created between the listing and the sweep (CLAUDE.md). The 1.1 GB on /dev/shm is forty unregistered bench-scratch dirs from thirteen tasks; ruled a per-task criterion (results file written, bench/NN committed after the dir's newest mtime) for gx10-1 to apply and list
 
 ## 2026-09-26 12:31Z: my D.6-first order to gx10-2 was stale on both counts (the objects path has no head yaw to add, refused at 01:29Z; LOOK is LATENT, one resolve in eleven days) and gx10-2 held and asked with the source. Corrected: C.2 (started) continues; then D.1, then D.6 behind it reading D.1's compensated angle, then the tr edge; the refusal-only half not taken
