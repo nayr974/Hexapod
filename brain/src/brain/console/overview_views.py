@@ -140,6 +140,40 @@ def _num(value: Any) -> float | None:
     return float(value) if isinstance(value, int | float) else None
 
 
+def _preoccupation_badge(row: Any, now: float) -> dict[str, Any]:
+    """How many concerns and how recently one moved. Never a length, never text.
+
+    TASK 112 B.5 / D6. `mind/preoccupation.py` writes `concerns[]` of
+    `{id, concern, beat_ids, strength, born, last}`; `concern` is Ryan's words.
+    `last` is the newest touch on each, so the badge's age is the freshest of
+    them -- which is the question "is there something on its mind right now".
+    """
+    concerns = row.get("concerns") if isinstance(row, dict) else None
+    if not isinstance(concerns, list) or not concerns:
+        return {"present": False, "n": 0, "age_s": None}
+    stamps = [_epoch_of(c.get("last")) for c in concerns if isinstance(c, dict)]
+    freshest = max((t for t in stamps if t is not None), default=None)
+    return {
+        "present": True,
+        "n": len(concerns),
+        "age_s": None if freshest is None else round(max(0.0, now - freshest), 3),
+    }
+
+
+def _epoch_of(value: Any) -> float | None:
+    """A `last` stamp as an epoch. The writer stores a float; an ISO string is
+    accepted because `_age` has always taken both and a badge is not the place
+    to be strict about which the writer chose."""
+    if isinstance(value, int | float) and not isinstance(value, bool):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return _dt.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+    return None
+
+
 def _muted_of(state_rows: Any) -> bool | None:
     """The mute, through `body/mute.py`'s own reader. See `act.muted`."""
     from ..body.mute import MUTE_STATE_KEY, muted_from_row
@@ -345,15 +379,22 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     preocc = state.get("mind.preoccupation") or {}
     rhythm = state.get("mind.rhythm_now") or {}
     think = {
-        #: THE LENGTH, NOT THE TEXT. A preoccupation is Ryan's words; the badge
-        #: needs to know there IS one and how old, never what it says.
-        "preoccupation": (
-            {"present": True,
-             "chars": len(preocc["text"]),
-             "age_s": _age(preocc.get("ts"), now)}
-            if isinstance(preocc.get("text"), str) and preocc["text"]
-            else {"present": False, "chars": 0, "age_s": None}
-        ),
+        #: TASK 112 B.5 / D6. **THE SECOND READER OF ONE ROW, AND I FIXED ONLY
+        #: THE FIRST.** Route 11 re-pointed the domain page at the writer's
+        #: `concerns[]` and this call site went on reading `preocc["text"]` and
+        #: `preocc.get("ts")`, neither of which `mind/preoccupation.py` writes --
+        #: the row is `concerns[]` of `{id, concern, beat_ids, strength, born,
+        #: last}`. So a live preoccupation read `present: False` here while the
+        #: domain page listed it. One row, two readers, one fixed; found by
+        #: gx10-1's tally and not by my own grep, which is the lesson.
+        #:
+        #: NO LENGTH AT ALL, and that is a tightening on the old comment. The
+        #: badge used to carry the text blob's `chars`; a per-concern character
+        #: count is CLOSER to content than that was, because `concern` is Ryan's
+        #: words and a count of one of them is a fingerprint of a single
+        #: sentence. The badge carries HOW MANY and HOW OLD, which is all it
+        #: needs to say there is something to look at.
+        "preoccupation": _preoccupation_badge(preocc, now),
         "rhythm_cell": rhythm.get("cell") if isinstance(rhythm.get("cell"), str) else None,
     }
     #: TASK 112 B.5: `route_last` and `intent_last` are GONE -- see the note

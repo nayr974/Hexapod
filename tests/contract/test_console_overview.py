@@ -60,9 +60,12 @@ def test_no_text_of_his_reaches_any_field(seeded):
         assert phrase not in blob, phrase
 
     #: A preoccupation is his words. The badge carries whether there is one,
-    #: how long it is and how old -- never the text.
+    #: HOW MANY and how old -- never the text and, since task 112 B.5 / D6, not a
+    #: length either: a per-concern char count is closer to content than the old
+    #: text-blob length was, because `concern` is one sentence of his.
     pre = body["think"]["preoccupation"]
-    assert set(pre) == {"present", "chars", "age_s"}
+    assert set(pre) == {"present", "n", "age_s"}
+    assert "chars" not in pre, "a length of one concern is a fingerprint of it"
 
 
 def test_it_makes_one_query_per_table_at_most(seeded):
@@ -481,3 +484,46 @@ def test_the_describe_rate_counts_the_event_that_exists(seeded):
     assert got["perceive"]["describes_per_min"] is not None
     assert got["perceive"]["describes_per_min"] > 0.0
     assert "describe" not in overview_views.LEDGER_EVENTS
+
+
+def test_the_preoccupation_badge_reads_the_writers_concerns(seeded):
+    """TASK 112 B.5 / D6. **ONE ROW, TWO READERS, AND ROUTE 11 FIXED ONE.**
+
+    The domain page was re-pointed at `concerns[]` and this badge went on reading
+    `preocc["text"]`, which no writer emits -- so a LIVE preoccupation read
+    `present: False` here while the domain page listed it. Found by gx10-1's
+    tally, not by my grep.
+
+    THE DISCRIMINATING ROW IS THE UNTIDY ONE: a row with concerns and NO `text`
+    key at all, which is what the writer actually produces. A row carrying both
+    would pass under either reader.
+    """
+    from mind.preoccupation import STATE
+    from mind.residents import write_state
+
+    secret = "the thing he keeps coming back to"
+    write_state(seeded, STATE, {
+        "concerns": [
+            {"id": "c1", "concern": secret, "strength": 0.8,
+             "born": 1_790_000_000.0, "last": 1_790_000_500.0},
+            {"id": "c2", "concern": "another thing", "strength": 0.3,
+             "born": 1_790_000_100.0, "last": 1_790_000_900.0},
+        ],
+    }, writer="test-b6")
+
+    pre = overview_views.overview(seeded, now=1_790_001_000.0)["think"]["preoccupation"]
+    assert pre["present"] is True, "a live preoccupation read present: False"
+    assert pre["n"] == 2
+    #: The age is the FRESHEST `last`, which is the question "is there something
+    #: on its mind right now" -- 1_790_000_900 against a now of 1_790_001_000.
+    assert pre["age_s"] == 100.0
+    assert secret not in repr(pre)
+
+
+def test_an_empty_concerns_list_is_absent_and_not_present_with_zero(seeded):
+    from mind.preoccupation import STATE
+    from mind.residents import write_state
+
+    write_state(seeded, STATE, {"concerns": []}, writer="test-b6")
+    pre = overview_views.overview(seeded)["think"]["preoccupation"]
+    assert pre == {"present": False, "n": 0, "age_s": None}
