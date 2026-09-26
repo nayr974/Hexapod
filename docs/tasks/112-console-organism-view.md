@@ -348,6 +348,29 @@ not support, with rulings:
    `camera_ok` every tick). Added to CLAUDE.md's fixture rule.
 6. The `marks.py` citation corrected in CLAUDE.md and this file.
 
+## Ruling 3 CORRECTED (2026-09-26 07:28Z; gx10-1's measurement at 139308dd)
+
+The per-FINAL restore I ruled is a no-op: `total_ms` appears only on the
+FINAL row, so its points equal `COUNT(DISTINCT run_id)` on every one of
+seven days (163/163, 42/42, 128/128, 45/45, 84/84, 51/51, 45/45) with or
+without the dedupe, while `ttft_ms` really was plotted about twice. Route
+9's REPAIR was right; the NUMBER beside it is wrong, and cannot be a
+constant: runs a day ranged 42 to 163 in the week (19-day median 128), so
+`per_day: 23` understates by 2x to 7x and 46 fit a quiet day only. The
+bimodal-mean trap of results 100 F. RULED: `per_day` constants leave
+`series_views.py`; the reach a series reports is the SPAN of the rows the
+scan actually returned (first to last `ts` of that source inside the cap),
+read from the table at request time, which is group 3's "recompute the
+reach honestly" applied to the run series too; the doc comment carries
+gx10-1's measurement with its date so nobody derives a third figure. The
+struck instruction ("restore total_ms to one point per FINAL") is
+withdrawn from gx10-2. Ruling 1 carries gx10-1's distinction verbatim in
+the plan: the console may show the intent text to Ryan; every fixture,
+results file, census and agent transcript treats it as `turns.text`.
+Ruling 2's prerequisite is "wire the bind" (`record_bind` exists at
+`route.py:808-827`; no production caller; 0 rows), never "write the
+writer".
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
