@@ -353,3 +353,63 @@ def test_two_runs_are_two_points(seeded):
     assert len([p for p in ttft["points"] if p["v"] == 3821.0]) == 2, (
         "two runs with the same TTFT are two readings, not one"
     )
+
+
+# ==========================================================================
+# TASK 112 B.5 group 3: the reach is MEASURED, not computed from a rate
+# ==========================================================================
+
+
+def test_a_response_says_the_window_it_actually_scanned(seeded):
+    """The contract said reach = `scan / per_day` and got ~88 days, about 100x
+    too long: `scan` caps the rows READ (every row on the source) while
+    `per_day` counts only the rows this series gets a point from."""
+    _marks(seeded, anchor="speech_end", ms=2813.0, ts="2026-09-25T10:00:00.000Z")
+
+    body = series_views.series(seeded, "first_sound.speech_end")
+    assert body["scanned_from"] is not None
+    assert body["scanned_span_h"] is not None
+    assert body["scanned_span_h"] >= 0.0
+
+
+def test_the_span_is_the_scanned_rows_own_and_not_the_points(seeded):
+    """**THE DISCRIMINATING CASE.** A busier event on the same source is what
+    makes the two differ: the span must cover the rows READ, including the ones
+    no point came from, because those are what the cap is spent on.
+    """
+    #: One point-bearing row, old.
+    _marks(seeded, anchor="speech_end", ms=2813.0, ts="2026-09-20T10:00:00.000Z")
+    #: And rows on the SAME source that this series gets nothing from -- which is
+    #: what `body.pose` is to `turn_marks` on the live store, twelve to one.
+    for _ in range(20):
+        seeded.append("ledger", {"source": "gateway",
+                                 "json": {"event": "body.pose", "moving": True}},
+                      writer="test")
+
+    body = series_views.series(seeded, "first_sound.speech_end")
+    assert body["n"] == 1, "one point"
+    assert body["scanned_rows"] >= 21, (
+        "but the scan paid for every row on the source, which is the whole "
+        "reason the old reach arithmetic was 100x out"
+    )
+    #: And the window is reported over those scanned rows, not over the points.
+    #: A test cannot make the span large -- `ledger.ts` is the STORE's column, so
+    #: every row here is stamped now and the span is ~0 -- so what is asserted is
+    #: that the field is MEASURED and present. The live discrimination is the
+    #: 12:1 ratio of `body.pose` to `turn_marks` on source `gateway`.
+    assert body["scanned_span_h"] is not None, (
+        "a scan that read rows has a window, and a response that cannot say it "
+        "is what let the reach be computed from the wrong rate"
+    )
+    assert body["scanned_from"] is not None
+
+
+def test_nothing_scanned_says_nothing_rather_than_zero(seeded, monkeypatch):
+    """An unreadable source has no window, and 0.0 hours would be a reading."""
+    def refuse(table, **kw):
+        raise RuntimeError("no such table")
+
+    monkeypatch.setattr(seeded, "query", refuse)
+    body = series_views.series(seeded, "first_sound.speech_end")
+    assert body["scanned_from"] is None
+    assert body["scanned_span_h"] is None

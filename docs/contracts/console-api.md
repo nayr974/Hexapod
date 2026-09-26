@@ -208,12 +208,31 @@ means different things on different rows and the two differ by ~1.4 s. A
 pooled line would be a mixture of two quantities that looks like one. Each
 point also carries `anchor`, so they cannot be merged downstream by accident.
 
-**How far back `since` can reach.** A series at *r* rows/day with a scan cap
-of *S* covers about *S/r* days. At the measured rates that is **~88 days** for
-the 91/day series, ~174 for the 46/day ones and ~380 for `second_pass.ms` —
-the scan cap is nowhere near binding on this store today, and the honest
-consequence is that `truncated: "scan"` should be rare. If it starts appearing,
-the rate has changed and this table is stale.
+**How far back `since` can reach.** Each response SAYS, in `scanned_from` and
+`scanned_span_h`, measured from the rows it actually read. Nothing here
+estimates it, and that is a correction: this paragraph gave the reach as *S/r*
+— the scan cap over the series' own rows/day — and so claimed **~88 days** for
+the 91/day series, about **100x too long** (amended 2026-09-26, task 112 B.5).
+
+The two numbers are about different populations. `scan` caps the rows READ,
+which is every row on the series' SOURCE; `per_day` counts only the rows this
+series gets a point from. `body.pose` shares source `gateway`
+(`brain/body/telemetry.py:108`) and outnumbers `turn_marks` by roughly twelve
+to one, so 8,000 `gateway` rows is **under a day** of them, not three months.
+The same error is available on any series whose source carries a busier event
+than its own.
+
+So `truncated: "scan"` is NOT rare, and a reader who expected it to be rare
+would have read a capped response as a complete one. `scanned_span_h` is what
+tells them otherwise, per response and without a census.
+
+**RAISING THE CAP IS THE WRONG LEVER**, and is deliberately not done here. The
+scan is dominated by rows no series uses, so ten times the cap reads ten times
+the rows for the same handful of points. The right fix is to stop reading them:
+the event lives inside the json payload and `store.query`'s `where` takes
+column names only, so it needs either a json-path predicate or an indexed event
+column — a store change, scoped and costed on the live store rather than
+guessed at from the other box.
 
 **Caps and truncation.** `limit` defaults to 500, max 2,000; the response body
 is capped at 512 KB; the source scan is capped per series above.

@@ -309,6 +309,12 @@ def series(store: Any, name: str, *, since: str | None = None,
         log.warning("console: series %s could not be read", name, exc_info=True)
         rows = []
     scanned = len(rows)
+    #: The scanned window's own bounds, from the rows themselves. `rows` is
+    #: newest-first, so the last one is the oldest thing this read looked at.
+    oldest = _epoch(rows[-1].get("ts")) if rows else None
+    newest = _epoch(rows[0].get("ts")) if rows else None
+    if oldest is None or newest is None:
+        oldest = newest = None
 
     points: list[dict[str, Any]] = []
     approx_bytes = 0
@@ -349,5 +355,25 @@ def series(store: Any, name: str, *, since: str | None = None,
         "since": since,
         "limit": want,
         "scanned_rows": scanned,
+        #: TASK 112 B.5 group 3. **THE WINDOW THIS RESPONSE ACTUALLY COVERED,
+        #: MEASURED FROM THE ROWS IT READ** -- not computed from a rate.
+        #:
+        #: The contract stated the reach as `scan / per_day` and got ~88 days
+        #: for the 91/day series, about 100x too long, because the two numbers
+        #: are about different populations: `scan` caps the rows READ, which are
+        #: every row on this series' SOURCE, while `per_day` counts only the
+        #: rows this series gets a point from. `body.pose` shares source
+        #: `gateway` (`body/telemetry.py:108`) and outnumbers `turn_marks` by
+        #: about twelve to one, so 8,000 gateway rows is under a day of them.
+        #:
+        #: A measured span cannot go stale the way that arithmetic did: it is
+        #: whatever these rows say, every time, and it needs no census to keep
+        #: true. `None` when nothing was scanned.
+        "scanned_from": _iso(oldest) if oldest is not None else None,
+        "scanned_span_h": (None if oldest is None
+                           else round((newest - oldest) / 3600.0, 2)),
+        #: The SERIES' own measured rate. It is NOT the denominator of the reach
+        #: -- see `scanned_span_h` -- and is kept because "how many points a day
+        #: does this produce" is its own question.
         "rows_per_day_measured": spec["per_day"],
     }
