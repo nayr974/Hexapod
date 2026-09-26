@@ -1,0 +1,71 @@
+# task 113 Part A.2, gx10-2, run at 2026-09-26T17:46:13.311098+00:00
+# the deployed stages on scripted detections; no store, no camera, no detector
+
+CONSTANTS, read from the modules
+  ANON_THETA               0.48
+  ANON_THETA_PRE           0.39999999999999997
+  MINT_FRAMES              8
+  MINT_WINDOW_S            5.0
+  PROV_TTL_S               10.0
+  ANON_WAKE_DWELL_S        20.0
+  CONSOLIDATE_MIN_PAIRS    3
+  IOU_MATCH                0.5
+  MIN_BBOX_MOTION_PX       4.166666666666667
+  VIEWPOINT_SHIFT_PX       0.8333333333333334
+
+THE PHANTOM: one fixed bbox, one stable embedding -- a picture on a wall
+  minted at tick   8  (1.000 s)
+  admitted at tick 8
+  person.enter at  8
+  motion_validated False   status identifying
+  after 50 s: pids ['f6b435'], banked 1 prototype(s), withheld 152
+
+THE SAME PICTURE UNDER A SIMULATED HEAD PAN
+   px/tick  told?  motion_validated          status
+       0.0  False             False     identifying
+       0.0   True             False     identifying
+       0.4  False              True  unknown_stable
+       0.4   True              True  unknown_stable
+       0.5  False              True  unknown_stable
+       0.5   True              True  unknown_stable
+       0.8  False              True  unknown_stable
+       0.8   True              True  unknown_stable
+      0.83  False              True  unknown_stable
+      0.83   True              True  unknown_stable
+      0.84  False              True  unknown_stable
+      0.84   True             False     identifying
+       1.0  False              True  unknown_stable
+       1.0   True             False     identifying
+       2.0  False              True  unknown_stable
+       2.0   True             False     identifying
+       8.0  False              True  unknown_stable
+       8.0   True             False     identifying
+  the boundary is VIEWPOINT_SHIFT_PX 0.8333333333333334: a pan too slow to be
+  COMPENSATED still accumulates past MIN_BBOX_MOTION_PX 4.166666666666667 and validates
+
+LEVER 1: the bank floor (ANON_WAKE_DWELL_S)
+   dwell_s  attentive  banked  withheld   surface
+       5.0       True       0        32      none
+       5.0      False       0        32      none
+      10.0       True       0        72      none
+      10.0      False       0        72      none
+      15.0       True       0       112      none
+      15.0      False       0       112      none
+      19.0       True       0       144      none
+      19.0      False       0       144      none
+      20.0       True       0       152      none
+      20.0      False       0       152      none
+      21.0       True       1       152   durable
+      21.0      False       0       160      none
+      25.0       True       1       152   durable
+      25.0      False       0       192      none
+      40.0       True       1       152   durable
+      40.0      False       0       312      none
+
+LEVER 2: the evidence lifetime (PROV_TTL_S), over a 20 s gap
+     ttl_s  today?  pids  keys  people  joined by
+      10.0    True     2     2       1  one person, 2 keys, every hop joined by an edge
+      30.0   False     1     1       1  one key: the tracker never let go
+      60.0   False     1     1       1  one key: the tracker never let go
+     120.0   False     1     1       1  one key: the tracker never let go
+     300.0   False     1     1       1  one key: the tracker never let go

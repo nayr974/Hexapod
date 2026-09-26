@@ -436,3 +436,102 @@ def test_the_canonical_pid_wins_even_when_the_re_mint_is_the_one_in_frame(canoni
     stage, faces, clock = _rig(canonical, bank=_bank([RYAN]))
     _run(stage, faces, clock, [face(emb=RYAN_DRIFTED, label="Ryan")], 4.0)
     assert list(stage.ledger.persons) == [canonical]
+
+
+# ------------------------------- task 113 B.0: the merge record's own fields
+
+
+#: What `AnonLedger.merge_into` writes, less `at`. `at` is `time.monotonic()`
+#: -- the box's uptime -- so it is deliberately not published: a stamp that
+#: survives a reboot as a SMALLER number than it was is worse than no stamp.
+MERGE_FIELDS = ("pid", "into", "had", "absorbed", "refused", "rekeyed", "by")
+
+
+def test_every_field_of_a_merge_record_survives_a_restart():
+    """TASK 113 B.0, and the defect is a SECOND save, not the first.
+
+    `save` republishes `ledger.merged` verbatim, and `load` used to seed it
+    with a three-field stub -- `pid`, `into`, `restored_from_store`. So the
+    first save after a restart wrote the stub back over the full record and
+    `by`, `had`, `absorbed`, `refused` and `rekeyed` were gone from the store
+    for ever. **Consolidate has no other sink**: nothing else records how many
+    prototypes a merge absorbed or refused, so once they were overwritten
+    there was nowhere left to ask. On the live store all 48 of 48 records had
+    lost them (task 113 Part A).
+
+    This drives the whole cycle -- merge, save, reload, SAVE AGAIN, reload --
+    because one save and one load would have passed on the old code for the
+    fields the stub happened to carry.
+    """
+    store = _Store()
+    ledger = AnonLedger()
+    ledger.persons["450ed9"] = Person(pid="450ed9", prototypes=_bank([RYAN]),
+                                      first_seen=900.0, last_seen=990.0)
+    ledger.persons["7e02e9"] = Person(pid="7e02e9",
+                                      prototypes=_bank([RYAN_DRIFTED], bucket0=1),
+                                      first_seen=950.0, last_seen=995.0)
+    LedgerStore(store, wall=lambda: 1_800_000_000.0).save(ledger, now=1000.0)
+
+    written = ledger.merge_into("450ed9", "7e02e9", now=1001.0, by="consolidate")
+    assert written is not None
+    for field in MERGE_FIELDS:
+        assert field in written, f"the writer does not record {field}"
+    LedgerStore(store, wall=lambda: 1_800_000_000.0).save(ledger, now=1001.0)
+
+    # restart one
+    second = AnonLedger()
+    LedgerStore(store, wall=lambda: 1_800_000_000.0).load(second, now=2000.0)
+    restored = second.merged["7e02e9"]
+    for field in MERGE_FIELDS:
+        assert field in restored, f"{field} did not survive the load"
+        assert restored[field] == written[field], field
+
+    # and the save that used to destroy them, then restart two
+    LedgerStore(store, wall=lambda: 1_800_000_000.0).save(second, now=2001.0)
+    republished = store.tables["state"]["perception.persons"]["json"]["merged"]
+    for field in MERGE_FIELDS:
+        assert field in republished["7e02e9"], (
+            f"the save after a restart destroyed {field}")
+
+    third = AnonLedger()
+    LedgerStore(store, wall=lambda: 1_800_000_000.0).load(third, now=3000.0)
+    for field in MERGE_FIELDS:
+        assert third.merged["7e02e9"][field] == written[field], field
+
+
+def test_a_merge_says_which_pass_made_it():
+    """Two merges that mean different things must not read the same afterwards.
+
+    Consolidate's 60 s pass and an enrolment naming somebody both retire a pid;
+    only one of them is evidence about the matcher. `by` is how a reader of the
+    restored record tells them apart, and this path had none before B.0.
+    """
+    ledger = AnonLedger()
+    for pid in ("450ed9", "7e02e9"):
+        ledger.persons[pid] = Person(pid=pid, prototypes=_bank([RYAN]),
+                                     first_seen=900.0, last_seen=990.0)
+    record = ledger.merge_into("450ed9", "7e02e9", now=1001.0,
+                               by="identity_resolved")
+    assert record is not None
+    # Presence before value: without this the failure is a KeyError, which says
+    # the same thing far less clearly and is harder to tell from a broken test.
+    assert "by" in record, "the merge record does not say who made it"
+    assert record["by"] == "identity_resolved"
+    assert ledger.merged["7e02e9"]["by"] == "identity_resolved"
+
+
+def test_the_pair_count_is_documented_as_a_cross_product():
+    """No behaviour change -- the number is recorded as what it IS, so the next
+    reader does not take it for a prototype count and conclude the 0.6 floor
+    was the binding constraint. Task 113 Part A: the most-agreeing pair in the
+    live table (0.7256) has one prototype each and can never consolidate."""
+    import inspect
+
+    from perception import persons as persons_mod
+
+    src = inspect.getsource(persons_mod)
+    head = src.split("CONSOLIDATE_MIN_PAIRS = 3", 1)[0]
+    note = head.rsplit("CONSOLIDATE_EVERY_S", 1)[1]
+    assert "m * n >= 3" in note or "m * n" in note
+    assert "PAIRS" in note or "pairs" in note
+    assert persons_mod.CONSOLIDATE_MIN_PAIRS == 3

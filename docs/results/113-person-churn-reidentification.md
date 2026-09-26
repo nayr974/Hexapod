@@ -753,3 +753,138 @@ go into the table.
    be attributed to `merge_into` rather than `consolidate`, and
    `consolidate`'s merges have no other sink (`persons.py:1011-1014`). Worth
    fixing before Part B, whose acceptance will want to see consolidate fire.
+
+---
+
+# Part A.2 (gx10-2): the synthetic sequences, and a phantom that is minted in one second
+
+Part A asked the live store what happened. This asks the code what it DOES:
+`track.TrackManager`, `persons.AnonLedger` and `people.PeopleModel`, driven
+through `people.PersonsStage` -- the object `tick.build_stages` builds -- on
+scripted detections and embeddings, under the live constants, with the stage's
+own `clock=` seam and nothing else stubbed. The detector, the embedder and the
+camera are ours; everything that decides is theirs.
+
+The census could not say WHICH mechanism let a second key open, because the
+store keeps no row for the frames in between. Here every tick is ours, so "at
+what value of which constant does the second key appear" is a sweep.
+
+**Every sweep's first row is a control that must produce exactly one person**,
+and the runner refuses to report the rest of a sweep whose control splits.
+
+## 0. The phantom, which is Ryan's own case
+
+> "either my face in different lighting or a hallucination of background detail
+> or a picture on the wall. Only a few were genuinely another person."
+
+A picture on a wall is a face at one fixed bbox with one stable embedding. Run
+for 400 ticks (50 s) at the live constants:
+
+    minted at tick   8   (1.000 s)
+    admitted at tick 8
+    person.enter at  8
+    motion_validated False    status identifying
+    after 50 s: 1 pid, 1 DURABLE PROTOTYPE banked, 152 observations withheld
+
+**The motion guard works exactly where it is wired, and it is wired to one
+transition.** `Track.motion_validated` is set from bbox centres
+(`track.py:765-777`) and gates the `unknown_stable` status and nothing else
+(`:835`) -- asserted here over the source: the string does not occur in
+`people.py` or `persons.py` at all. So `PeopleModel.admitted` (eight detections
+in five seconds) and the ledger's mint (eight embeddings above
+`ANON_THETA_PRE` in five seconds) both admit and mint a face that has never
+moved, **in one second**, and the 20 s dwell floor does not save it: at 50 s the
+phantom has a durable prototype, which is the surface every future stranger is
+matched against.
+
+`track.py:444-446` says of a wall picture that it "still votes `None` forever
+and never becomes a person". That is true of the STATUS and not of the identity:
+the sequence above shows it becoming `anon:<pid>`, entering the room, and
+banking. The comment is about the half that is guarded.
+
+## 1. The same picture under a head pan, and the blind band
+
+The question this decides: can a phantom guard rest on the existing motion
+check? **It cannot.**
+
+    px/tick  tracker told?   motion_validated   status
+       0.0       no/yes           False         identifying
+       0.4       yes              TRUE          unknown_stable
+       0.8       yes              TRUE          unknown_stable
+      0.83       yes              TRUE          unknown_stable
+      0.84       yes              False         identifying
+       2.0       no               TRUE          unknown_stable
+       2.0       yes              False         identifying
+       8.0       no               TRUE          unknown_stable
+
+**The boundary is `VIEWPOINT_SHIFT_PX` 0.8333 px exactly.** That is the gate
+below which a reported camera shift is NOT applied; `MIN_BBOX_MOTION_PX` is
+4.1667 px, the spread at which the tracker calls a bbox moving. **They are
+different scales, and the gap between them is a blind band**: a pan too slow to
+be compensated still accumulates past the motion threshold, so the robot's own
+head validates a picture on the wall as a moving person, and no compensation
+can help because the shift is never applied.
+
+A guard therefore needs an angle that is stable in the WORLD rather than in the
+image -- which is what task 111 D.1's `body_yaw_deg` and its `yaw_frame` now
+provide on every object row, and what `room.py` already computes for the roster.
+
+## 2. The two levers, with a measured effect beside each
+
+**The bank floor** (`ANON_WAKE_DWELL_S`, read at `persons.bank_is_open`):
+
+    dwell   attentive   banked   withheld
+     19.0     yes          0       144
+     20.0     yes          0       152
+     21.0     yes          1       152      <- the floor
+     21.0     no           0       160
+     40.0     no           0       312
+
+The attentive clause is load-bearing and separable: past the floor, a face
+looking away banks nothing however long it stays.
+
+**Read this lever knowing what else it banks.** Section 0's phantom banks a
+prototype at today's floor; lowering the floor banks phantoms sooner and in
+greater number. It is not a re-identification knob with a privacy cost, it is a
+re-identification knob with a PHANTOM cost.
+
+**The evidence lifetime** (`PROV_TTL_S`), over a 20 s gap:
+
+    ttl_s   today?   pids   keys   people   joined by
+     10.0    yes       2      2       1     the was_key edge
+     30.0    no        1      1       1     the tracker never let go
+     60.0    no        1      1       1
+    300.0    no        1      1       1
+
+At today's 10 s a 20 s gap costs a second pid; **at 30 s and beyond the same
+sequence is one pid and one key**. This is the only place the harness moves a
+live constant, it puts it back, and every swept row says which value it ran at.
+
+## 3. The mechanism the occlusion sweep names
+
+An occlusion splits the pid at **`PROV_TTL_S`, not at the tracker's miss
+limit**: 8 s of no detection is one pid, 12 s is two, on a track the tracker
+itself never lost. `Person.evidence` expired, the ledger minted a second pid
+under the SAME live track, and the room model migrated the entity
+`anon:x -> anon:y`.
+
+**That pair is joined only by the `was_key` edge task 111 added.** Before that
+edge landed it was an unjoined pair of exactly the kind Part A's census counts,
+which is worth knowing when reading the 486: the population was measured on a
+store that could not record this join.
+
+## 4. What the harness got wrong before it was right
+
+**Counting keys instead of people.** A known identity legitimately migrates
+`tr:` -> `anon:` -> `id:` -- one person, three keys -- and the first metric
+called that a split. **Every known-identity control failed**, which is what a
+control is for: the rig was right and the measurement was wrong. It counts
+connected components of keys under the recorded edges now, which is the
+census's own arithmetic.
+
+**A phase error that produced a finding.** The pan sweep reported the camera
+shift one tick BEFORE the bbox moved, leaving a tick of uncompensated residual,
+which made a 0.5 px/tick pan validate even when the tracker was told. Fixing
+the phase kept the result at 0.5 and removed it at 1.0 -- so the blind band in
+section 1 is real, and it took a correct harness to say where its edge is.
+A harness whose two halves disagree about when `now` is measures its own seam.

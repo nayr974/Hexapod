@@ -464,6 +464,14 @@ class LedgerStore:
         # The map is restored onto the ledger as well as applied here, so the
         # NEXT save re-publishes it. A retirement that survived one restart and
         # not two is not a retirement.
+        #
+        # TASK 113 B.0 CORRECTS THIS PARAGRAPH: it was true of `into` and of
+        # nothing else. This comprehension takes ONE key out of each stored
+        # row, and the seeding below then built a three-field stub, so every
+        # other field of the record -- `by`, `had`, `absorbed`, `refused`,
+        # `rekeyed` -- was dropped by the READER and overwritten by the next
+        # save. `save` (:680) strips only `at` and has always kept the rest; a
+        # fix aimed there would have changed nothing.
         retired = {str(pid): str((row or {}).get("into") or "")
                    for pid, row in (state.get("merged") or {}).items()
                    if isinstance(row, Mapping)}
@@ -495,9 +503,31 @@ class LedgerStore:
             restored[person.pid] = person
 
         ledger.persons.update(restored)
+        # TASK 113 B.0: THE WHOLE RECORD, NOT A THREE-FIELD STUB.
+        #
+        # This used to seed `{"pid", "into", "restored_from_store"}` and drop
+        # `by`, `had`, `absorbed`, `refused` and `rekeyed` -- and because
+        # `save` republishes `ledger.merged` verbatim, **the first save after
+        # a restart wrote the stub back over the full record and the fields
+        # were gone from the store for ever.** Consolidate has no other sink:
+        # nothing else records how many prototypes a merge absorbed or refused,
+        # so once they were overwritten there was nowhere left to ask. On the
+        # live store all 48 of 48 records had lost them (task 113 Part A).
+        #
+        # `at` is deliberately still absent, and that is not the same bug: it
+        # is `time.monotonic()`, the box's uptime, which means nothing across
+        # a restart. A stamp that survives a reboot as a smaller number than
+        # it was would be worse than no stamp.
+        saved = state.get("merged") or {}
         for pid, into in retired.items():
-            ledger.merged.setdefault(pid, {"pid": pid, "into": into,
-                                           "restored_from_store": True})
+            row = saved.get(pid)
+            record: dict[str, Any] = {"pid": pid, "into": into,
+                                      "restored_from_store": True}
+            if isinstance(row, Mapping):
+                for field, value in row.items():
+                    if field not in ("pid", "into"):
+                        record[field] = value
+            ledger.merged.setdefault(pid, record)
         self.loads += 1
         # A restored bank is the state a save would produce, so the first save
         # after a load must not rewrite all of it: seed the write cache with

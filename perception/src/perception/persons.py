@@ -146,6 +146,16 @@ PROV_TTL_S = 10.0
 #: `60 s`, merge persons with `>= 3` prototype pairs at cos `>= 0.6`; drop
 #: persons unseen `14` days. CARRY. "mirrors maybe_embedding_merge".
 CONSOLIDATE_EVERY_S = 60.0
+#: **PAIRS, over the cross product -- not prototypes.** Task 113 Part A found
+#: this is structural rather than a threshold: two banks of size `m` and `n`
+#: offer `m * n` pairs, so `m * n >= 3` is a PRECONDITION before the cosine
+#: floor below is ever consulted. A bank of 1 and a bank of 2 can never
+#: consolidate however well they agree, and on the live store only 38 of 486
+#: churn pairs had two banks that could satisfy the count at all -- the
+#: most-agreeing pair in the whole table (0.7256, one prototype each) is one
+#: of the ones that cannot. **No behaviour change here**; the number is
+#: recorded as what it is so the next reader does not take it for a prototype
+#: count and conclude the 0.6 floor was the binding constraint.
 CONSOLIDATE_MIN_PAIRS = 3
 CONSOLIDATE_MIN_COS = 0.6
 TTL_DAYS = 14
@@ -798,7 +808,8 @@ class AnonLedger:
         self.minted += 1
         return person.pid
 
-    def merge_into(self, keep_pid: str, gone_pid: str, now: float) -> dict[str, Any] | None:
+    def merge_into(self, keep_pid: str, gone_pid: str, now: float,
+                   *, by: str = "merge_into") -> dict[str, Any] | None:
         """TASK 35 PART C.1: ONE BANK PER PERSON, AND IT STAYS ONE.
 
         WHAT WENT WRONG (results 34, and it is still wrong in the table as
@@ -853,6 +864,12 @@ class AnonLedger:
             "pid": gone_pid, "into": keep_pid, "at": now,
             "had": len(gone.prototypes), "absorbed": 0, "refused": 0,
             "rekeyed": False,
+            #: TASK 113 B.0. Consolidate's own records have carried `by` since
+            #: task 35; this path had none, so a restored merge could not say
+            #: whether a pid was folded by the 60 s pass or by an enrolment
+            #: naming somebody. Two merges that mean different things must not
+            #: read the same afterwards.
+            "by": by,
         }
         keep = self.persons.get(keep_pid)
         if keep is None:

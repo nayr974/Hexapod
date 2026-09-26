@@ -1368,7 +1368,8 @@ class PersonsStage:
                 if self.crops is not None:
                     self.crops.drop(track.pid, "resolved")
                 continue
-            record = self.ledger.merge_into(canonical, track.pid, now)
+            record = self.ledger.merge_into(canonical, track.pid, now,
+                                            by="identity_resolved")
             if self.crops is not None:
                 # The retired pid keeps its pictures. A merge runs on the
                 # gallery's vote (`MATCH_THRESHOLD` 0.4 on a top-3 mean), and

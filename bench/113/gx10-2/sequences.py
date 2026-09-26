@@ -1,0 +1,600 @@
+#!/usr/bin/env python3
+"""Task 113 Part A.2: a synthetic sequence harness over the DEPLOYED stages.
+
+Part A asked the live store what happened. This asks the code what it DOES, by
+driving `track.TrackManager`, `persons.AnonLedger` and `people.PeopleModel`
+through `people.PersonsStage` -- the same object `tick.build_stages` builds --
+on scripted detections and embeddings, under the LIVE constants, with the
+stage's own `clock=` seam and nothing else stubbed.
+
+WHY A HARNESS RATHER THAN MORE QUERIES. The census can say that 486 pairs
+exist and that 441 of them have no cosine to take. It cannot say WHICH
+mechanism let the second key open, because the store keeps no row for the
+frames in between. Here every tick is ours, so the answer to "at what value of
+which constant does the second key appear" is a sweep rather than an inference.
+
+WHAT IS REAL HERE AND WHAT IS NOT:
+
+  * REAL: the tracker's IoU gating and miss counting, the ledger's theta,
+    mint floor, provisional TTL, dwell/attention bank gate and consolidate, the
+    room model's keying ladder and its enter/leave hysteresis, and every
+    constant, imported from the modules and never retyped.
+  * NOT REAL: the detector, the embedder and the camera. A scripted embedding
+    is a unit vector we choose, which is the point -- drift is a parameter here
+    and a mystery in the store.
+
+**EVERY SWEEP'S FIRST ROW IS A CONTROL** that must produce exactly one key. A
+sweep whose control splits is a harness that is wrong before it is trusted, and
+the runner refuses to report the rest of that sweep's rows.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+from perception.align import Pose
+from perception.detect_faces import Detection
+from perception.faces_stage import Face, FrameFaces
+from perception.ingest_head import FrameSlot
+from perception.people import PersonsStage
+from perception.pixel_scale import DECODED_H, DECODED_W
+
+from perception import persons as P
+from perception import track as T
+
+#: The pull rate Part A's tick runs at, and the step every sweep advances by.
+TICK_S = 0.125
+
+#: Read from the modules. Retyping one of these is how a harness measures a
+#: number the deployed code does not use.
+LIVE = {
+    "ANON_THETA": P.ANON_THETA,
+    "ANON_THETA_PRE": P.ANON_THETA_PRE,
+    "MINT_FRAMES": P.MINT_FRAMES,
+    "MINT_WINDOW_S": P.MINT_WINDOW_S,
+    "PROV_TTL_S": P.PROV_TTL_S,
+    "ANON_WAKE_DWELL_S": P.ANON_WAKE_DWELL_S,
+    "CONSOLIDATE_MIN_PAIRS": P.CONSOLIDATE_MIN_PAIRS,
+    "IOU_MATCH": T.IOU_MATCH,
+}
+
+
+def unit(*values: float) -> np.ndarray:
+    v = np.asarray(values, dtype=np.float32)
+    return v / float(np.linalg.norm(v))
+
+
+def drifted(base: np.ndarray, cos: float) -> np.ndarray:
+    """A unit vector at exactly `cos` from `base`, in a fixed orthogonal plane.
+
+    The sweeps move embeddings by COSINE, not by "a bit", because the constant
+    under test (`ANON_THETA`) is a cosine and a sweep that cannot name its own
+    x axis cannot name where the second key appears.
+    """
+    other = np.zeros_like(base)
+    other[1 if base[0] else 0] = 1.0
+    ortho = other - float(np.dot(other, base)) * base
+    ortho = ortho / float(np.linalg.norm(ortho))
+    return unit(*(cos * base + math.sqrt(max(0.0, 1.0 - cos * cos)) * ortho))
+
+
+A = unit(1, 0, 0, 0, 0, 0, 0, 0)
+
+
+class _Match:
+    """A gallery hit, as `FaceStage` hands one over."""
+
+    def __init__(self, label: str, score: float) -> None:
+        self.label, self.key, self.score = label, label, score
+        self.best, self.n_compared = score, 1
+
+
+def face(x: float, *, emb=None, label: str | None = None, cos: float = 0.0,
+         y: float = 400.0, s: float = 200.0, yaw: float = 0.0) -> Face:
+    """One detection. `yaw` 0.0 is looking at the robot, which is what
+    `bank_is_open` wants beside the dwell -- rules 3's attention."""
+    det = Detection(
+        bbox=(x, y, x + s, y + s), score=0.9,
+        landmarks=np.zeros((5, 2), dtype=np.float32),
+        pose=Pose(yaw_ratio=yaw, eye_roll_deg=0.0),
+        admitted=True, identifiable=True,
+    )
+    return Face(detection=det, embedding=emb,
+                match=_Match(label, cos) if label else None)
+
+
+class Faces:
+    """A `FaceStage` through the three attributes the stages read."""
+
+    def __init__(self) -> None:
+        self.last = FrameFaces(fresh=False, camera="ok", age_s=float("inf"))
+        self.frame = None
+
+    def see(self, faces: Iterable[Face], *, fresh: bool = True) -> None:
+        if not fresh:
+            self.last = FrameFaces(fresh=False, camera="ok", age_s=1.0)
+            return
+        self.last = FrameFaces(fresh=True, camera="ok", age_s=0.0,
+                               faces=list(faces), frame_wh=(DECODED_W, DECODED_H))
+
+
+def _slot(fresh: bool = True) -> FrameSlot:
+    return FrameSlot(frame=None, fresh=fresh, age_s=0.0 if fresh else 1.0,
+                     camera="ok", camera_ok=True, dark_s=0.0, frozen_s=0.0,
+                     frame_age_ms=7.4, frame_arrived_at=1_800_000_000.0)
+
+
+@dataclass
+class Run:
+    """What one scripted visit produced."""
+
+    keys: list[str] = field(default_factory=list)
+    events: list[tuple[str, str]] = field(default_factory=list)
+    #: `(was_key, key)` for every event that names where a key came from. THE
+    #: EDGES ARE THE WHOLE MEASUREMENT: counting distinct keys conflates a row
+    #: MIGRATING up rules 5's ladder (`tr:` -> `anon:` -> `id:`, one person)
+    #: with a second row OPENING (the churn). The control caught that -- every
+    #: known-identity control "failed" with 2 keys, and it was the metric that
+    #: was wrong, not the rig.
+    edges: list[tuple[str, str]] = field(default_factory=list)
+    pids: list[str] = field(default_factory=list)
+    banked: dict[str, int] = field(default_factory=dict)
+    withheld: int = 0
+    minted: int = 0
+    absorbs: int = 0
+    evidence_expired: int = 0
+
+    @property
+    def n_keys(self) -> int:
+        return len(self.keys)
+
+    @property
+    def n_people(self) -> int:
+        """Connected components of keys under the recorded edges.
+
+        This is the census's own arithmetic -- one person, N keys, joined by
+        edges -- so a split here means what a pair means there: two keys for
+        one human with nothing recorded between them.
+        """
+        parent: dict[str, str] = {k: k for k in self.keys}
+
+        def find(k: str) -> str:
+            parent.setdefault(k, k)
+            while parent[k] != k:
+                parent[k] = parent[parent[k]]
+                k = parent[k]
+            return k
+
+        for was, key in self.edges:
+            a, b = find(was), find(key)
+            if a != b:
+                parent[a] = b
+        return len({find(k) for k in parent})
+
+    def joined_by(self) -> str:
+        """WHICH MECHANISM held the person together, in the writer's own words.
+
+        Not a guess: each answer is the name of the thing that did it, and
+        `none` means the visit ended as more than one key with no edge between
+        them -- which is the churn Part A counted.
+        """
+        names = [e for _, e in self.events]
+        if self.n_keys <= 1:
+            return "one key: the tracker never let go"
+        if self.n_people == 1:
+            return ("one person, " + str(self.n_keys)
+                    + " keys, every hop joined by an edge")
+        if "person.identity_resolved" in names:
+            return "person.identity_resolved (the gallery named them)"
+        if "person.key_migrated" in names:
+            return "person.key_migrated (a pid arrived on a live track)"
+        return "none"
+
+
+class Rig:
+    """One visit. The deployed stages, our clock, nothing else stubbed."""
+
+    def __init__(self) -> None:
+        self.now = [1_000.0]
+        self.faces = Faces()
+        self.stage = PersonsStage(self.faces, clock=lambda: self.now[0])
+        self.run = Run()
+
+    def tick(self, faces: Sequence[Face] = (), *, fresh: bool = True,
+             dt: float = TICK_S) -> None:
+        self.now[0] += dt
+        self.faces.see(faces, fresh=fresh)
+        self.stage.assign_stage(_slot(fresh))
+        self.stage.update_stage(_slot(fresh))
+        for ev in self.stage.last_events:
+            self.run.events.append((ev.key, ev.type))
+            was = (ev.detail or {}).get("was_key") if hasattr(ev, "detail") else None
+            if isinstance(was, str) and was:
+                self.run.edges.append((was, ev.key))
+                if was not in self.run.keys:
+                    #: The `tr:` key a migration came FROM is popped from the
+                    #: model in the same statement that renames it, so a
+                    #: per-tick scan of `entities` can miss it entirely. The
+                    #: edge is the only place it is ever named.
+                    self.run.keys.append(was)
+        for key in self.stage.people.entities:
+            if key not in self.run.keys:
+                self.run.keys.append(key)
+        for pid in self.stage.ledger.persons:
+            if pid not in self.run.pids:
+                self.run.pids.append(pid)
+
+    def finish(self) -> Run:
+        led = self.stage.ledger
+        self.run.banked = {pid: len(p.prototypes) for pid, p in led.persons.items()}
+        self.run.withheld = led.bank_withheld
+        self.run.minted = led.minted
+        self.run.absorbs = led.absorbs
+        self.run.evidence_expired = led.evidence_expired
+        return self.run
+
+
+# --------------------------------------------------------------- the sweeps
+#
+# Each sweep is a function from one parameter to a `Run`, plus the control
+# value that MUST give exactly one key. `first_split` then reports the value at
+# which the second key first appears -- the number Part B needs and the census
+# could not give, because the store keeps no row for the frames in between.
+
+
+class PannedMotion:
+    """A `CameraMotion` that reports a pan the tracker can compensate for.
+
+    The seam is `track.CameraMotion.shift(now) -> (dx, dy)` in pixels. This
+    reports the shift a scripted pan applies, so a sweep can run the SAME
+    detections with the tracker told and not told.
+    """
+
+    def __init__(self) -> None:
+        self.dx = 0.0
+
+    def shift(self, now: float) -> tuple[float, float]:  # noqa: ARG002
+        dx, self.dx = self.dx, 0.0
+        return (dx, 0.0)
+
+
+def _dwell(rig: Rig, ticks: int, x: float = 1200.0, emb=A,
+           label: str | None = None) -> None:
+    for _ in range(ticks):
+        rig.tick([face(x, emb=emb, label=label, cos=0.9 if label else 0.0)])
+
+
+def sweep_occlusion(gap_s: float, *, label: str | None = None) -> Run:
+    """Gone for `gap_s`, back at the same place with the same face."""
+    rig = Rig()
+    _dwell(rig, 40, label=label)
+    steps = max(0, int(round(gap_s / TICK_S)))
+    for _ in range(steps):
+        rig.tick([])
+    _dwell(rig, 40, label=label)
+    return rig.finish()
+
+
+def sweep_displacement(dx_px: float, *, label: str | None = None) -> Run:
+    """A 5 s absence, then back `dx_px` to the right of where they were."""
+    rig = Rig()
+    _dwell(rig, 40, label=label)
+    for _ in range(int(round(5.0 / TICK_S))):
+        rig.tick([])
+    _dwell(rig, 40, x=1200.0 + dx_px, label=label)
+    return rig.finish()
+
+
+def sweep_drift(cos: float, *, label: str | None = None) -> Run:
+    """The track NEVER breaks; the embedding moves to `cos` from where it was.
+
+    This is the one sweep where the tracker cannot be the thing that fails: a
+    single unbroken track holds one entity by construction (rules 5's "token
+    churn on one live track migrates the entity"), so a second key here would
+    be the LEDGER minting under a live track.
+    """
+    rig = Rig()
+    _dwell(rig, 40, label=label)
+    _dwell(rig, 40, emb=drifted(A, cos), label=label)
+    return rig.finish()
+
+
+def sweep_pan(dx_px: float, *, compensated: bool = False,
+              label: str | None = None) -> Run:
+    """A camera pan of `dx_px`, with the tracker told or not told."""
+    motion = PannedMotion() if compensated else T.NoCameraMotion()
+    rig = Rig()
+    rig.stage.tracker = T.TrackManager(motion=motion)
+    _dwell(rig, 40, label=label)
+    if compensated:
+        motion.dx = dx_px
+    _dwell(rig, 40, x=1200.0 + dx_px, label=label)
+    return rig.finish()
+
+
+def sweep_frame_gap(stale_s: float, *, label: str | None = None) -> Run:
+    """The camera goes stale for `stale_s` while the person never leaves.
+
+    CAVEAT 8's seam: on a stale tick the face list is empty and `assign([])`
+    ages every track, so a frozen camera empties the room at the rate a dark
+    one does. That is the mechanism this sweep measures.
+    """
+    rig = Rig()
+    _dwell(rig, 40, label=label)
+    for _ in range(max(0, int(round(stale_s / TICK_S)))):
+        rig.tick([], fresh=False)
+    _dwell(rig, 40, label=label)
+    return rig.finish()
+
+
+def sweep_dwell_then_gap(dwell_s: float, *, label: str | None = None) -> Run:
+    """THE SWEEP PART A'S FINDING ASKS FOR.
+
+    `bank_is_open` needs `ANON_WAKE_DWELL_S` of presence AND attention before a
+    pid may learn a prototype, so a visit shorter than that is unmatchable by
+    anything, for ever. This sweeps the dwell BEFORE a fixed 6 s occlusion and
+    reports whether a bank opened -- which is what decides whether the ledger
+    has any surface to re-identify on when they come back.
+    """
+    rig = Rig()
+    _dwell(rig, max(1, int(round(dwell_s / TICK_S))), label=label)
+    for _ in range(int(round(6.0 / TICK_S))):
+        rig.tick([])
+    _dwell(rig, 40, label=label)
+    return rig.finish()
+
+
+#: name -> (function, control value, the swept values, what the x axis IS).
+SWEEPS: dict[str, tuple[Callable[..., Run], Any, list[Any], str]] = {
+    "occlusion": (sweep_occlusion, 0.0,
+                  [0.0, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 8.0, 12.0, 20.0, 30.0],
+                  "seconds with no detection"),
+    "displacement": (sweep_displacement, 0.0,
+                     [0.0, 50.0, 100.0, 150.0, 200.0, 300.0, 500.0, 900.0],
+                     "pixels moved during a 5 s absence"),
+    "drift": (sweep_drift, 1.0,
+              [1.0, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5, 0.48, 0.45, 0.4, 0.3, 0.0],
+              "cosine between the old embedding and the new"),
+    "pan_uncompensated": (sweep_pan, 0.0,
+                          [0.0, 100.0, 200.0, 300.0, 500.0, 900.0],
+                          "pixels of pan, tracker NOT told"),
+    "pan_compensated": (lambda dx, **kw: sweep_pan(dx, compensated=True, **kw), 0.0,
+                        [0.0, 100.0, 200.0, 300.0, 500.0, 900.0],
+                        "pixels of pan, tracker told"),
+    "frame_gap": (sweep_frame_gap, 0.0,
+                  [0.0, 0.5, 1.0, 2.0, 3.0, 5.0, 8.0, 12.0],
+                  "seconds of stale camera, person never leaves"),
+    "dwell_then_gap": (sweep_dwell_then_gap, 40 * TICK_S,
+                       [5.0, 10.0, 15.0, 19.0, 20.0, 21.0, 25.0, 40.0],
+                       "seconds of attentive dwell before a 6 s occlusion"),
+}
+
+
+def run_sweep(name: str, *, known: bool = False) -> dict[str, Any]:
+    """One sweep, control first. Returns the rows and where it first split.
+
+    **The control is checked before anything else is reported.** A sweep whose
+    control produces more than one key is a harness that is wrong before it is
+    trusted, and this refuses to publish the rest of its rows rather than
+    letting a broken rig produce a number somebody quotes.
+    """
+    fn, control, values, axis = SWEEPS[name]
+    label = "ryan" if known else None
+    ctrl = fn(control, label=label)
+    if ctrl.n_people != 1:
+        return {"sweep": name, "known": known, "axis": axis,
+                "control": control, "control_keys": ctrl.n_keys,
+                "control_people": ctrl.n_people,
+                "ok": False,
+                "why": f"the control produced {ctrl.n_people} PEOPLE "
+                       f"({ctrl.n_keys} keys), not 1; "
+                       "this harness is wrong and its other rows are not reported",
+                "rows": []}
+    rows = []
+    first_split = None
+    for value in values:
+        run = fn(value, label=label)
+        rows.append({
+            "value": value, "people": run.n_people, "keys": run.n_keys,
+            "key_list": run.keys, "edges": run.edges,
+            "events": sorted({e for _, e in run.events}),
+            "joined_by": run.joined_by(),
+            "banked": sum(run.banked.values()), "withheld": run.withheld,
+            "minted": run.minted, "absorbs": run.absorbs,
+            "evidence_expired": run.evidence_expired,
+        })
+        if first_split is None and run.n_people > 1:
+            first_split = value
+    return {"sweep": name, "known": known, "axis": axis, "control": control,
+            "control_keys": ctrl.n_keys, "control_people": ctrl.n_people,
+            "ok": True, "first_split": first_split, "rows": rows}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--json", action="store_true", help="machine-readable")
+    ap.add_argument("--only", default=None, help="one sweep by name")
+    a = ap.parse_args(argv)
+
+    names = [a.only] if a.only else list(SWEEPS)
+    out = [run_sweep(n, known=k) for n in names for k in (False, True)]
+    if a.json:
+        print(json.dumps({"constants": LIVE, "sweeps": out}, indent=1))
+        return 0
+
+    print("task 113 Part A.2: synthetic sequences over the deployed stages")
+    print("constants, read from the modules:")
+    for k, v in LIVE.items():
+        print(f"  {k:24s} {v}")
+    bad = 0
+    for s in out:
+        who = "known identity" if s["known"] else "stranger"
+        print(f"\n=== {s['sweep']} ({who}) -- x is {s['axis']}")
+        if not s["ok"]:
+            print(f"  CONTROL FAILED: {s['why']}")
+            bad += 1
+            continue
+        print(f"  {'value':>8}  {'ppl':>4}  {'keys':>4}  {'bank':>4}  {'held':>4}  "
+              f"{'mint':>4}  joined by / events")
+        for r in s["rows"]:
+            evs = ",".join(e.replace("person.", "") for e in r["events"])
+            print(f"  {r['value']:>8}  {r['people']:>4}  {r['keys']:>4}  {r['banked']:>4}  "
+                  f"{r['withheld']:>4}  {r['minted']:>4}  "
+                  f"{r['joined_by'].split(' (')[0]:<34s} {evs}")
+        split = s["first_split"]
+        print(f"  FIRST SPLIT at {split!r}" if split is not None
+              else "  never split: one key at every value swept")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+
+# ------------------------------------------------------------- the phantom
+#
+# RYAN'S OWN WORDS (task 113): most of the robot's face ids have been false
+# positives, "either my face in different lighting or a hallucination of
+# background detail or a picture on the wall. Only a few were genuinely
+# another person." So the ids at fault are the ones the ledger MINTS, not the
+# gallery's labels -- and a picture on the wall is a face that never moves.
+#
+# THE CLAIM TO VERIFY, and it is a claim about what does NOT happen:
+# `Track.motion_validated` is set from bbox centres (`track.py:765-777`) and
+# gates exactly one thing, the `unknown_stable` transition (`:835`). Nothing in
+# `people.py` or `persons.py` reads it. So `PeopleModel.admitted` -- eight
+# detections in five seconds -- and `AnonLedger`'s mint -- eight embeddings
+# above `ANON_THETA_PRE` in five seconds -- should both admit and mint a face
+# that has never moved. This sequence is what says whether that is so.
+
+
+@dataclass
+class Phantom:
+    """What a still face got, and at which tick."""
+
+    ticks: int = 0
+    minted_at: int | None = None
+    admitted_at: int | None = None
+    entered_at: int | None = None
+    motion_validated: bool = False
+    status: str | None = None
+    pids: list[str] = field(default_factory=list)
+    keys: list[str] = field(default_factory=list)
+    banked: int = 0
+    withheld: int = 0
+
+
+def phantom(ticks: int = 400, *, pan_px_per_tick: float = 0.0,
+            compensated: bool = False, x: float = 1200.0) -> Phantom:
+    """A face at one fixed bbox with one stable embedding: a picture on a wall.
+
+    `pan_px_per_tick` moves every bbox together in IMAGE coordinates, which is
+    what a head pan does to a thing that never moved in the world.
+    `compensated` tells the tracker about the pan through its own
+    `CameraMotion` seam, which is the question Part B's guard turns on: can a
+    phantom guard rest on the existing motion check, or does it need the
+    head-yaw-corrected bearing?
+    """
+    motion = PannedMotion() if compensated else T.NoCameraMotion()
+    rig = Rig()
+    rig.stage.tracker = T.TrackManager(motion=motion)
+    out = Phantom()
+    here = x
+    for i in range(1, ticks + 1):
+        #: THE SHIFT AND THE MOVE ARE THE SAME EVENT, so they are applied in
+        #: the same step. The first version of this loop reported the pan a
+        #: tick BEFORE the bbox moved, which left one tick of uncompensated
+        #: residual in the window and made a 0.5 px/tick pan validate even when
+        #: the tracker was told about it -- a "finding" that was my own phase
+        #: error. A harness whose two halves disagree about when `now` is
+        #: measures its own seam.
+        if i > 1:
+            here += pan_px_per_tick
+            if compensated:
+                motion.dx = pan_px_per_tick
+        rig.tick([face(here, emb=A)])
+        out.ticks = i
+        if out.minted_at is None and rig.stage.ledger.persons:
+            out.minted_at = i
+        if out.admitted_at is None and rig.stage.people.entities:
+            out.admitted_at = i
+        if out.entered_at is None and any(
+                e.type == "person.enter" for e in rig.stage.last_events):
+            out.entered_at = i
+    live = rig.stage.tracker.live()
+    if live:
+        out.motion_validated = bool(live[0].motion_validated)
+        out.status = str(live[0].status)
+    run = rig.finish()
+    out.pids, out.keys = run.pids, run.keys
+    out.banked = sum(run.banked.values())
+    out.withheld = run.withheld
+    return out
+
+
+# ---------------------------------------------- the two levers Ryan chooses
+#
+# Part A named the cause: a matching-SURFACE failure. `bank_is_open`
+# (`persons.py:186`) wants `ANON_WAKE_DWELL_S` of dwell AND attention before a
+# pid may learn a prototype, and `Person.evidence` -- the only other surface --
+# is dropped `PROV_TTL_S` after the visit and never persisted. These two sweeps
+# put a measured effect beside each lever.
+#
+# **READ THE BANK FLOOR KNOWING WHAT ELSE IT BANKS.** The phantom sequence
+# above mints at tick 8 and banks a prototype under today's 20 s floor;
+# lowering the floor banks phantoms sooner and in greater number. The floor is
+# not a re-identification knob with a privacy cost, it is a re-identification
+# knob with a PHANTOM cost, and Part B's order follows from that.
+
+
+def sweep_bank_floor(dwell_s: float, *, attentive: bool = True) -> dict[str, Any]:
+    """Does a visit of `dwell_s` leave a durable prototype behind?
+
+    The floor is read at `persons.bank_is_open`, so this drives the real gate
+    rather than re-implementing it: the sweep is over how long the visit is,
+    and the constant stays where the deployed code reads it.
+
+    `attentive=False` looks away (a yaw ratio outside rules 3's band), which is
+    the clause the sweep exists to separate -- dwell alone and dwell-plus-
+    attention are different floors and Ryan is choosing between them.
+    """
+    rig = Rig()
+    ticks = max(1, int(round(dwell_s / TICK_S)))
+    for _ in range(ticks):
+        rig.tick([face(1200.0, emb=A, yaw=0.0 if attentive else 0.9)])
+    run = rig.finish()
+    return {"dwell_s": dwell_s, "attentive": attentive,
+            "banked": sum(run.banked.values()), "withheld": run.withheld,
+            "pids": len(run.pids),
+            "surface": "durable" if sum(run.banked.values()) else "none"}
+
+
+def sweep_evidence_lifetime(ttl_s: float, gap_s: float = 20.0) -> dict[str, Any]:
+    """Would a longer-lived `Person.evidence` have held this visit together?
+
+    `PROV_TTL_S` is a module constant the ledger reads directly, so this sweep
+    sets it for the run and puts it back -- the only place in this harness
+    where a live constant is moved, and it is moved because the whole question
+    is what a different value would do. The value under test is reported beside
+    every row so no reader takes a swept row for a measurement of today.
+    """
+    original = P.PROV_TTL_S
+    try:
+        P.PROV_TTL_S = ttl_s
+        rig = Rig()
+        _dwell(rig, 40)
+        for _ in range(max(0, int(round(gap_s / TICK_S)))):
+            rig.tick([])
+        _dwell(rig, 40)
+        run = rig.finish()
+    finally:
+        P.PROV_TTL_S = original
+    return {"prov_ttl_s": ttl_s, "gap_s": gap_s, "people": run.n_people,
+            "keys": run.n_keys, "pids": len(run.pids),
+            "joined_by": run.joined_by(), "today": ttl_s == original}
