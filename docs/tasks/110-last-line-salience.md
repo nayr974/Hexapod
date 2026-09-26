@@ -345,3 +345,80 @@ Tier A at the four-clause gate with SEV paused.
 
 `docs/results/110-last-line-salience.md`; `docs/rules/brain-core.md`'s
 prompt-layout section gains the finding and the fix.
+
+## The next seal's parameters (gx10-1, 2026-09-26, from A.2's own variance)
+
+Written because the planning session asked for them and **they matter only if
+the live arm on Ryan's turns is unclear.** B.2 is live; if his ear and the
+UNDERSTOOD/LOST read on his own exchanges settle it, none of this is needed and
+the section is a record of what A.2 cost to learn.
+
+**These supersede §4's power line prospectively. They change nothing about
+A.2's verdict**, which stands as the sealed rule states it: B.2 NOT SHOWN, B.1
+and the negative control REFUTED.
+
+**1. n = 50 units × 3 seeds.** Not a round number and not §4.2's `mcnemar_n`.
+A.2 measured its own variance: two **byte-identical** control draws (same
+system sha, 62,891 chars, asserted by the harness) differed by **11 of 75 rows**
+with **9 of 25 units flipping their majority**, `b=7 c=2`. Exact conditional
+McNemar power at A.2's observed discordance gives **n = 46 at 0.80** and 60 at
+0.90; on the control's own discordance, 41 and 53. **Power at the n that ran
+was 0.487.** 50 covers both and restores §6's exact balance at five slots
+(150 cells / 5 = 30 a position exactly), which 75 over 4 could not do.
+
+**2. Seeds stay at 3 — more units, not more seeds.** This contradicts the
+premise the question was put with, and the arithmetic is the reason. More seeds
+*do* shrink the within-body spread (expected flipping units 6.05 at S=3 to 3.50
+at S=11), but that is not what n=25 was short of: across S=3→9, `p_b` moves
+0.012 and `p_c` 0.017, while units scale both linearly. **At equal budget, 40
+units × 3 = 120 requests reaches power 0.974, where 25 × 9 = 225 requests
+reaches 0.903.** The binding constraint is the number of PAIRS. 3 is also odd,
+so the unit-level majority cannot tie (§4.2).
+
+**3. More than one extra control draw.** Round three ran four and took the min
+(§4.5 (ii)). A.2 ran two, and the second is the only reason the null band is
+known at all — it is what showed `b=7 c=2` arising with no intervention, and
+what made B.1's identical `b=7 c=2` readable as "indistinguishable from doing
+nothing" rather than as a result.
+
+**4. A text-free derived field that resolves an ADJUDICATE row**, because §2
+and §7.9 as sealed **cannot both be satisfied**: §2 says an ADJ row is
+"resolved by a reader on the box" and §7.9 forbids text on any row, so **no ADJ
+row can ever be adjudicated.** A.2 hit this exactly — all seven of B.2's ADJ
+rows were unsettleable, and B.2's failure of clause (a) rests entirely on them
+being counted as losses (sealed p=0.0547; 0.0059 forced to UNDERSTOOD, 0.0195
+dropped). Candidate fields, all derivable at scoring time and none carrying
+text: the anchor-overlap count against the recap's own lines separately from
+R's; whether the reply's first sentence is interrogative; the spoken-character
+count against the floor; and whether a tool call was made with its argument
+character count. Three of A.2's seven were a tool-call preamble whose arguments
+§7.9 dropped — that alone would have settled them.
+
+**5. REFUTED redefined so the negative control cannot land in it.** A.2's A2
+draw lands in REFUTED on numbers identical to B.1's. As written the band means
+"indistinguishable from doing nothing", which is a useful verdict under a
+different name and a misleading one under this one. Round three voided a round
+if the control PASSED; neither rule says what a refuted control means.
+
+**6. The extension target bounded below by the units already run.** §5's
+formula returned **12** against the 25 that had run, i.e. it asked for fewer
+units than were already spent.
+
+**7. Carry forward, unchanged, the things that worked.** The region sealed per
+(arm, unit) before the first request — without it a header arm changes a header
+1,600 tokens too early and produces a clean-looking null. The arm matrix driven
+to FAIL as well as to pass, per arm, with assertions that match the arm's own
+shape (equal tokens for a content change; a byte-identical prefix for a
+below-the-boundary change). The recap-survived-the-fit check, because the slot
+is not protected and a trimmed recap is an arm that did not run. Per-unit
+refusal if any unit yields the wrong line count at seal time. Every arm env key
+asserted to be a constant the live code reads it by. `recap.labels` on every
+row, which is the only reason this bench cannot be described as carrying the
+user's previous line when it carried two of the robot's.
+
+**8. And the bench's own composition limit, stated so the next seal can choose
+differently.** R is appended to a robot-final synthetic tail, so at 2 lines the
+recap is two ROBOT lines and not production's alternating pair. Replacing the
+last invented robot line instead makes R read as the answer to the line before
+it. A tail built to alternate, with R as the robot half, is the fix if the live
+arm ever needs the bench to match production's shape.
