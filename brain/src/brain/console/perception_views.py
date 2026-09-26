@@ -85,6 +85,7 @@ from ..row_keys import (
     OBJECT_KEY,
     PERSON_ENTER,
     PERSON_IDENTITY_RESOLVED,
+    PERSON_KEY_MIGRATED,
     PERSON_LEAVE,
     PERSON_REAPPEAR,
     ROOM_CAMERA_DARK_S,
@@ -153,8 +154,13 @@ RECOVERY_EVENT = CAMERA_RECOVERED
 FAULT_EVENT = CAMERA_FAULT
 
 #: The room events `room.py` puts on the ledger and the room page shows.
+#: `PERSON_KEY_MIGRATED` is task 111's `tr:` -> `anon:` edge. It is here and
+#: NOT in `people.ROOM_EVENT_TYPES`: the person page's story joins on
+#: `was_key` and needs to see across that rung, while ROOM.md does not need a
+#: line saying a stranger's track id became a stranger's pid.
 ROOM_EVENTS = (PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR,
-               PERSON_IDENTITY_RESOLVED, OBJECT_ENTER, SCENE_LIGHTING_CHANGE)
+               PERSON_IDENTITY_RESOLVED, PERSON_KEY_MIGRATED,
+               OBJECT_ENTER, SCENE_LIGHTING_CHANGE)
 
 #: What a person with no label is called on the page. The brief's words.
 UNINTRODUCED = "not yet introduced"

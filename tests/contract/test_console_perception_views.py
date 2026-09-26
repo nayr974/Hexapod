@@ -1468,3 +1468,27 @@ def test_the_compensated_angle_is_READ_off_the_row_and_never_recomputed(
     # and the camera-frame answer is untouched by any of it
     assert body["yaw_deg"] == pytest.approx(
         round(pv._command_yaw_deg(-0.6596), 1))
+
+
+def test_the_person_story_joins_across_the_tr_to_anon_rung(fixture_store):
+    """TASK 111. The payoff of the `was_key` this task added.
+
+    The person page's story is "the room-model rows that name this key", and it
+    joins on `key` OR `was_key`. Before the edge was recorded, a person's `tr:`
+    episode was invisible from their `anon:` page: 86 episodes on gx10-1, none
+    of them joined. With `person.key_migrated` on the ledger and in the story's
+    event list, the row that says where the key came from is reachable from the
+    key it became -- which is the whole point of writing it down.
+    """
+    fixture_store.append("ledger", {"source": "perception", "json": {
+        "event": "person.key_migrated", "at": _iso(_at(100.0)),
+        "key": f"anon:{PID}", "pid": PID, "was_key": "tr:41",
+    }}, writer="perception.room")
+    story = pv.person(fixture_store, f"anon:{PID}", now=_at(600.0))["events"]
+    edges = [r for r in story if r.get("event") == "person.key_migrated"]
+    assert len(edges) == 1, [r.get("event") for r in story]
+    assert edges[0]["was_key"] == "tr:41"
+    # and it is reachable from the OLD key too, which is what an audit of a
+    # `tr:` episode actually starts from
+    from_old = pv.person(fixture_store, "tr:41", now=_at(600.0))["events"]
+    assert any(r.get("event") == "person.key_migrated" for r in from_old)

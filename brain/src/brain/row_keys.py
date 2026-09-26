@@ -216,6 +216,7 @@ __all__ = [
     "PERCEPTION_EVENTS",
     "PERSON_ENTER",
     "PERSON_IDENTITY_RESOLVED",
+    "PERSON_KEY_MIGRATED",
     "PERSON_LEAVE",
     "PERSON_REAPPEAR",
     "RETIRED_WRITE_SUMMARY",
@@ -441,6 +442,19 @@ PERSON_ENTER = "person.enter"
 PERSON_LEAVE = "person.leave"
 PERSON_REAPPEAR = "person.reappear"
 PERSON_IDENTITY_RESOLVED = "person.identity_resolved"
+#: TASK 111: the `tr:` -> `anon:` edge, which the store recorded NOWHERE.
+#: A person is keyed `tr:<track_id>` until a face mints a pid and `anon:<pid>`
+#: after it (rules 5's ladder), and the row MIGRATES rather than being reborn
+#: -- but only the second rung, `anon:` -> `id:`, left a trace: `was_key` on
+#: `person.identity_resolved`, 426 rows. The first rung left none, so 86 `tr:`
+#: episodes on gx10-1 could not be joined to the `anon:` rows they became and
+#: 136 `tr:` rows sit with a NULL pid that in fact resolved.
+#:
+#: It is NOT `person.identity_resolved`: no identity was resolved, and that
+#: event is one of `ROOM_EVENT_TYPES`, so reusing it would put "identity
+#: resolved" lines in ROOM.md for strangers -- a change to what the robot is
+#: told about its own room, made as a side effect of an audit field.
+PERSON_KEY_MIGRATED = "person.key_migrated"
 OBJECT_ENTER = "object.enter"
 OBJECT_LEAVE = "object.leave"
 OBJECTS_REHYDRATED = "objects.rehydrated"

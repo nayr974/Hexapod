@@ -647,6 +647,29 @@ class PeopleModel:
                                          identity=track.label, pid=track.pid,
                                          detail={"was_key": old_key}))
                     moving.identity = track.label
+                else:
+                    # TASK 111: the OTHER rung of rules 5's ladder.
+                    #
+                    # `anon:<pid>` -> `id:<name>` has left a trace since task
+                    # 35 -- the `was_key` above, 426 rows on gx10-1. The rung
+                    # below it, `tr:<track_id>` -> `anon:<pid>`, left NONE, so
+                    # 86 `tr:` episodes could not be joined to the `anon:` rows
+                    # they became and 136 `tr:` rows sit with a NULL pid that
+                    # did in fact resolve. The console's person story joins on
+                    # `was_key` (`perception_views.py:699`) and simply could not
+                    # see across this one.
+                    #
+                    # One field, `was_key`, in the same spelling, at the moment
+                    # the key changes -- which is the only moment both keys
+                    # exist. Its own event rather than the one above, because
+                    # no identity was resolved here and because
+                    # `person.identity_resolved` is one of `ROOM_EVENT_TYPES`:
+                    # reusing it would put "identity resolved" lines in ROOM.md
+                    # about strangers, changing what the robot is told about
+                    # its own room as a side effect of an audit field.
+                    emitted.append(Event("person.key_migrated", now, key,
+                                         identity=track.label, pid=track.pid,
+                                         detail={"was_key": old_key}))
                 self._rekeyed(moving, now, emitted, prior_seen)
                 return moving
             # Both keys exist: one human, two rows. Keep the older row's

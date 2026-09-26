@@ -265,3 +265,52 @@ My claim came from gx10-1's own earlier figure -- all 29,861 object rows at
 and says nothing about what perception writes after it. A statement about the
 rows in the store is not a statement about the writer, which is this task's own
 recurring lesson arriving one more time.
+
+## The `tr:` -> `anon:` edge recorded (2026-09-26, gx10-2)
+
+rules 5 keys a person `id:<name>` else `anon:<pid>` else `tr:<track_id>`, and a
+row MIGRATES up that ladder rather than being reborn. Only the top rung left a
+trace: `was_key` on `person.identity_resolved`, 426 rows on gx10-1. The rung
+below it left none, so **86 `tr:` episodes could not be joined to the `anon:`
+rows they became**, and 136 `tr:` rows sit with a NULL pid that did in fact
+resolve.
+
+One field, `was_key`, in the same spelling as the rung above, emitted at
+`people.py`'s migration -- the only moment both keys exist, because the old key
+is popped from the model in the next statement.
+
+**It is its own event and not `person.identity_resolved`, and that is the whole
+of the design decision.** Two reasons, the second the deciding one:
+
+1. No identity was resolved. The person is still a stranger; what changed is
+   that the stranger now has a pid.
+2. `person.identity_resolved` is one of `people.ROOM_EVENT_TYPES` -- the four
+   the room renderer puts in ROOM.md. Reusing it would have put "identity
+   resolved" lines in ROOM.md about strangers, **changing what the robot is
+   told about its own room as a side effect of adding an audit field.** That is
+   a behaviour change smuggled in under a bookkeeping one, and it is the
+   failure mode this task keeps finding in other places.
+
+So `person.key_migrated` is declared in both `row_keys` modules, is **not** in
+`ROOM_EVENT_TYPES`, and **is** in the console's `ROOM_EVENTS` -- because the
+person page's story joins on `key` OR `was_key` and needs to see across the
+rung, while ROOM.md does not need a line saying a stranger's track id became a
+stranger's pid.
+
+### Seen to fail first
+
+Five mutants against the four tests, **0 holes, 0 broken**:
+
+    the rung records nothing (the state before this)      -> 1 red
+    `was_key` carries the NEW key, not the one it came from -> 1 red
+    the edge reuses `person.identity_resolved`            -> 2 red
+    the edge is put in ROOM_EVENT_TYPES and reaches ROOM.md -> 2 red
+    the edge fires on the `anon:` -> `id:` rung as well    -> 1 red
+
+and, on the console side, dropping `PERSON_KEY_MIGRATED` from `ROOM_EVENTS`
+turns the join test red -- which is the assertion that this is worth writing
+down at all, rather than a row nobody reads.
+
+The fourth mutant is the one I care about: a test that only checked "the edge
+is recorded" would have passed it, and the robot's own room text would have
+changed.

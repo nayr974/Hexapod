@@ -959,3 +959,88 @@ def test_the_whole_path_runs_and_produces_one_person_one_pid_one_wake():
     assert len(wakes) == 1 and wakes[0]["kind"].endswith(":dwell")
     assert stage.take_wakes() == []
     assert [e["type"] for e in snap["events"]] == ["person.enter"]
+
+
+# =====================================================================
+# 10. task 111: the `tr:` -> `anon:` edge
+# =====================================================================
+
+
+def _migrate_a_track_from_tr_to_anon():
+    """One human, driven up the first rung of rules 5's ladder.
+
+    Born `tr:<track_id>` with no pid, then the ledger mints one and the row
+    migrates to `anon:<pid>`. This is the transition the store recorded
+    nowhere: 86 `tr:` episodes on gx10-1, none of them joinable to what they
+    became.
+    """
+    mgr = TrackManager()
+    model = PeopleModel()
+    t = 1000.0
+    run(mgr, [face(emb=A)], t)
+    track = mgr.live()[0]
+    _present(mgr, t)
+    events = list(model.tick([track], t))
+    tr_key = f"tr:{track.track_id}"
+    assert tr_key in model.entities, list(model.entities)
+    # ... and now the ledger speaks for them
+    track.pid, track.pid_minted = "abc123", True
+    t += TICK
+    track.misses = 0
+    events = list(model.tick([track], t))
+    return model, events, tr_key
+
+
+def test_the_tr_to_anon_migration_records_the_key_it_came_from():
+    """TASK 111. One field, `was_key`, at the moment both keys exist.
+
+    `anon:` -> `id:` has carried `was_key` since task 35 (426 rows on gx10-1);
+    this rung carried nothing, so the console's person story -- which joins on
+    exactly that field -- could not see across it.
+    """
+    model, events, tr_key = _migrate_a_track_from_tr_to_anon()
+    assert list(model.entities) == ["anon:abc123"], list(model.entities)
+    migrated = [e for e in events if e.type == "person.key_migrated"]
+    assert len(migrated) == 1, [e.type for e in events]
+    edge = migrated[0]
+    assert edge.key == "anon:abc123"
+    assert edge.detail["was_key"] == tr_key
+    assert edge.pid == "abc123"
+
+
+def test_the_tr_to_anon_migration_is_not_an_identity_resolution():
+    """No identity was resolved: the person is still a stranger, with a pid.
+
+    Two things are asserted and the second is the one that matters. It does not
+    emit `person.identity_resolved` -- and it is NOT in `ROOM_EVENT_TYPES`, so
+    ROOM.md gains no line saying a stranger's track id became a stranger's pid.
+    What the robot is told about its own room does not change because an audit
+    field was added.
+    """
+    from perception.people import ROOM_EVENT_TYPES
+
+    _, events, _ = _migrate_a_track_from_tr_to_anon()
+    assert not [e for e in events if e.type == "person.identity_resolved"]
+    assert "person.key_migrated" not in ROOM_EVENT_TYPES
+
+
+def test_the_anon_to_id_rung_is_unchanged_and_emits_exactly_one_event():
+    """The rung above keeps its own event and does not gain a second one."""
+    mgr = TrackManager()
+    model = PeopleModel()
+    t = 1000.0
+    run(mgr, [face(emb=A)], t)
+    track = mgr.live()[0]
+    track.pid, track.pid_minted = "abc123", True
+    _present(mgr, t)
+    model.tick([track], t)
+    assert list(model.entities) == ["anon:abc123"]
+    track.status, track.label = STATUS_KNOWN, "ryan"
+    t += TICK
+    track.misses = 0
+    events = list(model.tick([track], t))
+    kinds = [e.type for e in events if e.type.startswith("person.")]
+    assert kinds.count("person.identity_resolved") == 1, kinds
+    assert "person.key_migrated" not in kinds, kinds
+    resolved = next(e for e in events if e.type == "person.identity_resolved")
+    assert resolved.detail["was_key"] == "anon:abc123"
