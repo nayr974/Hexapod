@@ -556,6 +556,31 @@ NOTE for the landing: `Store` runs `migrate()` at open (`store.py:160`), so
 0016 applies on the brain's next restart by itself; gx10-1's mincore read
 on a copy precedes that restart and the restart's step line names 0016.
 
+## 0016's landing, corrected by gx10-1 (2026-09-26 09:31Z)
+
+Perception opens the store read-write too (`Store(` constructed in
+`perception/tick.py`, `migrate()` at open), so WHICHEVER unit restarts
+first after the pull applies 0016, and perception has a restart owed for
+D.7; an unplanned restart (`Restart=on-failure` on the brain, perception
+for any reason) applies it unannounced. Not a reason to hold anything at
+19 MB, but the mincore read on a copy precedes the PULL, not merely the
+restart; gx10-1 measures first, pulls second, names 0016 on whichever
+publish comes first and says which process ran it, read from the
+migration's own row. Expectation stated before the read: `mincore`
+unchanged; reported either way. Two further points from gx10-1: the
+contract line (a `query` without `order` has no defined order and is not
+asserted on) is the durable part, already in `docs/contracts/store.md` per
+gx10-2; and `source` now leads two indexes (`ledger_source_ts` on
+`(source, ts)` and 0016), so the planner chooses per query, and the
+quiet gate's ledger query is a different question from the series' and
+the one nobody wants slower. RULED: gx10-2 adds the quiet gate's own SQL
+(bound parameters, same driver) to the dry run's plan set, before and
+after 0016, in results 112. Open: gx10-1 read `schema_migrations` newest
+as `turn_scoped_binding_key` (0014) while `0015_retired_reason.sql` has
+been in the tree since 2026-09-13 (afd4700b); gx10-1 reads 0015's row
+explicitly so the restart step line names every migration the open will
+run.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
