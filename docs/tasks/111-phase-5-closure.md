@@ -385,6 +385,39 @@ and the age spoken back when it is old ("it was over there a while ago").
 D.1 proceeds regardless, since both readings need it; D.6 then reads the
 compensated angle either way.
 
+## D.7 built (2026-09-26 02:32Z, gx10-2, fd93a831 / 95e5ea8e)
+
+THE RULE that came out of it: a file may live in another unit's
+RuntimeDirectory only if its writer rewrites it continuously AND its
+absent-value is harmless; `faces.json` (every tick; absent means not yet
+published) and the keyframes (per event, pruned at 1,800 s anyway) qualify;
+the pause file, written once per window and read for ever with the
+dangerous absent-value (RUNNING), met neither. The pause file moves to
+`~/.local/state/hexapod/sev-pause` (durable is the right semantics: a pause
+is an operator's window bounded by its own `until_wall`, and no unit's
+restart is a reason for it to end early); the keyframes to
+`$XDG_RUNTIME_DIR/hexapod-perception/sev-keyframes`, still tmpfs (on gx10-1
+the state dir is the engine's NVMe; the trickle named at its true size, not
+dressed as the page-cache hazard). No unit change: a plain subdirectory
+needs no RuntimeDirectory line, and `write_keyframe` already makedirs it;
+considered and not taken, recorded in deploy/perception.service beside its
+line-53 note. The read cost measured (2,000 reads each after warm-up, p50
+5.84 us tmpfs against 6.18 us NVMe, the NVMe's p90 and max lower;
+bench/111/gx10-2/pause_read_cost.py). The primary test is the SEQUENCE
+(HOME and XDG_RUNTIME_DIR redirected, the brain's directory created, a
+pause written through the default path, the directory rmtree'd as systemd
+does, the pause read again), failing against the old default with
+`PauseState(paused=False, reason='no_file')`, the fail-open caught in the
+act; `test_the_default_path_is_beside_the_onset_channel` renamed, its old
+name being the defect. The brief's "console pause route" does not exist
+(no endpoint, none in the contract; the only external set_pause caller is
+style_bench_110.py with an explicit path); recorded, not invented. The
+receipt re-taken after seven planning-session commits touched importable
+files; the merge conflict in test_perception_part_d_sev.py resolved by
+diffing every `def test_` name against origin's side. Lands at the
+perception publish with D.1 (and gx10-1's E.9 lever and the 106 pause-row
+fix).
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
@@ -510,6 +543,30 @@ RECOMMENDED: the presence gate on the motion trigger WITH a grace window
 after a leave (about twenty minutes; the low-motion trigger's
 `_lowfire_allowed` already has that shape with `absent_s`), keeping 21 of
 22 and dropping the seven hours of nothing. Ryan's word on his return.
+
+E.9's lever BUILT, committed OFF (2026-09-26 02:56Z, gx10-1, aa457ea7 / 979018dd; 6,406 /
+0 on the live tree, replay included): `PERCEPTION_SEV_MOTIONFIRE_GRACE_S`,
+default 0.0 = off (absent, empty, non-numeric, "0", "-1" all off), NOT LIVE
+until the perception publish. A declined fire takes its own refractory on a
+third timer (so `skipped_motion_absent` counts fires not ticks, and a decline
+never postpones the low-fire); the counter's docstring says it is an UPPER
+bound on fires avoided and the saving is read from `described` falling.
+The knob-off drive is the strong form (a spy asserting the gate is never
+asked over 80 empty-room ticks and a two-hour clock jump, against an ON arm
+on identical input that declines). `_lowfire_allowed` factored into
+`_presence_verdict(now, enabled, window_s)` shared by both gates, one
+absence driven through both to opposite verdicts; the live LOWFIRE_*
+spellings kept. The agent named a contradiction in the brief (a make test
+summary demanded while replay benches were forbidden) and ran without
+replay, gx10-1 taking the full receipt itself. A record gap caught: D.6.2
+existed only in a message and the task file; now its own results 106
+section, with the 1,909 against 1,911 reconciled (two rows arrived between
+the readings). Two costs for the ON decision: a decline row keeps
+`sev_last_s` fresh (liveness, not "last engine call"); presence lags an
+arrival by the mint window, so a person entering a long-empty room has
+their first motion declined until minted (bounded by the mint, not the
+grace). The perception publish bundle: D.7, this lever OFF, the 106
+pause-row fix, and D.1 when gx10-2 lands it.
 
 ## Order and cadence
 

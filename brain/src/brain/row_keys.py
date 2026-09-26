@@ -271,6 +271,7 @@ __all__ = [
     "SEV_NON_EVENT_REASONS",
     "SEV_NON_EVENT_SAID_NONE",
     "SEV_RESULT_EVENT",
+    "SEV_RESULT_FILTERED_ABSENT",
     "SEV_CLIP",
     "SEV_COMPLETION_TOKENS",
     "SEV_COMPOSE",
@@ -289,6 +290,7 @@ __all__ = [
     "SEV_KEYFRAME",
     "SEV_KIND",
     "SEV_LOWFIRE_FAILOPEN",
+    "SEV_MOTIONFIRE_FAILOPEN",
     "SEV_MOTION",
     "SEV_MOTION_METRIC",
     "SEV_MOTION_NORM",
@@ -304,6 +306,7 @@ __all__ = [
     "SEV_SALIENCE",
     "SEV_SILENT",
     "SEV_SKIPPED_LOWMOTION_ABSENT",
+    "SEV_SKIPPED_MOTION_ABSENT",
     "SEV_STARTED_AT",
     "SEV_TEXT",
     "SEV_TIER",
@@ -1924,8 +1927,29 @@ SEV_FORM = "form"
 SEV_SKIPPED_LOWMOTION_ABSENT = "skipped_lowmotion_absent"
 SEV_LOWFIRE_FAILOPEN = "lowfire_failopen"
 
+#: TASK 111 E.9, THE MOTION TRIGGER'S TWO. Same rule, same reason, and kept
+#: SEPARATE from the low-motion pair above because the two gates measure the
+#: same absence against different intervals: pooling them would make either
+#: number a function of how the other's interval was set.
+#:
+#: `skipped_motion_absent` is the saving: one count per motion fire the
+#: presence gate declined, an UPPER bound on the fires avoided (the decline's
+#: refractory is `postroll_s + cooldown_s`, and a real fire's also contains the
+#: describe's own ~3.6 s of wall time, which a decline cannot know). What it is
+#: weighed against is measured -- results 106 D.6.2: 1,286 describes over
+#: 7.47 h after the 2026-09-25T18:23:33.256Z leave, 1,264 finding nothing,
+#: 59.5 minutes of Tier A on an empty room.
+SEV_SKIPPED_MOTION_ABSENT = "skipped_motion_absent"
+#: Motion fires taken because presence could not be read, `SEV_LOWFIRE_FAILOPEN`'s
+#: sibling and for its exact reason: fail-open is silent, so with the gate ON
+#: and the signal broken `skipped_motion_absent` reads 0 exactly as it does in
+#: an occupied room, and this is the only number that tells them apart.
+SEV_MOTIONFIRE_FAILOPEN = "motionfire_failopen"
+
+
 SEV_PRESENCE_COUNTERS: frozenset[str] = frozenset({
     SEV_SKIPPED_LOWMOTION_ABSENT, SEV_LOWFIRE_FAILOPEN,
+    SEV_SKIPPED_MOTION_ABSENT, SEV_MOTIONFIRE_FAILOPEN,
 })
 
 SEV_EVENT_WRITES: frozenset[str] = frozenset({
@@ -2182,6 +2206,27 @@ SEV_CALL_FIRE_AT = "fire_at"
 #: non-event split into this enum; it is a separate field instead, so this one
 #: stays 1:1 with the counters and the split is queryable on its own.
 SEV_RESULT_EVENT = "event"
+
+#: TASK 111 E.9. `result_class` for a motion fire the presence gate DECLINED --
+#: no clip, no engine call, no reply -- so the decline is on the row and in the
+#: enum every other outcome is in, rather than in a counter a `result_class`
+#: query cannot see. It is NOT a member of `by_filter`'s keys: the four filters
+#: run on a reply, and `described == events + filtered_all` would stop holding
+#: if a non-describe joined them. The row's writer is
+#: `perception/sev.py:SevStage._call_row`, reached from the TICK rather than the
+#: worker, with `describe_n`, `call_ms`, `started_at`, `form`, `raw_chars`,
+#: `event_chars`, the two token counts, `finish_reason`, `motion`,
+#: `clip_frames` and `clip_bytes` all `None`, and `gate_motion` set, because
+#: the gate's own number is why the row exists. A reader of D.3's
+#: reconciliation therefore restricts to `describe_n IS NOT NULL`.
+#: ONE EXISTING READER CHANGES MEANING WHEN THE KNOB IS ON, and it is named
+#: here rather than found later: `brain/console/overview_views.py:201` takes
+#: `perceive.sev_last_s` from `newest("sev_event") or newest("sev_call")`, so a
+#: decline row keeps that age fresh. It is the right answer for LIVENESS (the
+#: detector is running and deciding) and a different quantity from "when SEV
+#: last called the engine", which is now `sev_call` with `describe_n IS NOT
+#: NULL`. With the knob at its 0.0 default no such row is ever written.
+SEV_RESULT_FILTERED_ABSENT = "filtered_absent"
 
 #: The two conditions behind `FILTER_NON_EVENT`, named once so a reader and a
 #: writer spell them alike -- `pcm_sec` against `pcm_seconds` (task 34) is

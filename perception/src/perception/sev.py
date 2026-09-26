@@ -91,11 +91,13 @@ from .row_keys import (
     SEV_EVENT,
     SEV_HELD,
     SEV_LOWFIRE_FAILOPEN,
+    SEV_MOTIONFIRE_FAILOPEN,
     SEV_PAUSED,
     SEV_RECOVERED,
     SEV_RESUMED,
     SEV_SILENT,
     SEV_SKIPPED_LOWMOTION_ABSENT,
+    SEV_SKIPPED_MOTION_ABSENT,
 )
 from .speech_onset import (
     NOT_BUSY_SCHEMA,
@@ -176,10 +178,78 @@ LOWFIRE_PRESENCE_ENV = "PERCEPTION_SEV_LOWFIRE_PRESENCE"
 #: Why a low-fire was allowed or refused, on `describe()` and on the skip
 #: record. Strings, not booleans, because "it fired" and "it fired because
 #: nothing could read presence" are the two cases a reader must not confuse.
+#:
+#: TASK 111 E.9: these four are now the vocabulary of BOTH presence gates.
+#: `_presence_verdict` is the one mechanism and `_lowfire_allowed` /
+#: `_motionfire_allowed` are its two callers, differing only in the interval
+#: they measure `absent_s` against. The constants keep the `LOWFIRE_` prefix
+#: they were published under: they are already on the `health` surface, in
+#: `presence()`, in `__all__` and in `tests/rules/test_perception_sev.py`, and
+#: renaming a live published spelling for a tidier prefix is the thing
+#: CLAUDE.md refuses ("neither is renamed, because renaming `filtered` would
+#: change a live counter's meaning for a spelling").
 LOWFIRE_PRESENT = "present"
 LOWFIRE_ABSENT = "absent"
 LOWFIRE_GATE_OFF = "gate_off"
 LOWFIRE_FAILOPEN = "failopen"
+
+#: TASK 111 E.9. THE MOTION TRIGGER'S PRESENCE GATE, WITH A GRACE WINDOW, AND
+#: IT DEFAULTS OFF: 0.0 IS OFF, and so is any value that is not a positive
+#: number (`tick._env_float` returns the default on a non-numeric, an empty
+#: string and on anything <= 0). Ryan's decision on task 111 E.9 is a knob
+#: flip, not a build; nothing changes until the number is set.
+#:
+#: WHAT IT IS EXPECTED TO SAVE, and the file that measured it --
+#: `docs/results/106-sev-describe-cost-and-visibility.md` D.6.2 and D.6.3
+#: (D.6.2 is in `docs/tasks/106-sev-describe-cost-and-visibility.md`; D.6.3 is
+#: the results file's last section):
+#:
+#:   After the room emptied at 2026-09-25T18:23:33.256Z: **1,286 describes
+#:   over 7.47 h, 1,264 of them finding nothing, 3,570 s -- 59.5 minutes of
+#:   Tier A inference on an empty room** (D.6.2). It is the MOTION trigger:
+#:   1,909 of the day's 1,932 describes, firing above its 8.0 threshold with
+#:   nobody there. The low-motion trigger was already presence-gated (task 47,
+#:   `LOWFIRE_NEEDS_PRESENCE`) and fired 23 times all day.
+#:
+#: WHY PRESENCE AND NOT A HIGHER THRESHOLD (D.6.3). On `trigger='motion'`
+#: rows, occupied n=622 yield 20.4 % events and empty n=1,289 yield 1.7 % --
+#: twelvefold -- and `gate_motion` does not separate the two populations
+#: (occupied p50 13.53, empty p50 10.46; a threshold of 20.0 keeps 24.0 % of
+#: the occupied calls and still keeps 10.2 % of the empty ones). What moves in
+#: an empty room moves as hard as what moves in an occupied one, so there is
+#: no threshold that keeps the room's events and drops the empty room's work.
+#:
+#: WHY A GRACE WINDOW AND NOT A BARE GATE, AND WHAT IT COSTS. D.6.3 read the
+#: 22 empty-room events: **21 of the 22 fall between 18:26:26Z and 18:40:42Z,
+#: inside seventeen minutes of the 18:23:33Z leave** -- the tail of a
+#: departure, not a room that keeps producing news. Exactly ONE is later:
+#: **23:16:30.936Z**. So a grace window of about that seventeen minutes keeps
+#: 21 of the 22 and still drops the seven hours, and **the single event at
+#: 23:16:30.936Z is the whole of what this gate is known to lose in 7.5 h.**
+#: That one row is the cost; the 59.5 minutes is the saving.
+#:
+#: THE SECOND COST, NOT IN D.6.3 AND NOT MEASURED: presence LAGS an arrival.
+#: `people.MINT_FRAMES` 8 consistent hits inside `MINT_WINDOW_S` 5 s before
+#: the room model admits an entity at all, so with the gate ON a person
+#: walking into a long-empty room has their first seconds of motion declined
+#: until the model mints them. The clip that fires today at the doorway is the
+#: one this gate delays. `_motionfire_allowed`'s docstring carries it too.
+MOTIONFIRE_ABSENT_GRACE_S = 0.0
+
+#: THE SETTING, read the way `LOWFIRE_PRESENCE_ENV` is read -- named here with
+#: the code that obeys it, passed in by `tick.build_stages`, and a config line
+#: rather than a code edit (results 42 Part D's finding). `_env_float` and not
+#: `_env_on`, because the knob is the grace window in SECONDS and the OFF
+#: state is the number 0: one value carries both "is it on" and "how long",
+#: so there is no way to turn it on without saying how long, which is the
+#: mistake a separate boolean would make possible.
+#:
+#: THE NAME IS `MOTIONFIRE_` AND NOT `LOWFIRE_`. `LOWFIRE_*` is the
+#: low-motion trigger's fire (`TRIGGER_LOWMOTION`); this gates the motion
+#: trigger's (`TRIGGER_MOTION`), which is the half task 47 deliberately left
+#: ungated. Two gates on two triggers with one prefix would be the pair of
+#: spellings CLAUDE.md's key rule is made of, in the other direction.
+MOTIONFIRE_GRACE_ENV = "PERCEPTION_SEV_MOTIONFIRE_GRACE_S"
 
 #: Where the presence number came from, for the same reason.
 PRESENCE_OCCUPANCY = "occupancy.n_present"
@@ -1433,7 +1503,32 @@ NON_EVENT_REASONS = (NON_EVENT_NO_LINE, NON_EVENT_SAID_NONE)
 #: value it takes is a member of `FILTERS`, so a count of `sev_call` rows per
 #: class reconciles against `by_filter` with no translation table.
 RESULT_EVENT = "event"
-RESULT_CLASSES = (RESULT_EVENT, *FILTERS)
+
+#: TASK 111 E.9. `result_class` for a motion fire the presence gate DECLINED,
+#: and it is deliberately NOT a member of `FILTERS`.
+#:
+#: The four filters run on a reply, so every `FILTERS` value implies a describe
+#: happened and is counted in `by_filter`, which the identity `described ==
+#: events + filtered_all` sums. This class is the opposite: no clip, no engine
+#: call, no reply, nothing to filter -- the row exists because the DECLINE has
+#: to be as visible as every other outcome, and a decline that only moved a
+#: counter would be invisible to the `result_class` query every reader of this
+#: row already runs (results 106 D.6's own crosstab). Adding it to `FILTERS`
+#: would put a non-describe into `by_filter` and break that identity, so it is
+#: added to `RESULT_CLASSES` -- the enum the row is checked against -- and to
+#: nothing else.
+#:
+#: WHAT IT COSTS A READER, stated because it is real: `describe_n` is `None` on
+#: these rows, so D.3's reconciliation (`count(rows) == max(describe_n) -
+#: min(describe_n) + 1`) is now over the rows with `describe_n IS NOT NULL`,
+#: equivalently `result_class != 'filtered_absent'`. `call_ms`,
+#: `prompt_tokens`, `completion_tokens`, `raw_chars`, `form`, `motion`,
+#: `clip_frames` and `clip_bytes` are `None` too, and `None` is the answer: no
+#: engine call was made. `gate_motion` IS set -- it is the number that would
+#: have fired -- and so are `trigger`, `fire_at` and `at`.
+RESULT_FILTERED_ABSENT = "filtered_absent"
+
+RESULT_CLASSES = (RESULT_EVENT, RESULT_FILTERED_ABSENT, *FILTERS)
 
 _DONNING = re.compile(r"\b(puts?\s+on|putting\s+on|dons?)\b\s+(.+)$", re.IGNORECASE)
 
@@ -2070,6 +2165,28 @@ class SevCounters:
     #: Low-fires taken because presence could not be read. Fail-open is
     #: silent by construction; this number is the only evidence of it.
     lowfire_failopen: int = 0
+    #: TASK 111 E.9, and they are SEPARATE from the two above for the
+    #: group-by-identity reason: one is the low-motion trigger's gate and one
+    #: is the motion trigger's, they run against different intervals (25.0 s
+    #: against `motionfire_absent_grace_s`), and pooling them would make
+    #: either number a function of how the other's interval was set.
+    #:
+    #: `skipped_motion_absent` is ONE COUNT PER DECLINED FIRE and never one
+    #: per tick: the decline stamps `_last_motionfire_skip_at` and the
+    #: refractory above the gate reads it, so a room that goes on moving costs
+    #: one count per `postroll_s + cooldown_s` exactly as a fire would. It is
+    #: an UPPER bound on the fires avoided, not an exact one: a real fire's
+    #: refractory also contains the describe's own wall time (p50 3,579 ms,
+    #: results 106 D.2), which a decline never pays and cannot know. The
+    #: saving itself is read from `described` falling, never from this.
+    skipped_motion_absent: int = 0
+    #: Motion fires taken because presence could not be read, the sibling of
+    #: `lowfire_failopen` and for its exact reason: with the gate ON and the
+    #: presence signal broken the motion path behaves as it did before the
+    #: gate, so `skipped_motion_absent == 0` alone cannot tell "the room was
+    #: occupied" from "the gate was inert all day". This number is the only
+    #: thing that can.
+    motionfire_failopen: int = 0
     clips_dropped: int = 0
     skipped_stale: int = 0
     skipped_cooldown: int = 0
@@ -2198,6 +2315,11 @@ class SevStage:
                  motion_thresh: float = MOTION_THRESH,
                  lowmotion_interval_s: float = LOWMOTION_INTERVAL_S,
                  lowfire_needs_presence: bool = LOWFIRE_NEEDS_PRESENCE,
+                 # TASK 111 E.9. 0.0 IS OFF, and it is the default: with it
+                 # unset this stage behaves exactly as it does today, which is
+                 # the only thing that makes a default safe to land while the
+                 # decision is still Ryan's.
+                 motionfire_absent_grace_s: float = MOTIONFIRE_ABSENT_GRACE_S,
                  cooldown_s: float = COOLDOWN_S,
                  egomotion_px: float = EGOMOTION_PX,
                  preroll_s: float = PREROLL_S, postroll_s: float = POSTROLL_S,
@@ -2227,6 +2349,19 @@ class SevStage:
         self.motion_thresh = float(motion_thresh)
         self.lowmotion_interval_s = float(lowmotion_interval_s)
         self.lowfire_needs_presence = bool(lowfire_needs_presence)
+        # TASK 111 E.9. A non-number never reaches here (`tick._env_float`
+        # answers the default and logs), but a caller can pass one, and a
+        # stage that will not build is a camera that goes blind for a config
+        # line -- `_env_float`'s own rule, applied on this side too. Anything
+        # unusable, negative or zero is OFF.
+        try:
+            grace = float(motionfire_absent_grace_s)
+        except (TypeError, ValueError):
+            log.warning("perception.sev: motionfire_absent_grace_s=%r is not a "
+                        "number; the motion presence gate is OFF",
+                        motionfire_absent_grace_s)
+            grace = 0.0
+        self.motionfire_absent_grace_s = grace if grace > 0.0 else 0.0
         self.cooldown_s = float(cooldown_s)
         self.egomotion_px = float(egomotion_px)
         self.preroll_s = float(preroll_s)
@@ -2261,6 +2396,15 @@ class SevStage:
         #: means -- `last_low` beside `last_dispatch_t`
         #: (`sev_capture.py:113-116`).
         self._last_lowfire_skip_at: float | None = None
+        #: TASK 111 E.9, AND IT IS A THIRD TIMER FOR TASK 47'S OWN REASON.
+        #: A declined MOTION fire must start the refractory a taken one would
+        #: have started -- otherwise the gate declines at the tick rate (8-15
+        #: Hz) for as long as the room keeps moving, and writes a row for each
+        #: -- without touching `_last_fire_at`, which is also the LOW-MOTION
+        #: interval's base (`_lowfire_due`): stamping that one would let a
+        #: declined motion fire postpone the low-fire, and the low-fire's own
+        #: gate is the one part of task 47 this change must leave alone.
+        self._last_motionfire_skip_at: float | None = None
         #: The tick's own presence stamp: the last `poll` at which the signal
         #: said somebody is in view. Read only by the low-fire gate.
         self._last_present_at: float | None = None
@@ -2269,6 +2413,10 @@ class SevStage:
         self._presence_why = PRESENCE_NO_PERSONS
         self._presence_n = 0
         self.last_lowfire_skip: dict[str, Any] | None = None
+        #: TASK 111 E.9, `last_lowfire_skip`'s sibling and on `presence()` the
+        #: same way: the last declined motion fire, so a health reader sees
+        #: WHICH decline was last without joining the ledger.
+        self.last_motionfire_skip: dict[str, Any] | None = None
         self._armed: tuple[float, str, MotionScore] | None = None
         # The yield, and it is `gist.SpeechProbe` itself rather than a second
         # copy of the question: results 33's rule is one rule, and two
@@ -2416,7 +2564,29 @@ class SevStage:
             if now >= fire_at + self.postroll_s:
                 self._assemble(now)
             return
-        if self._last_fire_at is not None and (now - self._last_fire_at) < self.cooldown_s:
+        # TASK 111 E.9. THE REFRACTORY READS THE DECLINE STAMP TOO, and
+        # `_last_motionfire_skip_at` is `None` unless the motion presence gate
+        # is ON and has declined, so with the knob at its 0.0 default this is
+        # the identical comparison it was.
+        #
+        # IT IS NOT AN EXTRA RULE, IT IS THE SAME ONE. A taken fire is followed
+        # by `postroll_s` of arming and then `cooldown_s`, so the trigger
+        # cannot re-ask for ~8.5 s. A DECLINED fire arms nothing, so without
+        # this the gate would be re-asked and re-declined on every tick the
+        # room went on moving -- 8 to 15 a second, each writing a `sev_call`
+        # row -- and `skipped_motion_absent` would count ticks, which is
+        # exactly the unusable quantity `skipped_cooldown` is (17,605, results
+        # 42 Part D). `_lowfire_due` solves the same problem the same way.
+        cool_base = self._last_fire_at
+        skip_at = self._last_motionfire_skip_at
+        if skip_at is not None and (cool_base is None
+                                    or skip_at + self.postroll_s > cool_base):
+            # The decline's refractory is `postroll_s + cooldown_s`, a taken
+            # fire's whole refractory, so one count is one fire that would have
+            # happened. Written as an offset on the same base rather than as a
+            # second comparison, so there is one cooldown test in this method.
+            cool_base = skip_at + self.postroll_s
+        if cool_base is not None and (now - cool_base) < self.cooldown_s:
             c.skipped_cooldown += 1
             return
         window = self.buffer.window(MOTION_WINDOW)
@@ -2431,6 +2601,60 @@ class SevStage:
             # `n_present` is still 0, and `_last_fire_at` restarts the
             # low-motion interval from it: **the first motion fire when
             # somebody returns is what resumes the low-fire.**
+            #
+            # TASK 111 E.9 QUALIFIES THAT PARAGRAPH AND DOES NOT DELETE IT.
+            # With `motionfire_absent_grace_s` at its 0.0 default the branch is
+            # ungated exactly as described above. With the knob SET, an arrival
+            # into a room empty for longer than the grace window has its first
+            # motion declined until `people` mints the entity -- the cost
+            # `_motionfire_allowed`'s docstring names as unmeasured -- and the
+            # low-fire then resumes off `_last_present_at` rather than off this
+            # branch's `_last_fire_at`, because the presence stamp advances on
+            # the tick whether or not anything fired (`_note_presence`).
+            #
+            # THE `> 0.0` IS AT THE CALL SITE AS WELL AS INSIDE THE GATE, AND
+            # THAT IS NOT A SECOND RULE. `_motionfire_allowed` answers
+            # `gate_off` when the knob is 0 because `presence()` must be able to
+            # ask it unconditionally (exactly as `_lowfire_allowed` answers
+            # `gate_off` for a health reader); this line means the TICK does not
+            # ask at all, which is what makes "with the knob OFF nothing
+            # changed" an assertion a test can TAKE rather than a sentence in a
+            # docstring. Task 106 D.4's paused arm is the precedent: the strong
+            # form of "checked before the gate" is the gate function never being
+            # called, and inferring it from a counter that did not move is the
+            # weak form that a gate which ran and discarded its answer passes.
+            if self.motionfire_absent_grace_s > 0.0:
+                allowed, why, absent_s = self._motionfire_allowed(now)
+            else:
+                allowed, why, absent_s = True, LOWFIRE_GATE_OFF, None
+            if not allowed:
+                c.skipped_motion_absent += 1
+                self._last_motionfire_skip_at = now
+                self.last_motionfire_skip = {
+                    "at": _iso(now), "why": why,
+                    "absent_s": None if absent_s is None else round(absent_s, 3),
+                    "grace_s": self.motionfire_absent_grace_s,
+                    "n_present": self._presence_n,
+                    "source": self._presence_why,
+                    "gate_motion": round(gate.motion, 3),
+                }
+                # THE DECLINE IS A ROW, not only a counter. `sev_call`'s whole
+                # reason for existing (task 106 D.1) is that an outcome with no
+                # row is an outcome no reader can find: a filtered describe was
+                # 76 % of SEV's engine calls and left no trace. A decline is
+                # the same shape one step earlier, and it is the outcome this
+                # knob is judged by, so it carries `result_class =
+                # 'filtered_absent'` on the row every other class is on.
+                self._queue_row(self._call_row(
+                    event_id="sev_" + secrets.token_hex(6), describe_n=None,
+                    at=now, result_class=RESULT_FILTERED_ABSENT,
+                    non_event_reason=None, reply=None, usage={},
+                    finish_reason=None, call_ms=None, started=None,
+                    trigger=TRIGGER_MOTION, fire_at=now, gate=gate, score=None,
+                    clip=None, emitted=None, event_chars=None))
+                return
+            if why == LOWFIRE_FAILOPEN:
+                c.motionfire_failopen += 1
             trigger = TRIGGER_MOTION
             c.fires_motion += 1
         elif self._lowfire_due(now):
@@ -2610,6 +2834,70 @@ class SevStage:
             base = skip
         return base is None or (now - base) >= self.lowmotion_interval_s
 
+    def _presence_verdict(self, now: float, *, enabled: bool,
+                          window_s: float) -> tuple[bool, str, float | None]:
+        """TASK 111 E.9: THE ONE MECHANISM BOTH PRESENCE GATES ARE.
+
+        This is `_lowfire_allowed`'s body, unchanged, with the two things that
+        differ between the two triggers lifted into arguments: whether the gate
+        is on, and the interval `absent_s` is measured against. Extracted
+        rather than copied, because two implementations of "has the room been
+        empty for longer than X" is how they drift -- and drift here is
+        silent, since a gate that answers the wrong verdict looks exactly like
+        a quiet room.
+
+        `_lowfire_allowed` keeps its name, its signature and its docstring;
+        every existing caller, test and `presence()` field is untouched.
+        """
+        if not enabled:
+            return True, LOWFIRE_GATE_OFF, None
+        if not self._presence_readable:
+            return True, LOWFIRE_FAILOPEN, None
+        since = self._last_present_at
+        if since is None:
+            since = self._first_tick_at
+        if since is None:
+            return True, LOWFIRE_FAILOPEN, None
+        absent_s = now - since
+        if absent_s >= window_s:
+            return False, LOWFIRE_ABSENT, absent_s
+        return True, LOWFIRE_PRESENT, absent_s
+
+    def _motionfire_allowed(self, now: float) -> tuple[bool, str, float | None]:
+        """TASK 111 E.9. The MOTION trigger's presence gate, OFF by default.
+
+        FAIL OPEN, and the same four verdicts as `_lowfire_allowed`, off the
+        same `_presence_verdict`. The only difference is the interval: this one
+        measures the absence against `motionfire_absent_grace_s`, the GRACE
+        WINDOW, where the low-fire measures it against its own 25.0 s fire
+        interval.
+
+        WHY A GRACE WINDOW AT ALL. `MOTIONFIRE_ABSENT_GRACE_S` carries the
+        measurement in full; in one line: of the 22 events the empty room
+        produced in the 7.5 h after the 2026-09-25T18:23:33.256Z leave, 21 fall
+        inside seventeen minutes of that leave and exactly one is later, at
+        23:16:30.936Z, so a bare gate and a gate with a seventeen-minute grace
+        save the same 59.5 minutes of Tier A and the grace keeps 21 of the 22
+        events. The single 23:16:30.936Z event is the known cost.
+
+        THE UNMEASURED COST IS AN ARRIVAL. Presence lags: `people.MINT_FRAMES`
+        8 consistent hits inside `MINT_WINDOW_S` 5 s before the room model
+        admits anybody, and `_last_present_at` only advances once it has. With
+        the gate ON, a person walking into a long-empty room has their first
+        motion declined until the mint lands -- and today that doorway clip is
+        exactly what the ungated motion path catches. The gate NEVER LATCHES,
+        so the recovery is automatic and bounded by the mint, not by the grace
+        window: the moment `n_present > 0` the stamp advances, `absent_s` falls
+        to zero and the very next motion fires. That is the fourth state the
+        tests drive explicitly.
+
+        OFF IS 0.0. The knob and the gate are one value, so "on" cannot exist
+        without a window, and the default is the behaviour that runs today.
+        """
+        return self._presence_verdict(
+            now, enabled=self.motionfire_absent_grace_s > 0.0,
+            window_s=self.motionfire_absent_grace_s)
+
     def _lowfire_allowed(self, now: float) -> tuple[bool, str, float | None]:
         """FAIL OPEN. The only case that refuses a low-fire is a presence
         signal that was READ and said the room has been empty for at least
@@ -2634,25 +2922,20 @@ class SevStage:
         absence is measured from the first tick with a frame, so a restart
         into an empty room still takes exactly one clip -- which is also the
         only proof the engine is reachable -- and then stops.
+
+        TASK 111 E.9: the body moved to `_presence_verdict`, which
+        `_motionfire_allowed` shares. Nothing about this gate changed -- same
+        verdicts, same fail-open, same interval, same three-tuple.
         """
-        if not self.lowfire_needs_presence:
-            return True, LOWFIRE_GATE_OFF, None
-        if not self._presence_readable:
-            return True, LOWFIRE_FAILOPEN, None
-        since = self._last_present_at
-        if since is None:
-            since = self._first_tick_at
-        if since is None:
-            return True, LOWFIRE_FAILOPEN, None
-        absent_s = now - since
-        if absent_s >= self.lowmotion_interval_s:
-            return False, LOWFIRE_ABSENT, absent_s
-        return True, LOWFIRE_PRESENT, absent_s
+        return self._presence_verdict(
+            now, enabled=self.lowfire_needs_presence,
+            window_s=self.lowmotion_interval_s)
 
     def presence(self, now: float | None = None) -> dict[str, Any]:
         """What the gate would decide right now, for `describe()` and a test."""
         when = float(self._wall() if now is None else now)
         allowed, why, absent_s = self._lowfire_allowed(when)
+        motion_allowed, motion_why, _ = self._motionfire_allowed(when)
         return {
             "enabled": self.lowfire_needs_presence,
             "source": PRESENCE_SOURCE_IS,
@@ -2669,6 +2952,23 @@ class SevStage:
                         "regardless of presence: sev_detector.py:552, "
                         "sev_capture.py:114"),
             "last_skip": self.last_lowfire_skip,
+            # TASK 111 E.9, THE SECOND GATE ON THE SAME SURFACE. It is here and
+            # not in a block of its own because the two gates read ONE presence
+            # signal and one `absent_s`; a reader who found them in two places
+            # would have no way to see that. `motionfire_allowed` is `True`
+            # whenever the knob is 0, and `motionfire_why` then reads
+            # `gate_off`, which is how a reader of `/health` tells "nobody has
+            # turned it on" from "it is on and the room is occupied".
+            "motionfire_grace_s": self.motionfire_absent_grace_s,
+            "motionfire_env": MOTIONFIRE_GRACE_ENV,
+            "motionfire_allowed": motion_allowed,
+            "motionfire_why": motion_why,
+            "motionfire_last_skip": self.last_motionfire_skip,
+            "motionfire_costs": ("the one empty-room event later than the "
+                                 "grace window: 2026-09-25T23:16:30.936Z, 1 of "
+                                 "22 in 7.5 h (results 106 D.6.3); and an "
+                                 "arrival's first motion until people.py mints "
+                                 "the entity, which is unmeasured"),
         }
 
     def _gray(self, slot: FrameSlot) -> Any:
@@ -3081,6 +3381,13 @@ class SevStage:
             SEV_LOWFIRE_FAILOPEN: self.counters.lowfire_failopen,
             "lowfire_saved_per_min": round(
                 self.counters.skipped_lowmotion_absent / minutes, 4),
+            # TASK 111 E.9, the same two numbers for the motion gate, under
+            # `row_keys.SEV_PRESENCE_COUNTERS`' own constants -- one constant,
+            # two readers, the rule `SEV_SKIPPED_LOWMOTION_ABSENT` is here for.
+            SEV_SKIPPED_MOTION_ABSENT: self.counters.skipped_motion_absent,
+            SEV_MOTIONFIRE_FAILOPEN: self.counters.motionfire_failopen,
+            "motionfire_saved_per_min": round(
+                self.counters.skipped_motion_absent / minutes, 4),
             "presence": self.presence(now=when),
             "rule": ("a describe rate of zero for longer than three trigger "
                      "intervals is a fault; the emit rate is reported beside it "
@@ -3309,13 +3616,15 @@ class SevStage:
 
     # ---- the rows -------------------------------------------------------
 
-    def _call_row(self, *, event_id: str, describe_n: int, at: float,
+    def _call_row(self, *, event_id: str, describe_n: int | None, at: float,
                   result_class: str, non_event_reason: str | None,
-                  reply: Reply, usage: dict[str, Any],
-                  finish_reason: str | None, call_ms: float, started: float,
+                  reply: Reply | None, usage: dict[str, Any],
+                  finish_reason: str | None, call_ms: float | None,
+                  started: float | None,
                   trigger: str, fire_at: float, gate: MotionScore | None,
-                  score: MotionScore, clip: Clip, emitted: bool | None,
-                  event_chars: int) -> dict[str, Any]:
+                  score: MotionScore | None, clip: Clip | None,
+                  emitted: bool | None,
+                  event_chars: int | None) -> dict[str, Any]:
         """ONE ROW PER DESCRIBE -- and **not** the scene text. Task 106 D.1.
 
         WHAT IT IS FOR. `sev_event` is written only when a describe survives
@@ -3361,6 +3670,23 @@ class SevStage:
         by the clip's length. 58 % of the day's real events read BELOW the
         gate's own threshold of 8.0 in that second column. A lever tuned on
         the wrong one of these deletes 754 events.
+
+        TASK 111 E.9: IT IS ALSO THE ROW FOR A FIRE THAT NEVER HAPPENED, and
+        that is ONE writer on purpose. `result_class = 'filtered_absent'` is a
+        motion fire the presence gate declined: no clip, no engine call, no
+        reply, so `reply`, `clip`, `score`, `call_ms`, `started`,
+        `describe_n`, `finish_reason` and `event_chars` are all `None` and the
+        row's corresponding fields read `None`. `None` is the answer -- no
+        engine call was made -- and it is not zero, which would read as a call
+        that returned nothing. `gate_motion` IS set, because the gate's number
+        is the whole reason the row exists.
+
+        A SECOND BUILDER WAS THE ALTERNATIVE AND IS THE WRONG ONE. The round
+        trip in `tests/rules/test_row_keys.py` asserts `set(row) ==
+        SEV_CALL_WRITES` on equality, so a decline row must carry every key
+        this row carries; two functions producing one key set is precisely the
+        drift that file exists to prevent. One builder, `None` where nothing
+        happened.
         """
         return {
             "event": SEV_CALL,
@@ -3374,6 +3700,13 @@ class SevStage:
             # sibling counters do not sum the way their names suggest --
             # `filtered` excludes `non_event` -- so the row carries the
             # arithmetic instead of asking the reader to know that.
+            #
+            # TASK 111 E.9 NARROWS THAT IDENTITY AND SAYS SO HERE, where the
+            # next reader of the field is: it holds over the rows with
+            # `describe_n IS NOT NULL`, equivalently `result_class !=
+            # 'filtered_absent'`. A declined fire never reached the engine, so
+            # it has no place in the `described` sequence -- and a 0 or a
+            # repeated integer would have put a hole in it instead.
             "describe_n": describe_n,
             # D.1, THE FIELD THE ROW EXISTS FOR. `result_class` is `event` or
             # the filter that dropped it (exactly `by_filter`'s keys);
@@ -3382,20 +3715,23 @@ class SevStage:
             # fixes -- see `NON_EVENT_REASONS`.
             "result_class": result_class,
             "non_event_reason": non_event_reason,
-            "form": reply.form,
-            "raw_chars": reply.raw_chars,
+            # TASK 111 E.9. EVERY FIELD BELOW THAT DESCRIBES A CALL IS `None`
+            # WHEN THERE WAS NO CALL (`result_class='filtered_absent'`), and
+            # `None` is distinguishable from the zero a call could return.
+            "form": (None if reply is None else reply.form),
+            "raw_chars": (None if reply is None else reply.raw_chars),
             "event_chars": event_chars,
-            "started_at": _iso(started),
-            "call_ms": round(call_ms, 3),
+            "started_at": (None if started is None else _iso(started)),
+            "call_ms": (None if call_ms is None else round(call_ms, 3)),
             "prompt_tokens": usage.get("prompt_tokens"),
             "completion_tokens": usage.get("completion_tokens"),
             "finish_reason": finish_reason,
             "trigger": trigger,
             "fire_at": round(fire_at, 3),
             "gate_motion": (None if gate is None else round(gate.motion, 3)),
-            "motion": round(score.motion, 3),
-            "clip_frames": len(clip.frames),
-            "clip_bytes": len(clip.mp4 or b""),
+            "motion": (None if score is None else round(score.motion, 3)),
+            "clip_frames": (None if clip is None else len(clip.frames)),
+            "clip_bytes": (None if clip is None else len(clip.mp4 or b"")),
             # `None` on a filtered describe, because a filtered describe was
             # never offered to the salience threshold -- not `False`, which
             # would read as "it was scored and did not pass".
@@ -3598,6 +3934,25 @@ class SevStage:
                         "lowfire_needs_presence": self.lowfire_needs_presence,
                         "lowfire_needs_presence_default": LOWFIRE_NEEDS_PRESENCE,
                         "lowfire_env": LOWFIRE_PRESENCE_ENV,
+                        # TASK 111 E.9: the motion trigger's gate, its default
+                        # and the measurement it is judged by, on the surface
+                        # the running stage writes -- so "is it on, and what is
+                        # it expected to save" is answerable off `/health`
+                        # without the source. 0.0 is OFF.
+                        "motionfire_absent_grace_s":
+                            self.motionfire_absent_grace_s,
+                        "motionfire_absent_grace_s_default":
+                            MOTIONFIRE_ABSENT_GRACE_S,
+                        "motionfire_env": MOTIONFIRE_GRACE_ENV,
+                        "motionfire_measurement": (
+                            "results 106 D.6.2/D.6.3: 1,286 describes over "
+                            "7.47 h after the 2026-09-25T18:23:33.256Z leave, "
+                            "1,264 finding nothing, 3,570 s = 59.5 min of "
+                            "Tier A on an empty room; occupied motion rows "
+                            "yield 20.4 % events against empty 1.7 %, and "
+                            "gate_motion does not separate them (p50 13.53 "
+                            "against 10.46), so presence is the lever and the "
+                            "threshold is not"),
                         "lowfire_presence": self.presence()},
             "clip": {"sample_hz": SAMPLE_HZ, "preroll_s": self.preroll_s,
                      "postroll_s": self.postroll_s, "max_edge": CLIP_MAX_EDGE,
@@ -3698,6 +4053,13 @@ class SevStage:
                 "fires_lowmotion": c.fires_lowmotion,
                 SEV_SKIPPED_LOWMOTION_ABSENT: c.skipped_lowmotion_absent,
                 SEV_LOWFIRE_FAILOPEN: c.lowfire_failopen,
+                # TASK 111 E.9. Scalars, so `tick.stage_counters` carries them
+                # onto every `tick_summary` -- which is the row a reader of a
+                # window already has once a minute, and the only place a
+                # `skipped_motion_absent` of zero can be told from a knob
+                # nobody set (`motionfire_grace_s` is on `health.presence`).
+                SEV_SKIPPED_MOTION_ABSENT: c.skipped_motion_absent,
+                SEV_MOTIONFIRE_FAILOPEN: c.motionfire_failopen,
                 "clips_dropped": c.clips_dropped,
                 "skipped_stale": c.skipped_stale,
                 "skipped_cooldown": c.skipped_cooldown,
@@ -3853,6 +4215,9 @@ __all__ = [
     "CALL_MS_MAX", "DROP_CALL_FAILED", "DROPPED_ROW_REASONS",
     "NON_EVENT_NO_LINE", "NON_EVENT_REASONS", "NON_EVENT_SAID_NONE",
     "RESULT_CLASSES", "RESULT_EVENT",
+    # -- TASK 111 E.9 -----------------------------------------------------
+    "MOTIONFIRE_ABSENT_GRACE_S", "MOTIONFIRE_GRACE_ENV",
+    "RESULT_FILTERED_ABSENT",
     "PAUSE_ABSENT", "PAUSE_CHANNEL_WHY", "PAUSE_ERROR_REASONS",
     "PAUSE_EXPIRED", "PAUSE_FILENAME",
     "PERCEPTION_RUNTIME_SUBDIR", "PERCEPTION_STATE_DIR",
