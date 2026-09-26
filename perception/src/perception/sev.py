@@ -3741,12 +3741,23 @@ class SevStage:
     def pause_describe(self) -> dict[str, Any]:
         """The pause reader's own surface, or why there is none. Shaped like
         `onset_describe` and for the same reason: a stage built with a
-        stand-in must still answer `/health` rather than raise inside it."""
+        stand-in must still answer `/health` rather than raise inside it.
+
+        THE STAND-IN BRANCH DOES NOT SPELL ITS EXPLANATION `why`, and that is
+        the one place this differs from `onset_describe` and `yield_describe`.
+        On THIS surface `why` is the CALLER's reason for pausing (task 106
+        D.4, published beside `for_s`), so a stand-in answering under the
+        same key would answer "who paused my eyes?" with "a reader with no
+        describe()" -- a constant standing in for a caller's intent, which is
+        the exact fault D.4 was opened to fix one level down at `pause.why`.
+        It answers under `no_describe`, where it is unmistakably the stage's
+        own word and never a pauser's.
+        """
         describe = getattr(self.pause, "describe", None)
         if callable(describe):
             return dict(describe())
         return {"enabled": bool(getattr(self.pause, "enabled", False)),
-                "why": "a reader with no describe()"}
+                "no_describe": "a reader with no describe()"}
 
     def onset_describe(self) -> dict[str, Any]:
         """The reader's own surface, or why there is none. Shaped like
