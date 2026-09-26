@@ -275,6 +275,40 @@ named as a known person, or known people named as each other), and whether
 he wants the robot to stop naming people until the matcher is measured. His
 answer sets Part B.
 
+## Ryan's second word (2026-09-26 17:35Z, verbatim): "Either my face in different lighting or a hallucination of background detail or a picture on the wall. Only a few were genuinely another person"
+
+So the "face ids" are the PERSONS the robot creates, not the gallery's
+labels: (1) his own face under different lighting minted as a new person,
+which is Part A's surface failure seen from his chair (a face never banked,
+or an embedding drifted past `ANON_THETA` 0.48, cannot be matched to him);
+(2) the detector firing on background detail; (3) a picture on the wall
+detected as a face; (4) a few real other people. Classes (2) and (3) are
+PHANTOMS, and A.4 is narrowed to a check that the gallery is not also
+naming them (the `known` votes' score histogram by `id:<n>` and how many
+resolutions land on a pid that A.5 classes as static). A.5 (gx10-1,
+read-only) is the PHANTOM CENSUS: for every pid the ledger has ever minted
+(the presence history's 521 and the mint ledger's rows), the mint
+metadata's bbox (`_mint_meta`, task 32's mint crops ledger, read for its
+declared keys), the entity row's bearing over the pid's life (`entities`
+yaw and its range), the pid's total dwell and sighting count, whether any
+of its tracks was `motion_validated` (track.py:519; the motion guard gates
+`unknown_stable` at :835 but, as a claim to verify, NOT the ledger's mint or
+`PeopleModel.admitted`, since people.py and persons.py carry no reference
+to it), its attentive fraction, and the brightness bucket; then the
+classes: STATIC (bearing range under a few degrees over a long life, never
+motion-validated) against MOVING, and how many of the 486 pairs and of the
+521 pids fall in each. A static pid seen day after day at one bearing is
+the picture on the wall, and its count is what a phantom guard would
+remove. Zero in any class shown a fixture first (a scripted static track
+through `PeopleModel.tick`). Part B then has two halves for Ryan's
+decision, each with A.5's and A.3's numbers beside it: a PHANTOM GUARD (no
+pid minted, or no person admitted, for a face that never passes the motion
+guard, or that sits at one bearing past a stated time; the guard's cost is
+a real person standing very still) and the RE-IDENTIFICATION of his own
+face across lighting (the in-memory evidence hold, and possibly the bank
+floor, weighed with the phantom count in view, since banking sooner banks
+phantoms too unless the guard comes first). Order if both: the guard first.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
