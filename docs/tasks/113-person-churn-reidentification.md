@@ -764,6 +764,39 @@ cannot fake and the console's person page its bearing; then a structure
 pass over its own sections of results 113 so the file, not these messages,
 is the record of A.2 and B.1.
 
+## B.0.3 green on gx10-1, the union receipt running (2026-09-26 20:52Z record; local e3246fd6 merged at 66150a31, push pending order 3 of 3)
+
+gx10-1 discarded a 19-minute receipt on B.0.3 alone when B.1 arrived,
+stopping its own transient unit through the unit and taking ONE union
+receipt over B.0, B.0.1, B.0.2, B.0.3 and B.1 (lint clean, 6,627 passed, 0
+anchored failures; orders running at 6,649 in 225 files, no source mtime
+inside the gate's window). B.0.3's substance: `bank_withheld_dwell`,
+`bank_withheld_attention`, `bank_withheld_both` (the family's
+`<thing>_withheld_<reason>` convention), `bank_withheld` kept as the TOTAL so
+no reader changes meaning; the decider moved down into a new
+`bank_gate_arms()` that computes each arm once and owns the only place the
+conjunction is written, `bank_is_open` keeping its name, signature and bool
+(a richer return rejected because bench/113/gx10-1/bank_floors.py:770
+asserts `== bool`, one line of 44 grep hits deciding it). Five mutants, each
+seen to fail on a green baseline; the pair worth carrying: double-counting
+`both` is caught by the disjointness invariant, wiring the arms to each
+other's branch is caught only by the per-arm tests asserting the OTHER
+condition's state. Two corrections by the agent: `bank_is_open` is at :196
+with its conjunction at :224 (the stale :214 inherited from results 113 and
+bank_floors.py); and `bank_withheld`'s population is NARROWER than "the gate
+said no": the increment at persons.py:716 sits inside `best_cos >=
+ABSORB_MIN_COS` (:704) inside `best_pid is not None`, so the three arms
+partition observations that matched a person and cleared 0.6, not every
+observation; a mint banks nothing and is not counted, nor is the identity-
+linger path; the comments and a test bound say so, and the identity cost is
+read off these counters with that population in view. One fault of
+gx10-1's: a backtick fragment in a `git commit -m` ran as a command and ate
+the word `both` from 66150a31's message (CLAUDE.md's 2026-09-20 fault; the
+log not rewritten; the lapse was from `-F -` heredocs to `-m` for one
+merge). The two A.3 lines will fold in with the publish's step line, with
+gx10-1's framing adopted: the hold and the constant reach Ryan as ONE lever,
+not option 2 plus a threshold.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
