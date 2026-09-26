@@ -204,3 +204,43 @@ The corrected shim still pins SHA-256
 Recovery logs, full public body replays, request ledgers, per-arm receipts,
 memory trace, summary and restoration evidence are under
 `bench/64/gx10-1/live/`; private SQLite stores are omitted.
+
+## Correction, 2026-09-26: the committed memory trace is a truncated snapshot
+
+The closing paragraph lists a "memory trace" under `bench/64/gx10-1/live/`. That
+file, `live/recovery/memwatch.log`, is **189 lines ending 2026-09-22 17:14:31**,
+and it is a **byte-exact prefix** of a 2,209-line record of the *same run* that
+continues to **20:05:19**. Same first stamp, 16:58:47, so it is not a different
+boot: 189 seconds were kept of a watchdog run that went on for nearly three hours.
+The full record is now committed beside it as
+`live/recovery/memwatch-full-to-2005Z.log`, and the check is
+
+    head -c $(wc -c < memwatch.log) memwatch-full-to-2005Z.log | cmp - memwatch.log
+
+which is silent.
+
+**So every memory figure in this file that was read from the trace is bounded by
+17:14:31**, and anything the run recorded after that time was not available to be
+read. The truncated file is deliberately kept rather than replaced, because it is
+what these results were read from, and removing it would hide the discrepancy this
+correction records.
+
+This is the same fault as task 58's staged access log — "a log staged mid-write is
+a record of the instant it was staged wearing the authority of a run" — where the
+committed log showed 19 file GETs against 50. Here the quantity is an engine
+load's memory record. The rule earned a second instance four days later, in a
+different file, on a different box's task, which is the argument for its being a
+rule.
+
+Recovered from `/dev/shm/task64-recovery-20260922T1632Z/` while sweeping that
+tmpfs; the sweep kept the directory because its newest mtime (20:05:19) was later
+than the last commit touching `bench/64/` (17:16:05), which is exactly what that
+clause is for.
+
+**The container log from the same window is NOT committed and NOT in the archive.**
+It remains at
+`/dev/shm/task64-recovery-20260922T1632Z/archive/qwen38-flash-20260922T200517-container.log`
+(699 KB, 3,000 lines), unread. An engine's container log can carry request text; a
+move to `~/bench-archive/64/` was attempted on 2026-09-26 and **denied by this
+session's own PII guard**, which is the right answer for an unread file of that
+kind. Left in place, unhandled, for Ryan to decide.
