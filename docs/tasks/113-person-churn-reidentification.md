@@ -229,6 +229,28 @@ and persists nothing new; (iii) both. The concurrency forks (126) stay
 refused by design unless he says otherwise. A.3 and A.2's sweeps put
 numbers on each option before he is asked.
 
+## B.0's site CORRECTED (2026-09-26 17:32Z; gx10-1, fa58cc78, verified here at the lines)
+
+Part A attributed the merge record's loss to `save`; the source says the
+READER drops it: `save` (persons_store.py:680) strips only `at` and keeps
+everything else; `load` (:467-469) reads the stored map for `into` ALONE and
+then (:499-500) `setdefault`s a three-field stub onto a fresh ledger whose
+map is empty, so it always fires. The comment two lines above the
+extraction (:464-466, "the map is restored onto the ledger as well as
+applied here, so the NEXT save re-publishes it") is true of `into` and of
+nothing else, the comment-versus-line fault on the very mechanism it
+describes, and presumably why Part A read `save`. The two tellings are
+indistinguishable from the rows (48 of 48 carry three fields either way);
+only the source separates them. B.0's fix is at LOAD: carry the stored
+record through instead of extracting one key, correct the comment; a fix
+aimed at `save` would change nothing. The three rules amendments are
+applied as new dated rows beside the carried ones (the file's convention),
+no line deleted, this correction in the third row. A.3 running on the same
+agent with the attentive clause read from source, dwell as the writer's
+continuous notion (`DWELL_CONTINUOUS_GAP_S` 5.0), the 20 s + attentive cell
+required to reproduce 360 of 384, and re-sighting measured off the last
+sighting.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
