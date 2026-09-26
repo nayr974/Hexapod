@@ -56,6 +56,33 @@
 # a brain restart, and the brain is live on this box serving Ryan from this
 # working tree, so task 31 Part A leaves it alone. Set PERCEPTION_STORE_SOCKET in
 # the env file when it lands.
+#
+# AND THE COUPLING THAT NOTE TREATS AS A WAY OUT COST US A DEFECT (task 111 D.7,
+# 2026-09-26). The note above names `RuntimeDirectory=hexapod` on the BRAIN's
+# unit as one of the two ways to get the store socket; that directory is where
+# perception's SEV pause file and its keyframes had also ended up, by both
+# defaulting to `$XDG_RUNTIME_DIR/hexapod`. `RuntimeDirectoryPreserve` defaults
+# to `no`, so every brain STOP deleted them -- and `PauseReader` reads an absent
+# file as RUNNING, so SEV silently resumed on every brain restart and left no row
+# saying so. A bench that paused SEV and then restarted the brain was measuring
+# an unpaused SEV with no way to tell.
+#
+# THIS UNIT NEEDS NO CHANGE AND DELIBERATELY DOES NOT GET ONE. The fix is in
+# perception's own code: `sev.default_pause_path` is now
+# `~/.local/state/hexapod/sev-pause` (durable, which is also the right semantics
+# for a bounded window an operator asked for) and `sev.default_keyframe_dir` is
+# `$XDG_RUNTIME_DIR/hexapod-perception/sev-keyframes` (still tmpfs, since a
+# keyframe is pruned at 1800 s anyway, and a plain subdirectory of
+# $XDG_RUNTIME_DIR needs no `RuntimeDirectory=` line -- the directory is the
+# user's and `write_keyframe` creates it). A `RuntimeDirectory=hexapod-perception`
+# line here would buy systemd-managed cleanup of files already pruned by age, at
+# the cost of an install and a restart, so it is recorded as considered and not
+# taken.
+#
+# `faces.json` STAYS in the brain's directory and that is not an oversight: it is
+# rewritten every tick and an absent one truthfully means "perception has not
+# published yet". `faces_feed.default_faces_path`'s docstring now carries the two
+# conditions a file must meet to live there.
 # =================================================================
 #
 # ==================== uv, AND WHY --with ==========================

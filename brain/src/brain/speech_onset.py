@@ -182,6 +182,14 @@ def default_state_path() -> str:
     The same choice, for the same reason, as `faces_feed.py:157` and
     `sev.default_keyframe_dir`: tmpfs, so the read is a page-cache hit and
     nothing survives a reboot that should not.
+
+    This one stays in `hexapod` while `sev.default_keyframe_dir` moved to
+    `hexapod-perception` (task 111 D.7), and the difference is ownership rather
+    than taste: `$XDG_RUNTIME_DIR/hexapod` is THIS unit's `RuntimeDirectory`
+    (`deploy/brain.service:234`), so the brain's own onset state being deleted
+    when the brain stops is correct -- an onset published by a dead brain is not
+    a state anybody should read. Perception's files had no such relationship to
+    it, and its pause file was written once and read for ever.
     """
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if runtime:

@@ -67,6 +67,7 @@ from __future__ import annotations
 import contextlib
 import json
 import pathlib
+import shutil
 
 import pytest
 from perception.row_keys import SEV_CALL, SEV_DROPPED, SEV_EVENT, SEV_PAUSED, SEV_RESUMED
@@ -85,6 +86,7 @@ from perception.sev import (
     PAUSE_ABSENT,
     PAUSE_EXPIRED,
     PAUSE_MAX_S,
+    PAUSE_PATH_ENV,
     PAUSE_PAUSED,
     PAUSE_SCHEMA,
     PAUSE_UNPARSEABLE,
@@ -939,11 +941,65 @@ def test_the_pause_state_is_on_health_beside_the_switch_it_replaces():
     assert live["default"].startswith("ON")
 
 
-def test_the_default_path_is_beside_the_onset_channel(monkeypatch):
+def test_the_default_path_is_NOT_in_the_brains_runtime_directory(monkeypatch):
+    """TASK 111 D.7. This test was `test_the_default_path_is_beside_the_onset
+    _channel` and asserted `/run/user/1000/hexapod/sev-pause` -- the defect.
+
+    "Beside the onset channel" was true and was the problem: that directory is
+    the BRAIN's `RuntimeDirectory` (`deploy/brain.service:234`) and
+    `RuntimeDirectoryPreserve` defaults to `no`, so systemd deleted it, and the
+    pause file in it, on every brain stop. The brain's own `speech-onset.json`
+    belongs there and is untouched; perception's state does not.
+    """
     monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/1000")
-    assert default_pause_path() == "/run/user/1000/hexapod/sev-pause"
+    assert default_pause_path().endswith("/.local/state/hexapod/sev-pause")
+    assert "/run/user/1000/hexapod/" not in default_pause_path()
+    #: And the runtime directory is no longer consulted at all, so the path
+    #: cannot be moved back under another unit's lifecycle by an env var.
     monkeypatch.delenv("XDG_RUNTIME_DIR")
     assert default_pause_path().endswith("/.local/state/hexapod/sev-pause")
+
+
+def test_a_pause_survives_the_brains_runtime_directory_being_removed(
+    monkeypatch, tmp_path,
+):
+    """**THE SEQUENCE THAT LOST EVERY PAUSE.** A brain stop, and SEV resumed.
+
+    `RuntimeDirectoryPreserve=no` means systemd removes
+    `$XDG_RUNTIME_DIR/hexapod` when the brain unit stops. The pause file lived
+    there, so it went with it -- and `PauseReader` treats an ABSENT file as
+    RUNNING, which is the correct fail-open for a file that may never have been
+    written, so SEV resumed silently and left no row saying it had. A bench that
+    paused SEV and then restarted the brain was measuring an unpaused SEV with
+    no way to tell.
+
+    Driven as a sequence rather than as a path assertion, because the path
+    assertion above is satisfiable by a wrong path that merely differs.
+    """
+    home = tmp_path / "home"
+    run = tmp_path / "run"
+    brain_dir = run / "hexapod"
+    brain_dir.mkdir(parents=True)
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(run))
+    monkeypatch.delenv(PAUSE_PATH_ENV, raising=False)
+
+    written = set_pause(True, why="the bench window", for_s=600)
+    assert PauseReader().read().paused is True, "paused to begin with"
+
+    #: THE BRAIN STOPS. This is exactly what systemd does to that directory.
+    shutil.rmtree(brain_dir)
+
+    state = PauseReader().read()
+    assert state.paused is True, (
+        f"the pause did not survive the brain's directory being removed; it "
+        f"was written to {written}"
+    )
+    assert state.why == "the bench window"
+    assert str(brain_dir) not in written, (
+        "and it was never in that directory in the first place"
+    )
 
 
 def test_set_pause_writes_atomically_and_leaves_no_temp(tmp_path):

@@ -162,6 +162,20 @@ def default_faces_path() -> str:
     creates for the store socket, and both units run as the same user. With no
     runtime directory (a bare shell, a test) it falls back to the same state
     directory every other Hexapod file uses, so nothing has to special-case it.
+
+    **AND THE CONDITION UNDER WHICH THAT IS SAFE, WHICH USED NOT TO BE WRITTEN
+    HERE** (task 111 D.7). Living in another unit's `RuntimeDirectory` means
+    that unit's stop DELETES this file: `RuntimeDirectoryPreserve` defaults to
+    `no`. It is safe here for two reasons together, and neither alone is enough:
+    this writer rewrites the file every tick, so the loss is bounded by one
+    tick; and an absent file makes the console show no faces, which is the
+    truthful answer for a perception that has not published yet.
+
+    `sev.default_pause_path` met NEITHER condition and that is the defect D.7
+    fixed: the pause file is written ONCE and read for ever, and an absent
+    pause file reads as RUNNING -- so a brain stop silently resumed SEV and left
+    no row. A file that goes in this directory is written continuously AND has a
+    harmless absent-value; anything else belongs under perception's own name.
     """
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if runtime:

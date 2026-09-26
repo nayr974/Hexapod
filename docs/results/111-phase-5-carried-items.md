@@ -1682,3 +1682,204 @@ the defect**: "both new" was true of the function and false of the system.
 flipped with the ruling. `make test-orders`: **3 fresh orders, each green, each
 collecting the same 6380 tests in 221 files** (1243452104, 1679636490,
 818788324).
+
+## D.6 read before it is built: the LOOK yaw, its sign, and why D.1 comes first (gx10-2, 2026-09-26T01:3xZ)
+
+Recorded at the planning session's instruction so D.1's author -- me -- has it in
+the record rather than in a message. **Nothing is built here**; the ruling is
+that D.1 lands first and D.6 then reads a compensated angle instead of
+computing one.
+
+### The defect, confirmed four ways
+
+1. `object_bearing` returns `yaw_deg = _command_yaw_deg(azimuth)` with
+   `frame: IDENTITY_TF`, and `IDENTITY_TF = "head_camera"`
+   (`perception_views.py:1115`, `:1508`, `:1537`) -- camera-relative.
+2. `look.py:174-176` hands it unchanged to `v2.build_look_at`.
+3. The body reads it as ABSOLUTE: `consumer.py:247` calls
+   `manager.look_yaw_with_hold(yaw, ...)`, whose own docstring says it "pulls
+   head.yaw + body_yaw hard toward `yaw_deg`".
+4. `perception/gaze.py:307-310` describes this failure in advance: "An
+   implementation that returned the bare bearing would be a delta, the body
+   would drive to it as an absolute, and the head would stop at the bearing
+   instead of at the face -- converging only when the head happened to be at
+   zero, which is exactly where every desk test starts."
+
+### The sign is ADDITION, derived two independent ways
+
+Not guessed, because getting it backwards doubles the error instead of fixing
+it and looks identical in a log.
+
+* `room.py:830-832` is the authority: `body_bearing = head.yaw_deg -
+  math.degrees(bearing)`, with its reason in the comment beside it
+  ("`bearing_rad` is positive RIGHT and contract 3.5's `yaw_deg` is positive
+  LEFT"), and `tests/rules/test_perception_gaze.py::
+  test_the_roster_bearing_and_the_gaze_target_are_one_angle` pins it against
+  `gaze.head_frame_target`.
+* `_command_yaw_deg(azimuth) = COMMANDED_YAW_SIGN * degrees(wrap_pi(azimuth))`
+  with `COMMANDED_YAW_SIGN = -1.0` (`perception_views.py:1101`), so the route's
+  `yaw_deg` IS `-degrees(bearing)`.
+
+Therefore **absolute = `head_yaw_deg + yaw_deg`**, both in commanded-yaw
+degrees. Two routes, one answer.
+
+### THE ROUTE'S `yaw_deg` MAY NOT CHANGE: it has a second consumer
+
+`perception_views.py:1432-1435`, in the function's own docstring: "the Pi's
+parser reads `found`, `bearing_conf`, `yaw_deg`, `n_matches`, `ambiguous` and
+`azimuth_deg` (`core_tools._try_object_look`) and needs no change; its 60 deg
+envelope applies unaltered because `yaw_deg` is derived here the one way it has
+always been derived." Changing that field moves the deployed app's envelope
+under it. Any absolute angle is therefore ADDITIVE, and the arithmetic belongs
+at the consumer that wants absolutes.
+
+### Why D.1 has to come first
+
+The fix wants `head_yaw_deg` at the bearing's OWN sighting time, and on the
+objects path there is none. `room.py:_person` (`:803`) writes the pose half --
+`yaw_deg` in the BODY frame, `yaw_frame`, `head_yaw_deg`, `pose_age_s` -- onto
+ROSTER entries only, and for a person the compensated angle is therefore
+already on the row and wants reading, not computing. The object match dict
+(`perception_views.py:1289-1302`) carries no pose at all, and the `entities`
+row has only `yaw`, which is camera frame. That write-side fill for objects is
+D.1.
+
+And the live path is objects-only: `LOOK_AT_PERSONS` is off and stays off by
+Ryan's word, so the one branch that could be fixed today is the one nothing
+calls.
+
+**Using "the pose now" would swap one silent frame error for another.** The look
+fires on the robot's own reply and the bearing can be seconds or minutes old --
+`located: false` is documented as "an answer from memory: the bearing is the
+last one recorded and not a fresh one" -- so adding the CURRENT head yaw to a
+bearing taken at a different head yaw is wrong by however much the head moved
+between them, which is most of the time. `pose_age_s` exists on the roster row
+precisely so that this is checkable rather than assumed.
+
+RULED (the planning session, on this read): D.1 first, then D.6 becomes
+`look.py` reading the compensated angle and its `yaw_frame` for persons and
+objects alike, with no arithmetic at the call site, and a look whose row carries
+no frame or a stale pose REFUSED rather than aimed wrong, with a reason row.
+
+### One thing still open, and it is gx10-1's
+
+B.4 reports `as_target 0, open_loop 0, asks 0` after 398 `[LOOK:` turns. The tap
+IS wired and live (`app.py:1666`), so either the route never answers `found`
+for the tokens the robot emits or the `bearing_conf` floor refuses them. If the
+route is never reached, this arithmetic has never reached the robot and "live
+defect" overstates it: it is a latent one that D.1 or a working LOOK would
+activate. Settled by gx10-1 before it is filed either way.
+
+## D.7 built: perception's state was living in the brain's RuntimeDirectory (gx10-2, 2026-09-26T02:0xZ)
+
+gx10-1's finding, confirmed and fixed. `sev.default_pause_path` and
+`sev.default_keyframe_dir` both defaulted to `$XDG_RUNTIME_DIR/hexapod`, which
+is the BRAIN unit's `RuntimeDirectory` (`deploy/brain.service:234`, mode 0700).
+`RuntimeDirectoryPreserve` defaults to `no`, so **systemd deleted that directory
+on every brain stop**, taking perception's pause file with it.
+
+### Why it was silent, which is the part that matters
+
+`PauseReader` reads an absent file as RUNNING. That is the correct fail-open for
+a file that may never have been written -- and it is exactly what made this
+invisible. SEV resumed on every brain restart, wrote no row saying it had, and a
+bench that paused SEV and then restarted the brain was measuring an unpaused SEV
+with no way to tell. The failure had no symptom on the instrument side at all.
+
+### The rule this gives, because there are FOUR files in that directory
+
+Three of the four are fine and one was not, and the difference is not taste:
+
+| file | writer | rewritten? | absent means | verdict |
+|---|---|---|---|---|
+| `sev-pause` | perception, ONCE per window | no | **RUNNING** -- the dangerous answer | MOVED |
+| `sev-keyframes/*.jpg` | perception, per SEV event | yes | pruned anyway | moved for ownership |
+| `faces.json` | perception, every tick | yes | "not published yet", truthful | **LEFT** |
+| `speech-onset.json` | the brain itself | n/a | a dead brain's onset | **LEFT**, correctly |
+
+**A file may live in another unit's `RuntimeDirectory` only if its writer
+rewrites it continuously AND its absent-value is harmless.** The pause file met
+neither condition. `faces_feed.default_faces_path`'s docstring called the
+coupling deliberate -- "the directory `deploy/brain.service`'s
+`RuntimeDirectory=hexapod` already creates ... and both units run as the same
+user" -- without stating the condition under which that is safe; it now carries
+both conditions, so the next file to be put there is checked against them.
+`speech-onset.json` is the brain's own file in the brain's own directory, so its
+deletion on a brain stop is correct and it is untouched.
+
+### Where each moved, and why not the other way
+
+* the pause file to `~/.local/state/hexapod/sev-pause`. Durable, and durable is
+  the right SEMANTICS rather than merely the available fix: a pause is a window
+  an operator asked for, bounded by its own `until_wall` and expiring on its
+  own, and neither unit's restart is a reason for it to end early.
+* the keyframes to `$XDG_RUNTIME_DIR/hexapod-perception/sev-keyframes`. Still
+  tmpfs, for the reason their own docstring always gave (pruned at 1800 s, so
+  durability buys nothing) and for one more: on gx10-1 the state directory is
+  the ENGINE's NVMe, and a trickle of JPEG writes plus a directory listing per
+  prune is a write stream on the device whose page cache holds the n-gram
+  table. It is a trickle and not a bulk write, and it is named at that size
+  rather than dressed up as a hazard -- the point is that moving them there
+  buys nothing.
+
+**THE UNIT NEEDS NO CHANGE AND DELIBERATELY DOES NOT GET ONE.** A plain
+subdirectory of `$XDG_RUNTIME_DIR` needs no `RuntimeDirectory=` line: the
+directory is the user's and `write_keyframe` already does `makedirs`. A
+`RuntimeDirectory=hexapod-perception` line would buy systemd-managed cleanup of
+files that are already pruned by age, at the cost of an install and a restart.
+Recorded in `deploy/perception.service` as considered and not taken, beside the
+note at its line 53 that had named this very coupling as a *way out* for the
+store socket.
+
+### The read cost, measured rather than claimed
+
+The reader re-reads the file on EVERY tick, so moving it off tmpfs is a claim
+that needs a number. `PauseState.read_us` is measured by the reader itself;
+2,000 reads of each location on gx10-2 after a 50-read warm-up, so the
+comparison is page-cache against page-cache, which is the honest one because the
+tick's read is never the first (`bench/111/gx10-2/pause_read_cost.py`):
+
+| where | p50 us | p90 us | max us |
+|---|---|---|---|
+| tmpfs, `$XDG_RUNTIME_DIR` | 5.84 | 6.00 | 8.74 |
+| NVMe, `~/.local/state` | 6.18 | 6.30 | 7.70 |
+
+0.34 us apart at the median, and the NVMe's p90 and max are the lower pair. The
+move costs nothing a tick can feel. Measured on gx10-2's disk, not gx10-1's; a
+warm read is a page-cache hit on either.
+
+### Tests seen to fail first
+
+`tests/rules/test_perception_part_d_sev.py`:
+
+* **the sequence**: `HOME` and `XDG_RUNTIME_DIR` redirected to a tmp tree, the
+  brain's `hexapod` directory created, a pause written through the DEFAULT path,
+  then that directory `rmtree`d exactly as systemd does on a brain stop, and the
+  pause read again. It must still be paused. Against the old default it failed
+  with `PauseState(paused=False, reason='no_file')` -- the fail-open, caught in
+  the act.
+* `test_the_default_path_is_beside_the_onset_channel` is renamed
+  `test_the_default_path_is_NOT_in_the_brains_runtime_directory`, and **its old
+  name was the defect**: "beside the onset channel" was true and was the
+  problem. It also asserts the runtime directory is no longer consulted at all,
+  so no env var can put the file back under another unit's lifecycle.
+
+Both were driven against the restored old body of `default_pause_path` and both
+failed; the path assertion alone would have been satisfiable by any wrong path
+that merely differs, which is why the sequence is the primary one.
+
+### One thing in the brief that does not exist
+
+The brief asked for "the console's pause route following the same default".
+There is no console pause route: `grep` over `brain/src/brain/console/` finds no
+pause endpoint and `docs/contracts/console-api.md` names none. The only caller
+of `set_pause` outside the module's own docstring is gx10-1's
+`bench/110/gx10-1/style_bench_110.py:1165`, which passes `path=` explicitly and
+is therefore unaffected either way. Recorded rather than invented; adding a
+route is not in this row.
+
+### Gates for D.7 (2026-09-26T02:2xZ)
+
+`make lint` clean. `make test`: **6356 passed**, 25 skipped, 1 xfailed,
+351.34 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6381 tests in 221 files** (1996337190, 1086287438, 3305840).

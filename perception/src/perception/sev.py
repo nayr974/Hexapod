@@ -646,12 +646,43 @@ PAUSE_CHANNEL_WHY = ("a runtime pause, re-read every tick: PERCEPTION_SEV is "
                      "restart, which resets every SEV counter (task 106 D.4)")
 
 
+#: Perception's OWN state directory. Not `$XDG_RUNTIME_DIR/hexapod`, which is
+#: the BRAIN's (`deploy/brain.service:234`, `RuntimeDirectory=hexapod`, mode
+#: 0700) -- and `RuntimeDirectoryPreserve` defaults to `no`, so systemd deletes
+#: that directory on every brain stop. See `default_pause_path`.
+PERCEPTION_STATE_DIR = "~/.local/state/hexapod"
+
+#: The keyframes' own directory, under perception's name rather than the
+#: brain's. A plain subdirectory of `$XDG_RUNTIME_DIR` needs no unit line: the
+#: directory is the user's and `write_keyframe` creates it. Named for
+#: perception so that nothing else's lifecycle reaches it.
+PERCEPTION_RUNTIME_SUBDIR = "hexapod-perception"
+
+
 def default_pause_path() -> str:
-    """Beside the onset channel, and found the same way."""
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if runtime:
-        return str(os.path.join(runtime, "hexapod", PAUSE_FILENAME))
-    return str(os.path.expanduser(f"~/.local/state/hexapod/{PAUSE_FILENAME}"))
+    """Perception's own state directory, and NOT the brain's runtime one.
+
+    **TASK 111 D.7. IT USED TO SIT IN A DIRECTORY ANOTHER UNIT OWNS AND
+    DELETES.** `$XDG_RUNTIME_DIR/hexapod` is the BRAIN's `RuntimeDirectory`
+    (`deploy/brain.service:234`, mode 0700), and `RuntimeDirectoryPreserve`
+    defaults to `no`, so systemd removed it on every brain stop -- taking the
+    pause file with it. `PauseReader` treats an absent file as RUNNING, which is
+    the correct fail-open for a file that may never have been written, so SEV
+    silently resumed on every brain restart and left NO ROW saying it had: the
+    pause simply stopped existing. A bench that paused SEV and then restarted
+    the brain was measuring an unpaused SEV and could not tell.
+
+    So the default is durable now, and durable is also the right SEMANTICS
+    rather than merely the available fix: a pause is a WINDOW an operator asked
+    for, bounded by its own `until_wall` and expiring on its own, and neither
+    unit's restart is a reason for it to end early. The one-file cost is a read
+    per tick, which is a page-cache hit after the first one wherever the file
+    lives -- measured, not assumed, in results 111 D.7.
+
+    `PERCEPTION_SEV_PAUSE_PATH` still overrides, so a bench keeps its own file
+    and no bench reads the robot's state by accident.
+    """
+    return str(os.path.expanduser(f"{PERCEPTION_STATE_DIR}/{PAUSE_FILENAME}"))
 
 
 @dataclass(frozen=True)
@@ -1611,13 +1642,28 @@ def default_scratch_dir() -> str:
 
 
 def default_keyframe_dir() -> str:
-    """Section 12's keyframes, on tmpfs for the same reason, and it costs
-    nothing: retention is 1800 s, so a keyframe that does not survive a restart
-    was going to be pruned within the half hour anyway."""
+    """Section 12's keyframes: still on tmpfs, under PERCEPTION's name.
+
+    Tmpfs for the reason this docstring has always given -- "retention is 1800 s,
+    so a keyframe that does not survive a restart was going to be pruned within
+    the half hour anyway" -- and there is a second reason not to move these to
+    the state directory the pause file just moved to: on gx10-1 that path is the
+    ENGINE's NVMe, and a steady trickle of JPEG writes plus a directory listing
+    per prune is a write stream on the device whose page cache holds the n-gram
+    table. It is a trickle and not a bulk write, so it is named at its true size
+    rather than as a hazard; the point is that it buys nothing, because these
+    files are disposable by design.
+
+    TASK 111 D.7: the subdirectory is `hexapod-perception` and no longer
+    `hexapod`, which is the BRAIN's `RuntimeDirectory` and is deleted on every
+    brain stop. Losing keyframes to that was harmless -- they are pruned by age
+    anyway -- but they were in somebody else's directory, and the pause file
+    beside them was not harmless at all.
+    """
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if runtime:
-        return str(os.path.join(runtime, "hexapod", "sev-keyframes"))
-    return str(os.path.expanduser("~/.local/state/hexapod/sev-keyframes"))
+        return str(os.path.join(runtime, PERCEPTION_RUNTIME_SUBDIR, "sev-keyframes"))
+    return str(os.path.expanduser(f"{PERCEPTION_STATE_DIR}/sev-keyframes"))
 
 
 @dataclass
@@ -3798,6 +3844,7 @@ __all__ = [
     "RESULT_CLASSES", "RESULT_EVENT",
     "PAUSE_ABSENT", "PAUSE_CHANNEL_WHY", "PAUSE_ERROR_REASONS",
     "PAUSE_EXPIRED", "PAUSE_FILENAME",
+    "PERCEPTION_RUNTIME_SUBDIR", "PERCEPTION_STATE_DIR",
     "PAUSE_MAX_S", "PAUSE_OFF", "PAUSE_PATH_ENV", "PAUSE_PAUSED",
     "PAUSE_RUNNING", "PAUSE_SCHEMA", "PAUSE_UNPARSEABLE", "PAUSE_UNREADABLE",
     "PAUSE_VERSION", "PauseReader", "PauseState", "default_pause_path",
