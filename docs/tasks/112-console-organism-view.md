@@ -519,6 +519,43 @@ the length of one concern is closer to content than the length of a
 text blob was; the fixture is built by calling the preoccupation writer,
 and the discriminating row is one the old reader reports absent.
 
+## B.6 built, receipt re-running (2026-09-26 09:28Z, gx10-2's report; hashes pending); a store-wide finding
+
+Shape: `store._EXPR_COLUMNS` gives `where` keys that are SQL expressions
+over a column, written in the store and nowhere else; `("ledger","event")
+-> json_extract(json,'$.event')` is the only entry and the path is never a
+caller's argument; migration 0016 indexes `(source, json_extract(json,
+'$.event'), id DESC)`; no new column, no row rebuild, schema.sql carries
+it. Plans from the dry run on 661,439 live-shaped rows with the series'
+own SQL and bound parameters: filtered 52.2 to 10.1 ms, the un-filtered
+control 184.6 to 21.8 ms, +19 MB built in 0.33 s; the `id DESC` member
+removes the sort. THE FINDING: the index changed the IMPLICIT row order,
+and eight tests in three files B.6 never touched went red
+(test_body_telemetry.py x5, test_body_pose_out.py, test_mind_intent_gate.py):
+each read `query("ledger", where={"source": ...})` with no `order` and
+asserted write order, which held only while the read was a table scan.
+No production reader is affected, checked call by call (every
+`query("ledger", ...)` in brain/, mind/ and perception/ passes
+`order="id desc"`; the two with no order filter by `id` on the primary key;
+a first grep said otherwise because it matched the first line of wrapped
+calls). The eight pass `order="id asc"` with a comment naming this task,
+and `docs/contracts/store.md` now states that `query` without `order` has
+no order. REVIEWED and accepted: the edits are in other tasks' test files,
+small, each commented. Three corrections to gx10-2's own claims, in
+results 112: "COVERING" was wrong (a check that selected `id` alone; the
+series selects `json`, so the payload comes off the row; the 5.2x is real);
+the first dry run was a shell script with a simplified select that
+reported `SCAN ledger` where the application gets `SEARCH ... USING INDEX`
+(a dry run that simplifies the query reports a plan nobody gets; it is
+Python now, issuing the series' own SQL through the same driver); and the
+first fallback was PERMANENT (`_where` raises ColumnError on a non-column,
+so its own `except` would have degraded to the source-only scan on every
+call for ever, a fix that never fires). D6 landed as its own commit
+(b3ca2c85): the badge carries `n` and the freshest `last`, no length.
+NOTE for the landing: `Store` runs `migrate()` at open (`store.py:160`), so
+0016 applies on the brain's next restart by itself; gx10-1's mincore read
+on a copy precedes that restart and the restart's step line names 0016.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
