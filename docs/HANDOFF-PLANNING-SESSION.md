@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 23:52Z: 113 publish 2 (perception child 3851332, 23:49:31Z) and the brain restart (child 3870436, 23:50:55Z) TAKEN on 16dc5dd3, every pre-check gating, the directives-only unit check in first use. B.1.1's first row: 537 of 804 head-motion shifts (67 percent) were sub-threshold and are now held where before they were discarded; the blind band measured in a still room. Four rules wait for a face or a head movement (minted row, key edge, person yaw_frame, bumps_from_residual under a pan); nobody in the room for 29 h. test-orders to be run for the record on a quiet stretch
+
 ## 2026-09-26 23:42Z: 113 B.2, B.1.1 and the pair sweep (gx10-2, 0548c80b) and C.1, tools/churn_metric.py (e12244d0), on origin. The second perception publish and brain restart are due on gx10-1; gx10-2 to the person page's mint story. Check-in 23:41Z: both boxes active within the hour, no nudge
 
 ## 2026-09-26 21:43Z: 113 B.2, B.1.1 and the pair sweep built on gx10-2, one union receipt running, push ~25 min out. The pair sweep corrects my summary: the hold turns NEVER into AT THETA (whether a returning face can rejoin at all), the window widens how far it may have drifted (to 0.43); Ryan is asked for both, each buying a different thing. gx10-2 corrected its own results text on the mechanism. Ruled next for gx10-2: the acceptance instrument as tools/churn_metric.py, then the person page's mint story

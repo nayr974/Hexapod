@@ -910,6 +910,33 @@ gated brain restart for the person page's four fields; the first tick row's
 from the new child's own pid. Then gx10-2's next is the person page's mint
 story.
 
+## PUBLISH 2 AND THE BRAIN RESTART TAKEN (2026-09-26 23:52Z record; gx10-1's step lines 23:49:31Z and 23:50:55Z; tree 16dc5dd3); B.1.1's first row
+
+Union receipt before the publish (lint clean, 6,648 passed, 0 anchored
+failures), the CODE verified present rather than the record. Perception:
+child 3577175 to 3851332, NRestarts 0, every pre-check gating (tree clean;
+perception.service directives identical, comments stripped; gate OPEN).
+Brain: child 3581007 to 3870436, 3 fds on the store, the directives-only
+unit check in its first use, schema 17. B.1.1's FIRST ROW from the new
+child's own pid (23:50:34Z): camera_motion shifts 804, skipped_no_pose 0,
+bumps 0, held 537, bumps_from_residual 0. So 537 of 804 shifts (67 percent)
+were sub-threshold and are now HELD; before B.1 every one was discarded; the
+blind band measured in a STILL room, where tiny deltas are expected but the
+count is what turns the 0.80 deg/s argument into a number.
+`bumps_from_residual` 0 is right for a still head and is the witness to read
+under a slow pan, untested until the head moves. persons.ledger still
+carries the ten counters. B.2 is live in code (room.py:1073 writes
+`body_yaw_deg` on the person path) and unexercised: 0 person rows written
+since the publish, room_now.people 0, the newest presence row
+2026-09-25T18:23:33Z, nobody in the room for 29 hours; object rows moved (118
+framed against 67 at 14:01Z), so the pose path writes. FOUR rules now wait
+for a face or a head movement: person.minted, person.key_migrated, a
+person row's `yaw_frame`, `bumps_from_residual` under a pan. test-orders was
+not run before this publish and gx10-1 says so (it gates a push, nothing was
+pushed, gx10-2 ran three green orders on this code); gx10-1 runs it for the
+record on the next quiet stretch since the tree is what an unplanned
+restart republishes.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
