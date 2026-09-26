@@ -691,6 +691,20 @@ other worker's box; a brief names the box it is for.
   breaking one route by hand and watching its known tests fail (task 112
   B.4, gx10-2). pytest verdicts are read from anchored `FAILED ` and
   `ERROR ` lines, never a summary parsed from a guessed position.
+- A reader's test fixture is BUILT BY CALLING THE WRITER, never by
+  hand-writing a dict shaped like the row: on 2026-09-26 fifteen console
+  keys landed the day before had no writer that ever wrote them (two
+  series read `$.first_heard_anchor` where the gateway writes `$.anchor`;
+  a route read `mind.engagement`, a valve this stack does not have) and
+  eleven more published convincing wrong shapes (`state.mute`'s bare
+  scalar `true` read through `.get("muted")` as unmuted while the mic had
+  been muted eight hours; a 5,000-row cap read as a count), every one green
+  because the fixture and the mutant shared the reader's invented spelling;
+  the one series whose test imported the writer (`mind.mood.history_row`)
+  was the one that worked (task 112, gx10-1's card plan). One writer does
+  not protect a reader that guesses the shape. And the `state` table's row
+  KEYS carry Ryan's content (curiosity and fact slugs): a census counts
+  them by prefix and never lists them.
 - A check is seen to fail before it is trusted. A checker that reads a
   key the writer does not use passes for ever: task 34's `pcm_sec`
   against `pcm_seconds`, and task 35's replay rules R2 and R4 reading

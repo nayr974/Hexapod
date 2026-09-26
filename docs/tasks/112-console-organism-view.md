@@ -184,6 +184,65 @@ useful bound for a settings write). row_keys: the three new view modules
 are read-only and declare nothing; the one added surface key is
 `/health.history_seal_deferrals` in HEALTH_WRITES. Part B CLOSED.
 
+## The card plan and what it found (2026-09-26 03:19Z, gx10-1, docs/tasks/drafts/console-domain-cards.md at 60f2ca39); B.5 RULED
+
+50 cards over the six domains, 15 ABSENT with their prerequisite, every
+card carrying its route, the field as the served code spells it, its
+writer and when that writer last wrote. It is a defect list for Part B:
+FIFTEEN KEYS NO WRITER HAS EVER WRITTEN, rendering empty for ever and
+never erroring, seven in routes landed yesterday and two stated as fact in
+the contract: `/api/series/first_sound.*` reads `$.first_heard_anchor` and
+`$.speech_end_to_first_heard_ms` where the writer writes `$.anchor` and
+`$.chain.eos_to_first_heard_ms` (0 of 10,237 turn_marks rows carry the
+invented spellings; two of seven series return points [] for ever);
+`overview.quiet.engagement` reads `mind.engagement`, and there is no
+engagement valve in this stack at all; `/api/mind/route.decisions[]` names
+ten fields each 0 of 1,980 rows. ELEVEN WRONG-SHAPE faults publishing
+convincing values: `feel.drives` publishes `{"ts": <epoch>}` as a drive;
+`world.n_present` nulls "carries no n_present" on a legitimate zero (an
+`or`); `remember.things_n` publishes the object count; `objects_n` and
+`people_n` are a cap read as a count (5,000 of 30,862, no where, no order);
+`world.camera_ok` is derived while `room_now.camera_ok` is written every
+five seconds. THE LIVE ONE: `overview.act.muted` and `quiet.muted` read
+FALSE while the microphone is MUTED: `state.mute`'s json is a bare scalar
+`true` (body/mute.py:188), so the reader's dict `.get("muted")` is False
+and nothing lands in `absent`; the mic has been muted since 18:19:17Z on
+09-25, written by brain.console ten seconds after Ryan's last turn, almost
+certainly his own mute on leaving, left as is and put at the top of his
+return list. body/mute.py's docstring predicted the disagreement and its
+one-writer test guarded the writer; it happened at the READER. The time
+panel: four of seven series work; `run.ttft_ms` is 2x (written on STREAMING
+and FINAL); the binding cap is the SCAN cap: every turn_marks series scans
+8,000 gateway rows, 92 percent of them body.pose, so the newest 8,000 span
+20.6 h and hold 22 turn_marks rows; the contract's ~88 days of reach is
+wrong by ~100x. Think: `/api/mind/domain/{name}` shipped with an eight-name
+whitelist and all eight return nothing usable; rhythm and predict still have
+no route; six MIND_DOMAINS map edits recover six dead pages. A crossing,
+the agent's, self-reported: its first census printed the `state` table's
+key list (~170 curiosity slugs and ~20 fact slugs derived from Ryan's
+conversation); nothing written or sent; the landed file has zero slugs.
+NEW RULE (CLAUDE.md): the `state` table's row KEYS are text-bearing, counted
+by prefix and never listed; and a card's or a series' test fixture is BUILT
+BY CALLING THE WRITER, never a hand-written dict shaped like the row (the
+mood test that imports `mind.mood.history_row` is the one series that
+works; the first_sound fixture hand-wrote the reader's invented spelling and
+passed green on a shape the gateway never wrote). B.4's audit passed
+because the mutants and the fixtures shared the same wrong shapes.
+
+B.5 RULED (gx10-2, after the request id and before the tr:->anon: edge and
+D.1): repair every finding in the card plan's defect list, one commit per
+route: the fifteen no-writer keys re-pointed at the writer's spelling or
+removed with the reason; the eleven wrong shapes fixed (`state.mute` read
+as its scalar; `n_present` distinguishing 0 from absent; things_n from the
+memory ledger; counts by COUNT not by a capped fetch; `camera_ok` from the
+written boolean; `ttft_ms` from FINAL only; `feel.drives` from the drives
+writer's shape); the series scan filtered by `source` so the cap counts
+turn_marks rows, the reach recomputed honestly; the six MIND_DOMAINS map
+edits; and EVERY fixture rebuilt by calling the writer, with the tests
+seen to fail on the old reader. The contract corrected where it stated a
+writer that does not exist. Then the card plan is the spec C.2 builds
+against.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
