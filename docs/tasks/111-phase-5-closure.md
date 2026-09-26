@@ -671,6 +671,23 @@ ribbon; the Feel page's mood series and the Act page's timings first),
 then the entity pages for objects and people in the uniform shape (the
 remaining L3s); C.4's acceptance is Ryan's reading on return, on the whole.
 
+## The edge's landing corrected (2026-09-26 15:26Z; gx10-1)
+
+I told gx10-1 the edge was brain-side and rides the next brain restart.
+Half right: the WRITER is perception (people.py:648,670 emits
+`person.key_migrated` with `was_key`), the READER is the brain's console
+(perception_views.py:705), the constant is in both row_keys files. A
+brain-only restart would publish a reader for a field nothing writes, which
+reads absent and is indistinguishable from "no migration has happened",
+the young-field confusion of the card plan; a perception-only restart
+writes with nothing reading, harmless and true. RULED as gx10-1 proposes:
+both units at the next due restart, perception FIRST, the step line naming
+both children's pids and both trees. The task 88 rule (a restart publishes
+one unit) in a new dress, and my sentence would have caused it. gx10-1 also
+ran the whole tree after the pull (6,551 passed) because Restart=on-failure
+republishes the live tree on a crash, so un-restarted brain code in the tree
+is verified code.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
