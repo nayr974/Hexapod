@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 13:08Z: 112 C.2 LIVE on the console (gx10-1 13:07:40Z: pulled to e8dec1bf, served 131,221 bytes byte-identical, sha ddf3dfd9…, 29 spa tests green, no restart). gx10-1 flagged a merge to watch: the gate-promotion worktree branched before C.2's +110 lines to test_console_spa.py; it will diff for overlap and deletions and rebase before merging. Its parts: the gate promotion, the 29 scratch dirs behind it
+
 ## 2026-09-26 13:07Z: gx10-1's step line 13:04:51Z: six scratch directories removed (1.68 MB; every prompt-dump file's blob checked known to git, 24 of 24, the rm gated on the check's exit), two guards re-read per removal; 39 directories remain on /dev/shm (9 worktrees, 2 kept on the unread container logs for Ryan, 29 awaiting the qgate agent, about 620 MB). Nothing else changed
 
 ## 2026-09-26 13:06Z: 112 C.2 ON ORIGIN (gx10-2, 0a18bda5/f2eceeea; 6,464 green, three orders): six domain pages in Ryan's order sharing the map's rows, child pages, sub-path routing, controls in Settings. Three holes found: a 404 for a never-written key rendered as an error; the contract-path test skipped every query-string literal and, widened, showed four task-23 routes never transcribed into it; six looped views invisible to the view-list test. NEAR-MISS recorded: an unfiltered first-pid kill from a socket listing on the speech box hit the right process by luck (CLAUDE.md rule added). gx10-1 pulls (no restart); gx10-2 to D.1
