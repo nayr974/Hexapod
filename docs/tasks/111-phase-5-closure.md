@@ -544,6 +544,30 @@ after a leave (about twenty minutes; the low-motion trigger's
 `_lowfire_allowed` already has that shape with `absent_s`), keeping 21 of
 22 and dropping the seven hours of nothing. Ryan's word on his return.
 
+E.9's lever BUILT, committed OFF (2026-09-26 02:56Z, gx10-1, aa457ea7 / 979018dd; 6,406 /
+0 on the live tree, replay included): `PERCEPTION_SEV_MOTIONFIRE_GRACE_S`,
+default 0.0 = off (absent, empty, non-numeric, "0", "-1" all off), NOT LIVE
+until the perception publish. A declined fire takes its own refractory on a
+third timer (so `skipped_motion_absent` counts fires not ticks, and a decline
+never postpones the low-fire); the counter's docstring says it is an UPPER
+bound on fires avoided and the saving is read from `described` falling.
+The knob-off drive is the strong form (a spy asserting the gate is never
+asked over 80 empty-room ticks and a two-hour clock jump, against an ON arm
+on identical input that declines). `_lowfire_allowed` factored into
+`_presence_verdict(now, enabled, window_s)` shared by both gates, one
+absence driven through both to opposite verdicts; the live LOWFIRE_*
+spellings kept. The agent named a contradiction in the brief (a make test
+summary demanded while replay benches were forbidden) and ran without
+replay, gx10-1 taking the full receipt itself. A record gap caught: D.6.2
+existed only in a message and the task file; now its own results 106
+section, with the 1,909 against 1,911 reconciled (two rows arrived between
+the readings). Two costs for the ON decision: a decline row keeps
+`sev_last_s` fresh (liveness, not "last engine call"); presence lags an
+arrival by the mint window, so a person entering a long-empty room has
+their first motion declined until minted (bounded by the mint, not the
+grace). The perception publish bundle: D.7, this lever OFF, the 106
+pause-row fix, and D.1 when gx10-2 lands it.
+
 ## Order and cadence
 
 Part A this weekend (record only). Part E's questions to Ryan in one
