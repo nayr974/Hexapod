@@ -330,6 +330,31 @@ answers not-found for the robot's own tokens (383 of 384) is the question
 that decides whether LOOK does anything at all, and it is asked in Part B's
 object-look row (Pi item 1) rather than here.
 
+## D.4's two sinks, D.5 and the empty final LIVE (2026-09-26 01:47Z, gx10-1): restart 01:45:18Z, child 1246099
+
+a42eebb5 (rows 6 and 7's sinks), 4c4c2969 (D.5), d5060648 (the 106
+pause-row residual), with gx10-2's b79331b9; 6,378 / 22 / 1 on the live
+tree; quiet 26,768 s; knobs unchanged, aligner skipped 0 slack 567. D.5
+VERIFIED LIVE: the "different snapshot" warning 0 times on this boot against
+48 on every previous one, and the new sink wrote `engine_boot_verified` at
+01:45:19.306Z with no `models_lock_engine_disagree` beside it. Two flagged
+behaviour changes: `compare_lock_to_engine` returns None (not False) when
+either snapshot is unknown after the disk attempt, and `compare_boot`'s
+`lock_agrees` is None on an unreadable lock; the repo comparison still
+answers False on a real divergence; a warning covers the both-readable-
+still-incomparable case. Corrections: the 106 pause-row fix had landed at
+8b2177a5 a day earlier (gx10-1's "owed" was stale); line numbers are not a
+stable citation in the engine log (bare carriage returns from progress
+bars make splitlines and grep -n disagree), so the fixture selects by
+content. The agent misdiagnosed two reds as environmental (no console
+script in a worktree); on the live tree they are `exited 139`, a SIGSEGV in
+the perception-tick child under GPU pressure (task 97 C's family), an
+INTERMITTENT, green on every make test tonight and named as such. NOT LIVE
+yet: d5060648 and 8b2177a5 need the perception publish, which waits for
+D.7 and D.1 so the counters reset once. Cleared from the box: task 97c2's
+orphaned sampler.py (27.9 h in a vte-spawn scope, not in any unit),
+verified by pid and cgroup before the kill.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
