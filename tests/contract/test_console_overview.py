@@ -409,3 +409,75 @@ def test_an_uncapped_scan_says_that_too(seeded):
     got = overview_views.overview(seeded)
     assert got["world"]["entities_capped"] is False
     assert got["world"]["objects_n"] == 1
+
+
+# ==========================================================================
+# TASK 112 B.5 group 5: five one-spelling fixes, each checked at its writer
+# ==========================================================================
+
+
+def test_the_emotion_is_the_writers_suggested_emotion(seeded):
+    """`mood.get("emotion")` is a key no writer emits: `mind/mood.py:587,1227`
+    writes `suggested_emotion` (rule 35), so this was null for ever."""
+    from mind.residents import write_state
+
+    write_state(seeded, "mind.mood",
+                {"valence": 0.2, "arousal": 0.5, "suggested_emotion": "curious"},
+                writer="test-b5")
+
+    got = overview_views.overview(seeded)
+    assert got["feel"]["emotion"] == "curious"
+    assert "feel.emotion" not in got["absent"]
+
+
+def test_rest_is_the_gates_resting_and_depth(seeded):
+    """`rest.get("state")` asked a bool-and-float row for a string. The rest gate
+    is "the sole writer of state.rest" and its snapshot is
+    `{"resting", "depth", ...}` (`turn/gates.py:811-812`)."""
+    #: THE REST GATE'S OWN `save`, which its docstring calls the "sole writer of
+    #: state.rest". NOT `mind.residents.write_state`: that prefixes every key
+    #: through `state_key`, so it would have written `state.mind.rest` and this
+    #: test would have passed against a row the console never reads -- a fixture
+    #: agreeing with itself, which is the fault this whole part is about.
+    from brain.turn.gates import GateConfig, RestScalar
+
+    gate = RestScalar(GateConfig(), lambda: 1_790_000_000.0)
+    gate.save(seeded, writer="test-b5")
+    wrote = gate.snapshot()
+
+    feel = overview_views.overview(seeded)["feel"]
+    #: THE CONSOLE AGREES WITH THE WRITER, field for field. Asserted against the
+    #: gate's own snapshot rather than against numbers I picked, so a rename in
+    #: `snapshot()` turns this red -- and `depth` is a read-only property, so
+    #: there was nothing to set anyway.
+    assert feel["resting"] is wrote["resting"]
+    assert feel["rest_depth"] == wrote["depth"]
+    assert "rest" not in feel, "the old string field is gone"
+
+
+def test_route_last_and_intent_last_are_gone_with_one_reason(seeded):
+    """`mind.route` has a row and NO `route` field -- its keys are counters and
+    `pressure` (`mind/route.py:582-591`) -- and `state.mind.intent` has no writer
+    at all: the only `mind.intent` in the tree is a gateway TAG."""
+    got = overview_views.overview(seeded)
+    assert "route_last" not in got["think"]
+    assert "intent_last" not in got["think"]
+    reason = got["absent"]["think.route_last"]
+    assert "gateway tag" in reason and "/api/mind/route" in reason
+
+
+def test_the_describe_rate_counts_the_event_that_exists(seeded):
+    """`"describe"` is not an event name -- the only `describe` in perception is a
+    METHOD on its stages -- so this counted a name that cannot occur and served
+    0.0 as a rate. SEV's describe writes `sev_call`."""
+    import time as _t
+
+    for _ in range(3):
+        seeded.append("ledger", {"source": "perception",
+                                 "json": {"event": "sev_call", "ts": _t.time()}},
+                      writer="test-b5")
+
+    got = overview_views.overview(seeded)
+    assert got["perceive"]["describes_per_min"] is not None
+    assert got["perceive"]["describes_per_min"] > 0.0
+    assert "describe" not in overview_views.LEDGER_EVENTS

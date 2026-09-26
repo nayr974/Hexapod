@@ -509,3 +509,50 @@ The `gateway` source holds **416,077 `body.pose` rows against 10,237
 same cap returns 2 points or 65 depending on what the robot was doing. The
 refusal to raise it is confirmed by measurement rather than by my argument: ten
 times the rows for a number that still depends on the day.
+
+## B.5 group 5: eight one-spelling fixes, each checked at its writer first
+
+| field | what it read | what the writer emits |
+|---|---|---|
+| `feel.emotion` | `mood.emotion` | `suggested_emotion` (`mood.py:587,1227`, rule 35) |
+| `feel.rest` | `rest.state`, a string | `{"resting": bool, "depth": float}` (`gates.py:811-812`) |
+| `think.route_last` | `mind.route.route` | the row's keys are counters and `pressure` (`route.py:582-591,685`) -- no `route` |
+| `think.intent_last` | `state.mind.intent` | **no writer**: the only `mind.intent` is a gateway TAG (`residents.py:432`) |
+| `perceive.describes_per_min` | event `describe` | no such event; `describe` is a stage METHOD. SEV writes `sev_call` |
+| `mind_views.affect.marks[]` | five event names | only `wake` exists (`presence.py:96`); four have no writer |
+| `objects[].map_bearing_deg`/`map_range_m` | derived from `x`/`y` | neither is written -- `IDENTITY_TF`, x/y/z "never written" -- and no reason was given |
+| `series.truncated` | `scanned >= cap` | true at EXACTLY the cap, so a COMPLETE response said it was truncated |
+
+`route_last` and `intent_last` are dropped for one reason served once, naming
+where the answer lives: `/api/mind/route`'s `lane`, off the `route` ledger, which
+is where route 4 put it. `rest` becomes `resting` and `rest_depth`. The
+`describe` rate keeps its field name -- that is what a describe IS to a card
+reader -- and counts `sev_call`, with the event name pinned in a comment.
+
+### The truncation fix is `cap + 1`, and that is the whole of it
+
+`scanned >= cap` cannot tell "the read stopped early" from "the source holds
+exactly this many". Each reader now asks for one row PAST the cap: getting it
+back is the only proof an older row exists, and it is discarded rather than
+served. Two tests, one at exactly the cap (complete, `truncated is None`) and one
+at cap + 1 (`"scan"`).
+
+### Two fixture faults of my own, both found by the tests
+
+`mind.residents.write_state` prefixes every key through `state_key`, so
+`write_state(store, "rest", ...)` writes **`state.mind.rest`** -- a row the
+console never reads. My first rest fixture did that and would have passed against
+nothing. It now calls `RestScalar.save`, whose docstring calls it "the sole
+writer of `state.rest`", and asserts the console's values against the gate's OWN
+`snapshot()` field for field rather than against numbers I picked -- so a rename
+in `snapshot()` turns it red, and `depth` being a read-only property made that
+the only honest shape anyway.
+
+And the affect-marks test seeded `wake`, which matches the old five-name list AND
+the repaired reader, so it passed under both and proved nothing. The
+discriminating row carries a DEAD name (`day_offset`) and asserts it is not
+marked. That is the third time this session a fixture sat where the two
+implementations agree -- D.7's reset, route 2's pure speech_end row, and this.
+
+Six mutants, all caught (`bench/112/gx10-2/mutate_g5.py` shape, run from the
+scratchpad); the mark test was a HOLE until the dead-name row was added.

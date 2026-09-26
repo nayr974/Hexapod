@@ -243,9 +243,14 @@ def objects(store: Any, *, now: float | None = None,
         pose = {}
 
     out = []
+    without_xy = 0
     for row in rows[:want]:
         x, y = row.get("x"), row.get("y")
         has_xy = isinstance(x, int | float) and isinstance(y, int | float)
+        #: TASK 112 B.5: count the rows that CANNOT give a map bearing, so the
+        #: two derived fields get a reason instead of a silent null on every one.
+        if not has_xy:
+            without_xy += 1
         out.append({
             "key": row.get("key"),
             "label": row.get("label"),
@@ -263,6 +268,21 @@ def objects(store: Any, *, now: float | None = None,
             "robot_bearing_deg": None,
         })
 
+    absent_objects: dict[str, str] = {}
+    if without_xy:
+        #: TASK 112 B.5: `map_bearing_deg` and `map_range_m` are derived from `x`
+        #: and `y`, and `perception`'s object rows carry neither on this store --
+        #: `IDENTITY_TF` means the bearing is the camera's and `x`/`y`/`z` are
+        #: "never written" (`console/perception_views.py:1007`). So both fields
+        #: were null on every row with no reason beside them, which is the one
+        #: thing this surface's `absent` exists to prevent.
+        absent_objects["objects[].map_bearing_deg"] = (
+            f"{without_xy} of {len(out)} rows carry no `x`/`y`: the object rows "
+            "are written in the camera frame (`IDENTITY_TF`) and their x/y/z are "
+            "never written, so a map bearing is not derivable for them")
+        absent_objects["objects[].map_range_m"] = (
+            absent_objects["objects[].map_bearing_deg"])
+
     return {
         "n": len(out),
         "objects": out,
@@ -270,6 +290,7 @@ def objects(store: Any, *, now: float | None = None,
         "body_yaw_deg": pose.get("yaw_deg"),
         "body_pose_age_s": _age(pose.get("ts"), now),
         "absent": {
+            **absent_objects,
             "objects[].robot_bearing_deg":
                 "state.body_pose carries yaw_deg and pitch_deg and NO position, "
                 "and nothing else in the store records where the robot is, so a "

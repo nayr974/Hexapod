@@ -56,7 +56,13 @@ STATE_KEYS = (
 #: silently returning nothing.
 LEDGER_SOURCE = "perception"
 #: The event names inside that source's payloads that a badge reads.
-LEDGER_EVENTS = ("gist_call", "sev_call", "sev_event", "describe", "camera_fault")
+#: TASK 112 B.5: `"describe"` IS NOT AN EVENT NAME. The only `describe` in the
+#: perception tree is a METHOD on its stages (`tick.py:768`, `gaze.py:935`), and
+#: nothing writes a ledger row under that event -- so `describes_per_min` counted
+#: a name that cannot occur and published 0.0 as a rate. SEV's describe writes
+#: `sev_call` (results 106's per-describe row), which is already in this list, so
+#: the rate reads THAT.
+LEDGER_EVENTS = ("gist_call", "sev_call", "sev_event", "camera_fault")
 
 #: How far back the rate fields look. A minute is too short to be stable and a
 #: day is not "now"; five minutes is what the map's badge means by "lately".
@@ -278,7 +284,11 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         "faults": None if "ledger" in failed
         else sum(1 for r in ledger if _event(r) == "camera_fault"),
         "sev_last_s": _age((sev or {}).get("ts"), now),
-        "describes_per_min": None if "ledger" in failed else rate_per_min("describe"),
+        #: `sev_call` and not `describe`: see `LEDGER_EVENTS`. Named
+        #: `describes_per_min` still, because that is what a describe IS to a
+        #: reader of the card, and the event name is an implementation detail
+        #: this comment pins.
+        "describes_per_min": None if "ledger" in failed else rate_per_min("sev_call"),
     }
 
     # ---- feel -----------------------------------------------------------
@@ -288,8 +298,12 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     feel = {
         "valence": _num(mood.get("valence")),
         "arousal": _num(mood.get("arousal")),
-        #: A label, not prose.
-        "emotion": mood.get("emotion") if isinstance(mood.get("emotion"), str) else None,
+        #: A label, not prose. TASK 112 B.5: `mood.get("emotion")` is a key no
+        #: writer emits -- `mind/mood.py:587,1227` writes `suggested_emotion`
+        #: (rule 35), so this was null for ever.
+        "emotion": (mood.get("suggested_emotion")
+                    if isinstance(mood.get("suggested_emotion"), str) and
+                    mood.get("suggested_emotion") else None),
         #: The drive NAMES and their levels; no free text.
         #: TASK 112 B.5. **THIS PUBLISHED `{"ts": <epoch>}`** and nothing else.
         #: The row is `{"ts": now, "levels": {...}, "chronic": {...}}`
@@ -300,24 +314,37 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         "drives": {k: _num(v) for k, v in (drives.get("levels") or {}).items()
                    if isinstance(v, int | float)}
         or None,
-        "rest": rest.get("state") if isinstance(rest.get("state"), str) else None,
+        #: TASK 112 B.5: `rest.get("state")` is a key no writer emits. The rest
+        #: gate is "the sole writer of state.rest" and its snapshot is
+        #: `{"resting": bool, "depth": float, ...}` (`turn/gates.py:811-812`), so
+        #: this asked a bool-and-float row for a string.
+        "resting": rest.get("resting") if isinstance(rest.get("resting"), bool) else None,
+        "rest_depth": _num(rest.get("depth")),
     }
-    for name in ("valence", "arousal", "emotion"):
+    for name in ("valence", "arousal", "emotion", "resting", "rest_depth"):
         if feel[name] is None:
-            absent[f"feel.{name}"] = "state mind.mood has no such field yet"
+            absent[f"feel.{name}"] = (
+                "state rest has no row yet" if name.startswith("rest")
+                else "state mind.mood has no such field yet")
     if feel["drives"] is None:
-        absent["feel.drives"] = "state mind.drives is empty or non-numeric"
-    if feel["rest"] is None:
-        absent["feel.rest"] = "state rest has no `state` field"
+        absent["feel.drives"] = "state mind.drives carries no `levels`"
 
     # ---- think ----------------------------------------------------------
-    route = state.get("mind.route") or {}
-    intent = state.get("mind.intent") or {}
+    #: TASK 112 B.5. `mind.route` HAS a row and NOT a `route` field: its keys are
+    #: `last_act_at`, `acts`, `last_feel_at`, `feels`, `notes`, `pressure`,
+    #: `last_tick_at` and `intents` (`mind/route.py:582-591,685`). And
+    #: `state.mind.intent` HAS NO WRITER AT ALL -- the only `mind.intent` in the
+    #: tree is a gateway TAG (`mind_loop/residents.py:432`), which is a consumer
+    #: label on a model call and not a row. Both fields are dropped; the route's
+    #: last decision is served by `/api/mind/route` off the `route` LEDGER, which
+    #: is where route 4 put `lane`, `tier` and `suggest`.
+    preocc_route_note = (
+        "no writer: state mind.route carries pressure and counters, not a "
+        "`route` label, and state mind.intent is a gateway tag and not a row; "
+        "the route's last decision is /api/mind/route's `lane`")
     preocc = state.get("mind.preoccupation") or {}
     rhythm = state.get("mind.rhythm_now") or {}
     think = {
-        "route_last": route.get("route") if isinstance(route.get("route"), str) else None,
-        "intent_last": intent.get("intent") if isinstance(intent.get("intent"), str) else None,
         #: THE LENGTH, NOT THE TEXT. A preoccupation is Ryan's words; the badge
         #: needs to know there IS one and how old, never what it says.
         "preoccupation": (
@@ -329,10 +356,12 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         ),
         "rhythm_cell": rhythm.get("cell") if isinstance(rhythm.get("cell"), str) else None,
     }
-    for name, src in (("route_last", "mind.route"), ("intent_last", "mind.intent"),
-                      ("rhythm_cell", "mind.rhythm_now")):
-        if think[name] is None:
-            absent[f"think.{name}"] = f"state {src} has no such field yet"
+    #: TASK 112 B.5: `route_last` and `intent_last` are GONE -- see the note
+    #: above -- and the reason is served once rather than as two fields that can
+    #: never fill.
+    absent["think.route_last"] = preocc_route_note
+    if think["rhythm_cell"] is None:
+        absent["think.rhythm_cell"] = "state mind.rhythm_now has no `cell` yet"
 
     # ---- act ------------------------------------------------------------
     today = _dt.datetime.fromtimestamp(now, _dt.UTC).date().isoformat()

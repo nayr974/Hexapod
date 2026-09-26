@@ -426,3 +426,48 @@ def test_nothing_scanned_says_nothing_rather_than_zero(seeded, monkeypatch):
     body = series_views.series(seeded, "first_sound.speech_end")
     assert body["scanned_from"] is None
     assert body["scanned_span_h"] is None
+
+
+def test_a_response_at_EXACTLY_the_cap_is_not_truncated(seeded, monkeypatch):
+    """**A COMPLETE ANSWER REPORTED AS TRUNCATED.** The guard was
+    `scanned >= cap`, which is true when the source holds exactly the cap and
+    nothing older exists -- so the response was complete and said it was not.
+
+    Each reader now asks for `cap + 1`; getting that extra row is the only proof
+    an older one exists. Here the source holds exactly the cap, so it does not
+    come back and `truncated` stays None.
+    """
+    cap = series_views.DEFAULT_SCAN
+    rows = [{"id": i, "ts": "2026-09-25T10:00:00.000Z", "source": "gateway",
+             "json": {"event": "body.pose"}} for i in range(cap)]
+    real = seeded.query
+
+    def query(table, **kw):
+        if table == "ledger":
+            return rows[: kw.get("limit", len(rows))]
+        return real(table, **kw)
+
+    monkeypatch.setattr(seeded, "query", query)
+    body = series_views.series(seeded, "first_sound.speech_end")
+    assert body["scanned_rows"] == cap
+    assert body["truncated"] is None, (
+        "exactly the cap with nothing older is a COMPLETE response"
+    )
+
+
+def test_one_row_past_the_cap_IS_truncated(seeded, monkeypatch):
+    """And the discriminating case: the extra row comes back, so an older row
+    exists and the response says so."""
+    cap = series_views.DEFAULT_SCAN
+    rows = [{"id": i, "ts": "2026-09-25T10:00:00.000Z", "source": "gateway",
+             "json": {"event": "body.pose"}} for i in range(cap + 1)]
+    real = seeded.query
+
+    def query(table, **kw):
+        if table == "ledger":
+            return rows[: kw.get("limit", len(rows))]
+        return real(table, **kw)
+
+    monkeypatch.setattr(seeded, "query", query)
+    body = series_views.series(seeded, "first_sound.speech_end")
+    assert body["truncated"] == "scan"

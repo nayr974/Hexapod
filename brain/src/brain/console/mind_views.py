@@ -29,6 +29,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from ..mind_loop.presence import WAKE_EVENT
 from ..row_keys import SPEECH_CHUNKS, SPEECH_OUTCOME, SPEECH_SPOKEN_MS
 from ..turn import why as _why
 
@@ -154,7 +155,15 @@ def affect(store: Any, *, days: int = 30) -> dict[str, Any]:
             per_day[day] = point
         # what MOVED it: the events worth a mark on the line
         event = payload.get("event")
-        if event in ("day_offset", "nudge", "rest_beat", "doze", "wake"):
+        #: TASK 112 B.5: FOUR OF THE FIVE NAMES HERE HAVE NO WRITER. Censused
+        #: against every writer in brain/, mind/ and perception/: only `wake`
+        #: exists (`mind_loop/presence.py:96`, `WAKE_EVENT`). `day_offset`,
+        #: `nudge`, `rest_beat` and `doze` are names nothing emits, so this list
+        #: could only ever have held wakes while looking like it held five kinds
+        #: of thing. The rest beats DO exist -- `mind/residents.py:511` admits
+        #: them as MOMENTS with `source="rest"`, which is a different row on a
+        #: different source and is a card's question, not a rename.
+        if event == WAKE_EVENT:
             marks.append({"ts": ts, "at": row.get("ts"), "event": event,
                           "reason": payload.get("reason") or payload.get("why"),
                           "source": row.get("source")})

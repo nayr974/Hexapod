@@ -70,8 +70,15 @@ def _seed(store) -> str:
             "event": "tick", "ts": 1788000000.0 + i * 600,
             "v": -0.2 + i * 0.05, "a": 0.1, "label": "thinking", "bored": 0.2,
             "drives": {"connection": 0.4}}}, writer="mind.mood")
+    #: TASK 112 B.5: the mark event is `wake` and NOT `day_offset`. Four of the
+    #: five names the reader matched -- `day_offset`, `nudge`, `rest_beat`,
+    #: `doze` -- have no writer anywhere, and this fixture seeded one of them, so
+    #: the test passed on a row nothing emits. `WAKE_EVENT` is imported from the
+    #: writer so a rename there turns this red.
+    from brain.mind_loop.presence import WAKE_EVENT
+
     store.append("ledger", {"source": "mood", "json": {
-        "event": "day_offset", "ts": 1788000000.0, "reason": "a quiet day"}},
+        "event": WAKE_EVENT, "ts": 1788000000.0, "reason": "a quiet day"}},
         writer="mind.becoming")
     #: TASK 112 B.5: a route decision **BUILT BY CALLING THE WRITER.** This was
     #: a hand-written dict carrying `decision`, `floor`, `run_id` and
@@ -146,7 +153,9 @@ def test_affect_has_both_resolutions_and_the_marks(client, store) -> None:
     body = client.get("/api/mind/affect?days=30", headers=auth()).json()
     assert body["recent_hours"] == 24
     assert body["daily"], "the per-day series must have a point"
-    assert any(m["event"] == "day_offset" for m in body["marks"]), \
+    from brain.mind_loop.presence import WAKE_EVENT
+
+    assert any(m["event"] == WAKE_EVENT for m in body["marks"]), \
         "the events that moved it are marked on the line"
     assert body["now"]["mind.mood"]["label"] == "thinking"
 
@@ -252,3 +261,25 @@ def test_the_week_membership_is_monday_to_sunday() -> None:
     assert mind_views._in_week("2026-09-13", "2026-09-13") is True   # the Sunday
     assert mind_views._in_week("2026-09-06", "2026-09-13") is False  # the Sunday before
     assert mind_views._in_week("2026-09-14", "2026-09-13") is False  # after
+
+
+def test_a_dead_mark_name_is_not_marked(client, store) -> None:
+    """**THE DISCRIMINATING ROW.** Four of the five names the reader matched --
+    `day_offset`, `nudge`, `rest_beat`, `doze` -- have no writer anywhere in
+    brain/, mind/ or perception/; only `wake` does (`presence.py:96`).
+
+    A fixture seeding `wake` passes under BOTH readers, so it cannot show the
+    difference. A row carrying a dead name can: the old list would mark it and
+    the repaired reader does not. Nothing emits such a row in production -- that
+    is the whole finding -- so the test has to write one by hand, and says so.
+    """
+    _seed(store)
+    store.append("ledger", {"source": "mood", "json": {
+        "event": "day_offset", "ts": 1788000001.0, "reason": "no writer emits this"}},
+        writer="test-b5")
+
+    body = client.get("/api/mind/affect?days=30", headers=auth()).json()
+    assert not any(m["event"] == "day_offset" for m in body["marks"]), (
+        "a name no writer emits must not be matched: matching it made the list "
+        "look like it held five kinds of thing when it could only hold wakes"
+    )

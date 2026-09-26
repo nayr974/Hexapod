@@ -315,7 +315,12 @@ def series(store: Any, name: str, *, since: str | None = None,
     floor = _epoch(since)
 
     try:
-        rows = spec["rows"](store, spec["scan"])
+        #: `cap + 1`: the extra row is the PROOF that an older one exists, and
+        #: it is the only thing that can tell a complete response from a
+        #: truncated one. See the `truncated = "scan"` guard below. It is never
+        #: served -- the loop stops at `want` long before it, and the point list
+        #: is capped by `limit` and `bytes` independently.
+        rows = spec["rows"](store, spec["scan"] + 1)
     except Exception:  # noqa: BLE001 - a chart shows what it can and says the rest
         log.warning("console: series %s could not be read", name, exc_info=True)
         rows = []
@@ -347,10 +352,17 @@ def series(store: Any, name: str, *, since: str | None = None,
             break
         points.append(point)
         approx_bytes += size
-    if truncated is None and scanned >= spec["scan"]:
+    if truncated is None and scanned > spec["scan"]:
         #: The scan itself hit its cap, so older rows exist that were never
         #: looked at. Distinct from `limit`: the response is short because the
         #: READ stopped, not because the caller asked for few.
+        #:
+        #: TASK 112 B.5: `>` AND A ROW ASKED FOR BEYOND THE CAP, not `>=`. The
+        #: old test was `scanned >= cap`, which is true when the source holds
+        #: EXACTLY the cap and the response is therefore complete -- a true
+        #: answer reported as truncated. Each `rows` reader now asks for
+        #: `cap + 1`; getting that extra row is the only proof that an older one
+        #: exists, and it is discarded rather than served.
         truncated = "scan"
 
     points.reverse()                                  # oldest first, for a chart
