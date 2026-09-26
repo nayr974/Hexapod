@@ -707,11 +707,16 @@ other worker's box; a brief names the box it is for.
   census, because a field younger than the rows reads 0 the same way. The
   same card plan called `$.first_heard_anchor` and
   `$.speech_end_to_first_heard_ms` invented spellings (0 of 10,237 rows);
-  they are task 95 B.6's keys, written unconditionally at `marks.py:465-466`
+  they are task 95 B.6's keys, written unconditionally at `marks.py:446-447`
   since the day before, and the "fix" of re-pointing the series at
   `$.chain.eos_to_first_heard_ms` would have put the attach-anchored span
   (1.4 s short) back on a chart labelled as the true leg; built, then
   reverted unpushed when gx10-2 read the writer first (task 112 B.5).
+  And a COMMENT that says a field has no writer is the census fault
+  inherited as documentation: `world.camera_ok`'s reader said no writer
+  existed while `perception/room.py:670` writes the flag every tick (the
+  same day, gx10-1's verdicts at 091a4a39); a "no writer" comment is
+  checked against the writer's source like the claim it is.
   And the `state` table's row
   KEYS carry Ryan's content (curiosity and fact slugs): a census counts
   them by prefix and never lists them.
