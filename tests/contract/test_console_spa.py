@@ -490,6 +490,86 @@ def test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else(
     assert "/api/jobs" in jobs
 
 
+def test_every_list_panel_reads_the_array_key_its_route_actually_returns(
+    script: str, client: Any,
+) -> None:
+    """The defect this test exists for, shipped in C.2 and found in C.3.
+
+    `/api/runs` returns its rows under `runs`, `/api/ledger` under `ledger`,
+    `/api/state/{table}` under `rows` and `/api/perception/objects` under
+    `objects`. Three of the SPA's four list panels read `rows` from all of
+    them, so the Act page's run table and both Perceive panels rendered "no
+    rows" against a store that had them -- **silently, because an empty table
+    is a legitimate rendering**. Nothing was broken; there was simply never
+    anything in it.
+
+    So the picker is checked against the ROUTE rather than against a list
+    somebody typed: every `listRows("<path>", ..., r => r.<key>` in the bundle
+    is fetched here and `<key>` has to be a list in what comes back.
+    """
+    panels = re.findall(
+        r'listRows\(\s*"(/api/[^"]+)"\s*,\s*(?:\{[^}]*\}|null)\s*,\s*r\s*=>\s*'
+        r'\(?\s*r\.([A-Za-z_][A-Za-z0-9_]*)',
+        script,
+    )
+    assert panels, "no list panels found -- the extraction is wrong"
+    for path, key in panels:
+        body = client.get(path, headers={"Authorization": f"Bearer {TOKEN}"}).json()
+        assert isinstance(body, dict), (path, body)
+        assert isinstance(body.get(key), list), (
+            f"the panel for {path} reads r.{key}, but that route returns its "
+            f"rows under {sorted(k for k, v in body.items() if isinstance(v, list))}")
+
+
+def test_the_domain_pages_load_their_sections_one_at_a_time(script: str) -> None:
+    """`/api/overview` and `/api/series` share one `Semaphore(1)` and SHED with
+    503 rather than queueing, so a page that fired its sections in parallel made
+    its OWN second series panel fail. It awaits them in turn.
+
+    Asserted over the page builder: the load is a loop with an `await` in it and
+    not a `.then` per section, and the 503 it would otherwise cause is the
+    reason written beside it.
+    """
+    body = script.split("function domainPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "await sec.load()" in body, "sections are not awaited in turn"
+    assert "Semaphore(1)" in body, "the reason is not recorded where it applies"
+
+
+def test_the_chart_primitives_are_hand_rolled(script: str, source: str) -> None:
+    """C.3: four shapes, no library. A chart library would arrive as a vendored
+    bundle, which is what the line-length tripwire watches for -- this says the
+    same thing from the other end, over the drawing itself."""
+    for name in ("sparkline", "microbars", "heatRow", "ribbon"):
+        assert f"function {name}(" in script, name
+    # Scoped to the primitives' OWN element helper. `createElementNS` appears
+    # twice more in the file (the bearing tick, the seal), so a file-wide `in`
+    # was satisfied by code this test is not about and a mutation of the helper
+    # went uncaught.
+    helper = script.split("const svg = (tag, attrs, ...kids) => {", 1)[1].split("\n};", 1)[0]
+    assert "createElementNS(SVG_NS, tag)" in helper, "the SVG is not built as SVG"
+    assert "<canvas" not in source and "getContext(" not in script
+    # A NAME CHECK IS WEAK ON ITS OWN and is named as weak: a library can be
+    # renamed, and this catches a careless paste rather than a determined one.
+    # The guarantee that actually holds is
+    # `test_no_line_is_minified_or_vendored` -- a real library arrives as one
+    # line of tens of thousands of characters -- beside
+    # `test_the_bundle_references_nothing_outside_this_box`.
+    for lib in ("chart.js", "new Chart", "d3.select", "plotly", "echarts", "highcharts"):
+        assert lib.lower() not in script.lower(), lib
+
+
+def test_an_empty_series_is_not_drawn_as_a_flat_line(script: str) -> None:
+    """A chart with no data that looks like a chart with zero data is the badge
+    reading 0 because nobody writes the number, drawn. And a series stopped by
+    a cap says so, or its left edge reads as the beginning of the record."""
+    spark = script.split("function sparkline(", 1)[1].split("\nconst fmtNum", 1)[0]
+    assert "if (!pts.length) return emptyNote(" in spark
+    # the guard comes before any geometry is computed
+    assert spark.index("!pts.length") < spark.index("Math.min")
+    note = script.split("function seriesNote(", 1)[1].split("\n}", 1)[0]
+    assert "r.truncated" in note and "not the beginning" in note
+
+
 def test_the_mind_pages_say_they_carry_no_words(script: str) -> None:
     """The rule `/api/mind/domain/{name}` exists to keep, printed where a reader
     of the page can see it: a preoccupation, a curiosity, an opinion is his and

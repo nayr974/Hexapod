@@ -1056,3 +1056,91 @@ listing with no filter at all. **The pid must come from the thing being stopped*
 the port I started it on, the pidfile, or the `$!` of the process I launched.
 Recorded here rather than acted on alone, because CLAUDE.md's rules are the
 planning session's to write.
+
+### C.3 built: four hand-rolled SVG primitives, and two defects they exposed
+
+Sparkline, microbars, heat row, ribbon. No library: a chart library arrives as a
+vendored bundle, which is what the line-length tripwire watches for. Drawn into
+the Feel page (valence and arousal series, drives as bars) and the Act page
+(time to first token, total run time, and a ribbon of where the time went).
+
+**Three rules they all keep, the same rules the badges keep one level up:**
+
+* **no points is not a flat line.** An empty series draws nothing and says it is
+  empty. A chart with no data that looks like a chart with zero data is the
+  badge reading 0 because nobody writes the number, drawn.
+* **a capped series says it was capped.** `/api/series` returns `truncated`
+  naming the bound that stopped it, so a reader never takes the left edge for
+  the beginning of the record.
+* **the axis carries its own numbers.** A sparkline normalised to its own min
+  and max with no labels makes a flat series and a violent one look identical.
+
+**x is TIME, not index**, which is the one place these differ from RRRobot's
+`sparks.js`. `/api/series` points are not evenly spaced -- mood moves when the
+engines move it -- so plotting by index would draw an hour's gap the same width
+as a second's and make a rate out of nothing.
+
+**And when the span is zero it says so.** Every point at one instant is a real
+state -- a backfill, a burst, a fixture -- and plotting it by time puts the whole
+series on one vertical line, which reads as a fault rather than as a burst. It
+falls back to index spacing and the axis says `all at one instant — x is order`,
+so a reader knows what x means on that drawing. Found by rendering; the first
+version drew a 240-segment path straight down the middle of the box.
+
+#### Two defects the render exposed, one of them shipped in C.2
+
+1. **The domain pages fired their sections in parallel, and made their own 503s.**
+   `/api/overview` and `/api/series` share one `Semaphore(1)` and **shed** rather
+   than queue -- the contract says so in as many words -- so the second series
+   panel on a page got a 503 that the page itself caused. Sections load in turn
+   now. Each still stands or falls alone, which is the other half of the same
+   rule. This did not exist before C.3 because no page had two panels on that
+   gate.
+
+2. **Three of the four list panels read the wrong array key, and had since C.2.**
+   `/api/runs` returns its rows under `runs`, `/api/ledger` under `ledger`,
+   `/api/state/{table}` under `rows`, `/api/perception/objects` under `objects`
+   -- and the panels read `rows` from all of them. **The Act page's run table and
+   both Perceive panels had been rendering "no rows" against a store that had
+   them.** Nothing was broken and nothing errored: an empty table is a legitimate
+   rendering, and that is exactly why it survived a render, a mutation audit and
+   a whole-tree gate.
+
+   **My own look harness hid it.** It counted `tbody tr`, and `table()` emits a
+   "no rows" placeholder as a `<tr>` -- so an empty table reported one row. A
+   measurement that cannot tell nothing from something is this project's
+   recurring fault, and I wrote one into the instrument I was using to check for
+   it. The harness counts real rows now.
+
+   The test that now holds it is the one that should have existed in C.2:
+   `test_every_list_panel_reads_the_array_key_its_route_actually_returns`
+   extracts every `listRows("<path>", ..., r => r.<key>` from the bundle,
+   **fetches that path through the test client**, and asserts `<key>` is a list
+   in the answer. The picker is checked against the route rather than against a
+   name somebody typed twice.
+
+#### Mutation audit
+
+Seven mutants, **0 holes, 0 broken**: the picker defect reintroduced on runs;
+the same on the ledger panels; sections fired in parallel again; an empty series
+drawn as a flat line; a capped series that stops saying so; the SVG built with
+`createElement`; and a chart library pasted in.
+
+**Two scored holes on the first run and both were my mutants or my tests, not
+gaps.** The `createElementNS` check was file-wide, and that string appears twice
+more in the bundle (the bearing tick, the seal), so mutating the primitives'
+own helper left the assertion satisfied by code the test is not about -- it is
+scoped to the helper now. And the "library pasted in" mutant wrote `const Chart
+= window.Chart;`, which no name check catches and no real paste resembles;
+rewritten as one minified line of 6,300 characters, which is how a library
+actually arrives, and caught by the line-length tripwire rather than by the name
+check. **The name check is documented as weak** in its own comment rather than
+left to look like the other assertions.
+
+#### The size
+
+    total   143,854 B raw   42,837 B gzipped   (caps 393,216 / 98,304)
+    lines   2,676;  longest 522, 2nd 246, median 54   (ceiling 600)
+
+44% of the gzip budget after C.1, C.2 and C.3. The longest line is unchanged at
+522 across all three phases: every line is hand-written.

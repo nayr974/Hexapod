@@ -188,6 +188,35 @@ ul.absent code{background:var(--panel2);border:1px solid var(--line);border-radi
 section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5rem}
 .map .node a.nm{color:inherit;text-decoration:none}
 .map .node a.nm:hover{color:var(--accent);text-decoration:underline}
+/* C.3: the four primitives. No library, so no vendored bundle: the shapes are
+   svg paths and divs and the colours are the page's own tokens. */
+.spark svg{display:block;background:var(--panel2);border:1px solid var(--line);
+  border-radius:6px}
+.spark .axis{display:flex;justify-content:space-between;gap:.5rem;
+  font:10.5px/1.6 var(--mono);color:var(--dim2);margin-top:.15rem}
+.spark .axis .mid{color:var(--dim)}
+.bars{display:grid;gap:.25rem}
+.bar{display:grid;grid-template-columns:7rem 1fr 3rem;gap:.45rem;align-items:center}
+.bar .bk{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.bar .bt{height:.7rem;background:var(--panel2);border:1px solid var(--line);
+  border-radius:4px;overflow:hidden}
+.bar .bt i{display:block;height:100%;background:var(--accent)}
+.bar .bv{font-size:11.5px;text-align:right;color:var(--dim)}
+.heat{display:flex;gap:2px;flex-wrap:wrap}
+.heat i{width:.8rem;height:1.1rem;border-radius:2px;background:var(--accent);
+  display:block}
+/* An absent cell is DRAWN as absent: hatched, not a pale colour that reads as
+   a small value. */
+.heat i.none{background:repeating-linear-gradient(45deg,var(--panel2),
+  var(--panel2) 2px,var(--line) 2px,var(--line) 4px);opacity:1}
+.ribbon{display:flex;height:1.15rem;border:1px solid var(--line);border-radius:5px;
+  overflow:hidden;background:var(--panel2)}
+.ribbon i{display:block;height:100%;background:var(--idle);
+  border-right:1px solid var(--bg)}
+.ribbon i.ok{background:var(--ok)} .ribbon i.bad{background:var(--bad)}
+.ribbon i:last-child{border-right:0}
+.rlegend{margin-top:.3rem}
 </style>
 </head>
 <body>
@@ -764,6 +793,168 @@ VIEWS.push({ id: "home", mode: "home", label: "Map", render(root) {
   return { stop() { for (const f of off) f(); for (const k in lit) clearTimeout(lit[k]); } };
 }});
 
+// ------------------------------------------------------- the SVG primitives
+// C.3. Hand-rolled, four of them, no library: a chart library would be a
+// vendored bundle and `test_no_line_is_minified_or_vendored` is the tripwire
+// that says so. RRRobot's `sparks.js` was 58 lines and these are the same
+// four shapes: a sparkline, microbars, a heat row and a ribbon.
+//
+// THREE RULES THEY ALL KEEP, and they are the same rules the badges keep one
+// level up:
+//
+//   * **no points is not a flat line.** An empty series draws nothing and says
+//     it is empty. A chart with no data that looks like a chart with zero data
+//     is the badge reading 0 because nobody writes the number, drawn.
+//   * **a capped series says it was capped.** `/api/series` returns
+//     `truncated` naming the bound that stopped it, precisely so a reader
+//     never takes the left edge for the beginning of time.
+//   * **the axis carries its own numbers.** A sparkline normalised to its own
+//     min and max, with no labels, makes a flat series and a violent one look
+//     identical. Both ends are printed.
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const svg = (tag, attrs, ...kids) => {
+  const n = document.createElementNS(SVG_NS, tag);
+  for (const k in (attrs || {})) {
+    if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid) n.appendChild(kid);
+  return n;
+};
+
+//: `/api/series` points are `{ts, v, ...}`, oldest first, and they are NOT
+//: evenly spaced in time: mood moves when the engines move it. Plotting by
+//: INDEX would draw an hour's gap the same width as a second's and make a
+//: rate out of nothing, so x is the timestamp and the span is printed under
+//: the line. This is the one place these primitives differ from RRRobot's,
+//: which plots by index.
+const epochOf = p => {
+  const d = new Date(p.ts);
+  return isNaN(d) ? null : d.getTime();
+};
+
+const emptyNote = (what) => el("p", { class: "note dim2" }, what);
+
+function sparkline(points, opts) {
+  opts = opts || {};
+  const w = opts.w || 320, h = opts.h || 44, pad = 3;
+  const pts = (points || []).filter(p => typeof p.v === "number" && epochOf(p) !== null);
+  if (!pts.length) return emptyNote("no points in this window");
+  const xs = pts.map(epochOf);
+  const ys = pts.map(p => p.v);
+  const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+  let lo = opts.lo === undefined ? Math.min.apply(null, ys) : opts.lo;
+  let hi = opts.hi === undefined ? Math.max.apply(null, ys) : opts.hi;
+  if (hi === lo) { hi = lo + 1; lo = lo - 1; }          // a flat series is flat, not 0/0
+  //: Every point at one instant is a real state -- a backfill, a burst, a
+  //: fixture -- and plotting it by time puts the whole series on ONE VERTICAL
+  //: LINE, which reads as a fault rather than as a burst. Fall back to INDEX
+  //: spacing and say so on the axis, so a reader knows x is order and not time
+  //: for this one drawing.
+  const flat = x1 === x0;
+  const px = flat
+    ? (t, i) => (pts.length === 1 ? w / 2 : pad + (w - 2 * pad) * i / (pts.length - 1))
+    : (t) => pad + (w - 2 * pad) * (t - x0) / (x1 - x0);
+  const py = v => h - pad - (h - 2 * pad) * (v - lo) / (hi - lo);
+  const d = pts.map((p, i) => (i ? "L" : "M") + px(xs[i], i).toFixed(1) + " " + py(p.v).toFixed(1)).join(" ");
+  const kids = [svg("path", { d, fill: "none", stroke: "var(--accent)", "stroke-width": "1.4",
+                              "stroke-linejoin": "round", "stroke-linecap": "round" })];
+  // A zero line only where zero is inside the range and means something.
+  if (opts.zero && lo < 0 && hi > 0) {
+    kids.unshift(svg("line", { x1: 0, x2: w, y1: py(0), y2: py(0),
+                               stroke: "var(--line)", "stroke-width": "1" }));
+  }
+  // One point is a point, not a line: `path` with a single M draws nothing.
+  if (pts.length === 1) kids.push(svg("circle", { cx: px(xs[0], 0), cy: py(ys[0]), r: 2.2, fill: "var(--accent)" }));
+  return el("div", { class: "spark" },
+    svg("svg", { viewBox: `0 0 ${w} ${h}`, width: "100%", height: h,
+                 preserveAspectRatio: "none", role: "img",
+                 "aria-label": (opts.label || "series") + ", " + pts.length + " points" }, kids),
+    el("div", { class: "axis" },
+      el("span", null, fmtNum(lo)),
+      el("span", { class: "mid" },
+        flat ? (pts.length > 1 ? "all at one instant — x is order" : "one point")
+             : spanOf(x0, x1)),
+      el("span", null, fmtNum(hi))));
+}
+
+const fmtNum = v => (Math.abs(v) >= 1000 ? Math.round(v) : Number(v.toFixed(2))) + "";
+const spanOf = (a, b) => {
+  const s = (b - a) / 1000;
+  if (s < 1) return "one moment";
+  if (s < 90) return Math.round(s) + "s";
+  if (s < 5400) return Math.round(s / 60) + "m";
+  if (s < 172800) return Math.round(s / 3600) + "h";
+  return Math.round(s / 86400) + "d";
+};
+
+//: A truncated series is a series with a beginning you cannot see. Every panel
+//: that draws one prints this under it rather than letting the left edge read
+//: as the start of the record.
+function seriesNote(r) {
+  const bits = [r.n + (r.n === 1 ? " point" : " points")];
+  if (r.scanned_span_h !== null && r.scanned_span_h !== undefined) {
+    bits.push("scanned " + r.scanned_span_h + " h");
+  }
+  const note = el("p", { class: "note dim2" }, bits.join(" · "));
+  if (r.truncated) {
+    note.appendChild(el("span", { class: "warn" },
+      " — capped by " + r.truncated + ", so the left edge is not the beginning"));
+  }
+  return note;
+}
+
+//: Microbars: one bar per named level, 0..1, with the name and the number on
+//: it. The number is ON the bar because a bar alone is a ratio with no scale,
+//: and four unlabelled bars are a shape rather than a reading.
+function microbars(levels, opts) {
+  const names = Object.keys(levels || {}).sort();
+  if (!names.length) return emptyNote("no levels");
+  const hi = (opts && opts.hi) || 1.0;
+  return el("div", { class: "bars" }, names.map(k => {
+    const v = Number(levels[k]);
+    const pct = Math.max(0, Math.min(1, v / hi)) * 100;
+    return el("div", { class: "bar" },
+      el("div", { class: "bk" }, k),
+      el("div", { class: "bt" }, el("i", { style: "width:" + pct.toFixed(1) + "%" })),
+      el("div", { class: "bv mono" }, Number(v).toFixed(2)));
+  }));
+}
+
+//: A heat row: one cell per bucket, colour by value, `null` drawn as ABSENT
+//: and not as zero -- the same rule as every badge on this page, at one pixel.
+function heatRow(cells, opts) {
+  const vals = (cells || []).map(c => (c && typeof c.v === "number") ? c.v : null);
+  if (!vals.length) return emptyNote("no buckets");
+  const seen = vals.filter(v => v !== null);
+  const hi = (opts && opts.hi) || (seen.length ? Math.max.apply(null, seen) : 1) || 1;
+  return el("div", { class: "heat" }, (cells || []).map((c, i) => {
+    const v = vals[i];
+    const cell = el("i", { class: v === null ? "none" : "" , title: (c.label || i) + ": "
+                           + (v === null ? "no reading" : v) });
+    if (v !== null) cell.style.opacity = (0.12 + 0.88 * Math.max(0, Math.min(1, v / hi))).toFixed(2);
+    return cell;
+  }));
+}
+
+//: A ribbon: contiguous spans of a state along one bar, widths proportional to
+//: DURATION. The legend counts each state, because a ribbon shows proportion
+//: and hides how many times a thing happened.
+function ribbon(spans, opts) {
+  const segs = (spans || []).filter(s => s && s.ms > 0);
+  if (!segs.length) return emptyNote("no spans");
+  const total = segs.reduce((a, s) => a + s.ms, 0);
+  const counts = {};
+  for (const s of segs) counts[s.state] = (counts[s.state] || 0) + 1;
+  const cls = s => (opts && opts.cls ? opts.cls(s) : "");
+  return el("div", null,
+    el("div", { class: "ribbon" }, segs.map(s => el("i", {
+      class: cls(s.state), style: "width:" + (100 * s.ms / total).toFixed(2) + "%",
+      title: s.state + " " + Math.round(s.ms) + " ms" }))),
+    el("div", { class: "row rlegend" }, Object.keys(counts).sort().map(k =>
+      badge(k + " ×" + counts[k], cls(k)))));
+}
+
 // ==================================================== 0b. THE DOMAIN PAGES
 // C.2, L1: one page per domain, reached from the map and from the Home nav, in
 // Ryan's order. Each is a parent card with section columns, and **each section
@@ -836,6 +1027,19 @@ const listRows = (route, params, pick, cols, cell) => ({
   }
 });
 
+//: A series panel: one route, one sparkline, and the note that says how much
+//: of the record it is. `lo`/`hi` are given where the UNIT has a fixed range
+//: (`ratio_-1_1`), so a calm day and a wild one are drawn on the same axis and
+//: can be compared; left to the data where the unit is open-ended (ms).
+const seriesPanel = (name, opts) => ({
+  route: "/api/series/" + name,
+  load: () => api("/api/series/" + encodeURIComponent(name) + qs({ limit: 400 })),
+  body: r => el("div", null,
+    el("p", { class: "note" }, r.what || "", r.unit ? el("span", { class: "dim2" }, "  " + r.unit) : null),
+    sparkline(r.points, Object.assign({ label: name }, opts || {})),
+    seriesNote(r))
+});
+
 const DOMAINS = [
   { id: "world", label: "World",
     what: "what is out there: the room, the people in it, the objects placed in it",
@@ -881,7 +1085,7 @@ const DOMAINS = [
   { id: "perceive", label: "Perceive",
     what: "what it makes of what it sees: describes, faults, the camera's own health",
     sections: [
-      ["Faults", listRows("/api/ledger", { source: "perception", limit: 60 }, r => (r.rows || [])
+      ["Faults", listRows("/api/ledger", { source: "perception", limit: 60 }, r => (r.ledger || [])
           .filter(x => String(((x.json || {}).event) || "").indexOf("fault") >= 0),
         ["at", "event", "detail"],
         (f, c) => {
@@ -890,7 +1094,7 @@ const DOMAINS = [
           if (c === "event") return el("td", { class: "mono" }, b.event || "—");
           return el("td", { class: "wrap dim" }, j0(b).slice(0, 160));
         })],
-      ["Describes", listRows("/api/ledger", { source: "perception", limit: 120 }, r => (r.rows || [])
+      ["Describes", listRows("/api/ledger", { source: "perception", limit: 120 }, r => (r.ledger || [])
           .filter(x => ((x.json || {}).event) === "sev_call"),
         ["at", "ms", "row"],
         (s, c) => {
@@ -919,7 +1123,11 @@ const DOMAINS = [
     what: "how it is: mood, the drives under it, and whether it is resting",
     sections: [
       ["Mood now", stateRow("mind.mood")],
-      ["Drives", stateRow("mind.drives")],
+      ["Valence", seriesPanel("mood.valence", { lo: -1, hi: 1, zero: true })],
+      ["Arousal", seriesPanel("mood.arousal", { lo: 0, hi: 1 })],
+      ["Drives", stateRow("mind.drives", (j, kv) => el("div", null,
+        microbars(j.levels || {}),
+        el("p", { class: "note dim2" }, "0 to 1, as the row stores them"), kv))],
       ["Rest", stateRow("mind.rest_beats")]
     ] },
   { id: "think", label: "Think",
@@ -949,7 +1157,7 @@ const DOMAINS = [
   { id: "act", label: "Act",
     what: "what it did: the runs, how fast they were, and what the robot is allowed to do",
     sections: [
-      ["Runs", listRows("/api/runs", { limit: 25 }, r => r.rows,
+      ["Runs", listRows("/api/runs", { limit: 25 }, r => r.runs,
         ["at", "run", "state", "gate", "ttft", "total"],
         (r, c) => {
           if (c === "at") return el("td", { class: "dim" }, ago(r.ts));
@@ -963,7 +1171,28 @@ const DOMAINS = [
       ["Mute", stateRow("mute", (j, kv) => el("div", null, kv,
         el("p", { class: "note" }, "Shown, not switched. The microphone's switch is ",
           el("strong", null, "Ryan's"), "; the console reads this row and never writes it.")))],
-      ["Body pose", stateRow("body_pose")]
+      ["Body pose", stateRow("body_pose")],
+      ["Time to first token", seriesPanel("run.ttft_ms")],
+      ["Total run time", seriesPanel("run.total_ms")],
+      ["Where the time went", {
+        route: "/api/runs",
+        load: () => api("/api/runs" + qs({ limit: 60 })),
+        body: r => {
+          //: `runs` holds one row per state TRANSITION, so a run's duration is
+          //: on its terminal row and the intermediate ones carry none. The
+          //: ribbon is over the runs that FINISHED; a run still in flight has
+          //: no width to draw and is counted beside it rather than guessed at.
+          const rows = r.runs || [];
+          const done = rows.filter(x => typeof x.total_ms === "number" && x.total_ms > 0);
+          const open = rows.length - done.length;
+          return el("div", null,
+            ribbon(done.map(x => ({ state: x.state || "?", ms: x.total_ms })),
+                   { cls: st => st === "FINAL" ? "ok" : st === "ERROR" ? "bad" : "" }),
+            el("p", { class: "note dim2" },
+              done.length + " finished run(s) by share of time"
+              + (open ? ", " + open + " row(s) with no duration (a transition, not an end)" : "")));
+        }
+      }]
     ] },
   { id: "remember", label: "Remember",
     what: "what it keeps: the day it is becoming, the episodes behind it, the people it knows",
@@ -993,23 +1222,41 @@ function domainPage(spec, root) {
     badgeBox.appendChild(badges(spec.id, o));
   })];
 
-  for (const [title, sec] of spec.sections) {
-    const box = card(title);
-    box.appendChild(el("p", { class: "note mono" }, sec.route));
-    const slot = el("div", null, el("p", { class: "dim2" }, "loading…"));
-    box.appendChild(slot);
-    cols.appendChild(box);
-    sec.load().then(data => {
-      slot.textContent = "";
-      slot.appendChild(sec.body(data));
-    }).catch(e => {
-      slot.textContent = "";
-      if (e instanceof Unauthorized) return;
-      slot.appendChild(el("div", { class: "err" },
-        (e.status || "") + " " + (e.message || e)));
-    });
-  }
-  return { stop() { for (const f of off) f(); } };
+  //: SEQUENTIALLY, and that is not a style choice. `/api/overview` and
+  //: `/api/series` share one `Semaphore(1)` and SHED with 503 rather than
+  //: queue, so a page that fired its sections at once made its own second
+  //: series panel fail -- a 503 this page caused itself. One at a time is what
+  //: the route asks for, and these are small bounded reads.
+  //:
+  //: Each section still stands or falls alone: one route answering 404 or 503
+  //: leaves the rest of the page up, which is the other half of the same rule.
+  let live = true;
+  const load = async () => {
+    for (const [title, sec] of spec.sections) {
+      const box = card(title);
+      box.appendChild(el("p", { class: "note mono" }, sec.route));
+      box.appendChild(el("div", null, el("p", { class: "dim2" }, "loading…")));
+      cols.appendChild(box);
+    }
+    const boxes = Array.from(cols.children);
+    for (let i = 0; i < spec.sections.length; i++) {
+      if (!live) return;
+      const sec = spec.sections[i][1];
+      const slot = boxes[i].lastChild;
+      try {
+        const data = await sec.load();
+        slot.textContent = "";
+        slot.appendChild(sec.body(data));
+      } catch (e) {
+        slot.textContent = "";
+        if (e instanceof Unauthorized) return;
+        slot.appendChild(el("div", { class: "err" },
+          (e.status || "") + " " + (e.message || e)));
+      }
+    }
+  };
+  load();
+  return { stop() { live = false; for (const f of off) f(); } };
 }
 
 //: L3 for a mind domain: the uniform shape's header, KPI row and raw, with the
