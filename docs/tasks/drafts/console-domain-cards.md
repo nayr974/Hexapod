@@ -1074,3 +1074,73 @@ types) · `c5.py` (ledger source census, runs/turns/entities census) ·
 `c6.py` (event-name census per source, all-time and 24 h) · `c7.py` (payload
 field names per event) · `c8.py` (the field-by-field resolution counts for every
 key the served routes read). All read-only, `file:…?mode=ro`, `uri=True`.
+
+---
+
+## DATED CORRECTION, 2026-09-26: this plan's own method was wrong
+
+**Caught by gx10-2 before it pushed a repair, not by me.** Two of the fifteen
+"no writer has ever written it" keys are **not** invented spellings, and the
+method that produced that verdict cannot tell them apart from the real ones.
+
+**`$.first_heard_anchor` and `$.speech_end_to_first_heard_ms` are task 95 B.6's
+own keys**, declared at `row_keys.py:1364-1365` and **written unconditionally at
+`gateway_voice/marks.py:446-447`**. The dates settle it:
+
+| | |
+|---|---|
+| the keys landed | `975fc51c`, **2026-09-25 17:48:08Z** |
+| the newest `turn_marks` row | **2026-09-25T18:19:10.125Z** |
+| the process that wrote it | child 3568858, started **11:11:45Z** — before the code |
+| the first brain to contain the keys | child 423879, started **19:46:51Z** |
+| voice turns since | **none** — Ryan stopped at 18:48 and is away |
+
+So **no row has yet been written by a process containing the field.** My census
+read `0 of 10,237` and concluded "no writer". **A young field and an unwritten key
+are indistinguishable by row count**, and I checked with `IS NOT NULL`, which
+cannot even tell an absent key from a present-but-null one — re-checked here with
+`json_type(json,'$.key')`, which confirms the key is genuinely absent from every
+row, exactly as it must be if the writer has not run.
+
+**And the repair this plan instructed would have been worse than the defect.**
+Re-pointing the series at `$.chain.eos_to_first_heard_ms` would have republished
+the **attach-anchored** span as the true first-sound leg — the span this project
+measured as **~1.4 s short** and recorded in `docs/rules/turn-latency-invariants.md`
+the same day (2,813 and 2,858 ms true against 1,381.3 and 1,459.6 attach-anchored).
+**This plan would have undone a rule written into the rules file hours earlier.**
+gx10-2 built it green, read the writer, and reverted.
+
+### The method, corrected
+
+**The discriminator is the WRITER'S SOURCE, not the row count.** For every key
+this document calls absent or wrong-shaped, the check is three things and not one:
+
+1. **Is there a writer?** Find the assignment, by constant, in the writer's own
+   module — not a grep for the literal, which misses a constant, and not a row
+   census, which misses a young field.
+2. **When did that writer's code go live?** A key added after the newest row of
+   its kind reads as never-written and is merely unborn. Compare the code's commit
+   date against the newest row **of that event**, and against the start time of the
+   process that wrote it.
+3. **Only then, the rows** — and with `json_type(json,'$.key')` rather than
+   `json_extract(...) IS NOT NULL`, so "absent" and "present and null" are
+   different answers. `turn_marks` rows are objects, not double-encoded; but
+   `source='model_gateway'` rows **are** double-encoded, and a census of those
+   without the unwrap reads NULL for every key including ones that certainly exist.
+
+**Each of the fifteen no-writer items and eleven wrong-shape items gains a dated
+verdict as gx10-2 settles it: `defect` (the reader names something no writer
+writes), `young field` (the writer exists and has not run), or `decode artefact`
+(the census could not read the row).** Two are already known: the two above are
+**young field**.
+
+**What stands unchanged: the mute misread is a real defect**, verified against the
+live row twice — `state.mute`'s json is the string `'true'`, `muted_from_row` reads
+**True**, and the old reader's expression reads **False**. That one was never a
+row-count inference.
+
+**And the shape of my error is the one this document was written to prevent.** Its
+own §7 rule says a fixture is built by calling the writer rather than by writing a
+dict that looks like its row. The same rule applies one level up: **a claim that a
+field has no writer is built by reading the writer, not by counting rows.** I
+applied the rule to fixtures and not to my own census.
