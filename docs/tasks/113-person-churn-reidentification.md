@@ -309,6 +309,44 @@ face across lighting (the in-memory evidence hold, and possibly the bank
 floor, weighed with the phantom count in view, since banking sooner banks
 phantoms too unless the guard comes first). Order if both: the guard first.
 
+## The phantom's mechanism, from source (2026-09-26 17:38Z record; gx10-1); what it does to Part A's framing
+
+CONFIRMED: the motion guard reaches nothing that admits or mints. Every
+reference to `motion_validated` in perception/: track.py:519 (the field),
+:771/:777 (set when `len(centres) >= MIN_BBOX_MOTION`), :835 (`unknown_stable
+and not motion_validated -> identifying`, the one transition it gates),
+:882 (snapshot), :1193 (merge); people.py 0, persons.py 0. Both counters
+that admit and mint ignore it (people.py:120-129): PRESENCE counts eight
+DETECTIONS in five seconds on one track (`admitted`), IDENTITY counts eight
+EMBEDDINGS clustering above ANON_THETA_PRE in five seconds (`_assign_one`),
+and a picture on a wall satisfies both, its embeddings agreeing with each
+other better than a real face's because nothing changes. The guard's
+absence at :835 is reasoned for RECOGNISED tracks (:830-834, "recognition
+is a far stronger real-face signal than motion"); an unknown static track
+has no such protection and `unknown_stable`'s demotion exists for exactly
+this case, so the project already decided a static unknown is not a person
+and then admitted and minted it one layer down. THAT IS THE FIX SITE for
+Part B's phantom guard: a coherent extension of an existing decision, not a
+new policy. WHAT RYAN'S WORDS DO TO PART A: results 111's "every one of
+them resolved to at most one identity: one person becoming N keys, never a
+crowd" admits a second reading on the same rows, one person PLUS n
+phantoms, since a phantom resolves to no identity and is consistent with
+"at most one"; a consecutive key pair may be person-to-phantom. If A.5 finds
+a substantial static class, some fraction of the 486 pairs is not churn but
+the tracker correctly reporting two different things, the surface finding
+(24 of 521) stands on its own, the denominator for any re-identification
+acceptance changes, and results 111's headline sentence gets a dated
+correction. A.5 therefore reports the 486 pairs split by whether EACH SIDE
+is static or moving. Two checks the agent verifies rather than assumes:
+what `centres` measures and `MIN_BBOX_MOTION`'s value, because a wall
+picture under a PANNING head moves in image coordinates and a bbox-motion
+test may validate a static object whenever the robot turns (head motion
+over 10 degrees in 89.4 percent of readable gaps), so STATIC is defined
+against the pid's bearing corrected for head yaw where a pose exists, and
+for the historical population (D.1's columns on 66 rows only) the
+correction is unavailable and is a named limit. A.3 running; A.5 follows on
+the same agent.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
