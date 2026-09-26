@@ -538,7 +538,39 @@ stop at the bearing instead of at the face — converging only when the head
 happened to be at zero, which is exactly where every desk test starts" — while a
 sibling module commits it. Verified at source by the orchestrator, not only by
 the reading agent. **This is the strongest argument for doing D.1 at all**, and
-it is wrong today on every `[LOOK:<object>]` the brain resolves.
+it is wrong on every `[LOOK:<object>]` the brain resolves.
+
+> **DATED CORRECTION, 2026-09-26: the defect is LATENT, not live, and the
+> sentence above overstated it.** Both this file and the planning session's
+> handoff called it a live defect. The code fault is exactly as verified and the
+> frames disagree exactly as described — but the path reaches the body roughly
+> once per eleven days. Counts from `brain.log` (counts only; that file carries
+> transcripts): **384 `look_at:` lines, 383 `[LOOK:…] resolved to nothing`, and
+> 1 frame emitted** — `2026-09-17 07:52:11Z`, `[LOOK:desk] -> 2.2 deg (object)`,
+> run `r8aeec43fe8f9`. The not-founds span 2026-09-14T15:45:56Z to
+> 2026-09-25T05:48:32Z. **0** lines are the `bearing_conf` floor and **0** are
+> the route raising, so neither is the reason: the route is reached and answers
+> not-found. `stages.objects.located` is absent from the current
+> `tick_summary`, consistent with §7.1's 29,861 camera-frame rows at
+> `located = 0`. So what is true is narrower: *every* `[LOOK:]` that resolves is
+> wrong by the head yaw, and almost none resolve — and the one that did was at
+> 2.2°, where the error is small whatever the head yaw was.
+>
+> **This is why D.6 follows D.1 rather than leading it**: with `located = 0` and
+> no pose on the objects path there is nothing to compensate *with*.
+>
+> **And `asks 0` is not evidence about the tap.** `self.asks += 1` fires at
+> `look.py:261` *before* `look_at_for`, so a lifetime count would read 384. The
+> tap's `asks`, `unresolved` and `sent` live only in the process, and the brain
+> restarted at 23:27:04Z with no `[LOOK:]` since — so 0 is a fresh-process
+> reading, not an absence. **That is rows 6 and 7's family exactly: an
+> in-memory counter with no durable sink, read as a zero.** Those three counters
+> join §7.4's sink list as its third instrument.
+>
+> **The question this leaves is the real object-look fault and it is not D.6's**:
+> why the route answers not-found for the robot's own tokens on 383 of 384. That
+> belongs to Pi item 1 (B.4) — the tokens the robot emits against the entity
+> names the route matches — and is the next read after the landing.
 
 ## 7.2 D.2 — the tracker's identity churn: MEASURED. 16.9% of visits all-time, 19.4% in the last 7 days, and EVERY ONE of them is one person, not a crowd
 
