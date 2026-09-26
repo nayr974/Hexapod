@@ -733,6 +733,11 @@ other worker's box; a brief names the box it is for.
   sat exactly where a wrong reader and a right one give the same answer,
   because the tidiest input usually does; the discriminating row is the
   untidy one (task 112 group 5, gx10-2's own reading).
+  And a renderer is rendered against the EMPTY store as well as the
+  seeded one: six per-node rules for one status dot agreed on seeded data
+  and disagreed on an empty store (a zero read green in one domain and
+  grey in another for the same reason), which is where a wrong renderer
+  and a right one part (task 112 C.1, 2026-09-26).
   And the `state` table's row
   KEYS carry Ryan's content (curiosity and fact slugs): a census counts
   them by prefix and never lists them.

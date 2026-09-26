@@ -824,6 +824,58 @@ order, "the progression of inputs to outputs"); a domain with no source
 shows the API's `absent` reason, never a stub; developed in a worktree and
 pulled only when green. C.1 may start.
 
+## C.1 ON ORIGIN (2026-09-26 12:28Z record; gx10-2: c6686ab3 the cap raise and line test alone, 8d05ff44 the contract corrected, 7af60e89 C.1, merges 6d0bbba6 and 0d16dbd8; all verified ancestors here); RULINGS
+
+Both conditions met: the raise landed alone first; the line test failed on
+a 601-char line and passed on 600, with `test_the_bundle_stays_small`
+green throughout (the line the old cap would have missed is caught by the
+new test). Gates: lint clean; 6,459 passed, 25 skipped, 1 xfailed; three
+orders green at 6,484 in 223 files; the second merge added 1,808 lines all
+under bench/ or docs/ (`git diff --name-only HEAD~1 HEAD | grep -vE
+'^(bench|docs)/'` empty), lint re-run, suite not. Built: three modes over
+ONE address space (`#/<view>`, mode derived from the view, every pre-Part-C
+link resolves); Home the landing page; one /api/overview poll at 5 s, one
+EventSource, a pause; a 503 waits `retry_after_s`; a test asserts exactly
+one caller of the route; the strip reads mute and cannot write it. Looked
+at: a throwaway brain on 127.0.0.1 with its own store and token, headless
+Firefox, against a SEEDED store and an EMPTY one; pulse through the real
+SSE path per domain; pause frozen 12 s and moving within 7 s of resume;
+zero error divs. Size 112,850 B raw / 34,006 B gzipped, 2,055 lines, longest
+522: C.1 alone exceeds the OLD gzip cap, so the raise is a measurement.
+Mutation audit: ten mutants, 0 holes, 0 broken (one first scored BROKEN,
+a ValueError from `.index()` instead of the assertion, now asserted). Two
+finds by looking: the map's dot began as six per-node rules that
+disagreed on an empty store (Act green on `runs_today` 0, World grey on
+`objects_n` 0 for the same reason) and is now uniform, red on a reported
+fault, green on any reading, grey when nothing is written, the legend
+saying it is not a judgement that the robot is well; and `setPaused`
+stopped the timer without telling its subscribers, so the footer kept
+reading "polled every 5 s" on a page that had stopped. A harness note: a
+top-level `const` is a lexical binding, not a `window` property, so
+WebDriver cannot reach the bundle's internals; a probe checks the DOM or
+goes through a real request. The contract corrected (8d05ff44): B.1's
+field list had outlived B.5 (`think.route_last`, `think.intent_last`,
+`remember.things_n` listed though removed; `feel.rest` and
+`quiet.rest_beats` reshaped; `camera_ok_from` and `entities_capped`
+missing; `preoccupation.chars` gone), the tests right and the document
+stale. DEVIATION, gx10-2's: no worktree; accepted, since nothing on gx10-2
+serves `console/` and gx10-1 sees only pulled commits, and the remaining
+phases may stay in-tree on gx10-2 for `console/` and `tests/` edits (the
+worktree rule binds the box that runs the unit). RULED: (1) jobs and the
+robot controls move to Settings in C.2, with the cards, so Ryan is never
+handed two places to look; (2) C.4's "looked at by Ryan before the next
+phase" does not hold a worker for a weekend: C.2 proceeds, and his look
+is taken on the whole when he returns, with the C.1 Home shot already sent
+to him as the record of what he would have judged; if he rejects the
+shell, the cards sit on a shell that is cheap to change; (3) ORDER on
+gx10-2: 111 D.6 (the LOOK yaw fix, small, brain-side, the first thing he
+meets wrong on return) FIRST, then C.2, then the `tr:` to `anon:` edge,
+then D.1; (4) no re-run of the three-order receipt on the docs-only merge
+head; the name-only diff is the check. gx10-1 pulls now (StaticFiles
+publishes on the next request, no restart) and confirms the live console
+serves C.1 by a GET on the page with the token: 200, the byte count
+matching 112,850, and the old cap's test still green on the pulled tree.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
