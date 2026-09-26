@@ -500,10 +500,16 @@ After the room emptied at 18:23Z on 2026-09-25, the camera describe ran
 1,286 times in 7.5 h, 1,264 finding nothing, 59.5 minutes of Tier A; it is
 the motion trigger firing above threshold with nobody there (results 106
 D.6.2). His earlier ruling covered interference with an exchange, not this.
-Options: gate the motion trigger on presence (cheap; loses a parcel or the
-cat), or raise its threshold when nobody is present (keeps the capability;
-the threshold from the measured distribution). The distribution is being
-read so he decides with numbers.
+The numbers (results 106 D.6.3): a threshold cannot do it (occupied and
+empty motion rows overlap through their whole range, p50 13.5 against 10.5,
+and a threshold of 20 discards three quarters of the occupied calls, which
+yield one event in five, to remove nine tenths of the empty room's work);
+presence is the discriminator. And 21 of the 22 empty-room events fell
+inside seventeen minutes of the leave, exactly ONE later in 7.5 hours.
+RECOMMENDED: the presence gate on the motion trigger WITH a grace window
+after a leave (about twenty minutes; the low-motion trigger's
+`_lowfire_allowed` already has that shape with `absent_s`), keeping 21 of
+22 and dropping the seven hours of nothing. Ryan's word on his return.
 
 ## Order and cadence
 
