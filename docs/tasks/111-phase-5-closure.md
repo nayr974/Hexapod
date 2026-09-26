@@ -311,6 +311,25 @@ app.py:1666: the route never answering `found` for the robot's tokens, or
 the `bearing_conf` floor refusing them); if the route is never reached,
 D.6 is LATENT, not live, and results 111 says so.
 
+## D.6 is LATENT (2026-09-26 01:32Z, gx10-1's read), and the LOOK tap's counters join D.4
+
+From brain.log, counts only: 384 `look_at:` lines, 383 `resolved to nothing`,
+1 frame emitted (2026-09-17 07:52:11Z, `[LOOK:desk] -> 2.2 deg`), 0 refused
+by the bearing_conf floor, 0 route errors. The tap is reached and the route
+answers not-found on 383 of 384, consistent with all 29,861 object rows
+being head_camera with `located = 0`. So EVERY look that resolves is wrong
+by the head yaw, and almost none resolve: D.6 is LATENT, reaching the body
+about once in eleven days; "wrong today on every [LOOK:]" is corrected in
+results 111 section 7 and here. B.4's `asks 0` was an in-memory counter
+read after the 23:27Z restart with no [LOOK:] since (a lifetime count would
+read 384): rows 6 and 7's fault family, a third instrument; RULED the LOOK
+tap's three counters (asks, unresolved, sent) join D.4's sink list. The
+D.1-then-D.6 order stands and is strengthened: with located 0 and no pose
+on the objects path there is nothing to compensate with. Why the route
+answers not-found for the robot's own tokens (383 of 384) is the question
+that decides whether LOOK does anything at all, and it is asked in Part B's
+object-look row (Pi item 1) rather than here.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
