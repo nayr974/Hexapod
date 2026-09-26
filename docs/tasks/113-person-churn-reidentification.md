@@ -403,6 +403,67 @@ then chooses between two numbers rather than agreeing to a mechanism. The
 rule is the gate's-cost-is-the-union rule; the existing population here is
 his own presence.
 
+## A.3 READ (2026-09-26 17:48Z record; gx10-1, 0e4243de): the options cover different pairs, and the largest class is neither; RULINGS
+
+Classes off `_expire_evidence`'s own predicate (persons.py:921-931), n 486:
+A, the surface was still LIVE when the new key was made, 164 (33.7 percent),
+neither option binds; B, alive under today's 10 s, 61 (12.6), already
+covered; C, a longer in-memory hold reaches it, 100 (20.6), option 2's
+entire reach; D, past 300 s and needs a bank, 18 (3.7), of which ONE is
+bankable even at a 5 s floor; UNKNOWN, no last-sighting stamp, 143 (29.4).
+OPTION 1 (bank sooner) barely moves it: 20 to 5 s makes the predecessor
+bankable on 17 more pairs of 486 (3.5 percent); to 10 s, 4; to 15 s, 2; the
+dwell distribution is bimodal (p50 3.46 s, p75 223.2 s), every floor between
+sits in an empty middle; and its unique contribution over a 300 s hold is
+ONE pair. OPTION 2 (hold `evidence` in memory) buys 24 more at 30 s, 62 at
+60, 84 at 120, 100 at 300, persisting nothing. Both are ceilings: the
+cosine must still clear ANON_THETA 0.48, and Part A found 33 of 34
+both-banked pairs below 0.38 today. CLASS A's split names the real lever:
+120 `anon:` successors (a new pid minted BESIDE a live one: the match failed
+at theta, or rules 4's concurrent-detection exclusion at presence.py:1597-1602
+refused the join), 22 `tr:` (no pid minted, the mint floor), 22 `id:` (a
+rekey, not churn). The attentive clause is UNMEASURABLE and reported as
+that: `$.attentive` is NULL on all 3,720 presence rows (published only to
+faces.json, rewritten per tick, no history), so every option-1 figure is
+the without-attentive column, an upper bound. The anchor reproduced: 20 s
+without attentive gives 72 of 384 pids against 24 holding a bank,
+consistent with a conjunction whose other clause is unmeasured. The 42 s
+lag confirmed empirically: min(present_s) over 933 leave rows is 42.001,
+none below 42.0. Two instrument faults caught: a successor stamp taken from
+the first leave at or after the enter without checking it belonged to the
+episode (one reconstruction 83,618 s out; a failing stamp is now refused);
+and my four bands, taken literally, reported what a hold would COVER as what
+it would BUY (`<= 30 s` is 85 pairs; the truthful buy at 30 s is 24), so
+today's 10 s horizon leads the table and every buy is the open interval
+above it: a band table is asked for as increments over the current
+setting. Cheapest item: `AnonLedger.absorbs` and `.bank_withheld` (the gate
+said yes / no; persons.py:572, :577, in describe() at :1238-1239) appear in
+0 ledger rows against a control counter at 17,706, so publishing them into
+`tick_summary.stage_counters['persons.ledger']` answers option 1 directly
+from the next day.
+
+RULINGS. (1) The recommendation to Ryan: option 1 is not worth its privacy
+cost (one pair over option 2; 17 of 486 at best); option 2 at 300 s is
+cheap, persists nothing and reaches a fifth of the pairs, and is
+RECOMMENDED, with the phantom guard at the mint ahead of it; but the real
+lever is class A, why a face the ledger held live did not match (his face
+under different lighting, in his words), and that is not answerable from
+history because the rejected match's score was never written. (2) B.0.1,
+gx10-2, one line: publish `absorbs` and `bank_withheld` into the ledger's
+stage counters; rides the perception publish the tr edge waits for. (3)
+B.0.2, gx10-2, the instrument Part B needs: a ledger row per MINT
+(`person.minted`, declared in both row_keys, counts only, no embedding)
+carrying the best cosine against every LIVE pid at the moment of minting,
+the number of live pids, and the refusal reason (`theta`, `concurrent`,
+`none_live`), so class A splits into its two mechanisms from the next day
+forward and ANON_THETA's effect under lighting is a distribution, not a
+guess; fixture by calling `_assign_one` and `_mint`, seen to fail first. (4)
+A.2's embedding-drift sweep is now the important one: at what cosine a live
+pid's own face is refused and a new pid minted, and whether the concurrent
+exclusion fires when the OLD track is still alive under the new detection
+(a fork), which is class A's `anon:` mechanism synthetically. (5) UNKNOWN
+143 stays named; nothing is imputed.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
