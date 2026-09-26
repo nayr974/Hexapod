@@ -157,6 +157,78 @@ STT reconnect backoff's live instrument (8a); the re-embed job that two
 docstrings promise in the present tense (21): built or the docstrings
 corrected.
 
+## Part D read (2026-09-26 00:02Z, gx10-1; the draft lands as results 111 section 7); rulings
+
+D.6 (NEW, a live defect): every `[LOOK:<object>]` aims wrong by exactly the
+current head yaw. `look.py:153` takes the route's `yaw_deg`, which is
+CAMERA-relative (`perception_views.py:1508/1537` from `_command_yaw_deg`;
+`IDENTITY_TF = "head_camera"` at `:1115` is "the frame every bearing in
+this store is measured in"), and `:174-176` hands it unchanged to
+`v2.build_look_at`, whose body reader (`consumer.py:247-249`,
+`manager.py:452-454`) treats it as ABSOLUTE ("pulls head.yaw + body_yaw
+hard toward yaw_deg"); they agree only at head yaw 0. `gaze.py:307-310`
+describes this exact failure in prose while a sibling commits it. RULED:
+gx10-2 builds the fix after the empty final: the brain converts at the one
+call site (absolute = camera-relative + `head_yaw_deg` from the same room
+row the bearing came from, the frame named in a comment beside
+`gaze.py:307-310`'s), with tests at head yaw 0, +30 and -30 seen to fail
+first and a test that the body's reader is unchanged; gx10-1 lands at a
+gated restart and reads the first ten `[LOOK:` turns' commanded against
+measured yaw. Not urgent (Ryan away; the path fires from the idle refresh
+and the tool), but it is the first thing he would see wrong on return.
+
+D.1 SPECIFIED, not moved: the `body` frame is reachable (body_bearing =
+head_yaw_deg - bearing_deg, both in hand at write time); `map` is not
+(`BODY_POSE_WRITES` carries no position; `base_state.heading_deg` null
+until Phase 6). The compensation is WRITE-side because `state.body_pose` is
+one replaced row with no history. One landing: `objects.py:533-542`,
+`tick.py:1229-1230`, `objects.py:741-754` behind an ACL migration,
+`room.py:727-741` moving with it (or `_bearing_of` mixes two frames), the
+brain reader, and `objects.py:758-760` `_mark_of` kept gating on the
+camera-frame bucket so a stationary shelf does not re-write on every pan.
+RULED: gx10-2 builds from this spec after D.6; gx10-1 lands as one
+announced perception publish plus a gated brain restart.
+
+D.2 MEASURED THEN MOVED: at GAP_S 30, 201 of 1,187 visits all-time (16.9
+percent) and 75 of 387 in 7 days (19.4) carry more than one person key,
+and every one resolved to at most ONE identity: one person becoming N keys,
+never a crowd; collapsing every recorded edge removes 4 of 201, so
+re-identification is the fix and it is MOVED to Phase 6's perception half
+with the number. Beside it, a 111 item that stays: the store records the
+`anon:` to `id:` edge twice (`retired_from` 1,293 rows, `was_key` 426) and
+the `tr:` to `anon:` edge nowhere (86 `tr:` episodes, 0 joined, 136 `tr:`
+rows with pid NULL); RULED gx10-2 records the `tr:` to `anon:` edge where
+the transition happens, one field, tested.
+
+D.5 CORRECTED: the every-boot warning is `app.py:561-563`
+`compare_lock_to_engine`, whose engine side is `/v1/models` `root`, which is
+`args.model` verbatim (no revision field on ModelCard); `engine_boot.py`'s
+`compare_boot` is a different check that reads a snapshot from docker
+logs. The engine did report a snapshot on 2 of 52 rows (2026-09-21); it
+broke at task 58's cutover to the MiaAI launcher, which passes `$MODEL_ID`
+and never the path or `--revision`. The sha is on disk and matches the
+lock. RULED as specified: `lock_tier_a` returns `repo_dir`, a never-raising
+`disk_snapshot()`, substitution only when the engine's snapshot is None
+AND the repos match, `engine_snapshot_source` on the row so sources never
+swap silently; and `engine_boot`'s `lock_agrees` gains a sink (0 rows carry
+it anywhere; the rows 6 and 7 shape). gx10-2 builds.
+
+D.4: all five instruments specified with an existing writer, cost and the
+test that sees each fire; rows 6 and 7 each have a sink 130 lines away.
+The request id: one ALREADY ARRIVES and is thrown away (`data["id"]`,
+`chatcmpl-...`, never read at `gateway.py:1017-1021`, and a declared
+LedgerRow column), so it is one `dict.get` and no HTTP; RULED gx10-2
+builds it first of the five. Eleven quoted figures corrected in section 7;
+the two that matter: `yaw` is NOT NULL on all 29,861 object rows (the
+"position-free" wording hid that), and ALL 31,559 `model_gateway` rows are
+double-encoded, so the `json_extract` behind "0 of 1,057 carry a request
+id" returned NULL for every key; the conclusion survives a correct decode,
+the method could not have established it. One UNKNOWN left open with its
+reason: `sev_event.keyframe` is a path on 5,511 of 6,480 rows and the
+directory does not exist; RULED gx10-1 takes the read that settles it
+(tmpfs across a boot, or `KEYFRAME_KEEP_S`'s sweep) when D's draft is
+landed.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
