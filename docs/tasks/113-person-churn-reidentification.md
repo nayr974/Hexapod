@@ -166,6 +166,69 @@ modules, never retyped; the fake clock is the stages' own `clock=`
 injection (the replay's pattern in `replay.py`). Part B's tests are this
 harness with the sequences that Part A's numbers say matter.
 
+## Part A READ (2026-09-26 17:26Z; results 113 at 7b87f853, gx10-1); the expected shape REFUTED 0 of 486; RULINGS
+
+The lever is (d), a matching-SURFACE failure: 24 of 521 pids in the presence
+history have ever held a durable prototype (the ledger's own loader and a
+direct count agree; the join needed a suffix match, `$.pid` bare hex against
+`person_key` `anon:<hex>`, an exact join returning 0 of 521), 360 of the 384
+pids in the pair table hold none, and for 441 of 486 pairs there is no cosine
+to take. The gate is `bank_is_open` (persons.py:186-214): a face is banked
+only when the person is ATTENTIVE and has dwelt `ANON_WAKE_DWELL_S` 20 s,
+the constant task 35 B.2 gave a second job without a second number, whose
+docstring names the cost, "unmatchable by anything, for ever"; `Person.evidence`
+dies at `PROV_TTL_S` 10 s and is never persisted. Ranked causes: no
+comparable face 380 of 486; concurrency the embedding merge refuses by
+design 126 (corrected overlap; a fork with both halves alive); the
+consolidate PAIR count (`m*n >= 3` is structural, persons.py:971-973; only 38
+of 486 pairs could satisfy it and the most-agreeing pair, 0.7256, cannot);
+resurrection the smallest, 66 `tr:` successors and 11 in its band. My brief's
+`gap_s` was wrong: `person.leave` lags the last sighting by a 42 s floor
+(`PERSON_TTL_S` 30 + `PERSON_LEAVE_HOLD_S` 12), so the corrected column is a
+lower bound (p50 -10.0 s to +10.8 s). Motion over 10 degrees on 127 of 142
+pairs WITH a pose reading, UNKNOWN on 344 (the `body.pose` feed begins
+2026-09-15, source `gateway`); ingest fault 1 of 486. Named limits: the
+cosine is bank-only today, `evidence` loaded 0 on every pid, symmetry exact
+on 34 pairs; the merge record is UNRECOVERABLE (`persons_store.load` seeds
+`merged` with a three-field stub at :499-500 and `save` republishes it at
+:680, so 48 of 48 records have lost `by`, `had`, `absorbed`, `refused`,
+`rekeyed`; consolidate has no other sink); `person.key_migrated` reads 0
+(the writer's mtime 15:18Z, perception's child 14:01Z). Smaller: `retired_from`
+is on leave (26) and reappear (21) too; `$.detail` is NOT a path (room.py
+flattens the Event, so `$.detail.was_key` is NULL for ever). The 14-day
+population equals its control because the store holds 13.70 days, the 7-day
+row proving the bound filters. Five instrument faults caught before
+publishing, two of which had produced the run's most striking numbers.
+
+RULINGS. (1) The three `docs/rules/perception.md` amendments in results
+section 13 are APPROVED as written; gx10-1 applies them in one commit with
+the source lines and Part A numbers, dated. (2) B.0, gx10-2, BEFORE Part B:
+the merge record survives a restart (`persons_store.load`/`save` carry every
+field of `ledger.merged`, and `consolidate` writes a record that names
+itself), driven by a test that loads, saves and reloads a merge and reads
+every field back, seen to fail on today's code; and `CONSOLIDATE_MIN_PAIRS`'s
+docstring states that it counts pairs over the cross product, so `m*n >= 3`
+is a precondition (no behaviour change yet). (3) A.3, gx10-1, cheap, read
+only: for the 486 pairs, the predecessor's continuous dwell and whether it
+was attentive, so the fraction whose face WOULD have been bankable at a
+floor of 5, 10, 15, 20 s (with and without the attentive clause) is a
+coverage curve for Part B's decision; the same for how many successors
+appear within 30, 60, 120, 300 s of the predecessor's last sighting, for
+the in-memory option below. (4) Part A.2's harness (gx10-2) adds two sweeps:
+the bank floor (dwell at which the face is banked) and the lifetime of
+`Person.evidence` in memory, each against the occlusion and displacement
+sequences, so the two options below have measured effects before Ryan
+chooses. (5) PART B IS RYAN'S DECISION and waits for him: the surface is the
+problem, so no threshold fixes it; the options, stated in plain words on
+his return list, are (i) bank a face sooner (a lower dwell floor, or
+without the attentive clause), which keeps MORE FACES on disk of people
+who were only briefly present, a privacy choice; (ii) keep the transient
+`evidence` in MEMORY across the gap for longer than 10 s (up to the
+graveyard's 300 s), which makes a returning face comparable within minutes
+and persists nothing new; (iii) both. The concurrency forks (126) stay
+refused by design unless he says otherwise. A.3 and A.2's sweeps put
+numbers on each option before he is asked.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
