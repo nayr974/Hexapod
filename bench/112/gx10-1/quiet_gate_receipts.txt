@@ -1,0 +1,323 @@
+==================================================================
+quiet_gate.py receipts, gx10-1, produced 2026-09-26T12:10:22Z
+  quiet_gate.py          sha256 1878fdf361501c95...
+  quiet_gate_receipts.py sha256 a20b9261f6ba4ff1...
+Re-generated after the ruff pass, so the files that ran are the files handed back.
+==================================================================
+
+########## RUN 1: the real gate, 14 exercises ##########
+
+quiet gate receipts   2026-09-26T12:10:22.720Z   (this box's clock, UTC)
+gate     /home/ryan/Repos/Hexapod/bench/112/gx10-1/quiet_gate.py
+python   /home/ryan/Repos/Hexapod/.venv/bin/python
+fixtures /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/quiet-gate-fixtures  (session scratchpad; never /dev/shm, never the live store)
+dead port for the not-answering probes: 127.0.0.1:46711
+fixture serve bounds: before=2026-09-26T12:10:22.779Z  after=2026-09-26T12:10:22.799Z
+
+FORMAT CHECK -- the one hand-written expression, against the live store's own rows
+  `f"{type(exc).__name__}: {exc}"` (engine.py:2663): 39 of 39 live ERROR rows match `^<ClassName>: `; classes {'EngineError': 5, 'AmbientAborted': 13, 'AmbientHeld': 5, 'TierUnavailable': 16}
+  query: SELECT error FROM runs WHERE state='ERROR' AND error IS NOT NULL (classified in python, text never printed)
+
+THE FOUR TIMESTAMP TRAPS as comparisons SQLite answers (data-independent; the trap IS the expected answer)
+  ok TRAP 1  a SPACE bound admits a row 3 h older than a 15-minute window
+      SELECT '2026-09-26T09:00:00.000Z' >= '2026-09-26 11:51:57'  ->  1  (expected 1)
+  ok TRAP 2  an EPOCH bound admits every row, any text > any integer
+      SELECT '2026-09-20T00:00:00.000Z' >= 1790423517  ->  1  (expected 1)
+  ok TRAP 3  a second-precision bound WITH a Z drops its own boundary second
+      SELECT '2026-09-26T11:51:57.601Z' >= '2026-09-26T11:51:57Z'  ->  0  (expected 0)
+  ok TRAP 3  control: the same bound WITHOUT the Z keeps it
+      SELECT '2026-09-26T11:51:57.601Z' >= '2026-09-26T11:51:57'  ->  1  (expected 1)
+  ok TRAP 4  the EMPTY bound admits every row ever written
+      SELECT '2020-01-01T00:00:00.000Z' >= ''  ->  1  (expected 1)
+  ok RIGHT   the gate's own bound shape excludes the millisecond below it
+      SELECT '2026-09-26T11:51:57.600Z' >= '2026-09-26T11:51:57.601Z'  ->  0  (expected 0)
+  ok RIGHT   and includes its own
+      SELECT '2026-09-26T11:51:57.601Z' >= '2026-09-26T11:51:57.601Z'  ->  1  (expected 1)
+
+THE SAME TRAPS against the LIVE store (counts only; what they do to today's rows)
+    11606  all-time control
+           SELECT count(*) FROM runs
+        0  RIGHT: ISO ms+Z bound 2026-09-26T11:55:22.817Z
+           ts >= :iso
+        0  TRAP 1: datetime('now','-900 seconds') -- a SPACE where the column has a T
+           ts >= datetime('now','-900 seconds')
+    11606  TRAP 2: epoch integer 1790423722 against a TEXT column
+           ts >= :epoch
+        0  TRAP 3: second-precision bound WITH a trailing Z ('.' 0x2E < 'Z' 0x5A)
+           ts >= :zbound
+        0  TRAP 3 control: the same second WITHOUT the Z
+           ts >= :nozbound
+    11606  TRAP 4: the empty bound '' -- every row ever written
+           ts >= ''
+
+EXERCISES against the real gate
+EXERCISE           CL  EXPECT         GOT            EXIT  GATE  RESULT
+-----------------------------------------------------------------------
+C1-OPEN            1   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: run r2726a9: PENDING, STREAMING, then FINAL (all in the window)
+C1-SHUT            1   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: run rf15ce5: FINAL, then a NEW PENDING
+C2-OPEN            2   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: 3 engine-side ERROR rows BEFORE the serve line; an AmbientAborted and an HTTP 400 after it
+C2-SHUT            2   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: the same store, serve line moved BEFORE the three (TierUnavailable connect, TierUnavailable transport, HTTP 503)
+C2-FAILED          2   FAILED exit 1  FAILED exit 1  1     SHUT  PASS
+                   input: no serve line obtainable (container name that does not exist) -- a clause that cannot be evaluated is not a clause that passed
+C3-OPEN            3   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: the live Tier A at http://127.0.0.1:18300 (the port is 18300)
+C3-SHUT-dead       3   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: nothing listening on 127.0.0.1:46711
+C3-SHUT-non200     3   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: the live Tier A ANSWERING a non-200 (http://127.0.0.1:18300/nonexistent/v1/models)
+C4-OPEN            4   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: the live STT ws://192.168.200.2:18801/v1/realtime and TTS http://192.168.200.2:8013
+C4-SHUT-stt        4   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: STT pointed at ws://127.0.0.1:46711/v1/realtime (dead), TTS live
+C4-SHUT-tts        4   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: TTS pointed at http://127.0.0.1:46711 (dead), STT live
+USAGE-no-window    -   -      exit 2  -      exit 2  2     -     PASS
+                   input: the window bound omitted altogether
+USAGE-empty-serve  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --serve-since '' (the 2026-09-24 empty bound, which admits every row ever written)
+USAGE-zero-window  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --window-seconds 0
+
+THE SAME FIXTURES READ BY THE WRONG SHAPES (a fixture is only worth having where they DISAGREE)
+  fx_c1_open (C1-OPEN, right gate OPEN)
+      W1 count rows in PENDING/STREAMING in the window: 2  -> a gate on this reading is SHUT
+      W2 a run_id with any terminal row is finished: 0  -> a gate on this reading is OPEN
+      W3 ERROR rows matching LIKE '%tier a%' since serve: 0  -> a gate on this reading is OPEN
+  fx_c1_shut (C1-SHUT, right gate SHUT)
+      W1 count rows in PENDING/STREAMING in the window: 1  -> a gate on this reading is SHUT
+      W2 a run_id with any terminal row is finished: 0  -> a gate on this reading is OPEN
+      W3 ERROR rows matching LIKE '%tier a%' since serve: 0  -> a gate on this reading is OPEN
+  fx_c2 at serve_after (C2-OPEN, right gate OPEN)
+      W1 count rows in PENDING/STREAMING in the window: 1  -> a gate on this reading is SHUT
+      W2 a run_id with any terminal row is finished: 0  -> a gate on this reading is OPEN
+      W3 ERROR rows matching LIKE '%tier a%' since serve: 2  -> a gate on this reading is SHUT
+  fx_c2 at serve_before (C2-SHUT, right gate SHUT)
+      W1 count rows in PENDING/STREAMING in the window: 1  -> a gate on this reading is SHUT
+      W2 a run_id with any terminal row is finished: 0  -> a gate on this reading is OPEN
+      W3 ERROR rows matching LIKE '%tier a%' since serve: 5  -> a gate on this reading is SHUT
+
+RECEIPT: ALL EXERCISES PASS
+run 1 exit=0
+
+########## RUN 2: SEEN TO FAIL -- one mutant per clause ##########
+
+quiet gate receipts   2026-09-26T12:10:23.713Z   (this box's clock, UTC)
+gate     /home/ryan/Repos/Hexapod/bench/112/gx10-1/quiet_gate.py
+python   /home/ryan/Repos/Hexapod/.venv/bin/python
+fixtures /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/quiet-gate-fixtures  (session scratchpad; never /dev/shm, never the live store)
+dead port for the not-answering probes: 127.0.0.1:51631
+fixture serve bounds: before=2026-09-26T12:10:23.767Z  after=2026-09-26T12:10:23.788Z
+
+FORMAT CHECK -- the one hand-written expression, against the live store's own rows
+  `f"{type(exc).__name__}: {exc}"` (engine.py:2663): 39 of 39 live ERROR rows match `^<ClassName>: `; classes {'EngineError': 5, 'AmbientAborted': 13, 'AmbientHeld': 5, 'TierUnavailable': 16}
+  query: SELECT error FROM runs WHERE state='ERROR' AND error IS NOT NULL (classified in python, text never printed)
+
+THE FOUR TIMESTAMP TRAPS as comparisons SQLite answers (data-independent; the trap IS the expected answer)
+  ok TRAP 1  a SPACE bound admits a row 3 h older than a 15-minute window
+      SELECT '2026-09-26T09:00:00.000Z' >= '2026-09-26 11:51:57'  ->  1  (expected 1)
+  ok TRAP 2  an EPOCH bound admits every row, any text > any integer
+      SELECT '2026-09-20T00:00:00.000Z' >= 1790423517  ->  1  (expected 1)
+  ok TRAP 3  a second-precision bound WITH a Z drops its own boundary second
+      SELECT '2026-09-26T11:51:57.601Z' >= '2026-09-26T11:51:57Z'  ->  0  (expected 0)
+  ok TRAP 3  control: the same bound WITHOUT the Z keeps it
+      SELECT '2026-09-26T11:51:57.601Z' >= '2026-09-26T11:51:57'  ->  1  (expected 1)
+  ok TRAP 4  the EMPTY bound admits every row ever written
+      SELECT '2020-01-01T00:00:00.000Z' >= ''  ->  1  (expected 1)
+  ok RIGHT   the gate's own bound shape excludes the millisecond below it
+      SELECT '2026-09-26T11:51:57.600Z' >= '2026-09-26T11:51:57.601Z'  ->  0  (expected 0)
+  ok RIGHT   and includes its own
+      SELECT '2026-09-26T11:51:57.601Z' >= '2026-09-26T11:51:57.601Z'  ->  1  (expected 1)
+
+THE SAME TRAPS against the LIVE store (counts only; what they do to today's rows)
+    11606  all-time control
+           SELECT count(*) FROM runs
+        0  RIGHT: ISO ms+Z bound 2026-09-26T11:55:23.803Z
+           ts >= :iso
+        0  TRAP 1: datetime('now','-900 seconds') -- a SPACE where the column has a T
+           ts >= datetime('now','-900 seconds')
+    11606  TRAP 2: epoch integer 1790423723 against a TEXT column
+           ts >= :epoch
+        0  TRAP 3: second-precision bound WITH a trailing Z ('.' 0x2E < 'Z' 0x5A)
+           ts >= :zbound
+        0  TRAP 3 control: the same second WITHOUT the Z
+           ts >= :nozbound
+    11606  TRAP 4: the empty bound '' -- every row ever written
+           ts >= ''
+
+MUTANT clause1_any_row: clause 1 counts ANY row of a run touched in the window, not its LATEST state (the 2026-09-23 shape: 7,367 historical PENDING/STREAMING rows)
+  patch: 'ON r.id = t.last_id' -> 'ON r.run_id = t.run_id'
+EXERCISE           CL  EXPECT         GOT            EXIT  GATE  RESULT
+-----------------------------------------------------------------------
+C1-OPEN            1   OPEN   exit 0  SHUT   exit 1  1     SHUT  FAIL
+                   input: run r6bc0d4: PENDING, STREAMING, then FINAL (all in the window)
+C1-SHUT            1   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: run r628c71: FINAL, then a NEW PENDING
+C2-OPEN            2   OPEN   exit 0  OPEN   exit 1  1     SHUT  FAIL
+                   input: 3 engine-side ERROR rows BEFORE the serve line; an AmbientAborted and an HTTP 400 after it
+C2-SHUT            2   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: the same store, serve line moved BEFORE the three (TierUnavailable connect, TierUnavailable transport, HTTP 503)
+C2-FAILED          2   FAILED exit 1  FAILED exit 1  1     SHUT  PASS
+                   input: no serve line obtainable (container name that does not exist) -- a clause that cannot be evaluated is not a clause that passed
+C3-OPEN            3   OPEN   exit 0  OPEN   exit 1  1     SHUT  FAIL
+                   input: the live Tier A at http://127.0.0.1:18300 (the port is 18300)
+C3-SHUT-dead       3   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: nothing listening on 127.0.0.1:51631
+C3-SHUT-non200     3   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: the live Tier A ANSWERING a non-200 (http://127.0.0.1:18300/nonexistent/v1/models)
+C4-OPEN            4   OPEN   exit 0  OPEN   exit 1  1     SHUT  FAIL
+                   input: the live STT ws://192.168.200.2:18801/v1/realtime and TTS http://192.168.200.2:8013
+C4-SHUT-stt        4   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: STT pointed at ws://127.0.0.1:51631/v1/realtime (dead), TTS live
+C4-SHUT-tts        4   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: TTS pointed at http://127.0.0.1:51631 (dead), STT live
+USAGE-no-window    -   -      exit 2  -      exit 2  2     -     PASS
+                   input: the window bound omitted altogether
+USAGE-empty-serve  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --serve-since '' (the 2026-09-24 empty bound, which admits every row ever written)
+USAGE-zero-window  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --window-seconds 0
+  -> exercises turned RED by this mutant: ['C1-OPEN', 'C2-OPEN', 'C3-OPEN', 'C4-OPEN']
+
+MUTANT clause2_like_tier_a: clause 2 matches LIKE '%tier a%' instead of parsing the writer's format (task 56: it matched AmbientAborted and held the gate shut for ever)
+  patch: '    return False, cls' -> "    return ('tier a' in text), cls"
+EXERCISE           CL  EXPECT         GOT            EXIT  GATE  RESULT
+-----------------------------------------------------------------------
+C1-OPEN            1   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: run r6bc0d4: PENDING, STREAMING, then FINAL (all in the window)
+C1-SHUT            1   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: run r628c71: FINAL, then a NEW PENDING
+C2-OPEN            2   OPEN   exit 0  SHUT   exit 1  1     SHUT  FAIL
+                   input: 3 engine-side ERROR rows BEFORE the serve line; an AmbientAborted and an HTTP 400 after it
+C2-SHUT            2   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: the same store, serve line moved BEFORE the three (TierUnavailable connect, TierUnavailable transport, HTTP 503)
+C2-FAILED          2   FAILED exit 1  FAILED exit 1  1     SHUT  PASS
+                   input: no serve line obtainable (container name that does not exist) -- a clause that cannot be evaluated is not a clause that passed
+C3-OPEN            3   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: the live Tier A at http://127.0.0.1:18300 (the port is 18300)
+C3-SHUT-dead       3   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: nothing listening on 127.0.0.1:51631
+C3-SHUT-non200     3   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: the live Tier A ANSWERING a non-200 (http://127.0.0.1:18300/nonexistent/v1/models)
+C4-OPEN            4   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: the live STT ws://192.168.200.2:18801/v1/realtime and TTS http://192.168.200.2:8013
+C4-SHUT-stt        4   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: STT pointed at ws://127.0.0.1:51631/v1/realtime (dead), TTS live
+C4-SHUT-tts        4   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: TTS pointed at http://127.0.0.1:51631 (dead), STT live
+USAGE-no-window    -   -      exit 2  -      exit 2  2     -     PASS
+                   input: the window bound omitted altogether
+USAGE-empty-serve  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --serve-since '' (the 2026-09-24 empty bound, which admits every row ever written)
+USAGE-zero-window  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --window-seconds 0
+  -> exercises turned RED by this mutant: ['C2-OPEN']
+
+MUTANT clause3_any_answer: clause 3 accepts ANY answer instead of 200
+  patch: 'elif got["status"] == 200:' -> 'elif got["answered"]:'
+EXERCISE           CL  EXPECT         GOT            EXIT  GATE  RESULT
+-----------------------------------------------------------------------
+C1-OPEN            1   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: run r6bc0d4: PENDING, STREAMING, then FINAL (all in the window)
+C1-SHUT            1   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: run r628c71: FINAL, then a NEW PENDING
+C2-OPEN            2   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: 3 engine-side ERROR rows BEFORE the serve line; an AmbientAborted and an HTTP 400 after it
+C2-SHUT            2   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: the same store, serve line moved BEFORE the three (TierUnavailable connect, TierUnavailable transport, HTTP 503)
+C2-FAILED          2   FAILED exit 1  FAILED exit 1  1     SHUT  PASS
+                   input: no serve line obtainable (container name that does not exist) -- a clause that cannot be evaluated is not a clause that passed
+C3-OPEN            3   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: the live Tier A at http://127.0.0.1:18300 (the port is 18300)
+C3-SHUT-dead       3   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: nothing listening on 127.0.0.1:51631
+C3-SHUT-non200     3   SHUT   exit 1  OPEN   exit 0  0     OPEN  FAIL
+                   input: the live Tier A ANSWERING a non-200 (http://127.0.0.1:18300/nonexistent/v1/models)
+C4-OPEN            4   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: the live STT ws://192.168.200.2:18801/v1/realtime and TTS http://192.168.200.2:8013
+C4-SHUT-stt        4   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: STT pointed at ws://127.0.0.1:51631/v1/realtime (dead), TTS live
+C4-SHUT-tts        4   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: TTS pointed at http://127.0.0.1:51631 (dead), STT live
+USAGE-no-window    -   -      exit 2  -      exit 2  2     -     PASS
+                   input: the window bound omitted altogether
+USAGE-empty-serve  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --serve-since '' (the 2026-09-24 empty bound, which admits every row ever written)
+USAGE-zero-window  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --window-seconds 0
+  -> exercises turned RED by this mutant: ['C3-SHUT-non200']
+
+MUTANT clause4_stt_only: clause 4 checks STT and forgets TTS
+  patch: 'both = stt["answered"] and tts["answered"]' -> 'both = stt["answered"]'
+EXERCISE           CL  EXPECT         GOT            EXIT  GATE  RESULT
+-----------------------------------------------------------------------
+C1-OPEN            1   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: run r6bc0d4: PENDING, STREAMING, then FINAL (all in the window)
+C1-SHUT            1   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: run r628c71: FINAL, then a NEW PENDING
+C2-OPEN            2   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: 3 engine-side ERROR rows BEFORE the serve line; an AmbientAborted and an HTTP 400 after it
+C2-SHUT            2   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: the same store, serve line moved BEFORE the three (TierUnavailable connect, TierUnavailable transport, HTTP 503)
+C2-FAILED          2   FAILED exit 1  FAILED exit 1  1     SHUT  PASS
+                   input: no serve line obtainable (container name that does not exist) -- a clause that cannot be evaluated is not a clause that passed
+C3-OPEN            3   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: the live Tier A at http://127.0.0.1:18300 (the port is 18300)
+C3-SHUT-dead       3   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: nothing listening on 127.0.0.1:51631
+C3-SHUT-non200     3   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: the live Tier A ANSWERING a non-200 (http://127.0.0.1:18300/nonexistent/v1/models)
+C4-OPEN            4   OPEN   exit 0  OPEN   exit 0  0     OPEN  PASS
+                   input: the live STT ws://192.168.200.2:18801/v1/realtime and TTS http://192.168.200.2:8013
+C4-SHUT-stt        4   SHUT   exit 1  SHUT   exit 1  1     SHUT  PASS
+                   input: STT pointed at ws://127.0.0.1:51631/v1/realtime (dead), TTS live
+C4-SHUT-tts        4   SHUT   exit 1  OPEN   exit 0  0     OPEN  FAIL
+                   input: TTS pointed at http://127.0.0.1:51631 (dead), STT live
+USAGE-no-window    -   -      exit 2  -      exit 2  2     -     PASS
+                   input: the window bound omitted altogether
+USAGE-empty-serve  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --serve-since '' (the 2026-09-24 empty bound, which admits every row ever written)
+USAGE-zero-window  -   -      exit 2  -      exit 2  2     -     PASS
+                   input: --window-seconds 0
+  -> exercises turned RED by this mutant: ['C4-SHUT-tts']
+
+RECEIPT: every mutant above must have turned at least one exercise RED.
+fixtures removed: /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/quiet-gate-fixtures
+run 2 exit=0
+
+########## RUN 3: the LIVE reading ##########
+
+Sat Sep 26 12:10:26 PM UTC 2026
+quiet gate   at 2026-09-26T12:10:26.436Z  (this box's own clock, UTC)
+  store      /home/ryan/.local/share/hexapod/hexapod.db  (opened mode=ro)
+  window     900 s  ->  ts >= '2026-09-26T11:55:26.436Z'
+  bound test clause 1 window bound: PASS (below=0 equal=1 above=1; column typeof=text len=24 bound len=24; max(ts)=2026-09-25T18:19:07.601Z)
+  bound test clause 2 serve bound: PASS (below=0 equal=1 above=1; column typeof=text len=24 bound len=24; max(ts)=2026-09-25T18:19:07.601Z)
+
+CLAUSE 1  OPEN    no non-terminal run in the window
+            latest state per run_id in the window, non-terminal ['PENDING', 'STREAMING']: 0
+            runs rows in window 0 of 11606 all-time
+            diagnostic (NOT a clause): all-time run_ids whose latest state is non-terminal: 0
+            SQL: WITH touched AS ( SELECT run_id, MAX(id) AS last_id FROM runs WHERE ts >= :bound GROUP BY run_id ) SELECT r.run_id, r.state, r.ts FROM runs AS r JOIN touched AS t ON r.id = t.last_id WHERE r.state IN ('PENDING', 'STREAMING') ORDER BY r.id
+            params: {'bound': '2026-09-26T11:55:26.436Z'}
+
+CLAUSE 2  OPEN    no engine-side ERROR run since the engine last began serving
+            serve line: 2026-09-23T01:53:06.025Z  [docker logs qwen38-flash]
+            1 serve line(s) seen; latest taken. StartedAt 2026-09-23T01:43:07.271Z (process start is NOT the serve line)
+            engine-side ERROR runs since serve: 0  (ERROR rows since serve 7 of 39 all-time)
+            breakdown (class names and counts, never the text): {'not engine-side AmbientAborted': 3, 'not engine-side AmbientHeld': 4}
+            SQL: SELECT id, ts, error FROM runs WHERE state = 'ERROR' AND ts >= :serve ORDER BY id
+            params: {'serve': '2026-09-23T01:53:06.025Z'}
+
+CLAUSE 3  OPEN    Tier A answers /v1/models 200
+            http://127.0.0.1:18300/v1/models -> answered 200
+
+CLAUSE 4  OPEN    STT and TTS answering
+            ws://192.168.200.2:18801/v1/realtime -> 401
+            http://192.168.200.2:8013 -> 401
+
+GATE OPEN   (exit 0)
+live gate exit=0
