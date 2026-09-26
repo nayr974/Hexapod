@@ -243,6 +243,31 @@ seen to fail on the old reader. The contract corrected where it stated a
 writer that does not exist. Then the card plan is the spec C.2 builds
 against.
 
+## B.5's first item STOPPED (2026-09-26 05:47Z, gx10-2): the card plan's method cannot see a young field
+
+The `first_sound.*` keys the plan called invented (`$.first_heard_anchor`,
+`$.speech_end_to_first_heard_ms`) are task 95 B.6's, written unconditionally
+on every turn_marks row at `marks.py:465-466` since 2026-09-25 (975fc51c),
+declared at row_keys.py:1364-1365 and asserted by test_speech_end_join.py.
+A row census over 10,237 historical rows reads 0 for a one-day-old key,
+and `fh_true` is None until a speech_end join lands, so the series is
+empty because there is little to render yet, not because the reader is
+wrong. The instructed re-point at `$.chain.eos_to_first_heard_ms` would
+have republished the attach-anchored span, 1.4 s short, as the true leg
+(row_keys.py:1352-1359 says why in as many words); gx10-2 built it, green,
+then read the writer and reverted unpushed. The mute misread (route 1) was
+real and is landed. RULED: (1) the exonerating test lands as its own
+commit: a turn_marks row built BY CALLING `build_turn_marks_row` with a
+speech_end join produces a point on `first_sound.speech_end`, and the
+existing fixture is rebuilt to call that writer; (2) every remaining
+"no-writer" and "wrong-shape" claim in the card plan is checked against
+the WRITER'S SOURCE before any repair, and the plan's list is corrected
+with a dated note per item (defect, young field, or decode artefact: the
+turn_marks census may share the model_gateway decode problem); (3) the
+card plan's method gains the rule: a census cannot distinguish never
+written from newer than the rows; the discriminator is the writer's source.
+gx10-1 owns the plan's correction; gx10-2 the repairs that survive.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six

@@ -692,17 +692,27 @@ other worker's box; a brief names the box it is for.
   B.4, gx10-2). pytest verdicts are read from anchored `FAILED ` and
   `ERROR ` lines, never a summary parsed from a guessed position.
 - A reader's test fixture is BUILT BY CALLING THE WRITER, never by
-  hand-writing a dict shaped like the row: on 2026-09-26 fifteen console
-  keys landed the day before had no writer that ever wrote them (two
-  series read `$.first_heard_anchor` where the gateway writes `$.anchor`;
-  a route read `mind.engagement`, a valve this stack does not have) and
+  hand-writing a dict shaped like the row: on 2026-09-26 a console read
+  found keys landed the day before that a row census said no writer had
+  ever written (a route read `mind.engagement`, a valve this stack does
+  not have) and
   eleven more published convincing wrong shapes (`state.mute`'s bare
   scalar `true` read through `.get("muted")` as unmuted while the mic had
   been muted eight hours; a 5,000-row cap read as a count), every one green
   because the fixture and the mutant shared the reader's invented spelling;
   the one series whose test imported the writer (`mind.mood.history_row`)
   was the one that worked (task 112, gx10-1's card plan). One writer does
-  not protect a reader that guesses the shape. And the `state` table's row
+  not protect a reader that guesses the shape. AND THE CONVERSE: a "no
+  writer" claim is established from the WRITER'S SOURCE, never from a row
+  census, because a field younger than the rows reads 0 the same way. The
+  same card plan called `$.first_heard_anchor` and
+  `$.speech_end_to_first_heard_ms` invented spellings (0 of 10,237 rows);
+  they are task 95 B.6's keys, written unconditionally at `marks.py:465-466`
+  since the day before, and the "fix" of re-pointing the series at
+  `$.chain.eos_to_first_heard_ms` would have put the attach-anchored span
+  (1.4 s short) back on a chart labelled as the true leg; built, then
+  reverted unpushed when gx10-2 read the writer first (task 112 B.5).
+  And the `state` table's row
   KEYS carry Ryan's content (curiosity and fact slugs): a census counts
   them by prefix and never lists them.
 - A check is seen to fail before it is trusted. A checker that reads a
