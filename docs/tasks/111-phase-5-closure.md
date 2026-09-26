@@ -434,6 +434,26 @@ shape) and was re-run with every name spelled out. Receipt 6,409 / 25 / 1
 and three fresh orders after merging E.9's lever. gx10-1 lands it at the
 next brain restart. gx10-2 then on 112 B.5, the mute reader first.
 
+## The perception publish goes WITHOUT D.1 (2026-09-26 10:46Z; RULED)
+
+D.7 (the pause file's move to `~/.local/state/hexapod/`), E.9's lever
+built OFF, and the 106 pause-row fix (8b2177a5, d5060648) are in hand on
+gx10-1; D.1 (the bearing fill) is with gx10-2 behind 112 B.6 and Part C
+and is not near. Holding three landed changes for a fourth that is weeks
+of console work away is holding for nothing, and Ryan's standing word is
+that nothing operational waits. RULED: gx10-1 takes the announced
+perception publish now with the three, under the existing rules (the SEV
+pause and the brain pid guard; the step line naming the unit whose child
+pid changed and the commit the tree sits on; the pause-file path read from
+the running process after); D.1 rides a later perception publish when it
+lands. Also from gx10-1: `scheduler/nightly.py:186` is a second opener of
+the store inside the brain's own process, so migration 0016 may be applied
+by the 04:00 nightly rather than a restart; "0016 applied at this restart"
+is read from the migration's own row, never asserted from the sequence.
+gx10-1's substring-match fault (`grep "Store("` matching `LedgerStore(`)
+recorded in its words: a class name grepped as a substring is not a search
+for that class, the every-spelling rule inverted.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
