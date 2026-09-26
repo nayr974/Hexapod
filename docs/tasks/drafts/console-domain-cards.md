@@ -1559,3 +1559,61 @@ and two removals** — not six edits, and not six pages.
 as `f0d83a03` and is **not on origin**; `series_views.py` still carries nine
 `per_day` constants at HEAD. The line is updated when it lands, not on the strength
 of a hash that does not resolve here.
+
+### 8h. Route 9 and group 5 close on the tree; D6 does not (2026-09-26)
+
+**S10 / route 9 — CLOSED. `per_day` is gone**, not corrected: `grep -c '"per_day"'
+series_views.py` reads **0** at HEAD (three comment mentions of the history
+remain), and a series' reach is now the span of the rows its scan actually
+returned. The constant I was asked to re-measure was removed instead, which is the
+right answer to a quantity that ranged 42–163 a day and 2–65 points a scan. My
+seven-day figures stay in the doc comment with their date, as the evidence for
+removing it rather than as the replacement.
+
+**Group 5 — SEVEN of my eleven CLOSED** (`bb64d580`, "eight one-spelling fixes",
+the object pair counting as two), each checked at its writer before it was
+changed:
+
+| item | was | is |
+|---|---|---|
+| **D9** `feel.emotion` | `mood.emotion` | `suggested_emotion` (`mood.py:587,1227`) |
+| **D10** `feel.rest` | asked a bool-and-float row for a string | `resting` + `rest_depth` (`gates.py:811-812`) |
+| **D4** `think.route_last` | `mind.route.route` | dropped; the answer is `/api/mind/route`'s `lane` |
+| **D5** `think.intent_last` | `state.mind.intent` | dropped — **no writer; the only `mind.intent` in the tree is a gateway tag on a model call** |
+| **D3** `describes_per_min` | event `describe`, which nothing emits | counts `sev_call`, field name kept, "because that is what a describe is to a card reader" |
+| **D11** `affect.marks[]` | five event names | **four had no writer anywhere**; only `wake` exists (`presence.py:96`) |
+| **D15** `objects[].map_bearing_deg` / `map_range_m` | derived from `x`/`y` perception never writes | a count of the rows that cannot give a bearing, and why |
+
+Two of those are worth keeping for the pattern rather than the fix. **`affect.marks[]` matched five names and four were dead** — so my "`marks: []` for ever" was right about the symptom and understated the cause fourfold. And **the rest beats do exist**, as moments with `source="rest"`: a different row, and a different question for a card. An absent field and a field looking in the wrong place are not the same defect.
+
+**D6 / `overview.think.preoccupation` — STILL OPEN, and route 11 did not close it.**
+Route 11 fixed the **domain** reader (`items: None` → `concerns`); the **overview**
+reader is a different call site and still reads `preocc["text"]` and `preocc.get("ts")`
+at `overview_views.py:345-356`, where the state row carries `concerns[]` of
+`{id, concern, beat_ids, strength, born, last}`. **A live preoccupation still reads
+`{present: False, chars: 0, age_s: None}`.** Two readers of one row, one fixed and
+one not, is exactly why this list is per item and per line.
+
+**And the detail worth recording**: that reader's comment is *"THE LENGTH, NOT THE
+TEXT. A preoccupation is Ryan's words; the badge needs to know there IS one and how
+old, never what it says"* — **the privacy discipline applied exactly right, on a
+field it has never once received.** The care and the correctness are independent,
+and this is the day's most charitable illustration of that: a reader can be
+scrupulous about text it never gets.
+
+**D14 / `speech.no_run` — RECLASSIFIED, not a defect and not open.** The reader is
+correct and the population is empty: **0 `turn_null_run` rows all-time**, and
+`build_null_run_row` has two production call sites whose branch has never fired. A
+card says "never happened", which is a reading and not a gap. Taken out of the
+defect count.
+
+**S6 / S7 stand outside the taxonomy** — they are the reader's own arithmetic
+(`runs_today` counting transitions on the UTC day where the service day turns at
+04:00 local; the entity cap read as a count, now flagged by `world.entities_capped`)
+and were never no-writer or wrong-shape claims.
+
+**So the twenty-six settle as: 17 DEFECT repaired, 2 YOUNG FIELD, 1 reclassified as
+an empty population, 2 outside the taxonomy, 1 (D6) still open, and B.6's predicate
+outstanding.** Of the fifteen I called "no writer has ever written it", **twelve
+were real, two were young fields, and one was an empty population** — and one of
+the twelve (D13) was overstated by 2.5× in its field count.
