@@ -485,15 +485,37 @@ def test_a_gate_dropped_send_gets_a_null_run_ack_and_nothing_else(tmp_path):
         assert check(ws.receive_json())["type"] == "session_reset"
 
 
-def test_an_empty_send_still_acks_but_sends_no_user_message(tmp_path):
-    """Contract 3.1: `text` defaults to `""`; 4.2 sends only when non-empty."""
+def test_an_empty_send_is_DROPPED_with_a_null_run_ack_and_nothing_else(tmp_path):
+    """Contract 3.1 and 4.1, AMENDED 2026-09-26 (results 111 next-slice 26).
+
+    An empty `text` is now the FOURTH reason for the null-run ack, beside the
+    three gates (voice-presence, rest name-gate, floor). This test used to be
+    `test_an_empty_send_still_acks_but_sends_no_user_message` and asserted
+    `["user_message_ack", "run_state"]` -- the ADMITTED sequence -- because an
+    empty send bought a run: the engine's idle branch never asked
+    `route_final` and `_start_run` has no opinion about text. Point 6's rule
+    ("must not create or extend a turn") was enforced only where a run was
+    already in flight.
+
+    The frames are now identical to a gate drop's, which is why this reads like
+    the test above it, and the Pi needs no edit: v1 already documents a null
+    `run_id` as "dropped, no reply coming", on which it returns to idle without
+    sounds.
+    """
     harness = build(tmp_path, parts=())
     with harness.client() as client, client.websocket_connect("/robot") as ws:
         drain_converge(ws)
         ws.send_json({"type": "chat.send"})
-        got = read_until_terminal(ws)
-    assert [f["type"] for f in got] == ["user_message_ack", "run_state"]
-    assert got[0]["client_msg_id"] is None
+        ack = check(ws.receive_json())
+        assert ack == {
+            "type": "user_message_ack", "client_msg_id": None, "run_id": None,
+        }
+        # Nothing follows -- NOT a `read_until_terminal`, which is what hung for
+        # twenty minutes when the drop first landed against the old assertion.
+        # Proven with a frame we push ourselves: a terminal would be queued
+        # ahead of it.
+        harness.hub.broadcast("reachy", frames.session_reset())
+        assert check(ws.receive_json())["type"] == "session_reset"
 
 
 # --------------------------------------------------------------------------

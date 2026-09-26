@@ -1525,3 +1525,160 @@ same 6374 tests in 221 files** (seeds 277643356, 211171070, 1125020692).
 The ruling section above was appended after the receipt ran. It is prose in a
 results file -- no importable file and no test -- so it does not void it, and
 that is stated rather than assumed.
+
+## Next-slice 26 closed: an empty final bought a run on the branch that never asked (gx10-2, 2026-09-25T23:58Z)
+
+The brief's line was "`turn_route.py:203-213` returns NEW before the empty-text
+check". The read found something sharper, and the fix is bigger than a reorder.
+
+### NEW WAS DOING TWO JOBS, AND THE BRANCH THAT STARTS RUNS NEVER ASKED
+
+Point 6's rule -- an empty final "must not create or extend a turn, and must not
+be joined as an empty segment" -- was expressed by returning `Route.NEW`. The
+engine read that answer in TWO places and meant opposite things by it:
+
+* `engine.py:770-786`, with a run in flight: `if route is Route.NEW` -> ack and
+  DROPPED. This worked, and the C.0 run-of-eight test proves it.
+* `engine.py:750`, with nothing in flight: `if active is None: run =
+  self._start_run(...)`. **`route_final` is never called on this branch at
+  all**, and `_start_run` has no opinion about text. So an empty final arriving
+  into a quiet session bought a whole run.
+
+Reordering the two conditions inside `route_final` would have changed nothing
+observable, because both branches returned the same value. The defect is the
+OVERLOAD.
+
+### Why it never showed, and why that is the more general lesson
+
+The comment that stood at the empty check said: "today's admission path drops
+it: the gateway's `has_speech` refuses it before `chat.send` and the engine
+never sees it." That was true of the VOICE path and of no other submitter --
+the console, the Pi's v1 `chat.send` and the inner voice all reach
+`RunEngine.submit` directly. **A prose qualifier standing in for a check**, on
+a pure function every caller reaches, and the qualifier was about a DIFFERENT
+module's gate.
+
+### What landed, in two passes, with a contract ruling between them
+
+The first pass landed only what changed no observable behaviour, and the second
+landed the rest once the planning session had ruled and amended the contract
+(8060aa99, dated 2026-09-26): an empty `text`, "by `is_empty_final`", is now
+"dropped the same way from every submitter, whatever the session's phase", the
+fourth reason for the null-run ack beside the three gates.
+
+Pass one:
+
+* `Route.DROP`, so the answer no longer depends on who is asking. It replaces
+  `NEW` in the one branch that already dropped, so the engine does today
+  exactly what it did before.
+* `is_empty_final(text)`, ONE predicate for both readers rather than two
+  expressions -- which is how the two paths came to disagree in the first place.
+* The empty check asked FIRST in `route_final`, above `phase_idle`: emptiness is
+  a property of the arriving final alone and does not depend on what is in
+  flight, or on whether anything is.
+* A test that `NEW` is now structurally unreachable from `_route_for`.
+
+Pass two, after the ruling: the one `if is_empty_final(turn.text)` on the idle
+branch, the contract test rewritten to the dropped sequence, and the strict
+xfail removed. **Held between the passes** rather than landed, because it
+changes a FROZEN PROTOCOL rather than an internal decision and
+`docs/contracts/` is the planning session's.
+
+The whole-tree run is what found this, and it found it as a HANG rather than a
+failure: `tests/contract/test_body_protocol_v1.py::test_an_empty_send_still_acks_but_sends_no_user_message`
+calls `read_until_terminal(ws)`, and with the drop in place no terminal
+`run_state` ever arrives, so `make test` sat for 20 minutes against its usual
+5:50 instead of reporting anything. Naming the test took an isolated run, since
+the repo's `addopts` carry `-q` and the per-file dots do not say which case
+stopped.
+
+Both behaviours are contract-conformant in the contract's own vocabulary, which
+is why this needs a ruling and not a judgement call:
+
+| | what the frames are | what the contract calls it |
+|---|---|---|
+| today | ack, no `user_message` (4.2: sent only when non-empty), no deltas, one terminal `run_state` | "reply frames for an ADMITTED run" (v1 section 3.1) |
+| the fix | ack with `run_id: null`, **no further frames** | defined for a GATE-dropped send only -- the three gates are voice-presence, rest name-gate and floor (v1 sections 3.1, 4.1) |
+
+So the change reclassifies an empty send from admitted to dropped. It is SAFE
+for the robot -- the Pi is documented to treat a null `run_id` as "dropped, no
+reply coming" and return to idle without sounds -- and it is what the brief
+asks for in substance. It is still a change to a frozen protocol, and to the
+contract test that holds the present shape in place, so it is the planning
+session's to make. Recommended and RULED: taken, with v1 sections 3.1
+and 4.1 amended to name an empty `text` beside the three gates. Between the
+recommendation and the ruling the defect sat in the tree as a `strict=True`
+xfail, so it failed until the ruling landed and could not quietly start
+passing.
+
+`test_an_empty_send_still_acks_but_sends_no_user_message` is now
+`test_an_empty_send_is_DROPPED_with_a_null_run_ack_and_nothing_else` and reads
+like the gate-drop test above it, which is the point: the frames are the same.
+Its body no longer calls `read_until_terminal` -- **that call is what hung** --
+and proves "nothing follows" the way the gate-drop test does, by pushing a
+frame of its own that a terminal would have been queued ahead of.
+
+### Tests: seen to fail first, and one name that WAS the defect
+
+`tests/rules/test_turn_route.py` (16, +3):
+
+* the defect, driven through the real `RunEngine.submit` with nothing in
+  flight: `Admission.DROPPED`, no run id, no `turns` row, one ack. It failed
+  `RUN_NOW is DROPPED` before the fix, and it is now a strict xfail pending the
+  contract ruling above.
+* the control the brief asked for: a non-empty final into a quiet session still
+  routes NEW and still writes its turn. **Both tests drive the loop the same
+  amount**, so the empty case's empty store is a store that had the chance to
+  be written and was not, rather than one nobody reached yet -- the first draft
+  asserted an empty store that was empty in both cases and proved nothing.
+* `NEW` is now structurally unreachable from `_route_for` (which always passes
+  `phase_idle=False`), asserted over the product of the veto, window and cap
+  inputs. The engine's in-flight branch depends on that -- it queues anything
+  that is not MERGE -- and could not state it.
+
+`test_idle_and_empty_are_both_new` is renamed
+`test_idle_is_new_and_empty_is_DROP_whatever_the_phase`, and **its old name was
+the defect**: "both new" was true of the function and false of the system.
+
+### Two things recorded and NOT changed
+
+1. **`is_empty_final` is not `has_speech`.** That gate asks for an alphanumeric
+   character, so `"..."` is not speech to it and the voice path already
+   withholds the `chat.send`; this asks only whether there is anything at all.
+   A punctuation-only final therefore still routes MERGE or SUPERSEDE as it
+   always has. Adopting `has_speech`'s definition here would change how such a
+   final merges, which is a different question; flagged to the planning session
+   rather than settled in this commit.
+2. **A dropped final left no row**, only the ack -- recorded as an
+   observability gap with a recommendation, and then RULED into this same row
+   rather than deferred, which was the right call: a drop that leaves no row
+   cannot be counted, and the ack goes to the one client over a websocket. So
+   `turn_dropped` is now written on all THREE drop paths, declared in
+   `row_keys.py` as a surface with its own writes/reads and its builder in
+   `turn/rows.py`:
+
+   | path | `reason` | `phase_idle` | how long it had been silent |
+   |---|---|---|---|
+   | the three gates (voice-presence, rest name-gate, floor) | the gate's own name | true | since they were written |
+   | an empty final, nothing in flight | `empty` | true | since the branch existed |
+   | an empty final, a run in flight | `empty` | false | since point 6 was built |
+
+   `phase_idle` is on the row because it is the distinction that made this
+   defect invisible: one path refused an empty final from the start and the
+   other started a run for one, and neither left a trace. The row carries
+   `text_chars` and `text_words` and never the text, like every other row on
+   this source -- a dropped turn is still Ryan speaking, and for a dropped turn
+   there is no `turns` row at all.
+
+   Six mutants, each removing one row or one guard, all caught
+   (`bench/111/gx10-2/mutate_dropped.py`, exit 0), because a row nobody has
+   seen missing is a row nobody has tested.
+
+### Gates for next-slice 26 (2026-09-26T01:1xZ)
+
+`make lint` clean; `make row-keys` clean (20 registered files, the new
+`turn_dropped` surface among them). `make test`: **6355 passed**, 25 skipped,
+1 xfailed, 350.82 s -- the one xfail is the tree's pre-existing one, mine having
+flipped with the ruling. `make test-orders`: **3 fresh orders, each green, each
+collecting the same 6380 tests in 221 files** (1243452104, 1679636490,
+818788324).

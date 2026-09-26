@@ -104,6 +104,7 @@ from ..gateway import (
     UsageDelta,
 )
 from ..row_keys import (
+    DROPPED_EMPTY_REASON,
     TOOL_LOOP_CALLS,
     TOOL_LOOP_EVENT,
     TOOL_LOOP_EVENT_KEY,
@@ -137,6 +138,7 @@ from .turn_route import (
     MERGE_WINDOW_S,
     Route,
     RouteInputs,
+    is_empty_final,
     route_final,
 )
 from .turns import Run, Turn, new_run_id
@@ -727,6 +729,11 @@ class RunEngine:
             self._emit_raw(
                 turn.session_id, frames.user_message_ack(turn.client_msg_id, None)
             )
+            # RESULTS 111 NEXT-SLICE 26. The ack goes to the ONE client and is
+            # written nowhere, so until now a gate drop could not be counted at
+            # all -- silent since it was written.
+            self._turn_dropped(turn, reason=str(decision.which or "gate"),
+                               phase_idle=True)
         for frame in decision.frames:
             self._emit_raw(turn.session_id, frame)
         if not decision.admit:
@@ -749,6 +756,33 @@ class RunEngine:
                     # the eight attempts.
                     active = session.active = None
                 if active is None:
+                    if is_empty_final(turn.text):
+                        # RESULTS 111 NEXT-SLICE 26, AND THE BRANCH THAT NEVER
+                        # ASKED. Point 6's rule -- an empty final "must not
+                        # create or extend a turn" -- was enforced only where a
+                        # run was already in flight, because this branch never
+                        # called `route_final` and `_start_run` has no opinion
+                        # about text, so an empty final arriving into a QUIET
+                        # session bought a whole run. It did not show on the
+                        # voice path, where `has_speech` withholds the
+                        # `chat.send` upstream; every other submitter reaches
+                        # this line.
+                        #
+                        # The frame shape is the contract's own for a dropped
+                        # send -- the null-run ack and no further frames, which
+                        # the Pi reads as "dropped, no reply coming" and
+                        # returns to idle without sounds. v1 sections 3.1 and
+                        # 4.1 were amended to name an empty `text` beside the
+                        # three gates as the fourth reason for it, since until
+                        # then that shape was defined for a gate drop alone and
+                        # an empty send was ADMITTED here.
+                        self._emit_raw(
+                            turn.session_id,
+                            frames.user_message_ack(turn.client_msg_id, None),
+                        )
+                        self._turn_dropped(turn, reason=DROPPED_EMPTY_REASON,
+                                           phase_idle=True)
+                        return None, Admission.DROPPED
                     run = self._start_run(session, turn, decision)
                     session.task = self._spawn(self._drive(session, run), f"drive:{run.run_id}")
                     # `engine.py:788-789`: RUN_NOW, unless a preempt got us
@@ -767,10 +801,8 @@ class RunEngine:
                     # 5 replies. MERGE is the route that sees the boundary the
                     # queue cannot.
                     route = self._route_for(session, active, turn)
-                    if route is Route.NEW:
-                        # PART C.0 POINT 6. Inside this branch a run IS in
-                        # flight, so `route_final` can only answer NEW for an
-                        # EMPTY final -- and an empty final "must not create or
+                    if route is Route.DROP:
+                        # PART C.0 POINT 6. An empty final "must not create or
                         # extend a turn, and must not be joined as an empty
                         # segment". Queueing it would do the first; merging it
                         # would do the second and cost a live reply for no
@@ -778,10 +810,18 @@ class RunEngine:
                         # (position 7, between "I mean that's not a bad" and
                         # "Not"). Dropped with the null-run ack, which is the
                         # shape contract 4.1 already gives a gated turn.
+                        #
+                        # This read `Route.NEW` until 2026-09-25, because NEW
+                        # was the only answer point 6 had; `DROP` exists so
+                        # that the same answer no longer means "drop" here and
+                        # "start a run" on the branch above (results 111
+                        # next-slice 26).
                         self._emit_raw(
                             turn.session_id,
                             frames.user_message_ack(turn.client_msg_id, None),
                         )
+                        self._turn_dropped(turn, reason=DROPPED_EMPTY_REASON,
+                                           phase_idle=False)
                         return None, Admission.DROPPED
                     if route is not Route.MERGE:
                         return self._queue_locked(session, turn, decision)
@@ -1763,6 +1803,42 @@ class RunEngine:
         self._face_ledger(session_id, speaker, decision, "speaker_unbound")
         log.info("speaker binder: %d faces in frame, %s left unbound -- %s",
                  decision.faces, speaker, decision.reason)
+
+    def _turn_dropped(self, turn: Turn, *, reason: str, phase_idle: bool) -> None:
+        """One `turn_dropped` row per refused turn. Never raises.
+
+        RESULTS 111 NEXT-SLICE 26. **A DROP THAT LEAVES NO ROW CANNOT BE
+        COUNTED.** Every drop path emitted the null-run ack and nothing else,
+        and that ack goes to the one client over a websocket -- so "how often is
+        a turn dropped, and why" had no query at all, on any of three paths. The
+        gate drops were silent since they were written.
+
+            select json from ledger where source='gateway'
+              and json_extract(json,'$.event')='turn_dropped'
+
+        `reason` is the gate's own name or `empty`; `phase_idle` separates the
+        two empty-final paths, which is the distinction that made this defect
+        invisible -- the in-flight path refused an empty final from the start,
+        the idle path started a run for one, and neither left a trace.
+
+        **Nothing in the running brain decides anything on this row.** The
+        decision is the `return None, Admission.DROPPED` that has already
+        happened by the time it is written, the same sentence
+        `body/telemetry.py` writes about `state.body_pose`.
+        """
+        why.write_row(
+            self.store,
+            turn_rows.build_turn_dropped_row(
+                session_id=turn.session_id,
+                reason=reason,
+                phase_idle=phase_idle,
+                text=turn.text or "",
+                trigger=turn.trigger,
+                via=turn.via,
+                client_msg_id=turn.client_msg_id,
+            ),
+            writer=self.writer,
+        )
 
     def _face_ledger(self, session_id: str, speaker: str, decision: Any,
                      event: str) -> None:

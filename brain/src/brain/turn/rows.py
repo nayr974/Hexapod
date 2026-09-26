@@ -46,12 +46,14 @@ from typing import Any
 
 from ..row_keys import SYSTEM_SHA_CHARS, system_sha
 
-#: The four event names. One constant each, mirrored in `brain/row_keys.py`.
+#: The event names. One constant each, mirrored in `brain/row_keys.py`.
 SPEECH_CANCELLED_EVENT = "speech_cancelled"
 TURN_MERGED_EVENT = "turn_merged"
 TURN_COALESCED_EVENT = "turn_coalesced"
 TURN_ADMITTED_EVENT = "turn_admitted"
 QUEUED_DROPPED_EVENT = "queued_run_dropped"
+#: RESULTS 111 NEXT-SLICE 26. A turn refused admission, and why.
+TURN_DROPPED_EVENT = "turn_dropped"
 
 
 def _words(text: str) -> int:
@@ -228,6 +230,54 @@ def build_queued_dropped_row(
     }
 
 
+#: The reason a turn was dropped: either the gate's own name or this, which is
+#: the one reason that is not a gate. Spelled once because a reader counting
+#: empty drops selects on it.
+DROPPED_EMPTY_REASON = "empty"
+
+
+def build_turn_dropped_row(
+    *,
+    session_id: str,
+    reason: str,
+    phase_idle: bool,
+    text: str,
+    trigger: str | None = None,
+    via: str | None = None,
+    client_msg_id: str | None = None,
+) -> dict[str, Any]:
+    """A turn that was refused admission. **A DROP THAT LEAVES NO ROW CANNOT BE
+    COUNTED**, and until 2026-09-25 none of them did.
+
+    Both paths that drop a turn emitted only the null-run ack, which goes to the
+    one client and is written nowhere, so "how often is a turn dropped, and
+    why" had no query at all. The gate drops have been silent since they were
+    written; the empty-final drop was silent from the moment it existed.
+
+    `reason` is the gate's own name, or `empty` (`DROPPED_EMPTY_REASON`) for the
+    one reason that is not a gate. `phase_idle` separates the two empty-final
+    paths, which is the distinction that made next-slice 26 invisible: the
+    in-flight path refused an empty final from the start, and the idle path
+    started a run for one, and nothing recorded either.
+
+    TEXT IS A LENGTH, NEVER THE TEXT. A dropped turn is still Ryan speaking, so
+    this row carries `text_chars` and `text_words` like every other row on this
+    source, and the words themselves stay in the store's own `turns` table --
+    where, for a dropped turn, there is no row at all.
+    """
+    return {
+        "event": TURN_DROPPED_EVENT,
+        "session_id": session_id,
+        "reason": reason,
+        "phase_idle": bool(phase_idle),
+        "text_chars": len(text),
+        "text_words": _words(text),
+        "trigger": trigger,
+        "via": via,
+        "client_msg_id": client_msg_id,
+    }
+
+
 def build_turn_admitted_row(
     *,
     session_id: str,
@@ -293,10 +343,12 @@ __all__ = [
     "TOOL_DELTAS_SEEN",
     "TURN_ADMITTED_EVENT",
     "TURN_COALESCED_EVENT",
+    "TURN_DROPPED_EVENT",
     "TURN_MERGED_EVENT",
     "TURN_REQUEST_EVENT",
     "TURN_REQUEST_WRITES",
     "body_sha",
+    "DROPPED_EMPTY_REASON",
     "build_queued_dropped_row",
     "build_speech_cancelled_row",
     "build_turn_admitted_row",

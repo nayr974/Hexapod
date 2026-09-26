@@ -116,6 +116,17 @@ class Route(Enum):
     NEW = "new"              #: nothing in flight -> an ordinary fresh turn
     MERGE = "merge"          #: a continuation -> abort the run, resend joined
     SUPERSEDE = "supersede"  #: everything else -> today's queue-and-coalesce
+    #: RESULTS 111 NEXT-SLICE 26. An empty final: create nothing, join nothing,
+    #: ack the caller, and end there.
+    #:
+    #: It exists because NEW WAS DOING TWO JOBS. Point 6's rule -- an empty
+    #: final "must not create or extend a turn, and must not be joined as an
+    #: empty segment" -- was expressed by returning NEW, and the engine read
+    #: NEW inside its in-flight branch as "drop it" (`engine.py:770-786`). On
+    #: the OTHER branch, with nothing in flight, NEW means its ordinary thing
+    #: and starts a run. So the same answer meant "drop" or "run" depending on
+    #: which caller asked, and the branch that starts runs never asked at all.
+    DROP = "drop"
 
 
 @dataclass(frozen=True)
@@ -184,6 +195,27 @@ def merge_veto(i: RouteInputs) -> str | None:
     return None
 
 
+def is_empty_final(text: str | None) -> bool:
+    """Whether this final has nothing in it. **ONE SPELLING, TWO READERS.**
+
+    `route_final` below and `RunEngine.submit`'s idle branch both need this
+    question, and a reader and a writer share the predicate as one function
+    rather than as two expressions -- the same rule this repo keeps for a row
+    key. Two spellings is how the in-flight path came to refuse an empty final
+    while the idle path started a run for one.
+
+    NOT `gateway_voice.session.has_speech`, AND THE DIFFERENCE IS DELIBERATE.
+    That gate asks for an alphanumeric character, so `"..."` is not speech to
+    it and the voice path withholds the `chat.send`. This asks only whether
+    there is anything at all, which is the rule point 6 states and the
+    behaviour every non-empty final has today. Making the route use
+    `has_speech`'s definition would change how a punctuation-only final merges,
+    which is a different question from this one; it is recorded in results 111
+    as a divergence rather than settled here.
+    """
+    return not (text or "").strip()
+
+
 def route_final(
     i: RouteInputs,
     *,
@@ -192,25 +224,34 @@ def route_final(
 ) -> Route:
     """Pick the route. Order, and every condition, is stated in the tests.
 
-      1. nothing in flight                                        -> NEW
-      2. the arriving final is empty                              -> NEW
+      1. the arriving final is empty                              -> DROP
+      2. nothing in flight                                        -> NEW
       3. no different-confirmed-speaker veto
          AND the in-flight turn is younger than `window_s`
          AND joined length < `max_chars`                          -> MERGE
       4. everything else                                          -> SUPERSEDE
+
+    **THE EMPTY CHECK IS FIRST, AND THAT ORDER IS THE FIX** (results 111
+    next-slice 26). It used to sit below `phase_idle`, so a final arriving into
+    a quiet session was answered NEW without its text ever being looked at.
+    Emptiness is a property of the arriving final alone -- it does not depend on
+    what is in flight, or on whether anything is -- so it is asked before
+    anything about the session.
     """
-    if i.phase_idle:
-        return Route.NEW
-    if not i.text.strip():
+    if is_empty_final(i.text):
         # PART C.0 POINT 6, AND IT IS A ROUTE CONDITION AND NOT A CALLER'S
         # COURTESY. The run of eight contains an empty final (position 7).
         # An empty final "must not create or extend a turn, and must not be
         # joined as an empty segment" -- so it is neither a MERGE (which would
         # abort a live run and rejoin it to nothing, costing a reply for no
-        # words) nor a SUPERSEDE. NEW here is the caller's signal to carry on
-        # as it does today, and today's admission path drops it: the gateway's
-        # `has_speech` refuses it before `chat.send` and the engine never
-        # sees it.
+        # words) nor a SUPERSEDE, AND NOT A NEW EITHER, which is what it
+        # answered until 2026-09-25. The comment that stood here said "today's
+        # admission path drops it: the gateway's `has_speech` refuses it before
+        # `chat.send`", and that was true of the VOICE path and of no other
+        # submitter -- a prose qualifier standing in for a check, on a pure
+        # function every caller reaches.
+        return Route.DROP
+    if i.phase_idle:
         return Route.NEW
     if merge_veto(i) is not None:
         return Route.SUPERSEDE
@@ -226,6 +267,7 @@ __all__ = [
     "MERGE_WINDOW_S",
     "Route",
     "RouteInputs",
+    "is_empty_final",
     "merge_veto",
     "route_final",
 ]

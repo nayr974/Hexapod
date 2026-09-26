@@ -115,6 +115,8 @@ __all__ = [
     "MERGE_SUPERSEDES_RUN_ID",
     "MERGE_VETO",
     "MERGE_WINDOW_S_KEY",
+    "DROPPED_EMPTY_REASON",
+    "DROPPED_PHASE_IDLE",
     "N_PRESENT",
     "N_PRESENT_FRESH",
     "QUEUED_DROPPED_EVENT",
@@ -130,6 +132,9 @@ __all__ = [
     "TURN_COALESCED_EVENT",
     "TURN_COALESCED_READS",
     "TURN_COALESCED_WRITES",
+    "TURN_DROPPED_EVENT",
+    "TURN_DROPPED_READS",
+    "TURN_DROPPED_WRITES",
     "TURN_ID",
     "TURN_MERGED_EVENT",
     "TURN_MERGED_READS",
@@ -2024,6 +2029,27 @@ QUEUED_DROPPED_READS: frozenset[str] = frozenset({
     EVENT, DROPPED_RUN_ID, BARGE_RUN_ID, "reason",
 })
 
+#: RESULTS 111 NEXT-SLICE 26. A turn refused admission, and why. A DROP THAT
+#: LEAVES NO ROW CANNOT BE COUNTED: both drop paths emitted only the null-run
+#: ack, which goes to the one client and is written nowhere, so "how often is a
+#: turn dropped, and why" had no query. The gate drops were silent since they
+#: were written; the empty-final drop was silent from the moment it existed.
+TURN_DROPPED_EVENT = "turn_dropped"
+#: `empty` -- the one reason that is not a gate's own name.
+DROPPED_EMPTY_REASON = "empty"
+#: Which of the two empty-final paths this was. The distinction that made
+#: next-slice 26 invisible: the in-flight path refused an empty final from the
+#: start and the idle path started a run for one.
+DROPPED_PHASE_IDLE = "phase_idle"
+
+TURN_DROPPED_WRITES: frozenset[str] = frozenset({
+    EVENT, "session_id", "reason", DROPPED_PHASE_IDLE,
+    DROPPED_TEXT_CHARS, DROPPED_TEXT_WORDS, "trigger", "via", "client_msg_id",
+})
+TURN_DROPPED_READS: frozenset[str] = frozenset({
+    EVENT, "reason", DROPPED_PHASE_IDLE,
+})
+
 #: The user turn row's missing two halves. A turn row's `ts` is its ADMISSION
 #: time -- 31 of 147 user rows sit >150 ms from any final -- and it carries no
 #: presence count at all.
@@ -2207,6 +2233,9 @@ SURFACES: dict[str, Surface] = {
     "turn_admitted": Surface("turn_admitted",
                              "brain/turn/rows.py:build_turn_admitted_row",
                              TURN_ADMITTED_WRITES, TURN_ADMITTED_READS),
+    "turn_dropped": Surface("turn_dropped",
+                            "brain/turn/rows.py:build_turn_dropped_row",
+                            TURN_DROPPED_WRITES, TURN_DROPPED_READS),
 }
 
 #: WHICH EVENT NAMES THE LINT FIRES ON, AND THE ONE IT MUST NOT. Every event
@@ -2222,6 +2251,8 @@ LINTED_EVENTS: frozenset[str] = (PERCEPTION_EVENTS - {WAKE}) | {
     # reader selects on.
     SPEECH_CANCELLED_EVENT, TURN_MERGED_EVENT, TURN_COALESCED_EVENT,
     QUEUED_DROPPED_EVENT, TURN_ADMITTED_EVENT,
+    # RESULTS 111 NEXT-SLICE 26's sixth.
+    TURN_DROPPED_EVENT,
 } | BODY_EVENTS
 
 #: What the lint actually fires on: every declared key of every surface above,
