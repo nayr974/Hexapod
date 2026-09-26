@@ -784,6 +784,14 @@ other worker's box; a brief names the box it is for.
   and disagreed on an empty store (a zero read green in one domain and
   grey in another for the same reason), which is where a wrong renderer
   and a right one part (task 112 C.1, 2026-09-26).
+  And a placeholder row is not a row: a look harness that counted `tbody
+  tr` read an empty table as one row because the "no rows" placeholder is
+  a `<tr>`, so three list panels reading the wrong array key rendered
+  "no rows" over a store that had them through a render, an audit and a
+  whole-tree gate (task 112 C.3, gx10-2's own catch). A reader's field
+  picker is checked against the ROUTE'S ANSWER through the client, never
+  against a name typed in two places, and an instrument that checks for
+  emptiness is shown an empty input first.
   And the `state` table's row
   KEYS carry Ryan's content (curiosity and fact slugs): a census counts
   them by prefix and never lists them.

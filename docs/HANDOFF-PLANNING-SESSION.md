@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 15:54Z: 112 C.3 ON ORIGIN (gx10-2, 152b320e; 6,553 green, three orders): hand-rolled sparkline, microbars, heat row and ribbon on Feel and Act, x as time not index, capped series labelled. The render found a C.2 defect: three of four list panels read the wrong array key and showed "no rows" over rows, hidden by a look harness that counted the placeholder row as a row; fixed, with a test that checks every picker against the route's answer (CLAUDE.md). 44 percent of the gzip budget used. Next there: the objects and people entity pages
+
 ## 2026-09-26 15:26Z: my "brain-side, rides the next brain restart" for the tr edge was half right (gx10-1): perception WRITES the field, the brain's console reads it, so a brain-only restart would publish a reader over an unwritten field. Ruled: both units at the next due restart, perception first, both pids and both trees in the step line. Tree green after the pull (6,551), so a crash-republish today is of verified code
 
 ## 2026-09-26 15:17Z: the tr:->anon: edge ON ORIGIN (gx10-2, 5b4538a9; 6,549 green, three orders): `was_key` at the migration, its own event person.key_migrated kept OUT of ROOM.md's event set (reusing identity_resolved would have told the robot strangers were identified) and IN the console's join. gx10-2's worklist (C.1, C.2, D.1, D.6, the edge) complete. RULED next: 112 C.3 (SVG primitives; Feel's mood series and Act's timings first), then the objects and people entity pages; C.4 is Ryan's reading on return. CLAUDE.md: the pid and hold findings named as one rule

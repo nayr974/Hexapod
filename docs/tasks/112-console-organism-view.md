@@ -1063,6 +1063,44 @@ schema 17; `look_at:` lines since the restart 0, last of any kind
 the 384 old lines before its zero was believed; the frame field only, never
 the token. D.6's `in body` reading joins Ryan's return list.
 
+## C.3 ON ORIGIN (2026-09-26 15:54Z record; gx10-2: 152b320e, an ancestor here); a C.2 defect the render found
+
+Gates: lint clean; 6,553 passed, 25 skipped, 1 xfailed; three orders green at
+6,578 in 224 files. Built: sparkline, microbars, heat row, ribbon,
+hand-rolled, into Feel (valence, arousal, drives) and Act (ttft, total run
+time, a ribbon of where the time went), rendered against seeded and empty
+stores. Their rules: no points is not a flat line; a capped series says so
+(`truncated` names the bound so the left edge is never read as the start of
+the record); the axis carries its own numbers. x is TIME, not index
+(`/api/series` points are unevenly spaced; index would draw an hour's gap as
+a second's); a zero span falls back to index and says so on the axis. Two
+defects the render found: (1) the domain pages made their own 503s, firing
+every section at once against the shared `Semaphore(1)` that sheds; sections
+load in turn now, each standing alone. (2) THREE OF FOUR LIST PANELS READ
+THE WRONG ARRAY KEY SINCE C.2: `/api/runs` returns `runs`, `/api/ledger`
+`ledger`, `/api/state/{table}` `rows`, `/api/perception/objects` `objects`,
+and the panels read `rows` from all four, so the Act page's run table and
+both Perceive panels rendered "no rows" over a store that had them, through
+a render, a ten-mutant audit and a whole-tree gate, because an empty table
+is a legitimate rendering. gx10-2's own look harness hid it: it counted
+`tbody tr` and the "no rows" placeholder is a `<tr>`, so an empty table
+reported one row and C.2's report read "rows 1" and was believed; a
+measurement that cannot tell nothing from something, written into the
+instrument checking for exactly that. The harness counts real rows now,
+and the test that should have existed in C.2
+(`test_every_list_panel_reads_the_array_key_its_route_actually_returns`)
+pulls every picker out of the bundle, fetches its path through the test
+client, and asserts the key is a list in the answer: the picker checked
+against the ROUTE, not a name typed twice. Mutation audit seven mutants, 0
+holes, after two false holes of the tester's (a file-wide `createElementNS`
+check satisfied by unrelated code, scoped; a "pasted library" mutant that
+no real paste resembles, rewritten as one 6,300-char line and caught by the
+line tripwire, the name check documented as WEAK). Size 143,854 B / 42,837
+B gzipped (44 percent of the budget); longest line 522 across all three
+phases. Ryan has the Act and Feel shots. Next: the entity pages for objects
+and people, every picker checked against its route before a line of
+rendering.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
