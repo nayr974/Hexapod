@@ -1407,6 +1407,13 @@ other worker's box; a brief names the box it is for.
   earlier; re-run over the true window every absence held and three
   counts rose. The window's start is read from the record that made
   it true, never assumed (task 40, 2026-09-17 17:29Z).
+  Two more, 2026-09-26 (task 113, gx10-1): `$.detail` is not a path on
+  perception's ledger rows, because `room.py:1211-1213` FLATTENS the `Event`
+  dataclass, so `json_extract(json,'$.detail.was_key')` is NULL for ever and
+  a census built on it finds nothing; and a presence row's `$.pid` is bare
+  hex while the ledger's `person_key` is `anon:<hex>`, so an exact join
+  reads 0 of 521 where a suffix join reads 24. A join across two writers is
+  shown a row it must match before its zero is believed.
   Three ledger traps found 2026-09-23 (task 72 addendum), separated
   because they share a symptom: (1) 28,041 rows (5.2 %), ALL from
   writer `model_gateway`, hold `json` as a JSON-encoded STRING, so

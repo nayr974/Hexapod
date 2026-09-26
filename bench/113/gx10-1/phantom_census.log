@@ -1,0 +1,222 @@
+# task 113 Part A.5, gx10-1, run at 2026-09-26T18:03:33.748Z
+# store /home/ryan/.local/share/hexapod/hexapod.db opened file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro;  mints /home/ryan/bench-archive/perception/mints (mint.json only)
+# ERA_BOUNDARY 2026-09-15T00:11:42.222Z  LIFE_BARS (20.0, 300.0)  SPAN_BARS_DEG (1.0, 2.0)  QUIET_BAR_S 420  EXCLUSIONS ()
+
+==============================================================================
+CENSUS A.5-1: IS `motion_validated` PERSISTED? (the ruling's term 3)
+  FROM THE WRITER'S SOURCE FIRST, because a 'no writer' claim is established from the writer and not from a row census:
+    track.py:882   `"motion_validated": self.motion_validated` -- in Track.as_dict
+    track.py:1236  TrackManager.snapshot returns [t.as_dict(now) ...]
+    people.py:1451 PersonsStage.snapshot puts it under "tracks"
+    room.py:593    RoomStage reads that snapshot ...
+    room.py:1010-1047 ... and the person entity row it builds carries kind/last_seen/confidence/source/frame/label/yaw AND NO TRACK LIST
+  ROW CENSUS AGREES: 'motion_validated' in 0 ledger rows and 0 state rows
+  ROW CENSUS AGREES: 'tracks' in 22 ledger rows and 1 state rows
+  control, that the LIKE reader finds a name that IS published: 'motion' -> 27826 ledger rows
+  VERDICT: not a column. 'never motion_validated' is a NAMED LIMIT.
+
+CENSUS A.5-2: THE HEAD-YAW CORRECTION, BY ENTITY KIND (the ruling's term 4)
+    body_yaw_deg   (kind, rows, non-null): [('object', 30128, 67), ('person', 871, 0)]
+    head_yaw_deg   (kind, rows, non-null): [('object', 30128, 67), ('person', 871, 0)]
+    yaw_frame      (kind, rows, non-null): [('object', 30128, 67), ('person', 871, 0)]
+    pose_age_s     (kind, rows, non-null): [('object', 30128, 67), ('person', 871, 0)]
+  So the correction is available on 67 OBJECT rows and 0 of 871 PERSON rows -- unavailable for the WHOLE person population, not only the historical part. Every bearing below is the uncorrected camera-frame bearing that `room.py:1046` writes.
+
+CENSUS A.5-3: WHERE THE PER-PID GEOMETRY ACTUALLY LIVES
+  a) the mint metadata is NOT in the store:
+     ledger LIKE '%mint%' -> 84 rows, of which perception/tick_started (the BOOT row's constants) -> 45
+     it lives in `/home/ryan/bench-archive/perception/mints/<pid>/mint.json` (task 35 Part D). face.jpg and frame.jpg are NEVER opened by this script.
+  b) a person row carries NO bearing history: the presence events have no bearing key at all (Part A's field census), and `bearing_rad` appears on `object.enter` only:
+     [('object.enter', 30160)]
+     json_type control on a presence row's bearing: [(None, 3294)]
+  c) so the bearing series per pid is TWO SAMPLES at most: the mint's `bearing_deg` and the entity row's `yaw`. Both come from the same writer function -- `room.bearing_rad` on the bbox centre (`room.py:1046` and `people.py:1281-1289`) -- so they are the same quantity in the same frame and are comparable.
+
+CENSUS A.5-4: THE PID POPULATIONS, each with its query
+    any perception row                 521
+    presence rows                      517
+    entities anon: rows                781
+    face_prototypes person_keys        24
+    mint.json files                    130
+    resolved pids                      5
+  NOTE the mint archive is a RING -- MAX_MINTS 256 or MAX_TOTAL_BYTES 64 MB (mint_crops.py:154-155) -- so 130 files is a LIVING SET, not a total, and a count equal to a cap would be a cap. 130 < 256 and the tree is 7.1 MB < 64 MB, so neither bound is binding today; but a mint DROPPED on resolution or expiry (mint_crops.drop) leaves no file, so absence of a mint.json is not absence of a mint.
+
+CENSUS A.5-5: `entities.yaw`, the second bearing sample
+    typeof census (a NULL claim is checked against = '' in the same query): [('null', 20, 20, 0), ('real', 851, 0, 0)]
+    range, radians: (-0.8454, 0.841)
+
+CENSUS A.5-6: HIS CONVERSATION, for the co-presence discriminator
+    turns by session (counts and stamps only, NEVER text). The bench sessions are excluded by `session_id` BEFORE anything is counted (CLAUDE.md); his are `reachy` and `reachy-iv`:
+      reachy                6131  2026-09-06T07:14:33 .. 2026-09-25T18:19:07
+      reachy-iv              210  2026-09-12T01:38:21 .. 2026-09-25T16:40:58
+      bench19-speak          202  2026-09-11T17:21:45 .. 2026-09-12T05:01:48
+      ceiling-8              164  2026-09-06T21:45:33 .. 2026-09-06T21:49:59
+      ceiling-6              132  2026-09-06T21:41:02 .. 2026-09-06T21:45:02
+      history-probe          120  2026-09-06T18:58:28 .. 2026-09-06T20:01:59
+      ... 36 sessions in all; his two hold 6341 of 7605 turns
+    and he spoke on EVERY day of the presence history, so 'a day with presence and no conversation' can never fire; the discriminator has to be the gap to the NEAREST turn, not the day:
+      2026-09-12 turns 374
+      2026-09-13 turns 281
+      2026-09-14 turns 283
+      2026-09-15 turns 586
+      2026-09-16 turns 386
+      2026-09-17 turns 132
+      2026-09-18 turns 136
+      2026-09-19 turns 318
+      2026-09-20 turns 84
+      2026-09-21 turns 171
+      2026-09-22 turns 87
+      2026-09-23 turns 161
+      2026-09-24 turns 101
+      2026-09-25 turns 89
+==============================================================================
+
+MINT METADATA
+  mint.json files read: 130 (0 unreadable or pid-less)
+  DECLARED keys (mint_crops.py:434-441 + people.py:1290-1300): ['pid', 'at', 'frame_wh', 'bbox', 'crop_box', 'track_id', 'bearing_deg', 'score', 'yaw_ratio', 'eye_roll_deg', 'quality', 'attentive', 'status', 'sightings', 'detections_in_window', 'bytes', 'label']
+  keys actually present, with counts: {'at': 130, 'attentive': 130, 'bbox': 130, 'bearing_deg': 130, 'bytes': 130, 'crop_box': 130, 'detections_in_window': 130, 'eye_roll_deg': 130, 'frame_wh': 130, 'label': 130, 'pid': 130, 'quality': 130, 'score': 130, 'sightings': 130, 'status': 130, 'track_id': 130, 'yaw_ratio': 130}
+  declared-but-absent: none;  present-but-undeclared: none
+  `label` is reduced to a 0/1 inside the loader; non-null on 1 of 130 mints, and the string is never returned.
+
+brightness bucket, from `face_prototypes.bucket`'s first field (BRIGHTNESS_EDGES (0.3, 0.65), persons.py:239): available on 24 pids -- the banked ones only, so it is not a column for the population and is reported as a named limit.
+his turns (session_id IN ('reachy','reachy-iv')): 6341; bench sessions excluded before anything is counted
+
+per-pid table: /home/ryan/Repos/Hexapod/bench/113/gx10-1/phantom_pids.tsv (810 rows, 46 columns)
+  population: every pid the store or the mint archive knows -- 810 = union of presence 517, entities 781, mints 130
+
+== THE CLASSES ==
+  STATIC := both bearing samples exist AND |displacement| <= the writer's own MIN_BBOX_MOTION_PX bar AT THAT BEARING AND life >= 20s (ANON_WAKE_DWELL_S).
+  DIRECTION OF ERROR, and it is the opposite of the one the ruling expected: with `motion_validated` not persisted, the only motion evidence is TWO samples, and two samples can only UNDER-state motion. So STATIC here is an UPPER bound on phantoms. Nothing in the record gives a LOWER bound, because the quantity that would is not persisted.
+        705   87.0%  UNDECIDABLE (one bearing sample or none)
+         50    6.2%  SHORT LIFE (under 20 s)
+         48    5.9%  MOVING
+          7    0.9%  STATIC
+
+  and the reason UNDECIDABLE is so large, by which sample is missing:
+        673  mint bearing NO   entity bearing yes
+         25  mint bearing yes  entity bearing NO
+          7  mint bearing NO   entity bearing NO
+
+  ERA SPLIT (the ruling's term 2: a life that crosses 2026-09-15T00:11:42.222Z is its OWN group, never assigned to a side):
+      class                                       pre   post  spans  unknown
+      MOVING                                        9     38      1      0
+      SHORT LIFE (under 20 s)                       7     43      0      0
+      STATIC                                        4      3      0      0
+      UNDECIDABLE (one bearing sample or none)    467    211      1     26
+  AND WHY THE ERA MATTERS EVEN THOUGH THE FLAG IS ABSENT: before the boundary `HeadPoseMotion` returned (0,0) on every tick (track.py:460-465), so a head pan moved a STATIC object's bbox in the frame -- which inflates the measured bearing displacement of a genuine phantom and pushes it into MOVING. Pre-era STATIC is therefore an even tighter under-count of pre-era phantoms.
+
+  SENSITIVITY, because the bar is derived and not chosen: the same class at wider bearing bars and a longer life:
+               bar  life>=20s  life>=300s
+       MIN_BBOX px          7           0
+             1 deg         16           0
+             2 deg         21           1
+
+== `motion_validated` RECOVERED BY IMPLICATION, for the pids that have a mint ==
+  The ruling asked me to check whether the flag is persisted and to make it a named limit if not. It is not (census A.5-1) -- but it is IMPLIED by a field that is. `track.py:835`:
+      if status == STATUS_UNKNOWN_STABLE and not self.motion_validated:
+          status, label = STATUS_IDENTIFYING, None
+  so a track whose status IS `unknown_stable` necessarily had the flag True. `known` BYPASSES the guard (':830-834', "`known` is never demoted") so it implies nothing, and `identifying` implies nothing either -- fewer than MIN_BBOX_MOTION_SAMPLES 4 centres, or 4 centres that have not yet spread MIN_BBOX_MOTION_PX. `mint.json` carries `status`, so the implication is readable for every pid with a mint.
+  mint status census: {'identifying': 51, 'known': 1, 'unknown_stable': 78}
+  so motion_validated was TRUE at the mint on 78 pids, and is UNKNOWN (not False) on 52.
+  AND THE ERA QUALIFIES THE IMPLICATION, which is the ruling's term 1 with a concrete carrier: before 2026-09-15T00:11:42Z the compensation was dead on every tick, so a head PAN moved a static object's bbox and set the flag. `unknown_stable` proves the BBOX moved; it proves the THING moved only after the boundary.
+                status   pre  post  spans  unknown
+           identifying     5    39     1     6
+                 known     0     0     0     1
+        unknown_stable    15    45     0    18
+  So the pids whose mint PROVES the thing moved (post-era and `unknown_stable`): 45; and the pre-era `unknown_stable` pids 15 prove only that the bbox moved in the frame.
+  AND ATTENTIVENESS AT THE MINT DOES NOT DISCRIMINATE: 104 of 130 mints were attentive=True. A picture facing the lens reads attentive, so the gate's second clause would not have stopped these mints. (A.3's limit stands for an arbitrary moment; this is the mint only.)
+
+== BEARING CLUSTERS: 'a picture on the wall' is ONE thing minted as MANY pids ==
+  The 2-point class above is decidable on 105 pids only, because the mint archive is a RING and drops on resolve/expire. The sample nearly every pid HAS is its entity row's single bearing -- and the signature Ryan's words predict needs only that one: one fixed thing re-minted many times shows up as MANY PIDS AT ONE BEARING. So the population is clustered rather than paired.
+  pids with a bearing: 778 of 810
+  CLUSTER RULE, stated so it can be re-run: single-linkage over the bearing line, joining two pids when they are within TOL of each other, TOL = the writer's own MIN_BBOX_MOTION_PX bar at that bearing (~0.286 deg on axis, ~0.143 at 45 deg). Nothing is cleaned by value; every pid with a bearing is in exactly one cluster.
+  clusters: 132; sizes [247, 15, 15, 15, 14, 14, 14, 13, 13, 11, 11, 10] ...
+  cluster-size histogram (size -> clusters): {1: 39, 2: 24, 3: 17, 4: 7, 5: 8, 6: 9, 7: 7, 8: 5, 9: 3, 10: 2, 11: 2, 13: 2, 14: 3, 15: 3, 247: 1}
+
+  SINGLE LINKAGE CHAINS, so SIZE ALONE IS NOT A SITE: the largest cluster holds 247 pids across a width of 14.56 deg, which is fifty times the joining tolerance -- a chain through a dense region, not one thing. A SITE is a cluster of >= 3 pids whose WIDTH is within 3x the local bar: 57 sites holding 311 pids.
+  THE LARGEST CLUSTERS, with their width so a chain is visible as one. Read with the caveat below, not as proof:
+        bearing  pids   width   life p50  resolved  nearest_turn p50  pre/post/spans
+          -3.31   247  14.564        0.3         3             449.9 146/100/    1
+         -44.90    15   0.808       39.0         0             884.5 12/3/    0
+         -44.03    15   0.905       39.0         0             604.5 12/3/    0
+         -17.04    15   1.616       39.0         0            1053.6 10/5/    0
+         -14.31    14   1.232        0.3         0             373.9 8/6/    0
+         +38.46    14   0.900       39.2         0             541.6 7/7/    0
+         +45.59    14   0.894       39.0         0             164.0 5/9/    0
+         -48.25    13   0.367       39.0         0             150.0 12/1/    0
+         +39.69    13   0.911       19.4         0             549.4 7/6/    0
+         -15.45    11   0.728       39.1         0            2221.7 5/6/    0
+
+  WHY `life p50` READS 39.0 s ON SITE AFTER SITE, chased rather than filed: a reading constant across groups is a broken reader until the mechanism is named. It is not a reader fault -- it is the dominant population. `presence_span_s` is the pid's first presence event to its last, and for a pid SEEN ONCE that is exactly enter-to-leave: the leave fires 42 s after the last sighting and the enter about 3 s after the first (rules 5's unknown-enter hold), so the span is ~39 s by construction. Its histogram:
+      presence_span        0s   210 pids
+      presence_span       39s   152 pids
+      presence_span       42s    54 pids
+      presence_span       40s    12 pids
+      presence_span       45s    11 pids
+      presence_span       43s    11 pids
+      so 448 of 517 pids with a presence record were seen for one visit of at most one leave-lag -- essentially once.
+  AND `entity_life_s` IS NOT USABLE: `entities.ts` equals `entities.last_seen` on 459 of 778 person rows, so the entity row's own lifetime reads ~0 for most pids and would call every one of them short-lived. The life used above is the presence span; the entity figure is its own column and this is its named limit.
+
+  THE FRAME EDGE, because a person rarely stands at the very edge of the lens and a wall does: the frame's half-width in bearing is 48.44 deg, and:
+      within 10 deg of the axis          pids  262  resolved  4  nearest_turn p50     370.1s  quiet(>420s)   60
+      10 to 30 deg                       pids  226  resolved  0  nearest_turn p50     498.4s  quiet(>420s)   84
+      30 to 40 deg                       pids  125  resolved  1  nearest_turn p50     476.5s  quiet(>420s)   53
+      beyond 40 deg (the outer edge)     pids  165  resolved  0  nearest_turn p50     318.6s  quiet(>420s)   60
+
+  CAVEAT, and it is the same shape as the one above: a cluster is not proof of a phantom. A person who habitually sits in one place produces one too, and the bearing is UNCORRECTED for head pose (census A.5-2), so a pid seen while the head was turned lands at a bearing that is not where the thing is in the room. What makes a cluster evidence is the CONJUNCTION with the columns beside it -- at the frame edge, short lives, never resolved, and no conversation within 420s -- and the table above carries each of those so a reader of one row can weigh it.
+
+== THE 486 PAIRS OF PART A, SPLIT BY EACH SIDE'S CLASS ==
+  read 486 pairs from /home/ryan/Repos/Hexapod/bench/113/gx10-1/pairs.tsv (Part A's own table)
+        predecessor \ successor
+                STATIC        MOVING         SHORT         UNDEC        NO PID  NOT IN TABLE   total
+  STATIC                   0             1             0             0             0             0       1
+  MOVING                   0             9             2            30             0             0      41
+  SHORT                    0             2             6             6             1             0      15
+  UNDEC                    2            24            12           300            43             0     381
+  NO PID                   0             0             2            24            22             0      48
+  NOT IN TABLE             0             0             0             0             0             0       0
+  total                   2            36            22           360            66             0     486
+  a pair with EITHER side STATIC: 3 of 486 (0.6%)
+
+== CONTROL POPULATION: the pids that RESOLVED to an identity ==
+  n = 5. THE CONTROL CANNOT DISCRIMINATE AT THIS SIZE and the results say so: with 5 pids, 0 static and 1 static are not distinguishable, so 'the guard is nearly free at admission' is NOT established by this population. It is reported as the whole of what the store holds, not as a rate.
+       pid  resolutions     life_s  span_deg  bar_deg    era    class  nearest_turn_s
+    450ed9          407  1158208.9             0.2853  spans    UNDEC            83.1
+    7e02e9           16    93235.0             0.2776    pre    UNDEC            32.4
+    016727            1       44.1             0.1984    pre    UNDEC             7.4
+    bc079e            1    23180.6             0.2857    pre    UNDEC          5902.1
+    d7c99f            1     4490.0             0.2847    pre    UNDEC            37.5
+  era split of the control: {'pre': 4, 'spans': 1}
+
+== THE THIRD CLASS: a candidate PICTURE OF HIM ==
+  Ruled from Ryan's own word: a wall picture OF HIM resolves to his id, so `resolved AND static over a long life` is neither a still person nor an anonymous phantom and is counted apart from both.
+  candidates by bearing and life: 0 of 5 resolved pids
+  and the SECOND discriminator, co-presence, made decidable:
+    (a) a resolved pid present while ANOTHER pid resolved to the same id is elsewhere -- Part A's 486 pairs already hold every such overlap, and A.3 classified 164 of them as concurrent; the resolved-pid pairs are:
+        1 pairs with a RESOLVED pid on BOTH sides
+        visit   173 7e02e9 -> 016727  gap_s      4.467 [4-10]  cos n/a
+    (b) present with NO conversation nearby. He spoke on every day of the presence history, so the day is useless and the bar is the gap to the nearest turn of his, 420s (the room model's own 42 s departure belief x10):
+        pids whose every presence stamp is more than 420s from any turn of his: 261 of 517 with a reading
+        by class: {'MOVING': 17, 'SHORT LIFE (under 20 s)': 23, 'STATIC': 4, 'UNDECIDABLE (one bearing sample or none)': 217}
+        of the resolved pids: 1
+
+== THE GUARD'S COST AT ADMISSION ==
+  `motion_validated` needs MIN_BBOX_MOTION_SAMPLES 4 centres and a MIN_BBOX_MOTION_PX range; admission fires at 8 detections in 5 s, and `people.py:475-481` states the cost of refusing: 'no row, no sighting, no presence.' Task 35 Part C REMOVED a mint-based floor from admission for that reason.
+  What this census can and cannot say about that cost:
+    - it CANNOT be priced from the resolved population (n=5).
+    - what it CAN say: of the pids with a decidable class, the STATIC share is the rate at which a guard at ADMISSION would have refused a row, and it is an UPPER bound for the reason above.
+      STATIC 7 of 55 decidable (12.7%), so a guard at admission would have refused at most that share of rows -- and the same figure is the phantom ceiling, which is the whole tension.
+
+== SELFCHECK, in the same run ==
+  constants FROM THE WRITER: MIN_BBOX_MOTION_PX 4.16667 (pixel_scale.py, upstream's 5.0 rescaled by 1920/2304 = 0.8333), DECODED_W 1920
+  the bar in degrees at the optical axis: 0.2861; at +40 deg: 0.1675 -- the pinhole compresses towards the edge, which is why the bar is computed per pid and not once
+  STATIC fixture: bbox never moves, 393 ticks, life 50.0s, bearing 1.0313 -> 1.0313, span 0.0 vs bar 0.2860 -> STATIC
+  MOVING fixture: 1 px per tick, life 50.0s, bearing 1.5126 -> 26.3847, span 24.8721 vs bar 0.2291 -> MOVING
+  AT THE BAR: 4.16667 px over the whole run -> span 0.2807 vs bar 0.2859 -> STATIC (the boundary is where a wrong classifier and a right one part, so it is driven rather than assumed)
+  SHORT-LIFE fixture: life 5.0s -> SHORT LIFE (under 20 s)
+  UNDECIDABLE fixture: one bearing sample -> UNDECIDABLE (one bearing sample or none)
+  every class reached by a fixture: STATIC, MOVING, SHORT LIFE, UNDECIDABLE
+  the STATIC fixture's writer produced 393 entity-row writes; a control over an EMPTY list would pass for ever, so the count is asserted before the key is looked for
+      keys the writer put on an entity row: ['confidence', 'frame', 'kind', 'last_seen', 'source', 'yaw']
+  MUST-FAIL control: `motion_validated` is NOT among them, so a column built on it would read empty for ever -- which is why it is a named limit and not a column. And `bearing_deg` is not among them either: the column is `yaw`, in RADIANS, so a reader asking for degrees by that name would find nothing.
+      the bearings the writer wrote, first and last: 1.0313 deg -> 1.0313 deg over 393 rows
+  SELFCHECK PASS

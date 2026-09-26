@@ -166,6 +166,387 @@ modules, never retyped; the fake clock is the stages' own `clock=`
 injection (the replay's pattern in `replay.py`). Part B's tests are this
 harness with the sequences that Part A's numbers say matter.
 
+## Part A READ (2026-09-26 17:26Z; results 113 at 7b87f853, gx10-1); the expected shape REFUTED 0 of 486; RULINGS
+
+The lever is (d), a matching-SURFACE failure: 24 of 521 pids in the presence
+history have ever held a durable prototype (the ledger's own loader and a
+direct count agree; the join needed a suffix match, `$.pid` bare hex against
+`person_key` `anon:<hex>`, an exact join returning 0 of 521), 360 of the 384
+pids in the pair table hold none, and for 441 of 486 pairs there is no cosine
+to take. The gate is `bank_is_open` (persons.py:186-214): a face is banked
+only when the person is ATTENTIVE and has dwelt `ANON_WAKE_DWELL_S` 20 s,
+the constant task 35 B.2 gave a second job without a second number, whose
+docstring names the cost, "unmatchable by anything, for ever"; `Person.evidence`
+dies at `PROV_TTL_S` 10 s and is never persisted. Ranked causes: no
+comparable face 380 of 486; concurrency the embedding merge refuses by
+design 126 (corrected overlap; a fork with both halves alive); the
+consolidate PAIR count (`m*n >= 3` is structural, persons.py:971-973; only 38
+of 486 pairs could satisfy it and the most-agreeing pair, 0.7256, cannot);
+resurrection the smallest, 66 `tr:` successors and 11 in its band. My brief's
+`gap_s` was wrong: `person.leave` lags the last sighting by a 42 s floor
+(`PERSON_TTL_S` 30 + `PERSON_LEAVE_HOLD_S` 12), so the corrected column is a
+lower bound (p50 -10.0 s to +10.8 s). Motion over 10 degrees on 127 of 142
+pairs WITH a pose reading, UNKNOWN on 344 (the `body.pose` feed begins
+2026-09-15, source `gateway`); ingest fault 1 of 486. Named limits: the
+cosine is bank-only today, `evidence` loaded 0 on every pid, symmetry exact
+on 34 pairs; the merge record is UNRECOVERABLE (`persons_store.load` seeds
+`merged` with a three-field stub at :499-500 and `save` republishes it at
+:680, so 48 of 48 records have lost `by`, `had`, `absorbed`, `refused`,
+`rekeyed`; consolidate has no other sink); `person.key_migrated` reads 0
+(the writer's mtime 15:18Z, perception's child 14:01Z). Smaller: `retired_from`
+is on leave (26) and reappear (21) too; `$.detail` is NOT a path (room.py
+flattens the Event, so `$.detail.was_key` is NULL for ever). The 14-day
+population equals its control because the store holds 13.70 days, the 7-day
+row proving the bound filters. Five instrument faults caught before
+publishing, two of which had produced the run's most striking numbers.
+
+RULINGS. (1) The three `docs/rules/perception.md` amendments in results
+section 13 are APPROVED as written; gx10-1 applies them in one commit with
+the source lines and Part A numbers, dated. (2) B.0, gx10-2, BEFORE Part B:
+the merge record survives a restart (`persons_store.load`/`save` carry every
+field of `ledger.merged`, and `consolidate` writes a record that names
+itself), driven by a test that loads, saves and reloads a merge and reads
+every field back, seen to fail on today's code; and `CONSOLIDATE_MIN_PAIRS`'s
+docstring states that it counts pairs over the cross product, so `m*n >= 3`
+is a precondition (no behaviour change yet). (3) A.3, gx10-1, cheap, read
+only: for the 486 pairs, the predecessor's continuous dwell and whether it
+was attentive, so the fraction whose face WOULD have been bankable at a
+floor of 5, 10, 15, 20 s (with and without the attentive clause) is a
+coverage curve for Part B's decision; the same for how many successors
+appear within 30, 60, 120, 300 s of the predecessor's last sighting, for
+the in-memory option below. (4) Part A.2's harness (gx10-2) adds two sweeps:
+the bank floor (dwell at which the face is banked) and the lifetime of
+`Person.evidence` in memory, each against the occlusion and displacement
+sequences, so the two options below have measured effects before Ryan
+chooses. (5) PART B IS RYAN'S DECISION and waits for him: the surface is the
+problem, so no threshold fixes it; the options, stated in plain words on
+his return list, are (i) bank a face sooner (a lower dwell floor, or
+without the attentive clause), which keeps MORE FACES on disk of people
+who were only briefly present, a privacy choice; (ii) keep the transient
+`evidence` in MEMORY across the gap for longer than 10 s (up to the
+graveyard's 300 s), which makes a returning face comparable within minutes
+and persists nothing new; (iii) both. The concurrency forks (126) stay
+refused by design unless he says otherwise. A.3 and A.2's sweeps put
+numbers on each option before he is asked.
+
+## B.0's site CORRECTED (2026-09-26 17:32Z; gx10-1, fa58cc78, verified here at the lines)
+
+Part A attributed the merge record's loss to `save`; the source says the
+READER drops it: `save` (persons_store.py:680) strips only `at` and keeps
+everything else; `load` (:467-469) reads the stored map for `into` ALONE and
+then (:499-500) `setdefault`s a three-field stub onto a fresh ledger whose
+map is empty, so it always fires. The comment two lines above the
+extraction (:464-466, "the map is restored onto the ledger as well as
+applied here, so the NEXT save re-publishes it") is true of `into` and of
+nothing else, the comment-versus-line fault on the very mechanism it
+describes, and presumably why Part A read `save`. The two tellings are
+indistinguishable from the rows (48 of 48 carry three fields either way);
+only the source separates them. B.0's fix is at LOAD: carry the stored
+record through instead of extracting one key, correct the comment; a fix
+aimed at `save` would change nothing. The three rules amendments are
+applied as new dated rows beside the carried ones (the file's convention),
+no line deleted, this correction in the third row. A.3 running on the same
+agent with the attentive clause read from source, dwell as the writer's
+continuous notion (`DWELL_CONTINUOUS_GAP_S` 5.0), the 20 s + attentive cell
+required to reproduce 360 of 384, and re-sighting measured off the last
+sighting.
+
+## Ryan's word (2026-09-26 17:33Z, verbatim): "Most of the face ids have been false positives unfortunately"
+
+This changes Part B's order. The `id:` resolutions (gallery matches at
+`MATCH_THRESHOLD` 0.4 cosine, top-3 mean, a RRRobot carry per gallery.py's
+docstring) are mostly WRONG by the only ground truth there is, so: (1)
+banking MORE faces (option i) into a matcher that mislabels would make the
+robot wrong more often, not less, and is off the table until the matcher's
+precision is measured and fixed; (2) Part A's "every multi-key visit
+resolved to at most one identity" counted resolutions that may themselves
+be false, so it is a statement about the labels, not about the people; (3)
+the matcher's precision is measured BEFORE any re-identification lever:
+A.4 (gx10-1, read-only): the distribution of the gallery's match score and
+cosine on every `person.identity_resolved` row and every `known` vote the
+store keeps (by `id:<n>`, never the name), the gallery's enrolled persons
+and prototypes per label (as counts), how many enrolment prototypes each
+label has and their age, and the score histogram against the 0.4 line, so
+a threshold at which the known-true matches (Ryan's own, when he says
+which) separate from the rest can be read if it exists; plus the count of
+distinct `id:` labels ever resolved and how many of them Ryan enrolled. The
+question to Ryan, asked once: which way the false positives run (strangers
+named as a known person, or known people named as each other), and whether
+he wants the robot to stop naming people until the matcher is measured. His
+answer sets Part B.
+
+## Ryan's second word (2026-09-26 17:35Z, verbatim): "Either my face in different lighting or a hallucination of background detail or a picture on the wall. Only a few were genuinely another person"
+
+So the "face ids" are the PERSONS the robot creates, not the gallery's
+labels: (1) his own face under different lighting minted as a new person,
+which is Part A's surface failure seen from his chair (a face never banked,
+or an embedding drifted past `ANON_THETA` 0.48, cannot be matched to him);
+(2) the detector firing on background detail; (3) a picture on the wall
+detected as a face; (4) a few real other people. Classes (2) and (3) are
+PHANTOMS, and A.4 is narrowed to a check that the gallery is not also
+naming them (the `known` votes' score histogram by `id:<n>` and how many
+resolutions land on a pid that A.5 classes as static). A.5 (gx10-1,
+read-only) is the PHANTOM CENSUS: for every pid the ledger has ever minted
+(the presence history's 521 and the mint ledger's rows), the mint
+metadata's bbox (`_mint_meta`, task 32's mint crops ledger, read for its
+declared keys), the entity row's bearing over the pid's life (`entities`
+yaw and its range), the pid's total dwell and sighting count, whether any
+of its tracks was `motion_validated` (track.py:519; the motion guard gates
+`unknown_stable` at :835 but, as a claim to verify, NOT the ledger's mint or
+`PeopleModel.admitted`, since people.py and persons.py carry no reference
+to it), its attentive fraction, and the brightness bucket; then the
+classes: STATIC (bearing range under a few degrees over a long life, never
+motion-validated) against MOVING, and how many of the 486 pairs and of the
+521 pids fall in each. A static pid seen day after day at one bearing is
+the picture on the wall, and its count is what a phantom guard would
+remove. Zero in any class shown a fixture first (a scripted static track
+through `PeopleModel.tick`). Part B then has two halves for Ryan's
+decision, each with A.5's and A.3's numbers beside it: a PHANTOM GUARD (no
+pid minted, or no person admitted, for a face that never passes the motion
+guard, or that sits at one bearing past a stated time; the guard's cost is
+a real person standing very still) and the RE-IDENTIFICATION of his own
+face across lighting (the in-memory evidence hold, and possibly the bank
+floor, weighed with the phantom count in view, since banking sooner banks
+phantoms too unless the guard comes first). Order if both: the guard first.
+
+## The phantom's mechanism, from source (2026-09-26 17:38Z record; gx10-1); what it does to Part A's framing
+
+CONFIRMED: the motion guard reaches nothing that admits or mints. Every
+reference to `motion_validated` in perception/: track.py:519 (the field),
+:771/:777 (set when `len(centres) >= MIN_BBOX_MOTION`), :835 (`unknown_stable
+and not motion_validated -> identifying`, the one transition it gates),
+:882 (snapshot), :1193 (merge); people.py 0, persons.py 0. Both counters
+that admit and mint ignore it (people.py:120-129): PRESENCE counts eight
+DETECTIONS in five seconds on one track (`admitted`), IDENTITY counts eight
+EMBEDDINGS clustering above ANON_THETA_PRE in five seconds (`_assign_one`),
+and a picture on a wall satisfies both, its embeddings agreeing with each
+other better than a real face's because nothing changes. The guard's
+absence at :835 is reasoned for RECOGNISED tracks (:830-834, "recognition
+is a far stronger real-face signal than motion"); an unknown static track
+has no such protection and `unknown_stable`'s demotion exists for exactly
+this case, so the project already decided a static unknown is not a person
+and then admitted and minted it one layer down. THAT IS THE FIX SITE for
+Part B's phantom guard: a coherent extension of an existing decision, not a
+new policy. WHAT RYAN'S WORDS DO TO PART A: results 111's "every one of
+them resolved to at most one identity: one person becoming N keys, never a
+crowd" admits a second reading on the same rows, one person PLUS n
+phantoms, since a phantom resolves to no identity and is consistent with
+"at most one"; a consecutive key pair may be person-to-phantom. If A.5 finds
+a substantial static class, some fraction of the 486 pairs is not churn but
+the tracker correctly reporting two different things, the surface finding
+(24 of 521) stands on its own, the denominator for any re-identification
+acceptance changes, and results 111's headline sentence gets a dated
+correction. A.5 therefore reports the 486 pairs split by whether EACH SIDE
+is static or moving. Two checks the agent verifies rather than assumes:
+what `centres` measures and `MIN_BBOX_MOTION`'s value, because a wall
+picture under a PANNING head moves in image coordinates and a bbox-motion
+test may validate a static object whenever the robot turns (head motion
+over 10 degrees in 89.4 percent of readable gaps), so STATIC is defined
+against the pid's bearing corrected for head yaw where a pose exists, and
+for the historical population (D.1's columns on 66 rows only) the
+correction is unavailable and is a named limit. A.3 running; A.5 follows on
+the same agent.
+
+## The motion guard IS a picture-frame discriminator, and the two eras (2026-09-26 17:41Z record; gx10-1)
+
+Both checks resolved from source and live counters. TODAY the compensation
+is real: tick.py:1172 constructs `HeadPoseMotion(pose)` for the
+`TrackManager`, and `Track.translate` (:700-710) shifts the bbox, the whole
+centre history and the landmarks by the camera-motion delta, so a wall
+picture under a pan does not accumulate centre spread. `MIN_BBOX_MOTION_PX`
+5.0 carries upstream's own reason, "picture frames and other static YuNet
+hallucinations never cross this bar" (presence.py:1146-1150 via
+pixel_scale.py:70, rescaled 0.8333x), `MIN_BBOX_MOTION_SAMPLES` 4, once set
+stays set. The newest tick_summary (17:38:59Z): `persons.tracker.camera_motion`
+shifts 180,310, skipped_no_pose 40, bumps 27,749; per-process cumulative
+(3.62 h at 14 Hz is about 182,500 ticks). So the tracker ALREADY HAS the
+phantom discriminator Ryan needs, designed as one, and only `unknown_stable`
+consults it. BUT `HeadPoseMotion` degrades to `NoCameraMotion` (0, 0) when
+the pose is missing or older than `POSE_STALE_S` (track.py:460-465), the
+camera-motion counter is absent on 3,353 of 19,584 tick rows, and the pose
+feed begins 2026-09-15T00:11:42Z against presence history from 09-12: in the
+uncompensated era a pan moved a static object's centre far past 5 px, so a
+wall picture WOULD have been motion-validated, and once set it stays set.
+Consequences for A.5, adopted: STATIC ("never motion_validated") is a LOWER
+BOUND on phantoms, said in those words; every class split at
+2026-09-15T00:11:42Z with a pid spanning the boundary its own third group;
+`motion_validated` lives in the track's snapshot dict (track.py:882) and if
+that snapshot is not persisted the discriminator is a named limit for the
+historical population, not a column; where a pose exists STATIC is against
+the head-yaw-corrected bearing. For Part B: `skipped_no_pose` (40 in
+180,310 today) is the instrument for how often a guard built on motion
+compensation would be blind; the degradation is silent, so the guard reads
+the counter rather than trusting the mechanism. The guard's shape sharpens:
+admission and the mint consult `motion_validated` for UNKNOWN tracks, the
+constant and its reason already in the tree.
+
+## The guard's cost, priced before the landing (2026-09-26 17:43Z; gx10-1's addition, adopted)
+
+"Admission and the mint consult `motion_validated`" suppresses a genuinely
+still person: the flag needs 4 centres and a 5 px range, admission fires at
+eight detections in five seconds, and a real person sitting still or far
+away may not have crossed the bar by then; under the guard, no row, no
+sighting, no presence (people.py:475-481), and `gates.py:476-478` turns an
+uncounted room into silence. Task 35 Part C REMOVED a mint-based floor from
+admission for exactly this shape (a person in profile never admitted). So
+the two halves are priced separately: the MINT is the safer half; ADMISSION
+is the half that can blind the robot to a still person. The control that
+prices it, added to A.5: the static/moving classification over the pids
+that RESOLVED to an identity (the strongest evidence of a real person the
+store holds), beside the phantom classes, with the era split and the same
+lower-bound caveat; near zero never-validated means the guard is nearly
+free at admission, appreciable means it belongs at the mint only. One
+caveat on the control, from Ryan's own word: a wall picture OF him could
+resolve to his id, so a resolved pid that is also STATIC over a long life is
+read as a candidate picture, not as a still person, and counted apart. Ryan
+then chooses between two numbers rather than agreeing to a mechanism. The
+rule is the gate's-cost-is-the-union rule; the existing population here is
+his own presence.
+
+## A.3 READ (2026-09-26 17:48Z record; gx10-1, 0e4243de): the options cover different pairs, and the largest class is neither; RULINGS
+
+Classes off `_expire_evidence`'s own predicate (persons.py:921-931), n 486:
+A, the surface was still LIVE when the new key was made, 164 (33.7 percent),
+neither option binds; B, alive under today's 10 s, 61 (12.6), already
+covered; C, a longer in-memory hold reaches it, 100 (20.6), option 2's
+entire reach; D, past 300 s and needs a bank, 18 (3.7), of which ONE is
+bankable even at a 5 s floor; UNKNOWN, no last-sighting stamp, 143 (29.4).
+OPTION 1 (bank sooner) barely moves it: 20 to 5 s makes the predecessor
+bankable on 17 more pairs of 486 (3.5 percent); to 10 s, 4; to 15 s, 2; the
+dwell distribution is bimodal (p50 3.46 s, p75 223.2 s), every floor between
+sits in an empty middle; and its unique contribution over a 300 s hold is
+ONE pair. OPTION 2 (hold `evidence` in memory) buys 24 more at 30 s, 62 at
+60, 84 at 120, 100 at 300, persisting nothing. Both are ceilings: the
+cosine must still clear ANON_THETA 0.48, and Part A found 33 of 34
+both-banked pairs below 0.38 today. CLASS A's split names the real lever:
+120 `anon:` successors (a new pid minted BESIDE a live one: the match failed
+at theta, or rules 4's concurrent-detection exclusion at presence.py:1597-1602
+refused the join), 22 `tr:` (no pid minted, the mint floor), 22 `id:` (a
+rekey, not churn). The attentive clause is UNMEASURABLE and reported as
+that: `$.attentive` is NULL on all 3,720 presence rows (published only to
+faces.json, rewritten per tick, no history), so every option-1 figure is
+the without-attentive column, an upper bound. The anchor reproduced: 20 s
+without attentive gives 72 of 384 pids against 24 holding a bank,
+consistent with a conjunction whose other clause is unmeasured. The 42 s
+lag confirmed empirically: min(present_s) over 933 leave rows is 42.001,
+none below 42.0. Two instrument faults caught: a successor stamp taken from
+the first leave at or after the enter without checking it belonged to the
+episode (one reconstruction 83,618 s out; a failing stamp is now refused);
+and my four bands, taken literally, reported what a hold would COVER as what
+it would BUY (`<= 30 s` is 85 pairs; the truthful buy at 30 s is 24), so
+today's 10 s horizon leads the table and every buy is the open interval
+above it: a band table is asked for as increments over the current
+setting. Cheapest item: `AnonLedger.absorbs` and `.bank_withheld` (the gate
+said yes / no; persons.py:572, :577, in describe() at :1238-1239) appear in
+0 ledger rows against a control counter at 17,706, so publishing them into
+`tick_summary.stage_counters['persons.ledger']` answers option 1 directly
+from the next day.
+
+RULINGS. (1) The recommendation to Ryan: option 1 is not worth its privacy
+cost (one pair over option 2; 17 of 486 at best); option 2 at 300 s is
+cheap, persists nothing and reaches a fifth of the pairs, and is
+RECOMMENDED, with the phantom guard at the mint ahead of it; but the real
+lever is class A, why a face the ledger held live did not match (his face
+under different lighting, in his words), and that is not answerable from
+history because the rejected match's score was never written. (2) B.0.1,
+gx10-2, one line: publish `absorbs` and `bank_withheld` into the ledger's
+stage counters; rides the perception publish the tr edge waits for. (3)
+B.0.2, gx10-2, the instrument Part B needs: a ledger row per MINT
+(`person.minted`, declared in both row_keys, counts only, no embedding)
+carrying the best cosine against every LIVE pid at the moment of minting,
+the number of live pids, and the refusal reason (`theta`, `concurrent`,
+`none_live`), so class A splits into its two mechanisms from the next day
+forward and ANON_THETA's effect under lighting is a distribution, not a
+guess; fixture by calling `_assign_one` and `_mint`, seen to fail first. (4)
+A.2's embedding-drift sweep is now the important one: at what cosine a live
+pid's own face is refused and a new pid minted, and whether the concurrent
+exclusion fires when the OLD track is still alive under the new detection
+(a fork), which is class A's `anon:` mechanism synthetically. (5) UNKNOWN
+143 stays named; nothing is imputed.
+
+## A.5 READ (2026-09-26 18:10Z record; gx10-1, 4c087e00); the store corroborates Ryan; RULINGS
+
+Of 517 pids with a presence record, 468 have a span of 45 s or less and 210
+a span of exactly zero (one event ever); the 39 s mode is enter-to-leave for
+a pid seen once (42 minus the 3 s unknown hold), by construction. Geometry:
+single linkage over 778 entity bearings gives 132 clusters but size is not a
+site (the largest, 247 pids, spans 14.56 degrees); a SITE (three or more pids
+within 3x the local bar) gives 57 sites, 311 pids, the largest tight ones at
+-48.3, -44.9, -44.0, +45.6, +39.7, +38.5 degrees on a lens of half-width
+48.44, the extreme edge, with 0 resolved pids in any and a median life of
+39 s; all 5 resolved pids sit within 40 degrees of the axis. Four
+corrections to my terms, two verified by gx10-1 before relaying:
+MIN_BBOX_MOTION_PX is 4.1667 rescaled, not 5.0; D.1's four pose columns are
+on 67 OBJECT rows and 0 of 871 person rows, so the head-yaw correction is
+unavailable for the whole person population and every A.5 bearing is
+camera-frame; STATIC is an UPPER bound on phantoms, not the lower bound I
+ruled (two bearing samples can only under-state motion; the flag itself is
+not a column); and "present across days with no conversation" can never
+fire (he spoke every day), the usable form being the gap to the nearest
+turn. THE FIND: `motion_validated` is not persisted but IMPLIED: track.py:835
+demotes `unknown_stable` unless the flag is true, and mint.json carries
+`status`, so a mint at `unknown_stable` necessarily moved; 78 of 130 mints
+prove it (45 post-compensation), `known` bypasses the guard, `identifying`
+implies nothing (UNKNOWN on 52, never False). So the MINT GUARD NEEDS NO NEW
+FIELD: a mint requiring `unknown_stable` refuses 52 of 130 mints at no row,
+no sighting, no presence; and STATIC is 7 of 55 decidable pids (12.7
+percent), the same number bounding what an admission guard would refuse
+and catch, supporting the guard at the mint. The third class fires on ONE
+pid: resolved to his identity once over a 6.4 h life with the nearest turn
+1 h 38 m away, the only resolved pid whose every stamp is beyond 420 s from
+any turn, and results 35 had already recorded that pid resolving to him
+"while clearing nothing at the 0.6 absorb bar": the strongest CANDIDATE for
+the picture on the wall, not a finding. Limits stated: 705 of 810 pids are
+UNDECIDABLE (673 because the mint ring dropped the bearing), so the 486
+pairs cannot be split by phantom class at this coverage; the resolved
+control is n 5 and structurally blind (`mint_crops.drop` deletes on
+resolution); lighting per pid is held only for the 24 banked. Two
+instrument notes: `entities.ts` equals `last_seen` on 459 of 778 person
+rows, so `entity_life_s` reads about zero and is kept as a named-limit
+column; the must-fail control was first written vacuously over an empty
+list (task 35's R2/R4 fault) and now asserts 393 real writes first. For
+Ryan: the robot has minted 517 people, 468 seen under 45 seconds, 311
+clustering at 57 fixed points, the biggest at the very edge of its vision
+where nobody has ever been recognised.
+
+RULINGS. (1) A.4 is STRUCK: at 7 decidable static pids there is nothing to
+narrow against, and Ryan's word already says the ids are minted persons.
+(2) The mint guard for Ryan's decision is the no-new-field form: a pid is
+minted only for a track at `unknown_stable` (motion validated) or `known`;
+an `identifying` track keeps being counted present and mints when it
+moves; cost, a real person's pid arrives later, never never; A.2's phantom
+and slow-person sequences price it synthetically. (3) B.0.1 is gx10-1's
+(already in a worktree); gx10-2 drops it and keeps B.0, B.0.2 and A.2. (4)
+The one candidate pid is put to Ryan as a question about the room (is there
+a picture with a face at the far left edge of the robot's view), never as
+a label. (5) The bearings' camera frame and D.1's absence on person rows
+are a named limit; extending D.1's four columns to person rows is a later
+item, not this task's.
+
+## The mint guard's third cost: IDENTITY, not presence (2026-09-26 18:12Z; gx10-1, adopted)
+
+"Mint only for `unknown_stable` or `known`" costs no presence but can cost
+identity: `motion_validated` needs 4 centres and a 4.1667 px compensated
+range, so a person sitting still or far enough back that their sway is
+under four pixels never reaches `unknown_stable`, is counted present, and
+gets no pid, no bank, no prototype, and no possibility of being recognised
+on a later visit; the robot would know somebody is there and be unable to
+learn who. The guard selects against the visitor who sits down, the long
+tail of A.3's bimodal dwell. Weaker than it sounds, both halves in front of
+Ryan: the bar is once-ever over the whole track on the compensated centre
+(a head turn, a shift in the chair), which is why upstream chose it as a
+picture-frame discriminator; and 104 of 130 mints were attentive with 78
+proving motion, attentiveness and motion not being independent for a real
+person. RULED: B.0.2's `person.minted` row also carries the track's `status`
+and `motion_validated` at the moment of minting, so one day of rows says how
+many real mints are `identifying`-only, the count the guard would refuse,
+measured rather than argued. The framing for Ryan is three costs and one
+benefit: about 52 of 130 mints refused at no presence cost; at most 12.7
+percent of decidable pids caught as static; a possible identity denied to a
+person who never moves four pixels, unquantified until B.0.2 has a day of
+rows. Recommended sequence if he would rather not choose blind: B.0.1 and
+B.0.2 land at the next perception publish, one day of rows, then the guard.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
