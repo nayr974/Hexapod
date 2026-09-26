@@ -540,6 +540,50 @@ makes the question moot. The stale spec at lines 162-178 is read with the
 01:29Z ruling above it, and a brief's order is checked against the latest
 ruling on the item, not its first.
 
+## D.1 ON ORIGIN (2026-09-26 13:53Z record; gx10-2: 51881073, merged 1d52d2df, both ancestors here); the landing RULED; D.6's shape RULED
+
+Gates: lint clean; 6,475 passed, 25 skipped, 1 xfailed; three orders green
+at 6,500 in 223 files. Migration 0017: four columns on `entities`
+(`body_yaw_deg` positive LEFT, `yaw_frame` `body` or `head_camera`,
+`head_yaw_deg`, `pose_age_s`) mirroring room.py's roster entry; `yaw` and
+`frame` keep their meaning and values, so no existing reader moves,
+including the Pi's 60-degree envelope. Dry run on a populated pre-0017
+table: 19 to 23 columns, every value carried, the tombstone intact, both
+indices back, the CHECK accepting `body` and `head_camera` and refusing
+`map`. THE FIRST DRY RUN PROVED NOTHING AND REPORTED SUCCESS: the table was
+rolled back and `state.schema_version` set to 16, but `applied_version`
+reads `schema_migrations`, where 0017 stood recorded from the database's
+creation, so the runner correctly did nothing and the check read "version
+17" over a 19-column table; the rollback deletes the bookkeeping row now.
+A migration dry run that does not remove the bookkeeping row is a dry run
+of nothing (CLAUDE.md). Cost on a live-sized synthetic table (30,361 rows):
+58 ms once at the first open, the file doubling transiently as the rebuild's
+working set. Seen to fail first at head yaw 0, +30 and -30 against three
+mutants (no compensation; mirrored axis; frame always `body`); 0 is the
+angle where a missing compensation agrees with a correct one, both signs
+because a mirror passes every one-sided test; twelve mutants, 0 holes.
+Six contract-keepers went red on the whole tree with every targeted run
+green, every one right: the object answer's frozen key set (widened, which
+surfaced that the four were on the OBJECT answer only; the person branch
+serves them off the roster now, so look.py reads ONE shape); the v10 schema
+reconstruction's cut point; the writer-writes-exactly-what-is-declared
+equality catching five keys including `frame`; the two `row_keys.py`
+asserted identical; the ACL column ceiling transcribed into its test. Two
+of gx10-2's own tests passed while testing nothing, fixed: a `PoseReader`
+never ticked (exercising the no-pose path while believing otherwise), and
+a pan test counting heartbeat rewrites as pan-driven. LANDING RULED: gx10-1
+pulls, takes the gated brain restart (0017 at the open, read from its row
+afterwards; the nightly is a second opener so the row decides) and the
+announced perception restart (the writer), in either order (a brain on 17
+with old perception writes four NULLs and `head_camera`, the truth; a
+perception writing the four into a brain on 16 is refused by the column
+check); nothing changes behaviour, since look.py is untouched until D.6.
+Both taken now, Ryan away. D.6 RULED as gx10-2 proposes: look.py reads the
+compensated angle when `yaw_frame` says `body` and falls through to today's
+behaviour when it says `head_camera`, never refusing, with the frame it
+used named in its log line so the first LOOK turns after a pose are
+readable; the refusal half stays declined. Then the `tr:` to `anon:` edge.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
