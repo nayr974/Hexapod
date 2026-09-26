@@ -603,6 +603,47 @@ rather than a degraded start. Bundle sequence stands: mincore on a copy,
 pull, whichever unit restarts first applies 0016 alone, the step line
 naming it and the process from the migration's own row.
 
+## Corrections from both boxes at the 10:41Z check-in (2026-09-26 10:44Z)
+
+B.6 is NOT on origin: five commits sit local on gx10-2, green at 6,450 with
+the third orders receipt running (b3ca2c85 D6, 97c39c6f B.6, ccde7183 the
+eight ordering fixes, 2710b928 the two additions corrected, caf86bdf a
+pre-existing intermittent). My message to gx10-1 said D6 was "landed" on
+a hash that does not resolve on origin; gx10-1 refused it and verified in
+the pulled tree that overview_views.py:352 still reads `text`. Committed on
+a worker's box is not landed, and I wrote it as if it were. BOTH OF MY
+ADDITIONS TO B.6 WERE MIS-PREMISED and gx10-2 corrected rather than
+implemented them: (1) the quiet gate has no ledger query (its clauses read
+`runs` plus two HTTP probes; 0016 indexes `ledger` only); the shape worth
+planning is the production ledger readers' (mind/people.py:243,291,
+mind/episodic.py:266), now in the dry run, 91.0 to 16.7 ms; (2) perception
+does NOT open the store; it reaches it over the socket
+(brain/store/server.py; perception/body_pose.py:12; tick.py:1362 builds a
+LedgerStore sink, not a Store), and `Store.open`'s only callers outside
+tests are the docstring and brain/scheduler/nightly.py. So 0016 applies at
+the BRAIN's next open, planned or unplanned, and the mincore read on a copy
+still precedes gx10-1's pull. The entry above that says perception
+migrates is wrong on that point; this one supersedes it. gx10-2's own
+catch: its synthetic store put non-gateway rows on source `mood`, so the
+production-reader plan read 0 rows and was one commit from being filed as
+a measurement over an empty result; it uses `perception` now. The third
+receipt's one red: a perception gist test that flakes 1 in 40 standalone
+(task 97 C.2's family in a test written after the rule: `_Client.complete`
+sets `done` on its first line before returning, the test waited on `done`
+and asserted on `stage.last`); fixed by polling what the assertion reads,
+0 of 80 after (87 percent power at the old rate). Both edit sets to other
+tasks' tests (the eight `order="id asc"`, this wait) REVIEWED and accepted.
+B.7 RESOLVED: the "B.6, B.7" in my brain-bundle list were task 95 B.6
+(975fc51c, 09-25 10:48Z) and task 108 B.7 (b9a3071d, 09-25 11:02Z), both in
+the tree the 03:36:47Z restart published, so both are LIVE and the list was
+stale; the brain bundle is 112's routes (B.5 groups 1-5), 112 B.6 and D6,
+and 0016 at the open. The embed half of D.4's verification moves to Ryan's
+return list: the last `embed` row is 2026-09-25T18:19:07.620Z, the second
+of his last turn, and seven hours since the restart produced 33
+complete_json and 198 stream_turn rows all carrying a chatcmpl- id and
+zero embeds (recall embeds on his turns only); stream_turn 198 of 198.
+Route 9's verdict line closes on the tree (f0d83a03 in HEAD).
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
