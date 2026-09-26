@@ -19,15 +19,54 @@ from brain.console import series_views
 from tests.contract.test_console_api import auth
 
 
+#: TASK 112 B.5. **BUILT BY CALLING THE WRITER**, which is the rule, and here it
+#: EXONERATED the reader rather than condemning it.
+#:
+#: This fixture used to hand-write `{"first_heard_anchor": …,
+#: "speech_end_to_first_heard_ms": …, "chain": {"eos_to_first_heard_ms": …}}`,
+#: and gx10-1's card plan read that as the reader's own invented spelling --
+#: reasonably, since a hand-written fixture proves only that the fixture agrees
+#: with the reader, and a census over the live table found 0 of 10,237 rows
+#: carrying those keys. But the keys are REAL: `marks.py:465-466` writes both
+#: unconditionally, `row_keys.py:1364-1365` declares them, and they are task 95
+#: B.6's, landed 2026-09-25. The census read 0 because the field is younger than
+#: the last voice turn -- Ryan's mic has been muted since 18:19Z on 09-25, so no
+#: turn_marks row carrying `first_heard` has been written since B.6 went live.
+#:
+#: A "no writer" claim therefore comes from the WRITER'S SOURCE and never from a
+#: row count, because a young field reads 0 exactly like an invented one. Asking
+#: the writer is what settles it, and this fixture now asks it.
 def _marks(store, *, anchor, ms, ts, second_pass_ms=None):
-    store.append("ledger", {
-        "source": "gateway",
-        "json": {"event": "turn_marks", "anchor_ts": ts,
-                 "first_heard_anchor": anchor,
-                 "speech_end_to_first_heard_ms": ms if anchor == "speech_end" else None,
-                 "chain": {"eos_to_first_heard_ms": ms if anchor == "attach" else None},
-                 "second_pass_ms": second_pass_ms},
-    }, writer="test")
+    """One `turn_marks` payload, from `build_turn_marks_row` itself.
+
+    `ms` is the span from `anchor` to `first_heard`, which is what both
+    first-sound series plot. For `speech_end` the writer fills the TRUE leg
+    (`speech_end_to_first_heard_ms`); for `attach` it fills the chain's
+    attach-anchored value and leaves the true leg None -- the ~1.4 s
+    understatement task 95 B.6 exists to keep apart, and this fixture now
+    reproduces it instead of asserting it by hand.
+    """
+    from brain.gateway_voice.marks import FIRST_HEARD, build_turn_marks_row
+
+    row = build_turn_marks_row(
+        {anchor: 0.0, FIRST_HEARD: float(ms) / 1000.0},
+        session_id="reachy",
+        socket_id="sock-1",
+        run_id="run-1",
+        now_monotonic=0.0,
+        now_wall=_epoch_of(ts),
+        stt_source=None if second_pass_ms is None else {
+            "stt_source": "second_pass", "second_pass_ms": second_pass_ms,
+        },
+    )
+    store.append("ledger", {"source": "gateway", "json": row}, writer="test")
+    return row
+
+
+def _epoch_of(ts: str) -> float:
+    import datetime as _dt
+
+    return _dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
 
 
 def test_every_point_carries_its_own_unit(seeded):
@@ -177,3 +216,98 @@ def test_the_mood_keys_match_what_the_writer_actually_emits(seeded):
     seeded.append("ledger", {"source": "mood", "json": row}, writer="test")
     body = series_views.series(seeded, "mood.valence")
     assert [p["v"] for p in body["points"]] == [row[series_views.MOOD_VALENCE_KEY]]
+
+
+# ==========================================================================
+# TASK 112 B.5: the reader's keys ARE the writer's, asserted the mood way
+# ==========================================================================
+
+
+def test_the_first_sound_keys_match_what_the_writer_actually_emits():
+    """The shape that made `mood.valence` the series that works, applied here.
+
+    `test_the_mood_keys_match_what_the_writer_actually_emits` builds its row
+    with `mood.history_row` and asserts the reader's key is IN it. This does the
+    same with `build_turn_marks_row`, and it is the test whose absence let a
+    row census be read as "the reader invented these keys" -- they are task 95
+    B.6's, one day old, and unwritten since only because the mic has been muted.
+    """
+    from brain.gateway_voice.marks import FIRST_HEARD, build_turn_marks_row
+
+    row = build_turn_marks_row(
+        {"speech_end": 0.0, FIRST_HEARD: 2.813},
+        session_id="reachy", socket_id="s", now_monotonic=0.0,
+        now_wall=1_790_000_000.0,
+    )
+    assert "first_heard_anchor" in row, "the anchor key the series reads"
+    assert "speech_end_to_first_heard_ms" in row, "the true leg the series plots"
+    assert row["first_heard_anchor"] == "speech_end"
+    assert row["speech_end_to_first_heard_ms"] == 2813.0
+
+
+def test_a_writer_built_speech_end_row_produces_a_point(seeded):
+    """End to end on the writer's own row: the join lands and the chart fills."""
+    _marks(seeded, anchor="speech_end", ms=2813.0, ts="2026-09-25T10:00:00.000Z")
+
+    body = series_views.series(seeded, "first_sound.speech_end")
+    assert [p["v"] for p in body["points"]] == [2813.0]
+    assert all(p["unit"] == "ms" for p in body["points"])
+
+
+def test_the_LIVE_row_shape_is_where_the_two_readers_disagree(seeded):
+    """**THE DISCRIMINATING ROW, and my first attempt at this test had none.**
+
+    A reply row's winning anchor is `attach` (`_ANCHOR_ORDER`), and the mic
+    socket's speech_end stamp reaches it as `speech_end_key`. So the live row is
+    `anchor: attach` with `first_heard_anchor: speech_end` -- the two keys say
+    DIFFERENT things -- and the true leg (2813 ms) and the chain's
+    attach-anchored value (1400 ms) differ by the 1.4 s results 95 measured.
+
+    The instructed repair was to read `anchor` and `chain.eos_to_first_heard_ms`.
+    On a pure speech_end row both readers agree exactly, which is why my first
+    version of this test passed under the repair and proved nothing. On THIS row
+    the repair drops the reading off the true-leg series altogether -- live reply
+    rows are attach-anchored, so that series would be permanently empty -- and
+    files the understated 1400 on the attach chart instead. That is task 95 Part
+    A's "zero usable readings out of the ones that looked populated", restored.
+    """
+    from brain.gateway_voice.marks import FIRST_HEARD, build_turn_marks_row
+
+    row = build_turn_marks_row(
+        {"attach": 0.0, FIRST_HEARD: 1.4},
+        session_id="reachy", socket_id="s", run_id="r1",
+        now_monotonic=0.0, now_wall=_epoch_of("2026-09-25T10:00:00.000Z"),
+        speech_end_key="2026-09-25T09:59:58.587Z",
+    )
+    assert row["anchor"] == "attach", "precondition: the live winner"
+    assert row["first_heard_anchor"] == "speech_end", "but the LEG is speech_end's"
+    assert row["speech_end_to_first_heard_ms"] == 2813.0
+    assert row["chain"]["eos_to_first_heard_ms"] == 1400.0, "1,413 ms apart"
+    seeded.append("ledger", {"source": "gateway", "json": row}, writer="test")
+
+    true_leg = series_views.series(seeded, "first_sound.speech_end")
+    assert [p["v"] for p in true_leg["points"]] == [2813.0], (
+        "the true leg is plotted from `first_heard_anchor`/"
+        "`speech_end_to_first_heard_ms`; reading `anchor` instead loses this "
+        "row entirely, because live reply rows are attach-anchored"
+    )
+    attach = series_views.series(seeded, "first_sound.attach")
+    assert attach["points"] == [], (
+        "and it is NOT also an attach reading -- one row, one series"
+    )
+
+
+def test_the_attach_row_never_reaches_the_TRUE_LEG_series(seeded):
+    """**THE 1.4 SECONDS.** Both rows measure "to the robot's first sound" and
+    they are not the same quantity: results 95 measured the attach-anchored span
+    understating by ~1.4 s. So the attach row must not appear on the
+    speech_end series, and re-pointing that series at `chain.eos_to_first_heard_ms`
+    -- which is what a row census suggested -- would have put exactly this
+    understatement on the chart labelled as the true leg.
+    """
+    _marks(seeded, anchor="attach", ms=1400.0, ts="2026-09-25T10:00:00.000Z")
+
+    true_leg = series_views.series(seeded, "first_sound.speech_end")
+    attach = series_views.series(seeded, "first_sound.attach")
+    assert true_leg["points"] == [], "an attach row is not a true-leg reading"
+    assert [p["v"] for p in attach["points"]] == [1400.0]

@@ -156,3 +156,79 @@ line rather than a lesson in one file.
 `make lint` clean. `make test`: **6413 passed**, 25 skipped, 1 xfailed,
 386.44 s. `make test-orders`: **3 fresh orders, each green, each collecting the
 same 6438 tests in 222 files** (1853607293, 1533726842, 1219749799).
+
+## B.5 route 2: `first_sound.*` was NOT a defect, and the instructed repair was one
+
+gx10-1's card plan listed `/api/series/first_sound.*` among fifteen keys "no
+writer has ever written", and ruled the repair: re-point at `$.anchor` and
+`$.chain.eos_to_first_heard_ms`. **I built that, then checked the writer, and
+reverted it.** The reader was right; the repair would have put task 95 B.6's
+defect back on Ryan's chart.
+
+### What the writer actually emits, asked rather than inferred
+
+`build_turn_marks_row({"speech_end": 0.0, "first_heard": 2.813}, ...)` returns:
+
+    anchor                       speech_end
+    first_heard_anchor           speech_end
+    speech_end_to_first_heard_ms 2813.0
+    chain.eos_to_first_heard_ms  2813.0
+
+Both of the "invented" keys are there. `marks.py:465-466` writes them
+unconditionally, `row_keys.py:1364-1365` declares them, and
+`tests/rules/test_speech_end_join.py:195-227` asserts them. They are task 95
+B.6's, landed 2026-09-25 at 975fc51c.
+
+### Why the census read 0 of 10,237, which is the generalisable part
+
+**A young field reads 0 exactly like an invented one.** The keys landed on
+2026-09-25, and Ryan's microphone has been muted since 18:19Z that day -- so no
+`turn_marks` row carrying `first_heard` has been written since they went live.
+The census counted the all-time table (its own `anchor` histogram sums to the
+same 10,237) and found none, correctly, and that fact does not distinguish
+"nobody writes this" from "nothing has been written yet".
+
+So a no-writer claim comes from the WRITER'S SOURCE, never from a row count. It
+is one grep, and it is the check that separates a defect from a field a day old.
+
+### What the repair would have cost, measured on the row that discriminates
+
+`row_keys.py:1352-1359` says why the chain is not the true leg: "`eos` in the
+chain is an ALIAS for whichever anchor won, and a reply row's winner is
+`attach`, so that field is attach-anchored on exactly the rows that carry
+`first_heard`. gx10-1 measured the understatement at ~1.4 s: 1,381 / 1,460 ms
+against the true 2,813 / 2,858."
+
+The live row proves it. Built by the writer with a successful speech_end join:
+
+    anchor                       attach        <- the winner
+    first_heard_anchor           speech_end    <- but the LEG is speech_end's
+    speech_end_to_first_heard_ms 2813.0
+    chain.eos_to_first_heard_ms  1400.0        <- 1,413 ms short
+
+Under the repair the true-leg series requires `anchor == "speech_end"`, so this
+row -- the ordinary live shape -- is dropped from it entirely, leaving that chart
+permanently empty while the understated 1,400 is filed on the attach chart. That
+is task 95 Part A's "zero usable readings out of the ones that looked populated",
+restored.
+
+### MY FIRST VERSION OF THIS TEST PROVED NOTHING, and that is the lesson twice
+
+Both readers agree exactly on a pure `speech_end` row, so my first test passed
+under the repair. The row that discriminates is the one where `anchor` and
+`first_heard_anchor` DISAGREE, which is the live one. Same shape as D.7's reset
+test, where a reset crossing a date hid the defect: **a fixture chosen for
+convenience sits where the two implementations agree.** The test now uses the
+disagreeing row and fails under the repair with `assert [] == [2813.0]`.
+
+### What landed
+
+No reader change. The `_marks` fixture is rebuilt to call
+`build_turn_marks_row`, so it can no longer agree with the reader by
+construction, and three tests added: the writer's keys are the reader's (the
+shape that made `mood.valence` the series that works), a writer-built
+speech_end row produces its point, and the discriminating row above.
+
+`gateway_voice/marks.py` and `console/series_views.py` are untouched -- the
+`anchored_first_heard_ms` helper I had written for the repair is reverted with
+it, since nothing needs it.
