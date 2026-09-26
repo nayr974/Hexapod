@@ -721,12 +721,27 @@ class PerceptionTick:
         contributes nothing.
 
         The one thing a stage must do to be visible here is put its counters
-        **in a dict called `counters`**. That is the whole contract, and it is
-        worth saying in a docstring because `AnonLedger.describe()` currently
-        does not -- its `expirations` and `wakes_withheld_labelled` sit at the
-        top level beside its thresholds, so they are not collected. Moving them
-        under `counters` is a one-line change in `persons.py` and makes them
-        visible with no change here.
+        **in a dict called `counters`**. That is the whole contract, and the
+        cost of not doing it has now been paid twice in one dict.
+        `AnonLedger.describe()` kept `expirations` and `wakes_withheld_labelled`
+        at the top level beside its thresholds when this was written, so they
+        were not collected; moving them under `counters` was a change in
+        `persons.py` alone, with none here. It kept `absorbs` and
+        `bank_withheld` -- the two arms of the banking gate -- there for another
+        thirteen days, so neither appeared in any ledger row ever written (results 113
+        A.3: `json LIKE '%absorbs%'` 0 all-time against 17,701 for
+        `wakes_withheld_labelled`, which had moved). Task B.0.1 moved those two
+        as well, again with no change here, which is the property this method
+        was built to have. A counter this walk cannot see is a counter that does
+        not exist to anyone outside the process.
+
+        A NOTE FOR A READER OF THE ROW, because this row carries both kinds: the
+        stage counters collected here are whatever the stage holds, which for
+        every stage today is CUMULATIVE FOR THE LIFE OF THE PROCESS, while
+        `window_s`, `ticks`, `frames_*` and `faults` beside them are this
+        window's (`WindowCounters`, replaced in `write_summary`). A rate out of
+        a stage counter is the delta between two scrapes of one process, never
+        the figure itself over a window.
         """
         out: dict[str, dict[str, Any]] = {}
         dropped: list[str] = []
