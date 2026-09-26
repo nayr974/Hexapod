@@ -1113,7 +1113,15 @@ def test_migration_0005_keeps_the_index_and_rebuilds_ledger_fts_over_the_new_tab
             "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ledger' "
             "AND name NOT LIKE 'sqlite_%' ORDER BY name"
         ).fetchall()
-        assert [row[0] for row in indexes] == ["ledger_source_ts"]
+        #: TASK 112 B.6 added `ledger_source_event_id`, and 0005's own claim is
+        #: unchanged by it: what this test is for is that 0005's rebuild does not
+        #: LOSE `ledger_source_ts`, which it does not. Asserted as a superset so
+        #: a future index does not fail a test about a different migration, with
+        #: `ledger_source_ts` still named explicitly because that is the one 0005
+        #: is about.
+        names = [row[0] for row in indexes]
+        assert "ledger_source_ts" in names, names
+        assert names == sorted(names), "listed in name order, as the query asks"
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     finally:
         conn.close()

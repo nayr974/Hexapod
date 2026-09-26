@@ -70,6 +70,29 @@ _MATCH_COLUMNS = {
 #: vec0's k-nearest constraint reads like a column but is not one.
 _PSEUDO_COLUMNS = {"embeddings": ("k",)}
 
+#: TASK 112 B.6. `where` keys that are not columns but SQL EXPRESSIONS over one,
+#: with the expression written here and nowhere else.
+#:
+#: WHY IT EXISTS. `ledger` has no `event` column and deliberately is not getting
+#: one: the event lives inside `json`, and a column would mean rebuilding 661,439
+#: rows, editing every writer, and a CHECK listing every event name anyone will
+#: ever write. But a reader that cannot put the event in `where` must take a
+#: capped scan of a whole SOURCE and filter in Python -- and gx10-1 measured what
+#: that costs: the `gateway` source is 416,077 `body.pose` rows against 10,237
+#: `turn_marks`, so 94 percent of a scan is rows the reader discards and the same
+#: cap returns 2 rows or 65 depending on what the robot was doing.
+#:
+#: THE EXPRESSION IS A LITERAL AND MUST BE. Migration 0016 indexes
+#: `json_extract(json, '$.event')`, SQLite matches an indexed expression against
+#: the query's, and a BOUND path (`json_extract(json, ?)`) is not the same
+#: expression -- it would lose the index silently. So the path is part of this
+#: constant, never a caller's argument, which is also why this is not an
+#: injection surface: the VALUE is still bound, and the key is looked up in this
+#: dict rather than interpolated.
+_EXPR_COLUMNS: dict[tuple[str, str], str] = {
+    ("ledger", "event"): "json_extract(json, '$.event')",
+}
+
 #: Columns the contract annotates "(json)". The store owns their encoding in
 #: both directions: pass the Python value to `set`/`append` and get the Python
 #: value back from `get`/`query`. Never pass an already-serialised JSON string --
@@ -572,6 +595,19 @@ class Store:
             if name in pseudo:
                 clauses.append(f"{_q(name)} = ?")
                 params.append(value)
+                continue
+            expr = _EXPR_COLUMNS.get((info.name, name))
+            if expr is not None:
+                #: The expression verbatim from `_EXPR_COLUMNS`, the value bound.
+                #: A list is an `IN`, matching a real column's behaviour below so
+                #: a caller does not have to know which kind of key it holds.
+                if isinstance(value, (list, tuple, set)):
+                    items = list(value)
+                    clauses.append(f"{expr} IN ({', '.join('?' * len(items))})")
+                    params.extend(items)
+                else:
+                    clauses.append(f"{expr} = ?")
+                    params.append(value)
                 continue
             if name not in info.columns:
                 raise ColumnError(

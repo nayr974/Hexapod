@@ -34,6 +34,8 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from ..row_keys import TURN_MARKS_EVENT
+
 log = logging.getLogger(__name__)
 
 #: Rows returned, unless `?limit=` asks for fewer. A chart at 1,200 px cannot
@@ -88,9 +90,42 @@ def _num(value: Any) -> float | None:
 # truncates, and it is published in the contract beside the caps.
 
 
+#: TASK 112 B.6. The `where` key that filters on the payload's event. It is a
+#: store EXPRESSION column (`store._EXPR_COLUMNS`), not a real one -- `ledger` has
+#: no `event` column and is not getting one -- and the store holds the literal
+#: `json_extract(json, '$.event')` that migration 0016 indexes. Named here so a
+#: reader of this file can see that the filter reaches SQL rather than Python.
+EVENT_KEY = "event"
+
+
+def _event_rows(store: Any, source: str, event: str, scan: int) -> list[dict[str, Any]]:
+    """`scan` rows of ONE event on one source, newest first.
+
+    **THE FILTER IS BEFORE THE CAP, WHICH IS THE WHOLE OF B.6.** A series used to
+    take `scan` rows of a SOURCE and keep the ones whose event it wanted, and
+    gx10-1 measured what that means: the `gateway` source holds 416,077
+    `body.pose` rows against 10,237 `turn_marks`, so 94 percent of every scan was
+    rows no series uses and the same cap returned 2 points or 65 depending on what
+    the robot had been doing.
+
+    Falls back to the source-only read when the store cannot take a raw
+    predicate, so a store built before migration 0016 -- or any other
+    implementation of `query` -- still answers. `scanned_span_h` on the response
+    then says what window it managed, which is how a caller can tell.
+    """
+    try:
+        return list(store.query(
+            "ledger", where={"source": source, EVENT_KEY: event},
+            order="id desc", limit=scan))
+    except Exception:  # noqa: BLE001 - a chart shows what it can and says the rest
+        log.debug("console: the event predicate was refused; falling back to "
+                  "the source-only scan", exc_info=True)
+        return list(store.query("ledger", where={"source": source},
+                                order="id desc", limit=scan))
+
+
 def _marks_rows(store: Any, scan: int) -> list[dict[str, Any]]:
-    return list(store.query("ledger", where={"source": "gateway"},
-                            order="id desc", limit=scan))
+    return _event_rows(store, "gateway", TURN_MARKS_EVENT, scan)
 
 
 def _is_marks(row: Mapping[str, Any]) -> bool:

@@ -235,13 +235,21 @@ So `truncated: "scan"` is NOT rare, and a reader who expected it to be rare
 would have read a capped response as a complete one. `scanned_span_h` is what
 tells them otherwise, per response and without a census.
 
-**RAISING THE CAP IS THE WRONG LEVER**, and is deliberately not done here. The
-scan is dominated by rows no series uses, so ten times the cap reads ten times
-the rows for the same handful of points. The right fix is to stop reading them:
-the event lives inside the json payload and `store.query`'s `where` takes
-column names only, so it needs either a json-path predicate or an indexed event
-column — a store change, scoped and costed on the live store rather than
-guessed at from the other box.
+**THE CAP WAS NEVER RAISED; THE SCAN LEARNED TO FILTER** (task 112 B.6,
+2026-09-26). gx10-1 measured what raising it buys: 8,000 → 200,000 took the
+`turn_marks` points from 2 to 623 by reading a hundred times the rows, and the
+answer still depended on the day, because the `gateway` source is 416,077
+`body.pose` rows against 10,237 `turn_marks` — 94 percent of every scan was rows
+no series uses.
+
+So the series now filter by SOURCE **and EVENT** before the cap, through a
+`where` key the store resolves to `json_extract(json, '$.event')` and migration
+0016 indexes. On live-shaped data the series' query goes 52.2 → 10.1 ms and the
+un-filtered control 184.6 → 21.8, for about 20 MB of index; `truncated: "scan"`
+now means what it says, because the cap counts rows the series can use.
+
+`scanned_span_h` remains the reach, and is now a window of the series' OWN rows
+rather than of everything its source wrote.
 
 **Caps and truncation.** `limit` defaults to 500, max 2,000; the response body
 is capped at 512 KB; the source scan is capped per series above.

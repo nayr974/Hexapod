@@ -1,0 +1,76 @@
+-- 0016: an index on the ledger's EVENT, so a reader can filter before a cap.
+--
+-- WHY. Task 112 B.5 found the console's series reading a cap they cannot use.
+-- A series scans one `source` newest-first with `LIMIT 8000` and keeps the rows
+-- whose payload `event` it wants -- and gx10-1 measured what that costs on the
+-- live store (task 112 section 8g, adf97c11): the `gateway` source holds
+-- **416,077 `body.pose` rows against 10,237 `turn_marks`**, so 94 percent of
+-- every scan is rows no series uses, and the same cap returned 2 points or 65
+-- depending on what the robot had been doing. Raising the cap is the wrong
+-- lever: 8,000 -> 200,000 bought 2 -> 623 points by reading a hundred times the
+-- rows, and the answer still depends on the day.
+--
+-- The event is the thing to filter on, and it lives inside `json`. There is no
+-- `event` COLUMN and this migration does not add one: a column means a rebuild
+-- of 661,439 rows, a writer edit everywhere a row is appended, and a schema
+-- CHECK that has to list every event name anyone will ever write. An index on
+-- the EXPRESSION costs none of that.
+--
+-- WHAT THE PLANNER DOES WITH IT, from the dry run on a store built to the live
+-- shape (`bench/112/gx10-2/b6_dry_run.py`, 661,439 rows at the measured 94/6
+-- ratio). These are the plans for the SERIES' OWN QUERY -- `SELECT id, ts, json
+-- ... WHERE source = ? AND json_extract(json,'$.event') = ? ORDER BY id DESC
+-- LIMIT ?` -- with bound parameters, because the select list is what decides
+-- whether an index can cover and a plan for a simpler query is a plan nobody
+-- gets:
+--
+--   BEFORE  the filtered query   SEARCH USING INDEX ledger_source_ts (source=?)
+--                                USE TEMP B-TREE FOR ORDER BY         52.2 ms
+--   BEFORE  the control          the same plan                       184.6 ms
+--   AFTER   the filtered query   SEARCH USING INDEX ledger_source_event_id
+--                                  (source=? AND <expr>=?)
+--                                no sort at all                       10.1 ms
+--   AFTER   the control          SEARCH USING INDEX ledger_source_event_id
+--                                  (source=?) + TEMP B-TREE            21.8 ms
+--
+-- So the filtered query is 5.2x faster and the un-filtered CONTROL is 8.5x
+-- faster: nothing gets slower, and the `id DESC` member is what removes the
+-- sort from the filtered plan.
+--
+-- IT IS NOT A COVERING INDEX, and an earlier draft of this header said it was.
+-- That word came from a small in-memory check that selected `id` ALONE, where
+-- the index does cover; the series selects `json`, so the payload has to come
+-- off the row and the plan reads `USING INDEX` rather than `USING COVERING
+-- INDEX`. The 5.2x is real and the word was not, which is the same fault as
+-- quoting a figure from the wrong arm.
+--
+-- THE TRAP, MEASURED, AND IT IS A SPELLING. SQLite matches an indexed
+-- expression against the query's, and the two `->` operator forms are NOT the
+-- same expression as the function call:
+--
+--   json_extract(json, '$.event')         COVERING INDEX, no sort   <- use this
+--   json_extract(json,'$.event')          the same (whitespace is normalised)
+--   json_extract(ledger.json, '$.event')  the same (qualification is too)
+--   json -> '$.event'                     index for source= only, PLUS a sort
+--   json ->> '$.event'                    the same loss
+--
+-- So a reader that "tidies" the predicate into `->>` silently loses the index
+-- and keeps working, which is the shape of defect this whole task has been
+-- about. `tests/rules/test_store_event_index.py` asserts the plan itself, not
+-- the result, so that tidy-up turns it red.
+--
+-- NOT PARTIAL. A `WHERE source='gateway'` partial index would be smaller and
+-- would serve only the series that exist today; every other source's events are
+-- then unfilterable and the next reader is back to a cap it cannot use. The
+-- whole point is that the predicate is available before the cap for anyone.
+--
+-- IT IS ALSO IN `schema.sql`, so a fresh database has it without running
+-- migrations, and this file is `IF NOT EXISTS` so running it over one is a
+-- no-op.
+
+BEGIN;
+
+CREATE INDEX IF NOT EXISTS ledger_source_event_id
+    ON ledger (source, json_extract(json, '$.event'), id DESC);
+
+COMMIT;

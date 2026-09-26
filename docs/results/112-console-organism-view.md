@@ -563,3 +563,97 @@ scratchpad); the mark test was a HOLE until the dead-name row was added.
 353.65 s. `make test-orders`: **3 fresh orders, each green, each collecting the
 same 6468 tests in 222 files** (6595772, 1304550888, 204116915). Commit
 `bb64d580`.
+
+## B.6: the scan learned to filter, and the cap was never raised
+
+gx10-1's measurement is what made this the right shape rather than a bigger cap
+(section 8g, adf97c11): the `gateway` source is **416,077 `body.pose` rows
+against 10,237 `turn_marks`**, so 94 percent of every scan was rows no series
+uses, and 8,000 -> 200,000 took the points from 2 to 623 by reading a hundred
+times the rows with the answer still depending on the day.
+
+### What landed
+
+* **`store._EXPR_COLUMNS`**: `where` keys that are SQL EXPRESSIONS over a column,
+  with the expression written in the store and nowhere else.
+  `("ledger", "event") -> json_extract(json, '$.event')` is the only entry. The
+  path is part of the constant and never a caller's argument -- which is why it
+  is not an injection surface (the VALUE is still bound, and the key is looked up
+  in a dict) and why it can match an index at all.
+* **migration 0016**: `CREATE INDEX ledger_source_event_id ON ledger (source,
+  json_extract(json, '$.event'), id DESC)`. No new column, no row rebuild, no
+  CHECK listing every event name anyone will ever write. Also in `schema.sql`,
+  so a fresh store needs no migration, and `IF NOT EXISTS` so running it twice
+  is a no-op.
+* the series read `where={"source": ..., "event": ...}`, so **the filter is
+  before the cap** and `LIMIT` counts rows the series can use.
+
+### The plans, from the dry run on live-shaped data
+
+`bench/112/gx10-2/b6_dry_run.py`, 661,439 rows at the measured ratio, the
+SERIES' OWN query with bound parameters:
+
+| | plan | ms |
+|---|---|---|
+| BEFORE, filtered | `SEARCH USING INDEX ledger_source_ts (source=?)` + TEMP B-TREE | 52.2 |
+| BEFORE, control | the same plan | 184.6 |
+| AFTER, filtered | `SEARCH USING INDEX ledger_source_event_id (source=? AND <expr>=?)`, no sort | **10.1** |
+| AFTER, control | `... (source=?)` + TEMP B-TREE | **21.8** |
+
+5.2x on the filtered query, 8.5x on the un-filtered control, +19 MB of index
+built in 0.33 s. Nothing gets slower. The `id DESC` member is what removes the
+sort.
+
+### Three corrections I had to make to my own claims
+
+**"COVERING" was wrong and I published it in the migration header.** The word
+came from a small in-memory check that selected `id` ALONE; the series selects
+`json`, so the payload comes off the row and the plan reads `USING INDEX`. The
+5.2x is real and the word was not -- a figure quoted from the wrong arm, which is
+the fault I have been correcting in other people's numbers all day.
+
+**My first dry run was a shell script issuing inline literals with a simplified
+select list**, and it reported `SCAN ledger` where the application gets
+`SEARCH ... USING INDEX`. The select list is what decides whether an index can
+cover, so a dry run that simplifies the query reports a plan nobody gets. It is
+Python now and issues the series' own SQL with bound parameters through the same
+driver.
+
+**The fallback I first wrote was a permanent one.** `_where` raises `ColumnError`
+for a name that is not a column, so passing the predicate as a raw `where` key
+would have been caught by my own `except` on every call and quietly degraded to
+the source-only scan for ever -- a fix that never fires, which is the exact shape
+of the defects this task exists to repair. The store had to learn the key, and
+that is why `_EXPR_COLUMNS` exists.
+
+### The trap, measured and asserted
+
+SQLite matches an indexed expression against the query's, and the operator forms
+are NOT the same expression:
+
+| spelling | plan |
+|---|---|
+| `json_extract(json, '$.event')` | the index, no sort |
+| `json_extract(json,'$.event')` | the same -- whitespace is normalised |
+| `json_extract(ledger.json, '$.event')` | the same -- qualification too |
+| `json -> '$.event'` | source-only index, PLUS a sort |
+| `json ->> '$.event'` | the same loss |
+
+So a reader who tidies the predicate into `->>` loses the index silently and
+keeps answering. `tests/rules/test_store_event_index.py` asserts the PLAN and
+not the result, because a result test passes either way, and one of its cases
+asserts the operator form still loses -- with a note that if SQLite ever learns
+to match it, 0016's warning can be relaxed.
+
+### Not partial, and what is left for gx10-1
+
+A `WHERE source='gateway'` partial index would be smaller and would serve only
+today's series; every other source's events would stay unfilterable and the next
+reader would be back to a cap it cannot use.
+
+**Nothing has touched the live store from here.** The dry run copies it with
+`.backup` (a byte copy of an open WAL database is not guaranteed consistent),
+builds the index on the COPY in `/dev/shm` by default, and leaves it for
+inspection. gx10-1 reads `mincore` on the engine's shard before and after that
+run, and that number -- not my argument, and not the ~20 MB estimate -- decides
+whether the real apply needs an announced outage or can go at any quiet moment.

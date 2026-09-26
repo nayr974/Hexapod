@@ -401,9 +401,13 @@ def test_the_span_is_the_scanned_rows_own_and_not_the_points(seeded):
 
     body = series_views.series(seeded, "first_sound.speech_end")
     assert body["n"] == 1, "one point"
-    assert body["scanned_rows"] >= 21, (
-        "but the scan paid for every row on the source, which is the whole "
-        "reason the old reach arithmetic was 100x out"
+    #: TASK 112 B.6 CHANGED WHAT THIS ASSERTS, and the change is the point. It
+    #: used to be `scanned_rows >= 21` -- the scan paid for every row on the
+    #: source, which is why the old reach arithmetic was 100x out. The predicate
+    #: is now applied BEFORE the cap, so the 20 `body.pose` rows are never read
+    #: and the scan pays for the rows the series actually uses.
+    assert body["scanned_rows"] == 1, (
+        "the filter is before the cap now: the pose rows are not scanned"
     )
     #: And the window is reported over those scanned rows, not over the points.
     #: A test cannot make the span large -- `ledger.ts` is the STORE's column, so

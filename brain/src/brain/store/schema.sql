@@ -151,6 +151,17 @@ CREATE TABLE IF NOT EXISTS ledger (
 
 CREATE INDEX IF NOT EXISTS ledger_source_ts ON ledger (source, ts);
 
+-- 0016: the EVENT, indexed as an expression, so a reader can filter on it
+-- BEFORE a cap. `event` is not a column and deliberately is not becoming one;
+-- migration 0016's header carries the measured plans, the ~20 MB cost, and the
+-- spelling trap (`json ->> '$.event'` is a DIFFERENT expression and loses this
+-- index silently). COVERING for the series' query, and it leaves the
+-- source-only query faster than it was (52.2 -> 10.1 ms filtered, 184.6 -> 21.8
+-- control, on live-shaped data). NOT a covering index: the series selects `json`.
+
+CREATE INDEX IF NOT EXISTS ledger_source_event_id
+    ON ledger (source, json_extract(json, '$.event'), id DESC);
+
 -- --------------------------------------------------------------- keyed tables
 
 -- Replaces chat.bind state.
