@@ -876,6 +876,34 @@ publishes on the next request, no restart) and confirms the live console
 serves C.1 by a GET on the page with the token: 200, the byte count
 matching 112,850, and the old cap's test still green on the pulled tree.
 
+## C.1 LIVE on the console (2026-09-26 12:43Z record; gx10-1's step line 12:31:35Z); the worktree sweep; RULED
+
+GET http://127.0.0.1:18792/console/ 200, content-length 112,850, byte-identical
+to the committed file (cmp; sha256 bcbc57a6… served and repo), no restart;
+test_console_spa.py 24 passed on the pulled tree d1879df8. Correction to my
+instruction: the bundle is unauthenticated by design (console/__init__.py:154-156,
+every /api/* and the SSE stream carry the token), so no token was handled.
+gx10-1's instrument note: `pytest -q` here prints no summary line, so an
+anchored grep printed nothing and nearly read as green; the verdict is the
+dots and `PIPESTATUS[0]`. Worktrees: criteria (branch merged or HEAD an
+ancestor of origin/main; `status --porcelain` empty; both re-read in the
+same call as the remove) removed exactly one (hexapod-111base, 115M); five
+kept unmerged or dirty (111m 13 dirty, e9v2 6, claude-kf/wt 8,338); and a
+third check gx10-1 added, a process holding the path as cwd, caught
+hexapod-qgate (525 MB, the gate agent's, created between the listing and
+the removal): a stale list would have deleted a running agent's tree. The
+1.1 GB is NOT worktrees: forty unregistered directories of bench scratch
+from tasks 50, 55, 57, 58, 60, 61, 64, 65, 66, 69, 94, 104, 109
+(hexapod-task57-tests 485M, claude-kf 313M, ten task65-* at 7.7M). RULED
+the per-task criterion gx10-1 proposed: a directory is removed when its
+task's results file exists in docs/results/ and bench/NN/'s last commit is
+later than the directory's newest mtime (so nothing in it postdates what
+was kept), read per directory and listed with both facts in the step line;
+anything that fails either, or maps to no task, is listed and kept. The
+partition of the 26 is being derived by an agent forbidden to edit the plan
+(gx10-1 writes the paragraph), UNRESOLVED preferred to a wrong cell, the
+population re-derived by a second route.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

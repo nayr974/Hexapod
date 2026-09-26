@@ -264,6 +264,14 @@ other worker's box; a brief names the box it is for.
   An agent's brief on gx10-1 names where its files go (`/dev/shm` for
   anything read from an image, the scratchpad only for small text) and
   the session reads `du` on the scratchpad at each task's close.
+  A removal of a worktree or a scratch directory is decided on facts read
+  in the SAME call as the remove, including whether a process holds the
+  path as its cwd: on 2026-09-26 a worktree listing taken ten minutes
+  before a sweep lacked a 525 MB worktree an agent created in between, and
+  only the cwd check kept the sweep off a running agent's tree (task 112,
+  gx10-1). And tmpfs scratch that is not a registered worktree has no
+  branch to test as merged; its criterion is per task, the results file
+  written and bench/NN committed later than the directory's newest file.
 - A deploy that changes an engine's argv sweeps `docs/results/` for
   claims about that argv in the same push, with a dated correction
   beside each: on 2026-09-20 07:40Z `--enable-mm-embeds` went live and
