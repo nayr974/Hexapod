@@ -178,7 +178,13 @@ def test_an_unreadable_table_is_null_and_never_zero(seeded, monkeypatch):
 
     assert body["world"]["objects_n"] is None, "0 would be a reading"
     assert body["remember"]["people_n"] is None
-    assert body["remember"]["things_n"] is None
+    #: `things_n` is gone (task 112 B.5): it read a `thing` kind that no writer
+    #: emits and fell through to the object count, a second name for
+    #: `world.objects_n`.
+    assert "things_n" not in body["remember"]
+    assert body["world"]["entities_capped"] is None, (
+        "an unread table cannot say whether its scan capped"
+    )
     assert "_table.entities" in body["absent"]
     assert "world.objects_n" in body["absent"]
     assert "could not be read" in body["absent"]["world.objects_n"]
@@ -311,3 +317,95 @@ def test_engagement_is_permanently_null_and_says_what_exists_instead(seeded):
     assert got["quiet"]["engagement"] is None
     assert "floor gate" in got["absent"]["quiet.engagement"]
     assert "never written" in got["absent"]["quiet.engagement"]
+
+
+# ==========================================================================
+# TASK 112 B.5 group 2: four wrong shapes that published convincing values
+# ==========================================================================
+
+
+def test_drives_are_the_LEVELS_and_not_the_timestamp(seeded):
+    """**THIS PUBLISHED `{"ts": <epoch>}`** and served it as the robot's drives.
+
+    The row is `{"ts", "levels", "chronic"}` (`mind_loop/residents.py:583`), so a
+    comprehension over the top level kept the only scalar there. Built by calling
+    the writer's own `write_state` with its own constant; `residents.need_lane`
+    reads `.get("levels")` at :555, which is the check that was available.
+    """
+    from brain.mind_loop.residents import DRIVES_STATE
+    from mind.residents import write_state
+
+    write_state(seeded, DRIVES_STATE,
+                {"ts": 1_790_000_000.0,
+                 "levels": {"social": 0.62, "restless": 0.11},
+                 "chronic": {"social": 0.4}},
+                writer="test-b5")
+
+    drives = overview_views.overview(seeded)["feel"]["drives"]
+    assert drives == {"social": 0.62, "restless": 0.11}
+    assert "ts" not in drives, "the timestamp is not a drive"
+
+
+def test_an_empty_room_is_ZERO_and_not_a_missing_writer(seeded):
+    """`0 or None` is None. An empty room is the commonest state there is, and
+    it was served as "state.room_now carries no n_present" -- a reason that was
+    false while the row sat there saying nobody is here."""
+    from perception.room import ROOM_STATE_KEY
+
+    seeded.set("state", ROOM_STATE_KEY,
+               {"json": {"ts": "2026-09-25T10:00:00.000Z", "n_present": 0,
+                         "people": 0, "camera_ok": True}},
+               writer="test-b5")
+
+    got = overview_views.overview(seeded)
+    assert got["world"]["n_present"] == 0
+    assert "world.n_present" not in got["absent"]
+
+
+def test_camera_ok_comes_from_the_row_that_writes_it(seeded):
+    """`room.py:670` writes `camera_ok` every tick; the console derived it from
+    the ledger's silence and its comment said no writer kept it."""
+    from perception.room import ROOM_STATE_KEY
+
+    seeded.set("state", ROOM_STATE_KEY,
+               {"json": {"ts": "2026-09-25T10:00:00.000Z", "n_present": 1,
+                         "camera_ok": False}},
+               writer="test-b5")
+
+    got = overview_views.overview(seeded)
+    assert got["world"]["camera_ok"] is False, (
+        "the written flag wins; the ledger's silence cannot contradict it"
+    )
+    assert got["world"]["camera_ok_from"] == "room_now"
+
+
+def test_the_derivation_survives_only_as_the_no_row_answer(seeded):
+    """With no `room_now` row the ledger inference is still better than nothing,
+    and it says which it used."""
+    got = overview_views.overview(seeded)
+    assert got["world"]["camera_ok_from"] != "room_now"
+
+
+def test_a_capped_entity_scan_says_so(seeded, monkeypatch):
+    """A 5,000-row cap read as a count. `entities` is read with no `where` and no
+    `order`, so past the cap the number is an arbitrary floor served as a total.
+    """
+    rows = [{"key": f"obj:x:{i}", "kind": "object"}
+            for i in range(overview_views.ENTITY_CAP)]
+    real = seeded.query
+
+    def query(table, **kw):
+        return rows if table == "entities" else real(table, **kw)
+
+    monkeypatch.setattr(seeded, "query", query)
+    got = overview_views.overview(seeded)
+    assert got["world"]["entities_capped"] is True
+    assert got["world"]["objects_n"] == overview_views.ENTITY_CAP
+
+
+def test_an_uncapped_scan_says_that_too(seeded):
+    #: `entities` is a KEYED table, so `set` and not `append`.
+    seeded.set("entities", "obj:mug:1", {"kind": "object"}, writer="t")
+    got = overview_views.overview(seeded)
+    assert got["world"]["entities_capped"] is False
+    assert got["world"]["objects_n"] == 1

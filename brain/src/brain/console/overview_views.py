@@ -186,26 +186,51 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         return round(n / (RATE_WINDOW_S / 60.0), 2)
 
     def kind_n(kind: str) -> int | None:
-        #: `None`, not 0, when the table did not read. See `_rows`.
+        """How many entities of `kind` -- **a LOWER BOUND when the scan capped**.
+
+        TASK 112 B.5. `entities` is read with `limit=ENTITY_CAP` and no `where`
+        and no `order`, so on a table past that cap this counts an arbitrary
+        5,000 rows and serves the answer as a count. `entities_capped` below
+        says when that happened; without it the number is indistinguishable
+        from a true one, and the live table has passed 5,000 before (results 36:
+        64 `shelf` rows alone).
+
+        `None`, not 0, when the table did not read. See `_rows`.
+        """
         if "entities" in failed:
             return None
         return sum(1 for e in entities if (e.get("kind") or "") == kind)
 
+    #: True when the entity scan hit its cap, so every `kind_n` is a floor.
+    entities_capped = "entities" not in failed and len(entities) >= ENTITY_CAP
+
     # ---- world ----------------------------------------------------------
     room = state.get("room_now") or {}
-    #: No writer keeps a camera-ok flag: `CameraHealth` raises `camera_fault`
-    #: rows and clears them, so "ok" is the ABSENCE of a recent fault rather
-    #: than a stored boolean. Derived here and named as derived.
     fault = newest("camera_fault")
+    #: TASK 112 B.5: `camera_ok` IS WRITTEN, and the comment below said it was
+    #: not. `perception/room.py:670` puts `"camera_ok": bool(slot.camera_ok)`
+    #: into `room_now` on every tick, about every five seconds. So the
+    #: derivation was a proxy for a value already on the row, and it could
+    #: disagree with it: with no ledger rows at all it said "unknown", and a
+    #: camera that failed without a `camera_fault` row read as well.
+    #:
+    #: The written field wins; the derivation stays ONLY as the answer when
+    #: `room_now` has no row yet, and says which of the two it used.
     camera_ok = None
-    if fault is not None:
+    camera_ok_from = None
+    written = room.get("camera_ok")
+    if isinstance(written, bool):
+        camera_ok, camera_ok_from = written, "room_now"
+    elif fault is not None:
         camera_ok = (_age(fault.get("ts"), now) or 0.0) > RATE_WINDOW_S
+        camera_ok_from = "camera_fault age"
     elif ledger:
-        camera_ok = True                          # rows exist, none is a fault
+        camera_ok, camera_ok_from = True, "no camera_fault among the ledger rows"
     else:
         absent["world.camera_ok"] = (
-            "no ledger rows at all, so the absence of a camera_fault is not "
-            "evidence the camera is well")
+            "state.room_now has no camera_ok and there are no ledger rows at "
+            "all, so the absence of a camera_fault is not evidence the camera "
+            "is well")
 
     gist = newest("gist_call")
     if gist is None:
@@ -213,15 +238,35 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
 
     world = {
         "camera_ok": camera_ok,
+        #: WHICH of the two answered, because they can disagree and a reader of
+        #: the card needs to know it is looking at a written flag rather than an
+        #: inference from the ledger's silence.
+        "camera_ok_from": camera_ok_from,
         "room_age_s": _age(room.get("ts"), now),
-        "n_present": _num(room.get("n_present")) or _num(room.get("people_n")),
+        #: TASK 112 B.5, two faults in one expression. The `or` NULLED A
+        #: LEGITIMATE ZERO -- an empty room is the commonest state there is, and
+        #: `0 or None` is None, so "nobody is here" was served as "no writer
+        #: tells me" with a reason that was false. And the fallback key was dead:
+        #: `room.py:671` writes `people`, never `people_n`. Read the field, and
+        #: let 0 be 0.
+        "n_present": _num(room.get("n_present")),
         "objects_n": kind_n("object"),
+        #: True when the entity scan hit `ENTITY_CAP`, in which case EVERY
+        #: entity-derived count on this page is a floor and not a count --
+        #: `world.objects_n` here and `remember.people_n` below. One flag in
+        #: one place, because two copies of it could disagree.
+        "entities_capped": None if "entities" in failed else entities_capped,
         "gist_age_s": _age((gist or {}).get("ts"), now),
     }
     if world["room_age_s"] is None:
         absent["world.room_age_s"] = "state.room_now has no ts (or no row yet)"
     if world["n_present"] is None:
         absent["world.n_present"] = "state.room_now carries no n_present"
+    if world["entities_capped"] is None:
+        absent["world.entities_capped"] = absent["_table.entities"]
+    if world["camera_ok_from"] is None:
+        absent["world.camera_ok_from"] = absent.get(
+            "world.camera_ok", "no source answered")
     if world["objects_n"] is None:
         absent["world.objects_n"] = absent["_table.entities"]
 
@@ -246,7 +291,14 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         #: A label, not prose.
         "emotion": mood.get("emotion") if isinstance(mood.get("emotion"), str) else None,
         #: The drive NAMES and their levels; no free text.
-        "drives": {k: _num(v) for k, v in drives.items() if isinstance(v, int | float)}
+        #: TASK 112 B.5. **THIS PUBLISHED `{"ts": <epoch>}`** and nothing else.
+        #: The row is `{"ts": now, "levels": {...}, "chronic": {...}}`
+        #: (`mind_loop/residents.py:583`), so a comprehension over the TOP level
+        #: keeps the only scalar there -- the timestamp -- and served it as the
+        #: robot's drives. `residents.need_lane` reads `.get("levels")` at :555,
+        #: which is the writer's own sibling reader and was the check.
+        "drives": {k: _num(v) for k, v in (drives.get("levels") or {}).items()
+                   if isinstance(v, int | float)}
         or None,
         "rest": rest.get("state") if isinstance(rest.get("state"), str) else None,
     }
@@ -325,14 +377,24 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
         if isinstance(becoming.get("date"), str) else None,
         "episodes_n": _num(episodic.get("n"))
         or (len(episodic["episodes"]) if isinstance(episodic.get("episodes"), list) else None),
+        #: `or kind_n("person")` is kept deliberately: `mind.people`'s own `n`
+        #: is the gallery's count and the entity scan is the fallback, which is
+        #: a different measurement of the same thing rather than a dead key.
+        #: A legitimate 0 falling through to the scan's 0 is still 0.
         "people_n": _num(people.get("n")) or kind_n("person"),
-        "things_n": kind_n("thing") or kind_n("object"),
+        #: TASK 112 B.5: `things_n` IS GONE. It read
+        #: `kind_n("thing") or kind_n("object")` and **there is no `thing`
+        #: kind** -- the entities writer uses `object` and `person` -- so it
+        #: published the object count under a second name, already served as
+        #: `world.objects_n`. Two names for one number on one page is worse
+        #: than one, because a reader who sees them differ learns nothing and a
+        #: reader who sees them agree learns nothing either.
     }
     if remember["becoming_date"] is None:
         absent["remember.becoming_date"] = "state mind.becoming has no date yet"
     if remember["episodes_n"] is None:
         absent["remember.episodes_n"] = "state mind.episodic carries no count"
-    for name in ("people_n", "things_n"):
+    for name in ("people_n",):
         if remember[name] is None:
             absent[f"remember.{name}"] = absent["_table.entities"]
 
