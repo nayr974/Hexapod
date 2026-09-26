@@ -712,6 +712,58 @@ publish: B.0, B.0.1, B.0.2, B.1, B.0.3, the tr edge's writer; perception
 first, then the gated brain restart for the reader and the rhythm route.
 /dev/shm back to 911M.
 
+## B.1 BUILT and ON ORIGIN (2026-09-26 20:31Z record; gx10-2: 8aa73c47, merged 3209ca8d); the three sequences priced; RULINGS
+
+Union receipt before the push (B.0.1 had landed under it): lint clean, 6,619
+passed, three orders at 6,644 in 225 files. B.1: the residual is held until
+large enough to apply, then applied in full; total rotation over any span
+unchanged, arriving in fewer larger pieces; a pose gap drops the residual
+with the reference; threshold imported. Against the REAL module at 14 Hz the
+picture is never validated at any rate and a real person validates 0.285 s
+later at worst. Six mutants, 0 holes, mutant one today's code; two real gaps
+closed (the sequence test had exercised only the stand-in; `last_shift`
+reports what was APPLIED, gx10-2's own comment wrong); the conservation
+invariant is `emitted + pending == went in`. gx10-2 built B.1 first and then
+priced the sequences against the real module, stated. THE THREE SEQUENCES:
+(1) the FORK does not mint: two boxes far enough apart are two TRACKS (the
+tracker's IOU_MATCH) and the ledger still matches the second against the
+live pid and keeps one; two pids appear only when the embedder disagrees
+(60 px: 1 track 1 pid; 140 and 400 px: 2 tracks, 1 pid same face, 2 pids
+different face). So A.3's class A (164) is NOT geometric; it is on the drift
+path. (2) The DRIFT splits at cosine 0.43 while ANON_THETA is 0.48: a face
+below theta is still matched against the visit's `evidence`, filled by every
+generous match, so the cosine at which a person stops being themselves is
+where the evidence stops carrying them, lower than the constant and not
+derivable from it; a threshold change aimed at 0.48 aims at a number that is
+not the one deciding, and the in-memory hold and theta are ONE lever seen
+twice. (3) The MINT GUARD's price, none of it built: a picture on the wall
+minted today at 0.571 s, under the guard NEVER; a slowly moving real person
+minted today at 0.571 s, under the guard at 3.143 s (2.571 s late); presence
+does not move, both enter the room at 0.571 s, since admission counts
+detections and has nothing to do with the mint. Process note: the
+file-restore hazard bit a third time (an audit harness restored a snapshot
+predating a comment fix; caught by a diff); the harness snapshots at its own
+start now. gx10-2's A.2 list is empty.
+
+RULINGS. (1) A.3's class A is annotated as the drift path (gx10-1's next
+touch of results 113), and the sentence for Ryan is that his face under
+lighting is the whole of the largest class. (2) The perception publish goes
+when B.0.3 lands: B.0, B.0.1, B.0.2, B.0.3, B.1 and the tr edge's writer,
+perception first, then the gated brain restart for the edge's reader and
+the rhythm route; gx10-1 takes it at that point without further word. (3)
+For Ryan, the decision is now two numbers each: the mint guard, a wall
+picture never minted against a stranger's id arriving about 2.6 s later
+with presence unchanged; the in-memory hold, about a fifth of the pairs
+joined and nothing persisted, and since it is the same lever as theta the
+hold length is the knob, not the constant. (4) gx10-2's next, Ryan-
+independent: B.2, D.1's four pose columns on PERSON rows in `entities` (the
+writer in perception's room or people fold, the same `yaw_frame` discipline,
+the same migration-less path if the columns already exist on the table, a
+fixture by the writer), which gives the guard's fallback signal a pan
+cannot fake and the console's person page its bearing; then a structure
+pass over its own sections of results 113 so the file, not these messages,
+is the record of A.2 and B.1.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
