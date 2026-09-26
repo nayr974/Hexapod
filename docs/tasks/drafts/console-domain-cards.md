@@ -1173,12 +1173,20 @@ applied the rule to fixtures and not to my own census.
 ## 8. PER-ITEM VERDICTS, 2026-09-26 — how many of the twenty-six were real
 
 **HOW TO CITE THIS SECTION.** It has **two subsections numbered 8f and two
-numbered 8g** (`### 8f.` at lines 1387 and 1428; `### 8g.` at 1401 and 1491),
-written in two sittings. So a bare "§8f" or "§8g" does not resolve, and a reader
-who opens §8f at 1428 looking for D14 finds a section that never mentions it.
-Cite them as **§8f(1)** (1387, D14's young-field reading), **§8f(2)** (1428, the
-verdict lines updated on the rulings), **§8g(1)** (1401, what was still open) and
-**§8g(2)** (1491, groups 3 and 4 landing). They are not renumbered because §8h
+numbered 8g**, written in two sittings. So a bare "§8f" or "§8g" does not
+resolve, and a reader who opens the second §8f looking for D14 finds a section
+that never mentions it. Cite them by their TITLES, which do not move as this file
+grows: **§8f(1)** *"D14: my claim that the writer 'has never been called' was
+wrong"*, **§8f(2)** *"Verdict lines updated on the planning session's rulings"*,
+**§8g(1)** *"What is still open, and the gap this section found"*, and **§8g(2)**
+*"Groups 3 and 4 landed"*.
+
+*This note carried LINE NUMBERS in its first draft (`143d53dc`) and they were
+stale inside the commit that wrote them: inserting the note shifted every section
+below it by ten lines, so `### 8f.` had already moved from 1387 to 1403 and 1428
+to 1444 before the ink dried. The smallest possible instance of the rule that a
+reading is taken in the same call as the sentence quoting it — and a line number
+in a growing file is a reading.* They are not renumbered because §8h
 and §8i already cite "§8g" in prose and rewriting a citation is how a reference
 silently comes to mean the other one.
 
