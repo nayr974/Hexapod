@@ -150,7 +150,34 @@ def look_at_for(
         return None
     if not answer.get("found"):
         return None
-    yaw = answer.get("yaw_deg")
+    # TASK 111 D.6. The body's reader treats `yaw_deg` as ABSOLUTE -- it pulls
+    # head.yaw + body_yaw hard toward it (`consumer.py:247-249`,
+    # `manager.py:452-454`) -- and the route's `yaw_deg` is CAMERA-relative
+    # (`IDENTITY_TF`). They agree only at head yaw 0, so every look that
+    # resolved was off by exactly the current head yaw.
+    #
+    # The answer now carries the compensated angle beside it (task 111 D.1,
+    # migration 0017), taken at the tick the bearing was taken, with the pose
+    # it used. **`yaw_frame` is what decides, not the presence of a number**:
+    # that check is the whole of this fix, and reading `body_yaw_deg` without
+    # it would be the same defect with a different number in it.
+    #
+    # NO ARITHMETIC HERE, deliberately. The one subtraction lives in
+    # `room.py`, where the bearing and the pose are in hand at the same
+    # instant; a second spelling of it at this call site is how an axis ends
+    # up mirrored in one place and not the other. And the brain has only
+    # TODAY's head yaw, while this bearing may have been taken during another
+    # pan -- `located: false` is an answer from memory.
+    #
+    # `head_camera` falls through to exactly today's behaviour rather than
+    # refusing. Every row in the store reads `head_camera` until perception
+    # has run against a body reporting a pose, and refusing would turn the one
+    # look that resolves every eleven days into none.
+    frame = answer.get("yaw_frame") or "head_camera"
+    if frame == "body" and answer.get("body_yaw_deg") is not None:
+        yaw = answer.get("body_yaw_deg")
+    else:
+        yaw = answer.get("yaw_deg")
     if yaw is None:
         return None
     try:
@@ -159,9 +186,9 @@ def look_at_for(
         conf = 0.0
     if conf < min_conf:
         log.info(
-            "look_at: %r resolved at %.1f deg but bearing_conf %.3f is under "
-            "the Pi's own %.2f floor; no frame sent",
-            token, float(yaw), conf, min_conf,
+            "look_at: %r resolved at %.1f deg in %s but bearing_conf %.3f is "
+            "under the Pi's own %.2f floor; no frame sent",
+            token, float(yaw), frame, conf, min_conf,
         )
         return None
     # `kind` is served by the route only in the state that can also answer
@@ -171,6 +198,12 @@ def look_at_for(
     kind = answer.get("kind") or "object"
     if kind not in v2.LOOK_KINDS:
         kind = "raw"
+    # The frame is on the line so the first `[LOOK:` turns after a pose arrives
+    # are readable from the log alone, without going to the store to find out
+    # which branch answered.
+    log.info("look_at: %r -> %.1f deg in %s (head %s, pose age %s)",
+             token, float(yaw), frame,
+             answer.get("head_yaw_deg"), answer.get("pose_age_s"))
     return v2.build_look_at(
         yaw_deg=float(yaw),
         pitch_deg=0.0,

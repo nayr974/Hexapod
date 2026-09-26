@@ -314,3 +314,155 @@ def test_look_at_is_a_frame_the_robot_socket_carries_and_the_old_app_ignores():
     state = body_frames.BodyState()
     assert body_frames.apply(state, frame) is True
     assert state.last_look_at["kind"] == "object"
+
+
+# =====================================================================
+# 7. task 111 D.6: the frame the look is aimed in
+# =====================================================================
+
+
+def _with_pose(store, head_yaw_deg, *, key="obj:shelf:156", yaw=-0.6596):
+    """The shelf row as perception writes it once a body IS reporting a pose.
+
+    Written through `Store.set` with migration 0017's columns, which is what
+    `perception/objects.py:entity_rows` writes; `body_yaw_deg` is that
+    module's own arithmetic, `head_yaw - degrees(bearing)`.
+    """
+    import math
+
+    store.set("entities", key, {
+        "kind": "object", "label": "shelf", "yaw": yaw, "frame": "head_camera",
+        "last_seen": NOW, "confidence": 0.9896, "source": "head",
+        "body_yaw_deg": round(head_yaw_deg - math.degrees(yaw), 2),
+        "yaw_frame": "body", "head_yaw_deg": head_yaw_deg, "pose_age_s": 0.04,
+    }, writer="perception.objects")
+
+
+@pytest.mark.parametrize("head_yaw", [0.0, 30.0, -30.0])
+def test_a_look_is_aimed_in_the_body_frame_when_the_row_carries_one(store, head_yaw):
+    """TASK 111 D.6, the defect this whole slice is for.
+
+    The body's reader drives head+body yaw hard toward `yaw_deg` as an
+    ABSOLUTE angle; the route's `yaw_deg` is camera-relative. They agree only
+    at head yaw 0 -- which is why 0 is tested and is not enough on its own --
+    so every look that resolved was off by exactly the current head yaw.
+
+    The frame sent must now be the row's compensated angle, and it must be the
+    ROW's number: no arithmetic happens at the call site, so this asserts the
+    frame carries what the store holds rather than what a second derivation
+    would produce.
+    """
+    _with_pose(store, head_yaw)
+    frame = look_at_for(store, "shelf")
+    assert frame is not None
+    _valid(frame)
+    answer = pv.object_bearing(store, "shelf", persons=False)
+    assert answer["yaw_frame"] == "body"
+    assert frame["yaw_deg"] == answer["body_yaw_deg"]
+    # and it is NOT the camera-relative one, at the two angles where they differ
+    if head_yaw:
+        assert frame["yaw_deg"] != answer["yaw_deg"]
+
+
+def test_a_row_with_no_pose_is_aimed_exactly_as_it_was_before_d6(store):
+    """The fall-through, byte for byte.
+
+    Every object row in the store reads `head_camera` until perception has run
+    against a body reporting a pose, so this is the live path today. It must be
+    the behaviour this file asserted before D.6 existed -- the route's
+    `yaw_deg`, unchanged -- and NOT a refusal: refusing would turn the one look
+    that resolves every eleven days into none.
+    """
+    frame = look_at_for(store, "shelf")
+    assert frame is not None
+    answer = pv.object_bearing(store, "shelf", persons=False)
+    assert answer["yaw_frame"] == "head_camera"
+    assert answer["body_yaw_deg"] is None
+    assert frame["yaw_deg"] == answer["yaw_deg"]
+    assert frame == v2.build_look_at(
+        yaw_deg=answer["yaw_deg"], pitch_deg=0.0, kind="object",
+        label="shelf", hold_ms=LOOK_HOLD_MS, ts=frame["ts"])
+
+
+def test_the_frame_name_decides_and_not_the_presence_of_a_number(store):
+    """A row carrying a compensated angle under `head_camera` is aimed the OLD
+    way, and a row carrying none under `body` is too.
+
+    Reading `body_yaw_deg` because it is not null, without checking
+    `yaw_frame`, is the same defect with a different number in it -- so both
+    halves of that mistake are driven here.
+    """
+    store.set("entities", "obj:shelf:156", {
+        "kind": "object", "label": "shelf", "yaw": -0.6596, "frame": "head_camera",
+        "last_seen": NOW, "confidence": 0.9896, "source": "head",
+        # a number is present and the frame says it is NOT the one to use
+        "body_yaw_deg": 99.0, "yaw_frame": "head_camera",
+    }, writer="perception.objects")
+    answer = pv.object_bearing(store, "shelf", persons=False)
+    frame = look_at_for(store, "shelf")
+    assert frame["yaw_deg"] == answer["yaw_deg"] != 99.0
+
+    store.set("entities", "obj:shelf:156", {
+        "kind": "object", "label": "shelf", "yaw": -0.6596, "frame": "head_camera",
+        "last_seen": NOW, "confidence": 0.9896, "source": "head",
+        # the frame claims `body` and there is no angle to read
+        "body_yaw_deg": None, "yaw_frame": "body",
+    }, writer="perception.objects")
+    frame = look_at_for(store, "shelf")
+    assert frame is not None
+    assert frame["yaw_deg"] == pv.object_bearing(store, "shelf", persons=False)["yaw_deg"]
+
+
+def test_the_look_line_says_which_frame_it_aimed_in(store, caplog):
+    """So the first `[LOOK:` turns after a pose arrives are readable from the
+    log alone, without going to the store to find out which branch answered."""
+    import logging
+
+    _with_pose(store, 30.0)
+    with caplog.at_level(logging.INFO, logger="brain.body.look"):
+        assert look_at_for(store, "shelf") is not None
+    line = "\n".join(r.getMessage() for r in caplog.records)
+    assert "in body" in line, line
+    caplog.clear()
+    store.set("entities", "obj:shelf:156", {
+        "kind": "object", "label": "shelf", "yaw": -0.6596, "frame": "head_camera",
+        "last_seen": NOW, "confidence": 0.9896, "source": "head",
+        "body_yaw_deg": None, "yaw_frame": "head_camera",
+    }, writer="perception.objects")
+    with caplog.at_level(logging.INFO, logger="brain.body.look"):
+        assert look_at_for(store, "shelf") is not None
+    assert "in head_camera" in "\n".join(r.getMessage() for r in caplog.records)
+
+
+def test_the_call_site_does_no_geometry_of_its_own():
+    """The one subtraction lives in `perception/room.py`, where the bearing and
+    the head pose are in hand at the same instant.
+
+    **This is asserted over the source and not over behaviour, because
+    behaviour cannot see it.** A re-derivation at this call site from the
+    answer's OWN `head_yaw_deg` and `azimuth_rad` produces exactly the number
+    the row already carries -- they were written from one instant -- so a
+    mutation that re-derives passes every test in this file. What is wrong with
+    it is not the answer but the SECOND SPELLING: two copies of one geometry is
+    how an axis ends up mirrored in one place and not the other, which is the
+    fault task 111 D.6 is fixing in the first place. A weaker guarantee than a
+    driven one, and named as weaker.
+    """
+    import ast
+    import inspect
+    import textwrap
+
+    from brain.body import look as look_mod
+
+    src = textwrap.dedent(inspect.getsource(look_mod.look_at_for))
+    body = ast.parse(src)
+    for node in ast.walk(body):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            assert node.value.id != "math", "look_at_for does geometry of its own"
+        if isinstance(node, ast.Name):
+            assert node.id not in {"degrees", "radians", "atan2"}, node.id
+    # and it never reads the raw bearing: the angle it sends is one the route
+    # already decided, under a frame the route already named.
+    consts = {n.value for n in ast.walk(body)
+              if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    assert "azimuth_rad" not in consts, "look_at_for reaches for the raw bearing"

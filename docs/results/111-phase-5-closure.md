@@ -179,3 +179,54 @@ which is the truth about them, and a perception writing the four into a brain
 still on 16 is refused by the column check, not accepted silently. Nothing on the
 robot changes behaviour from this landing: `look.py` is untouched, and it is D.6
 that reads the new angle.
+
+## D.6 built: the look aimed in the frame the row names (2026-09-26, gx10-2)
+
+`look.py` reads the compensated angle when `yaw_frame` says `body`, and falls
+through to exactly today's behaviour when it says `head_camera`. **`yaw_frame`
+is what decides, not the presence of a number**: reading `body_yaw_deg` because
+it happens to be non-null would be the same defect with a different number in
+it. No arithmetic at the call site -- the one subtraction stays in `room.py`,
+where the bearing and the pose are in hand at the same instant.
+
+**Falling through rather than refusing** is planning's ruling and the right one:
+every object row in the store reads `head_camera` until perception has run
+against a body reporting a pose, so refusing would turn the one look that
+resolves every eleven days (gx10-1: 384 `look_at:` lines, 383 resolved to
+nothing, 1 frame emitted) into none.
+
+**The frame is on the log line** -- `look_at: 'shelf' -> 2.2 deg in body (head
+30.0, pose age 0.04)` -- so the first `[LOOK:` turns after a pose arrives are
+readable from the log alone, without going to the store to find out which branch
+answered.
+
+### Seen to fail first, and one thing behaviour cannot see
+
+Five mutants, **0 holes, 0 broken**:
+
+    pre-D.6: the camera angle sent as absolute (today's defect)  -> 4 red
+    the NUMBER decides instead of the frame                      -> 1 red
+    head_camera REFUSES instead of falling through               -> 10 red
+    arithmetic at the call site                                  -> 1 red
+    the frame left off the log line                              -> 1 red
+
+Head yaw 0 is tested and is **not sufficient on its own**: it is the one angle
+at which the camera frame and the body frame agree on the number, so it catches
+the defect only through `yaw_frame`. +30 and -30 are the ones that catch the
+angle, and both signs are tested because a mirrored axis passes every test that
+only ever looks one way.
+
+**The fourth mutant scored a hole on the first run, and it was not a gap in the
+tests.** A re-derivation at the call site from the answer's OWN `head_yaw_deg`
+and `azimuth_rad` produces exactly the number the row already carries -- they
+were written from one instant -- so it is not a behavioural difference at all
+and no driven test can see it. What is wrong with it is the SECOND SPELLING:
+two copies of one geometry is how an axis ends up mirrored in one place and not
+the other, which is the fault D.6 exists to fix. It is asserted over the source
+instead (`look_at_for` parses to no `math.`, no `degrees`/`radians`/`atan2`, and
+no reach for `azimuth_rad`), and the test says in its own docstring that this is
+a weaker guarantee than a driven one.
+
+The byte-for-byte fall-through is asserted by rebuilding the frame with
+`v2.build_look_at` from the route's own `yaw_deg` and comparing whole frames,
+not fields.
