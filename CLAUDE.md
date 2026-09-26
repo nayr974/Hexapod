@@ -746,6 +746,16 @@ other worker's box; a brief names the box it is for.
   breaking one route by hand and watching its known tests fail (task 112
   B.4, gx10-2). pytest verdicts are read from anchored `FAILED ` and
   `ERROR ` lines, never a summary parsed from a guessed position.
+  And the audit runs its test on the UNMUTATED file first and stops if it
+  is red: on 2026-09-26 a strengthened test was red on the original (an
+  inline card instead of the helper), so six mutants scored as caught with
+  none tested, and the output was indistinguishable from a good audit (task
+  112's entity pages, gx10-2; found by the whole-tree gate). A failing
+  baseline proves nothing and looks like proving everything. And a harness
+  that RESTORES a file after mutating it can un-write work landed since its
+  snapshot with the suite still green (the same day, the C.3 harness
+  reverted the entity pages); after any such harness the file is diffed
+  against what is expected to be there, never trusted to a green run.
 - A reader's test fixture is BUILT BY CALLING THE WRITER, never by
   hand-writing a dict shaped like the row: on 2026-09-26 a console read
   found keys landed the day before that a row census said no writer had

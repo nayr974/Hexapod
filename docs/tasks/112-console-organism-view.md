@@ -1101,6 +1101,49 @@ phases. Ryan has the Act and Feel shots. Next: the entity pages for objects
 and people, every picker checked against its route before a line of
 rendering.
 
+## The entity pages ON ORIGIN; Part C's build CLOSED (2026-09-26 16:39Z record; gx10-2: 4eed0548, merged 61d5687c, both ancestors here); C.5 RULED
+
+Gates: lint clean; 6,558 passed, 25 skipped, 1 xfailed; three orders green at
+6,583 in 224 files. Size 153,872 B / 45,549 B gzipped; longest line 522 in
+every phase. Built: one shape drawn twice (`entityHead`, `kpis`,
+`rawBlock`, `missingList` shared), reached by clicking a key in World's
+collections and checked that way in the render; every picker checked
+against its route first (`/api/perception/person` lists `also_keyed`,
+`events`, `missing`; `/api/state/entities/{key}` answers `row`;
+`object_bearing` a flat dict). The object page shows D.1's four (camera
+yaw, body yaw beside its `yaw_frame`, the head pose used, its age) and says
+in words when a look at this row is aimed in the camera frame; the person
+page shows the rekey ladder as links and a story that sees across the
+`tr:` to `anon:` rung. Three render-found defects fixed (`appendChild(null)`
+killing the object page after one card; a dash with an empty tooltip; a
+list through `String()` rendering blank for 0); rendered against seeded,
+empty, and a nonexistent key, 0 errors. THE FINDING: gx10-2's first
+entity-page mutation audit was WORTHLESS and looked like a good one: the
+strengthened uniform-shape test was red on the UNMUTATED file (an inline
+Raw card instead of `card("Raw", …)`), so all six mutants scored as caught
+with none tested; the whole-tree gate found it and the audit could not by
+construction. Both harnesses now run the test on the unmutated file FIRST
+and stop if it is red; C.3's audit re-run under the guard stands (7 of 7);
+this slice is 7 of 7 with a real baseline, which exposed one real hole
+(two raw blocks on the person page; dropping one still satisfied "the
+helper is named somewhere"; the test counts now). And the OLDER C.3 harness,
+run afterwards, restored `console/index.html` to its own snapshot, silently
+reverting the entity pages with the suite still green; caught by a diff
+against the expected file. A harness that restores a file can un-write
+work; the check is a diff, not a green suite. Both in CLAUDE.md.
+RULED next for gx10-2, C.5: (1) the heat row is drawn or deleted: read
+`mind/rhythm.py` (state `mind.rhythm_baseline` and `mind.rhythm_now`, the
+occurrence ledger) at the WRITER first; if the 7x48 grid has a writer, a
+`/api/mind/rhythm` route (guarded, in the contract, fixture by the writer)
+and a Think panel drawing the heat row with `cell` marked; if it has none,
+the primitive is deleted with the reason, not kept as an unused shape. (2)
+Settings' backend and danger ops are NOT built: danger ops are Ryan's to
+want (his "leave for now" family), listed as ABSENT with the reason. (3)
+results 112 brought to the brief's structure with Part C's receipts,
+sizes per phase, the render harness's guard and the snapshot-restore
+finding, so the results file is the record and not these messages. Then
+gx10-2 holds for the Phase 6 brief, which the planning session writes.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
