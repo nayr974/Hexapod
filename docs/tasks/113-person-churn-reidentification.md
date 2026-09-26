@@ -251,6 +251,30 @@ continuous notion (`DWELL_CONTINUOUS_GAP_S` 5.0), the 20 s + attentive cell
 required to reproduce 360 of 384, and re-sighting measured off the last
 sighting.
 
+## Ryan's word (2026-09-26 17:33Z, verbatim): "Most of the face ids have been false positives unfortunately"
+
+This changes Part B's order. The `id:` resolutions (gallery matches at
+`MATCH_THRESHOLD` 0.4 cosine, top-3 mean, a RRRobot carry per gallery.py's
+docstring) are mostly WRONG by the only ground truth there is, so: (1)
+banking MORE faces (option i) into a matcher that mislabels would make the
+robot wrong more often, not less, and is off the table until the matcher's
+precision is measured and fixed; (2) Part A's "every multi-key visit
+resolved to at most one identity" counted resolutions that may themselves
+be false, so it is a statement about the labels, not about the people; (3)
+the matcher's precision is measured BEFORE any re-identification lever:
+A.4 (gx10-1, read-only): the distribution of the gallery's match score and
+cosine on every `person.identity_resolved` row and every `known` vote the
+store keeps (by `id:<n>`, never the name), the gallery's enrolled persons
+and prototypes per label (as counts), how many enrolment prototypes each
+label has and their age, and the score histogram against the 0.4 line, so
+a threshold at which the known-true matches (Ryan's own, when he says
+which) separate from the rest can be read if it exists; plus the count of
+distinct `id:` labels ever resolved and how many of them Ryan enrolled. The
+question to Ryan, asked once: which way the false positives run (strangers
+named as a known person, or known people named as each other), and whether
+he wants the robot to stop naming people until the matcher is measured. His
+answer sets Part B.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
