@@ -657,3 +657,30 @@ builds the index on the COPY in `/dev/shm` by default, and leaves it for
 inspection. gx10-1 reads `mincore` on the engine's shard before and after that
 run, and that number -- not my argument, and not the ~20 MB estimate -- decides
 whether the real apply needs an announced outage or can go at any quiet moment.
+
+### The index changed the implicit row ORDER, and eight tests found it
+
+The whole-tree run went red in three files B.6 never touched:
+`test_body_telemetry.py` (five), `test_body_pose_out.py`, `test_mind_intent_gate.py`.
+Every one of them read `query("ledger", where={"source": ...})` with **no
+`order`** and asserted the order rows were written in. That worked while the read
+was a table scan; the planner now prefers `ledger_source_event_id` for a
+`source=` filter and its rows come back newest-first within an event, so
+`[True, False]` became `[False, True]`.
+
+**No production reader is affected, and that was checked rather than assumed.**
+Every `query("ledger", ...)` in `brain/`, `mind/` and `perception/` passes
+`order="id desc"` -- my first grep suggested otherwise and was matching the first
+line of wrapped calls, so I read each one. The two that pass no order filter by
+`id`, which uses the primary key and cannot pick this index.
+
+The eight tests now pass `order="id asc"` and say why. They were asserting
+something the store never promised: `docs/contracts/store.md` documents no
+default order, and it now says so **explicitly**, because the fact had to be
+learned from eight simultaneous failures rather than read. That note is the
+durable part of this finding -- the next index added for any reason will change
+some un-ordered read, and nothing will warn.
+
+This is also the clearest argument for the whole-tree gate. Every targeted test I
+wrote for B.6 passed; the regression was in three files about the body and the
+mind, and only `make test` could see it.

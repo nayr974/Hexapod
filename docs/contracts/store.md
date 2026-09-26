@@ -31,6 +31,15 @@ class Store:
               order: str | None = None, limit: int | None = None) -> list[Row]
 ```
 
+- **`query` WITHOUT `order` HAS NO ORDER.** Stated here since 2026-09-26
+  (task 112 B.6) because it had to be learned: `query` used to come back in
+  insertion order in practice, being a table scan, and eight tests asserted that
+  without asking for it. Migration 0016 added an index the planner prefers for a
+  `source=` filter, its rows arrive newest-first within an event, and those eight
+  went red at once. **A reader that cares about order passes `order`**; an index
+  added for any reason may change what an un-ordered read returns, and nothing
+  will warn.
+
 - `get`, `set` are for keyed tables (`state`, `knobs`, `speaker_bindings`,
   `entities`, `jobs`, `face_prototypes`).
 - `append` is for append-only tables (`turns`, `runs`, `tool_calls`,

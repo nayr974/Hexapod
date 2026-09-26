@@ -161,7 +161,14 @@ def test_intent_call_event_is_distinguishable_from_the_scheduler_shape():
 
 
 def _rows(store):
-    rows = store.query("ledger", where={"source": "intent"}, limit=100)
+    #: TASK 112 B.6: `order="id asc"` is EXPLICIT now. It was implicit, and
+    #: migration 0016's index changed what implicit means: `query` promises no
+    #: default order (`docs/contracts/store.md`), the planner now prefers
+    #: `ledger_source_event_id` for a `source=` filter, and its rows come back
+    #: newest-first within an event. These assertions were always about the
+    #: order rows were WRITTEN in, and now they say so.
+    rows = store.query("ledger", where={"source": "intent"},
+                       order="id asc", limit=100)
     return [(r["json"] if isinstance(r, dict) else r.json) or {} for r in rows
             if ((r["json"] if isinstance(r, dict) else r.json) or {}).get("event")
             == residents.INTENT_CALL_EVENT]

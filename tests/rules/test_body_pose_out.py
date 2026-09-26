@@ -248,7 +248,9 @@ def _feed_brain(frames, store):
 def _pose_rows(store):
     return [
         row["json"]
-        for row in store.query("ledger", where={"source": LEDGER_SOURCE})
+        #: TASK 112 B.6: explicit `order` -- see test_body_telemetry.py:66.
+        for row in store.query("ledger", where={"source": LEDGER_SOURCE},
+                               order="id asc")
         if row["json"].get(bk.EVENT) == bk.BODY_POSE_EVENT
     ]
 

@@ -63,7 +63,14 @@ def _feed(frames, *, store, telemetry=None, session_id="reachy"):
 
 
 def _ledger(store, event=None):
-    rows = [r["json"] for r in store.query("ledger", where={"source": LEDGER_SOURCE})]
+    #: TASK 112 B.6: `order="id asc"` is EXPLICIT now. It was implicit, and
+    #: migration 0016's index changed what implicit means: `query` promises no
+    #: default order (`docs/contracts/store.md`), the planner now prefers
+    #: `ledger_source_event_id` for a `source=` filter, and its rows come back
+    #: newest-first within an event. These assertions were always about the
+    #: order rows were WRITTEN in, and now they say so.
+    rows = [r["json"] for r in store.query(
+        "ledger", where={"source": LEDGER_SOURCE}, order="id asc")]
     return [r for r in rows if event is None or r.get(bk.EVENT) == event]
 
 
@@ -316,7 +323,8 @@ def test_every_row_is_written_where_recall_cannot_reach_it(tmp_path):
     store = Store.open(tmp_path / "hexapod.db")
     _feed([pose_frame(), _valid({"type": "imu_event", "ts": "2026-09-14T06:00:04.000Z",
                                  "event": "tilt", "magnitude": None})], store=store)
-    rows = store.query("ledger", where={"source": LEDGER_SOURCE})
+    rows = store.query("ledger", where={"source": LEDGER_SOURCE},
+                       order="id asc")  # B.6: explicit, see :66
     assert rows and {r["writer"] for r in rows} == {WRITER}
     assert LEDGER_SOURCE not in set(LEDGER_SOURCES)
 
@@ -382,7 +390,8 @@ def test_the_row_avoids_all_three_ledger_traps(tmp_path):
 
     store = Store.open(tmp_path / "hexapod.db")
     _feed([speaker_frame("r0000000000cc")], store=store)
-    raw = [r for r in store.query("ledger", where={"source": LEDGER_SOURCE})][0]
+    raw = [r for r in store.query("ledger", where={"source": LEDGER_SOURCE},
+                                  order="id asc")][0]  # B.6: explicit
 
     row = raw["json"]
     assert isinstance(row, dict), (
