@@ -217,6 +217,7 @@ __all__ = [
     "PERSON_ENTER",
     "PERSON_IDENTITY_RESOLVED",
     "PERSON_KEY_MIGRATED",
+    "PERSON_MINTED",
     "PERSON_LEAVE",
     "PERSON_REAPPEAR",
     "RETIRED_WRITE_SUMMARY",
@@ -455,6 +456,25 @@ PERSON_IDENTITY_RESOLVED = "person.identity_resolved"
 #: resolved" lines in ROOM.md for strangers -- a change to what the robot is
 #: told about its own room, made as a side effect of an audit field.
 PERSON_KEY_MIGRATED = "person.key_migrated"
+#: TASK 113 B.0.2: one row per MINT, and the number it exists for is the one
+#: history never wrote. `_assign_one` `continue`s past every pid under its bar,
+#: so the cosine a refused match scored was retained nowhere -- and of 164
+#: churn pairs where the ledger held a face LIVE while minting another pid,
+#: the store cannot say whether the match failed narrowly or not at all.
+#:
+#: Counts and flags only: `best_cos`, `best_pid`, `best_was_live`, `live_pids`,
+#: `theta`, `reason`, and the TRACK's `status` and `motion_validated` at that
+#: moment, which together price the mint guard Part B would propose. No
+#: embedding and no vector.
+#:
+#: `reason` has two values and not three. The mint path cannot refuse for
+#: concurrency -- `_live_tokens` is consulted only in the merge and consolidate
+#: paths -- so `concurrent` is not emitted, and `best_was_live` carries that
+#: fact without the row claiming a refusal that never happened.
+#:
+#: NOT in `ROOM_EVENT_TYPES`: this is an instrument, and ROOM.md does not need
+#: a line saying a stranger was minted.
+PERSON_MINTED = "person.minted"
 OBJECT_ENTER = "object.enter"
 OBJECT_LEAVE = "object.leave"
 OBJECTS_REHYDRATED = "objects.rehydrated"

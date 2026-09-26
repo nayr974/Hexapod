@@ -586,6 +586,10 @@ class AnonLedger:
         #: number the results quote to say how much banking the floor stopped.
         self.bank_withheld = 0
         self.evidence_expired = 0
+        #: TASK 113 B.0.2: one record per mint, drained by `PersonsStage` each
+        #: tick, which is the only object that also holds the track and can say
+        #: what its status was. Never read by anything that decides.
+        self.mints: list[dict[str, Any]] = []
         #: TASK 35 PART C.1: `retired pid -> {into, at, absorbed, refused}`.
         #: A pid that resolved to a labelled person and was folded into that
         #: person's one bank. Kept for the life of the process, published in
@@ -672,8 +676,17 @@ class AnonLedger:
         # 1. the best person, each against its OWN bar: rules 5, "Hysteresis" --
         #    a person matched within 1.5 s is preferred at theta - 0.05.
         best_pid, best_cos, best_recent = None, -2.0, False
+        #: TASK 113 B.0.2. The best cosine against EVERY live pid, kept beside
+        #: the match and changing nothing about it. The loop below `continue`s
+        #: past anything under its bar, so the score that was REFUSED was never
+        #: retained anywhere -- which is why the store cannot say, of 164 churn
+        #: pairs, whether the match failed narrowly or not at all. It is
+        #: recorded here so a mint can carry the number it was refused at.
+        any_pid, any_cos = None, -2.0
         for pid, person in self.persons.items():
             cos = person.best_cos(o.embedding)
+            if cos > any_cos:
+                any_pid, any_cos = pid, cos
             recent = (now - person.last_matched) <= ANON_HYSTERESIS_WINDOW_S
             bar = self.theta - ANON_HYSTERESIS_OFFSET if recent else self.theta
             if cos < bar:
@@ -779,7 +792,28 @@ class AnonLedger:
         # 3. mint: rules 5, "8 consistent provisional hits within 5.0 s".
         window = [v for v in cluster.vectors if now - v[2] <= MINT_WINDOW_S]
         if len(window) >= MINT_FRAMES:
-            return self._mint(cluster, now)
+            pid = self._mint(cluster, now)
+            #: TASK 113 B.0.2: WHAT THE MINT WAS REFUSED AT, recorded at the
+            #: one moment the numbers exist. Counts and flags; no embedding and
+            #: no vector ever leaves this object.
+            #:
+            #: `reason` has two values and not three. The mint path CANNOT
+            #: refuse for concurrency: `_live_tokens` is not consulted anywhere
+            #: between the match search and the mint, only in the merge and
+            #: consolidate paths (`:915`, `:1007`). `best_was_live` carries the
+            #: fact instead, so a reader can still see whether a concurrent
+            #: exclusion would have applied without the row claiming a refusal
+            #: that never happened.
+            self.mints.append({
+                "pid": pid,
+                "live_pids": len(self.persons) - 1,
+                "best_cos": None if any_pid is None else round(float(any_cos), 4),
+                "best_pid": any_pid,
+                "best_was_live": bool(any_pid in self._live_tokens) if any_pid else False,
+                "reason": "none_live" if any_pid is None else "theta",
+                "theta": self.theta,
+            })
+            return pid
         return cluster.prov_id
 
     def _mint(self, cluster: Provisional, now: float) -> str:

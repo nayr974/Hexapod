@@ -90,19 +90,50 @@ def test_a_picture_on_the_wall_is_minted_and_admitted_and_banked():
     assert p.banked >= 1, "the phantom did not reach a durable bank"
 
 
-def test_nothing_outside_the_tracker_reads_motion_validated():
-    """The claim the sequence above rests on, asserted over the source.
+def _gated_on(source: str, name: str) -> bool:
+    """Does `name` appear in the TEST of any branch in this source?
+
+    A substring check cannot tell a guard from a recorder, and after task 113
+    B.0.2 `people.py` legitimately READS `motion_validated` to put it on the
+    mint row. What must stay true is that nothing outside the tracker DECIDES
+    on it -- so the question is whether the identifier reaches a conditional,
+    not whether it occurs.
+    """
+    import ast
+    import textwrap
+
+    tree = ast.parse(textwrap.dedent(source))
+    for node in ast.walk(tree):
+        tests = []
+        if isinstance(node, (ast.If, ast.While, ast.IfExp)):
+            tests = [node.test]
+        elif isinstance(node, ast.comprehension):
+            tests = list(node.ifs)
+        for test in tests:
+            for inner in ast.walk(test):
+                if isinstance(inner, ast.Name) and inner.id == name:
+                    return True
+                if isinstance(inner, ast.Attribute) and inner.attr == name:
+                    return True
+    return False
+
+
+def test_nothing_outside_the_tracker_DECIDES_on_motion_validated():
+    """The claim the phantom sequence rests on, asserted over the source.
 
     `motion_validated` gates the `unknown_stable` transition and nothing else.
-    If a guard is ever added in `people.py` or `persons.py` that reads it, this
-    test fails and the phantom sequence's premise has to be re-read.
+    B.0.2 added a READER of it in `people.py` -- the mint row carries the flag
+    so the guard can be priced -- and a reader is not a gate. If either module
+    ever BRANCHES on it, this fails and the sequence's premise has to be
+    re-read.
     """
     import inspect
 
     from perception import people, persons
 
-    for module in (people, persons):
-        assert "motion_validated" not in inspect.getsource(module), module.__name__
+    assert "motion_validated" not in inspect.getsource(persons)
+    assert not _gated_on(inspect.getsource(people), "motion_validated"), (
+        "people.py now decides on motion_validated")
 
 
 @pytest.mark.parametrize("pan,compensated,validated", [
@@ -176,3 +207,101 @@ def test_the_provisional_ttl_is_what_splits_a_live_track():
     ttl = S.LIVE["PROV_TTL_S"]
     assert len(S.sweep_occlusion(ttl - 2.0).pids) == 1
     assert len(S.sweep_occlusion(ttl + 2.0).pids) == 2
+
+
+# ------------------------------- task 113 B.0.2: the person.minted instrument
+
+
+def _mints(run_ticks, *, ticks=40, then=None):
+    """Drive a rig and collect every `person.minted` event it emitted."""
+    rig = S.Rig()
+    rows = []
+    for _ in range(ticks):
+        rig.tick([run_ticks()])
+        rows += [e for e in rig.stage.last_events if e.type == "person.minted"]
+    for _ in range(0 if then is None else ticks):
+        rig.tick([then()])
+        rows += [e for e in rig.stage.last_events if e.type == "person.minted"]
+    return rows
+
+
+def test_a_mint_records_the_cosine_it_was_refused_at():
+    """TASK 113 B.0.2, and this is the number history never wrote.
+
+    `_assign_one` `continue`s past every pid under its bar, so the score a
+    refused match got was retained NOWHERE -- and of 164 churn pairs where the
+    ledger held a face live while minting another pid, the store cannot say
+    whether the match failed narrowly or not at all (Part A.3).
+    """
+    rows = _mints(lambda: S.face(1200.0, emb=S.A),
+                  then=lambda: S.face(1200.0, emb=S.drifted(S.A, 0.3)))
+    assert len(rows) == 2, [r.detail for r in rows]
+    first, second = rows[0].detail, rows[1].detail
+
+    assert first["reason"] == "none_live" and first["best_cos"] is None
+    assert first["live_pids"] == 0
+
+    assert second["reason"] == "theta"
+    assert second["best_cos"] == pytest.approx(0.3, abs=0.01)
+    assert second["live_pids"] == 1
+    assert second["theta"] == S.LIVE["ANON_THETA"]
+    assert second["best_pid"] is not None
+
+
+def test_the_mint_row_carries_the_tracks_status_and_motion_flag():
+    """The two fields that PRICE the guard. A proposal of the form "mint only
+    at `unknown_stable` or `known`" refuses every `identifying`-only mint, and
+    that includes a real person who never moves four compensated pixels. These
+    two fields together turn that cost into a count."""
+    rows = _mints(lambda: S.face(1200.0, emb=S.A))
+    assert rows, "a still face minted nothing"
+    detail = rows[0].detail
+    assert detail["status"] == "identifying"
+    assert detail["motion_validated"] is False
+
+
+def test_the_mint_row_carries_no_embedding():
+    """Counts and flags. A vector on a ledger row is a face in the store."""
+    rows = _mints(lambda: S.face(1200.0, emb=S.A),
+                  then=lambda: S.face(1200.0, emb=S.drifted(S.A, 0.0)))
+    for row in rows:
+        blob = repr(row.detail)
+        assert "array" not in blob and "ndarray" not in blob
+        for key, value in row.detail.items():
+            assert isinstance(value, (str, int, float, bool, type(None))), key
+
+
+def test_the_mint_reason_never_claims_a_refusal_that_cannot_happen():
+    """`concurrent` is NOT one of the values, and that is a finding rather than
+    an omission: `_live_tokens` is not consulted anywhere between the match
+    search and the mint -- only in the merge and consolidate paths -- so the
+    mint path cannot refuse for concurrency. The fact is carried by
+    `best_was_live` instead, so a reader can still see whether a concurrent
+    exclusion would have applied without the row claiming one did."""
+    import inspect
+
+    from perception import persons
+
+    src = inspect.getsource(persons.AnonLedger._assign_one)
+    # B.0.2 RECORDS whether the best pid was live (`best_was_live`), so the
+    # identifier occurs here now. What must not happen is the mint path
+    # DECIDING on it -- that would be a third refusal reason.
+    assert not _gated_on(src, "_live_tokens"), (
+        "the mint path now decides on the live tokens; `reason` may need a "
+        "third value and this test's premise has to be re-read")
+    rows = _mints(lambda: S.face(1200.0, emb=S.A),
+                  then=lambda: S.face(1200.0, emb=S.drifted(S.A, 0.0)))
+    for row in rows:
+        assert row.detail["reason"] in ("theta", "none_live")
+        assert "best_was_live" in row.detail
+
+
+def test_the_minted_row_is_not_a_room_event():
+    """It is an instrument. ROOM.md does not need a line saying a stranger was
+    minted, and putting it in `ROOM_EVENT_TYPES` would change what the robot is
+    told about its own room as a side effect of adding a counter."""
+    from perception.people import ROOM_EVENT_TYPES
+    from perception.row_keys import PERSON_MINTED
+
+    assert PERSON_MINTED == "person.minted"
+    assert PERSON_MINTED not in ROOM_EVENT_TYPES

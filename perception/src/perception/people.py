@@ -1066,6 +1066,32 @@ class PersonsStage:
         #: them; nothing gates on them.
         self.merges: list[dict[str, Any]] = []
 
+    def _minted_rows(self, now: float) -> list[Event]:
+        """One `person.minted` event per mint this tick, drained from the
+        ledger and joined to the track that caused it.
+
+        The join is by pid: `assign_tick` has just written each track's `pid`,
+        so the track holding the new pid is the one that minted it. A mint with
+        no track -- which nothing produces today -- carries nulls rather than a
+        guess, because a status this object did not read is not a status.
+        """
+        out: list[Event] = []
+        by_pid = {t.pid: t for t in self.tracker.live() if t.pid}
+        for row in self.ledger.mints:
+            track = by_pid.get(row["pid"])
+            out.append(Event(
+                "person.minted", now, f"anon:{row['pid']}",
+                pid=row["pid"],
+                detail={
+                    **{k: v for k, v in row.items() if k != "pid"},
+                    "status": None if track is None else str(track.status),
+                    "motion_validated": None if track is None
+                                        else bool(track.motion_validated),
+                },
+            ))
+        self.ledger.mints.clear()
+        return out
+
     # ---- stage: assign ---------------------------------------------------
 
     def assign_stage(self, slot: Any) -> None:  # noqa: ARG002 -- the slot is the tick's, the faces are the stage's
@@ -1171,8 +1197,18 @@ class PersonsStage:
         # 2b. TASK 35 PART C.1: one bank per person, kept.
         self._merge_resolved_pids(now)
 
-        # 3. the room model (rules 1, 5, 6, 7).
+        #: TASK 113 B.0.2: THE MINT'S OWN ROW, assembled here because this is
+        #: the only object that holds both halves of it. The ledger knows the
+        #: cosine it refused and how many pids were live; the TRACKER knows the
+        #: status and whether the bbox ever moved. A guard proposal of the form
+        #: "mint only at `unknown_stable` or `known`" is priced by exactly
+        #: these two fields together, and neither object can write the row
+        #: alone.
+        #:
+        #: Counts and flags. No embedding, no vector, no bbox.
+        minted = self._minted_rows(now)
         self.last_events = self.people.tick(self.tracker.live(), now)
+        self.last_events = list(self.last_events) + minted
 
         # 4. the wakes: one per anon person at 20 s dwell (rules 5), plus any
         #    `arrival:<name>` the room model decided (rules 7). Delivery is
