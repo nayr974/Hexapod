@@ -897,6 +897,19 @@ command whenever he rules; (2) the person page's MINT STORY: the
 score, the reason, status, motion flag, live-pid count) so he can see why
 each stranger was created; picker checked against the route first.
 
+## B.2, B.1.1, the pair sweep and C.1 ON ORIGIN (2026-09-26 23:42Z record; gx10-2: 0548c80b, merged 2af0bab0; e12244d0; all ancestors here)
+
+0548c80b carries B.2 (the four pose columns on person rows in room.py), B.1.1
+(`held` and `bumps_from_residual` in body_pose.py's HeadPoseMotion counters)
+and the pair sweep's harness rows. e12244d0 is C.1, the acceptance
+instrument as `tools/churn_metric.py` (316 lines) with
+`tests/rules/test_tools_churn_metric.py` (207) and a results 113 section.
+The second perception publish is now due on gx10-1 (B.2, B.1.1), then the
+gated brain restart for the person page's four fields; the first tick row's
+`held` and `bumps_from_residual` and the first person row's `yaw_frame` read
+from the new child's own pid. Then gx10-2's next is the person page's mint
+story.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

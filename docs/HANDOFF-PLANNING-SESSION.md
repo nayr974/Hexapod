@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 23:42Z: 113 B.2, B.1.1 and the pair sweep (gx10-2, 0548c80b) and C.1, tools/churn_metric.py (e12244d0), on origin. The second perception publish and brain restart are due on gx10-1; gx10-2 to the person page's mint story. Check-in 23:41Z: both boxes active within the hour, no nudge
+
 ## 2026-09-26 21:43Z: 113 B.2, B.1.1 and the pair sweep built on gx10-2, one union receipt running, push ~25 min out. The pair sweep corrects my summary: the hold turns NEVER into AT THETA (whether a returning face can rejoin at all), the window widens how far it may have drifted (to 0.43); Ryan is asked for both, each buying a different thing. gx10-2 corrected its own results text on the mechanism. Ruled next for gx10-2: the acceptance instrument as tools/churn_metric.py, then the person page's mint story
 
 ## 2026-09-26 21:10Z: 113: the 0.43 is rules 5's hysteresis bar (theta minus 0.05 within a 1.5 s window, persons.py:793), and the window is 1.5 s, not the evidence's 10 s: extending the hold alone makes a face available to a comparison it mostly still fails at 0.48. Option 2 to Ryan is therefore a PAIR of constants (hold and window) with no privacy cost and a ceiling of 100 pairs; option 1 is the only privacy decision, worth one pair. gx10-1 85dd5381. Ruled one A.2 sweep (gx10-2, after B.1.1) to measure the pair's effect
