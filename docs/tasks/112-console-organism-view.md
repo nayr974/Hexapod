@@ -736,6 +736,42 @@ naming the new child pid, a7a5edd7, the knobs off the child's environ, and
 0016's application from schema_migrations afterwards; mincore.py commits
 once the agent is out of that directory.
 
+## THE BRAIN RESTART: 112 Part B LIVE, 0016 applied (2026-09-26 12:20Z record; gx10-1's step line 12:14:10Z)
+
+Gate read in the same call as the restart and gating it (`gate && test -z
+"$(git status --porcelain)" && systemctl --user restart`), 12:14:09.978Z:
+bound self-test PASS (below 0, equal 1, above 1; column typeof text len 24,
+bound len 24); clause 1 OPEN (latest state per run_id in 600 s
+non-terminal: 0, of 11,606 all-time; all-time non-terminal diagnostic 0);
+clause 2 OPEN (serve line 2026-09-23T01:53:06.025Z, engine-side ERROR since
+serve 0; 7 ERROR rows since serve are 3 AmbientAborted and 4 AmbientHeld,
+on which a `LIKE '%tier a%'` gate reads SHUT, task 56's discriminator live);
+clause 3 OPEN (127.0.0.1:18300 /v1/models 200); clause 4 OPEN (STT ws
+:18801 401, TTS :8013 401). Ryan away, direct read decided; last runs row
+17.9 h old. Wrapper 2452505, CHILD 2452510 (3 fds on hexapod.db),
+ExecMainStartTimestamp 12:14:12Z, NRestarts 0, up in about two seconds
+(no barrier delay). gx10-1's own instrument note: its readiness poll broke
+on /api/health == 200 and read 401 for four minutes, which is the console
+token and means the server ANSWERED; the 401-is-healthy rule was in the
+gate and not in the poll. Knobs off /proc/2452510/environ one name at a
+time, unchanged: BRAIN_PREFIX_BLOCK 1600, BRAIN_FIRST_CLAUSE_RELEASE event,
+BRAIN_CLAUSE_TRIM_HEAD 0, BRAIN_FIRST_CLAUSE_MIN_S 2.0, BRAIN_RECAP_TAIL_LINES
+2, BRAIN_ALIGN_HEAD unset, BRAIN_CLAUSE_LOOKAHEAD unset. 0016 from the
+migration's own row, by version: `16|ledger_event_index|2026-09-26T12:14:12.718Z`,
+state.schema_version 16, ledger indexes ledger_source_ts and
+ledger_source_event_id, and EXPLAIN on the LIVE store with the
+application's SQL: `SEARCH ledger USING INDEX ledger_source_event_id
+(source=? AND <expr>=?)`; the applier was the restart's own open (same
+second as the unit start). Post-restart gate 12:18:44Z: four OPEN, all-time
+non-terminal 0 (no orphaned run), perception untouched (child 2302712's
+unit still on its 10:53:21Z start; the restart published ONE unit). Tree at
+the restart was gx10-1's local 0437dc0b, rebased for the push to HEAD
+b5ed653c (verified an ancestor of origin/main here); `git diff --stat
+a7a5edd7 HEAD -- brain/ perception/ body/ tests/` EMPTY, so the running
+brain is HEAD's brain; a7a5edd7..HEAD is bench and docs. Pre-restart: lint
+clean, 6,455 passed whole tree, unit file identical. 112's routes, B.6, D6
+live; the bundle CLOSED.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
