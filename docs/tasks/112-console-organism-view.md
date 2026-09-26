@@ -371,6 +371,31 @@ Ruling 2's prerequisite is "wire the bind" (`record_bind` exists at
 `route.py:808-827`; no production caller; 0 rows), never "write the
 writer".
 
+## B.5 groups 3 and 4 on origin (2026-09-26 07:38Z, gx10-2: 7a4cc9bb, 88524a15, both in HEAD; one receipt, 6,436 passed, three orders green)
+
+Group 4 is LANDED, not outstanding (my queue had put it after group 5):
+three map edits, two prerequisites recorded as such (`curiosity` and
+`reverie` need a state-prefix scan, not a rename; `mind.reverie` has no
+row at all, reverie.py carries a writer name and no STATE constant), two
+removals (`goals`, `interests`: no writer anywhere). "Six dead pages for
+six map edits" was my count and is corrected to 3 + 2 + 2. The prefix
+scans are a capability, not a map edit: NOT scoped now; they become a
+Part C item when C.2 reaches the Think domain's curiosity and reverie
+cards. Group 3's fold-in (the `per_day` removal, every series, the
+catalogue, the response, the contract row, the endpoint summary; a caller
+divides `n` by `scanned_span_h`) is committed on gx10-2 as f0d83a03 with
+its receipt running and NOT YET ON ORIGIN: at origin HEAD 5a822729
+`series_views.py` still carries seven `per_day` constants and
+`rows_per_day_measured` (grep, 2026-09-26 07:38Z). gx10-2's own statement of
+the per_day fault, kept as written: it halved a measured 46 into 23 under
+a line it had itself written saying the value is measured, not
+estimated; a figure derived from a measurement is not a measurement. The
+intent-text check done: both fixtures carry invented placeholders, and
+bench/112's route-audit.json's four longest strings are pytest node ids
+(131 to 137 chars), no row content. The two record corrections applied
+and verified against the file. Next: group 5's eleven, one commit per
+route, each read against its writer's source first.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
