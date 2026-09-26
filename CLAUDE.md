@@ -1104,6 +1104,15 @@ other worker's box; a brief names the box it is for.
   `_count` counters (queue, prefill, inference) and is kept only when
   each is exactly 1; a row without those detectors absorbs the
   background silently.
+- A file lives in ANOTHER unit's `RuntimeDirectory` only if its writer
+  rewrites it continuously AND its absent-value is harmless: `faces.json`
+  (every tick; absent means not yet published) and the SEV keyframes
+  (per event, pruned by age) qualify; the SEV pause file (written once a
+  window, read for ever, absent meaning RUNNING) did not, and moved to
+  `~/.local/state/hexapod/` (task 111 D.7, gx10-2, 2026-09-26). A
+  docstring that calls a coupling deliberate states the condition under
+  which it is safe, or the next file put there is checked against
+  precedent instead of a rule.
 - A bench that pauses SEV does not span a brain restart, and records the
   brain's pid at its start and end: the SEV pause file and perception's
   keyframes live in `/run/user/1000/hexapod`, which is the BRAIN unit's
