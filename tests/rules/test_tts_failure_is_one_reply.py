@@ -41,6 +41,7 @@ from brain.gateway_voice.session import DRIVEN_REPLY_STATE, VoiceSession
 from brain.mind_loop.speech_outcome import SpeechOutcomeRecorder
 from brain.store import Store
 from brain.turn import SpeechProgress
+from brain.turn import why as why_module
 
 REPLY_A = "The light moves across the sill. It only ever goes one way. I notice it."
 REPLY_B = "The kettle is loud enough to hear from the hall. It stops on its own."
@@ -91,7 +92,7 @@ def bind_recorder(monkeypatch, store) -> SpeechOutcomeRecorder:
 
 
 @contextlib.asynccontextmanager
-async def shell_socket(observer, store, tts, *, attach_observer: bool = True):
+async def shell_socket(observer, store, tts, *, attach_observer: bool = True, ledger=None):
     """The shell's one socket, kept for the whole conversation.
 
     `attach_observer=False` is the brain with no run watcher, which is the
@@ -106,7 +107,7 @@ async def shell_socket(observer, store, tts, *, attach_observer: bool = True):
         stt_engine=StubSttEngine(),
         tts_engine=tts,
         observers=None,
-        ledger=store_marks_sink(store, writer="test"),
+        ledger=ledger if ledger is not None else store_marks_sink(store, writer="test"),
     )
     if attach_observer:
         session._observer = observer
@@ -337,3 +338,96 @@ async def test_a_v1_socket_still_drops_the_rest_of_a_failed_reply(store, monkeyp
         assert socket.sends.errors() == ["tts_unavailable"]
         assert len(tts.requests) == 0
         assert socket.sends.count("audio.start") == 0
+
+
+# --------------------------------------------------------------- the sink (D.4)
+
+
+def dropped_rows(rows: list[dict]) -> list[dict]:
+    """`speech_dropped` only. A list ledger sees this socket's marks rows too."""
+    return [r for r in rows if r.get("event") == why_module.DROPPED_SPEECH_EVENT]
+
+
+@pytest.mark.asyncio
+async def test_a_reply_that_could_not_be_spoken_leaves_a_ledger_row(store, monkeypatch):
+    """**TASK 111 D.4: THE SINK `_tts_failed` AND `_tts_failures` DID NOT HAVE.**
+
+    Both were per-socket fields whose only readers were the two log lines in
+    `_open_tts` -- its own docstring said so, "read by nothing that decides
+    anything" -- and there is no `VoiceSession.health()` to put them on:
+    `/health`'s `voice` block is built from module-level singletons, because a
+    per-socket object is unreachable from `Brain`. So "how often could the robot
+    not speak, and on which replies" was not a query, while the trigger fired
+    dozens of times. A reply that cannot be spoken IS a dropped speech, so it
+    goes on the row that already carries every other way a reply goes unspoken.
+
+    Driven **both ways**: against two replies the engine refused, and then
+    against one it took, which must write no drop row at all.
+    """
+    bind_recorder(monkeypatch, store)
+    for run in ("rA", "rB", "rC"):
+        turn_for(store, run)
+    tts = StubTtsEngine(delay_s=0.001, open_fail=RuntimeError("connection refused"))
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    rows: list[dict] = []
+    async with shell_socket(observer, store, tts, ledger=rows.append) as socket:
+        # -- reply A: the backend is down.
+        await observer.on_frame({"type": "user_message_ack", "run_id": "rA"})
+        await observer.on_frame({"type": "assistant_delta", "run_id": "rA", "text": REPLY_A})
+        await socket.on_tts(dict(DRIVEN_TTS))
+
+        assert socket.sends.errors() == ["tts_unavailable"], "the client is told first"
+        dropped = dropped_rows(rows)
+        assert len(dropped) == 1, "the reply that could not be spoken left no row"
+        row = dropped[0]
+        assert row["why"] == why_module.DROP_TTS_UNAVAILABLE
+        # The word the client was given, so the frame and the row need no
+        # translating between them.
+        assert row["why"] == "tts_unavailable"
+        # **The run id, which is the whole point of a joinable row.** It comes
+        # from `_speech_run_id()`, whose last resort is the observer's own run --
+        # and on this path that IS the resort, because `_open_tts` runs before
+        # `_begin_reply` binds `_turn_run_id`.
+        assert row["run_id"] == "rA"
+        assert row["session_id"] == "reachy"
+        assert row["role"] == why_module.ROLE_SPEAKING
+        assert row["spoke"] is False, "no byte of this reply was ever synthesised"
+        assert row["tts_failures"] == 1
+        await observer.on_frame({"type": "run_state", "run_id": "rA", "state": "final"})
+
+        # -- reply B: still down. A second row, and the count has moved.
+        await observer.on_frame({"type": "user_message_ack", "run_id": "rB"})
+        await observer.on_frame({"type": "assistant_delta", "run_id": "rB", "text": REPLY_B})
+        await socket.on_tts(dict(DRIVEN_TTS))
+        dropped = dropped_rows(rows)
+        assert len(dropped) == 2, "the second failed reply left no row"
+        assert dropped[1]["run_id"] == "rB"
+        assert dropped[1]["tts_failures"] == 2, (
+            "the consecutive count is what tells one hiccup from an engine that is gone"
+        )
+        await observer.on_frame({"type": "run_state", "run_id": "rB", "state": "final"})
+
+        # -- reply C: the engine is back. THE STATE THAT MUST NOT WRITE A ROW.
+        tts.open_fail = None
+        await speak_one_reply(observer, socket, "rC", REPLY_C)
+        assert socket.sends.count("audio.start") == 1, "reply C was not spoken"
+        assert len(dropped_rows(rows)) == 2, "a reply that WAS spoken wrote a drop row"
+
+
+@pytest.mark.asyncio
+async def test_a_healthy_reply_writes_no_tts_failures_key_at_all(store, monkeypatch):
+    """ABSENT, not null, on every row whose drop had nothing to do with the TTS
+    engine -- the rule `gate` and `stamps` already keep on this row, so a row
+    written before this part reads exactly as it did.
+    """
+    bind_recorder(monkeypatch, store)
+    barge = why_module.build_dropped_speech_row(
+        why=why_module.DROP_BARGE, role=why_module.ROLE_QUEUED,
+        run_id="rZ", session_id="reachy",
+    )
+    assert "tts_failures" not in barge
+    assert "tts_failures" in why_module.build_dropped_speech_row(
+        why=why_module.DROP_TTS_UNAVAILABLE, role=why_module.ROLE_SPEAKING,
+        run_id="rZ", session_id="reachy", tts_failures=0,
+    ), "a zero is a reading and must still land on the row"

@@ -124,8 +124,25 @@ DROP_QUEUE_REPLACED = "queue_replaced"
 #: This reply's own run ended `aborted` or `error` while it waited its turn,
 #: so there was never going to be anything to say.
 DROP_RUN_TERMINAL = "run_terminal"
+#: TASK 111 D.4, 2026-09-26. The TTS engine's `health()` raised at this reply's
+#: lazy connect (`gateway_voice/session.py:_open_tts`), so there was never going
+#: to be audio: one reply, dropped, and the socket asks again on the next one.
+#:
+#: WHY THE ROW EXISTS. `_tts_failed` and `_tts_failures` were in-memory
+#: per-socket fields whose only readers were two log lines -- the docstring at
+#: `_open_tts` says so in the source, "read by nothing that decides anything" --
+#: and `VoiceSession` has no `health()` to put them on, because `/health`'s
+#: `voice` block is built from module-level singletons and cannot reach a
+#: per-socket object. A reply that cannot be spoken IS a dropped speech, so the
+#: row that already carries every other way a reply goes unspoken carries this
+#: one too, and the count rides on it as `tts_failures`.
+#:
+#: The word is `protocol.ERROR_TTS_UNAVAILABLE`'s, deliberately: the client was
+#: told `tts_unavailable` in the same breath, and a reader comparing the frame
+#: the shell got against the row the store kept should not have to translate.
+DROP_TTS_UNAVAILABLE = "tts_unavailable"
 
-DROPS = (DROP_BARGE, DROP_QUEUE_REPLACED, DROP_RUN_TERMINAL)
+DROPS = (DROP_BARGE, DROP_QUEUE_REPLACED, DROP_RUN_TERMINAL, DROP_TTS_UNAVAILABLE)
 
 #: `role` on the row: was this the reply being spoken, or one waiting behind it?
 ROLE_SPEAKING = "speaking"
@@ -385,6 +402,7 @@ def build_dropped_speech_row(
     listening: Listening | None = None,
     gate: dict[str, Any] | None = None,
     stamps: dict[str, Any] | None = None,
+    tts_failures: int | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `speech_dropped` row. Pure, so the test is cheap.
 
@@ -460,6 +478,13 @@ def build_dropped_speech_row(
         # after the frame went out: 1,087 ms after it on one barge of
         # 2026-09-24. Results 83 section 8.2 is the reason the pair exists.
         row.update(dict(stamps))
+    if tts_failures is not None:
+        # TASK 111 D.4: consecutive replies on this socket whose lazy TTS
+        # connect failed, this one included. Added the way `gate` and `stamps`
+        # were and for the same reason -- ABSENT rather than null on every row
+        # whose drop had nothing to do with the TTS engine, so a row written
+        # before this part and a barge row read the same way.
+        row["tts_failures"] = int(tts_failures)
     return row
 
 
@@ -539,6 +564,7 @@ __all__ = [
     "DROP_BARGE",
     "DROP_QUEUE_REPLACED",
     "DROP_RUN_TERMINAL",
+    "DROP_TTS_UNAVAILABLE",
     "LEDGER_SOURCE",
     "MARKS_LOOKBACK",
     "NULL_RUN_EVENT",

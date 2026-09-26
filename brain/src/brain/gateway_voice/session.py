@@ -581,6 +581,8 @@ class VoiceSession:
         #: back to 0 on the first one that opens. NOT a bound -- see
         #: `_open_tts` for why this socket keeps trying -- but the number an
         #: operator reads to tell one hiccup from an engine that is gone.
+        #: TASK 111 D.4: and it leaves the process, on the `tts_failures` key of
+        #: the `speech_dropped` row `_open_tts` writes when the connect fails.
         self._tts_failures = 0
         self._cancel_epoch = 0
         #: How the turn ended, when something other than the queue draining
@@ -2224,9 +2226,30 @@ class VoiceSession:
         unspoken_chars: int,
         spoke: bool,
         gate: dict[str, Any] | None = None,
+        tts_failures: int | None = None,
     ) -> None:
-        """One `speech_dropped` row. Never raises: the ledger never breaks a turn."""
-        if self.ledger is None or not run_id:
+        """One `speech_dropped` row. Never raises: the ledger never breaks a turn.
+
+        **THE `run_id` GUARD, STATED RATHER THAN PAPERED OVER (task 111 D.4).**
+        A row with no run on it is unjoinable -- every reader of
+        `speech_dropped` reaches `runs`, `tts_trace` and `turns` on that column
+        -- so this returns instead of writing a null. `_speech_run_id()` is the
+        resolver every caller uses and its LAST resort is the observer's own
+        run (its last line), so the guard bites only on a socket that has no run
+        bound anywhere and no run watcher either: a v1 client sending clause
+        text outside any run. The shell is not that client, and the driven path
+        cannot be (`attach_driven` refuses without an observer before it ever
+        reaches here). When it does bite it says so in the log rather than
+        counting silently, because a row that silently did not happen is the
+        fault this part exists to fix.
+        """
+        if self.ledger is None:
+            return
+        if not run_id:
+            log.warning(
+                "voice: a %s drop on socket %s had no run bound; no row written",
+                why_, self.socket_id,
+            )
             return
         try:
             self.ledger(
@@ -2246,6 +2269,8 @@ class VoiceSession:
                     # rows answer "was this barge deliberate" in one query.
                     listening=HEARD.snapshot(self.session_id),
                     gate=gate,
+                    # TASK 111 D.4: present only on a `tts_unavailable` drop.
+                    tts_failures=tts_failures,
                     # TASK 93 PART C. Beside `gate`, for the reason `gate` is
                     # beside `why`: `why` says what happened to the speech,
                     # `gate` says what decided it, and these say WHEN -- on
@@ -2278,7 +2303,9 @@ class VoiceSession:
         because a person spoke, so the rate is the conversation's and the work
         is one request against a service on this same box. `_tts_failures` is
         the count, kept so the log can tell one hiccup from an engine that is
-        gone, and read by nothing that decides anything.
+        gone. It decides nothing -- and since task 111 D.4 it is no longer
+        read by log lines alone: it rides the `speech_dropped` row this method
+        writes on the way out, which is the durable sink it did not have.
         """
         health = getattr(self.tts_engine, "health", None)
         if health is None:
@@ -2294,6 +2321,33 @@ class VoiceSession:
                 exc, self.socket_id, self._tts_failures,
             )
             await self.send_error(protocol.ERROR_TTS_UNAVAILABLE, "TTS engine not reachable")
+            # TASK 111 D.4: **THE DURABLE HALF.** Until this line the whole
+            # record of a reply that could not be spoken was `_tts_failed` and
+            # `_tts_failures` -- per-socket fields read by the two log lines in
+            # this method and by nothing else, on an object `/health` cannot
+            # reach -- so "how often has the robot been unable to speak" was not
+            # a query. The client is served first (the `error` frame above), then
+            # the row. After the send and not before, like every other row this
+            # class writes.
+            #
+            # `role` is `ROLE_SPEAKING`: this is the reply itself, not one
+            # waiting behind another. `spoke` is False because the connect
+            # failed before a byte of THIS reply could be synthesised -- not an
+            # inference from `_pcm_bytes`, which on the driven path still holds
+            # the previous reply's count until `_begin_reply` runs, three lines
+            # after this returns. `queued_ms` is None for the same reason it is
+            # None on the speaking role: this reply never waited its turn.
+            self._write_dropped(
+                why.DROP_TTS_UNAVAILABLE,
+                role=ROLE_SPEAKING,
+                run_id=self._speech_run_id(),
+                barge_run_id=None,
+                queue_depth=FLOOR.depth(self.session_id),
+                queued_ms=None,
+                unspoken_chars=len(self._held_text) + len(self._cutter.buffer),
+                spoke=False,
+                tts_failures=self._tts_failures,
+            )
             return False
         if self._tts_failures:
             log.info(
