@@ -495,6 +495,16 @@ that mutes itself unasked is the failure mode, and it is caught in that
 window or the env line comes out. The code default is the repo's
 discipline (the code says today; the env carries the operator's choice).
 
+E.9 (RYAN DECIDES, on his return): should an EMPTY room cost an engine-hour?
+After the room emptied at 18:23Z on 2026-09-25, the camera describe ran
+1,286 times in 7.5 h, 1,264 finding nothing, 59.5 minutes of Tier A; it is
+the motion trigger firing above threshold with nobody there (results 106
+D.6.2). His earlier ruling covered interference with an exchange, not this.
+Options: gate the motion trigger on presence (cheap; loses a parcel or the
+cat), or raise its threshold when nobody is present (keeps the capability;
+the threshold from the measured distribution). The distribution is being
+read so he decides with numbers.
+
 ## Order and cadence
 
 Part A this weekend (record only). Part E's questions to Ryan in one
