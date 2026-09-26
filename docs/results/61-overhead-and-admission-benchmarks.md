@@ -262,11 +262,29 @@ the directory's newest mtime (15:23:36) was later than the last `bench/61/` comm
 (11:00:03), so the sweep kept it instead of deleting it.
 
 **The container log from the same boot is NOT committed and NOT in the archive.**
-It remains at
+**IT WAS DELETED UNREAD ON 2026-09-26 AT 14:49Z, BY ACCIDENT, AND IT IS NOT
+RECOVERABLE.** It had been at
 `/dev/shm/hexapod-task61/recovery2/archive/qwen38-flash-20260922T152333-container.log`
-(672 KB, 3,000 lines). An engine's container log can carry request text, so it
-needs a first-hand privacy read before it is moved or committed; a grep of three
-key names returning zero is not a proof of absence. A move of it to
-`~/bench-archive/61/` was attempted on 2026-09-26 and **denied by this session's
-own PII guard**, which is the correct outcome for an unread file of that kind. It
-is left in place, unhandled, for Ryan to decide.
+(672 KB, 3,000 lines), held for Ryan to decide because an engine's container log
+can carry request text and a grep of three key names returning zero is not a
+proof of absence. A move of it to `~/bench-archive/61/` was attempted earlier that
+day and **denied by this session's own PII guard**, which was the correct outcome
+for an unread file of that kind.
+
+It was then destroyed by a tmpfs sweep of this box's scratch directories. The
+sweep's rule was: remove a directory only when `docs/results/NN-*.md` exists AND
+the last commit touching `bench/NN/` is later than the directory's newest mtime,
+so that nothing inside it postdates what was kept. **That second clause was the
+only thing protecting this file, and committing the memwatch record above is what
+invalidated it**: commit `63941f6b` at 2026-09-26T12:53:00Z set the last commit
+touching `bench/61/`, which is later than the directory's 2026-09-22 contents, so
+the directory that had been KEPT twice for exactly this reason now passed and was
+removed with the log inside it.
+
+The deletion matches what the planning session had recommended to Ryan, but the
+decision was his to make and it was taken by accident instead. Nothing else was
+lost: the memwatch record is committed above, and no other held artefact existed.
+**The rule this earns: a criterion cannot protect a file when the actor applying
+it is also moving the quantity the criterion reads.** A hold belongs on an
+explicit list checked independently of any sweep rule, not on a timestamp
+comparison the sweeper's own commits change.

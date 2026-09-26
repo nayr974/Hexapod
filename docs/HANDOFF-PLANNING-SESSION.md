@@ -6,6 +6,10 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 14:42Z: tools/quiet_gate.py is on origin (8c131218) and CLAUDE.md's restart rule now names it, no port in the line. Check-in 14:41Z: both boxes pushed and messaged within the hour, no nudge
+
+## 2026-09-26 14:31Z: the quiet gate is promoted to tools/quiet_gate.py on gx10-1 (merge aec04a9d, LOCAL: not on origin yet, gx10-1 holds the push until its test-orders receipt returns, and D.6's pull and restart wait behind it so the receipt's tree does not move). Stdlib-only; `--window-seconds` required; no default Tier A URL, the port read from the engine's live argv via docker inspect .Path+.Args, clause 3 failing rather than falling back; 62 new tests (6,539 = 6,477 + 62). The CLAUDE.md line naming the tool is written when the hash resolves on origin, not before. gx10-1's method note: this repo's pytest prints no summary line under some invocations; verdicts are exit codes plus a count of anchored FAILED/ERROR lines over the saved log
+
 ## 2026-09-26 14:21Z: 111 D.6 ON ORIGIN (gx10-2, 5ebe05b6/3b16dde0; 6,482 green, three orders): look.py aims in the body frame when the row's frame says body, today's behaviour when head_camera, never refusing, the frame on the log line. gx10-2 corrected its own framing: with the pose feed live this is a LIVE behaviour change on landing (near-nil at head zero). gx10-1 to pull and take a gated brain restart; the first LOOK lines should read `in body`. gx10-2 to the tr edge
 
 ## 2026-09-26 14:04Z: 111 D.1 LIVE (gx10-1: brain 14:01:13Z child 2694343 through the gate, 0017 applied at the open; perception 14:01:45Z child 2695169). My expectation refuted: the Pi publishes pose continuously, so the first rows read yaw_frame body with all four columns filled; at head yaw ~0 the frames agree, so a non-trivial correction waits for a panned row. Two invented-key reads of gx10-1's caught by listing the names present. Next there: the gate branch rebased and landed, then the 29 scratch dirs

@@ -281,6 +281,17 @@ NET_ALLOWLIST: dict[str, str] = {
         "tier. Note that this entry does NOT cover the two tests in the same "
         "file that reached 127.0.0.1:8000 -- those were the defect and were "
         "fixed, and the allowlist could not have covered them anyway.",
+    "tests/test_quiet_gate.py":
+        "`tools/quiet_gate.py`'s receipts, and clauses 3 and 4 of that gate ARE "
+        "HTTP probes. The tests stand stub engines up on ephemeral loopback "
+        "ports (one per status: 200, 401, 404, 426, 503) and drive the gate's "
+        "entry point at them; three more dial a port this process bound and "
+        "freed, because 'did not answer' and 'answered non-200' are the two "
+        "readings the gate turns on and conflating them is how a wrong port "
+        "reads as a dead engine (task 112). This entry cannot let those tests "
+        "reach a live engine -- every address they probe is one this process "
+        "bound -- and `_no_live_docker` in that file makes an unstubbed docker "
+        "call an error for the same reason.",
     "tests/test_no_outbound_sockets.py::test_an_allowlisted_test_reaches_its_own_server":
         "The guard's own allowlist path, driven. Nodeid-granular on purpose: "
         "every other test in that file is still blocked, which is what proves "
