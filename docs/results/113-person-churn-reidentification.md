@@ -2164,3 +2164,62 @@ the ceiling and the effect. It is also why the honest form of the recommendation
 a **pair** of constants — the hold and the hysteresis window — rather than one, and
 why neither is a policy choice about privacy: no additional face is kept on disk by
 either.
+
+## C.1: the acceptance instrument as a repo tool
+
+`tools/churn_metric.py`, promoted from `bench/111/gx10-1/churn_per_visit.py`,
+whose headline was "at GAP_S 30, 201 of 1,187 visits all-time (16.9 %) carry
+more than one person key". The arithmetic is that script's; what is new is what
+makes a number quotable afterwards.
+
+**Four rules, each one a mistake this project has already made.** The window is
+`--days`, **required with no default** -- a default window is a number nobody
+chose, and an acceptance read whose span was picked by the tool is not an
+acceptance read. The all-time control runs **in the same invocation**, because
+a window that moved and a rate that moved look identical if the control was
+taken on another day by another command. The store opens `mode=ro`. And **no
+name is ever printed**: identities reduce to `id:<n>` and keys to prefix
+tallies. `--base-rate` is required for the window's reason, and the report
+prints n, both rates and a 95 % interval beside the p, because a p-value with
+no n behind it is the kind of number this project keeps finding.
+
+An empty window returns **no value and not a rate of zero** -- the task's own
+fault, guarded in the instrument that judges it.
+
+### Two defects the fixtures found
+
+**The tool was ordering by the wrong stamp.** It inherited `ts` -- when the ROW
+LANDED -- from the bench script. `at` is when the thing HAPPENED. They agree to
+milliseconds in service and do not agree at all under a replay or a backfill,
+where every row lands at once, so reading `ts` collapses a replayed day into
+one visit. It reads the event's own `at`, with `ts` only as a fallback.
+
+**My fixture built a track the model never admitted.** It set `sightings=20`
+and never fed `seen_at` -- and `PeopleModel.admitted` counts DETECTIONS in
+`seen_at` (task 35 Part C's presence floor), so the store came back with no
+presence rows at all and the tool correctly said "nothing to measure". The
+fixture drives the model and writes the events it emits, so a row with the
+wrong field names is a row the tool cannot read.
+
+The empty-window case needed a REAL shape rather than a contrived one: the
+window is anchored on the newest event, so it is only empty when that event
+starts no episode -- and `person.identity_resolved` is exactly that, because
+episode-building skips it. A name landing after the person left.
+
+### Three of my own process faults, in one slice
+
+1. **I edited the tree during a running receipt**, writing the tool while the
+   union gate ran, and then read that gate's collection failure as being
+   caused by it.
+2. **That diagnosis was wrong.** The failure was `from tools import
+   churn_metric`: `tools/` is not an importable package under `uv run pytest`.
+3. **I verified with a different command than the gate uses.** My "collection
+   is clean" check ran `.venv/bin/python -m pytest`, which puts the working
+   directory on `sys.path` and is the one way that cannot see the fault. The
+   point of the check was to predict the gate.
+
+And the repo already had the answer: `tests/test_quiet_gate.py` loads
+`tools/quiet_gate.py` **by path** with `importlib`, for exactly this reason. I
+invented an import instead of reading the one existing test of a `tools/`
+script. It loads by path now, which also loads the file that ships rather than
+a copy of it.
