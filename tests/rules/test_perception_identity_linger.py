@@ -501,6 +501,13 @@ def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
     fourth and fifth: they sat at the top level from task 35 B.2 until
     2026-09-26 and reached 0 ledger rows all-time (results 113 A.3). The set is
     asserted EXACTLY, so a counter that goes back to the top level fails here.
+
+    Task 113 B.0.3 adds the three arms of `bank_withheld` -- the dwell, the
+    attention, and the one "no" closed by both -- for the same reason and in the
+    same dict. `bank_withheld` stays the TOTAL, so this set grows by three and
+    nothing already on it changes meaning; the disjointness of the three is
+    asserted where they are driven, in
+    `tests/rules/test_perception_floors.py` section 7.
     """
     ledger, _now = _one_person_at_dwell()
     described = ledger.describe()
@@ -509,6 +516,7 @@ def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
         "expirations", "wakes_withheld_labelled",
         "identity_pid_kept", "linger_unassigned", "wakes_withheld_lingering",
         "absorbs", "bank_withheld",
+        "bank_withheld_dwell", "bank_withheld_attention", "bank_withheld_both",
     }
     assert all(isinstance(v, int) for v in counters.values()), (
         "Part I takes scalars only; a dict under `counters` is dropped")
@@ -518,6 +526,8 @@ def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
     assert "expirations" not in described
     assert "absorbs" not in described
     assert "bank_withheld" not in described
+    assert not {"bank_withheld_dwell", "bank_withheld_attention",
+                "bank_withheld_both"} & set(described)
 
 
 def test_the_tracker_publishes_the_linger_gauge_at_the_ticks_own_clock():

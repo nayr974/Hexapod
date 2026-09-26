@@ -193,6 +193,72 @@ ANON_WAKE_DWELL_S = 20.0
 UNKNOWN_ARRIVAL_MOOD_REFRACTORY_S = 600.0
 
 
+@dataclass(frozen=True)
+class BankGateArms:
+    """TASK 113 B.0.3: `bank_is_open`'s conjunction, with its two arms named.
+
+    WHY THIS TYPE EXISTS AND `bank_is_open` DOES NOT SIMPLY RETURN A PAIR.
+    B.0.1 put `absorbs` and `bank_withheld` on the tick row -- the gate saying
+    yes and the same gate saying no -- and then had to write into the row's own
+    comment that "which of the two is not recorded here". The two arms are not
+    one cost: a phantom guard at the mint is paid by a person who is THERE and
+    never moves (the dwell arm) and by a person who is there and never faces
+    the robot (the attention arm), and Ryan is about to be asked to weigh
+    exactly that. So the gate has to say WHICH arm shut it.
+
+    IT IS ONE DECIDER, WHICH IS THE WHOLE POINT OF THE TYPE. The alternative
+    was to re-evaluate `attentive` and the dwell at the counter's call site
+    beside a `bank_is_open` that evaluates them again -- two places computing
+    "is the bank open", which is two answers to one question and the fault
+    `body_pose.py:494-496` warns about in its own words. Here each arm is
+    computed exactly once, in `bank_gate_arms`, and the conjunction exactly
+    once, in `is_open`. `bank_is_open` keeps its name, its signature and its
+    `bool` (results 113 quotes it, `docs/rules/perception.md`'s banking row
+    cites it, and `bench/113/gx10-1/bank_floors.py:770` asserts its output
+    `== (att and dwell >= AWD)`, which a richer return would break) and
+    computes nothing itself.
+
+    `__bool__` IS THE SAME ANSWER AS `is_open`, deliberately. A record whose
+    truthiness is not its verdict is a trap -- `if arms:` on a dataclass is
+    True for every value it can hold, and the mistake reads correctly -- so
+    this one's truthiness IS the verdict rather than something a reader has to
+    know not to use.
+    """
+
+    #: `person.dwell_s(now) >= ANON_WAKE_DWELL_S`: the visit is past rules 5's
+    #: dwell floor. False means the face has not been here long enough YET,
+    #: which for a person who stays is a delay and not a refusal.
+    dwell_ok: bool
+    #: rules 3's attention flag as the TRACK computed it (median yaw over
+    #: `ATTENTION_WINDOW_S` with hysteresis), not this frame's raw yaw. False
+    #: means the face has never once faced the robot inside the window, which
+    #: for a person who never turns round is a refusal and not a delay.
+    attentive_ok: bool
+
+    @property
+    def is_open(self) -> bool:
+        """The conjunction, written ONCE in this module."""
+        return self.dwell_ok and self.attentive_ok
+
+    def __bool__(self) -> bool:
+        return self.is_open
+
+
+def bank_gate_arms(person: Person, *, attentive: bool, now: float) -> BankGateArms:
+    """The bank gate, evaluated arm by arm. THE sole decider; see `BankGateArms`.
+
+    Both arms are evaluated on every call, where `bank_is_open`'s expression
+    short-circuited past the dwell when `attentive` was False. `Person.dwell_s`
+    is `max(0.0, now - self.visit_start)` and touches nothing, so the verdict is
+    unchanged for every input (`a and b` == `b and a` over two pure bools); what
+    changes is that the arm that was skipped is now reported.
+    """
+    return BankGateArms(
+        dwell_ok=person.dwell_s(now) >= ANON_WAKE_DWELL_S,
+        attentive_ok=bool(attentive),
+    )
+
+
 def bank_is_open(person: Person, *, attentive: bool, now: float) -> bool:
     """TASK 35 PART B.2: may this pid learn a prototype right now?
 
@@ -220,8 +286,13 @@ def bank_is_open(person: Person, *, attentive: bool, now: float) -> bool:
     WHAT THIS DOES **NOT** CHANGE: the absorb rule itself -- cos >= 0.6, K 12,
     one per (brightness, yaw, roll) bucket, evict the most redundant. That is
     still `Person.absorb`, untouched. This is the gate in front of it.
+
+    TASK 113 B.0.3: the body of this function is now `bank_gate_arms`, which
+    answers the same question one arm at a time. This is that answer collapsed
+    to the `bool` every existing caller already reads; it decides nothing of
+    its own, so the gate cannot come apart into two versions of itself.
     """
-    return bool(attentive) and person.dwell_s(now) >= ANON_WAKE_DWELL_S
+    return bank_gate_arms(person, attentive=attentive, now=now).is_open
 
 
 # ======================================================================
@@ -293,8 +364,9 @@ class Observation:
     eye_roll_deg: float = 0.0
     #: rules 3's attention flag as the TRACK computes it -- the median yaw
     #: ratio over `ATTENTION_WINDOW_S` with `ATTENTION_YAW_HYST` hysteresis,
-    #: not this frame's raw yaw. Task 35 Part B.2 reads it in `bank_is_open`
-    #: and **nowhere else**: it gates learning, never matching ("match
+    #: not this frame's raw yaw. Task 35 Part B.2 reads it in the bank gate
+    #: (`bank_gate_arms`, behind `bank_is_open` until task 113 B.0.3) and
+    #: **nowhere else**: it gates learning, never matching ("match
     #: generously, learn conservatively" now has a second clause).
     attentive: bool = False
     brightness: float | None = None
@@ -584,7 +656,37 @@ class AnonLedger:
         #: Task 35 Part B.2: observations that passed the cos 0.6 absorb bar
         #: and were NOT banked because the dwell/attention gate was shut. The
         #: number the results quote to say how much banking the floor stopped.
+        #:
+        #: TASK 113 B.0.3 KEEPS THIS AS THE TOTAL and splits it three ways
+        #: below, so nothing that already reads this number changes meaning.
         self.bank_withheld = 0
+        #: TASK 113 B.0.3, THE THREE ARMS OF THAT ONE "NO", AND THEY ARE
+        #: DISJOINT: `bank_is_open` is a conjunction, one shut gate is one
+        #: withholding, and a `no` closed by both arms is NAMED
+        #: (`bank_withheld_both`), never counted twice. Exactly one of the
+        #: three is incremented beside every increment of `bank_withheld`, so
+        #:
+        #:     bank_withheld_dwell + bank_withheld_attention
+        #:         + bank_withheld_both == bank_withheld
+        #:
+        #: for the life of the process. That one identity is what catches a
+        #: double count, a missing case and a counter wired to the wrong
+        #: branch; three separate per-arm counts do not.
+        #:
+        #: WHY THE SPLIT IS WORTH A COUNTER EACH. The two arms are two
+        #: different costs of the same guard, and Part B asks Ryan to weigh
+        #: them: a face withheld on the DWELL is a person the bank will learn
+        #: as soon as they stay (a delay, paid in the first 20 s of every
+        #: visit), and a face withheld on ATTENTION is a person the bank may
+        #: never learn at all (a refusal, paid by someone who does not face
+        #: the robot). results 113 A.3 could not tell them apart from history
+        #: at all -- `attentive` is durable nowhere, so `bank_floors.py`'s
+        #: bankability table has a column reading UNMEASURABLE rather than a
+        #: number -- and these three close that for every tick from the next
+        #: perception publish on.
+        self.bank_withheld_dwell = 0
+        self.bank_withheld_attention = 0
+        self.bank_withheld_both = 0
         self.evidence_expired = 0
         #: TASK 113 B.0.2: one record per mint, drained by `PersonsStage` each
         #: tick, which is the only object that also holds the track and can say
@@ -706,14 +808,38 @@ class AnonLedger:
                 # a bank (see `Person`): without it a pid whose bank has not
                 # opened yet stops matching itself and re-mints.
                 person.remember(o.embedding, bucket, now, o.quality)
-                # TASK 35 PART B.2, AND THIS ONE LINE IS THE WHOLE BANKING
+                # TASK 35 PART B.2, AND THIS ONE CALL IS THE WHOLE BANKING
                 # GATE: the durable bank learns only past 20 s of dwell and
                 # while the track is attentive.
-                if bank_is_open(person, attentive=o.attentive, now=now):
+                #
+                # TASK 113 B.0.3 ASKS THE SAME GATE FOR ITS ARMS. `bank_is_open`
+                # returns that verdict collapsed to a bool and is still the only
+                # thing every other caller needs; here the arms are wanted,
+                # because "withheld" is two different costs (see
+                # `BankGateArms`). The decider is asked ONCE and nothing below
+                # re-tests `o.attentive` or the dwell -- a second evaluation
+                # here would be a second answer to the gate's own question.
+                gate = bank_gate_arms(person, attentive=o.attentive, now=now)
+                if gate.is_open:
                     person.absorb(o.embedding, bucket, now, o.quality)
                     self.absorbs += 1
                 else:
+                    # The total first, unconditionally: one shut gate is one
+                    # "no", whichever arm shut it, and this number keeps the
+                    # meaning task 35 B.2 gave it.
                     self.bank_withheld += 1
+                    # ... then EXACTLY ONE of the three arms. The chain is an
+                    # if/elif/else over a partition of the not-open region, so
+                    # the three cannot double-count and cannot miss a case;
+                    # `both` is named rather than counted twice, because two
+                    # increments would inflate the very number Part B puts in
+                    # front of Ryan.
+                    if not gate.dwell_ok and not gate.attentive_ok:
+                        self.bank_withheld_both += 1
+                    elif not gate.dwell_ok:
+                        self.bank_withheld_dwell += 1
+                    else:
+                        self.bank_withheld_attention += 1
             return best_pid
 
         # 1b. TASK 36 PART H.2: A TRACK THAT ALREADY CARRIES AN IDENTITY DOES
@@ -1310,8 +1436,9 @@ class AnonLedger:
             # this dict.
             #
             # WHY IT MATTERED MORE THAN THE OTHERS. The bank gate is a
-            # CONJUNCTION (`bank_is_open`: `bool(attentive) and
-            # person.dwell_s(now) >= ANON_WAKE_DWELL_S`) and its `attentive`
+            # CONJUNCTION (`bank_gate_arms`: the dwell past
+            # `ANON_WAKE_DWELL_S` AND the track attentive; `bank_is_open` is
+            # that verdict as one bool) and its `attentive`
             # half is durable NOWHERE. It is published only to `faces.json`, a
             # `RuntimeDirectory` file rewritten every tick with no history, and
             # `json_type(json,'$.attentive')` is NULL on all 3,720 presence rows
@@ -1319,9 +1446,10 @@ class AnonLedger:
             # often no" had no answer but a reconstruction from the presence
             # timeline. These two counters ARE that answer: `absorbs` is the
             # gate saying yes, `bank_withheld` the same gate saying no, both
-            # incremented in `_assign_one` (from `assign_tick`) on the two arms
-            # of ONE `if bank_is_open(...)`, itself inside `if best_cos >=
-            # ABSORB_MIN_COS`, so their sum is exactly every observation that
+            # incremented in `_assign_one` (from `assign_tick`) on the two
+            # branches of ONE `bank_gate_arms(...)` verdict, itself inside `if
+            # best_cos >= ABSORB_MIN_COS`, so their sum is exactly every
+            # observation that
             # cleared the absorb bar against a matched person and neither arm
             # alone is that number.
             #
@@ -1374,13 +1502,42 @@ class AnonLedger:
                 "absorbs": self.absorbs,
                 # `bank_withheld`: the same observations, same bar, with
                 # `bank_is_open` SHUT -- under `ANON_WAKE_DWELL_S` of dwell, or
-                # the track not attentive, and which of the two is not recorded
-                # here (the conjunction's arms are not separable from this
-                # number; results 113 A.3 is why that is worth saying). The
-                # visit's own in-memory evidence was still taken, so the face
-                # goes on matching itself; only the bank did not learn. THE GATE
-                # SAID NO.
+                # the track not attentive. The visit's own in-memory evidence
+                # was still taken, so the face goes on matching itself; only
+                # the bank did not learn. THE GATE SAID NO.
                 "bank_withheld": self.bank_withheld,
+                # TASK 113 B.0.3: WHICH ARM SAID IT. B.0.1 shipped this dict
+                # with a comment admitting "which of the two is not recorded
+                # here"; these three record it. They are DISJOINT and they SUM
+                # to `bank_withheld`, which is unchanged and still the total:
+                #
+                #     bank_withheld_dwell + bank_withheld_attention
+                #         + bank_withheld_both == bank_withheld
+                #
+                # A reader checks that identity on any one row before reading
+                # any of the three, because it is the one arithmetic the four
+                # numbers must satisfy and a wired-to-the-wrong-branch counter
+                # breaks it while every individual figure still looks sane.
+                #
+                # `_dwell`: the dwell arm alone was shut -- the track WAS
+                # attentive and had not yet been present for
+                # `ANON_WAKE_DWELL_S`. The bank learns this face as soon as the
+                # person stays, so this is the guard's DELAY, and every real
+                # visit pays some of it.
+                "bank_withheld_dwell": self.bank_withheld_dwell,
+                # `_attention`: the attention arm alone was shut -- past the
+                # dwell, present, and rules 3 says the head has not faced the
+                # robot inside `ATTENTION_WINDOW_S`. Nothing about waiting
+                # longer fixes this one, so it is the guard's REFUSAL: the
+                # identity cost of a person who is there and does not look.
+                "bank_withheld_attention": self.bank_withheld_attention,
+                # `_both`: both arms shut, counted ONCE here and not added to
+                # either arm above. One conjunction that said no is one "no";
+                # two increments would inflate the total the other two are read
+                # against. It is the bulk of an ordinary arrival's first
+                # seconds (a fresh face is neither 20 s old nor yet carrying
+                # two yaw samples), so it is named rather than folded in.
+                "bank_withheld_both": self.bank_withheld_both,
             },
         }
 
@@ -1389,11 +1546,12 @@ __all__ = [
     "ABSENT_RESET_S", "ABSORB_MIN_COS", "ANON_HYSTERESIS_OFFSET",
     "ANON_HYSTERESIS_WINDOW_S", "ANON_THETA", "ANON_THETA_BRACKET",
     "ANON_THETA_PRE", "ANON_THETA_PRE_OFFSET", "ANON_WAKE_DWELL_S", "AnonLedger",
-    "BRIGHTNESS_EDGES", "CONSOLIDATE_EVERY_S", "CONSOLIDATE_MIN_COS",
+    "BRIGHTNESS_EDGES", "BankGateArms", "CONSOLIDATE_EVERY_S",
+    "CONSOLIDATE_MIN_COS",
     "CONSOLIDATE_MIN_PAIRS", "DWELL_CONTINUOUS_GAP_S", "EXPIRED_QUEUE_CAP",
     "K_PROTOTYPES",
     "MINT_FRAMES", "MINT_WINDOW_S", "Observation", "PROV_TTL_S", "Person",
     "Prototype", "Provisional", "ROLL_EDGES", "TTL_DAYS", "TTL_S",
-    "UNKNOWN_ARRIVAL_MOOD_REFRACTORY_S", "Wake", "YAW_EDGES", "bank_is_open",
-    "prototype_bucket",
+    "UNKNOWN_ARRIVAL_MOOD_REFRACTORY_S", "Wake", "YAW_EDGES",
+    "bank_gate_arms", "bank_is_open", "prototype_bucket",
 ]
