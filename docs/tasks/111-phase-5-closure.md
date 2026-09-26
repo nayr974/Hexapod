@@ -279,6 +279,38 @@ cannot be counted and the in-flight drop has always been silent. The
 `has_speech` question (punctuation-only finals) is left as recorded, a
 different question.
 
+## D.6 re-ordered behind D.1 (2026-09-26 01:29Z, gx10-2's read)
+
+The defect confirmed four ways (the route's yaw_deg is camera-relative by
+IDENTITY_TF; look.py passes it unchanged; the body's `look_yaw_with_hold`
+drives to it as absolute; gaze.py:307-310 predicts exactly this). THE SIGN
+IS ADDITION, derived twice: room.py:830-832 `body_bearing = head.yaw_deg -
+degrees(bearing)` (bearing positive right, yaw positive left) and
+`_command_yaw_deg = -degrees(bearing)`, so absolute = head_yaw_deg +
+yaw_deg. THE ROUTE'S `yaw_deg` MUST NOT CHANGE: the Pi's parser is a second
+consumer whose 60-degree envelope depends on it (perception_views.py:
+1432-1435). THE BLOCKER: there is no pose on the OBJECTS path; room.py's
+`_person` writes yaw_deg (body frame), yaw_frame, head_yaw_deg and
+pose_age_s onto roster entries only, the object match dict carries no pose,
+and the entities row has only camera-frame yaw; that fill is D.1. And the
+live path is objects-only (LOOK_AT_PERSONS off by Ryan's word). Adding the
+CURRENT head yaw to a bearing taken at another head yaw (`located: false`
+is an answer from memory) would swap one silent frame error for another.
+
+RULED: option 1. D.1 first (the write-side fill gives objects a body-frame
+bearing at sighting time, with the pose it was taken at), then D.6 becomes
+look.py READING the compensated angle and its `yaw_frame` for persons and
+objects alike, no arithmetic at the call site, the arithmetic in one place
+(room.py's); a look whose row carries no frame or a stale pose is REFUSED
+rather than aimed wrong, with a `turn_dropped`-style reason. gx10-2's order
+becomes D.7, D.4's request id, the tr:->anon: edge, D.1, D.6. gx10-2
+writes the sign derivation and the two-consumer constraint into results
+111 now so D.1's author has them. gx10-1 settles whether the LOOK path is
+live at all (`asks 0` after 398 `[LOOK:` turns with the tap wired at
+app.py:1666: the route never answering `found` for the robot's tokens, or
+the `bearing_conf` floor refusing them); if the route is never reached,
+D.6 is LATENT, not live, and results 111 says so.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
