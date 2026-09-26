@@ -797,6 +797,38 @@ merge). The two A.3 lines will fold in with the publish's step line, with
 gx10-1's framing adopted: the hold and the constant reach Ryan as ONE lever,
 not option 2 plus a threshold.
 
+## THE PERCEPTION PUBLISH AND THE BRAIN RESTART TAKEN (2026-09-26 21:07Z record; gx10-1's step lines 21:01:47Z and 21:04:38Z; tree 1690488c)
+
+Union receipt BEFORE the push (lint clean; 6,627 passed; three orders at
+6,649 in 225 files; no source mtime in the window) covering B.0, B.0.1,
+B.0.2, B.0.3 and B.1; pushed with `--no-rebase` so 66150a31 survives.
+Perception: child 2695169 to 3577175, NRestarts 0, knobs off its environ
+unchanged. Brain: gate 21:04:37.852Z all four OPEN, child 2772038 to 3581007,
+3 fds on the store, knobs unchanged, schema 17, one tree for both units,
+perception first. LIVE and read from the new child's own first row
+(21:02:49Z): persons.ledger carries ten counters where there were five
+(absorbs, bank_withheld, _dwell, _attention, _both added), all zero with the
+zero attributable (room_now.people 0 with json_type integer; no presence row
+since 2026-09-25T18:19Z; an empty room, not a dead writer). LIVE but
+UNEXERCISED, reported as untested rules: `person.minted` and
+`person.key_migrated` read 0 all-time and since the restart; both need a
+face; the first face exercises three things at once for the first time. The
+rhythm route is the clean before-and-after: 404 then 200 against the same
+two 200 controls. Two owed items: (1) gx10-1 printed "units-install needed"
+and restarted anyway, the third act-past-a-check today; resolved as a wrong
+CHECK, since every directive of deploy/perception.service is byte-identical
+to the installed one and the 27-line difference is D.7's comment block; a
+whole-file diff on a unit flags comment drift and trains the reader to
+ignore it; the comparison is directives only from now on. (2) B.1's
+residual is not observable from the tick row: `HeadPoseMotion.counters`
+still publishes shifts, skipped_no_pose and bumps (814/0/0 on the new
+child), and a bump from one large shift is indistinguishable from one from
+accumulated residual. RULED B.1.1, gx10-2: a `bumps_from_residual` (or
+`residual_carried`) counter in HeadPoseMotion's counters, must-fail first,
+rides the next perception publish with B.2; the finding was that a blind
+band existed and nothing could see it, so the fix carries its own witness.
+gx10-1 next folds the two A.3 lines into results 113.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
