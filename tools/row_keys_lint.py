@@ -172,6 +172,15 @@ REGISTRY: dict[str, Reg] = {
         "`body.touch`'s writer in `body/telemetry.py`. A reader joining the "
         "gesture to the edges it was recognised from selects on both names"),
 
+    "brain/src/brain/body/sfx.py": Reg(
+        BRAIN_KEYS, (),
+        "task 111 D.4: the WRITER of `body.sfx` AND of `body.sfx_suppressed`, "
+        "the row the two ack-suppression counters did not have. Registered for "
+        "the event names alone, like `gesture.py` and `emotion.py`: its payload "
+        "keys are the tap's own and are not a declared surface. Registered the "
+        "day the second name arrived, because two names one character apart in "
+        "one file is exactly where a literal gets typed"),
+
     "brain/src/brain/body/emotion.py": Reg(
         BRAIN_KEYS, (),
         "task 40 Part F: the WRITER of the `body.emotion` ledger row, the "

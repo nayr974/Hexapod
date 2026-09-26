@@ -253,6 +253,31 @@ prose-qualifier fault, gx10-1's third of the shape today). Running: n 33,
 model_none 25, no_event_line 0. Flagged, not chased: above-threshold
 motion in an empty room (ego-motion or a light change are the guesses).
 
+## D.6.2 (2026-09-26 01:53Z, gx10-1): the day's split, and an engine-hour on an empty room
+
+n 1,932 since the 08:22:31Z publish: model_none 1,782 (non_event), event
+121, camera_narration 29; motion 1,909 (1,760 non-event), lowmotion 23;
+non-event rate 93.4 percent. `no_event_line` 0 of 1,933, now a negative
+with power (rule of three: under ~0.16 percent); still reachable in source,
+so "not yet observed", and the truncation path is rare rather than
+unmeasured. NOT one occupied stretch: Ryan's 9 voice turns were 16:40 to
+16:48Z, the last person.leave 18:23:33Z and nothing since, and AFTER the
+room emptied 1,286 describes over 7.47 h, 1,264 finding nothing, at 2.78 s
+of engine each: 3,570 s, an ENGINE-HOUR of Tier A concluding 1,264 times
+that nothing changed in an empty room. It is the MOTION trigger (1,909 of
+1,932) firing above its 8.0 threshold with nobody there; the low-motion
+trigger's presence gate protects the path that was already cheap. Ryan's
+ruling (the cost is accepted; mitigate when speech is detected) was about
+interference with an exchange; an empty room at 20:00 is a different
+question, put to him as E.9 in task 111. Two unmeasured candidates: gate
+the motion trigger on presence as the low-motion one is (cheap; loses
+genuine empty-room events, a parcel, the cat); or raise the motion
+threshold when presence is absent (keeps the capability; needs the
+threshold measured). RULED the read that informs it: the `gate_motion`
+distribution on the 1,909 empty-room motion rows against the occupied
+ones, and what the 22 empty-room EVENTS were by class (chars and labels,
+never text), so Ryan decides with numbers.
+
 ## Record
 
 `docs/results/106-sev-describe-cost-and-visibility.md`; CLAUDE.md's

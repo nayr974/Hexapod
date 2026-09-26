@@ -941,6 +941,62 @@ def test_the_pause_state_is_on_health_beside_the_switch_it_replaces():
     assert live["default"].startswith("ON")
 
 
+def test_the_health_surface_carries_the_callers_why_and_for_s(tmp_path):
+    """TASK 106 D.4's OTHER SINK, WHICH HAD NO TEST AT ALL.
+
+    The fix put the caller's two values on `describe()` as well as on the
+    row -- "who paused my eyes and how long did they ask for" is the first
+    question of anyone who finds the robot quiet, and `remaining_s` alone
+    answers neither. Nothing asserted it, so the row was guarded and the
+    health surface was a docstring's promise.
+
+    THE ARM IS THE LIVE 17:47:18.808Z SHAPE: `for_s=1800` is
+    indistinguishable from "no deadline given" in every other field on this
+    surface -- `until_wall - written_wall` and `remaining_s` read the same
+    for both -- so the second stage below differs from the first ONLY in
+    `for_s`, which is the whole reason the field has to be recorded at the
+    write.
+    """
+    from perception.sev import PAUSE_CHANNEL_WHY
+
+    _, bounded = _paused_row(tmp_path / "bounded", why="bench-109b",
+                             for_s=PAUSE_MAX_S)
+    block = bounded.describe()["pause"]
+    assert block["paused_now"] is True
+    assert block["why"] == "bench-109b"
+    assert block["for_s"] == pytest.approx(PAUSE_MAX_S)
+    assert block["why"] != PAUSE_CHANNEL_WHY, "the channel's rationale again"
+
+    _, capped = _paused_row(tmp_path / "capped", why="bench-109b")
+    other = capped.describe()["pause"]
+    assert other["why"] == "bench-109b"
+    assert other["for_s"] is None
+    # EVERY OTHER FIELD AGREES, which is the point: only `for_s` says whether
+    # the writer bounded its own window or merely took the channel's ceiling.
+    assert other["remaining_s"] == pytest.approx(block["remaining_s"])
+    assert other["reason"] == block["reason"]
+
+
+def test_a_stand_in_pause_reader_never_answers_under_the_callers_why_key():
+    """`why` ON THIS SURFACE IS THE PAUSER'S, ON BOTH BRANCHES OR NEITHER.
+
+    `pause_describe`'s fallback (a reader with no `describe()`, the shape a
+    test double takes) explained ITSELF under `why`, copied from
+    `onset_describe`, where nothing else claims that key. Here D.4 had just
+    given `why` to the caller, so `/health` could answer "what was this
+    window for?" with "a reader with no describe()" -- the shadowing fault
+    again, one surface over.
+    """
+    class _NoDescribe:
+        enabled = True
+
+    stage = _stage(pause=_NoDescribe())
+    block = stage.describe()["pause"]
+    assert "why" not in block, "the stage's own word under the pauser's key"
+    assert "no describe()" in block["no_describe"]
+    assert block["enabled"] is True
+
+
 def test_the_default_path_is_NOT_in_the_brains_runtime_directory(monkeypatch):
     """TASK 111 D.7. This test was `test_the_default_path_is_beside_the_onset
     _channel` and asserted `/run/user/1000/hexapod/sev-pause` -- the defect.

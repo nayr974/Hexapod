@@ -179,7 +179,14 @@ from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
 
-from ..row_keys import BODY_SFX_EVENT, EVENT
+from ..row_keys import (
+    BODY_SFX_EVENT,
+    BODY_SFX_SUPPRESSED_EVENT,
+    EVENT,
+    SFX_SUPPRESSED,
+    SFX_SUPPRESSED_CLOBBERED,
+    SFX_SUPPRESSED_SPEAKING,
+)
 from . import v2
 
 log = logging.getLogger(__name__)
@@ -317,6 +324,11 @@ class SfxTap:
         #: these at 0 would mean a third cause nobody has named yet.
         self.ack_suppressed_speaking = 0
         self.ack_suppressed_clobbered = 0
+        #: TASK 111 D.4: `body.sfx_suppressed` rows written for the two above.
+        #: Counted SEPARATELY from `rows`, whose whole reading is "one per
+        #: frame SENT" -- a suppression sends no frame, so folding these in
+        #: would break the one check the record has on itself.
+        self.suppressed_rows = 0
 
     def __call__(self, session_id: str, frame: Frame) -> None:
         try:
@@ -355,6 +367,11 @@ class SfxTap:
             #: it claims to be -- which is the failure a missing instrument
             #: cannot report about itself.
             "rows": self.rows,
+            #: TASK 111 D.4. Beside `rows` and not inside it: `rows` is one
+            #: per frame sent and this is one per frame deliberately NOT sent,
+            #: so `suppressed_rows` against the two counters above is the same
+            #: self-check on the record that `rows` is for the frames.
+            "suppressed_rows": self.suppressed_rows,
             "row_errors": self.row_errors,
         }
 
@@ -469,6 +486,11 @@ class SfxTap:
             # was open (`audio_subprocess.py:2961-2971`). This IS that guard.
             self.ack_suppressed_speaking += 1
             log.debug("sfx: no ack chirp for run %s (the robot is speaking)", run_id)
+            # TASK 111 D.4. After the counter and the log, before the return:
+            # the row is the durable half of both. Off the frame path -- no
+            # frame is waiting on it, because the whole point of this branch is
+            # that none is sent.
+            self._write_suppressed_row(session_id, run_id, SFX_SUPPRESSED_SPEAKING)
             return
         if clobbered is not None:
             # `clobbered_tts`, and the MERGE resend's "one chirp per
@@ -476,6 +498,9 @@ class SfxTap:
             self.ack_suppressed_clobbered += 1
             log.debug(
                 "sfx: no ack chirp for run %s (run %s was cut off)", run_id, clobbered
+            )
+            self._write_suppressed_row(
+                session_id, run_id, SFX_SUPPRESSED_CLOBBERED, clobbered_run=clobbered
             )
             return
         self.ack_sent += 1
@@ -598,22 +623,74 @@ class SfxTap:
         synchronous SQLite insert under the store's own lock. A record is
         never worth a reply, so the failure path is a counter and a log line.
         """
+        self._append({
+            EVENT: BODY_SFX_EVENT,
+            "session_id": session_id,
+            "run_id": frame.get("run_id"),
+            "bank": frame.get("bank"),
+            "variant": frame.get("cue"),
+            "stop": bool(frame.get("stop")),
+            "frame_ts": frame.get("ts"),
+        })
+
+    def _write_suppressed_row(
+        self,
+        session_id: str,
+        run_id: str,
+        cause: str,
+        *,
+        clobbered_run: str | None = None,
+    ) -> None:
+        """TASK 111 D.4: the record of a chirp that did NOT happen.
+
+        `_write_row` above is called from `_send` only -- one row per frame
+        SENT -- so until this method a suppressed acknowledgement left nothing
+        durable at all. The only record was `ack_suppressed_speaking` /
+        `ack_suppressed_clobbered` on `/health`, in-memory counters a restart
+        zeroes, and they read "untested" for a week while their triggers fired
+        dozens of times: a counter whose window nobody was watching is the same
+        hole as no counter, one layer down.
+
+        Its own event name rather than a `suppressed` field on `body.sfx`, for
+        the reason written above `BODY_SFX_SUPPRESSED_EVENT` in `row_keys`:
+        that row means "a frame went out" to every reader of the rows written
+        since 2026-09-23.
+
+        `run_id` is the utterance that was NOT acknowledged. `clobbered_run` is
+        the run the person cut off, which is the join from this silence to the
+        barge that bought it -- and it is `None` on the `speaking` branch,
+        which has no second run in it, rather than absent, so both causes read
+        the same way in one query.
+        """
+        self._append({
+            EVENT: BODY_SFX_SUPPRESSED_EVENT,
+            "session_id": session_id,
+            "run_id": run_id,
+            # The chirp that would have been sent, so the two names join.
+            "bank": ACK_BANK,
+            SFX_SUPPRESSED: cause,
+            "clobbered_run": clobbered_run,
+        }, suppressed=True)
+
+    def _append(self, row: dict[str, Any], *, suppressed: bool = False) -> None:
+        """The one `try` both rows go through, so the discipline cannot drift.
+
+        `rows` counts `body.sfx` and `suppressed_rows` counts
+        `body.sfx_suppressed`; `row_errors` is shared, because it answers one
+        question -- is this tap's record trustworthy at all.
+        """
         if self.ledger is None:
             return
         try:
-            self.ledger({
-                EVENT: BODY_SFX_EVENT,
-                "session_id": session_id,
-                "run_id": frame.get("run_id"),
-                "bank": frame.get("bank"),
-                "variant": frame.get("cue"),
-                "stop": bool(frame.get("stop")),
-                "frame_ts": frame.get("ts"),
-            })
-            self.rows += 1
+            self.ledger(row)
         except Exception:  # noqa: BLE001 - the instrument never stops the robot
             self.row_errors += 1
-            log.exception("sfx: the body.sfx row could not be written")
+            log.exception("sfx: the %s row could not be written", row.get(EVENT))
+            return
+        if suppressed:
+            self.suppressed_rows += 1
+        else:
+            self.rows += 1
 
 
 def _person_cut_it_off(frame: Frame) -> bool:

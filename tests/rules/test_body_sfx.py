@@ -713,6 +713,104 @@ def test_one_barge_silences_one_utterance_and_not_the_next() -> None:
     assert tap.snapshot()["ack_suppressed_clobbered"] == 0
 
 
+def test_a_suppressed_ack_leaves_a_ledger_row() -> None:
+    """**TASK 111 D.4: THE SINK THE TWO SUPPRESSION COUNTERS DID NOT HAVE.**
+
+    `ack_suppressed_speaking` and `ack_suppressed_clobbered` lived only in
+    memory and only on `/health`, so a restart zeroed them and they read
+    "untested" for a week while their triggers fired dozens of times. The row
+    that would have said so could not come from `_write_row`: that one is
+    called from `_send`, and a suppression sends no frame -- which is exactly
+    the hole.
+
+    Driven **both ways for each cause**: once against the state that must
+    produce the row, and once against an ack that chirps, which must produce
+    the `body.sfx` row and no suppression row at all.
+    """
+    # -- (a) `reply_was_audible`: the robot is speaking.
+    sink = Sink()
+    rows: list[dict] = []
+    tap = brain_sfx.sfx_tap(sink, ledger=rows.append)
+    tap.note_speech(True, "first token")
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_2})
+
+    assert sink.sfx(brain_sfx.ACK_BANK) == [], "the chirp landed on top of speech"
+    assert [r[bk.EVENT] for r in rows] == [bk.BODY_SFX_SUPPRESSED_EVENT], (
+        "the suppression left no row"
+    )
+    row = rows[0]
+    assert row[bk.SFX_SUPPRESSED] == bk.SFX_SUPPRESSED_SPEAKING
+    assert row["run_id"] == RUN_2, "the row names the utterance that was not acknowledged"
+    assert row["session_id"] == "reachy"
+    # The chirp that would have been sent, so the two event names join.
+    assert row["bank"] == brain_sfx.ACK_BANK
+    # Null and not absent: both causes read the same way in one query.
+    assert row["clobbered_run"] is None
+    snap = tap.snapshot()
+    assert (snap["suppressed_rows"], snap["rows"], snap["row_errors"]) == (1, 0, 0), (
+        "no frame was sent, so `rows` must not have moved"
+    )
+
+    # -- the must-NOT state, on the same tap: the speech ends and the next ack
+    # chirps. One `body.sfx` row, and no second suppression row.
+    tap.note_speech(False, "audio.end")
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_1})
+    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1
+    assert [r[bk.EVENT] for r in rows] == [
+        bk.BODY_SFX_SUPPRESSED_EVENT, bk.BODY_SFX_EVENT,
+    ], "an ack that chirped wrote a suppression row"
+    assert tap.snapshot()["suppressed_rows"] == 1
+
+    # -- (b) `clobbered_tts`: the person cut the previous reply off.
+    sink = Sink()
+    rows = []
+    tap = brain_sfx.sfx_tap(sink, ledger=rows.append)
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+    assert [r[bk.EVENT] for r in rows] == [bk.BODY_SFX_EVENT]
+    tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
+                   "reason": "barge_in"})
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+
+    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, "the clobbering utterance chirped"
+    assert [r[bk.EVENT] for r in rows] == [
+        bk.BODY_SFX_EVENT, bk.BODY_SFX_SUPPRESSED_EVENT,
+    ]
+    row = rows[-1]
+    assert row[bk.SFX_SUPPRESSED] == bk.SFX_SUPPRESSED_CLOBBERED
+    assert row["run_id"] == RUN_2
+    # The join from this silence to the barge that bought it.
+    assert row["clobbered_run"] == RUN_1
+    snap = tap.snapshot()
+    assert (snap["suppressed_rows"], snap["rows"]) == (1, 1)
+    # The counters and the rows are the same two facts, told apart the same way.
+    assert snap["ack_suppressed_clobbered"] == 1
+    assert snap["ack_suppressed_speaking"] == 0
+
+
+def test_a_ledger_that_raises_on_a_suppression_costs_a_counter_only() -> None:
+    """The failure mode of the new row is `row_errors`, never a lost chirp.
+
+    The same rule `_write_row` already keeps, driven on the new path: the sink
+    below raises on every call, and what must survive is the absence of the
+    chirp being a DECISION rather than a crash inside `_chirp`.
+    """
+    sink = Sink()
+
+    def angry(_row: dict) -> None:
+        raise RuntimeError("the store is down")
+
+    tap = brain_sfx.sfx_tap(sink, ledger=angry)
+    tap.note_speech(True, "first token")
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_2})
+
+    assert sink.kinds() == ["user_message_ack"], "the ack still went out"
+    snap = tap.snapshot()
+    assert (snap["row_errors"], snap["suppressed_rows"], snap["rows"]) == (1, 0, 0)
+    # And the in-memory counter the row was added FOR is untouched by the
+    # record's failure.
+    assert snap["ack_suppressed_speaking"] == 1
+
+
 def test_the_health_counter_reads_chirps_against_utterances() -> None:
     """**The ratio is the reading**, and the two silences are told apart.
 

@@ -30,12 +30,17 @@ from functools import partial
 import pytest
 from brain.app import (
     BRAIN_STARTED_EVENT,
+    LOCK_CHECK_MODELS_PROBE,
     MODELS_LOCK_DISAGREE_EVENT,
     MODELS_LOCK_REL,
+    SNAPSHOT_SOURCE_DISK,
+    SNAPSHOT_SOURCE_PROBE,
     Config,
     compare_lock_to_engine,
+    disk_snapshot,
     engine_identity,
     hf_repo_and_snapshot,
+    hf_repo_dir,
     lock_tier_a,
     start_rows,
     tree_provenance,
@@ -223,13 +228,207 @@ def test_unknown_is_a_value_and_never_equals_disagreement(lock, engine, why):
     assert why in verdict["reason"]
 
 
-def test_a_snapshot_the_engine_does_not_report_is_not_a_match():
-    """Two `None` snapshots are equally unknown, not equal."""
+def test_two_unknown_snapshots_are_UNKNOWN_and_not_a_disagreement(tmp_path):
+    """**CORRECTED 2026-09-26, task 111 D.5. THIS ASSERTED `False`.**
+
+    "Two `None` snapshots are equally unknown, not equal" was the old
+    docstring, and the verdict it asserted was `False` -- a DISAGREEMENT, from
+    two sides that had each said nothing. That is the one thing this function's
+    own contract forbids ("we did not ask" must never be counted as "they
+    disagree", task 36 E.2's `?`, and the task-99 G.1 rule in boolean form),
+    and it is the shape that made the every-boot warning: 48 rows reading "same
+    repo ... different snapshot: the engine has None", which is the check
+    reporting its own blind spot as a finding.
+
+    `False` here also lost nothing worth keeping: the REPO comparison is
+    untouched and still answers `False` on a real divergence, which is what
+    task 36 K.1's fault actually was.
+
+    The lock has no `repo_dir` in this shape either, so the disk is asked
+    nothing it can answer and `disk_snapshot` stays `None`.
+    """
     verdict = compare_lock_to_engine(
         {"repo": "unsloth/Qwen3.8-27B-NVFP4", "snapshot": None},
         _engine(root="unsloth/Qwen3.8-27B-NVFP4"),
     )
+    assert verdict["agrees"] is None
+    assert verdict["agrees"] is not False
+    assert verdict["engine_snapshot_source"] is None
+    assert verdict["disk_snapshot"] is None
+    assert "no snapshot to compare" in verdict["reason"]
+
+
+# ----------------------------------------- task 111 D.5: the second source
+
+
+#: The cache directory the lock's column 1 points into, as it is on this host:
+#: `.../hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4`, which holds
+#: `refs/main` beside `snapshots/`.
+SERVED_REPO_DIR = (
+    "/home/ryan/.cache/huggingface/hub/"
+    "models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4"
+)
+OTHER_SNAPSHOT = "0123456789abcdef0123456789abcdef01234567"
+
+
+def _cache_dir(tmp_path, sha: str | None, *, repo: str = SERVED_REPO) -> str:
+    """A hub repo directory, with or without a readable `refs/main`."""
+    directory = tmp_path / "hub" / ("models--" + repo.replace("/", "--"))
+    (directory / "refs").mkdir(parents=True, exist_ok=True)
+    if sha is not None:
+        (directory / "refs" / "main").write_text(sha + "\n")
+    return str(directory)
+
+
+def test_the_repo_dir_is_parsed_out_of_the_lock_and_no_longer_thrown_away():
+    """`lock_tier_a` has always parsed these paths and kept only repo and
+    snapshot. The directory above `snapshots/` is where `refs/main` lives, and
+    it is on this host by the lock's own first column."""
+    lock = lock_tier_a(REPO / MODELS_LOCK_REL)
+    assert lock["repo_dir"] == SERVED_REPO_DIR
+    assert lock["repos"][0]["repo_dir"] == SERVED_REPO_DIR
+
+
+def test_the_repo_dir_of_a_path_that_is_not_cache_shaped_is_not_guessed_at():
+    assert hf_repo_dir(SERVED_ROOT + "/config.json") == (
+        "/root/.cache/huggingface/hub/"
+        "models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4"
+    )
+    # No `models--` segment: a directory invented here would hold some other
+    # model's `refs/`.
+    assert hf_repo_dir("/models/qwen/snapshots/abc/config.json") is None
+    assert hf_repo_dir("unsloth/Qwen3.8-27B-NVFP4") is None
+    assert hf_repo_dir(None) is None
+    assert hf_repo_dir("") is None
+
+
+def test_the_disk_read_never_raises_and_never_guesses(tmp_path):
+    """Every failure is `None`, which the verdict keeps distinct from `False`."""
+    assert disk_snapshot(_cache_dir(tmp_path, SERVED_SNAPSHOT)) == SERVED_SNAPSHOT
+    # absent `refs/main` -- under its OWN repo name, because the directory
+    # above is the same one and already holds the file.
+    assert disk_snapshot(_cache_dir(tmp_path, None, repo="org/no-refs-main")) is None
+    # absent directory
+    assert disk_snapshot(str(tmp_path / "not-here")) is None
+    # a branch name, a short sha, an empty file: not a resolved snapshot
+    for junk in ("main", SERVED_SNAPSHOT[:12], "", SERVED_SNAPSHOT.upper()):
+        directory = tmp_path / "junk" / junk.lower() / "refs"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "main").write_text(junk)
+        assert disk_snapshot(str(directory.parent)) is None, junk
+    assert disk_snapshot(None) is None
+    # a DIRECTORY where the file should be: still None, still no raise
+    hostile = tmp_path / "hostile" / "refs" / "main"
+    hostile.mkdir(parents=True)
+    assert disk_snapshot(str(tmp_path / "hostile")) is None
+
+
+def test_the_engine_reporting_no_snapshot_is_answered_by_the_disk(tmp_path):
+    """**THE LIVE BOOT, AND THIS TEST IS RED BEFORE THE CHANGE.**
+
+    `$MODEL_ID` in the launcher's argv means `/v1/models` `root` is a bare repo
+    id, so the probe's snapshot is `None` -- 48 boots of it. The repos match,
+    which is the only case in which this host's cache can answer for the
+    engine, and `refs/main` holds the sha the lock names.
+    """
+    lock = {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT,
+            "repo_dir": _cache_dir(tmp_path, SERVED_SNAPSHOT)}
+    verdict = compare_lock_to_engine(lock, _engine(root=SERVED_REPO))
+
+    assert verdict["agrees"] is True
+    assert verdict["engine_snapshot_source"] == SNAPSHOT_SOURCE_DISK
+    assert verdict["disk_snapshot"] == SERVED_SNAPSHOT
+    # **The probe's answer is not overwritten.** The row says the engine
+    # reported nothing AND says where the snapshot that agreed came from.
+    assert verdict["engine_snapshot"] is None
+    assert SNAPSHOT_SOURCE_DISK in verdict["reason"]
+
+
+def test_the_disk_answer_can_still_disagree(tmp_path):
+    """The direction the check exists for, through the new source: the box
+    holds two repos named `Qwen3.8-Flash-Next-NVFP4` differing only in the org,
+    so a snapshot-level check is worth most exactly here."""
+    lock = {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT,
+            "repo_dir": _cache_dir(tmp_path, OTHER_SNAPSHOT)}
+    verdict = compare_lock_to_engine(lock, _engine(root=SERVED_REPO))
+
     assert verdict["agrees"] is False
+    assert verdict["engine_snapshot_source"] == SNAPSHOT_SOURCE_DISK
+    assert verdict["disk_snapshot"] == OTHER_SNAPSHOT
+    # Both values and the source, so the warning can be acted on.
+    assert SERVED_SNAPSHOT in verdict["reason"]
+    assert OTHER_SNAPSHOT in verdict["reason"]
+    assert SNAPSHOT_SOURCE_DISK in verdict["reason"]
+
+
+def test_an_unreadable_refs_main_is_unknown_and_not_a_disagreement(tmp_path):
+    lock = {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT,
+            "repo_dir": _cache_dir(tmp_path, None)}
+    verdict = compare_lock_to_engine(lock, _engine(root=SERVED_REPO))
+
+    assert verdict["agrees"] is None
+    assert verdict["agrees"] is not False
+    assert verdict["engine_snapshot_source"] is None
+    assert verdict["disk_snapshot"] is None
+
+
+def test_an_engine_that_DID_answer_a_path_is_not_second_guessed(tmp_path):
+    """`deploy/qwen38-flash-recreate.sh` is still the way back and it launches
+    on a resolved path, so this branch is live on that engine. The engine's own
+    word wins and the disk is not read at all -- `disk_snapshot` staying `None`
+    is the record that no file was opened."""
+    lock = {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT,
+            "repo_dir": _cache_dir(tmp_path, OTHER_SNAPSHOT)}
+    verdict = compare_lock_to_engine(lock, _engine())  # cache-shaped root
+
+    assert verdict["agrees"] is True
+    assert verdict["engine_snapshot_source"] == SNAPSHOT_SOURCE_PROBE
+    assert verdict["disk_snapshot"] is None
+
+
+def test_a_repo_mismatch_reads_no_file_at_all(tmp_path):
+    """The repo answers it. A `refs/main` under the LOCK's repo dir says
+    nothing about the repo the engine is serving, and reading it could only
+    manufacture an agreement."""
+    lock = {"repo": PINNED_REPO, "snapshot": PINNED_SNAPSHOT,
+            "repo_dir": _cache_dir(tmp_path, PINNED_SNAPSHOT, repo=PINNED_REPO)}
+    verdict = compare_lock_to_engine(lock, _engine(root=SERVED_REPO))
+
+    assert verdict["agrees"] is False
+    assert verdict["engine_snapshot_source"] is None
+    assert verdict["disk_snapshot"] is None
+    assert PINNED_REPO in verdict["reason"] and SERVED_REPO in verdict["reason"]
+
+
+def test_the_agreeing_boot_writes_no_warning_row_and_records_its_source(tmp_path):
+    """End to end through `start_rows`: the 48-warnings-a-boot case, gone, and
+    the qualifier in the DATA rather than in the prose."""
+    lock_path = tmp_path / "models.lock"
+    lock_path.write_text("\n".join(
+        "\t".join([
+            f"{_cache_dir(tmp_path, SERVED_SNAPSHOT)}/snapshots/{SERVED_SNAPSHOT}/{name}",
+            "-", "1", "req", "tier-a", name, "-",
+        ])
+        for name in ("config.json", "model.safetensors")
+    ) + "\n")
+    rows = _rows(lock_path, _engine(root=SERVED_REPO))
+
+    assert [row["event"] for row in rows] == [BRAIN_STARTED_EVENT]
+    assert rows[0]["agrees"] is True
+    assert rows[0]["engine_snapshot_source"] == SNAPSHOT_SOURCE_DISK
+    assert rows[0]["disk_snapshot"] == SERVED_SNAPSHOT
+    # The probe's own answer is still on the row, still None.
+    assert rows[0]["engine"]["snapshot"] is None
+
+
+def test_the_warning_row_names_which_check_spoke(tmp_path):
+    """Two checks share this event name from task 111 D.5 on, so every row
+    written after it says which. The 52 rows before it have the key absent and
+    every one of them is the probe's: it was the only writer."""
+    was = tmp_path / "models.lock"
+    was.write_text(LOCK_AS_IT_WAS)
+    rows = _rows(was, _engine())
+    assert rows[1]["check"] == LOCK_CHECK_MODELS_PROBE
 
 
 # ----------------------------------------------------------------- the rows

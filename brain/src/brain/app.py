@@ -274,6 +274,39 @@ BRAIN_STARTED_EVENT = "brain_started"
 #: the robot down for a bookkeeping error.
 MODELS_LOCK_DISAGREE_EVENT = "models_lock_engine_disagree"
 
+#: TASK 111 D.5, 2026-09-26. There are TWO model-lock checks in this brain and
+#: until now only one of them could write a row, so the rows could not say which
+#: had spoken. `compare_lock_to_engine` below asks `GET /v1/models`;
+#: `engine_boot.compare_boot` parses the container's own boot log. Every
+#: `models_lock_engine_disagree` row written from here on carries `check`.
+#: **The 52 rows written before this change have the key absent, and every one
+#: of them is the probe's**: it was the only writer.
+LOCK_CHECK_MODELS_PROBE = "/v1/models probe"
+LOCK_CHECK_BOOT_LOG = "docker boot log"
+
+#: TASK 111 D.5. WHERE THE SNAPSHOT THAT WAS COMPARED CAME FROM, on the row.
+#: `ModelCard` (vLLM `entrypoints/openai/engine/protocol.py`) has eight fields
+#: and no `revision`, `snapshot` or commit, so `/v1/models` `root` is the only
+#: snapshot the probe can ever see -- and `root` is `args.model` verbatim. Since
+#: the task-58 cutover to the MiaAI launcher that argv is a bare repo id
+#: (`$MODEL_ID`, no `--revision`), so the probe's snapshot has been `None` on
+#: every boot since 2026-09-22T07:01:27Z: 48 warnings that could not have gone
+#: any other way. The cache's own `refs/main` on this host answers it, and the
+#: substitution is recorded rather than taken silently -- a qualifier in the
+#: DATA, not in the prose, because the row is what a reader has.
+SNAPSHOT_SOURCE_PROBE = "/v1/models root"
+SNAPSHOT_SOURCE_DISK = "refs/main on disk"
+
+#: TASK 111 D.5. One row per boot verification, agreeing or not. `compare_boot`'s
+#: verdict had NO durable sink at all -- `select count(*) from ledger where json
+#: like '%lock_agrees%'` was 0, and the same for `block_agrees`, `boot_snapshot`
+#: and `engine_verification` -- so it lived only on `/health`, which a restart
+#: replaces and nobody reads afterwards. It is written whether or not the check
+#: agrees, because "has this check ever agreed" is the question a sink exists to
+#: answer; the escalating `models_lock_engine_disagree` row is written BESIDE it
+#: when it does not.
+ENGINE_BOOT_VERIFIED_EVENT = "engine_boot_verified"
+
 #: Both rows' `ledger.source`, and the module that wrote them.
 START_LEDGER_SOURCE = "gateway"
 START_LEDGER_WRITER = "brain.app"
@@ -336,6 +369,58 @@ def hf_repo_and_snapshot(root: str | None) -> tuple[str | None, str | None]:
     if repo is None:
         return str(root), None
     return repo, snapshot
+
+
+#: A resolved HF snapshot: 40 lowercase hex. Anything else `refs/main` holds is
+#: not a snapshot and is not guessed at.
+_SNAPSHOT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+
+def hf_repo_dir(path: str | None) -> str | None:
+    """The hub repo DIRECTORY of a cache path: everything above `snapshots/`.
+
+    `.../hub/models--org--name/snapshots/<sha>/<file>` -> `.../hub/models--org--name`,
+    which is the directory that holds `refs/main`. `None` for anything not
+    cache-shaped -- the same refusal to guess `hf_repo_and_snapshot` makes when
+    it finds no `models--` segment, and for the same reason: a path that is not
+    a cache path has no `refs/` beside it and inventing one would read some
+    other model's.
+    """
+    if not path:
+        return None
+    text = str(path)
+    if "/snapshots/" not in text:
+        return None
+    head = text.split("/snapshots/", 1)[0]
+    if not head.rsplit("/", 1)[-1].startswith("models--"):
+        return None
+    return head
+
+
+def disk_snapshot(repo_dir: str | None) -> str | None:
+    """What `main` resolves to for this repo ON THIS DISK. **Never raises.**
+
+    `<repo_dir>/refs/main` is the HF cache's own record, 40 bytes, written by
+    the download that put the snapshot there. It is a SECOND source for the
+    snapshot the engine's `/v1/models` cannot report (see
+    `SNAPSHOT_SOURCE_DISK`), and it is not the same fact: it says what this
+    host's cache would resolve, not what the running engine loaded. That is
+    why the source rides the row, and why the authoritative comparison is
+    `engine_boot`'s, over the container's own boot log.
+
+    Every failure is `None`: no directory, no `refs/main`, a permissions
+    error, a short file, a branch name instead of a sha. `None` is "we could
+    not read it", which `compare_lock_to_engine` keeps distinct from "they
+    disagree" -- the task-99 G.1 rule, in the one place a file read would
+    otherwise turn a missing answer into a wrong one.
+    """
+    if not repo_dir:
+        return None
+    try:
+        text = (pathlib.Path(repo_dir) / "refs" / "main").read_text().strip()
+    except Exception:  # noqa: BLE001 - a start is never worth a file read
+        return None
+    return text if _SNAPSHOT_SHA_RE.match(text) else None
 
 
 def engine_identity(base_url: str, *, timeout: float = ENGINE_PROBE_TIMEOUT_S) -> dict[str, Any]:
@@ -405,6 +490,10 @@ def lock_tier_a(lock_path: pathlib.Path,
         "files": 0,
         "repo": None,
         "snapshot": None,
+        # TASK 111 D.5: the host directory column 1 names, above `snapshots/`.
+        # Parsed here because this is the only place that reads those paths, and
+        # thrown away until now: it is where `refs/main` lives.
+        "repo_dir": None,
         "repos": [],
     }
     try:
@@ -413,6 +502,7 @@ def lock_tier_a(lock_path: pathlib.Path,
         out["error"] = f"{type(exc).__name__}: {exc}"
         return out
     seen: dict[tuple[str | None, str | None], int] = {}
+    dirs: dict[tuple[str | None, str | None], str] = {}
     for line in text.splitlines():
         if not line or line.startswith("#"):
             continue
@@ -422,19 +512,24 @@ def lock_tier_a(lock_path: pathlib.Path,
         out["files"] += 1
         key = hf_repo_and_snapshot(fields[0])
         seen[key] = seen.get(key, 0) + 1
+        repo_dir = hf_repo_dir(fields[0])
+        if repo_dir is not None:
+            dirs.setdefault(key, repo_dir)
     if not out["files"]:
         out["error"] = f"no line in the lock carries label {label!r}"
         return out
     # Sorted so the row is stable, and a lock whose `tier-a` lines name more
     # than one snapshot says so rather than reporting whichever came first.
     out["repos"] = sorted(
-        ({"repo": repo, "snapshot": snapshot, "files": count}
+        ({"repo": repo, "snapshot": snapshot, "files": count,
+          "repo_dir": dirs.get((repo, snapshot))}
          for (repo, snapshot), count in seen.items()),
         key=lambda entry: (entry["repo"] or "", entry["snapshot"] or ""),
     )
     if len(out["repos"]) == 1:
         out["repo"] = out["repos"][0]["repo"]
         out["snapshot"] = out["repos"][0]["snapshot"]
+        out["repo_dir"] = out["repos"][0]["repo_dir"]
     else:
         out["error"] = (
             f"the lock's {label!r} lines name {len(out['repos'])} different "
@@ -527,6 +622,34 @@ def compare_lock_to_engine(lock: dict[str, Any],
     `False`, or `None` -- **`None` is a value, not a blank** (task 36 E.2's
     `?`): it means one side could not be read, and it can never equal `False`,
     so "we did not ask" can never be counted as "they disagree".
+
+    **TASK 111 D.5: THE SECOND SOURCE, AND WHY IT IS NOT A SILENT SWAP.**
+    `/v1/models` `root` is `args.model` verbatim and `ModelCard` has no
+    revision field, so since the task-58 cutover gave the engine a bare repo id
+    this probe has had no snapshot to offer: 48 boots in a row warned "same repo
+    ... different snapshot: the engine has None", which is not a finding, it is
+    the check's own blind spot reported as one. **The engine has not always
+    answered None** -- 2 of the 52 rows carry a real 40-char sha, both
+    2026-09-21, parsed out of a cache-shaped root -- so the comparison is not
+    broken by construction; it is unpassable for THIS ENGINE'S ARGV, and
+    rewriting it would be fixing the wrong thing.
+
+    So: when the engine reports NO snapshot **and** the two repos match -- the
+    only case in which the substitution is sound, because a repo mismatch is
+    already the answer and a cache dir for the wrong repo is the wrong file --
+    the lock's own repo directory is asked what `main` resolves to on this disk
+    (`disk_snapshot`). Which source answered rides the row as
+    `engine_snapshot_source`, `disk_snapshot` carries what the file said, and
+    `engine_snapshot` keeps the probe's verbatim answer, unchanged. A reader can
+    always tell the engine's own word from this host's cache, which is the whole
+    point: they are two different facts, and only the first is authoritative
+    about what is loaded. `engine_boot.compare_boot`, over the container's own
+    boot log, is the one that is.
+
+    And with neither source readable the verdict is `None`, not `False`: an
+    unread snapshot is not a disagreeing snapshot. That is a CHANGE of the
+    answer this function used to give in two cases, both of them "nobody knows"
+    -- see `tests/rules/test_brain_started_row.py`.
     """
     out: dict[str, Any] = {
         "agrees": None,
@@ -534,7 +657,14 @@ def compare_lock_to_engine(lock: dict[str, Any],
         "lock_repo": lock.get("repo"),
         "lock_snapshot": lock.get("snapshot"),
         "engine_repo": engine.get("repo"),
+        # The probe's own answer, verbatim and never substituted.
         "engine_snapshot": engine.get("snapshot"),
+        # TASK 111 D.5: which source the COMPARED snapshot came from, and what
+        # this host's cache said. `None` for both means no snapshot was read
+        # from anywhere -- including the cases where the disk was deliberately
+        # not consulted, which is itself the record that it was not.
+        "engine_snapshot_source": None,
+        "disk_snapshot": None,
     }
     if not engine.get("reachable"):
         out["reason"] = f"the engine did not answer ({engine.get('error')})"
@@ -543,24 +673,56 @@ def compare_lock_to_engine(lock: dict[str, Any],
         out["reason"] = f"the lock could not be read as a Tier A manifest ({lock['error']})"
         return out
     same_repo = lock.get("repo") == engine.get("repo")
-    # A snapshot the engine does not report (a root that is not cache-shaped)
-    # is not evidence of a match: only two known snapshots that are equal are.
-    same_snapshot = (
-        lock.get("snapshot") is not None
-        and lock.get("snapshot") == engine.get("snapshot")
-    )
-    out["agrees"] = bool(same_repo and same_snapshot)
-    if out["agrees"]:
-        out["reason"] = "the lock and the engine name the same repo and snapshot"
-    elif not same_repo:
+    if not same_repo:
+        # The repo answers it, and no file is read: a `refs/main` under the
+        # lock's own repo dir cannot say anything about the repo the engine is
+        # actually serving.
+        out["agrees"] = False
         out["reason"] = (
             f"the lock's Tier A files are {lock.get('repo')!r}; the engine is "
             f"serving {engine.get('repo')!r}"
         )
+        return out
+    engine_snapshot = engine.get("snapshot")
+    if engine_snapshot is not None:
+        # The engine answered a cache-shaped root: ITS word wins and the disk
+        # is not consulted at all. `disk_snapshot` staying `None` on the row is
+        # the record that no file was read -- the way back
+        # (`deploy/qwen38-flash-recreate.sh`) launches on a resolved path, and
+        # on that engine this branch is the live one.
+        out["engine_snapshot_source"] = SNAPSHOT_SOURCE_PROBE
+    else:
+        out["disk_snapshot"] = disk_snapshot(lock.get("repo_dir"))
+        if out["disk_snapshot"] is not None:
+            engine_snapshot = out["disk_snapshot"]
+            out["engine_snapshot_source"] = SNAPSHOT_SOURCE_DISK
+    if lock.get("snapshot") is None or engine_snapshot is None:
+        # One side, or both, could not be read for a snapshot. `None`, never
+        # `False`: nothing here says the two differ.
+        # The disk is named only when it was ASKED: a reason that reports
+        # "refs/main read None" where no file was opened is the same claim
+        # about an instrument that was never run as the row it replaces.
+        asked = engine.get("snapshot") is None
+        out["reason"] = (
+            f"same repo {lock.get('repo')!r}; no snapshot to compare (the lock "
+            f"has {lock.get('snapshot')!r}, the engine reports "
+            f"{engine.get('snapshot')!r}"
+            + (f" and {SNAPSHOT_SOURCE_DISK} read {out['disk_snapshot']!r}"
+               if asked else "")
+            + ")"
+        )
+        return out
+    out["agrees"] = lock.get("snapshot") == engine_snapshot
+    if out["agrees"]:
+        out["reason"] = (
+            "the lock and the engine name the same repo and snapshot "
+            f"({engine_snapshot}, from {out['engine_snapshot_source']})"
+        )
     else:
         out["reason"] = (
             f"same repo {lock.get('repo')!r}, different snapshot: the lock has "
-            f"{lock.get('snapshot')!r}, the engine has {engine.get('snapshot')!r}"
+            f"{lock.get('snapshot')!r}, the engine has {engine_snapshot!r} "
+            f"(from {out['engine_snapshot_source']})"
         )
     return out
 
@@ -609,6 +771,11 @@ def start_rows(*, config: Any, repo_root: pathlib.Path, lock_path: pathlib.Path,
         "lock": lock,
         "agrees": verdict["agrees"],
         "agrees_reason": verdict["reason"],
+        # TASK 111 D.5: on the row that is written EVERY start, not only on the
+        # warning. An agreeing boot has no second row, so without this the
+        # source of the snapshot that agreed would be recorded nowhere.
+        "engine_snapshot_source": verdict["engine_snapshot_source"],
+        "disk_snapshot": verdict["disk_snapshot"],
     }
     rows = [started]
     if verdict["agrees"] is False:
@@ -617,6 +784,8 @@ def start_rows(*, config: Any, repo_root: pathlib.Path, lock_path: pathlib.Path,
             "ts": ts,
             "pid": pid,
             "severity": "warning",
+            # TASK 111 D.5: WHICH of the brain's two model-lock checks spoke.
+            "check": LOCK_CHECK_MODELS_PROBE,
             **{k: v for k, v in verdict.items() if k != "agrees"},
             "engine_id": engine.get("id"),
             "engine_root": engine.get("root"),
@@ -2685,7 +2854,7 @@ class Brain:
         engine = started["engine"]
         log.info(
             "start: commit %s (%s, tree %s, verified false), tier A %s -> %s @ %s (%s), "
-            "lock %s @ %s, agrees=%s",
+            "lock %s @ %s, agrees=%s (snapshot from %s)",
             (started["commit"] or "?")[:10],
             started["branch"] or "?",
             "dirty" if started["tree_dirty"]
@@ -2697,7 +2866,25 @@ class Brain:
             started["lock"].get("repo") or "?",
             started["lock"].get("snapshot") or "?",
             started["agrees"],
+            # TASK 111 D.5: the `@ %s` above is the PROBE's snapshot and reads
+            # `?` on every boot of this engine. Without this, a line saying
+            # `agrees=True` beside `@ ?` looks like a check that passed on
+            # nothing.
+            started["engine_snapshot_source"] or "nowhere",
         )
+        if (started["agrees"] is None and engine["reachable"]
+                and not started["lock"].get("error")):
+            # TASK 111 D.5: **the silence this change could have introduced.**
+            # Before it, a reachable engine that reported no snapshot was
+            # `agrees=False` and warned on every boot -- 48 of them, which is
+            # the fault. Now it is `None` unless a snapshot can be established,
+            # and `None` writes no `models_lock_engine_disagree` row, so
+            # without this line a cache whose `refs/main` had gone missing
+            # would be indistinguishable from a boot that agreed. It warns
+            # only when both sides WERE readable and the snapshot still could
+            # not be compared: an engine that is down is a supported state of
+            # this box and is on the INFO line above, not here.
+            log.warning("start: %s", started["agrees_reason"])
         for row in rows:
             if row["event"] == MODELS_LOCK_DISAGREE_EVENT:
                 # K.3: a row, not an exception and not a refusal to start.
@@ -4204,6 +4391,88 @@ class Brain:
         self.engine_verification = compare_boot(boot, pin, lock)
         for warning in self.engine_verification["warnings"]:
             log.warning("engine verification: %s", warning)
+        self._record_engine_boot(self.engine_verification, lock=lock, pin=pin)
+
+    def _record_engine_boot(self, verdict: dict[str, Any], *,
+                            lock: dict[str, Any], pin: int | None) -> None:
+        """TASK 111 D.5: the durable sink this verdict has never had.
+
+        **It had none at all.** `select count(*) from ledger where json like
+        '%lock_agrees%'` was 0, and the same for `block_agrees`, `boot_snapshot`
+        and `engine_verification`: the whole verdict lived on `/health`
+        (`:engine_verification`), which the next restart replaces and which
+        nobody reads afterwards. So this check -- the one of the brain's two that
+        actually HAS a snapshot on both sides, because `parse_boot` takes it out
+        of the container's own `model='.../snapshots/<sha>'` line -- could not be
+        asked "have you ever agreed", and results 111 §5a recorded the item as
+        done while reading as covering the check that was warning.
+
+        One row per verification, agreeing or not, because that is the question
+        a sink answers. The escalating `models_lock_engine_disagree` row is
+        written BESIDE it when the answer is no, under the same event name the
+        start-row check uses and with `check` naming which spoke: an operator
+        greps one name for "the manifest and the engine have diverged", which is
+        one fact whichever instrument saw it.
+
+        Failing to record is not a reason to fail: `_record_start`'s rule.
+        """
+        row = {
+            "event": ENGINE_BOOT_VERIFIED_EVENT,
+            "ts": _utc_now_iso(),
+            "pid": os.getpid(),
+            "status": verdict.get("status"),
+            "unavailable_reason": verdict.get("reason"),
+            "boot_repo": verdict.get("repo"),
+            "boot_snapshot": verdict.get("snapshot"),
+            "boot_block": verdict.get("block"),
+            "prefix_block_pin": pin,
+            "block_agrees": verdict.get("block_agrees"),
+            "lock_agrees": verdict.get("lock_agrees"),
+            "lock_repo": lock.get("repo"),
+            "lock_snapshot": lock.get("snapshot"),
+            "lock_path": lock.get("path"),
+            "lock_files": lock.get("files"),
+            "lock_error": lock.get("error"),
+            "started_at": verdict.get("started_at"),
+            "container_id": verdict.get("container_id"),
+            "image_id": verdict.get("image_id"),
+            "warnings": list(verdict.get("warnings") or ()),
+        }
+        rows: list[dict[str, Any]] = [row]
+        if verdict.get("lock_agrees") is False:
+            rows.append({
+                "event": MODELS_LOCK_DISAGREE_EVENT,
+                "ts": row["ts"],
+                "pid": row["pid"],
+                "severity": "warning",
+                "check": LOCK_CHECK_BOOT_LOG,
+                # The boot log is both the check and the snapshot's source here,
+                # so a reader can select `engine_snapshot_source` across every
+                # row of this event and get one three-valued field.
+                "engine_snapshot_source": LOCK_CHECK_BOOT_LOG,
+                "reason": next(
+                    (w for w in row["warnings"] if w.startswith("model lock differs")),
+                    "model lock differs from engine boot",
+                ),
+                "lock_repo": lock.get("repo"),
+                "lock_snapshot": lock.get("snapshot"),
+                "engine_repo": verdict.get("repo"),
+                "engine_snapshot": verdict.get("snapshot"),
+                "lock_path": lock.get("path"),
+                "lock_files": lock.get("files"),
+            })
+        for out in rows:
+            try:
+                self.store.append(
+                    "ledger",
+                    {"source": START_LEDGER_SOURCE, "json": out},
+                    writer=START_LEDGER_WRITER,
+                )
+            except Exception:  # noqa: BLE001 - the instrument never stops the brain
+                log.warning(
+                    "engine verification: the %s ledger row could not be written",
+                    out["event"], exc_info=True,
+                )
 
     async def warm_resealed_prefix(self) -> dict[str, Any]:
         return await self.warm_prefix(repeat=True)

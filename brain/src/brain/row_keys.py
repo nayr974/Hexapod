@@ -152,7 +152,11 @@ __all__ = [
     "BODY_EMOTION_EVENT",
     "BODY_REST_EVENT",
     "BODY_SFX_EVENT",
+    "BODY_SFX_SUPPRESSED_EVENT",
     "BODY_SPEAKER_EVENT",
+    "SFX_SUPPRESSED",
+    "SFX_SUPPRESSED_CLOBBERED",
+    "SFX_SUPPRESSED_SPEAKING",
     "POSE_MOVING",
     "POSE_PITCH_DEG",
     "POSE_RECEIVED_AT",
@@ -1641,6 +1645,28 @@ BODY_REST_EVENT = "body.rest"
 #: It carries `run_id` and joins to `runs` on that column, exactly as
 #: `BODY_EMOTION_EVENT` does and for the reason written there.
 BODY_SFX_EVENT = "body.sfx"
+#: TASK 111 D.4, 2026-09-26. One row per ack chirp the tap SUPPRESSED -- which
+#: `BODY_SFX_EVENT` structurally cannot carry, because that row is written from
+#: `_send` and a suppression sends no frame. Until this event the only record of
+#: a suppressed acknowledgement was `ack_suppressed_speaking` /
+#: `ack_suppressed_clobbered` on `/health`: in-memory counters a restart zeroes,
+#: which read "untested" for a week while their triggers fired dozens of times.
+#:
+#: A SECOND NAME RATHER THAN A FIELD ON `body.sfx`. That row's contract is "one
+#: per frame the brain SENT" and every reader of the rows written since
+#: 2026-09-23 counts them as cues the robot made; a row with no frame behind it
+#: under the same name would change what every past count means. It carries
+#: `bank` so the two names join, and `run_id` so both join to `runs` on that
+#: column, exactly as `BODY_SFX_EVENT` does.
+BODY_SFX_SUPPRESSED_EVENT = "body.sfx_suppressed"
+#: The row's own field, and the two values it takes. They are the words the
+#: in-memory counters are named for (`ack_suppressed_speaking`,
+#: `ack_suppressed_clobbered`), so `/health` and the ledger are one fact under
+#: one pair of names and not two spellings of it -- the `pcm_sec` /
+#: `pcm_seconds` rule applied before the second reader exists.
+SFX_SUPPRESSED = "suppressed"
+SFX_SUPPRESSED_SPEAKING = "speaking"
+SFX_SUPPRESSED_CLOBBERED = "clobbered"
 #: TASK 80, 2026-09-24. One row per REPLY, from the body's `speaker_report`
 #: frame (contract 3.11): the receive buffer's depth, the underruns, the
 #: samples dropped and how far behind the stream the speaker was, all as
@@ -1659,6 +1685,7 @@ BODY_SPEAKER_EVENT = "body.speaker"
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
     BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
+    BODY_SFX_SUPPRESSED_EVENT,
 })
 
 # =====================================================================
