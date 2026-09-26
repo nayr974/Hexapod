@@ -66,7 +66,7 @@ wrong by nearly 2×.
 | D3 | `/api/overview` · `perceive.describes_per_min` | ledger `source='perception'`, `$.event == 'describe'` | **no such event name has ever been written.** The census is `object.leave, object.enter, tick_summary, gist_call, sev_event, wake_delivered, sev_dropped, camera_fault, person.enter, sev_call, retired_write_summary, scene.lighting_change, person.leave, gist_skipped, person.identity_resolved, sev_silent, person.reappear, wake, sev_recovered, sev_held, sev_aborted, tick_started, tick_stopped, objects.rehydrated, camera_recovered, sev_resumed, sev_paused, app_restart_suppressed, store_socket_verify, app_restart_requested` | reads **0.0**, a convincing zero, not `null`, so `absent` never names it |
 | D4 | `/api/overview` · `think.route_last` | `state['mind.route'].route` | `mind.route` carries `pressure, last_act_at, last_feel_at, last_tick_at, acts, feels, notes, acts_today, acts_today_date, last_curiosity_create_at, last_curiosity_decay_at, told_silent_at, intents, need_acted_at, need_gains, mood_gain, taste_gain, affect_mult`. **No `route`.** The route label is `ledger source='route'` `$.suggest`/`$.tier`, or `state['mind.appraisal'].route`, or `state['mind.loop'].state` | `null` for ever; flagged `absent` with a reason that reads as "not written yet" when it is "written under another name" |
 | D5 | `/api/overview` · `think.intent_last` | `state['mind.intent']` | **no such state row exists.** The intents are `state['mind.route'].intents[]` (live) and `state['mind.route_intents_durable'].intents[]` (durable, writer `mind.intentions`) | `select key from state where key='mind.intent'` → no row |
-| D6 | `/api/overview` · `think.preoccupation.{present,chars,age_s}` | `state['mind.preoccupation'].text` and `.ts` | `mind.preoccupation` carries `concerns:list` (each `{id, concern, beat_ids, strength, born, last}`) and `last_nightly:{date, kept, dropped, alive}`. **No `text`, no `ts`.** | always `{present: false, chars: 0, age_s: null}` — a live preoccupation reads as none |
+| D6 *(closed `b3ca2c85`; the card's shape is now `{present, n, age_s}`)* | `/api/overview` · `think.preoccupation.{present,chars,age_s}` | `state['mind.preoccupation'].text` and `.ts` | `mind.preoccupation` carries `concerns:list` (each `{id, concern, beat_ids, strength, born, last}`) and `last_nightly:{date, kept, dropped, alive}`. **No `text`, no `ts`.** | always `{present: false, chars: 0, age_s: null}` — a live preoccupation reads as none |
 | D7 | `/api/overview` · `quiet.engagement` | `state['mind.engagement'].state` | **no such state row exists.** There is no engagement valve in this stack; the valve is RRRobot's | `null` for ever |
 | D8 | `/api/overview` · `quiet.rest_beats` | `state['mind.rest_beats'].beats` | `mind.rest_beats` carries `resting:bool, ts:num, at:str`. **No `beats`** | `null` for ever |
 | D9 | `/api/overview` · `feel.emotion` | `state['mind.mood'].emotion` | `mind.mood` carries `suggested_emotion`, `label`, `energy`, `mood_line`, `stance.line` — **no `emotion`** | `null` for ever |
@@ -1208,7 +1208,7 @@ never in any of these populations.
 | **D3** | `perceive.describes_per_min` | **open — no group** | — | DEFECT by writer source (§8e): no perception writer emits a `describe` event under any constant |
 | **D4** | `think.route_last` | **open — no group** | — | DEFECT by writer source: `mind/src/mind/route.py` writes no `route` key on `mind.route` |
 | **D5** | `think.intent_last` | **open — no group** | — | DEFECT by writer source: nothing writes a `mind.intent` state row; the name is a model-call consumer label |
-| **D6** | `think.preoccupation.*` | **open — no group** | — | DEFECT by writer source: the state row carries `concerns[]`; `text` lives on the *ledger* row |
+| **D6** | `think.preoccupation.*` | **CLOSED** | `b3ca2c85` | was DEFECT by writer source; the badge now reads `concerns[]` and publishes count and age, never text — see §8i |
 | **D9** | `feel.emotion` | **open — no group** | — | DEFECT by writer source: `mind/src/mind/mood.py:1227` writes `suggested_emotion` |
 | **D10** | `feel.rest` | **open — no group** | — | DEFECT by writer source: `rest`'s sole writer is `turn/gates.py:804-822`, five keys, no `state` |
 | **D11** | `mind/affect.marks[]` | **open — no group** | — | DEFECT by writer source: the three `AFFECT_SOURCES` write `mood_history`, `beat` and `appraisal` and none of the five mark names |
@@ -1614,6 +1614,59 @@ and were never no-writer or wrong-shape claims.
 
 **So the twenty-six settle as: 17 DEFECT repaired, 2 YOUNG FIELD, 1 reclassified as
 an empty population, 2 outside the taxonomy, 1 (D6) still open, and B.6's predicate
-outstanding.** Of the fifteen I called "no writer has ever written it", **twelve
+outstanding.** *(Superseded by §8i: D6 closed and B.6 landed, so nothing in the
+twenty-six is open. And the tally's own components do not add up — see §8i's last
+paragraph, which derives the 26 and shows these categories covering 23 of them.)*
+
+Of the fifteen I called "no writer has ever written it", **twelve
 were real, two were young fields, and one was an empty population** — and one of
 the twelve (D13) was overstated by 2.5× in its field count.
+
+### 8i. D6 closes, and the tally does not add up (2026-09-26)
+
+**D6 / `overview.think.preoccupation` — CLOSED at `b3ca2c85`**, verified in the tree
+the live brain runs from: `git merge-base --is-ancestor b3ca2c85 HEAD` returns 0 and
+`git cat-file -t b3ca2c85` reads `commit`, on `gx10-1` at 11:41Z, after the pull to
+`a7a5edd7`. The hash is checked here rather than accepted, because §8g's own line was
+written on a hash that did not resolve.
+
+**And the code is the fix, not only the hash.** `_preoccupation_badge`
+(`console/overview_views.py:143-158`) now reads `row.get("concerns")`, requires a
+non-empty list, and returns `{present, n, age_s}` with `age_s` off the freshest
+`last` across the concerns. The shape changed with the repair: `chars` is **gone**,
+replaced by `n`, which is the ruling — count and age, no text and not even a length.
+So the card table's `{present, chars, age_s}` describes the defective reader, and
+`{present, n, age_s}` is what a card gets; the row above is marked accordingly.
+
+**The reader's docstring now states the question it answers** — *"How many concerns
+and how recently one moved. Never a length, never text"* — which is the same privacy
+discipline §8h admired on a field that reader had never once received, now applied to
+a field it does receive. That is the whole point of closing it: the care was never in
+doubt, only the spelling.
+
+**B.6 is live too.** Migration `0016_ledger_event_index` applied at
+`2026-09-26T12:14:12.718Z` by the brain's own `Store.open`, read from
+`schema_migrations` ordered **by version** (`16|ledger_event_index|…`), with
+`state.schema_version` → 16 and both `ledger_source_ts` and `ledger_source_event_id`
+in `sqlite_master`. On the **live** store the series' own SQL now plans as `SEARCH
+ledger USING INDEX ledger_source_event_id (source=? AND <expr>=?)`. So B.6's
+predicate is no longer outstanding.
+
+**THE TALLY DOES NOT ADD UP, AND I AM RECORDING THAT RATHER THAN ADJUSTING IT.** The
+twenty-six is right: the §8a verdict table holds exactly 26 item rows —
+
+    awk 'NR>=1180 && NR<=1220 && /^\| \*\*[DSWRT][0-9]/' docs/tasks/drafts/console-domain-cards.md | wc -l
+    -> 26   (S1 D1 D2 D7 D8 D12 D13 S2 S3 S4 S11 S5 S10 S8 S9 D3 D4 D5 D6 D9 D10 D11 D14 D15 S6 S7)
+
+but the closing paragraph's categories cover **23**: 17 repaired + 2 young field (D1,
+D2) + 1 empty population (D14) + 2 outside the taxonomy (S6, S7) + 1 open (D6). With
+D6 closed and every other row recorded repaired somewhere above, the repaired count
+should read **20**, not 17. Three items are therefore either uncounted or counted in a
+category this paragraph does not name, and the likeliest candidates are the group-3
+trio (S8, S9, S10), which sat as "PENDING — group 3" when the tally was written and
+landed afterwards. **I have not resolved which, and I am not changing the 17 on a
+guess** — a total reconciled by picking the number that makes the arithmetic work is
+the "label, not the arithmetic" fault this task has already paid for twice. The next
+pass over this section re-derives the per-item verdicts from the table itself and
+states the five categories as a partition of the 26, so the components and the total
+are the same reading rather than two.
