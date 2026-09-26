@@ -690,6 +690,37 @@ C.4. Every phase lands green with `tests/contract/test_console_spa.py`'s view
 list updated, and is looked at by Ryan on the console before the next phase
 starts; his reading of each domain page is the acceptance.
 
+## Part C's file layout and the bundle cap (2026-09-26 10:53Z, gx10-2's message before C.1's first commit); RULED
+
+Measured on console/index.html at HEAD: 92,935 B raw, 27,390 B gzipped (js
+82,548 / 23,860, 87 percent of the gzip); caps 131,072 / 32,768; headroom
+5,378 B gzipped, about 332 lines of JS at this file's density. C.1 alone
+(three-mode shell, status strip, six-node map with heartbeats and four
+pulse sources, the shared store) does not fit, and C.2/C.3 are several
+times C.1. The cap's own comment (test_console_spa.py:39-44) says it is a
+tripwire for a toolchain change sized for one more view, not a page-weight
+budget; Part C is exactly the growth it was not written to block. RULED as
+gx10-2 proposed: ONE FILE (atomic under StaticFiles; a split can pair a new
+index.html with an old app.js mid-pull); MAX_BYTES 131,072 to 393,216 and
+MAX_GZIP_BYTES 32,768 to 98,304 (3x today's use, and 96 KiB gzipped still
+arrives instantly over the head link); a new
+`test_no_line_is_minified_or_vendored` with a 600-char ceiling (measured:
+1,652 lines, median 58, longest 522; a minified or pasted library is one
+line of tens of thousands), which is the direct check the size cap was a
+proxy for, beside the existing no-build-step and nothing-outside-this-box
+tests; the cap comment rewritten to say it is a weight budget with the
+tripwire named as the line-length test. Two conditions: the cap raise and
+the new test land as their OWN commit before C.1's first, so no limit is
+raised in the commit that needs it (gx10-2's own concern); and the
+line-length test is seen to fail first, against a fixture line of 601+
+chars, with the failure in results 112. Layout accepted as stated: one
+<style>, one <script>; sections store, router, map, domain cards, entity
+pages, SVG primitives, the Live wall's components moved not rewritten;
+domains left to right WORLD, PERCEIVE, FEEL, THINK, ACT, REMEMBER (Ryan's
+order, "the progression of inputs to outputs"); a domain with no source
+shows the API's `absent` reason, never a stub; developed in a worktree and
+pulled only when green. C.1 may start.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

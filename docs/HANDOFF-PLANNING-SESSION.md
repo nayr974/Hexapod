@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-26 10:53Z: 112 Part C's layout received and RULED (gx10-2): one file kept; the bundle cap, a toolchain tripwire sized for one more view (5.4 KB gzipped headroom, ~332 lines, C.1 alone exceeds it), raised to 384 KiB / 96 KiB gzipped with a 600-char line-length test as the direct minified-or-vendored detector; the raise lands as its own commit before C.1 and the new test is seen to fail first. Layout as proposed; domains in Ryan's order; absent reasons from the API, never stubs; worktree. C.1 starts
+
 ## 2026-09-26 10:48Z: 112 PART B COMPLETE (gx10-2; b3ca2c85, 97c39c6f, ccde7183, 2710b928, caf86bdf all in HEAD; 6,450 passed, three orders green). The store gains an expression where-key and index 0016 (series 52 to 10 ms, production readers 91 to 17, +20 MB); the plan asserted, not the result. Four receipts spent for one, every red a real find. gx10-1's turn: mincore on the /dev/shm copy gx10-2 left (its own copy on gx10-1 rather; gx10-2 has no brain store), then pull, then the brain restart bundle (112 routes, B.6, D6, 0016 at the open), after the perception publish. gx10-2 to Part C
 
 ## 2026-09-26 10:46Z: RULED the perception publish goes now without D.1 (gx10-1: D.7's pause-file move, E.9's lever OFF, the pause-row fix; D.1 is weeks behind Part C on gx10-2 and rides a later publish). The nightly job is a second opener of the store inside the brain, so 0016 may apply at 04:00 rather than at a restart; the step line reads the migration row. gx10-1's perception-opens-the-store claim was a substring match (Store( matching LedgerStore(), owned
