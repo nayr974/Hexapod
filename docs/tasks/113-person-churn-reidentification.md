@@ -380,6 +380,29 @@ the counter rather than trusting the mechanism. The guard's shape sharpens:
 admission and the mint consult `motion_validated` for UNKNOWN tracks, the
 constant and its reason already in the tree.
 
+## The guard's cost, priced before the landing (2026-09-26 17:43Z; gx10-1's addition, adopted)
+
+"Admission and the mint consult `motion_validated`" suppresses a genuinely
+still person: the flag needs 4 centres and a 5 px range, admission fires at
+eight detections in five seconds, and a real person sitting still or far
+away may not have crossed the bar by then; under the guard, no row, no
+sighting, no presence (people.py:475-481), and `gates.py:476-478` turns an
+uncounted room into silence. Task 35 Part C REMOVED a mint-based floor from
+admission for exactly this shape (a person in profile never admitted). So
+the two halves are priced separately: the MINT is the safer half; ADMISSION
+is the half that can blind the robot to a still person. The control that
+prices it, added to A.5: the static/moving classification over the pids
+that RESOLVED to an identity (the strongest evidence of a real person the
+store holds), beside the phantom classes, with the era split and the same
+lower-bound caveat; near zero never-validated means the guard is nearly
+free at admission, appreciable means it belongs at the mint only. One
+caveat on the control, from Ryan's own word: a wall picture OF him could
+resolve to his id, so a resolved pid that is also STATIC over a long life is
+read as a candidate picture, not as a still person, and counted apart. Ryan
+then chooses between two numbers rather than agreeing to a mechanism. The
+rule is the gate's-cost-is-the-union rule; the existing population here is
+his own presence.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
