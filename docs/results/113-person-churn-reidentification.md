@@ -996,6 +996,26 @@ identical to a measurement and be one.
 gate said yes" and "the bank gate said no". They are in
 `AnonLedger.describe()` (`persons.py:1238-1239`) and:
 
+***CITATIONS CORRECTED 2026-09-26, and the zero is now closed.*** *The `:572` and
+`:577` above are the INITIALISERS; the increments are `:691` and `:694` at the HEAD
+this was written against, one line from the `:690`/`:693` recorded here. And
+`:1238-1239` is stale in both path and line: task 113 **B.0.1** (on origin as
+`a35c9e69`) moved both counters INTO the `counters` dict inside `describe()` — now
+`persons.py:1374` and `:1383` — and out of its top level, where a key left behind
+would have gone stale at one of two paths. `tick.PerceptionTick.stage_counters`
+collects any dict named `counters` by the path it was found at, so they now arrive
+at `tick_summary.stage_counters["persons.ledger"]` beside the five that were
+already there. **The two LIKE zeros below therefore describe the world before
+B.0.1 and will not reproduce after the next perception restart** — which is the
+instrument arriving, not a change in the ledger's behaviour. The first valid row is
+the first one written by the new child's own pid, never the row in the restart's
+second (task 111's boundary-second trap).*
+
+*The control below is a monotone row count and was read four times in one evening:
+**17,701** here, 17,706 at ~17:5xZ, 17,768 at 18:47Z and 17,770 at 18:49:40Z. Each
+is right for its moment, which is what the rule about quoting a count with the time
+it ran is for; none of them contradicts another.*
+
     SELECT COUNT(*) FROM ledger WHERE json LIKE '%absorbs%'        -> 0
     SELECT COUNT(*) FROM ledger WHERE json LIKE '%bank_withheld%'  -> 0
     control, a name that IS published:
