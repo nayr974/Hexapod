@@ -305,3 +305,152 @@ def test_the_minted_row_is_not_a_room_event():
 
     assert PERSON_MINTED == "person.minted"
     assert PERSON_MINTED not in ROOM_EVENT_TYPES
+
+
+# --------------------------------- task 113 B.1, priced before it is built
+
+
+#: The deployed pull rate (`PERCEPTION_PULL_HZ` 14 on gx10-1). The gate is a
+#: per-TICK threshold, so the angular rate it corresponds to depends on it.
+DEPLOYED_DT = 1.0 / 14.0
+
+
+def test_the_compensation_gate_is_a_rate_that_depends_on_the_pull_rate():
+    """`VIEWPOINT_SHIFT_PX` is per TICK, so **the blind band widens as the
+    robot looks faster**: 0.4577 deg/s at 8 Hz, 0.8009 deg/s at the deployed
+    14 Hz. gx10-1 computed 0.80 deg/s from the store side; this reaches the
+    same number from the code side through the writer's own `pose_shift_px`,
+    which is two derivations agreeing rather than one being fitted."""
+    from perception.body_pose import pose_shift_px
+
+    px_per_deg = abs(pose_shift_px(d_yaw_deg=1.0, d_pitch_deg=0.0)[0])
+    per_tick = VIEWPOINT_SHIFT_PX / px_per_deg
+    assert per_tick * 8 == pytest.approx(0.4577, abs=0.001)
+    assert per_tick * 14 == pytest.approx(0.8009, abs=0.001)
+
+
+@pytest.mark.parametrize("deg_per_s", [0.2, 0.4, 0.79])
+def test_today_a_slow_pan_validates_a_picture_on_the_wall(deg_per_s):
+    """Below the gate the reported shift is DISCARDED and the pose reference
+    has already advanced, so the residual is lost -- and the picture drifts
+    across the frame uncompensated until it passes `MIN_BBOX_MOTION_PX`."""
+    row = S.phantom_panned(deg_per_s, mode="today", dt=DEPLOYED_DT)
+    assert row["validated"] is True
+    assert row["validated_after_s"] is not None
+
+
+def test_b1_carrying_the_residual_stops_the_picture_being_validated():
+    """B.1's whole claim, priced without building it: the sub-threshold shift
+    is held and added to the next tick, so a slow pan accumulates into a shift
+    that IS applied rather than into nothing."""
+    for deg_per_s in (0.2, 0.4, 0.79, 2.0, 10.0):
+        row = S.phantom_panned(deg_per_s, mode="residual", dt=DEPLOYED_DT)
+        assert row["validated"] is False, row
+
+
+@pytest.mark.parametrize("deg_per_s", [0.2, 0.4, 0.79])
+def test_b1_holds_against_the_REAL_module_and_not_only_the_stand_in(deg_per_s):
+    """The sequence-level claim, re-measured against `body_pose.HeadPoseMotion`
+    itself rather than the harness's stand-in.
+
+    The stand-in priced B.1 before it existed; once it exists, a test that only
+    exercised the stand-in would go on passing if the real module were reverted.
+    The mutation audit caught exactly that.
+    """
+    today = S.phantom_panned(deg_per_s, mode="today", dt=DEPLOYED_DT)
+    real = S.phantom_panned(deg_per_s, mode="real", dt=DEPLOYED_DT)
+    assert today["validated"] is True, "this rate is not in the blind band"
+    assert real["validated"] is False, real
+    person = S.phantom_panned(deg_per_s, mode="real", moving=True,
+                              dt=DEPLOYED_DT)
+    assert person["validated"] is True
+    assert person["validated_after_s"] < 1.0
+
+
+def test_b1_still_validates_a_real_person_and_what_it_costs_them():
+    """**The half that decides whether the guard is worth having.** A guard
+    that stops validating pictures and also stops validating people is not a
+    guard. A person moving slowly in the WORLD still validates under B.1 at
+    every pan rate, and the cost is a fraction of a second."""
+    worst = 0.0
+    for deg_per_s in (0.2, 0.4, 0.79, 2.0, 10.0):
+        today = S.phantom_panned(deg_per_s, mode="today", moving=True,
+                                 dt=DEPLOYED_DT)
+        b1 = S.phantom_panned(deg_per_s, mode="residual", moving=True,
+                              dt=DEPLOYED_DT)
+        assert today["validated"] is True
+        assert b1["validated"] is True, (deg_per_s, b1)
+        worst = max(worst, b1["validated_after_s"] - today["validated_after_s"])
+    assert worst < 0.5, f"B.1 delays a real person by {worst:.3f} s"
+
+
+# ------------------- the fork, the dense drift, and the mint guard's price
+
+
+def test_a_second_detection_does_not_mint_when_the_embedder_agrees():
+    """A.3's largest class is "the ledger held a face LIVE and minted another
+    pid anyway", and a spatial fork alone does NOT do it.
+
+    Two boxes far enough apart are two TRACKS -- the tracker's own `IOU_MATCH`
+    -- but the ledger matches the second against the live pid and keeps one.
+    Two pids appear only when the EMBEDDER disagrees, which points the class at
+    the drift rather than at the geometry.
+    """
+    for px in (140.0, 260.0, 400.0):
+        same = S.fork(px, same_face=True)
+        assert same["tracks"] == 2, (px, same)
+        assert same["pids"] == 1, (px, same)
+        assert same["people"] == 1
+
+        other = S.fork(px, same_face=False)
+        assert other["pids"] == 2, (px, other)
+
+
+def test_the_drift_split_is_not_at_anon_theta():
+    """**The measured boundary is 0.43/0.425, not `ANON_THETA` 0.48.**
+
+    A face below theta is still matched against the VISIT's `evidence`, which
+    `_assign_one` fills on every generous match, so the cosine at which a
+    person stops being themselves is where the evidence stops carrying them --
+    lower than the constant, and not derivable from it. A guard or a threshold
+    change aimed at 0.48 would miss the number that actually decides.
+    """
+    assert S.drift_split(0.43)["pids"] == 1
+    assert S.drift_split(0.425)["pids"] == 2
+    assert S.LIVE["ANON_THETA"] == 0.48
+    assert S.drift_split(S.LIVE["ANON_THETA"])["pids"] == 1, (
+        "a face AT theta already splits; the evidence is not carrying it")
+
+
+def test_the_mint_guard_never_mints_a_picture_and_delays_a_person():
+    """The price of "mint only at `unknown_stable` or `known`", measured rather
+    than argued, and with nothing of the guard built: the two moments it would
+    sit between are the mint today and the track first reaching a status the
+    rule admits.
+
+    A picture never reaches one, so the rule never mints it -- which is the
+    fix. A real person moving slowly reaches it late, so the rule delays their
+    identity by a couple of seconds.
+    """
+    picture = S.guard_price(moving=False, dt=DEPLOYED_DT)
+    assert picture["minted_at_s"] is not None, "the picture is minted today"
+    assert picture["never_minted_under_guard"] is True
+
+    person = S.guard_price(moving=True, dt=DEPLOYED_DT)
+    assert person["never_minted_under_guard"] is False
+    assert person["delay_s"] > 0
+    assert person["delay_s"] < 5.0, person
+
+
+def test_the_mint_guard_costs_no_presence():
+    """The half that must not move. Admission is counted over DETECTIONS and
+    has nothing to do with the mint, so a guard on the mint must leave the
+    room's occupancy exactly as it was -- a person the robot cannot name is
+    still a person in the room."""
+    for moving in (False, True):
+        row = S.guard_price(moving=moving, dt=DEPLOYED_DT)
+        assert row["entered_at_s"] is not None
+        assert row["presence_unchanged"] is True
+        assert row["entered_at_s"] == row["minted_at_s"], (
+            "entry and mint have come apart; presence may now depend on the "
+            "ledger, which is what this test exists to notice")

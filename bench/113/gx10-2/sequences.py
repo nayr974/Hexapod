@@ -598,3 +598,271 @@ def sweep_evidence_lifetime(ttl_s: float, gap_s: float = 20.0) -> dict[str, Any]
     return {"prov_ttl_s": ttl_s, "gap_s": gap_s, "people": run.n_people,
             "keys": run.n_keys, "pids": len(run.pids),
             "joined_by": run.joined_by(), "today": ttl_s == original}
+
+
+# ------------------------------------------- B.1, priced before it is built
+#
+# gx10-1's read: `HeadPoseMotion.shift` advances its reference UNCONDITIONALLY
+# (`body_pose.py:536-572`), so the pose delta is consumed whether or not it is
+# used, and `track.py:955` discards it when `|dx| + |dy| < VIEWPOINT_SHIFT_PX`.
+# **The residual is lost, not accumulated.** Through the writer's own
+# `pose_shift_px` that makes any pan slower than 0.80 deg/s never compensated,
+# while `MIN_BBOX_MOTION_PX` is exactly five sub-threshold ticks -- so a
+# picture validates in 0.357 s under a slow scan.
+#
+# B.1 is "carry the sub-threshold residual across ticks". **Nothing of it is
+# built in perception here.** It is priced entirely inside a `CameraMotion`,
+# which is the seam `TrackManager` already takes, so this harness can answer
+# "what would it do" without anybody committing to it.
+
+
+def px_per_tick(deg_per_s: float, dt: float = TICK_S) -> float:
+    """Degrees of pan per second, as decoded pixels per tick.
+
+    Through `body_pose.pose_shift_px`, the WRITER's own geometry: a harness
+    that re-derived the pixels-per-degree would be pricing its own arithmetic.
+
+    **`dt` is not a detail.** `VIEWPOINT_SHIFT_PX` is a per-TICK threshold, so
+    the angular rate it corresponds to depends on the pull rate: 0.4577 deg/s
+    at 8 Hz, 0.8009 deg/s at the deployed 14 Hz. **The blind band widens as the
+    robot looks faster.** gx10-1 computed 0.80 deg/s from the store side and
+    this reaches the same number from the code side once the rate is named,
+    which is the two derivations agreeing rather than one being adjusted.
+    """
+    from perception.body_pose import pose_shift_px
+
+    dx, _ = pose_shift_px(d_yaw_deg=deg_per_s * dt, d_pitch_deg=0.0)
+    return abs(dx)
+
+
+class ResidualMotion:
+    """B.1: the sub-threshold residual CARRIED rather than dropped.
+
+    Today's behaviour is `PannedMotion` -- report the delta, and `track.py`
+    discards it below `VIEWPOINT_SHIFT_PX`, which loses it because the pose
+    reference has already advanced. This holds what would be discarded and adds
+    it to the next tick, so a slow pan accumulates into one shift that IS
+    applied instead of into nothing.
+
+    The threshold is imported, not retyped: if the gate moves, this moves.
+    """
+
+    def __init__(self) -> None:
+        from perception.persistence import VIEWPOINT_SHIFT_PX
+
+        self.gate = VIEWPOINT_SHIFT_PX
+        self.pending = 0.0
+        self.dx = 0.0
+        self.applied = 0
+        self.held = 0
+
+    def shift(self, now: float) -> tuple[float, float]:  # noqa: ARG002
+        self.pending += self.dx
+        self.dx = 0.0
+        if abs(self.pending) >= self.gate:
+            out, self.pending = self.pending, 0.0
+            self.applied += 1
+            return (out, 0.0)
+        self.held += 1
+        return (0.0, 0.0)
+
+
+class _RealMotion:
+    """`body_pose.HeadPoseMotion`, driven by a real pose row.
+
+    The rows are built by the BRAIN's own writer (`body_pose_row`), so the
+    field names are the deployed ones and a reader with the wrong key fails
+    here rather than agreeing with itself. The yaw advances by whatever
+    `advance` is told, which is how a scripted pan reaches the real module.
+    """
+
+    def __init__(self, wall: float = 1_800_000_000.0) -> None:
+        from brain.body.telemetry import body_pose_row
+        from perception.body_pose import HeadPoseMotion, PoseReader
+
+        self.yaw = 0.0
+        self.seq = 0
+        self.wall = wall
+        self._row = body_pose_row
+
+        def get(table: str, key: str):  # noqa: ARG001
+            self.seq += 1
+            return {"json": self._row(
+                yaw_deg=self.yaw, pitch_deg=0.0, moving=True,
+                ts="2026-09-26T11:00:00.000Z", received_at=self.wall,
+                seq=self.seq)}
+
+        self.reader = PoseReader(get, clock=lambda: self.wall)
+        self.motion = HeadPoseMotion(self.reader)
+
+    def advance(self, d_yaw_deg: float) -> None:
+        self.yaw += d_yaw_deg
+
+    def shift(self, now: float) -> tuple[float, float]:
+        #: The reader is a stage: `latest()` returns what it last READ, and
+        #: `tick.py` runs it ahead of everything that asks. Ticking it here is
+        #: what makes this the deployed path and not a mock of it.
+        self.reader(_slot(True))
+        return self.motion.shift(now)
+
+    @property
+    def applied(self) -> int:
+        return self.motion.shifts - self.motion.held
+
+    @property
+    def held(self) -> int:
+        return self.motion.held
+
+
+def _real_motion(deg_per_s: float, dt: float) -> _RealMotion:  # noqa: ARG001
+    return _RealMotion()
+
+
+def phantom_panned(deg_per_s: float, *, mode: str = "today",
+                   ticks: int = 400, moving: bool = False,
+                   dt: float = TICK_S) -> dict[str, Any]:
+    """A picture on the wall (or a real person) under a pan of `deg_per_s`.
+
+    `mode` is `"today"` (report each tick's delta, the gate drops it) or
+    `"residual"` (B.1: carry what the gate would drop). `moving=True` gives the
+    face its own motion in the WORLD -- a real person walking -- on top of the
+    pan, which is the half of the price that matters: a guard that stops
+    validating pictures and also stops validating people is not a guard.
+    """
+    per_tick = px_per_tick(deg_per_s, dt)
+    #: `"real"` drives `body_pose.HeadPoseMotion` ITSELF, through a PoseReader
+    #: over a real `state.body_pose` row built by the brain's own writer -- so
+    #: the pricing is re-measured against the module that will ship rather
+    #: than against this harness's stand-in. `"residual"` is the stand-in that
+    #: priced it before it existed, kept so the two can be compared.
+    if mode == "real":
+        motion = _real_motion(deg_per_s, dt)
+    elif mode == "residual":
+        motion = ResidualMotion()
+    else:
+        motion = PannedMotion()
+    rig = Rig()
+    rig.stage.tracker = T.TrackManager(motion=motion)
+    here = 1200.0
+    #: A real person's own movement in the world, in decoded pixels per tick.
+    #: Deliberately SMALL -- a person shifting in a chair, not crossing the
+    #: room -- because a guard that only passes people who stride about is
+    #: priced too cheaply.
+    own = 0.6 if moving else 0.0
+    validated_at = None
+    for i in range(1, ticks + 1):
+        if i > 1:
+            here += per_tick + own
+            if mode == "real":
+                motion.advance(deg_per_s * dt)
+            else:
+                motion.dx = per_tick
+        rig.tick([face(here, emb=A)], dt=dt)
+        if validated_at is None:
+            live = rig.stage.tracker.live()
+            if live and live[0].motion_validated:
+                validated_at = i
+    live = rig.stage.tracker.live()
+    return {
+        "deg_per_s": deg_per_s, "px_per_tick": round(per_tick, 4), "mode": mode,
+        "moving": moving, "hz": round(1.0 / dt, 1),
+        "validated": bool(live and live[0].motion_validated),
+        "validated_at_tick": validated_at,
+        "validated_after_s": None if validated_at is None
+                             else round(validated_at * dt, 3),
+        "status": str(live[0].status) if live else None,
+        "shifts_applied": getattr(motion, "applied", None),
+        "shifts_held": getattr(motion, "held", None),
+    }
+
+
+# ------------------------------------- the fork, the drift, and the guard's price
+
+
+def fork(overlap_px: float = 260.0, *, ticks: int = 60,
+         same_face: bool = True) -> dict[str, Any]:
+    """A SECOND detection appears while the old track is still alive under it.
+
+    A.3's largest class: the ledger held a face LIVE and minted another pid
+    anyway. Here the second box is `overlap_px` to the right of the first, so
+    the sweep is over how far apart two detections have to be before the
+    tracker calls them two people -- and `same_face` decides whether the
+    embedder agrees they are one.
+
+    `IOU_MATCH` is the tracker's own bar, so the interesting region is around
+    the box width: two boxes that overlap enough are one track.
+    """
+    rig = Rig()
+    first = 1200.0
+    for _ in range(ticks // 2):
+        rig.tick([face(first, emb=A)])
+    for _ in range(ticks // 2):
+        rig.tick([face(first, emb=A),
+                  face(first + overlap_px,
+                       emb=A if same_face else drifted(A, 0.0))])
+    run = rig.finish()
+    live = rig.stage.tracker.live()
+    return {"overlap_px": overlap_px, "same_face": same_face,
+            "tracks": len(live), "pids": len(run.pids), "keys": run.n_keys,
+            "people": run.n_people, "joined_by": run.joined_by()}
+
+
+def drift_split(cos: float) -> dict[str, Any]:
+    """Does a live pid's own face get refused at `cos`, and a new pid minted?
+
+    The DENSE sweep: `ANON_THETA` is 0.48 but the face is matched against the
+    visit's `evidence` as well as the bank, so the cosine at which a person
+    stops being themselves is not the constant -- it is where the evidence
+    stops carrying them, and that is what this measures rather than assumes.
+    """
+    rig = Rig()
+    _dwell(rig, 40)
+    _dwell(rig, 40, emb=drifted(A, cos))
+    run = rig.finish()
+    return {"cos": cos, "pids": len(run.pids), "people": run.n_people,
+            "keys": run.n_keys, "joined_by": run.joined_by()}
+
+
+def guard_price(*, moving: bool = False, ticks: int = 600,
+                dt: float = TICK_S) -> dict[str, Any]:
+    """What "mint only at `unknown_stable` or `known`" would cost.
+
+    **Nothing of the guard is built.** The rule is priced by MEASURING the two
+    moments it would sit between: when the ledger mints today, and when the
+    track first reaches a status the rule would admit. The difference is the
+    delay the rule imposes; a track that never reaches one is a pid the rule
+    would never mint at all.
+
+    `presence` is reported throughout because it must not move: admission is
+    counted over detections and has nothing to do with the mint, so a guard on
+    the mint must leave the room's occupancy exactly as it was.
+    """
+    rig = Rig()
+    minted_at = guarded_at = entered_at = None
+    present_every_tick = True
+    here = 1200.0
+    own = 0.6 if moving else 0.0
+    for i in range(1, ticks + 1):
+        here += own
+        rig.tick([face(here, emb=A)], dt=dt)
+        live = rig.stage.tracker.live()
+        if minted_at is None and rig.stage.ledger.persons:
+            minted_at = i
+        if entered_at is None and rig.stage.people.entities:
+            entered_at = i
+        if guarded_at is None and live and str(live[0].status) in (
+                "unknown_stable", "known"):
+            guarded_at = i
+        if entered_at is not None and not rig.stage.people.entities:
+            present_every_tick = False
+    return {
+        "moving": moving,
+        "minted_at_s": None if minted_at is None else round(minted_at * dt, 3),
+        "guard_would_mint_at_s": None if guarded_at is None
+                                 else round(guarded_at * dt, 3),
+        "delay_s": None if (minted_at is None or guarded_at is None)
+                   else round((guarded_at - minted_at) * dt, 3),
+        "never_minted_under_guard": guarded_at is None,
+        "entered_at_s": None if entered_at is None else round(entered_at * dt, 3),
+        "presence_unchanged": present_every_tick,
+    }

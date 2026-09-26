@@ -98,6 +98,11 @@ from collections import deque
 from collections.abc import Callable
 from typing import Any
 
+#: TASK 113 B.1: the gate this module now holds the residual against is the
+#: one `track.py` applies it under. IMPORTED, not retyped: if the threshold
+#: moves, the hold moves with it, and a second copy of the number is how the
+#: two ends of one decision drift apart.
+from .persistence import VIEWPOINT_SHIFT_PX
 from .pixel_scale import DECODED_H, DECODED_W, focal_px
 from .row_keys import (
     BODY_POSE_STATE_KEY,
@@ -526,6 +531,14 @@ class HeadPoseMotion:
         self.frame_w = int(frame_w)
         self.frame_h = int(frame_h)
         self._last: HeadPose | None = None
+        #: TASK 113 B.1: what was measured and not yet big enough to apply.
+        #: Carried to the next tick instead of being discarded with the
+        #: reference that produced it.
+        self._residual: tuple[float, float] = (0.0, 0.0)
+        #: How many ticks the shift was held rather than emitted. A run that
+        #: holds every tick and never emits is a pan too slow to matter OR a
+        #: threshold that has drifted; the counter is what tells them apart.
+        self.held = 0
         self.shifts = 0
         self.applied = 0
         self.skipped_no_pose = 0
@@ -552,6 +565,11 @@ class HeadPoseMotion:
             # pose that is 5 s old would deliver 5 s of accumulated rotation as
             # one tick's shift and throw every track across the frame.
             self._last = None
+            #: The RESIDUAL goes with the reference, and for the same reason:
+            #: resuming from a pose 5 s old would deliver 5 s of rotation as
+            #: one tick's shift. A held residual from before a pose gap is a
+            #: delta whose other end no longer exists.
+            self._residual = (0.0, 0.0)
             self.skipped_no_pose += 1
             self.last_shift = (0.0, 0.0)
             self.last_delta_deg = (0.0, 0.0)
@@ -568,6 +586,44 @@ class HeadPoseMotion:
             frame_w=self.frame_w, frame_h=self.frame_h,
         )
         self.last_delta_deg = (round(d_yaw, 4), round(d_pitch, 4))
+        # TASK 113 B.1: THE SUB-THRESHOLD RESIDUAL IS CARRIED, NOT DROPPED.
+        #
+        # THE DEFECT. This function advances `self._last` unconditionally, so
+        # the pose delta is CONSUMED whether or not anything uses it, and
+        # `track.py:955` applies the shift only when `|dx| + |dy| >=
+        # VIEWPOINT_SHIFT_PX`. A delta under that gate was therefore measured,
+        # reported, discarded, and then unrecoverable -- the reference had
+        # already moved past it.
+        #
+        # WHAT IT COST. `VIEWPOINT_SHIFT_PX` is a PER-TICK threshold, so the
+        # angular rate it hides depends on the pull rate: 0.4577 deg/s at 8 Hz
+        # and **0.8009 deg/s at the deployed 14 Hz** -- the band widens as the
+        # robot looks faster. Under it nothing is compensated at all, while
+        # `MIN_BBOX_MOTION_PX` 4.1667 px is about five sub-threshold ticks, so
+        # a picture on the wall drifts across the frame and is validated as a
+        # MOVING PERSON in half a second under a slow scan (task 113 A.2).
+        # That is Ryan's "a picture on the wall" reaching the room model by way
+        # of the robot's own head.
+        #
+        # THE FIX IS ARITHMETIC AND NOT POLICY. A measured delta is held until
+        # it is big enough to be applied, and then applied in full. Nothing is
+        # invented, nothing is thresholded differently, and the total rotation
+        # reported over any span is unchanged -- it arrives in fewer, larger
+        # pieces. Priced before it was built: the picture is never validated at
+        # any pan rate, and a real person still validates, at worst 0.285 s
+        # later.
+        dx += self._residual[0]
+        dy += self._residual[1]
+        if abs(dx) + abs(dy) < VIEWPOINT_SHIFT_PX:
+            #: Held. `last_shift` is what was APPLIED, so it is zero here --
+            #: a reader of the counters must never be told a shift went out
+            #: that did not, and the pending amount lives in `_residual` with
+            #: `held` counting the ticks.
+            self._residual = (dx, dy)
+            self.held += 1
+            self.last_shift = (0.0, 0.0)
+            return (0.0, 0.0)
+        self._residual = (0.0, 0.0)
         self.last_shift = (dx, dy)
         self._maybe_bump(dx, dy)
         return dx, dy

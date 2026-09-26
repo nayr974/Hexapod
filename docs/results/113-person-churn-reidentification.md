@@ -1800,3 +1800,104 @@ the sub-threshold residual across ticks so a slow pan is compensated in aggregat
 a prerequisite for the guard rather than an improvement beside it. A guard built on a
 flag that a slow pan can set would refuse real people and admit pictures, which is the
 wrong error in both directions at once.
+
+---
+
+# Part B.1 built, and A.2's remaining sequences (gx10-2)
+
+## B.1: the sub-threshold residual is carried, not dropped
+
+**The defect.** `HeadPoseMotion.shift` advances its pose reference
+unconditionally, so a delta is CONSUMED whether or not anything uses it, and
+`track.py:955` applies the shift only at or above `VIEWPOINT_SHIFT_PX`. A delta
+under the gate was measured, reported, discarded, and then unrecoverable.
+
+**What it cost.** The gate is a PER-TICK threshold, so the angular rate it hides
+depends on the pull rate — 0.4577 deg/s at 8 Hz and **0.8009 deg/s at the
+deployed 14 Hz**. *The blind band widens as the robot looks faster.* Under it
+nothing is compensated at all, while `MIN_BBOX_MOTION_PX` 4.1667 px is about
+five sub-threshold ticks, so a picture on the wall drifts across the frame and
+is validated as a moving person in half a second under a slow scan.
+
+gx10-1 computed 0.80 deg/s from the store side; this reaches 0.8009 from the
+code side through the writer's own `pose_shift_px`. **Two derivations agreeing,
+not one fitted to the other** — and finding the agreement needed a correction of
+mine: my first pricing swept 0.5–10 deg/s and showed the picture never
+validating, because at the harness's 8 Hz those rates are all *above* the gate.
+The harness takes the rate as a parameter now and reports it on every row.
+
+**The fix is arithmetic, not policy.** A measured delta is held until it is big
+enough to apply, then applied in full. The total rotation over any span is
+unchanged; it arrives in fewer, larger pieces. The threshold is imported from
+`persistence`, not retyped, so the hold moves if the gate does. A pose gap drops
+the residual with the reference, for the same reason the reference is dropped:
+a held residual whose other end no longer exists would deliver the gap.
+
+**Priced before it was built, then re-measured against the real module** at
+14 Hz:
+
+    deg/s   today: picture      B.1: picture   today: person   B.1: person
+     0.20   validated 1.571s       never          0.500 s        0.571 s
+     0.40   validated 0.857s       never          0.429 s        0.571 s
+     0.79   validated 0.500s       never          0.286 s        0.571 s
+     0.81   never                  never          0.571 s        0.571 s
+     2.00   never                  never          0.571 s        0.571 s
+
+**It is not a trade.** The phantom path closes entirely and a real person pays
+0.285 s at worst. The held/applied counts show the carry doing what it says: 80
+applied and 320 held at 0.2 deg/s, about one tick in five.
+
+Six mutants, 0 holes — **mutant one is today's code**, and two gaps were real:
+the sequence-level test exercised only the harness's stand-in, so reverting the
+real module left it passing; and nothing checked `last_shift` on a held tick,
+where my own comment was wrong (it reports what was APPLIED, which is zero).
+
+One conservation check was wrong before it was right: I asserted `emitted ==
+went in` and was short by exactly the pending residual. The invariant is
+**`emitted + pending == went in`**, which is the difference between "carried"
+and "dropped" written as a number.
+
+## The fork: geometry alone does not mint
+
+A.3's largest class is "the ledger held a face LIVE and minted another pid
+anyway". A spatial fork does **not** do it:
+
+    separation   same face          different face
+        60 px    1 track,  1 pid    1 track,  1 pid
+       140 px    2 tracks, 1 pid    2 tracks, 2 pids
+       400 px    2 tracks, 1 pid    2 tracks, 2 pids
+
+Two boxes far enough apart are two TRACKS, and the ledger still matches the
+second against the live pid and keeps one. **Two pids appear only when the
+embedder disagrees** — which points that class at the drift rather than at the
+geometry.
+
+## The drift: the split is at 0.43, not at `ANON_THETA`
+
+    cos 0.45  1 pid      cos 0.425  2 pids
+    cos 0.44  1 pid      cos 0.42   2 pids
+    cos 0.43  1 pid      cos 0.41   2 pids
+
+**The measured boundary is between 0.43 and 0.425, and `ANON_THETA` is 0.48.** A
+face below theta is still matched against the VISIT's `evidence`, which
+`_assign_one` fills on every generous match, so the cosine at which a person
+stops being themselves is where the evidence stops carrying them — **lower than
+the constant, and not derivable from it.** A threshold change aimed at 0.48
+would be aimed at a number that is not the one deciding.
+
+## The mint guard's price
+
+"Mint only at `unknown_stable` or `known`", measured with none of it built: the
+two moments the rule would sit between are the mint today and the track first
+reaching a status the rule admits.
+
+    a picture on the wall        minted today 0.571 s   under the guard: NEVER
+    a real person, moving slowly minted today 0.571 s   under the guard: 3.143 s
+
+**The picture is never minted. A real person's identity is 2.571 s late.** And
+**presence does not move**: both enter the room at 0.571 s either way, because
+admission is counted over detections and has nothing to do with the mint. A
+person the robot cannot yet name is still a person in the room.
+
+That is the whole cost, and it is Ryan's to weigh: a couple of seconds before a
+stranger becomes an id, against a wall picture never becoming one at all.
