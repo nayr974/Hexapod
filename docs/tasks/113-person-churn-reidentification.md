@@ -1,0 +1,177 @@
+# Task 113: one person, N keys: measure the churn's cause, then re-identify (Phase 6's perception half, first slice; gx10-1 measures, the fix is ruled from the numbers)
+
+Written 2026-09-26 by the planning session from results 111 section 7.2,
+which measured the tracker's identity churn and MOVED it here: at GAP_S 30,
+201 of 1,187 visits all-time (16.9 percent) and 75 of 387 in the last seven
+days (19.4 percent) carry more than one person key, and EVERY ONE of them
+resolved to at most one identity: one person becoming N keys, never a crowd.
+Collapsing every recorded migration edge (`was_key`, `retired_from`, and
+since task 111 the `tr:` to `anon:` edge) removes 4 of 201, so the churn is
+between keys with NO recorded edge, which is a re-identification problem and
+not a bookkeeping one. The worst visit (2026-09-13T05:25:54Z, 4,332 s) was one
+person under 70 keys. Phase 6's base half is out of scope by Ryan's word
+(REWRITE-PLAN 6.7); this slice is perception on the Mini's head camera and
+needs no base.
+
+## What this brief is and is not
+
+It is a MEASUREMENT first. The code already carries three mechanisms that
+should be joining these keys, and the brief does not guess which one is
+failing:
+
+1. Track resurrection (`track.py`): a dead track is kept in a graveyard for
+   `GRAVEYARD_PURGE_S` (300 s) and a new detection within
+   `RESURRECT_WINDOW_S` 30 s at `RESURRECT_IOU` 0.2 and `RESURRECT_MIN_COS`
+   0.40 resurrects it; `TRACK_TTL_S` 4.0 is how long a track survives misses.
+2. The anonymous ledger (`persons.py`): a new track's embeddings are matched
+   against existing pids at `ANON_THETA` 0.48 (bracket 0.38 to 0.5,
+   `ANON_THETA_PRE` 0.40 for provisional clusters), a new pid is minted after
+   `MINT_FRAMES` 8 in `MINT_WINDOW_S` 5 s, `PROV_TTL_S` 10 s, and
+   `consolidate()` merges pids whose prototypes agree (`CONSOLIDATE_MIN_COS`
+   0.6, `CONSOLIDATE_MIN_PAIRS` 3, every 60 s).
+3. The identity linger (`track.py:587`, rules 6): a known track keeps its name
+   through a lost match, but the linger is NEVER inherited across a track
+   (rules 4: a different person standing where a known track died must not
+   inherit its history), by design.
+
+So the churn is one of: (a) tracks dying and not resurrecting (the gap is
+short and the face is in the same place, and a fresh `tr:` appears anyway);
+(b) the ledger minting a fresh pid for a face it already holds (the two pids'
+prototypes agree above theta and consolidate never merged them); (c) camera
+motion or ingest gaps breaking association (head pans, frame drops); (d)
+something not on this list. Part A tells which, with numbers, and Part B is
+designed from them. Nothing in this brief changes the robot's behaviour until
+Part B is ruled.
+
+## Part A: the within-visit key-pair census (gx10-1, read-only, no restart)
+
+Start from `bench/111/gx10-1/churn_per_visit.py` (read-only, `mode=ro`) and
+its visit construction (episodes from `person.enter`/`reappear` to
+`person.leave`, unclosed episodes closed at last event + 4.0 s, visits as
+unions separated by less than GAP_S of nobody-present). Take GAP_S 30 and the
+last 14 days as the population, the all-time count as the control in the same
+run. For every CONSECUTIVE key pair (k_i, k_{i+1}) inside a multi-key visit,
+record one row:
+
+- `gap_s`: k_{i+1}'s first enter minus k_i's last event (negative means
+  overlap, which is two tracks alive at once on one person, its own class);
+- the two prefixes (`tr`, `anon`, `id`) and whether any recorded edge joins
+  them (`was_key` on `identity_resolved` or `key_migrated`, `retired_from`);
+- the ledger's answer for the two pids, from `persons_store`'s prototype
+  tables read by the ledger's own loader (never a hand-written query over
+  a table whose shape is guessed): whether each pid has prototypes, how many,
+  and the BEST COSINE between the two pids' prototype sets (the ledger's
+  `best_cos`, not a re-implementation), so a pair reads as "the ledger held
+  both faces and they agree at 0.55" or "the second pid has no prototypes";
+- the ledger's own record of merges and consolidations touching either pid
+  (`merge_into`'s rows and the consolidate ledger), so a pair the ledger DID
+  merge later is told from one it never looked at;
+- camera motion across the gap: `state.body_pose`'s `yaw_deg` (the key is
+  `yaw_deg`, gx10-1's read of 2026-09-26) is one replaced row with no
+  history, so read the `body.pose` ledger rows in the gap window for the
+  head's yaw at k_i's last event and k_{i+1}'s enter and the max excursion
+  between; and the ingest fault rows (`camera_fault`, frame gaps, the
+  1 Hz `tick_summary`'s frame counters) in the same window;
+- the visit's identity (one resolved `id:` or none), as a count by prefix,
+  NEVER the name: `id:` labels are people Ryan knows and the results file
+  carries `id:<n>` numbering per visit, not the label.
+
+Then the census: the distribution of `gap_s` (histogram at 0-4, 4-10, 10-30,
+30-120, over 120, overlap); the fraction of pairs whose pids' prototypes agree
+at >= 0.48, in [0.38, 0.48), < 0.38, and where one side has none; the fraction
+of pairs with head motion over 10 degrees in the gap; the fraction with an
+ingest fault in the gap; and the cross-tabulation of gap band against
+prototype agreement, which is the table that names the lever: short gaps with
+agreeing prototypes are (a) or (b) depending on whether a `tr:` appeared
+(resurrection failed) or an `anon:` was minted (the ledger failed); long gaps
+with agreeing prototypes are (b) at the consolidate step; motion or faults in
+the gap are (c).
+
+Record every number with the query, the row count it came from, and its
+control. A pair census that returns zero for any band is shown a pair built
+to land in it before the zero is believed (a fixture visit constructed by
+calling the writer: `PeopleModel.tick` on synthetic tracks, per CLAUDE.md's
+fixture rule). Results to `docs/results/113-person-churn-reidentification.md`,
+the script and its tables to `bench/113/gx10-1/`; a table over 5 MB stays on
+the box with its sha256.
+
+Part A's read is the planning session's; Part B is written from it. Expected
+shape, stated so it can be refuted: most pairs land in the 4 to 30 s gap band
+with agreeing prototypes and a `tr:` successor, which would say tracks are
+dying at `TRACK_TTL_S` 4 s under occlusion or a turned head and resurrection
+is not catching them within 30 s (RESURRECT_IOU 0.2 fails when the person has
+moved; RESURRECT_MIN_COS 0.40 fails on a profile). If instead most pairs are
+`anon:` successors with agreeing prototypes, the ledger is minting duplicates
+and consolidate's 0.6 floor is the lever. If neither, the cross-tabulation
+says what is.
+
+## Part B: the re-identification rule (designed after Part A; the builder is named then)
+
+Whatever Part A names, the fix is built as a rule with the state sequence
+that ordered it tested (a fresh track after a death, a pan, a profile, an
+occlusion), driven once with the field MISSING and once with it wrong, seen
+to fail on the current code, with a mutant per guard AND a test of the
+composition. Rules 4's prohibition stands: no identity is inherited by
+POSITION alone across a track death; a join needs the face (the ledger's
+cosine) or continuity the tracker already accepts (resurrection's IOU and
+cosine together). The constants that move are named as deviations from the
+rules extraction (`docs/rules/perception.md` sections 4 to 6) with the
+reason and the Part A number that justifies each.
+
+Landing: perception is the writer, so the announced perception publish;
+if the brain's readers change (the console's person story, ROOM.md's
+events), the gated brain restart too, perception first (the task 111 edge's
+lesson).
+
+## Part C: acceptance (the churn metric, re-run; and a live-frame replay when Ryan is present)
+
+The acceptance is results 111's own metric re-run by the same script over
+the first seven days after the landing against the seven before: visits with
+more than one key at GAP_S 30. Pre-registered reading rule: with about 387
+visits a week and a base rate of 19.4 percent, a two-proportion test at
+alpha 0.05 sees a fall to 10 percent with power about 0.95 and a fall to 14
+percent with power about 0.5; so LANDED is a fall the test calls significant,
+NOT SHOWN is a rate inside the interval a halving would produce, and
+REFUTED is a rate the test cannot distinguish from the base with the week's
+n, stated as nominal if the read is taken early. The all-time control and the
+per-GAP_S table are re-run with it so the number is not an artefact of one
+boundary.
+
+The second half needs Ryan: the task 31 recorder (`perception-tick --record
+<name>`, `~/bench-archive/`, over 5 MB) captures a sequence of him arriving,
+turning his head away and back, walking out of frame and back within 10 s,
+and standing while the robot pans; the replay (`perception-tick --replay
+<dir>`, the deployed entry point, the file clock) then reports keys per visit
+before and after Part B on the same frames. This is asked of him once on
+return, in plain words, and is not held for; Part C's first half stands
+alone.
+
+## Hazards (carried into every agent's brief in its own text)
+
+- gx10-1 holds the brain, the engine and the robot's head link. Every read is
+  `mode=ro` on the live store; no `docker exec`; nothing written to the
+  engine's NVMe beyond small text in the scratchpad; the page-cache premise
+  is dated (this engine mmaps no table) but the rule stands.
+- Presence rows carry identity labels; the ledger's `persons_store` carries
+  face embeddings. Results carry counts, prefixes, cosines and `id:<n>`
+  numbering, never a label and never an embedding; the `state` table's keys
+  are counted by prefix, never listed.
+- The visit construction is by CAUSE (the presence timeline), never cleaned
+  by value; a pair is excluded only by a named predicate in the script.
+- An event or field name is checked against the store's census before a
+  count of it is reported; `person.arrive` never existed; the events are
+  `person.enter`, `person.leave`, `person.reappear`,
+  `person.identity_resolved`, `person.key_migrated` (perception's own
+  `Event(` census, 2026-09-26).
+- A zero in any band is shown a fixture that must land in it first.
+- No restart, publish or deploy in Part A. Part B's landing is a separate
+  step line under the restart rules and `tools/quiet_gate.py`.
+- Constraints bind every agent launched in turn, and the brief says so.
+
+## Record
+
+Results at `docs/results/113-person-churn-reidentification.md`, raw under
+`bench/113/gx10-1/`. A finding of the turn-latency family goes to
+`docs/rules/turn-latency-invariants.md` in the same push; a perception rule
+finding amends `docs/rules/perception.md` with its source line and the
+Part A number.

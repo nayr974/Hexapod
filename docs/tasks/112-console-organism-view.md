@@ -1144,6 +1144,20 @@ sizes per phase, the render harness's guard and the snapshot-restore
 finding, so the results file is the record and not these messages. Then
 gx10-2 holds for the Phase 6 brief, which the planning session writes.
 
+## The entity pages LIVE (2026-09-26 16:45Z record; gx10-1's step line 16:41:42Z)
+
+Pulled to 73ea5fc9, 153,872 bytes byte-identical, 38 spa tests green, no
+restart. Census of `entities.yaw_frame`: (NULL) 30,932 (pre-0017), `body`
+66 (every row written since 0017, pose columns filled on all), `head_camera`
+0. gx10-1's observation, adopted as the instrument: the object page's note
+fires for an ABSENT frame and an explicit `head_camera` alike (right for
+the reader; the angle is the camera's either way), so the page cannot tell
+a pre-0017 row from a post-0017 stale-pose row; the watch for a
+`head_camera` row is the census query, not the page. And the first fresh
+LOOK Ryan triggers is likelier to resolve an old NULL-framed row (30,932)
+than a `body` one (66), so D.6's `in body` reading depends on the looked-at
+object having been re-seen since 14:01Z; his return-list item says so.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
