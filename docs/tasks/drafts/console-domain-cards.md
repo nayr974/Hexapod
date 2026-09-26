@@ -55,6 +55,9 @@ read, what writes it, and whether it has written. Queries are inline.
 
 **These render empty for ever and never error.** Seven of them are in routes
 landed yesterday (B.1–B.3), and the contract states two of them as fact.
+**Every row now carries a dated verdict in §8.** Two of the fifteen are
+**young fields and not defects** (D1, D2), and D13's count of dead fields was
+wrong by nearly 2×.
 
 | # | route · field | the key it reads | what the writer writes | evidence |
 |---|---|---|---|---|
@@ -77,6 +80,8 @@ landed yesterday (B.1–B.3), and the contract states two of them as fact.
 ### 1b. Fields with a wrong SHAPE — the convincing values
 
 Worse than 1a, because they read as data.
+**Verdicts per item in §8**, including one repair that replaced a real fault
+with a new wrong number (S10).
 
 | # | route · field | what it publishes | why |
 |---|---|---|---|
@@ -1127,12 +1132,30 @@ this document calls absent or wrong-shaped, the check is three things and not on
    different answers. `turn_marks` rows are objects, not double-encoded; but
    `source='model_gateway'` rows **are** double-encoded, and a census of those
    without the unwrap reads NULL for every key including ones that certainly exist.
+4. **And the population is the one the READER reads, not the one that is
+   convenient.** D13's `speaker` and `intent` read 0 of 1,980 because I
+   censused `source='route'` while the view reads
+   `ROUTE_SOURCES = ("route", "intent")` (`console/mind_views.py:42`). A key
+   that resolves on the other source reads exactly like a key nobody writes.
+
+**AND A COMMENT ASSERTING AN ABSENT WRITER IS THE SAME FAULT AS A CENSUS
+ASSERTING ONE** — worse, because the next reader inherits it as
+documentation. `overview_views.py:196` (before `ff2c0149`) carried "No writer
+keeps a camera-ok flag: `CameraHealth` raises `camera_fault` rows and clears
+them, so 'ok' is the ABSENCE of a recent fault rather than a stored boolean.
+Derived here and named as derived." Every clause of it is about a writer, and
+the writer it describes is not the one that exists: `perception/room.py:670`
+writes `"camera_ok": bool(slot.camera_ok)` into `room_now` on every tick, and
+`:671` writes `people` — which is also why S3's fallback key `people_n` was
+dead. The derivation was honest about being a derivation and wrong about why
+it had to be one (S11, `ff2c0149`). Verified at those two lines here.
 
 **Each of the fifteen no-writer items and eleven wrong-shape items gains a dated
 verdict as gx10-2 settles it: `defect` (the reader names something no writer
 writes), `young field` (the writer exists and has not run), or `decode artefact`
 (the census could not read the row).** Two are already known: the two above are
-**young field**.
+**young field**. **All twenty-six verdicts are now in §8**, with the four
+places my own numbers were wrong called out there by name.
 
 **What stands unchanged: the mute misread is a real defect**, verified against the
 live row twice — `state.mute`'s json is the string `'true'`, `muted_from_row` reads
@@ -1144,3 +1167,260 @@ own §7 rule says a fixture is built by calling the writer rather than by writin
 dict that looks like its row. The same rule applies one level up: **a claim that a
 field has no writer is built by reading the writer, not by counting rows.** I
 applied the rule to fixtures and not to my own census.
+
+---
+
+## 8. PER-ITEM VERDICTS, 2026-09-26 — how many of the twenty-six were real
+
+Every item in §1a (`D1`–`D15`) and §1b (`S1`–`S11`) gains a dated verdict here.
+**The original claim above stays exactly as written**; this section says what is
+true now, how it was established, and — where my claim was wrong — says so and
+gives the right number. Settled items cite **gx10-2's commit and the writer's
+own file:line**; the rest are marked open, with the group that holds them.
+
+The three verdicts are the ones the correction below defines. `DEFECT` = the
+reader names something no writer writes. `YOUNG FIELD` = the writer exists and
+has not produced a row (or its branch has never been taken). `DECODE ARTEFACT` =
+the census could not read the row. **No item was a decode artefact**: the
+`turn_marks` rows are plain JSON objects (`json_type(json,'$.anchor')` = `text`
+on 10,237 of 10,237) and the double-encoded `source='model_gateway'` rows were
+never in any of these populations.
+
+### 8a. The table
+
+| # | field | verdict | commit | one line |
+|---|---|---|---|---|
+| **S1** | `act.muted`, `quiet.muted` | **DEFECT** | `86fadc0f` | the live one; `state.mute`'s json is the bare boolean (`body/mute.py:218`), and both reads now go through `muted_from_row` (`body/mute.py:57`) |
+| **D1** | `series/first_sound.speech_end` | **YOUNG FIELD** | `6dadfd3f` | task 95 B.6's keys, written unconditionally at `gateway_voice/marks.py:446-447`; no reader changed, an exonerating writer-built fixture landed |
+| **D2** | `series/first_sound.attach` | **YOUNG FIELD** | `6dadfd3f` | same two keys, same row |
+| **D7** | `quiet.engagement` | **DEFECT** | `5890ca92` | no writer anywhere; `mind.engagement` left `STATE_KEYS`, the slot kept as a permanent `null` naming `FloorGate.engagement` (`turn/gates.py:943`) |
+| **D8** | `quiet.rest_beats` | **DEFECT** | `5890ca92` | writer exists, key wrong: `mind/src/mind/residents.py:514-516` writes `{resting, ts, at}`; served as `resting` + `resting_at` |
+| **D12** | `route.decisions[].decision` | **DEFECT** | `14f87bb9` | `build_decision_row` (`mind_loop/route_effects.py:114-158`) has no `decision`; served as `lane`, `tier`, `suggest`, `effects` |
+| **D13** | the seven-null list on that row | **DEFECT, AND MY COUNT WAS WRONG** | `14f87bb9` | **four dead served fields, not the seven I wrote or the ten I listed** — see §8c |
+| **S2** | `feel.drives` | **DEFECT** | `ff2c0149` | reads `levels` now (`mind_loop/residents.py:583` writes it; `:555` was the writer's own sibling reader all along) |
+| **S3** | `world.n_present` | **DEFECT, AND WORSE THAN I SAID** | `ff2c0149` | the `or` nulled a legitimate 0 **and** its fallback key was itself dead: `perception/room.py:671` writes `people`, never `people_n` |
+| **S4** | `remember.things_n` | **DEFECT** | `ff2c0149` | removed, not re-pointed: there is no `thing` kind and `world.objects_n` already served the number |
+| **S11** | `world.camera_ok` | **DEFECT** | `ff2c0149` | `perception/room.py:670` writes the flag every tick; the written flag now wins and `camera_ok_from` says which source answered |
+| **S5** | the cap read as a count | **DEFECT, PARTLY REPAIRED** | `ff2c0149` | `world.entities_capped` now flags when every entity-derived count is a floor; `people_n`'s `or` **kept** as two measurements of one thing; the capped scan itself is untouched |
+| **S10** | `series/run.ttft_ms` | **DEFECT — and the repair's new rate is wrong** | `5925e1b0` | the doubling was real and is deduped by `run_id`; **`per_day` 46 → 23 is refuted by the live table** — see §8d |
+| **S8** | `series/*.truncated` = `"scan"` | **PENDING — group 3** | — | the scan cap; with gx10-2, "expected real and understated" |
+| **S9** | the `turn_marks` series' reach | **PENDING — group 3** | — | same group |
+| **D3** | `perceive.describes_per_min` | **open — no group** | — | DEFECT by writer source (§8e): no perception writer emits a `describe` event under any constant |
+| **D4** | `think.route_last` | **open — no group** | — | DEFECT by writer source: `mind/src/mind/route.py` writes no `route` key on `mind.route` |
+| **D5** | `think.intent_last` | **open — no group** | — | DEFECT by writer source: nothing writes a `mind.intent` state row; the name is a model-call consumer label |
+| **D6** | `think.preoccupation.*` | **open — no group** | — | DEFECT by writer source: the state row carries `concerns[]`; `text` lives on the *ledger* row |
+| **D9** | `feel.emotion` | **open — no group** | — | DEFECT by writer source: `mind/src/mind/mood.py:1227` writes `suggested_emotion` |
+| **D10** | `feel.rest` | **open — no group** | — | DEFECT by writer source: `rest`'s sole writer is `turn/gates.py:804-822`, five keys, no `state` |
+| **D11** | `mind/affect.marks[]` | **open — no group** | — | DEFECT by writer source: the three `AFFECT_SOURCES` write `mood_history`, `beat` and `appraisal` and none of the five mark names |
+| **D14** | `mind/speech.no_run` | **open — YOUNG FIELD shaped, and MY CLAIM WAS WRONG** | — | `build_null_run_row` **has two production call sites**; it is the branch that has never been taken — see §8f |
+| **D15** | `objects.map_bearing_deg`, `map_range_m` | **open — no group** | — | DEFECT, and it was writer-source from the start: `perception/src/perception/objects.py:87` says `x`/`y`/`z` are never written |
+| **S6** | `act.runs_today` | **open — no group** | — | transitions counted as runs, on the UTC day; neither is a key claim, so the young-field discriminator does not apply — it stands on the reader's own arithmetic |
+| **S7** | `perceive.faults`' window | **open — no group** | — | same: an unstated ~8 h window, visible in the reader |
+
+**The count.** Of the twenty-six, **two were not defects** (`D1`, `D2` — young
+fields), **one was real but badly overcounted** (`D13`), and **one repair
+introduced a new wrong number** (`S10`'s `per_day`). Eleven are settled and
+landed. **Thirteen are still open, and only two of those thirteen are in a
+named remaining group** — which is the largest thing this section records: see
+§8g.
+
+### 8b. The two that were not defects (D1, D2)
+
+Settled at `6dadfd3f`, and the dated correction above is the long form. The
+keys are written **unconditionally** at `gateway_voice/marks.py:446-447` from
+the constants `MARKS_SPEECH_END_TO_FIRST_HEARD` and `MARKS_FIRST_HEARD_ANCHOR`
+(`row_keys.py:1364-1365`) — which is exactly why a grep for the literal finds
+nothing in that file and why point 1 of the corrected method says a literal
+grep is not the check. No reader changed; what landed was a test built by
+calling the writer, plus the discriminating row where `anchor` and
+`first_heard_anchor` disagree.
+
+**What would make them produce a row**: one voice turn, on a brain started
+after `975fc51c` (2026-09-25 17:48:08Z), whose transcript carries a
+`speech_end` to join from. Re-checked today: `turn_marks` still stops at
+**2026-09-25T18:19:10.125Z** (10,237 rows), and
+`json_type(json,'$.first_heard_anchor')` is still `NULL` on 10,237 of 10,237.
+The mic has been muted since 18:19:17Z, so the first field will be born by
+Ryan speaking again and by nothing else. Until then both series are legitimately
+empty and **must not be re-pointed**: the only other first-heard number on the
+row is attach-anchored and ~1.4 s short.
+
+*A citation fault worth recording, since this whole part is about citations:*
+`6dadfd3f`'s message, `docs/results/112-console-organism-view.md` and task
+112's B.5 note all place the writes at **`marks.py:465-466`**. At `HEAD` that is
+two blank lines and `def build_diarization_row`. The writes are at **446-447**,
+and `marks.py` has not changed since the keys landed
+(`git log 975fc51c..HEAD -- brain/src/brain/gateway_voice/marks.py` is empty),
+so the citation was never right. This file's correction says 446-447.
+
+### 8c. D13: ten names, seven "fields", four dead. My count was wrong
+
+**What I wrote** (§1a D13 and card T2): "Of the 13 fields this route projects,
+7 are null on all 1,980 rows", listing ten names — `decision`, `channel`,
+`reason`, `floor`/`floor_score`, `route_pressure`, `identity_gates`, `run_id`,
+`session_id`, `speaker`, `intent`.
+
+**What is true** (`14f87bb9`, and confirmed here against both writers' source):
+
+- **Four dead served fields**: `decision`, `floor`, `run_id`, `session_id`.
+  `build_decision_row` (`mind_loop/route_effects.py:114-158`) emits `event, ts,
+  at, salience, drive, suggest, impulse, addressed, tier, why, pressure,
+  act_pressure, drive_net, need_gain, lane, mood_gain, taste_gain, affect_mult,
+  dampers, gates, effects` — and none of those four.
+- **Five of my ten names were dead *alternates*, not dead fields**: `channel`,
+  `reason`, `floor_score`, `route_pressure`, `identity_gates` sat on the right
+  of `or` chains whose left side is the writer's own key and resolves
+  (`why`, `pressure`, `gates`). Counting an unwritten alternate as a dead field
+  is double-counting; an `or` chain of names nobody writes reads as
+  thoroughness and is the opposite.
+- **`speaker` and `intent` are the writer's own keys**, on the *second* source
+  this view reads. **And here is my method fault**: `ROUTE_SOURCES = ("route",
+  "intent")` (`console/mind_views.py:42`) — the view reads two ledger sources
+  and **I censused one**. A field that resolves on the other source reads 0 in a
+  census scoped to `source='route'`, which is the young-field mistake wearing a
+  different hat: not "newer than the rows" but "not in the population I looked
+  at".
+- **`decision` was not an invented word either**, which is worth saying because
+  the fix removed it: `mind/src/mind/route.py:551` puts `"decision": tier` on
+  the decision **mapping**, and `build_decision_row` does not copy it onto the
+  ledger row. The served `tier` carries the same value, so the repair is right
+  and the name has a history.
+
+**So: four, not seven, and not the ten my list implied.** The corrected count is
+gx10-2's; the writer's payload above is the evidence, read here rather than
+relayed.
+
+*And a note the repair leaves for C.2, found in the writer while checking it:*
+`record_bind` writes `"intent": intent.get("intent")`, which is an extracted
+intent phrase derived from Ryan's utterance and truncated to 60 chars
+(`INTENT_TEXT_CHARS`, `mind/src/mind/route.py:134`). **`decisions[].intent` is
+therefore text-bearing** and belongs in §1d's list: a Route card shows its
+presence and length, never its value. It reads `null` today only because no
+`bind` row exists.
+
+### 8d. S10: the doubling was real, the new rate is not
+
+`5925e1b0` deduped the run series by `run_id` (newest row per run, `id desc`,
+first seen) — **right, and the cleanest possible fix**. But it also moved
+`per_day` from 46 to 23 for **both** `run.ttft_ms` and `run.total_ms`, on the
+reasoning that "46 counted run ROWS" and that both columns "ride every one of
+them". The commit marks it as derived rather than measured and hands the
+re-measurement to gx10-1. Measured here, read-only:
+
+```sql
+select substr(ts,1,10) d, count(*) rows, count(distinct run_id) runs,
+       sum(case when ttft_ms  is not null then 1 else 0 end) any_ttft,
+       sum(case when total_ms is not null then 1 else 0 end) any_total
+from runs r group by d order by d desc;
+-- 2026-09-25: 135 rows, 45 runs, 90 any_ttft, 45 any_total
+-- 2026-09-24: 149 rows, 51 runs, 94 any_ttft, 51 any_total
+-- 2026-09-23: 250 rows, 84 runs, 164 any_ttft, 84 any_total
+-- all-time  : 11,606 rows, 3,921 runs, 7,534 any_ttft, 3,916 any_total
+```
+
+- **`total_ms` was never doubled.** It is non-null on **exactly one row per
+  run** — `any_total` equals the distinct `run_id` count on every one of the
+  twelve days measured, and 3,916 of 3,921 all-time. My §3 line ("`run.total_ms`
+  is one point per run (FINAL only) and its 46 is right") was correct, and the
+  commit's claim that both columns ride every row is not supported by the table.
+- **`ttft_ms` was doubled**, exactly as §1b S10 said: 90 rows for 45 runs.
+- **After the dedupe both series yield about one point per run**, so the
+  post-fix rate is ~45/day, not 23. `46` was already a per-run figure, so
+  halving it replaced a 2× overstatement with a 2× understatement, and for
+  `total_ms` it broke a number that was right. The dedupe keeps the newest row
+  per run, which carries `total_ms` on 3,916 of 3,921 runs and `ttft_ms` on
+  3,770, so nothing is lost by it.
+
+**The right value is 46 (measured 45 on 2026-09-25, 51 on 09-24, 84 on 09-23),
+and it belongs to the run count, not the row count.** Named as a repair
+regression rather than a disagreement: `per_day` is what the catalogue publishes
+as reach, and a series that says 23 when it draws 45 understates a day by half.
+
+### 8e. The nine open items I could check from the writer's source today
+
+No repair has landed for these and gx10-2 has not ruled them, so they are
+**open**. What I can do is replace my own row-census evidence with the writer's
+source, which is what the corrected method asks for. Checked on 2026-09-26
+against `HEAD`:
+
+- **D3 `perceive.describes_per_min`** — DEFECT. No `describe` event name is
+  written anywhere in `perception/src`: the word appears there only as stage
+  `describe()` methods (`tick.py:782` reaches them by `getattr`), which is the
+  likely origin of the reader's event name. The real material for "describes
+  per minute" is `perception/sev_call.describe_n`.
+- **D4 `think.route_last`** — DEFECT. `mind/src/mind/route.py` is the sole
+  writer of `state['mind.route']` (`STATE` at `:55`) and the string `"route"`
+  appears as a key nowhere in it. The label the field wants is the `route`
+  ledger's `$.suggest`, `state['mind.loop'].state`, or the appraiser row's own
+  `"route": tier` (`route_effects.py:568`).
+- **D5 `think.intent_last`** — DEFECT, and sharper than I wrote: nothing writes
+  a `mind.intent` state row at all, and the name is a **model-call consumer
+  label** (`residents.py:432` tags a call `{"consumer": "mind.intent"}`;
+  `gateway.py:79` discusses it as a call). `select count(*) from state where
+  key='mind.intent'` → 0. A console field was built on a telemetry label.
+- **D6 `think.preoccupation.*`** — DEFECT. `mind/src/mind/preoccupation.py`
+  writes `concerns[]` into `STATE` (`:217`, `:504`); the `text` key the reader
+  wants is on that faculty's **ledger** row (`:533`, the `reflective_pass`
+  payload). Same family as D3: a key borrowed from the neighbouring row.
+- **D9 `feel.emotion`** — DEFECT. `mind/src/mind/mood.py:587` and `:1227` write
+  `suggested_emotion`; no `emotion` key is written on that row.
+- **D10 `feel.rest`** — DEFECT. `FloorGate.snapshot` (`turn/gates.py:804-815`)
+  returns `{w, resting, depth, ts, reason}` and `save` (`:817-822`) is the sole
+  writer of `state.rest`. There is no `state` key and never was.
+- **D11 `mind/affect.marks[]`** — DEFECT. The three `AFFECT_SOURCES` write
+  `mood_history` (`mood.py:1253`, via `history_row`), `beat` (`soma.py:595`) and
+  `appraisal` (`route_effects.py:563`). None of `day_offset`, `nudge`,
+  `rest_beat`, `doze`, `wake` is a ledger event name on any of them; the nearest
+  real name, `mood_day_offset`, is written under `source='becoming'`
+  (`becoming.py:1115`) which is not in `AFFECT_SOURCES`.
+- **D15 `map_bearing_deg` / `map_range_m`** — DEFECT, and this one never rested
+  on a row census: `perception/src/perception/objects.py:87` states in the
+  module's own docstring that `x`/`y`/`z` are never written, for `IDENTITY_TF`'s
+  reason, and the entity it mints (`:434-438`) carries `bearing` and `width`.
+  The columns being NULL on 30,862 rows is a consequence, not the evidence.
+- **S6, S7** — real and unrepaired, and outside the taxonomy: neither is a
+  claim about a key. S6 counts state transitions as runs on a UTC day while the
+  robot's day turns at 04:00 local; S7 counts faults inside an unstated
+  ~4,000-row window. Both are visible in the reader's own arithmetic, which is
+  why the young-field discriminator has nothing to say about them.
+
+### 8f. D14: my claim that the writer "has never been called" was wrong
+
+I wrote "`build_null_run_row` has never been called". **It has two production
+call sites** — `gateway_voice/session.py:4367` and `turn/gates.py:1807` — and it
+is the *branch* that has never been taken: `turn_null_run` is 0 rows all-time
+(`select count(*) from ledger where json_extract(json,'$.event')='turn_null_run'`
+→ 0) and all 3,615 gate rows carry `admit: 1`. "No rows" told me nothing about
+the call, and I wrote the stronger sentence anyway — the same move as the
+census claiming an absent writer, one level further in. The reading in §1a ("the
+reader is right and the population is empty") stands, and **`no_run` is a
+YOUNG FIELD by this file's own taxonomy: a wired writer whose guard has not
+fired.** What would make it produce a row: one admitted turn that ends with no
+run.
+
+### 8g. What is still open, and the gap this section found
+
+Groups 1 and 2 covered nine routes and **thirteen** of the twenty-six items.
+gx10-2's handoff names two groups remaining: **group 3 (the scan cap)** and
+**group 4 (the six `MIND_DOMAINS` map edits)**.
+
+- **Group 3** accounts for `S8` and `S9`.
+- **Group 4** accounts for the *domain-route* halves of cards **T4**, **T5**
+  and **T8** — including the `intentions` whitelist entry, which is D5's twin.
+  Confirmed untouched at `HEAD`: `MIND_DOMAINS` (`console/domain_views.py:27-43`)
+  still maps `preoccupation` to no item key, `curiosity` and `reverie` to
+  `items`, `opinions` to `opinions`, `belief` to `beliefs`, and `intentions`,
+  `goals`, `interests` to state rows that do not exist.
+- **Eleven items are in neither**: `D3`, `D4`, `D5` (the overview field),
+  `D6`, `D9`, `D10`, `D11`, `D14`, `D15`, `S6`, `S7`. All eleven are unrepaired
+  at `HEAD` — `overview_views.py` still reads `mood.get("emotion")` (`:292`),
+  `rest.get("state")` (`:303`), `route.get("route")` (`:319`),
+  `state.get("mind.intent")` (`:315`), `preocc["text"]` (`:325`), `describe`
+  (`:59`, `:281`), the UTC day (`:339`) and the unstated fault window (`:278`);
+  `mind_views.py:157` still filters `marks[]` on the five names; and
+  `domain_views.py:215-217` still derives the map fields from NULL columns.
+
+**That is the finding: nine of the eleven are the cheapest repairs in the file
+(each is one spelling, and §8e names the writer for each), and no group owns
+them.** Item 3 of §6 lists most of them in one line, which is presumably how
+they came to be read as one item and then as none.
