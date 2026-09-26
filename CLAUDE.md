@@ -272,6 +272,18 @@ other worker's box; a brief names the box it is for.
   gx10-1). And tmpfs scratch that is not a registered worktree has no
   branch to test as merged; its criterion is per task, the results file
   written and bench/NN committed later than the directory's newest file.
+  And a HOLD is an explicit list of paths checked before any rule runs,
+  never a consequence of the sweep's own criterion: on 2026-09-26 two
+  directories kept twice for unread engine logs that were Ryan's decision
+  (his PII guard had refused even to move them) were held only by "content
+  newer than bench/NN's last commit", the sweeper's own commit rescuing the
+  memwatch records out of them moved that commit past their contents, and
+  the sweep removed 31 where its dry run had said 29, the logs inside,
+  unread and unrecoverable (task 112, gx10-1, self-reported). A criterion
+  cannot protect a file when the actor applying it also moves the quantity
+  it reads; and a live removal count that differs from its dry run is
+  asserted equal BEFORE the first rm, a stop and not a figure to explain
+  afterwards.
 - A deploy that changes an engine's argv sweeps `docs/results/` for
   claims about that argv in the same push, with a dated correction
   beside each: on 2026-09-20 07:40Z `--enable-mm-embeds` went live and
