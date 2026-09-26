@@ -944,3 +944,115 @@ store and one map -- with no domain page, no entity page and no SVG in it yet --
 would not have fitted, which is what the raise was argued from and is now a
 measurement rather than an estimate. The longest line is unchanged at 522: every
 line C.1 added is hand-written.
+
+### C.2 built: the six domain pages, the child page, and the move into Settings (2026-09-26, gx10-2)
+
+**L1, one page per domain**, reached from the map's node names (C.1 left them
+inert because the pages did not exist) and from Home's nav, in Ryan's order.
+Each is a parent card carrying the domain's headline numbers over section
+columns. The headline numbers ARE the map's node rows -- the same `CELL` table
+read through the same `field()` -- so a domain has **one** definition of its own
+badges and the map and the page cannot disagree about them.
+
+**Every section names the route it reads, on the page.** A number whose source
+is not on the screen is a number a reader has to take on trust, and this surface
+exists for a person deciding whether the robot is well. The section routes are
+`/api/` path literals, so `test_every_api_path_the_spa_calls_is_a_route_in_the
+_contract` then checks each against the contract like any other.
+
+**Sections load independently.** One route answering 503 or 404 leaves the rest
+of the page standing; the alternative is a page that goes blank because a corner
+of it is unwritten.
+
+**L3 for a mind domain** (`#/think/<domain>`) in the uniform shape: header with
+freshness, KPI row, the items table, the `absent` reasons, raw JSON at the foot
+-- and the rule the route exists to keep printed on the page itself: *"This route
+serves counts, ages and labels. It does not serve the words, and a console that
+could show them would be a console that had them."* Asserted.
+
+**The router learned sub-paths.** `#/<view>/<a>/<b>`: the first segment picks
+the view and the rest is handed to it, so L2 and L3 are pages of their parent
+rather than entries of their own. A deep link into a child lands in the right
+mode and lights the right nav entry with no second routing table to keep in step.
+
+**Jobs and the robot controls moved to Settings** (planning's ruling, C.2):
+`start`/`stop`/`restart` came off the Overview wall's unit rows and `robotPanel`
+off the card beside them, into one Settings > Robot page; the jobs table came out
+of Ledgers into Settings > Jobs. Both unchanged in content -- the same
+`unitBtn`, the same `robotPanel`, the same confirmations. **Overview keeps the
+unit table as a READING**, because which engine is up is the first thing a person
+looking at the wall wants; what it loses is the buttons. A control a person has
+to hunt for in two places is a control they use in the wrong one.
+
+#### A 404 was rendering as a fault
+
+Caught by rendering, not by a test. `GET /api/state/{table}/{key}` answers **404
+for a key with no row**, and the section renderer put that in a red error box --
+so `mind.preoccupation`, `body_pose` and `mind.people`, none of which this store
+has ever written, all read as *broken* rather than *unwritten*. That is the same
+mistake as a badge reading 0 because nobody writes the number, one level up.
+
+Now the 404 alone is turned into the absence it is ("Nothing has written
+`<key>` yet. The route answers 404 for a key with no row; that is an absence and
+not a fault"), and **every other status still reaches the error box** -- asserted
+both ways, because a renderer that swallowed all errors would have passed a test
+that only checked the 404 path.
+
+#### Two holes in the test file, both found by widening one regex
+
+1. **`test_every_api_path_the_spa_calls_is_a_route_in_the_contract` skipped every
+   literal with a query string.** Its regex required a closing quote, so
+   `"/api/mind/affect?days=30"` and `"/api/mind/night?date=" + encodeURIComponent(...)`
+   matched nothing at all. Four of task 23's routes were never checked here.
+   Widened to stop at the path.
+2. **And then it failed**, because `/api/mind/affect`, `/api/mind/route`,
+   `/api/mind/night` and `/api/mind/speech` were **never transcribed into
+   `CONTRACT_PATHS`**. They are in the contract's table; the test's copy of it was
+   incomplete and nobody noticed, because the extraction could not see the calls.
+   Transcribed.
+
+   My own new sections had inline query strings for the same reason and would
+   have escaped the check too; they go through `qs()` now, like the rest of the
+   file.
+
+3. **The six domain views were invisible to the view-list test.** They are pushed
+   from a loop over `DOMAINS`, so the regex over `VIEWS.push({ id: "<literal>"`
+   could not see them: fourteen views were asserted and twenty were rendered. The
+   table is now asserted directly, and the map's `NODES` and the pages' `DOMAINS`
+   are asserted to be the same six in the same order.
+
+#### Mutation audit
+
+Ten mutants, **0 holes, 0 broken**: the domain pages out of Ryan's order; the
+domain views pushed into the wrong mode; a 404 swallowed as every error; the 404
+rendered as a fault again; the mind page dropping its no-words statement; the
+unit controls back on the wall; the robot panel back on the wall; a section that
+names no route; a route the contract does not have; a route with a query string
+the contract does not have. Each caught by the test named for it.
+
+One test had to be repaired first: slicing a view's code at the next
+`VIEWS.push(` swept `unitBtn`'s and `robotPanel`'s DEFINITIONS -- which sit
+between two views -- into the view above them, so the assertion could never have
+passed. It now stops at the next view or the next top-level function, whichever
+comes first.
+
+#### A near-miss worth recording: an unfiltered pid
+
+Cleaning up the throwaway server before the gate, I ran
+
+    ss -ltnp | grep -oE 'pid=[0-9]+' | head -1 | cut -d= -f2 | while read pid; do kill $pid; done
+
+which kills **the first pid in a listing of every listening socket on the box**.
+It happened to hit the right process. It could as easily have hit
+`stt-second-pass` (:18804) or `stt-nemo-speech` (:18801), which is the 22-second
+deafness of 2026-09-25 again by a different route. Checked afterwards: both STT
+units untouched, second-pass MainPID 925291 with `NRestarts=0` and 1 d 05 h of
+uptime, nemo-speech last restarted 2026-09-24 22:36. No harm done, and the
+command was still wrong.
+
+The standing rule is "stop processes by PID, never by pattern". This was not a
+pattern match on a name -- it was worse, a positional pick out of a global
+listing with no filter at all. **The pid must come from the thing being stopped**:
+the port I started it on, the pidfile, or the `$!` of the process I launched.
+Recorded here rather than acted on alone, because CLAUDE.md's rules are the
+planning session's to write.

@@ -176,6 +176,18 @@ input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem
 .node .none{font-size:11.5px;color:var(--dim2);line-height:1.45}
 .node .none b{color:var(--dim);font-weight:600}
 .fresh{font:10.5px/1.6 var(--mono);color:var(--dim2)}
+/* C.2: the domain pages. `absent` is a list of the API's own reasons under a
+   table that came back short; it is part of the answer and is styled to be
+   read, not tucked away. */
+.kvwrap{margin-top:.5rem}
+.kvwrap .kv{font-size:12.5px}
+ul.absent{margin:.45rem 0 0;padding-left:1.1rem;line-height:1.5}
+ul.absent li{margin-bottom:.2rem}
+ul.absent code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;
+  padding:0 .25rem;margin-right:.3rem}
+section.card > p.note.mono{font-size:11px;color:var(--dim2);margin:-.3rem 0 .5rem}
+.map .node a.nm{color:inherit;text-decoration:none}
+.map .node a.nm:hover{color:var(--accent);text-decoration:underline}
 </style>
 </head>
 <body>
@@ -472,8 +484,19 @@ const MODES = [
   { id: "settings", label: "Settings" }   // the switchboard
 ];
 const HOME_VIEW = "home";
+//: `#/<view>/<a>/<b>` -- the first segment picks the view and the rest is handed
+//: to it. L2 and L3 are pages of their parent rather than entries of their own,
+//: so a deep link into a child lands in the right mode and the right nav entry
+//: with no second routing table to keep in step.
+function parseHash(hash) {
+  const raw = (hash || "").replace(/^#\/?/, "").split("?")[0];
+  const parts = raw.split("/").filter(Boolean).map(seg => {
+    try { return decodeURIComponent(seg); } catch (e) { return seg; }
+  });
+  return { id: parts[0] || "", path: parts.slice(1) };
+}
 function viewFor(hash) {
-  const want = (hash || "").replace(/^#\/?/, "").split("?")[0];
+  const want = parseHash(hash).id;
   return VIEWS.find(x => x.id === want)
       || VIEWS.find(x => x.id === HOME_VIEW) || VIEWS[0];
 }
@@ -499,7 +522,8 @@ function route() {
   root.textContent = "";
   if (current && current.stop) { try { current.stop(); } catch (e) {} }
   current = null;
-  try { current = v.render(root) || null; } catch (e) { root.appendChild(el("div", { class: "err" }, String(e))); }
+  try { current = v.render(root, parseHash(location.hash).path) || null; }
+  catch (e) { root.appendChild(el("div", { class: "err" }, String(e))); }
 }
 let current = null;
 let mode = null;
@@ -650,7 +674,8 @@ VIEWS.push({ id: "home", mode: "home", label: "Map", render(root) {
     const kv = el("dl", { class: "kv" });
     const none = el("div", { class: "none hidden" });
     const box = el("div", { class: "node" },
-      el("div", { class: "hd" }, dot, el("span", { class: "nm" }, n.label), why),
+      el("div", { class: "hd" }, dot,
+        el("a", { class: "nm", href: "#/" + n.id }, n.label), why),
       kv, none);
     cells[n.id] = { dot, why, kv, none, box };
     map.appendChild(box);
@@ -739,13 +764,321 @@ VIEWS.push({ id: "home", mode: "home", label: "Map", render(root) {
   return { stop() { for (const f of off) f(); for (const k in lit) clearTimeout(lit[k]); } };
 }});
 
+// ==================================================== 0b. THE DOMAIN PAGES
+// C.2, L1: one page per domain, reached from the map and from the Home nav, in
+// Ryan's order. Each is a parent card with section columns, and **each section
+// names the route it reads** on the page itself: a number whose source is not
+// on the screen is a number a reader has to take on trust, and this surface is
+// for a person deciding whether the robot is well.
+//
+// A section with nothing in it prints the API's own `absent` reason. None of
+// these pages invents a zero, and none of them shows text of his: the mind
+// domains are counts, ages and labels, which is all `/api/mind/domain/{name}`
+// will serve.
+
+//: The headline numbers at the top of a domain page ARE the map's node rows --
+//: the same `CELL` table, read the same way -- so a domain has one definition
+//: of its own badges and the map and the page can never disagree about them.
+function badges(id, o) {
+  const node = NODES.find(n => n.id === id);
+  const kv = el("dl", { class: "kv" });
+  for (const label of node.rows) {
+    const pair = field(node, label, o);
+    kv.appendChild(pair[0]); kv.appendChild(pair[1]);
+  }
+  return kv;
+}
+
+//: `json` is a link to the state row a section reads, so the raw is one click
+//: from every page (the spec's L3 shape asks for raw JSON at the foot; this is
+//: the same promise one level up).
+const stateRow = (key, body) => ({
+  route: "/api/state/state/" + key,
+  //: A key that has never been written answers 404, and a 404 rendered as a red
+  //: error box says "this is broken" about a row that is merely UNWRITTEN. That
+  //: is the same mistake as a badge reading 0 because nobody writes the number,
+  //: one level up, so the 404 is turned into the absence it actually is and
+  //: every other status still reaches the error box.
+  load: () => api("/api/state/state/" + encodeURIComponent(key))
+    .catch(e => { if (e.status === 404) return { row: null }; throw e; }),
+  body: r => {
+    const row = r && r.row;
+    if (!row) return el("p", { class: "note" },
+      "Nothing has written ", el("code", null, key), " yet. ",
+      el("span", { class: "dim2" }, "The route answers 404 for a key with no row; "
+        + "that is an absence and not a fault."));
+    const j = row.json || {};
+    const kv = el("dl", { class: "kv" }, dt("written"), dd(clock(row.ts) + "  " + ago(row.ts)),
+                  dt("writer"), dd(row.writer));
+    for (const k of Object.keys(j).sort()) {
+      kv.appendChild(dt(k));
+      kv.appendChild(dd(typeof j[k] === "object" && j[k] !== null ? j0(j[k]) : String(j[k])));
+    }
+    return body ? body(j, kv, row) : kv;
+  }
+});
+const j0 = v => JSON.stringify(v);
+
+//: A section that reads a list route and prints a table, with the `absent`
+//: reasons the route gives listed under it. `cols`/`cell` are `table()`'s.
+const listRows = (route, params, pick, cols, cell) => ({
+  route: route,
+  load: () => api(route + qs(params)),
+  body: r => {
+    const rows = pick(r) || [];
+    const notes = [];
+    for (const k of Object.keys((r && r.absent) || {})) {
+      notes.push(el("li", null, el("code", null, k), " ", r.absent[k]));
+    }
+    return el("div", null,
+      table(cols, rows, cell),
+      notes.length ? el("ul", { class: "note absent" }, notes) : null);
+  }
+});
+
+const DOMAINS = [
+  { id: "world", label: "World",
+    what: "what is out there: the room, the people in it, the objects placed in it",
+    sections: [
+      ["Room", {
+        route: "/api/perception/room",
+        load: () => api("/api/perception/room"),
+        body: r => {
+          const n = (r && r.room_now) || {}, c = (r && r.camera) || {};
+          return el("div", null, el("dl", { class: "kv" },
+            dt("read"), dd(n.age_s === null || n.age_s === undefined ? "—" : agoS(n.age_s)),
+            dt("present"), dd(n.n_present === null || n.n_present === undefined ? "—" : String(n.n_present)),
+            dt("names"), dd((n.names || []).join(", ") || "none"),
+            dt("camera"), dd(c.camera_ok === null || c.camera_ok === undefined ? "—"
+                             : c.camera_ok ? "ok" : "fault")),
+            el("p", { class: "note" }, el("a", { href: "#/room" }, "the room page"),
+              " has the thumbnail and the roster"));
+        }
+      }],
+      ["Objects", listRows("/api/perception/objects", { limit: 50 }, r => r.objects,
+        ["key", "label", "frame", "x", "y", "bearing", "seen"],
+        (o, c) => {
+          if (c === "key") return el("td", { class: "mono" }, o.key);
+          if (c === "label") return el("td", null, o.label || "—");
+          if (c === "frame") return el("td", { class: "dim" }, o.frame || "—");
+          if (c === "x") return el("td", { class: "mono" }, o.x === null ? "—" : o.x.toFixed(2));
+          if (c === "y") return el("td", { class: "mono" }, o.y === null ? "—" : o.y.toFixed(2));
+          if (c === "bearing") return el("td", { class: "mono" },
+            o.map_bearing_deg === null || o.map_bearing_deg === undefined ? "—" : o.map_bearing_deg + "°");
+          return el("td", { class: "dim" },
+            o.last_seen_age_s === null || o.last_seen_age_s === undefined ? "—" : agoS(o.last_seen_age_s));
+        })],
+      ["People", listRows("/api/state/entities", { where: '{"kind":"person"}', limit: 50 }, r => r.rows,
+        ["key", "label", "source", "seen", "confidence"],
+        (p, c) => {
+          if (c === "key") return el("td", { class: "mono" }, p.key);
+          if (c === "label") return el("td", null, p.label || "—");
+          if (c === "source") return el("td", { class: "dim" }, p.source || "—");
+          if (c === "seen") return el("td", { class: "dim" }, p.last_seen ? ago(p.last_seen) : "—");
+          return el("td", { class: "mono" }, p.confidence === null ? "—" : p.confidence);
+        })]
+    ] },
+  { id: "perceive", label: "Perceive",
+    what: "what it makes of what it sees: describes, faults, the camera's own health",
+    sections: [
+      ["Faults", listRows("/api/ledger", { source: "perception", limit: 60 }, r => (r.rows || [])
+          .filter(x => String(((x.json || {}).event) || "").indexOf("fault") >= 0),
+        ["at", "event", "detail"],
+        (f, c) => {
+          const b = f.json || {};
+          if (c === "at") return el("td", { class: "dim" }, ago(f.ts));
+          if (c === "event") return el("td", { class: "mono" }, b.event || "—");
+          return el("td", { class: "wrap dim" }, j0(b).slice(0, 160));
+        })],
+      ["Describes", listRows("/api/ledger", { source: "perception", limit: 120 }, r => (r.rows || [])
+          .filter(x => ((x.json || {}).event) === "sev_call"),
+        ["at", "ms", "row"],
+        (s, c) => {
+          const b = s.json || {};
+          if (c === "at") return el("td", { class: "dim" }, ago(s.ts));
+          if (c === "ms") return el("td", { class: "mono" }, b.ms === undefined ? "—" : ms(b.ms));
+          return el("td", { class: "wrap dim2" }, j0(b).slice(0, 160));
+        })],
+      ["Camera", {
+        route: "/api/perception/room",
+        load: () => api("/api/perception/room"),
+        body: r => {
+          const c = (r && r.camera) || {};
+          const kv = el("dl", { class: "kv" });
+          for (const k of Object.keys(c).sort()) {
+            kv.appendChild(dt(k.replace(/_/g, " ")));
+            kv.appendChild(c[k] === null || c[k] === undefined
+              ? el("dd", { class: "dim2" }, "—")
+              : dd(typeof c[k] === "object" ? j0(c[k]) : String(c[k])));
+          }
+          return kv;
+        }
+      }]
+    ] },
+  { id: "feel", label: "Feel",
+    what: "how it is: mood, the drives under it, and whether it is resting",
+    sections: [
+      ["Mood now", stateRow("mind.mood")],
+      ["Drives", stateRow("mind.drives")],
+      ["Rest", stateRow("mind.rest_beats")]
+    ] },
+  { id: "think", label: "Think",
+    what: "what it is working on. Counts, ages and labels only: what a curiosity "
+        + "or a preoccupation SAYS is his and the robot's, and is not a badge.",
+    sections: [
+      ["Domains", {
+        route: "/api/mind/domains",
+        load: () => api("/api/mind/domains"),
+        body: r => table(["domain", "what", "n", "updated", "present"], r.domains || [],
+          (d, c) => {
+            if (c === "domain") return el("td", null,
+              el("a", { href: "#/think/" + encodeURIComponent(d.domain) }, d.domain));
+            if (c === "what") return el("td", { class: "wrap dim" }, d.what);
+            if (c === "n") return el("td", { class: "mono" }, String(d.n));
+            if (c === "updated") return el("td", { class: "dim" },
+              d.updated_age_s === null ? "—" : agoS(d.updated_age_s));
+            return el("td", null, d.present ? badge("yes", "ok") : el("span", { class: "dim2" }, "no"));
+          })
+      }],
+      ["Rhythm", stateRow("mind.rhythm_now")],
+      ["Preoccupation", stateRow("mind.preoccupation", (j, kv) => el("div", null, kv,
+        el("p", { class: "note" }, "The row is shown as it is stored. ",
+          el("a", { href: "#/think/preoccupation" }, "The domain page"),
+          " serves counts and ages only.")))]
+    ] },
+  { id: "act", label: "Act",
+    what: "what it did: the runs, how fast they were, and what the robot is allowed to do",
+    sections: [
+      ["Runs", listRows("/api/runs", { limit: 25 }, r => r.rows,
+        ["at", "run", "state", "gate", "ttft", "total"],
+        (r, c) => {
+          if (c === "at") return el("td", { class: "dim" }, ago(r.ts));
+          if (c === "run") return el("td", { class: "mono" }, r.run_id || "—");
+          if (c === "state") return el("td", null, badge(r.state || "?",
+            r.state === "FINAL" ? "ok" : r.state === "ERROR" ? "bad" : ""));
+          if (c === "gate") return el("td", { class: "dim" }, r.gate || "—");
+          if (c === "ttft") return el("td", { class: "mono" }, r.ttft_ms === null ? "—" : ms(r.ttft_ms));
+          return el("td", { class: "mono" }, r.total_ms === null ? "—" : ms(r.total_ms));
+        })],
+      ["Mute", stateRow("mute", (j, kv) => el("div", null, kv,
+        el("p", { class: "note" }, "Shown, not switched. The microphone's switch is ",
+          el("strong", null, "Ryan's"), "; the console reads this row and never writes it.")))],
+      ["Body pose", stateRow("body_pose")]
+    ] },
+  { id: "remember", label: "Remember",
+    what: "what it keeps: the day it is becoming, the episodes behind it, the people it knows",
+    sections: [
+      ["Becoming", stateRow("mind.becoming")],
+      ["Episodes", stateRow("mind.episodic")],
+      ["People", stateRow("mind.people")]
+    ] }
+];
+
+//: One domain page. Every section loads on its own, so one route answering 503
+//: or 404 leaves the rest of the page standing -- the alternative is a page
+//: that goes blank because a corner of it is unwritten.
+function domainPage(spec, root) {
+  const head = el("section", { class: "card" },
+    el("h2", null, spec.label),
+    el("p", { class: "note" }, spec.what));
+  const badgeBox = el("div", { class: "kvwrap" });
+  head.appendChild(badgeBox);
+  root.appendChild(head);
+  const cols = el("div", { class: "grid" });
+  root.appendChild(cols);
+
+  const off = [hub.sub(o => {
+    if (!o) return;
+    badgeBox.textContent = "";
+    badgeBox.appendChild(badges(spec.id, o));
+  })];
+
+  for (const [title, sec] of spec.sections) {
+    const box = card(title);
+    box.appendChild(el("p", { class: "note mono" }, sec.route));
+    const slot = el("div", null, el("p", { class: "dim2" }, "loading…"));
+    box.appendChild(slot);
+    cols.appendChild(box);
+    sec.load().then(data => {
+      slot.textContent = "";
+      slot.appendChild(sec.body(data));
+    }).catch(e => {
+      slot.textContent = "";
+      if (e instanceof Unauthorized) return;
+      slot.appendChild(el("div", { class: "err" },
+        (e.status || "") + " " + (e.message || e)));
+    });
+  }
+  return { stop() { for (const f of off) f(); } };
+}
+
+//: L3 for a mind domain: the uniform shape's header, KPI row and raw, with the
+//: rule this route exists to keep printed on the page. `items` are labels and
+//: ages; the route serves no words and this page could not show them if it
+//: wanted to.
+function mindDomainPage(name, root) {
+  const box = card(name);
+  root.appendChild(box);
+  const slot = el("div", null, el("p", { class: "dim2" }, "loading…"));
+  box.appendChild(el("p", { class: "note" },
+    el("a", { href: "#/think" }, "‹ Think"), " · ",
+    el("span", { class: "mono" }, "/api/mind/domain/" + name)));
+  box.appendChild(slot);
+  api("/api/mind/domain/" + encodeURIComponent(name)).then(d => {
+    slot.textContent = "";
+    slot.appendChild(el("p", { class: "note" }, d.what || ""));
+    slot.appendChild(el("div", { class: "tiles" },
+      tile("items", d.n),
+      tile("updated", d.updated_age_s === null ? "—" : agoS(d.updated_age_s)),
+      tile("state key", d.state_key),
+      tile("truncated", d.truncated === null ? "no" : String(d.truncated))));
+    slot.appendChild(table(["label", "age", "length"], d.items || [],
+      (it, c) => {
+        if (c === "label") return el("td", null, it.label || it.key || "—");
+        if (c === "age") return el("td", { class: "dim" },
+          it.age_s === null || it.age_s === undefined ? "—" : agoS(it.age_s));
+        return el("td", { class: "mono" },
+          it.chars === undefined ? "—" : String(it.chars));
+      }));
+    const notes = Object.keys(d.absent || {});
+    if (notes.length) {
+      slot.appendChild(el("ul", { class: "note absent" },
+        notes.map(k => el("li", null, el("code", null, k), " ", d.absent[k]))));
+    }
+    slot.appendChild(el("p", { class: "note" },
+      "This route serves counts, ages and labels. ",
+      el("strong", null, "It does not serve the words"),
+      ", and a console that could show them would be a console that had them."));
+    slot.appendChild(el("details", { class: "blk" },
+      el("summary", null, "raw"), el("pre", null, j(d))));
+  }).catch(e => {
+    slot.textContent = "";
+    if (e instanceof Unauthorized) return;
+    slot.appendChild(el("div", { class: "err" }, (e.status || "") + " " + (e.message || e)));
+  });
+  return null;
+}
+
+for (const spec of DOMAINS) {
+  VIEWS.push({ id: spec.id, mode: "home", label: spec.label, render(root, path) {
+    // `#/think/<domain>` is the same view one level down: the domain page owns
+    // its own children, so a deep link into a child lands in the right mode and
+    // the right nav entry without a second routing table.
+    if (spec.id === "think" && path && path.length) return mindDomainPage(path[0], root);
+    return domainPage(spec, root);
+  }});
+}
+
 // ============================================================ 1. OVERVIEW
 VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
   const top = card("Brain"), units = card("Units"), integ = card("Integrations");
-  const sess = card("Session"), run = card("Last run"), robot = card("Robot");
+  const sess = card("Session"), run = card("Last run");
+  // Task 112 C.2: the robot controls moved to Settings. Units stays here as a
+  // READING -- which engine is up is the first thing a person looking at the
+  // wall wants -- and the start/stop/restart buttons live in one place now.
   root.appendChild(el("div", { class: "grid" }, top, sess));
   root.appendChild(units);
-  root.appendChild(el("div", { class: "grid" }, run, integ, robot));
+  root.appendChild(el("div", { class: "grid" }, run, integ));
   let timer = null;
   const load = async () => {
     let h, runs;
@@ -772,7 +1105,7 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
       tile("gates", (h.gates || {}).presence + "/" + (h.gates || {}).rest + "/" + (h.gates || {}).floor)));
 
     const us = h.units || [];
-    fill(units, table(["unit", "state", "sub", "pid", "restarts", "since", "health", "ms", "action"], us,
+    fill(units, table(["unit", "state", "sub", "pid", "restarts", "since", "health", "ms"], us,
       (u, c) => {
         if (c === "unit") return el("td", null, el("strong", null, u.name), el("div", { class: "dim2 mono" }, u.unit));
         if (c === "state") return el("td", null, badge(u.state || "?", u.state === "active" ? "ok" : u.state === "failed" ? "bad" : "warn"));
@@ -783,9 +1116,7 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
         if (c === "health") return el("td", null, u.health
           ? badge(u.health.ok ? "200" : (u.health.status || u.health.error || "down"), u.health.ok ? "ok" : "bad")
           : el("span", { class: "dim2" }, "in-process"));
-        if (c === "ms") return el("td", { class: "mono dim" }, u.health ? ms(u.health.ms) : "-");
-        return el("td", null, el("div", { class: "row" },
-          unitBtn("start", u), unitBtn("stop", u), unitBtn("restart", u)));
+        return el("td", { class: "mono dim" }, u.health ? ms(u.health.ms) : "-");
       }));
 
     const ints = (h.integrations || {}).integrations || [];
@@ -837,7 +1168,6 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
             el("td", { class: "mono" }, ms(r.total_ms))))
       : el("p", { class: "dim" }, "no runs yet"));
 
-    fill(robot, robotPanel(h));
   };
   load();
   timer = setInterval(load, 5000);
@@ -1245,8 +1575,10 @@ VIEWS.push({ id: "prompt", mode: "live", label: "Prompt", render(root) {
 }});
 
 VIEWS.push({ id: "ledgers", mode: "live", label: "Ledgers", render(root) {
-  const runsCard = card("Runs"), jobsCard = card("Jobs"), ledCard = card("Ledger");
-  root.appendChild(runsCard); root.appendChild(jobsCard); root.appendChild(ledCard);
+  const runsCard = card("Runs"), ledCard = card("Ledger");
+  root.appendChild(runsCard); root.appendChild(ledCard);
+  // Jobs moved to Settings in task 112 C.2: a schedule you can arm is a
+  // setting, and Ryan should not have two places to look for one.
 
   // ---- runs
   const f = {
@@ -1282,7 +1614,77 @@ VIEWS.push({ id: "ledgers", mode: "live", label: "Ledgers", render(root) {
     runsBody);
   loadRuns();
 
-  // ---- jobs
+  // ---- ledger
+  const lf = {
+    source: el("select", null, [el("option", { value: "" }, "every source")].concat(
+      ["console", "gateway", "model_gateway", "integration", "scheduler", "memory",
+       "perception", "mood", "soma", "appraiser", "becoming"].map(s => el("option", { value: s }, s)))),
+    since: el("input", { type: "text", placeholder: "2026-09-06T00:00:00Z" }),
+    limit: el("input", { type: "number", min: 1, max: 1000, value: 50 })
+  };
+  const ledBody = el("div");
+  const loadLedger = async () => {
+    try {
+      const r = await api("/api/ledger" + qs({ source: lf.source.value, since: lf.since.value.trim(), limit: lf.limit.value }));
+      ledBody.textContent = "";
+      ledBody.appendChild(el("p", { class: "note" }, r.count + " row(s)"));
+      ledBody.appendChild(table(["ts", "source", "writer", "json"], r.ledger || [], (x, c) =>
+        c === "ts" ? el("td", { class: "mono dim" }, clock(x.ts)) :
+        c === "source" ? el("td", null, badge(x.source, x.source === "console" ? "acc" : "")) :
+        c === "writer" ? el("td", { class: "dim mono" }, x.writer) :
+        el("td", { class: "wrap mono", style: "font-size:11.5px" }, j(x.json).slice(0, 900))));
+    } catch (e) { ledBody.textContent = ""; fail(ledBody, e); }
+  };
+  fill(ledCard, el("div", { class: "filters" }, lab("source", lf.source), lab("since (ISO)", lf.since),
+    lab("limit", lf.limit), el("button", { class: "p", onclick: loadLedger }, "apply")), ledBody);
+  loadLedger();
+  return null;
+}});
+function lab(text, node) { return el("label", null, text, node); }
+
+// ============================================================== 4. KNOBS
+// ============================================================== 6b. JOBS
+// Moved out of Ledgers by task 112 C.2, unchanged in content. A schedule that
+// can be armed, held quiet or seen to have failed is a SETTING; it sat beside
+// the run and ledger tails because that is where the reading of them began.
+// ============================================================= 6c. ROBOT
+// Task 112 C.2: start, stop, restart, volume, mute and unmute, in ONE place.
+// They were split between the Overview wall's unit rows and a card beside them;
+// a control a person has to hunt for in two places is a control they use in the
+// wrong one. Unchanged in content: the same `unitBtn` and `robotPanel` the wall
+// called, with the same confirmations.
+VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
+  const units = card("Units"), panel = card("Robot");
+  root.appendChild(units);
+  root.appendChild(panel);
+  const load = async () => {
+    let h;
+    try { h = await api("/api/health"); } catch (e) { return fail(root, e); }
+    fill(units, table(["unit", "state", "sub", "pid", "since", "health", "action"], h.units || [],
+      (u, c) => {
+        if (c === "unit") return el("td", null, el("strong", null, u.name),
+          el("div", { class: "dim2 mono" }, u.unit));
+        if (c === "state") return el("td", null, badge(u.state || "?",
+          u.state === "active" ? "ok" : u.state === "failed" ? "bad" : "warn"));
+        if (c === "sub") return el("td", { class: "dim" }, u.sub_state || "-");
+        if (c === "pid") return el("td", { class: "mono" }, num(u.main_pid));
+        if (c === "since") return el("td", { class: "dim" }, u.since ? ago(u.since) : "-");
+        if (c === "health") return el("td", null, u.health
+          ? badge(u.health.ok ? "200" : (u.health.status || u.health.error || "down"), u.health.ok ? "ok" : "bad")
+          : el("span", { class: "dim2" }, "in-process"));
+        return el("td", null, el("div", { class: "row" },
+          unitBtn("start", u), unitBtn("stop", u), unitBtn("restart", u)));
+      }));
+    fill(panel, robotPanel(h));
+  };
+  load();
+  const t = setInterval(load, 10000);
+  return { stop() { clearInterval(t); } };
+}});
+
+VIEWS.push({ id: "jobs", mode: "settings", label: "Jobs", render(root) {
+  const jobsCard = card("Jobs");
+  root.appendChild(jobsCard);
   const jf = el("input", { type: "text", placeholder: "name contains" });
   const jonly = el("select", null, el("option", { value: "" }, "all"),
     el("option", { value: "armed" }, "armed"), el("option", { value: "quiet" }, "quiet"),
@@ -1335,36 +1737,8 @@ VIEWS.push({ id: "ledgers", mode: "live", label: "Ledgers", render(root) {
   fill(jobsCard, el("div", { class: "filters" }, lab("name", jf), lab("show", jonly),
     lab("stamps", jstamps), el("button", { class: "p", onclick: loadJobs }, "apply")), jobsBody);
   loadJobs();
-
-  // ---- ledger
-  const lf = {
-    source: el("select", null, [el("option", { value: "" }, "every source")].concat(
-      ["console", "gateway", "model_gateway", "integration", "scheduler", "memory",
-       "perception", "mood", "soma", "appraiser", "becoming"].map(s => el("option", { value: s }, s)))),
-    since: el("input", { type: "text", placeholder: "2026-09-06T00:00:00Z" }),
-    limit: el("input", { type: "number", min: 1, max: 1000, value: 50 })
-  };
-  const ledBody = el("div");
-  const loadLedger = async () => {
-    try {
-      const r = await api("/api/ledger" + qs({ source: lf.source.value, since: lf.since.value.trim(), limit: lf.limit.value }));
-      ledBody.textContent = "";
-      ledBody.appendChild(el("p", { class: "note" }, r.count + " row(s)"));
-      ledBody.appendChild(table(["ts", "source", "writer", "json"], r.ledger || [], (x, c) =>
-        c === "ts" ? el("td", { class: "mono dim" }, clock(x.ts)) :
-        c === "source" ? el("td", null, badge(x.source, x.source === "console" ? "acc" : "")) :
-        c === "writer" ? el("td", { class: "dim mono" }, x.writer) :
-        el("td", { class: "wrap mono", style: "font-size:11.5px" }, j(x.json).slice(0, 900))));
-    } catch (e) { ledBody.textContent = ""; fail(ledBody, e); }
-  };
-  fill(ledCard, el("div", { class: "filters" }, lab("source", lf.source), lab("since (ISO)", lf.since),
-    lab("limit", lf.limit), el("button", { class: "p", onclick: loadLedger }, "apply")), ledBody);
-  loadLedger();
-  return null;
 }});
-function lab(text, node) { return el("label", null, text, node); }
 
-// ============================================================== 4. KNOBS
 VIEWS.push({ id: "knobs", mode: "settings", label: "Knobs", render(root) {
   const c = card("Knobs");
   root.appendChild(c);

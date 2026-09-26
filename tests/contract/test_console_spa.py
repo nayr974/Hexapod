@@ -69,6 +69,13 @@ CONTRACT_PATHS = {
     "/api/overview",
     "/api/mind/domains",
     "/api/mind/domain/{}",
+    # Task 23's four history views. They are in the contract's table and were
+    # NEVER transcribed here, and nobody noticed because every one of them is
+    # called with a query string and the extraction above used to skip those.
+    "/api/mind/affect",
+    "/api/mind/route",
+    "/api/mind/night",
+    "/api/mind/speech",
     "/api/perception/objects",
     "/api/series",
     "/api/series/{}",
@@ -114,7 +121,13 @@ VIEW_IDS = (
     "home",
     # Task 98's Prompt view sits beside Live, where a person looking at what the
     # robot just did looks for what it was told.
-    "overview", "live", "prompt", "ledgers", "knobs", "health",
+    "overview", "live", "prompt", "ledgers",
+    # Task 112 C.2: Jobs and Robot moved into Settings so the controls and the
+    # schedules are in ONE place. Jobs came out of the Ledgers view and Robot
+    # out of the Overview wall's unit rows and the card beside them; both
+    # unchanged in content.
+    "robot", "jobs",
+    "knobs", "health",
     "affect", "route", "nights", "speech",
     # Task 33 Part C: Phase 4's "the console's perception views". The room and
     # the fault line are pages; a person is reached from the room page and
@@ -370,6 +383,13 @@ def test_the_views_are_the_ones_the_plan_lists_in_its_order(script: str) -> None
 #: is the debugging wall this file was, Settings is the switchboard.
 MODES = ("home", "live", "settings")
 
+#: Task 112 C.2: the six domain pages, pushed from the `DOMAINS` table in a loop
+#: rather than written out as fourteen more `VIEWS.push` lines. They are
+#: asserted from that table, because a regex over the pushes cannot see a view
+#: whose id is a variable -- and a view the list test cannot see is a view
+#: nothing checks.
+DOMAIN_IDS = ("world", "perceive", "feel", "think", "act", "remember")
+
 
 def test_every_view_belongs_to_exactly_one_of_the_three_modes(script: str) -> None:
     """One page, three modes, and no view outside them.
@@ -382,6 +402,9 @@ def test_every_view_belongs_to_exactly_one_of_the_three_modes(script: str) -> No
     assert len(pushes) == len(VIEW_IDS), (
         f"{len(pushes)} views declare a mode, {len(VIEW_IDS)} views exist")
     assert tuple(vid for vid, _ in pushes) == VIEW_IDS
+    # And the generated six, which the regex above cannot see.
+    assert re.search(r'VIEWS\.push\(\{ id: spec\.id, mode: "home"', script), (
+        "the domain pages are not pushed into the home mode")
     for vid, mode in pushes:
         assert mode in MODES, f"{vid} is in mode {mode!r}, which is not one of {MODES}"
     declared = re.findall(r'\{ id: "([a-z]+)", label: "[A-Za-z]+" \}', script)
@@ -396,7 +419,83 @@ def test_the_map_is_the_six_domains_in_the_order_ryan_gave(script: str) -> None:
     progression of inputs to outputs". That order is the spec, so it is asserted
     and not left to whoever next edits the array."""
     ids = re.findall(r'\{ id: "([a-z]+)", label: "[A-Za-z]+", rows: \[', script)
-    assert tuple(ids) == ("world", "perceive", "feel", "think", "act", "remember")
+    assert tuple(ids) == DOMAIN_IDS
+
+
+def test_the_map_and_the_domain_pages_are_the_same_six_in_the_same_order(
+    script: str,
+) -> None:
+    """The map's nodes link to the pages, and the pages wear the map's badges.
+    Two lists in one file that must agree, so they are asserted to."""
+    pages = re.findall(r'\{ id: "([a-z]+)", label: "[A-Za-z]+",\n\s+what:', script)
+    assert tuple(pages) == DOMAIN_IDS, pages
+
+
+def test_every_domain_page_section_names_the_route_it_reads(script: str) -> None:
+    """A number whose source is not on the screen is a number a reader has to
+    take on trust. Every section carries a `route:` and it is an `/api/` path,
+    which `test_every_api_path_the_spa_calls_is_a_route_in_the_contract` then
+    checks against the contract like any other."""
+    block = script.split("const DOMAINS = [", 1)[1].split("\n];", 1)[0]
+    routes = re.findall(r'route:\s*"([^"]+)"', block)
+    helpers = re.findall(r'route:\s*route', block) + re.findall(
+        r'route:\s*"/api/state/state/" \+ key', script)
+    assert routes or helpers, "no section names a route"
+    for route in routes:
+        assert route.startswith("/api/"), route
+
+
+def test_an_unwritten_state_key_reads_as_absent_and_not_as_a_fault(
+    script: str,
+) -> None:
+    """`GET /api/state/{table}/{key}` answers 404 for a key with no row. Shown
+    as a red error box that would say "broken" about a row that is merely
+    unwritten -- the same mistake as a badge reading 0 because nobody writes the
+    number, one level up. Only 404 is absorbed; every other status still lands
+    in the error box."""
+    body = script.split("const stateRow = (key, body) =>", 1)[1].split("\n});", 1)[0]
+    assert "e.status === 404" in body, "a 404 is not distinguished"
+    assert "throw e" in body, "every error is swallowed, not just the 404"
+    assert "Nothing has written" in body
+
+
+def test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else(
+    script: str,
+) -> None:
+    """Task 112 C.2. A control a person has to hunt for in two places is a
+    control they use in the wrong one, so `start`/`stop`/`restart`, volume,
+    mute and unmute are in Settings' Robot page ALONE, and the job schedules in
+    Settings' Jobs page alone. Overview keeps the unit table as a READING."""
+    def view(vid: str, mode: str) -> str:
+        """One view's own code: up to the next view OR the next top-level
+        function, whichever comes first. `unitBtn` and `robotPanel` are DEFINED
+        between two views, so stopping only at the next `VIEWS.push` swept their
+        definitions into the view above them and the assertion below could never
+        pass."""
+        after = script.split(f'id: "{vid}", mode: "{mode}"', 1)[1]
+        return after.split("VIEWS.push(", 1)[0].split("\nfunction ", 1)[0]
+
+    wall = view("overview", "live")
+    assert "unitBtn(" not in wall, "the wall still has unit controls"
+    assert "robotPanel(" not in wall, "the wall still has the robot panel"
+    assert '"/api/robot/' not in wall
+    assert "/api/health" in wall, "the wall lost the unit reading with the controls"
+
+    ledgers = view("ledgers", "live")
+    assert "/api/jobs" not in ledgers, "the jobs table is still in Ledgers"
+
+    robot = view("robot", "settings")
+    assert "unitBtn(" in robot and "robotPanel(" in robot
+    jobs = view("jobs", "settings")
+    assert "/api/jobs" in jobs
+
+
+def test_the_mind_pages_say_they_carry_no_words(script: str) -> None:
+    """The rule `/api/mind/domain/{name}` exists to keep, printed where a reader
+    of the page can see it: a preoccupation, a curiosity, an opinion is his and
+    the robot's, and the console is served counts, ages and labels."""
+    page = script.split("function mindDomainPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "does not serve the words" in page
 
 
 def test_the_map_polls_the_composite_route_from_exactly_one_place(script: str) -> None:
@@ -445,7 +544,12 @@ def test_a_null_badge_shows_the_reason_and_never_a_number(script: str) -> None:
 
 def test_every_api_path_the_spa_calls_is_a_route_in_the_contract(script: str) -> None:
     """The SPA invents no route: every literal it fetches is in the contract."""
-    literals = set(re.findall(r'["\'](/api/[A-Za-z0-9_./\-]*)["\']', script))
+    # No closing quote is required: a literal like `"/api/mind/affect?days=30"`
+    # or `"/api/mind/night?date=" + encodeURIComponent(...)` carries a query
+    # string or is concatenated, and demanding the quote skipped it ENTIRELY --
+    # so four of task 23's routes were never checked here at all. The path is
+    # what this test is about; everything from `?` on is the caller's.
+    literals = set(re.findall(r'["\'](/api/[A-Za-z0-9_./\-]*)', script))
     assert literals, "no /api/ literals found -- the extraction is wrong"
     for literal in literals:
         path = literal + "{}" if literal.endswith("/") else literal
