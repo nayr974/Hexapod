@@ -480,3 +480,143 @@ def test_there_is_no_second_admission_constant_in_people():
     assert described["admission"]["floor"] == (
         f"{MINT_FRAMES} consistent hits within {MINT_WINDOW_S} s")
     assert described["ledger"]["bank_gate"]["dwell_s"] == ANON_WAKE_DWELL_S
+
+
+# =====================================================================
+# 6. TASK B.0.1 -- BOTH ARMS OF THE BANK GATE, ON THE ROW A READER HAS
+# =====================================================================
+#
+# `absorbs` and `bank_withheld` are the gate saying yes and the same gate
+# saying no. Task 35 B.2 put them in `AnonLedger.describe()` at the TOP level,
+# which `tick.stage_counters` does not walk, so from 2026-09-13 to 2026-09-26
+# they reached the replay report and nothing else. Results 113 A.3 census A.3-2
+# read `json LIKE '%absorbs%'` 0 and `'%bank_withheld%'` 0 over the whole store,
+# against 17,701 rows for `wakes_withheld_labelled`, which sits one level down
+# in `counters` and is therefore on the row.
+#
+# The question they answer could not be answered any other way. The gate is a
+# conjunction and its `attentive` half is published only to `faces.json`, a
+# `RuntimeDirectory` file rewritten every tick with no history -- A.3 read
+# `json_type(json,'$.attentive')` NULL on all 3,720 presence rows -- so "how
+# often did the gate say yes and how often no" was a reconstruction from the
+# presence timeline and nothing better.
+#
+# SO THESE TESTS DRIVE THE GATE TO BOTH ARMS AND THEN THROUGH THE WRITER. A
+# test that only ever opens the gate proves one counter of two, and a fixture
+# hand-written as a dict shaped like the row proves neither: the row here is
+# built by `PerceptionTick.summary_row`, the real writer, over
+# `PersonsStage.describe()`, walked by the real `stage_counters`.
+
+
+def _summary_counters(rig: Rig) -> dict:
+    """`tick_summary.stage_counters['persons.ledger']`, off the real writer.
+
+    The stages are the deployed bound methods (`PersonsStage.stages()` returns
+    `[assign_stage, update_stage]`), because that pair is what defeated the
+    first cut of `stage_counters` -- two methods of one owner, neither carrying
+    a `describe`. Nothing here runs a stage: the row is built from `describe()`.
+    """
+    from perception.tick import PerceptionTick
+
+    tick = PerceptionTick(stages=list(rig.persons.stages()),
+                          ledger=LogLedger("test"))
+    row = tick.summary_row()
+    return row["stage_counters"]["persons.ledger"]
+
+
+def test_the_bank_gate_saying_yes_arrives_on_the_tick_summary_row():
+    """The `absorbs` arm, and the dwell arm of the withholding beside it.
+
+    One rig, read twice, because the same person supplies both answers in
+    order: for the first `ANON_WAKE_DWELL_S` he is attentive and under the
+    dwell, so every absorb-bar observation is WITHHELD, and past the dwell the
+    same observations bank. The withheld count here is withheld for a named
+    reason -- the dwell, with `attentive` true throughout -- and it is asserted
+    against `person.banked_at`, which is when the gate opened.
+    """
+    rig = Rig()
+
+    # 1. Before the dwell: the gate is shut on its dwell arm alone.
+    rig.run(ANON_WAKE_DWELL_S - 2.0, [face(emb=A)])
+    person = next(iter(rig.ledger.persons.values()))
+    assert person.banked_at is None, "banked before the dwell"
+    assert person.dwell_s(rig.mono[0]) < ANON_WAKE_DWELL_S
+    before = _summary_counters(rig)
+    assert before["absorbs"] == 0, "the gate said yes under the dwell"
+    assert before["bank_withheld"] > 0, (
+        f"{ANON_WAKE_DWELL_S - 2.0} s of an attentive face at the absorb bar "
+        "withheld nothing, so the counter is not counting the shut gate")
+    assert (before["absorbs"], before["bank_withheld"]) == (
+        rig.ledger.absorbs, rig.ledger.bank_withheld), (
+        "the row's values are not the gate's own")
+
+    # 2. Past the dwell: the same face, the same bar, and now it banks.
+    rig.run(10.0, [face(emb=A)])
+    assert person.banked_at is not None and person.prototypes
+    after = _summary_counters(rig)
+    assert after["absorbs"] > 0, (
+        "the bank opened and the yes arm did not move -- `absorbs` is on the "
+        "row but is not the gate's answer")
+    assert after["bank_withheld"] >= before["bank_withheld"], (
+        "a cumulative counter went backwards")
+    assert (after["absorbs"], after["bank_withheld"]) == (
+        rig.ledger.absorbs, rig.ledger.bank_withheld)
+
+    # The two arms PARTITION one population -- the observations that matched a
+    # person and cleared `ABSORB_MIN_COS` -- so their sum is bounded by the
+    # assignments and neither arm alone is that number. A counter wired to the
+    # wrong branch, or double-counted, breaks this without breaking either
+    # inequality above.
+    assert 0 < after["absorbs"] + after["bank_withheld"] <= rig.ledger.assignments, (
+        "the two arms do not partition the assignments that cleared the "
+        "absorb bar")
+
+
+def test_the_bank_gate_saying_no_arrives_with_the_dwell_already_satisfied():
+    """The `bank_withheld` arm on its OWN reason, which is the attention half.
+
+    The discriminating case, not the tidy one. A face that is simply new is
+    withheld for the dwell, and a test built on that cannot tell the
+    conjunction's two arms apart. Here the dwell is DEMONSTRABLY satisfied --
+    asserted, past `ANON_WAKE_DWELL_S` -- and the yaw is outside rules 3's
+    attention gate, so the only thing holding the bank shut is `attentive`, and
+    `absorbs` must be exactly 0 for the life of the run.
+    """
+    rig = Rig()
+    away = 0.5
+    assert ATTENTION_YAW_MAX < away < 0.7, (
+        "the yaw must be outside the attention gate and inside rules 4's 0.7 "
+        "embed gate, or this run is not testing the attention arm")
+    rig.run(ANON_WAKE_DWELL_S + 10.0, [face(emb=A, yaw=away)])
+
+    person = next(iter(rig.ledger.persons.values()))
+    assert person.dwell_s(rig.mono[0]) > ANON_WAKE_DWELL_S, (
+        "the dwell arm is not satisfied, so a withheld count here says nothing "
+        "about attention")
+    assert person.banked_at is None and not person.prototypes
+
+    counters = _summary_counters(rig)
+    assert counters["bank_withheld"] > 0, (
+        "a man who dwelt past the floor without ever facing the robot withheld "
+        "nothing")
+    assert counters["absorbs"] == 0, (
+        "the gate banked for an inattentive track, or `absorbs` is not the "
+        "gate's yes arm")
+    assert (counters["absorbs"], counters["bank_withheld"]) == (
+        rig.ledger.absorbs, rig.ledger.bank_withheld)
+
+
+def test_the_two_counters_are_not_left_behind_at_the_top_level():
+    """A key at both paths is a key a reader finds stale at one of them.
+
+    The same assertion task 36 Part I made for `expirations` and
+    `wakes_withheld_labelled` when they moved. `tick.stage_counters` walks for a
+    dict called `counters` and takes nothing else, so a copy at the top level is
+    invisible to the row AND visible in the replay report, which is the worst
+    of the two.
+    """
+    rig = Rig()
+    rig.run(ANON_WAKE_DWELL_S + 10.0, [face(emb=A)])
+    described = rig.persons.describe()["ledger"]
+    assert "absorbs" not in described and "bank_withheld" not in described
+    assert {"absorbs", "bank_withheld"} <= set(described["counters"])

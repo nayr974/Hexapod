@@ -655,6 +655,63 @@ rides the same perception publish. The stale results 113 line (A.3's
 section citing persons.py:1238-1239) is gx10-1's to fold when it next
 touches the file.
 
+## B.0, A.2 and B.0.2 ON ORIGIN (1843db50); B.1 PRICED and RULED (2026-09-26 19:10Z record; gx10-2)
+
+Merge receipt green: lint clean, 6,599 passed, three orders at 6,624 in 225
+files. B.1 priced in the harness only, at the deployed 14 Hz: today a
+picture on the wall is validated at every pan rate below the gate (1.571 s
+at 0.20 deg/s, 0.857 s at 0.40, 0.500 s at 0.79) and never at 0.81 and
+above; with the residual carried the picture is NEVER validated at any
+rate; a real person validates at every rate at 0.571 s against 0.286 to
+0.571 s today, the worst case 0.285 s later, asserted under half a second.
+B.1 is not a trade: it removes the phantom path entirely for a quarter of a
+second of validation delay at the fastest pans. The 0.80 deg/s reproduced
+from the code side after a correction of gx10-2's own: VIEWPOINT_SHIFT_PX is
+a PER-TICK threshold, so the angular rate it corresponds to depends on the
+pull rate (0.05721 deg per tick is 0.4577 deg/s at 8 Hz, 0.5721 at 10 Hz,
+0.8009 at the deployed 14 Hz); the blind band widens as the robot looks
+faster, so a future pull-rate change moves it without anybody touching the
+threshold; the harness takes the rate as a parameter and prints it on every
+row. Implemented entirely inside a `CameraMotion`, the seam TrackManager
+already takes (hold what is below the gate, add it to the next tick, emit
+when it crosses), the threshold imported. RULED: B.1 is a DEFECT FIX (a
+measured delta discarded rather than carried) with no behaviour trade, so
+it does not wait for Ryan's decision: gx10-2 builds it in perception behind
+the same seam, tests seen to fail on today's code at 0.79 deg/s and to pass
+at 0.81 both ways, the harness's table re-run against the real module, and
+it lands at the perception publish with B.0, B.0.1, B.0.2 (and B.0.3 when
+gx10-1 has it), perception first; Ryan may veto on return. The policy
+choices (the mint guard, the in-memory hold) still wait for him. B.1's
+harness rows land with the fork, drift and guard-pricing sequences in one
+receipt; no separate push needed.
+
+## B.0.1 ON ORIGIN as a35c9e69 (2026-09-26 19:25Z record; gx10-1); two faults of gx10-1's, self-reported
+
+The rebase flattened the merge 61280ca5, so a35c9e69 is the hash for the
+record (test-orders three seeds green at 6,593 in 224 files). Both keys
+present in origin's persons.py, inside the counters dict (now seven members)
+and OUT of the top level (an AST read of describe()'s returned dict); the
+tick.py and test changes survive. FAULT 1: before removing the worktree,
+gx10-1 printed a content comparison that read `DIFFERS:
+perception/src/perception/persons.py` and the removal ran anyway, its `if`
+gating only on dirty and cwd-holders; the third verification-that-did-not-
+gate of the session (the newline-for-&& commit, the 29-versus-31 sweep).
+Nothing lost, established four ways: the DIFFERS was gx10-2's 1843db50
+arriving in the same rebase (+53 lines, B.0's load fix and merge_into's
+signature). FAULT 2: the receipt was taken on 61280ca5's tree, the rebase
+merged gx10-2's B.0, B.0.2 and A.2 underneath, and the push went out BEFORE
+the union was re-tested, so for about twelve minutes origin carried a
+combination neither box had exercised (gx10-2 had tested 6,599 on its side,
+gx10-1 6,571 on its own); retaken on the union: lint clean, 6,604 passed, 0
+anchored failures. Nothing broke, which was luck. Recorded in CLAUDE.md's
+receipt rule: the union is tested BEFORE the push, never after. B.0.3
+accepted with the both-case named rather than double-counted (a conjunction
+closed by both arms is one "no"); the stale results 113 citation folds into
+the same touch (:1374/:1383 inside counters). Manifest for the perception
+publish: B.0, B.0.1, B.0.2, B.1, B.0.3, the tr edge's writer; perception
+first, then the gated brain restart for the reader and the rhythm route.
+/dev/shm back to 911M.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

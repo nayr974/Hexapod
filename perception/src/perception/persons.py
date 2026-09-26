@@ -1286,8 +1286,6 @@ class AnonLedger:
             "merges": self.merges,
             "merged": dict(self.merged),
             "assignments": self.assignments,
-            "absorbs": self.absorbs,
-            "bank_withheld": self.bank_withheld,
             "evidence_expired": self.evidence_expired,
             # TASK 36 PART I: THE ONE THING A STAGE MUST DO TO BE READABLE IS
             # PUT ITS COUNTERS IN A DICT CALLED `counters`. `tick.stage_counters`
@@ -1301,9 +1299,51 @@ class AnonLedger:
             # json LIKE '%wakes_withheld_labelled%'` was 0 the night it landed).
             # The names are unchanged, because both are quoted in results 35.
             #
+            # TASK B.0.1 MOVED `absorbs` AND `bank_withheld` HERE FOR EXACTLY
+            # THAT REASON, IN THE SAME DICT, THIRTEEN DAYS LATER. From task 35
+            # B.2 (2026-09-13) until 2026-09-26 they sat at the top level beside
+            # the thresholds, collected by nothing, so the two arms of the banking
+            # gate appeared in NO ledger row ever written: results 113 A.3
+            # (census A.3-2) read `json LIKE '%absorbs%'` 0 and
+            # `'%bank_withheld%'` 0 all-time, against 17,701 for
+            # `wakes_withheld_labelled` -- the control, and the one that IS in
+            # this dict.
+            #
+            # WHY IT MATTERED MORE THAN THE OTHERS. The bank gate is a
+            # CONJUNCTION (`bank_is_open`: `bool(attentive) and
+            # person.dwell_s(now) >= ANON_WAKE_DWELL_S`) and its `attentive`
+            # half is durable NOWHERE. It is published only to `faces.json`, a
+            # `RuntimeDirectory` file rewritten every tick with no history, and
+            # `json_type(json,'$.attentive')` is NULL on all 3,720 presence rows
+            # (results 113 A.3). So "how often did the gate say yes, and how
+            # often no" had no answer but a reconstruction from the presence
+            # timeline. These two counters ARE that answer: `absorbs` is the
+            # gate saying yes, `bank_withheld` the same gate saying no, both
+            # incremented in `_assign_one` (from `assign_tick`) on the two arms
+            # of ONE `if bank_is_open(...)`, itself inside `if best_cos >=
+            # ABSORB_MIN_COS`, so their sum is exactly every observation that
+            # cleared the absorb bar against a matched person and neither arm
+            # alone is that number.
+            #
             # Scalars only, by Part I's rule -- a nested dict here is dropped
             # from the row (loudly, but dropped). `merged` and `bank_gate` are
             # records, not counters, and stay where they are.
+            #
+            # EVERY COUNTER IN THIS DICT IS CUMULATIVE FOR THE LIFE OF THE
+            # PROCESS, AND `tick_summary` CARRIES BOTH KINDS. Each is set to 0
+            # in `__init__` and only ever incremented; nothing resets one. The
+            # `window_s`, `ticks` and `faults` beside them on the same row ARE
+            # per window (`tick.WindowCounters`, replaced in
+            # `tick.PerceptionTick.write_summary` after every append), so two
+            # neighbouring fields of one row mean different things. A reader
+            # wanting a rate takes the DELTA between two scrapes OF THE SAME
+            # PROCESS and never integrates one of these figures over a window:
+            # results 113 A.3 read 180,310 `persons.tracker.camera_motion.shifts`
+            # and that is one process's ticks, not the day's. A fresh process
+            # starts every counter here at 0, so a delta across a restart is
+            # negative or meaningless, and the process boundary is found by the
+            # RESET (or the pid), never by the second a restart was ordered --
+            # the dying process can write one last row in that second (task 111).
             "counters": {
                 # Task 35 Part D: rows the 14-day sweep dropped, which is also
                 # the number of crop directories it asked to have deleted.
@@ -1323,6 +1363,24 @@ class AnonLedger:
                 # Task 36 Part H.3: dwell wakes refused because the pid's track
                 # is in its linger.
                 "wakes_withheld_lingering": self.wakes_withheld_lingering,
+                # TASK B.0.1, the two arms of the banking gate. Task 35 B.2's
+                # own numbers, moved here from the top level of this dict so
+                # they reach `tick_summary.stage_counters['persons.ledger']`
+                # instead of the replay report alone.
+                #
+                # `absorbs`: observations that cleared `ABSORB_MIN_COS` against
+                # a matched person AND passed `bank_is_open` -- the durable bank
+                # learnt a prototype. THE GATE SAID YES.
+                "absorbs": self.absorbs,
+                # `bank_withheld`: the same observations, same bar, with
+                # `bank_is_open` SHUT -- under `ANON_WAKE_DWELL_S` of dwell, or
+                # the track not attentive, and which of the two is not recorded
+                # here (the conjunction's arms are not separable from this
+                # number; results 113 A.3 is why that is worth saying). The
+                # visit's own in-memory evidence was still taken, so the face
+                # goes on matching itself; only the bank did not learn. THE GATE
+                # SAID NO.
+                "bank_withheld": self.bank_withheld,
             },
         }
 

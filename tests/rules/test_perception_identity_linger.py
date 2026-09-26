@@ -495,20 +495,29 @@ def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
     """Task 36 Part I: `tick.stage_counters` collects every dict called
     `counters`, by the path it was found at, and nothing else. Part G's
     `wakes_withheld_labelled` reached the replay report only because it sat at
-    the top level of this dict; H's would have been the third such count."""
+    the top level of this dict; H's would have been the third such count.
+
+    Task B.0.1 added `absorbs` and `bank_withheld` to the set, which is the
+    fourth and fifth: they sat at the top level from task 35 B.2 until
+    2026-09-26 and reached 0 ledger rows all-time (results 113 A.3). The set is
+    asserted EXACTLY, so a counter that goes back to the top level fails here.
+    """
     ledger, _now = _one_person_at_dwell()
     described = ledger.describe()
     counters = described["counters"]
     assert set(counters) == {
         "expirations", "wakes_withheld_labelled",
         "identity_pid_kept", "linger_unassigned", "wakes_withheld_lingering",
+        "absorbs", "bank_withheld",
     }
     assert all(isinstance(v, int) for v in counters.values()), (
         "Part I takes scalars only; a dict under `counters` is dropped")
-    # the two that moved are not left behind at the old path, where a reader
-    # would find them stale for ever
+    # the counters that moved are not left behind at the old path, where a
+    # reader would find them stale for ever
     assert "wakes_withheld_labelled" not in described
     assert "expirations" not in described
+    assert "absorbs" not in described
+    assert "bank_withheld" not in described
 
 
 def test_the_tracker_publishes_the_linger_gauge_at_the_ticks_own_clock():
