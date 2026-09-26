@@ -150,14 +150,22 @@ key, which this engine does not send; 0 when thinking is off, since the
 engine still sends the block; null only when the engine sends no
 `completion_tokens_details` at all, which is not the same as zero; added
 2026-09-17 23:10Z from task 40, 11f1198, established from 84 captured responses),
-finish reason, error class if any, and the tags. This is
+finish reason, **the engine's own request id** (`request_id`, the
+`chatcmpl-...` the response carries; added 2026-09-26 from task 111 D.4, which
+found it already arriving and being thrown away -- with it a row here and a line
+in the engine's log are the SAME call, and without it they are joined on a
+timestamp and a token count, which is a guess whenever two calls land in the
+same second, and this box's ambient traffic runs at 7 to 10 requests a minute
+under motion), error class if any, and the tags. This is
 the data the yield rule and the prefix budget are checked against.
 
 `embed` writes the same row with the same columns. Its `tier` is the literal
 string **`"embed"`** — a value neither engine tier can take, so
 `select ... from ledger where json ->> 'tier' = 'embed'` is the whole embed
-history and every other query is unaffected. `prefix_id`, `cached_tokens` and
-`ttft_ms` are null (there is no prefix, no cache and no first token);
+history and every other query is unaffected. `prefix_id`, `cached_tokens`,
+`ttft_ms` and `request_id` are null (there is no prefix, no cache, no first
+token, and an embed goes through the `Embedder` object and never sees an HTTP
+response to take an id from);
 `prompt_tokens` is the WordPiece count fed to the model and `completion_tokens`
 is the number of vectors returned.
 

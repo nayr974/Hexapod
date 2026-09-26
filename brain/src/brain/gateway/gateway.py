@@ -152,7 +152,7 @@ class _Call:
     """Timing and usage for one call; writes exactly one ledger row."""
 
     __slots__ = ("method", "req", "t0", "ttft_s", "prompt", "cached", "completion",
-                 "reasoning", "finish")
+                 "reasoning", "finish", "request_id")
 
     def __init__(self, method: str, req: Any) -> None:
         self.method = method
@@ -164,6 +164,22 @@ class _Call:
         self.completion: int | None = None
         self.reasoning: int | None = None
         self.finish: str | None = None
+        #: The engine's `id` for this call. See `LedgerRow.request_id`.
+        self.request_id: str | None = None
+
+    def take_request_id(self, value: Any) -> None:
+        """The engine's own id, taken ONCE -- the first non-empty wins.
+
+        A streamed response repeats the same `id` on every chunk, so this is
+        called per chunk and must be idempotent; keeping the first also means a
+        provider that ever changed it mid-stream could not silently rewrite what
+        the row says. Anything that is not a non-empty string is ignored rather
+        than stored, so a row never carries `""` or a number for an id.
+        """
+        if self.request_id is not None:
+            return
+        if isinstance(value, str) and value.strip():
+            self.request_id = value.strip()
 
     def first_token(self) -> None:
         if self.ttft_s is None:
@@ -222,6 +238,7 @@ class _Call:
             completion_tokens=self.completion,
             reasoning_tokens=self.reasoning,
             finish_reason=self.finish,
+            request_id=self.request_id,
             #: TASK 46 INSTRUMENT B. The fingerprint of the rendered system
             #: message this call sent, so warm-versus-turn byte equality is a
             #: comparison and not an inference from the next turn's
@@ -461,6 +478,12 @@ class _EmbedCall:
             completion_tokens=self.n,
             reasoning_tokens=None,
             finish_reason=self.finish,
+            #: TASK 111 D.4, and `None` is the honest value rather than an
+            #: omission: an embed goes through the `Embedder` object and never
+            #: sees an HTTP response, so there is no engine id to take. Spelled
+            #: out because `LedgerRow.request_id` has no default, for the reason
+            #: task 46 Part S records one line above its declaration.
+            request_id=None,
             # An embed sends no system message, so there is no rendered prompt
             # to hash. `None` is the honest value and the field is declared
             # `str | None` for exactly this call site. It is spelled out rather
@@ -1015,6 +1038,10 @@ class ModelGateway:
             if resp.status_code >= 400:
                 raise _engine_error(req.tier, resp.status_code, resp.content)
             data = resp.json()
+            #: TASK 111 D.4: the non-streaming half. One `dict.get`, and the
+            #: `chatcmpl-...` this response has always carried stops being
+            #: thrown away.
+            call.take_request_id(data.get("id"))
             call.first_token()
             choice = (data.get("choices") or [{}])[0]
             call.finish = choice.get("finish_reason")
@@ -1217,6 +1244,9 @@ def _deltas(chunk: Mapping[str, Any], call: _Call, tools: _ToolCalls) -> list[De
             tools.add(fragment)
         if choice.get("finish_reason"):
             call.finish = choice["finish_reason"]
+    #: TASK 111 D.4: the streaming half, which is where every TURN call is. The
+    #: id repeats on every chunk and `take_request_id` keeps the first.
+    call.take_request_id(chunk.get("id"))
     call.take_usage(chunk.get("usage"))
     return out
 

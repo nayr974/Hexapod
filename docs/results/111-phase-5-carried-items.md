@@ -1930,3 +1930,110 @@ rename, dropping only the old `test_the_default_path_is_beside_the_onset_channel
 header that the rename replaces. Checked for silent deletions the way CLAUDE.md
 requires -- every `def test_` name on `origin/main`'s side compared against the
 resolved file -- and the ONLY name missing is the one deliberately renamed.
+
+### A third candidate for the missing-keyframe-directory unknown
+
+The brief leaves one UNKNOWN open: "`sev_event.keyframe` is a path on 5,511 of
+6,480 rows and the directory does not exist", with the read ruled to gx10-1 to
+choose between tmpfs across a boot and `KEYFRAME_KEEP_S`'s sweep. **D.7 supplies
+a third candidate and it is discriminable from both.** Until this change the
+directory was inside the brain unit's `RuntimeDirectory`, so it was deleted on
+every brain STOP -- not merely across a boot -- and the brain has restarted many
+times a day all week. Thousands of rows pointing into a directory that no longer
+exists needs no reboot and no prune to explain.
+
+The discriminator is directory-gone against files-missing: a boot or the prune
+would leave the DIRECTORY in place with files aged out, while a
+`RuntimeDirectory` deletion removes the directory itself, which is what was
+observed.
+
+**SETTLED, and the read is not owed** -- gx10-1's own read, the one that produced
+D.7, had already reached it by the same discriminator: no reboot since
+2026-09-10, the sweep unlinks files and never the directory, and the directory
+existed at the last keyframe-bearing row (23:16:30Z) and was gone after the
+23:27:04Z brain restart. So the historical rows ARE the brain-restart deletion.
+Recorded here as the cause rather than as an open unknown, and **not** as
+something D.7 fixed retroactively: new rows point at `hexapod-perception` and are
+unaffected by a brain restart, so the question does not recur, but the rows
+already written still name a path that is gone.
+
+## D.4's request id built: it already arrived and was thrown away (gx10-2, 2026-09-26T03:0xZ)
+
+`data["id"]` -- the engine's `chatcmpl-...` -- arrived on every response and was
+never read. With it a `model_gateway` row and a line in the engine's log are the
+SAME call; without it they are joined on a timestamp and a token count, which is
+a guess whenever two calls land in the same second, and this box's ambient
+traffic runs at 7 to 10 requests a minute under motion (results 100 Part F), so
+they do.
+
+### The brief's premise was wrong, and it made the row bigger than "one dict.get"
+
+The brief says `data["id"]` is "never read at `gateway.py:1017-1021`, **and a
+declared LedgerRow column**". The first half is right. The second is not: there
+is no `request_id` on `LedgerRow` (`gateway/ledger.py:32-110`), and `grep` finds
+none in `row_keys.py` or the contract either. So the work is the column as well
+as the read -- still small, but it touches a shared type, which has its own rule.
+
+### NO DEFAULT ON THE NEW FIELD, and the precedent is in the same file
+
+`LedgerRow.request_id: str | None` is declared with **no default**, so every
+construction site must name its value. That is not fastidiousness; it is task 46
+Part S, recorded in a comment at the second construction site: `system_sha` was
+given a default, which "let task 46's `system_sha` land on `_Call.row` alone and
+leave this one constructing an incomplete row -- which is what it did, for four
+hours of live embeds". There are exactly two sites and both now name it.
+
+`_EmbedCall.row` names it `None`, and that is the honest value rather than an
+omission: an embed goes through the `Embedder` object and never sees an HTTP
+response, so there is no engine id to take.
+
+### Both halves of the read, because the turn calls are the streamed ones
+
+* non-streaming: `call.take_request_id(data.get("id"))` at the line the brief
+  points at.
+* streaming: the same call in `_deltas_of`, which is where every TURN call is.
+  The id repeats on every chunk, so the taker keeps the FIRST -- which also
+  means a provider that changed it mid-stream could not silently rewrite what
+  the row says.
+
+`take_request_id` ignores anything that is not a non-empty string, so a row
+never carries `""` or a number or `True` for an id. A reader joining on those
+would join on nothing while looking like it worked.
+
+`_Call` has `__slots__`, so the new attribute needed a slot; without it the
+assignment raised `AttributeError` in the constructor, which the tests caught
+immediately.
+
+### The declared field set is what caught the column, which is what it is for
+
+`tests/contract/test_model_gateway.py::LEDGER_FIELDS` is asserted equal to the
+row's keys, so adding a column failed that test until the set was updated. The
+contract's own prose list (`docs/contracts/model-gateway.md`, "What the gateway
+records") gains `request_id` with its reason and the date, and the embed
+paragraph gains it beside the three other nulls -- the brief ordered the column,
+so writing it into the contract is implementing that decision, not making one.
+
+### Tests seen to fail first, five of them
+
+Two rows and three behaviours, each driven against a mutation:
+
+| what | driven against |
+|---|---|
+| a streamed turn's row carries the id | both `take_request_id` calls removed: FAILS |
+| a non-streaming row carries it too | the same: FAILS |
+| the id is taken ONCE across repeating chunks | the "first wins" guard removed: FAILS |
+| an unusable id leaves the field None | `if value:` instead of the string check: FAILS |
+| a failed call's row still carries the field | -- the deadline arm, where the engine has already named the call; the assertion is that the COLUMN is present on every row, so a reader can tell "no id arrived" from "this writer does not carry the field" |
+
+One process note on my own method: the first fail-first run selected the tests
+with `-k "request_id or ..."` and reported only ONE failure, because
+`test_a_non_streaming_row_carries_it_too` does not contain that string. The
+filter was wrong, not the test -- and a fail-first that silently covers fewer
+tests than intended is the same shape as a grep for one spelling of a name.
+Re-run with every name spelled out, both row tests fail.
+
+### Gates for D.4's request id (2026-09-26T03:1xZ)
+
+`make lint` clean. `make test`: **6382 passed**, 25 skipped, 1 xfailed,
+388.34 s. `make test-orders`: **3 fresh orders, each green, each collecting the
+same 6407 tests in 221 files** (126855411, 753700810, 964474995).

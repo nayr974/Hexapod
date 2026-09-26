@@ -70,6 +70,19 @@ class LedgerRow:
     #: read the engine. Prose only; no behaviour changed.
     reasoning_tokens: int | None
     finish_reason: str | None
+    #: TASK 111 D.4. THE ENGINE'S OWN ID FOR THIS CALL (`chatcmpl-...`), which
+    #: already arrived on every response and was thrown away. With it a row here
+    #: and a line in the engine's log are the SAME call; without it they are
+    #: joined on a timestamp and a token count, which is a guess whenever two
+    #: calls land in the same second -- and on this box the ambient traffic runs
+    #: at 7 to 10 requests a minute under motion, so they do.
+    #:
+    #: **NO DEFAULT, DELIBERATELY.** Task 46 Part S is the precedent and it is
+    #: in this file's sibling: `system_sha` was given one, which let it land on
+    #: `_Call.row` alone and leave `_EmbedCall.row` constructing an incomplete
+    #: row -- for four hours of live embeds. A field with no default makes every
+    #: construction site name its value, including the one that has none.
+    request_id: str | None
     #: TASK 46 INSTRUMENT B, and it is on EVERY call because both paths make
     #: one: the warm's request (`app.py:warm_prefix`) and the turn's bursts
     #: (`turn/engine.py:_burst_request`) come through this gateway, so one

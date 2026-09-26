@@ -983,6 +983,11 @@ LEDGER_FIELDS = {
     "completion_tokens",
     "reasoning_tokens",
     "finish_reason",
+    #: TASK 111 D.4. The engine's own `chatcmpl-...`, so a row here and a line
+    #: in the engine's log are the same call rather than two things joined on a
+    #: timestamp. This set is what caught the new column, which is what it is
+    #: for.
+    "request_id",
     "system_sha",
     "error",
     "error_message",
@@ -1636,3 +1641,87 @@ async def test_the_ledger_row_carries_the_rendered_system_messages_hash(
     )
     assert rows[3]["system_sha"] is None, "no system message is not an empty one"
     assert rows[0]["system_sha"] == system_sha(messages, tools)
+
+
+# ==========================================================================
+# TASK 111 D.4: the engine's own request id
+# ==========================================================================
+#
+# It ALREADY ARRIVED on every response and was thrown away: `data["id"]` on the
+# non-streaming path and the same `id` on every streamed chunk. With it a row
+# here and a line in the engine's log are the same call; without it they are
+# joined on a timestamp and a token count, which is a guess whenever two calls
+# land in the same second -- and this box's ambient traffic runs at 7 to 10
+# requests a minute under motion, so they do.
+
+
+@pytest.mark.asyncio
+async def test_a_streamed_turns_row_carries_the_engines_request_id(
+    stubs: Stubs,
+) -> None:
+    """The streaming path, which is where every TURN call is."""
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        await drain(gw, turn())
+    assert len(ledger) == 1
+    assert ledger.rows[0]["request_id"] == "chatcmpl-stub"
+
+
+@pytest.mark.asyncio
+async def test_a_non_streaming_row_carries_it_too(stubs: Stubs) -> None:
+    """`data["id"]`, the line the brief points at."""
+    ledger = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        await gw.complete(completion())
+    assert len(ledger) == 1
+    assert ledger.rows[0]["request_id"] == "chatcmpl-stub"
+
+
+@pytest.mark.asyncio
+async def test_the_id_is_taken_ONCE_however_many_chunks_repeat_it(
+    stubs: Stubs,
+) -> None:
+    """A streamed response repeats the id on every chunk, so the taker has to be
+    idempotent -- and keeping the FIRST means a provider that changed it
+    mid-stream could not silently rewrite what the row says."""
+    from brain.gateway.gateway import _Call
+
+    call = _Call("stream_turn", turn())
+    call.take_request_id("chatcmpl-first")
+    call.take_request_id("chatcmpl-second")
+    assert call.request_id == "chatcmpl-first"
+
+
+@pytest.mark.asyncio
+async def test_a_missing_or_unusable_id_leaves_the_field_None(stubs: Stubs) -> None:
+    """A row never carries `""` or a number for an id: those are not ids, and a
+    reader joining on them would join on nothing while looking like it worked."""
+    from brain.gateway.gateway import _Call
+
+    for bad in (None, "", "   ", 17, {"id": "x"}, True):
+        call = _Call("stream_turn", turn())
+        call.take_request_id(bad)
+        assert call.request_id is None, bad
+
+
+@pytest.mark.asyncio
+async def test_a_failed_calls_row_still_carries_the_id_when_one_arrived(
+    stubs: Stubs,
+) -> None:
+    """The row a failure writes is the one a log join is MOST wanted for.
+
+    The deadline arm is the one that can carry an id: chunks arrive and then the
+    clock runs out, so the engine has already named the call. A 500 carries no
+    body to take one from, and `None` there is the truthful answer.
+    """
+    ledger = InMemoryLedger()
+    stubs.a.state.chunk_delay_s = 1.0
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        with pytest.raises(Exception):  # noqa: B017 - the row is the assertion
+            await drain(gw, turn(deadline_s=0.05))
+    assert len(ledger) == 1
+    assert ledger.rows[0]["error"], "this arm is a failure"
+    assert "request_id" in ledger.rows[0], (
+        "the column is on every row, present or None -- a reader must be able "
+        "to tell 'no id arrived' from 'this writer does not carry the field'"
+    )
