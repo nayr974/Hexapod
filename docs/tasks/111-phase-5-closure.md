@@ -357,6 +357,34 @@ cleared when only the verification had been done, and corrected itself
 within three minutes (a verification written up as a completion, the
 "starting X" rule one step smaller).
 
+## Pi item 1 answered (2026-09-26 01:51Z, gx10-1): the object look fails on TIME, not names; E.8 for Ryan
+
+`entities` holds 30 distinct object labels over 29,920 rows and `desk` (the
+one token that ever resolved) is among them, so naming is not it. The
+route's `_located_objects` drops a row when `confidence - age /
+OBJECT_TTL_S < OBJECT_FORGET_TH` with TTL 60 s and threshold 0.10
+(perception_views.py:1090, 1241): a row at confidence 1.0 has 54 s of
+headroom. Measured: 29,922 object rows, 6 clearing the threshold, 7 seen
+inside 60 s, the newest 1.0 s old; the stage writes, the window is one
+minute wide, and the robot names things from its context (the gist, the
+room block, an earlier line) that have aged out by the time the tag is
+parsed. The floor refused 0, the route raised 0, the tap was reached 384
+times: a fourth candidate, a timing mismatch. Task 34 decided a version of
+this (perception_views.py:1276-1283: publishing the decayed number as
+bearing_conf "would have refused every memory answer"). Method note: a
+hand-written store shim returned a confident 0 twice after printing
+"entities could not be read"; the numbers are straight SQL.
+
+E.8 (RYAN DECIDES, on his return): what `[LOOK:<object>]` MEANS. (a) "turn
+to the thing you can see now": today's behaviour, correct and satisfied
+about once in eleven days; (b) "turn to where you last saw it": needs
+D.1's body-frame bearing with the pose it was taken at (a camera-relative
+bearing from two minutes ago is meaningless once the head has moved) and an
+age cap the look refuses past. RECOMMENDED (b) with a cap of a few minutes
+and the age spoken back when it is old ("it was over there a while ago").
+D.1 proceeds regardless, since both readings need it; D.6 then reads the
+compensated angle either way.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
