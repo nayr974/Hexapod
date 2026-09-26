@@ -232,3 +232,41 @@ paths and review cached filenames before committing.
 
 C completed as the single fail-closed window described above. No replacement
 run was made.
+
+## Correction, 2026-09-26: the recovery boot's own 1 Hz record was never committed
+
+The section above reports "one reviewed unchanged recovery boot started at
+09:45:52Z and reached SERVE at 09:54:33Z", and says the durable evidence is
+`bench/61/gx10-1/recovery/`, whose watch output is `memwatch-through-stop.log`.
+**That file is the record of the STOP, not of the recovery boot.** It is 414
+lines from 08:49:14 to 09:22:27, and it ends twenty-three minutes before the
+boot this section reviews began.
+
+The recovery boot's own record — 4,209 lines, **09:45:52 to 15:23:36** — is now
+committed at `bench/61/gx10-1/recovery2/memwatch.log`. Neither file is a prefix
+of the other; they are different runs. Across the load `driver=` goes 3,272 to
+95,265 MiB and `avail=` 116,575 to 18,084 MiB.
+
+**Every figure in this section about the recovery boot's memory was therefore read
+from a record that does not cover it.** The SERVE time, the block size, the KV
+cache figures and the concurrency all come from the boot's own log and stand; the
+memory statements attributed to "the unchanged memwatch" during and after recovery
+are bounded by 09:22:27 unless they are re-read from `recovery2/`. The "immediate
+final snapshot had 15.0 GiB available" is a snapshot and is unaffected.
+
+It was recovered from `/dev/shm/hexapod-task61/recovery2/` four days after it was
+written, while sweeping that tmpfs under a criterion that removes a scratch
+directory only when the last commit touching its `bench/NN/` is later than the
+directory's newest mtime. That clause is the only reason this file still existed:
+the directory's newest mtime (15:23:36) was later than the last `bench/61/` commit
+(11:00:03), so the sweep kept it instead of deleting it.
+
+**The container log from the same boot is NOT committed and NOT in the archive.**
+It remains at
+`/dev/shm/hexapod-task61/recovery2/archive/qwen38-flash-20260922T152333-container.log`
+(672 KB, 3,000 lines). An engine's container log can carry request text, so it
+needs a first-hand privacy read before it is moved or committed; a grep of three
+key names returning zero is not a proof of absence. A move of it to
+`~/bench-archive/61/` was attempted on 2026-09-26 and **denied by this session's
+own PII guard**, which is the correct outcome for an unread file of that kind. It
+is left in place, unhandled, for Ryan to decide.

@@ -1172,6 +1172,24 @@ applied the rule to fixtures and not to my own census.
 
 ## 8. PER-ITEM VERDICTS, 2026-09-26 — how many of the twenty-six were real
 
+**HOW TO CITE THIS SECTION.** It has **two subsections numbered 8f and two
+numbered 8g**, written in two sittings. So a bare "§8f" or "§8g" does not
+resolve, and a reader who opens the second §8f looking for D14 finds a section
+that never mentions it. Cite them by their TITLES, which do not move as this file
+grows: **§8f(1)** *"D14: my claim that the writer 'has never been called' was
+wrong"*, **§8f(2)** *"Verdict lines updated on the planning session's rulings"*,
+**§8g(1)** *"What is still open, and the gap this section found"*, and **§8g(2)**
+*"Groups 3 and 4 landed"*.
+
+*This note carried LINE NUMBERS in its first draft (`143d53dc`) and they were
+stale inside the commit that wrote them: inserting the note shifted every section
+below it by ten lines, so `### 8f.` had already moved from 1387 to 1403 and 1428
+to 1444 before the ink dried. The smallest possible instance of the rule that a
+reading is taken in the same call as the sentence quoting it — and a line number
+in a growing file is a reading.* They are not renumbered because §8h
+and §8i already cite "§8g" in prose and rewriting a citation is how a reference
+silently comes to mean the other one.
+
 Every item in §1a (`D1`–`D15`) and §1b (`S1`–`S11`) gains a dated verdict here.
 **The original claim above stays exactly as written**; this section says what is
 true now, how it was established, and — where my claim was wrong — says so and
@@ -1223,6 +1241,12 @@ introduced a new wrong number** (`S10`'s `per_day`). Eleven are settled and
 landed. **Thirteen are still open, and only two of those thirteen are in a
 named remaining group** — which is the largest thing this section records: see
 §8g.
+
+***SUPERSEDED (2026-09-26).*** *This paragraph's arithmetic was true when
+written and is now wrong in every term: the final partition is §8j's — 21
+repaired, 2 young fields, 1 empty population, 2 outside the taxonomy, 0 open.
+"Thirteen are still open" became zero over the day, and "§8g" here means
+§8g(1).*
 
 ### 8b. The two that were not defects (D1, D2)
 
@@ -1609,14 +1633,19 @@ defect count.
 
 **S6 / S7 stand outside the taxonomy** — they are the reader's own arithmetic
 (`runs_today` counting transitions on the UTC day where the service day turns at
-04:00 local; the entity cap read as a count, now flagged by `world.entities_capped`)
-and were never no-writer or wrong-shape claims.
+04:00 local; S7 counting faults inside an unstated ~4,000-row window) and were
+never no-writer or wrong-shape claims. ***Corrected 2026-09-26:*** *this
+sentence originally glossed the second one as "the entity cap read as a count,
+now flagged by `world.entities_capped`", which is **S5's** description, not S7's
+— §8e has both right. On its face the error read as reclassifying S5 out of the
+defect count, which would have moved the total. The ids were right in both
+sections, so the partition is unaffected; §8j counts S5 as repaired.*
 
 **So the twenty-six settle as: 17 DEFECT repaired, 2 YOUNG FIELD, 1 reclassified as
 an empty population, 2 outside the taxonomy, 1 (D6) still open, and B.6's predicate
-outstanding.** *(Superseded by §8i: D6 closed and B.6 landed, so nothing in the
-twenty-six is open. And the tally's own components do not add up — see §8i's last
-paragraph, which derives the 26 and shows these categories covering 23 of them.)*
+outstanding.** *(Superseded by §8j, which states the same five
+categories as a PARTITION of the 26 — every item in exactly one, components and
+total one reading. The short version: 21 repaired, not 17, and 0 open.)*
 
 Of the fifteen I called "no writer has ever written it", **twelve
 were real, two were young fields, and one was an empty population** — and one of
@@ -1664,9 +1693,87 @@ D6 closed and every other row recorded repaired somewhere above, the repaired co
 should read **20**, not 17. Three items are therefore either uncounted or counted in a
 category this paragraph does not name, and the likeliest candidates are the group-3
 trio (S8, S9, S10), which sat as "PENDING — group 3" when the tally was written and
-landed afterwards. **I have not resolved which, and I am not changing the 17 on a
+landed afterwards. ***CORRECTED by §8j: the answer is 21, and the "20" in the
+sentence above is itself one short.*** *The derivation forgot that closing D6 does
+not merely empty the "1 (D6) still open" slot, it moves D6 INTO repaired: 17 + 3 +
+1 = 21. Declining to publish the 20 was right for a reason this paragraph did not
+know — the guess was wrong too.* **I have not resolved which, and I am not changing the 17 on a
 guess** — a total reconciled by picking the number that makes the arithmetic work is
 the "label, not the arithmetic" fault this task has already paid for twice. The next
 pass over this section re-derives the per-item verdicts from the table itself and
 states the five categories as a partition of the 26, so the components and the total
 are the same reading rather than two.
+
+### 8j. The partition of the twenty-six (2026-09-26)
+
+§8h's closing paragraph named five categories covering **23** of 26 items, and §8i
+guessed the repaired count at 20. **Both are wrong and the answer is 21.** Every
+item below is in exactly one category, so the components and the total are one
+reading rather than two.
+
+| category | n | members |
+|---|---:|---|
+| **DEFECT repaired** | **21** | S1, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D15, S2, S3, S4, S5, S8, S9, S10, S11 |
+| **YOUNG FIELD** | 2 | D1, D2 |
+| **empty population** | 1 | D14 |
+| **outside the taxonomy** | 2 | S6, S7 |
+| **still open** | **0** | — *(stated rather than omitted: zero here was measured, not forgotten)* |
+| **sum** | **26** | = the population |
+
+**THE POPULATION WAS RE-DERIVED, NOT INHERITED**, because the 26 came from a
+line-range `awk` and a positional slice is exactly what has silently returned the
+wrong set on this project. Three routes agree: the positional slice (26); a
+section-bounded scan with no line numbers and no id-prefix restriction, so an item
+with any other letter would have shown (26, same ids); and a `diff` of the sorted
+ids against §8's own declared scope, `D1`–`D15` plus `S1`–`S11`, which is an
+identical set. 15 + 11 = 26, and the partition's members are 26 distinct ids equal
+to that set.
+
+**WHERE THE 17 CAME FROM, AND IT WAS NOT MIS-ADDED.** The 17 is this repaired list
+less the four that landed after the sentence was drafted: S8, S9, S10 (group 3, at
+`7a4cc9bb` and `f0d83a03`) and D6 (`b3ca2c85`). 17 + 3 + 1 = 21. The paragraph was
+**incomplete, not wrong** — it was a true count of a set that then grew, which is
+the same shape as every stale reading this project records, and the reason the rule
+is that a count carries the query and the time it ran.
+
+**FOUR SECTIONS DISAGREE WITH EARLIER ONES, and the later one wins in each case**,
+each verified in code at `HEAD` rather than taken from a commit message: D6 open
+(§8h) against closed (§8i) — `overview_views.py:143-158` reads `concerns` and
+returns `{present, n, age_s}`; S10 open (§8g(2)) against closed (§8h) — `grep -c
+'"per_day"' series_views.py` is **0**; S8/S9 pending (§8a) against repaired
+(§8g(2)) — `scanned_from`/`scanned_span_h` appear **6** times; and the seven
+group-5 items that §8a still lists "open — no group" are all present at `HEAD`
+(`suggested_emotion` at `:338-340`, `resting`/`rest_depth` at `:355-356`, the two
+Think fields gone with one shared reason at `:400-403`, `rate_per_min("sev_call")`
+at `:325`, `mind_views.py:160-167` keeping only `wake`, `domain_views.py:273-284`
+serving the count with its reason). **All fourteen hashes cited in §8 resolve and
+are ancestors of `HEAD`**, and `f0d83a03` is the one whose status moved — §8g(2)
+recorded it "not on origin" and it now resolves, which is what licenses S10's
+closure.
+
+**S5 IS COUNTED REPAIRED WITH ITS RESIDUE NAMED**, not given a sixth category:
+§8a's own verdict is "DEFECT, PARTLY REPAIRED" — `world.entities_capped` landed,
+`people_n`'s `or` is kept as two measurements of one thing, and **the capped scan
+itself is untouched**. A sixth category for one partially-repaired row would
+re-open the label-not-the-arithmetic hazard from the other side, so the residue is
+a clause here and the count is honest about it.
+
+**WHY D14 IS NOT FILED WITH D1 AND D2, which needed a sentence this plan never
+had.** §8's taxonomy defines YOUNG FIELD as "the writer exists and has not
+produced a row (or its branch has never been taken)", which describes all three,
+so on the declared taxonomy they are one category and "empty population" is a
+label invented later and never defined. The distinction that justifies the split
+is **not** that no row has appeared — true of all three — but **what a filled row
+would mean**: D1 and D2 fill the moment Ryan speaks, and their emptiness is a
+muted microphone (`turn_marks` 10,237 rows, `max(ts)`
+`2026-09-25T18:19:10.125Z`, `$.first_heard_anchor` non-null on **0** of them,
+re-read 2026-09-26 12:5xZ and unchanged), whereas D14's branch firing would be a
+**fault**, so "never happened" is the healthy reading and not a gap. Kept apart
+because that is a real difference; written down because a category whose defining
+sentence is missing is how a label starts drifting from its arithmetic.
+
+**AND "B.6's predicate outstanding" WAS NEVER A CATEGORY OF THE TWENTY-SIX.** It is
+a separate thread — migration `0016_ledger_event_index`, applied live at
+`2026-09-26T12:14:12.718Z` — and carrying it as a sixth term in a five-category
+tally is part of why the arithmetic never closed. A partition's components are the
+population and nothing else.

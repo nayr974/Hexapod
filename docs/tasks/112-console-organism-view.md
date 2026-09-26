@@ -876,6 +876,70 @@ publishes on the next request, no restart) and confirms the live console
 serves C.1 by a GET on the page with the token: 200, the byte count
 matching 112,850, and the old cap's test still green on the pulled tree.
 
+## C.1 LIVE on the console (2026-09-26 12:43Z record; gx10-1's step line 12:31:35Z); the worktree sweep; RULED
+
+GET http://127.0.0.1:18792/console/ 200, content-length 112,850, byte-identical
+to the committed file (cmp; sha256 bcbc57a6… served and repo), no restart;
+test_console_spa.py 24 passed on the pulled tree d1879df8. Correction to my
+instruction: the bundle is unauthenticated by design (console/__init__.py:154-156,
+every /api/* and the SSE stream carry the token), so no token was handled.
+gx10-1's instrument note: `pytest -q` here prints no summary line, so an
+anchored grep printed nothing and nearly read as green; the verdict is the
+dots and `PIPESTATUS[0]`. Worktrees: criteria (branch merged or HEAD an
+ancestor of origin/main; `status --porcelain` empty; both re-read in the
+same call as the remove) removed exactly one (hexapod-111base, 115M); five
+kept unmerged or dirty (111m 13 dirty, e9v2 6, claude-kf/wt 8,338); and a
+third check gx10-1 added, a process holding the path as cwd, caught
+hexapod-qgate (525 MB, the gate agent's, created between the listing and
+the removal): a stale list would have deleted a running agent's tree. The
+1.1 GB is NOT worktrees: forty unregistered directories of bench scratch
+from tasks 50, 55, 57, 58, 60, 61, 64, 65, 66, 69, 94, 104, 109
+(hexapod-task57-tests 485M, claude-kf 313M, ten task65-* at 7.7M). RULED
+the per-task criterion gx10-1 proposed: a directory is removed when its
+task's results file exists in docs/results/ and bench/NN/'s last commit is
+later than the directory's newest mtime (so nothing in it postdates what
+was kept), read per directory and listed with both facts in the step line;
+anything that fails either, or maps to no task, is listed and kept. The
+partition of the 26 is being derived by an agent forbidden to edit the plan
+(gx10-1 writes the paragraph), UNRESOLVED preferred to a wrong cell, the
+population re-derived by a second route.
+
+## The scratch sweep's dry run: 29 remove, 18 keep, two recoveries (2026-09-26 12:55Z record; gx10-1, 63941f6b)
+
+Nothing removed yet. The keep clause paid at once: `hexapod-task61` (newest
+mtime 15:23:36 against bench/61's last commit 11:00:03) held a 4,209-line 1
+Hz memwatch of a whole second boot (09:45:52 to 15:23:36; `driver=` 3,272 to
+95,265 MiB, `avail=` 116,575 to 18,084 across the load, the host-memory
+phase CLAUDE.md calls unnamed until a load has its log on disk) that the
+committed 414-line record (08:49 to 09:22) does not contain; and
+`task64-recovery-…1632Z` held a 2,209-line memwatch to 20:05:19 of which
+bench/64's committed `memwatch.log` (189 lines to 17:14:31) is a BYTE-EXACT
+PREFIX (`head -c $(wc -c < memwatch.log) full | cmp - memwatch.log` silent):
+the task 58 fault again, a log staged mid-write wearing a run's authority,
+and every reading results 64 took from it stops at 17:14:31 of a
+three-hour run. Both full files recovered and pushed beside the committed
+ones with READMEs (the truncated file kept so the discrepancy stays
+visible); the memwatch files checked text-free by enumerating every
+non-numeric token (all `key=` names and progress markers). The container
+logs beside them (~3,000 lines each) are NOT committed and NOT deleted: an
+engine's stdout can carry request text, and a grep of three spellings is
+not a search. Seven directories map to no task (five inert, two empty,
+`hexsrc` 1.4M of unknown origin) and are kept. RULED: (1) the 29 go when the
+qgate worktree is gone, as before; (2) results 61 and 64 each gain a dated
+correction naming the full record and stating that every figure read from
+the short one is bounded by its last stamp, so a reader of the results
+file learns it there and not from a README; (3) the two container logs are
+NOT committed: they move to `~/bench-archive/61/` and `~/bench-archive/64/`
+on gx10-1 (the home of raw artefacts that do not go under bench/), their
+sha256 and path recorded in results 61 and 64, so the privacy question
+never has to be settled by a grep; after the move those two directories
+meet the criterion and go with the 29; (4) of the seven no-task
+directories, the two at 0 bytes and `__pycache__` are removed (an empty
+directory and a bytecode cache are not data); `hexsrc`, `pt`, the two
+`prompts_head*` and `test-orders-*` are kept, and gx10-1 lists their file
+NAMES and sizes only (never contents; a prompt dump can carry Ryan's turns)
+so an owner can be found.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

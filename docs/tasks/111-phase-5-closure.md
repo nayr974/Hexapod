@@ -515,6 +515,31 @@ run never emit); and its must-fail receipt costs nothing, where a
 directory guard's must-fail receipt would BE the damage. `sev.py`
 unchanged; the writer was right.
 
+## D.6's order CORRECTED (2026-09-26 12:31Z; gx10-2 held and asked)
+
+My ruling of 2026-09-26 ~12:4xZ told gx10-2 to build D.6 first "as specified in
+task 111" with the head yaw from the same room row, and called it the first
+thing Ryan meets wrong on return. Both halves were stale, and gx10-2
+checked the source before saying so: the objects path (the live path,
+LOOK_AT_PERSONS off by Ryan's word) carries no head yaw at
+`perception_views.object_bearing` (:1522-1550: `yaw_deg` camera-relative,
+`azimuth_rad`, `bearing_conf`, `located`, `last_bearing_age_s`, `frame`;
+no pose), the compensated pose exists only on the roster entry
+(room.py:864-867) and is None with no pose; adding the CURRENT head yaw to
+a bearing taken at another (`located: false` is an answer from memory, all
+29,861 object rows at located 0) was refused at 01:29Z as swapping one
+silent frame error for another; and the urgency premise was already
+corrected once (LATENT: 384 look_at lines, 383 resolved to nothing, one
+frame emitted in eleven days, results 111 section 7). RULED: (a) as gx10-2
+recommends, D.1 first and D.6 immediately behind it (look.py reading the
+compensated angle and its `yaw_frame`, the arithmetic staying in room.py),
+but AFTER C.2, which is started and is the current phase; then the `tr:` to
+`anon:` edge. (b) The refusal half alone is NOT taken now: it turns one
+resolve in eleven days into none for a path nobody exercises, and D.1
+makes the question moot. The stale spec at lines 162-178 is read with the
+01:29Z ruling above it, and a brief's order is checked against the latest
+ruling on the item, not its first.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
