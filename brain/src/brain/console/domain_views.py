@@ -25,21 +25,50 @@ log = logging.getLogger(__name__)
 #: inside its payload. A key not here is not served -- the list is a whitelist
 #: for the same reason `/api/series`' is.
 MIND_DOMAINS: dict[str, dict[str, Any]] = {
-    "preoccupation": {"key": "mind.preoccupation", "items": None,
+    #: TASK 112 B.5 group 4. Every entry below is now the WRITER's own field
+    #: name, checked in its source. Three were wrong and two domains are not
+    #: pages at all; `goals` and `interests` are gone entirely.
+    #:
+    #: WAS `items: None`, which sends the reader down the singleton branch to
+    #: `body["text"]` -- and `mind/preoccupation.py:169` writes `concerns`, a
+    #: LIST. So this page reported `n: 0` for ever.
+    "preoccupation": {"key": "mind.preoccupation", "items": "concerns",
                       "what": "what the robot keeps returning to"},
+    #: `items` is not a key `mind.curiosity` has. Its row is
+    #: `{top_question, top_salience, ts, resolved_refractory}` and the
+    #: curiosities themselves are INDIVIDUAL state rows keyed `curiosity.<slug>`
+    #: (~170 of them), so this is not a field rename: it needs a state-prefix
+    #: scan returning a count and a distribution, never the keys, which are
+    #: slugified from his conversation. `needs` says so on the response.
     "curiosity": {"key": "mind.curiosity", "items": "items",
+                  "needs": "a state-prefix scan of `curiosity.%`: the "
+                           "curiosities are one row each, not a list on this "
+                           "row, and their keys are his words",
                   "what": "open questions it has not resolved"},
+    #: The field name was right; the SHAPE was not. `becoming.py:1352` keeps
+    #: `opinions` as a DICT keyed by id, and the reader accepted only a list.
     "opinions": {"key": "mind.opinions", "items": "opinions",
                  "what": "positions it has formed"},
     "intentions": {"key": "mind.intentions", "items": "intentions",
                    "what": "what it means to do"},
-    "goals": {"key": "mind.goals", "items": "goals", "what": "longer arcs"},
-    "interests": {"key": "mind.interests", "items": "interests",
-                  "what": "what it keeps noticing"},
+    #: `mind.reverie` HAS NO STATE ROW -- `mind/reverie.py` has a `WRITER` name
+    #: and no `STATE` constant, and its output lives as `curiosity.reverie-<id>`
+    #: rows. Same prefix-scan prerequisite as `curiosity`.
     "reverie": {"key": "mind.reverie", "items": "items",
+                "needs": "a state-prefix scan of `curiosity.reverie-%`: there "
+                         "is no `mind.reverie` row at all",
                 "what": "what it thought about when idle"},
-    "belief": {"key": "mind.belief", "items": "beliefs",
+    #: WAS `items: "beliefs"`; `mind/belief.py:115` writes `conjectures`, and a
+    #: DICT keyed by cell rather than a list.
+    "belief": {"key": "mind.belief", "items": "conjectures",
                "what": "what it takes to be so"},
+    #: `goals` and `interests` ARE GONE. Nothing in this store writes
+    #: `mind.goals` or `mind.interests` -- checked against every writer, and
+    #: `becoming.py:1445` says so in its own gap text ("no interests engine in
+    #: this slice"). What exists is gap PROSE inside
+    #: `state["mind.becoming"].gaps`, which is his words and not a list of
+    #: items. A whitelisted name that can never fill is worse than a 404: the
+    #: 404 names what exists, and the empty page implies a writer.
 }
 DOMAIN_NAMES = tuple(sorted(MIND_DOMAINS))
 
@@ -124,8 +153,20 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
 
     items: list[dict[str, Any]] = []
     truncated = None
+    #: TASK 112 B.5: a domain that needs a capability this route does not have
+    #: says so, instead of reporting an empty list as a measurement.
+    if spec.get("needs"):
+        absent[f"{name}.items"] = f"not served yet: needs {spec['needs']}"
     if spec["items"]:
         raw = body.get(spec["items"])
+        #: A DICT KEYED BY ID IS A COLLECTION TOO. `mind.opinions`
+        #: (`becoming.py:1352`) and `mind.belief`'s `conjectures`
+        #: (`belief.py:115`) are both dicts, and a reader that accepted only a
+        #: list recorded "carries no list" about a row that carried every item
+        #: it asked for. The keys are ids and are not returned -- only the
+        #: values are shaped -- so this adds no text of his to the response.
+        if isinstance(raw, dict):
+            raw = list(raw.values())
         if isinstance(raw, list):
             for item in raw[:want]:
                 items.append(_text_shape(item, now, body))
@@ -133,9 +174,12 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
                 truncated = "limit"
         elif body:
             absent[f"{name}.{spec['items']}"] = (
-                f"state {spec['key']} carries no `{spec['items']}` list")
+                f"state {spec['key']} carries no `{spec['items']}` list or dict")
     else:
-        #: A singleton domain (preoccupation): the one item, or none.
+        #: A singleton domain: the one item, or none. No domain uses this branch
+        #: since `preoccupation` was re-pointed at its `concerns` LIST -- it is
+        #: kept for one that needs it rather than deleted, and the fact that
+        #: nothing exercises it is recorded here rather than left to be found.
         if body.get("text"):
             items.append(_text_shape(body, now))
 

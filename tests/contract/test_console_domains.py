@@ -46,19 +46,58 @@ def test_a_sentence_shaped_label_is_not_carried_either(seeded):
     assert "label" not in body["items"][0]
 
 
-def test_the_preoccupation_is_a_singleton_and_still_only_its_shape(seeded):
-    seeded.set("state", "mind.preoccupation",
-               {"json": {"text": SECRET, "ts": "2026-09-25T10:00:00Z"}}, writer="test")
+def test_preoccupation_reads_the_writers_concerns_list(seeded):
+    """TASK 112 B.5. This was `..._is_a_singleton_and_still_only_its_shape` and
+    seeded `{"text": ...}` -- the shape the READER had invented.
+
+    `mind/preoccupation.py:169` writes `concerns`, a LIST, and the map sent the
+    reader down its singleton branch to `body["text"]`, so the page reported
+    `n: 0` for ever while the row beside it held every concern. Built by calling
+    the writer's own `write_state` with its own `STATE` constant.
+    """
+    from mind.preoccupation import STATE
+    from mind.residents import write_state
+
+    write_state(seeded, STATE,
+                {"concerns": [{"text": SECRET, "strength": 0.8,
+                               "born": 1_790_000_000.0}],
+                 "ts": "2026-09-25T10:00:00Z"},
+                writer="test-b5")
+
     body = domain_views.mind_domain(seeded, "preoccupation")
     assert body["n"] == 1
     assert body["items"][0]["chars"] == len(SECRET)
+    assert SECRET not in repr(body), "lengths, never his words"
+
+
+def test_a_dict_keyed_by_id_is_a_collection_too(seeded):
+    """`mind.opinions` and `mind.belief`'s `conjectures` are DICTS keyed by id
+    (`becoming.py:1352`, `belief.py:115`), and the reader accepted only a list --
+    so it recorded "carries no list" about a row carrying every item it asked
+    for. The keys are ids and are never returned."""
+    from mind.belief import STATE
+    from mind.residents import write_state
+
+    write_state(seeded, STATE,
+                {"conjectures": {"cell-a": {"text": SECRET, "strength": 0.4},
+                                 "cell-b": {"text": "another", "strength": 0.2}},
+                 "ts": "2026-09-25T10:00:00Z"},
+                writer="test-b5")
+
+    body = domain_views.mind_domain(seeded, "belief")
+    assert body["n"] == 2
+    assert "belief.conjectures" not in body["absent"]
     assert SECRET not in repr(body)
+    assert "cell-a" not in repr(body), "the keys are ids and stay out"
 
 
 def test_an_empty_domain_says_why_rather_than_showing_zero(seeded):
-    body = domain_views.mind_domain(seeded, "goals")
+    #: `goals` was this test's domain and is GONE (task 112 B.5): nothing writes
+    #: `mind.goals`, so a whitelisted name for it implied a writer that does not
+    #: exist. `belief` is a real domain with no row in this fixture.
+    body = domain_views.mind_domain(seeded, "belief")
     assert body["n"] == 0
-    assert "goals" in body["absent"]
+    assert "belief" in body["absent"]
 
 
 def test_the_catalogue_counts_without_items(seeded):
@@ -179,3 +218,34 @@ def test_api_runs_now_carries_the_two_derived_fields(client):
     assert body["runs"], "precondition"
     for row in body["runs"]:
         assert "trigger" in row and "was_silent" in row
+
+
+def test_a_domain_needing_a_capability_says_so_rather_than_showing_zero(seeded):
+    """`curiosity` and `reverie` are NOT field renames (task 112 B.5).
+
+    `mind.curiosity`'s row is `{top_question, top_salience, ts,
+    resolved_refractory}` and the curiosities are individual state rows keyed
+    `curiosity.<slug>`; `mind.reverie` has no row at all -- `mind/reverie.py`
+    has a WRITER name and no STATE constant. Both need a state-prefix scan this
+    route does not have, and an empty `items` list would read as a measurement
+    of nothing rather than as a missing capability.
+
+    The keys are slugified from his conversation, so a real card counts them by
+    prefix and never lists them; the reason says that too.
+    """
+    for name in ("curiosity", "reverie"):
+        body = domain_views.mind_domain(seeded, name)
+        assert body["n"] == 0
+        reason = body["absent"].get(f"{name}.items", "")
+        assert reason.startswith("not served yet: needs "), (name, reason)
+        assert "state-prefix scan" in reason, (name, reason)
+
+
+def test_goals_and_interests_are_not_whitelisted_at_all(seeded):
+    """Nothing writes `mind.goals` or `mind.interests` -- checked against every
+    writer, and `becoming.py:1445`'s own gap text says "no interests engine in
+    this slice". A whitelisted name that can never fill is worse than a 404:
+    the 404 names what exists, an empty page implies a writer."""
+    assert "goals" not in domain_views.MIND_DOMAINS
+    assert "interests" not in domain_views.MIND_DOMAINS
+    assert "goals" not in domain_views.DOMAIN_NAMES

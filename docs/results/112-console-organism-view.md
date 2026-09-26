@@ -358,3 +358,72 @@ comment text only. That is evidence and not an opinion, and it is the same
 instrument the lint-inside-a-payload-string rule asks for -- check the bytes that
 matter, not the diff. The habit that prevents it is not a better intention; it is
 not touching the tree between starting a receipt and reading it.
+
+## B.5 group 3: the reach was ~100x too long, and the cap is the wrong lever
+
+The contract stated the reach as *S/r* -- the scan cap over the series' own
+rows/day -- giving **~88 days** for the 91/day series. The two numbers are about
+different populations: `scan` caps the rows READ, which is every row on the
+series' SOURCE, while `per_day` counts only the rows this series gets a point
+from. `body.pose` shares source `gateway` (`brain/body/telemetry.py:108`,
+confirmed in its source) and outnumbers `turn_marks` by roughly twelve to one,
+so 8,000 `gateway` rows is **under a day** of them.
+
+**The fix is a measurement, not a better estimate.** Each response now carries
+`scanned_from` and `scanned_span_h`, taken from the oldest and newest rows it
+actually read. That cannot go stale the way the arithmetic did -- it is whatever
+those rows say, every time, and it needs no census to stay true. `None` when
+nothing was scanned, because 0.0 hours would be a reading.
+
+A consequence worth stating: `truncated: "scan"` is NOT rare, and the contract
+said it should be. A reader who believed that would have read a capped response
+as a complete one.
+
+**RAISING THE CAP IS THE WRONG LEVER and I did not raise it.** The scan is
+dominated by rows no series uses, so ten times the cap reads ten times the rows
+for the same handful of points. The real fix is to stop reading them, and it
+cannot be done in this route: the event lives inside the json payload and
+`store.query`'s `where` takes COLUMN names only (`store.py:338`), so it needs a
+json-path predicate or an indexed event column -- a store change. The planning
+session asked for the new cost on the live store before any cap change; **I
+cannot measure that from gx10-2**, which has no brain store, and that is why the
+recommendation is scoped and handed over rather than costed here.
+
+A test note: a test cannot make the span large, because `ledger.ts` is the
+store's own column and every row a test writes is stamped now. So what the tests
+assert is that the window is MEASURED and present, and that the scan paid for
+rows no point came from; the live discrimination is the 12:1 ratio.
+
+## B.5 group 4: the mind domains, and three of the eight are not map edits
+
+Censused entry by entry against each writer's source:
+
+| domain | the card plan | what the writer says |
+|---|---|---|
+| `preoccupation` | reads `text`, writer writes `concerns[]` | **REAL.** `items: None` sent the reader down the singleton branch to `body["text"]`; `preoccupation.py:169` writes `concerns`, a list |
+| `belief` | `beliefs` -> `conjectures` | **REAL, and a DICT**: `belief.py:115` keys it by cell |
+| `opinions` | "as a dict-of-id" | the NAME was right, the SHAPE was not: `becoming.py:1352` keeps a dict |
+| `intentions` | -- | correct already |
+| `curiosity` | needs a prefix scan | **NOT A MAP EDIT.** The row is `{top_question, top_salience, ts, resolved_refractory}`; the curiosities are individual `curiosity.<slug>` rows |
+| `reverie` | needs a prefix scan | **NOT A MAP EDIT, and worse**: `mind/reverie.py` has a `WRITER` name and NO `STATE` constant, so `mind.reverie` has no row at all |
+| `goals`, `interests` | need a writer | **NO WRITER ANYWHERE**, and `becoming.py:1445`'s own gap text says "no interests engine in this slice" |
+
+So "six dead pages for six map edits" is three map edits, two prerequisites and
+two removals. The map edits landed; `goals` and `interests` are REMOVED from the
+whitelist, because a whitelisted name that can never fill is worse than a 404 --
+the 404 names what exists, and the empty page implies a writer.
+
+### The reader learned that a dict keyed by id is a collection
+
+`mind.opinions` and `mind.belief`'s `conjectures` are both dicts, and the reader
+accepted only a list -- so it recorded "carries no list" about a row carrying
+every item it asked for. It now takes the values of a dict, and the KEYS are
+never returned, so this adds no text of his to the response.
+
+`curiosity` and `reverie` now carry a `needs` reason on the response naming the
+capability they want, instead of an empty list that reads as a measurement. The
+keys those scans would count are slugified from his conversation, so the reason
+says a real card counts them by prefix and never lists them.
+
+Four mutants, all caught (the old map twice, the dict support, and the `needs`
+reason -- which was a HOLE until a test was added for it).
