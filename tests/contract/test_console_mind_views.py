@@ -73,12 +73,27 @@ def _seed(store) -> str:
     store.append("ledger", {"source": "mood", "json": {
         "event": "day_offset", "ts": 1788000000.0, "reason": "a quiet day"}},
         writer="mind.becoming")
-    # a route decision carrying the three fields the rules name
-    store.append("ledger", {"source": "route", "json": {
-        "event": "decision", "decision": "wake", "why": "someone came in",
-        "drive": "social", "salience": 0.7, "floor": 0.31,
-        "pressure": 0.55, "gates": {"identity": "open"},
-        "run_id": "r-1", "session_id": "reachy"}}, writer="mind.route")
+    #: TASK 112 B.5: a route decision **BUILT BY CALLING THE WRITER.** This was
+    #: a hand-written dict carrying `decision`, `floor`, `run_id` and
+    #: `session_id` -- four names the writer has never emitted -- and the reader
+    #: was written to match it, so the test passed while the live page showed
+    #: those four permanently null. `build_decision_row` was extracted from
+    #: `route_effects.apply_effects` for exactly this: a writer that cannot be
+    #: called cannot be tested against.
+    from types import SimpleNamespace
+
+    from brain.mind_loop.route_effects import DECISION_LEDGER_SOURCE, build_decision_row
+
+    store.append("ledger", {
+        "source": DECISION_LEDGER_SOURCE,
+        "json": build_decision_row(
+            SimpleNamespace(salience=0.7, drive="social", suggest="wake",
+                            impulse="someone came in", addressed=True),
+            {"why": "someone came in", "pressure": 0.55, "lane": "social",
+             "gates": {"identity": "open"}},
+            tier="act", effects={"woke": True}, now=1_790_000_000.0,
+        ),
+    }, writer="mind.route")
     write_state(store, "mind.route_intents_durable", {"rows": [
         {"id": "i-1", "speaker": "Ryan", "intent": "fix the light", "status": "open"},
         {"id": "i-2", "speaker": "Ryan", "intent": "call the shop", "status": "resolved"},
@@ -146,17 +161,53 @@ def test_affect_refuses_a_days_out_of_range(client) -> None:
     assert err["detail"]["max"] == 365
 
 
-def test_route_carries_the_three_fields_the_rules_name(client, store) -> None:
-    """floor score, route pressure, identity gates -- under their own names, so
-    a row here matches a line in `docs/rules/mind-inner-voice.md`."""
+def test_route_carries_the_fields_THE_WRITER_EMITS(client, store) -> None:
+    """TASK 112 B.5. This was `test_route_carries_the_three_fields_the_rules
+    _name` and asserted `floor` and `run_id`, which no writer emits.
+
+    The rules do name a floor score and an identity gate, and that is how the
+    old field list came to be written; but the ROUTE decision row is not where
+    the floor lives -- the floor is the turn gate's (`turn/gates.py`), on a
+    different row entirely. A reader naming a field after a rule rather than
+    after a writer is the whole family of defect this part is repairing.
+
+    `lane`, `tier` and `suggest` are the decision's substance and are the
+    writer's own keys; `pressure` and `gates` were right all along.
+    """
     _seed(store)
     body = client.get("/api/mind/route", headers=auth()).json()
     d = body["decisions"][0]
-    assert (d["floor"], d["pressure"]) == (0.31, 0.55)
+    assert (d["lane"], d["tier"], d["suggest"]) == ("social", "act", "wake")
+    assert d["pressure"] == 0.55
     assert d["gates"] == {"identity": "open"}
-    assert d["run_id"] == "r-1", "each row links to its turn"
+    assert d["effects"] == {"woke": True}, "what the decision did"
+    assert "floor" not in d and "run_id" not in d, (
+        "removed: neither source writes them, and an always-null field on a "
+        "card is worse than a missing one because it looks like a measurement"
+    )
     assert [i["id"] for i in body["intents"]["open"]] == ["i-1"]
     assert [i["id"] for i in body["intents"]["resolved"]] == ["i-2"]
+
+
+def test_the_route_readers_fields_are_all_the_writers(store) -> None:
+    """Every key the page serves from the payload exists in a writer-built row.
+
+    The check that would have caught all four, and the shape that made
+    `mood.valence` the series that works.
+    """
+    from types import SimpleNamespace
+
+    from brain.mind_loop.route_effects import build_decision_row
+
+    row = build_decision_row(
+        SimpleNamespace(salience=0.1, drive="d", suggest="s", impulse="i",
+                        addressed=False),
+        {"why": "w", "pressure": 0.0, "lane": "l", "gates": {}},
+        tier="ambient", effects={}, now=1.0,
+    )
+    for field in ("event", "lane", "tier", "suggest", "why", "drive",
+                  "salience", "pressure", "gates", "effects"):
+        assert field in row, f"the route page serves {field!r} from this row"
 
 
 def test_night_shows_the_window_the_digest_and_the_speech_line(client, store) -> None:

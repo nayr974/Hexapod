@@ -206,24 +206,41 @@ def route(store: Any, *, since: str | None = None, limit: int = 200) -> dict[str
         payload = row.get("json")
         if not isinstance(payload, Mapping):
             continue
+        #: TASK 112 B.5. Censused field by field against the TWO writers this
+        #: view reads, in their source and not in a row count:
+        #:
+        #:   `route`  -> `mind_loop/route_effects.py:475-499`, event `decision`
+        #:   `intent` -> `mind/route.py:817-825`, event `bind`
+        #:
+        #: Four fields had no writer on either and were permanently null, the
+        #: headline `decision` among them; the dead alternates (`channel`,
+        #: `reason`, `floor_score`, `route_pressure`, `identity_gates`) went with
+        #: them, since an `or` chain of names nobody writes reads as thoroughness
+        #: and is the opposite.
         decisions.append({
             "id": row.get("id"),
             "at": row.get("ts"),
             "source": row.get("source"),
             "event": payload.get("event"),
-            "decision": payload.get("decision") or payload.get("channel"),
-            "why": payload.get("why") or payload.get("reason") or payload.get("impulse"),
+            #: WAS `decision` or `channel`, neither of which any writer emits.
+            #: The decision's substance is the lane it acted on, with the tier
+            #: it chose and what the appraiser had suggested -- all three are the
+            #: writer's own keys.
+            "lane": payload.get("lane"),
+            "tier": payload.get("tier"),
+            "suggest": payload.get("suggest"),
+            "why": payload.get("why") or payload.get("impulse"),
             "drive": payload.get("drive"),
             "salience": payload.get("salience"),
-            # the three the rules name, carried under their own names
-            "floor": payload.get("floor") or payload.get("floor_score"),
-            "pressure": payload.get("pressure") or payload.get("route_pressure"),
-            "gates": payload.get("gates") or payload.get("identity_gates"),
-            # the link to the turn, when the row carries one
-            "run_id": payload.get("run_id"),
-            "session_id": payload.get("session_id"),
+            "pressure": payload.get("pressure"),
+            "gates": payload.get("gates"),
+            #: The `intent` source's two, which DO have a writer (`bind`).
             "speaker": payload.get("speaker"),
             "intent": payload.get("intent"),
+            #: What the decision actually did. The nearest thing to a turn link
+            #: this row has: `run_id` and `session_id` were read here and are
+            #: written by neither source.
+            "effects": payload.get("effects"),
         })
 
     state = {key: _state(store, key) for key in ROUTE_STATE}

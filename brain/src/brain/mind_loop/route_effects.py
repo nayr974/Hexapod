@@ -51,6 +51,7 @@ difference.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -108,6 +109,53 @@ MEMORY_FAMILY = "memory"
 ROUTE_LEDGER_SOURCE = route_engine.LEDGER_SOURCE  # "intent", for binds
 DECISION_LEDGER_SOURCE = "route"  # migration 0007
 APPRAISER_LEDGER_SOURCE = "appraiser"
+
+
+def build_decision_row(
+    appraisal: Any,
+    decision: Mapping[str, Any],
+    *,
+    tier: Any,
+    effects: Mapping[str, Any],
+    now: float,
+) -> dict[str, Any]:
+    """The `json` payload of one `route` decision row. Pure, so the test is cheap.
+
+    TASK 112 B.5. Extracted from `apply_effects`' call site for the reason
+    `gateway_voice/marks.py:build_turn_marks_row` says of itself -- **a reader's
+    test can only be built by CALLING THE WRITER, and a writer buried in a
+    140-line effects function cannot be called.** The console's route page read
+    four fields no writer emits (`decision`, `floor`, `run_id`, `session_id`,
+    plus the dead alternates `channel`, `reason`, `floor_score`,
+    `route_pressure`, `identity_gates`), its test asserted them, and the test
+    passed because its fixture invented the same names. Now the fixture calls
+    this.
+
+    Not one key changes: this is the same dict the call site built inline, moved.
+    """
+    return {
+        "event": "decision",
+        "ts": now,
+        "at": iso(now),
+        "salience": appraisal.salience,
+        "drive": appraisal.drive,
+        "suggest": appraisal.suggest,
+        "impulse": appraisal.impulse,
+        "addressed": appraisal.addressed,
+        "tier": tier,
+        "why": decision.get("why"),
+        "pressure": decision.get("pressure"),
+        "act_pressure": decision.get("act_pressure"),
+        "drive_net": decision.get("drive_net"),
+        "need_gain": decision.get("need_gain"),
+        "lane": decision.get("lane"),
+        "mood_gain": decision.get("mood_gain"),
+        "taste_gain": decision.get("taste_gain"),
+        "affect_mult": decision.get("affect_mult"),
+        "dampers": decision.get("dampers"),
+        "gates": decision.get("gates"),
+        "effects": dict(effects),
+    }
 
 
 @dataclass
@@ -473,29 +521,7 @@ def apply(
     append_ledger(
         store,
         DECISION_LEDGER_SOURCE,
-        {
-            "event": "decision",
-            "ts": now,
-            "at": iso(now),
-            "salience": appraisal.salience,
-            "drive": appraisal.drive,
-            "suggest": appraisal.suggest,
-            "impulse": appraisal.impulse,
-            "addressed": appraisal.addressed,
-            "tier": tier,
-            "why": decision.get("why"),
-            "pressure": decision.get("pressure"),
-            "act_pressure": decision.get("act_pressure"),
-            "drive_net": decision.get("drive_net"),
-            "need_gain": decision.get("need_gain"),
-            "lane": decision.get("lane"),
-            "mood_gain": decision.get("mood_gain"),
-            "taste_gain": decision.get("taste_gain"),
-            "affect_mult": decision.get("affect_mult"),
-            "dampers": decision.get("dampers"),
-            "gates": decision.get("gates"),
-            "effects": done,
-        },
+        build_decision_row(appraisal, decision, tier=tier, effects=done, now=now),
         writer=WRITER,
     )
     return done
@@ -612,6 +638,7 @@ __all__ = [
     "CURIOSITY_CREATE_REFRACT_S",
     "CURIOSITY_FLOOR",
     "DECISION_LEDGER_SOURCE",
+    "build_decision_row",
     "LoopContext",
     "apply",
     "apply_emotion",
