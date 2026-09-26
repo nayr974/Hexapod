@@ -152,7 +152,11 @@ Brain behaviour: `engine.submit` with `trigger="voice"`, `via="voice"`
 (`app.py:389-396`). Voice turns pass three gates first: voice-presence, rest
 name-gate, floor gate (`engine.py:751-763`). A gate that drops the turn returns
 admission `dropped` and the brain immediately sends `user_message_ack` with
-`run_id: null` and no further frames (`app.py:397-407`, `engine.py:238`,
+`run_id: null` and no further frames; an EMPTY `text` (nothing at all, by
+`is_empty_final`) is dropped the same way from every submitter, whatever
+the session's phase (amended 2026-09-26, task 111: until then an empty final into
+a quiet session bought a run, because the idle branch never asked the
+route and `NEW` had meant both "new run" and "drop") (`app.py:397-407`, `engine.py:238`,
 `tests/golden/test_ws.py:78-97`). Otherwise admission is one of `run_now`,
 `preempt` (a lower-priority autonomous run is aborted with reason `"preempt"`
 first), `queued` (a voice run is active; this turn waits in the depth-1 slot)
@@ -263,8 +267,9 @@ so extra fields are tolerated in both directions.
 ### 4.1 `user_message_ack`
 
 When: for an admitted turn, after the user turn is persisted and before any
-delta (`engine.py:1000-1030`); for a gate-dropped `chat.send`, immediately,
-with `run_id: null` (`app.py:397-407`).
+delta (`engine.py:1000-1030`); for a gate-dropped or EMPTY `chat.send`,
+immediately, with `run_id: null` (`app.py:397-407`; the empty case since
+2026-09-26, task 111).
 
 | field | type | always present | values | source |
 |---|---|---|---|---|
@@ -501,8 +506,8 @@ Each with the line that enforces it.
    forces `error` with reason `drive-crash` (`engine.py:815-835`). The hub
    guarantees delivery of `run_state` to the robot even on overflow
    (`hub.py:107,115-118`; `tests/golden/test_backpressure.py:68-76`). A
-   gate-dropped `chat.send` has no run and therefore no `run_state`; its
-   null-`run_id` ack is the only frame (`app.py:397-407`).
+   gate-dropped or empty `chat.send` has no run and therefore no `run_state`;
+   its null-`run_id` ack is the only frame (`app.py:397-407`).
 2. **Terminal states on the wire are `final`, `silent`, `aborted`, `error`.**
    Only members of `TERMINAL` are ever passed to `_finalize`
    (`engine.py:230,1145-1184,1367-1383,1521-1531`). The plan's `PENDING` and

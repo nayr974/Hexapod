@@ -254,6 +254,31 @@ removed; gx10-1 lands it at the perception publish D.1 will also need, or
 its own if D.1 is far. Until it lands, a bench that pauses SEV records the
 brain's pid at start and end and refuses its rows if they differ.
 
+## The empty final (next-slice 26), ruled (2026-09-26 00:36Z)
+
+gx10-2's read: `Route.NEW` did two jobs; the in-flight branch read it as
+"ack and drop" and the idle branch (`engine.py:750`) never called
+`route_final` at all, so an empty final into a quiet session bought a run
+from every non-voice submitter (console, the Pi's v1 chat.send, the inner
+voice), under a comment claiming the gateway's `has_speech` refused it (true
+of the voice path only). Landed unobservably: `Route.DROP`, one
+`is_empty_final` predicate for both readers, the empty check first, a test
+that NEW is unreachable from `_route_for`, the misnamed test renamed. HELD
+on a frozen protocol: dropping the idle-branch empty send reclassifies it
+from admitted (ack, no user_message, one terminal run_state) to dropped (ack
+with run_id null, nothing else), and `test_an_empty_send_still_acks_but_
+sends_no_user_message` HUNG make test for 20 minutes waiting for a terminal.
+RULED: take it. body-protocol v1 sections 3.1, 4.1 and the invariants are
+amended by the planning session (this commit) to name an empty `text` as a
+fourth reason for the null-run ack; gx10-2 lands the one line, rewrites
+that contract test to the dropped sequence, and the strict xfail flips. And
+the observability gap is CLOSED in the same row rather than recommended: a
+`turn_dropped` ledger row with the reason (`empty`, or the gate's name) for
+both drop paths, declared in row_keys, since a drop that leaves no row
+cannot be counted and the in-flight drop has always been silent. The
+`has_speech` question (punctuation-only finals) is left as recorded, a
+different question.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
