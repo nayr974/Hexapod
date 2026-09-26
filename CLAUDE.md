@@ -206,6 +206,15 @@ other worker's box; a brief names the box it is for.
   absence is believed: the same sweep's `du -shx ~/.cache/*` hit its
   timeout mid-walk and showed 147M with no uv or pip entries where
   3.7G sat.
+- (Premise dated: the n-gram table below belonged to the QAD checkpoint.
+  The engine serving on 2026-09-26, `Qwen3.8-Flash-Next-NVFP4` with
+  `--safetensors-load-strategy lazy` and no `--speculative-config`, mmaps
+  no table and holds 3.5 MB of 98.57 GiB of weights in cache, 884 of
+  25,839,731 pages by `mincore` before and after a 21 MB index build on a
+  copy (task 112, gx10-1, 11:36Z). The rule stands for the next engine
+  that mmaps one; at each engine swap the resident set is read with
+  `mincore` and this note re-dated, and a write's outage is decided by
+  that reading, not by the rule's old figure.)
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified
   pool with no separate VRAM; the engine holds about 84 GiB and only

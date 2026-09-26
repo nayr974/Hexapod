@@ -669,6 +669,40 @@ corrected where wrong and confirmed where right, the live mute included.
 Part C next: the file-layout message before C.1's first commit, after
 reading A.1 and A.2 on origin.
 
+## 0016's mincore read: unchanged; and the page-cache premise does not hold on this engine (2026-09-26 11:38Z record; gx10-1's report, 11:34 to 11:36Z)
+
+BEFORE 11:34:42Z: 36 files, 25,839,731 pages, 884 resident (0.0034 percent,
+0.003 of 98.57 GiB). AFTER 11:36:34Z, 0016 applied to a /dev/shm `.backup`
+copy (521 MB, ledger 662,315 rows, index +21 MB in 0.69 s): 884 of
+25,839,731, identical per file (shard 00035 844 of 680,394; 00036 40 of
+2,361). buff/cache 14 GiB both reads; MemAvailable 11.33; pressure 0.00;
+Tier A /v1/models 200 at 11:36:53Z. The instrument validated before the zero
+was believed: a 64 MB owned file read 16,384 of 16,384 resident, then 0 of
+16,384 after `posix_fadvise(DONTNEED)` (task 53 D.4's control); the script
+calls libc mmap/mincore/munmap directly and never READS the file (a read
+would populate the cache it measures; a first ctypes attempt failed on a
+PROT_READ buffer). Script at bench/112/gx10-1/mincore.py. THE FINDING: the
+engine serving now (pid 317119, `vllm serve
+local-inference-lab/Qwen3.8-Flash-Next-NVFP4 … --safetensors-load-strategy
+lazy`, no `--speculative-config`) HAS NO N-GRAM TABLE; the 47.68 GiB table
+in CLAUDE.md's page-cache rule belonged to the QAD checkpoint, and the
+weights hold 3.5 MB of 98.57 GiB in cache. On this engine there is nothing
+resident on the NVMe for a 21 MB write to evict; 0016 needs no announced
+outage, and the reason is stronger than "21 MB is small". The rule is NOT
+relaxed (the next engine may mmap a table again; its instrument clause is
+what established this); a dated note goes beside it. The three plans on
+the copy: the series' filtered query BEFORE `SEARCH … USING INDEX
+ledger_source_ts (source=?) | USE TEMP B-TREE FOR ORDER BY`, AFTER `SEARCH …
+USING INDEX ledger_source_event_id (source=? AND <expr>=?)` (no temp
+b-tree); the source-only control and a production ledger reader both MOVE
+from `ledger_source_ts` onto the new index and keep the temp b-tree, so
+every production ledger reader's plan changes though 0016 was written for
+the series; a reader passing `order="id desc"` is unaffected in order,
+which is the population the eight red tests were about. The ms figures
+(269.6 to 10.5) are NOT quoted as latency: BEFORE ran first on a fresh copy
+and warmed it for AFTER. The copy removed (/dev/shm back to 1.7 G).
+gx10-1 proceeds to the pull and the gated restart.
+
 ## Part C: the SPA (gx10-2 builds, in the phases RRRobot used)
 
 C.1. M1: the shell with three modes and the status strip; the map (six
