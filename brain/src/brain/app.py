@@ -4708,6 +4708,25 @@ class Brain:
                 # Task 18 Part E: the aborts NOT made, by consumer, because
                 # the call was past its prefill and had asked to be exempt.
                 "exempted": dict(getattr(self.gateway, "ambient_exempted", {}) or {}),
+                # TASK 112 C.7.2: the deferrals DROPPED, by consumer -- the work
+                # the hold was holding when a voice turn arrived, which the
+                # turn's own prefill then does instead.
+                #
+                # THE OTHER HALF OF THE SAME RULING, and it was the half with no
+                # witness. The comment above says `aborts` is the one thing
+                # about the yield rule's second half that cannot be read from
+                # the ledger after the fact; `gateway.ambient_dropped` was in
+                # the same position and worse off, exposed on no route, in no
+                # ledger row and in no state row, so the only trace a drop left
+                # was `gateway.py`'s `log.info` in `brain.log` -- a file that
+                # carries Ryan's transcripts and may be read as counts or a
+                # restricted cut, never raw. C.7 fixed a defect that had stopped
+                # this path running at all (`for consumer in stopped:` rebinding
+                # the `consumer` parameter that the next line tests for None),
+                # and the fix's only live confirmation is a voice turn cutting
+                # an ambient call. A quantity that costs nothing to keep is kept
+                # BEFORE that window, not wanted after it.
+                "dropped": dict(getattr(self.gateway, "ambient_dropped", {}) or {}),
             },
             # Task 14 Part C: the inner-voice loop. `enabled: false` with no
             # other key is `BRAIN_MIND_LOOP=0`, which is the pre-slice brain.
