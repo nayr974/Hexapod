@@ -2057,6 +2057,73 @@ A prose qualifier is not a check, and a docstring that claims a property its
 fixture does not have is that rule inside a test: the next reader would have
 believed the recompute path was covered.
 
+## C.13: a resolution now carries the evidence for it
+
+`person.identity_resolved` carried `identity`, `pid` and `was_key` and nothing
+else, so **a resolution was an assertion with no score attached** and the 426
+rows on gx10-1 cannot be sorted into the confident ones and the coin tosses.
+Ryan's reading of those ids -- *"either my face in different lighting or a
+hallucination of background detail or a picture on the wall. Only a few were
+genuinely another person"* -- is a question about exactly that, and nobody moves
+`gallery.MATCH_THRESHOLD` off 0.4 on that sentence alone.
+
+Six fields, counts and scores only, no new name and no new text. Declared in
+both `row_keys` files.
+
+| field | what it is | why it is not the one beside it |
+| --- | --- | --- |
+| `confidence` | the mean cosine of the winning label's votes (`Track.confidence`) | a mean says nothing about consistency |
+| `vote_n` / `vote_total` | that label's votes, and the window's size | three of eleven and eleven of eleven are different claims |
+| `agreement` | `vote_n / vote_total` | the `best_share` the status machine used and **threw away** |
+| `match_score` | the `Match`'s top-K mean for the last naming frame | the window's view is not the matcher's |
+| `match_gap` | its distance to the best score of a **different label** | 0.45 against 0.44 is not the event 0.45 against 0.10 is |
+
+### Three things the reading changed about the brief
+
+**The vote count and the agreement did not exist to be carried.**
+`Track._update_status` computes `best_share` and the winning label's count
+locally and keeps only `best_mean` as `confidence`. So they are now persisted --
+in the SAME statement group as `confidence`, from the same window, so a row can
+never pair a mean from one tick with a share from another. That is the `runs`-row
+fault ("a row that summarises several calls is read for which call wrote each
+column") designed out rather than warned about.
+
+**The gap did not exist either, and the obvious version would have been wrong
+twice.** `Gallery.match` keeps only the winner and `continue`s past everything
+below `MATCH_THRESHOLD`, so (1) the runner-up is discarded and (2) a second place
+under 0.4 is never scored into a variable at all. The gap is now taken **before**
+the threshold filter, because a close runner-up below the bar is precisely the
+ambiguous case the field exists to show, and it is the gap to the best score of a
+different **LABEL** rather than a different KEY -- one person may hold several
+banks (`id:Ryan` plus his `anon:` ones are one identity), and a gap to his own
+second bank would read as ambiguity where there is none. It costs one dict write
+per bank and no vector arithmetic.
+
+**`match_gap` is null for a one-label gallery, never 0.** A gap of zero is a dead
+heat; no second identity is not that. Asserted.
+
+### And the fixture fault it exposed: EIGHT hand-written `Match` stubs
+
+Adding one field to `Match` raised `AttributeError: '_Match' object has no
+attribute 'gap'` -- in seven test files and one bench harness, each carrying its
+own hand-written stand-in with the five fields the tracker happened to read. Two
+broke immediately; six were latent, breaking only once their path reached the new
+attribute.
+
+**The tempting repair was `getattr(det.match, "gap", None)` in the tracker**, and
+it would have been the wrong one: it restores the silent divergence in all eight
+places at once and guarantees the next field added to `Match` is read as absent
+rather than as missing. All eight now build from the real class, so a field added
+to `Match` is a field every fixture has. The bench one is updated too, with the
+reason stated: `tests/rules/test_person_churn_sequences.py` imports it by path,
+so it is a live dependency of the suite and not only a frozen record.
+
+This is the hand-written-fixture rule at scale -- "a reader's test fixture is
+BUILT BY CALLING THE WRITER, never by hand-writing a dict shaped like the row" --
+and the multiplication is the part worth keeping: one stub is a risk, eight
+copies of one stub is a guarantee that the type and its fixtures disagree
+eventually, and nothing warns.
+
 ## What Part C learned about its own instruments
 
 Four findings that are not about the console at all. They are recorded here

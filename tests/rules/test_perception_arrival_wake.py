@@ -37,6 +37,7 @@ import pytest
 from perception.align import Pose
 from perception.detect_faces import Detection
 from perception.faces_stage import Face
+from perception.gallery import Match
 from perception.people import (
     IDENTITY_LINGER_S,
     PERSON_ENTER_REFRACTORY_S,
@@ -60,12 +61,18 @@ RYAN = unit(1, 0, 0, 0, 0, 0, 0, 0)
 SAM = unit(0, 1, 0, 0, 0, 0, 0, 0)
 
 
-class _Match:
-    """What `gallery.Gallery.match` hands the tracker: a label and a top-K mean."""
-
-    def __init__(self, label: str, score: float) -> None:
-        self.label, self.key, self.score = label, label, score
-        self.best, self.n_compared = score, 1
+#: TASK 112 C.13: THE REAL `Match`, NOT A STAND-IN OF THE SAME NAME.
+#:
+#: Seven test files carried their own hand-written `_Match` with the five fields
+#: the tracker happened to read. `Match` gained `gap` and two of the seven raised
+#: `AttributeError` while five sat latent, breaking only once their path reached
+#: the new attribute. That is the hand-written-fixture fault multiplied by seven
+#: -- and the tempting repair, `getattr(det.match, "gap", None)` in the tracker,
+#: would have let every future divergence pass in silence. Built from the real
+#: class, a field added to `Match` is a field this fixture has.
+def _match(label: str, score: float, *, gap: float | None = None) -> Match:
+    return Match(label=label, key=label, score=score, best=score, n_compared=1,
+                 gap=gap)
 
 
 def face(x: float = 100.0, *, emb, label: str, cos: float = 0.62) -> Face:
@@ -81,7 +88,7 @@ def face(x: float = 100.0, *, emb, label: str, cos: float = 0.62) -> Face:
         pose=Pose(yaw_ratio=0.1, eye_roll_deg=0.0),
         admitted=True, identifiable=True,
     )
-    return Face(detection=det, embedding=emb, match=_Match(label, cos))
+    return Face(detection=det, embedding=emb, match=_match(label, cos))
 
 
 class Room:

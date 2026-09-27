@@ -58,7 +58,7 @@ from __future__ import annotations
 import base64
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 log = logging.getLogger(__name__)
@@ -81,11 +81,34 @@ class Match:
     score: float
     best: float
     n_compared: int
+    #: TASK 112 C.13: HOW FAR CLEAR OF THE NEXT IDENTITY THIS MATCH WAS.
+    #:
+    #: `score` alone cannot tell a confident naming from a coin toss between two
+    #: people, and Ryan's reading of the false ids -- "either my face in
+    #: different lighting or a hallucination of background detail or a picture on
+    #: the wall" -- is a question about exactly that: a picture on the wall that
+    #: scores 0.45 against him and 0.44 against somebody else is not the same
+    #: event as one that scores 0.45 against him and 0.10 against everyone else.
+    #: Nobody can reason about `MATCH_THRESHOLD` without it.
+    #:
+    #: It is the gap to the best score of a DIFFERENT LABEL, not of a different
+    #: key: one person may hold several banks (`_labels` maps key -> label, and
+    #: `id:Ryan` plus his `anon:` banks are one identity), and a gap to his own
+    #: second bank would read as ambiguity where there is none.
+    #:
+    #: **The runner-up is taken BEFORE the threshold filter**, because a second
+    #: place below 0.4 is precisely the close call this field exists to show; a
+    #: gap measured only against other candidates that also cleared the bar
+    #: would be blind to the ambiguous case. `None` means there was no other
+    #: label to compare with at all -- a one-person gallery -- which is not a
+    #: gap of zero and not a gap of infinity.
+    gap: float | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {"label": self.label, "key": self.key,
                 "score": round(self.score, 4), "best": round(self.best, 4),
-                "n": self.n_compared}
+                "n": self.n_compared,
+                "gap": None if self.gap is None else round(self.gap, 4)}
 
 
 class Gallery:
@@ -213,18 +236,28 @@ class Gallery:
             return None
         query = np.asarray(embedding, dtype=np.float32).reshape(-1)
         best: Match | None = None
+        #: The best score per LABEL, every candidate, BEFORE the threshold
+        #: filter -- see `Match.gap`. Scoring is already done for each key, so
+        #: this adds a dict write per bank and no vector arithmetic.
+        by_label: dict[str, float] = {}
         for key, bank in self._people.items():
             sims = np.asarray(bank, dtype=np.float32).reshape(-1, query.shape[0]) @ query
             if sims.size == 0:
                 continue
             top = np.sort(sims)[::-1][:SCORE_TOPK]
             score = float(top.mean())
+            label = self._labels.get(key, key)
+            if score > by_label.get(label, float("-inf")):
+                by_label[label] = score
             if score < MATCH_THRESHOLD:
                 continue
             if best is None or score > best.score:
-                best = Match(label=self._labels.get(key, key), key=key, score=score,
+                best = Match(label=label, key=key, score=score,
                              best=float(sims.max()), n_compared=int(sims.size))
-        return best
+        if best is None:
+            return None
+        others = [v for k, v in by_label.items() if k != best.label]
+        return replace(best, gap=None if not others else best.score - max(others))
 
     def describe(self) -> dict[str, Any]:
         return {

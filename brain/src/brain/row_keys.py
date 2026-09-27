@@ -442,6 +442,35 @@ RETIRED_WRITE_SUMMARY = "retired_write_summary"
 PERSON_ENTER = "person.enter"
 PERSON_LEAVE = "person.leave"
 PERSON_REAPPEAR = "person.reappear"
+#: TASK 112 C.13: THE EVIDENCE, BESIDE THE CLAIM. This carried `identity`, `pid`
+#: and `was_key` and nothing else, so a resolution was an assertion with no score
+#: attached and the 426 rows on gx10-1 cannot be sorted into the confident ones
+#: and the coin tosses. Ryan's reading of them: "either my face in different
+#: lighting or a hallucination of background detail or a picture on the wall.
+#: Only a few were genuinely another person" -- and nobody moves
+#: `gallery.MATCH_THRESHOLD` off 0.4 on that sentence alone.
+#:
+#: Six fields, COUNTS AND SCORES ONLY, no new name and no new text. The WINDOW's
+#: four say how consistently the face was named over `track.WINDOW_SECONDS`:
+#: `confidence` (the mean cosine of the winning label's votes, which is
+#: `Track.confidence`), `vote_n` and `vote_total` (that label's votes and the
+#: window's size) and `agreement` (`vote_n / vote_total`, the `best_share` the
+#: status machine used and then discarded). Three votes out of eleven at a high
+#: mean is a different claim from eleven out of eleven at the same mean, and the
+#: row could not tell them apart.
+#:
+#: The MATCHER's two say how clear the last naming frame was: `match_score` is
+#: the `Match`'s top-K mean and `match_gap` is its distance to the best score of
+#: a DIFFERENT LABEL -- taken before the threshold filter, because a runner-up
+#: below 0.4 is exactly the close call the field exists to show. A picture on the
+#: wall at 0.45 against Ryan and 0.44 against somebody else is not the event that
+#: 0.45 against 0.10 is. `match_gap` is null for a one-label gallery and
+#: `match_score` is null until a frame with an embedding has voted; neither is
+#: written as 0, because a gap of zero is a dead heat and would be a reading.
+#:
+#: All four window fields are written in ONE statement group in
+#: `Track._update_status` from ONE window, so a row can never pair a mean from
+#: one tick with a share from another.
 PERSON_IDENTITY_RESOLVED = "person.identity_resolved"
 #: TASK 111: the `tr:` -> `anon:` edge, which the store recorded NOWHERE.
 #: A person is keyed `tr:<track_id>` until a face mints a pid and `anon:<pid>`

@@ -35,6 +35,7 @@ import pytest
 from perception.align import Pose
 from perception.detect_faces import Detection
 from perception.faces_stage import Face, FrameFaces
+from perception.gallery import Match
 from perception.people import (
     IDENTITY_LINGER_S,
     PERSON_ENTER_REFRACTORY_S,
@@ -126,14 +127,24 @@ B = unit(0, 1, 0, 0, 0, 0, 0, 0)
 A_ISH = unit(0.95, 0.32, 0, 0, 0, 0, 0, 0)     # cos ~0.948 with A
 
 
-class _Match:
-    def __init__(self, label: str, score: float) -> None:
-        self.label, self.key, self.score = label, label, score
-        self.best, self.n_compared = score, 1
+#: TASK 112 C.13: THE REAL `Match`, NOT A STAND-IN OF THE SAME NAME.
+#:
+#: This was a hand-written `_Match` carrying the five fields the tracker happened
+#: to read, and when `Match` gained `gap` the stub did not: three tests raised
+#: `AttributeError: '_Match' object has no attribute 'gap'`. That is the
+#: hand-written-fixture fault in its purest form -- a reader's stub shaped like
+#: the writer's type, diverging the moment the type moves -- and the temptation
+#: was to soften the tracker with `getattr(det.match, "gap", None)`, which would
+#: have let the NEXT divergence pass in silence. Building it from the real class
+#: makes that impossible: a field added to `Match` is a field this fixture has.
+def _match(label: str, score: float, *, gap: float | None = None) -> Match:
+    return Match(label=label, key=label, score=score, best=score, n_compared=1,
+                 gap=gap)
 
 
 def face(x: float = 100.0, y: float = 100.0, s: float = 200.0, *,
          emb=None, label: str | None = None, cos: float = 0.0,
+         gap: float | None = None,
          yaw: float = 0.1, roll: float = 0.0) -> Face:
     det = Detection(
         bbox=(x, y, x + s, y + s), score=0.9,
@@ -142,7 +153,7 @@ def face(x: float = 100.0, y: float = 100.0, s: float = 200.0, *,
         admitted=True, identifiable=True,
     )
     return Face(detection=det, embedding=emb,
-                match=_Match(label, cos) if label else None)
+                match=_match(label, cos, gap=gap) if label else None)
 
 
 def run(mgr: TrackManager, faces, now: float):
@@ -1044,3 +1055,94 @@ def test_the_anon_to_id_rung_is_unchanged_and_emits_exactly_one_event():
     assert "person.key_migrated" not in kinds, kinds
     resolved = next(e for e in events if e.type == "person.identity_resolved")
     assert resolved.detail["was_key"] == "anon:abc123"
+
+
+# ------------------------------------------- C.13: the resolution's evidence
+
+def _resolve_ryan(*, cos: float = 0.62, gap: float | None = 0.31,
+                  seconds: float = 4.0) -> list:
+    """Drive `TrackManager` and `PeopleModel.tick` until Ryan's key resolves.
+
+    **BY CALLING THE WRITER**, which here means both of them: the vote window and
+    the status machine are `TrackManager`'s, the event is `PeopleModel`'s, and the
+    numbers on the row have to survive the whole path. A hand-built `Track` with
+    `confidence` set would assert that the dict is copied, which is not the claim.
+    """
+    mgr, model = TrackManager(), PeopleModel()
+    t, events = 1000.0, []
+    emb = np.zeros(512, dtype=np.float32)
+    emb[0] = 1.0
+    end = t + seconds
+    while t < end:
+        t += 0.25
+        result = mgr.assign([face(emb=emb, label="Ryan", cos=cos, gap=gap)], t)
+        mgr.update(t, result)
+        events.extend(model.tick(mgr.live(), t))
+    return [e for e in events if e.type == "person.identity_resolved"]
+
+
+def test_a_resolution_carries_the_window_that_decided_it():
+    """**TASK 112 C.13.** The event carried `identity`, `pid` and `was_key` and
+    nothing else, so a resolution was an assertion with no score attached and the
+    426 rows on gx10-1 cannot be sorted into the confident ones and the coin
+    tosses. Ryan's reading of them is that most were false, and nobody moves
+    `MATCH_THRESHOLD` off 0.4 on that sentence alone.
+    """
+    resolved = _resolve_ryan()
+    assert resolved, "precondition: the track resolved to Ryan"
+    detail = resolved[-1].detail
+
+    assert detail["was_key"].startswith(("tr:", "anon:")), detail["was_key"]
+    #: The window's four, and `vote_n <= vote_total` is the invariant that says
+    #: they came from one window rather than two.
+    assert detail["vote_total"] >= 1
+    assert 1 <= detail["vote_n"] <= detail["vote_total"]
+    assert detail["agreement"] == pytest.approx(
+        detail["vote_n"] / detail["vote_total"], abs=1e-4)
+    assert detail["confidence"] == pytest.approx(0.62, abs=1e-3), (
+        "the mean cosine of the winning label's votes")
+    #: The matcher's two, from the Match the last vote came from.
+    assert detail["match_score"] == pytest.approx(0.62, abs=1e-4)
+    assert detail["match_gap"] == pytest.approx(0.31, abs=1e-4)
+    #: Counts and scores only: no text but the identity that was already there.
+    assert set(detail) == {"was_key", "confidence", "vote_n", "vote_total",
+                           "agreement", "match_score", "match_gap"}
+
+
+def test_the_agreement_falls_when_the_window_disagrees():
+    """A mean says nothing about consistency, which is the whole reason
+    `agreement` is on the row: the same `confidence` at 1.0 agreement and at a
+    third is two different claims about whether he was in the room. Driven by
+    feeding unnamed frames between the named ones so the window holds both."""
+    mgr, model = TrackManager(), PeopleModel()
+    t, events = 1000.0, []
+    emb = np.zeros(512, dtype=np.float32)
+    emb[0] = 1.0
+    for i in range(24):
+        t += 0.25
+        #: Every third frame embeds and the gallery does not name it -- a real
+        #: `None` vote, which is what `track.vote`'s docstring calls "embedded,
+        #: and the gallery did not name it".
+        named = i % 3 != 2
+        result = mgr.assign([face(emb=emb, label="Ryan" if named else None,
+                                 cos=0.62 if named else 0.0)], t)
+        mgr.update(t, result)
+        events.extend(model.tick(mgr.live(), t))
+    resolved = [e for e in events if e.type == "person.identity_resolved"]
+    assert resolved, "precondition"
+    detail = resolved[-1].detail
+    assert detail["vote_n"] < detail["vote_total"], "the None votes are in the window"
+    assert 0.5 < detail["agreement"] < 1.0, detail["agreement"]
+    #: ...and the mean is unmoved by them, which is exactly why the mean alone
+    #: could not have told anybody this.
+    assert detail["confidence"] == pytest.approx(0.62, abs=1e-3)
+
+
+def test_a_one_label_gallery_leaves_the_gap_null_and_not_zero():
+    """A gap of zero is a dead heat -- two identities scoring the same -- and a
+    gallery with one label has no second identity at all. Writing 0 for that
+    would be the badge-reading-0 fault on the one field that exists to price
+    `MATCH_THRESHOLD`."""
+    detail = _resolve_ryan(gap=None)[-1].detail
+    assert detail["match_gap"] is None
+    assert detail["match_score"] == pytest.approx(0.62, abs=1e-4)

@@ -55,7 +55,7 @@ import pytest
 from perception.align import Pose
 from perception.detect_faces import Detection
 from perception.faces_stage import Face, FrameFaces
-from perception.gallery import MATCH_THRESHOLD, Gallery
+from perception.gallery import MATCH_THRESHOLD, Gallery, Match
 from perception.people import PersonsStage
 from perception.persons import (
     ANON_WAKE_DWELL_S,
@@ -100,15 +100,21 @@ HAND = mix(RYAN, axis(1), 0.30)
 STRANGER = axis(2)
 
 
-class _Match:
-    """What `gallery.Gallery.match` hands the tracker: a label and a top-K mean."""
+#: TASK 112 C.13: THE REAL `Match`, NOT A STAND-IN OF THE SAME NAME.
+#:
+#: Seven test files carried their own hand-written `_Match` with the five fields
+#: the tracker happened to read. `Match` gained `gap` and two of the seven raised
+#: `AttributeError` while five sat latent, breaking only once their path reached
+#: the new attribute. That is the hand-written-fixture fault multiplied by seven
+#: -- and the tempting repair, `getattr(det.match, "gap", None)` in the tracker,
+#: would have let every future divergence pass in silence. Built from the real
+#: class, a field added to `Match` is a field this fixture has.
+def _match(label: str, score: float, *, gap: float | None = None) -> Match:
+    return Match(label=label, key=label, score=score, best=score, n_compared=1,
+                 gap=gap)
 
-    def __init__(self, label: str, score: float) -> None:
-        self.label, self.key, self.score = label, label, score
-        self.best, self.n_compared = score, 1
 
-
-def _gallery_answer(emb: np.ndarray) -> _Match | None:
+def _gallery_answer(emb: np.ndarray) -> Match | None:
     """The gallery's rule, applied rather than assumed.
 
     Nothing in these tests hand-sets a label or a status: a face is named if
@@ -117,7 +123,7 @@ def _gallery_answer(emb: np.ndarray) -> _Match | None:
     tracker's own state machine decides what that makes the track.
     """
     cos = float(cosine(emb, RYAN))
-    return _Match("Ryan", cos) if cos >= MATCH_THRESHOLD else None
+    return _match("Ryan", cos) if cos >= MATCH_THRESHOLD else None
 
 
 def face(x: float = 100.0, *, emb) -> Face:

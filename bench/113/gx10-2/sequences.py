@@ -42,6 +42,7 @@ from perception.align import Pose
 from perception.detect_faces import Detection
 from perception.faces_stage import Face, FrameFaces
 from perception.ingest_head import FrameSlot
+from perception.gallery import Match
 from perception.people import PersonsStage
 from perception.pixel_scale import DECODED_H, DECODED_W
 
@@ -87,12 +88,17 @@ def drifted(base: np.ndarray, cos: float) -> np.ndarray:
 A = unit(1, 0, 0, 0, 0, 0, 0, 0)
 
 
-class _Match:
-    """A gallery hit, as `FaceStage` hands one over."""
-
-    def __init__(self, label: str, score: float) -> None:
-        self.label, self.key, self.score = label, label, score
-        self.best, self.n_compared = score, 1
+#: TASK 112 C.13: the REAL `Match`, not a stand-in. This file is task 113's
+#: frozen harness, and normally a bench file stays as it ran -- but
+#: `tests/rules/test_person_churn_sequences.py` imports it by path, so it is a
+#: LIVE dependency of the suite and not only a record. Its hand-written stub was
+#: the eighth copy of the same shape (seven under `tests/`), and it broke the
+#: moment `Match` gained `gap`. Updated rather than papered over with a
+#: `getattr` in the tracker, which would have restored the silent divergence in
+#: all eight places at once.
+def _match(label: str, score: float, *, gap: float | None = None) -> Match:
+    return Match(label=label, key=label, score=score, best=score, n_compared=1,
+                 gap=gap)
 
 
 def face(x: float, *, emb=None, label: str | None = None, cos: float = 0.0,
@@ -106,7 +112,7 @@ def face(x: float, *, emb=None, label: str | None = None, cos: float = 0.0,
         admitted=True, identifiable=True,
     )
     return Face(detection=det, embedding=emb,
-                match=_Match(label, cos) if label else None)
+                match=_match(label, cos) if label else None)
 
 
 class Faces:

@@ -73,7 +73,7 @@ import pytest
 from perception.align import Pose
 from perception.detect_faces import Detection
 from perception.faces_stage import Face, FrameFaces
-from perception.gallery import Gallery
+from perception.gallery import Gallery, Match
 from perception.people import PersonsStage
 from perception.persons import TTL_S, Person, Prototype
 
@@ -115,10 +115,18 @@ def at_cos(base: np.ndarray, target: float, *, other: int = 400) -> np.ndarray:
 RYAN_DRIFTED = at_cos(RYAN, 0.42)
 
 
-class _Match:
-    def __init__(self, label: str, score: float) -> None:
-        self.label, self.key, self.score = label, label, score
-        self.best, self.n_compared = score, 1
+#: TASK 112 C.13: THE REAL `Match`, NOT A STAND-IN OF THE SAME NAME.
+#:
+#: Seven test files carried their own hand-written `_Match` with the five fields
+#: the tracker happened to read. `Match` gained `gap` and two of the seven raised
+#: `AttributeError` while five sat latent, breaking only once their path reached
+#: the new attribute. That is the hand-written-fixture fault multiplied by seven
+#: -- and the tempting repair, `getattr(det.match, "gap", None)` in the tracker,
+#: would have let every future divergence pass in silence. Built from the real
+#: class, a field added to `Match` is a field this fixture has.
+def _match(label: str, score: float, *, gap: float | None = None) -> Match:
+    return Match(label=label, key=label, score=score, best=score, n_compared=1,
+                 gap=gap)
 
 
 def face(x: float = 100.0, *, emb, label: str | None = None,
@@ -130,7 +138,7 @@ def face(x: float = 100.0, *, emb, label: str | None = None,
         admitted=True, identifiable=True,
     )
     return Face(detection=det, embedding=emb,
-                match=_Match(label, cos) if label else None)
+                match=_match(label, cos) if label else None)
 
 
 def a_frame(shape: tuple[int, int] = (360, 640)) -> np.ndarray:

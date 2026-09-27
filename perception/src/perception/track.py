@@ -514,6 +514,33 @@ class Track:
     status: str = STATUS_IDENTIFYING
     label: str | None = None
     confidence: float = 0.0
+    #: TASK 112 C.13: THE REST OF THE WINDOW THAT DECIDED, kept because
+    #: `confidence` alone is one number out of four and a resolution carried no
+    #: evidence at all.
+    #:
+    #: `confidence` is `best_mean` -- the mean cosine of the votes for the
+    #: winning label -- and the status machine also computes the vote COUNT and
+    #: the AGREEMENT (`best_share`, the winner's share of the window) and then
+    #: throws both away. A reader of `person.identity_resolved` could not tell
+    #: three confident votes from three votes out of eleven at the same mean,
+    #: and those are different claims about whether Ryan was in the room.
+    #:
+    #: All four are written in the SAME place from the SAME window, so a row
+    #: carrying them cannot pair a mean from one tick with a share from another
+    #: -- the `runs`-row fault ("a row that summarises several calls is read for
+    #: which call wrote each column") designed out rather than warned about.
+    #: They mirror `confidence`'s convention and go to zero with no label.
+    vote_n: int = 0
+    vote_total: int = 0
+    agreement: float = 0.0
+    #: The gallery's own numbers for the last frame that voted, from the `Match`
+    #: the vote was derived from. The tracker reads `det.match.label` and
+    #: `.score` and drops the Match, so without these the event can carry the
+    #: window's view and not the matcher's -- and `gap` is the one that answers
+    #: "was this a close call", which is the question `MATCH_THRESHOLD` needs.
+    #: `None` until a frame with an embedding has voted.
+    last_match_score: float | None = None
+    last_match_gap: float | None = None
     misses: int = 0
     sightings: int = 1
     motion_validated: bool = False
@@ -735,7 +762,8 @@ class Track:
         if math.isfinite(yaw_ratio):
             self.yaws.append((now, float(yaw_ratio)))
 
-    def vote(self, label: str | None, cos: float, now: float) -> None:
+    def vote(self, label: str | None, cos: float, now: float,
+             *, gap: float | None = None) -> None:
         """One identity observation.
 
         rules 2, "Inline embed failure" (`presence.py:2771-2775`, `2819`):
@@ -747,6 +775,11 @@ class Track:
         it", which is a real vote and the one unknown-stable counts.
         """
         self.votes.append(Vote(ts=now, label=label, cos=float(cos)))
+        #: The matcher's own view of THIS frame, kept for the resolution event.
+        #: `cos` is the Match's `score` where there was a Match, so this is that
+        #: number under its own name, plus the gap the caller reads off the Match.
+        self.last_match_score = float(cos) if label is not None else None
+        self.last_match_gap = gap
 
     # ---- the state machine --------------------------------------------
 
@@ -861,6 +894,10 @@ class Track:
 
         self.status, self.label = status, label
         self.confidence = best_mean if label else 0.0
+        #: The same window, in the same statement group as `confidence`.
+        self.vote_total = total
+        self.vote_n = named.get(best_label, 0) if label else 0
+        self.agreement = best_share if label else 0.0
         if status == STATUS_KNOWN and was[0] != STATUS_KNOWN:
             self.became_known_at = now
         return was
@@ -873,6 +910,9 @@ class Track:
             "pid": self.pid,
             "pid_minted": self.pid_minted,
             "confidence": round(self.confidence, 4),
+            "vote_n": self.vote_n,
+            "vote_total": self.vote_total,
+            "agreement": round(self.agreement, 4),
             "first_seen": self.first_seen,
             "seconds_present": round(now - self.first_seen, 3),
             "last_seen_age_s": round(now - self.last_seen, 3),
@@ -1085,7 +1125,10 @@ class TrackManager:
             track.quality = getattr(det, "quality", None)
             label = det.match.label if det.match is not None else None
             score = det.match.score if det.match is not None else 0.0
-            track.vote(label, score, now)
+            #: TASK 112 C.13: the gap travels with the score, from the same
+            #: Match, or the event would carry one of the pair and not the other.
+            gap = det.match.gap if det.match is not None else None
+            track.vote(label, score, now, gap=gap)
         # else: rules 2, "Inline embed failure" -- no vote at all, not a None.
 
     # ---- the update phase: votes, attention, merges --------------------

@@ -373,6 +373,39 @@ def entity_key(track: Track) -> str:
     return f"tr:{track.track_id}"
 
 
+def _resolution_evidence(track: Track, old_key: str) -> dict[str, Any]:
+    """`person.identity_resolved`'s detail: the claim, and what backs it.
+
+    TASK 112 C.13. Every value is a COUNT or a SCORE and every one comes from the
+    track's own last window, written together in `Track._update_status` so a mean
+    from one tick can never sit beside a share from another.
+
+    The two halves answer different questions and a reader needs both. The
+    WINDOW's (`confidence`, `vote_n`, `vote_total`, `agreement`) says how
+    consistently this face was named over `WINDOW_SECONDS`: three votes out of
+    eleven at a high mean is a different claim from eleven out of eleven at the
+    same mean. The MATCHER's (`match_score`, `match_gap`) says how clear the last
+    naming frame was of the next identity, which is the one `MATCH_THRESHOLD`
+    needs -- a picture on the wall at 0.45 against Ryan and 0.44 against somebody
+    else is not the event that 0.45 against 0.10 is.
+
+    `match_gap` is None when the gallery holds one label, and `match_score` is
+    None until a frame with an embedding has voted; neither is written as 0,
+    because a gap of zero is a dead heat and would be a reading.
+    """
+    return {
+        "was_key": old_key,
+        "confidence": round(track.confidence, 4),
+        "vote_n": track.vote_n,
+        "vote_total": track.vote_total,
+        "agreement": round(track.agreement, 4),
+        "match_score": (None if track.last_match_score is None
+                        else round(track.last_match_score, 4)),
+        "match_gap": (None if track.last_match_gap is None
+                      else round(track.last_match_gap, 4)),
+    }
+
+
 class PeopleModel:
     """Entities, the enter/leave hysteresis, the linger and the events."""
 
@@ -643,9 +676,25 @@ class PeopleModel:
                 moving.key = key
                 self.entities[key] = moving
                 if track.status == STATUS_KNOWN and track.label:
+                    #: TASK 112 C.13: THE EVIDENCE, BESIDE THE CLAIM.
+                    #:
+                    #: This event carried `identity`, `pid` and `was_key` and
+                    #: nothing else, so a resolution was an assertion with no
+                    #: score attached and the 426 rows on gx10-1 cannot be sorted
+                    #: into the confident ones and the coin tosses. Ryan's reading
+                    #: of them is that most were false -- "either my face in
+                    #: different lighting or a hallucination of background detail
+                    #: or a picture on the wall. Only a few were genuinely another
+                    #: person" -- and nobody can move `MATCH_THRESHOLD` off 0.4
+                    #: on that sentence alone.
+                    #:
+                    #: Counts and scores only. No new name and no new text: the
+                    #: identity was already on the row, and `label` is the only
+                    #: word here.
                     emitted.append(Event("person.identity_resolved", now, key,
                                          identity=track.label, pid=track.pid,
-                                         detail={"was_key": old_key}))
+                                         detail=_resolution_evidence(track,
+                                                                     old_key)))
                     moving.identity = track.label
                 else:
                     # TASK 111: the OTHER rung of rules 5's ladder.
