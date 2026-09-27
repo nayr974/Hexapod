@@ -1313,6 +1313,18 @@ untracked file is not linted and a tracked one is, pushed first with a
 union receipt; gx10-1 restarts on that hash after its own receipt. The
 defect has been live since task 18; an hour more is not a new risk.
 
+## C.7.1 ON ORIGIN (2026-09-27 06:05Z record; gx10-2, 35a38fc0); the gate unblocked
+
+`shadow_lint.files()` takes `git ls-files -- '*.py'` as its population:
+tracked-but-modified read, untracked never (gitignored or not, both tested),
+ruff's excludes on top, a staged deletion handled by the existence check;
+the walk only outside a git tree, and the run names its population on both
+verdicts. Eight tests, this repo's own population asserted equal to the git
+source so a return to the walk is a failing test on gx10-2 rather than a red
+gate on gx10-1. Union receipt: lint clean (477 files), 6,709 passed, three
+orders at 6,734 in 228 files. gx10-1 restarts on it with the five-item
+manifest. CLAUDE.md gains the population clause.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

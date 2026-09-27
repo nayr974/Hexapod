@@ -1745,6 +1745,15 @@ other worker's box; a brief names the box it is for.
   read from anchored lines (`^FAILED `) or the summary count (gx10-2,
   2026-09-25 03:3xZ; the second and third are the instrument-shaped
   family, eleven in one day on one box).
+  And a lint gate's POPULATION is the tracked tree (`git ls-files`), never
+  the disk: on 2026-09-27 the new shadow lint walked `REPO.rglob` and on
+  gx10-1 alone linted two untracked ROS2 build artefacts, so one commit was
+  green on the box that wrote the tool and red on the other, and the brain
+  restart carrying a live voice-path fix was held on it (task 112 C.7.1,
+  35a38fc0). A gate's population is a property of the box it runs on until
+  the repository is made to define it, the defect is invisible from the side
+  that wrote the tool, and the run names its population on green and red
+  alike so a fallback cannot wear the gate's name in silence.
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one

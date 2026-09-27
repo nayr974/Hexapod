@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 06:05Z: 112 C.7.1 ON ORIGIN (gx10-2, 35a38fc0): shadow_lint's population is git ls-files, named on every verdict; gx10-1 told to pull, receipt and take the gated brain restart with the five-item manifest (mint story, loop-name fixes, C.6, the abort_ambient fix, C.7.1). CLAUDE.md: a lint gate's population is the tracked tree, never the disk
+
 ## 2026-09-27 05:35Z: the brain restart HELD on gx10-1: C.7's shadow_lint walks the disk, not git, and lints two untracked ROS2 build artefacts on that box, so make lint and make test are red there while green on gx10-2; the tracked tree is clean. gx10-1 held rather than act past red (right) and reviewed the abort_ambient fix as correct. Ruled C.7.1 for gx10-2 first: files() from git ls-files; gx10-1 restarts on that hash. A lint gate's population is the tracked tree, never the disk
 
 ## 2026-09-27 05:25Z: 112 C.7 ON ORIGIN (gx10-2, cb77557d): tools/shadow_lint.py in make lint, 150 findings cut to 6 by measured semantics. ITS FIRST RUN FOUND A LIVE DEFECT in the brain's voice path: abort_ambient dropped the deferred ambient work only when nothing had been aborted (a loop variable shadowed the consumer parameter), the inverse of task 18's ruling, so the one turn that should have replaced the warm kept it; fixed with a test staging abort and deferral together. RULED: gx10-1 takes the gated brain restart now with the four-item manifest (mint story, loop-name fixes, C.6, the gateway fix) after a receipt on the new tree; the comprehension check stays out of the gate
