@@ -1612,6 +1612,45 @@ perception first, the step line reading the new child's load record
 fields from the new child's own pid; no brain restart is needed unless
 the brain reads the event's new fields (it does not today).
 
+## C.14 ON ORIGIN (2026-09-27 13:07Z record; gx10-2, 548c57c8); C.15 RULED
+
+The harness is `tests/rules/churn_sequences.py` (git mv, history kept), a
+three-line module import replacing a path-load that had to register the
+module in sys.modules before executing it because `@dataclass` resolves
+annotations through `sys.modules[cls.__module__]` (a discovery someone had
+already paid for and commented); bench/113/gx10-2/ keeps the logs and gains
+a README; the file is still the sweep driver as a module and pytest does not
+collect it. Two claims the move invalidated were corrected in the same push
+(the test's docstring; results 113's A.2 header now records the move, the
+date, the new command, and that every number below was produced at the OLD
+path), the results-sweep rule pointed at a path. Under ruff the 928
+never-linted lines had one error, an unsorted import. Receipt: lint clean at
+481 files, 6,730 passed, three orders at 6,755. RULED C.15 (gx10-2): a
+section 0 at the top of results 113, "the state of the question", written
+from the file's own numbers with no new reads: what the churn is (the
+surface, the phantoms, the drift), what is live (B.0 to B.2, B.1.1, C.1 and
+the instruments), what is unexercised until a face, and what waits on Ryan
+(the mint guard, the pair of constants, the bank floor), each with its
+section reference; then a cross-check of docs/RYAN-DECISIONS.md's entries 1
+to 4 against results 113's numbers, reporting any discrepancy to the
+planning session and editing that file never.
+
+## C.15 ON ORIGIN (2026-09-27 13:42Z record; gx10-2, b9355039); the decision log's audit
+
+results 113 gains a section 0, the state of the question, prose from the
+file's own numbers, every line pointing at its section. The audit of
+docs/RYAN-DECISIONS.md entries 1 to 4 against results 113 (re-read after the
+rebase): entry 1 clean in every figure; entry 2's "measured over two weeks"
+invited a longer history that does not exist (the 14-day window admits
+every row, 1,187 visits in 13.70 days); entry 3's cost was the WRONG cost
+(privacy, where results 113 A.2 says in as many words it is a PHANTOM cost:
+a lower floor banks phantoms sooner and in greater number, and a yes to 3
+partly spends a yes to 1, which neither entry said); entry 4's angle range
+was wrong (38.5 to 48.3 degrees, two of the six sites well inside the
+48.44-degree half-width, so "the far edge" could have sent Ryan to the
+wrong wall). All three corrected in the log by the planning session; the
+results 35 citation on the candidate pid confirmed at results 35:251.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

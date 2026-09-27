@@ -1,6 +1,7 @@
 """Task 113 Part A.2: the synthetic sequences, as tests.
 
-The harness lives in `bench/113/gx10-2/sequences.py` and drives the DEPLOYED
+The harness is `tests/rules/churn_sequences.py` (task 112 C.14 moved it out of
+`bench/`; the run's tables stay there) and it drives the DEPLOYED
 stages -- `track.TrackManager`, `persons.AnonLedger`, `people.PeopleModel`,
 through `people.PersonsStage` -- on scripted detections under the live
 constants. This file asserts the findings so **Part B runs against the same
@@ -12,39 +13,26 @@ value it ran at and puts it back.
 """
 from __future__ import annotations
 
-import importlib.util
-import pathlib
-import sys
-
 import pytest
 from perception.persistence import VIEWPOINT_SHIFT_PX
 from perception.pixel_scale import MIN_BBOX_MOTION_PX
 
-
-def _harness():
-    """The bench harness, loaded by path.
-
-    Loaded rather than imported because `bench/` is not a package and putting
-    it on `sys.path` at module scope is an import-order edit every linter is
-    right to object to. The file is THE harness the bench table was produced
-    with -- not a copy of it -- so a sweep that changes there changes here.
-    """
-    path = (pathlib.Path(__file__).resolve().parents[2]
-            / "bench" / "113" / "gx10-2" / "sequences.py")
-    spec = importlib.util.spec_from_file_location("churn_sequences", path)
-    assert spec and spec.loader, path
-    module = importlib.util.module_from_spec(spec)
-    # REGISTERED BEFORE IT IS EXECUTED. `@dataclass` resolves its annotations
-    # through `sys.modules[cls.__module__]`, so a module executed while absent
-    # from that table fails on its first dataclass with a bare
-    # `AttributeError: 'NoneType' object has no attribute '__dict__'`.
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-S = _harness()
-
+#: TASK 112 C.14: IMPORTED, NOT LOADED BY PATH.
+#:
+#: This used to `importlib.util.spec_from_file_location` the harness out of
+#: `bench/113/gx10-2/sequences.py`, and its own comment explained the care that
+#: took: `bench/` is not a package, so the module had to be REGISTERED in
+#: `sys.modules` before execution or the first `@dataclass` failed with a bare
+#: `AttributeError: 'NoneType' object has no attribute '__dict__'` while
+#: resolving its annotations.
+#:
+#: All of that was the cost of a bench file being a live dependency of the
+#: suite. `bench/` is the frozen record of a run and is ruff-excluded for that
+#: reason, so the harness was unlinted AND load-bearing -- and C.13 had to edit
+#: it, because adding one field to `gallery.Match` broke the stub inside it. The
+#: code now lives beside this test and the run's tables stay in `bench/113/`.
+#: The module object, so the 49 `S.` call sites below read as they did.
+from tests.rules import churn_sequences as S
 
 # ------------------------------------------------------------ the controls
 

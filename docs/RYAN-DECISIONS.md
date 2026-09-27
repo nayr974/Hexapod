@@ -33,7 +33,8 @@ lighting-changed faces need. Two settings, moved together: the evidence hold
 (`PROV_TTL_S`, 10 s today, proposed 300 s) and the lenient window
 (`ANON_HYSTERESIS_WINDOW_S`, 1.5 s today, proposed to match the hold).
 **Cost, measured:** nothing new is stored on disk by either. Ceiling of about
-100 of the 486 lost identities measured over two weeks. The hold decides
+100 of the 486 lost identities in the store's whole history (13.7 days; there
+is no older population to compare against). The hold decides
 whether a returning face can rejoin at all; the window decides how far its
 appearance may have drifted when it does.
 **Recommendation:** yes to both, 300 s each. You choose the window's length if
@@ -44,18 +45,23 @@ you want something shorter than the hold.
 the camera. Lowering that floor would save faces of people who were only
 briefly present.
 **Cost, measured:** it would have helped in 17 of 486 cases at a 5 s floor,
-and only ONE case that item 2 does not also cover. It keeps more faces on
-disk, which is a privacy choice.
+and only ONE case that item 2 does not also cover. Its real cost is not
+privacy but phantoms: a picture on the wall already earns a saved face at
+today's 20 s floor, so a lower floor saves phantoms sooner and in greater
+number, and every saved face is what future strangers are matched against.
+A yes here partly undoes a yes to item 1.
 **Recommendation:** no.
 
 ### 4. A picture at the far left edge of the robot's view?
 **What:** one anonymous identity was recognised as you exactly once over a
 six-hour stretch when your nearest conversation was an hour and a half away,
-and a report two weeks ago had already flagged the same identity. The largest
-clusters of never-recognised "people" sit at the extreme left and right edges
-of the camera's view (about 45 to 48 degrees off axis).
-**Question:** is there a picture or poster with a face near the far left or
-far right edge of what the robot sees from its usual spot?
+and the task 35 results two weeks ago had already flagged the same identity
+as resolving to you while clearing no match bar. The six largest clusters of
+never-recognised "people" sit between 38 and 48 degrees off the camera's
+axis, four of them at the very edge (the lens sees about 48 degrees each
+side) and two well inside it, on both sides.
+**Question:** is there a picture or poster with a face anywhere in the outer
+third of what the robot sees from its usual spot, left or right?
 
 ### 5. The two deleted engine logs (tasks 61 and 64)
 **What was done:** two engine container logs held in memory on the brain box
@@ -134,6 +140,10 @@ your return.
 - Looking at people (`LOOK_AT_PERSONS`) is off by your word; say when.
 - The embed half of the request-id check completes itself the first time you
   talk to the robot.
+- The robot's face gallery holds one enrolled person (you). The new
+  "how close was the runner-up" evidence on each recognition can only say
+  something once a second person is enrolled; until then it reads as
+  "no second identity" by design. Whether to enrol anyone else is yours.
 
 ## Answered
 
