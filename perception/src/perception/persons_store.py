@@ -139,6 +139,26 @@ LAST_SEEN_REFRESH_S = 3600.0
 #: ceiling `gallery.load_gallery` uses for `entities`.
 PROTOTYPE_LIMIT = 500 * K_PROTOTYPES
 
+#: THE CEILING ON THE EXPIRED-SIDE COUNT (task 112 C.12).
+#:
+#: `record["expired"]` used to count only the banks `_person_from` refuses in
+#: memory, and the TTL's real drop happens one level earlier -- the load's query
+#: asks for `last_seen >= cutoff`, so an expired bank's rows never arrive and
+#: nothing incremented. The loader therefore reported `expired: 0` whether
+#: nothing had been dropped or EVERYTHING had, which is exactly how 2026-09-27's
+#: fixture failure stayed invisible: six banks vanished at the cutoff and the
+#: loader's own record said nothing had expired. A convincing zero on the
+#: instrument's own report.
+#:
+#: The count is bounded because NOBODY REAPS THESE ROWS (0011's header: the
+#: store's four methods are `get`, `set`, `append`, `query`, there is no
+#: `delete`, and `acl.py` refuses a fifth), so the expired side grows without
+#: limit for the life of the store and an unbounded scan at every brain start
+#: would grow with it. Past the cap the record says so rather than reporting the
+#: cap as a population -- a cap read as a count is the fault this file's own
+#: history is full of. Twice PROTOTYPE_LIMIT: enough that hitting it is news.
+EXPIRED_SCAN = 2 * PROTOTYPE_LIMIT
+
 
 def person_entity_key(pid: str) -> str:
     return f"{ANON_KEY_PREFIX}{pid}"
@@ -391,6 +411,28 @@ class LedgerStore:
 
     # ---- load ------------------------------------------------------------
 
+    def _expired_banks(self, cutoff: str) -> tuple[int, bool]:
+        """How many distinct banks sit BELOW `cutoff`, and whether the scan capped.
+
+        A read failure here returns `(0, False)`: this is a number on a report,
+        and it must never be the reason a restart does not restore a face.
+        """
+        try:
+            rows = self.store.query(
+                "face_prototypes",
+                where={"last_seen": {"<": cutoff}},
+                order="last_seen asc",
+                limit=EXPIRED_SCAN + 1,
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.warning("perception.persons_store: the expired count could not "
+                        "be read: %s: %s", type(exc).__name__, exc)
+            return 0, False
+        capped = len(rows) > EXPIRED_SCAN
+        keys = {str(r.get("person_key") or "") for r in rows[:EXPIRED_SCAN]}
+        keys.discard("")
+        return len(keys), capped
+
     def load(self, ledger: AnonLedger, now: float) -> dict[str, Any]:
         """Fill `ledger.persons` from the store. Returns what it did.
 
@@ -433,6 +475,17 @@ class LedgerStore:
             self.last_load = record
             return record
 
+        #: TASK 112 C.12: THE BANKS THE CUTOFF EXCLUDED, counted by
+        #: `DISTINCT person_key` and not by rows. The field means BANKS and the
+        #: table holds up to `K_PROTOTYPES` rows per person, so a row count would
+        #: read high by the size of each bank. The complement of the query above,
+        #: on the same `face_prototypes_last_seen` index that migration 0011
+        #: created for exactly this range scan.
+        expired_by_cutoff, expired_capped = self._expired_banks(cutoff)
+        if expired_capped:
+            record["expired_capped"] = EXPIRED_SCAN
+
+        expired_in_memory = 0
         banks: dict[str, list[Prototype]] = {}
         seen_at: dict[str, float] = {}
         for row in rows:
@@ -502,7 +555,11 @@ class LedgerStore:
             person = self._person_from(pid, prototypes, fields, seen_at.get(key),
                                        now=now, wall_now=wall_now)
             if person is None:
-                record["expired"] = int(record["expired"]) + 1
+                #: The in-memory half. `expired` below is this PLUS the banks
+                #: the query's cutoff excluded, because a reader asking "did the
+                #: TTL drop anything" means both and cannot be expected to know
+                #: there are two mechanisms.
+                expired_in_memory += 1
                 continue
             restored[person.pid] = person
 
@@ -555,6 +612,15 @@ class LedgerStore:
             "retired_pids": sorted(retired),
             "wake_fired": sum(1 for p in restored.values() if p.wake_fired),
             "cutoff": cutoff,
+            #: TASK 112 C.12: `expired` IS BOTH MECHANISMS. It was the in-memory
+            #: refusals alone, and the TTL's real drop is the query's cutoff, so
+            #: the field read 0 whether nothing had been dropped or everything
+            #: had. The two halves are carried beside it so nobody has to guess
+            #: which one moved; `expired_capped` appears when the count below the
+            #: cutoff hit `EXPIRED_SCAN` and is therefore a floor, not a total.
+            "expired": expired_in_memory + expired_by_cutoff,
+            "expired_by_cutoff": expired_by_cutoff,
+            "expired_in_memory": expired_in_memory,
             "why": "",
         })
         self.last_load = record

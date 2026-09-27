@@ -169,42 +169,110 @@ def test_a_bank_inside_the_ttl_is_reconstructed_and_one_outside_it_is_not(tmp_pa
     record = LedgerStore(Store.open(_one_bank(tmp_path, "bbbbbb", EXPIRED_AGO_S))
                          ).load(gone, now=1000.0)
     assert gone.persons == {}, "a bank past the TTL was reconstructed"
-    #: AND `record["expired"]` IS 0, WHICH IS A GAP AND NOT THE ANSWER -- see
-    #: `test_the_loaders_record_cannot_tell_no_banks_dropped_from_all_of_them`.
-    assert record["expired"] == 0
+    #: ...AND THE RECORD SAYS SO. This read 0 until task 112 C.12: the drop is
+    #: the QUERY's cutoff, and only the in-memory refusals were counted.
+    assert record["expired"] == 1
+    assert record["expired_by_cutoff"] == 1
+    assert record["expired_in_memory"] == 0
+    assert "expired_capped" not in record
 
 
-def test_the_loaders_record_cannot_tell_no_banks_dropped_from_all_of_them(tmp_path):
-    """**PINNED AS A GAP, FOUND WHILE FIXING THE FIXTURE ABOVE (task 112 C.7.3).**
+def test_the_record_tells_no_banks_dropped_from_all_of_them(tmp_path):
+    """**FLIPPED FROM A PINNING TEST TO THE FIX (task 112 C.12).**
 
-    `record["expired"]` counts only the banks `_person_from` refuses in memory
-    (`persons_store.py:504-505`). The TTL's real drop happens one level earlier,
-    in the QUERY -- `load` asks for `face_prototypes` with `last_seen >= cutoff`
-    (`:425`), so an expired bank's rows never arrive and nothing increments. The
-    loader therefore reports `expired: 0` whether nothing was dropped or
-    everything was.
+    It used to assert the gap: `record["expired"]` counted only the banks
+    `_person_from` refuses in memory (`persons_store.py:558`), while the TTL's
+    real drop is one level earlier in the query's `last_seen >= cutoff`, so an
+    expired bank's rows never arrived and nothing incremented. The loader
+    reported `expired: 0` whether nothing was dropped or EVERYTHING was -- which
+    is exactly why 2026-09-27's failure stayed invisible until two unrelated
+    assertions broke: six banks vanished and the record said nothing had expired.
 
-    That is why today's failure was invisible until two unrelated assertions
-    broke: six banks vanished from the fixture at 06:30:00Z and the loader's own
-    record said nothing had expired. A counter that reads 0 for both "none" and
-    "all" is the badge-reading-0 fault in the loader's record.
-
-    Not fixed here, because the fix is a second indexed count at every brain
-    start on the robot's startup path (`face_prototypes_last_seen` is indexed for
-    exactly this range, so the cost is small but it is not nothing) and that is a
-    design call, not a test fix. This test asserts the CURRENT behaviour so the
-    day it changes, this says so rather than a reader discovering it.
+    `expired` is now both mechanisms, with each half beside it. The two cases a
+    reader needs to tell apart are driven here in one test, because a test that
+    only showed the non-zero could pass on a counter that is always non-zero.
     """
+    nothing = AnonLedger()
+    live = LedgerStore(Store.open(_one_bank(tmp_path, "eeeeee", LIVE_AGO_S)))
+    record = live.load(nothing, now=1000.0)
+    assert sorted(nothing.persons) == ["eeeeee"]
+    assert record["expired"] == 0, "nothing was dropped: that is a real 0"
+
     ledger = AnonLedger()
     record = LedgerStore(Store.open(_one_bank(tmp_path, "dddddd", EXPIRED_AGO_S))
                          ).load(ledger, now=1000.0)
     assert ledger.persons == {}, "the bank was dropped"
-    assert record["expired"] == 0, "no longer a gap: the query drop is counted now"
+    assert record["expired"] == 1, "...and the record no longer says nothing was"
     assert record["persons"] == 0
-    #: The one field that CAN tell them apart is the cutoff, which is why the
-    #: test below asserts it is really the TTL behind now.
-    assert record["cutoff"], "the record does not even carry the bound it used"
+    assert record["cutoff"]
 
+
+def test_the_expired_count_is_banks_and_not_rows(tmp_path):
+    """The field means BANKS and `face_prototypes` holds up to `K_PROTOTYPES`
+    rows per person, so a row count would read high by the size of each bank.
+    `_one_bank` writes three prototypes, and three banks past the cutoff must
+    read 3 and not 9."""
+    db = tmp_path / "many.db"
+    with Store.open(db) as store:
+        for pid in ("f0f0f0", "f1f1f1", "f2f2f2"):
+            store.set("entities", f"anon:{pid}",
+                      {"kind": "person", "face_person_id": pid}, writer="test")
+            for i in range(3):
+                _slot(store, f"anon:{pid}", i, axis(40 + i), bucket=f"0,0,{i}",
+                      seen=_ago(EXPIRED_AGO_S))
+
+    ledger = AnonLedger()
+    record = LedgerStore(Store.open(db)).load(ledger, now=1000.0)
+    assert ledger.persons == {}
+    assert record["expired"] == 3, "nine rows, three banks"
+    assert record["expired_by_cutoff"] == 3
+
+
+def test_a_capped_expired_scan_says_so_instead_of_reporting_a_total(tmp_path, monkeypatch):
+    """Nobody reaps these rows (migration 0011: four store methods, no `delete`,
+    and `acl.py` refuses a fifth), so the expired side grows for the life of the
+    store. Past the cap the count is a FLOOR and the record says which -- a cap
+    reported as a population is the fault this file's own history is full of.
+    Driven by lowering the cap rather than by writing 12,001 rows: the cap is the
+    thing under test, not the number."""
+    from perception import persons_store as ps
+
+    monkeypatch.setattr(ps, "EXPIRED_SCAN", 2)
+    db = tmp_path / "capped.db"
+    with Store.open(db) as store:
+        for pid in ("aaa111", "bbb222", "ccc333"):
+            store.set("entities", f"anon:{pid}",
+                      {"kind": "person", "face_person_id": pid}, writer="test")
+            for i in range(3):
+                _slot(store, f"anon:{pid}", i, axis(50 + i), bucket=f"0,0,{i}",
+                      seen=_ago(EXPIRED_AGO_S))
+
+    record = ps.LedgerStore(Store.open(db)).load(AnonLedger(), now=1000.0)
+    assert record["expired_capped"] == 2
+    assert record["expired_by_cutoff"] <= 2, "the scan's count, not the table's"
+
+
+def test_a_read_failure_on_the_expired_side_is_a_zero_and_not_a_raise(tmp_path):
+    """The count is a number on a report and must never be the reason a restart
+    does not restore a face. A store whose `query` raises for
+    `face_prototypes` still loads the live banks."""
+    db = _one_bank(tmp_path, "aaaaaa", LIVE_AGO_S)
+    store = Store.open(db)
+    real_query = store.query
+    calls: list[str] = []
+
+    def angry(table, where=None, **kw):
+        calls.append(table)
+        if table == "face_prototypes" and (where or {}).get("last_seen", {}).get("<"):
+            raise sqlite3.OperationalError("no")
+        return real_query(table, where=where, **kw)
+
+    store.query = angry  # type: ignore[method-assign]
+    ledger = AnonLedger()
+    record = LedgerStore(store).load(ledger, now=1000.0)
+    assert sorted(ledger.persons) == ["aaaaaa"], "the live bank still loaded"
+    assert record["expired_by_cutoff"] == 0
+    assert "expired_capped" not in record
 
 def test_the_cutoff_the_loader_reports_is_the_ttl_behind_now(tmp_path):
     """`record["cutoff"]` is the bound the scan used, and it is the one field

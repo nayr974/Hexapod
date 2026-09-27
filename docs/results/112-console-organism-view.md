@@ -1912,6 +1912,74 @@ drives it with stand-ins and never touches the process clock -- avoiding, in the
 same move, the singleton fault it would otherwise have committed while testing
 for one.
 
+## C.12: `expired` counts the drop the TTL actually performs
+
+**A convincing zero on the loader's own report.** `record["expired"]` counted
+only the banks `_person_from` refuses in memory (`persons_store.py:558`), and the
+TTL's real drop is one level earlier: `load` asks `face_prototypes` for
+`last_seen >= cutoff`, so an expired bank's rows never arrive and nothing
+increments. The field read **0 whether nothing had been dropped or everything
+had** -- which is precisely why 2026-09-27's failure stayed invisible until two
+unrelated assertions broke: six banks vanished at the cutoff and the record said
+nothing had expired.
+
+`expired` is now both mechanisms, with each half carried beside it
+(`expired_by_cutoff`, `expired_in_memory`), because a reader asking "did the TTL
+drop anything" means both and cannot be expected to know there are two. Nothing
+outside this module reads the field -- checked -- so the name was corrected rather
+than shadowed by a second key nobody would look at.
+
+**Counted by `DISTINCT person_key`, not by rows.** The field means BANKS and the
+table holds up to `K_PROTOTYPES` rows per person, so a row count reads high by the
+size of each bank: the fixture below has nine rows and three banks, and a row
+count would say 9. Asserted.
+
+**Bounded, and the bound is declared.** Nobody reaps these rows -- migration
+0011's header: the store's four methods are `get`, `set`, `append`, `query`,
+there is no `delete`, and `acl.py` refuses a fifth -- so the expired side grows
+for the life of the store and an unbounded scan at every brain start would grow
+with it. `EXPIRED_SCAN` is 12,000 rows and `expired_capped` appears when it is
+hit, so the count is a floor and says so; a cap reported as a population is the
+fault this file's own history is full of. A read failure on that side returns 0
+and logs, because the number is a line on a report and must never be the reason a
+restart does not restore a face.
+
+### The cost, measured on a fixture rather than reasoned
+
+A store with 40 live banks and 900 expired ones (11,280 prototype rows, 10,800
+below the cutoff), seven loads:
+
+| | p50 |
+| --- | --- |
+| `load()` total | 70.8 ms |
+| of which the expired count | 54.4 ms (77 %) |
+
+`EXPLAIN QUERY PLAN` confirms `SEARCH face_prototypes USING INDEX
+face_prototypes_last_seen (last_seen<?)`, the range scan migration 0011 created
+that index for. **But the cost is not the count, it is the row materialisation**,
+and the attribution says so:
+
+| | p50 |
+| --- | --- |
+| `store.query` materialising 10,800 rows | 50.1 ms |
+| the distinct-key set over those rows | 0.6 ms |
+| `count(DISTINCT person_key)` in SQLite | 11.9 ms |
+
+The store has no projection and no aggregate, so counting one TEXT column costs
+decoding a 2 KB embedding blob on every row -- **4x what SQLite would charge to
+answer the question itself**. 50 ms once at brain start, bounded by the cap, is
+affordable beside a start that already waits minutes on the engines, so this
+lands as ruled. The cheaper form needs either a fifth store method or a
+projection argument on `query`, and `acl.py` refuses a fifth method BY DESIGN
+(0011: "whoever reaps the rows is a decision task 32 Part A.2 has to make"), so
+that is a store-contract change for planning to rule and not something to slip
+into a counter fix.
+
+Four tests, and the three that assert the new behaviour were **watched to fail on
+the pre-C.12 code**: the flipped pinning test (a real 0 when nothing was dropped,
+1 when a bank was), banks-not-rows, the capped scan declaring itself, and a read
+failure on the expired side leaving the live banks loaded.
+
 ## What Part C learned about its own instruments
 
 Four findings that are not about the console at all. They are recorded here
