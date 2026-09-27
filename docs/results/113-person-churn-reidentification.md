@@ -1,3 +1,105 @@
+# Section 0: the state of the question (written 2026-09-27, task 112 C.15)
+
+*This file is 2,400 lines written by two boxes across five parts and three days.
+This section is for a reader arriving cold. Every number here comes from a
+section below and points at it; nothing was re-measured to write it.*
+
+## What the churn is
+
+The robot gives every face it sees a key. Sometimes **one person gets several
+keys inside a single visit** — they turn away, the light changes, a frame is
+dropped, and the next look mints a new identity instead of recognising the old
+one. That is the churn. 486 such pairs are in the record.
+
+Three things cause it, and they are not the three the brief expected:
+
+1. **THE MATCHING SURFACE MOSTLY DOES NOT EXIST.** Before two keys can be
+   compared, the first one needs a durable face vector — a *bank*. **360 of the
+   384 pids in the table (93.8 %) have none**, so there is nothing to compare
+   against; for **441 of 486 pairs (90.7 %) there is no cosine to take at all**.
+   A pid only gets a bank after 20 s of *attentive* dwell, and the only other
+   surface (`Person.evidence`) is thrown away 10 s after the visit ends and never
+   saved. **A visit shorter than that is unmatchable by anything, for ever, by
+   design.** (§0, §7)
+
+2. **PHANTOMS.** Ryan's own reading of the false ids was *"either my face in
+   different lighting or a hallucination of background detail or a picture on the
+   wall. Only a few were genuinely another person."* The store agrees with him:
+   **448 of 517 pids (86.7 %) were seen essentially once**, and **57 bearing
+   sites hold 311 pids** — one fixed thing minted many times, clustered at the
+   outer edge of the lens, **0 of them ever resolved to a name**. A picture on a
+   wall is **minted 1.0 s after it appears** and banks a durable prototype at
+   50 s, because the motion guard is wired to one status transition and not to
+   the mint. (A.2 §0, A.5.0)
+
+3. **DRIFT, and the bar is not where it looks.** Two boxes far apart are two
+   tracks and still one pid; **a second pid appears only when the embedder
+   disagrees**, below a measured **0.43**. That 0.43 is not `ANON_THETA` 0.48 —
+   it is the hysteresis bar, `theta − 0.05`, and it applies only within
+   **1.5 s**. A face returning later is judged at the full 0.48. (A.2's fork and
+   drift sections)
+
+## What is live on the robot
+
+These change **what is recorded**, not what the robot does. None of them is a
+policy choice.
+
+| | what it added | where |
+|---|---|---|
+| B.0 | the merge record survives a restart — the reader was destroying it | §B.0 |
+| B.0.1 | the ledger's two counters reach `tick_summary` instead of going stale at one of two paths | §A.3.2's correction |
+| B.0.2 | `person.minted`: **the cosine a refused match scored, which was retained nowhere at all** | §B.0.2 |
+| B.1 | the sub-threshold pose residual is carried instead of dropped, closing a blind band | §B.1 |
+| B.1.1 | `held` and `bumps_from_residual`, so B.1's fix has a witness of its own | §B.1.1 |
+| B.2 | the four pose columns on PERSON rows; object rows had them and person rows had neither half | §B.2 |
+| C.1 | `tools/churn_metric.py`, and a **pre-decision baseline filed before Ryan rules** | §C.1, §16 |
+| C.2 | the person page answers "why is this a new pid" | §C.2 |
+
+Riding gx10-1's next perception publish: **C.12** (the loader reports the banks
+its 14-day TTL dropped — it reported 0 whether none or all had gone) and
+**C.13** (a resolution carries its evidence: the vote window and the matcher's
+score and its gap to the next identity). Both are in results 112.
+
+## What is unexercised until a face appears
+
+Recorded as untested rather than as working, because a rule that cannot run yet
+is not a rule that works:
+
+- **`person.minted`'s cosine** needs a mint, so it says nothing until the next
+  stranger. Its fixtures call the writer; the live distribution is empty.
+- **B.2's pose columns** need a person row with a bbox and a head pose in the
+  same tick.
+- **C.13's evidence** needs a *resolution* — a face the gallery names — and the
+  426 historical rows cannot be back-filled.
+- **B.1.1 is the exception**, and deliberately: `held` moves on head motion
+  alone, so the blind-band fix can be seen working **without waiting for a
+  face**.
+
+## What waits on Ryan
+
+Three choices, each with a measured price and none of them taken:
+
+| the choice | what it buys | what it costs |
+|---|---|---|
+| **the mint guard** ("mint only at `unknown_stable` or `known`") | **a picture on the wall is never minted** | a real person's identity is **2.571 s late** (0.571 → 3.143 s). **Presence does not move**: both enter the room at 0.571 s (A.2's guard section) |
+| **the pair of constants**, `PROV_TTL_S` **and** `ANON_HYSTERESIS_WINDOW_S` | rejoining after a gap at all, *and* how far the face may have drifted. Today a face away >1.5 s and >10 s **cannot rejoin at any cosine**; the hold alone restores rejoining but only at 0.485; the pair gives 0.43 at every distance | a longer hold keeps more in memory. **Changing one is half a change** (A.2's "Option 2 priced as a PAIR") |
+| **the bank floor** (`ANON_WAKE_DWELL_S` 20 s) | **very little**: 5 s banks the predecessor on **17 more pairs of 486 (3.5 %)**; the dwell distribution is bimodal, p50 3.46 s and p75 223.2 s, so there is almost nothing between 5 and 20 s to catch | **it is not a re-identification knob with a privacy cost, it is one with a PHANTOM cost** — lowering it banks phantoms sooner and in greater number (A.3.4, A.2 §2) |
+
+And the finding that outranks all three: on **225 of the 343 measurable pairs
+(65.6 %)** the old face was *still live and matchable* when a new key was made
+anyway. **Neither option's mechanism was the binding constraint on those** —
+which is why B.0.2's cosine had to exist before any of this is decided. (A.3.0
+line 3, A.3.6)
+
+Two ceilings to read the above against: a surface that exists still has to clear
+`ANON_THETA` 0.48, and **33 of the 34 both-banked pairs sit below 0.38 today**;
+and `CONSOLIDATE_MIN_PAIRS` counts prototype **pairs**, so **only 38 of 486
+pairs** could ever satisfy it — the most-agreeing pair in the whole table
+(0.7256) is one that cannot. **Consolidate's 0.6 floor was never the binding
+constraint; the pair count was.** (§0, A.3.0 line 4)
+
+---
+
 # Results 113 Part A: the within-visit key-pair census. What the rows say, and where the brief is wrong
 
 gx10-1, 2026-09-26, read-only against the live store (`mode=ro`), no restart, no
