@@ -338,6 +338,13 @@ other worker's box; a brief names the box it is for.
   on a sentence already earned (task 55). Detaching the work and then
   polling it on a timer, or a foreground wait with a real ceiling, is
   the whole rule; detaching alone is half of it.
+  Its longest payment: on 2026-09-27 a stand-down's `/proc/*/cwd` walk found
+  a task 41 waiter (`until grep -q PULL_END= …; do sleep 15; done`) that had
+  polled for NINE DAYS, since 2026-09-18 04:23Z, on a log last written a
+  minute after it started and never carrying the string; the download had
+  finished by other means and nobody read the watcher. Every waiter carries
+  a ceiling, and a stand-down walks `/proc` for the repo's cwd rather than
+  trusting the unit list (gx10-1).
   Its fourth payment names the work most easily left in a watcher: a
   container's restart policy. On 2026-09-21 03:40Z the harness killed
   three watchers mid-boot at MemAvailable 52.98 GiB and 1.5 percent

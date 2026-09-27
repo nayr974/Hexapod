@@ -702,6 +702,27 @@ brief and the handoff, each line citing file and section; a two-line
 cross-reference at the top of each file names the other; merging them is a
 later item.
 
+## The two files are one (2026-09-27 16:53Z record; gx10-1, 5615f0ff); gx10-1 STOOD DOWN
+
+docs/results/111-phase-5-carried-items.md gained section 8 with gx10-2's three
+build records verbatim (+332, -0) under a dated header naming their origin
+and how to read them beside section 7; docs/results/111-phase-5-closure.md is
+a six-line pointer, the path kept because this brief and other documents
+cite it. The deletion check before the commit: all 315 lines of the three
+sections present as one contiguous block, the other 12 removed lines the old
+title and gx10-1's own superseded cross-reference. The four results
+citations (39, 40, 51, 57) point at the survivor and needed nothing; the
+two-file paragraph above is now history and stands as such. Stood down,
+verified by a /proc walk rather than asserted, which found a NINE-DAY-OLD
+WAITER of gx10-1's still polling: pid 933256, started 2026-09-18 04:23:08Z,
+`until grep -q PULL_END= bench/41/gx10-1/partD/arm2/pull.log; do sleep 15;
+done`, on a log last written 04:24 that day with 0 occurrences of the string;
+the task 41 download finished by other means and the watcher outlived the
+question by nine days; killed by PID, alive before and gone after. Left
+running on purpose: the engine's own memwatch.sh (not gx10-1's; the
+instrument a GB10 load's cost is read from) and the robot (brain 767360,
+perception 1264518, NRestarts 0, gate OPEN). The hourly check-in is paused.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
