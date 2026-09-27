@@ -1368,6 +1368,29 @@ could not be parsed and are unknown. RULED: re-run the four under the fixed
 harness and read the five, each result into results 112 beside the audit it
 confirms or corrects.
 
+## A TTL TIME BOMB in the test tree (2026-09-27 06:45Z record; gx10-1's read); C.10 RULED ahead of C.8's push
+
+test-orders on the live tree went red at 06:30:00.000Z: green at 06:12Z
+(6,711), green orders 1 and 2, red order 3 (06:27 to 06:34Z), red
+deterministically since, two tests in tests/rules/test_task35_repair.py. The
+`box` fixture hard-codes a bank stamped 2026-09-13T06:30:00.000Z;
+persons_store's 14-day drop is enforced at the read (persons_store.py:54-63;
+TTL_S 1,209,600 s); at 06:30:00Z today the bank stopped being retired-and-
+skipped and became expired, and `retired_banks_skipped` fell from 2 to 0.
+Established by exclusion: `find -newermt` over the repo and both state
+directories returned nothing between the green and the red, so the clock
+was the only variable; gx10-1 had it wrong twice first (order-dependence,
+then B.0's load change). Prediction stated to be checked: the fixture's
+2026-09-13T10:29:46.362Z and 10:40Z stamps arm at 10:29:46Z and 10:40Z
+today. The tree's push gate is red on every box until fixed; the 06:12:19Z
+restart predates the arming and is unaffected; nothing pending needs a
+restart. RULED C.10 for gx10-2, ahead of C.8's push: derive every stamp in
+the fixture from now minus a stated interval, seen to fail on the old
+fixture at today's clock; no skip, no xfail; then sweep tests/ (50 files
+carry September stamps) for literal stamps a TTL, linger, window or age
+reads against and derive those, count stated. Task 105 B.7's rule in the
+mirror, now a CLAUDE.md clause.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

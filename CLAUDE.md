@@ -1754,6 +1754,16 @@ other worker's box; a brief names the box it is for.
   the repository is made to define it, the defect is invisible from the side
   that wrote the tool, and the run names its population on green and red
   alike so a fallback cannot wear the gate's name in silence.
+  And the mirror of the `date.today()` trap: a fixture that HARD-CODES a
+  stamp which a TTL, a window or an age is read against arms on the calendar.
+  On 2026-09-27 at 06:30:00.000Z, between orders 2 and 3 of a green
+  test-orders run, two tests in tests/rules/test_task35_repair.py went red
+  and stayed red: the `box` fixture's bank stamped 2026-09-13T06:30:00Z
+  crossed persons_store's read-time 14-day TTL to the second, nothing on
+  disk having changed (task 112, gx10-1). A stamp a TTL reads is derived from
+  `now` minus a stated interval, never written as a literal; the sweep for
+  the shape is every literal stamp in tests/ (50 files carry September
+  stamps) that an expiry, linger or window reads against.
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one
