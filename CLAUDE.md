@@ -363,6 +363,13 @@ other worker's box; a brief names the box it is for.
   rejected it untested). A fallback known not to survive is not
   written as a fallback; the launch fails loudly and names the repair
   line.
+  And a `--collect` unit's verdict is read from ITS LOG (anchored `^FAILED `
+  and `^ERROR ` lines and the summary), never from `systemctl show` after
+  the fact: once the unit is garbage-collected the query returns DEFAULTS
+  (`Result=success`, `ExecMainStatus=0`) for a run that exited 1, and on
+  2026-09-27 that read sat beside four anchored FAILED lines in the log
+  (task 112 C.8's first orders run, gx10-2); `--collect` and a status query
+  are mutually exclusive instruments.
   A bulk download's disk need is the final size PLUS its working set
   (workers × the largest file: `hf` with `--max-workers 8` holds about
   60 GiB of partials for a 7.6 GiB-shard checkpoint), and a stopped

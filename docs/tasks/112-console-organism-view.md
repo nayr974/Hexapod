@@ -1454,6 +1454,26 @@ C.10's class with no perception publish. C.12 stands (read from code). The
 static-pass limit goes into pytest_clock_shift's docstring. CLAUDE.md's
 clause corrected in place, dated.
 
+## C.10 and C.8 ON ORIGIN (2026-09-27 08:20Z record; gx10-2, c104738d, three commits); the gate green again
+
+Union receipt after the rebase: lint clean (shadow-lint 478 files from git
+ls-files), 6,716 passed, three orders at 6,741 in 229 files, 0 anchored
+failures. C.10: the fixture's stamps derived from now plus the two the sweep
+caught (the mood series inside its 30-day window; the eight future wall
+bases); +400 added nothing over +180, so the residue out to thirteen months
+is five mtime artefacts and the six gaze/relay tests. C.8: `dropped` on
+/health's ambient block, brain-side, riding gx10-1's next gated restart,
+ordered for AFTER the 08:45Z nightly capture so its expected opener (child
+418435) is not swapped under it. A third commit, kept un-amended: a
+duplicate `from perception.persons import` line from running targeted tests
+and not `make lint` before committing. Two instrument faults, one now a
+CLAUDE.md clause: `systemctl show -p Result,ExecMainStatus` on a `--collect`
+unit returns defaults once the unit is gone (Result=success for a run that
+exited 1, read beside four anchored FAILED lines), so a transient unit's
+verdict is its log; and `rm -f` on a log systemd-run had opened. Next on
+gx10-2: the six gaze/relay tests' diagnosis, C.12, tools/pytest_clock_shift.py
+with `make test-clock` and the predicate in its docstring, C.9.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
