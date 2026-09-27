@@ -2124,6 +2124,46 @@ and the multiplication is the part worth keeping: one stub is a risk, eight
 copies of one stub is a guarantee that the type and its fixtures disagree
 eventually, and nothing warns.
 
+## C.14: a bench file is never a live dependency again
+
+`tests/rules/test_person_churn_sequences.py` loaded task 113's sweep harness by
+path out of `bench/113/gx10-2/sequences.py`. **That made a `bench/` file a live
+dependency of the suite**, which is the wrong shape in both directions at once:
+`bench/` is the frozen record of a run and is excluded from ruff for exactly that
+reason, so the harness was **unlinted and load-bearing**.
+
+C.13 is where it bit. Adding one field to `gallery.Match` broke the hand-written
+stub inside that harness and with it four tests, so the repair had to edit a file
+whose whole premise is that it does not change — and the deviation needed its
+reason written into the file to be defensible at all.
+
+The code is now `tests/rules/churn_sequences.py`, moved with `git mv` so its
+history follows, and the test imports it in one line (`from tests.rules import
+churn_sequences as S`, which keeps all 49 `S.` call sites reading as they did).
+The path-load it replaced was not a one-liner: it had to register the module in
+`sys.modules` **before** executing it, because `@dataclass` resolves annotations
+through `sys.modules[cls.__module__]` and a module executed while absent from
+that table fails on its first dataclass with a bare `AttributeError: 'NoneType'
+object has no attribute '__dict__'`. All of that care was the cost of the file
+being where it was.
+
+**The run's record did not move.** `bench/113/gx10-2/` keeps `sweeps.log` and
+`phantom.log` — the tables those runs produced — plus a `README.md` saying where
+the code went and why. The harness is still the sweep driver it was, now as
+`.venv/bin/python -m tests.rules.churn_sequences --sweep occlusion`, and
+`python_files = ["test_*.py"]` means pytest does not collect it.
+
+Two claims a move invalidates, both corrected in the same push rather than left
+for a reader to trip on: the test's own module docstring said "the harness lives
+in `bench/113/gx10-2/sequences.py`", and results 113's Part A.2 header now
+records the move, the date, the new command, and that every number below it was
+produced by that file at its old path. A results file is a claim about where
+things are as much as about what they measured.
+
+One thing the move revealed at no cost: under ruff the harness had exactly **one**
+error, an unsorted import block. 928 lines that had never been linted, and that
+is the whole bill.
+
 ## What Part C learned about its own instruments
 
 Four findings that are not about the console at all. They are recorded here

@@ -26,6 +26,28 @@ WHAT IS REAL HERE AND WHAT IS NOT:
 **EVERY SWEEP'S FIRST ROW IS A CONTROL** that must produce exactly one key. A
 sweep whose control splits is a harness that is wrong before it is trusted, and
 the runner refuses to report the rest of that sweep's rows.
+
+
+TASK 112 C.14: THIS FILE LIVES UNDER `tests/` BECAUSE A TEST IMPORTS IT.
+
+It was `bench/113/gx10-2/sequences.py`, loaded by path from
+`tests/rules/test_person_churn_sequences.py`, which made a bench file a LIVE
+DEPENDENCY of the suite: `bench/` is the frozen record of a run and is excluded
+from ruff for that reason, so this code was both unlinted and load-bearing. It
+surfaced in task 112 C.13 -- adding one field to `gallery.Match` broke the
+harness's hand-written stub and with it four tests, and the repair had to edit a
+file whose whole premise is that it does not change.
+
+The run's RECORD stays where it was: `bench/113/gx10-2/` keeps `sweeps.log` and
+`phantom.log`, the tables those runs produced, and a note pointing here. The
+code moved; the receipt did not.
+
+Still runnable as the sweep driver it was:
+
+    .venv/bin/python -m tests.rules.churn_sequences --sweep occlusion
+
+`python_files = ["test_*.py"]` in `pyproject.toml`, so pytest does not collect
+this module; it is imported by the test that asserts its findings.
 """
 from __future__ import annotations
 
@@ -41,8 +63,8 @@ import numpy as np
 from perception.align import Pose
 from perception.detect_faces import Detection
 from perception.faces_stage import Face, FrameFaces
-from perception.ingest_head import FrameSlot
 from perception.gallery import Match
+from perception.ingest_head import FrameSlot
 from perception.people import PersonsStage
 from perception.pixel_scale import DECODED_H, DECODED_W
 

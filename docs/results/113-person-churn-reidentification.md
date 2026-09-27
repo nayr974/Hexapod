@@ -775,6 +775,15 @@ what value of which constant does the second key appear" is a sweep.
 **Every sweep's first row is a control that must produce exactly one person**,
 and the runner refuses to report the rest of a sweep whose control splits.
 
+> **The harness moved on 2026-09-27** (task 112 C.14). It is
+> `tests/rules/churn_sequences.py`, imported normally by
+> `tests/rules/test_person_churn_sequences.py`; it was
+> `bench/113/gx10-2/sequences.py`, loaded by path, which made a `bench/` file a
+> live dependency of the suite. The run's tables -- `sweeps.log` and
+> `phantom.log` -- stay in `bench/113/gx10-2/` with a note pointing at the code,
+> and every number below was produced by that file at that path. Re-run it as
+> `.venv/bin/python -m tests.rules.churn_sequences --sweep <name>`.
+
 ## 0. The phantom, which is Ryan's own case
 
 > "either my face in different lighting or a hallucination of background detail
