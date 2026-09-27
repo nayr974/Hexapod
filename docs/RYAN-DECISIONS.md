@@ -134,6 +134,10 @@ your return.
 - Looking at people (`LOOK_AT_PERSONS`) is off by your word; say when.
 - The embed half of the request-id check completes itself the first time you
   talk to the robot.
+- The robot's face gallery holds one enrolled person (you). The new
+  "how close was the runner-up" evidence on each recognition can only say
+  something once a second person is enrolled; until then it reads as
+  "no second identity" by design. Whether to enrol anyone else is yours.
 
 ## Answered
 
