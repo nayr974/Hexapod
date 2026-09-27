@@ -1175,7 +1175,11 @@ other worker's box; a brief names the box it is for.
   days of rows say so; `boundary_0400` is a different job at 11:00Z), and a
   watcher armed at 04:00Z would have concluded the nightly did not run
   (task 113, gx10-1). A job's hour is read from its own record of past
-  runs and the scheduler's zone, never from `date -u` or `timedatectl`.
+  runs and the scheduler's zone, never from `date -u` or `timedatectl`;
+  and the record already held the refutation (results 53:3006 had
+  `boundary_0400` observed firing at 11:00:03Z three days earlier), so the
+  observed stamp is recorded beside every constant, and a constant is looked
+  up in the record before it is reasoned from.
 - A query result is read in the same call as the sentence that quotes
   it, the clock rule's twin: a stale reading does not announce itself,
   it keeps being repeated with the confidence of the call that made
