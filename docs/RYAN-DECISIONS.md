@@ -66,12 +66,19 @@ third of what the robot sees from its usual spot, left or right?
 ### 5. The two deleted engine logs (tasks 61 and 64)
 **What was done:** two engine container logs held in memory on the brain box
 for your decision were deleted unread by the brain box's own clean-up sweep
-on 2026-09-26 at 14:49Z. The hold rested on a date comparison that the box's
-own earlier commit had moved. Both memory recordings they sat beside were
-already saved. The files were 1.37 MB of engine console output that nobody
-had read, so what was lost is the possibility of reading them, not known
-content. The outcome is the one I had recommended, but the decision was
-yours and was taken for you by accident.
+on 2026-09-26 at 14:49Z. The hold was not a named list; it was the sweep's
+own rule ("keep a folder whose contents are newer than its task's last
+commit"), and the same operation, while rescuing the memory recordings OUT
+of those two folders, made a commit that moved that date past their
+contents. The sweep then removed 31 folders where its dry run had said 29,
+and the mismatch was read after the deletion, not before; a stop was
+available and was read too late. Both memory recordings were already saved.
+The files were engine console output nobody had read (672 KB and 699 KB in
+the listing taken before the deletion), so what was lost is the possibility
+of reading them, not known content. The outcome is the one I had
+recommended, but the decision was yours and was taken for you by accident.
+A hold is now an explicit list, and a count that differs from its dry run
+stops before the first deletion.
 **Nothing to decide;** here so you know.
 
 ### 6. The muted microphone
@@ -89,14 +96,19 @@ env at deploy), and the daemon bind (task 111 E.3).
 **What:** the organism view is live: Home with the six-domain map (World,
 Perceive, Feel, Think, Act, Remember), a page per domain, object and person
 detail pages, charts on Feel and Act, the robot controls under Settings.
-Screenshots were sent with invented numbers. Your reading is the acceptance;
-say what is wrong or missing.
+Screenshots were sent with invented numbers. Landed after the screenshots,
+so look for them: the rhythm heat row on Think (two rows of 24 hours,
+hatched where the nightly has never seen that hour), the Think page's
+curiosity count card and reverie card, and a "Why this pid" card on each
+person's page. Your reading is the acceptance; say what is wrong or missing.
 
 ### 9. Your ear on the speech changes
-**What:** live since 2026-09-26 03:36Z: the tag-first cue protocol (task 109),
-the two-line recap of the robot's last reply in its prompt (task 110), short
-timestamps in the conversation log, the second-pass transcriber (task 108),
-and the empty-final fix. Say whether the robot references its own previous
+**What:** live at three restarts: the two-line recap of the robot's last
+reply in its prompt and the short timestamps in the conversation log (task
+110) since 2026-09-25 23:27Z; the empty-final fix since 2026-09-26 01:45Z;
+the second-pass transcriber (task 108) since 2026-09-26 03:36Z; the tag-first
+cue protocol (task 109) since its landing on 2026-09-25 evening. Say whether
+the robot references its own previous
 line correctly, whether transcription is better, and whether anything reads
 worse.
 
@@ -104,21 +116,33 @@ worse.
 **What:** the robot now aims a look in its body frame when the object's row
 carries a pose (task 111 D.6). Ask it to look at something it has seen since
 2026-09-26 14:01Z; older rows fall back to the old behaviour. The log line
-says `in body` when the fix applied.
+says `in body` when the fix applied. To see the correction itself, the
+object must have been seen WHILE THE HEAD WAS TURNED: with the head centred
+the corrected aim and the old aim are the same number, so `in body` alone
+proves the plumbing, not the aim.
 
 ### 11. What [LOOK:] should mean, and the empty-room camera gate (task 111 E.8, E.9)
 **E.8:** the robot's look tool fails when the named object has not been seen
 in the last 60 s. Recommended: look toward where it was last seen.
-**E.9:** a lever is built and off that stops the camera describer firing on
-an empty room (motion without presence), with about a 20-minute grace after
-the last person leaves. Turning it on is a knob flip. An empty room cost an
-engine-hour a day before.
+**E.9:** a lever is live and off (since today's 13:18Z perception restart)
+that stops the camera describer firing on an empty room (motion without
+presence), with about a 20-minute grace after the last person leaves.
+Turning it on is a knob flip. Measured: an empty room fired the describer
+1,286 times in 7.5 hours, 1,264 finding nothing, about an engine-hour per
+7.5 hours, so two to three engine-hours over a mostly empty day. Of the 22
+real empty-room events, 21 fell within seventeen minutes of the last person
+leaving and one came later in 7.5 hours; the grace keeps 21 of 22 and drops
+seven hours of nothing.
 
 ### 12. A short camera recording for task 113
 **What:** when convenient and in front of the robot, one recording of you
-arriving, turning your head away and back, stepping out of frame and back
-within ten seconds, and standing still while the robot pans. It replays
-through the real pipeline to prove the identity fixes. Not held for.
+arriving, turning your head away and back, stepping out of frame twice (once
+for about a second, once for 30 to 60 seconds) and returning, and standing
+still while the robot pans. The two gap lengths matter: today's evidence
+lives 10 seconds and the lenient match window 1.5 seconds, so a gap under
+ten seconds rejoins you today and would prove nothing, while a 30 to 60
+second gap is exactly what item 2 would change. It replays through the real
+pipeline to prove the identity fixes. Not held for.
 
 ### 13. The rest gate's first wake
 **What:** the sleeping gate is enforcing (task 111). Its first real stir and
