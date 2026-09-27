@@ -44,8 +44,7 @@ import numpy as np
 import pytest
 from brain.store import Store
 from perception.gallery import load_gallery
-from perception.persons import ABSORB_MIN_COS, AnonLedger
-from perception.persons import TTL_S
+from perception.persons import ABSORB_MIN_COS, TTL_S, AnonLedger
 from perception.persons_store import LedgerStore, vector_bytes
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
