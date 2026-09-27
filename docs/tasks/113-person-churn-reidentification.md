@@ -1003,6 +1003,31 @@ seconds from 08:45:00.673Z, at the Vancouver cron's hour, the first live
 confirmation of yesterday's 04:00 correction. test-orders started 08:45:39Z
 after the capture; the gated restart for C.8 follows it.
 
+## PERCEPTION PUBLISH 3 TAKEN (2026-09-27 13:23Z record; gx10-1's step line 13:18:27Z; tree edc40841; child 1264518): C.12 live and predicted; C.13 live and unexercised; a correction to the record
+
+All four gates on the publishing tree first, sequentially (lint; 6,732
+passed; three orders at 6,754; test-clock OK with the same five artefacts).
+Every pre-check gated. Perception child 3851332 to 1264518, knobs off its
+environ, no brain restart. C.12's first live figure, from the new child's own
+`tick_started` row (the load record is handed into the boot row's `stages`
+at tick.py:1385, found by walking): persons 6, prototypes 29,
+retired_banks_skipped 16, expired 2, and the 2 was PREDICTED before it was
+read (`count(DISTINCT person_key) WHERE last_seen < now - 14 d` gives 2 of
+24 banks); 16 + 2 = 18 reconciles with A.3's `18, 0`, the same two banks
+re-bucketed by the clock. CORRECTION, gx10-1's own and now the record's: the
+claim that `expired: 0` "made the time bomb opaque" was WRONG; on
+2026-09-26 there were genuinely zero expired banks (the two crossed since,
+now 14.33 and 14.15 days old), so A.3's zero was true for its moment, the
+defect real but LATENT, a counter correct until the first moment it
+matters, and the time bomb was the fixture's literal alone. C.13 is
+UNEXERCISED (no identity_resolved row since; none can appear without a
+face), and one of its six fields cannot fire on this box at all: `match_gap`
+is None for a one-label gallery by design, and the store holds one labelled
+person and one distinct label, so the discriminator the phantom question
+wanted most is structurally unavailable until a second person is enrolled;
+a future census must not read a column of None as a zero gap or as no
+writer. Seven live rules now wait on Ryan being in the room.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 13:23Z: PERCEPTION PUBLISH 3 (gx10-1, 13:18:27Z, child 1264518, tree edc40841, four gates first): C.12 live with its first figure, expired 2, predicted before read and reconciling with A.3's 18; C.13 live and unexercised, its match_gap structurally None until a second person is enrolled (one label in the gallery). Correction: yesterday's expired: 0 was TRUE for its moment (zero banks had crossed), the defect latent, not the cause of the time bomb's opacity. Seven live rules wait on Ryan being in the room
+
 ## 2026-09-27 13:07Z: 112 C.14 ON ORIGIN (gx10-2, 548c57c8): the churn harness moved under tests/ with its history, the bench path-load and its sys.modules workaround gone, both stale path claims corrected in the same push. Ruled C.15: a section 0 for results 113 (the state of the question, from the file's own numbers) and a cross-check of RYAN-DECISIONS entries 1 to 4 against it, discrepancies reported not edited
 
 ## 2026-09-27 12:32Z: 112 C.13 ON ORIGIN (gx10-2, 0ab3a03c): identity_resolved rows carry confidence, vote count and agreement (persisted from one window), and the gallery score and gap, the gap taken before the threshold filter and to a different LABEL (the obvious version would have been wrong twice), null for a one-label gallery. Eight hand-written Match stubs broke or would have; all build from the real class now (CLAUDE.md). C.14 ruled: the sequence harness's code moves under tests/ so bench stays frozen. The perception publish is due on gx10-1 with C.12 and C.13
