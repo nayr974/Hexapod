@@ -41,9 +41,11 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: scan returning a count and a distribution, never the keys, which are
     #: slugified from his conversation. `needs` says so on the response.
     "curiosity": {"key": "mind.curiosity", "items": "items",
+                  #: TASK 112 C.6: the scan now EXISTS and the reason names it.
                   "needs": "a state-prefix scan of `curiosity.%`: the "
                            "curiosities are one row each, not a list on this "
-                           "row, and their keys are his words",
+                           "row, and their keys are his words. "
+                           "`GET /api/mind/curiosities` is that scan",
                   "what": "open questions it has not resolved"},
     #: The field name was right; the SHAPE was not. `becoming.py:1352` keeps
     #: `opinions` as a DICT keyed by id, and the reader accepted only a list.
@@ -51,12 +53,21 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
                  "what": "positions it has formed"},
     "intentions": {"key": "mind.intentions", "items": "intentions",
                    "what": "what it means to do"},
-    #: `mind.reverie` HAS NO STATE ROW -- `mind/reverie.py` has a `WRITER` name
-    #: and no `STATE` constant, and its output lives as `curiosity.reverie-<id>`
-    #: rows. Same prefix-scan prerequisite as `curiosity`.
+    #: `mind.reverie` HAS A WRITER, and the comment that stood here saying it
+    #: had no state row was the no-writer claim made from a census (TASK 112
+    #: C.6, corrected): `mind/reverie.py` indeed declares a `WRITER` and no
+    #: `STATE` constant, but `reverie.py:84-87` hands `REVERIE` to
+    #: `loom.nightly_for`, whose `write_state(store, f"mind.{spec.name}", ...)`
+    #: at `loom.py:287` writes `mind.reverie` with `spec.writer` every nightly.
+    #: What the row carries is `last_nightly` -- a live-arm count against the
+    #: cap -- and NOT an `items` list, so this page's `items` stays wrong for
+    #: the same reason it was wrong before, and the reverie curiosities
+    #: themselves are still `curiosity.reverie-<id>` rows needing the scan.
     "reverie": {"key": "mind.reverie", "items": "items",
-                "needs": "a state-prefix scan of `curiosity.reverie-%`: there "
-                         "is no `mind.reverie` row at all",
+                "needs": "a state-prefix scan of `curiosity.reverie-%`: the "
+                         "arms are one row each, and `mind.reverie` carries "
+                         "`last_nightly`, not an items list. "
+                         "`GET /api/mind/curiosities` is that scan",
                 "what": "what it thought about when idle"},
     #: WAS `items: "beliefs"`; `mind/belief.py:115` writes `conjectures`, and a
     #: DICT keyed by cell rather than a list.
@@ -462,3 +473,239 @@ def _float_or_none(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return round(float(value), 4)
+
+
+# ----------------------------------------------- the curiosity prefix census
+
+#: Every `curiosity.<slug>` row is one curiosity, so this domain's count is a
+#: PREFIX CENSUS over `state` and not a field on a row. The keys are slugified
+#: from his conversation (`residents.curiosity_key`: "the memory tool's
+#: grammar, `curiosity.<slug>`, hyphenated"), so this route counts them and
+#: NEVER returns one -- the same rule the `state`-table census follows.
+CURIOSITY_PREFIX = "curiosity."
+
+#: Rows a single census may scan. The population is ~170 today; the cap is far
+#: above it so that hitting it is news, and `scan.capped` says so on the
+#: response rather than letting a capped scan be read as a population.
+CURIOSITY_SCAN = 5000
+
+#: A stamp this recent counts toward `last_day`.
+DAY_S = 86400.0
+
+#: THE ARM PREFIXES AND WHO WRITES THEM, established from the ARM SITE IN
+#: SOURCE and never from a census: a prefix nobody has armed yet counts 0
+#: exactly like one nobody can ever arm, and only the source tells them apart.
+#:
+#: `residents.ARM_PREFIXES` is `("loom-", "reverie-", "preoccupation-")` and
+#: its own comment says "`replay` and `belief` never arm a curiosity"; checked
+#: by the call sites, which are `loom.py:201` (the shared `apply`, reached with
+#: the `loom` spec and with `reverie.REVERIE` through `reverie.py:81`) and
+#: `preoccupation.py:515`. `belief.py` and `replay.py` call `arm_curiosity`
+#: zero times, so those two buckets report `n: null` and the reason -- a badge
+#: reading 0 because nobody writes the number is worse than one reading
+#: nothing, because 0 is a reading.
+CURIOSITY_BUCKETS: tuple[dict[str, Any], ...] = (
+    {"bucket": "plain", "prefix": None, "faculty": "mind.curiosity",
+     "writes": "curiosity.py:228 -> residents._write, via curiosity_key(question)",
+     "what": "a curiosity the live path noticed, keyed by its own slug"},
+    {"bucket": "loom", "prefix": "loom-", "faculty": "mind.loom",
+     "writes": "loom.py:201 (apply, LOOM spec) -> residents.arm_curiosity",
+     "what": "a reflective arm the loom opened"},
+    {"bucket": "reverie", "prefix": "reverie-", "faculty": "mind.reverie",
+     "writes": "reverie.py:81 -> loom.apply(REVERIE) -> residents.arm_curiosity",
+     "what": "a reflective arm reverie opened while idle"},
+    {"bucket": "preoccupation", "prefix": "preoccupation-",
+     "faculty": "mind.preoccupation",
+     "writes": "preoccupation.py:515 -> residents.arm_curiosity",
+     "what": "an arm a live concern opened"},
+    {"bucket": "belief", "prefix": "belief-", "faculty": None,
+     "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` holds "
+               "three and its comment says belief never arms a curiosity; "
+               "`belief.py` calls `arm_curiosity` zero times",
+     "what": "what belief would arm, if it armed anything"},
+    {"bucket": "replay", "prefix": "replay-", "faculty": None,
+     "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` holds "
+               "three and its comment says replay never arms a curiosity; "
+               "`replay.py` calls `arm_curiosity` zero times",
+     "what": "what replay would arm, if it armed anything"},
+)
+
+#: The two rows the faculties themselves write, as against their curiosities.
+#: `mind.reverie` EXISTS: `reverie.py:84-87` hands `REVERIE` to
+#: `loom.nightly_for`, whose `write_state(store, f"mind.{spec.name}", ...)` at
+#: `loom.py:287` writes it with `spec.writer`. Only its FIELD NAMES are
+#: carried -- `mind.curiosity.top_question` is his words and
+#: `resolved_refractory` is a dict keyed BY SLUG, so a nested key is a slug.
+CURIOSITY_RENDER_ROWS: tuple[dict[str, Any], ...] = (
+    {"key": "mind.curiosity", "writer": "mind.curiosity",
+     "writes": "curiosity.py:389,412 -> write_state(RENDER_STATE)",
+     "what": "the top question's salience and the resolved refractory"},
+    {"key": "mind.reverie", "writer": "mind.reverie",
+     "writes": "reverie.py:87 -> loom.nightly_for -> loom.py:287 write_state",
+     "what": "last night's live-arm count against the cap"},
+)
+
+
+def _bucket_of(body: str) -> str:
+    """Which bucket a key's body belongs to. `body` is never returned."""
+    for spec in CURIOSITY_BUCKETS:
+        prefix = spec["prefix"]
+        if prefix and body.startswith(prefix):
+            return str(spec["bucket"])
+    return "plain"
+
+
+class _Tally:
+    """Counts and ages for one bucket. Holds no key and no text."""
+
+    __slots__ = ("n", "newest", "oldest", "last_day", "no_stamp", "writers")
+
+    def __init__(self) -> None:
+        self.n = 0
+        self.newest: float | None = None
+        self.oldest: float | None = None
+        self.last_day = 0
+        self.no_stamp = 0
+        self.writers: set[str] = set()
+
+    def add(self, age: float | None, writer: Any) -> None:
+        self.n += 1
+        if isinstance(writer, str) and writer:
+            self.writers.add(writer)
+        if age is None:
+            #: A row whose stamp will not parse is counted in `n` and kept out
+            #: of the ages, and `no_stamp` says how many -- an age population
+            #: that silently shrinks is the fault this whole view exists to
+            #: avoid.
+            self.no_stamp += 1
+            return
+        self.newest = age if self.newest is None else min(self.newest, age)
+        self.oldest = age if self.oldest is None else max(self.oldest, age)
+        if age <= DAY_S:
+            self.last_day += 1
+
+    def row(self) -> dict[str, Any]:
+        return {"n": self.n, "newest_age_s": self.newest,
+                "oldest_age_s": self.oldest, "last_day": self.last_day,
+                "no_stamp": self.no_stamp,
+                "row_writers": sorted(self.writers)}
+
+
+def mind_curiosities(store: Any, *, now: float | None = None) -> dict[str, Any]:
+    """The `curiosity.` prefix census: counts and ages, never a key.
+
+    **THE KEYS ARE HIS WORDS AND THIS ROUTE NEVER RETURNS ONE.** A curiosity is
+    one `state` row whose key is slugified from the question he asked or the
+    thing the robot wondered, so a listing of them is a transcript in another
+    form. What is carried is how many there are per prefix, the newest and
+    oldest ages, how many were touched in the last day, and -- for a prefix
+    nothing writes -- the reason, so the page can say "nobody arms this"
+    instead of drawing a zero.
+
+    **`row_writers` is not the faculty.** Every one of these rows goes through
+    `residents._write`, which calls `store.set` directly with
+    `writer="mind.residents"` so the key keeps the memory tool's grammar
+    (`residents.py:449-455`), so the writer COLUMN reads `mind.residents` for
+    a loom arm, a reverie arm and a live curiosity alike. The faculty is the
+    prefix, and `faculty` on each bucket is read from that faculty's arm site
+    in source.
+    """
+    now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
+    absent: dict[str, str] = {}
+
+    rows: list[dict[str, Any]] = []
+    try:
+        rows = list(store.query("state", where={"key": {"like": f"{CURIOSITY_PREFIX}%"}},
+                                order="key", limit=CURIOSITY_SCAN + 1))
+    except Exception:  # noqa: BLE001 - a census shows what it can
+        log.warning("console: the curiosity census could not be read", exc_info=True)
+        absent["census"] = "the state table could not be read"
+
+    capped = len(rows) > CURIOSITY_SCAN
+    if capped:
+        rows = rows[:CURIOSITY_SCAN]
+        absent["scan"] = (
+            f"more than {CURIOSITY_SCAN} rows carry the prefix: every count "
+            "below is the scan's, not the population's")
+
+    tallies: dict[str, _Tally] = {str(s["bucket"]): _Tally() for s in CURIOSITY_BUCKETS}
+    total = _Tally()
+    for row in rows:
+        key = row.get("key")
+        if not isinstance(key, str) or not key.startswith(CURIOSITY_PREFIX):
+            continue
+        #: The body is read to pick a bucket and is then dropped on the floor.
+        age = _age(row.get("updated_at") or row.get("ts"), now)
+        writer = row.get("writer")
+        tallies[_bucket_of(key[len(CURIOSITY_PREFIX):])].add(age, writer)
+        total.add(age, writer)
+
+    buckets = []
+    for spec in CURIOSITY_BUCKETS:
+        name = str(spec["bucket"])
+        out: dict[str, Any] = {
+            "bucket": name,
+            "prefix": (CURIOSITY_PREFIX + spec["prefix"]) if spec["prefix"]
+                      else f"{CURIOSITY_PREFIX}<slug>",
+            "what": spec["what"],
+            "faculty": spec["faculty"],
+            "writes": spec.get("writes"),
+        }
+        if spec["faculty"] is None:
+            #: NO WRITER: `n` is null and the reason is the reading. The census
+            #: below found whatever it found, and if it ever finds a row here
+            #: the surprise is named rather than swallowed.
+            found = tallies[name].n
+            out.update({"n": None, "newest_age_s": None, "oldest_age_s": None,
+                        "last_day": None, "no_stamp": None, "row_writers": [],
+                        "reason": spec["reason"]})
+            if found:
+                out["unexpected_rows"] = found
+                absent[f"{name}.reason"] = (
+                    f"{found} row(s) carry a prefix source says nothing writes; "
+                    "the reason is now wrong and the writer must be found")
+        else:
+            out.update(tallies[name].row())
+        buckets.append(out)
+
+    render_rows = []
+    for spec in CURIOSITY_RENDER_ROWS:
+        try:
+            row = store.get("state", spec["key"])
+        except Exception:  # noqa: BLE001
+            log.warning("console: %s could not be read", spec["key"], exc_info=True)
+            row = None
+        body = _payload(row)
+        entry = {
+            "key": spec["key"],
+            "writer": spec["writer"],
+            "writes": spec["writes"],
+            "what": spec["what"],
+            "present": bool(row),
+            "age_s": _age((row or {}).get("updated_at") or (row or {}).get("ts"), now),
+            #: TOP-LEVEL FIELD NAMES ONLY. They are the writer's schema, not his
+            #: words; a nested key is not (`resolved_refractory` is keyed by
+            #: slug), so nothing below the top level is carried.
+            "fields": sorted(k for k in body if isinstance(k, str))[:40],
+        }
+        if not row:
+            absent[spec["key"]] = f"state {spec['key']} has no row yet"
+        render_rows.append(entry)
+
+    return {
+        "total": total.row(),
+        "buckets": buckets,
+        "render_rows": render_rows,
+        "scan": {"cap": CURIOSITY_SCAN, "scanned": len(rows), "capped": capped},
+        "day_s": DAY_S,
+        "absent": absent,
+        #: THE COLUMN, NOT THE PAYLOAD. `store.set` stamps `updated_at` from
+        #: the store's own clock on every write, so a row's age cannot be
+        #: forged from a field inside it and no writer can backdate one; it is
+        #: the row's last WRITE, which for a curiosity is when it was last
+        #: armed, spiked or decayed, not when the question was first asked.
+        "age_from": "the state row's `updated_at` column (its last write), "
+                    "falling back to `ts`; never a payload field",
+        "privacy": "counts and ages only; a curiosity's key is slugified from "
+                   "his words and is never returned, nor is any payload value",
+    }

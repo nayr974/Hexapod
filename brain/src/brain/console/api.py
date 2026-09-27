@@ -1005,6 +1005,24 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                              domain_views.ITEM_LIMIT, 1, domain_views.ITEM_LIMIT),
         )
 
+    @router.get("/mind/curiosities", summary="the curiosity prefix census: counts, never a key")
+    async def mind_curiosities(request: Request) -> dict[str, Any]:
+        """**Counts and ages by PREFIX over `state`. Never a key.**
+
+        A curiosity is one `state` row keyed `curiosity.<slug>`, and the slug is
+        made from his own words, so this route counts them by prefix and returns
+        no key, no question and no payload value. It answers what the domain
+        page cannot: how many there are, the newest and oldest ages, how many
+        were touched in the last day, and which prefixes nothing writes.
+
+        One bounded `state` scan plus two keyed reads. A prefix with no writer
+        in source answers `n: null` with the reason beside it, because a badge
+        reading 0 because nobody writes the number is worse than one reading
+        nothing -- 0 is a reading.
+        """
+        api.authorize(request)
+        return await asyncio.to_thread(domain_views.mind_curiosities, api.store)
+
     @router.get("/perception/objects", summary="located objects and what is known of their bearing")
     async def perception_objects(request: Request) -> dict[str, Any]:
         """The map's objects, with the bearing question answered honestly.

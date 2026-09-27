@@ -56,6 +56,8 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     # Task 112 B.2: the catalogue and one whitelisted series.
     # Task 112 B.3: the mind domains, the object list.
     ("GET", "/api/mind/domains"),
+    # Task 112 C.6: counts by prefix over `state`, never a key.
+    ("GET", "/api/mind/curiosities"),
     ("GET", "/api/mind/domain/{name}"),
     # Task 112 C.5: the rhythm baseline as a grid.
     ("GET", "/api/mind/rhythm"),

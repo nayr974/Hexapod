@@ -225,10 +225,14 @@ def test_a_domain_needing_a_capability_says_so_rather_than_showing_zero(seeded):
 
     `mind.curiosity`'s row is `{top_question, top_salience, ts,
     resolved_refractory}` and the curiosities are individual state rows keyed
-    `curiosity.<slug>`; `mind.reverie` has no row at all -- `mind/reverie.py`
-    has a WRITER name and no STATE constant. Both need a state-prefix scan this
-    route does not have, and an empty `items` list would read as a measurement
-    of nothing rather than as a missing capability.
+    `curiosity.<slug>`. `mind.reverie` DOES have a row -- the claim here that it
+    had none was a no-writer claim made from a census, and `reverie.py:87` hands
+    `REVERIE` to `loom.nightly_for`, which writes it (task 112 C.6) -- but the
+    row carries `last_nightly`, not an `items` list, so this page is wrong about
+    it either way. Both need a state-prefix scan THIS route does not have, and
+    an empty `items` list would read as a measurement of nothing rather than as
+    a missing capability. The scan is `/api/mind/curiosities`, and the reason
+    names it.
 
     The keys are slugified from his conversation, so a real card counts them by
     prefix and never lists them; the reason says that too.
@@ -239,6 +243,9 @@ def test_a_domain_needing_a_capability_says_so_rather_than_showing_zero(seeded):
         reason = body["absent"].get(f"{name}.items", "")
         assert reason.startswith("not served yet: needs "), (name, reason)
         assert "state-prefix scan" in reason, (name, reason)
+        #: The capability now exists, so the reason points at it rather than
+        #: leaving a reader to wonder whether anything ever will.
+        assert "/api/mind/curiosities" in reason, (name, reason)
 
 
 def test_goals_and_interests_are_not_whitelisted_at_all(seeded):

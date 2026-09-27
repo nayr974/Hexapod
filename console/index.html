@@ -1202,6 +1202,102 @@ const DOMAINS = [
               : null);
         }
       }],
+      //: Both cards below are drawn from ONE route. A curiosity is one `state`
+      //: row keyed `curiosity.<slug>`, the slug is made from his own words, and
+      //: `/api/mind/curiosities` counts them by prefix and returns no key --
+      //: so there is nothing here for a page to leak, and nothing it could
+      //: list even if it tried.
+      ["Curiosities", {
+        route: "/api/mind/curiosities",
+        load: () => api("/api/mind/curiosities"),
+        body: r => {
+          const t = r.total || {};
+          return el("div", null,
+            el("div", { class: "tiles" },
+              tile("curiosities", num(t.n)),
+              tile("newest", agoS(t.newest_age_s)),
+              tile("oldest", agoS(t.oldest_age_s)),
+              tile("touched today", num(t.last_day))),
+            table(["prefix", "what", "n", "newest", "oldest", "today"],
+              r.buckets || [], (b, c) => {
+                if (c === "prefix") return el("td", { class: "mono" },
+                  el("code", null, b.prefix));
+                if (c === "what") return el("td", { class: "wrap dim" }, b.what);
+                //: A PREFIX WITH NO WRITER READS NOTHING, NOT ZERO. The API
+                //: sends `n: null` and its own reason; drawing a 0 here would
+                //: be a reading of a number nobody writes, which is worse than
+                //: an empty cell because a reader believes it.
+                if (b.n === null || b.n === undefined) {
+                  if (c !== "n") return el("td", { class: "dim2" }, "\u2014");
+                  return el("td", { class: "dim2", title: b.reason || "" },
+                    "no writer");
+                }
+                if (c === "n") return el("td", { class: "mono" }, String(b.n));
+                if (c === "newest") return el("td", { class: "dim" }, agoS(b.newest_age_s));
+                if (c === "oldest") return el("td", { class: "dim" }, agoS(b.oldest_age_s));
+                return el("td", { class: "mono" }, String(b.last_day));
+              }),
+            (r.buckets || []).some(b => b.unexpected_rows)
+              ? el("p", { class: "note bad" }, "A prefix nothing writes has rows "
+                  + "in it. The reason above is wrong and the writer is unknown.")
+              : null,
+            el("p", { class: "note dim2" },
+              "Counts and ages only. A curiosity's key is slugified from what "
+              + "he said, so this card counts them by prefix and can never "
+              + "list one. Ages are the row's last write, not when the question "
+              + "was first asked. ",
+              el("code", null, "no writer"),
+              " is not zero: nothing in the mind arms that prefix \u2014 hover "
+              + "for the reason."),
+            r.scan && r.scan.capped
+              ? el("p", { class: "note bad" }, "More than " + r.scan.cap
+                  + " rows carry the prefix: every count above is the scan's, "
+                  + "not the population's.")
+              : null,
+            Object.keys(r.absent || {}).length
+              ? el("ul", { class: "note absent" }, Object.keys(r.absent).map(k =>
+                  el("li", null, el("code", null, k), " ", r.absent[k])))
+              : null);
+        }
+      }],
+      ["Reverie", {
+        route: "/api/mind/curiosities",
+        load: () => api("/api/mind/curiosities"),
+        body: r => {
+          const arms = (r.buckets || []).filter(b => b.bucket === "reverie")[0] || {};
+          //: `mind.reverie` DOES have a writer, and this card is where that was
+          //: worth checking: the domain map said it had no state row at all.
+          //: `reverie.py:87` hands REVERIE to `loom.nightly_for`, whose
+          //: `write_state` at `loom.py:287` writes it every nightly -- carrying
+          //: `last_nightly`, a live-arm count against the cap, and no items.
+          const row = (r.render_rows || []).filter(x => x.key === "mind.reverie")[0] || {};
+          return el("div", null,
+            el("div", { class: "tiles" },
+              tile("arms open", arms.n === null || arms.n === undefined
+                   ? "\u2014" : String(arms.n)),
+              tile("newest arm", agoS(arms.newest_age_s)),
+              tile("oldest arm", agoS(arms.oldest_age_s)),
+              tile("nightly row", row.present ? agoS(row.age_s)
+                   : el("span", { class: "dim2" }, "none yet"))),
+            el("p", { class: "note dim" },
+              "Reverie's output is not a list on a row: each thought it opens is "
+              + "its own ", el("code", null, "curiosity.reverie-<id>"),
+              " state row, so the count above is a prefix census. ",
+              el("code", null, "mind.reverie"),
+              " is the row reverie writes about itself \u2014 ",
+              row.present
+                ? el("span", null, "it carries ",
+                    (row.fields || []).map(f => badge(f, "")),
+                    " and no items list.")
+                : el("span", { class: "dim2" }, "the nightly has not run yet."),
+              " Written by ", el("code", null, row.writer || "?"), " at ",
+              el("code", null, row.writes || "?"), "."),
+            el("p", { class: "note dim2" },
+              "What a reverie SAYS is the robot's and his. This card carries "
+              + "how many and how old, and the field names of one row, which "
+              + "are the writer's schema and not anybody's words."));
+        }
+      }],
       ["Rhythm row", stateRow("mind.rhythm_now")],
       ["Preoccupation", stateRow("mind.preoccupation", (j, kv) => el("div", null, kv,
         el("p", { class: "note" }, "The row is shown as it is stored. ",

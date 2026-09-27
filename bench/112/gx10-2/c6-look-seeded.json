@@ -1,0 +1,133 @@
+{
+ "cards": [
+  "Domains",
+  "Rhythm",
+  "Curiosities",
+  "Reverie",
+  "Rhythm row",
+  "Preoccupation"
+ ],
+ "errs": 0,
+ "curiosities": {
+  "present": true,
+  "err": null,
+  "loading": false,
+  "tiles": [
+   {
+    "k": "curiosities",
+    "v": "6"
+   },
+   {
+    "k": "newest",
+    "v": "38s ago"
+   },
+   {
+    "k": "oldest",
+    "v": "3d ago"
+   },
+   {
+    "k": "touched today",
+    "v": "5"
+   }
+  ],
+  "rows": [
+   [
+    "curiosity.<slug>",
+    "a curiosity the live path noticed, keyed by its own slug",
+    "2",
+    "38s ago",
+    "38s ago",
+    "2"
+   ],
+   [
+    "curiosity.loom-",
+    "a reflective arm the loom opened",
+    "2",
+    "38s ago",
+    "3d ago",
+    "1"
+   ],
+   [
+    "curiosity.reverie-",
+    "a reflective arm reverie opened while idle",
+    "2",
+    "38s ago",
+    "38s ago",
+    "2"
+   ],
+   [
+    "curiosity.preoccupation-",
+    "an arm a live concern opened",
+    "0",
+    "-",
+    "-",
+    "0"
+   ],
+   [
+    "curiosity.belief-",
+    "what belief would arm, if it armed anything",
+    "no writer",
+    "\u2014",
+    "\u2014",
+    "\u2014"
+   ],
+   [
+    "curiosity.replay-",
+    "what replay would arm, if it armed anything",
+    "no writer",
+    "\u2014",
+    "\u2014",
+    "\u2014"
+   ]
+  ],
+  "placeholder": 0,
+  "titles": [
+   "nothing writes this prefix: `residents.ARM_PREFIXES` holds three and its comment says belief never arms a curiosity; `belief.py` calls `arm_curiosity` zero times",
+   "nothing writes this prefix: `residents.ARM_PREFIXES` holds three and its comment says replay never arms a curiosity; `replay.py` calls `arm_curiosity` zero times"
+  ],
+  "notes": [
+   "/api/mind/curiosities",
+   "Counts and ages only. A curiosity's key is slugified from what he said, so this card counts them by prefix and can never list one. Ages are the row's last write, not when the question was first asked. no writer is not zero: nothing in the mind arms that prefix \u2014 hover for the reason."
+  ],
+  "badges": [],
+  "absent": [],
+  "bad": 0
+ },
+ "reverie": {
+  "present": true,
+  "err": null,
+  "loading": false,
+  "tiles": [
+   {
+    "k": "arms open",
+    "v": "2"
+   },
+   {
+    "k": "newest arm",
+    "v": "38s ago"
+   },
+   {
+    "k": "oldest arm",
+    "v": "38s ago"
+   },
+   {
+    "k": "nightly row",
+    "v": "38s ago"
+   }
+  ],
+  "rows": [],
+  "placeholder": 0,
+  "titles": [],
+  "notes": [
+   "/api/mind/curiosities",
+   "Reverie's output is not a list on a row: each thought it opens is its own curiosity.reverie-<id> state row, so the count above is a prefix census. mind.reverie is the row reverie writes about itself \u2014 it carries last_nightly and no items list. Written by mind.reverie at reverie.py:87 -> loom.nightly_for -> loom.py:287 write_state.",
+   "What a reverie SAYS is the robot's and his. This card carries how many and how old, and the field names of one row, which are the writer's schema and not anybody's words."
+  ],
+  "badges": [
+   "last_nightly"
+  ],
+  "absent": [],
+  "bad": 0
+ },
+ "leak": false
+}

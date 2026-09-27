@@ -69,6 +69,8 @@ CONTRACT_PATHS = {
     "/api/overview",
     "/api/mind/domains",
     "/api/mind/domain/{}",
+    # Task 112 C.6: the curiosity prefix census.
+    "/api/mind/curiosities",
     "/api/mind/rhythm",
     # Task 23's four history views. They are in the contract's table and were
     # NEVER transcribed here, and nobody noticed because every one of them is
@@ -839,3 +841,62 @@ def test_the_volume_box_shows_the_knobs_own_default_before_it_reads_one(
     spec = next(s for s in knobmod.CATALOGUE if s.name == "robot.volume")
     assert f"max: 100, step: 1, value: {spec.value}" in script
     assert '/api/state/knobs/robot.volume' in script
+
+
+def test_the_curiosities_card_takes_the_no_writer_path_before_the_count(
+        script: str) -> None:
+    """Task 112 C.6, the same rule as the map's null badge, one card along.
+
+    `/api/mind/curiosities` sends `n: null` with a `reason` for a prefix nothing
+    in the mind writes (`curiosity.belief-`, `curiosity.replay-`), and 0 for one
+    that has a writer and no rows yet. The card must take the null path FIRST:
+    `String(null)` is "null" and `num(null)` is "-", and either drawn in the `n`
+    column would be a reading of a number nobody writes.
+    """
+    card = script.split('["Curiosities", {', 1)[1].split('["Reverie", {', 1)[0]
+    assert "b.n === null" in card, "the card does not test for a null count"
+    assert "String(b.n)" in card, "the card formats no count"
+    assert card.index("b.n === null") < card.index("String(b.n)"), \
+        "a null count can reach the formatter"
+    assert "no writer" in card, "the null cell says nothing about why"
+    assert "b.reason" in card, "the API's own reason is not read"
+    #: The surprise case: source says nobody writes the prefix and a row is
+    #: there anyway. The card says the reason has become wrong rather than
+    #: quietly drawing the count it was told not to trust.
+    assert "unexpected_rows" in card
+    #: And a capped scan is not passed off as a population.
+    assert "scan.capped" in card and "not the population's" in card
+
+
+def test_the_two_c6_cards_carry_no_key_and_say_so(script: str) -> None:
+    """A curiosity's state key is slugified from his own words, so the census is
+    counts by prefix and the cards print that rule where a reader sees it. The
+    only field either card draws from a row is `fields`, which is the WRITER's
+    schema (`last_nightly`), not anybody's words."""
+    cards = script.split('["Curiosities", {', 1)[1].split('["Rhythm row"', 1)[0]
+    #: Asserted as fragments that sit inside ONE string literal: the notes are
+    #: built by `+` concatenation, so a phrase spanning a boundary is absent
+    #: from the source and present on the page, which would fail for the wrong
+    #: reason.
+    assert "slugified from what" in cards
+    assert "can never " in cards and "list one" in cards
+    assert "not the writer's schema" not in cards
+    assert "writer's schema and not anybody's words" in cards
+    #: Ages are the row's last write, which is not when the question was asked,
+    #: and the card says which so nobody reads "3d ago" as the question's age.
+    assert "not when the question" in cards
+
+
+def test_the_reverie_card_names_the_writer_it_was_told_did_not_exist(
+        script: str) -> None:
+    """`MIND_DOMAINS` carried a comment saying `mind.reverie` had no state row at
+    all -- a no-writer claim made from a census. `reverie.py:87` hands `REVERIE`
+    to `loom.nightly_for`, whose `write_state` at `loom.py:287` writes it. The
+    card carries the writer and the site from the API so the claim on the page
+    is checkable, and it distinguishes "the nightly has not run yet" from "there
+    is no such row"."""
+    card = script.split('["Reverie", {', 1)[1].split('["Rhythm row"', 1)[0]
+    assert "row.writer" in card and "row.writes" in card
+    assert "row.present" in card, "the card cannot tell absent from empty"
+    assert "not run yet" in card
+    assert "curiosity.reverie-<id>" in card, "the card does not say where the arms live"

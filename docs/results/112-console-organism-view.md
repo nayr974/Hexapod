@@ -1322,10 +1322,189 @@ three is a transcription on purpose -- "a test that reads the value it checks
 asserts nothing" -- so the cost of adding a route is three edits and a gate that
 notices when it was two.
 
+## C.6: the curiosity census, and a "no writer" comment that was wrong
+
+**The writers, read first, and one of them was not where the code said.**
+
+| what | writer | where | what it writes |
+| --- | --- | --- | --- |
+| a plain curiosity | `mind.curiosity` | `curiosity.py:228` → `residents._write` | one `state` row per curiosity, keyed `curiosity.<slug>` by `residents.curiosity_key` |
+| a loom arm | `mind.loom` | `loom.py:201` (`apply`, LOOM spec) → `residents.arm_curiosity` | `curiosity.loom-<hex>` |
+| a reverie arm | `mind.reverie` | `reverie.py:81` → `loom.apply(REVERIE)` → `residents.arm_curiosity` | `curiosity.reverie-<hex>` |
+| a preoccupation arm | `mind.preoccupation` | `preoccupation.py:515` → `residents.arm_curiosity` | `curiosity.preoccupation-<id>` |
+| the curiosity render row | `mind.curiosity` | `curiosity.py:389,412` → `write_state(RENDER_STATE)` | `mind.curiosity` = `{top_question, top_salience, ts, resolved_refractory}` |
+| **the reverie nightly row** | **`mind.reverie`** | **`reverie.py:87` → `loom.nightly_for` → `loom.py:287` `write_state`** | **`mind.reverie` = `{last_nightly: {date, faculty, live_arms, cap}}`** |
+
+**`mind.reverie` has a writer, and the comment in `MIND_DOMAINS` saying it had
+none was the census fault inherited as documentation.** The comment (written at
+B.5) read "`mind.reverie` HAS NO STATE ROW -- `mind/reverie.py` has a `WRITER`
+name and no `STATE` constant", and the first half is true: there is no `STATE`
+constant in that file. But `reverie.py:84-87` hands `REVERIE` to
+`loom.nightly_for`, and loom's shared nightly writes `f"mind.{spec.name}"` with
+`spec.writer` at `:287` — so the row exists every night the faculty runs, and
+`reverie.nightly()` reproduces it in four lines. This is `world.camera_ok`'s
+fault exactly (gx10-1, the same day): a "no writer" comment is a claim and is
+checked against the writer's source like one. The corrected comment, the
+corrected test docstring and the reproduction are in this push.
+
+What the row does **not** carry is an `items` list, so the domain page was wrong
+about `reverie` either way — for a different reason than the one written down.
+
+**`row_writers` is not the faculty, and that is not a detail.** Every
+`curiosity.` row goes through `residents._write`, which calls `store.set`
+directly with `writer="mind.residents"` — deliberately, and its own comment says
+why: "a curiosity row is the memory tool's key (`curiosity.<slug>`) and must NOT
+take the mind's prefix", because `write_state` would prefix it. So the `writer`
+COLUMN reads `mind.residents` for a loom arm, a reverie arm and a live curiosity
+alike, and a page that labelled the faculty from it would be wrong on all three.
+Measured on the writer-built fixture: `row_writers == ["mind.residents"]` for
+every bucket. The faculty is the prefix, and each bucket carries the arm site in
+source (`faculty`, `writes`) so the claim is checkable the way it was made.
+
+### The route
+
+`GET /api/mind/curiosities` — counts and ages by prefix over `state`, never a
+key. Guarded by `api.authorize` (401 without the bearer token, asserted), one
+bounded `state` scan (`scan.cap` 5000, population ~170) and two keyed reads, off
+the event loop in a thread like the other mind routes.
+
+`total` and each `buckets[]` entry carry `n`, `newest_age_s`, `oldest_age_s`,
+`last_day` and `no_stamp`. Six buckets: the plain `curiosity.<slug>` rows, the
+three arm prefixes, and `belief-` and `replay-`.
+
+**`belief-` and `replay-` answer `n: null` with the reason, not 0.**
+`residents.ARM_PREFIXES` holds three prefixes and its own comment says "`replay`
+and `belief` never arm a curiosity"; `belief.py` and `replay.py` call
+`arm_curiosity` zero times. That is a source reading, and it had to be: **a
+prefix nobody has armed yet counts 0 exactly like one nobody can ever arm**, so
+a census cannot tell them apart and only the call sites can. A 0 there would be
+a reading of a number nobody writes.
+
+And if a row ever turns up under one of them, the response says the reason has
+become wrong (`unexpected_rows` on the bucket, an entry in `absent`) rather than
+quietly printing the count it was told not to trust. Driven by a test that
+writes such a row with a bare `store.set` — there is no writer to call, which is
+the claim being guarded.
+
+**Ages are the row's `updated_at` COLUMN, not a payload field**, and the
+response says so in `age_from`. `store.set` stamps `ts` and `updated_at` from
+the store's own clock on every write, so a row's age cannot be forged from a
+field inside it and no writer can backdate one — which is also why the old-row
+fixture has to move the stamp by hand after calling the writer. It is the row's
+last WRITE (last armed, spiked or decayed), not when the question was first
+asked, and the card says which.
+
+**Nothing of his leaves the route.** A curiosity's key is slugified from the
+question, so the census counts by prefix and returns no key, no question and no
+payload value; the two `render_rows` carry top-level FIELD NAMES only, because
+`top_question`'s value is his and `resolved_refractory` is a dict keyed **by
+slug**. Asserted on the response and on the rendered DOM: the seeded question
+and both seeded slugs are absent from `document.body.textContent`.
+
+### The fixture, and the row that discriminates
+
+Built by calling `curiosity.add`, `residents.arm_curiosity` (per faculty) and
+`reverie.nightly` — six rows, no hand-written dict. Three of them exist to make
+a wrong census differ from a right one:
+
+* **`curiosity.looming-deadlines-in-the-calendar`**, a plain slug whose body
+  begins with a faculty's name and is **not** an arm, because the prefix is
+  `loom-` with the hyphen. A matcher written `startswith("loom")` files it under
+  the loom bucket and agrees with a correct one on every tidy row.
+* **an arm three days old**, so `last_day` (5) is smaller than `n` (6) and a
+  broken day filter cannot pass by agreeing with the total.
+* **no preoccupation arm at all**, so one bucket *with* a writer sits at 0 beside
+  two with no writer — which is exactly where a card that draws 0 for "no
+  writer" and one that draws nothing part.
+
+### Rendered, seeded and empty
+
+Two Think cards, both from the one route, headless Firefox at 1500x1400, 0 errors
+and no `loading` left on either card.
+
+Seeded (`curiosity.<slug>` 2, `loom-` 2, `reverie-` 2, `preoccupation-` 0):
+
+```
+curiosities 6 | newest 38s ago | oldest 3d ago | touched today 5
+curiosity.<slug>          2  38s ago  38s ago  2
+curiosity.loom-           2  38s ago  3d ago   1
+curiosity.reverie-        2  38s ago  38s ago  2
+curiosity.preoccupation-  0  -        -        0
+curiosity.belief-    no writer  —  —  —   (title: the reason, from the API)
+curiosity.replay-    no writer  —  —  —
+```
+
+Empty store: the four writer-backed buckets read **0** and the two writerless
+ones still read **no writer** — the two absences stay distinguishable with
+nothing in the table, which is the only place a view that conflates them shows
+it. `absent` lists both render rows as having no row yet, and the Reverie card's
+nightly tile reads `none yet` rather than an age.
+
+### Mutation audit
+
+15 mutants, **0 holes, 0 broken**, every one preceded by its named test on the
+unmutated file and both files diffed byte-for-byte against the harness's own
+snapshot afterwards (sha256 unchanged). Caught: a writerless prefix reporting 0;
+the arm prefix losing its hyphen; the age read from the payload; the day filter
+inverted; an unstamped row dropped from the count; the keys reaching the
+response; a render row carrying values instead of field names; reverie's render
+row dropped again; a capped scan not declared; an unexpected row swallowed; every
+bucket going null on an empty store; the faculty taken from the writer column;
+the card formatting a null count; the reverie card dropping the writer it names;
+and the domain reason no longer naming the route that now exists.
+
+### The size, after C.6
+
+| | value | cap | |
+| --- | --- | --- | --- |
+| bytes | 166,670 | 393,216 | 42.4 % |
+| gzipped | 49,079 | 98,304 | 49.9 % |
+| longest line | 522 | 600 | unchanged by every phase of Part C |
+| median line | 54 | | |
+| lines | 3,123 | | |
+
+### Three transcriptions, kept in step deliberately this time
+
+`docs/contracts/console-api.md`'s table, `test_console_spa.py`'s
+`CONTRACT_PATHS`, `test_console_api.py`'s `CONTRACT_ROUTES` — all three in the
+same edit, after C.5 found the third with the whole-tree gate.
+
+The contract's domain list was also stale in the other direction: it still
+named `goals` and `interests`, which B.5 removed from `MIND_DOMAINS` as names
+nothing can ever fill. A contract line is a claim about a live route, so it is
+corrected here with the reason.
+
+### Gates for C.6 (2026-09-27T04:38Z, this box's `date -u`)
+
+`make lint` clean. `make test` 6,668 passed, 25 skipped, 1 xfailed in 364.65 s.
+`make test-orders` three fresh seeds (1103982923, 767458378, 1923998910), each
+green and each collecting the same 6,693 tests in 227 files, finished
+04:37:55Z.
+
+The first attempt at the third gate died at exit 143 — my own `timeout 900` on
+three ~365 s runs, not the box (pressure 0.00, MemAvailable 53.3 GiB read in the
+same call). Re-run as a transient `systemd-run --user --unit=c6-orders --collect`
+service with its own log and a separate waiter polling `ActiveState`, so the work
+sat in its own cgroup and nothing that could be reaped was holding it — the
+detached-work rule, and the half of it that says the detached job needs a
+scheduled read.
+
+The scripts are `bench/112/gx10-2/c6_mutate.py` (the audit, with the bytecode
+fix), `c6_look.py` and `c6_server.py` (the render, loopback-only on 127.0.0.1,
+its own temp store, never the live one), and the two DOM reports
+`c6-look-seeded.json` and `c6-look-empty.json`.
+
+### Still open for planning
+
+Whether the loop-variable shadowing check becomes its own `tools/` lint in
+`tools/row_keys_lint.py`'s style, or stays held by tests only. `PLW2901` is
+enabled and demonstrably does not catch that shape (nor do `PLR1704`, `B020`,
+`A001`).
+
 ## What Part C learned about its own instruments
 
-Three findings that are not about the console at all. They are recorded here
-because each one made a check report success while proving nothing, and in every
+Four findings that are not about the console at all. They are recorded here
+because each one made a check report a verdict it had not earned, and in every
 case the thing that caught it was outside the check.
 
 **1. A mutation audit with a red baseline proves nothing and looks exactly like
@@ -1352,7 +1531,22 @@ panels stayed broken for a phase. A measurement that cannot tell nothing from
 something is this project's recurring fault; I wrote one into the instrument I
 was using to look for exactly that.
 
-The generalisation the three share is the one already in CLAUDE.md for processes
+**4. A same-size mutant inside one second tests the previous compile.** C.6's
+audit reported `HOLE the last-day filter is inverted` for a mutant the named
+test catches on its own in one command. CPython validates a `.pyc` on (source
+mtime in **whole seconds**, source size), and `<=` → `>=` changes neither, so
+the mutated file landed in the same second as the previous restore and pytest
+ran the **unmutated bytecode**. Most of the interesting mutants are exactly this
+shape. The failure was safe in that direction — a hole where there is none —
+but the same mechanism turns a mutant's leftover bytecode into a red baseline on
+the next mutant, or a false *catch* if the restore is what gets skipped. Every
+write in the harness now removes the matching `.pyc` and pushes the source's
+mtime forward; re-run, 15 of 15 caught. Found by re-applying the reported hole
+by hand, which is the same move as reading a report against its own log.
+
+The generalisation the first three share is the one already in CLAUDE.md for processes
 and holds: **the thing being checked has to be named and confirmed, not inferred
 from something that moves** -- a baseline assumed green, a file assumed
-untouched, a count assumed to mean rows.
+untouched, a count assumed to mean rows. The fourth is one step further out:
+the instrument edited one artefact and tested another, and nothing in its own
+output could have said so.
