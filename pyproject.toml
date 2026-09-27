@@ -136,7 +136,15 @@ extend-exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+#: `PLW2901` is `redefined-loop-name`: a loop variable overwritten INSIDE the
+#: body (`line = line.strip()`). Enabled after task 113 C.2, where a loop
+#: variable SHADOWED an outer local and the page served a person whose name and
+#: bearing came from a ledger event. **PLW2901 does not catch that shape** --
+#: probed directly, with both shapes in one file, it flags the overwrite and
+#: not the shadow, and `PLR1704`, `B020` and `A001` flag neither. It is enabled
+#: on its own merits (15 sites, all fixed in code, none by exclusion) and NOT
+#: as cover for the shadowing case, which has no ruff rule.
+select = ["E", "F", "I", "UP", "B", "PLW2901"]
 
 [tool.ruff.lint.per-file-ignores]
 # tests/rules/test_enrolment_wake_replay.py holds twelve E501s of two kinds and

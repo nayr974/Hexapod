@@ -848,8 +848,8 @@ def load_env_file(path: pathlib.Path) -> dict[str, str]:
         text = path.read_text(encoding="utf-8")
     except OSError:
         return values
-    for line in text.splitlines():
-        line = line.strip()
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")

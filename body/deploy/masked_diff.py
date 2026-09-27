@@ -26,13 +26,15 @@ def masked_lines(path: Path) -> list[str]:
     out = []
     for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
         m = KEY_RE.match(line.strip())
+        shown_line = line
         if m and not m.group("hash"):
             key = m.group("key")
             value, comment = split_value(m.group("value"))
             shown = mask(key, value)
             if shown != value:
-                line = f"{key}={shown}" + (f"  {comment}" if comment else "") + "\n"
-        out.append(line)
+                shown_line = (f"{key}={shown}"
+                              + (f"  {comment}" if comment else "") + "\n")
+        out.append(shown_line)
     return out
 
 

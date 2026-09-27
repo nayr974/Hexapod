@@ -118,8 +118,8 @@ def parse_multipart(content_type: str | None, body: bytes) -> dict[str, Part]:
     for segment in segments[1:]:
         if segment[:2] == b"--":  # the closing delimiter
             break
-        segment = segment[2:] if segment[:2] == b"\r\n" else segment
-        head, sep, data = segment.partition(b"\r\n\r\n")
+        stripped = segment[2:] if segment[:2] == b"\r\n" else segment
+        head, sep, data = stripped.partition(b"\r\n\r\n")
         if not sep:
             continue
         name = _NAME_PARAM.search(head)

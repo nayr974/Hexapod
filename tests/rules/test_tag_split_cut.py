@@ -147,8 +147,10 @@ def session_path(text_deltas, *, first_min_chars: int = FLOOR):
     """
     cutter = ClauseCutter(first_min_chars=first_min_chars)
     carry, at_head, out, tags = "", True, [], []
-    for delta in text_deltas:
-        delta, carry = carry + delta, ""
+    for raw_delta in text_deltas:
+        #: `delta` is what this tick EMITS; `raw_delta` is what arrived. The
+        #: carry is the reason they are different values and not one name.
+        delta, carry = carry + raw_delta, ""
         start = open_tag_at(delta)
         if start is not None:
             carry, delta = delta[start:], delta[:start]

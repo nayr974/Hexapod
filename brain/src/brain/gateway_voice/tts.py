@@ -1405,10 +1405,11 @@ class ClauseSilenceTrim:
             if remaining >= len(chunk):
                 remaining -= len(chunk)
                 continue
+            kept = chunk
             if remaining:
-                chunk = chunk[remaining:]
+                kept = chunk[remaining:]
                 remaining = 0
-            out.append(chunk)
+            out.append(kept)
         self._head_chunks = []
         self._head_buf = bytearray()
         return out
@@ -2189,12 +2190,13 @@ class Qwen3TtsEngine:
                         # comparable to.
                         seen_first_byte = True
                         note_engine_first_byte(len(chunk))
+                    pcm = chunk
                     if carry:
-                        chunk, carry = carry + chunk, b""
-                    if len(chunk) % 2:
-                        chunk, carry = chunk[:-1], chunk[-1:]
-                    if chunk:
-                        yield chunk
+                        pcm, carry = carry + pcm, b""
+                    if len(pcm) % 2:
+                        pcm, carry = pcm[:-1], pcm[-1:]
+                    if pcm:
+                        yield pcm
         except httpx.HTTPError as exc:
             raise TtsError(f"TTS backend unreachable: {exc}") from exc
 

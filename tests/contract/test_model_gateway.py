@@ -235,7 +235,8 @@ def build_app(state: StubState) -> FastAPI:
             done = False
             produced = 0
             try:
-                for item in state.script:
+                for raw_item in state.script:
+                    item = raw_item
                     if state.chunk_delay_s:
                         await asyncio.sleep(state.chunk_delay_s)
                     if continuous and "usage" not in item:
@@ -244,7 +245,7 @@ def build_app(state: StubState) -> FastAPI:
                         # `prompt_tokens_details` -- so `cached_tokens` is still
                         # only on the terminal usage chunk. Measured, not
                         # assumed (see `continuous_prompt_tokens`).
-                        item = dict(item, usage={
+                        item = dict(raw_item, usage={
                             "prompt_tokens": state.continuous_prompt_tokens,
                             "completion_tokens": produced,
                             "total_tokens": state.continuous_prompt_tokens + produced,

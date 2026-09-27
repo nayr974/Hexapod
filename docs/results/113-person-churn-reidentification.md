@@ -894,6 +894,99 @@ A harness whose two halves disagree about when `now` is measures its own seam.
 
 ---
 
+## The sweeps A.3 made central
+
+## The fork: geometry alone does not mint
+
+A.3's largest class is "the ledger held a face LIVE and minted another pid
+anyway". A spatial fork does **not** do it:
+
+    separation   same face          different face
+        60 px    1 track,  1 pid    1 track,  1 pid
+       140 px    2 tracks, 1 pid    2 tracks, 2 pids
+       400 px    2 tracks, 1 pid    2 tracks, 2 pids
+
+Two boxes far enough apart are two TRACKS, and the ledger still matches the
+second against the live pid and keeps one. **Two pids appear only when the
+embedder disagrees** — which points that class at the drift rather than at the
+geometry.
+
+## The drift: the split is at 0.43, not at `ANON_THETA`
+
+    cos 0.45  1 pid      cos 0.425  2 pids
+    cos 0.44  1 pid      cos 0.42   2 pids
+    cos 0.43  1 pid      cos 0.41   2 pids
+
+**The measured boundary is between 0.43 and 0.425, and `ANON_THETA` is 0.48.**
+
+**CORRECTION, from gx10-1's placement of this number (and my first reading of it
+was wrong).** I wrote that the visit's `evidence` carries the face below theta.
+The 0.43 is not that: it is rules 5's **hysteresis bar**, `theta -
+ANON_HYSTERESIS_OFFSET if recent else theta` (`persons.py:793`), and
+0.48 − 0.05 = 0.43 exactly. `recent` is **`ANON_HYSTERESIS_WINDOW_S` 1.5 s**,
+not `PROV_TTL_S` 10 s.
+
+My sweep drifts a face that is in frame on every tick, so `recent` is always
+true and the bar is always the lowered one — which is why 0.43 is what it
+measured. **A face returning after more than 1.5 s is judged at 0.48**, and the
+evidence being alive does not change the bar it is judged against.
+
+What that means for the option: **extending the hold alone moves the bar not at
+all.** `PROV_TTL_S` decides whether there is still something to match against;
+`ANON_HYSTERESIS_WINDOW_S` decides which bar it is matched at. They are a pair,
+and a change to one of them is half a change.
+
+## Option 2 priced as a PAIR, not a constant
+
+The cosine at which a face returning after `away` rejoins its own pid. Both
+constants are read from the module and put back, and every row says which
+values it ran at:
+
+    away     today (10 s, 1.5 s)   hold only (300 s, 1.5 s)   the PAIR (300, 300)
+     3 s          0.485                    0.485                    0.43
+    30 s          NEVER                    0.485                    0.43
+   120 s          NEVER                    0.485                    0.43
+
+(The search steps down in 0.005, so 0.485 is the last passing value and the
+boundary lies in [0.480, 0.485) — `ANON_THETA` exactly.)
+
+**Three readings, and the middle one is the correction.**
+
+* **Today**, a face away for more than the 1.5 s hysteresis window and more
+  than the 10 s hold cannot rejoin at ANY cosine. Its evidence is gone and
+  there is nothing to match against.
+* **The hold alone is not useless, and it does not move the bar.** It turns
+  "never" into "at theta" — the face can rejoin again at 30 s and at 120 s —
+  but it rejoins at **0.485**, because `recent` is false after 1.5 s and the
+  bar is the full one. gx10-1's "extending the hold alone moves the bar not at
+  all" is exactly right about the BAR, and the measurement adds that the
+  possibility of rejoining at all is restored.
+* **The pair** gives 0.43 at every distance: the hold keeps something to match
+  against, the window lowers what it is matched at.
+
+So the two constants buy different things and Ryan should be asked for both
+together: `PROV_TTL_S` buys **whether** a returning face can rejoin,
+`ANON_HYSTERESIS_WINDOW_S` buys **how far it may have drifted** when it does.
+
+## The mint guard's price
+
+"Mint only at `unknown_stable` or `known`", measured with none of it built: the
+two moments the rule would sit between are the mint today and the track first
+reaching a status the rule admits.
+
+    a picture on the wall        minted today 0.571 s   under the guard: NEVER
+    a real person, moving slowly minted today 0.571 s   under the guard: 3.143 s
+
+**The picture is never minted. A real person's identity is 2.571 s late.** And
+**presence does not move**: both enter the room at 0.571 s either way, because
+admission is counted over detections and has nothing to do with the mint. A
+person the robot cannot yet name is still a person in the room.
+
+That is the whole cost, and it is Ryan's to weigh: a couple of seconds before a
+stranger becomes an id, against a wall picture never becoming one at all.
+
+---
+
 # Part A.3: numbers on Ryan's two options (2026-09-26, gx10-1, read-only)
 
 Ruled after Part A was accepted (`7b87f853`): Part B is a decision about WHEN a
@@ -2018,95 +2111,6 @@ cannot answer for what the real class needs is a fake that has stopped standing
 in for it. The test's own subject, the `label` column, is untouched and must not
 start depending on a head pose to say what it says.
 
-## The fork: geometry alone does not mint
-
-A.3's largest class is "the ledger held a face LIVE and minted another pid
-anyway". A spatial fork does **not** do it:
-
-    separation   same face          different face
-        60 px    1 track,  1 pid    1 track,  1 pid
-       140 px    2 tracks, 1 pid    2 tracks, 2 pids
-       400 px    2 tracks, 1 pid    2 tracks, 2 pids
-
-Two boxes far enough apart are two TRACKS, and the ledger still matches the
-second against the live pid and keeps one. **Two pids appear only when the
-embedder disagrees** — which points that class at the drift rather than at the
-geometry.
-
-## The drift: the split is at 0.43, not at `ANON_THETA`
-
-    cos 0.45  1 pid      cos 0.425  2 pids
-    cos 0.44  1 pid      cos 0.42   2 pids
-    cos 0.43  1 pid      cos 0.41   2 pids
-
-**The measured boundary is between 0.43 and 0.425, and `ANON_THETA` is 0.48.**
-
-**CORRECTION, from gx10-1's placement of this number (and my first reading of it
-was wrong).** I wrote that the visit's `evidence` carries the face below theta.
-The 0.43 is not that: it is rules 5's **hysteresis bar**, `theta -
-ANON_HYSTERESIS_OFFSET if recent else theta` (`persons.py:793`), and
-0.48 − 0.05 = 0.43 exactly. `recent` is **`ANON_HYSTERESIS_WINDOW_S` 1.5 s**,
-not `PROV_TTL_S` 10 s.
-
-My sweep drifts a face that is in frame on every tick, so `recent` is always
-true and the bar is always the lowered one — which is why 0.43 is what it
-measured. **A face returning after more than 1.5 s is judged at 0.48**, and the
-evidence being alive does not change the bar it is judged against.
-
-What that means for the option: **extending the hold alone moves the bar not at
-all.** `PROV_TTL_S` decides whether there is still something to match against;
-`ANON_HYSTERESIS_WINDOW_S` decides which bar it is matched at. They are a pair,
-and a change to one of them is half a change.
-
-## Option 2 priced as a PAIR, not a constant
-
-The cosine at which a face returning after `away` rejoins its own pid. Both
-constants are read from the module and put back, and every row says which
-values it ran at:
-
-    away     today (10 s, 1.5 s)   hold only (300 s, 1.5 s)   the PAIR (300, 300)
-     3 s          0.485                    0.485                    0.43
-    30 s          NEVER                    0.485                    0.43
-   120 s          NEVER                    0.485                    0.43
-
-(The search steps down in 0.005, so 0.485 is the last passing value and the
-boundary lies in [0.480, 0.485) — `ANON_THETA` exactly.)
-
-**Three readings, and the middle one is the correction.**
-
-* **Today**, a face away for more than the 1.5 s hysteresis window and more
-  than the 10 s hold cannot rejoin at ANY cosine. Its evidence is gone and
-  there is nothing to match against.
-* **The hold alone is not useless, and it does not move the bar.** It turns
-  "never" into "at theta" — the face can rejoin again at 30 s and at 120 s —
-  but it rejoins at **0.485**, because `recent` is false after 1.5 s and the
-  bar is the full one. gx10-1's "extending the hold alone moves the bar not at
-  all" is exactly right about the BAR, and the measurement adds that the
-  possibility of rejoining at all is restored.
-* **The pair** gives 0.43 at every distance: the hold keeps something to match
-  against, the window lowers what it is matched at.
-
-So the two constants buy different things and Ryan should be asked for both
-together: `PROV_TTL_S` buys **whether** a returning face can rejoin,
-`ANON_HYSTERESIS_WINDOW_S` buys **how far it may have drifted** when it does.
-
-## The mint guard's price
-
-"Mint only at `unknown_stable` or `known`", measured with none of it built: the
-two moments the rule would sit between are the mint today and the track first
-reaching a status the rule admits.
-
-    a picture on the wall        minted today 0.571 s   under the guard: NEVER
-    a real person, moving slowly minted today 0.571 s   under the guard: 3.143 s
-
-**The picture is never minted. A real person's identity is 2.571 s late.** And
-**presence does not move**: both enter the room at 0.571 s either way, because
-admission is counted over detections and has nothing to do with the mint. A
-person the robot cannot yet name is still a person in the room.
-
-That is the whole cost, and it is Ryan's to weigh: a couple of seconds before a
-stranger becomes an id, against a wall picture never becoming one at all.
-
 ## 15. gx10-2's two A.3 lines, and the mechanism behind the 0.43 (2026-09-26)
 
 Both arrived from gx10-2's A.2 harness against the real module. Recorded with
@@ -2164,6 +2168,13 @@ the ceiling and the effect. It is also why the honest form of the recommendation
 a **pair** of constants — the hold and the hysteresis window — rather than one, and
 why neither is a policy choice about privacy: no additional face is kept on disk by
 either.
+
+# Part C (gx10-2): the instruments a decision needs
+
+Neither changes what the robot does. C.1 is how the decision is
+judged afterwards; C.2 is how a reader of one person's page is told
+why that pid exists. Both are console-and-tools work, so no
+perception publish rides on them.
 
 ## C.1: the acceptance instrument as a repo tool
 
@@ -2345,3 +2356,41 @@ becomes informative only on the after-read, against this baseline.
 The per-GAP_S table is included because results 111's own rule was that the number
 must not be an artefact of one boundary: the rate runs 0.1552 at GAP_S 10 to 0.2445
 at 60, monotone, so a decision judged at 30 should be re-read at all four.
+
+
+## The lint that followed C.2's bug, and what it does not hold
+
+`PLW2901` (`redefined-loop-name`) is enabled in `pyproject.toml`'s select.
+**15 sites found, all fixed in code and none by exclusion** -- `body/deploy`,
+`brain` (app, the console API, the console's multipart parser, `tts.py` three
+times, cron, the store), `perception/gaze_roundtrip`, and four in tests. Nearly
+all were the harmless `line = line.strip()` idiom; two were worth the care, and
+both are places where the two values really are different things:
+
+* **`tts.py`'s streaming loop**, where `chunk` was rebound twice as the
+  odd-byte carry folds in and out. The emitted value is `pcm` now: the loop
+  variable is what the socket yielded, `pcm` is what this tick sends, and the
+  carry is exactly why they are not one name. A live audio path, so the gate
+  did the verifying.
+* **`console/voice.py`'s multipart parser**, the same shape on a segment
+  boundary.
+
+**The rule does not hold C.2's bug, and the config says so.** `PLW2901` means
+"the loop variable is overwritten INSIDE the body"; C.2's was a loop variable
+SHADOWING an outer local that the code below still read. Probed directly, with
+both shapes in one file, `PLW2901` flags the second and not the first, and
+`PLR1704`, `B020` and `A001` flag neither. The rule is enabled on its own
+merits and **not as cover for the shadowing case**, which has no ruff rule --
+the comment beside the select list says that, so a later reader does not take
+the gate for holding something it does not.
+
+What would hold it is a bespoke check in the style of `tools/row_keys_lint.py`:
+an AST pass for "a `for` target that rebinds a name already bound in the
+enclosing function scope". Not built; it is a decision about the gate, not a
+defect fix.
+
+**One process note from the fixing.** I made a broken intermediate edit --
+referencing the renamed value before renaming the loop head, leaving the file
+inconsistent for one step. Ruff caught it on the next run, which is the
+argument for running the linter BETWEEN edits in a batch rather than after the
+batch.

@@ -1953,9 +1953,11 @@ def _substitutions(raw: Any) -> list[list[str]]:
     if not isinstance(raw, list):
         raise ConsoleError(422, "substitutions must be a list", {"got": type(raw).__name__})
     out: list[list[str]] = []
-    for index, entry in enumerate(raw):
-        if isinstance(entry, dict) and "from" in entry and "to" in entry:
-            entry = [entry["from"], entry["to"]]
+    for index, raw_entry in enumerate(raw):
+        entry = ([raw_entry["from"], raw_entry["to"]]
+                 if isinstance(raw_entry, dict)
+                 and "from" in raw_entry and "to" in raw_entry
+                 else raw_entry)
         if (
             not isinstance(entry, (list, tuple))
             or len(entry) != 2

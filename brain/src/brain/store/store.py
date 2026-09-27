@@ -536,9 +536,10 @@ class Store:
                 raise ColumnError(
                     f"{info.name} has no column {name!r}; columns are {', '.join(info.columns)}"
                 )
+            stored = item
             if (info.name, name) in _JSON_COLUMNS and item is not None:
-                item = json.dumps(item)
-            out[name] = item
+                stored = json.dumps(item)
+            out[name] = stored
         return out
 
     def _prepare_vector(self, table: str, payload: dict[str, Any]) -> dict[str, Any]:

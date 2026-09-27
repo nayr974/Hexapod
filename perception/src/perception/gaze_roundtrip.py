@@ -452,8 +452,8 @@ def read_journal(path: str | pathlib.Path) -> list[GazeFrame]:
     They are skipped here and are Capture 5's evidence, not this one's.
     """
     out: list[GazeFrame] = []
-    for line in pathlib.Path(path).read_text("utf-8").splitlines():
-        line = line.strip()
+    for raw_line in pathlib.Path(path).read_text("utf-8").splitlines():
+        line = raw_line.strip()
         if not line:
             continue
         try:

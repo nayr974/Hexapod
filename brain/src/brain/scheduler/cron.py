@@ -54,8 +54,8 @@ def _field(text: str, low: int, high: int, *, what: str) -> frozenset[int]:
 
 def _parse_field(text: str, low: int, high: int, *, what: str) -> frozenset[int]:
     values: set[int] = set()
-    for part in text.split(","):
-        part = part.strip()
+    for raw_part in text.split(","):
+        part = raw_part.strip()
         if not part:
             raise CronError(f"empty {what} field in {text!r}")
         body, _, step_text = part.partition("/")

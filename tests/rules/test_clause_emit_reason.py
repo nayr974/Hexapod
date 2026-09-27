@@ -132,8 +132,10 @@ def feed_as_deltas(cutter: ClauseCutter, text: str, *, at_head: bool = True, car
     session does.
     """
     out = []
-    for delta in deltas(text):
-        delta, carry = carry + delta, ""
+    for raw_delta in deltas(text):
+        #: `delta` is what this tick EMITS; `raw_delta` is what arrived. The
+        #: carry is the reason they are different values and not one name.
+        delta, carry = carry + raw_delta, ""
         start = open_tag_at(delta)
         if start is not None:
             carry, delta = delta[start:], delta[:start]
