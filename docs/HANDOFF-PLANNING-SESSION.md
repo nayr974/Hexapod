@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 02:42Z: gx10-2's PLW2901 (redefined-loop-name) enabled tree-wide with all 15 sites fixed in code, and its results 113 sections restructured (d7f4f96e). Check-in 02:41Z: gx10-2 active within the hour; gx10-1 last pushed 00:50Z and messaged ~01:00Z, one status message sent (holding for the 08:45Z nightly capture)
+
 ## 2026-09-27 01:41Z: 113 C.2, the person page's mint story, ON ORIGIN (gx10-2, 267bac39, merged c55664f8): brain-side console code, rides the next gated brain restart, nothing due for it alone. Check-in 01:41Z: both boxes active within the hour, no nudge
 
 ## 2026-09-27 00:57Z: the results sweep for "04:00" needs zero corrections (gx10-1): 78 mentions, all the day-boundary job, zoned as local where zoned; results 53:3006 had already recorded boundary_0400 firing at 11:00:03Z, the refutation sitting in the record all evening. CLAUDE.md's clause sharpened: a constant is looked up in the record before it is reasoned from
