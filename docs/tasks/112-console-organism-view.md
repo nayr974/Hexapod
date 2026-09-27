@@ -1612,6 +1612,29 @@ perception first, the step line reading the new child's load record
 fields from the new child's own pid; no brain restart is needed unless
 the brain reads the event's new fields (it does not today).
 
+## C.14 ON ORIGIN (2026-09-27 13:07Z record; gx10-2, 548c57c8); C.15 RULED
+
+The harness is `tests/rules/churn_sequences.py` (git mv, history kept), a
+three-line module import replacing a path-load that had to register the
+module in sys.modules before executing it because `@dataclass` resolves
+annotations through `sys.modules[cls.__module__]` (a discovery someone had
+already paid for and commented); bench/113/gx10-2/ keeps the logs and gains
+a README; the file is still the sweep driver as a module and pytest does not
+collect it. Two claims the move invalidated were corrected in the same push
+(the test's docstring; results 113's A.2 header now records the move, the
+date, the new command, and that every number below was produced at the OLD
+path), the results-sweep rule pointed at a path. Under ruff the 928
+never-linted lines had one error, an unsorted import. Receipt: lint clean at
+481 files, 6,730 passed, three orders at 6,755. RULED C.15 (gx10-2): a
+section 0 at the top of results 113, "the state of the question", written
+from the file's own numbers with no new reads: what the churn is (the
+surface, the phantoms, the drift), what is live (B.0 to B.2, B.1.1, C.1 and
+the instruments), what is unexercised until a face, and what waits on Ryan
+(the mint guard, the pair of constants, the bank floor), each with its
+section reference; then a cross-check of docs/RYAN-DECISIONS.md's entries 1
+to 4 against results 113's numbers, reporting any discrepancy to the
+planning session and editing that file never.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 13:07Z: 112 C.14 ON ORIGIN (gx10-2, 548c57c8): the churn harness moved under tests/ with its history, the bench path-load and its sys.modules workaround gone, both stale path claims corrected in the same push. Ruled C.15: a section 0 for results 113 (the state of the question, from the file's own numbers) and a cross-check of RYAN-DECISIONS entries 1 to 4 against it, discrepancies reported not edited
+
 ## 2026-09-27 12:32Z: 112 C.13 ON ORIGIN (gx10-2, 0ab3a03c): identity_resolved rows carry confidence, vote count and agreement (persisted from one window), and the gallery score and gap, the gap taken before the threshold filter and to a different LABEL (the obvious version would have been wrong twice), null for a one-label gallery. Eight hand-written Match stubs broke or would have; all build from the real class now (CLAUDE.md). C.14 ruled: the sequence harness's code moves under tests/ so bench stays frozen. The perception publish is due on gx10-1 with C.12 and C.13
 
 ## 2026-09-27 11:37Z: gx10-1 ran all four gates on 2424e936 (lint, 6,726, three orders, test-clock OK at all three offsets) sequentially rather than in parallel (two suites loading the box is how the intermittents surface), and the fast pair on 6b71a8cc. Its test-clock artefact population is exactly gx10-2's five, read from the per-shift logs not the OK line: all file-age assertions; the ROS2-style divergence did not recur. Full gates deferred to the tree that publishes (C.12 and C.13 together); the fast pair keeps the live tree verified meanwhile
