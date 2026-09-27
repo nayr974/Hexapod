@@ -111,8 +111,38 @@ class _StubFaces:
                                faces=list(faces), frame_wh=(DECODED_W, DECODED_H))
 
 
+#: THE RIG'S WALL BASE IS NOW MINUS A DAY, AND THE CONSUMER IS TICKED ON THAT
+#: CLOCK (task 112 C.11, diagnosed after the +180 sweep; the same fault as
+#: `tests/rules/test_perception_gaze.py`'s, which carries the long note).
+#:
+#: The base was the literal `1_800_000_000.0` (2027-01-15T08:00Z) and
+#: `deliver()` ticked the body's consumer with `bframes.iso_ms()`, the REAL
+#: clock, while every frame carried the rig's own stamps. `GazeConsumer.tick`'s
+#: docstring names the caller it expects (`Clock.wall_iso()`); the rig was a
+#: second clock-domain crossing where rules 19.3 allows exactly one. Nothing on
+#: the gaze path is wrong.
+WALL_AGO_S = 86_400.0
+
+
+def _wall_base() -> float:
+    import datetime as _dt
+
+    return _dt.datetime.now(_dt.UTC).timestamp() - WALL_AGO_S
+
+
+def _wire(at: float) -> str:
+    """A rig wall stamp in the wire shape the consumer and the brain use."""
+    import datetime as _dt
+
+    return bframes.iso_ms(_dt.datetime.fromtimestamp(at, _dt.UTC))
+
+
+WALL0 = _wall_base()
+
+
 def slot(*, fresh: bool = True, age_ms: float | None = 7.4,
-         arrived_at: float = 1_800_000_000.0) -> FrameSlot:
+         arrived_at: float | None = None) -> FrameSlot:
+    arrived_at = WALL0 if arrived_at is None else arrived_at
     return FrameSlot(frame=None, fresh=fresh, age_s=0.0 if fresh else 1.0,
                      camera="ok", camera_ok=True, dark_s=0.0, frozen_s=0.0,
                      frame_age_ms=age_ms, frame_arrived_at=arrived_at)
@@ -130,7 +160,7 @@ class Rig:
     def __init__(self, tmp_path, *, yaw_deg: float = 0.0, pitch_deg: float = 0.0,
                  keep: int = pgaze.DOCUMENT_FRAMES) -> None:
         self.mono = [1000.0]
-        self.wall = [1_800_000_000.0]
+        self.wall = [WALL0]
         self.head = [yaw_deg, pitch_deg]
         self.reporting = True
         self._seq = 0
@@ -164,7 +194,7 @@ class Rig:
         self._seq += 1
         return {"json": body_pose_row(
             yaw_deg=self.head[0], pitch_deg=self.head[1], moving=False,
-            ts="2026-09-14T11:00:00.000Z", received_at=self.wall[0],
+            ts=_wire(self.wall[0]), received_at=self.wall[0],
             seq=self._seq)}
 
     def head_at(self, *, yaw_deg: float, pitch_deg: float) -> None:
@@ -212,7 +242,8 @@ class Rig:
             VALIDATOR.validate(frame)      # the wire, checked a second time
             assert bframes.apply(self.state, frame) is True
             self.consumer.note_frame(frame)
-        self.consumer.tick(bframes.iso_ms())
+        #: THE RIG'S OWN CLOCK, not the process's -- see `WALL_AGO_S`.
+        self.consumer.tick(_wire(self.wall[0]))
         return frames
 
     def body_target_deg(self) -> tuple[float, float]:

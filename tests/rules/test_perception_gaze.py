@@ -94,8 +94,46 @@ class _StubFaces:
                                faces=list(faces), frame_wh=(DECODED_W, DECODED_H))
 
 
+#: THE RIG'S WALL BASE IS NOW MINUS A DAY, AND THE CONSUMER IS TICKED ON THAT
+#: CLOCK (task 112 C.11, diagnosed after the +180 sweep).
+#:
+#: The base was the literal `1_800_000_000.0` -- 2027-01-15T08:00Z -- and
+#: `deliver()` ticked the body's consumer with `bframes.iso_ms()`, which takes
+#: the REAL clock. `GazeConsumer.tick`'s own docstring says why that matters:
+#: "every deadline in 4.10 is measured from a `ts` the BRAIN wrote, and mixing
+#: that with a local monotonic clock would be a second clock-domain crossing --
+#: rules 19.3 records that the motion system has exactly one, and this is not
+#: it. The shell's `Clock.wall_iso()` is the caller." The rig was that second
+#: crossing: every frame carried the rig's 2027 stamps and the consumer was
+#: asked what time it was by the process.
+#:
+#: Today the base is ~110 days in the FUTURE, so a frame reads as not-yet-stale
+#: and the tests pass; at +180 days the real clock is 64 days PAST it, the
+#: targets read stale and six tests fail. NOTHING ON THE GAZE PATH IS WRONG --
+#: this is the fixture's own clock domain, which is why C.11 as first ruled
+#: (a defect in `ingest_head`) was withdrawn.
+WALL_AGO_S = 86_400.0
+
+
+def _wall_base() -> float:
+    import datetime as _dt
+
+    return _dt.datetime.now(_dt.UTC).timestamp() - WALL_AGO_S
+
+
+def _wire(at: float) -> str:
+    """A rig wall stamp in the wire shape the consumer and the brain use."""
+    import datetime as _dt
+
+    return bframes.iso_ms(_dt.datetime.fromtimestamp(at, _dt.UTC))
+
+
+WALL0 = _wall_base()
+
+
 def slot(*, fresh: bool = True, age_ms: float | None = 7.4,
-         arrived_at: float = 1_800_000_000.0) -> FrameSlot:
+         arrived_at: float | None = None) -> FrameSlot:
+    arrived_at = WALL0 if arrived_at is None else arrived_at
     return FrameSlot(frame=None, fresh=fresh, age_s=0.0 if fresh else 1.0,
                      camera="ok", camera_ok=True, dark_s=0.0, frozen_s=0.0,
                      frame_age_ms=age_ms, frame_arrived_at=arrived_at)
@@ -119,7 +157,7 @@ class Rig:
     def __init__(self, *, yaw_deg: float = 0.0, pitch_deg: float = 0.0) -> None:
 
         self.mono = [1000.0]
-        self.wall = [1_800_000_000.0]
+        self.wall = [WALL0]
         #: The head, and whether the brain is reporting it at all. A real body
         #: sends `pose` at 10 Hz with a monotonic `pose_seq`, so the rig mints
         #: one per read -- a rig that repeated a seq would be testing the
@@ -150,7 +188,7 @@ class Rig:
         self._seq += 1
         return {"json": body_pose_row(
             yaw_deg=self.head[0], pitch_deg=self.head[1], moving=False,
-            ts="2026-09-14T11:00:00.000Z", received_at=self.wall[0],
+            ts=_wire(self.wall[0]), received_at=self.wall[0],
             seq=self._seq)}
 
     def head_at(self, *, yaw_deg: float, pitch_deg: float) -> None:
@@ -172,7 +210,8 @@ class Rig:
             assert bframes.apply(self.state, frame) is True
             self.consumer.note_frame(frame)
         self.sink.frames.clear()
-        self.consumer.tick(bframes.iso_ms())
+        #: THE RIG'S OWN CLOCK, not the process's -- see `WALL_AGO_S`.
+        self.consumer.tick(_wire(self.wall[0]))
 
     def body_target_deg(self) -> tuple[float, float]:
         """The body's own answer, converted back through the body's own code.
