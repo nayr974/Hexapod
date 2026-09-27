@@ -1805,6 +1805,15 @@ other worker's box; a brief names the box it is for.
   recomputation of a value the writer derives from the same fields in one
   tick) is named and left alive, never closed with a fixture row no writer
   produces, which would be the invented-shape fault from the write side.
+  And a hand-written STUB of a writer's type is the fixture rule's fault
+  in a class: on 2026-09-27 one field added to `Match` raised AttributeError
+  in seven test files and a bench harness, each carrying its own stand-in
+  with the five fields the tracker happened to read, two broken at once and
+  six latent; the repair refused was `getattr(match, "gap", None)` in the
+  tracker, which would have made every future field read as absent in all
+  eight; every stub now builds from the real class (task 112 C.13, gx10-2).
+  And a bench file a test imports by path is a live dependency, not a frozen
+  record; harness code lives under tests/, bench/ keeps tables and receipts.
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one

@@ -1574,6 +1574,44 @@ face ids were false; the resolutions that named him from a picture need a
 score beside them before anyone tunes MATCH_THRESHOLD 0.4. The perception
 publish (gx10-1) then carries C.12 and C.13 together.
 
+## C.13 ON ORIGIN (2026-09-27 12:32Z record; gx10-2, 0ab3a03c); three things the reading changed; eight stubs; C.14 RULED; the perception publish is due
+
+Receipt on the union: lint clean at 480 files, 6,730 passed, three orders at
+6,755 in 230 files. Six fields on `person.identity_resolved`, counts and
+scores only, declared in both row_keys. (1) The vote count and agreement did
+not exist to be carried (`Track._update_status` kept only `best_mean` as
+`confidence`); persisted in the SAME statement group as `confidence` from one
+window so a row never pairs a mean from one tick with a share from another
+(the `runs`-row fault designed out). (2) The GAP did not exist and the
+obvious version would have been wrong twice: `Gallery.match` keeps only the
+winner and never scores a runner-up below MATCH_THRESHOLD, so the gap is
+taken BEFORE the threshold filter (a close runner-up under 0.4 is exactly
+the ambiguous case the field exists to show) and to the best score of a
+different LABEL, not a different key (`_labels` maps many keys to one
+person; a gap to his own second bank would read as ambiguity where there is
+none). (3) `match_gap` is null for a one-label gallery, never 0 (a zero gap
+is a dead heat; no second identity is not that). THE FAULT EXPOSED: eight
+hand-written `Match` stubs (seven test files, one bench harness) each with
+the five fields the tracker happened to read; two broke at once, six were
+latent. The repair not taken: `getattr(det.match, "gap", None)` in the
+tracker, which would have restored the silent divergence in all eight and
+made every future field read as absent. All eight now build from the real
+class. The one deviation: bench/113/gx10-2/sequences.py, task 113's frozen
+record, was updated because tests/rules/test_person_churn_sequences.py
+imports it BY PATH and it is therefore a live dependency of the suite.
+RULED: the update stands for today with its reason in the file; C.14
+(gx10-2, small): the harness CODE moves under tests/ (a shared helper the
+sequence test imports as a module), bench/113/gx10-2/ keeps only the tables
+and the run's receipt, so a bench file is never again a live dependency and
+stays frozen. The clause: one hand-written stub of a writer's type is a
+risk, eight are a guarantee the type and its fixtures disagree eventually
+with nothing warning. THE PERCEPTION PUBLISH is due on gx10-1 with C.12 and
+C.13 (0ab3a03c): pull, the full four gates on the publishing tree,
+perception first, the step line reading the new child's load record
+(`expired` with its DISTINCT count) and any identity_resolved row's six
+fields from the new child's own pid; no brain restart is needed unless
+the brain reads the event's new fields (it does not today).
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
