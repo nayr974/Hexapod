@@ -1168,6 +1168,18 @@ other worker's box; a brief names the box it is for.
   quoted it into three files before the hour was checked. A Pi line
   quoted beside a GX10 row is converted, not merely labelled, so a
   reader comparing two stamps never does the arithmetic.
+  The same fault INSIDE one host, 2026-09-27: the brain's scheduler reads
+  every cron line in `brain/src/brain/scheduler/jobs.yaml`'s `timezone:
+  America/Vancouver`, not the box's `Etc/UTC`, so "the nightly at 04:00"
+  was wrong twice (the nightly window is 01:45 Vancouver, 08:45Z, seven
+  days of rows say so; `boundary_0400` is a different job at 11:00Z), and a
+  watcher armed at 04:00Z would have concluded the nightly did not run
+  (task 113, gx10-1). A job's hour is read from its own record of past
+  runs and the scheduler's zone, never from `date -u` or `timedatectl`;
+  and the record already held the refutation (results 53:3006 had
+  `boundary_0400` observed firing at 11:00:03Z three days earlier), so the
+  observed stamp is recorded beside every constant, and a constant is looked
+  up in the record before it is reasoned from.
 - A query result is read in the same call as the sentence that quotes
   it, the clock rule's twin: a stale reading does not announce itself,
   it keeps being repeated with the confidence of the call that made
@@ -1617,6 +1629,12 @@ other worker's box; a brief names the box it is for.
   nominal p is reported as nominal, with the boundary it clears and the
   one it does not.
 - Review results by reading the files, then write the next brief.
+- Every question put to Ryan is appended to `docs/RYAN-DECISIONS.md` the
+  moment it is asked (what, the measured cost, the recommendation, what is
+  ready), in plain words, and moved to its "Answered" section with his words
+  verbatim when he rules; the handoff's return list points at that file
+  rather than repeating it (Ryan, 2026-09-26: "Keep a log of the decisions or
+  choices I need to follow up on as I am away right now").
 - A brief's operational verb (an install, a reload, a restart, a copy)
   is read against the target box's own files before it is written, and
   a verb that is right on one box is named as that box's. On 2026-09-23

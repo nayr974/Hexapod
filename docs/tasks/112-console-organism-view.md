@@ -710,7 +710,7 @@ The pull was docs only (112's code had arrived at the 10:42:11Z pull,
 is 15 retired_reason, `state.schema_version` 15, the only ledger index
 `ledger_source_ts`; and the nightly could not have applied it, because
 `git reflog --date=iso` puts 0016's file in the live tree at 10:42:11Z, six
-and a half hours after 04:00. D6 RESOLVES in HEAD (b3ca2c85 an ancestor;
+and a half hours after 04:00 (CORRECTED 2026-09-27 00:55Z: the nightly runs at 08:45Z, 01:45 Vancouver per jobs.yaml's timezone, and 04:00 Vancouver is the day-boundary job at 11:00Z; the file still arrived after the nightly's 08:45Z run, so the conclusion stands). D6 RESOLVES in HEAD (b3ca2c85 an ancestor;
 `_preoccupation_badge` at overview_views.py:143-158 reads `concerns`,
 requires a non-empty list, returns `{present, n, age_s}` off the freshest
 `last`): D6 CLOSED here; the card plan's line is gx10-1's to close when its

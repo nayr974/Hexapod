@@ -897,6 +897,96 @@ command whenever he rules; (2) the person page's MINT STORY: the
 score, the reason, status, motion flag, live-pid count) so he can see why
 each stranger was created; picker checked against the route first.
 
+## B.2, B.1.1, the pair sweep and C.1 ON ORIGIN (2026-09-26 23:42Z record; gx10-2: 0548c80b, merged 2af0bab0; e12244d0; all ancestors here)
+
+0548c80b carries B.2 (the four pose columns on person rows in room.py), B.1.1
+(`held` and `bumps_from_residual` in body_pose.py's HeadPoseMotion counters)
+and the pair sweep's harness rows. e12244d0 is C.1, the acceptance
+instrument as `tools/churn_metric.py` (316 lines) with
+`tests/rules/test_tools_churn_metric.py` (207) and a results 113 section.
+The second perception publish is now due on gx10-1 (B.2, B.1.1), then the
+gated brain restart for the person page's four fields; the first tick row's
+`held` and `bumps_from_residual` and the first person row's `yaw_frame` read
+from the new child's own pid. Then gx10-2's next is the person page's mint
+story.
+
+## PUBLISH 2 AND THE BRAIN RESTART TAKEN (2026-09-26 23:52Z record; gx10-1's step lines 23:49:31Z and 23:50:55Z; tree 16dc5dd3); B.1.1's first row
+
+Union receipt before the publish (lint clean, 6,648 passed, 0 anchored
+failures), the CODE verified present rather than the record. Perception:
+child 3577175 to 3851332, NRestarts 0, every pre-check gating (tree clean;
+perception.service directives identical, comments stripped; gate OPEN).
+Brain: child 3581007 to 3870436, 3 fds on the store, the directives-only
+unit check in its first use, schema 17. B.1.1's FIRST ROW from the new
+child's own pid (23:50:34Z): camera_motion shifts 804, skipped_no_pose 0,
+bumps 0, held 537, bumps_from_residual 0. So 537 of 804 shifts (67 percent)
+were sub-threshold and are now HELD; before B.1 every one was discarded; the
+blind band measured in a STILL room, where tiny deltas are expected but the
+count is what turns the 0.80 deg/s argument into a number.
+`bumps_from_residual` 0 is right for a still head and is the witness to read
+under a slow pan, untested until the head moves. persons.ledger still
+carries the ten counters. B.2 is live in code (room.py:1073 writes
+`body_yaw_deg` on the person path) and unexercised: 0 person rows written
+since the publish, room_now.people 0, the newest presence row
+2026-09-25T18:23:33Z, nobody in the room for 29 hours; object rows moved (118
+framed against 67 at 14:01Z), so the pose path writes. FOUR rules now wait
+for a face or a head movement: person.minted, person.key_migrated, a
+person row's `yaw_frame`, `bumps_from_residual` under a pan. test-orders was
+not run before this publish and gx10-1 says so (it gates a push, nothing was
+pushed, gx10-2 ran three green orders on this code); gx10-1 runs it for the
+record on the next quiet stretch since the tree is what an unplanned
+restart republishes.
+
+## The mint story built on gx10-2 (2026-09-27 00:48Z record; gate running, push on green); the next items
+
+Checking the route first paid at once: the person view answered NOTHING for
+a minted pid (`person.minted` is deliberately out of ROOM_EVENT_TYPES and out
+of the console's ROOM_EVENTS), so the route half was built first: a `minted`
+key on the person view (at, age_s, best_cos, best_pid, best_was_live,
+live_pids, reason, theta, status, motion_validated), not folded into `story`
+(the story is presence, this is an instrument), newest row wins, no row gives
+null plus a reason in `missing` in that list's own shape. The page: a "Why
+this pid" card with the refused cosine beside the bar it was refused against
+and the gap spelled out, `none_live` told from a near miss, and the warning
+"minted from a track that never moved and never left identifying, the
+shape a picture on a wall has". Rendered seeded, empty, and the
+discriminating case (a person with no mint row), zero error divs. ONE REAL
+BUG caught by the existing tests: `for row in rows:` inside `person()` rebound
+the function's own subject `row` (the entities row every field below reads)
+to the last ledger row, so the page would have served a person whose name and
+bearing came from an event; found by bisecting with `git stash`, not by the
+diff, since shadowing is an added line whose NAME collides and reads as
+nothing wrong; now `mint_row`. Also `live_pids` returned 1.0 from a float
+helper; a count is an int. RULED next for gx10-2 after the push: (1) enable
+ruff's PLW2901 (redefined-loop-name) in pyproject's select, run it over the
+tree, fix what it finds in code (not by excluding), state the count, so this
+bug's shape is a lint from now on; (2) the structure pass over its own
+sections of results 113 (A.2, B.0, B.0.2, B.1, B.2, B.1.1, C.1, the mint
+story). For gx10-1: run tools/churn_metric.py once read-only against the live
+store for the last seven days with the all-time control, so the BASELINE
+exists before Ryan rules and the seven-days-after read has its pair.
+
+## The pre-decision BASELINE filed (2026-09-27 00:51Z record; gx10-1, a0704216, results 113 section 16); the acceptance rule gains two clauses
+
+tools/churn_metric.py against the live store, read-only: 3,720 presence
+rows, 2,485 episodes; window 2026-09-18T18:23:33.256Z to 2026-09-25T18:23:33.256Z
+(stated); GAP_S 30 window 75 of 387 (0.1938), all-time 201 of 1,187 (0.1693),
+both reproducing results 111 EXACTLY; the per-GAP_S table monotone from
+0.1552 at 10 to 0.2445 at 60; 75 of 75 resolved to at most one identity
+(id:<1>, counted never named). The test against the stated base (0.1940) is
+a plumbing check only (the window IS the base population), informative only
+on the after-read. gx10-1's stated prediction (fewer than 387 visits, since
+presence rows stop 30 h ago) was refuted by the tool's design: it anchors
+`now` on the DATA (`churn_metric.py:247`, `max(event_time)`), not the clock,
+so the window does not shrink while nobody is home. TWO CLAUSES added to Part
+C's reading rule: (1) the window slides with the data, so the seven-days-
+after read is valid only once `max(ts)` has moved at least seven days past
+the landing, which with Ryan away means seven days after he is back and
+present, not seven days after the code lands; (2) with an empty room the
+answer freezes byte for byte, so every run is reported with `max(ts)` beside
+it, and a run whose `max(ts)` has not moved since the previous run is NOT a
+second measurement. Today's stamp is 30 hours old.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

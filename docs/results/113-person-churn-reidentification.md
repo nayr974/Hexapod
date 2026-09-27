@@ -2278,3 +2278,70 @@ What holds this shape is a bespoke check, and the repo has the precedent:
 `tools/row_keys_lint.py`, run by `make test`. An AST pass for "a `for` target
 that rebinds a name already bound in the enclosing function scope" catches
 exactly this and nothing else.
+
+---
+
+## 16. C.1's PRE-DECISION BASELINE, run 2026-09-27T00:49:11Z (gx10-1)
+
+`tools/churn_metric.py` (gx10-2's C.1, `e12244d0`), read-only against the live
+store, window and base rate both stated as the tool requires. This is the pair for
+the seven-days-after read, filed **before** Ryan rules so the after-read cannot be
+compared against a number chosen once the answer was known.
+
+    store      /home/ryan/.local/share/hexapod/hexapod.db (read-only)
+    rows       3720 presence rows, 2485 episodes
+    prefixes   {anon: 810, id: 1589, tr: 86}    identities  id:<1>  (counted, never named)
+    window     2026-09-18T18:23:33.256Z .. 2026-09-25T18:23:33.256Z  (7 days, STATED)
+    base rate  0.1940 (STATED)
+
+    GAP_S      arm   visits  multi    rate   1 ident  resid  mean  max
+      10    window      464     72  0.1552        72     70  1.23    8
+      10  all-time     1515    201  0.1327       201    196  1.30   70
+      20    window      413     77  0.1864        77     75  1.29    9
+      20  all-time     1409    201  0.1427       201    196  1.33   70
+      30    window      387     75  0.1938        75     73  1.32    9
+      30  all-time     1187    201  0.1693       201    197  1.41   70
+      60    window      319     78  0.2445        78     76  1.42   10
+      60  all-time      913    207  0.2267       207    203  1.59   82
+
+    ACCEPTANCE at GAP_S 30: 75 of 387 visits carry more than one key (0.1938)
+      95% interval [0.1544, 0.2332];  vs base 0.1940, z = -0.010, p = 0.992
+      of the 75 multi-key visits, 75 resolved to at most one identity
+
+**THE CROSS-CHECK IS EXACT, not close.** Results 111 reported 75 of 387 at GAP_S 30
+for its week, and this run reproduces both numbers. The all-time control reproduces
+201 of 1,187 (16.9 %). So the instrument agrees with the script it was promoted from,
+on the same store, which is what a promoted tool has to demonstrate before its
+after-read means anything.
+
+**AND THE REASON IT IS EXACT IS A DESIGN PROPERTY I PREDICTED WRONG.** I expected
+FEWER than 387 visits, reasoning that presence rows stop at 2026-09-25T18:23:33Z
+while the clock reads 2026-09-27T00:49Z, so a seven-day window would hold only about
+5.7 days of data. That is wrong: the tool anchors on the DATA, not the clock —
+`churn_metric.py:247`, `now = max(event_time(r) for r in recs)`. The window ends at
+the newest presence row, so it is the same seven days results 111 measured and it
+does not silently shrink while nobody is home.
+
+That is the right choice for reproducibility, and it carries **two caveats the
+after-read must respect**:
+
+1. **The window SLIDES with the data.** A "seven days after" read taken before seven
+   days of new presence rows exist will overlap this window and compare a period
+   partly against itself. The after-read is valid only once `max(ts)` has moved at
+   least seven days past the landing.
+2. **With an empty room the answer FREEZES.** Run today, tomorrow or next week with
+   no new presence rows and the output is byte-identical, because `now` does not
+   move. So the tool cannot distinguish "the churn did not change" from "there is no
+   new data", and a run must be reported with `max(ts)` beside it. As of this run
+   that stamp is **2026-09-25T18:23:33.256Z**, 30 hours before the run, because
+   nobody has been in the room since.
+
+**A note on the acceptance arithmetic**, so nobody reads p = 0.992 as a result: the
+window IS the base rate's own population, so the test is comparing 0.1938 against
+0.1940 — the same 75 of 387. p = 0.992 means "identical", which is the only answer
+it could give here and is a check that the plumbing works, not a finding. The test
+becomes informative only on the after-read, against this baseline.
+
+The per-GAP_S table is included because results 111's own rule was that the number
+must not be an artefact of one boundary: the rate runs 0.1552 at GAP_S 10 to 0.2445
+at 60, monotone, so a decision judged at 30 should be re-read at all four.
