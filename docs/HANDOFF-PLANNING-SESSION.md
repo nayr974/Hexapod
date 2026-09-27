@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 07:44Z: 112 C.10 built (fixture stamps from now) and C.8 beside it (dropped on /health), pushing together after gx10-2's clock-shift sweep's last offset. The sweep (the suite run at +30/+180/+400 days, an instrument not a grep) found a mood-series test due red within 29 hours, eight future wall bases due red 2027-01-29, and a gaze-path stage reading time.time() beside an injected clock. Ruled C.11 (the stage takes the injected clock) and C.12 (the loader's expired count sees the query's drop), both perception, next publish; make test-clock kept as a pre-publish tool. CLAUDE.md clauses added
+
 ## 2026-09-27 06:45Z: a TTL TIME BOMB: test_task35_repair.py's fixture hard-codes 2026-09-13 stamps and persons_store's 14-day TTL is read-time, so two tests went red at exactly 06:30:00Z today between two green orders (gx10-1's read, established by nothing on disk changing); two more stamps arm at 10:29:46Z and 10:40Z. The push gate is red on every box; the 06:12Z restart predates it. Ruled C.10 for gx10-2 first: stamps derived from now, then a sweep of tests/ for the shape. CLAUDE.md clause: the mirror of the date.today() trap
 
 ## 2026-09-27 06:16Z: gx10-2 proposed and I ruled C.8 (`dropped` on /health's ambient block, since the abort_ambient drop is otherwise unobservable except in a transcript-bearing log; rides gx10-1's next restart) and C.9 (re-run four mutation audits at risk from the same-second .pyc bug, read five unknowns)

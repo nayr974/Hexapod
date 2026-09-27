@@ -1391,6 +1391,43 @@ carry September stamps) for literal stamps a TTL, linger, window or age
 reads against and derive those, count stated. Task 105 B.7's rule in the
 mirror, now a CLAUDE.md clause.
 
+## C.10 built; the clock-shift sweep's findings; C.11, C.12 RULED (2026-09-27 07:44Z record; gx10-2's report, push pending the last sweep offset)
+
+C.10: every stamp in test_task35_repair.py's fixture derived from now (no
+literal 2026-09 stamp left outside comments), so gx10-1's 10:29:46Z
+prediction settles on the mechanism, not a deadline. C.8 was built beside it
+(`dropped` on /health from gateway.ambient_dropped; docs/rules/brain-core.md:456
+updated; four tests seen to fail with the key removed; counter AND callback
+both asserted because drop_deferred suppresses). THE SWEEP was an instrument,
+not a grep: `pytest_clock_shift`, one stdlib plugin loaded with -p, the whole
+suite run as if 30, 180 and 400 days from now. Found: test_console_mind_views
+seeded its mood series at epoch 1788000000 (2026-08-29T10:40Z), 28.8 days
+inside a 30-day window, due red on both boxes within about 29 hours, now
+derived; test_perception_persist carried eight literal 1_800_000_000.0 wall
+bases (2027-01-15, in the FUTURE) while LedgerStore.load takes its TTL cutoff
+from the real clock, due red 2027-01-29, four months of warning; and
+test_perception_gaze and test_body_gaze_relay (six tests) fail at +180 not
++30 because ingest_head._recompute (:988) and _issue (:1346) read
+time.time() directly while every other stage takes the injected clock, a
+genuine cross-clock dependence on the robot's gaze path. Three literal
+epochs classified SAFE with reasons. The instrument's limit stated: five
+failures at every offset are artefacts (tests asserting the age of a file
+they created), and one offset probes only windows shorter than itself. A GAP
+pinned by a test: persons_store's `record["expired"]` reads 0 for a bank the
+query's `last_seen >= cutoff` (:425) dropped, since the counter (:505) sees
+only banks refused in memory; six banks vanished this morning and the loader
+said nothing had expired. One self-inflicted delay: `rm -f` on a log after
+systemd-run had opened it, eighteen minutes written into a deleted inode.
+RULED: C.10 and C.8 push together after the last offset; C.11 (gx10-2):
+ingest_head's _recompute and _issue take the injected clock, tests at 180 and
+400 seen to fail first, a perception change on the next perception publish,
+no behaviour change when the injected clock is the real one; C.12 (gx10-2):
+the loader's `expired` counts the rows the cutoff excluded, the pinning test
+flipped, same publish; pytest_clock_shift stays in tools/ as `make
+test-clock` (30/180/400) run before any publish touching a TTL, linger or
+window and on quiet stretches, not per push, its docstring naming the
+artefact class. C.9 after C.11 and C.12.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
