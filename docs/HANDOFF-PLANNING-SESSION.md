@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 06:16Z: gx10-2 proposed and I ruled C.8 (`dropped` on /health's ambient block, since the abort_ambient drop is otherwise unobservable except in a transcript-bearing log; rides gx10-1's next restart) and C.9 (re-run four mutation audits at risk from the same-second .pyc bug, read five unknowns)
+
 ## 2026-09-27 06:14Z: BRAIN RESTARTED 06:12:19Z (gx10-1, child 418435, tree 35a38fc0) with the five-item manifest after both gates went green for the one cause; the abort_ambient fix, the mint story, C.6's curiosity census and the loop-name fixes are LIVE; the two new routes 200 against a control; C.6's privacy verified on the wire. Five rules wait on Ryan being in the room. The 08:45Z nightly is child 418435's to open
 
 ## 2026-09-27 06:05Z: 112 C.7.1 ON ORIGIN (gx10-2, 35a38fc0): shadow_lint's population is git ls-files, named on every verdict; gx10-1 told to pull, receipt and take the gated brain restart with the five-item manifest (mint story, loop-name fixes, C.6, the abort_ambient fix, C.7.1). CLAUDE.md: a lint gate's population is the tracked tree, never the disk

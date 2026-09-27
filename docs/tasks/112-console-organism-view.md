@@ -1347,6 +1347,27 @@ bumps_from_residual under a slow pan, and this drop line. The 08:45Z nightly
 will be opened by child 418435. test-orders on this tree deferred to a quiet
 stretch, stated.
 
+## C.8 and C.9 RULED (2026-09-27 06:16Z; gx10-2's proposals, both approved)
+
+C.8: the abort_ambient drop is not merely untested but UNOBSERVABLE:
+/health's ambient block (app.py:4704-4711) carries in_flight, aborts and
+exempted and not `dropped`; `gateway.ambient_dropped` (initialised :550,
+incremented :716) is exposed nowhere, and the drop's only trace is a
+log.info in brain.log, which carries transcripts and is never read raw. The
+health block's own comment calls `aborts` the one thing about the yield
+rule's second half that cannot be read after the fact; the drop is the other
+half and less observable. RULED: one key, `dropped`, on /health's ambient
+block, with a contract test that it is present and moves when drop_deferred
+runs; brain-side, rides gx10-1's next gated restart, ordered when on origin,
+so Ryan's first voice turn over an ambient call proves the fix in one read.
+C.9: four of the older 112 mutation audits (mutate3, mutate6, mutate12,
+mutate_g5) each carry exactly one same-length mutant and are AT RISK from
+the same-second .pyc bug (not proven untested; the second condition may not
+have held); five more (mutate4, mutate5, mutate_b5, mutate_g2, mutate_g4)
+could not be parsed and are unknown. RULED: re-run the four under the fixed
+harness and read the five, each result into results 112 beside the audit it
+confirms or corrects.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
