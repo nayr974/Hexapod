@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 17:26Z: 112 C.16 (gx10-2, 6d3715d4): six stale claims corrected by dated notes (perception.md row 114 stated a fixed defect as live; moved line citations; 481 not 477; 41 routes not 39; two unfiled section-7 citations); the nightly's hour confirmed correct as written. gx10-2 STOOD DOWN, nothing of its own running, checked by name. BOTH WORKERS ARE STOOD DOWN on Ryan's word; the hourly check-in is paused; the planning session goes quiet until he is back
+
 ## 2026-09-27 16:54Z: results 111 is one file (gx10-1, 5615f0ff: section 8 absorbs gx10-2's three build records verbatim; the closure file a pointer; the deletion check done before the commit) and gx10-1 has STOOD DOWN, verified by a /proc walk that found and killed a nine-day-old task 41 waiter polling for a string that never came (CLAUDE.md). The engine's memwatch and the robot left running. gx10-2's sweep is the last item out
 
 ## 2026-09-27 16:42Z: RYAN, verbatim: "Let's do those two small things then stand down and pause the hourly checkin." gx10-1 merges the two results 111 files (the closure file becomes a pointer; additions and a move only); gx10-2 sweeps docs/results for claims this weekend's changes made stale, dated corrections appended. Both then STAND DOWN until Ryan is back, nothing running; the hourly check-in is PAUSED on his word. The pause state: robot on brain child 767360 (tree c104738d) and perception child 1264518 (tree edc40841), both healthy; sixteen decisions in docs/RYAN-DECISIONS.md; seven live rules waiting on him being in the room; what comes after task 113 is his planning question

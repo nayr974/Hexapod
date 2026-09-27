@@ -1651,6 +1651,30 @@ was wrong (38.5 to 48.3 degrees, two of the six sites well inside the
 wrong wall). All three corrected in the log by the planning session; the
 results 35 citation on the candidate pid confirmed at results 35:251.
 
+## C.16, the stale-claims sweep, ON ORIGIN (2026-09-27 17:26Z record; gx10-2, 6d3715d4); gx10-2 STOOD DOWN
+
+Six claims corrected by dated notes at the point of citation, never a
+rewrite. The highest-yield query, not in my list of families, was a grep
+for `<file>.py:<line>` citations into persons_store, people, track and
+gallery: docs/rules/perception.md row 114 stated a fixed defect as live (the
+merge record not surviving a restart, fixed by B.0) with three moved
+citations, and row 111's `_maybe_leave` had moved to :834 (the 42 s floor
+unchanged); results 112's C.10 paragraph was present-tense about the gap
+C.12 closed, with two moved citations; shadow-lint's "477 files clean" is
+481 today; CONTRACT_ROUTES is 41 routes, not 39; two "results 111 section
+7.x" citations named no file (the merge has since made the pointer say
+which). Confirmed clean with the reason: the nightly's hour ("the 04:00 job"
+is correct, only a 04:00Z would be stale, and there is none), the counter
+names and placement, the console's routes and keys, the harness's path. Two
+deliberate non-corrections: perception.md row 58 cites UPSTREAM gallery.py
+(a carry), and mind-faculties.md's people.py is mind/people.py. One
+self-caught slip: a route-count correction first named the wrong two routes
+from memory, fixed by diffing CONTRACT_ROUTES against its table. Stood down
+with nothing of its own running, checked by name (ss on its ports, a per-pid
+/proc/*/exe walk); a `pgrep -f` had matched its own shell, the self-match
+fault in the last command of the last task, not sent. Left running: the two
+nemo-speech units, the 1 Hz sampler, task 99's watchdog.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
