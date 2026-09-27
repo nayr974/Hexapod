@@ -1185,6 +1185,21 @@ route has THREE transcriptions (the contract table, CONTRACT_PATHS,
 CONTRACT_ROUTES), two updated by hand and the third caught by the gate, the
 cost of a route being three edits and a gate that notices two.
 
+## C.6 RULED (2026-09-27 03:42Z, gx10-2): the state-prefix scan for the Think domain's curiosity and reverie cards
+
+Route 11 recorded these two cards as needing a capability the route did not
+have. C.6 builds it: the writers read first (mind's curiosity writes
+`curiosity.<slug>` state rows; reverie.py carries a writer name and no STATE
+constant, so what it writes, if anything, is stated); a guarded route in the
+contract (all three transcriptions) answering COUNTS by prefix over the
+state table, never a slug (the slugs derive from Ryan's conversation;
+CLAUDE.md's state-keys rule), with the newest and oldest ages and the
+last-day count beside the total; fixture by calling the writer; the two
+Think cards drawn from it, with the API's reason where a prefix has no
+writer; seeded and empty renders; mutation audit on a green baseline; size
+and longest line reported. Brain-side console code, rides the next gated
+brain restart.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
