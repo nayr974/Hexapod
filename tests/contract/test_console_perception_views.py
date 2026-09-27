@@ -1445,13 +1445,27 @@ def test_a_pre_0017_object_row_answers_with_the_camera_frame_and_says_so(
 def test_the_compensated_angle_is_READ_off_the_row_and_never_recomputed(
     fixture_store,
 ):
-    """The whole point of D.1 being write-side.
+    """The whole point of D.1 being write-side: the four fields are CARRIED from
+    the row, not derived here.
 
-    The row is written with a `body_yaw_deg` that is NOT what today's head yaw
-    would give -- which is exactly the real case, a bearing taken during an
-    earlier pan -- and the answer must carry the ROW's number. A brain that
-    recomputed from the current pose would produce the other one, and that is
-    task 111 D.6's defect wearing a new name.
+    **AND THE CLAIM THIS DOCSTRING USED TO MAKE WAS FALSE** (task 112 C.9, found
+    by re-running task 111 D.1's mutation audit). It said the row's
+    `body_yaw_deg` "is NOT what today's head yaw would give", and 79.79 is
+    EXACTLY `42.0 - degrees(-0.6596)`. It could not be otherwise: perception
+    writes all three fields from one tick (`room.py`'s `body_yaw =
+    round(head.yaw_deg - math.degrees(bearing), 2)`), so a row is
+    self-consistent by construction and a recomputation FROM THE ROW'S OWN
+    FIELDS is arithmetically identical to the stored number. A mutant that
+    recomputes that way survives this test, and no legitimate fixture can kill
+    it -- only a row no writer produces could, which is the invented-shape fault
+    from the other direction.
+
+    So what this test pins is the CARRY: all four fields arrive from the row and
+    the camera-frame answer is untouched by them. The dangerous recomputation is
+    a consumer using the CURRENT pose, which this route never fetches -- the
+    hazard `object_bearing` names in its own comment ("a consumer that adds the
+    CURRENT head yaw to `yaw_deg` is it written a third time") -- and the test
+    that would discriminate THAT belongs where the answer is consumed, not here.
     """
     fixture_store.set("entities", "obj:shelf:156", {
         "kind": "object", "label": "shelf", "yaw": -0.6596, "frame": "head_camera",

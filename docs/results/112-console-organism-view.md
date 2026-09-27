@@ -1980,6 +1980,83 @@ the pre-C.12 code**: the flipped pinning test (a real 0 when nothing was dropped
 1 when a bank was), banks-not-rows, the capped scan declaring itself, and a read
 failure on the expired side leaving the live banks loaded.
 
+## C.9: the nine audits re-run, and no conclusion was wrong
+
+Every mutation audit of tasks 111, 112 and 113 that could have been affected by
+the same-second `.pyc` reuse, re-run with the mechanism removed. **The answer is
+that none of their verdicts changes** -- but the re-run found one false claim in a
+test docstring and one lesson about validating a re-run at all.
+
+### The method had to be validated first, and my first attempt failed
+
+The obvious control -- run the unfixed C.6 harness and watch it reproduce its hole
+-- **did not reproduce**: it caught all 15 mutants. The bug needs the mutant write
+to land in the same whole second as the previous restore, so it does not
+reproduce on demand, and a harness that happens to pass proves nothing about the
+mechanism in either direction. "Unreproduced in N runs is a claim with a power
+line", applied to an instrument instead of an arm.
+
+So the mechanism was proved DETERMINISTICALLY instead
+(`bench/112/gx10-2/c9_pyc_mechanism.py`): write a module, import it, rewrite it
+with different content of the SAME LENGTH and force the mtime to the same whole
+second, import again.
+
+| | first import | second import | verdict |
+| --- | --- | --- | --- |
+| no shim | `aaa` | `aaa` | **stale bytecode served** |
+| caches cleared + `PYTHONDONTWRITEBYTECODE=1` | `aaa` | `bbb` | source recompiled |
+
+That is the shim the re-runs use, validated on the mechanism rather than on a
+race, and it needs no edit to the harnesses themselves -- they stay the frozen
+record of how each audit ran.
+
+### The nine
+
+| harness | what it audits | re-run |
+| --- | --- | --- |
+| `mutate3` | task 111 D.1, the compensated angle | 12 mutants, **1 surviving**, 1 broken anchor |
+| `mutate4` | task 111 D.6, `look.py`'s frame | 5, 0 holes, 0 broken |
+| `mutate5` | task 113's `person.key_migrated` rung | 5, 0 holes, 0 broken |
+| `mutate6` | C.3's SVG primitives and pickers | 7, 0 holes, 0 broken |
+| `mutate12` | task 113 B.2's pose columns | 7, 0 holes, 0 broken |
+| `mutate_b5` | the history line stamps | 6 caught, none surviving |
+| `mutate_g2` | the overview's reads | 4 caught, none surviving |
+| `mutate_g4` | the mind domains | 4 caught, none surviving |
+| `mutate_g5` | B.5 group 5's old spellings | 6 caught, none surviving |
+
+`mutate6` could not have been affected at all: it mutates `console/index.html`,
+and HTML has no bytecode cache. The tree was verified clean after every run.
+
+### The one survivor is an EQUIVALENT MUTANT, not a test gap
+
+`mutate3`'s surviving mutant replaces `"body_yaw_deg": best["body_yaw_deg"]` with
+a recomputation from the row's own `head_yaw_deg` and azimuth. It survives
+because **it cannot fail**: perception writes all three fields from one tick
+(`room.py`: `body_yaw = round(head.yaw_deg - math.degrees(bearing), 2)`), so a row
+is self-consistent by construction and recomputing from its own fields is
+arithmetically identical to the stored number. Measured on the fixture: 79.79 is
+exactly `42.0 - degrees(-0.6596)`.
+
+No legitimate fixture can kill it. Only a row no writer produces could, which is
+the invented-shape fault from the other direction, so the right response is to
+name the mutant as equivalent and NOT to write a test that pins a row the store
+never holds. The broken anchor beside it is the row-keys rule landing after the
+audit: `"yaw_frame": best["yaw_frame"]` is `best[ROSTER_YAW_FRAME]` today.
+
+**What it did find is a false claim in a docstring.**
+`test_the_compensated_angle_is_READ_off_the_row_and_never_recomputed` said its
+fixture's `body_yaw_deg` "is NOT what today's head yaw would give" -- and it is
+precisely that, necessarily. The test pins the CARRY (four fields arriving from
+the row, the camera-frame answer untouched), which is worth having; it does not
+and cannot discriminate a recomputation. The docstring now says so, and says
+where the discriminating test belongs: at a consumer using the CURRENT pose,
+which this route never fetches -- the hazard `object_bearing`'s own comment names
+as "written a third time".
+
+A prose qualifier is not a check, and a docstring that claims a property its
+fixture does not have is that rule inside a test: the next reader would have
+believed the recompute path was covered.
+
 ## What Part C learned about its own instruments
 
 Four findings that are not about the console at all. They are recorded here
