@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 01:41Z: 113 C.2, the person page's mint story, ON ORIGIN (gx10-2, 267bac39, merged c55664f8): brain-side console code, rides the next gated brain restart, nothing due for it alone. Check-in 01:41Z: both boxes active within the hour, no nudge
+
 ## 2026-09-27 00:57Z: the results sweep for "04:00" needs zero corrections (gx10-1): 78 mentions, all the day-boundary job, zoned as local where zoned; results 53:3006 had already recorded boundary_0400 firing at 11:00:03Z, the refutation sitting in the record all evening. CLAUDE.md's clause sharpened: a constant is looked up in the record before it is reasoned from
 
 ## 2026-09-27 00:55Z: CORRECTION to every "the nightly at 04:00" in this log and today's task files (gx10-1's read): the scheduler reads cron lines in jobs.yaml's America/Vancouver, not the box's UTC; the nightly window is 01:45 Vancouver, 08:45Z (seven days of rows at 08:45 to 08:46Z), and 04:00 Vancouver is the day-boundary job at 11:00Z. Every earlier entry saying 04:00 means the 08:45Z nightly where it names the nightly's open of the store; the conclusions (0016 could not have been applied by it; the reflog decided) stand. A capture is armed on gx10-1 for 08:45Z as a transient unit, reading the migration rows, schema_version and the brain's pid after the nightly's open. CLAUDE.md's timestamp rule gains the in-host clause
