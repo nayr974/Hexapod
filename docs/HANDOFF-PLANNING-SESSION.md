@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 02:50Z: gx10-1 pulled to 6338544c and took the whole-tree receipt ahead of need (6,654 passed, lint clean with PLW2901 enforced), since d7f4f96e touches six brain-side files the unit imports and a crash would republish them; read store.py's own PLW2901 change and established it cosmetic. Tree verified for whatever restart comes next; the 08:45Z capture alive (pid 4013741)
+
 ## 2026-09-27 02:42Z: gx10-2's PLW2901 (redefined-loop-name) enabled tree-wide with all 15 sites fixed in code, and its results 113 sections restructured (d7f4f96e). Check-in 02:41Z: gx10-2 active within the hour; gx10-1 last pushed 00:50Z and messaged ~01:00Z, one status message sent (holding for the 08:45Z nightly capture)
 
 ## 2026-09-27 01:41Z: 113 C.2, the person page's mint story, ON ORIGIN (gx10-2, 267bac39, merged c55664f8): brain-side console code, rides the next gated brain restart, nothing due for it alone. Check-in 01:41Z: both boxes active within the hour, no nudge
