@@ -966,6 +966,27 @@ story). For gx10-1: run tools/churn_metric.py once read-only against the live
 store for the last seven days with the all-time control, so the BASELINE
 exists before Ryan rules and the seven-days-after read has its pair.
 
+## The pre-decision BASELINE filed (2026-09-27 00:51Z record; gx10-1, a0704216, results 113 section 16); the acceptance rule gains two clauses
+
+tools/churn_metric.py against the live store, read-only: 3,720 presence
+rows, 2,485 episodes; window 2026-09-18T18:23:33.256Z to 2026-09-25T18:23:33.256Z
+(stated); GAP_S 30 window 75 of 387 (0.1938), all-time 201 of 1,187 (0.1693),
+both reproducing results 111 EXACTLY; the per-GAP_S table monotone from
+0.1552 at 10 to 0.2445 at 60; 75 of 75 resolved to at most one identity
+(id:<1>, counted never named). The test against the stated base (0.1940) is
+a plumbing check only (the window IS the base population), informative only
+on the after-read. gx10-1's stated prediction (fewer than 387 visits, since
+presence rows stop 30 h ago) was refuted by the tool's design: it anchors
+`now` on the DATA (`churn_metric.py:247`, `max(event_time)`), not the clock,
+so the window does not shrink while nobody is home. TWO CLAUSES added to Part
+C's reading rule: (1) the window slides with the data, so the seven-days-
+after read is valid only once `max(ts)` has moved at least seven days past
+the landing, which with Ryan away means seven days after he is back and
+present, not seven days after the code lands; (2) with an empty room the
+answer freezes byte for byte, so every run is reported with `max(ts)` beside
+it, and a run whose `max(ts)` has not moved since the previous run is NOT a
+second measurement. Today's stamp is 30 hours old.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

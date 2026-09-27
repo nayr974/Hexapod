@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 00:51Z: 113's pre-decision baseline filed (gx10-1, a0704216): the churn tool reproduces results 111 exactly (75 of 387 at GAP_S 30; 201 of 1,187 all-time). The tool anchors its window on the data's newest row, not the clock (gx10-1's prediction refuted), so two clauses join the acceptance rule: the after-read is valid only when max(ts) has moved seven days past the landing (seven days after Ryan is back, not after the code lands), and a run whose max(ts) has not moved is not a second measurement
+
 ## 2026-09-27 00:48Z: 113's mint story built on gx10-2 (a `minted` key on the person view, built because the route answered nothing for a minted pid; a "Why this pid" card with the refused cosine beside its bar and the wall-picture shape named); a loop variable shadowing the function's subject caught by the existing page test. Ruled next: gx10-2 enables ruff PLW2901 tree-wide and does its results 113 structure pass; gx10-1 runs tools/churn_metric.py once on the live store for the pre-decision baseline
 
 ## 2026-09-27 00:13Z: gx10-1's test-orders on the published tree 16dc5dd3: three orders green at 6,670 in 226 files, no source mtime in the window, so the tree an unplanned restart republishes carries the full gate on both boxes. A 92 percent GPU trailer on one order chased and attributed to an ambient describe on the sample instant (7 percent now), not filed as an incident. Objects entering and leaving an empty room (9 and 9 since 00:00Z) noted as the object tracker on the dark, not presence. The 04:00Z nightly has not yet opened schema 17. Both children current, gate OPEN
