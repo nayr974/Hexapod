@@ -1200,6 +1200,34 @@ writer; seeded and empty renders; mutation audit on a green baseline; size
 and longest line reported. Brain-side console code, rides the next gated
 brain restart.
 
+## C.6 ON ORIGIN (2026-09-27 04:42Z record; gx10-2, 0b260c84); a "no writer" comment of B.5's was wrong
+
+`GET /api/mind/curiosities`: counts and ages by prefix over `state`, never a
+key; guarded; one bounded scan (cap 5,000 over a population of about 170)
+and two keyed reads; `total` and six `buckets[]` (the plain `curiosity.<slug>`
+rows, the loom, reverie and preoccupation arm prefixes, `belief-`, `replay-`)
+each with `n`, `newest_age_s`, `oldest_age_s`, `last_day`, `no_stamp`.
+`belief-` and `replay-` answer `n: null` with the reason, not 0: `belief.py`
+and `replay.py` call `arm_curiosity` zero times (a source reading, since a
+prefix nobody has armed yet counts 0 exactly like one nobody can arm), and a
+row turning up under either flags `unexpected_rows` rather than being
+counted quietly. THE WRITERS, read first: a plain curiosity via
+`residents._write` (curiosity.py:228); loom, reverie and preoccupation arms
+via `residents.arm_curiosity`; the render row `mind.curiosity`; and
+`mind.reverie` HAS A WRITER: reverie.py:87 hands REVERIE to `loom.nightly_for`
+and loom.py:287 writes `mind.<spec.name>` every night the faculty runs. B.5's
+MIND_DOMAINS comment ("mind.reverie HAS NO STATE ROW") was the census fault
+inherited as documentation, `world.camera_ok`'s shape again; the comment,
+the test docstring and a four-line reproduction are corrected in this push.
+The row carries no `items` list, so the domain page was wrong about reverie
+either way, for a different reason than written. And `row_writers` is not
+the faculty: every `curiosity.` row is written as `mind.residents`
+deliberately (the memory tool's key must not take the mind's prefix), so a
+page labelling the faculty from the writer column would be wrong on all
+three arms; the faculty is the prefix, and each bucket carries its arm site
+in source. Brain-side console code; rides the next gated brain restart with
+the mint story and the loop-name fixes.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
