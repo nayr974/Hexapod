@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 08:38Z: gx10-1 pulled to c104738d, lint and test green (6,718; the 06:30Z reds gone), test-orders deferred ~20 min so three suite runs do not load the box across the 08:45Z nightly capture; the fixture checked as defused (literals only in a comment recording the incident; live values from the clock; a new test asserting the loader's cutoff is the TTL behind now). Sequence: read the capture, orders, then the gated restart for C.8
+
 ## 2026-09-27 08:20Z: 112 C.10 and C.8 ON ORIGIN (gx10-2, c104738d): the TTL fixture derived from now (the push gate green again on both boxes once gx10-1 pulls), `dropped` on /health riding gx10-1's next gated restart, ordered for after the 08:45Z nightly capture. CLAUDE.md: a --collect unit's verdict is its log, never systemctl show after the fact (defaults read as success beside four FAILED lines)
 
 ## 2026-09-27 07:47Z: gx10-1 verified C.11's withdrawal at the lines and added the mechanism: ingest_head's clock is MONOTONIC (:872-874, :928), so `time.time() - (now - since)` is the one correct wall stamp for a monotonic age, and it is also the one place in the file where the wall and monotonic clocks meet, hence where a wall-shifted rig surfaces; the six +180 failures are consistent with a fixture fault, the line correct. Two notes kept: a static pass must ask whether time.time() is COMPARED against a literal or stored stamp, not whether it appears; and the correction reached gx10-1 before its step line, the channel working in the direction it usually does not. Next perception publish carries C.12 alone
