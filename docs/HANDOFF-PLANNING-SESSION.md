@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 05:09Z: gx10-1 fully receipted the tree at 0b260c84 (lint, 6,670 passed, three orders at 6,692 in 227 files), so the next gated brain restart's manifest (the mint story, the loop-name fixes, C.6) is gated ahead of need. It verified C.6's privacy claim at four points in code (the CAP+1 scan, a bucket function that returns fixed names only, a tally with no key or text, fixed strings in the response) and read the live census by prefix only: 167 curiosity rows (116 plain, 20 loom, 17 preoccupation, 14 reverie), reconciling with the ~170 carried. The 08:45Z capture alive
+
 ## 2026-09-27 04:44Z: 112 C.6 closed clean on gx10-2 (nothing running; the reporting rule taken). Three CLAUDE.md clauses from it: no-writer comments reason from a name's absence in one file, not the call graph; curiosity rows' writer column is mind.residents for every faculty; a same-length same-second mutant runs the previous .pyc. C.7 ruled: tools/shadow_lint.py for the loop-variable shadowing shape the existing rules cannot catch, wired into make lint, seen to fail first
 
 ## 2026-09-27 04:42Z: 112 C.6 ON ORIGIN (gx10-2, 0b260c84): /api/mind/curiosities counts curiosities by prefix (never a key), belief and replay answering null with the source reason; the Think cards drawn. B.5's "mind.reverie has no state row" comment was wrong (loom's shared nightly writes it), the third no-writer comment refuted by the writer's source today. Check-in 04:41Z: gx10-2 active; gx10-1 messaged ~02:48Z, one status message sent, holding for 08:45Z
