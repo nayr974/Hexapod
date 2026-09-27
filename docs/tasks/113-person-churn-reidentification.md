@@ -1028,6 +1028,24 @@ wanted most is structurally unavailable until a second person is enrolled;
 a future census must not read a column of None as a zero gap or as no
 writer. Seven live rules now wait on Ryan being in the room.
 
+## The decision log's entries 5 to 16 audited (2026-09-27 15:07Z record; gx10-2, read-only)
+
+Four discrepancies, all corrected in docs/RYAN-DECISIONS.md by the planning
+session: entry 12's recording asked for a gap under 10 s, which rejoins
+today (PROV_TTL_S 10 s) and would show one pid before and after, the tidy
+input; it now asks for two gaps, about 1 s and 30 to 60 s, and Part C's
+spec is corrected the same way. Entry 5's mechanism sentence read as bad
+luck where the record says the actor moved the quantity its own criterion
+read, and omitted the 31-against-29 stop read too late; the 1.37 MB is
+sourced to the pre-deletion listing (672 KB and 699 KB). Entry 9 put five
+speech changes on one restart where the record has three (23:27Z on 09-25;
+01:45Z; 03:36Z). Entry 11 understated the empty-room cost about threefold
+(59.5 engine-minutes in 7.5 h, not a day) and lacked the 21-of-22 figure
+that makes the grace the right shape. Two additions: entry 10 says the
+correction is visible only for an object seen while the head was turned;
+entry 8 names what landed after the screenshots. Entries 6, 7, 13, 16's
+gallery bullet clean; 14 and 15 carry his words.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
@@ -1062,8 +1080,11 @@ boundary.
 
 The second half needs Ryan: the task 31 recorder (`perception-tick --record
 <name>`, `~/bench-archive/`, over 5 MB) captures a sequence of him arriving,
-turning his head away and back, walking out of frame and back within 10 s,
-and standing while the robot pans; the replay (`perception-tick --replay
+turning his head away and back, walking out of frame twice (once for about
+a second, inside ANON_HYSTERESIS_WINDOW_S, and once for 30 to 60 s, past
+today's PROV_TTL_S and inside the proposed 300 s; CORRECTED 2026-09-27 15:07Z from
+"within 10 s", which rejoins today and would discriminate nothing), and
+standing while the robot pans; the replay (`perception-tick --replay
 <dir>`, the deployed entry point, the file clock) then reports keys per visit
 before and after Part B on the same frames. This is asked of him once on
 return, in plain words, and is not held for; Part C's first half stands
