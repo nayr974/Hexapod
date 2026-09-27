@@ -1228,6 +1228,28 @@ three arms; the faculty is the prefix, and each bucket carries its arm site
 in source. Brain-side console code; rides the next gated brain restart with
 the mint story and the loop-name fixes.
 
+## C.6 closed; three notes from gx10-2 into CLAUDE.md; C.7 RULED (2026-09-27 04:44Z)
+
+gx10-2 finished C.6 with nothing running (0 unpushed, look servers stopped,
+no listener on 18790-18799 at 04:42:37Z) and took the reporting rule: a
+step line at the moment it stops working on a part, naming the part, its
+commit, the three gate verdicts and whether anything still runs. Three notes
+carried into CLAUDE.md: the three no-writer comments of the day all reasoned
+from the absence of a name in one file rather than the call graph; the
+`writer` column on curiosity rows names `mind.residents` for every faculty,
+a trap for any query grouping by writer; and a same-length, same-second
+mutant runs the previous compile (`.pyc` validated on mtime seconds and
+size), so a harness drops the `.pyc` and bumps the mtime per write. C.7
+RULED for gx10-2: the loop-variable shadowing check as its own lint,
+`tools/shadow_lint.py` in `tools/row_keys_lint.py`'s style, wired into `make
+lint` beside it: a `for`/comprehension/`with`/`except` target that rebinds a
+name already bound in the enclosing function scope (PLW2901, PLR1704, B020
+and A001 all read zero on the mint-story shape, established); seen to FAIL
+first on the mint story's reconstructed shape, then run over the whole
+tree with every hit fixed in code or, where the rebind is deliberate and
+harmless, marked with an inline comment the lint honours, the count stated;
+tests for the lint itself against fixtures that must fail and must pass.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

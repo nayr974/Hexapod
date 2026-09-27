@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 04:44Z: 112 C.6 closed clean on gx10-2 (nothing running; the reporting rule taken). Three CLAUDE.md clauses from it: no-writer comments reason from a name's absence in one file, not the call graph; curiosity rows' writer column is mind.residents for every faculty; a same-length same-second mutant runs the previous .pyc. C.7 ruled: tools/shadow_lint.py for the loop-variable shadowing shape the existing rules cannot catch, wired into make lint, seen to fail first
+
 ## 2026-09-27 04:42Z: 112 C.6 ON ORIGIN (gx10-2, 0b260c84): /api/mind/curiosities counts curiosities by prefix (never a key), belief and replay answering null with the source reason; the Think cards drawn. B.5's "mind.reverie has no state row" comment was wrong (loom's shared nightly writes it), the third no-writer comment refuted by the writer's source today. Check-in 04:41Z: gx10-2 active; gx10-1 messaged ~02:48Z, one status message sent, holding for 08:45Z
 
 ## 2026-09-27 03:42Z: check-in 03:41Z: gx10-2 pushed at 02:04Z but had not messaged since ~00:50Z and its queue was empty, so one message named 112 C.6 (the state-prefix scan route and the two Think cards, counts by prefix only, never a slug); gx10-1 messaged at ~02:48Z, holding for 08:45Z

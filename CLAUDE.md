@@ -765,6 +765,14 @@ other worker's box; a brief names the box it is for.
   snapshot with the suite still green (the same day, the C.3 harness
   reverted the entity pages); after any such harness the file is diffed
   against what is expected to be there, never trusted to a green run.
+  And a mutant that keeps the file's LENGTH and lands in the same second as
+  the previous restore runs the PREVIOUS compile, because CPython validates
+  a `.pyc` on source mtime in whole seconds and source size; `<=` to `>=`
+  and most sign mutants are exactly that shape, surfacing as a false hole
+  or, worse, leaving stale bytecode that reds the next baseline. A harness
+  drops the module's `.pyc` and pushes the source mtime forward on every
+  write (bench/112/gx10-2/c6_mutate.py; the earlier 112 harnesses predate
+  the fix; task 112 C.6, gx10-2).
 - A reader's test fixture is BUILT BY CALLING THE WRITER, never by
   hand-writing a dict shaped like the row: on 2026-09-26 a console read
   found keys landed the day before that a row census said no writer had
@@ -791,6 +799,12 @@ other worker's box; a brief names the box it is for.
   existed while `perception/room.py:670` writes the flag every tick (the
   same day, gx10-1's verdicts at 091a4a39); a "no writer" comment is
   checked against the writer's source like the claim it is.
+  Three such comments fell in one day (camera_ok, mind.reverie, the mint
+  path's concurrency), and all three reasoned from the absence of a NAME in
+  one file rather than from the call graph out of it (reverie.py has no
+  STATE constant, and loom.py:287 writes `mind.reverie` for it every
+  night); a writer is found by following the calls, never by grepping one
+  file for a constant (task 112 C.6, gx10-2).
   And a fixture is chosen where the OLD reader and the NEW one disagree,
   never where they agree: on 2026-09-26 three fixtures in one session
   (a reset across a date, a pure speech_end row, an affect test seeding
@@ -1435,6 +1449,12 @@ other worker's box; a brief names the box it is for.
   hex while the ledger's `person_key` is `anon:<hex>`, so an exact join
   reads 0 of 521 where a suffix join reads 24. A join across two writers is
   shown a row it must match before its zero is believed.
+  And the `state` table's `writer` column on every `curiosity.<slug>` row
+  reads `mind.residents`, whatever faculty armed it, because
+  `residents._write` calls `store.set` directly so the memory tool's key
+  keeps its grammar; the faculty is the PREFIX (`loom-`, `reverie-`,
+  `preoccupation-`), and a query grouping mind rows by writer attributes
+  three faculties to one module (task 112 C.6).
   Three ledger traps found 2026-09-23 (task 72 addendum), separated
   because they share a symptom: (1) 28,041 rows (5.2 %), ALL from
   writer `model_gateway`, hold `json` as a JSON-encoded STRING, so
