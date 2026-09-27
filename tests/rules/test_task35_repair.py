@@ -4,7 +4,8 @@ THE REPAIR IS THE ONE THING IN THIS SLICE THAT CANNOT BE UNDONE BY A RESTART,
 so it is the one thing that has to be tested before it is run. It is run by
 the orchestrator against `~/.local/share/hexapod/hexapod.db`, after an archive;
 this file runs it against a store built here, whose shape is copied from the
-live one at 2026-09-13T10:40Z:
+live one as it stood on 2026-09-13 at 10:40Z (the SHAPE is copied; every stamp
+in the fixture is now-relative, for the reason written above `LIVE_AGO_S`):
 
     SELECT count(*) FROM entities WHERE kind='person';                      455
     SELECT count(*) FROM entities WHERE kind='person' AND key LIKE 'anon:%'; 390
@@ -44,6 +45,7 @@ import pytest
 from brain.store import Store
 from perception.gallery import load_gallery
 from perception.persons import ABSORB_MIN_COS, AnonLedger
+from perception.persons import TTL_S
 from perception.persons_store import LedgerStore, vector_bytes
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -92,13 +94,132 @@ def at_cos(base: np.ndarray, target: float, *, other: int = 400) -> np.ndarray:
 RYAN = axis(0)
 
 
+#: EVERY STAMP IN THIS FILE IS NOW MINUS A STATED INTERVAL, never a literal.
+#:
+#: The fixture used to hard-code `2026-09-13T06:30:00.000Z` on every prototype,
+#: and `persons_store`'s 14-day drop is ENFORCED AT THE READ (`persons_store.py:
+#: 54-63`: `load` asks for `face_prototypes` with `last_seen >= now - TTL_S`, and
+#: nobody reaps the rows). So at 2026-09-27T06:30:00Z -- fourteen days to the
+#: second after that stamp -- every bank in the fixture crossed the cutoff at
+#: once, `retired_banks_skipped` fell from 2 to 0, `ledger.persons` went from six
+#: pids to none, and two tests went red on both boxes with NOTHING ON DISK
+#: CHANGED. Only the clock moved.
+#:
+#: That is task 105 B.7's rule in the mirror -- there a test built its day from
+#: `date.today()` against rows stamped in UTC and failed for seven hours a day;
+#: here the rows were fixed and the clock walked into them. Either way a gate
+#: that fails on the calendar trains the push past it. The intervals below are
+#: read against `TTL_S` itself, imported rather than retyped, so a change to the
+#: TTL moves the fixture with it.
+LIVE_AGO_S = 86_400.0
+#: Comfortably outside the window, and stated as the TTL plus a day rather than
+#: as 15 days, so it cannot drift inside if the TTL shrinks.
+EXPIRED_AGO_S = TTL_S + 86_400.0
+
+
+def _ago(seconds: float) -> str:
+    """An ISO stamp `seconds` before now, to the store's own precision."""
+    import datetime as _dt
+
+    when = _dt.datetime.now(_dt.UTC) - _dt.timedelta(seconds=seconds)
+    return when.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 def _slot(store, key: str, index: int, vector, *, bucket="0,0,0",
-          seen="2026-09-13T06:30:00.000Z") -> None:
+          seen: str | None = None) -> None:
+    seen = _ago(LIVE_AGO_S) if seen is None else seen
     store.set("face_prototypes", f"{key}#{index}", {
         "person_key": key, "prototype_index": index,
         "embedding": vector_bytes(vector), "bucket": bucket,
         "quality": 100.0 + index, "first_seen": seen, "last_seen": seen,
     }, writer="test")
+
+
+def _one_bank(tmp_path, pid: str, ago_s: float) -> pathlib.Path:
+    """One person, one bank, every prototype stamped `ago_s` seconds ago."""
+    db = tmp_path / f"{pid}.db"
+    with Store.open(db) as store:
+        store.set("entities", f"anon:{pid}",
+                  {"kind": "person", "face_person_id": pid}, writer="test")
+        for i in range(3):
+            _slot(store, f"anon:{pid}", i, axis(30 + i), bucket=f"0,0,{i}",
+                  seen=_ago(ago_s))
+    return db
+
+
+def test_a_bank_inside_the_ttl_is_reconstructed_and_one_outside_it_is_not(tmp_path):
+    """**THE TTL AS BEHAVIOUR, WHICH IS WHAT THE FIXTURE ABOVE USED TO ASSERT BY
+    ACCIDENT.** The drop is enforced at the read, so `load` reconstructs a bank
+    last seen inside the window and silently does not reconstruct one outside it,
+    counting the latter in `record["expired"]`.
+
+    Nothing asserted that counter before. The old fixture's every prototype
+    carried ONE hard-coded stamp, so it could not tell a working cutoff from a
+    missing one -- and then the clock walked past that stamp and took all six
+    banks at once. Both sides are driven here, a day inside the window and a day
+    outside it, because a fixture where everything is inside the TTL proves only
+    that the query returns rows.
+    """
+    live = AnonLedger()
+    record = LedgerStore(Store.open(_one_bank(tmp_path, "aaaaaa", LIVE_AGO_S))
+                         ).load(live, now=1000.0)
+    assert sorted(live.persons) == ["aaaaaa"]
+    assert record["expired"] == 0
+
+    gone = AnonLedger()
+    record = LedgerStore(Store.open(_one_bank(tmp_path, "bbbbbb", EXPIRED_AGO_S))
+                         ).load(gone, now=1000.0)
+    assert gone.persons == {}, "a bank past the TTL was reconstructed"
+    #: AND `record["expired"]` IS 0, WHICH IS A GAP AND NOT THE ANSWER -- see
+    #: `test_the_loaders_record_cannot_tell_no_banks_dropped_from_all_of_them`.
+    assert record["expired"] == 0
+
+
+def test_the_loaders_record_cannot_tell_no_banks_dropped_from_all_of_them(tmp_path):
+    """**PINNED AS A GAP, FOUND WHILE FIXING THE FIXTURE ABOVE (task 112 C.7.3).**
+
+    `record["expired"]` counts only the banks `_person_from` refuses in memory
+    (`persons_store.py:504-505`). The TTL's real drop happens one level earlier,
+    in the QUERY -- `load` asks for `face_prototypes` with `last_seen >= cutoff`
+    (`:425`), so an expired bank's rows never arrive and nothing increments. The
+    loader therefore reports `expired: 0` whether nothing was dropped or
+    everything was.
+
+    That is why today's failure was invisible until two unrelated assertions
+    broke: six banks vanished from the fixture at 06:30:00Z and the loader's own
+    record said nothing had expired. A counter that reads 0 for both "none" and
+    "all" is the badge-reading-0 fault in the loader's record.
+
+    Not fixed here, because the fix is a second indexed count at every brain
+    start on the robot's startup path (`face_prototypes_last_seen` is indexed for
+    exactly this range, so the cost is small but it is not nothing) and that is a
+    design call, not a test fix. This test asserts the CURRENT behaviour so the
+    day it changes, this says so rather than a reader discovering it.
+    """
+    ledger = AnonLedger()
+    record = LedgerStore(Store.open(_one_bank(tmp_path, "dddddd", EXPIRED_AGO_S))
+                         ).load(ledger, now=1000.0)
+    assert ledger.persons == {}, "the bank was dropped"
+    assert record["expired"] == 0, "no longer a gap: the query drop is counted now"
+    assert record["persons"] == 0
+    #: The one field that CAN tell them apart is the cutoff, which is why the
+    #: test below asserts it is really the TTL behind now.
+    assert record["cutoff"], "the record does not even carry the bound it used"
+
+
+def test_the_cutoff_the_loader_reports_is_the_ttl_behind_now(tmp_path):
+    """`record["cutoff"]` is the bound the scan used, and it is the one field
+    that would have named this fault while it was happening: a fixture stamped
+    before the cutoff and a cutoff nobody printed look identical from the test's
+    side."""
+    import datetime as _dt
+
+    ledger = AnonLedger()
+    record = LedgerStore(Store.open(_one_bank(tmp_path, "cccccc", LIVE_AGO_S))
+                         ).load(ledger, now=1000.0)
+    cutoff = _dt.datetime.fromisoformat(record["cutoff"].replace("Z", "+00:00"))
+    age = (_dt.datetime.now(_dt.UTC) - cutoff).total_seconds()
+    assert abs(age - TTL_S) < 60, f"the cutoff is {age} s back, not TTL_S {TTL_S}"
 
 
 @pytest.fixture
@@ -110,7 +231,7 @@ def box(tmp_path) -> pathlib.Path:
         store.set("entities", "id:Ryan", {
             "kind": "person", "label": "Ryan", "face_person_id": "450ed9",
             "enrolled_by": "conversation",
-            "last_seen": "2026-09-13T10:29:46.362Z"}, writer="test")
+            "last_seen": _ago(LIVE_AGO_S)}, writer="test")
         store.set("entities", "anon:450ed9", {
             "kind": "person", "face_person_id": "450ed9",
             "merged_into": "id:Ryan"}, writer="test")

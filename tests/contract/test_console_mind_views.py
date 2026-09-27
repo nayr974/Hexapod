@@ -56,6 +56,29 @@ def test_every_mind_view_renders_on_an_empty_store(client, path: str) -> None:
 # --------------------------------------------------------------- the fixture
 
 
+#: THE MOOD SERIES' STAMPS ARE NOW MINUS A STATED INTERVAL, never a literal.
+#:
+#: They were `1788000000.0` (2026-08-29T10:40Z), and `/api/mind/affect?days=30`
+#: builds its per-day series from `datetime.now()` back, so the fixture sat 28.8
+#: days inside a 30-day window on 2026-09-27 and `body["daily"]` would have gone
+#: empty within about 29 hours -- a red gate on both boxes, from the calendar,
+#: with nothing on disk changed. The same fault as
+#: `tests/rules/test_task35_repair.py`'s 14-day TTL the same day (task 112
+#: C.7.3); found by running the suite 30 days ahead rather than by reading 167
+#: files of stamps.
+#:
+#: Six hours, so the six ticks ten minutes apart all land in one day and in
+#: today's `recent_hours: 24` bucket as well as in the per-day series.
+SEED_AGO_S = 6 * 3600.0
+
+
+def _seed_ts(offset_s: float = 0.0) -> float:
+    """An epoch `SEED_AGO_S` back, plus `offset_s`, as the engine writes it."""
+    import datetime as _dt
+
+    return _dt.datetime.now(_dt.UTC).timestamp() - SEED_AGO_S + offset_s
+
+
 def _seed(store) -> str:
     """Task 18's night and task 20's fixture day, in the shapes they really are.
 
@@ -67,7 +90,7 @@ def _seed(store) -> str:
     # a mood series, as the engine writes it
     for i in range(6):
         store.append("ledger", {"source": "mood", "json": {
-            "event": "tick", "ts": 1788000000.0 + i * 600,
+            "event": "tick", "ts": _seed_ts(i * 600),
             "v": -0.2 + i * 0.05, "a": 0.1, "label": "thinking", "bored": 0.2,
             "drives": {"connection": 0.4}}}, writer="mind.mood")
     #: TASK 112 B.5: the mark event is `wake` and NOT `day_offset`. Four of the
@@ -78,7 +101,7 @@ def _seed(store) -> str:
     from brain.mind_loop.presence import WAKE_EVENT
 
     store.append("ledger", {"source": "mood", "json": {
-        "event": WAKE_EVENT, "ts": 1788000000.0, "reason": "a quiet day"}},
+        "event": WAKE_EVENT, "ts": _seed_ts(), "reason": "a quiet day"}},
         writer="mind.becoming")
     #: TASK 112 B.5: a route decision **BUILT BY CALLING THE WRITER.** This was
     #: a hand-written dict carrying `decision`, `floor`, `run_id` and
@@ -275,7 +298,8 @@ def test_a_dead_mark_name_is_not_marked(client, store) -> None:
     """
     _seed(store)
     store.append("ledger", {"source": "mood", "json": {
-        "event": "day_offset", "ts": 1788000001.0, "reason": "no writer emits this"}},
+        "event": "day_offset", "ts": _seed_ts(1.0),
+        "reason": "no writer emits this"}},
         writer="test-b5")
 
     body = client.get("/api/mind/affect?days=30", headers=auth()).json()

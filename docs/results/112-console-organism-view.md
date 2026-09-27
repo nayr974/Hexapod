@@ -1698,6 +1698,129 @@ Whether a comprehension target that shadows an enclosing name is a readability
 fault worth failing the gate for. `--comprehensions` is the switch; the reason
 it is off is in the section above, with the test that demonstrates it.
 
+## C.8: `dropped` on /health, so C.7's fix can be seen to work
+
+**The fix C.7 landed had no witness.** `abort_ambient`'s deferred-drop path is
+confirmed live only by a voice turn cutting an in-flight ambient call, which is
+Ryan's to produce -- and `gateway.ambient_dropped` was exposed on no route, in no
+ledger row and in no state row. The only trace a drop left was
+`gateway.py:764`'s `log.info` in `brain.log`, a file that carries his transcripts
+and may be read as counts or a restricted cut, never raw. The health block's own
+comment already said `aborts` is "the one thing about the yield rule's second
+half that cannot be read from the ledger after the fact"; the drop was in the
+same position and worse off.
+
+One key beside `in_flight`, `aborts` and `exempted`, from
+`gateway.ambient_dropped`, read-only, no new route, `getattr(..., {})` like its
+three siblings because `health()` runs before `start()` and behind
+`brain.service`'s two `ExecStartPre` barriers, where a 503 turns a warm-up into a
+start failure. `docs/rules/brain-core.md:456` updated where it already named
+`/health.ambient.exempted`.
+
+Four tests, **all four watched to fail with the key removed**: the four counters
+named as a SET, so removing one is a failing test rather than a gap found during
+an outage; `dropped` moving when `drop_deferred` runs; the count accumulating by
+consumer (2 warms, 1 gist), because it is a counter and not a flag; and a gateway
+with no such attribute reading `{}` rather than raising.
+
+**The move is asserted on BOTH the counter and what the callback recorded.**
+`drop_deferred` calls `drop(reason)` under `contextlib.suppress(Exception)` so a
+drop can never cost the admission path, which means a broken callback is
+invisible: a test checking only the callback passes on a gateway that never
+counted, and one checking only the counter passes on a drop that never reached
+the deferring object. The first draft of C.7's own gateway test learned this the
+hard way with a zero-argument lambda that read exactly like the product defect.
+
+## C.10: the fixture stamps derived from now, and what a 30-day-ahead run found
+
+**A gate that fails on the calendar trains the push past it, and this one failed
+on both boxes with nothing on disk changed.** `tests/rules/test_task35_repair.py`
+stamped every prototype `2026-09-13T06:30:00.000Z` through `_slot`'s default, and
+`persons_store`'s 14-day drop is enforced AT THE READ (`persons_store.py:54-63`:
+`load` asks for `last_seen >= now - TTL_S` and nobody reaps the rows). At
+2026-09-27T06:30:00Z -- fourteen days to the second later -- every bank crossed at
+once: `retired_banks_skipped` fell from 2 to 0, `ledger.persons` went from six
+pids to none, and two tests went red. gx10-1 diagnosed it from the clock; I had
+independently found the file red **alone and on a clean tree** while it was green
+in the whole-tree default order, which said the same thing from the other side.
+
+Every stamp in that file is now `now` minus a stated interval, with
+`EXPIRED_AGO_S` written as `TTL_S + 1 day` from the imported constant rather than
+as "15 days", so it cannot drift inside the window if the TTL shrinks. Three
+tests were added to assert the TTL as BEHAVIOUR -- a bank inside the window is
+reconstructed, one outside it is not, and `record["cutoff"]` really is the TTL
+behind now -- because the old fixture's single shared stamp could not tell a
+working cutoff from a missing one, which is why the drop went unnoticed until two
+unrelated assertions broke.
+
+### The sweep was an instrument, not a grep
+
+167 test files carry literal `2026-09` stamps, which is far too many to read, and
+the population that matters is narrower: **a literal is dangerous only where the
+code compares it to the WALL clock.** A static pass over the packages found 48
+functions taking an injectable `now` and 31 that also read a clock, but that pass
+is not the answer either -- see the correction below. So the sweep is empirical:
+`pytest_clock_shift`, one stdlib file loaded with `-p` off PYTHONPATH (the
+`pytest_order_shuffle` precedent: no new dependency, no conftest change, nothing
+installed), running the whole suite as if it were 30, 180 and 400 days from now.
+
+| found | what | when it would have broken |
+| --- | --- | --- |
+| `test_console_mind_views.py` | the mood series seeded at `1788000000.0` = 2026-08-29T10:40Z, against `/api/mind/affect?days=30` | **about 29 hours after the sweep ran**, on both boxes, with or without any shift. 28.8 days into a 30-day window |
+| `test_perception_persist.py` | eight literal `1_800_000_000.0` wall bases = 2027-01-15T08:00Z, in the FUTURE; the rig injects a wall clock into every stage but `LedgerStore.load` is called without one and takes the TTL cutoff from the real clock | 2027-01-29, four months of warning, visible only by running 180 days ahead |
+| six gaze/relay tests | fail at +180 and +400, pass at +30; cause under diagnosis | unknown until diagnosed |
+
+Three other literal epochs classify SAFE with their reasons stated:
+`test_perception_gist_yield.py` injects `wall=lambda: T0`,
+`test_perception_ingest.py` injects `now=` with a row stamp consistent with it,
+and `test_mind_presence_wakes.py:398` is a comment quoting a live row. A literal
+is not a fault; a literal read against a clock the test does not control is.
+
+### The instrument's own limitation, stated because it changes the counts
+
+**Five failures at every offset are ARTEFACTS.** They assert the age of a file
+the test itself created, so in reality the file's mtime and the clock move
+together and the test passes on any date; the shift moves only the clock. The
+sweep is sound where the reference is a literal and misleading where the test
+made the reference itself. And **one offset only probes windows shorter than that
+offset** -- +30 alone would have missed the 2027-01-29 one, which is why the
+ruling is 30, 180 and 400.
+
+### A correction I had to make to my own finding, before it reached a brief
+
+I reported `ingest_head._recompute` and `_issue` as reading `time.time()`
+directly while the rig injects a wall clock, planning ruled that a defect in the
+stage, and **the premise does not survive reading the two lines.** `:988` is
+`_iso(time.time() - (now - since))` where `now` and `since` are both the injected
+MONOTONIC clock (`clock=time.monotonic` at `:872-874`, `now = self._clock()` at
+`:928`), so it renders a monotonic age as a wall stamp -- the only correct way to
+do that, and the one place in the file where the two clocks meet, which is
+exactly why a wall-shifted rig surfaces there without the line being wrong.
+`:1346` is `time.time() + cooldown_s`, a future stamp from a duration. Neither
+compares anything to a literal.
+
+My static pass flagged them because it asked whether the clock call was assigned
+to `now` and, finding it was not, called it an independent read. **It cannot tell
+a duration conversion from an absolute comparison, and that distinction is the
+whole question.** The predicate a static pass would need is "`time.time()`
+compared against a literal or a stored stamp", never "`time.time()` present".
+Withdrawn before anything on the robot's gaze path changed; gx10-1 had read the
+same two lines before ruling and had not seen it either, so the fault is shared
+and the lesson is the tool's, not one reader's.
+
+### A gap found while fixing it, pinned rather than papered over
+
+`record["expired"]` reads **0** for a bank the TTL dropped. The counter only sees
+banks `_person_from` refuses in memory (`persons_store.py:504-505`); the real
+drop is one level earlier, in the query's `last_seen >= cutoff` (`:425`), so an
+expired bank's rows never arrive and nothing increments. The loader reports
+`expired: 0` whether nothing was dropped or everything was -- **which is exactly
+why this morning's failure was invisible until two unrelated assertions broke:
+six banks vanished and the loader's own record said nothing had expired.** A
+convincing zero on the instrument's own report. Ruled as C.12 and fixed there;
+until then a test asserted the current behaviour so the day it changed, the test
+said so.
+
 ## What Part C learned about its own instruments
 
 Four findings that are not about the console at all. They are recorded here

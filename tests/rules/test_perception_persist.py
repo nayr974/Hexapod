@@ -172,6 +172,29 @@ class DirectSink:
         return self.store.query(table, where, order, limit)
 
 
+#: THE WALL BASE IS NOW MINUS A DAY, never a literal (task 112 C.7.3).
+#:
+#: It was `1_800_000_000.0` -- 2027-01-15T08:00Z, in the FUTURE -- and
+#: `LedgerStore.load` is called below WITHOUT an injected wall, so it takes the
+#: TTL cutoff from the real clock (`persons_store.py:394`, `wall_now =
+#: self._wall()`) while the rows carry this base. The rig's own stages get
+#: `wall=lambda: self.wall[0]` and are self-consistent; the loader is the one
+#: party reading the process clock, which is what makes the pair drift apart.
+#:
+#: Fourteen days past this literal the banks stop being reconstructed, so these
+#: tests were due to go red on 2027-01-29 with nothing on disk changed -- the
+#: same fault `test_task35_repair.py` hit on 2026-09-27, four months earlier and
+#: found by running the suite 180 days ahead instead of waiting for it. One day
+#: back keeps every row comfortably inside the TTL at any real date.
+def _wall_base() -> float:
+    import datetime as _dt
+
+    return _dt.datetime.now(_dt.UTC).timestamp() - 86_400.0
+
+
+WALL0 = _wall_base()
+
+
 class Run:
     """One perception process: the deployed stages on a clock the test holds.
 
@@ -372,7 +395,7 @@ def test_an_hour_away_still_clears_the_wake_after_a_restart(store):
     rule in either direction -- and it cannot, because the restored `last_seen`
     is on the wall clock's elapsed time, not on the new process's uptime."""
     sink = DirectSink(store)
-    wall = [1_800_000_000.0]
+    wall = [WALL0]
     LedgerStore(sink, wall=lambda: wall[0]).save(
         banked([unit(7)], now=1000.0, wake_fired=True), 1000.0)
 
@@ -407,7 +430,7 @@ def test_a_restart_with_a_person_present_mints_no_second_wake(store):
     are not importable in this venv by design.
     """
     sink = DirectSink(store)
-    first = Run(sink, mono0=1000.0, wall0=1_800_000_000.0)
+    first = Run(sink, mono0=1000.0, wall0=WALL0)
     first.run(ANON_WAKE_DWELL_S + 5.0, [face(PERSON_A)])
     assert len(first.wakes.wakes) == 1, "the first greeting"
     assert first.wakes.wakes[0]["kind"].startswith("unknown:")
@@ -444,7 +467,7 @@ def test_without_the_persistence_the_same_restart_greets_again(store):
     same face and greets the same person a second time.
     """
     sink = DirectSink(store)
-    first = Run(sink, mono0=1000.0, wall0=1_800_000_000.0)
+    first = Run(sink, mono0=1000.0, wall0=WALL0)
     first.run(ANON_WAKE_DWELL_S + 5.0, [face(PERSON_A)])
     first.stop()
     assert len(first.wakes.wakes) == 1
@@ -457,7 +480,7 @@ def test_without_the_persistence_the_same_restart_greets_again(store):
 
 def test_two_people_keep_their_own_pids_and_their_own_wakes_across_the_restart(store):
     sink = DirectSink(store)
-    first = Run(sink, mono0=1000.0, wall0=1_800_000_000.0)
+    first = Run(sink, mono0=1000.0, wall0=WALL0)
     first.run(ANON_WAKE_DWELL_S + 5.0,
               [face(PERSON_A, x=200.0), face(PERSON_B, x=1200.0)])
     assert len(first.wakes.wakes) == 2
@@ -483,7 +506,7 @@ def test_the_save_happens_on_the_sixty_second_pass_and_not_on_the_first_tick(sto
     had seen a face.
     """
     sink = DirectSink(store)
-    run = Run(sink, mono0=1000.0, wall0=1_800_000_000.0)
+    run = Run(sink, mono0=1000.0, wall0=WALL0)
     assert run.persons.ledger.consolidates == 0
     run.run(10.0, [face(PERSON_A)])
     assert run.persons.ledger.consolidates == 0, "not on tick 1, and not at 10 s"
@@ -504,7 +527,7 @@ def test_a_save_that_raises_costs_a_counter_and_not_a_tick(store):
         def set(self, table, key, value, *, writer):
             raise OSError("the store is unhappy")
 
-    run = Run(Angry(store), mono0=1000.0, wall0=1_800_000_000.0)
+    run = Run(Angry(store), mono0=1000.0, wall0=WALL0)
     run.run(CONSOLIDATE_EVERY_S + 5.0, [face(PERSON_A)])
     assert run.ledger_store.failures > 0
     assert run.persons.ticks > 400
@@ -527,7 +550,7 @@ def test_the_fourteen_day_drop_is_enforced_by_the_loader_and_the_rows_stay(store
     in the table unread.
     """
     sink = DirectSink(store)
-    wall = [1_800_000_000.0]
+    wall = [WALL0]
     LedgerStore(sink, wall=lambda: wall[0]).save(banked([unit(8)], wake_fired=True), 1000.0)
     assert len(store.query("face_prototypes")) == 1
 
@@ -720,7 +743,7 @@ def test_quality_travels_from_the_crop_to_the_row_and_back(store):
     the distribution on THIS box can be read off the rows before Part B picks
     a floor (0011 put no CHECK on the column for the same reason)."""
     sink = DirectSink(store)
-    run = Run(sink, mono0=1000.0, wall0=1_800_000_000.0)
+    run = Run(sink, mono0=1000.0, wall0=WALL0)
     # TASK 35 PART B.2 MADE THIS RUN LONGER, and nothing else about the test.
     # A pid learns prototypes only past `ANON_WAKE_DWELL_S` of dwell while
     # attentive, so the six seconds this used to run banked nothing -- which
