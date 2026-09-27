@@ -123,12 +123,27 @@ listed so the next slice knows what it is the first to exercise.
    best score of a different **label**, and the gallery holds exactly **one**
    label (`id:<1>`), so there is no second identity to be distant from -- and a
    gap of zero is a dead heat, which is not the same thing, so it is null and
-   never 0, asserted. On origin at `0ab3a03c` and riding the perception publish
-   due with C.12; that publish is **not recorded in the handoff** as of its
-   newest entry (2026-09-27 12:32Z), so its landing time is **unsourced here**
-   rather than stated. (`112-console-organism-view.md` §C.13; the one-label
-   gallery at `113-person-churn-reidentification.md` §16; handoff 2026-09-27
-   11:29Z and 12:32Z.)
+   never 0, asserted. **LIVE since 2026-09-27T13:18:27Z**, at the third perception
+   publish (child 1264518, tree `edc40841`, all four gates green first), together
+   with C.12. Unexercised: no `person.identity_resolved` row can appear with
+   nobody in the room. (`112-console-organism-view.md` §C.13; the one-label
+   gallery at `113-person-churn-reidentification.md` §16; the landing at
+   `HANDOFF-PLANNING-SESSION.md`'s 2026-09-27 13:23Z entry and
+   `docs/tasks/113-person-churn-reidentification.md`'s "PERCEPTION PUBLISH 3
+   TAKEN".)
+
+   *Corrected 2026-09-27 15:2xZ: this item first read "not recorded in the
+   handoff… unsourced here", which was true of the tree it was written from and
+   false of origin. The record existed at `d0d61cd1` (13:23Z); the working tree's
+   handoff ended at 00:48Z, hours behind. **The refusal to write a stamp that
+   could not be sourced was right and is why this correction is a one-line
+   amendment rather than an unverifiable figure**; the fix was a pull. Two faults
+   produced the gap: the brief for section 0 said "sourced from the handoff"
+   without saying **pull first**, and the corroboration I offered for it —
+   "the handoff's newest entry is 00:48Z" — came from `grep … | tail -2` on a
+   file that is **reverse-chronological**, so it returned the OLDEST entries.
+   That reading was wrong in method as well as stale, and it made one instrument
+   appear to confirm another when it had only repeated it.*
 
 ## 0.3 What waits on Ryan's decision
 
