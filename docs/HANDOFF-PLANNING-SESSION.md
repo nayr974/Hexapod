@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 15:01Z: results 111's section 0 and cross-references landed (gx10-1, b46517c3, additions only). Its agent refused to write the 13:18:27Z publish as live because its tree's handoff ended at 00:48Z; the publish is in fact recorded at d0d61cd1 (13:23Z, handoff and task 113), so the caveat lifts after a pull; the refusal to write an unsourced figure was right, the tree was stale. gx10-1's own corrections taken: the 21:01:47Z publish carried B.0 to B.1 and the tr edge, 23:49:31Z carried B.1.1 and B.2; D.6 landed 14:46:55Z; the decision log has sixteen entries
+
 ## 2026-09-27 14:47Z: results 111 is two files (gx10-1 stopped on the premise): the closure file holds gx10-2's three build records; Part D's draft landed as sections 7.1-7.8 of 111-phase-5-carried-items.md. Ruled: the section 0 at the top of the carried-items file sourced from both, the brief and the handoff, with cross-reference headers on both; a merge later
 
 ## 2026-09-27 14:42Z: check-in 14:41Z: both boxes over an hour since push and message with empty queues; one message each naming a prose item: gx10-1 writes results 111's section 0 (Phase 5 closure's state of the question); gx10-2 audits RYAN-DECISIONS entries 5 to 16 against their sources, discrepancies reported not edited
