@@ -1635,6 +1635,22 @@ section reference; then a cross-check of docs/RYAN-DECISIONS.md's entries 1
 to 4 against results 113's numbers, reporting any discrepancy to the
 planning session and editing that file never.
 
+## C.15 ON ORIGIN (2026-09-27 13:42Z record; gx10-2, b9355039); the decision log's audit
+
+results 113 gains a section 0, the state of the question, prose from the
+file's own numbers, every line pointing at its section. The audit of
+docs/RYAN-DECISIONS.md entries 1 to 4 against results 113 (re-read after the
+rebase): entry 1 clean in every figure; entry 2's "measured over two weeks"
+invited a longer history that does not exist (the 14-day window admits
+every row, 1,187 visits in 13.70 days); entry 3's cost was the WRONG cost
+(privacy, where results 113 A.2 says in as many words it is a PHANTOM cost:
+a lower floor banks phantoms sooner and in greater number, and a yes to 3
+partly spends a yes to 1, which neither entry said); entry 4's angle range
+was wrong (38.5 to 48.3 degrees, two of the six sites well inside the
+48.44-degree half-width, so "the far edge" could have sent Ryan to the
+wrong wall). All three corrected in the log by the planning session; the
+results 35 citation on the candidate pid confirmed at results 35:251.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
