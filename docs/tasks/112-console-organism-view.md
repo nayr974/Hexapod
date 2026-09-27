@@ -1250,6 +1250,48 @@ tree with every hit fixed in code or, where the rebind is deliberate and
 harmless, marked with an inline comment the lint honours, the count stated;
 tests for the lint itself against fixtures that must fail and must pass.
 
+## C.7 ON ORIGIN (2026-09-27 05:25Z record; gx10-2, cb77557d); its first run found a LIVE DEFECT in the brain's voice path; RULINGS
+
+`tools/shadow_lint.py` (486 lines) in `make lint` beside row_keys_lint: a
+for/with/except target that rebinds a name already bound in the enclosing
+function scope; seen to fail first on the mint story's reconstructed shape,
+where `ruff --select PLW2901,PLR1704,B020,A001` passes. Receipt: lint clean
+(477 files, 2 lines carry `# shadow-lint: ignore`), 6,701 passed, three
+orders at 6,726 in 228 files. Whole tree: 150 findings to 6 through three
+measured cuts (85: a previous `except ... as` name is deleted at the
+handler's end and cannot be clobbered; 13: a `with ... as` name counts only
+while its block is open; 46: a binding dies with the innermost loop
+containing it), each cut re-driven against the mint shape. The six: THE
+DEFECT, two perception renames (`persons_store.load`'s state `row` bound 24
+lines above a loop over `row`, harmless by ordering; `replay.assert_rules`),
+two deliberate ignores with reasons. THE DEFECT: `ModelGateway.abort_ambient(*,
+tier, reason, consumer=None)` looped `for consumer in stopped:` over the
+names it had just aborted, and the next line is `drop_deferred(...) if
+consumer is None else []`, so the deferred ambient work was dropped ONLY WHEN
+NOTHING HAD BEEN ABORTED, the inverse of task 18's 2026-09-07 ruling, and the
+log line reporting the drop could never fire; a voice turn that cut an
+in-flight ambient call, the one turn whose prefill should take the deferred
+warm's place, is the one case where the warm survived. Every existing test
+staged one half of the pair (the deferral test with an empty `stopped`; the
+abort test with no deferral): test the sequence, not the predicates. The
+new test stages both in one call, watched to fail on the shipped code and
+again on the reverted rename; a second asserts a targeted abort leaves
+deferrals alone. Two of gx10-2's own faults in results 112: a probe written
+into the served `console/` directory (the `_stage()` shape; the tool gained
+a `paths` argument and the probe moved to tmp_path), and a zero-argument
+callback swallowed by `drop_deferred`'s deliberate suppress, indistinguishable
+from the defect (the assertion is on what the callback RECORDED). RULINGS:
+(1) gx10-1 takes the gated brain restart NOW, Ryan away, carrying the mint
+story (267bac39), the loop-name fixes (d7f4f96e), C.6 (0b260c84) and C.7's
+gateway fix (cb77557d), after a pull and a whole-tree receipt on the new
+tree; the step line reads, from the new child, the first `abort_ambient`
+drop line if a voice turn ever cuts an ambient call (untested until Ryan
+speaks, in those words). (2) The comprehension target stays OUT of the
+gate: a comprehension has its own scope and the shape cannot cause the
+defect (run, not argued); `--comprehensions` remains a readability check
+nobody is ordered to pass. (3) The `except`/`with`/loop-lifetime cuts are
+the lint's own documented semantics, in its module docstring.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
