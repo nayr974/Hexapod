@@ -1,3 +1,14 @@
+# Results 111 (gx10-2's build records for the Phase 5 closure)
+
+**TWO FILES ARE CALLED "results 111", and the task brief names neither.** The
+other one is `docs/results/111-phase-5-carried-items.md`, the long one: gx10-1's
+work, with §0 the state of the whole question for a reader arriving cold, §1-§5
+the carried lists, §6 Part A's summary, §7 Part D's closes, then B.3, the empty
+final, D.6's read, D.7 and D.4's request id -- and
+`docs/tasks/111-phase-5-closure.md:160` says Part D's draft "lands as results 111
+section 7" without saying which file, which is what cost the confusion. This file
+holds three build records only: D.1 built, D.6 built, and the `tr:` -> `anon:`
+edge.
 
 ## D.1 built: the body-frame bearing on an object row (2026-09-26, gx10-2)
 

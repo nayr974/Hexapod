@@ -1,5 +1,196 @@
 # Phase 5's untested and carried items: the current state, 2026-09-25
 
+**TWO FILES ARE CALLED "results 111", and the task brief names neither.** The
+other one is `docs/results/111-phase-5-closure.md` (gx10-2's build records: D.1
+built, D.6 built, and the `tr:` -> `anon:` edge). This file is gx10-1's work.
+`docs/tasks/111-phase-5-closure.md:160` says Part D's draft "lands as results 111
+section 7" without saying which file, which is what cost the confusion; §7 is
+here.
+
+# 0. The state of the question, for a reader arriving cold (2026-09-27)
+
+Task 111 is the closure of Phase 5 and the Phase 4 leftovers. The rule it works
+to: every OPEN row in this file ends **DONE** (built, landed, and the instrument
+that shows it fired at least once, or the record corrected), **MOVED** to a named
+later task or phase with the reason, or **DROPPED** by Ryan's ruling -- and a row
+is not closed by a test alone, nor by the code merely existing
+(`docs/tasks/111-phase-5-closure.md` §'What "closed" means here'). The list it
+closes against is §1-§5 of this file: **93 rows -- 31 DONE, 45 OPEN, 8 MOVED, 4
+SUPERSEDED, 5 part-closed, and one UNKNOWN inside untested row 14** (§6.1).
+
+Two words are used throughout. A **publish** is a unit restart: the brain and
+perception units run this repository's working tree, so restarting one puts
+whatever is on disk at that instant into the robot, and a step line names the
+unit whose child pid changed. A **gated** restart is one taken behind
+`tools/quiet_gate.py` in the same chained call, so it does not run while Ryan is
+talking to the robot.
+
+## 0.1 What closed and is live, with its landing time
+
+| what it is | when it went live | where the record is |
+|---|---|---|
+| **Part A, the record fixes** -- the stale claims in results 57/51/40/39, the `ANON_THETA` comments, the Phase 4 list renumbered so 11, 12 and 13 are each used once | committed on gx10-1's own green run **2026-09-25** (after a self-reported crossing, recorded in this file's "Provenance" section); the perception-side comment fix (`64b52429`) reached the robot at the perception publish **2026-09-26T10:53:21Z** | `docs/tasks/111-phase-5-closure.md` §"Part A" and §"The perception publish DONE"; `docs/HANDOFF-PLANNING-SESSION.md` 2026-09-25 20:37Z |
+| **E.4, the sleeping gate moved from shadow to enforce** on Ryan's ruling | gated brain restart **2026-09-25T19:46:51Z**, child 423879, the knob read off the child | `docs/tasks/111-phase-5-closure.md` §"E.4 LIVE" |
+| **The empty final (next-slice 26)** -- an empty voice final bought a run from every non-voice submitter; `Route.NEW` was doing two jobs | brain restart **2026-09-26T01:45:18Z**, child 1246099 | this file, §"Next-slice 26 closed"; `docs/tasks/111-phase-5-closure.md` §"D.4's two sinks, D.5 and the empty final LIVE" |
+| **D.4's first two sinks** -- untested rows 6 and 7's counters lived only in the brain's memory, so they could be closed only by a live read; they now have a durable sink | the same **01:45:18Z** restart | §6.4.1 (why a sink and not another window); §7.4 "Rows 6 and 7 -- a SINK, not another window" |
+| **D.5, the model-lock boot check** | the same **01:45:18Z** restart. Verified live: the "different snapshot" warning fired **0 times on that boot against 48 on every previous one**, and the new sink wrote `engine_boot_verified` at **01:45:19.306Z** with no `models_lock_engine_disagree` beside it | §7.5 (the premise correction); `docs/tasks/111-phase-5-closure.md` §"D.4's two sinks, D.5 and the empty final LIVE" |
+| **D.4's request id** on every `model_gateway` row, so a row can be joined to the engine's log | brain restart **2026-09-26T03:36:47Z**, child 1490275; **2 of 2** post-restart `complete_json` rows carried a `chatcmpl-` id, and the `stream_turn` half later read **48 of 48** | §7.4 "Every `model_gateway` row needs a joinable request id"; this file's §"D.4's request id built"; handoff 2026-09-26 04:06Z and 05:52Z |
+| **D.7** -- perception's runtime files were living in the brain unit's `RuntimeDirectory`, which systemd deletes on every brain stop, so a brain restart silently resumed SEV | perception publish **2026-09-26T10:53:21Z**, with E.9's lever OFF and the 106 pause-row fix | this file's §"D.7 built"; handoff 2026-09-26 00:07Z (the hazard) and the task file's §"The perception publish DONE" |
+| **D.1, the bearing fill** -- four columns on an object row (`body_yaw_deg`, `yaw_frame`, `head_yaw_deg`, `pose_age_s`), migration 0017 | brain restart **14:01:13Z** with **0017 applied at the open at 2026-09-26T14:01:16.461Z**; perception restart **14:01:45Z**, child 2695169 | §7.1 (the design read); `111-phase-5-closure.md` §"D.1 built"; the stamp at `docs/tasks/111-phase-5-closure.md:592` |
+| **D.6, the LOOK aimed in the frame the row names** -- the defect §7.1.1 found: every `[LOOK:<object>]` was aimed wrong by exactly the current head yaw | gated brain restart **2026-09-26T14:46:55Z**, child 2772038 | §7.1.1 (the defect); `111-phase-5-closure.md` §"D.6 built" and §"D.6's premise CORRECTED"; handoff 2026-09-26 14:52Z |
+| **The `tr:` -> `anon:` edge recorded** (Part C.5's fourth clause) -- a person's key climbs `tr:<track>` -> `anon:<pid>` -> `id:<name>`, and only the top rung left a trace, so 86 `tr:` episodes could not be joined to what they became | writer live at the perception publish **2026-09-26T21:01:47Z**, child 3577175; its brain-side reader at the gated brain restart **21:04:38Z**, child 3581007 | §7.2 finding 1 (the 86 episodes, **0** joined by any recorded edge); `111-phase-5-closure.md` §"The `tr:` -> `anon:` edge recorded" |
+| **D.3's five rows dispositioned** -- `stage_counters`' dotted keys (**seven**, not the four named), the object table's residual split in two, task 36 D.2's state carry reclassified DONE, the per-stage last-call age MOVED with its premise corrected, and SEV's clip keep priced at **~22 clips / 6.4 MB resident and 0.31 GB for a whole busy day**, about ten times cheaper than feared | no restart; a record close | §7.3, with the re-derivations in §7.6 |
+
+**Built and NOT live, named as such:** B.3, the head tap that mutes and unmutes.
+The body's touch detector is built and gives `frames.py:282 touch()` its first
+caller ever, but it is repo-only -- `BODY_TOUCH` is OFF in code and nothing is
+deployed to the Pi (this file's §"B.3 built", and its §"The default, and how it
+gets turned on"). It waits on Ryan and on the Pi write permission
+(`docs/RYAN-DECISIONS.md` entry 7).
+
+**One figure in this file's own §6.2.1 has been refined since.** §6.2.1 says body
+0.8.3 corrected the dmix figure "to **64 ms**"; Part A's read established that
+the 64 ms is the dmix **period** and the 256 ms the **ring** (`buffer_size` 4096,
+`period_size` 1024), so results 40's file read stands and what falls is the depth
+every buffer argument used -- results 39 D.1 arm 3's over-claim becomes 0.064 s,
+~1.3x rather than 5x (handoff 2026-09-25 20:37Z).
+
+## 0.2 What is live and UNEXERCISED until Ryan is in the room -- there are SEVEN
+
+CLAUDE.md: *"a rule that cannot be exercised yet is recorded as untested, not as
+implemented."* Each of these is code on the robot whose first real exercise needs
+a person in front of the camera, a head that moves, or Ryan's own voice. They are
+listed so the next slice knows what it is the first to exercise.
+
+1. **`person.minted`** -- one ledger row per newly minted stranger, carrying the
+   cosine a refused match scored (`best_cos`, `best_pid`, `best_was_live`,
+   `live_pids`, `theta`, `reason`) plus the track's status and
+   `motion_validated`. The number existed **nowhere at all** before: the mint path
+   `continue`s past every pid under its bar, so a refused score was retained
+   neither in a row nor in memory. Counts and flags only, no embedding, asserted.
+   Live at the **21:01:47Z** perception publish; unexercised until a face appears.
+   (`113-person-churn-reidentification.md` §B.0.2; handoff 2026-09-26 21:07Z.)
+2. **`person.key_migrated`** -- the `tr:` -> `anon:` rung's own event, carrying
+   `was_key` in the same spelling as the rung above, deliberately **not** in
+   `ROOM_EVENT_TYPES` (reusing `person.identity_resolved` would have put
+   "identity resolved" lines in ROOM.md about strangers, a behaviour change
+   smuggled in under a bookkeeping one) and **is** in the console's `ROOM_EVENTS`.
+   **0 rows**, and the zero is *"the writer is not live"*, not *"no writer"* --
+   established from the writer's source, the converse of the no-writer rule.
+   (`111-phase-5-closure.md` §"The `tr:` -> `anon:` edge recorded";
+   `113-person-churn-reidentification.md` §1, which also records the writer
+   reaching the tree 1 h 17 m after the process that would run it started.)
+3. **`yaw_frame` on a person entity row.** D.1 put the four pose columns on
+   OBJECT rows; person rows had neither half, and a person row and an object row
+   are read by one function, so one carrying the compensated angle and the other
+   not is how a reader ends up compensating one and not the other. No migration
+   was needed. Live at the **2026-09-26T23:49:31Z** perception publish, child
+   3851332. (`113-person-churn-reidentification.md` §B.2; handoff 2026-09-26
+   23:52Z.)
+4. **`bumps_from_residual` under a slow pan.** A head pan slower than
+   **0.8009 deg/s at the 14 Hz pull rate** never crossed `VIEWPOINT_SHIFT_PX`, so
+   its delta was discarded rather than compensated; and the fix (carrying the
+   sub-threshold shift residual across ticks) had no witness of its own, because a
+   bump from one large shift is the same number as a bump from an accumulated
+   creep. Its first row: **537 of 804 head-motion shifts (67 percent) were
+   sub-threshold and are now held** where before they were discarded -- the blind
+   band measured in a still room. `bumps_from_residual` **0** is the right answer
+   for a still head, so the counter needs a pan to say anything. Live at the same
+   **23:49:31Z** publish. (`113-person-churn-reidentification.md` §B.1 for the
+   blind band, §B.1.1 for the witness; handoff 2026-09-26 23:52Z for the first
+   row.)
+5. **`abort_ambient`'s deferred-drop line.** A loop variable shadowed the
+   consumer parameter, so the deferred ambient work was dropped only when
+   *nothing* had been aborted -- the inverse of the ruling -- and the one turn
+   that should have replaced the warm kept it. Live at the five-item brain
+   restart **2026-09-27T06:12:19Z**, child 418435. It is confirmed live only by a
+   voice turn cutting an in-flight ambient call, **which is Ryan's to produce**.
+   (`112-console-organism-view.md` §C.8; handoff 2026-09-27 05:25Z and 06:14Z.)
+6. **`.brain.ambient.dropped`**, the witness built for the line above, because
+   until it existed the only trace a drop left was a `log.info` in `brain.log`, a
+   file that carries transcripts and may be read as counts or a restricted cut,
+   never raw. Live at the brain restart **2026-09-27T09:05:31Z**, child 767360.
+   **It is a per-consumer MAP, not a count**: a dict keyed by consumer, `{}`
+   today, so "nothing dropped" reads as `{}` and `== 0` would be **False**. A
+   reader that compares it to a number is wrong about the shape. (handoff
+   2026-09-27 09:08Z, where the earlier description of it as a count is
+   corrected; `112-console-organism-view.md` §C.8.)
+7. **Task 112 C.13's six evidence fields on `person.identity_resolved`** --
+   `confidence`, `vote_n`, `vote_total`, `agreement`, `match_score`, `match_gap`.
+   Before them a resolution was an assertion with no score attached, and the
+   **426** rows on this box cannot be sorted into the confident ones and the coin
+   tosses. **`match_gap` is structurally `None` today**: it is the distance to the
+   best score of a different **label**, and the gallery holds exactly **one**
+   label (`id:<1>`), so there is no second identity to be distant from -- and a
+   gap of zero is a dead heat, which is not the same thing, so it is null and
+   never 0, asserted. On origin at `0ab3a03c` and riding the perception publish
+   due with C.12; that publish is **not recorded in the handoff** as of its
+   newest entry (2026-09-27 12:32Z), so its landing time is **unsourced here**
+   rather than stated. (`112-console-organism-view.md` §C.13; the one-label
+   gallery at `113-person-churn-reidentification.md` §16; handoff 2026-09-27
+   11:29Z and 12:32Z.)
+
+## 0.3 What waits on Ryan's decision
+
+**By entry number into `docs/RYAN-DECISIONS.md` only.** That file has one writer
+and is the single copy of his open questions; a second copy here would be a
+second thing to keep true. It holds **sixteen** open entries and none answered
+(its `## Open` and `## Answered` headings; sixteen is also the count in the
+handoff entry that records its creation, 2026-09-26 23:58Z). The ones that bear
+on this closure:
+
+* **5** -- the two deleted engine logs (recorded as a thing done to him).
+* **6** -- the muted microphone.
+* **7** -- Pi write permission in the brain box's session. Until this exists,
+  B.3's wheel cannot be deployed and E.3's daemon bind cannot be taken
+  (`docs/tasks/111-phase-5-closure.md` §"A permission gate on the Pi work").
+* **8** -- his look at the new console.
+* **9** -- his ear on the speech changes.
+* **10** -- the first LOOK after the aiming fix. This is D.6's closing read; no
+  LOOK has resolved since 2026-09-25 05:48Z (handoff 2026-09-26 14:52Z).
+* **11** -- what `[LOOK:]` should mean, and the empty-room camera gate (task 111
+  E.8, E.9).
+* **13** -- the rest gate's first wake. This is E.4's closing read: the first
+  `stir` and the first `wake` under enforce, read from the gateway ledger by id.
+* **14** -- the Phase 5 memory reset, which is how the phase itself closes.
+* **16** -- the smaller items, three of them, one being the embed half of D.4's
+  request-id check, which completes itself the first time he talks to the robot.
+
+Entries **1, 2, 3, 4, 12 and 15** are task 113's and Phase 6's, not this
+closure's. Ryan's Part E answers of 2026-09-25 19:39Z are quoted verbatim, once,
+at `docs/tasks/111-phase-5-closure.md:709`; they are not restated here.
+
+## 0.4 What moved to Phase 6
+
+**D.2, the tracker's identity churn.** It is MEASURED, not fixed: **16.9 % of
+visits all-time and 19.4 % in the last seven days carry more than one key for
+the same person** (§7.2, at GAP_S 30, with the rate reported at four gap
+boundaries so it is not an artefact of one). The discriminator is what makes it
+a churn finding rather than a crowd finding: **of the 201 multi-key visits, 201
+resolved to at most ONE identity -- all of them**, and the same at every gap and
+in the seven-day window (§7.2). Collapsing every edge the store *does* record
+removes only **4 of the 201**, so the churn is almost entirely between keys with
+no recorded edge, which is why recording the `tr:` -> `anon:` edge fixes the
+join for arrival wakes but does not move this number (§7.2 finding 3).
+
+The fix is re-identification, and no re-identification work had shipped since
+2026-09-14. It is now **task 113**
+(`docs/results/113-person-churn-reidentification.md`). Its §16 holds the
+pre-decision baseline, filed **before** Ryan rules so the after-read cannot be
+compared against a number chosen once the answer was known: `tools/churn_metric.py`
+reproduces §7.2 exactly (**75 of 387 at GAP_S 30**, and **201 of 1,187 all-time**),
+and the two caveats that come with it -- the window anchors on the newest
+presence row rather than the clock, so a "seven days after" read is valid only
+once `max(ts)` has moved seven days past the landing, and with an empty room the
+answer freezes byte-identically (§16). As of that baseline `max(ts)` was
+**2026-09-25T18:23:33.256Z**, thirty hours before the run, because nobody had
+been in the room since.
+
+---
+
+*Below this line the file is as it was written on 2026-09-25: its preface, the
+cross-cutting reads, and §1 onward. §7 was added 2026-09-25/26.*
+
 Read for task 111 (the Phase 5 closure brief). **This file supersedes the
 2026-09-18 close text** (`REWRITE-PLAN.md:1368-1471`) for the state of these
 items. Every row is DONE / MOVED / OPEN / SUPERSEDED / UNKNOWN as of
