@@ -1168,6 +1168,14 @@ other worker's box; a brief names the box it is for.
   quoted it into three files before the hour was checked. A Pi line
   quoted beside a GX10 row is converted, not merely labelled, so a
   reader comparing two stamps never does the arithmetic.
+  The same fault INSIDE one host, 2026-09-27: the brain's scheduler reads
+  every cron line in `brain/src/brain/scheduler/jobs.yaml`'s `timezone:
+  America/Vancouver`, not the box's `Etc/UTC`, so "the nightly at 04:00"
+  was wrong twice (the nightly window is 01:45 Vancouver, 08:45Z, seven
+  days of rows say so; `boundary_0400` is a different job at 11:00Z), and a
+  watcher armed at 04:00Z would have concluded the nightly did not run
+  (task 113, gx10-1). A job's hour is read from its own record of past
+  runs and the scheduler's zone, never from `date -u` or `timedatectl`.
 - A query result is read in the same call as the sentence that quotes
   it, the clock rule's twin: a stale reading does not announce itself,
   it keeps being repeated with the confidence of the call that made
