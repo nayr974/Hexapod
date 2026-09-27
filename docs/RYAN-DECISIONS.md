@@ -62,8 +62,10 @@ far right edge of what the robot sees from its usual spot?
 for your decision were deleted unread by the brain box's own clean-up sweep
 on 2026-09-26 at 14:49Z. The hold rested on a date comparison that the box's
 own earlier commit had moved. Both memory recordings they sat beside were
-already saved. The outcome is the one I had recommended, but the decision
-was yours and was taken for you by accident.
+already saved. The files were 1.37 MB of engine console output that nobody
+had read, so what was lost is the possibility of reading them, not known
+content. The outcome is the one I had recommended, but the decision was
+yours and was taken for you by accident.
 **Nothing to decide;** here so you know.
 
 ### 6. The muted microphone
