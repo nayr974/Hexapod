@@ -1325,6 +1325,28 @@ gate on gx10-1. Union receipt: lint clean (477 files), 6,709 passed, three
 orders at 6,734 in 228 files. gx10-1 restarts on it with the five-item
 manifest. CLAUDE.md gains the population clause.
 
+## THE BRAIN RESTART TAKEN (2026-09-27 06:14Z record; gx10-1's step line 06:12:19Z; tree 35a38fc0; child 418435)
+
+Receipt on 35a38fc0's tree before the restart: lint clean (shadow-lint 477
+files from git ls-files, its population named), 6,711 passed, 0 anchored
+failures; both earlier reds gone with the one cause. Gate 06:12:18.917Z all
+four OPEN; tree clean; brain.service directives identical; all five manifest
+hashes verified ancestors in the same call, the chain exiting non-zero on
+any miss: 267bac39 (mint story), d7f4f96e (loop-name fixes), 0b260c84 (C.6),
+cb77557d (C.7's abort_ambient fix), 35a38fc0 (C.7.1). Child 3870436 to
+418435, 3 fds on the store, NRestarts 0, knobs unchanged, schema 17,
+perception untouched (one commit, one unit). The two new routes live against
+a control: /api/mind/domain/curiosity 200, /api/mind/rhythm 200, /api/runs
+200. C.6's privacy property re-checked off the WIRE: a regex for a real
+`curiosity.<slug>` over the live response finds nothing; verified twice, in
+code and on the wire. The abort_ambient drop line is UNTESTED until a voice
+turn cuts an ambient call (its log line has, so far as the code can tell,
+never fired), so FIVE live rules now wait on Ryan being in the room:
+person.minted, person.key_migrated, a person row's yaw_frame,
+bumps_from_residual under a slow pan, and this drop line. The 08:45Z nightly
+will be opened by child 418435. test-orders on this tree deferred to a quiet
+stretch, stated.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
