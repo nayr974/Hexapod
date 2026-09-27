@@ -1786,6 +1786,16 @@ other worker's box; a brief names the box it is for.
   loader's `expired: 0` is a convincing zero when the expiry happens in the
   QUERY (`last_seen >= cutoff`) and the counter sees only what arrives:
   persons_store dropped six banks that morning and reported none.
+  And a FUTURE-dated fixture does not merely postpone a calendar failure,
+  it MASKS a clock-domain crossing: two gaze rigs ticked the body's consumer
+  on the real clock while their frames carried injected stamps, and passed
+  only because a 2027 literal made every frame read not-yet-stale (a base
+  one day in the past was red the same day); the sign of the gap did the
+  work, not its size (task 112 C.11, gx10-2). And a plugin that patches the
+  clock is loaded ONCE: a test importing it by path re-ran its body inside
+  an already-shifted run and doubled the offset, four unrelated failures
+  reading as findings; `install()` takes its modules as parameters behind a
+  sentinel.
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one

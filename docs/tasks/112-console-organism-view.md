@@ -1499,6 +1499,38 @@ log is silent, or the reverse, that is a finding. SIX live rules now wait on
 Ryan being in the room. C.12 is the only item queued for a perception
 publish.
 
+## C.11 DIAGNOSED: the rigs were the second clock-domain crossing; the future literal MASKED it (2026-09-27 09:43Z record; gx10-2, unpushed pending one confirm run)
+
+Not the literal `ts` and not the gaze path: both gaze rigs ticked the BODY's
+consumer with `bframes.iso_ms()`, the REAL process clock, while every frame
+they had produced carried the rig's injected stamps; `GazeConsumer.tick`'s
+docstring names its expected caller (the shell's `Clock.wall_iso()`) and
+why (rules 19.3: the motion system has exactly one clock-domain crossing,
+and this is not it). Both rigs now pass their own wall. Three measurements
+isolate it: consumer on the rig's clock, green today, +180 and +400;
+consumer on the real clock with a now-relative base, STILL RED at +400 (so
+deriving the base fixed nothing); consumer on the real clock with a base one
+day in the PAST, RED TODAY, and with the original 2027-01-15 literal, GREEN.
+The three tests passed only because the literal sat in the FUTURE, so every
+frame read as not-yet-stale: the SIGN of the gap did the work, not its size,
+and nothing on the robot changes. tools/pytest_clock_shift.py and `make
+test-clock` land WITH the fix so the closing commit ships the check that
+found it. The target's verdict is "did EXACTLY the known artefacts fail"
+(five, listed by test id), failing also when an artefact STOPS failing;
+eight tests drive it (an extra failure is a CALENDAR FINDING, a missing
+artefact STALE, an empty log stale not a pass, a collection ERROR a
+failure, every listed name checked to exist). Three self-caught faults:
+`-q` piped through a grep for FAILED|passed printed nothing on a clean run
+(silence read as success); a first version exited 1 on every run; and the
+plugin loaded BY PATH from its own test re-ran the module inside an
+already-shifted run, captured the shifted `time.time` as real and DOUBLED
+the offset (+30 became +60) for everything collected after, four unrelated
+tests failing and reading as different findings (a broken instrument
+reading as a discovery); `install()` now takes its modules as parameters
+behind a sentinel. C.12 note before building: a second indexed count over
+face_prototypes below the cutoff counts ROWS where the field means BANKS,
+so it is `count(DISTINCT person_key)`, cost measured on a fixture.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

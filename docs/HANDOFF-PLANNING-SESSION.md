@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 09:43Z: 112 C.11 DIAGNOSED (gx10-2, unpushed pending one confirm run): the rigs, not the gaze path; both ticked the body's consumer on the real clock while their frames carried injected stamps, the second clock-domain crossing rules 19.3 forbids; the 2027 literal MASKED it (a past base is red today). Three measurements isolate it. make test-clock lands with the fix, its verdict "exactly the known artefacts failed". Three self-caught instrument faults, one a doubled offset from loading the plugin twice. CLAUDE.md clauses added. C.12 next, counting DISTINCT banks
+
 ## 2026-09-27 09:08Z: BRAIN RESTARTED 09:05:31Z (gx10-1, child 767360, tree c104738d) carrying C.8 after green orders; `.brain.ambient.dropped` is live as a per-consumer MAP (dict keyed by consumer, `{}` today), not the count I described, a shape difference that would have broken a comparing reader; corrected in the record. Six live rules wait on Ryan being in the room. C.12 alone is queued for perception
 
 ## 2026-09-27 08:46Z: the nightly's first open of schema 17 (gx10-1's capture, 08:45:05Z): opened in-process by brain child 418435 (the only holder of the store, found by /proc fd walk, not the wrapper MainPID); migrations unchanged with their original stamps, schema_version 17, no refusal (NRestarts 0, start stamp unchanged); the nightly ran normally at the Vancouver hour, confirming the 04:00 correction live. Orders running; C.8's restart follows
