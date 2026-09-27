@@ -937,6 +937,35 @@ pushed, gx10-2 ran three green orders on this code); gx10-1 runs it for the
 record on the next quiet stretch since the tree is what an unplanned
 restart republishes.
 
+## The mint story built on gx10-2 (2026-09-27 00:48Z record; gate running, push on green); the next items
+
+Checking the route first paid at once: the person view answered NOTHING for
+a minted pid (`person.minted` is deliberately out of ROOM_EVENT_TYPES and out
+of the console's ROOM_EVENTS), so the route half was built first: a `minted`
+key on the person view (at, age_s, best_cos, best_pid, best_was_live,
+live_pids, reason, theta, status, motion_validated), not folded into `story`
+(the story is presence, this is an instrument), newest row wins, no row gives
+null plus a reason in `missing` in that list's own shape. The page: a "Why
+this pid" card with the refused cosine beside the bar it was refused against
+and the gap spelled out, `none_live` told from a near miss, and the warning
+"minted from a track that never moved and never left identifying, the
+shape a picture on a wall has". Rendered seeded, empty, and the
+discriminating case (a person with no mint row), zero error divs. ONE REAL
+BUG caught by the existing tests: `for row in rows:` inside `person()` rebound
+the function's own subject `row` (the entities row every field below reads)
+to the last ledger row, so the page would have served a person whose name and
+bearing came from an event; found by bisecting with `git stash`, not by the
+diff, since shadowing is an added line whose NAME collides and reads as
+nothing wrong; now `mint_row`. Also `live_pids` returned 1.0 from a float
+helper; a count is an int. RULED next for gx10-2 after the push: (1) enable
+ruff's PLW2901 (redefined-loop-name) in pyproject's select, run it over the
+tree, fix what it finds in code (not by excluding), state the count, so this
+bug's shape is a lint from now on; (2) the structure pass over its own
+sections of results 113 (A.2, B.0, B.0.2, B.1, B.2, B.1.1, C.1, the mint
+story). For gx10-1: run tools/churn_metric.py once read-only against the live
+store for the last seven days with the all-time control, so the BASELINE
+exists before Ryan rules and the seven-days-after read has its pair.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
