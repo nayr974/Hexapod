@@ -87,6 +87,7 @@ from ..row_keys import (
     PERSON_IDENTITY_RESOLVED,
     PERSON_KEY_MIGRATED,
     PERSON_LEAVE,
+    PERSON_MINTED,
     PERSON_REAPPEAR,
     ROOM_CAMERA_DARK_S,
     ROOM_CAMERA_FROZEN_S,
@@ -699,11 +700,61 @@ def person(store: Any, key: str, *, now: float | None = None,
 
     # The room-model rows that name this key: when they entered, left, and the
     # moment enrolment rekeyed them.
-    story = [r for r in _ledger(store, missing, sources=(PERCEPTION_SOURCE,),
-                                since=since, limit=WAKE_SCAN)
+    rows = _ledger(store, missing, sources=(PERCEPTION_SOURCE,),
+                   since=since, limit=WAKE_SCAN)
+    story = [r for r in rows
              if r.get("event") in ROOM_EVENTS
              and (r.get("key") == key or r.get("was_key") == key
                   or (pid is not None and r.get("pid") == pid))][:100]
+
+    #: TASK 113 C.2: THE MINT'S OWN ROW, and it is NOT in `story`.
+    #:
+    #: `person.minted` is an instrument, not a room event -- it is deliberately
+    #: out of `people.ROOM_EVENT_TYPES` and out of `ROOM_EVENTS` above, because
+    #: ROOM.md does not need a line saying a stranger was minted and the story
+    #: is about presence. It is served under its own key so a reader asking
+    #: "why is this a new pid" gets the answer in one place: **the cosine the
+    #: match was refused at**, which before B.0.2 existed nowhere at all.
+    #:
+    #: The newest one wins. A pid is minted once, but a re-mint after a drift
+    #: writes another row under the same pid, and the newest is the one that
+    #: explains the pid the page is showing.
+    minted = None
+    #: `mint_row`, NOT `row`. `row` is this function's own subject -- the
+    #: person's `entities` row -- and every field of the answer below reads it.
+    #: A loop variable of that name rebinds it to the last LEDGER row, and the
+    #: page then serves a person whose name, bearing and source come from an
+    #: event. It did, and `test_the_person_page_on_the_fixture_store` is what
+    #: said so.
+    for mint_row in rows:
+        if mint_row.get("event") != PERSON_MINTED:
+            continue
+        if not (mint_row.get("key") == key
+                or (pid is not None and mint_row.get("pid") == pid)):
+            continue
+        mint_at = mint_row.get("at") or mint_row.get("ts")
+        if minted is None or (mint_at or "") > (minted.get("at") or ""):
+            live_pids = _num_or_none(mint_row.get("live_pids"))
+            minted = {
+                "at": mint_at,
+                "age_s": _age_s(mint_at, at),
+                "best_cos": _num_or_none(mint_row.get("best_cos")),
+                "best_pid": mint_row.get("best_pid"),
+                "best_was_live": mint_row.get("best_was_live"),
+                "live_pids": None if live_pids is None else int(live_pids),
+                "reason": mint_row.get("reason"),
+                "theta": _num_or_none(mint_row.get("theta")),
+                "status": mint_row.get("status"),
+                "motion_validated": mint_row.get("motion_validated"),
+            }
+    if minted is None:
+        #: `missing` in this view is a list of STRINGS (`_rows` and `_state`
+        #: append table and state keys), so this says its piece in the same
+        #: shape rather than putting one dict in a list of names.
+        missing.append(
+            "ledger.person.minted (no row for this pid in the window; the "
+            "instrument landed in task 113 B.0.2, so a pid minted before it "
+            "has none and never will)")
 
     snapshot = _state(store, ROOM_STATE_KEY, missing) or {}
     live = next((e for e in (snapshot.get(ROOM_ROSTER) or [])
@@ -830,6 +881,9 @@ def person(store: Any, key: str, *, now: float | None = None,
         },
         "wakes": wakes,
         "events": story,
+        # TASK 113 C.2: why this pid exists, in one place. `None` when the pid
+        # predates the instrument, with the reason in `missing`.
+        "minted": minted,
         "missing": missing,
     }
 

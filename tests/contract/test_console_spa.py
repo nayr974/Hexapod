@@ -688,6 +688,34 @@ def test_both_entity_pages_show_the_same_four_pose_fields(script: str) -> None:
         assert "No pose was recorded" in body, f"{fn} does not say why"
 
 
+def test_the_person_page_says_why_the_pid_exists(script: str) -> None:
+    """Task 113 C.2. The one question a reader of a stranger's page has.
+
+    The panel shows the cosine the match was refused at beside the bar it was
+    refused against -- a score with no bar is not a reading -- and says plainly
+    when no pid was live to compare against, which is a first arrival and not a
+    near miss.
+    """
+    body = script.split("function personPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert '"Why this pid"' in body
+    for field in ("best_cos", "theta", "best_pid", "best_was_live",
+                  "live_pids", "reason", "status", "motion_validated"):
+        assert field in body, f"the mint panel does not show {field}"
+    assert "none_live" in body, "a first arrival is not told from a near miss"
+    # a pid minted before the instrument gets the route's own reason, not a blank
+    assert "person.minted" in body
+
+
+def test_the_person_page_flags_the_shape_a_picture_has(script: str) -> None:
+    """A pid minted from a track that never moved and never left `identifying`
+    is the shape Ryan named -- "a picture on the wall". The page says so where
+    a reader is already asking why the pid exists."""
+    body = script.split("function personPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "never moved" in body and "picture on a wall" in body
+    assert 'm.status === "identifying"' in body
+    assert "m.motion_validated === false" in body
+
+
 def test_the_mind_pages_say_they_carry_no_words(script: str) -> None:
     """The rule `/api/mind/domain/{name}` exists to keep, printed where a reader
     of the page can see it: a preoccupation, a curiosity, an opinion is his and

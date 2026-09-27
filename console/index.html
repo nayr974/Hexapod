@@ -1467,6 +1467,53 @@ function personPage(key, root) {
     }
     box.appendChild(rel);
 
+    // TASK 113 C.2: WHY THIS PID EXISTS. The one question a reader of a
+    // stranger's page actually has, answered with the number that before task
+    // 113 B.0.2 existed nowhere at all -- the cosine the match was refused at.
+    // A pid minted before that instrument landed has no row and says so.
+    const mint = card("Why this pid");
+    mint.appendChild(el("p", { class: "note mono" }, "ledger person.minted"));
+    const m = p.minted;
+    if (!m) {
+      mint.appendChild(el("p", { class: "note dim2" },
+        (p.missing || []).find(x => String(x).indexOf("person.minted") >= 0)
+        || "no mint row for this pid"));
+    } else {
+      mint.appendChild(kpis([
+        ["refused at", m.best_cos === null || m.best_cos === undefined
+                       ? null : m.best_cos],
+        ["the bar", m.theta],
+        ["against", m.best_pid],
+        ["that pid live", m.best_was_live === null || m.best_was_live === undefined
+                          ? null : (m.best_was_live ? "yes" : "no")],
+        ["live pids", m.live_pids],
+        ["reason", m.reason],
+        ["track status", m.status],
+        ["motion validated", m.motion_validated === null
+                             || m.motion_validated === undefined
+                             ? null : (m.motion_validated ? "yes" : "no")],
+        ["minted", m.at ? ago(m.at) : null],
+      ]));
+      if (m.reason === "none_live") {
+        mint.appendChild(el("p", { class: "note dim2" },
+          "No pid was live to compare against, so nothing was refused \u2014 "
+          + "this is a first arrival, not a re-mint."));
+      } else if (m.best_cos !== null && m.best_cos !== undefined
+                 && m.theta !== null && m.theta !== undefined) {
+        const gap = (m.theta - m.best_cos).toFixed(3);
+        mint.appendChild(el("p", { class: "note dim2" },
+          "The closest live pid scored " + m.best_cos + " against a bar of "
+          + m.theta + ", short by " + gap + ". A smaller gap is a near miss; a "
+          + "large one is a different face."));
+      }
+      if (m.status === "identifying" && m.motion_validated === false) {
+        mint.appendChild(el("p", { class: "note warn" },
+          "Minted from a track that never moved and never left `identifying` "
+          + "\u2014 the shape a picture on a wall has."));
+      }
+    }
+    box.appendChild(mint);
+
     // THE STORY, which since task 111 can see across the `tr:` -> `anon:` rung:
     // `person.key_migrated` carries `was_key` and the join is on it.
     const story = card("Story");

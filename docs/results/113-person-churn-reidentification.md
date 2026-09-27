@@ -2223,3 +2223,58 @@ And the repo already had the answer: `tests/test_quiet_gate.py` loads
 invented an import instead of reading the one existing test of a `tools/`
 script. It loads by path now, which also loads the file that ships rather than
 a copy of it.
+
+
+## C.2: the person page's mint story
+
+`GET /api/perception/person` answered **nothing** for a minted pid -- `events`
+empty and no `minted` key -- because `person.minted` is deliberately out of
+`ROOM_EVENT_TYPES` and out of the console's `ROOM_EVENTS`. Checking the route
+before writing any rendering is what found that, and the route half was built
+first.
+
+**The route.** A `minted` key: `at`, `age_s`, `best_cos`, `best_pid`,
+`best_was_live`, `live_pids`, `reason`, `theta`, `status`, `motion_validated`.
+Not folded into `story` -- the story is about presence and this is an
+instrument. The NEWEST row wins, because a re-mint after a drift writes another
+row under the same pid and the newest is the one that explains the pid on
+screen. No row gives `null` and a reason in `missing`, in that list's own shape
+(strings, not dicts: one dict in a list of names is a second shape to learn).
+
+**The page.** A "Why this pid" card: the refused cosine **beside the bar it was
+refused against**, because a score with no bar is not a reading; the gap spelled
+out; `none_live` told apart from a near miss in words, since a first arrival
+refused nothing; and where the shape matches, the warning *"minted from a track
+that never moved and never left `identifying` -- the shape a picture on a wall
+has"*, which is Ryan's own case named where a reader is already asking.
+
+Rendered three ways, the third being the discriminating one: an empty store (no
+person, so no card), a person who EXISTS with no mint row (the card, zero tiles,
+and the route's own sentence about the instrument landing in B.0.2), and a
+person with a row (nine tiles and the warning). Zero error divs in all three.
+
+### The shadowing bug, and what a lint can and cannot hold
+
+I wrote `for row in rows:` inside `person()` -- whose own subject is already
+`row`, the person's `entities` row, which **every field below it reads**. The
+loop rebound it to the last ledger row, so the page would have served a person
+whose name, bearing, confidence and source all came from an event.
+`test_the_person_page_on_the_fixture_store` went red with `name == None`.
+
+**A filtered diff hid it.** Shadowing is not an added or a removed line; it is
+an added line whose NAME collides, and a diff read for "what did I change"
+shows nothing wrong. It was found by bisecting source against test with `git
+stash`, not by reading.
+
+**And the obvious lint does not catch it.** `PLW2901` (`redefined-loop-name`)
+means "the loop variable is overwritten INSIDE the body" -- `line =
+line.strip()` -- which is a different fault. Probed directly, with both shapes
+in one file, `PLW2901` flags the second and not the first; `PLR1704`, `B020` and
+`A001` flag neither. Enabling it is worth doing on its own merits, and it finds
+**15 sites** across `brain`, `perception`, `body` and `tests`, but it would
+leave this hole open while making the gate look as though it held it.
+
+What holds this shape is a bespoke check, and the repo has the precedent:
+`tools/row_keys_lint.py`, run by `make test`. An AST pass for "a `for` target
+that rebinds a name already bound in the enclosing function scope" catches
+exactly this and nothing else.

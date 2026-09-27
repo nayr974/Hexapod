@@ -1518,3 +1518,57 @@ def test_a_person_with_no_pose_answers_the_camera_frame(fixture_store):
     body = pv.person(fixture_store, ID_KEY, now=_at(600.0))
     assert body["yaw_frame"] == "head_camera"
     assert body["body_yaw_deg"] is None
+
+
+def _minted_row(at, **over):
+    body = {"event": "person.minted", "at": at, "key": ANON_KEY, "pid": PID,
+            "best_cos": 0.31, "best_pid": "def456", "best_was_live": True,
+            "live_pids": 1, "reason": "theta", "theta": 0.48,
+            "status": "identifying", "motion_validated": False}
+    body.update(over)
+    return {"source": "perception", "json": body}
+
+
+def test_the_person_page_says_why_this_pid_exists(fixture_store):
+    """TASK 113 C.2. The one question a reader of a stranger's page has, and
+    the answer is the number that before B.0.2 existed nowhere at all."""
+    fixture_store.append("ledger", _minted_row(_iso(_at(100.0))),
+                         writer="perception.room")
+    body = pv.person(fixture_store, ANON_KEY, now=_at(600.0))
+    m = body["minted"]
+    assert m is not None
+    assert m["best_cos"] == pytest.approx(0.31)
+    assert m["theta"] == pytest.approx(0.48)
+    assert m["best_pid"] == "def456" and m["best_was_live"] is True
+    assert m["live_pids"] == 1 and isinstance(m["live_pids"], int)
+    assert m["reason"] == "theta"
+    assert m["status"] == "identifying" and m["motion_validated"] is False
+    assert m["age_s"] == pytest.approx(500.0, abs=1.0)
+
+
+def test_the_newest_mint_row_is_the_one_that_explains_the_pid(fixture_store):
+    """A pid is minted once, but a re-mint after a drift writes another row
+    under the same pid; the newest is the one that explains what is on screen."""
+    fixture_store.append("ledger", _minted_row(_iso(_at(100.0)), best_cos=0.10),
+                         writer="perception.room")
+    fixture_store.append("ledger", _minted_row(_iso(_at(400.0)), best_cos=0.44),
+                         writer="perception.room")
+    m = pv.person(fixture_store, ANON_KEY, now=_at(600.0))["minted"]
+    assert m["best_cos"] == pytest.approx(0.44)
+
+
+def test_a_pid_minted_before_the_instrument_says_so(fixture_store):
+    """No row is not a mint that scored nothing. The page says the instrument
+    landed later, which is the honest answer and not a blank."""
+    body = pv.person(fixture_store, ANON_KEY, now=_at(600.0))
+    assert body["minted"] is None
+    assert any("person.minted" in str(m) for m in body["missing"]), body["missing"]
+
+
+def test_the_mint_row_is_not_folded_into_the_story(fixture_store):
+    """`person.minted` is an instrument, not a room event: it is out of
+    `ROOM_EVENT_TYPES` and out of the story, which is about presence."""
+    fixture_store.append("ledger", _minted_row(_iso(_at(100.0))),
+                         writer="perception.room")
+    body = pv.person(fixture_store, ANON_KEY, now=_at(600.0))
+    assert all(r.get("event") != "person.minted" for r in body["events"])
