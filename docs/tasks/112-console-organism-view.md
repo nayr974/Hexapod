@@ -1292,6 +1292,27 @@ defect (run, not argued); `--comprehensions` remains a readability check
 nobody is ordered to pass. (3) The `except`/`with`/loop-lifetime cuts are
 the lint's own documented semantics, in its module docstring.
 
+## The restart HELD on a red gate (2026-09-27 05:35Z; gx10-1); C.7.1 RULED
+
+`tools/shadow_lint.py`'s `files()` (:411-419) walks `REPO.rglob("*.py")` minus
+ruff's excludes and never consults git, so on gx10-1 it lints two untracked,
+gitignored ROS2 install-space helpers under `base/ros2_ws/install/` (that
+box's ROS2 build product, third-party generated code) and both `make lint`
+and `make test` are red there for one cause while green on gx10-2, whose box
+has no such directory; the tracked tree is clean (0 hits among 1,228 tracked
+files). gx10-1 held the brain restart rather than act past a red gate, and
+refused to patch the tool locally or plant ignore comments in regenerated
+files. gx10-1's review of the abort_ambient fix: the loop target shadowed the
+method's `consumer` parameter and the deciding line sits after the loop, so
+`consumer is None` was False whenever anything had been aborted; PLW2901
+could not have caught it (a target overwritten in the body is a different
+class from a target shadowing a parameter). RULED: no restart past red;
+C.7.1, gx10-2 first: `files()` takes `git ls-files -- '*.py'` as its
+population (the walk only outside a git tree, stated), a test that an
+untracked file is not linted and a tracked one is, pushed first with a
+union receipt; gx10-1 restarts on that hash after its own receipt. The
+defect has been live since task 18; an hour more is not a new risk.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
