@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 11:29Z: 112 C.12 (74f2f2ba, the loader's expired count as DISTINCT banks; cost measured, the store's missing projection named) and C.9 (44a32dd2, nine audits re-run, no conclusion wrong; the mechanism proved since the race cannot be summoned; one equivalent mutant named not closed; a false docstring claim corrected) ON ORIGIN. RULED: the store projection declined for now; C.13 for gx10-2, identity_resolved rows carry the resolution's confidence, votes and gallery score/gap, riding the perception publish with C.12. CLAUDE.md: a race you cannot summon is not a control; an equivalent mutant is named, not closed
+
 ## 2026-09-27 10:42Z: 112 C.11 (8d83f297, the gaze rigs pass their own wall) and tools/pytest_clock_shift.py with make test-clock (2424e936) ON ORIGIN (gx10-2). Check-in 10:41Z: gx10-2 active; gx10-1 last messaged ~09:06Z, one status message sent (pull and receipt; run make test-clock once on its own box since the artefact list was derived on gx10-2's)
 
 ## 2026-09-27 09:43Z: 112 C.11 DIAGNOSED (gx10-2, unpushed pending one confirm run): the rigs, not the gaze path; both ticked the body's consumer on the real clock while their frames carried injected stamps, the second clock-domain crossing rules 19.3 forbids; the 2027 literal MASKED it (a past base is red today). Three measurements isolate it. make test-clock lands with the fix, its verdict "exactly the known artefacts failed". Three self-caught instrument faults, one a doubled offset from loading the plugin twice. CLAUDE.md clauses added. C.12 next, counting DISTINCT banks

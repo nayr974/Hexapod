@@ -1531,6 +1531,49 @@ behind a sentinel. C.12 note before building: a second indexed count over
 face_prototypes below the cutoff counts ROWS where the field means BANKS,
 so it is `count(DISTINCT person_key)`, cost measured on a fixture.
 
+## C.12 and C.9 ON ORIGIN (2026-09-27 11:29Z record; gx10-2: 74f2f2ba, 44a32dd2; queue empty); RULINGS and C.13
+
+Receipts on the union each time: lint clean at 480 files; 6,724 to 6,727
+passed; three orders per push at 6,749 then 6,752 in 230 files; `make
+test-clock` OK, the five known artefacts and nothing else at all three
+offsets. C.12: `expired` counts the drop the TTL performs, as
+`count(DISTINCT person_key)` below the cutoff; measured cost: `load()` p50
+70.8 ms of which the count is 54.4 ms, and of that 50.1 ms is `store.query`
+materialising 10,800 rows (a 2 KB embedding blob decoded per row to read one
+TEXT column) against 0.6 ms for the key set and 11.9 ms for the distinct
+count in SQLite; affordable once at a brain start that waits minutes on
+engines; a projection argument on `query` or a fifth store method would
+remove it and `acl.py` refuses a fifth BY DESIGN. C.9: nine audits re-run, no
+conclusion wrong, mutate6 structurally immune (HTML). Two findings above the
+answer: (1) the obvious control (the unfixed harness's hole reappearing)
+caught all 15 mutants, because the bug needs the mutant write in the same
+whole second as the restore and cannot be summoned, so a passing harness
+proves nothing either way; the MECHANISM was proved deterministically
+instead (bench/112/gx10-2/c9_pyc_mechanism.py) and the nine re-run under a
+shim that edits none of them. (2) The one surviving mutant (recomputing
+body_yaw_deg from the row's own head_yaw_deg and azimuth) is EQUIVALENT, not
+a gap: perception writes all three from one tick so a row is self-consistent
+by construction; closing it would have needed a fixture row no writer
+produces; named and left alive. It did find a FALSE CLAIM in a docstring
+(the fixture's body_yaw_deg "is NOT what today's head yaw would give", when
+it necessarily is), corrected to say what the test pins and where the
+discriminating test belongs (a consumer using the CURRENT pose). RULED: (1)
+the store projection is DECLINED for now; 54 ms once at brain start is
+affordable, the ACL's refusal of a fifth method is a design worth more than
+the milliseconds, and the cost is recorded here to be revisited if a second
+caller pays it. (2) The current-pose discriminating test is deferred until
+a consumer reads the current pose against a stored bearing; none does
+today (look.py reads the row's angle by frame). (3) C.13 for gx10-2, riding
+the perception publish with C.12: `person.identity_resolved` rows carry the
+resolution's evidence beside the name they already carry (people.py:646
+emits identity, pid, was_key only): the track's `confidence` (track.py:863,
+the vote mean), its vote count and agreement, and the gallery match's
+score and gap to the second-best label where the Match carries them;
+declared in both row_keys; counts and scores only. Ryan's word is that most
+face ids were false; the resolutions that named him from a picture need a
+score beside them before anyone tunes MATCH_THRESHOLD 0.4. The perception
+publish (gx10-1) then carries C.12 and C.13 together.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

@@ -1796,6 +1796,15 @@ other worker's box; a brief names the box it is for.
   an already-shifted run and doubled the offset, four unrelated failures
   reading as findings; `install()` takes its modules as parameters behind a
   sentinel.
+  And a race you cannot summon is not a control: the same-second `.pyc`
+  bug did not reproduce on demand, so a harness that happened to pass
+  proved nothing either way; the MECHANISM was proved deterministically
+  instead (same-length content at the same whole mtime second, the second
+  import serving the first file's bytecode) and the audits re-run under a
+  shim (task 112 C.9, gx10-2). And a surviving mutant that is EQUIVALENT (a
+  recomputation of a value the writer derives from the same fields in one
+  tick) is named and left alive, never closed with a fixture row no writer
+  produces, which would be the invented-shape fault from the write side.
 - Commit and push at will. Ryan said on 2026-09-06 that his global no-commit
   rule is for professional work projects and this is a hobby project. Scope:
   review edits, briefs, contracts, rules and plan changes to `main`, one
