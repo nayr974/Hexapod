@@ -987,6 +987,22 @@ answer freezes byte for byte, so every run is reported with `max(ts)` beside
 it, and a run whose `max(ts)` has not moved since the previous run is NOT a
 second measurement. Today's stamp is 30 hours old.
 
+## The nightly's first open of schema 17 (2026-09-27 08:46Z record; gx10-1's capture, 08:45:05Z)
+
+The store was opened by the brain's own child 418435 and nothing else
+(`/proc/*/fd` walk: one process holding hexapod.db, the unit's MainPID being
+the uv wrapper 418425), so `scheduler/nightly.py:186`'s `Store.open` ran
+in-process as predicted. schema_migrations' top three unchanged with their
+original `applied_at` stamps (17 at 2026-09-26T14:01:16.461Z, 16 at
+12:14:12.718Z, 15 at 09-13), `state.schema_version` 17, no new row and no
+stamp moved: `migrate()` found nothing newer and did nothing, the outcome
+that could not be assumed because a silent failure leaves the same absence.
+No refusal: NRestarts 0, ExecMainStartTimestamp unchanged at 06:12:21Z, 0
+ERROR runs since 00:00Z. The nightly ran normally, eight rows in seven
+seconds from 08:45:00.673Z, at the Vancouver cron's hour, the first live
+confirmation of yesterday's 04:00 correction. test-orders started 08:45:39Z
+after the capture; the gated restart for C.8 follows it.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
