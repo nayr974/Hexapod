@@ -1428,6 +1428,32 @@ test-clock` (30/180/400) run before any publish touching a TTL, linger or
 window and on quiet stretches, not per push, its docstring naming the
 artefact class. C.9 after C.11 and C.12.
 
+## C.11 WITHDRAWN pending diagnosis (2026-09-27 07:45Z; gx10-2's own correction, and mine)
+
+The premise, ingest_head's `_recompute` and `_issue` reading `time.time()`
+independently of the injected clock, does not survive the two lines:
+:988 is `_iso(time.time() - (now - since))`, wall-now minus an age taken on
+the injected clock, and :1346 is `_iso(time.time() + restart_cooldown_s)`, a
+future stamp from a duration; both calendar-independent. gx10-2's static
+pass flagged any clock call not assigned to `now` and cannot tell a duration
+conversion from an absolute comparison. My share: I had read both lines
+before ruling C.11 a defect and did not see the shape either. What IS
+established is the measurement: six tests in test_perception_gaze.py and
+test_body_gaze_relay.py fail at +180 and +400 and pass at +30, the failing
+assertion `rig.state.target is None`. Two candidates, neither confirmed: the
+rig's own fixture mixes clocks (test_perception_gaze.py:122 sets
+`self.wall = [1_800_000_000.0]`, 2027-01-15, and :153 stages a slot with a
+literal `ts="2026-09-14T11:00:00.000Z"` against `received_at=self.wall[0]`,
+a four-month gap inside one fixture, C.10's own class); or
+ingest_head:650,667's `arrived_at=time.time()` on the HTTP fetch path, which
+the gaze tests stub. Diagnosis after the +400 sweep finishes, since a second
+pytest competes for CPU with a timing-sensitive suite. RULED: C.11 as
+written is withdrawn; nothing on the gaze path changes on a refuted
+premise; if the cause is the rig's literal `ts`, it is a fixture fix in
+C.10's class with no perception publish. C.12 stands (read from code). The
+static-pass limit goes into pytest_clock_shift's docstring. CLAUDE.md's
+clause corrected in place, dated.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on

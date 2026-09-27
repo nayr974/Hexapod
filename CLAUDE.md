@@ -1768,8 +1768,12 @@ other worker's box; a brief names the box it is for.
   (`tools/pytest_clock_shift`, `make test-clock` at 30, 180 and 400 days),
   not a grep of stamps: on 2026-09-27 it found a mood series seeded 28.8
   days inside a 30-day window (red within 29 hours), eight FUTURE wall bases
-  due red on 2027-01-29, and a stage on the gaze path reading `time.time()`
-  beside an injected clock; one offset probes only windows shorter than
+  due red on 2027-01-29, and six gaze tests failing at +180 that pass at
+  +30 (cause under diagnosis; a first reading blamed two `time.time()` calls
+  in the stage and was WRONG, since both are duration conversions, `wall -
+  (now - since)` and `wall + cooldown`, calendar-independent; a static pass
+  asking whether a clock call is assigned to `now` cannot tell a duration
+  from a comparison); one offset probes only windows shorter than
   itself, and a test asserting the age of a file it created fails at every
   offset as an artefact, not a finding (task 112 C.10, gx10-2). And a
   loader's `expired: 0` is a convincing zero when the expiry happens in the
