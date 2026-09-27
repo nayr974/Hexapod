@@ -16,6 +16,15 @@ failed.
 **Result: 39 of 39 guarded.** Every route has at least one test that notices a
 wrong shape.
 
+> **CORRECTED 2026-09-27 (C.16): 39 was the count when this ran; `CONTRACT_ROUTES`
+> holds 41 today.** The two added since, derived by diffing `CONTRACT_ROUTES`
+> against the table below rather than recalled, are `GET /api/mind/rhythm`
+> (C.5's heat row) and `GET /api/mind/curiosities` (C.6's prefix census).
+> The 39-of-39 receipt stands for the routes it covered and the table below is
+> unchanged; the guard for the newer routes is in their own sections, not in this
+> sweep. A reader wanting "every route is guarded today" has to re-run the
+> harness, and this note is here so nobody reads the 39 as that claim.
+
 | route | tests that failed when its shape was broken |
 |---|---|
 | `GET /api/state/{table}` | 2 |\n| `GET /api/state/{table}/{key}` | 2 |\n| `GET /api/overview` | 4 |\n| `GET /api/mind/domains` | 1 |\n| `GET /api/mind/domain/{name}` | 2 |\n| `GET /api/perception/objects` | 1 |\n| `GET /api/series` | 1 |\n| `GET /api/series/{name}` | 5 |\n| `GET /api/runs` | 3 |\n| `GET /api/turns` | 2 |\n| `GET /api/jobs` | 5 |\n| `GET /api/ledger` | 2 |\n| `GET /api/health` | 8 |\n| `GET /api/knobs` | 2 |\n| `GET /api/prompt` | 1 |\n| `GET /api/prompt/latest` | 1 |\n| `GET /api/prompt/{prompt_id}` | 1 |\n| `GET /api/mind/affect` | 6 |\n| `GET /api/mind/route` | 5 |\n| `GET /api/mind/night` | 6 |\n| `GET /api/mind/speech` | 6 |\n| `PUT /api/knobs/{name}` | 6 |\n| `POST /api/robot/{action}` | 11 |\n| `POST /api/voice/clone` | 3 |\n| `PUT /api/voice/settings` | 2 |\n| `PUT /api/stt/substitutions` | 3 |\n| `POST /api/speakers/{id}/relabel` | **by hand: 4** |\n| `POST /api/session/reset` | 3 |\n| `GET /api/perception/frame` | 11 |\n| `GET /api/perception/mint-crop` | 1 |\n| `GET /api/perception/room` | 8 |\n| `GET /api/perception/gallery` | 4 |\n| `POST /api/perception/enroll` | 3 |\n| `GET /api/perception/faces.json` | 3 |\n| `GET /api/perception/object_bearing` | 28 |\n| `GET /api/perception/attention/refresh_target` | 10 |\n| `GET /api/perception/person` | 6 |\n| `GET /api/perception/faults` | 5 |\n| `GET /api/events` | 7 |
@@ -1591,7 +1600,13 @@ are the two escape hatches below.
 | `tools/test_orders.py:262` `rc` | `# shadow-lint: ignore` — the summary loop reuses the run loop's own working names so the line reads like the run it summarises; those loops have ended and nothing below reads them |
 
 Final: **477 files clean; 2 lines carry `# shadow-lint: ignore`**, printed on
-every clean run, so a file that silences the lint says so out loud. The hatch
+every clean run, so a file that silences the lint says so out loud.
+
+> **CORRECTED 2026-09-27 (C.16): 477 is that run's receipt, not the current
+> count.** C.7.1 changed the population from a filesystem walk to `git ls-files`
+> (the count was unchanged on this box, which is why the defect was invisible
+> here), and every test file added since has raised it: **481 files clean, 2
+> silenced lines** at today's HEAD. The two silenced lines are the same two. The hatch
 counts on the target's own line or in a comment block directly above it, because
 a reason worth writing does not fit in the tail of a `for` line at 100 columns.
 
@@ -1820,6 +1835,14 @@ six banks vanished and the loader's own record said nothing had expired.** A
 convincing zero on the instrument's own report. Ruled as C.12 and fixed there;
 until then a test asserted the current behaviour so the day it changed, the test
 said so.
+
+> **CORRECTED 2026-09-27 (C.16): the present tense above is history, and both
+> line citations have moved.** C.12 made `expired` count both mechanisms, so the
+> loader no longer reports 0 for a bank the TTL dropped. At today's HEAD the
+> in-memory refusal is `persons_store.py:562` (`expired_in_memory += 1`, not
+> `:504-505`) and the query's cutoff is `:467` (not `:425`), moved by C.12's own
+> `EXPIRED_SCAN` and `_expired_banks`. The paragraph is kept as written because
+> it is the record of the gap; this note is the closure.
 
 ## C.11: the gaze rigs were the second clock-domain crossing
 

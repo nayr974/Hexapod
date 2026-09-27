@@ -276,7 +276,8 @@ window starting at `2026-09-11T18:23:33Z` begins before the first row and admits
 every visit. CLAUDE.md's rule is that a windowed count equal to its all-time
 control is the instrument until proven otherwise; the **7-day** row is that
 proof — the same bound, seven days, returns 387 visits and 75 multi-key, which
-reproduces results 111 section 7.2 exactly. The bound filters; there is simply
+reproduces results 111 section 7.2 exactly (section 7 lives in
+`docs/results/111-phase-5-carried-items.md`; file named 2026-09-27, C.16). The bound filters; there is simply
 nothing older than the window to filter out.
 
 All three windows reproduce results 111's keys/visit histogram and its worst
@@ -1225,7 +1226,8 @@ it ran is for; none of them contradicts another.*
     control, a name that IS published:
     SELECT COUNT(*) FROM ledger WHERE json LIKE '%wakes_withheld_labelled%' -> 17701
 
-That is the in-memory-counter family of results 111 section 7.4 in a new place,
+That is the in-memory-counter family of
+`111-phase-5-carried-items.md` section 7.4 (file named 2026-09-27, C.16) in a new place,
 and it is why everything below is reconstructed from the presence timeline.
 **Publishing these two into `tick_summary.stage_counters['persons.ledger']` would
 answer option 1 directly from the next day forward**, at the cost of two keys.
