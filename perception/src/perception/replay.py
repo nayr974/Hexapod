@@ -936,8 +936,10 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
             {"delays_s": delays}))
 
     # ---- the ones that cannot be asserted at all -----------------------
-    for name, rule, why in CANNOT_ASSERT:
-        checks.append(Check(name, rule, "cannot-assert", why))
+    #: Prefixed, because `name` and `rule` are this function's own working
+    #: variables for the check it is building at the time (task 112 C.7).
+    for cannot_name, cannot_rule, why in CANNOT_ASSERT:
+        checks.append(Check(cannot_name, cannot_rule, "cannot-assert", why))
     return checks
 
 

@@ -1499,7 +1499,155 @@ its own temp store, never the live one), and the two DOM reports
 Whether the loop-variable shadowing check becomes its own `tools/` lint in
 `tools/row_keys_lint.py`'s style, or stays held by tests only. `PLW2901` is
 enabled and demonstrably does not catch that shape (nor do `PLR1704`, `B020`,
-`A001`).
+`A001`). **ANSWERED by C.7 below**: ruled for the lint, built, and its first
+whole-tree run found a live defect in the brain's voice path.
+
+## C.7: the shadowing lint, and the live defect its first run found
+
+`tools/shadow_lint.py`, stdlib-only, wired into `make lint` beside ruff, with
+`make shadow` and `make shadow-list` for the tool alone. It flags a `for`,
+`async for`, `with ... as` or `except ... as` target whose name is **already
+bound earlier in the same scope** by a parameter, an assignment, an import, a
+nested `def`/`class` or a `with ... as` whose block is still open.
+
+**Seen to FAIL first**, on task 113 C.2's mint story reconstructed from
+`perception_views.py`'s own comment — `row` the person's `entities` row, then
+`for row in rows:` below it:
+
+```
+mint_shape.py:13:9: `for` target 'row' in person() is already bound at line 8
+(assign); it rebinds it, and every later read gets this one
+```
+
+and `ruff check --isolated --select PLW2901,PLR1704,B020,A001` on the same file:
+`All checks passed!`. That is the reason the tool exists rather than a config
+line; `B020` is the near miss, and it flags a loop target that shadows the
+ITERABLE (`for rows in rows`), a different mistake.
+
+### The defect it found: the brain's voice path, live
+
+`ModelGateway.abort_ambient(*, tier, reason, consumer=None)` — `consumer=None`
+means *every* ambient call on the tier — looped
+
+```python
+for consumer in stopped:            # the names it had just aborted
+    hold.note_aborted(f"gateway:{consumer}")
+```
+
+and the next line is
+
+```python
+dropped = self.drop_deferred(...) if consumer is None else []
+```
+
+So the parameter was rebound to the last consumer stopped, and **the deferred
+ambient work was dropped only when nothing had been aborted** — the exact
+inverse of task 18's 2026-09-07 ruling. A voice turn that really did cut an
+in-flight ambient call is precisely the turn whose own prefill should take the
+deferred warm's place, and that is the one case where the warm survived. The
+`log.info` line reporting the drop could not fire either.
+
+**Every existing test staged one half of the pair.**
+`test_a_turn_arriving_during_the_deferral_drops_the_pending_warm` asserts
+`abort_ambient(...) == []` — an empty `stopped`, so the parameter survived and
+the drop ran — and `test_an_ambient_complete_in_flight_is_aborted_for_a_voice_
+turn` has no deferral to lose. This is CLAUDE.md's "test the sequence, not the
+predicates" exactly: two tests each building their own favourable state are not
+coverage of their composition. The new test stages an abort AND a deferral in one
+call, was watched to fail on the shipped code, and fails again when the rename is
+reverted. A second test asserts the other side — `abort_ambient(consumer=...)`,
+a targeted abort, still leaves the deferrals alone — so the fix cannot be
+"always drop".
+
+### The whole tree: 150 findings became 6, and each cut was measured
+
+A lint that fires on everything is switched off within a week, so each cut is a
+shape the lint deliberately does not catch, named in its docstring:
+
+| draft | findings | the cut that removed them |
+| --- | --- | --- |
+| first | 150 | — |
+| second | 65 | a previous `except ... as` is not a binding that can be clobbered: **Python deletes that name at the end of the handler**, so `except OSError as exc` twice in one function clobbers nothing. 85 findings, a language rule rather than a taste |
+| third | 52 | a `with ... as` name counts only while **its own block is open**. All 13 were two sequential `with Store.open(...) as store:` in one test; the case that matters is the nested one, where the outer value is live |
+| fourth | 6 | a binding's value dies with the **innermost loop or `with` containing it**. 46 findings were a name assigned inside loop A's body and then used as loop B's target (`perception/track.py`'s `tid`, `tools/test_orders.py`'s row fields) — the sibling-loop idiom one level down |
+
+The mint shape is still caught at every step, which is what made each cut safe to
+take: the check was re-driven against the defect after each one.
+
+Also not caught, and stated: two sibling loops sharing a name; a name bound only
+LATER (ordering is by line, so a loop then an assignment is reuse); a name
+declared `global`/`nonlocal`. The kept false-positive class is a name bound in
+one branch of an `if` and looped over in another — both instances in this tree
+are the two escape hatches below.
+
+### The six, one by one
+
+| where | verdict |
+| --- | --- |
+| `brain/gateway/gateway.py:756` `consumer` (param) | **the defect above.** Renamed to `aborted`, with the reason and the test named in a comment |
+| `perception/persons_store.py:410` `row` | renamed the STATE row to `state_row`: `row` is the prototype row the main loop iterates 24 lines below, and one name for the two is the shape that cost a person page |
+| `perception/replay.py:939` `name`, `rule` | the loop's targets renamed `cannot_name`/`cannot_rule`; `name` and `rule` are the function's own working variables for the check it is building |
+| `brain/context/assembly.py:428` `bucket` | `# shadow-lint: ignore` — the earlier `bucket` is bound inside `if session_id:`, which RETURNS on the next line, so this loop runs only when that branch did not |
+| `tools/test_orders.py:262` `rc` | `# shadow-lint: ignore` — the summary loop reuses the run loop's own working names so the line reads like the run it summarises; those loops have ended and nothing below reads them |
+
+Final: **477 files clean; 2 lines carry `# shadow-lint: ignore`**, printed on
+every clean run, so a file that silences the lint says so out loud. The hatch
+counts on the target's own line or in a comment block directly above it, because
+a reason worth writing does not fit in the tail of a `for` line at 100 columns.
+
+### The one thing the brief asked for that this lint declines
+
+A COMPREHENSION target. In Python 3 a comprehension has its own scope, so
+`[row for row in rows]` inside `person()` leaves the outer `row` untouched and
+the shape **cannot produce this fault**. That is checked, not asserted in prose:
+`test_a_comprehension_target_cannot_reach_the_enclosing_scope` runs the code and
+reads the outer name back. Flagging it would fire on a shape that cannot cause
+the defect, which is how a lint gets switched off — so it lives behind
+`--comprehensions` as a readability check, `make lint` does not pass it, and if
+planning rules it a fault the switch is one word.
+
+### Its own tests
+
+31, in `tests/test_shadow_lint.py`, loaded BY PATH from `parents[1]/tools/`
+(`tools/` is not importable under `uv run pytest`, and the by-path load is also
+what makes a run in a worktree exercise that worktree's copy). Seven must-fail
+fixtures — the mint shape, a parameter, a `with` target inside its own open
+block, an `except` target taking an assigned name away, a nested `def`, an
+import, a tuple unpack — and eleven must-pass ones, **one per cut**, so no cut
+is a claim without a case. Plus the entry point driven to exit 1 on a probe and
+to exit 0 on the same file renamed, `--list` asserted to name every shape it does
+not catch, and `excluded()` asserted to read `pyproject.toml` rather than a copy.
+
+### Two faults of my own, caught while building it
+
+**A test of mine wrote a probe file into `console/`.** The first draft of "the
+check seen to fail" wrote `_shadow_lint_probe.py` into the repo's served console
+directory and removed it in a `finally` — which is the `_stage()` fault this tree
+already paid for in twelve one-byte keyframes inside a running unit's directory.
+The tool gained an optional positional `paths` argument, the probe moved to
+`tmp_path`, and the test supplies the path like any other parameter.
+
+**A broken callback in my test read exactly like the product defect.**
+`drop_deferred` calls `drop(reason)` under `contextlib.suppress(Exception)`, so a
+drop can never cost the admission path. My first lambda took no argument, was
+suppressed, and the test failed on "the drop callback never ran" — indistinguish-
+able from the bug I was chasing. A guard that must be seen has to raise past the
+handler it sits under, or, where the suppression is the design, the assertion has
+to be on what the callback RECORDED. It is now, and the test says so.
+
+### Gates for C.7 (2026-09-27T05:22Z, this box's `date -u`)
+
+`make lint` clean — ruff, then `shadow-lint: 477 files clean; 2 line(s) carry
+`# shadow-lint: ignore``. `make test` 6,701 passed, 25 skipped, 1 xfailed in
+366.10 s. `make test-orders` three fresh seeds (582533416, 1279656411,
+604084644), each green and each collecting the same 6,726 tests in 228 files,
+run detached as a transient `--user` service with its own log.
+
+### Still open for planning
+
+Whether a comprehension target that shadows an enclosing name is a readability
+fault worth failing the gate for. `--comprehensions` is the switch; the reason
+it is off is in the section above, with the test that demonstrates it.
 
 ## What Part C learned about its own instruments
 

@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-overlay test-orders lint row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help test test-overlay test-orders lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -131,8 +131,24 @@ row-keys:  ## the row-keys lint alone (task 36 Part J.2)
 row-keys-list:  ## what the row-keys lint checks, and where its line is drawn
 	$(UV) run python tools/row_keys_lint.py --list
 
-lint:  ## uv run ruff check .
+# THE SHADOW LINT RUNS BESIDE RUFF (task 112 C.7), and it is here rather than in
+# `make test` because it is a lint: an AST pass over the same 476 files ruff
+# reads, whose exclude list it takes FROM `pyproject.toml` so the two cannot
+# drift. It closes a fault none of ruff's four candidate rules sees -- PLW2901
+# (enabled), PLR1704, B020 and A001 all read zero on the shape -- a `for`,
+# `with` or `except` target that rebinds a name the enclosing scope still needs.
+# Its first whole-tree run found one live defect in the brain's voice path.
+# `make shadow` runs it alone; `make shadow-list` prints the tree it reads and
+# the four shapes it deliberately does not catch.
+lint:  ## ruff, then the shadowing lint (task 112 C.7)
 	$(UV) run ruff check .
+	$(UV) run python tools/shadow_lint.py
+
+shadow:  ## the shadowing lint alone (task 112 C.7)
+	$(UV) run python tools/shadow_lint.py
+
+shadow-list:  ## the tree it reads, and the shapes it does not catch
+	$(UV) run python tools/shadow_lint.py --list
 
 models-check:  ## deploy/check-models.sh -- every model file present, right size
 	deploy/check-models.sh

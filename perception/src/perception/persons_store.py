@@ -407,8 +407,12 @@ class LedgerStore:
 
         state: Mapping[str, Any] = {}
         try:
-            row = self.store.get("state", PERSONS_STATE_KEY)
-            payload = (row or {}).get("json") if isinstance(row, Mapping) else None
+            #: `state_row`, not `row`: `row` is the prototype row this method's
+            #: main loop iterates 24 lines below, and one name for the two is the
+            #: shape that cost task 113 C.2 a person page (task 112 C.7).
+            state_row = self.store.get("state", PERSONS_STATE_KEY)
+            payload = ((state_row or {}).get("json")
+                       if isinstance(state_row, Mapping) else None)
             if isinstance(payload, Mapping):
                 state = payload
         except Exception as exc:  # noqa: BLE001 -- an unreadable row is not an empty one

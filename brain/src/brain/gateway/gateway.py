@@ -753,9 +753,18 @@ class ModelGateway:
                     self.ambient_aborts.get(entry.consumer, 0) + 1)
         if stopped:
             hold = self.ambient_hold
-            for consumer in stopped:
+            #: `aborted`, NOT `consumer`. `consumer` is this method's own
+            #: PARAMETER -- None means "every ambient call on the tier" -- and
+            #: the line below still reads it. A loop variable of that name
+            #: rebinds it to the last consumer stopped, so `consumer is None`
+            #: was False whenever anything had been aborted and the deferred
+            #: work was dropped only when nothing was: the exact inverse of the
+            #: ruling. Found by `tools/shadow_lint.py` (task 112 C.7) and held
+            #: by `test_an_abort_and_a_deferral_together_still_drops_the_
+            #: deferral`; every earlier test staged one half of the pair.
+            for aborted in stopped:
                 with contextlib.suppress(Exception):
-                    hold.note_aborted(f"gateway:{consumer}")
+                    hold.note_aborted(f"gateway:{aborted}")
         # Task 18's 2026-09-07 ruling: and the work that never got out because
         # the hold deferred it. The turn's own prefill does what the deferred
         # warm was going to do, so it is dropped rather than run behind the

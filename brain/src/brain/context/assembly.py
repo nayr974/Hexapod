@@ -425,6 +425,9 @@ class PromptRing:
             bucket = self._sessions.get(session_id)
             return bucket[-1] if bucket else None
         newest: CapturedPrompt | None = None
+        # shadow-lint: ignore -- the `bucket` above is bound inside `if
+        # session_id:`, which RETURNS on the next line, so this loop runs only
+        # when that branch did not.
         for bucket in self._sessions.values():
             if bucket and (newest is None or bucket[-1].at >= newest.at):
                 newest = bucket[-1]

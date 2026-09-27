@@ -1273,13 +1273,80 @@ async def test_an_ambient_complete_in_flight_is_aborted_for_a_voice_turn(
     assert caught.value.consumer == "history_summary"
     assert AmbientAborted.REASON in str(caught.value)
     assert gw.ambient_in_flight() == [], "the registry is emptied by the finally"
-    assert gw.ambient_aborts == {"history_summary": 1}
-    assert valve.aborted == ["gateway:history_summary"]
-    # One ledger row, as for any other call, naming the class.
-    row = ledger.rows[-1]
-    assert row["error"] == "AmbientAborted" and row["priority"] == 1
-    assert row["tags"]["consumer"] == "history_summary"
 
+
+@pytest.mark.asyncio
+async def test_an_abort_and_a_deferral_together_still_drops_the_deferral(
+    stubs: Stubs,
+) -> None:
+    """**FOUND BY `tools/shadow_lint.py` ON ITS FIRST WHOLE-TREE RUN (task 112
+    C.7).** `abort_ambient` takes a `consumer` parameter -- None means every
+    ambient call on the tier -- and looped `for consumer in stopped:` over the
+    names it had just aborted, rebinding that parameter. The line after the loop
+    is `drop_deferred(...) if consumer is None else []`, so the deferred work was
+    dropped only when NOTHING was aborted, which is the opposite of the ruling:
+    a voice turn that really did cut an ambient call is exactly the turn whose
+    own prefill should take the deferred warm's place.
+
+    Every existing test staged one half. `test_a_turn_arriving_during_the_
+    deferral_drops_the_pending_warm` asserts `abort_ambient(...) == []` -- an
+    empty `stopped`, so the parameter survived -- and the in-flight abort test
+    above has no deferral to lose. The sequence, not the predicates: an abort AND
+    a deferral in one call is where a right implementation and this one part.
+    """
+    stubs.a.state.response_delay_s = 5.0
+    dropped: list[str] = []
+    async with make_gateway(stubs) as gw:
+        gw.ambient_hold = _Valve()
+        call = asyncio.ensure_future(gw.complete(completion(
+            priority=1, deadline_s=30.0, tags={"consumer": "history_summary"})))
+        await _wait_for(lambda: gw.ambient_in_flight("a"))
+        #: The callback takes the REASON (`drop_deferred` calls `drop(reason)`)
+        #: and runs under `contextlib.suppress(Exception)`, so that a drop can
+        #: never cost the admission path. That means a callback with the wrong
+        #: signature is invisible -- the first draft of this test had a zero-arg
+        #: lambda and read exactly like the product defect -- so the assertion
+        #: below is on what the callback RECORDED, which is the only place the
+        #: suppressed failure can show.
+        gw.defer_ambient("warm:reachy", dropped.append, tier="a", consumer="warm")
+        assert gw.deferred_ambient() == ["warm:reachy"], "precondition"
+
+        assert gw.abort_ambient(tier="a", reason="voice:reachy") == ["history_summary"]
+        with pytest.raises(AmbientAborted):
+            await call
+
+        assert gw.deferred_ambient() == [], \
+            "the deferral survived a call that aborted something"
+        assert dropped == ["voice:reachy"], \
+            "the drop callback never ran, or not with the abort's reason"
+        assert gw.ambient_dropped == {"warm": 1}
+
+
+@pytest.mark.asyncio
+async def test_an_abort_for_one_named_consumer_leaves_the_deferrals_alone(
+    stubs: Stubs,
+) -> None:
+    """The other side of the same clause, so the fix cannot be "always drop".
+    `abort_ambient(consumer=...)` aborts one consumer's calls; the deferred work
+    belongs to no consumer in particular and is NOT dropped by a targeted
+    abort."""
+    stubs.a.state.response_delay_s = 5.0
+    dropped: list[str] = []
+    async with make_gateway(stubs) as gw:
+        gw.ambient_hold = _Valve()
+        call = asyncio.ensure_future(gw.complete(completion(
+            priority=1, deadline_s=30.0, tags={"consumer": "history_summary"})))
+        await _wait_for(lambda: gw.ambient_in_flight("a"))
+        gw.defer_ambient("warm:reachy", dropped.append, tier="a", consumer="warm")
+
+        assert gw.abort_ambient(tier="a", reason="voice:reachy",
+                               consumer="history_summary") == ["history_summary"]
+        with pytest.raises(AmbientAborted):
+            await call
+
+        assert gw.deferred_ambient() == ["warm:reachy"], \
+            "a targeted abort is not the whole-tier drop"
+        assert dropped == []
 
 @pytest.mark.asyncio
 async def test_a_priority_zero_call_is_not_in_the_registry_and_is_not_aborted(

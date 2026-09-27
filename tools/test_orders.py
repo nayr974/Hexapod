@@ -259,6 +259,9 @@ def main(argv: list[str]) -> int:
         print(f"make test-orders summary -- finished {_now()}")
         print(f"  baseline: {want_tests} tests in {want_files} files")
         print(f"  {'#':<3}{'seed':<12}{'exit':<6}{'collected':<18}{'secs':<9}verdict")
+        # shadow-lint: ignore -- four of these reuse the run loop's own working
+        # names on purpose, so the summary line reads like the run it summarises.
+        # Every one of those loops has ended and nothing below reads them.
         for n, seed, rc, counted, secs, verdict, _p in rows:
             print(f"  {n:<3}{seed:<12}{rc:<6}{counted:<18}{secs:<9.1f}{verdict}")
         bad = [r for r in rows if not r[6]]
