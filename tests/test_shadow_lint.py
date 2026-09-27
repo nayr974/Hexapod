@@ -442,3 +442,148 @@ def test_every_kind_the_lint_can_emit_says_something_different(kind):
         assert "nothing is clobbered" in text
     else:
         assert "every later read gets this one" in text
+
+
+# ------------------------------------------- the population: git, never a walk
+
+def _repo(tmp_path: pathlib.Path) -> pathlib.Path:
+    """A throwaway git tree with a pyproject carrying one ruff exclude."""
+    root = tmp_path / "repo"
+    (root / "pkg").mkdir(parents=True)
+    (root / "frozen").mkdir()
+    (root / "pyproject.toml").write_text(
+        '[tool.ruff]\nextend-exclude = ["frozen"]\n', encoding="utf-8")
+    got = subprocess.run(["git", "init", "-q", str(root)],
+                         capture_output=True, text=True)
+    assert got.returncode == 0, got.stderr
+    return root
+
+
+SHADOWING = textwrap.dedent('''
+    def person(store, key):
+        row = store.get(key)
+        for row in store.rows():
+            pass
+        return row
+''')
+
+
+def test_an_untracked_shadowing_file_is_not_linted(tmp_path):
+    """**gx10-1's RED, reconstructed.** Its ROS2 build generates two untracked,
+    gitignored install-space helpers, each with a shadowing target, so `make
+    lint` and `make test` were red on that box and green on this one with the
+    same commit checked out -- and the only repairs available were an ignore
+    comment in a file a build regenerates, or an exclude for a path that is not
+    in the repository at all. A gate has to mean the same thing on both boxes,
+    and the files the repository carries are the only population both agree on.
+    """
+    root = _repo(tmp_path)
+    (root / ".gitignore").write_text("generated/\n", encoding="utf-8")
+    (root / "generated").mkdir()
+    (root / "generated" / "_local_setup_util_sh.py").write_text(
+        SHADOWING, encoding="utf-8")
+    #: ...and one untracked file that is NOT ignored either, because "untracked"
+    #: is the rule and "gitignored" is only how gx10-1's two got there.
+    (root / "pkg" / "scratch.py").write_text(SHADOWING, encoding="utf-8")
+
+    paths, source = LINT.population(root)
+    assert paths == [], "an untracked file reached the population"
+    assert "tracked files only" in source
+
+    findings, _silenced, n, _source = LINT.run(root=root)
+    assert findings == [] and n == 0
+
+
+def test_the_same_file_once_git_added_is_linted(tmp_path):
+    """The other side, or the test above passes on a lint that reads nothing."""
+    root = _repo(tmp_path)
+    target = root / "pkg" / "views.py"
+    target.write_text(SHADOWING, encoding="utf-8")
+    assert LINT.population(root)[0] == [], "precondition: untracked"
+
+    got = subprocess.run(["git", "-C", str(root), "add", "pkg/views.py"],
+                         capture_output=True, text=True)
+    assert got.returncode == 0, got.stderr
+
+    paths, _source = LINT.population(root)
+    assert paths == [target]
+    findings, _silenced, n, _source = LINT.run(root=root)
+    assert n == 1
+    assert len(findings) == 1 and findings[0].name == "row"
+
+
+def test_a_tracked_file_modified_in_the_worktree_is_still_linted(tmp_path):
+    """Tracked-but-modified is the work in progress a lint exists to see."""
+    root = _repo(tmp_path)
+    target = root / "pkg" / "views.py"
+    target.write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "pkg/views.py"], check=True,
+                   capture_output=True)
+    target.write_text(SHADOWING, encoding="utf-8")
+
+    findings, _silenced, _n, _source = LINT.run(root=root)
+    assert len(findings) == 1, "a modified tracked file was skipped"
+
+
+def test_ruffs_excludes_still_apply_on_top_of_the_tracked_list(tmp_path):
+    """`bench/` and the vendored motion lift ARE tracked; they are excluded
+    because they are frozen records, not because they are absent."""
+    root = _repo(tmp_path)
+    (root / "frozen" / "old.py").write_text(SHADOWING, encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "frozen/old.py"], check=True,
+                   capture_output=True)
+    assert LINT.excluded(root) == ("frozen",)
+    assert LINT.population(root)[0] == []
+
+
+def test_a_tracked_file_staged_for_deletion_is_not_read(tmp_path):
+    """`git ls-files` lists it and it is not on disk, so the existence check is
+    part of the population rather than an optimisation -- without it the lint
+    raises instead of reporting."""
+    root = _repo(tmp_path)
+    target = root / "pkg" / "views.py"
+    target.write_text(SHADOWING, encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "pkg/views.py"], check=True,
+                   capture_output=True)
+    target.unlink()
+    assert LINT.population(root)[0] == []
+    assert LINT.run(root=root)[0] == []
+
+
+def test_outside_a_git_tree_it_walks_and_says_so(tmp_path):
+    """The fallback exists so the tool still works on a copied-out tree, and it
+    NAMES itself on both verdicts -- a fallback nobody can see is a second gate.
+    """
+    root = tmp_path / "loose"
+    (root / "pkg").mkdir(parents=True)
+    (root / "pkg" / "views.py").write_text(SHADOWING, encoding="utf-8")
+    inside = subprocess.run(["git", "-C", str(root), "rev-parse", "--git-dir"],
+                            capture_output=True, text=True)
+    if inside.returncode == 0:
+        pytest.skip(f"{root} is inside a git tree: {inside.stdout.strip()}")
+
+    paths, source = LINT.population(root)
+    assert paths and "NOT A GIT TREE" in source
+    findings, _silenced, _n, got = LINT.run(root=root)
+    assert len(findings) == 1 and "NOT A GIT TREE" in got
+
+
+def test_both_verdicts_name_the_population(tmp_path, capsys):
+    """Green and red alike, or the day the fallback fires nobody will know which
+    gate was green."""
+    root = _repo(tmp_path)
+    assert LINT.main(["--root", str(root)]) == 0
+    assert "files clean, from git ls-files" in capsys.readouterr().out
+
+    target = root / "pkg" / "views.py"
+    target.write_text(SHADOWING, encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "pkg/views.py"], check=True,
+                   capture_output=True)
+    assert LINT.main(["--root", str(root)]) == 1
+    assert "from git ls-files" in capsys.readouterr().err
+
+
+def test_this_repos_own_population_comes_from_git(tmp_path):
+    """The gate this tree runs reads the tracked list, not the disk."""
+    _paths, source = LINT.population()
+    assert source == LINT.GIT_SOURCE, "make lint is walking the disk again"
