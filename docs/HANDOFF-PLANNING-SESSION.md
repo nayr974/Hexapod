@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 09:08Z: BRAIN RESTARTED 09:05:31Z (gx10-1, child 767360, tree c104738d) carrying C.8 after green orders; `.brain.ambient.dropped` is live as a per-consumer MAP (dict keyed by consumer, `{}` today), not the count I described, a shape difference that would have broken a comparing reader; corrected in the record. Six live rules wait on Ryan being in the room. C.12 alone is queued for perception
+
 ## 2026-09-27 08:46Z: the nightly's first open of schema 17 (gx10-1's capture, 08:45:05Z): opened in-process by brain child 418435 (the only holder of the store, found by /proc fd walk, not the wrapper MainPID); migrations unchanged with their original stamps, schema_version 17, no refusal (NRestarts 0, start stamp unchanged); the nightly ran normally at the Vancouver hour, confirming the 04:00 correction live. Orders running; C.8's restart follows
 
 ## 2026-09-27 08:38Z: gx10-1 pulled to c104738d, lint and test green (6,718; the 06:30Z reds gone), test-orders deferred ~20 min so three suite runs do not load the box across the 08:45Z nightly capture; the fixture checked as defused (literals only in a comment recording the incident; live values from the clock; a new test asserting the loader's cutoff is the TTL behind now). Sequence: read the capture, orders, then the gated restart for C.8

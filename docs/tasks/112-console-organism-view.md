@@ -1474,6 +1474,31 @@ verdict is its log; and `rm -f` on a log systemd-run had opened. Next on
 gx10-2: the six gaze/relay tests' diagnosis, C.12, tools/pytest_clock_shift.py
 with `make test-clock` and the predicate in its docstring, C.9.
 
+## THE BRAIN RESTART FOR C.8 TAKEN (2026-09-27 09:08Z record; gx10-1's step line 09:05:31Z; child 767360; tree c104738d); `dropped` is a per-consumer map, not a count
+
+Orders first on c104738d (three seeds at 6,740 in 229, no source mtime in
+the window), so C.10's fix holds under the shuffle where it went red. Gate
+all four OPEN, tree clean, directives identical, c104738d verified an
+ancestor in the chain; child 418435 to 767360, 3 fds, NRestarts 0, knobs
+unchanged, schema 17, perception untouched. THE READING corrects my
+expectation: `.brain.ambient.dropped` (not a top-level `ambient` block) is
+`dict[str, int]` keyed by CONSUMER (gateway.py:550, :716; app.py:4729),
+currently `{}`, the correct representation of nothing dropped for such a
+map; "a count, expected 0" was wrong about its shape, and not cosmetically:
+`{}` is falsy but `dropped == 0` is False, so a badge written from my
+description would have been wrong the moment it compared. The honest
+description: a per-consumer map of drop counts, empty until a voice turn
+cuts an ambient call; and the better instrument, since when it fills it
+names WHOSE deferred work was dropped among A.3's twelve consumers. Two
+repeats of gx10-1's own: a path guessed as top-level `ambient` read blank
+(found by walking the response for any key named `dropped`), the third
+blank-from-a-guessed-key of the day; and a backtick inside an `echo` ran
+`dropped` as a command. C.8 is live and UNEXERCISED; it and abort_ambient's
+drop line are exercised by the same event, and if the map fills while the
+log is silent, or the reverse, that is a finding. SIX live rules now wait on
+Ryan being in the room. C.12 is the only item queued for a perception
+publish.
+
 ## Hazards
 
 The console API never blocks the turn path; a route's cost is measured on
