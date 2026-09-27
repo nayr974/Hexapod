@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 14:47Z: results 111 is two files (gx10-1 stopped on the premise): the closure file holds gx10-2's three build records; Part D's draft landed as sections 7.1-7.8 of 111-phase-5-carried-items.md. Ruled: the section 0 at the top of the carried-items file sourced from both, the brief and the handoff, with cross-reference headers on both; a merge later
+
 ## 2026-09-27 14:42Z: check-in 14:41Z: both boxes over an hour since push and message with empty queues; one message each naming a prose item: gx10-1 writes results 111's section 0 (Phase 5 closure's state of the question); gx10-2 audits RYAN-DECISIONS entries 5 to 16 against their sources, discrepancies reported not edited
 
 ## 2026-09-27 13:42Z: 112 C.15 on origin (gx10-2, b9355039): results 113's section 0. Its audit of RYAN-DECISIONS entries 1-4 found two wrong reasons and one wrong range: entry 3's cost is phantoms not privacy and partly undoes entry 1; entry 4's sites span 38 to 48 degrees, not only the edge; entry 2's "two weeks" is the whole store. All three corrected in the log; results 35:251 confirms the candidate pid's earlier flag

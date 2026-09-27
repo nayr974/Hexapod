@@ -688,6 +688,20 @@ ran the whole tree after the pull (6,551 passed) because Restart=on-failure
 republishes the live tree on a crash, so un-restarted brain code in the tree
 is verified code.
 
+## Results 111 is TWO files (2026-09-27 14:47Z; found by gx10-1 refusing a premise)
+
+Asked for a section 0 over "the file's own numbers", gx10-1 found that
+docs/results/111-phase-5-closure.md (316 lines) holds only gx10-2's three
+build records (D.1, D.6, the tr edge) and no numbered sections, and stopped.
+Part D's draft DID land, as sections 7.1 to 7.8 of
+docs/results/111-phase-5-carried-items.md (2,044 lines, gx10-1's), beside
+Part A's 6.x, B.3, the empty final, the D.6 read and D.7; this brief's :160
+named "results 111 section 7" without naming which file. RULED: the section
+0 goes at the top of the carried-items file, sourced from both files, this
+brief and the handoff, each line citing file and section; a two-line
+cross-reference at the top of each file names the other; merging them is a
+later item.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
