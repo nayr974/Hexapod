@@ -1821,6 +1821,97 @@ convincing zero on the instrument's own report. Ruled as C.12 and fixed there;
 until then a test asserted the current behaviour so the day it changed, the test
 said so.
 
+## C.11: the gaze rigs were the second clock-domain crossing
+
+**Nothing on the gaze path was wrong, and the diagnosis had to establish that
+rather than assume it**, because C.11 was first ruled a defect in `ingest_head`
+on a static reading I had to withdraw.
+
+`GazeConsumer.tick(now_iso)` takes the wire-shaped now from its caller, and its
+own docstring says why: *"every deadline in 4.10 is measured from a `ts` the
+BRAIN wrote, and mixing that with a local monotonic clock would be a second
+clock-domain crossing -- rules 19.3 records that the motion system has exactly
+one, and this is not it. The shell's `Clock.wall_iso()` is the caller."*
+
+Both rigs were that second crossing. `Rig.deliver()` in
+`tests/rules/test_perception_gaze.py` and `tests/rules/test_body_gaze_relay.py`
+called `self.consumer.tick(bframes.iso_ms())` -- `iso_ms()` with no argument,
+which is the REAL process clock -- while every frame it had just produced carried
+the rig's own injected wall. Both now pass `_wire(self.wall[0])`.
+
+### Three measurements isolate it, because one plausible story is not a diagnosis
+
+| the rig | today | +180 | +400 |
+| --- | --- | --- | --- |
+| consumer on the rig's own clock | green | **green** | **green** |
+| consumer on the real clock, base now-relative | green | — | **red** |
+| consumer on the real clock, base one day in the PAST | **red** | — | — |
+| consumer on the real clock, the original 2027-01-15 literal | green | red | red |
+
+The second row is the one that mattered: deriving the base fixed **nothing**, so
+my first instinct -- that the literal stamp was the fault, the same shape as
+C.10's three -- was wrong. The third row says why the tests were ever green.
+
+**A FUTURE-DATED FIXTURE DOES NOT POSTPONE A CALENDAR FAILURE, IT MASKS A
+CLOCK-DOMAIN CROSSING.** The base was 2027-01-15, about 110 days ahead of today,
+so every frame read as not-yet-stale and the crossing was invisible; a base one
+day in the *past* fails immediately. The SIGN of the gap was doing the work, not
+its size, and no amount of waiting would have surfaced this before 2027-01-15 --
+at which point it would have arrived as six tests failing for no reason anybody
+had changed.
+
+## The clock sweep as a target: `make test-clock`
+
+`tools/pytest_clock_shift.py`, stdlib only, loaded with `-p` off PYTHONPATH (the
+`pytest_order_shuffle` precedent: no new dependency, no conftest change, nothing
+installed). `make test-clock` runs the whole suite at **+30, +180 and +400 days**
+-- three offsets because one offset probes only windows shorter than itself, and
++30 alone would have missed `test_perception_persist.py`'s 2027-01-29 date.
+
+Landed with C.11's fix rather than after it, so the commit that closes the
+crossing ships the check that found it.
+
+**Its verdict is "did EXACTLY the known artefacts fail", not "did anything
+fail".** The five are listed by exact test id in the plugin, and the check also
+fails when an artefact **stops** failing, because an allowlist nobody re-derives
+is how a real regression hides inside an expected failure. Eight tests drive it:
+exactly-the-artefacts is OK, an extra failure is a CALENDAR FINDING, a missing
+artefact is STALE, an empty log is stale rather than a pass, an `ERROR` at
+collection counts as a failure, and every name in the list is checked to still
+name a real test on disk.
+
+Driven end to end: `OK: the 5 known artefacts and nothing else` at all three
+offsets, exit 0.
+
+### Three faults of my own in building it, all self-caught
+
+**1. A green sweep printed nothing, which reads exactly like a sweep that never
+ran.** The first target piped `-q` output through `grep -E 'FAILED|passed'`, and
+`-q` prints neither on a clean run. Silence is not success -- this repo's rule
+for a monitor's filter, in a make target. Every offset now prints its own
+verdict.
+
+**2. It exited 1 on every run, artefacts included.** A gate that always fails
+trains the push past it, which is this repo's own rule about a test that fails on
+the clock, one level up. Hence the expected-artefact verdict.
+
+**3. Loading the plugin twice DOUBLED the offset, and the doubling looked like
+findings.** `tests/test_clock_shift.py` loads it BY PATH -- the idiom every
+`tools/` test here uses, since `tools/` is not importable under `uv run pytest`
+-- which re-ran the module body inside a run that had already patched the clock,
+captured the already-shifted `time.time` as its "real" one and subclassed the
+already-shifted `datetime`. `make test-clock` at +30 silently became +60, the
+artefact list stopped matching, and four unrelated tests failed instead of the
+five artefacts.
+
+What caught it was **the same target's output changing between two runs**.
+Nothing in the output said the shift was doubled; it simply looked like different
+findings, which is how a broken instrument reads as a discovery. `install()` now
+takes its modules as PARAMETERS and guards on a sentinel, so the idempotence test
+drives it with stand-ins and never touches the process clock -- avoiding, in the
+same move, the singleton fault it would otherwise have committed while testing
+for one.
+
 ## What Part C learned about its own instruments
 
 Four findings that are not about the console at all. They are recorded here

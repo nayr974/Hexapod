@@ -1,0 +1,157 @@
+"""Task 112 C.10/C.11: `tools/pytest_clock_shift.py`'s verdict.
+
+The plugin itself is exercised by `make test-clock` running whole suites; what is
+tested here is `check()`, the thing that turns three pytest logs into a verdict,
+because that is the part with an opinion. It is driven BOTH ways:
+
+  * a failure that is not an artefact is a CALENDAR FINDING and exits 1
+  * an artefact that stopped failing means the list is STALE and also exits 1
+
+The second half is the one worth having. An allowlist nobody re-derives is how a
+real regression hides inside an expected failure, and the artefacts are expected
+only because of a property of those tests (they assert the age of a file they
+created) that somebody may change.
+
+`tools/` is not importable under `uv run pytest`, so the module is loaded BY PATH
+from `parents[1]/tools/`, which also makes a run in a worktree exercise that
+worktree's copy.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import pathlib
+
+TOOL_PATH = (pathlib.Path(__file__).resolve().parents[1] / "tools"
+             / "pytest_clock_shift.py")
+
+
+def _load() -> object:
+    spec = importlib.util.spec_from_file_location("clock_shift_under_test", TOOL_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+SHIFT = _load()
+FINDING = ("tests/rules/test_task35_repair.py::"
+           "test_the_unrepaired_store_is_the_defect_this_measures_against")
+
+
+def _log(*ids: str) -> str:
+    return "\n".join(f"FAILED {name} - AssertionError: x" for name in ids) + "\n"
+
+
+def test_exactly_the_artefacts_is_ok():
+    code, lines = SHIFT.check(_log(*sorted(SHIFT.ARTEFACTS)))
+    assert code == 0, lines
+    assert any("known artefacts and nothing else" in line for line in lines)
+
+
+def test_an_extra_failure_is_a_calendar_finding():
+    code, lines = SHIFT.check(_log(*sorted(SHIFT.ARTEFACTS), FINDING))
+    assert code == 1
+    assert any(FINDING in line for line in lines)
+    assert any("CALENDAR FINDING" in line for line in lines)
+
+
+def test_an_artefact_that_stopped_failing_makes_the_list_stale():
+    """The half that keeps the allowlist honest: if one of those tests is
+    rewritten so the shift no longer breaks it, the list has to shrink, and the
+    sweep says so instead of quietly allowing a name nothing produces -- the
+    reader-with-no-writer fault in an allowlist."""
+    kept = sorted(SHIFT.ARTEFACTS)[1:]
+    code, lines = SHIFT.check(_log(*kept))
+    assert code == 1
+    assert any("stale" in line for line in lines)
+    assert any(sorted(SHIFT.ARTEFACTS)[0] in line for line in lines)
+
+
+def test_an_empty_log_is_stale_and_not_ok():
+    """A sweep that produced no failures at all is not a pass: every artefact
+    stopped failing, which is either a rewrite or a sweep that never ran. The
+    first version of `make test-clock` printed NOTHING on a clean `-q` run and
+    read exactly like a sweep that never ran, which is why this case is here."""
+    code, lines = SHIFT.check("")
+    assert code == 1
+    assert any("stale" in line for line in lines)
+
+
+def test_an_error_line_counts_like_a_failure():
+    code, _lines = SHIFT.check(
+        _log(*sorted(SHIFT.ARTEFACTS))
+        + f"ERROR {FINDING} - collection error\n")
+    assert code == 1, "an ERROR at collection is not a pass"
+
+
+def test_the_artefact_list_names_only_tests_that_exist():
+    """A name in the list that no longer names a test would sit there for ever
+    being allowed. Checked against the files on disk rather than against a
+    listing of what failed."""
+    for name in SHIFT.ARTEFACTS:
+        path, _, test = name.partition("::")
+        source = (TOOL_PATH.parents[1] / path)
+        assert source.exists(), path
+        assert f"def {test}(" in source.read_text(encoding="utf-8"), name
+
+
+def test_install_shifts_once_and_the_second_call_is_a_no_op():
+    """**THE INSTRUMENT'S OWN DEFECT, and the reason `install()` takes its modules
+    as parameters.**
+
+    This file loads the plugin BY PATH -- the idiom every `tools/` test here uses,
+    since `tools/` is not importable under `uv run pytest` -- which runs the
+    module body a second time inside a run that may already have patched the
+    clock. The first version captured the already-shifted `time.time` as its
+    "real" one and subclassed the already-shifted `datetime`, so the offset
+    DOUBLED for everything collected after this file: `make test-clock` at +30
+    silently became +60, its artefact list stopped matching, and four unrelated
+    tests failed instead of the five artefacts. What caught it was the same
+    target's output changing between two runs -- nothing in the output said the
+    shift was doubled; it simply looked like different findings, which is how a
+    broken instrument reads as a discovery.
+
+    The modules are parameters so this can be driven WITHOUT touching the
+    process's clock. A test that patched `time.time` to prove idempotence would
+    be the singleton fault in the same breath (`test_playback_gates.py`'s: a
+    process-wide singleton a test file touches outlives the file), and under
+    `make test-clock` it would also have had to fight the run's own installed
+    shift -- which is exactly how the first version of this test failed.
+    """
+    import datetime as _dt
+    import types
+
+    base = 1_000_000.0
+    fake_time = types.SimpleNamespace(time=lambda: base)
+    fake_dt = types.SimpleNamespace(datetime=_dt.datetime, date=_dt.date,
+                                    UTC=_dt.UTC)
+
+    assert SHIFT.install(fake_time, fake_dt, offset_s=10 * 86400.0) is True
+    after_one = fake_time.time()
+    assert after_one - base == 10 * 86400.0, "the first install did not shift"
+
+    #: The second call finds the sentinel and does nothing. Without the guard it
+    #: would wrap the already-wrapped clock and read 20 days.
+    assert SHIFT.install(fake_time, fake_dt, offset_s=10 * 86400.0) is False
+    assert fake_time.time() == after_one, "the second install shifted again"
+    assert getattr(fake_time, SHIFT._SENTINEL) is True
+
+    #: And the shifted `datetime` agrees with the shifted `time`, since a reader
+    #: of one and a writer of the other is the crossing this whole task is about.
+    assert abs(fake_dt.datetime.now(_dt.UTC).timestamp() - after_one) < 1.0
+    assert fake_dt.date.today() == fake_dt.datetime.now(_dt.UTC).date()
+
+
+def test_a_zero_offset_installs_nothing():
+    """`make test` runs without the plugin and `make test-clock` runs it at three
+    offsets; a zero offset must be inert rather than a no-op wrapper, so that
+    importing the module can never cost the suite a clock."""
+    import datetime as _dt
+    import types
+
+    fake_time = types.SimpleNamespace(time=lambda: 5.0)
+    fake_dt = types.SimpleNamespace(datetime=_dt.datetime, date=_dt.date)
+    assert SHIFT.install(fake_time, fake_dt, offset_s=0.0) is False
+    assert fake_time.time() == 5.0
+    assert not hasattr(fake_time, SHIFT._SENTINEL)

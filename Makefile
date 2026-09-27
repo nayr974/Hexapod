@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-overlay test-orders lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help test test-overlay test-orders test-clock lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -143,6 +143,38 @@ row-keys-list:  ## what the row-keys lint checks, and where its line is drawn
 lint:  ## ruff, then the shadowing lint (task 112 C.7)
 	$(UV) run ruff check .
 	$(UV) run python tools/shadow_lint.py
+
+# THE CLOCK SWEEP (task 112 C.10/C.11). Three whole suites, so it is NOT a push
+# gate: run it before any publish that touches a TTL, a linger or a window, and
+# on a quiet stretch otherwise. Its docstring names the five artefact failures
+# (tests asserting the age of a file they created) so nobody files those as
+# findings, and the three offsets exist because one offset probes only windows
+# shorter than itself.
+# EVERY OFFSET PRINTS ITS OWN VERDICT, and the target exits non-zero if any of
+# them failed. The first draft piped `-q` output through a grep for `FAILED` and
+# `passed`, and `-q` prints NEITHER on a clean run: a green sweep produced no
+# output at all, which is indistinguishable from a sweep that never ran. Silence
+# is not success -- the rule this repo already has for a monitor's filter, in a
+# make target.
+test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10)
+	@rc=0; for d in 30 180 400; do \
+	    echo "=== +$$d days ==="; \
+	    PYTEST_CLOCK_SHIFT_DAYS=$$d PYTHONPATH=tools \
+	        $(UV) run pytest -p pytest_clock_shift -p no:warnings \
+	        --tb=no -q tests/ > /tmp/test-clock.$$d.log 2>&1; \
+	    tail -1 /tmp/test-clock.$$d.log; \
+	    $(UV) run python tools/pytest_clock_shift.py --check \
+	        /tmp/test-clock.$$d.log || rc=1; \
+	done; \
+	if [ $$rc -eq 0 ]; then \
+	    echo "test-clock: no literal in tests/ is inside a window the clock is"; \
+	    echo "  walking towards, out to 400 days."; \
+	else \
+	    echo "test-clock: read the lines above -- a CALENDAR FINDING is a literal"; \
+	    echo "  stamp a TTL, a window or an age is read against; a STALE artefact"; \
+	    echo "  means tools/pytest_clock_shift.py's ARTEFACTS list needs re-deriving."; \
+	fi; \
+	exit $$rc
 
 shadow:  ## the shadowing lint alone (task 112 C.7)
 	$(UV) run python tools/shadow_lint.py
