@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-27 14:42Z: check-in 14:41Z: both boxes over an hour since push and message with empty queues; one message each naming a prose item: gx10-1 writes results 111's section 0 (Phase 5 closure's state of the question); gx10-2 audits RYAN-DECISIONS entries 5 to 16 against their sources, discrepancies reported not edited
+
 ## 2026-09-27 13:42Z: 112 C.15 on origin (gx10-2, b9355039): results 113's section 0. Its audit of RYAN-DECISIONS entries 1-4 found two wrong reasons and one wrong range: entry 3's cost is phantoms not privacy and partly undoes entry 1; entry 4's sites span 38 to 48 degrees, not only the edge; entry 2's "two weeks" is the whole store. All three corrected in the log; results 35:251 confirms the candidate pid's earlier flag
 
 ## 2026-09-27 13:23Z: PERCEPTION PUBLISH 3 (gx10-1, 13:18:27Z, child 1264518, tree edc40841, four gates first): C.12 live with its first figure, expired 2, predicted before read and reconciling with A.3's 18; C.13 live and unexercised, its match_gap structurally None until a second person is enrolled (one label in the gallery). Correction: yesterday's expired: 0 was TRUE for its moment (zero banks had crossed), the defect latent, not the cause of the time bomb's opacity. Seven live rules wait on Ryan being in the room
