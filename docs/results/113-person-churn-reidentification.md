@@ -2395,6 +2395,95 @@ middle row; `prov_ttl_s=10.0` keeps the old behaviour on the record);
 
 `tests/rules/` is green: 0 anchored `FAILED`/`ERROR` lines.
 
+## B.5: the durable tombstone the departure wrote, and the two instruments B.3 moved
+
+B.3 went **red on gx10-1** and green here, on rules rather than on code, and the
+sequence is worth the section because the second red was hiding behind the first.
+
+### Why my receipt could not see it
+
+`tests/replay/test_perception_gate.py` **skips on gx10-2**: the recordings live in
+gx10-1's `~/bench-archive/31` under CLAUDE.md's 5 MB rule. My 6,736 passed / 0
+failed and gx10-1's 6,738 passed / 2 failed reconcile exactly — its two tzinfo
+tests plus the two replays. **A gate whose population is DATA on one box goes
+green on the other by not running**, and unlike task 112 C.7.1's shadow lint
+(whose population the repository could define with `git ls-files`) there was
+nothing in the repo I could have read. Now a CLAUDE.md rule, and my step lines
+carry the skip list by name.
+
+### R2: the rule moved, so the name moved
+
+Both sequences failed R2 on rows born `{'key': 'tr:6c1d52', 'pid': None}`. Task 35
+B.1 made the mint the admission floor; **B.3 took admission back off it**. R2 now
+reads *a person reaches `entities` on the tracker's evidence and a PID on the
+ledger's mint evidence*. Clause (a) split into two refusals rather than being
+relaxed, and clause (b) excludes the rung from the birth check — the migration is
+accounted one rekey later, which the existing gone/appeared arithmetic already
+read. Seen red first; the must-fails kept: pid-less **off** the rung fails, a `tr:`
+key **carrying** a pid fails, born-unminted fails. gx10-1 then ran both
+recordings: **R2 passes on the real data**, and the both-keys-on-one-tick shape I
+warned about did not arise.
+
+### R5: a key can stop being sighted by REKEY, which is not absence
+
+With R2 passing, `34-c3-enter-dwell-leave` failed R5:
+
+    absent longer than 42.0 s and never forgotten: [('tr:83ec56', 122.126)]
+
+while R4 passed with one dwell wake for pid `139e06`. **The same human, both of
+their keys, one accused of never going home.** R5 asks whether every key that
+stopped being sighted emitted a `person.leave`; a rung key stops being sighted
+because it was *migrated*. Reproduced here from constructed rows — `[('tr:t1',
+49.0)]`, the same shape — and carved out as narrowly as the fact: **only a `tr:`
+key, and only on a tick where another key appeared to take its place.** A rung key
+that vanishes with nothing replacing it is still the forget fault, and B.3 makes
+*that* the common case, so "ignore `tr:` keys" would delete the assertion exactly
+where it now matters most. Both halves are driven.
+
+### And R5 was right about something else, which is the real finding
+
+gx10-1 read the live table at 2026-09-28T06:58:21Z, **pre-B.3, so this is the
+BEFORE number**:
+
+| | |
+| --- | --- |
+| rows `WHERE key LIKE 'tr:%'` | **90**, all live |
+| ever given a pid / named / merged / retired | **0 / 0 / 0 / 0** |
+| span | 2026-09-12 to 2026-09-28T04:49:24.900Z, ~1–2 a day |
+
+`room.py:1012-1017` refuses to persist such a row and says why: "`entities` is the
+durable WHO table; a track id is not a who… it is a tombstone the minute it is
+written, and `entities` cannot delete one." **Zero of ninety were ever matched,
+merged, named or retired — the comment is not a caution, it is a measured property
+of every such row this store has ever held.**
+
+**So how do 90 exist?** `_write_entities` merges `entity_rows()` — guarded — with
+`_departed_rows()` — **not guarded**. `_departed_rows` builds one row per
+`person.leave` from `self._entity_rows.get(event.key) or fallback`, and for a rung
+key there is no entry *because the guard skipped it*, so the fallback mints the
+very row the guard exists to prevent. **One guard on the live path, none on the
+departure — and the departure is the one that lasts.** The guard held for every
+live tick of a visit and gave way on the last one.
+
+**Pre-existing, and B.3 multiplies rather than causes it.** The mint guard refuses
+a face that has not moved, and a picture on a wall or a face in profile is exactly
+the track that now lives and dies on the rung.
+
+The fix applies the live guard to the departure: a departure with no durable row,
+no identity and no pid is dropped, counted as `rung_departures_dropped` so B.3's
+effect on it can be priced the way `mint_withheld` is. A rung row that **already**
+exists is still closed at `ABSENT_CONFIDENCE` — nothing here can unwrite the 90,
+and leaving them at their last live confidence would say "present" for ever.
+**The 90 existing rows are not deleted**: not this task's call, and not data this
+session created.
+
+Three tests, the first seen red (`a departure minted the durable 'tr:' row the
+live path refuses: ['tr:6c1d52']`); the other two are guards that passed on
+arrival and are named as guards, not as reds — a departure carrying a pid or a
+name still closes its row, and an existing rung row still closes.
+
+`make lint` clean; `make test` **6747 passed**, 25 skipped, 1 xfailed.
+
 ## E.8: "Last seen" — and a premise refuted by a test that predates it
 
 **Ryan, 2026-09-28, asked what `[LOOK:]` should mean: "Last seen."**

@@ -684,3 +684,82 @@ def test_one_dwell_wake_per_person_across_the_merge():
         f"{sorted(after.persons)}")
     assert after.wakes_withheld_labelled == 0, (
         "G.2's gate would have masked this; it must not be what passed it")
+
+
+def test_a_track_that_lives_and_dies_on_the_rung_writes_no_durable_row():
+    """**THE SECOND WRITER, found by gx10-1's R5 red on the golden sequences
+    and by its read of 90 `tr:` rows in the live table (2026-09-28T06:58:21Z,
+    pre-B.3): 90 live, 0 ever named, given a pid, merged or retired, since
+    2026-09-12.**
+
+    `entity_rows` refuses to persist a `tr:<track_id>` row and says why at
+    `room.py:1012-1017` -- "`entities` is the durable WHO table; a track id is
+    not a who", and such a row "can never be matched, merged, named or retired
+    -- it is a tombstone the minute it is written, and `entities` cannot delete
+    one".
+
+    **`_departed_rows` was not covered by that guard.** It builds one row per
+    `person.leave` from `self._entity_rows.get(event.key) or fallback`, and for
+    a rung key there IS no entry -- because the guard skipped it -- so the
+    `fallback` mints the very row the guard exists to prevent, at the moment
+    the person is gone for good. One guard on the live path, none on the
+    departure, and the departure is the one that lasts.
+
+    Pre-existing, and task 113 B.3 MULTIPLIES it rather than causes it: the
+    mint guard refuses a face that has not moved, and a picture on a wall or a
+    face in profile is exactly the track that now lives and dies on the rung.
+    """
+    rig = _room({})
+    rig.room._entity_rows = {}
+    rig.room.entity_rows = lambda *a, **k: {}
+    rig.room.persons.last_events = [Event(type="person.leave", at=1000.0,
+                                          key="tr:6c1d52", identity=None,
+                                          pid=None)]
+    rig.room._write_entities({}, mono=1000.0, wall=1_800_000_000.0)
+
+    written = [k for t, k, _ in rig.store.sets if t == "entities"]
+    assert written == [], (
+        "a departure minted the durable `tr:` row the live path refuses: "
+        f"{written}")
+
+
+def test_the_departure_guard_does_not_silence_a_departure_that_has_a_who():
+    """The assertion is not deleted, only narrowed to what the live guard
+    already says. A departure carrying a pid or a name still closes its row at
+    `ABSENT_CONFIDENCE`, which is how a table with no delete says "gone" -- and
+    that is every departure the robot actually cares about."""
+    rig = _room({})
+    rig.room._entity_rows = {}
+    rig.room.entity_rows = lambda *a, **k: {}
+    rig.room.persons.last_events = [Event(type="person.leave", at=1000.0,
+                                          key="anon:450ed9", identity=None,
+                                          pid="450ed9")]
+    rig.room._write_entities({}, mono=1000.0, wall=1_800_000_000.0)
+    written = [(k, v) for t, k, v in rig.store.sets if t == "entities"]
+    assert [k for k, _ in written] == ["anon:450ed9"]
+    assert written[0][1]["confidence"] == 0.0
+
+    # ...and a NAMED departure, the other half of the live guard's condition.
+    rig.store.sets.clear()
+    rig.room.persons.last_events = [Event(type="person.leave", at=1000.0,
+                                          key="id:Ryan", identity="Ryan",
+                                          pid=None)]
+    rig.room._write_entities({}, mono=1000.0, wall=1_800_000_000.0)
+    assert [k for t, k, _ in rig.store.sets if t == "entities"] == ["id:Ryan"]
+
+
+def test_a_rung_departure_still_closes_a_row_that_already_exists():
+    """The narrow case the guard must NOT take: a `tr:` row that is already in
+    the durable table (one of the 90) and whose track then departs. The row
+    exists, nothing this guard does can unwrite it, and leaving it at its last
+    live confidence would say "present" for ever. It is closed."""
+    rig = _room({})
+    rig.room._entity_rows = {"tr:6c1d52": {"kind": "person", "confidence": 1.0}}
+    rig.room.entity_rows = lambda *a, **k: {}
+    rig.room.persons.last_events = [Event(type="person.leave", at=1000.0,
+                                          key="tr:6c1d52", identity=None,
+                                          pid=None)]
+    rig.room._write_entities({}, mono=1000.0, wall=1_800_000_000.0)
+    written = [(k, v) for t, k, v in rig.store.sets if t == "entities"]
+    assert [k for k, _ in written] == ["tr:6c1d52"]
+    assert written[0][1]["confidence"] == 0.0

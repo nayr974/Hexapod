@@ -485,6 +485,14 @@ class RoomCounters:
     #: `_write_entities`: redirecting one would publish `ABSENT_CONFIDENCE`
     #: over a person who is in the room.
     retired_departures_dropped: int = 0
+    #: TASK 113: departures of a track that lived and died on the `tr:<track_id>`
+    #: rung, with no durable row to close. `entity_rows` refuses to persist such
+    #: a row (:1012-1017, "a track id is not a who") and `_departed_rows` used to
+    #: mint one anyway from its fallback, at the moment the person was gone for
+    #: good -- 90 of them in the live table by 2026-09-28, none ever named, given
+    #: a pid, merged or retired. Counted, not silent: B.3's mint guard makes a
+    #: still face die on the rung, so this is the number that says how often.
+    rung_departures_dropped: int = 0
 
     @property
     def retired_writes(self) -> int:
@@ -1128,11 +1136,28 @@ class RoomStage:
         for event in self.persons.last_events:
             if event.type != PERSON_LEAVE:
                 continue
+            existing = self._entity_rows.get(event.key)
+            # TASK 113: THE LIVE GUARD, APPLIED TO THE DEPARTURE TOO.
+            # `entity_rows` skips a row with no identity and no pid (:1012-1017)
+            # because it would be keyed `tr:<track_id>` and "a track id is not a
+            # who" -- unmatchable, unmergeable, unnameable, unretirable, and
+            # undeletable once written. This path built one from `fallback`
+            # anyway, so the guard held for every live tick of a visit and gave
+            # way on the last one. A row that does not exist needs no closing;
+            # presence was already served from `state.room_now`, which is what
+            # `brain/turn/gates.py` reads.
+            #
+            # A rung row that ALREADY exists is still closed below -- nothing
+            # here can unwrite the 90 already in the table, and leaving them at
+            # their last live confidence would say "present" for ever.
+            if existing is None and not event.identity and not event.pid:
+                self.counters.rung_departures_dropped += 1
+                continue
             fallback = {"kind": ENTITY_KIND, "source": ENTITY_SOURCE,
                         "frame": IDENTITY_TF}
             if event.identity:
                 fallback["label"] = event.identity   # same rule as `entity_rows`
-            row = dict(self._entity_rows.get(event.key) or fallback)
+            row = dict(existing or fallback)
             row["confidence"] = ABSENT_CONFIDENCE
             out[event.key] = row
         return out

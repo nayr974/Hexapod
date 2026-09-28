@@ -43,6 +43,8 @@ from perception.ingest_head import (
     HeadIngest,
 )
 from perception.ingest_head import WARMUP_JPEG as JPEG
+from perception.people import PERSON_LEAVE_HOLD_S
+from perception.persistence import PERSON_TTL_S
 from perception.replay import (
     ReplayClock,
     ReplayFetcher,
@@ -295,6 +297,61 @@ def test_r2_fails_a_person_admitted_without_the_ledgers_mint(tmp_path):
     assert next(c for c in assert_rules(_FakeObserver(_timeline(1.0), late), [],
                                         sequence=seq)
                 if c.name.startswith("R2")).status == "fail"
+
+
+def test_r5_does_not_call_a_migrated_rung_key_a_person_who_was_never_forgotten(
+    tmp_path,
+):
+    """**THE SECOND INSTRUMENT B.3 MOVED, found by gx10-1 on the real
+    recordings once R2 stopped masking it.**
+
+    `34-c3-enter-dwell-leave` failed R5 with
+    `absent longer than 42.0 s and never forgotten: [('tr:83ec56', 122.126)]`
+    while R4 passed with one dwell wake for pid `139e06`. Those are the SAME
+    PERSON: `tr:83ec56` is the rung they entered on and `anon:139e06` is the key
+    they were rekeyed to when the ledger minted them.
+
+    R5 asks "did every key that stopped being sighted emit a `person.leave`?".
+    Under B.3 a rung key stops being sighted for a reason that is not absence --
+    it is MIGRATED, and the entity goes on living under the new key. A key that
+    vanished by rekey was never a person who failed to be forgotten.
+
+    **The distinction is kept, not deleted.** A `tr:` key that simply stops
+    being sighted with nothing taking its place is still a person who should
+    have been forgotten, and B.3 made that case COMMON rather than rare -- a
+    face that never moves never mints, so it lives and dies on the rung. That
+    is the second half of this test and the reason "ignore `tr:` keys" is the
+    wrong fix.
+    """
+    seq = _sequence(tmp_path)
+    floor = PERSON_TTL_S + PERSON_LEAVE_HOLD_S
+
+    #: Long enough that the rung key's silence passes the 42 s floor by a
+    #: margin, which is the whole precondition R5 needs to accuse anyone.
+    migrated = _ladder(mint_at=8, n=400)
+    end_t = migrated[-1]["t"]
+    rung_last_seen = migrated[7]["t"]
+    assert end_t - rung_last_seen > floor + 2.0, "the fixture must clear R5's floor"
+
+    r5 = next(c for c in assert_rules(_FakeObserver(migrated, []), [], sequence=seq)
+              if c.name.startswith("R5"))
+    assert r5.status != "fail", (
+        "a rung key that was REKEYED is not a person who was never forgotten: "
+        + r5.detail)
+
+    #: And the case that must still accuse: the rung key stops being sighted and
+    #: NOTHING takes its place -- an empty roster, no migration, no leave.
+    orphaned = [dict(r) for r in _ladder(mint_at=8, n=400)]
+    for row in orphaned[8:]:
+        row["roster"] = []
+        row["n_present"] = 0
+        row["unknowns"] = 0
+    r5 = next(c for c in assert_rules(_FakeObserver(orphaned, []), [], sequence=seq)
+              if c.name.startswith("R5"))
+    assert r5.status == "fail", (
+        "a rung key that vanished with nothing taking its place IS the forget "
+        "fault, and B.3 made it the common case: " + r5.detail)
+    assert "tr:t1" in r5.detail
 
 
 def test_r3_fails_a_published_n_present_the_roster_does_not_support(tmp_path):

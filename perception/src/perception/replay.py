@@ -913,12 +913,37 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
     delays = [(e["key"], round(e["t"] - last_seen_t.get(e["key"], e["t"]), 3))
               for e in leaves]
     early = [d for d in delays if d[1] < floor - 0.5]
+    # TASK 113 B.3: A KEY CAN STOP BEING SIGHTED BY REKEY, WHICH IS NOT ABSENCE.
+    #
+    # Every person now enters on the `tr:<track_id>` rung and is rekeyed to
+    # `anon:<pid>` when the ledger mints them. The rung key then never appears
+    # again and never emits a `person.leave` -- because the person did not
+    # leave, their row moved. On `34-c3-enter-dwell-leave` that read as
+    # `absent longer than 42.0 s and never forgotten: [('tr:83ec56', 122.126)]`
+    # while R4 passed with a dwell wake for pid `139e06`: the same human, both
+    # of their keys, one of them accused of never going home.
+    #
+    # THE CARVE-OUT IS AS NARROW AS THE FACT. Only a `tr:` key, and only on a
+    # tick where some other key APPEARED to take its place. A rung key that
+    # stops being sighted with nothing replacing it is still the forget fault,
+    # and B.3 made that the COMMON case rather than a rare one -- a face that
+    # never moves never mints, so it lives and dies on the rung. Excusing every
+    # `tr:` key would delete the assertion exactly where it now matters most.
+    migrated: set[str] = set()
+    previous_keys: set[str] = set()
+    for row in rows:
+        here = {r["key"] for r in row[ROOM_ROSTER]}
+        if here - previous_keys:
+            migrated.update(k for k in previous_keys - here
+                            if str(k).startswith("tr:"))
+        previous_keys = here
     # A key that stopped being sighted but never left, and had time to.
     never_left = []
     end_t = rows[-1]["t"] if rows else 0.0
     left_keys = {e["key"] for e in leaves}
     for key, seen_at in last_seen_t.items():
-        if key not in left_keys and (end_t - seen_at) > floor + 2.0:
+        if (key not in left_keys and key not in migrated
+                and (end_t - seen_at) > floor + 2.0):
             never_left.append((key, round(end_t - seen_at, 3)))
     if not leaves and not never_left:
         headroom = round(end_t - max(last_seen_t.values()), 3) if last_seen_t else 0.0
@@ -960,7 +985,10 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
              f"Emitted on a one-viewpoint sequence, which is caveat 4's point: "
              f"`person.leave` has no viewpoint clause, so a person who walks out "
              f"is forgotten even though `head_positions_since_seen` can never "
-             f"increment on this slice."),
+             f"increment on this slice."
+             + (f" {len(migrated)} `tr:` rung key(s) were rekeyed rather than "
+                f"forgotten and are not counted as absences: {sorted(migrated)}"
+                if migrated else "")),
             {"delays_s": delays}))
 
     # ---- the ones that cannot be asserted at all -----------------------
