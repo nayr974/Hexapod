@@ -1237,6 +1237,39 @@ written decision ("what a [LOOK:desk] an hour later has to work from",
 asserted by a green test), the smallest cap that breaks no promise already
 made, marked unmeasured and Ryan's to move.
 
+## B.3/B.4 RED ON gx10-1: the golden replays' R2 encodes the pre-guard world (2026-09-28 06:07Z record; gx10-1 at HEAD e90ce12d; nothing pushed, perception not restarted)
+
+On the rebased union `make test` read 2 failed, 6,738 passed, 22 skipped
+(395.81 s): tests/replay/test_perception_gate.py
+::test_the_recorded_sequence_replays_clean[34-c3-enter-dwell-leave-682] and
+[34-c3-one-person-370]. gx10-1's receipt on the same brain fix two hours
+earlier was green; the rebase brought 13 files and 1,148 insertions of
+perception code and tests, so the difference is B.3/B.4. THE VISIBLE ERROR
+WAS A RED HERRING: the assertion prints `run.stderr[-3000:]`, whose tail is
+nvjpeg2k/nvtiff optional-codec noise present on healthy runs; the exit code
+discriminated it (the task 35 overlay guard exits 2 when the detector ran on
+no fresh frame; this exited 1), and one replay with full stderr read pass 3
+fail 1 not-exercised 1 cannot-assert 6. THE FAILURE: R2 "a person reaches
+`entities` on the ledger's mint evidence (8 hits / 5.0 s)" on rows born
+`tr:<track>` with a null pid ({'i': 8, 't': 1.126, 'key': 'tr:6c1d52', 'pid':
+None}). NOT A REGRESSION: B.3's commit says the `tr:` rung is universal and
+its tests say `person.enter` keyed `tr:` is the ladder working; R2 is an
+instrument encoding the pre-guard world, the instrument-arriving family with
+the definition moving under the instrument. WHY gx10-2 COULD NOT SEE IT: the
+replays SKIP on gx10-2 (the recordings live in gx10-1's ~/bench-archive/31,
+the 5 MB rule), which reconciles 6,736 passed there with 6,738 plus 2 failed
+here (the two extra are the tzinfo tests). A gate whose population lives on
+one box went green on the other by skipping: task 112 C.7.1's shape in DATA,
+with nothing in the repo to read. RULED: gx10-2 owns R2's update (a row born
+`tr:<track>` with a null pid PASSES; a row admitted with NEITHER mint
+evidence NOR the `tr:` rung still FAILS; driven red first on a constructed
+row of that shape, never "accept tr:" alone; its own commit with the
+must-fail in the message); gx10-1 pulls, runs both replays with full stderr,
+and its green lands B.3/B.4, then its tzinfo push and the perception
+restart. Until then the tzinfo fix is committed locally (fab16292, e90ce12d
+after the rebase) and unpushed, perception stays on pre-B.3 code, the prompt
+patch inert under bench/111, BODY_TOUCH off. E.8 waits behind R2.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

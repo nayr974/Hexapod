@@ -1857,6 +1857,19 @@ other worker's box; a brief names the box it is for.
   the repository is made to define it, the defect is invisible from the side
   that wrote the tool, and the run names its population on green and red
   alike so a fallback cannot wear the gate's name in silence.
+  The same shape in DATA, with nothing in the repo to read: the golden
+  replays SKIP on gx10-2 because their recordings live only in gx10-1's
+  ~/bench-archive/31 (the 5 MB rule), so on 2026-09-28 task 113 B.3/B.4
+  pushed on a green 6,736 from gx10-2 and read 2 failed on gx10-1 an hour
+  later (rule R2 encoded the pre-guard world; 6,738 plus 2 against 6,736
+  reconciled by the skips). A perception change is not landed until the box
+  holding the recordings has run the replays; a test that skips for want of
+  data names that in a summary line a reader of the OTHER box's receipt can
+  see, because 22 skipped against 24 is not a difference anybody reads. And
+  a failing replay's `stderr[-3000:]` tail is not its cause: the tail was
+  nvjpeg2k/nvtiff codec noise present on healthy runs, and the exit code (1,
+  against the overlay guard's 2) was the discriminator; a truncated tail
+  that ends on a plausible error is read past to the rule that failed.
   And the mirror of the `date.today()` trap: a fixture that HARD-CODES a
   stamp which a TTL, a window or an age is read against arms on the calendar.
   On 2026-09-27 at 06:30:00.000Z, between orders 2 and 3 of a green
