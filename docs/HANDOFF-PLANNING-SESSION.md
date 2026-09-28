@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 13:30Z: the worktree sweep STOPPED: four of the six hold 32 uncommitted files (and one untracked test in no commit); git refused --force-less removal on the first; 106d removed (clean, ruled) under a heading that called the call dry, which git worktree remove cannot be; claude-kf/wt is live, not stale. Ruled: sevpause removed; the four preserved as patches under bench/111 then classified dead/dropped per file by a read-only agent before any removal. My part: ruled on "merged" without asking for git status per worktree (CLAUDE.md)
+
 ## 2026-09-28 13:28Z: gx10-2's after-the-fact union receipt on eed975e9 GREEN (3 x 6,771, 482 tracked); no defect, the guarantee still cost nineteen minutes. Results 113 16b already holds Part C's after-read plan, earliest valid read 2026-10-05T08:34:09Z. gx10-2's queue: 16b only
 
 ## 2026-09-28 13:12Z: gx10-2 pushed touch_hz and the 16b correction on a voided receipt (eed975e9, 13:07:39Z): its incoming-code check printed gx10-1's four swallow-row files and the push ran in the same chain, the fault gx10-1 hit at 10:58Z from the other side; union receipt running after the fact, nothing deployed, gx10-1 warned. CLAUDE.md line extended

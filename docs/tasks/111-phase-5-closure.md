@@ -1499,6 +1499,46 @@ twice (21 ms and 22 ms holds), `body.gesture` double_tap at 11:44:21.609Z,
 step-line clause is rewritten to the four states in CLAUDE.md; a stand-alone
 ABSENT is reported with the swallow census beside it, never as a fault alone.
 
+## The worktree sweep STOPPED after one removal: four of the six hold 32 uncommitted files (2026-09-28 13:30Z record; gx10-1; the ruling remade)
+
+`git worktree remove` REFUSED on hexapod-111a ("contains modified or
+untracked files, use --force") and gx10-1 stopped; --force would have
+destroyed them silently. "All merged" was true of the COMMITS and not of the
+WORKING TREES; the figure was gx10-1's and the ruling on it was the planning
+session's. Contents, names and counts only: 111a 11 modified (brain/app.py,
+body/sfx.py, engine_boot.py, gateway_voice/session.py, row_keys.py,
+turn/why.py, tools/row_keys_lint.py, 4 test files; newest
+2026-09-26T01:24:38Z); 111m 13 (the same seven plus perception/sev.py and
+test_perception_part_d_sev.py; same newest); 111p 2 (perception/sev.py,
+test_perception_part_d_sev.py; 00:57:08Z); e9v2 6 (brain/row_keys.py,
+perception/row_keys.py, perception/sev.py, perception/tick.py,
+deploy/perception.env.example, and ONE UNTRACKED FILE
+tests/rules/test_perception_motion_presence_gate.py, a whole test in no
+commit anywhere; 02:43:48Z); sevpause 0 dirty. 111a and 111m look like one
+work at two stages. REMOVED: hexapod-106d (0 dirty, merged, on the list, 80
+MB), but under a heading gx10-1 had written as "why remove refuses (dry,
+nothing removed)": `git worktree remove` has no dry run, 111a refused and
+106d succeeded silently; the action was authorised, the LABEL was wrong, the
+third framing fault of its day (the words for what was meant, the command
+doing what it does). /dev/shm/claude-kf/wt is NOT stale: the directory exists
+(Sep 26 11:05), a live registration of another session's worktree that the
+listing's glob never covered; off the list until its owner is established.
+State: 5 worktrees, 427 MB; /dev/shm 921 MB of 61 GB used, no urgency.
+RULED: (1) hexapod-sevpause removed now on the existing ruling. (2) The
+other four are NOT removed; first the diffs are preserved as a committed
+record under bench/111/stale-worktrees/<name>.patch (`git -C <wt> diff`,
+plus a copy of e9v2's untracked test), so removal becomes a decision about
+395 MB of tmpfs and not about unread work. (3) A read-only agent then
+classifies each modified file as DEAD (its change already present in HEAD or
+superseded by what landed since, shown by diffing the worktree's version
+against HEAD's) or DROPPED (a change absent from HEAD), per file, into
+results 111; a DROPPED test file is the artefact most worth reading. (4)
+Removal of the four waits on that classification; a DROPPED thread is a
+decision, listed for Ryan or for the planning session, never a side effect.
+The planning session's part of the fault: it ruled removal on "merged"
+without asking for `git status --porcelain` per worktree, which is the one
+read that would have said no.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

@@ -306,6 +306,17 @@ other worker's box; a brief names the box it is for.
   This and the positional-pid entry above are one rule from two
   directions (gx10-2's reading): the thing acted on, a process or a hold,
   is NAMED, never derived from a listing or a quantity that moves.
+  And "merged" is a fact about COMMITS, not about a working tree: on
+  2026-09-28 six tmpfs worktrees whose branches all passed `merge-base
+  --is-ancestor` were ruled removed, and four held 32 uncommitted modified
+  files plus one untracked test that exists in no commit; `git worktree
+  remove` refused the first and the sweep stopped (gx10-1; the ruling the
+  planning session's). A worktree is called removable only after `git
+  status --porcelain` in it reads empty, its diffs are preserved as a
+  committed record before any --force, and a command with no dry run
+  (`git worktree remove` has none) is never run under a heading that calls
+  it one: a clean sibling on the same line was removed while the line said
+  "nothing removed".
 - A deploy that changes an engine's argv sweeps `docs/results/` for
   claims about that argv in the same push, with a dated correction
   beside each: on 2026-09-20 07:40Z `--enable-mm-embeds` went live and
