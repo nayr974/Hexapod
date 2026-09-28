@@ -13,6 +13,22 @@ Every candidate is behind its own knob, **default off in code**. Nothing in
 this file has been on in front of Ryan; the landing and the live arm are
 gx10-1's, at a gated restart.
 
+> **DATED CORRECTION, 2026-09-28: the sentence above is no longer true, and the
+> first time B.5 ran in front of Ryan it stopped the robot answering.** B.2 and
+> B.5 went live at the 2026-09-25T23:27:04Z restart (child 915793,
+> `BRAIN_HISTORY_LINE_STAMPS 1`); Ryan was away for the weekend, so no turn ran
+> them until he unmuted the microphone on 2026-09-28. **Six runs, all `ERROR`,
+> 03:59:40.944Z to 04:05:41.395Z**, on
+> `TypeError: tzinfo argument must be None or of a tzinfo subclass, not type
+> 'str'` -- raised before a word could be assembled, from B.5's own one-line
+> wiring of the `tz` argument (`assembly.py:890`, `tz=self.tz`, a zone NAME into a
+> parameter declared `datetime.tzinfo | None`). Fixed in one line and confirmed at
+> the 04:12:54Z restart. **The full record is
+> `docs/results/111-phase-5-carried-items.md` §9**, including why the eleven tests
+> and the mutation audit in this file's §"B.5 built" could not have caught it: the
+> untested cell is knob-ON crossed with the assembler's own construction path,
+> which is the live configuration.
+
 ## Part A.2/A.3: the four arms, and the sealed reading rule applied (gx10-1, 2026-09-25 20:58-21:19Z)
 
 Box **gx10-1**, 2026-09-25. Run 20:58:34Z to 21:19:26Z (`run-110a.log`, the
@@ -635,6 +651,20 @@ Ryan, verbatim: "We should include short timestamps in the conversation log."
 `BRAIN_HISTORY_LINE_STAMPS`, default off. On, every history line becomes
 `HH:MM label: text` in the robot's own timezone, and a day marker line
 `--- Friday 26 Sep ---` is written into the line at a date change.
+
+> **DATED CORRECTION, 2026-09-28: this is the section whose one line of argument
+> passing stopped the robot answering, and the record of it is
+> `docs/results/111-phase-5-carried-items.md` §9.** "In the robot's own timezone"
+> is delivered by handing `ContextAssembler.tz` to `SessionHistory` at
+> `assembly.py:890`; the assembler holds a zone **NAME** (`tz: str = DEFAULT_TZ`)
+> because `render_now` calls `ZoneInfo` itself, while `SessionHistory` declares
+> `tz: datetime.tzinfo | None` and passes it straight to
+> `datetime.fromtimestamp`. Every turn after the microphone reopened raised
+> `TypeError: tzinfo argument must be None or of a tzinfo subclass, not type
+> 'str'` inside `line_day`. The fix converts at the boundary
+> (`tz=ZoneInfo(self.tz) if self.tz else None`); the stamps themselves, their
+> 5-token cost and the cacheability property below are all unaffected and stand
+> as written.
 
 ### The cost, measured (`bench/110/gx10-2/b5_cost.py`, `b5_cost.json`)
 

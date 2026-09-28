@@ -8,9 +8,16 @@ none, so nothing in the replayed conversation says when any of it happened.
 from __future__ import annotations
 
 import datetime
+import pathlib
+from zoneinfo import ZoneInfo
 
 import pytest
+from brain.context import DEFAULT_TZ, ContextAssembler, HistorySource
 from brain.context import history as H
+from brain.store import Store
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+PROMPTS = REPO / "prompts"
 
 TZ = datetime.timezone(datetime.timedelta(hours=-7), "PDT")
 
@@ -222,3 +229,98 @@ def test_the_same_rows_render_the_same_bytes_however_the_region_got_there(stamps
     rebuilt = [line_for(fresh, r, i) for i, r in enumerate(after, 2)]
 
     assert built == rebuilt
+
+
+# ------------------------------------------------- the assembler's own wiring
+
+
+def test_the_assembler_hands_the_region_a_tzinfo_and_not_the_zone_NAME(
+        stamps_on, tmp_path):
+    """THE FIRST TEST TO EXERCISE `ContextAssembler`'s WIRING OF THIS ARGUMENT.
+
+    2026-09-28, and it cost Ryan six runs across twelve turns in which the
+    robot answered nothing at all. B.5 passed `tz=self.tz` into
+    `SessionHistory` (`assembly.py:890` as it shipped). But
+    `ContextAssembler.tz` is a zone NAME -- `tz: str = DEFAULT_TZ`,
+    "America/Vancouver" -- because `render_now` and the Now block take the name
+    and call `ZoneInfo` themselves, while `SessionHistory.tz` is a
+    `datetime.tzinfo | None` handed straight to
+    `datetime.fromtimestamp(epoch, tz)` in `line_stamp`, `line_day` and
+    `day_label`. So the string raised `TypeError: tzinfo argument must be None
+    or of a tzinfo subclass, not type 'str'` inside `refresh_history`, on EVERY
+    turn, before a single word of context could be assembled.
+
+    **TWO COMPONENTS AGREED ON THE PARAMETER NAME AND DISAGREED ON ITS TYPE,
+    AND A SHARED NAME IS NOT A SHARED TYPE.** The gap is narrower than "the
+    wiring was untested", which is what this docstring first claimed: twelve
+    call sites in four files DO drive `refresh_history`. They never raised
+    because the raising lines sit behind `if history_line_stamps():`
+    (`history.py:1297`), which defaults OFF in code and is on here by Ryan's
+    word -- so the blast radius was boxes with `BRAIN_HISTORY_LINE_STAMPS` set,
+    gx10-1 alone. Every knob-ON test above builds the region DIRECTLY and hands
+    it a real `tzinfo`. The untested cell was knob-ON times the assembler's own
+    wiring, and it is the cell this test occupies.
+
+    So: the DEFAULT config, because the default is what shipped and what the
+    robot ran -- a test that passed an explicit `tz` would miss this the same
+    way -- and the REAL `SessionHistory` behind the REAL `HistorySource`,
+    reached through `build`, the entry point the engine calls
+    (`engine.py:3791 -> assembly.py:1083 -> :907 -> history.py:2202 -> :1254
+    -> :1306 -> :732 line_day`). Nothing is stubbed on the history side; the
+    only thing standing in is the store's own temp file.
+
+    The stamp is asserted against the ROBOT'S zone and against the absence of
+    the UTC spelling, so passing `None` -- which raises nothing and renders a
+    plausible line seven hours wrong -- fails here too.
+    """
+    store = Store.open(tmp_path / "hexapod.db")
+    try:
+        asm = ContextAssembler(PROMPTS, history=HistorySource(store))
+        store.append("turns", {"session_id": "reachy", "role": "user",
+                               "text": "hello there", "speaker": "Ryan",
+                               "run_id": "r1"}, writer="test")
+        store.append("turns", {"session_id": "reachy", "role": "assistant",
+                               "text": "hi", "run_id": "r1"}, writer="test")
+
+        system = asm.build("next", session_id="reachy").messages[0]["content"]
+
+        #: The store stamps `ts` itself, so what the line must say is computed
+        #: from the row that was written rather than pinned to a literal.
+        rows = store.query("turns", where={"session_id": "reachy"},
+                           order="id asc", limit=2)
+        at = H.line_epoch(rows[0])
+        local = datetime.datetime.fromtimestamp(at, ZoneInfo(DEFAULT_TZ))
+        assert f"{local:%H:%M} Ryan: hello there" in system
+        assert H.DAY_MARKER.format(day=H.day_label(at, ZoneInfo(DEFAULT_TZ))) in system
+        #: and NOT the UTC fallback: Vancouver is never at UTC+0.
+        utc = datetime.datetime.fromtimestamp(at, datetime.UTC)
+        assert f"{utc:%H:%M} Ryan: hello there" not in system
+    finally:
+        store.close()
+
+
+def test_a_tzless_assembler_still_builds(stamps_on, tmp_path):
+    """The falsy branch of the fix, which `ZoneInfo("")` would raise on.
+
+    `tz` is a plain string on the assembler and nothing validates it, so an
+    empty one has to mean "no zone" -- the region's own documented default --
+    and not a second way for the history to stop a turn.
+    """
+    store = Store.open(tmp_path / "hexapod.db")
+    try:
+        asm = ContextAssembler(PROMPTS, tz="", history=HistorySource(store))
+        store.append("turns", {"session_id": "reachy", "role": "user",
+                               "text": "hello there", "speaker": "Ryan",
+                               "run_id": "r1"}, writer="test")
+        store.append("turns", {"session_id": "reachy", "role": "assistant",
+                               "text": "hi", "run_id": "r1"}, writer="test")
+
+        system = asm.build("next", session_id="reachy").messages[0]["content"]
+
+        rows = store.query("turns", where={"session_id": "reachy"},
+                           order="id asc", limit=2)
+        at = H.line_epoch(rows[0])
+        utc = datetime.datetime.fromtimestamp(at, datetime.UTC)
+        assert f"{utc:%H:%M} Ryan: hello there" in system
+    finally:
+        store.close()

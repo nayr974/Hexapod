@@ -54,6 +54,7 @@ import pathlib
 import time
 from collections.abc import Callable, Mapping
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from ..row_keys import ROOM_GIST
 from . import bootstrap as _bootstrap
@@ -887,7 +888,45 @@ class ContextAssembler:
                 session_id, block=self.block, max_blocks=self.history_max_blocks,
                 #: TASK 110 B.5: the region stamps its lines in the robot's
                 #: timezone, the same one the Now block renders in.
-                tz=self.tz,
+                #:
+                #: AS A `tzinfo`, NOT AS THE NAME, and this one line stopped the
+                #: robot answering. `self.tz` is a zone NAME (the `__init__`
+                #: signature below, `tz: str = DEFAULT_TZ`, "America/Vancouver")
+                #: because `render_now` and the Now block take the name and call
+                #: `ZoneInfo` themselves. `SessionHistory` declares
+                #: `tz: datetime.tzinfo | None` and hands it straight to
+                #: `datetime.fromtimestamp(epoch, tz)` in `line_stamp`,
+                #: `line_day` and `day_label` (`history.py:716-739`), so the
+                #: string raised `TypeError: tzinfo argument must be None or of
+                #: a tzinfo subclass, not type 'str'` inside `refresh_history`
+                #: -- on EVERY turn, before a single word could be assembled.
+                #:
+                #: THE HARM WAS LATENT; THE SIGNAL WAS NOT LATENT ONE SECOND.
+                #: No turn was taken between the mute at 2026-09-25T18:19:17Z
+                #: and the unmute at 2026-09-28T01:40:40.624Z, so the first six
+                #: runs after the microphone reopened all errored, 03:59:40Z to
+                #: 04:05:41Z -- four of Ryan's and two of the inner voice's --
+                #: and the robot said nothing. But `brain.log` had carried this
+                #: exception as a WARNING since 46 ms after the boot that landed
+                #: B.5, because the prefix warm and the pre-warm reseal both
+                #: catch `Exception` (`app.py:2808-2813`, `reseal_history`'s
+                #: "Never raises"), and the `history_reseed` ledger row -- which
+                #: 27 of the 30 previous boots wrote within 0.6 s of starting --
+                #: went MISSING for ten consecutive boots. Nine of those ten
+                #: were deliberate publishes whose step lines read the child pid
+                #: and the knobs, and none asked for that row.
+                #:
+                #: Two components agreed on the name `tz` and disagreed on its
+                #: TYPE, and a shared name is not a shared type. What no test
+                #: caught is narrower than "the wiring": twelve call sites do
+                #: drive `refresh_history`, but the raising lines sit behind
+                #: `if history_line_stamps():` (`history.py:1297`), which
+                #: defaults OFF in code, and every knob-ON test builds
+                #: `SessionHistory` by hand with a real `tzinfo`. The untested
+                #: cell was knob-ON times the assembler's own wiring, which is
+                #: the cell `tests/rules/test_history_line_stamps.py` now
+                #: occupies. See `docs/results/111-phase-5-carried-items.md` #9.
+                tz=ZoneInfo(self.tz) if self.tz else None,
                 robot_label=self.history_robot_label, turn_chars=self.history_turn_chars,
                 layout=self.history_layout,
                 fold_silence_s=self.history_fold_silence_s,

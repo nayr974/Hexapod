@@ -147,6 +147,20 @@ listed so the next slice knows what it is the first to exercise.
    That reading was wrong in method as well as stale, and it made one instrument
    appear to confirm another when it had only repeated it.*
 
+**DATED ADDITION, 2026-09-28: Ryan came back, and the first thing exercised was
+none of the seven.** He unmuted the microphone at **01:40:40.624Z** and spoke at
+**03:59:40.766Z**, and the turn path itself raised on every turn --
+`TypeError: tzinfo argument must be None or of a tzinfo subclass, not type 'str'`,
+six runs, all `ERROR`, the robot silent in front of him for 15 m 31 s. The cause is
+one line of argument passing added by task 110 B.5 and live since the
+2026-09-25T23:27:04Z restart; it could not fire until somebody spoke, and nobody had
+for 2 d 9 h 40 m. **This list's premise -- that the next slice's job is to exercise
+the seven -- held; what it did not anticipate is that the path all seven ride was
+itself untested in the configuration it was running in.** The full record, the
+queries behind every count, the wrong reading it produced and the rules it gives are
+**§9**. None of the seven items above is amended by it: each remains live and
+unexercised, and every one of them was unreachable for those six turns.
+
 ## 0.3 What waits on Ryan's decision
 
 **By entry number into `docs/RYAN-DECISIONS.md` only.** That file has one writer
@@ -2582,3 +2596,595 @@ down at all, rather than a row nobody reads.
 The fourth mutant is the one I care about: a test that only checked "the edge
 is recorded" would have passed it, and the robot's own room text would have
 changed.
+
+# 9. THE FIRST TURNS AFTER THE MICROPHONE REOPENED ALL ERRORED: a zone NAME where a `tzinfo` was declared (2026-09-28)
+
+**§0.2 lists seven things that are live and cannot be exercised until Ryan is in
+the room, "so the next slice knows what it is the first to exercise". He came back
+to the robot on 2026-09-28 and the first thing exercised was none of the seven: it
+was the turn path itself, and it raised on every turn.** Six consecutive runs ended
+`ERROR` between **03:59:40.944Z** and **04:05:41.395Z** -- every run in the window,
+with nothing else beside them -- with
+`TypeError: tzinfo argument must be None or of a tzinfo subclass, not type 'str'`
+in the `error` column. The exception was raised while the prompt was being built,
+**before any word could be assembled**, so the robot was silent while he stood in
+front of it. He unmuted it, spoke, and nothing came back; he unmuted twice more.
+
+The line that raised is task 110 B.5's, one line of argument passing, live since the
+**2026-09-25T23:27:04Z** brain restart. It could not fire until somebody spoke, and
+nobody did for **2 d 9 h 40 m 33.2 s**.
+
+This section is in results 111 rather than in results 110 because its subject is
+§0.2's: what the first exercise of a weekend's worth of unexercised code actually
+costs. Results 110's B.5 section carries a dated pointer here, and its header claim
+that nothing in that file "has been on in front of Ryan" is corrected there.
+
+Verified for this section on **gx10-1, 2026-09-28T04:46Z to 04:57Z**, against the
+live store (`mode=ro`), the working tree, and `brain.log` by counts and named fields
+only. Read times are stated per figure.
+
+## 9.1 What raised, and where
+
+The store records the exception **string** and not the frames: `runs.error` holds one
+line. Read at **2026-09-28T04:48:34Z**:
+
+    SELECT r.run_id, r.session_id, r.ts, substr(replace(r.error,char(10),' | '),1,200)
+      FROM runs r JOIN (SELECT run_id, MAX(id) AS mx FROM runs
+                         WHERE ts >= '2026-09-28T00:00:00' AND ts < '2026-09-28T04:12:54'
+                         GROUP BY run_id) g ON r.id=g.mx ORDER BY r.ts;
+
+    r32c5558189b0|reachy   |2026-09-28T03:59:40.944Z|TypeError: tzinfo argument must be None or of a tzinfo subclass, not type 'str'
+    r39e5af76a98d|reachy   |2026-09-28T03:59:46.167Z|TypeError: tzinfo argument must be None or of a tzinfo subclass, not type 'str'
+    r7291a11cea1e|reachy   |2026-09-28T04:00:09.890Z|TypeError: tzinfo argument must be None or of a tzinfo subclass, not type 'str'
+    rbe06eca22062|reachy-iv|2026-09-28T04:00:30.322Z|TypeError: tzinfo argument must be None or of a tzinfo subclass, not type 'str'
+    r4112a70a4c54|reachy   |2026-09-28T04:04:11.481Z|TypeError: tzinfo argument must be None or of a tzinfo subclass, not type 'str'
+    rc14eef056c1a|reachy-iv|2026-09-28T04:05:41.395Z|TypeError: tzinfo argument must be None or of a tzinfo subclass, not type 'str'
+
+**The seven-frame chain below is a RECONSTRUCTION, not a record.** It is the frame
+list the live debugging session read off the running process; no durable sink in this
+repository holds it. Every frame has been re-resolved by reading the pre-fix tree
+(`git show HEAD:brain/src/brain/context/assembly.py`, HEAD `2d64fb43`, read
+**2026-09-28T04:47:05Z**) and each line is the call the chain names -- which is the
+evidence offered for it, and it is weaker than a stored traceback:
+
+| frame | file:line (pre-fix) | what is on that line |
+|---|---|---|
+| 1 | `brain/src/brain/turn/engine.py:3791` | `built = self.assembler.build(` |
+| 2 | `assembly.py:1083` | `region = self.refresh_history(session_id or "")` |
+| 3 | `assembly.py:907` | `self.history.refresh(region)` |
+| 4 | `history.py:2202` | `return history.append_rows(rows, ...)` |
+| 5 | `history.py:1254` | `entry = self._entry(row_id, run, role, row)` |
+| 6 | `history.py:1306` | `day = line_day(at, self.tz)` |
+| 7 | `history.py:732` | `at = datetime.datetime.fromtimestamp(epoch_s, tz or datetime.UTC)` |
+
+Frames 4 to 7 are at the same line numbers in the current tree (the fix touched only
+`assembly.py`); frames 1 to 3 are unmoved in `engine.py` and are `assembly.py:1103`
+and `:927` after it.
+
+## 9.2 The mechanism: two components agreed on the NAME `tz` and disagreed on its TYPE
+
+`ContextAssembler.__init__` declares **`tz: str = DEFAULT_TZ`**
+(`assembly.py:704` pre-fix, `:705` after it; `DEFAULT_TZ = "America/Vancouver"` at
+`blocks.py:50`). It is a zone **NAME** on purpose: `render_now` and the Now block take
+the name and call `ZoneInfo` themselves, and `tests/rules/test_context.py:152` passes
+`tz="America/Vancouver"` into `render_now` directly, which is that contract written
+down.
+
+`SessionHistory.__init__` declares **`tz: datetime.tzinfo | None = None`**
+(`history.py:1024`), keeps it unconverted (`:1041 self.tz = tz`), and hands it
+straight to the standard library:
+
+    history.py:716  def line_stamp(epoch_s: float, tz: datetime.tzinfo | None) -> str:
+    history.py:726      at = datetime.datetime.fromtimestamp(epoch_s, tz or datetime.UTC)
+    history.py:730  def line_day(epoch_s: float, tz: datetime.tzinfo | None) -> str:
+    history.py:732      at = datetime.datetime.fromtimestamp(epoch_s, tz or datetime.UTC)
+    history.py:736  def day_label(epoch_s: float, tz: datetime.tzinfo | None) -> str:
+    history.py:738      at = datetime.datetime.fromtimestamp(epoch_s, tz or datetime.UTC)
+
+all three called from `history.py:1306-1317`, inside `if history_line_stamps():`
+(`:1297`).
+
+**Task 110 B.5 joined them with `tz=self.tz` at `assembly.py:890`** (commit
+`898ae335`, "110 B.5: short timestamps on the conversation log's lines, from the
+row's ts", 2026-09-25 14:23:48 -0700; found with
+`git log -1 -S 'tz=self.tz' -- brain/src/brain/context/assembly.py`, read
+**2026-09-28T04:49:42Z**). The two declarations use the same parameter name for
+different types. Nothing in the call site says which it is, both sides are annotated,
+and the annotation is the only place the disagreement was written down -- where
+nothing enforces it.
+
+**The general shape: a name agreed and a type not.** `tz` reads as correct at the
+call site in both directions. The defect is not in either component; it is in the
+assumption that a shared spelling is a shared contract, which is the same family as
+D.7's `RuntimeDirectory` (two components agreeing on a path and disagreeing on who
+owns it) and D.1's `yaw_deg` (two components agreeing on a field and disagreeing on
+its FRAME, §7.1.1). **This repo has now found that shape three times in three weeks,
+in three different pairs of components, and every time the shared name is what made
+it invisible.**
+
+## 9.3 Why no test caught it -- and the claim that had to be narrowed
+
+The first reading of this was *"every test builds `SessionHistory` directly and
+passes a real tzinfo; nothing exercised the assembler's own wiring of that
+argument."* **The second half of that is false, and the true statement is narrower
+and more useful.**
+
+The assembler's own wiring IS exercised, at twelve call sites in four files
+(`grep -rn 'session_history(\|refresh_history(' tests/`, read
+**2026-09-28T04:47:41Z**): `tests/rules/test_history.py` (six),
+`tests/rules/test_promise_history_cut.py` (four),
+`tests/rules/test_console_prompt_tab.py` (one), and one
+`asm.session_history(SESSION)`. Every one of them constructs a real
+`ContextAssembler`, calls `refresh_history`, and reaches `SessionHistory(tz=self.tz)`
+with the string in hand -- **and none of them raises**, because the raising lines sit
+behind `if history_line_stamps():` and the knob is off by default
+(`HISTORY_LINE_STAMPS_ENV = "BRAIN_HISTORY_LINE_STAMPS"`, `history.py:677`, read at
+call time at `:690-694`).
+
+The only tests that turn the knob on are in
+`tests/rules/test_history_line_stamps.py` (two `monkeypatch.setenv` sites, `:35` and
+`:50`), and that file builds the region directly --
+`H.SessionHistory(session_id="reachy", **kw)` at `:21` with `kw.setdefault("tz", TZ)`
+at `:20` and `TZ = datetime.timezone(datetime.timedelta(hours=-7), "PDT")` at `:15`,
+a real `tzinfo`. Nothing in `conftest.py`, `pytest.ini`, `pyproject.toml` or the
+`Makefile` sets the knob (`grep -rn 'BRAIN_HISTORY_LINE_STAMPS'` over
+`--include='conftest.py' --include='*.ini' --include='*.toml' --include='*.cfg'
+--include='Makefile' --include='*.mk'`: nothing, read **2026-09-28T04:48:03Z**).
+
+**So the hole is a CROSSING, not an absence.** Both factors were tested; their
+product was not:
+
+    knob OFF x assembler's wiring   -> 12 tests, all green, the line never reached
+    knob ON  x region built by hand -> a whole test file, all green, a real tzinfo
+    knob ON  x assembler's wiring   -> NOTHING. This is the live configuration.
+
+And the live configuration was the untested cell from the moment the knob was turned
+on. **The rule: when a feature ships behind a knob, the knob-ON path must be
+exercised through the PRODUCTION construction path at least once, because the
+default-off tests prove only that the default is safe.** Results 110 §"B.5 built"
+records eleven tests and a mutation audit for B.5; not one of them is in that cell,
+and the audit could not have found it -- a mutation audit perturbs the code under
+test, and the code under test was the region, not its caller.
+
+### The cell is now occupied (read 2026-09-28T05:03:53Z)
+
+`tests/rules/test_history_line_stamps.py` gained two tests at **04:57:14Z**, after
+this section's first reads and while it was being written, so they are recorded here
+rather than in the first person:
+
+- `test_the_assembler_hands_the_region_a_tzinfo_and_not_the_zone_NAME` -- builds a
+  real `ContextAssembler` on `prompts/` **at its default `tz`** with a real
+  `HistorySource` over a real temp `Store`, writes a user and an assistant `turns`
+  row, and asserts on `asm.build(...).messages[0]["content"]`. **Default config on
+  purpose**: a test that passed an explicit `tz` would miss the defect the same way,
+  because the shipped value is the default. The assertion is the stamp in the
+  robot's zone **and the absence of the UTC spelling** -- which is what makes it
+  stronger than a no-raise test: `tz=None` raises nothing and renders a plausible
+  line seven hours wrong, and that fails here too.
+- `test_a_tzless_assembler_still_builds` -- the falsy arm, `tz=""`, which
+  `ZoneInfo("")` would raise on; asserts the UTC fallback line is the one rendered.
+
+That is the knob-ON x assembler's-wiring cell, at the default, through `build()`,
+with nothing stubbed on the history side. **It does not close rule 2 in §9.11**,
+which is about every future knob, not this one.
+
+One thing to carry rather than correct in place, since this section may not edit
+`tests/`: the first test's docstring says *"nothing exercised the wiring in
+between"*, which reads as the broad claim this section had to narrow. It is true of
+the file the test lives in and false of the suite -- twelve tests in four other files
+exercise that wiring with the knob off (above). **The crossing is what was untested,
+not the wiring**, and a reader of that docstring should come here for the
+distinction.
+
+## 9.4 How long it was latent, and why nothing could have run it
+
+The knob went ON at the B.5 landing: **brain restart 2026-09-25T23:27:04Z, child
+915793**, `BRAIN_HISTORY_LINE_STAMPS 1` printed off the child
+(`docs/tasks/110-last-line-salience.md` §"B.2 and B.5 LIVE"; handoff 2026-09-25
+23:30Z). The knob's live state is **not** taken from any `.env` file here -- it is
+established by the defect itself, because the raising line is unreachable with the
+knob off, so six `ERROR` rows are proof the knob was on.
+
+The reason nothing ran it is in the `turns` table. Read at
+**2026-09-28T04:49:19Z**:
+
+    SELECT id, ts, session_id, role FROM turns WHERE ts < '2026-09-28T03:59:00'
+      ORDER BY ts DESC LIMIT 6;
+    -> 7605|2026-09-25T18:19:07.600Z|reachy|assistant     (the last turn before the window)
+       7604|2026-09-25T18:19:05.034Z|reachy|user
+       7603|2026-09-25T17:24:48.903Z|reachy|assistant  ...
+
+    SELECT id, ts, session_id, role FROM turns WHERE ts >= '2026-09-28T00:00:00'
+      ORDER BY ts ASC LIMIT 8;
+    -> 7606|2026-09-28T03:59:40.766Z|reachy|user         (the next turn in the store)
+       7607|2026-09-28T03:59:40.944Z|reachy|assistant
+       7608|2026-09-28T03:59:46.042Z|reachy|user  ...
+
+**Row 7605 and row 7606 are consecutive ids 2 d 9 h 40 m 33.2 s apart.** No turn
+was taken in between at all, so the latency needs no argument about deploys: the line
+landed inside a gap in the conversation and could not fire until the gap closed.
+Measured from the landing boot to the first turn that ran it, it was latent
+**189,154.8 s = 2 d 4 h 32 m 34.8 s**, across **ten** brain restarts (every
+`brain_started` row from child 915793 to child 767360).
+
+The gap's own boundaries, all first-hand (console `robot_action` rows, `action` read
+by name, **2026-09-28T04:49:41Z**):
+
+| what | when | how it is established |
+|---|---|---|
+| the last turn before the gap | 2026-09-25T18:19:07.600Z | `turns` row 7605; run `r0440ede59f09` `FINAL` at 18:19:07.601Z |
+| the microphone MUTED | 2026-09-25T18:19:17.557Z | `robot_action`, `action='mute'`, 9.96 s after that turn |
+| Ryan away for the weekend | 2026-09-25T19:45Z | his words, handoff 2026-09-25 19:45Z |
+| B.5 LIVE, the knob ON | 2026-09-25T23:27:04Z, child 915793 | tasks/110 §"B.2 and B.5 LIVE" |
+| the microphone UNMUTED | 2026-09-28T01:40:40.624Z | `robot_action`, `action='unmute'` |
+| the first turn after | 2026-09-28T03:59:40.766Z | `turns` row 7606 -- 2 h 19 m 0.1 s after the unmute, an empty house (handoff 2026-09-28 03:42Z) |
+| two more unmutes | 04:00:03.330Z and 04:04:06.698Z | `robot_action` -- **a person toggling the microphone at a robot that will not answer** |
+
+The mute at 18:19:17.557Z precedes the landing by **5 h 7 m 46 s**, so the code was
+never on a robot with an open microphone until 01:40:40.624Z on 2026-09-28.
+
+## 9.5 The blast radius, with the queries
+
+`runs` is a transition log, so the population is the LATEST state per `run_id`
+(turn-latency-invariants, instrument caveats; results 68). Both queries read at
+**2026-09-28T04:48:19Z**, on the live store, `mode=ro`:
+
+    SELECT r.state, COUNT(*), MIN(r.ts), MAX(r.ts) FROM runs r
+      JOIN (SELECT run_id, MAX(id) AS mx FROM runs
+             WHERE ts >= '2026-09-28T00:00:00' AND ts < '2026-09-28T04:12:54'
+             GROUP BY run_id) g ON r.id=g.mx GROUP BY r.state;
+
+    ERROR|6|2026-09-28T03:59:40.944Z|2026-09-28T04:05:41.395Z
+
+**One row came back and it is ERROR.** No `FINAL`, no `ABORTED`, no orphan: every run
+the robot started in that window failed, and the window is the whole of 2026-09-28
+up to the fix. By session (same read):
+
+    SELECT r.session_id, r.state, COUNT(*), GROUP_CONCAT(r.run_id) FROM runs r JOIN (...) g
+      ON r.id=g.mx GROUP BY r.session_id, r.state;
+
+    reachy   |ERROR|4|r32c5558189b0,r39e5af76a98d,r4112a70a4c54,r7291a11cea1e
+    reachy-iv|ERROR|2|rbe06eca22062,rc14eef056c1a
+
+**Four of his own turns and two of the inner voice.** The inner voice is the reading
+that matters for scope: the fault is not in the voice path or in anything Ryan did,
+it is in prompt assembly, so it took out the robot's thinking-to-itself in the same
+minutes it took out its answering.
+
+    SELECT COUNT(*) FROM turns WHERE ts >= '2026-09-28T00:00:00' AND ts < '2026-09-28T04:12:54';
+    -> 12
+
+Twelve `turns` rows, six user and six assistant. Read **2026-09-28T05:01:09Z**
+(`length(text)` only -- `turns.text` is his conversation and is not selected):
+
+    SELECT id, ts, session_id, role, length(COALESCE(text,'')) AS text_len FROM turns
+      WHERE ts >= '2026-09-28T00:00:00' AND ts < '2026-09-28T04:12:54' ORDER BY id;
+
+    7606|2026-09-28T03:59:40.766Z|reachy   |user     |103
+    7607|2026-09-28T03:59:40.944Z|reachy   |assistant|  0
+    7608|2026-09-28T03:59:46.042Z|reachy   |user     | 92
+    7609|2026-09-28T03:59:46.167Z|reachy   |assistant|  0
+    7610|2026-09-28T04:00:09.888Z|reachy   |user     | 12
+    7611|2026-09-28T04:00:09.889Z|reachy   |assistant|  0
+    7612|2026-09-28T04:00:30.208Z|reachy-iv|user     |153
+    7613|2026-09-28T04:00:30.322Z|reachy-iv|assistant|  0
+    7614|2026-09-28T04:04:11.478Z|reachy   |user     |  6
+    7615|2026-09-28T04:04:11.480Z|reachy   |assistant|  0
+    7616|2026-09-28T04:05:41.260Z|reachy-iv|user     |156
+    7617|2026-09-28T04:05:41.395Z|reachy-iv|assistant|  0
+
+**Every assistant row is length 0, and every one of them is written 1 to 178 ms after
+its user row.** The zero length is this brain's persisted marker for a SILENT run
+(`compaction.py:43-52`, quoted at `history.py:1287-1289`), so from the transcript's
+side the robot was asked six things and said nothing six times -- the failure is
+visible there as silence and nowhere as an error. **The millisecond gap is the
+sharper signature and it is a check of its own:** a turn that reached the engine
+cannot answer in 1 ms, so an assistant row of length 0 stamped within a few hundred
+milliseconds of its user row is a turn that died before the first token, which is
+exactly the shape of a defect in prompt assembly rather than in the model, the voice
+path or the network.
+
+He was without an answering robot from **03:59:40.944Z** (the first `ERROR`) to
+**04:15:12.230Z** (the first `FINAL` after the fix): **15 m 31.3 s**.
+
+## 9.6 IT WAS NOT A SILENT DEFECT: the brain announced it 48 times, 46 ms after the landing boot, and a LEDGER EVENT went missing for ten boots
+
+This is the part of the record that costs something to write, and it is the reason
+this section exists rather than a one-line note.
+
+**The defect was observable from the boot that landed it.** `brain.log` carries
+transcripts and is read here by counts and by dates extracted from matching lines
+only -- never a raw line (read **2026-09-28T04:55:51Z** to **04:56:47Z**,
+`/home/ryan/.local/state/hexapod/log/brain.log`):
+
+    grep -c 'tzinfo argument must be' brain.log                              -> 54
+    grep 'tzinfo argument must be' brain.log | awk '{print $3, $4}' | uniq -c -> 48 "WARNING brain.app:"  (6 are traceback continuation lines)
+    grep 'tzinfo argument must be' brain.log | grep -oE 'brain\.app: [a-zA-Z:; ]+' | sort | uniq -c
+        -> 45  "context: prefix warm failed"
+            3  "history: the pre-warm seal of session reachy failed"
+    grep 'tzinfo argument must be' brain.log | grep -oE '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}' | sort | uniq -c
+        -> 16  2026-09-25 23
+            9  2026-09-26 01
+            7  2026-09-26 02
+           13  2026-09-26 03
+            3  2026-09-26 04
+
+**The first of them is stamped `2026-09-25 23:27:06,041` -- 46 ms after
+`brain_started` for child 915793 (23:27:05.995Z), at the very restart that turned the
+knob on.** The pre-warm seal hit the same line at start
+(`app.py:2781 region = self.assembler.refresh_history(session_id)`), and the prefix
+warm hit it 45 more times over the following five hours.
+
+**It stayed up because two callers are written not to raise.** `app.py:2808-2813`
+(`except Exception ... log.warning("history: the pre-warm seal of session %s failed
+(%s); the warm runs on the region as it stands")`) and `app.py:3891-3895`
+(`reseal_history`, whose docstring at `:3836` says **"Never raises"**:
+`log.warning("history: the reseal failed (%s); keeping the previous seal")`). Both
+are correct decisions -- a failed seal is not a failed brain -- and together they
+turned a fatal defect into a warning nobody was reading. **The per-turn path is the
+one caller that is NOT wrapped**: `build()` -> `refresh_history` propagates, which is
+why the turn is where the harm landed.
+
+**And the suppression is visible in the ledger as a MISSING EVENT, which is the check
+this whole section is worth.** `history_reseed` is written by `_record_history_row`
+only after a successful seal, so a seal that raised writes no row. Correlating every
+`brain_started` with its next `history_reseed` (read **2026-09-28T04:54:14Z**):
+
+    WITH b AS (SELECT ts, json_extract(json,'$.pid') pid FROM ledger
+               WHERE json_extract(json,'$.event')='brain_started' AND ts>='2026-09-23T00:00:00'),
+         r AS (SELECT ts FROM ledger WHERE json_extract(json,'$.event')='history_reseed')
+    SELECT b.pid, b.ts AS boot, (SELECT MIN(r.ts) FROM r WHERE r.ts > b.ts) AS next_reseed,
+           ROUND((julianday((SELECT MIN(r.ts) FROM r WHERE r.ts > b.ts)) - julianday(b.ts)) * 86400.0, 2) AS lag_s
+    FROM b ORDER BY b.ts;
+
+**Twenty-seven of the thirty boots before the landing wrote a `history_reseed` row
+within 0.25 to 0.60 s of starting.** (The three that did not -- 1537337 at 964.6 s,
+and 3567918 and 3568858 at 19,733.9 and 19,699.5 s -- are why a single missing row is
+not a verdict.) Then:
+
+    915793 |2026-09-25T23:27:05.995Z|2026-09-28T04:12:58.994Z|189953.00   <- the landing boot
+    1246099|2026-09-26T01:45:19.226Z|2026-09-28T04:12:58.994Z|181659.77
+    1490275|2026-09-26T03:36:49.010Z|2026-09-28T04:12:58.994Z|174969.98
+    2452510|2026-09-26T12:14:14.028Z|2026-09-28T04:12:58.994Z|143924.97
+    2694343|2026-09-26T14:01:17.255Z|2026-09-28T04:12:58.994Z|137501.74
+    2772038|2026-09-26T14:46:58.862Z|2026-09-28T04:12:58.994Z|134760.13
+    3581007|2026-09-26T21:04:41.410Z|2026-09-28T04:12:58.994Z|112097.58
+    3870436|2026-09-26T23:50:59.190Z|2026-09-28T04:12:58.994Z|102119.80
+    418435 |2026-09-27T06:12:22.527Z|2026-09-28T04:12:58.994Z| 79236.47
+    767360 |2026-09-27T09:05:34.757Z|2026-09-28T04:12:58.994Z| 68844.24
+    2855486|2026-09-28T04:12:58.256Z|2026-09-28T04:12:58.994Z|     0.74   <- the FIXED boot, back to 0.74 s
+
+**Ten consecutive boots, 189,953 s = 2 d 4 h 45 m 53 s, zero `history_reseed` rows --
+and the first boot after the fix wrote one 0.74 s in, exactly like the twenty-seven
+before the landing.** The last `history_reseed` row before the gap is
+2026-09-25T19:46:53.037Z; the total in the store is 2,635 rows over 2026-09-06 to
+2026-09-28.
+
+**Nine of those ten boots are deliberate publishes with a record**: 915793, 1246099,
+1490275, 2694343, 2772038, 3581007, 3870436, 418435 and 767360, named by child pid in
+§0.1's table and in the handoff's 2026-09-25 23:30Z through 2026-09-27 09:08Z
+entries, several of them gated, each with a step line quoting the child pid. (The
+tenth, **2452510 at 2026-09-26T12:14:14.028Z**, has no entry this section could find
+and is left unattributed rather than assumed.) **Not one of those step lines asked
+whether the boot's own `history_reseed` row appeared.** A publish check that reads the
+child pid, the knobs and the aligner's `skipped` was in place and passed at every one;
+the instrument that was screaming is one row of the same ledger those step lines were
+already writing to.
+
+So the honest statement about latency, correcting the first reading: **the HARM was
+latent for 2 d 4 h 32 m because no one spoke to the robot. The SIGNAL was not latent
+for one second.** Those are different quantities and the first reading conflated
+them.
+
+## 9.7 The fix, one line
+
+`git diff -- brain/src/brain/context/assembly.py`, read **2026-09-28T04:46:24Z**
+against HEAD `2d64fb43`, uncommitted in the working tree at that read. Two hunks:
+
+    @@ -54,6 +54,7 @@
+     from typing import Any
+    +from zoneinfo import ZoneInfo
+
+    @@ -887,7 +888,27 @@
+    -                tz=self.tz,
+    +                <a nineteen-line `#:` comment block>
+    +                tz=ZoneInfo(self.tz) if self.tz else None,
+
+**The conversion happens at the boundary, not on either side of it**, and that is the
+right place: `ContextAssembler.tz` stays a name because `render_now` and the Now block
+want the name, `SessionHistory.tz` stays a `tzinfo` because the standard library wants
+one, and neither declaration moves. The `if self.tz else None` arm is not decoration
+-- `SessionHistory`'s default is `None` and `line_stamp`/`line_day`/`day_label` fall
+back to `datetime.UTC`, so an empty name must reach them as `None` and not as
+`ZoneInfo("")`.
+
+**The comment block is nineteen lines for a one-line change, and it is the record at
+the call site**: it names the type on both sides with their line citations, names the
+exception, states that it stopped the robot answering on every turn, dates the latent
+window with the mute and unmute stamps, and states why no test caught it. It is the
+in-code half of this section, written so the next reader of that argument cannot pass
+it without knowing what it costs to get wrong.
+
+**One defect in the comment block itself, recorded rather than fixed here** (this
+section may not edit `brain/`): the block cites the declaration as `` `:704` ``, which
+was correct in the pre-fix tree and is **`:705`** now, because the block's own `import`
+hunk pushed every line below 57 down by one. A citation added by a patch that moves
+lines is checked against the post-patch file. Two smaller imprecisions in the same
+block: it says "the first six turns **Ryan** took", where four were his and two the
+inner voice (§9.5), and it gives the unmute as `01:40:40Z` where the row reads
+`01:40:40.624Z`.
+
+## 9.8 The confirmation
+
+The brain was restarted at **2026-09-28T04:12:54Z**; child **2855486** (`/proc`
+walk, read **2026-09-28T04:50:06Z**: `comm` = `brain`, `ppid` 2855476, started
+`Mon Sep 28 04:12:56 2026` UTC), `brain_started` row at **04:12:58.256Z**,
+`engine_boot_verified` at **04:12:58.390Z**, and the `history_reseed` row that had
+been missing for ten boots at **04:12:58.994Z**. The unit is `brain.service`,
+`active running`.
+
+Same latest-state-per-`run_id` shape, cut at the restart. Read
+**2026-09-28T04:57:40Z**, with the conversation still in progress:
+
+    SELECT r.session_id, r.state, COUNT(*), MIN(r.ts), MAX(r.ts) FROM runs r
+      JOIN (SELECT run_id, MAX(id) AS mx FROM runs WHERE ts >= '2026-09-28T04:12:54'
+             GROUP BY run_id) g ON r.id=g.mx GROUP BY r.session_id, r.state ORDER BY r.state;
+
+    reachy   |ABORTED| 7|2026-09-28T04:18:33.810Z|2026-09-28T04:48:56.073Z
+    reachy   |FINAL  |21|2026-09-28T04:15:12.230Z|2026-09-28T04:49:53.290Z
+    reachy-iv|FINAL  | 1|2026-09-28T04:50:52.591Z|2026-09-28T04:50:52.591Z
+
+    SELECT COUNT(*) FROM turns WHERE ts >= '2026-09-28T04:12:54';            -> 54
+    SELECT COUNT(*) FROM runs WHERE state='ERROR' AND ts >= '2026-09-28T04:12:54'; -> 0
+
+**22 FINAL, 7 ABORTED, ZERO ERROR across 54 turns.** The inner voice ran again too,
+which is the second half of §9.5's scope.
+
+**Only the zero is a stable figure.** An earlier read of the same shape at
+**04:48:34Z**, nine minutes before, returned 19 FINAL / 6 ABORTED / 46 turns, and the
+first read in the live session read 10 / 6 / 28. **A count taken over a live
+conversation is a reading at an instant and moves between two calls of the same
+query**, so each of these is quoted with its read time and none of them is "the"
+number. What does not move is `ERROR = 0` against 6 of 6 before.
+
+## 9.9 A WRONG READING AND ITS CORRECTION: an abort burst and a dropped app connection are the same shape in `runs`
+
+**The seven ABORTED runs above were first read as turns killed by an unrelated Pi app
+deploy running in the same minutes. That reading was wrong.**
+
+What made it plausible: six of them burst inside nineteen seconds
+(04:18:33.810Z to 04:18:52.781Z), and an aborted-per-day tally for his session made
+that look like a day's worth in a burst. The tally, read
+**2026-09-28T04:49:01Z**:
+
+    SELECT substr(r.ts,1,10) AS day, COUNT(*) FROM runs r
+      JOIN (SELECT run_id, MAX(id) AS mx FROM runs GROUP BY run_id) g ON r.id=g.mx
+      WHERE r.session_id='reachy' AND r.state='ABORTED' GROUP BY day ORDER BY day;
+
+    2026-09-06|55   2026-09-07|372  2026-09-11|159  2026-09-12|31   2026-09-13|22
+    2026-09-14|39   2026-09-15|180  2026-09-16|23   2026-09-17|2    2026-09-18|2
+    2026-09-19|21   2026-09-21|10   2026-09-22|4    2026-09-23|5    2026-09-24|1
+    2026-09-25|2    2026-09-28|7
+
+**The rate argument was itself wrong, in two ways, and is recorded here because it
+was the reason the wrong reading felt safe.** It was stated as "1 to 10 across a
+whole day": over the quiet week 09-17 to 09-25 the range is **1 to 21** (09-19 is
+21), and over the store it is **1 to 372**. The days that read 1 and 2 are days with
+almost no conversation in them, so the "rate" was never a rate -- it was a count with
+no denominator, compared against a burst inside a live conversation.
+
+**The ledger settles it in one field.** Each `run_aborted` row names its reason in a
+`reason` key. Read by name at **2026-09-28T04:57:40Z** (those rows also carry
+`heard_text`, which is Ryan's words; it is not selected and not printed):
+
+    SELECT json_extract(json,'$.reason') AS reason, COUNT(*), MIN(ts), MAX(ts) FROM ledger
+      WHERE json_extract(json,'$.event')='run_aborted' AND ts >= '2026-09-28T04:12:54'
+      GROUP BY reason;
+
+    barge_in        |3|2026-09-28T04:18:38.607Z|2026-09-28T04:48:56.073Z
+    superseded-merge|4|2026-09-28T04:18:33.810Z|2026-09-28T04:18:49.120Z
+
+`superseded-merge` x4 and `barge_in` x3 -- **the two ordinary shapes of a person
+talking fast into a robot that is already speaking**, and nothing else. The burst is
+a conversation, not a casualty list. **No turn was lost to the deploy.** (Note that
+`event` lives inside `ledger.json`; the table's columns are `id, ts, writer, source,
+json`, and `WHERE event=...` is an error, not an empty result -- which is its own
+small mercy.)
+
+**The rule this gives, and it is the generalisable half.** In the `runs` table an
+abort burst and a dropped client connection are **the same shape**: a cluster of
+`ABORTED` as the latest state per `run_id`, in the same seconds, with no error text.
+The `runs` table cannot tell them apart and no count of them ever will, however the
+rate is sliced. **Only `ledger`'s `reason` separates them, so a deploy or a restart
+that lands next to a live conversation reads that field before reporting either way
+-- and "the abort rate is anomalous" is not evidence, because the denominator is how
+much was said, which `runs` does not carry.**
+
+## 9.10 A process note: the import that made a SyntaxError
+
+The first attempt put `from zoneinfo import ZoneInfo` at line 67, inside the
+`from ..row_keys import ...` / `from . import bootstrap as _bootstrap` block, and it
+made a **SyntaxError** -- which in a file the live brain imports is a broken tree on
+disk. It was restored from a copy taken **before** the edit and re-applied after
+`from typing import Any` (`:57` in the diff). **Nothing was restarted between the two
+states, so nothing published the broken tree**, and the 04:12:54Z restart is the only
+one in the window (§9.8).
+
+Two things worth keeping. The copy taken before the edit is what made the recovery a
+restore rather than a reconstruction, on a file with uncommitted work in it that
+`git checkout` would have destroyed. And **an import is not a free edit in a file a
+live unit imports**: on this repository the brain runs the working tree, so the
+interval between a bad write and its repair is an interval in which any restart --
+including an unplanned one -- publishes a brain that cannot start.
+
+## 9.11 The rules this gives
+
+1. **A shared parameter NAME is not a shared TYPE, and the annotation is the only
+   place the disagreement is written down.** `tz` meant a zone name on one side of one
+   call and a `tzinfo` on the other; both were annotated, both annotations were
+   correct, and the call site read as right in both directions. When a value crosses
+   between two components, the crossing converts -- at the boundary, not on either
+   side of it. Third occurrence of this family in three weeks (D.7's path, §7.1.1's
+   frame, this type).
+2. **A feature behind a knob is tested in the cell the knob-ON production path
+   occupies, or it is untested.** Twelve tests exercised the caller with the knob off
+   and a whole file exercised the knob on with the caller bypassed; the product of the
+   two -- the live configuration -- was never run. Default-off tests prove the default
+   is safe and nothing else, and a mutation audit of the callee cannot reach a defect
+   in the caller.
+3. **A restart's step line reads the ledger rows that restart should have produced,
+   not only the pid and the knobs.** `history_reseed` fires 0.25 to 0.74 s after
+   `brain_started` on a healthy boot and did not fire on ten consecutive ones. Nine of
+   those ten were deliberate publishes with step lines. The missing row was in the same
+   ledger the step line was writing to.
+4. **A `log.warning` in a transcript-bearing file is not an instrument.** Both callers
+   that survive a failed seal are right to survive it, and both reduce a fatal defect
+   to a line in `brain.log` -- a file that may only be read by counts or a named field,
+   so nobody reads it looking for surprises. **A caught exception that keeps a
+   component alive needs a durable, countable sink of its own**; this is rows 6 and
+   7's family (§7.4, "a SINK, not another window") arriving at the error path, and it
+   is the one change this section leaves owed.
+5. **Latency of harm and latency of signal are different quantities.** Saying "it was
+   latent for two days" was true of the harm and false of the signal, which started
+   46 ms after the landing boot. Say which one is meant.
+6. **In `runs`, an abort burst and a dropped client are the same shape; only the
+   ledger's `reason` tells them apart** -- and an abort *rate* per day is a count with
+   no denominator, because `runs` does not carry how much was said (§9.9).
+7. **A line citation added by a patch that moves lines is re-read against the
+   post-patch file** (§9.7: `:704` became `:705` under the patch's own import).
+8. **The seven-frame chain in §9.1 is a reconstruction and is labelled one.** The
+   store keeps `runs.error`, one line, and no frames. **If the frames are worth having,
+   the exception's traceback needs a sink**; until then a chain quoted from a live
+   session is evidence only as far as each line can be re-resolved in the tree, which
+   is what §9.1's table does and says.
+
+## 9.12 Named gaps: what this section does NOT establish
+
+- **The knob's configured state is not read from any file here.** That the knob was ON
+  is inferred from the six `ERROR` rows, because the raising line is unreachable with
+  it off. `brain.env` is not read by this session. The configured value, and whether
+  it is still set after the fix, are open.
+- **No stored traceback exists for the six ERROR runs.** §9.1's frame chain is a
+  reconstruction, verified line by line against the tree and labelled as such; the
+  durable record is the exception string.
+- **Why the 48 warnings stop at 2026-09-26 04:xx** and do not continue through the
+  remaining four boots is not established. The line kept raising -- the 2026-09-28
+  turns prove that -- so the plausible reading is that the prefix warm and the
+  pre-warm seal stopped reaching the region (`reseal_history` returns at `app.py:3867`
+  when `needs_reseal` is false), not that anything healed. Not verified, and named
+  rather than asserted.
+- **Whether any consumer ever read the exception string on the brain's health
+  payload** is not established. `reseal_history` puts it in `result["error"]`
+  (`app.py:3894`), `self.history_reseed = result` (`:3900`), and `health()` exposes
+  `"history_reseed": self.history_reseed` (`app.py:4631`), so the string was
+  available for two days on the health route. Nothing here shows it was fetched.
+- **The fix is on disk and uncommitted at every read time above.** The receipt and the
+  commit are not this section's; `receipt-tzinfo` was running on this box while it was
+  written. The two regression tests in §9.3 are likewise uncommitted and **have not
+  been seen to run** by this section -- they are read from the diff, not from a
+  verdict, and "seen to fail first" is owed on them by whoever takes the receipt.
+- **Nothing here re-states the working tree as it will be committed.** Between the
+  first status read (2026-09-28T04:47Z, one modified file) and the last
+  (05:03:53Z, five), `tests/rules/test_history_line_stamps.py` changed underneath
+  this section at 04:57:14Z. **A results file written against a live tree states the
+  time of each read for the same reason it states the time of each store read.**

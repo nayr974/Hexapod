@@ -769,6 +769,94 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
     Fix: none is owed while `skipped` reads 0; the number to act on
     when it does not is the `TRIM` on the warning.
 
+15. **A turn that produces NO words is not slow; nothing in this file's
+    latency instruments can see it, and it is looked for FIRST.** The
+    limit case of a slow turn is a turn that never answers, and it looks
+    like nothing at all: no `ttft_ms`, no `uncached`, no leg table, and
+    a transcript that reads as silence. Recorded here because it
+    happened, on 2026-09-28, to every turn the robot took.
+    Cause of that instance: **a value crossing between two components
+    under one NAME and two TYPES.** `ContextAssembler.tz` is a zone
+    NAME (`assembly.py:705`, `tz: str = DEFAULT_TZ`,
+    `"America/Vancouver"` from `blocks.py:50`) because `render_now` and
+    the Now block call `ZoneInfo` themselves; `SessionHistory.tz` is
+    `datetime.tzinfo | None` (`history.py:1024`) and goes straight to
+    `datetime.fromtimestamp(epoch, tz or datetime.UTC)` in `line_stamp`,
+    `line_day` and `day_label` (`history.py:716-739`, called from
+    `:1306-1317` behind `if history_line_stamps():`). Task 110 B.5
+    joined them with `tz=self.tz` at `assembly.py:890`, so every turn
+    raised `TypeError: tzinfo argument must be None or of a tzinfo
+    subclass, not type 'str'` inside `build()` -> `refresh_history`,
+    **before a single token was requested**.
+    Symptom, in three places, in the order they are cheap:
+    (a) **`runs`: the LATEST state per `run_id` is `ERROR`** and
+    `runs.error` carries the exception's one line. Six of six in the
+    window, nothing else beside them.
+    (b) **`turns`: an assistant row of `length(text) = 0` stamped 1 to
+    178 ms after its user row.** A turn that reached the engine cannot
+    answer in 1 ms, so a zero-length reply within a few hundred
+    milliseconds is a turn that died before the first token -- prompt
+    assembly, not the model, the voice path or the network. (A
+    zero-length assistant row alone is only the SILENT marker,
+    `compaction.py:43-52`; it is the millisecond gap that discriminates.)
+    (c) **a ledger event that STOPS.** `history_reseed` fires 0.25 to
+    0.74 s after `brain_started` on a healthy boot (27 of the 30 boots
+    before the landing) because both seal callers write the row only on
+    success. It did not fire on **ten consecutive boots over 189,953 s**
+    -- nine of them deliberate publishes with step lines that read the
+    child pid and the knobs and never asked for this row.
+    Why it survived as a warning: `app.py:2808-2813` and
+    `app.py:3891-3895` (`reseal_history`, docstring "Never raises") both
+    catch `Exception` and log one `log.warning` -- correctly, since a
+    failed seal is not a failed brain -- so the fatal defect existed only
+    as **48 `WARNING brain.app:` lines in `brain.log`** (45 "context:
+    prefix warm failed", 3 "history: the pre-warm seal ... failed"), the
+    first stamped 46 ms after the landing boot. `brain.log` carries
+    transcripts and is read by counts or a named field, so nobody reads
+    it looking for surprises. **A caught exception that keeps a component
+    alive needs a durable, countable sink of its own.**
+    Checks, runnable, both read-only (`mode=ro`):
+
+        -- (a) any turn that ended in ERROR, latest state per run_id.
+        -- Healthy is NO ROWS. Substitute the window.
+        SELECT r.session_id, r.state, COUNT(*), MIN(r.ts), MAX(r.ts),
+               substr(replace(r.error,char(10),' | '),1,160)
+          FROM runs r
+          JOIN (SELECT run_id, MAX(id) AS mx FROM runs
+                 WHERE ts >= '<from>' AND ts < '<to>' GROUP BY run_id) g
+            ON r.id = g.mx
+         WHERE r.state = 'ERROR'
+         GROUP BY r.session_id, r.state, r.error;
+
+        -- (c) every boot's own history_reseed row and its lag.
+        -- Healthy is a sub-second lag on every row.
+        WITH b AS (SELECT ts, json_extract(json,'$.pid') pid FROM ledger
+                    WHERE json_extract(json,'$.event')='brain_started'
+                      AND ts >= '<from>'),
+             r AS (SELECT ts FROM ledger
+                    WHERE json_extract(json,'$.event')='history_reseed')
+        SELECT b.pid, b.ts AS boot,
+               (SELECT MIN(r.ts) FROM r WHERE r.ts > b.ts) AS next_reseed,
+               ROUND((julianday((SELECT MIN(r.ts) FROM r WHERE r.ts > b.ts))
+                      - julianday(b.ts)) * 86400.0, 2) AS lag_s
+          FROM b ORDER BY b.ts;
+
+    (`event` lives inside `ledger.json`; `WHERE event=...` is an error,
+    not an empty result.) Fix taken: convert at the boundary,
+    `tz=ZoneInfo(self.tz) if self.tz else None`, neither declaration
+    moved. Confirmed at the 2026-09-28T04:12:54Z brain restart (child
+    2855486): the boot's `history_reseed` row back at 0.74 s, and 22
+    FINAL / 7 ABORTED / **0 ERROR** across 54 turns at the 04:57:40Z read.
+    Established by `docs/results/111-phase-5-carried-items.md` §9, which
+    carries every query with its read time.
+    The generalisation, for a migration: **a value that crosses between
+    two components converts AT THE BOUNDARY, and a shared parameter name
+    is not a shared type.** And **a feature behind a knob is tested in
+    the cell the knob-ON production path occupies or it is untested** --
+    twelve tests exercised the caller with the knob off and a whole file
+    exercised the knob on with the caller bypassed; their product, the
+    live configuration, was never run.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any
@@ -912,6 +1000,22 @@ once already, in the order a swap meets them.
   loads on this box read that way (results 101 A.2, results 99 Parts G-L).
 - `runs` is a transition log: an orphan is the LATEST state per run_id,
   never a count of PENDING or STREAMING rows (results 68).
+- **`runs.error` is the exception's one LINE and holds no frames.** A
+  traceback quoted in a report is a reconstruction from a live session
+  unless it is re-resolved line by line against the tree; nothing in the
+  store keeps one (results 111 §9.1, where the seven frames are labelled
+  a reconstruction and each is re-resolved).
+- **An abort burst and a dropped client connection are the SAME SHAPE in
+  `runs`**: a cluster of `ABORTED` as the latest state per `run_id`, in
+  the same seconds, with no error text. Only `ledger`'s
+  `run_aborted` `reason` key separates them (`superseded-merge` and
+  `barge_in` are a person talking fast into a robot that is already
+  speaking). A deploy or restart that lands next to a live conversation
+  reads that field before reporting either way -- and an abort *rate per
+  day* is not evidence, because the denominator is how much was said and
+  `runs` does not carry it (results 111 §9.9, where exactly this reading
+  was made and retracted; those rows also carry `heard_text`, which is
+  Ryan's words, and is never selected).
 - The engine's `Prefix cache hit rate` line is a windowed aggregate
   over all consumers; it cannot answer a per-request or per-population
   question (results 55).
@@ -979,6 +1083,15 @@ once already, in the order a swap meets them.
   1,333.5 and 3,682.0 ms.
 
 ## Where to look first when a turn is slow
+
+**Before any of it: establish that the turn was slow and not DEAD.** A turn
+that produced no words at all leaves no `ttft_ms`, no `uncached` and no leg
+to time, so every instrument below reads as absence rather than as a fault,
+and the transcript reads as silence. The latest state per `run_id` being
+`ERROR` with the exception in `runs.error` costs one query and settles it
+(invariant 15, which has the query and two more symptoms). Six of six turns
+read that way on 2026-09-28 and the robot was silent in front of Ryan for
+15 m 31 s.
 
 1. The warm's last ten rows: `prompt_tokens`, `cached_tokens`,
    `uncached`, `ttft_ms`. Uncached 17 at 220 to 460 ms is healthy on
