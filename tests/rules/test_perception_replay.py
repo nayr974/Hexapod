@@ -178,6 +178,37 @@ def _timeline(persistence: float, *, n: int = 40, dt: float = 0.125):
     return rows
 
 
+def _ladder(*, mint_at: int = 8, n: int = 40, dt: float = 0.125):
+    """TASK 113 B.3's ladder: `tr:<track>` with no pid, then `anon:<pid>`.
+
+    The rekey and the mint happen on the same tick, and the `tr:` key vanishes
+    in it -- which is what makes the appearance of `anon:p1` a MIGRATION and not
+    a birth. `minted` is empty before that tick because the ledger has not
+    minted anything yet, which is the honest fixture: a `minted` that already
+    carried `p1` would have let the birth clause pass for the wrong reason.
+    """
+    rows = []
+    for i in range(n):
+        t = round(i * dt, 3)
+        on_rung = i < mint_at
+        rows.append({
+            "i": i, "t": t, "ts": None, "fresh": True, "camera": "ok",
+            "camera_ok": True, "n_present": 1, "people": 0, "unknowns": 1,
+            "names": [], "faces": 1,
+            "minted": [] if on_rung else ["p1"],
+            "banked": [] if on_rung else ["p1"],
+            "roster": [{
+                "key": "tr:t1" if on_rung else "anon:p1",
+                "identity": None,
+                "pid": None if on_rung else "p1",
+                "status": "identifying" if on_rung else "unknown_stable",
+                "persistence": 1.0, "entered": t >= 0.571, "in_view": True,
+                "last_seen_age_s": 0.0, "present_s": t,
+            }],
+        })
+    return rows
+
+
 def _sequence(tmp_path):
     return _record(tmp_path, [_result(FRESH, t=0.0, seq=1, payload=JPEG, status=200)])
 
@@ -202,6 +233,10 @@ def test_r2_fails_a_person_admitted_without_the_ledgers_mint(tmp_path):
     seq = _sequence(tmp_path)
     enter = [{"type": "person.enter", "t": 1.0, "key": "anon:p1", "at": 1.0,
               "identity": None, "pid": "p1"}]
+    #: B.3: `person.enter` is keyed `tr:<track>` now, because entry happens at
+    #: 0.571 s and the mint at 3.142 s (results 113 B.3's measured table).
+    enter_rung = [{"type": "person.enter", "t": 1.0, "key": "tr:t1", "at": 1.0,
+                   "identity": None, "pid": None}]
 
     ok = _timeline(1.0)
     assert next(c for c in assert_rules(_FakeObserver(ok, enter), [], sequence=seq)
@@ -213,11 +248,47 @@ def test_r2_fails_a_person_admitted_without_the_ledgers_mint(tmp_path):
                                         sequence=seq)
                 if c.name.startswith("R2")).status == "fail"
 
-    # A `tr:<track_id>` row is the same fault wearing the old key.
-    keyed = [{**r, "roster": [{**r["roster"][0], "key": "tr:t1", "pid": None}]}
-             for r in _timeline(1.0)]
-    assert next(c for c in assert_rules(_FakeObserver(keyed, enter), [], sequence=seq)
+    # TASK 113 B.3 INVERTED THIS CASE. A `tr:<track_id>` row with a null pid was
+    # "the same fault wearing the old key" until the mint guard landed; it is now
+    # the DESIGNED RUNG every person enters on, because admission is the
+    # tracker's evidence and only the PID waits for the mint. The assertion is
+    # not deleted, it is moved: see the three cases below, which keep every
+    # shape R2 was built to catch.
+    rung = [{**r, "minted": [],
+             "roster": [{**r["roster"][0], "key": "tr:t1", "pid": None}]}
+            for r in _timeline(1.0)]
+    assert next(c for c in assert_rules(_FakeObserver(rung, enter_rung), [],
+                                        sequence=seq)
+                if c.name.startswith("R2")).status == "pass"
+
+    # THE MUST-FAIL, and the reason "accept `tr:`" is not the fix: a row that is
+    # PID-LESS AND NOT ON THE RUNG is still an admission with no evidence of any
+    # kind, and R2 still refuses it. This is the shape a relaxation to "accept
+    # anything pid-less" would have made green for ever.
+    pidless = [{**r, "roster": [{**r["roster"][0], "key": "anon:p1", "pid": None}]}
+               for r in _timeline(1.0)]
+    assert next(c for c in assert_rules(_FakeObserver(pidless, enter), [],
+                                        sequence=seq)
                 if c.name.startswith("R2")).status == "fail"
+
+    # And the structural guard: `people.entity_key` returns `tr:<track_id>` ONLY
+    # when `track.pid` is falsy, so a `tr:` key carrying a pid means the key and
+    # the pid came apart in the writer. Today's writer cannot produce it, and
+    # that is exactly why it is worth asserting -- it is the shape B.3's own
+    # provisional-token bug would have taken had the key followed the pid.
+    forked = [{**r, "roster": [{**r["roster"][0], "key": "tr:t1", "pid": "p1"}]}
+              for r in _timeline(1.0)]
+    assert next(c for c in assert_rules(_FakeObserver(forked, enter), [],
+                                        sequence=seq)
+                if c.name.startswith("R2")).status == "fail"
+
+    # THE WHOLE LADDER, which is what the two golden sequences actually do and
+    # what R2 failed on gx10-1 at tick 8, t=1.126: `tr:` with no pid, then a
+    # rekey to `anon:<pid>` on the tick the ledger mints it, the `tr:` key
+    # vanishing in the same tick. One person, one row, two keys, no birth.
+    assert next(c for c in assert_rules(_FakeObserver(_ladder(), enter_rung), [],
+                                        sequence=seq)
+                if c.name.startswith("R2")).status == "pass"
 
     # And an enter later than the mint window could not have come from it.
     late = [{**enter[0], "t": 6.0, "at": 6.0}]

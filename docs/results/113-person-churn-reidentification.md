@@ -2511,12 +2511,56 @@ finding rather than a gap.
 driving it deterministically (201 fresher objects, the desk aimed at before and
 `None` after) shows the bound is real in code.
 
-It is also **weaker than it looks**, and the results file says so rather than
-leaving a scary number standing: perception *updates* `last_seen` on an existing
-row rather than inserting one per sighting, so a room with a handful of objects
-never fills 200 slots. Whether it reaches 200 in Ryan's room is a read of the
-live store, which **gx10-2 does not do** — that one read-only query is gx10-1's,
-and E.8 did not wait on it.
+**I CALLED IT "WEAKER THAN IT LOOKS" AND THE LIVE TABLE REFUTES ME.** I reasoned
+that perception *updates* `last_seen` on an existing row rather than inserting one
+per sighting, so a room with a handful of objects would never fill 200 slots. That
+was a guess about a writer I had not read, offered in the same section that
+criticises a relayed guess — and gx10-1's read-only query (2026-09-28T06:07:04Z,
+its own `date -u`) says otherwise:
+
+    n 200, min age 0.0 s, max age 4,966.6 s, mean 3,270.4 s
+    p25 2,881.6  median 3,254.9  p75 4,800.3  p95 4,929.3   (seconds)
+    oldest last_seen 2026-09-28T04:44:17.625Z, newest 06:07:04.257Z
+    distinct labels among those 200: 18
+    the whole table: 30,619 object rows against 881 person rows
+
+**The newest 200 object rows span 82.8 minutes, and they are EIGHTEEN distinct
+labels.** The same small set of objects takes new entity rows over and over, at
+roughly 2.4 rows a minute. So the bound is not academic: it bites, today, at about
+83 minutes.
+
+**Which makes the two bounds neighbours, and that is the finding.** The age cap is
+3,600 s; the row cap's horizon is ~4,970 s. The cap fires first, so it is the
+binding constraint and `LOOK_MAX_AGE_S` means what it says — **but only by 38 %,
+and the row cap is not a constant.** Its horizon is 200 ÷ (rows per minute):
+
+| object rows per minute | the row cap's horizon | which bound decides |
+| --- | --- | --- |
+| 2.4 (measured today) | ~83 min | the age cap, at 60 min |
+| 3.3 | ~60 min | **they cross** |
+| 5.0 | ~40 min | **the row cap, silently, under the stated hour** |
+
+So task 34's hour — the whole reason `LOOK_MAX_AGE_S` is 3,600 s — is honoured
+only while the detector's row-churn stays under about 3.3 rows a minute. Past
+that, `[LOOK:desk]` starts failing at a horizon nobody chose and no constant
+records, and it would look exactly like the 60 s story this section opened by
+refuting. **`OBJECT_CAP` is a cap on ROWS standing in for a cap on TIME**, which
+is the "prose qualifier is not a check" family: the hour is asserted in a constant
+and enforced by an unrelated row count.
+
+Not fixed here, and named rather than quietly carried: the repair is for
+`_located_objects` to bound by AGE (a `last_seen >=` cutoff) as well as by rows,
+so the row limit stops being a time horizon. That touches the route the Pi reads,
+so it is a decision with a second consumer and not an E.8 edit.
+
+Two caveats gx10-1 attached, kept because they bound the reading: the query ran on
+a box whose perception unit is **still on pre-B.3 code**, so this is the old
+behaviour's churn; and retired and merged rows were filtered out, which is a
+choice — "newest 200 rows" reads differently if a retired row can be one of them,
+and `_located_objects` does skip merged rows, *after* the limit, so the effective
+candidate count is smaller than 200 rather than larger.
+
+Why 30,619 rows exist for 18 labels is not answered here and nobody has looked.
 
 ### What the cap does NOT do, named
 

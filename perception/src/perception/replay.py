@@ -726,11 +726,28 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
                 first_seen_t.setdefault(r["key"], row["t"] - float(r[ROSTER_PRESENT_S]))
             if r["identity"]:
                 continue                      # a named row is section 2's entry
-            if not r["pid"] or str(r["key"]).startswith("tr:"):
-                keyless.append({"i": row["i"], "t": row["t"], "key": r["key"]})
+            key = str(r["key"])
+            on_rung = key.startswith("tr:")
+            if on_rung and r["pid"]:
+                # `people.entity_key` returns `tr:<track_id>` ONLY when
+                # `track.pid` is falsy, so this means the key and the pid came
+                # apart in the writer. Today's writer cannot produce it, which
+                # is why it is worth asserting rather than assuming.
+                keyless.append({"i": row["i"], "t": row["t"], "key": r["key"],
+                                "pid": r["pid"],
+                                "why": "a `tr:` key carrying a pid"})
+            elif not on_rung and not r["pid"]:
+                keyless.append({"i": row["i"], "t": row["t"], "key": r["key"],
+                                "why": "pid-less and not on the `tr:` rung"})
         gone = previous - here
         appeared = [r for r in row[ROOM_ROSTER]
                     if r["key"] not in previous and not r["identity"]
+                    # TASK 113 B.3: a `tr:<track>` row's appearance is the RUNG,
+                    # not a birth needing the mint. The mint is accounted for one
+                    # rekey later, when `anon:<pid>` appears and this key vanishes
+                    # in the same tick -- which the gone/appeared arithmetic below
+                    # already reads as a migration.
+                    and not str(r["key"]).startswith("tr:")
                     and (r["pid"] or "?") not in minted]
         if len(appeared) > len(gone):
             unearned.extend({"i": row["i"], "t": row["t"], "key": r["key"],
@@ -743,22 +760,33 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
             delays.append((e["key"], round(e["t"] - first_seen_t[e["key"]], 3)))
     late = [d for d in delays if d[1] > MINT_WINDOW_S + 0.001]
     bad = keyless[:5] + unearned[:5] + late[:5]
-    name = (f"R2 admission: a person reaches `entities` on the ledger's mint "
-            f"evidence ({MINT_FRAMES} hits / {MINT_WINDOW_S} s)")
-    rule = ("rules 5, `Mint` (`persons.py:56-60,278-286,335-348`), which task 35 "
-            "Part B.1 made the admission floor too: one constant, named once, in "
-            "`persons.py`")
+    # TASK 113 B.3 MOVED THE RULE THIS CHECK ENCODES, so the name moved with it.
+    # Admission is no longer the mint's: a track reaches `entities` on the
+    # TRACKER's evidence, keyed `tr:<track_id>` with no pid, and only the PID
+    # waits for `MINT_FRAMES` hits in `MINT_WINDOW_S` -- and, since B.3, for a
+    # bbox that has been seen to move. A check whose NAME says the old rule is
+    # the "instrument encoding the pre-change world" fault with the definition
+    # written on its face, so it says the new one.
+    name = (f"R2 admission: a person reaches `entities` on the tracker's "
+            f"evidence and a PID on the ledger's mint evidence "
+            f"({MINT_FRAMES} hits / {MINT_WINDOW_S} s)")
+    rule = ("rules 5, `Mint` (`persons.py:56-60,278-286,335-348`) and `Room-model "
+            "keying` (`people.entity_key`); task 35 Part B.1 made the mint the "
+            "admission floor and task 113 B.3 took admission back off it, so the "
+            "two evidences are named separately")
     if not enters:
         checks.append(Check(name, rule, "not-exercised",
                             "no `person.enter` was emitted in this sequence."))
     else:
         checks.append(Check(
             name, rule, "fail" if bad else "pass",
-            (f"admitted without the mint evidence -- pid-less or `tr:` rows "
-             f"{keyless[:5]}, rows born unminted {unearned[:5]}, enters later "
+            (f"admitted with no evidence of any kind -- rows off the `tr:` rung "
+             f"and pid-less, or on it and carrying a pid {keyless[:5]}, rows "
+             f"born unminted {unearned[:5]}, enters later "
              f"than the mint window {late[:5]}" if bad else
-             f"{len(enters)} enter event(s). In all {len(rows)} ticks no roster "
-             f"row was keyed `tr:<track_id>` and no unnamed row was pid-less, "
+             f"{len(enters)} enter event(s). In all {len(rows)} ticks every "
+             f"unnamed roster row was either on the `tr:<track_id>` rung with no "
+             f"pid (B.3's designed admission) or carried a pid, "
              f"and every anonymous key that appeared on the roster was either "
              f"already minted or a migration of a key that vanished on the same "
              f"tick -- no row was born without the {MINT_FRAMES}-in-"
