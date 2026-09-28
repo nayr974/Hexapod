@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 09:12Z: gx10-1 re-derived the reseed figures with a per-boot bound: the ten absent boots stand exactly (B.5 landing to its fix; 0.325/0.350 before, 0.738 after); "27 of 30 within 0.6 s" and "189,953 s" not reproduced and corrected in CLAUDE.md and task 111; the unbounded query returns the NEXT boot's row as a lag of 68,844 s (an instrument lie, now a rule); a reseed can arrive mid-session, so the clause is "within 5 s". Prompt patch applied (tag clauses untouched, verified), receipt lint 0 test 0, orders running; then push and gated brain restart. OBJECT_CAP on origin at 15e6acb9
+
 ## 2026-09-28 08:16Z: gx10-1's replays green on 7312a650 (R5's carve-out seen firing; tr: 90 -> 90); final receipt test EXIT 0, orders running, then tzinfo push and perception restart. Pre-restart baseline filed: mint_withheld and rung_departures_dropped do not exist yet, so their first non-zero is an arrival; retired_departures_dropped is a different counter one word away; dotted stage keys defeat json_extract paths (CLAUDE.md). The citation near miss re-filed as gx10-1's own at its request
 
 ## 2026-09-28 08:14Z: OBJECT_CAP built on gx10-2 (0cbcbc44; one constant OBJECT_MAX_AGE_S 3600, LOOK_MAX_AGE_S gone, row cap 2000 as a safety bound, SQL predicate before LIMIT; E.8's 200-row test inverted); push HELD until gx10-1's tzinfo push and perception restart. Three findings recorded (a fix on a fix nearly deleted E.8's diagnostic; a removal test that could have passed on an empty query; the fixture trap a third time). Live-tree deviation on gx10-2 ruled the worktree rule's scope (CLAUDE.md)

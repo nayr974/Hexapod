@@ -815,10 +815,19 @@ other worker's box; a brief names the box it is for.
   swallowed exception is a WARNING nobody counts: the tzinfo defect logged
   48 WARNING lines in brain.log from 46 ms after the boot that landed it,
   under two `except Exception` handlers (one docstring reading "Never
-  raises"), and the `history_reseed` ledger row that 27 of 30 boots had
-  written within 0.6 s of `brain_started` was missing for ten consecutive
-  boots, nine of them publishes whose step lines read the pid and the knobs
-  and not that (gx10-1, 2026-09-28, its own finding). The step line carries
+  raises"), and the `history_reseed` ledger row, which the two boots before
+  the landing wrote at 0.325 and 0.350 s after `brain_started` and the fixed
+  boot at 0.738 s, was ABSENT for exactly ten consecutive boots between the
+  landing and the fix, nine of them publishes whose step lines read the pid
+  and the knobs and not that (gx10-1, 2026-09-28, its own finding,
+  re-derived by it with a per-boot bound; an earlier "27 of 30 within 0.6 s"
+  was a doc agent's figure it could not reproduce, 19 of 30 wrote one at all).
+  The read is BOUNDED by the next `brain_started` (`LEAD(ts) OVER (ORDER BY
+  id)`), or an absent boot borrows the NEXT boot's row and reads as a
+  precise lag of 68,844 s instead of ABSENT; and a reseed can legitimately
+  arrive mid-session (one at 19,699 s into an 8-hour session), so the
+  step line's clause is "a reseed within 5 s of brain_started" (about 7x
+  the largest healthy lag), never "before the next boot". The step line carries
   the count of WARNING and ERROR lines in the new child's first minute
   (counts, never lines) and the boot's expected first rows by name against
   the previous boot's, and a handler that swallows to protect a turn writes

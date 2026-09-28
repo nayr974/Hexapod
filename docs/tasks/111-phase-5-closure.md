@@ -951,9 +951,14 @@ THE FINDING ABOVE THE REST: THE TZINFO DEFECT WAS NEVER SILENT. brain.log
 carried the exception as a WARNING from 46 ms after the boot that landed
 B.5, 48 lines of it, swallowed by two `except Exception` handlers
 (app.py:2808-2813 and `reseal_history`, docstring "Never raises"); and the
-`history_reseed` ledger row, written within 0.25 to 0.60 s of
-`brain_started` on 27 of the 30 previous boots, went MISSING for ten
-consecutive boots across 189,953 s, nine of them deliberate publishes whose
+`history_reseed` ledger row, written at 0.325 and 0.350 s after
+`brain_started` by the two boots before the landing (CORRECTED 2026-09-28 by
+gx10-1's own bounded re-derivation: "27 of 30 within 0.25 to 0.60 s" and
+"189,953 s" were the doc agent's figures, not reproduced; 19 of the last 30
+boots wrote one at all, consistent with 30 minus the 10 broken minus 1), went
+ABSENT for exactly ten consecutive boots (2026-09-25T23:27:05.995Z, the
+B.5 landing, through 2026-09-27T09:05:34.757Z; 0.738 s on the fixed boot
+04:12:58.256Z), nine of them deliberate publishes whose
 step lines read the child pid and the knobs. The harm was latent two days
 four hours; the signal was not latent one second. Corrections to gx10-1's
 own commit text, found by the results agent: the `tz: str` citation is the
@@ -1254,6 +1259,35 @@ the worktree is for the box whose live unit imports the package; the push
 waits on gx10-1's word that tzinfo is pushed and perception restarted;
 test-clock's sweep is checked to cover tests/contract/ (it should, tests/
 includes it; gx10-2 confirms from the tool's population line).
+
+## The reseed figures re-derived; the instrument that lies; the prompt patch under its gates (2026-09-28 09:12Z record; gx10-1)
+
+THE INSTRUMENT FAULT: "the first history_reseed at or after this boot's
+brain_started" reaches FORWARD across days when a boot wrote none and
+returns the next boot's row as a lag: the six boots before the fix read
+0.738, 68,844.237, 79,236.467, 102,119.804, 112,097.584, 134,760.132 s, the
+last five all the fixed boot's own row at 04:12:58.994Z, an absence rendered
+as a precise fiction with as many significant figures as the real lag. The
+fix: bound by the next boot (`LEAD(ts) OVER (ORDER BY id)` on brain_started;
+first reseed with ts >= this boot AND ts < next boot, else ABSENT), the
+serve-line bound's shape. BOUNDED: 04:12:58 0.738; ten boots from
+09-25T23:27:05.995Z (the B.5 landing) to 09-27T09:05:34.757Z ABSENT;
+09-25T19:46:52 0.325; 09-25T19:14:08 0.350. The ten stands. Not reproduced:
+"27 of 30 within 0.25-0.60 s" (19 of 30 wrote one at all) and "189,953 s"
+(not recomputed); both corrected above and in CLAUDE.md. COMPLICATION: boot
+09-25T11:11:46.184Z reads 19,699.537 s bounded, a real row 5.5 h into an
+8-hour session, so a reseed is not purely a boot-time event; RULED: the step
+line's clause is "a reseed within 5 s of brain_started" (about 7x the
+largest healthy lag), never "before the next boot". THE PROMPT PATCH: base
+sha256 10ff3352 matched, `git apply --check` then apply, zero edits to the
+tag clauses (verified by diff), prompts/AGENTS.md +3 -1; receipt-prompt on
+15e6acb9: lint 0, test EXIT 0 at 09:02:38Z, test-orders running; on green
+commit by name, push, gated brain restart with the bounded reseed read and
+the first-minute WARNING count. Noted and deliberately left: AGENTS.md:99
+already says "Say it once" about aspirations, which the directive's lead-in
+echoes; different scopes, consistent instruction, not re-cut for cosmetics.
+gx10-2's OBJECT_CAP pushed (15e6acb9); its four doc-site edits held until
+after the brain restart.
 
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
