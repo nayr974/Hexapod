@@ -2470,6 +2470,33 @@ The per-GAP_S table is included because results 111's own rule was that the numb
 must not be an artefact of one boundary: the rate runs 0.1552 at GAP_S 10 to 0.2445
 at 60, monotone, so a decision judged at 30 should be re-read at all four.
 
+### 16a. WHICH COLUMN SURVIVES B.3, written BEFORE B.3 lands (2026-09-28)
+
+**The headline above — 75 of 387, 0.1938 — stops being comparable the moment task 113
+B.3's mint guard goes live, and it will move in the WRONG DIRECTION.** Recorded here
+rather than only in the traffic that warned me, because this section is where the
+after-read will be compared and nobody will come looking for the caveat elsewhere.
+
+B.3 withholds the mint until a face has moved, so a face not yet minted is keyed
+`tr:<track>` and is rekeyed to `anon:` when it moves. **Every visit therefore gains a
+`tr:` rung it did not have when this baseline was taken**, and the raw
+keys-per-visit count rises **mechanically** — not because the churn got worse but
+because the keying gained a step. A naive after-read against 0.1938 would report the
+guard making the problem worse at the moment it starts working.
+
+**So the comparable column is the RESIDUAL — visits still multi-key after collapsing
+every recorded edge — and not the raw multi-key rate.** The baseline's residuals are
+in the table above: **73** of 387 in the window and **197** of 1,187 all-time at
+GAP_S 30, against the raw 75 and 201. Those are the figures an after-read stands
+beside.
+
+This is the third time in three days that an instrument arriving has been mistakable
+for the quantity changing — after `person.key_migrated`'s writer going live (§14a)
+and `expired` beginning to count what its cutoff had always dropped (§15, retracted
+and corrected). The rule earned each time: **when a writer or a key changes, the
+metric's own definition changed with it, and the pre-change number is a different
+measurement wearing the same name.**
+
 
 ## The lint that followed C.2's bug, and what it does not hold
 
