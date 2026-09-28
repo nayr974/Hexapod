@@ -1890,7 +1890,12 @@ other worker's box; a brief names the box it is for.
   reconciled by the skips). A perception change is not landed until the box
   holding the recordings has run the replays; a test that skips for want of
   data names that in a summary line a reader of the OTHER box's receipt can
-  see, because 22 skipped against 24 is not a difference anybody reads. And
+  see, because 22 skipped against 24 is not a difference anybody reads; a
+  worker's receipt NAMES the gates that skipped on it and why, and a change
+  to a rule any such gate asserts is not landed by the box that cannot run
+  it (gx10-2's wording; the reconciliation 6,736/0 against 6,738/2, two
+  tzinfo tests plus two replays, is what proved the receipt blind rather
+  than wrong). And
   a failing replay's `stderr[-3000:]` tail is not its cause: the tail was
   nvjpeg2k/nvtiff codec noise present on healthy runs, and the exit code (1,
   against the overlay guard's 2) was the discriminator; a truncated tail

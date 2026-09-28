@@ -1288,6 +1288,18 @@ instrument separating "the body never put the edge on the wire" from "the
 brain did not recognise it". Tap state 06:34:21Z: samples 13,249 climbing,
 all spike and frame counters 0, read_errors 0.
 
+## R2 and E.8 ON ORIGIN (2026-09-28 06:49Z record; gx10-2's step line 06:47:59Z): 25cd9579 (R2 knows the ladder), 3765d651 (E.8, the age said and capped); gx10-1 runs the replays on 25cd9579
+
+One green union receipt: lint clean (481 tracked); test 6,743 passed, 25
+skipped, 1 xfailed; test-orders 3 orders of 6,743, 0 anchored FAILED or
+ERROR, EXIT 0 at 06:47:43Z. Both hashes changed at the push (a pull --rebase
+rewrote d9ef02e6 and 965de9dc, which no longer exist; corrected with gx10-1
+directly); the rebase brought docs and CLAUDE.md only. Verified
+merge-base --is-ancestor on origin/main by the planning session. Ryan's
+05:18Z mute pauses the turns B.4's benefit shows in, so section 16b's
+seven-day clock has not started; presence rows are the camera's and
+unaffected. OBJECT_CAP queued behind B.3/B.4 landing.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
