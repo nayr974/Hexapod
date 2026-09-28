@@ -159,7 +159,13 @@ other worker's box; a brief names the box it is for.
   receipt retaken on the pushed tree, restart held on it). The push chains
   on the union check exiting non-zero when code arrived, and that check
   COUNTS matches rather than `grep -q` in a pipe, which returns 141 on a
-  successful match under pipefail and would fall through.
+  successful match under pipefail and would fall through. The same fault
+  from the other box two hours later (gx10-2, eed975e9, 13:07:39Z): the
+  incoming-code check printed gx10-1's four swallow-row files and the push
+  ran in the same chain; its `&&` chain was safe against a FAILED push and
+  was no gate on what the rebase BROUGHT. Both boxes now run the check as
+  its own call and read it before the push runs as another, or chain only
+  on an exit code.
 - A dry run exercises the same modality as the real payload, not
   merely the same endpoint, and a route on the live engine is
   exercised first with the exact shape production would send, never

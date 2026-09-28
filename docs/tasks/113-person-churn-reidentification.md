@@ -1527,6 +1527,25 @@ seven days past the landing and reported with max(ts) beside it. gx10-2's
 step line repeated "muted since 05:18:56Z"; corrected to it: the mute that
 stands is 09:05:02Z after three speaking windows.
 
+## gx10-2 PUSHED ON A VOIDED RECEIPT at 13:07:39Z (eed975e9); union receipt running after the fact (2026-09-28 13:12Z record; self-report)
+
+The push chain `git fetch && echo incoming && git log --name-only ... | grep
+-v docs/ ; git pull --rebase && git push && merge-base` printed the four code
+files the rebase brought (gx10-1's swallow row: brain/app.py,
+brain/row_keys.py, tests/rules/test_row_keys.py,
+tests/rules/test_swallowed_exception.py) and pushed anyway; the receipt
+(6,753, EXIT 0 at 13:07:22Z) was on gx10-2's tree before that code existed.
+The same fault gx10-1 hit at 10:58Z from the other side, after gx10-2 had
+written that its own chain was safe: safe against a failed push, no gate on
+what the rebase brought. origin/main eed975e9 carries the swallow row plus
+touch_hz and the 16b correction; `make lint && make test-orders` on exactly
+that tree launched 13:07:54Z
+(~/bench-archive/113/union_after_push_20260928T130754Z.log). Nothing
+deployed; touch_hz is staged and imported by no unit. A red is fixed forward
+on origin, never rewritten. gx10-1 told before any restart on that hash. The
+habit from it: the incoming-code check is its own call, read, then the push
+is another; or the chain gates on an exit code, never a printed listing.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

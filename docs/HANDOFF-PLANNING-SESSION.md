@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 13:12Z: gx10-2 pushed touch_hz and the 16b correction on a voided receipt (eed975e9, 13:07:39Z): its incoming-code check printed gx10-1's four swallow-row files and the push ran in the same chain, the fault gx10-1 hit at 10:58Z from the other side; union receipt running after the fact, nothing deployed, gx10-1 warned. CLAUDE.md line extended
+
 ## 2026-09-28 12:18Z: the swallow row LIVE (brain restarted 11:44:08Z, child 3873471; first-minute warnings 0). THE HEAD TAP WORKED: double_tap at 11:44:21.609Z unmuted the robot, writer brain.body (entry 17 delivered). Correction from gx10-1: the tzinfo exception fired on THREE of the ten row-less boots (48 = 3 x 16 per boot; last warning 09-26T04:04:50); the other seven had nothing to seal because the mic was muted; the reseed clause has FOUR states and a lone ABSENT is not a fault (CLAUDE.md and task 111 corrected). Six worktrees next
 
 ## 2026-09-28 11:00Z: gx10-1 pushed the swallow row (2d62f8f2) past a printed listing of four code files a rebase brought in; the union is on origin on no joint receipt; all four gates retaken on 2d62f8f2 (receipt-union2), brain restart HELD on it; the wrong push stays in the log. CLAUDE.md: a printed listing is not a gate; the push chains on the union check, which counts rather than grep -q in a pipe
