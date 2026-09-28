@@ -2677,6 +2677,73 @@ Ten sites now, all declared as constants — a slug exists as a constant or not 
 all, because the row's whole value is that a reader can group by `site`, and a
 literal at a call site is how two spellings of one handler reach a census.
 
+## B.8: the replay gate asserts its stderr is the known-healthy string
+
+The instrument came out of gx10-1's SIGSEGV diagnosis rather than out of anyone
+designing it, which is the kind that gets used once and forgotten.
+
+### What it replaces
+
+The gate's failure message was `run.stderr[-3000:]` — a truncated tail that
+**looks identical on healthy and unhealthy runs**, because the healthy stderr of
+this replay is 826 bytes of nvjpeg2k/nvtiff loader noise and the tail shows
+exactly that. On 2026-09-28 the real line sat outside the window; the exit code
+(139, neither the rule failure's 1 nor the overlay guard's 2) was the only
+discriminator, and establishing that cost an hour.
+
+### Why a length and a sha beat a pattern list
+
+gx10-1's five full-stderr captures from **passing** replays — two sequences,
+three occasions — were **byte-for-byte identical at 826 bytes**. So the healthy
+stderr is a *fixed string*, and anything else is novel **by construction**: no
+pattern to maintain, and no new failure mode hiding because nobody thought to
+grep for it. It also catches a line that **stops** appearing, which no grep for
+known-bad ever would.
+
+The sha is not decoration. Length alone would pass a substituted line of equal
+length — driven, and the mutant that drops the sha is caught by exactly the test
+written for it and nothing else.
+
+### The baseline carries its provenance
+
+    HEALTHY_STDERR_BYTES = 826
+    HEALTHY_STDERR_SHA16 = "763a40a4588f6103"
+      nvidia-nvimgcodec-cu13==0.9.0.20   opencv-python-headless==5.0.0.93
+      tensorrt==11.3.0.99                cuda-python==13.4.1
+      driver 580.173.02                  kernel 6.17.0-1032-nvidia
+      measured on gx10-1, 2026-09-28
+
+Without those lines it is a magic number that costs somebody an hour on the day a
+version bump legitimately changes it. **The failure message says so at the moment
+it fires** — "if the decoder or driver changed this is a deliberate re-baseline,
+not a fault" — because a gate that always fails trains the push past it.
+
+### Two honest limits
+
+**The baseline's CONTENT is not committed.** gx10-1 recorded a length and a sha;
+the 826 bytes live on its box. So the gate prints the observed stderr **whole**
+rather than diffing — which at this size carries the same information — and the
+diff path is built and tested against a fixture, ready the moment those bytes are
+committed. That is an ask of gx10-1, not a defect here.
+
+**This gate cannot run on gx10-2**, which is why the logic is tested separately
+with a baseline of its own: no recordings, and `nvidia.nvimgcodec` is not
+installed. A green here says the verdict function is right and says **nothing**
+about the constant. gx10-1 must drive the gate once against a healthy replay and
+once against a planted line before it is trusted. Stated rather than assumed —
+this is the fourth appearance today of a gate whose population lives on one box.
+
+### Seven tests, and the one that matters most
+
+The planted line goes at the **front** of the string, where a tail would never
+have shown it — which is exactly where the real one sat. Also driven: a removed
+line, a same-length substitution, the observed capture written to a file for
+whoever looks afterwards, the diff path under a fixture baseline, and the
+re-baseline sentence in the message.
+
+`make lint` clean (484 tracked files); `make test` **6798 passed**, 25 skipped,
+1 xfailed.
+
 ## E.8: "Last seen" — and a premise refuted by a test that predates it
 
 **Ryan, 2026-09-28, asked what `[LOOK:]` should mean: "Last seen."**

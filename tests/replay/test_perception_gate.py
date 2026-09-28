@@ -34,6 +34,7 @@ happened on this box.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import pathlib
@@ -54,6 +55,78 @@ SEQUENCES = {
 ARCHIVE = pathlib.Path("~/bench-archive/31").expanduser()
 
 UNIT = pathlib.Path(__file__).resolve().parents[2] / "deploy" / "perception.service"
+
+# --------------------------------------------------- the healthy-stderr baseline
+#
+# TASK 113: **THE HEALTHY STDERR OF THIS REPLAY IS A FIXED STRING**, and that is
+# a better instrument than any pattern list.
+#
+# It came out of gx10-1's diagnosis of a SIGSEGV on 2026-09-28 rather than out of
+# anyone designing it. Five full-stderr captures from PASSING runs -- two
+# sequences, three occasions -- were byte-for-byte identical at 826 bytes of
+# nvjpeg2k/nvtiff loader noise. So a run whose stderr is not 826 bytes has
+# something novel in it, WHATEVER the something is: no pattern to maintain, and
+# no new failure mode hiding because nobody thought to grep for it.
+#
+# What this replaces: `run.stderr[-3000:]`, a truncated tail that looks identical
+# on healthy and unhealthy runs. On the segfault it showed the usual noise and
+# the real cause was outside the window; the exit code (139, neither the rule
+# failure's 1 nor the overlay guard's 2) was the only discriminator, and finding
+# that cost an hour.
+#
+# **THE BASELINE IS FOR ONE DECODER BUILD AND ONE DRIVER**, recorded here with
+# what produced it so the day it legitimately changes is a deliberate
+# re-baselining and not an hour spent on a diff that is really a version bump:
+#
+#     nvidia-nvimgcodec-cu13==0.9.0.20   opencv-python-headless==5.0.0.93
+#     tensorrt==11.3.0.99                cuda-python==13.4.1
+#     driver 580.173.02                  kernel 6.17.0-1032-nvidia
+#     measured on gx10-1, 2026-09-28
+HEALTHY_STDERR_BYTES = 826
+#: sha256 of those bytes, first 16 hex as gx10-1 recorded it.
+HEALTHY_STDERR_SHA16 = "763a40a4588f6103"
+#: The baseline's CONTENT is not committed (the bytes live on gx10-1). With it
+#: this gate would print a DIFF; without it it prints the observed stderr IN
+#: FULL, which at this size is the same information and never truncated.
+HEALTHY_STDERR_FILE = UNIT.parents[1] / "bench" / "113" / "gx10-1" / "healthy-replay-stderr.txt"
+
+
+def _stderr_verdict(stderr: str, where: pathlib.Path, *,
+                    expect_bytes: int = HEALTHY_STDERR_BYTES,
+                    expect_sha16: str = HEALTHY_STDERR_SHA16,
+                    baseline_file: pathlib.Path | None = None) -> str:
+    """"" when the stderr is the known-healthy string, else what changed.
+
+    Never truncates: the healthy string is 826 bytes, so an unhealthy one is
+    worth printing whole. A tail is what hid the cause on 2026-09-28.
+    """
+    raw = stderr.encode("utf-8", "replace")
+    sha16 = hashlib.sha256(raw).hexdigest()[:16]
+    if len(raw) == expect_bytes and sha16 == expect_sha16:
+        return ""
+    where.write_bytes(raw)
+    lines = [
+        f"stderr is not the known-healthy string: "
+        f"{expect_bytes} -> {len(raw)} bytes, "
+        f"sha16 {expect_sha16} -> {sha16}",
+        f"(captured whole at {where})",
+        "IF THE DECODER OR DRIVER CHANGED this is a deliberate re-baseline, not "
+        "a fault: the versions the baseline was measured on are recorded beside "
+        "HEALTHY_STDERR_BYTES above.",
+    ]
+    base_file = HEALTHY_STDERR_FILE if baseline_file is None else baseline_file
+    if base_file.is_file():
+        import difflib
+        base = base_file.read_text("utf-8", "replace").splitlines()
+        lines += ["--- diff against the baseline ---"]
+        lines += list(difflib.unified_diff(
+            base, stderr.splitlines(), "healthy", "observed", lineterm=""))
+    else:
+        lines += [f"(no baseline content at {base_file}, so the "
+                  f"observed stderr is printed in full rather than diffed)",
+                  "--- stderr, whole ---", stderr]
+    return "\n".join(lines)
+
 
 #: A replay is not a latency measurement and the models are loaded cold, so the
 #: budget is generous; it exists to fail a hang, not to time anything.
@@ -102,9 +175,25 @@ def test_the_recorded_sequence_replays_clean(tmp_path, name, frames):
     # The replay's own guard (task 35, `tick.py::_replay`) returns 2 and writes
     # no report when the detector ran on no fresh frame. Surface its words: it
     # names the overlay, which is the thing most likely to be wrong.
+    # TASK 113: the stderr verdict is computed FIRST and carried into both
+    # assertions, because the two failures want it for different reasons -- a
+    # non-zero exit wants to know whether the stderr was also novel, and a CLEAN
+    # exit with novel stderr is a change nothing else in this gate would see.
+    verdict = _stderr_verdict(run.stderr, tmp_path / f"{name}.stderr.txt")
+
+    # The replay's own guard (task 35, `tick.py::_replay`) returns 2 and writes
+    # no report when the detector ran on no fresh frame. Surface its words: it
+    # names the overlay, which is the thing most likely to be wrong. The EXIT
+    # CODE is the discriminator -- 1 is a rule failure, 2 is that guard, and on
+    # 2026-09-28 a 139 (SIGSEGV) was neither.
     assert run.returncode == 0, (
         f"`{' '.join(cmd)}` exited {run.returncode}\n"
-        f"--- stderr tail ---\n{run.stderr[-3000:]}")
+        + (verdict or f"stderr is the known-healthy {HEALTHY_STDERR_BYTES} "
+                      f"bytes, so the failure is not visible there"))
+
+    # A run can exit 0 and still have said something new. Nothing else here
+    # would notice.
+    assert not verdict, verdict
     assert report.is_file(), f"no report written to {report}"
 
     data = json.loads(report.read_text(encoding="utf-8"))
