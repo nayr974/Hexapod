@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 10:10Z: the citation sweep RE-RULED: gx10-2 rebuilt the population (about 440 sites naming twelve upstream files, not 94; local-looking names do not make citations local), so a mechanical sweep lies both ways; ruled: convention for NEW code citations, docs/rules untouched (headers name the tree), replay.py's four marked now, others as a failing gate sends a reader to them. My sweep ruling withdrawn; CLAUDE.md rewritten
+
 ## 2026-09-28 10:04Z: the swallow row built red-then-green on gx10-1 (4 files, +594, 12 tests through the real handlers; held unapplied). Ruled: instrument app.py:2715 (a THIRD swallower of the 09-25 TypeError, 45 of 48 lines, set readiness anyway; "two handlers" corrected to three in CLAUDE.md and task 111) and :4331 (the reseed row's write failure at DEBUG, the hole under the new 5 s clause), four more named uninstrumented; store.md gains the contract line in the same change. Worktree gap: a worktree run resolved the LIVE package through the venv's .pth; PYTHONPATH plus a __file__ assertion is now the rule; gx10-1 to list today's worktree verdicts as confirmed or not
 
 ## 2026-09-28 10:01Z: gx10-2's second test-clock reading green (5 artefacts per offset, none new, none stopped); its anchored-FAILED grep read 3 on the clean run because test-clock's expected state is five failures, now a CLAUDE.md line (the verdict line is that gate's instrument). Census note's orders receipt running, push then the citation sweep

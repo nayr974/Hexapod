@@ -1220,8 +1220,17 @@ other worker's box; a brief names the box it is for.
   report that replay.py's `room_model.py:85` was "three weeks out of date"
   was one command from a repair that would have re-pointed four of 94 such
   citations at a local file that does not exist (task 113 B.5, gx10-2; the
-  check cost one `head -30` of docs/rules/perception.md). Upstream citations
-  carry the repo name at the site (`RRRobot room_model.py:85`).
+  check cost one `head -30` of docs/rules/perception.md). A NEW upstream
+  citation in code carries the repo name at the site (`RRRobot
+  room_model.py:85`); the existing ones are NOT swept: the population is
+  about 440 sites naming at least twelve upstream files (348 in code), not
+  the 94 a one-filename grep gave, and a name that exists locally
+  (presence.py, config.py, session.py, app.py) does not make its citation
+  local, so a mechanical sweep lies in both directions; docs/rules/ files
+  already name their source tree in their headers and are left alone;
+  code sites are marked as a reader is sent to them by a failing gate
+  (replay.py's four first), each with its context read (gx10-2, 2026-09-28,
+  its own correction of its own population).
   And a population is defined by cause, never cleaned by value: on
   2026-09-23 a refit of the first-clause conversion constants ran over
   every clause-0 row and tripled the fit's lower tail; a suspicious

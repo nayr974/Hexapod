@@ -1474,6 +1474,30 @@ check for test-orders and the wrong one for test-clock, whose expected state
 is five failures (CLAUDE.md). test-orders running on b9bf02a6 over 18da764c
 for the census note's push; lint clean; then the citation sweep.
 
+## The citation sweep RE-RULED on gx10-2's corrected population (2026-09-28 10:10Z record)
+
+"94 sites across 16 files" was a one-filename grep offered as a population
+(gx10-2's own words: the base-rate rule, committed in the message that asked
+for a ruling on it). Rebuilt from the definition: at least twelve upstream
+filenames cited, in .py alone excluding bench/: inner_voice.py 70,
+camera_worker.py 56, room_model.py 52, audio_subprocess.py 47,
+audio_coordinator.py 37, cortex_client.py 29, debug_http.py 15, realtime.py
+15, core_tools.py 12, brain_bridge.py 9, daemon_main.py 6: 348 in code plus
+about 90 in docs/rules/, roughly 440. And the classification cannot be done
+by filename: presence.py (175 citations) exists locally at
+brain/src/brain/mind_loop/presence.py and is a plausible upstream name, as
+are config.py, session.py, app.py and main.py; a mechanical sweep has a
+silent error in both directions (a local site marked RRRobot is a lie a
+reader cannot catch, an upstream one left bare is the original trap), so it
+is 440 judgements with context, a day and not an hour. RULED as gx10-2
+proposes: the convention applies to NEW citations in code; docs/rules/*.md
+are left alone (their headers name the source tree and commit); code sites
+are marked as a reader is sent to them by a failing gate, replay.py's four
+now, others as hit, each with its context read and stated. The earlier
+sweep ruling is withdrawn; CLAUDE.md's line rewritten to this. The check
+that would have caught the 94: rebuild the population from the definition
+before quoting its size.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
