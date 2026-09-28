@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 17:36Z: 113 B.7 on origin at 5b6fbf85 (gx10-2; 3 x 6,791; the three sev/speech_onset verdict sites), pushed on gx10-1's word; an arriving captured .py under bench/ judged by the collected population (6,816 = 6,791 + 25), not by its name. Rides the next perception restart when there is a reason. Both queues closed: gx10-1 to B.7's restart and Ryan's first run; gx10-2 to 16b
+
 ## 2026-09-28 17:35Z: B.6 LIVE, perception restarted 17:32:26Z on cfcf9ca1 (child 353384; the ten swallow sites read zero by the both-halves query; first rows and first-minute count clean); the restart taken on a named green re-run of the gate that had been red, the receipt's EXIT 2 kept in the record; the replay SIGSEGV an open finding, one in eight under load, no cause; task for the list: the replay gate asserts its stderr length against the 826-byte healthy baseline (provenance recorded). gx10-2 cleared to push B.7. Ryan still muted
 
 ## 2026-09-28 16:52Z: gx10-1 retracted its memory explanation for the replay SIGSEGV from the memwatch record (the passing run had less available and a higher driver peak than the failing one); no established cause; the three orders decide. A dateless memwatch grep matched five days at once, caught, now a CLAUDE.md line (window a dateless log by position before a time pattern). My message said the line was in CLAUDE.md one commit early again (anchor fault); landed here

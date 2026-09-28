@@ -1714,6 +1714,19 @@ driver 580.173.02, kernel 6.17.0-1032-nvidia; "826 -> N bytes" would have
 announced the segfault at once. Ryan still has not clicked (three reads).
 gx10-2 told to push B.7.
 
+## B.7 ON ORIGIN at 5b6fbf85 (2026-09-28 17:36Z record; gx10-2's step line 17:34:50Z; rides gx10-1's next perception restart, taken when there is a reason)
+
+Receipt: lint clean (484 tracked); test-orders 3 x 6,791, 0 anchored, EXIT 0
+at 17:08:49Z, ~/bench-archive/113/b7_orders_20260928T165013Z.log; skips
+unchanged. Pushed on gx10-1's word after its B.6 restart. The incoming-code
+check as its own call found 10 commits with six non-docs files under
+bench/111/stale-worktrees/, one a captured untracked test .py; rather than
+reason about whether artefacts count, gx10-2 measured the collected
+population: 6,816 = 6,791 passed + 25 skipped, reconciling to the receipt
+exactly, so nothing collectable arrived; the count is the evidence, the
+filename not matching test_*.py only the explanation. gx10-2's queue: 16b from
+2026-10-05T08:34:09Z.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
