@@ -1321,7 +1321,8 @@ def build_stages(
             # assembly left as the only one. The watch period is the abort's
             # latency and is a knob for the same reason the low-fire gate
             # became one: changing it should not be a code edit and a restart.
-            sev = SevStage(faces, client=sev_client, pose=pose, persons=persons,
+            sev = SevStage(faces, client=sev_client, swallowed=swallowed,
+                           pose=pose, persons=persons,
                            store=sink, clock=clock, wall=wall,
                            lowfire_needs_presence=_env_on(
                                LOWFIRE_PRESENCE_ENV, LOWFIRE_NEEDS_PRESENCE),

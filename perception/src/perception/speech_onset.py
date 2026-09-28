@@ -67,7 +67,9 @@ from .row_keys import (
     ONSET_SESSION_ID,
     ONSET_VERSION,
     ONSET_WRITTEN_WALL,
+    SWALLOWED_SITE_ONSET_VERDICT,
 )
+from .swallow import no_swallow_recorder
 
 __all__ = [
     "NOT_BUSY_OFF",
@@ -191,7 +193,12 @@ class OnsetReader:
     """
 
     def __init__(self, path: str | None = None, *, enabled: bool = True,
-                 now: Any = time.time, stale_s: float = STALE_S) -> None:
+                 now: Any = time.time, stale_s: float = STALE_S,
+                 swallowed: Any = None) -> None:
+        #: TASK 113 B.7: injected, defaulting to a no-op. This reader holds no
+        #: store, and `_verdict` decides NOT BUSY on a torn read -- the
+        #: direction that lets the consumer proceed, which nobody notices.
+        self._swallowed = swallowed or no_swallow_recorder
         self.path = path or default_state_path()
         self.enabled = bool(enabled)
         self._now = now
@@ -257,7 +264,8 @@ class OnsetReader:
             return OnsetState(False, error or NOT_BUSY_UNREADABLE)
         try:
             obj = json.loads(raw.decode("utf-8"))
-        except Exception:  # noqa: BLE001 -- a torn or truncated read is not busy
+        except Exception as exc:  # noqa: BLE001 -- a torn read is not busy
+            self._swallowed(SWALLOWED_SITE_ONSET_VERDICT, exc)
             return OnsetState(False, NOT_BUSY_UNPARSEABLE)
         if not isinstance(obj, dict) or obj.get(ONSET_VERSION) != ONSET_SCHEMA:
             return OnsetState(False, NOT_BUSY_SCHEMA)

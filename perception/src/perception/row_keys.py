@@ -1372,7 +1372,8 @@ SWALLOWED_EXC_SHA8 = "exc_sha8"
 #: copy gives: the number and that row's `ts` must name the same instant.
 SWALLOWED_SINCE_START_S = "since_start_s"
 
-#: THE SEVEN HANDLERS INSTRUMENTED, by the criterion stated in results 113: the
+#: THE TEN HANDLERS INSTRUMENTED (seven in B.6, three in B.7), by the criterion
+#: stated in results 113: the
 #: handler swallows, it protects a tick or a stage rather than a tool or a probe,
 #: and it is INVISIBLE in the deployed log (silent, or debug which the unit does
 #: not emit). Each of these DECIDES something rather than returning a value a
@@ -1390,6 +1391,29 @@ SWALLOWED_SITE_HEAD_IDLE_RUNS = "ingest_head.idle.runs"
 SWALLOWED_SITE_HEAD_IDLE_TURNS = "ingest_head.idle.turns"
 SWALLOWED_SITE_HEAD_FETCH = "ingest_head.fetch"
 
+#: TASK 113 B.7. The three the B.6 pass left out and the re-read put back.
+#:
+#: `sev.speech_busy` was NAMED in B.6's ranked list as above the cut and excluded
+#: by that change's size rather than by the criterion -- the exact twin of
+#: `gist.speech_busy`, which was instrumented.
+#:
+#: The other two were excluded on a reason that did not survive checking.
+#: B.6 said they "return a named verdict the caller propagates"; what they really
+#: do is feed a PUBLISHED COUNTER (`PAUSE_UNPARSEABLE` -> `read_errors`
+#: `sev.py:867` and `c.pause_errors` `:2721`; `NOT_BUSY_UNPARSEABLE` ->
+#: `read_errors`, published by `describe()` `speech_onset.py:304`). **That is not
+#: a reason to exclude them, because the instrumented sites have counters too**
+#: -- `gist.busy` increments `read_errors` and `gist.speech_busy` increments
+#: `c.yield_errors`. A counter says A READ FAILED; the row says WHICH exception,
+#: with what identity, how long after start. A counter cannot tell a store socket
+#: that vanished from a schema that changed.
+#:
+#: Both of these decide in the direction that KEEPS WORK HAPPENING -- not paused,
+#: not busy -- which is the direction nobody notices.
+SWALLOWED_SITE_SEV_SPEECH_BUSY = "sev.speech_busy"
+SWALLOWED_SITE_SEV_PAUSE_VERDICT = "sev.pause_verdict"
+SWALLOWED_SITE_ONSET_VERDICT = "speech_onset.verdict"
+
 #: **`room.frame_luma` WAS THE EIGHTH AND IS NOT INSTRUMENTED.** It met two of
 #: the three tests -- it swallows, and it logs at debug which the deployed unit
 #: does not emit -- and failed the one that matters: it does not DECIDE. Its own
@@ -1405,6 +1429,8 @@ SWALLOWED_SITES: frozenset[str] = frozenset({
     SWALLOWED_SITE_GIST_SPEECH_BUSY, SWALLOWED_SITE_GIST_ROOM_ACTIVE,
     SWALLOWED_SITE_HEAD_IDLE_RUNS, SWALLOWED_SITE_HEAD_IDLE_TURNS,
     SWALLOWED_SITE_HEAD_FETCH,
+    SWALLOWED_SITE_SEV_SPEECH_BUSY, SWALLOWED_SITE_SEV_PAUSE_VERDICT,
+    SWALLOWED_SITE_ONSET_VERDICT,
 })
 
 #: `"ts"` is spelled as a literal for the reason `GENERIC_KEYS` names: it is a

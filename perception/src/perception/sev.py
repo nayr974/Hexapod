@@ -98,6 +98,8 @@ from .row_keys import (
     SEV_SILENT,
     SEV_SKIPPED_LOWMOTION_ABSENT,
     SEV_SKIPPED_MOTION_ABSENT,
+    SWALLOWED_SITE_SEV_PAUSE_VERDICT,
+    SWALLOWED_SITE_SEV_SPEECH_BUSY,
 )
 from .speech_onset import (
     NOT_BUSY_SCHEMA,
@@ -105,6 +107,7 @@ from .speech_onset import (
     OnsetReader,
     OnsetState,
 )
+from .swallow import no_swallow_recorder
 
 log = logging.getLogger(__name__)
 
@@ -823,7 +826,10 @@ class PauseReader:
 
     def __init__(self, path: str | None = None, *, enabled: bool = True,
                  now: Callable[[], float] = time.time,
-                 max_s: float = PAUSE_MAX_S) -> None:
+                 max_s: float = PAUSE_MAX_S, swallowed: Any = None) -> None:
+        #: TASK 113 B.7: injected. `_verdict` decides NOT PAUSED on a torn read,
+        #: so SEV keeps running -- the direction nobody notices.
+        self._swallowed = swallowed or no_swallow_recorder
         self.path = path or default_pause_path()
         self.enabled = bool(enabled)
         self._now = now
@@ -876,7 +882,8 @@ class PauseReader:
             return PauseState(False, error or PAUSE_ABSENT)
         try:
             obj = json.loads(raw.decode("utf-8"))
-        except Exception:  # noqa: BLE001 -- a torn or truncated read is not a pause
+        except Exception as exc:  # noqa: BLE001 -- a torn read is not a pause
+            self._swallowed(SWALLOWED_SITE_SEV_PAUSE_VERDICT, exc)
             return PauseState(False, PAUSE_UNPARSEABLE)
         if not isinstance(obj, dict) or obj.get("v") != PAUSE_VERSION:
             return PauseState(False, PAUSE_SCHEMA)
@@ -2306,6 +2313,7 @@ class SevStage:
     name = "sev"
 
     def __init__(self, faces: Any, *, client: TierAClient | None = None,
+                 swallowed: Any = None,
                  pose: Any = None, persons: Any = None, store: Any = None,
                  clock: Callable[[], float] = time.monotonic,
                  wall: Callable[[], float] = time.time,
@@ -2335,6 +2343,9 @@ class SevStage:
                  # back to a stage that never looks at the file at all.
                  pause: Any = None, pause_enabled: bool = True,
                  start: bool = True) -> None:
+        #: TASK 113 B.7: injected, defaulting to a no-op, and passed to the
+        #: readers this stage builds so the one recorder reaches them.
+        self._swallowed = swallowed or no_swallow_recorder
         self.faces = faces
         self.pose = pose
         self.persons = persons
@@ -2451,7 +2462,8 @@ class SevStage:
         if onset is not None:
             self.onset: Any = onset
         elif onset_enabled:
-            self.onset = OnsetReader(os.environ.get(ONSET_PATH_ENV) or None)
+            self.onset = OnsetReader(os.environ.get(ONSET_PATH_ENV) or None,
+                                     swallowed=self._swallowed)
         else:
             self.onset = OnsetReader(enabled=False)
         # -- TASK 106 PART D.4: the runtime pause ------------------------
@@ -2459,7 +2471,8 @@ class SevStage:
             self.pause: Any = pause
         elif pause_enabled:
             self.pause = PauseReader(os.environ.get(PAUSE_PATH_ENV) or None,
-                                     now=self._wall)
+                                     now=self._wall,
+                                     swallowed=self._swallowed)
         else:
             self.pause = PauseReader(enabled=False)
         #: The last read, so `describe()` reports the state the tick saw
@@ -3079,6 +3092,7 @@ class SevStage:
             busy, reason, detail = self.speech.busy()
         except Exception as exc:  # noqa: BLE001 -- a probe never kills a tick
             c.yield_errors += 1
+            self._swallowed(SWALLOWED_SITE_SEV_SPEECH_BUSY, exc)
             return True, "probe_error", {"error": f"{type(exc).__name__}: {exc}"}
         if reason == "store_unreadable":
             c.yield_errors += 1

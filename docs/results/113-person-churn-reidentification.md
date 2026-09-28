@@ -2544,11 +2544,26 @@ make the set a round eight.
   instrumented. **This is the first site of the next pass**, and it is not here
   because it failed the criterion but because seven was the size of this change.
 
-**Returns a named verdict the caller propagates (visible, if anyone reads the
-detail):** `gist.speaking_verdict` (`SPEAKING_SCHEMA_UNKNOWN`),
-`sev._verdict` (`PAUSE_UNPARSEABLE`), `sev._presence` ×2 (`PRESENCE_UNREADABLE`),
-`sev._actor` (`source: unreadable`), `speech_onset._verdict`
-(`NOT_BUSY_UNPARSEABLE`).
+**Returns a named verdict the caller propagates** — `gist.speaking_verdict`
+(`SPEAKING_SCHEMA_UNKNOWN`), `sev._verdict` (`PAUSE_UNPARSEABLE`),
+`sev._presence` ×2 (`PRESENCE_UNREADABLE`), `sev._actor` (`source: unreadable`),
+`speech_onset._verdict` (`NOT_BUSY_UNPARSEABLE`).
+
+> **CORRECTED IN B.7, and the correction is the interesting part.** Traced, what
+> those verdicts really do is feed a **published counter** — `PAUSE_UNPARSEABLE`
+> into `read_errors` (`sev.py:867`) and `c.pause_errors` (`:2721`),
+> `NOT_BUSY_UNPARSEABLE` into `read_errors`, published by `describe()`
+> (`speech_onset.py:304`). **That was never a reason to exclude them, because the
+> sites B.6 instrumented have counters too**: `gist.busy` increments
+> `read_errors` and `gist.speech_busy` increments `c.yield_errors`. So one
+> property excluded two handlers while two others were instrumented with it.
+>
+> The distinction actually being relied on — and the one gx10-1's gateway row
+> rests on — is that **a counter says A READ FAILED and the row says WHICH
+> exception, with what identity, how long after start**. A counter cannot tell a
+> store socket that vanished from a schema that changed. `sev._verdict` and
+> `speech_onset._verdict` are instrumented in B.7 on that reading; the rest of
+> this group stays out on the clause below.
 
 **Returns a value the caller can see:** `faces_stage.tile_sharpness`,
 `faces_stage._tile`, `frame_snapshot.__call__`, `mint_crops.face_box`,
@@ -2608,6 +2623,59 @@ the recorder's own handler logs and does nothing else.
 
 `make lint` clean (482 tracked files); `make test` **6787 passed**, 25 skipped,
 1 xfailed. Staged for the next perception restart, not a restart of its own.
+
+## B.7: the three B.6 left out, and why two of them should not have been
+
+### `sev.speech_busy` — named above the cut, and now in
+
+B.6's ranked list said it was excluded by that change's **size** and not by the
+criterion: it returns `(True, 'probe_error', …)`, is silent, and decides — SEV
+yields. It is the exact twin of `gist.speech_busy`, which B.6 instrumented.
+
+### `sev.pause_verdict` and `speech_onset.verdict` — the reason that did not survive
+
+Both were excluded in B.6 for "returning a named verdict the caller propagates".
+On a re-read that is not what disqualifies them, and nothing does: they feed
+published counters, and **so do the handlers B.6 instrumented**. The correction is
+recorded in B.6's list above rather than quietly fixed here.
+
+Both **decide in the direction that keeps work happening** — a torn pause file
+reads NOT PAUSED so SEV keeps running, a torn onset file reads NOT BUSY so the
+consumer proceeds. That is the direction nobody notices, which is exactly the
+tzinfo shape: the robot carries on, and the only sign is a counter that says a
+read failed without saying what failed or when.
+
+### Still out, on the criterion's real clause
+
+`sev._presence` ×2, `sev._actor` and `sev._pose_px` hand the **caller** a value —
+`(None, PRESENCE_UNREADABLE)`, a dict saying `source: unreadable`, `None` — and
+let it decide. They do not decide themselves. Checked rather than carried over.
+
+### The census counts its own instrument
+
+Re-run after B.6 landed: **80 handlers, 75 swallow**, up one from 79/74, with a
+new entry at log level `error` — `SwallowRecorder.__call__`'s own guard. That is
+correct and worth stating: the recorder's handler *is* an `except Exception` that
+swallows, deliberately, because it is called from inside handlers whose contract
+is that the caller never sees a failure. It logs at ERROR, the level the publish
+step line's first-minute count reads, which is why it is the only entry at that
+level. The silent count is unchanged at 25 — the instrumented handlers were
+already silent and still are, because a row is not a log line.
+
+### Seen to fail
+
+All three driven against mutants, each caught by its own site and nothing else:
+
+    assert [] == ['sev.speech_busy']
+    assert [] == ['sev.pause_verdict']
+    assert [] == ['speech_onset.verdict']
+
+`.pyc` dropped and mtimes pushed forward first (task 112 C.6), files restored and
+re-run green afterwards.
+
+Ten sites now, all declared as constants — a slug exists as a constant or not at
+all, because the row's whole value is that a reader can group by `site`, and a
+literal at a call site is how two spellings of one handler reach a census.
 
 ## E.8: "Last seen" — and a premise refuted by a test that predates it
 

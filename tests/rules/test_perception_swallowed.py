@@ -203,3 +203,62 @@ def test_since_start_is_zeroed_at_tick_started_not_at_construction():
     clock[0] = 131.5
     rec("x", ValueError("y"))
     assert rows[0][pk.SWALLOWED_SINCE_START_S] == 1.5
+
+
+# ------------------------------------------------------ B.7: the other three
+#
+# The site B.6's ranked list named as above the cut, plus two whose B.6
+# exclusion did not survive being checked. B.6 said they "return a named verdict
+# the caller propagates"; what they really do is feed a PUBLISHED COUNTER --
+# and so do the sites B.6 instrumented (`gist.busy` -> `read_errors`,
+# `gist.speech_busy` -> `c.yield_errors`), so that was never a reason to treat
+# them differently. A counter says A READ FAILED; the row says WHICH exception,
+# with what identity, how long after start.
+
+
+def test_the_sev_speech_probe_writes_a_row_when_the_probe_raises(recorder, rows):
+    """The twin of `gist.speech_busy`, named in B.6 as the first site of the
+    next pass. It answers BUSY on a raising probe, so SEV yields -- silently."""
+    from perception.sev import SevStage
+
+    class Raises:
+        def busy(self):
+            raise RuntimeError("the speech probe is unreadable")
+
+    stage = SevStage(faces=None, swallowed=recorder, speech=Raises(), start=False)
+    busy, reason, _detail = stage._speech_busy()
+    assert busy is True and reason == "probe_error"
+    assert [r[pk.SWALLOWED_SITE] for r in rows] == [pk.SWALLOWED_SITE_SEV_SPEECH_BUSY]
+
+
+def test_the_pause_verdict_writes_a_row_on_a_torn_read(recorder, rows):
+    """**DECIDES IN THE DIRECTION NOBODY NOTICES**: a torn pause file reads NOT
+    PAUSED, so SEV keeps running. A silent failure here looks exactly like a
+    pause file that says "running"."""
+    from perception.sev import PAUSE_UNPARSEABLE, PauseReader
+
+    reader = PauseReader(enabled=False, swallowed=recorder)
+    state = reader._verdict(b"{ this is not json", None)
+    assert state.paused is False and state.reason == PAUSE_UNPARSEABLE
+    assert [r[pk.SWALLOWED_SITE] for r in rows] == [pk.SWALLOWED_SITE_SEV_PAUSE_VERDICT]
+
+
+def test_the_onset_verdict_writes_a_row_on_a_torn_read(recorder, rows):
+    """The same shape one file along: a torn onset file reads NOT BUSY, so the
+    consumer proceeds."""
+    from perception.speech_onset import NOT_BUSY_UNPARSEABLE, OnsetReader
+
+    reader = OnsetReader(enabled=False, swallowed=recorder)
+    state = reader._verdict(b"\xff not json either", None)
+    assert state.busy is False and state.reason == NOT_BUSY_UNPARSEABLE
+    assert [r[pk.SWALLOWED_SITE] for r in rows] == [pk.SWALLOWED_SITE_ONSET_VERDICT]
+
+
+def test_all_ten_sites_are_declared_and_none_is_a_literal():
+    """A site slug exists as a constant or not at all: the row's whole value is
+    that a reader can group by `site`, and a literal at a call site is how two
+    spellings of one handler end up in a census."""
+    assert len(pk.SWALLOWED_SITES) == 10
+    assert pk.SWALLOWED_SITE_SEV_SPEECH_BUSY in pk.SWALLOWED_SITES
+    assert pk.SWALLOWED_SITE_SEV_PAUSE_VERDICT in pk.SWALLOWED_SITES
+    assert pk.SWALLOWED_SITE_ONSET_VERDICT in pk.SWALLOWED_SITES
