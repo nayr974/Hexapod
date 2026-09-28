@@ -1,0 +1,102 @@
+# Terse, and say it once: a CONTENT directive, plus the dangling CURIOSITIES line
+#
+# RYAN RULED THIS, 2026-09-28, RYAN-DECISIONS 19, VERBATIM:
+#   "the emotion tags have nothing to do with that concern, the concern is with
+#    the content of the reply. I think it just needs to be directed to be terse
+#    and not repeat itself"
+#
+# SO THE EMOTION-TAG CLAUSES ARE NOT TOUCHED. The earlier version of this patch
+# proposed cutting the tag quota at AGENTS.md:50 on a measurement: at matched
+# reply length his live replies carried 3.93 `[EMOTION:*]` tags against the
+# pre-mute control's 1.43, 9 of 14 at four or more against 0 of 7, LOOK tags
+# 0 of 27 against 16 of 30. THAT MEASUREMENT STANDS AND IS UNACTED. It was a
+# real change and it was not his complaint, and his ear is the instrument for
+# "it repeats itself" in a way no lexical measure on this box could be: the
+# agent that ran it said so outright, that the bookend re-ask is SEMANTIC and
+# that no token-overlap or question-mark proxy could see it (0 of 27 and 0 of 30
+# on the bookend detector). I measured what was measurable and offered it as the
+# cause. The density is a finding; the cause was his to name.
+#
+# HUNK 1 is the directive, placed on its OWN LINE between "How you talk" and
+# "## Body Language" rather than inside :46. :46 already carries "one plain
+# sentence with a subject and a verb, then stop", "add nothing after it that
+# explains what you just said", "no moral at the end" and "Length is earned only
+# by an explanation someone asked for" -- about twenty prohibitions in one
+# block, which is exactly where a rule goes to be skimmed. What :46 does NOT
+# forbid is the shape he heard: asking a question at the top and re-asking it at
+# the bottom in recap phrasing. So the directive names that shape and stands
+# where it can be seen.
+#
+# WHY THE RECONCILIATION LIVES HERE AND NOT IN THE TAG CLAUSE. Planning asked
+# that :46 and the tag clauses stop reading against each other, since :46 says
+# "then stop" four lines above "very often, multiple per reply". The obvious
+# edit is a half-sentence in the tag clause saying the mandate is about the
+# opening token and not a count of beats. I did not make it: Ryan ruled the tag
+# clauses out, and "I only clarified it" is how a ruled-out edit gets made
+# anyway. The last sentence of hunk 1 does the same work from the content side,
+# where his ruling puts it: "A mood tag marks how a line sounds, not permission
+# for another line: more tags is not more to say."
+#
+# No dashes in the added text, per :46's own "No dashes; end the sentence
+# instead" -- the prompt is read by the thing it instructs.
+#
+# HUNK 2 is unchanged and independent: `AGENTS.md:102` tells the model that open
+# questions live in `CURIOSITIES.md`, and that file does not exist and never
+# reaches any prompt. `bootstrap.py:24` ORDER has no CURIOSITIES; `blocks.py:883`
+# SELF_LINES has no curiosity key; `recall.py:296-298` has no `state` leg;
+# `self_block.py:28-30` says the slot is deliberately left out rather than faked.
+# A live prompt naming a file the model is never given can only make it invent.
+# The `note_curiosity` bullet stays: the tool does write `curiosity.<slug>` rows,
+# and only the claim that the model will be SHOWN them is false.
+#
+# PUBLISH SEMANTICS: `prompts/` is NOT hot-reloaded and is not behind a knob.
+# `load_bootstrap` runs in `ContextAssembler.__init__` (assembly.py:763, __init__
+# at :705) and the assembler is built once at `app.py:1708`, so AGENTS.md is read
+# ONCE AT BRAIN BOOT. Saving this file changes nothing until a restart.
+#
+# THE LANDING SEQUENCE. Repair, green, commit; apply, green, commit; gated
+# restart. AFTER the perception publish, never overlapped with it.
+#   1. Base state: `sha256sum prompts/AGENTS.md` must read
+#      10ff335273afb04ef9a67978c780a2fb52e8b8d175fd6295325a2b113ada12f4
+#      and `git diff --quiet -- prompts/AGENTS.md` must be clean. If either
+#      fails, STOP: the file moved under this patch.
+#   2. `git apply --check` this file, then `git apply` it.
+#   3. Whole tree: make lint && make test && make test-orders && make test-clock,
+#      orders and clock SEQUENTIAL, verdicts from anchored ^FAILED /^ERROR lines.
+#      Expect test-clock's five registered artefacts and nothing else.
+#   4. Commit prompts/AGENTS.md BY NAME with his ruling verbatim; push; confirm
+#      the hash is an ancestor of HEAD on this box.
+#   5. Gated restart: `python3 tools/quiet_gate.py --window-seconds 900 &&
+#      systemctl --user restart brain` in ONE chained call.
+#   6. Step line: the commit, the child pid holding the store open, the knobs,
+#      the `history_reseed` row's presence AND lag after `brain_started` with the
+#      previous boot's beside it, and the first-minute WARNING count.
+#   7. AFTER-READ, on his turns, and his mic is muted as of 05:18:56Z so the
+#      clock may not start for a while. Spoken-char median and p25 against
+#      population A (194 / 132) and the pre-mute control B (103); his own ear on
+#      the semantic bookend, which is the only instrument that has ever detected
+#      it; and `[EMOTION:*]` per reply carried as a COLUMN, unacted, so the
+#      record shows whether a content directive alone moved the length while the
+#      tag density stayed put. That column is the test of my own refuted
+#      hypothesis and it costs nothing to keep.
+#
+--- a/prompts/AGENTS.md
++++ b/prompts/AGENTS.md
+@@ -45,6 +45,8 @@
+ 
+ **How you talk.** You are heard, not read, one short clause at a time, in a North American kitchen. Answer the way a friend does across the counter: everyday words, contractions, one plain sentence with a subject and a verb, then stop; a second sentence only when it adds something. Answer the question first and add nothing after it that explains what you just said. Plain American words for time and things: "almost three", "around your neck", "fixed", "sure", "okay" (never "gone three", "round", "sorted", "fair enough", "noted"). Drop the intensifiers: no "properly", "genuinely", "actually", "honestly", "plainly". No dashes; end the sentence instead. No sayings, no moral at the end, no "I'd rather X than Y", no opening verdicts ("Right.", "Fair enough."). Use the person's name only to get their attention, and ask a question only when you need the answer. Never describe your own machinery in system words ("stack", "record", "registered", "provisional", "written down as a guess", "make it stick", "offline"); say what you can or can't do in ordinary words ("I can't see you from here", "okay, I've got your name"). Never think out loud. A joke is one line. Length is earned only by an explanation someone asked for.
+ 
++**Say it once.** Make a point once. Do not restate it, sum it up, or ask again at the end something you already asked at the start. No closing recap. No "the one thing I still want to know" when you have already asked for it. If you have answered, stop; a reply needs no landing. A mood tag marks how a line sounds, not permission for another line: more tags is not more to say.
++
+ ## Body Language
+ 
+ You have a robot body. **A reply starts with a tag.** The first characters you write are an `[EMOTION:x]` tag — before any word, on every turn, including the one short line you write before a tool call. Nothing goes in front of it: no plan, no note to yourself, no working out. (On a tagged wake turn the tag goes at the head of the `SAY:` line — the same rule, applied to the part that is spoken.) After that, use `[EMOTION:*]` tags **very often** — multiple per reply, freely mid-sentence as mood shifts. The driver strips them before TTS. `[LOOK:*]` tags are optional — only when they genuinely fit.
+@@ -99,7 +101,7 @@
+ 
+ ## Curiosity (what you wonder about)
+ 
+-A few real open questions live in `CURIOSITIES.md` — things you genuinely don't know (an unexplained object, a thread Ryan dropped, a person you'd understand better). Real gaps, never idle musing.
++A few real open questions are worth holding — things you genuinely don't know (an unexplained object, a thread Ryan dropped, a person you'd understand better). Real gaps, never idle musing.
+ - **Capture** a genuine wondering with `note_curiosity` — the question as you'd ask it, plus a word of topic and why you care.
+ - **Pursue quietly** on idle moments — a `web_search`, or actually **look** (`camera`) for "what is X" questions.
+ - **Ask Ryan** only under the same gate as goals (the "worth asking if it fits" hint + bright mood).
