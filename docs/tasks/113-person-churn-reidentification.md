@@ -1186,9 +1186,23 @@ or conf < 0.25. The observed ~54 s horizon is something else; candidates:
 OBJECT_CAP = 200 with order="last_seen desc" (a CAP not a TTL: on a ~30k-row
 object table a busy detector fills the newest 200 with the last minute, so an
 hour-old desk is never a candidate); the Pi's own _try_object_look, not in
-this tree; or `located: false` read as the refusal. gx10-2 settles it with
-read-only SQL on the live store and records the mechanism in results 113
-before writing E.8. The planning session's "60 s" came from a worker report
+this tree; or `located: false` read as the refusal. CORRECTED 2026-09-28 05:37Z: the
+planning session wrote that gx10-2 would query the live store; gx10-2 never
+touches the brain's store and did not propose to. The split: gx10-1, if
+anyone, runs the one read-only query (age distribution of the newest 200
+kind=object entities rows; how many distinct objects are seen more recently
+than a typical desk), and E.8 does not wait on it; gx10-2 proves the cap
+deterministically on a seeded store (201 objects seen after the desk). The
+lead is weaker than it looks: perception UPDATES last_seen on an existing row
+rather than inserting per sighting, so the cap bites only if 200 DISTINCT
+objects were seen after the desk, which a room with a handful of objects
+never does; the 29,922-row table is the only reason to take it seriously.
+Results 113 records the mechanism as the code says it, and the relayed
+report read as a measurement as its own line. RULED: E.8 builds with
+last_bearing_age_s in the reply and the LOOK line, tests red first, and WITH
+an age cap at a stated constant with its reason ("last seen" uncapped aims
+the head at where a desk was last week; the 2026-09-26 handoff asked for the
+frame plus a cap); Ryan can move the constant. The planning session's "60 s" came from a worker report
 relayed into the handoff, not from a query it holds; the code read stands.
 Ryan's ruling ("last seen") is unaffected; the age goes in the tool's reply
 and the LOOK log line, which today prints yaw, frame, head yaw and pose age
