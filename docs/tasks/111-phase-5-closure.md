@@ -1109,6 +1109,32 @@ exist in one session (five PERCEPTION_* names, `state.body_pose`'s
 `env_file` and `touch_hz`), two in the last hour after writing the rule
 twice.
 
+## Gap 2 RETRACTED by its author; no body 0.8.5; the touch window runs on 0.8.4 (2026-09-28 06:28Z record)
+
+`HeadTouch.snapshot()` (body/src/body/motion/touch.py:623) opens "For
+/status, so a silent touch feature can be told from a broken one" and
+returns poll_s, max_cmd_speed, settle_s, samples, unsettled_samples, spikes,
+spikes_accel, spikes_pose, frames_sent, frames_dropped, read_errors, imu,
+pose, press_outstanding; `imu` and `pose` read "" for a channel not yet
+reached, "a different fact from absent"; app.py:1107-1110 says None means
+off or no motion system, while a feature up with nothing seen "reports
+zeros and its two channels' states". So `samples` is the poll counter,
+read_errors and frames_dropped the failure channels, press_outstanding a
+press in flight, and `poll_s` the LIVE rate from the producer, better than a
+configured `touch_hz` by the running-process rule. RULED: no body 0.8.5 for
+this; the window runs on the installed 0.8.4 wheel: uncomment BODY_TOUCH=1,
+gated app restart, read `touch_out` (samples rising, poll_s, read_errors 0,
+imu and pose states), then Ryan's first tap. `touch_hz` in masked_summary
+rides a later body change on its own merits. The window is INDEPENDENT of
+the perception publish (a Pi app restart against a gx10-1 unit) and goes
+first, since R2's duration is unknown and Ryan is present to tap; the two
+restarts do not overlap. The fault named by its author: a "nothing reports
+X" claim is a no-writer claim, established from the writer's source and
+never from the absence of a name on one surface; the key list catches a
+blank, the writer's source catches a false absence, and the two halves are
+one rule. The planning session's 0.8.5 ruling an hour earlier stood on the
+unread half.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

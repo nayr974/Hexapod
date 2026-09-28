@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 06:28Z: gap 2 retracted by gx10-1 (HeadTouch.snapshot publishes samples, read_errors, poll_s and channel states by design); my 0.8.5 ruling withdrawn; the touch window runs on the installed 0.8.4 (BODY_TOUCH=1 uncommented, gated app restart, touch_out read, Ryan's first tap) and goes FIRST, independent of the perception publish behind R2. CLAUDE.md: the key-list rule's second half, read the writer before asserting an absence
+
 ## 2026-09-28 06:19Z: the env-file question cleared (the shell reads the file; the None was a top-level read of nested fields); ruled: body 0.8.5 carries touch_hz on /status and a poll counter/last-poll stamp if touch_out cannot tell "no tap" from "producer never started", deployed with BODY_TOUCH=1 in one window after the perception publish. CLAUDE.md: the first move on an unfamiliar surface is its key list. Union receipt: the two replays fail deterministically across orders
 
 ## 2026-09-28 06:07Z: B.3/B.4 RED ON gx10-1 (the union rule's first real cost): both golden replays fail R2 on rows born tr: with a null pid, which is B.3's designed ladder; the replays skip on gx10-2 for want of the recordings, so its 6,736 could not see it (CLAUDE.md: a gate whose data lives on one box; a perception change lands only after gx10-1's replays; skips named in the summary; a truncated stderr tail is not the cause). gx10-2 owns the R2 update, red first on a keyless admission; gx10-1's green lands B.3/B.4, then the tzinfo push and the perception restart. Nothing published; perception on pre-B.3 code

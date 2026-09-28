@@ -1500,7 +1500,17 @@ other worker's box; a brief names the box it is for.
   twice; every one was a confident sentence about a quantity nobody was
   writing, and "the shell reads no env file" would have sent BODY_TOUCH
   down a different route (gx10-1). A caution after the count is reported is
-  too late; the key list comes first.
+  too late; the key list comes first. Its second half, broken in the same
+  breath: a "nothing reports X" claim is a no-writer claim and is
+  established from the WRITER'S SOURCE, never from a null on one surface.
+  The same session read `touch_out: null` and asserted the touch producer
+  published no liveness, and `HeadTouch.snapshot()` (touch.py:623) was
+  written for exactly that ("so a silent touch feature can be told from a
+  broken one": samples, read_errors, frames_dropped, poll_s, the two
+  channels' states); retracted by its author one read later, after the
+  planning session had ruled a wheel build, a deploy and a worktree on it.
+  List the keys before asserting a value; read the writer before asserting
+  an absence.
   The inverse, 2026-09-26: a reader that accepts only a LIST recorded
   "carries no list" about rows carrying every item it asked for, because
   `mind.opinions` and `conjectures` are dicts keyed by id (task 112 route
