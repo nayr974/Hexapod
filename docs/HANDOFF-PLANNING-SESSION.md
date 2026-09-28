@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 01:43Z: the MIC IS UNMUTED (gx10-1, through the console route, two clients took the frame, speech path answering). The 0.8.4 wheel on disk was stale (built before B.3 landed, version string matching, tree not); rebuilt. Ruled: deploy 0.8.4 with BODY_TOUCH OFF now under Ryan's verbal grant; the knob waits for a deploy he is present for (config.py's own condition: its failure mode is the robot muting itself), unless he says otherwise; then E.3
+
 ## 2026-09-28 01:40Z: RYAN RULED on decisions 1 to 11 (verbatim in RYAN-DECISIONS's Answered): the mint guard yes (B.3); the hold yes with the newcomer tension, so the window is a separate knob priced against look-alike strangers (B.4); bank sooner no; the wall picture is a record cover; the mic to be unmuted; the Pi permission granted verbally (gx10-1 attempts, stops on denial); E.8 last seen; 8, 9, 10 not yet. Both workers resumed with their briefs; the hourly check-in re-created
 
 ## 2026-09-27 17:26Z: 112 C.16 (gx10-2, 6d3715d4): six stale claims corrected by dated notes (perception.md row 114 stated a fixed defect as live; moved line citations; 481 not 477; 41 routes not 39; two unfiled section-7 citations); the nightly's hour confirmed correct as written. gx10-2 STOOD DOWN, nothing of its own running, checked by name. BOTH WORKERS ARE STOOD DOWN on Ryan's word; the hourly check-in is paused; the planning session goes quiet until he is back

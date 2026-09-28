@@ -723,6 +723,25 @@ running on purpose: the engine's own memwatch.sh (not gx10-1's; the
 instrument a GB10 load's cost is read from) and the robot (brain 767360,
 perception 1264518, NRestarts 0, gate OPEN). The hourly check-in is paused.
 
+## The mic unmuted; the 0.8.4 deploy ruled with BODY_TOUCH OFF (2026-09-28 01:43Z record; gx10-1)
+
+Unmuted through POST /api/robot/unmute (the action verified against
+ROBOT_ACTIONS first): state.mute `true` (brain.console, 2026-09-25T18:19:17.556Z)
+to `false` (brain.console, 2026-09-28T01:40:40.624Z); the frame taken by 2
+clients, so the body received it; STT and TTS answering. Ryan can talk to it.
+The 0.8.4 wheel on disk was STALE (built 09-24 04:33Z, eight source files
+newer, none of B.3 in it, the version string matching while the tree did
+not); rebuilt at 01:41Z (462,779 bytes), touch.py and BODY_TOUCH verified
+inside it, the stale one set aside. gx10-1 held the BODY_TOUCH half:
+config.py:371-379 says the knob goes on at a deploy Ryan is present for,
+because its failure mode is the robot muting itself while looking like a
+robot that is not listening, on a physical event nobody has reproduced
+through this code; he is not present and cannot run a command. RULED: deploy
+0.8.4 with BODY_TOUCH OFF (the code default) now under his verbal grant; the
+one env line waits for a deploy he is present for, unless he says otherwise
+(asked). Then E.3's daemon bind. Any classifier denial stops the deploy and
+is reported, never routed around.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
