@@ -11,6 +11,11 @@ each section.
 
 ## Open
 
+**Stood down 2026-09-28 19:5xZ on your word ("lets stand down any dev work for
+now"). Nothing runs on either box; the robot keeps what it has. Entries 20
+and 21 are the two that matter while stood down: the robot is muted by the
+phantom tap and one console click clears it.**
+
 ### 8. Your look at the new console
 **Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
 **What:** the organism view is live: Home with the six-domain map (World,
