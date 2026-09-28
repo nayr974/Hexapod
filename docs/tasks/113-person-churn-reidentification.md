@@ -1460,6 +1460,20 @@ miscitation ("results 113 Part A" for task 35 Part C's distribution), which
 sent gx10-1 to the wrong file. Queue: push 98d90e47 on gx10-1's word; the
 citation sweep; 16b's after-read when the mute lifts.
 
+## The second test-clock reading (2026-09-28 10:01Z record; gx10-2)
+
+make test-clock EXIT 0 at 10:00:16Z on 98d90e47 (15e6acb9 plus a
+comments-only commit, diff-verified): the 5 known artefacts and nothing else
+at +30, +180 and +400; none new, none stopped failing; log
+~/bench-archive/113/union_testclock_20260928T094144Z.log. Filed as the second
+reading; the gap was closed by gx10-1's receipt. A near-quote: `grep -cE
+'^(FAILED|ERROR) '` read 3 on the clean run, one per offset, all
+test_an_emitting_describe_writes_its_keyframe_under_tmp_path, a registered
+artefact echoed by the Makefile's tail -1; the anchored count is the right
+check for test-orders and the wrong one for test-clock, whose expected state
+is five failures (CLAUDE.md). test-orders running on b9bf02a6 over 18da764c
+for the census note's push; lint clean; then the citation sweep.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

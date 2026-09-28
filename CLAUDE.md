@@ -2005,7 +2005,13 @@ other worker's box; a brief names the box it is for.
   past" at every offset, the same signature as an aged literal (the two R2
   replays, 2026-09-28, gx10-1 nearly hunting a stamp in a file with none);
   the verdict is trusted, the attribution is checked against the unshifted
-  run on the same tree. And a
+  run on the same tree. And the anchored `^FAILED ` count is the right
+  check for a test-orders log and the WRONG one for a test-clock log, whose
+  expected state is five failures, not zero: on 2026-09-28 the grep read 3
+  on a clean run (one artefact echoed once per offset by the Makefile's
+  tail) and would have read 0 only if the artefacts had stopped failing,
+  the very condition the checker exists to catch (gx10-2); the gate's own
+  verdict line is the instrument for that log. And a
   loader's `expired: 0` is a convincing zero when the expiry happens in the
   QUERY (`last_seen >= cutoff`) and the counter sees only what arrives:
   persons_store dropped six banks that morning and reported none.
