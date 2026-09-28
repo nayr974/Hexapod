@@ -1634,6 +1634,31 @@ decide. Same row, same injected recorder, tests through the real handlers
 red first and against a mutant, the census script re-run. APPROVED; push on
 gx10-1's word after its B.6 restart, incoming-code check as its own call.
 
+## B.6's receipt RED on gx10-1, not restarted: a replay SIGSEGV under whole-tree load (2026-09-28 16:48Z record; gx10-1; B.7 held)
+
+make test EXIT 2 on cfcf9ca1: 1 failed, 6,788 passed, the failure
+test_the_recorded_sequence_replays_clean[34-c3-enter-dwell-leave-682], the
+replay subprocess exiting 139 (SIGSEGV), not 1 (a rule) nor 2 (the overlay
+guard); stderr carries `[ERROR] [nvimgcodec] Failed to retain CUDA primary
+context`, a CUDA resource failure and not the usual codec noise. Three signs
+it is the box, not B.6: only one of the two sequences failed (a deterministic
+defect in gist.py, ingest_head.py or tick.py would hit both); a standalone
+re-run of the failing sequence passed clean (exit 0, 5 of 5 rules) on the same
+HEAD; MemAvailable read 13 GiB of 121 with the engine holding about 84 GiB,
+and a primary-context retain is what fails when a second process cannot get a
+context while the engine has the GPU. NOT called transient on one re-run: a
+single pass shows non-determinism, not rarity, and the standalone run is a
+different condition (alone on the box) from the one that failed (spawned
+while the suite runs), the shared-input fault in a new dress. The evidence
+comes free: test-orders runs the suite three more times under the same load.
+IF the replays pass three times under load, the SIGSEGV is called a
+contention artefact WITH four samples behind it, make test re-run once for a
+clean green on the gate that failed, then the restart; IF it recurs, the
+finding is that the replay gate reds for reasons unrelated to the code under
+whole-tree load (a spurious red trains the push past it), and the gate needs
+to run serially or be robust to CUDA contention, a task before any perception
+publish. Perception untouched on child 3455906; gx10-2 holds B.7.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
