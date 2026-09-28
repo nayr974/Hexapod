@@ -1218,6 +1218,43 @@ and, since the bookend re-ask is semantic, his own ear; the emotion-tag
 density is read too, as a column and not a lever, so the record shows
 whether content alone moved the length.
 
+## OBJECT_CAP BUILT on gx10-2 (2026-09-28 08:14Z record; 0cbcbc44, push HELD until gx10-1's tzinfo push and restart are done)
+
+The horizon is one constant: `OBJECT_MAX_AGE_S = 3600.0` in perception_views.py
+is the single definition; look.py's `LOOK_MAX_AGE_S` is gone and
+`max_age_s=None` means the route's constant, read through the lazy import
+look.py already uses so a second spelling cannot drift.
+`OBJECT_BEARING_ROW_CAP = 2000` replaces the 200 on the bearing query, a
+safety bound not a horizon (an hour holds about 144 rows at the measured
+2.4 a minute; cannot bind under about 33 a minute), kept separate from
+`OBJECT_CAP`, the display cap the room and roster pages take off the top.
+The bound is a SQL predicate before LIMIT with the reason in the code. Two
+reds driven first; E.8's own 200-row test, which asserted the defect three
+hours earlier, kept INVERTED rather than deleted (same drive, opposite
+answer). THREE FINDINGS: (1) the fix nearly deleted E.8's diagnostic: with
+the bound at the route, object_bearing refused before look.py saw the age,
+so "your desk is too old" degraded to "resolved to nothing"; caught only by
+E.8's own test going red; a fix landing on a fix is where the first one's
+guarantees go quietly. (2) A convincing zero, nearly: the REMOVAL test
+passed first time and could have passed on an empty query; it discriminates
+only because the crossing test beside it needs a non-empty result from the
+same query, and the where clause was checked against a seeded row before
+either was believed. (3) The fixture trap a third time today: seven contract
+tests unrelated to ages went red the moment the route read one, driving the
+route over HTTP (real clock) against `SEED_TS = "2026-09-12T21:22:48.784Z"`;
+a NEW READER turns a dormant literal into a stale row; re-anchored on
+`time.time() - 600.0` with `_OFFSETS` naming each stamp's distance, shapes
+and intervals preserved. lint clean, test 6,750 passed; test-orders taken on
+the union at push time. DEVIATION recorded: worked in the live tree, not a
+worktree, because no unit on gx10-2 imports brain/ or perception/ (the only
+repo-resident unit, hexapod-1hz, runs a stdlib script from deploy/, checked),
+so the worktree would have protected nothing while carrying its own hazard
+(B.0.1's .pth rewrite). RULED: the deviation stands as the rule's own scope,
+the worktree is for the box whose live unit imports the package; the push
+waits on gx10-1's word that tzinfo is pushed and perception restarted;
+test-clock's sweep is checked to cover tests/contract/ (it should, tests/
+includes it; gx10-2 confirms from the tool's population line).
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

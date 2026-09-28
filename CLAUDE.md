@@ -703,6 +703,18 @@ other worker's box; a brief names the box it is for.
   gx10-1, 2026-09-26; the guard stated as the reason it guarded, the
   unguarded case not run). The instrument is the sha256 of the four `.pth`
   files, read before and after every gate in the worktree.
+  The worktree rule is scoped to the box whose LIVE UNIT imports the
+  package: on gx10-2 no unit imports brain/ or perception/ (hexapod-1hz runs
+  a stdlib script from deploy/), so an edit there in the live tree publishes
+  nothing and the worktree would only carry its own .pth hazard (task 111
+  OBJECT_CAP, 2026-09-28, gx10-2's deviation, ruled the rule's scope). And a
+  fix landing on top of a fix is where the first one's guarantees go
+  quietly: the age bound at the route refused before look.py could say the
+  age, turning E.8's "too old" into "resolved to nothing", caught only by
+  E.8's own test; and a new READER of a field turns a dormant literal stamp
+  into a stale row (seven contract tests, `SEED_TS` 2026-09-12, the third
+  such in one day), so a route that starts reading a stamp re-anchors the
+  fixtures that feed it.
 - `prompts/` is read ONCE at brain boot (`load_bootstrap` inside
   `ContextAssembler.__init__`, the assembler built once in app.py), not
   hot-reloaded and behind no knob, so a saved prompt edit is inert until a
