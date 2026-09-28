@@ -787,6 +787,23 @@ other worker's box; a brief names the box it is for.
   unmute after a landing is a publish, whose step line reads the first
   run's state after it, not merely that the mic is open. A restart's step
   line already prints the knobs; an unmute's prints the first run.
+  And a publish's step line reads the BOOT'S OWN FIRST ROWS, because a
+  swallowed exception is a WARNING nobody counts: the tzinfo defect logged
+  48 WARNING lines in brain.log from 46 ms after the boot that landed it,
+  under two `except Exception` handlers (one docstring reading "Never
+  raises"), and the `history_reseed` ledger row that 27 of 30 boots had
+  written within 0.6 s of `brain_started` was missing for ten consecutive
+  boots, nine of them publishes whose step lines read the pid and the knobs
+  and not that (gx10-1, 2026-09-28, its own finding). The step line carries
+  the count of WARNING and ERROR lines in the new child's first minute
+  (counts, never lines) and the boot's expected first rows by name against
+  the previous boot's, and a handler that swallows to protect a turn writes
+  a ledger row the step line can count.
+  And the Pi wedge's end: with Ryan's permission granted in the session,
+  the daemon's MainPID re-read from the unit and SIGKILLed, systemd had it
+  back in 3 s and `startup-app` started the app itself at 12 s; the wedge
+  lived in one process's memory and only replacing the process cleared it
+  (05:12:30Z; outage 19 min 53 s).
 - A mutation harness is itself a check and is seen to fail first: on
   2026-09-25 a route-guard audit twice reported that nothing tested the
   console routes (its endpoint swap on the live app did nothing, since

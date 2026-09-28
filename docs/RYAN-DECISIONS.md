@@ -120,6 +120,12 @@ gx10-1 starts it through the manager's route. **Afterwards:** whether a
 standing permission for that one sudo line in gx10-1's session is something
 you want, so the next wedge does not wait on you; otherwise every Pi app
 restart is taken only while you are reachable.
+**Ryan, 2026-09-28 05:1xZ, in the brain box's session:** "you should have permission
+now to restart the app"
+**Outcome, 05:12:30Z:** the manager's process was restarted, it started the
+app itself in twelve seconds, camera back, it saw you, and your next two turns
+answered. Down 19 min 53 s in all. The permission stands in that session for
+the next time; nothing further needed from you here.
 
 ## Answered
 

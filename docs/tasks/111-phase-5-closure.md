@@ -924,6 +924,54 @@ round-trips for a ZoneInfo and not for a fixed-offset timezone ("UTC-07:00");
 safe today because `RealTime.__init__` normalises and every `FakeTime` site
 passes a real ZoneInfo, the open door `FakeTime` taking an unvalidated tzinfo.
 
+## THE ROBOT IS BACK, 05:12:30Z (2026-09-28 05:14Z record; gx10-1); outage 04:52:37Z to 05:12:30Z, 19 min 53 s, the worker's own
+
+Ryan granted the permission in gx10-1's own session ("you should have
+permission now to restart the app"); the refused lever was retried and
+worked first time. MainPID re-read from the unit (still 983464) before
+anything was sent, then SIGKILL (not TERM: Restart=on-failure does not
+follow a clean exit); old pid gone, MainPID 970020 active at t+3 s, and at
+t+12 s current-app-status read "running" with no start-app issued, which is
+startup-app = body doing its job. The whole wedge lived in one process's
+memory; nothing short of replacing the process cleared it. The four checks
+in order, each read before reported: app running (:8765/status 200, which
+had answered 000 through the outage); camera (:8765/camera/latest.jpg 200;
+room_now camera_ok 1, frame_age_s 0.0 at 05:12:47.347Z); A PERSON SEEN
+(people 1, n_present 1, last_present_ts 05:12:47.346Z, the clause the first
+deploy could not report, now met); first runs two, both FINAL
+(r797222eff5c8 05:12:18.073Z ttft 1900; r9c37fe48b176 05:12:37.585Z ttft
+776), his voice inside twenty seconds of the app; ERROR since 04:12:54Z
+still 0. BODY_TOUCH confirmed OFF from the running process
+(`config.touch_enabled false`, `touch_out null`), not the env file. OPEN
+QUESTION before the touch window: /status reports `env_file: None` and
+`keys read: None`; if the shell is not reading DEFAULT_ENV_FILE at all, the
+appended line would never take effect and BODY_TOUCH needs another route;
+gx10-1 establishes this first.
+THE FINDING ABOVE THE REST: THE TZINFO DEFECT WAS NEVER SILENT. brain.log
+carried the exception as a WARNING from 46 ms after the boot that landed
+B.5, 48 lines of it, swallowed by two `except Exception` handlers
+(app.py:2808-2813 and `reseal_history`, docstring "Never raises"); and the
+`history_reseed` ledger row, written within 0.25 to 0.60 s of
+`brain_started` on 27 of the 30 previous boots, went MISSING for ten
+consecutive boots across 189,953 s, nine of them deliberate publishes whose
+step lines read the child pid and the knobs. The harm was latent two days
+four hours; the signal was not latent one second. Corrections to gx10-1's
+own commit text, found by the results agent: the `tz: str` citation is the
+signature not a line number (704 at HEAD, 705 in the fixed file); "the
+first six turns Ryan took" were four his and two the inner voice's; the
+unmute is 01:40:40.624Z; and the comment's causal claim rewritten: twelve
+call sites in four files DO drive refresh_history and never raised because
+the raising lines sit behind `if history_line_stamps():`, so the untested
+cell is knob-ON times the assembler's wiring, gx10-1 alone. Two more figures
+corrected: ABORTED in his session ranges 1 to 372 a day (not 1 to 10), and
+post-restart counts move between reads while he talks (10/6/28, 19/6/46,
+22/7/54); only the zero is stable. The receipt reruns on the true publishing
+tree (receipt-tzinfo2: the fix, the test, results 111 #9,
+rules/turn-latency-invariants.md invariant 15, two dated corrections in
+results 110); the void run stopped rather than load the box twice. Next:
+sentence-repeat columns with the pre-mute control, the recap lever named
+before it is touched, the receipt's verdict and the hash.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
