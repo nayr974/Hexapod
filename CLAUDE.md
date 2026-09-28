@@ -604,6 +604,15 @@ other worker's box; a brief names the box it is for.
   extra; GPU runtimes live in their own venv. After any dependency
   edit on gx10-1, verify the live venv still imports `brain.app` with
   CPU providers only (task 31 B.1, 2026-09-12).
+- THE PULL IS THE PUBLISH, one step before the restart: both units run `uv
+  run` from the working tree under `Restart=on-failure`, so a crash at 3 a.m.
+  republishes whatever is on disk with nobody's hand on it, and the moment
+  a worker pulls code its box has not receipted, the tree under the unit is
+  unreceipted until the receipt finishes. A worker on a box whose units read
+  the working tree keeps HEAD at the last RECEIPTED commit between landings,
+  never at origin's tip, and pulls, receipts and restarts together when
+  there is a reason to restart (gx10-1, 2026-09-28, holding cfcf9ca1 with
+  origin seven commits ahead including B.7's code).
 - A restart is a publish. The brain's unit runs `uv run brain` from the
   repository working tree, so a restart puts whatever is on disk at that
   instant into the robot, landed or not. Restart the brain only when
@@ -1883,6 +1892,16 @@ other worker's box; a brief names the box it is for.
   qualifier or not at all.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
+- A `.py` under `bench/` is never collected because `pyproject.toml`'s
+  `testpaths = ["tests"]` bounds bare `pytest`, not because of its name: on
+  2026-09-28 a preserved 741-line untracked test committed under bench/
+  arrived in a rebase, the collected population reconciled to the receipt
+  (6,816 = 6,791 + 25), and the first explanation ("its basename is not
+  test_*.py") was corrected to the config line, because under the filename
+  story the protection is naming discipline and under the real one it is a
+  line an unrelated-looking edit to `testpaths` would silently remove
+  (gx10-2's check, gx10-1's correction). An edit to testpaths is checked
+  against what bench/ holds.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
   raw artefacts stay on the box under `~/bench-archive/<task>/` with their
   sha256 and path recorded in the results; `bench/` keeps the derived

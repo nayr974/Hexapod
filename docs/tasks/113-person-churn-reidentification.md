@@ -1723,9 +1723,22 @@ check as its own call found 10 commits with six non-docs files under
 bench/111/stale-worktrees/, one a captured untracked test .py; rather than
 reason about whether artefacts count, gx10-2 measured the collected
 population: 6,816 = 6,791 passed + 25 skipped, reconciling to the receipt
-exactly, so nothing collectable arrived; the count is the evidence, the
-filename not matching test_*.py only the explanation. gx10-2's queue: 16b from
-2026-10-05T08:34:09Z.
+exactly, so nothing collectable arrived; the count is the evidence. The
+explanation gx10-2 gave (the basename not matching test_*.py) was CORRECTED
+by gx10-1: pyproject.toml's `testpaths = ["tests"]` with `make test` running
+bare pytest means collection never leaves tests/, whatever a file under
+bench/ is called; under the filename story the protection is naming
+discipline, under the real one it is a config line that an unrelated-looking
+edit to testpaths could silently remove (CLAUDE.md, beside the 5 MB rule).
+gx10-2's queue: 16b from 2026-10-05T08:34:09Z.
+B.7 NOT PULLED ON gx10-1, RULED: both units run `uv run` from the working
+tree under Restart=on-failure, so THE PULL IS THE PUBLISH and the restart
+only the moment; gx10-1 holds HEAD at cfcf9ca1 (exactly the B.6 receipt's
+tree, 0 dirty) with origin 7 commits ahead including B.7's code, so an
+unattended crash can only republish receipted code; the pull, the receipt and
+the restart are taken together when there is a reason for a restart, never a
+pull tonight for tidiness leaving an unreceipted tree under the unit
+overnight. B.7 is instrumentation, nothing waits on it.
 
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
