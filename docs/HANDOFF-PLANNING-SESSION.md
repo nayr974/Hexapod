@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 01:45Z: the Pi deploy STOPPED on gx10-1's classifier denial (scp of the 0.8.4 wheel; the denial names the outcome), nothing routed around, E.3 held with it; one earlier ssh failure was a wrong username, not a denial. Ryan's verbal grant settles whether, not whether that session may write; what he needs is a permission rule at gx10-1's terminal or `!`-prefixed commands there. Written into RYAN-DECISIONS entry 7. The mic stays open
+
 ## 2026-09-28 01:43Z: the MIC IS UNMUTED (gx10-1, through the console route, two clients took the frame, speech path answering). The 0.8.4 wheel on disk was stale (built before B.3 landed, version string matching, tree not); rebuilt. Ruled: deploy 0.8.4 with BODY_TOUCH OFF now under Ryan's verbal grant; the knob waits for a deploy he is present for (config.py's own condition: its failure mode is the robot muting itself), unless he says otherwise; then E.3
 
 ## 2026-09-28 01:40Z: RYAN RULED on decisions 1 to 11 (verbatim in RYAN-DECISIONS's Answered): the mint guard yes (B.3); the hold yes with the newcomer tension, so the window is a separate knob priced against look-alike strangers (B.4); bank sooner no; the wall picture is a record cover; the mic to be unmuted; the Pi permission granted verbally (gx10-1 attempts, stops on denial); E.8 last seen; 8, 9, 10 not yet. Both workers resumed with their briefs; the hourly check-in re-created

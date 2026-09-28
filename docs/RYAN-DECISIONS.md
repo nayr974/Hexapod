@@ -188,4 +188,14 @@ deploy: the head tap to mute and unmute (built, `BODY_TOUCH` goes on in the
 env at deploy), and the daemon bind (task 111 E.3).
 **Ryan, 2026-09-28:** "I grant permission verbally, but can't run commands at the moment."
 **Action:** recorded as your authorisation for the head-tap deploy and the daemon bind. The permission itself is a rule in the brain box's Claude session that only you can add at that terminal; gx10-1 attempts the deploy under your word and stops on any denial rather than routing around it. If it is denied again, this comes back to you as one command to run when you are at a keyboard.
+**Outcome, 2026-09-28 01:45Z:** denied again. The brain box's session refused `scp` of the
+wheel to the Pi ("Auto-Mode Bypass"; the denial covers the outcome, not
+the command), and it stopped without trying another route; the daemon bind
+waits with it. The wheel is built and verified (body 0.8.4, head tap OFF,
+sha256 ff2c670b…). **What only you can do, at the brain box's own Claude
+terminal:** either add a Bash permission rule there allowing the remote
+write to the Pi (`/permissions`; you choose how broad), or type the deploy
+commands yourself prefixed with `!` so they run in that session and the box
+can verify each step without holding the capability. Nothing else moves
+the head tap or the daemon bind onto the robot.
 
