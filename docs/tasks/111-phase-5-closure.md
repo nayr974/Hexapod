@@ -1396,6 +1396,40 @@ RULED: gx10-1 lists every worktree verdict of 2026-09-27/28 on its box and
 marks each as independently confirmed or not, in results 111; an
 unconfirmed load-bearing one is re-run with the PYTHONPATH guard.
 
+## The worktree verdict audit, bounded; six stale worktrees in tmpfs (2026-09-28 10:14Z record; gx10-1)
+
+AUDITED AT FIRST HAND for 2026-09-28: (1) the tzinfo caller test (worktree
+wt-tzinfo-test, removed): RED with the recorded TypeError unfixed, GREEN
+fixed, 91 passed; independently confirmed four ways outside the worktree
+(the fix driven against the failing input in the live tree; both history
+test files in the live tree exit 0; the four-gate receipt on 15e6acb9 ran the
+file in the live tree; six ERROR runs to zero on the robot). (2) the
+swallowed_exception build (wt-swallow, removed): self-guarded, the agent
+found the gap and asserted brain.__file__ inside the worktree; its assertion
+output to be printed in its hand-back; its 12 tests confirmed by the
+whole-tree receipt in the live tree. (3) the results 111 documentation agent
+and the reply-shape agent used no worktree. NOT AUDITED, stated: 09-27's
+worktree verdicts on gx10-1 have no first-hand record in this session and
+are not reconstructed from results files; the guard did not exist when they
+were taken. RULED: the bound stands as written into results 111; no
+reconstruction. The risk's shape: the gap makes a worktree run exercise the
+LIVE tree, so it can only have blessed a broken change as green if the live
+tree already held that change (the tzinfo shape); a change not already live
+was under-tested, not falsely blessed. SIX STALE WORKTREES in /dev/shm on
+gx10-1, 506 MB of RAM: hexapod-111a 115M, 111m 115M, e9v2 84M, 111p 83M,
+106d 80M, sevpause 32M; newest file 2026-09-26T02:44Z; no process with a cwd
+inside; all seven registered refs (task106d, task111-d4d5,
+task111-106d-pause, task106d-pause-row, detached 73780e8e, b778de52,
+7683cd9b) ancestors of origin/main; plus a stale registration at
+/dev/shm/claude-kf/wt whose directory is gone. gx10-1 did not sweep them and
+asked for the decision. RULED: remove them, by the explicit named list of
+those six paths (a hold is a list, and this is the list), a cwd check in the
+SAME call as each `git worktree remove` (never rm -rf, so the registration
+goes with the directory), a `du` and `git worktree list` before and after in
+the results, and `git worktree prune` for the stale registration; if any
+path's cwd check fails or the count differs from six, stop before that one
+and report. Taken after the swallow-row restart, not during its receipt.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
