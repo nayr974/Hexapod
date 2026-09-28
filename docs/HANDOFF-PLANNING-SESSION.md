@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 16:42Z: B.7 on gx10-2: three sites (sev._speech_busy, sev._verdict, speech_onset._verdict), B.6's exclusion reason for two of them found wrong ("has a counter" applied to sites the instrumented ones share) and corrected in place; four stay out on the criterion's real clause; approved, push held for gx10-1's word
+
 ## 2026-09-28 16:41Z: gx10-1 on B.6 (receipt-b6 on cfcf9ca1; e6056f16 had reached its tree at the 15:24 rebase, docs-only exception covered its commits not the tree, the receipt is owed for the restart). Ryan has NOT unmuted, read three ways at 16:40:14Z (state.mute true since 12:20:18Z; zero robot_action rows since; zero turns since): four hours twenty minutes muted by phantom 33; the prompt directive's after-read population is EMPTY, not small
 
 ## 2026-09-28 16:40Z: check-in, both boxes an hour quiet: gx10-1 given B.6's perception restart now (full receipt on the union, step line with the perception swallow census over the first minute, state.mute beside the gate) and a read of whether Ryan has unmuted (action rows, not the value); gx10-2 given B.7 (sev._speech_busy and any other ranked site meeting the criterion), push HELD until gx10-1's restart is done so the receipt is not overtaken

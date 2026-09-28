@@ -1611,6 +1611,29 @@ five cannot be excused, so the exclusion cannot grow to cover the event name
 so the 28-of-74 population is rebuilt by running it. gx10-2's queue: 16b from
 2026-10-05T08:34:09Z.
 
+## B.7 on gx10-2: three sites, not one, and a wrong exclusion reason corrected in place (2026-09-28 16:42Z record; push held for gx10-1's B.6 restart)
+
+The re-read of the ranked list: sev._speech_busy (sev.py:3080, returns (True,
+'probe_error', ...), SEV yields); sev._verdict (sev.py:879, returns
+PauseState(False, PAUSE_UNPARSEABLE), NOT paused so SEV keeps running);
+speech_onset._verdict (speech_onset.py:260, OnsetState(False,
+NOT_BUSY_UNPARSEABLE), NOT busy so the consumer proceeds). All swallow, all
+silent in the deployed log, all DECIDE, two in the direction that keeps work
+happening. B.6 had excluded the last two as "returning a named verdict the
+caller propagates"; traced, each feeds a published counter (read_errors,
+pause_errors; read_errors via describe()), which is not a reason to exclude
+them because the instrumented gist.busy and gist.speech_busy feed counters
+too (read_errors, yield_errors). The real distinction: a counter says a read
+failed; the row says which exception, with what identity, how long after
+start; a counter cannot tell a vanished store socket from a changed schema.
+B.6's ranked list carries a wrong reason on two entries and B.7 corrects it in
+place. Still excluded on the criterion's real clause: sev._presence x2
+(returns (None, PRESENCE_UNREADABLE)), sev._actor (a dict saying source
+unreadable), sev._pose_px (None): each hands the caller a value and lets it
+decide. Same row, same injected recorder, tests through the real handlers
+red first and against a mutant, the census script re-run. APPROVED; push on
+gx10-1's word after its B.6 restart, incoming-code check as its own call.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
