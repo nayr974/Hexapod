@@ -1360,6 +1360,37 @@ population is the 94 sites by the sweep's own grep, the count and the query
 in the commit message, and docs/rules/perception.md's header gains one line
 saying the mark means upstream.
 
+## gx10-1's replay green, the pre-restart baseline, two traps (2026-09-28 08:16Z record)
+
+one-person exit 0 pass 4 fail 0; enter-dwell-leave exit 0 pass 5 fail 0; R5's
+pass message shows both halves ("1 person.leave event(s) ... 42.125 s ...
+against the floor of 42.0 s ... 1 tr: rung key(s) were rekeyed rather than
+forgotten: ['tr:73d075']"); entities `tr:` count 90 before and after in the
+same call as the runs. Final union receipt on 7312a650 (receipt-final): lint
+0, test EXIT 0 at 07:53:34Z, test-orders running. PRE-RESTART BASELINE, read
+08:07:39Z on pre-B.3 code (pid 1264485), naming what does not exist yet so a
+first reading is not mistaken for a moved quantity: persons.ledger carries
+expirations, wakes_withheld_labelled, identity_pid_kept, linger_unassigned,
+wakes_withheld_lingering, absorbs, bank_withheld and its three splits;
+persons.tracker identity_lingering_live/dead; room ticks, state_writes,
+state_skipped, entity_writes, heartbeats, wakes, wakes_delivered, events,
+write_failures, retired_entity_writes, retired_events,
+retired_departures_dropped, retired_writes. `mint_withheld` is present
+NOWHERE (every stage scanned); `rung_departures_dropped` absent from room.
+So after the restart a non-zero of either is the counter ARRIVING; `absorbs`
+is a true before/after. TWO TRAPS: (1) room already carries
+`retired_departures_dropped`, one word from `rung_departures_dropped`, same
+shape, different counter; the step line quotes both by full name. (2) Stage
+keys contain literal dots (`persons.ledger`), so
+`json_extract(json,'$.stage_counters.persons.ledger')` parses as nested
+objects and returns NULL, the fifth blank from an unresolvable path today;
+caught only because an empty key list for a busy stage was obviously wrong;
+the form that matches the key is `json_each(stage_counters) AS j1 WHERE
+j1.key='persons.ledger'` then `json_each(j1.value)`. gx10-1 asks that the
+room_model.py citation near miss be filed as ITS fault (it asserted a file
+missing without checking which repo it lived in), which the record now says;
+gx10-2's check remains the reason nothing was edited.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

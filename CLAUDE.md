@@ -1536,7 +1536,14 @@ other worker's box; a brief names the box it is for.
   twice; every one was a confident sentence about a quantity nobody was
   writing, and "the shell reads no env file" would have sent BODY_TOUCH
   down a different route (gx10-1). A caution after the count is reported is
-  too late; the key list comes first. Its second half, broken in the same
+  too late; the key list comes first. And the key list is read with a form
+  that can SEE the keys: a stage name with a literal dot (`persons.ledger`)
+  under `json_extract('$.stage_counters.persons.ledger')` parses as nested
+  objects and returns NULL, an empty key list that looks like the rule
+  obeyed (gx10-1, 2026-09-28, caught because a busy stage cannot be empty);
+  `json_each(stage_counters) AS j1 WHERE j1.key='persons.ledger'` then
+  `json_each(j1.value)` is the form, and a first counter is filed as ARRIVING,
+  not moved, when the pre-restart baseline shows it absent by that read. Its second half, broken in the same
   breath: a "nothing reports X" claim is a no-writer claim and is
   established from the WRITER'S SOURCE, never from a null on one surface.
   The same session read `touch_out: null` and asserted the touch producer
