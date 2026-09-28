@@ -536,3 +536,23 @@ def test_the_jpeg_rate_is_one_number_in_two_modules() -> None:
 
     assert configmod.Config().camera_jpeg_fps == cameramod.DEFAULT_JPEG_FPS
     assert configmod.Config().camera_lores_fps == cameramod.DEFAULT_LORES_FPS
+
+
+def test_the_masked_summary_carries_the_touch_rate_beside_the_flag() -> None:
+    """`touch_enabled` says the loop is ON; it does not say how fast.
+
+    The live rate is already readable from `touch_out.poll_s`, so this is the
+    CONFIGURED number beside the achieved one — which is the pair that says
+    whether the loop is keeping up, and neither number answers that alone. A
+    summary carrying the flag without the rate makes "touch is on" and "touch is
+    on at the rate we meant" the same sentence.
+
+    Staged for the NEXT body deploy; nothing is deployed for this.
+    """
+    cfg = configmod.Config(touch_enabled=True, touch_hz=25.0)
+    summary = cfg.masked_summary()
+    assert summary["touch_enabled"] is True
+    assert summary["touch_hz"] == 25.0
+
+    #: and the default travels too, so a reader never meets a missing key
+    assert configmod.Config().masked_summary()["touch_hz"] == 50.0

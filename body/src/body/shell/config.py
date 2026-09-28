@@ -540,6 +540,13 @@ class Config:
             "eyes_enabled": self.eyes_enabled,
             "audio_enabled": self.audio_enabled,
             "touch_enabled": self.touch_enabled,
+            # The CONFIGURED rate, beside the flag. `touch_enabled` says the
+            # loop is on and not how fast, and the ACHIEVED rate is already
+            # readable from `touch_out.poll_s` -- so publishing this one makes
+            # the pair comparable and "touch is on" stop meaning "touch is on at
+            # the rate we meant". Configured against achieved, which is the only
+            # form in which either number says whether the loop is keeping up.
+            "touch_hz": self.touch_hz,
             # The URL, never the token. `voice_token_len` is the same masking
             # the brain token gets: enough to tell "unset" from "set to
             # something" without putting a secret in the journal.

@@ -3088,9 +3088,25 @@ same `--base-rate 0.1940` as section 16, or it is not a comparison.
 does not count.**
 
 1. `max(ts)` of the presence rows must have moved **at least seven days past the
-   landing** (the landing being the perception restart on `5fffb4a4`). The
-   tool anchors its window on the data, not the clock (`churn_metric.py:247`),
-   so a read taken sooner compares a period partly against itself.
+   landing**, and **the landing is the perception restart at
+   2026-09-28T08:34:09Z on `17535b0b`** (gx10-1: old MainPID 1264485 / child
+   1264518, new MainPID 3455906 / child 3455919). The tool anchors its window on
+   the data, not the clock (`churn_metric.py:247`), so a read taken sooner
+   compares a period partly against itself. **Earliest valid read:
+   2026-10-05T08:34:09Z.**
+
+   *(This section first named `5fffb4a4` as the landing. That was the hash the
+   guard was pushed on, written here before the restart existed — a prediction
+   in the grammar of a fact. The restart happened on `17535b0b`, which contains
+   it. Corrected 2026-09-28.)*
+
+   **THE CLOCK IS PRESENCE-DRIVEN, NOT TURN-DRIVEN.** It runs whenever somebody
+   is in the room and needs nothing from Ryan's microphone — the churn metric
+   reads presence rows, which the camera writes. This is worth stating because
+   the two after-reads of this task were repeatedly conflated in traffic: the
+   PROMPT's after-read waits on his turns, and this one does not. His mic was
+   unmuted 06:36:47Z, carried 20 answered turns in three windows, and was
+   re-muted 09:05:02Z; none of that gates this read either way.
 2. The run is reported **with `max(ts)` beside it**, because with an empty room
    the output is byte-identical run after run — the tool cannot tell "the churn
    did not change" from "there is no new data". At the baseline that stamp was
