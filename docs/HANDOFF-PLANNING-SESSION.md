@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 06:19Z: the env-file question cleared (the shell reads the file; the None was a top-level read of nested fields); ruled: body 0.8.5 carries touch_hz on /status and a poll counter/last-poll stamp if touch_out cannot tell "no tap" from "producer never started", deployed with BODY_TOUCH=1 in one window after the perception publish. CLAUDE.md: the first move on an unfamiliar surface is its key list. Union receipt: the two replays fail deterministically across orders
+
 ## 2026-09-28 06:07Z: B.3/B.4 RED ON gx10-1 (the union rule's first real cost): both golden replays fail R2 on rows born tr: with a null pid, which is B.3's designed ladder; the replays skip on gx10-2 for want of the recordings, so its 6,736 could not see it (CLAUDE.md: a gate whose data lives on one box; a perception change lands only after gx10-1's replays; skips named in the summary; a truncated stderr tail is not the cause). gx10-2 owns the R2 update, red first on a keyless admission; gx10-1's green lands B.3/B.4, then the tzinfo push and the perception restart. Nothing published; perception on pre-B.3 code
 
 ## 2026-09-28 05:53Z: 113 B.3 and B.4 ON ORIGIN at f42e14a0 and 5fffb4a4 (gx10-2, one green union receipt, 6,736 x 3 orders, no code in the rebase); gx10-1 restarts perception on 5fffb4a4 with the boot-first-rows step line; after-read is the residual column. E.8 shrinks to look.py's log line, a 3600 s cap bounded by task 34's decision, and tests: the premise was refuted by a pre-existing passing test and there is no LLM-facing look tool

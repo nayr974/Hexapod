@@ -1079,6 +1079,36 @@ needs his ear or a sentence-embedding measure against the same control, not
 run because the embedder would have loaded the box under the receipt. The
 density finding stands without it.
 
+## The env-file question CLEARED; two touch instruments to add before the window (2026-09-28 06:19Z record; gx10-1 at 06:08Z)
+
+Read from the running shell: `config.env_file` =
+/venvs/apps_venv/lib/python3.12/.env, `config.env_keys_read` 40,
+`config.env_keys_used` REACHYD_URL, REACHYD_TOKEN, CORTEX_WS_URL,
+CORTEX_AUTH_TOKEN. The shell reads the file; BODY_TOUCH=1 is picked up at
+the next app start. The earlier `env_file: None` was the fields read at the
+TOP level of /status when `masked_summary()` nests them under `config`; the
+40 matches the file with the line commented out, so the reading is live. TWO
+GAPS, RULED into the same body change as turning touch on (body 0.8.5): (1)
+`masked_summary()` publishes `touch_enabled` (config.py:542) and not
+`touch_hz`; the live value is 50.0, the dataclass default, no BODY_TOUCH_HZ
+in the env; config.py:371-379 nominates /status as the window's instrument
+and it is silent on the rate. (2) Nothing on /status says whether the touch
+PRODUCER runs, only that the config enabled it; `touch_out` null today, and
+"null because nothing was tapped" and "null because the producer never
+started" are one reading. gx10-1 establishes what touch_out carries when
+ON with no tap; if indistinguishable, /status gains a poll counter and a
+last-poll stamp (the swallow-row argument one surface along). Sequence: the
+perception publish (behind R2) first; then the body window as one deploy,
+wheel 0.8.5 with the two instruments and BODY_TOUCH=1, under Ryan's granted
+permission, the way back the 0.8.4 wheel and the saved env. Union receipt:
+lint 0, test EXIT 2 (the two replays), test-orders failing the same two in
+orders 2 and 3, so the failure is deterministic, not an ordering artefact.
+gx10-1's own count for the record: four blanks read from paths that do not
+exist in one session (five PERCEPTION_* names, `state.body_pose`'s
+`$.head_yaw_deg`, /health's ambient block at top level, /status's
+`env_file` and `touch_hz`), two in the last hour after writing the rule
+twice.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

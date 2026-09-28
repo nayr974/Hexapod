@@ -1490,6 +1490,17 @@ other worker's box; a brief names the box it is for.
   rows as the absence of presence; a transition is not a state, the
   `runs` rule). A zero from a JSON accessor is checked with
   `json_type(json,'$.field')` in the same query.
+  And the FIRST move on any unfamiliar surface is its key list, before any
+  field's value is asserted: `sorted(d)` for a JSON surface, the census for
+  a store field, `json_type` for a path. On 2026-09-28 one session read four
+  blanks from paths that do not exist (five PERCEPTION_* env names,
+  `state.body_pose`'s `$.head_yaw_deg`, /health's ambient block at top
+  level, /status's `env_file` and `touch_hz`, which live under `config` in
+  `masked_summary()`), two of them in the hour after writing the rule down
+  twice; every one was a confident sentence about a quantity nobody was
+  writing, and "the shell reads no env file" would have sent BODY_TOUCH
+  down a different route (gx10-1). A caution after the count is reported is
+  too late; the key list comes first.
   The inverse, 2026-09-26: a reader that accepts only a LIST recorded
   "carries no list" about rows carrying every item it asked for, because
   `mind.opinions` and `conjectures` are dicts keyed by id (task 112 route
