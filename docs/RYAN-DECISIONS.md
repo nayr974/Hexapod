@@ -92,6 +92,12 @@ your return.
   something once a second person is enrolled; until then it reads as
   "no second identity" by design. Whether to enrol anyone else is yours.
 
+### 17. Head tap to mute and unmute (BODY_TOUCH): on or off?
+**Asked 2026-09-28 04:2xZ, in the brain box's session while you were at its
+terminal.** Body 0.8.4 is on the robot with the head-tap code installed and
+OFF at its default. Turning it on is one env line and an app restart of
+about a minute, done by gx10-1. Your word goes here verbatim.
+
 ## Answered
 
 ### 1. Phantom guard at the mint (task 113)
@@ -198,4 +204,10 @@ write to the Pi (`/permissions`; you choose how broad), or type the deploy
 commands yourself prefixed with `!` so they run in that session and the box
 can verify each step without holding the capability. Nothing else moves
 the head tap or the daemon bind onto the robot.
+**Ryan, 2026-09-28 04:0xZ:** "I can do the deploy now"
+**Outcome, 2026-09-28 04:18Z:** DEPLOYED with you at the brain box's terminal.
+Body 0.8.4 on the Pi (touch.py present, wheel sha256 ff2c670b…), app stopped
+and started through the daemon in about 55 s, camera answering. Head tap is
+installed and off until you answer entry 17. The daemon bind (task 111
+E.3) follows now that the daemon's routes are known.
 

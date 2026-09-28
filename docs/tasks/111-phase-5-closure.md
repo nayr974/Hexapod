@@ -742,6 +742,41 @@ one env line waits for a deploy he is present for, unless he says otherwise
 (asked). Then E.3's daemon bind. Any classifier denial stops the deploy and
 is reported, never routed around.
 
+## Body 0.8.4 DEPLOYED to the Pi (2026-09-28 04:25Z record; gx10-1, with Ryan at its terminal); the daemon's real routes
+
+Ryan's word at 04:0xZ: "I can do the deploy now". The two-call way back as
+taken: before, current-app-status body/installed/running, lock local_app
+held by body, control loop about 49.25 Hz, nb_error 0; 04:17:25Z POST
+stop-current-app 200, current-app-status polled every 2 s for 40 s read null
+on every poll (this daemon's "no current app"; it never entered ERROR, so
+the app stopped inside the 20 s budget), lock free; 04:18:18Z POST
+start-app/body 200, "starting", "running" at t+2 s and on all 25 polls to
+t+50 s. Outage 04:17:25Z to 04:18:20Z, about 55 s. Confirmations, none
+reported before its read returned: pip show body 0.8.4 with
+motion/touch.py present (27,836 bytes, mtime 04:14Z, the forced reinstall;
+the earlier "0.8.4" was the stale 2026-09-24 build, so the version string
+alone would have lied), wheel sha256 ff2c670b7cef4195, 462,779 bytes;
+camera_ok 1, frame_age_s 0.0 at 04:20:26Z; presence 0 at that read with
+last_present_ts 04:17:33Z (perception had him eight seconds after the stop),
+so the "perception sees a person" clause is NOT reported as met; four
+perception camera_fault rows in 04:17 to 04:20Z are the restart's own feed
+drop. THE DAEMON'S ROUTES: it serves on :8000 and every route is under
+/api/ (from its openapi.json: /api/apps/stop-current-app,
+/api/apps/start-app/{name}, /api/apps/current-app-status,
+/api/apps/startup-app, /api/apps/restart-current-app, /api/daemon/status,
+/api/daemon/robot-app-lock-status); gx10-1's first 404s were the right port
+with the wrong paths; the root page is titled "Reachy Mini Dashboard -
+Deprecated". CLAUDE.md's way back is corrected with the port and prefix.
+A reading gx10-1 corrected on itself before sending: six ABORTED runs at
+04:18:33 to 04:18:52Z, seconds after the app returned, looked like turns the
+deploy had cut; the gateway's run_aborted reasons read superseded-merge x4
+and barge_in x2, a person talking fast into a robot already answering. An
+abort burst and a dropped app connection are one shape in `runs`; the
+ledger's reason field tells them apart and is read before either is
+reported. BODY_TOUCH installed at its code default (off) until Ryan's word,
+asked in gx10-1's session at 04:2xZ (RYAN-DECISIONS entry 17). Owed:
+E.3's daemon bind now that the route set is known.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

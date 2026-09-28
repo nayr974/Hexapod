@@ -1248,6 +1248,18 @@ other worker's box; a brief names the box it is for.
   DONE app makes `restart-current-app` answer 400 for ever (task 37
   B.1.7). A shell that cannot stop inside the daemon's budget is a bug
   in the shell.
+  The daemon serves on :8000 and every route is under `/api/`
+  (`/api/apps/stop-current-app`, `/api/apps/start-app/{name}`,
+  `/api/apps/current-app-status`, `/api/daemon/robot-app-lock-status`; from
+  its own openapi.json), and `current-app-status` reads `null` for "no
+  current app" between the stop and the start; on 2026-09-28 the first
+  calls 404ed on the right port with the bare paths this rule had carried
+  (task 111 deploy, gx10-1). And an abort burst in his session right after
+  an app restart is read from the gateway's `run_aborted` reason field
+  before it is called a cut conversation: six ABORTED runs seconds after
+  the 04:18Z start read superseded-merge x4 and barge_in x2, a person
+  talking fast into a robot already answering, and the same six rows in
+  `runs` are the shape a dropped connection would leave.
 - The quiet gate before a publish is the direct read, not the proxy.
   "No non-terminal run" is the gate; "five minutes since the last
   turn" is its proxy for when the direct read is unavailable, and a
