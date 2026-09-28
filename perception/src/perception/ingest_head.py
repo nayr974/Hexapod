@@ -134,6 +134,17 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+# TASK 113. The only intra-package imports in this module, and they add no
+# dependency: `swallow` and `row_keys` are stdlib-only, and `row_keys` imports
+# nothing at all by its own contract. Kept to these two so the module stays as
+# close to standalone as it has always been in practice.
+from .row_keys import (
+    SWALLOWED_SITE_HEAD_FETCH,
+    SWALLOWED_SITE_HEAD_IDLE_RUNS,
+    SWALLOWED_SITE_HEAD_IDLE_TURNS,
+)
+from .swallow import no_swallow_recorder
+
 log = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------- constants
@@ -594,7 +605,14 @@ class HeadFetcher:
     replaced with something that speaks HTTP/1.1.
     """
 
-    def __init__(self, config: Config) -> None:
+    def __init__(self, config: Config, *,
+                 swallowed: Callable[[str, BaseException], None] | None = None,
+                 ) -> None:
+        #: TASK 113. The fetch handler returns an ERROR FetchResult, which the
+        #: stage counts -- but the counter says "a fetch failed", not what it
+        #: failed with, and a camera that has changed its failure mode reads the
+        #: same as one that has not.
+        self._swallowed = swallowed or no_swallow_recorder
         self._cfg = config
         host, port, path = _split_url(config.camera_url)
         self._host, self._port, self._path = host, port, path
@@ -639,6 +657,7 @@ class HeadFetcher:
             resp = self._conn.getresponse()
             body = resp.read()
         except Exception as exc:  # noqa: BLE001 -- a failed pull is a result
+            self._swallowed(SWALLOWED_SITE_HEAD_FETCH, exc)
             self._drop()
             return FetchResult(
                 kind=ERROR,
@@ -1137,7 +1156,11 @@ class StoreIdleProbe:
     UNSPOKEN_GRACE_S = 120.0
 
     def __init__(self, query: Callable[..., list[dict]], *,
-                 now: Callable[[], float] = time.time) -> None:
+                 now: Callable[[], float] = time.time,
+                 swallowed: Callable[[str, BaseException], None] | None = None,
+                 ) -> None:
+        #: TASK 113: injected; this probe holds no store of its own.
+        self._swallowed = swallowed or no_swallow_recorder
         self._query = query
         self._now = now
 
@@ -1169,6 +1192,10 @@ class StoreIdleProbe:
                                where={"ts": {">=": _iso(self._now() - RUN_LOOKBACK_S)}},
                                order="id desc", limit=RUN_ROWS_LIMIT) or []
         except Exception as exc:  # noqa: BLE001 -- unknown is not idle
+            # TASK 113: "not assumed idle" is the SAFE answer and a silent one.
+            # A store that has been raising for an hour looks exactly like a
+            # robot that has been busy for an hour.
+            self._swallowed(SWALLOWED_SITE_HEAD_IDLE_RUNS, exc)
             return False, f"runs query failed ({type(exc).__name__}); not assumed idle"
         seen: set[Any] = set()
         for row in rows:                    # newest first, so the first row per
@@ -1183,6 +1210,7 @@ class StoreIdleProbe:
                 "turns", where={"role": "assistant"}, order="id desc", limit=5
             )
         except Exception as exc:  # noqa: BLE001
+            self._swallowed(SWALLOWED_SITE_HEAD_IDLE_TURNS, exc)
             return False, f"turns query failed ({type(exc).__name__}); not assumed idle"
         for row in recent:
             if row.get("speech_outcome") is not None:
@@ -1378,9 +1406,12 @@ class HeadIngest:
         fetcher: HeadFetcher | None = None,
         decoder: Decoder | None = None,
         clock: Callable[[], float] = time.monotonic,
+        swallowed: Callable[[str, BaseException], None] | None = None,
     ) -> None:
         self._cfg = config or Config.from_env()
-        self._fetcher = fetcher or HeadFetcher(self._cfg)
+        #: TASK 113: threaded to the fetcher this builds, so the one recorder
+        #: the process holds reaches the handler that drops a frame.
+        self._fetcher = fetcher or HeadFetcher(self._cfg, swallowed=swallowed)
         if decoder is None:
             decoder, tried = probe_decoders(self._cfg.decoder)
             self.decoder_attempts = tried

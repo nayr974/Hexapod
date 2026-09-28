@@ -157,8 +157,13 @@ from .row_keys import (
     SPEAKING_STATE_KEY,
     SPEAKING_VERSION,
     SPEAKING_WRITTEN_WALL,
+    SWALLOWED_SITE_GIST_ROOM_ACTIVE,
+    SWALLOWED_SITE_GIST_RUNS_BUSY,
+    SWALLOWED_SITE_GIST_SPEECH_BUSY,
+    SWALLOWED_SITE_GIST_STATE_BUSY,
 )
 from .speech_onset import OnsetReader, OnsetState
+from .swallow import no_swallow_recorder
 
 log = logging.getLogger(__name__)
 
@@ -537,12 +542,18 @@ class SpeechProbe:
 
     def __init__(self, query: Callable[..., list[dict]], *,
                  now: Callable[[], float] = time.time,
-                 lookback_s: float = RUN_LOOKBACK_S) -> None:
+                 lookback_s: float = RUN_LOOKBACK_S,
+                 swallowed: Callable[[str, BaseException], None] | None = None,
+                 ) -> None:
         self._query = query
         self._now = now
         self.lookback_s = float(lookback_s)
         self.reads = 0
         self.read_errors = 0
+        #: TASK 113. Injected, never a module singleton: this object holds no
+        #: store and cannot write its own row, and a process-wide recorder
+        #: would need a fixture in every test that builds a stage.
+        self._swallowed = swallowed or no_swallow_recorder
 
     def busy(self) -> tuple[bool, str, dict[str, Any]]:
         """`(busy, reason, detail)`. `reason` is "" exactly when not busy."""
@@ -554,6 +565,10 @@ class SpeechProbe:
                                order="id desc", limit=RUN_ROWS_LIMIT) or []
         except Exception as exc:  # noqa: BLE001 -- a read raises on purpose
             self.read_errors += 1
+            # TASK 113: this handler DECIDES, and used to decide in silence.
+            # Returning BUSY stops the gist stage, which from outside is
+            # indistinguishable from a quiet room.
+            self._swallowed(SWALLOWED_SITE_GIST_RUNS_BUSY, exc)
             return True, REASON_UNREADABLE, {"table": "runs",
                                              "error": f"{type(exc).__name__}: {exc}"}
         seen: set[Any] = set()
@@ -573,6 +588,7 @@ class SpeechProbe:
                                limit=1) or []
         except Exception as exc:  # noqa: BLE001 -- a read that RAISES is busy
             self.read_errors += 1
+            self._swallowed(SWALLOWED_SITE_GIST_STATE_BUSY, exc)
             return True, REASON_UNREADABLE, {"table": "state",
                                              "key": SPEAKING_STATE_KEY,
                                              "error": f"{type(exc).__name__}: {exc}"}
@@ -912,7 +928,13 @@ class GistStage:
                  store: Any = None, wall: Callable[[], float] = time.time,
                  speech: Any = None, yield_to_speech: bool = True,
                  onset: Any = None, onset_enabled: bool = True,
-                 onset_watch_s: float = ONSET_WATCH_S) -> None:
+                 onset_watch_s: float = ONSET_WATCH_S,
+                 swallowed: Callable[[str, BaseException], None] | None = None,
+                 ) -> None:
+        #: TASK 113: injected by the tick, a no-op when a test or a bench builds
+        #: the stage directly, so the instrument is opt-in at construction
+        #: rather than a global the process carries.
+        self._swallowed = swallowed or no_swallow_recorder
         self.faces = faces
         self.persons = persons
         self.client = client if client is not None else TierBClient()
@@ -1057,6 +1079,7 @@ class GistStage:
             busy, reason, detail = self.speech.busy()
         except Exception as exc:  # noqa: BLE001 -- a probe never kills a tick
             c.yield_errors += 1
+            self._swallowed(SWALLOWED_SITE_GIST_SPEECH_BUSY, exc)
             return True, REASON_UNREADABLE, {"error": f"{type(exc).__name__}: {exc}"}
         if reason == REASON_UNREADABLE:
             c.yield_errors += 1
@@ -1278,7 +1301,11 @@ class GistStage:
             return True
         try:
             return int(self.persons.snapshot(self._clock()).get("n_present") or 0) > 0
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            # TASK 113: `return True` means "treat the room as active", which
+            # keeps the gist running -- the safe direction, and silent. A row
+            # here is how anyone learns the snapshot has been raising.
+            self._swallowed(SWALLOWED_SITE_GIST_ROOM_ACTIVE, exc)
             return True
 
     # ---- TASK 75 PART B.1: the onset read, the watch and the abort -----

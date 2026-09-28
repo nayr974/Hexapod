@@ -1321,3 +1321,99 @@ LINTED_EVENTS: frozenset[str] = PERCEPTION_EVENTS - {WAKE}
 LINTED: frozenset[str] = frozenset(
     {k for s in SURFACES.values() for k in (s.writes | s.reads)} - GENERIC_KEYS
 ) | LINTED_EVENTS
+
+# ---------------------------------------------------------------- task 113
+# `swallowed_exception`, perception's half. The gateway's half is
+# `brain/src/brain/row_keys.py`'s SWALLOWED_* block.
+#
+# **THE EVENT NAME IS ONE NAME IN TWO FILES, BY CONTRACT.** `brain` must not
+# import `perception` and `perception` has no runtime dependency on `brain`, so
+# the constant cannot be shared the way CLAUDE.md's reader-and-writer rule
+# prefers. It is written twice and `tests/rules/test_row_keys.py` holds the two
+# copies equal -- the same arrangement as the speech-onset keys above, and the
+# only form of that rule an import boundary permits. A census then finds both
+# halves with one predicate on the event and tells them apart by `source`.
+
+#: `ledger.source` and `ledger.writer` for perception's half. The gateway writes
+#: `source='gateway'`, `writer='brain.app'`; these two are what say the row came
+#: from the tick rather than from a turn.
+SWALLOWED_SOURCE = "perception"
+SWALLOWED_WRITER = "perception.swallow"
+
+#: The event name. **Identical to the gateway's on purpose** -- one predicate
+#: finds every swallowed exception in the robot.
+SWALLOWED_EXCEPTION_EVENT = "swallowed_exception"
+
+#: `json.site`: a stable slug naming the HANDLER, not the raising line. The
+#: raising line moves with every edit; the handler is the thing that decided to
+#: swallow, and it is what a reader groups by.
+SWALLOWED_SITE = "site"
+
+#: `json.stage`: which perception stage owned the handler, or null. The gateway
+#: row carries `session_id` in this position -- the two rows have the same SHAPE
+#: and the same arity, and this is the one field whose meaning is per-process,
+#: because a tick has stages where a turn has sessions.
+SWALLOWED_STAGE = "stage"
+
+#: `json.exc_type`: the exception CLASS NAME, `type(exc).__name__`, and nothing
+#: more.
+SWALLOWED_EXC_TYPE = "exc_type"
+
+#: `json.exc_sha8`: first 8 hex of sha256 over `repr(exc)`. Collapse without the
+#: text: identical swallows share one value, a different failure in the same
+#: handler is visibly different, and the message -- which can carry a stored
+#: row's contents -- never reaches the ledger. Not reversible.
+SWALLOWED_EXC_SHA8 = "exc_sha8"
+
+#: `json.since_start_s`: seconds between this process's `tick_started` row and
+#: the swallow, so "the new child's first minute" is a WHERE clause on one row
+#: rather than a join across two tables by timestamp. Measured from the instant
+#: `tick_started` is APPENDED, not from `__init__`, for the reason the gateway's
+#: copy gives: the number and that row's `ts` must name the same instant.
+SWALLOWED_SINCE_START_S = "since_start_s"
+
+#: THE SEVEN HANDLERS INSTRUMENTED, by the criterion stated in results 113: the
+#: handler swallows, it protects a tick or a stage rather than a tool or a probe,
+#: and it is INVISIBLE in the deployed log (silent, or debug which the unit does
+#: not emit). Each of these DECIDES something rather than returning a value a
+#: caller can see -- `gist.busy` returning BUSY is a stage that quietly stops and
+#: looks like a quiet room, where `faces_stage.tile_sharpness` returning None is
+#: a missing number the caller notices.
+#:
+#: A ninth of the same shape is a ninth constant here and a ninth call, never a
+#: literal at the call site.
+SWALLOWED_SITE_GIST_RUNS_BUSY = "gist.busy.runs"
+SWALLOWED_SITE_GIST_STATE_BUSY = "gist.busy.state"
+SWALLOWED_SITE_GIST_SPEECH_BUSY = "gist.speech_busy"
+SWALLOWED_SITE_GIST_ROOM_ACTIVE = "gist.room_active"
+SWALLOWED_SITE_HEAD_IDLE_RUNS = "ingest_head.idle.runs"
+SWALLOWED_SITE_HEAD_IDLE_TURNS = "ingest_head.idle.turns"
+SWALLOWED_SITE_HEAD_FETCH = "ingest_head.fetch"
+
+#: **`room.frame_luma` WAS THE EIGHTH AND IS NOT INSTRUMENTED.** It met two of
+#: the three tests -- it swallows, and it logs at debug which the deployed unit
+#: does not emit -- and failed the one that matters: it does not DECIDE. Its own
+#: docstring says so ("lighting is a class, never a gate"), and it returns None,
+#: which is a value the caller can see. Dropped when the criterion was applied
+#: strictly rather than kept to make the set a round eight. It is in results
+#: 113's ranked list of the not-chosen, with that reason, so a later pass does
+#: not have to re-derive it.
+
+#: Every slug declared, so a reader can assert it knows all of them.
+SWALLOWED_SITES: frozenset[str] = frozenset({
+    SWALLOWED_SITE_GIST_RUNS_BUSY, SWALLOWED_SITE_GIST_STATE_BUSY,
+    SWALLOWED_SITE_GIST_SPEECH_BUSY, SWALLOWED_SITE_GIST_ROOM_ACTIVE,
+    SWALLOWED_SITE_HEAD_IDLE_RUNS, SWALLOWED_SITE_HEAD_IDLE_TURNS,
+    SWALLOWED_SITE_HEAD_FETCH,
+})
+
+#: `"ts"` is spelled as a literal for the reason `GENERIC_KEYS` names: it is a
+#: column on several tables as well, and is declared-but-not-linted by design.
+SWALLOWED_WRITES: frozenset[str] = frozenset({
+    "event", "ts", SWALLOWED_SITE, SWALLOWED_EXC_TYPE, SWALLOWED_EXC_SHA8,
+    SWALLOWED_SINCE_START_S, SWALLOWED_STAGE,
+})
+
+#: What a reader names. Everything: seven keys, each one of the questions the
+#: row was built for.
+SWALLOWED_READS: frozenset[str] = SWALLOWED_WRITES

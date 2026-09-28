@@ -99,10 +99,12 @@ from .row_keys import (
     APP_RESTART_SUPPRESSED,
     CAMERA_FAULT,
     CAMERA_RECOVERED,
+    SWALLOWED_WRITER,
     TICK_STARTED,
     TICK_STOPPED,
     TICK_SUMMARY,
 )
+from .swallow import SwallowRecorder
 
 log = logging.getLogger(__name__)
 
@@ -544,9 +546,14 @@ class PerceptionTick:
         summary_every_s: float = SUMMARY_EVERY_S,
         stages_info: dict[str, Any] | None = None,
         on_stop: Callable[[float], None] | None = None,
+        swallow_recorder: Any = None,
     ) -> None:
+        #: TASK 113. Held only so `run()` can mark its zero at `tick_started`;
+        #: the stages already hold it directly, injected at construction.
+        self._swallow_recorder = swallow_recorder
         self.config = config or Config.from_env()
-        self.ingest = ingest or HeadIngest(self.config, clock=clock)
+        self.ingest = ingest or HeadIngest(self.config, clock=clock,
+                                           swallowed=swallow_recorder)
         self.stages: list[Stage] = list(stages)
         self.ledger = ledger if ledger is not None else open_ledger()[0]
         self.restarter = restarter or AppRestarter(self.config, NeverIdle(), clock=clock)
@@ -949,6 +956,12 @@ class PerceptionTick:
         if self.stages_info:
             started["stages"] = self.stages_info
         self.ledger.append(started)
+        # TASK 113: `swallowed_exception.since_start_s` claims to be "seconds
+        # since this process's `tick_started`", so its zero is the instant that
+        # row is appended -- not `__init__`, which is however long the stage
+        # build took earlier. The gateway's copy takes its zero the same way.
+        if self._swallow_recorder is not None:
+            self._swallow_recorder.mark_start()
         next_at = self._clock()
         try:
             while True:
@@ -1094,6 +1107,7 @@ def build_stages(
     frame_path: str | None = None,
     persist: bool = True,
     crops: bool = True,
+    swallowed: Any = None,
 ) -> tuple[list[Stage], dict[str, Any], Callable[[], None], Callable[[float], None]]:
     """Part B's stages, in rules 10's phase order, with what they are built on.
 
@@ -1269,6 +1283,7 @@ def build_stages(
             # disable.
             gist = GistStage(faces, client=client, persons=persons, clock=clock,
                              store=sink, wall=wall,
+                             swallowed=swallowed,
                              onset_enabled=_env_on(GIST_ONSET_ENV, True))
             gist_record = {"attached": True, **gist.describe()}
         else:
@@ -1513,7 +1528,14 @@ def main(argv: list[str] | None = None) -> int:
         log.warning("perception tick: %s", why)
     else:
         sink, where = open_ledger()
-    idle = StoreIdleProbe(sink.query) if isinstance(sink, StoreSocketLedger) else NeverIdle()
+    # TASK 113: one recorder for the process, built where the sink is and handed
+    # to each owner at construction. Not a module singleton -- four of the seven
+    # instrumented handlers live in objects that hold no store, and a global
+    # would need a fixture in every test that builds a stage.
+    swallow = SwallowRecorder(
+        lambda row: sink.append(row, writer=SWALLOWED_WRITER))
+    idle = (StoreIdleProbe(sink.query, swallowed=swallow)
+            if isinstance(sink, StoreSocketLedger) else NeverIdle())
 
     if args.replay:
         return _replay(args, config, sink, where)
@@ -1530,7 +1552,8 @@ def main(argv: list[str] | None = None) -> int:
     # unhealthy, and "the GPU runtime is missing" is exactly such a condition.
     # The failure is loud, it is on the `tick_started` row, and the loop runs.
     try:
-        stages, stages_info, close_stages, save_ledger = build_stages(sink)
+        stages, stages_info, close_stages, save_ledger = build_stages(
+            sink, swallowed=swallow)
     except Exception as exc:  # noqa: BLE001 -- a stage set that will not build IS the record
         log.exception("perception tick: stages did not build; running the ingest loop only")
         stages, close_stages, save_ledger = [], (lambda: None), (lambda _now: None)
@@ -1545,6 +1568,7 @@ def main(argv: list[str] | None = None) -> int:
         restarter=AppRestarter(config, idle),
         stages_info=stages_info,
         on_stop=save_ledger,
+        swallow_recorder=swallow,
     )
     log.info("perception tick: %s Hz, ledger -> %s", config.pull_hz, where)
     log.info("perception tick: %s", json.dumps(describe(tick.ingest), default=str))

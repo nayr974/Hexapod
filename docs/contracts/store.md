@@ -149,7 +149,7 @@ not a typo that survives in the store.
 | `model_gateway` | the gateway's own per-request accounting |
 | `scheduler` | jobs: start, end, misfire, after-guard, "skipped, unreachable" |
 | `perception` | what the robot saw or heard about the room |
-| `gateway` | the brain talking to itself about a turn, including the tool loop's `tool_loop` row, the per-request `turn_request` row, the history region's `history_reseed` / `history_summary` rows and the `swallowed_exception` row |
+| `gateway` | the brain talking to itself about a turn, including the tool loop's `tool_loop` row, the per-request `turn_request` row, the history region's `history_reseed` / `history_summary` rows and the `swallowed_exception` row (perception writes the same event under `source='perception'`) |
 | `integration` | an integration's reachability transitions |
 | `memory` | `remember_fact`, `mark_moment`, `note_curiosity` (`REWRITE-PLAN.md:697`) |
 | `mood` | 6.4's mood model and its like/dislike association ledger (`REWRITE-PLAN.md:676-680`) |
@@ -632,7 +632,37 @@ are the history region's, written by `Brain._record_history_row`.
   so across 17 brain restarts the store held no evidence the fix had ever
   fired (`docs/results/104-promise-without-a-call.md` §5).
 
-**`swallowed_exception`, a fourth gateway row, added 2026-09-28.** One row per
+**`swallowed_exception` is written by BOTH processes, and `source` tells them
+apart (perception's half added 2026-09-28).** The gateway's half is described
+below; perception's is the same event name and the same seven-key arity, with
+`source='perception'`, `writer='perception.swallow'`, and **`stage` where the
+gateway has `session_id`** — the one field whose meaning is per-process, because
+a tick has stages where a turn has sessions. Declared at
+`perception/row_keys.py:SWALLOWED_WRITES`, written by `perception/swallow.py`'s
+`SwallowRecorder`. So one predicate finds every swallowed exception in the robot:
+
+```sql
+SELECT source, json_extract(json,'$.site'), COUNT(*)
+  FROM ledger
+ WHERE json_extract(json,'$.event') = 'swallowed_exception'
+ GROUP BY 1, 2;
+```
+
+* **The event name is one name in two files, by contract.** `brain` must not
+  import `perception` and `perception` takes no dependency on `brain`, so the
+  constant cannot be shared; `tests/rules/test_row_keys.py` holds the two copies
+  equal, and names the six that deliberately differ with the reason each does.
+* **Perception's seven `site` slugs** are `gist.busy.runs`, `gist.busy.state`,
+  `gist.speech_busy`, `gist.room_active`, `ingest_head.idle.runs`,
+  `ingest_head.idle.turns` and `ingest_head.fetch`. Each was chosen because it
+  DECIDES rather than returning a value a caller can see: `gist.busy` answering
+  BUSY on an unreadable store stops the gist stage and looks from outside like a
+  quiet room, and `idle` answering "not assumed idle" makes a store that has
+  been raising for an hour look like a robot that has been busy for an hour.
+* **`since_start_s` is measured from `tick_started`**, the perception child's own
+  start, as the gateway's is from `brain_started`.
+
+**The gateway's half, added 2026-09-28.** One row per
 exception caught by one of the brain's deliberate background `except Exception`
 handlers, which swallow so that a failure behind the turn never costs Ryan a
 reply: `event`, `ts`, `site`, `exc_type`, `exc_sha8`, `since_start_s` and

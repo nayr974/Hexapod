@@ -467,13 +467,58 @@ def test_the_instrument_no_longer_asks_for_the_five():
 #: `SNAPSHOT_PRESENT_DURATION_S` is perception-internal and deliberately not
 #: mirrored; `LINTED`, `LINTED_EVENTS`, `GENERIC_KEYS` and `SURFACES` are each
 #: module's own and are compared separately below.
+#: TASK 113: `swallowed_exception`'s two halves are ONE ROW SHAPE WITH A
+#: DELIBERATE SEAM, so these names are the ones that must NOT be equal.
+#:
+#: What IS mirrored and is left in, because it is the whole point: the event
+#: name `swallowed_exception`, and the four key spellings `site`, `exc_type`,
+#: `exc_sha8`, `since_start_s`. Those five agreeing across the import boundary
+#: is what lets one predicate find every swallowed exception in the robot and
+#: read the same fields from either process. They are checked here for free, by
+#: the same automatic mirror that turned these fourteen red when the perception
+#: half landed -- which is how the divergence was found rather than declared.
+#:
+#: Why each of the fourteen diverges:
+#:   SOURCE / WRITER      the seam itself: `perception` / `perception.swallow`
+#:                        against `gateway` / `brain.app`. Telling the halves
+#:                        apart is the job.
+#:   STAGE                perception-only. The gateway carries `session_id` in
+#:                        this slot: same arity, same shape, one field whose
+#:                        meaning is per-process, because a tick has stages
+#:                        where a turn has sessions.
+#:   SITE_* and SITES     the handlers are per-process by definition. A shared
+#:                        slug would name a handler the other process does not
+#:                        have.
+#:   WRITES / READS       differ only by that one field, and differ BECAUSE of
+#:                        it; holding them equal would forbid the seam above.
+SWALLOW_SEAM = {
+    "SWALLOWED_SOURCE", "SWALLOWED_WRITER", "SWALLOWED_STAGE",
+    "SWALLOWED_SITES", "SWALLOWED_WRITES", "SWALLOWED_READS",
+} | {n for n in vars(pk) if n.startswith("SWALLOWED_SITE_")}
+
 MIRRORED = sorted(
     n for n in vars(pk)
     if n.isupper() and n not in {
         "SNAPSHOT_PRESENT_DURATION_S", "LINTED", "LINTED_EVENTS",
         "GENERIC_KEYS", "SURFACES",
-    }
+    } | SWALLOW_SEAM
 )
+
+
+def test_the_swallow_rows_five_shared_names_are_the_ones_that_matter():
+    """The seam above excuses fourteen names; this asserts the five it does NOT
+    excuse are really shared, so the exclusion cannot quietly grow to cover the
+    event name itself and leave the two halves unfindable by one query."""
+    for name in ("SWALLOWED_EXCEPTION_EVENT", "SWALLOWED_SITE",
+                 "SWALLOWED_EXC_TYPE", "SWALLOWED_EXC_SHA8",
+                 "SWALLOWED_SINCE_START_S"):
+        assert name in MIRRORED, f"{name} must stay mirrored, not seamed"
+        assert getattr(bk, name) == getattr(pk, name), name
+    assert bk.SWALLOWED_SOURCE != pk.SWALLOWED_SOURCE, (
+        "the two halves must be distinguishable by source")
+    #: and the arity is the same on both sides, which is what makes them one
+    #: shape rather than two rows that happen to share a name
+    assert len(bk.SWALLOWED_WRITES) == len(pk.SWALLOWED_WRITES) == 7
 
 
 @pytest.mark.parametrize("name", MIRRORED)

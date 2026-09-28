@@ -2484,6 +2484,131 @@ name still closes its row, and an existing rung row still closes.
 
 `make lint` clean; `make test` **6747 passed**, 25 skipped, 1 xfailed.
 
+## B.6: `swallowed_exception`, perception's half — and the 28 handlers nobody can see
+
+The counterpart of gx10-1's gateway row (`brain/app.py`'s `_record_swallow`,
+2d62f8f2). **One design, two processes**: same event name, same seven-key arity,
+`source` telling them apart, so one predicate finds every swallowed exception in
+the robot.
+
+### The census, built from the AST because grep cannot see a `raise`
+
+"Every `except Exception` that swallows" is a claim about what a handler *does*.
+A text match cannot tell a handler that swallows from one that re-raises three
+lines down, so the census parses each handler and classifies it by its body.
+
+| | |
+| --- | --- |
+| `except Exception` handlers in `perception/` | **79** |
+| re-raise — nothing swallowed | 5 |
+| **swallow** | **74** |
+| …silent (no log call at all) | **25** |
+| …debug (which the deployed unit does not emit) | 3 |
+| …warning | 36 |
+| …exception | 10 |
+
+**28 of 74 swallow with nothing reaching the deployed log.** That is the tzinfo
+shape: a failure invisible until somebody reconstructs it from the absence of a
+row.
+
+### The criterion, stated before the pick
+
+A handler gets a row when it (a) swallows, (b) protects a tick or a stage rather
+than a tool or a probe, and (c) is invisible in the deployed log. The load-bearing
+clause is the one that is easy to skip: **it must DECIDE**, not return a value the
+caller can see.
+
+### The seven instrumented, and what each decides
+
+| site | it decides |
+| --- | --- |
+| `gist.busy.runs` | BUSY on an unreadable `runs` — the gist stage stops, and from outside that is a quiet room |
+| `gist.busy.state` | BUSY on an unreadable `state` — separate site, because the two reads are different facts |
+| `gist.speech_busy` | BUSY on a raising probe — the stage yields |
+| `gist.room_active` | `True` on a raising snapshot — keep running, the safe direction, silently |
+| `ingest_head.idle.runs` | "not assumed idle" — a store raising for an hour looks like a robot busy for an hour |
+| `ingest_head.idle.turns` | the same, one table along |
+| `ingest_head.fetch` | drops the frame and returns ERROR — the counter says a fetch failed, not what with |
+
+**It was eight until the criterion was applied strictly.** `room.frame_luma` met
+(a) and (c) and failed (b): its own docstring says "lighting is a class, never a
+gate", and it returns `None`, a value the caller sees. Dropped rather than kept to
+make the set a round eight.
+
+### The 21 not chosen, ranked, so the next pass does not re-census
+
+**Above the cut on merit, and excluded only by this pass's size:**
+
+- **`sev._speech_busy` (sev.py:3080)** — returns `(True, 'probe_error', …)`,
+  silent, and *decides*. The exact twin of `gist.speech_busy`, which is
+  instrumented. **This is the first site of the next pass**, and it is not here
+  because it failed the criterion but because seven was the size of this change.
+
+**Returns a named verdict the caller propagates (visible, if anyone reads the
+detail):** `gist.speaking_verdict` (`SPEAKING_SCHEMA_UNKNOWN`),
+`sev._verdict` (`PAUSE_UNPARSEABLE`), `sev._presence` ×2 (`PRESENCE_UNREADABLE`),
+`sev._actor` (`source: unreadable`), `speech_onset._verdict`
+(`NOT_BUSY_UNPARSEABLE`).
+
+**Returns a value the caller can see:** `faces_stage.tile_sharpness`,
+`faces_stage._tile`, `frame_snapshot.__call__`, `mint_crops.face_box`,
+`people.face_brightness`, `sev._pose_px`, `room.frame_luma`.
+
+**Already has its own instrument:** `body_pose.poll` (sets `errors` and
+`last_error`, both published by `describe()`), `gaze._send` (`ok=False` to its
+caller).
+
+**Protects a tool, a probe or a build, not a tick or a stage:**
+`ingest_head.probe_decoders`, `onnx_runtimes.build_runner`, `ingest_head._drop`
+(`pass`, housekeeping), `gaze_roundtrip` (module-level, a bench helper),
+`tick._store_snapshot`.
+
+### The design, and the two places it differs from the gateway's
+
+**The recorder is injected, never a module singleton.** Four of the seven
+handlers live in objects holding no store (`gist.SpeechProbe` has a query
+callable and nothing else), so it arrives as a constructor argument defaulting to
+a no-op. A process-wide recorder would have been fewer lines and needed a fixture
+in every test file that touches perception — the singleton fault
+`test_playback_gates.py` already paid for.
+
+**The event name is one name in two files, by contract.** `perception` may not
+import `brain`. So it is written twice, with `tests/rules/test_row_keys.py`'s
+automatic mirror holding the copies equal — and that mirror is what *found* the
+seam: adding perception's half turned **14 names red**, of which the five that
+stayed green (`SWALLOWED_EXCEPTION_EVENT`, `SWALLOWED_SITE`, `SWALLOWED_EXC_TYPE`,
+`SWALLOWED_EXC_SHA8`, `SWALLOWED_SINCE_START_S`) are exactly the ones that must be
+shared. The 14 are excused by name with the reason each diverges, and a new test
+asserts the five are *not* excused, so the exclusion cannot quietly grow to cover
+the event name and leave the halves unfindable by one query.
+
+`stage` sits where the gateway has `session_id`: same arity, one field whose
+meaning is per-process, because a tick has stages where a turn has sessions.
+
+### Seen to fail, rather than assumed
+
+The instrumentation was written before the tests, so the tests were **driven
+against a mutant** rather than claimed red: removing the single
+`self._swallowed(SWALLOWED_SITE_GIST_RUNS_BUSY, exc)` line gives
+
+    assert [] == ['gist.busy.runs']
+
+and **only that test fails** — so each test is pinned to its own site and does not
+pass on a neighbour's row. The `.pyc` was dropped and the mtime pushed forward
+before the run, per task 112 C.6.
+
+Two floors are driven rather than argued: the recorder called with a sink that
+raises **does not raise into the handler it guards** (it is called from inside an
+`except` whose contract is that the caller never sees the failure) and logs at
+ERROR, the level the publish step line's first-minute count reads; and a store
+that refuses every insert **costs exactly one extra attempt**, counted, because
+the recorder's own handler logs and does nothing else.
+
+### Receipt
+
+`make lint` clean (482 tracked files); `make test` **6787 passed**, 25 skipped,
+1 xfailed. Staged for the next perception restart, not a restart of its own.
+
 ## E.8: "Last seen" — and a premise refuted by a test that predates it
 
 **Ryan, 2026-09-28, asked what `[LOOK:]` should mean: "Last seen."**
