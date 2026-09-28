@@ -1573,6 +1573,41 @@ UI, or his word to let gx10-1 take that read). Worktrees: sevpause removed;
 the four diffs preserved and committed at 52fdbc0c (4,760 lines including
 e9v2's 741-line untracked test); a read-only agent classifying the 32 files.
 
+## The four worktrees classified: ALL 32 FILES DEAD, nothing unique to them; removal RULED (2026-09-28 13:39Z record; gx10-1)
+
+Method: each live worktree FILE compared against `git show HEAD:<path>`, not
+the patches (a patch says what changed against a 09-26 base, not whether the
+content survived): 20 of 31 tracked files byte-identical to HEAD; for the
+other 11 every line present in the worktree and absent from HEAD was
+enumerated and read, 58 lines, each an older form of a line HEAD has since
+extended; HEAD has 2,164 lines they lack. Worktree content is a strict
+subset of HEAD. THE BRIEF'S PREMISE WAS WRONG: the "untracked"
+test_perception_motion_presence_gate.py IS IN HEAD (`git cat-file -e`
+present; byte-identical to the preserved copy, 741 lines; landed at aa457ea7
+on 2026-09-26, task 111 E.9); "untracked in that worktree" and "in no
+commit anywhere" are different facts, collapsed in a commit message, a
+message and a brief; the file was never at risk. Spot check: 111a's
+brain/turn/why.py identical, confirmed; e9v2.patch carries 5 diff headers not
+6 (the 32 was right by two offsetting conventions: 11+13+2+5 tracked = 31,
+plus 1 untracked). THE FRAMING REVERSES: applying 111a or 111m to main would
+DESTROY landed work (their app.py predates 2d62f8f2 and lacks the whole
+swallowed-exception instrument and task 112 C.7.2's dropped field; their
+row_keys.py lacks about 280 lines of SWALLOWED_* constants; e9v2's tick.py
+would strip task 111 D.1's pose=pose), so bench/111/stale-worktrees/ carries
+a DO NOT APPLY note, a record not a candidate. The three are one thread: 111m
+= 111a UNION 111p exactly; all four landed under commits that are ancestors
+of HEAD (4c4c2969 D.5, d5060648 the 106 pause residual, aa457ea7 E.9,
+2d62f8f2 the swallow row). Bound stated: DEAD means the content is in HEAD,
+by comparison; HEAD's green is the two receipts already on record, the agent
+ran no test. RULED: remove the four (hexapod-111a, 111m, 111p, e9v2) in the
+named form, `--force` now supported by a read of every line it discards, a
+cwd check in the same call as each remove, du and worktree list before and
+after into results 111, stop on any failed cwd check or a count other than
+four; the DO NOT APPLY note in the same commit as the results section. The
+episode in one line: stopped by git, the ruling remade, 4,760 lines
+preserved, 58 surviving lines read, nothing ever at risk; a false alarm
+handled properly is cheap.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
