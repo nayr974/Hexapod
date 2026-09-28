@@ -1424,6 +1424,33 @@ is `ts > <new child's tick_started>` with tick_stopped as the marker, never
 gx10-2 directly, gx10-1 sent the readings there and not to the record; the
 rule it takes: a step line goes to the record first and to the actor second.
 
+## OBJECT_CAP ON ORIGIN at 15e6acb9 (pushed 08:55:05Z); its test-clock; the doc-site edits (2026-09-28 09:41Z record; gx10-2's check-in answer)
+
+Union receipt on gx10-1's tree with the commit rebased on top: lint clean
+(481 tracked); test-orders 3 orders at 6,752 (369.42 / 370.38 / 372.10 s), 0
+anchored FAILED or ERROR, EXIT 0 at 08:54:53Z, log
+~/bench-archive/113/e9_orders_20260928T083614Z.log; 6,752 is 6,750 plus
+gx10-1's two tzinfo tests. test-clock EXIT 0 at 08:33:58Z: the 5 known
+artefacts and nothing else at +30, +180 and +400, none new and none stopped
+failing (three of the five live in the re-anchored file); log
+~/bench-archive/113/e9_testclock_20260928T081532Z.log. THE GAP, named by
+gx10-2: that run was on its own HEAD 0cbcbc44 BEFORE the rebase onto the
+tzinfo code; gx10-1's test-clock was on 17535b0b; the union on origin has
+had none. RULED: take it on 15e6acb9 (one 20-minute run), recorded as the
+gap closed after the push, not as coverage that existed at the push.
+DOC-SITE EDITS done at 98d90e47, held unpushed for gx10-1's brain restart
+at gx10-1's own request: the published "today" window of task 35 Part C is
+not today; 372 reproduces to the row only at an undocumented cutoff (first
+person.enter 2026-09-12T01:34:40.868Z through 2026-09-13T10:37:17.983Z,
+about 33 h over two days), and four plausible readings of "today" give
+267, 325, 376, 376, none the published figure; 4 of the 9 `id:` enters are
+restart rehydrations (44 percent of the cell against 1.5 percent of anon:
+and 0 of 34 tr:, the zero the control); 9 is right for wake reachability,
+5 for recognition on sight. One of the four sites was gx10-2's own
+miscitation ("results 113 Part A" for task 35 Part C's distribution), which
+sent gx10-1 to the wrong file. Queue: push 98d90e47 on gx10-1's word; the
+citation sweep; 16b's after-read when the mute lifts.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
