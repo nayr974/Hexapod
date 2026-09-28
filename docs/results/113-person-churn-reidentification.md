@@ -2693,8 +2693,8 @@ discriminator, and establishing that cost an hour.
 
 ### Why a length and a sha beat a pattern list
 
-gx10-1's five full-stderr captures from **passing** replays — two sequences,
-three occasions — were **byte-for-byte identical at 826 bytes**. So the healthy
+gx10-1's full-stderr captures from **passing** replays — six of them, two
+sequences on three occasions — were **byte-for-byte identical at 826 bytes**. So the healthy
 stderr is a *fixed string*, and anything else is novel **by construction**: no
 pattern to maintain, and no new failure mode hiding because nobody thought to
 grep for it. It also catches a line that **stops** appearing, which no grep for
@@ -2720,18 +2720,43 @@ not a fault" — because a gate that always fails trains the push past it.
 
 ### Two honest limits
 
-**The baseline's CONTENT is not committed.** gx10-1 recorded a length and a sha;
-the 826 bytes live on its box. So the gate prints the observed stderr **whole**
-rather than diffing — which at this size carries the same information — and the
-diff path is built and tested against a fixture, ready the moment those bytes are
-committed. That is an ask of gx10-1, not a defect here.
+**The baseline's CONTENT is not committed**, and the reason it is being deferred
+is worth more than the file. gx10-1 committed it locally at `61e022b1` and is not
+pushing it, because **on that box THE PULL IS THE PUBLISH**: both units run
+`uv run` from the working tree under `Restart=on-failure`, and origin now carries
+B.7's perception code — so the moment it rebases, an unattended crash would
+republish code its box has not receipted, and it would sit that way overnight.
+Planning ruled it holds at `cfcf9ca1` for exactly that reason.
+
+So the gate prints the observed stderr **whole** rather than diffing — at this
+size the same information — and the diff path is built and tested against a
+fixture, turning on when those bytes ride the next pull-receipt-restart. Nothing
+is lost by waiting, and the sequencing is the point: **the gate is confirmed
+correct now; the diff is an improvement that costs nothing to defer.**
 
 **This gate cannot run on gx10-2**, which is why the logic is tested separately
 with a baseline of its own: no recordings, and `nvidia.nvimgcodec` is not
 installed. A green here says the verdict function is right and says **nothing**
-about the constant. gx10-1 must drive the gate once against a healthy replay and
-once against a planted line before it is trusted. Stated rather than assumed —
-this is the fourth appearance today of a gate whose population lives on one box.
+about the constant. This is the fourth appearance today of a gate whose
+population lives on one box.
+
+> **DISCHARGED the same evening. The constant is measured, not transcribed.**
+> gx10-1 drove it on the box that can produce the string:
+>
+> | | |
+> | --- | --- |
+> | healthy captures checked | **6** — both sequences, three occasions, including the standalone re-run of the sequence that SIGSEGV'd |
+> | agreement | **6 of 6 on length AND hash**: 826 bytes, sha16 `763a40a4588f6103` |
+> | healthy drive | verdict EMPTY, passes |
+> | planted drive | caught — `826 -> 885 bytes, sha16 763a40a4588f6103 -> bf6bf503ba4b1123`, with the re-baseline sentence and the whole stderr printed |
+>
+> It was five captures when the baseline was quoted to me and six when counted;
+> the extra one was forgotten from the B.3 diagnosis and only strengthens it.
+>
+> **And it drove my code without pulling it** — `git show origin/main:...` into
+> its scratchpad, the function exec'd there — so the drive was against real bytes
+> and cost its live tree nothing. That is the right shape for testing another
+> box's code on a box that must not publish it yet.
 
 ### Seven tests, and the one that matters most
 
