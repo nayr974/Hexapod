@@ -1,0 +1,1582 @@
+diff --git a/brain/src/brain/app.py b/brain/src/brain/app.py
+index 142b64f2..be7c63fe 100644
+--- a/brain/src/brain/app.py
++++ b/brain/src/brain/app.py
+@@ -274,6 +274,39 @@ BRAIN_STARTED_EVENT = "brain_started"
+ #: the robot down for a bookkeeping error.
+ MODELS_LOCK_DISAGREE_EVENT = "models_lock_engine_disagree"
+ 
++#: TASK 111 D.5, 2026-09-26. There are TWO model-lock checks in this brain and
++#: until now only one of them could write a row, so the rows could not say which
++#: had spoken. `compare_lock_to_engine` below asks `GET /v1/models`;
++#: `engine_boot.compare_boot` parses the container's own boot log. Every
++#: `models_lock_engine_disagree` row written from here on carries `check`.
++#: **The 52 rows written before this change have the key absent, and every one
++#: of them is the probe's**: it was the only writer.
++LOCK_CHECK_MODELS_PROBE = "/v1/models probe"
++LOCK_CHECK_BOOT_LOG = "docker boot log"
++
++#: TASK 111 D.5. WHERE THE SNAPSHOT THAT WAS COMPARED CAME FROM, on the row.
++#: `ModelCard` (vLLM `entrypoints/openai/engine/protocol.py`) has eight fields
++#: and no `revision`, `snapshot` or commit, so `/v1/models` `root` is the only
++#: snapshot the probe can ever see -- and `root` is `args.model` verbatim. Since
++#: the task-58 cutover to the MiaAI launcher that argv is a bare repo id
++#: (`$MODEL_ID`, no `--revision`), so the probe's snapshot has been `None` on
++#: every boot since 2026-09-22T07:01:27Z: 48 warnings that could not have gone
++#: any other way. The cache's own `refs/main` on this host answers it, and the
++#: substitution is recorded rather than taken silently -- a qualifier in the
++#: DATA, not in the prose, because the row is what a reader has.
++SNAPSHOT_SOURCE_PROBE = "/v1/models root"
++SNAPSHOT_SOURCE_DISK = "refs/main on disk"
++
++#: TASK 111 D.5. One row per boot verification, agreeing or not. `compare_boot`'s
++#: verdict had NO durable sink at all -- `select count(*) from ledger where json
++#: like '%lock_agrees%'` was 0, and the same for `block_agrees`, `boot_snapshot`
++#: and `engine_verification` -- so it lived only on `/health`, which a restart
++#: replaces and nobody reads afterwards. It is written whether or not the check
++#: agrees, because "has this check ever agreed" is the question a sink exists to
++#: answer; the escalating `models_lock_engine_disagree` row is written BESIDE it
++#: when it does not.
++ENGINE_BOOT_VERIFIED_EVENT = "engine_boot_verified"
++
+ #: Both rows' `ledger.source`, and the module that wrote them.
+ START_LEDGER_SOURCE = "gateway"
+ START_LEDGER_WRITER = "brain.app"
+@@ -338,6 +371,58 @@ def hf_repo_and_snapshot(root: str | None) -> tuple[str | None, str | None]:
+     return repo, snapshot
+ 
+ 
++#: A resolved HF snapshot: 40 lowercase hex. Anything else `refs/main` holds is
++#: not a snapshot and is not guessed at.
++_SNAPSHOT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
++
++
++def hf_repo_dir(path: str | None) -> str | None:
++    """The hub repo DIRECTORY of a cache path: everything above `snapshots/`.
++
++    `.../hub/models--org--name/snapshots/<sha>/<file>` -> `.../hub/models--org--name`,
++    which is the directory that holds `refs/main`. `None` for anything not
++    cache-shaped -- the same refusal to guess `hf_repo_and_snapshot` makes when
++    it finds no `models--` segment, and for the same reason: a path that is not
++    a cache path has no `refs/` beside it and inventing one would read some
++    other model's.
++    """
++    if not path:
++        return None
++    text = str(path)
++    if "/snapshots/" not in text:
++        return None
++    head = text.split("/snapshots/", 1)[0]
++    if not head.rsplit("/", 1)[-1].startswith("models--"):
++        return None
++    return head
++
++
++def disk_snapshot(repo_dir: str | None) -> str | None:
++    """What `main` resolves to for this repo ON THIS DISK. **Never raises.**
++
++    `<repo_dir>/refs/main` is the HF cache's own record, 40 bytes, written by
++    the download that put the snapshot there. It is a SECOND source for the
++    snapshot the engine's `/v1/models` cannot report (see
++    `SNAPSHOT_SOURCE_DISK`), and it is not the same fact: it says what this
++    host's cache would resolve, not what the running engine loaded. That is
++    why the source rides the row, and why the authoritative comparison is
++    `engine_boot`'s, over the container's own boot log.
++
++    Every failure is `None`: no directory, no `refs/main`, a permissions
++    error, a short file, a branch name instead of a sha. `None` is "we could
++    not read it", which `compare_lock_to_engine` keeps distinct from "they
++    disagree" -- the task-99 G.1 rule, in the one place a file read would
++    otherwise turn a missing answer into a wrong one.
++    """
++    if not repo_dir:
++        return None
++    try:
++        text = (pathlib.Path(repo_dir) / "refs" / "main").read_text().strip()
++    except Exception:  # noqa: BLE001 - a start is never worth a file read
++        return None
++    return text if _SNAPSHOT_SHA_RE.match(text) else None
++
++
+ def engine_identity(base_url: str, *, timeout: float = ENGINE_PROBE_TIMEOUT_S) -> dict[str, Any]:
+     """What `GET {base_url}/v1/models` says is loaded. Never raises.
+ 
+@@ -405,6 +490,10 @@ def lock_tier_a(lock_path: pathlib.Path,
+         "files": 0,
+         "repo": None,
+         "snapshot": None,
++        # TASK 111 D.5: the host directory column 1 names, above `snapshots/`.
++        # Parsed here because this is the only place that reads those paths, and
++        # thrown away until now: it is where `refs/main` lives.
++        "repo_dir": None,
+         "repos": [],
+     }
+     try:
+@@ -413,6 +502,7 @@ def lock_tier_a(lock_path: pathlib.Path,
+         out["error"] = f"{type(exc).__name__}: {exc}"
+         return out
+     seen: dict[tuple[str | None, str | None], int] = {}
++    dirs: dict[tuple[str | None, str | None], str] = {}
+     for line in text.splitlines():
+         if not line or line.startswith("#"):
+             continue
+@@ -422,19 +512,24 @@ def lock_tier_a(lock_path: pathlib.Path,
+         out["files"] += 1
+         key = hf_repo_and_snapshot(fields[0])
+         seen[key] = seen.get(key, 0) + 1
++        repo_dir = hf_repo_dir(fields[0])
++        if repo_dir is not None:
++            dirs.setdefault(key, repo_dir)
+     if not out["files"]:
+         out["error"] = f"no line in the lock carries label {label!r}"
+         return out
+     # Sorted so the row is stable, and a lock whose `tier-a` lines name more
+     # than one snapshot says so rather than reporting whichever came first.
+     out["repos"] = sorted(
+-        ({"repo": repo, "snapshot": snapshot, "files": count}
++        ({"repo": repo, "snapshot": snapshot, "files": count,
++          "repo_dir": dirs.get((repo, snapshot))}
+          for (repo, snapshot), count in seen.items()),
+         key=lambda entry: (entry["repo"] or "", entry["snapshot"] or ""),
+     )
+     if len(out["repos"]) == 1:
+         out["repo"] = out["repos"][0]["repo"]
+         out["snapshot"] = out["repos"][0]["snapshot"]
++        out["repo_dir"] = out["repos"][0]["repo_dir"]
+     else:
+         out["error"] = (
+             f"the lock's {label!r} lines name {len(out['repos'])} different "
+@@ -527,6 +622,34 @@ def compare_lock_to_engine(lock: dict[str, Any],
+     `False`, or `None` -- **`None` is a value, not a blank** (task 36 E.2's
+     `?`): it means one side could not be read, and it can never equal `False`,
+     so "we did not ask" can never be counted as "they disagree".
++
++    **TASK 111 D.5: THE SECOND SOURCE, AND WHY IT IS NOT A SILENT SWAP.**
++    `/v1/models` `root` is `args.model` verbatim and `ModelCard` has no
++    revision field, so since the task-58 cutover gave the engine a bare repo id
++    this probe has had no snapshot to offer: 48 boots in a row warned "same repo
++    ... different snapshot: the engine has None", which is not a finding, it is
++    the check's own blind spot reported as one. **The engine has not always
++    answered None** -- 2 of the 52 rows carry a real 40-char sha, both
++    2026-09-21, parsed out of a cache-shaped root -- so the comparison is not
++    broken by construction; it is unpassable for THIS ENGINE'S ARGV, and
++    rewriting it would be fixing the wrong thing.
++
++    So: when the engine reports NO snapshot **and** the two repos match -- the
++    only case in which the substitution is sound, because a repo mismatch is
++    already the answer and a cache dir for the wrong repo is the wrong file --
++    the lock's own repo directory is asked what `main` resolves to on this disk
++    (`disk_snapshot`). Which source answered rides the row as
++    `engine_snapshot_source`, `disk_snapshot` carries what the file said, and
++    `engine_snapshot` keeps the probe's verbatim answer, unchanged. A reader can
++    always tell the engine's own word from this host's cache, which is the whole
++    point: they are two different facts, and only the first is authoritative
++    about what is loaded. `engine_boot.compare_boot`, over the container's own
++    boot log, is the one that is.
++
++    And with neither source readable the verdict is `None`, not `False`: an
++    unread snapshot is not a disagreeing snapshot. That is a CHANGE of the
++    answer this function used to give in two cases, both of them "nobody knows"
++    -- see `tests/rules/test_brain_started_row.py`.
+     """
+     out: dict[str, Any] = {
+         "agrees": None,
+@@ -534,7 +657,14 @@ def compare_lock_to_engine(lock: dict[str, Any],
+         "lock_repo": lock.get("repo"),
+         "lock_snapshot": lock.get("snapshot"),
+         "engine_repo": engine.get("repo"),
++        # The probe's own answer, verbatim and never substituted.
+         "engine_snapshot": engine.get("snapshot"),
++        # TASK 111 D.5: which source the COMPARED snapshot came from, and what
++        # this host's cache said. `None` for both means no snapshot was read
++        # from anywhere -- including the cases where the disk was deliberately
++        # not consulted, which is itself the record that it was not.
++        "engine_snapshot_source": None,
++        "disk_snapshot": None,
+     }
+     if not engine.get("reachable"):
+         out["reason"] = f"the engine did not answer ({engine.get('error')})"
+@@ -543,24 +673,56 @@ def compare_lock_to_engine(lock: dict[str, Any],
+         out["reason"] = f"the lock could not be read as a Tier A manifest ({lock['error']})"
+         return out
+     same_repo = lock.get("repo") == engine.get("repo")
+-    # A snapshot the engine does not report (a root that is not cache-shaped)
+-    # is not evidence of a match: only two known snapshots that are equal are.
+-    same_snapshot = (
+-        lock.get("snapshot") is not None
+-        and lock.get("snapshot") == engine.get("snapshot")
+-    )
+-    out["agrees"] = bool(same_repo and same_snapshot)
+-    if out["agrees"]:
+-        out["reason"] = "the lock and the engine name the same repo and snapshot"
+-    elif not same_repo:
++    if not same_repo:
++        # The repo answers it, and no file is read: a `refs/main` under the
++        # lock's own repo dir cannot say anything about the repo the engine is
++        # actually serving.
++        out["agrees"] = False
+         out["reason"] = (
+             f"the lock's Tier A files are {lock.get('repo')!r}; the engine is "
+             f"serving {engine.get('repo')!r}"
+         )
++        return out
++    engine_snapshot = engine.get("snapshot")
++    if engine_snapshot is not None:
++        # The engine answered a cache-shaped root: ITS word wins and the disk
++        # is not consulted at all. `disk_snapshot` staying `None` on the row is
++        # the record that no file was read -- the way back
++        # (`deploy/qwen38-flash-recreate.sh`) launches on a resolved path, and
++        # on that engine this branch is the live one.
++        out["engine_snapshot_source"] = SNAPSHOT_SOURCE_PROBE
++    else:
++        out["disk_snapshot"] = disk_snapshot(lock.get("repo_dir"))
++        if out["disk_snapshot"] is not None:
++            engine_snapshot = out["disk_snapshot"]
++            out["engine_snapshot_source"] = SNAPSHOT_SOURCE_DISK
++    if lock.get("snapshot") is None or engine_snapshot is None:
++        # One side, or both, could not be read for a snapshot. `None`, never
++        # `False`: nothing here says the two differ.
++        # The disk is named only when it was ASKED: a reason that reports
++        # "refs/main read None" where no file was opened is the same claim
++        # about an instrument that was never run as the row it replaces.
++        asked = engine.get("snapshot") is None
++        out["reason"] = (
++            f"same repo {lock.get('repo')!r}; no snapshot to compare (the lock "
++            f"has {lock.get('snapshot')!r}, the engine reports "
++            f"{engine.get('snapshot')!r}"
++            + (f" and {SNAPSHOT_SOURCE_DISK} read {out['disk_snapshot']!r}"
++               if asked else "")
++            + ")"
++        )
++        return out
++    out["agrees"] = lock.get("snapshot") == engine_snapshot
++    if out["agrees"]:
++        out["reason"] = (
++            "the lock and the engine name the same repo and snapshot "
++            f"({engine_snapshot}, from {out['engine_snapshot_source']})"
++        )
+     else:
+         out["reason"] = (
+             f"same repo {lock.get('repo')!r}, different snapshot: the lock has "
+-            f"{lock.get('snapshot')!r}, the engine has {engine.get('snapshot')!r}"
++            f"{lock.get('snapshot')!r}, the engine has {engine_snapshot!r} "
++            f"(from {out['engine_snapshot_source']})"
+         )
+     return out
+ 
+@@ -609,6 +771,11 @@ def start_rows(*, config: Any, repo_root: pathlib.Path, lock_path: pathlib.Path,
+         "lock": lock,
+         "agrees": verdict["agrees"],
+         "agrees_reason": verdict["reason"],
++        # TASK 111 D.5: on the row that is written EVERY start, not only on the
++        # warning. An agreeing boot has no second row, so without this the
++        # source of the snapshot that agreed would be recorded nowhere.
++        "engine_snapshot_source": verdict["engine_snapshot_source"],
++        "disk_snapshot": verdict["disk_snapshot"],
+     }
+     rows = [started]
+     if verdict["agrees"] is False:
+@@ -617,6 +784,8 @@ def start_rows(*, config: Any, repo_root: pathlib.Path, lock_path: pathlib.Path,
+             "ts": ts,
+             "pid": pid,
+             "severity": "warning",
++            # TASK 111 D.5: WHICH of the brain's two model-lock checks spoke.
++            "check": LOCK_CHECK_MODELS_PROBE,
+             **{k: v for k, v in verdict.items() if k != "agrees"},
+             "engine_id": engine.get("id"),
+             "engine_root": engine.get("root"),
+@@ -2685,7 +2854,7 @@ class Brain:
+         engine = started["engine"]
+         log.info(
+             "start: commit %s (%s, tree %s, verified false), tier A %s -> %s @ %s (%s), "
+-            "lock %s @ %s, agrees=%s",
++            "lock %s @ %s, agrees=%s (snapshot from %s)",
+             (started["commit"] or "?")[:10],
+             started["branch"] or "?",
+             "dirty" if started["tree_dirty"]
+@@ -2697,7 +2866,25 @@ class Brain:
+             started["lock"].get("repo") or "?",
+             started["lock"].get("snapshot") or "?",
+             started["agrees"],
++            # TASK 111 D.5: the `@ %s` above is the PROBE's snapshot and reads
++            # `?` on every boot of this engine. Without this, a line saying
++            # `agrees=True` beside `@ ?` looks like a check that passed on
++            # nothing.
++            started["engine_snapshot_source"] or "nowhere",
+         )
++        if (started["agrees"] is None and engine["reachable"]
++                and not started["lock"].get("error")):
++            # TASK 111 D.5: **the silence this change could have introduced.**
++            # Before it, a reachable engine that reported no snapshot was
++            # `agrees=False` and warned on every boot -- 48 of them, which is
++            # the fault. Now it is `None` unless a snapshot can be established,
++            # and `None` writes no `models_lock_engine_disagree` row, so
++            # without this line a cache whose `refs/main` had gone missing
++            # would be indistinguishable from a boot that agreed. It warns
++            # only when both sides WERE readable and the snapshot still could
++            # not be compared: an engine that is down is a supported state of
++            # this box and is on the INFO line above, not here.
++            log.warning("start: %s", started["agrees_reason"])
+         for row in rows:
+             if row["event"] == MODELS_LOCK_DISAGREE_EVENT:
+                 # K.3: a row, not an exception and not a refusal to start.
+@@ -4204,6 +4391,88 @@ class Brain:
+         self.engine_verification = compare_boot(boot, pin, lock)
+         for warning in self.engine_verification["warnings"]:
+             log.warning("engine verification: %s", warning)
++        self._record_engine_boot(self.engine_verification, lock=lock, pin=pin)
++
++    def _record_engine_boot(self, verdict: dict[str, Any], *,
++                            lock: dict[str, Any], pin: int | None) -> None:
++        """TASK 111 D.5: the durable sink this verdict has never had.
++
++        **It had none at all.** `select count(*) from ledger where json like
++        '%lock_agrees%'` was 0, and the same for `block_agrees`, `boot_snapshot`
++        and `engine_verification`: the whole verdict lived on `/health`
++        (`:engine_verification`), which the next restart replaces and which
++        nobody reads afterwards. So this check -- the one of the brain's two that
++        actually HAS a snapshot on both sides, because `parse_boot` takes it out
++        of the container's own `model='.../snapshots/<sha>'` line -- could not be
++        asked "have you ever agreed", and results 111 §5a recorded the item as
++        done while reading as covering the check that was warning.
++
++        One row per verification, agreeing or not, because that is the question
++        a sink answers. The escalating `models_lock_engine_disagree` row is
++        written BESIDE it when the answer is no, under the same event name the
++        start-row check uses and with `check` naming which spoke: an operator
++        greps one name for "the manifest and the engine have diverged", which is
++        one fact whichever instrument saw it.
++
++        Failing to record is not a reason to fail: `_record_start`'s rule.
++        """
++        row = {
++            "event": ENGINE_BOOT_VERIFIED_EVENT,
++            "ts": _utc_now_iso(),
++            "pid": os.getpid(),
++            "status": verdict.get("status"),
++            "unavailable_reason": verdict.get("reason"),
++            "boot_repo": verdict.get("repo"),
++            "boot_snapshot": verdict.get("snapshot"),
++            "boot_block": verdict.get("block"),
++            "prefix_block_pin": pin,
++            "block_agrees": verdict.get("block_agrees"),
++            "lock_agrees": verdict.get("lock_agrees"),
++            "lock_repo": lock.get("repo"),
++            "lock_snapshot": lock.get("snapshot"),
++            "lock_path": lock.get("path"),
++            "lock_files": lock.get("files"),
++            "lock_error": lock.get("error"),
++            "started_at": verdict.get("started_at"),
++            "container_id": verdict.get("container_id"),
++            "image_id": verdict.get("image_id"),
++            "warnings": list(verdict.get("warnings") or ()),
++        }
++        rows: list[dict[str, Any]] = [row]
++        if verdict.get("lock_agrees") is False:
++            rows.append({
++                "event": MODELS_LOCK_DISAGREE_EVENT,
++                "ts": row["ts"],
++                "pid": row["pid"],
++                "severity": "warning",
++                "check": LOCK_CHECK_BOOT_LOG,
++                # The boot log is both the check and the snapshot's source here,
++                # so a reader can select `engine_snapshot_source` across every
++                # row of this event and get one three-valued field.
++                "engine_snapshot_source": LOCK_CHECK_BOOT_LOG,
++                "reason": next(
++                    (w for w in row["warnings"] if w.startswith("model lock differs")),
++                    "model lock differs from engine boot",
++                ),
++                "lock_repo": lock.get("repo"),
++                "lock_snapshot": lock.get("snapshot"),
++                "engine_repo": verdict.get("repo"),
++                "engine_snapshot": verdict.get("snapshot"),
++                "lock_path": lock.get("path"),
++                "lock_files": lock.get("files"),
++            })
++        for out in rows:
++            try:
++                self.store.append(
++                    "ledger",
++                    {"source": START_LEDGER_SOURCE, "json": out},
++                    writer=START_LEDGER_WRITER,
++                )
++            except Exception:  # noqa: BLE001 - the instrument never stops the brain
++                log.warning(
++                    "engine verification: the %s ledger row could not be written",
++                    out["event"], exc_info=True,
++                )
+ 
+     async def warm_resealed_prefix(self) -> dict[str, Any]:
+         return await self.warm_prefix(repeat=True)
+diff --git a/brain/src/brain/body/sfx.py b/brain/src/brain/body/sfx.py
+index 1448f067..8bab2e6a 100644
+--- a/brain/src/brain/body/sfx.py
++++ b/brain/src/brain/body/sfx.py
+@@ -179,7 +179,14 @@ from collections import OrderedDict
+ from collections.abc import Callable
+ from typing import Any
+ 
+-from ..row_keys import BODY_SFX_EVENT, EVENT
++from ..row_keys import (
++    BODY_SFX_EVENT,
++    BODY_SFX_SUPPRESSED_EVENT,
++    EVENT,
++    SFX_SUPPRESSED,
++    SFX_SUPPRESSED_CLOBBERED,
++    SFX_SUPPRESSED_SPEAKING,
++)
+ from . import v2
+ 
+ log = logging.getLogger(__name__)
+@@ -317,6 +324,11 @@ class SfxTap:
+         #: these at 0 would mean a third cause nobody has named yet.
+         self.ack_suppressed_speaking = 0
+         self.ack_suppressed_clobbered = 0
++        #: TASK 111 D.4: `body.sfx_suppressed` rows written for the two above.
++        #: Counted SEPARATELY from `rows`, whose whole reading is "one per
++        #: frame SENT" -- a suppression sends no frame, so folding these in
++        #: would break the one check the record has on itself.
++        self.suppressed_rows = 0
+ 
+     def __call__(self, session_id: str, frame: Frame) -> None:
+         try:
+@@ -355,6 +367,11 @@ class SfxTap:
+             #: it claims to be -- which is the failure a missing instrument
+             #: cannot report about itself.
+             "rows": self.rows,
++            #: TASK 111 D.4. Beside `rows` and not inside it: `rows` is one
++            #: per frame sent and this is one per frame deliberately NOT sent,
++            #: so `suppressed_rows` against the two counters above is the same
++            #: self-check on the record that `rows` is for the frames.
++            "suppressed_rows": self.suppressed_rows,
+             "row_errors": self.row_errors,
+         }
+ 
+@@ -469,6 +486,11 @@ class SfxTap:
+             # was open (`audio_subprocess.py:2961-2971`). This IS that guard.
+             self.ack_suppressed_speaking += 1
+             log.debug("sfx: no ack chirp for run %s (the robot is speaking)", run_id)
++            # TASK 111 D.4. After the counter and the log, before the return:
++            # the row is the durable half of both. Off the frame path -- no
++            # frame is waiting on it, because the whole point of this branch is
++            # that none is sent.
++            self._write_suppressed_row(session_id, run_id, SFX_SUPPRESSED_SPEAKING)
+             return
+         if clobbered is not None:
+             # `clobbered_tts`, and the MERGE resend's "one chirp per
+@@ -477,6 +499,9 @@ class SfxTap:
+             log.debug(
+                 "sfx: no ack chirp for run %s (run %s was cut off)", run_id, clobbered
+             )
++            self._write_suppressed_row(
++                session_id, run_id, SFX_SUPPRESSED_CLOBBERED, clobbered_run=clobbered
++            )
+             return
+         self.ack_sent += 1
+         self._send(session_id, ACK_BANK, run_id=run_id)
+@@ -598,22 +623,74 @@ class SfxTap:
+         synchronous SQLite insert under the store's own lock. A record is
+         never worth a reply, so the failure path is a counter and a log line.
+         """
++        self._append({
++            EVENT: BODY_SFX_EVENT,
++            "session_id": session_id,
++            "run_id": frame.get("run_id"),
++            "bank": frame.get("bank"),
++            "variant": frame.get("cue"),
++            "stop": bool(frame.get("stop")),
++            "frame_ts": frame.get("ts"),
++        })
++
++    def _write_suppressed_row(
++        self,
++        session_id: str,
++        run_id: str,
++        cause: str,
++        *,
++        clobbered_run: str | None = None,
++    ) -> None:
++        """TASK 111 D.4: the record of a chirp that did NOT happen.
++
++        `_write_row` above is called from `_send` only -- one row per frame
++        SENT -- so until this method a suppressed acknowledgement left nothing
++        durable at all. The only record was `ack_suppressed_speaking` /
++        `ack_suppressed_clobbered` on `/health`, in-memory counters a restart
++        zeroes, and they read "untested" for a week while their triggers fired
++        dozens of times: a counter whose window nobody was watching is the same
++        hole as no counter, one layer down.
++
++        Its own event name rather than a `suppressed` field on `body.sfx`, for
++        the reason written above `BODY_SFX_SUPPRESSED_EVENT` in `row_keys`:
++        that row means "a frame went out" to every reader of the rows written
++        since 2026-09-23.
++
++        `run_id` is the utterance that was NOT acknowledged. `clobbered_run` is
++        the run the person cut off, which is the join from this silence to the
++        barge that bought it -- and it is `None` on the `speaking` branch,
++        which has no second run in it, rather than absent, so both causes read
++        the same way in one query.
++        """
++        self._append({
++            EVENT: BODY_SFX_SUPPRESSED_EVENT,
++            "session_id": session_id,
++            "run_id": run_id,
++            # The chirp that would have been sent, so the two names join.
++            "bank": ACK_BANK,
++            SFX_SUPPRESSED: cause,
++            "clobbered_run": clobbered_run,
++        }, suppressed=True)
++
++    def _append(self, row: dict[str, Any], *, suppressed: bool = False) -> None:
++        """The one `try` both rows go through, so the discipline cannot drift.
++
++        `rows` counts `body.sfx` and `suppressed_rows` counts
++        `body.sfx_suppressed`; `row_errors` is shared, because it answers one
++        question -- is this tap's record trustworthy at all.
++        """
+         if self.ledger is None:
+             return
+         try:
+-            self.ledger({
+-                EVENT: BODY_SFX_EVENT,
+-                "session_id": session_id,
+-                "run_id": frame.get("run_id"),
+-                "bank": frame.get("bank"),
+-                "variant": frame.get("cue"),
+-                "stop": bool(frame.get("stop")),
+-                "frame_ts": frame.get("ts"),
+-            })
+-            self.rows += 1
++            self.ledger(row)
+         except Exception:  # noqa: BLE001 - the instrument never stops the robot
+             self.row_errors += 1
+-            log.exception("sfx: the body.sfx row could not be written")
++            log.exception("sfx: the %s row could not be written", row.get(EVENT))
++            return
++        if suppressed:
++            self.suppressed_rows += 1
++        else:
++            self.rows += 1
+ 
+ 
+ def _person_cut_it_off(frame: Frame) -> bool:
+diff --git a/brain/src/brain/engine_boot.py b/brain/src/brain/engine_boot.py
+index 12f89168..cc2d4c1c 100644
+--- a/brain/src/brain/engine_boot.py
++++ b/brain/src/brain/engine_boot.py
+@@ -65,10 +65,28 @@ def compare_boot(boot: dict[str, Any], pin: int | None,
+         result['warnings'].append('engine boot verification unavailable')
+         return result
+     result['block_agrees'] = pin is not None and pin == boot['block']
+-    result['lock_agrees'] = (not lock.get('error') and lock.get('repo') == boot['repo']
+-                             and lock.get('snapshot') == boot['snapshot'])
++    if lock.get('error'):
++        # TASK 111 D.5: a lock that could not be READ is not a lock that
++        # DISAGREES. `lock_agrees` stays None -- the same contract the three
++        # outcomes above keep, and the task-99 G.1 rule ("I could not find it"
++        # and "it is not running" are different answers) in boolean form. It
++        # used to be False here, which made an unreadable manifest and a wrong
++        # one the same verdict.
++        result['warnings'].append(
++            f"the model lock could not be read ({lock['error']}); the engine "
++            f"booted {boot['repo']}@{boot['snapshot']}")
++    else:
++        result['lock_agrees'] = (lock.get('repo') == boot['repo']
++                                 and lock.get('snapshot') == boot['snapshot'])
+     if not result['block_agrees']:
+         result['warnings'].append(f"prefix block {pin} differs from engine boot {boot['block']}")
+-    if not result['lock_agrees']:
+-        result['warnings'].append('model lock differs from engine boot repo/snapshot')
++    if result['lock_agrees'] is False:
++        # TASK 111 D.5: BOTH VALUES. This read "model lock differs from engine
++        # boot repo/snapshot" and named neither, so the one warning in this
++        # brain that has a real snapshot on both sides could not be acted on
++        # without going back to the log it came from.
++        result['warnings'].append(
++            f"model lock differs from engine boot: the lock has "
++            f"{lock.get('repo')}@{lock.get('snapshot')}, the engine booted "
++            f"{boot['repo']}@{boot['snapshot']}")
+     return result
+diff --git a/brain/src/brain/gateway_voice/session.py b/brain/src/brain/gateway_voice/session.py
+index 63123f5f..bf85b9fe 100644
+--- a/brain/src/brain/gateway_voice/session.py
++++ b/brain/src/brain/gateway_voice/session.py
+@@ -581,6 +581,8 @@ class VoiceSession:
+         #: back to 0 on the first one that opens. NOT a bound -- see
+         #: `_open_tts` for why this socket keeps trying -- but the number an
+         #: operator reads to tell one hiccup from an engine that is gone.
++        #: TASK 111 D.4: and it leaves the process, on the `tts_failures` key of
++        #: the `speech_dropped` row `_open_tts` writes when the connect fails.
+         self._tts_failures = 0
+         self._cancel_epoch = 0
+         #: How the turn ended, when something other than the queue draining
+@@ -2224,9 +2226,30 @@ class VoiceSession:
+         unspoken_chars: int,
+         spoke: bool,
+         gate: dict[str, Any] | None = None,
++        tts_failures: int | None = None,
+     ) -> None:
+-        """One `speech_dropped` row. Never raises: the ledger never breaks a turn."""
+-        if self.ledger is None or not run_id:
++        """One `speech_dropped` row. Never raises: the ledger never breaks a turn.
++
++        **THE `run_id` GUARD, STATED RATHER THAN PAPERED OVER (task 111 D.4).**
++        A row with no run on it is unjoinable -- every reader of
++        `speech_dropped` reaches `runs`, `tts_trace` and `turns` on that column
++        -- so this returns instead of writing a null. `_speech_run_id()` is the
++        resolver every caller uses and its LAST resort is the observer's own
++        run (its last line), so the guard bites only on a socket that has no run
++        bound anywhere and no run watcher either: a v1 client sending clause
++        text outside any run. The shell is not that client, and the driven path
++        cannot be (`attach_driven` refuses without an observer before it ever
++        reaches here). When it does bite it says so in the log rather than
++        counting silently, because a row that silently did not happen is the
++        fault this part exists to fix.
++        """
++        if self.ledger is None:
++            return
++        if not run_id:
++            log.warning(
++                "voice: a %s drop on socket %s had no run bound; no row written",
++                why_, self.socket_id,
++            )
+             return
+         try:
+             self.ledger(
+@@ -2246,6 +2269,8 @@ class VoiceSession:
+                     # rows answer "was this barge deliberate" in one query.
+                     listening=HEARD.snapshot(self.session_id),
+                     gate=gate,
++                    # TASK 111 D.4: present only on a `tts_unavailable` drop.
++                    tts_failures=tts_failures,
+                     # TASK 93 PART C. Beside `gate`, for the reason `gate` is
+                     # beside `why`: `why` says what happened to the speech,
+                     # `gate` says what decided it, and these say WHEN -- on
+@@ -2278,7 +2303,9 @@ class VoiceSession:
+         because a person spoke, so the rate is the conversation's and the work
+         is one request against a service on this same box. `_tts_failures` is
+         the count, kept so the log can tell one hiccup from an engine that is
+-        gone, and read by nothing that decides anything.
++        gone. It decides nothing -- and since task 111 D.4 it is no longer
++        read by log lines alone: it rides the `speech_dropped` row this method
++        writes on the way out, which is the durable sink it did not have.
+         """
+         health = getattr(self.tts_engine, "health", None)
+         if health is None:
+@@ -2294,6 +2321,33 @@ class VoiceSession:
+                 exc, self.socket_id, self._tts_failures,
+             )
+             await self.send_error(protocol.ERROR_TTS_UNAVAILABLE, "TTS engine not reachable")
++            # TASK 111 D.4: **THE DURABLE HALF.** Until this line the whole
++            # record of a reply that could not be spoken was `_tts_failed` and
++            # `_tts_failures` -- per-socket fields read by the two log lines in
++            # this method and by nothing else, on an object `/health` cannot
++            # reach -- so "how often has the robot been unable to speak" was not
++            # a query. The client is served first (the `error` frame above), then
++            # the row. After the send and not before, like every other row this
++            # class writes.
++            #
++            # `role` is `ROLE_SPEAKING`: this is the reply itself, not one
++            # waiting behind another. `spoke` is False because the connect
++            # failed before a byte of THIS reply could be synthesised -- not an
++            # inference from `_pcm_bytes`, which on the driven path still holds
++            # the previous reply's count until `_begin_reply` runs, three lines
++            # after this returns. `queued_ms` is None for the same reason it is
++            # None on the speaking role: this reply never waited its turn.
++            self._write_dropped(
++                why.DROP_TTS_UNAVAILABLE,
++                role=ROLE_SPEAKING,
++                run_id=self._speech_run_id(),
++                barge_run_id=None,
++                queue_depth=FLOOR.depth(self.session_id),
++                queued_ms=None,
++                unspoken_chars=len(self._held_text) + len(self._cutter.buffer),
++                spoke=False,
++                tts_failures=self._tts_failures,
++            )
+             return False
+         if self._tts_failures:
+             log.info(
+diff --git a/brain/src/brain/row_keys.py b/brain/src/brain/row_keys.py
+index 6a130115..5b573ab7 100644
+--- a/brain/src/brain/row_keys.py
++++ b/brain/src/brain/row_keys.py
+@@ -152,7 +152,11 @@ __all__ = [
+     "BODY_EMOTION_EVENT",
+     "BODY_REST_EVENT",
+     "BODY_SFX_EVENT",
++    "BODY_SFX_SUPPRESSED_EVENT",
+     "BODY_SPEAKER_EVENT",
++    "SFX_SUPPRESSED",
++    "SFX_SUPPRESSED_CLOBBERED",
++    "SFX_SUPPRESSED_SPEAKING",
+     "POSE_MOVING",
+     "POSE_PITCH_DEG",
+     "POSE_RECEIVED_AT",
+@@ -1641,6 +1645,28 @@ BODY_REST_EVENT = "body.rest"
+ #: It carries `run_id` and joins to `runs` on that column, exactly as
+ #: `BODY_EMOTION_EVENT` does and for the reason written there.
+ BODY_SFX_EVENT = "body.sfx"
++#: TASK 111 D.4, 2026-09-26. One row per ack chirp the tap SUPPRESSED -- which
++#: `BODY_SFX_EVENT` structurally cannot carry, because that row is written from
++#: `_send` and a suppression sends no frame. Until this event the only record of
++#: a suppressed acknowledgement was `ack_suppressed_speaking` /
++#: `ack_suppressed_clobbered` on `/health`: in-memory counters a restart zeroes,
++#: which read "untested" for a week while their triggers fired dozens of times.
++#:
++#: A SECOND NAME RATHER THAN A FIELD ON `body.sfx`. That row's contract is "one
++#: per frame the brain SENT" and every reader of the rows written since
++#: 2026-09-23 counts them as cues the robot made; a row with no frame behind it
++#: under the same name would change what every past count means. It carries
++#: `bank` so the two names join, and `run_id` so both join to `runs` on that
++#: column, exactly as `BODY_SFX_EVENT` does.
++BODY_SFX_SUPPRESSED_EVENT = "body.sfx_suppressed"
++#: The row's own field, and the two values it takes. They are the words the
++#: in-memory counters are named for (`ack_suppressed_speaking`,
++#: `ack_suppressed_clobbered`), so `/health` and the ledger are one fact under
++#: one pair of names and not two spellings of it -- the `pcm_sec` /
++#: `pcm_seconds` rule applied before the second reader exists.
++SFX_SUPPRESSED = "suppressed"
++SFX_SUPPRESSED_SPEAKING = "speaking"
++SFX_SUPPRESSED_CLOBBERED = "clobbered"
+ #: TASK 80, 2026-09-24. One row per REPLY, from the body's `speaker_report`
+ #: frame (contract 3.11): the receive buffer's depth, the underruns, the
+ #: samples dropped and how far behind the stream the speaker was, all as
+@@ -1659,6 +1685,7 @@ BODY_SPEAKER_EVENT = "body.speaker"
+ BODY_EVENTS: frozenset[str] = frozenset({
+     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
+     BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
++    BODY_SFX_SUPPRESSED_EVENT,
+ })
+ 
+ # =====================================================================
+diff --git a/brain/src/brain/turn/why.py b/brain/src/brain/turn/why.py
+index 57ad8723..8f740b64 100644
+--- a/brain/src/brain/turn/why.py
++++ b/brain/src/brain/turn/why.py
+@@ -124,8 +124,25 @@ DROP_QUEUE_REPLACED = "queue_replaced"
+ #: This reply's own run ended `aborted` or `error` while it waited its turn,
+ #: so there was never going to be anything to say.
+ DROP_RUN_TERMINAL = "run_terminal"
+-
+-DROPS = (DROP_BARGE, DROP_QUEUE_REPLACED, DROP_RUN_TERMINAL)
++#: TASK 111 D.4, 2026-09-26. The TTS engine's `health()` raised at this reply's
++#: lazy connect (`gateway_voice/session.py:_open_tts`), so there was never going
++#: to be audio: one reply, dropped, and the socket asks again on the next one.
++#:
++#: WHY THE ROW EXISTS. `_tts_failed` and `_tts_failures` were in-memory
++#: per-socket fields whose only readers were two log lines -- the docstring at
++#: `_open_tts` says so in the source, "read by nothing that decides anything" --
++#: and `VoiceSession` has no `health()` to put them on, because `/health`'s
++#: `voice` block is built from module-level singletons and cannot reach a
++#: per-socket object. A reply that cannot be spoken IS a dropped speech, so the
++#: row that already carries every other way a reply goes unspoken carries this
++#: one too, and the count rides on it as `tts_failures`.
++#:
++#: The word is `protocol.ERROR_TTS_UNAVAILABLE`'s, deliberately: the client was
++#: told `tts_unavailable` in the same breath, and a reader comparing the frame
++#: the shell got against the row the store kept should not have to translate.
++DROP_TTS_UNAVAILABLE = "tts_unavailable"
++
++DROPS = (DROP_BARGE, DROP_QUEUE_REPLACED, DROP_RUN_TERMINAL, DROP_TTS_UNAVAILABLE)
+ 
+ #: `role` on the row: was this the reply being spoken, or one waiting behind it?
+ ROLE_SPEAKING = "speaking"
+@@ -385,6 +402,7 @@ def build_dropped_speech_row(
+     listening: Listening | None = None,
+     gate: dict[str, Any] | None = None,
+     stamps: dict[str, Any] | None = None,
++    tts_failures: int | None = None,
+ ) -> dict[str, Any]:
+     """The `json` payload of one `speech_dropped` row. Pure, so the test is cheap.
+ 
+@@ -460,6 +478,13 @@ def build_dropped_speech_row(
+         # after the frame went out: 1,087 ms after it on one barge of
+         # 2026-09-24. Results 83 section 8.2 is the reason the pair exists.
+         row.update(dict(stamps))
++    if tts_failures is not None:
++        # TASK 111 D.4: consecutive replies on this socket whose lazy TTS
++        # connect failed, this one included. Added the way `gate` and `stamps`
++        # were and for the same reason -- ABSENT rather than null on every row
++        # whose drop had nothing to do with the TTS engine, so a row written
++        # before this part and a barge row read the same way.
++        row["tts_failures"] = int(tts_failures)
+     return row
+ 
+ 
+@@ -539,6 +564,7 @@ __all__ = [
+     "DROP_BARGE",
+     "DROP_QUEUE_REPLACED",
+     "DROP_RUN_TERMINAL",
++    "DROP_TTS_UNAVAILABLE",
+     "LEDGER_SOURCE",
+     "MARKS_LOOKBACK",
+     "NULL_RUN_EVENT",
+diff --git a/perception/src/perception/sev.py b/perception/src/perception/sev.py
+index ad0f7765..b82fcd3d 100644
+--- a/perception/src/perception/sev.py
++++ b/perception/src/perception/sev.py
+@@ -3741,12 +3741,23 @@ class SevStage:
+     def pause_describe(self) -> dict[str, Any]:
+         """The pause reader's own surface, or why there is none. Shaped like
+         `onset_describe` and for the same reason: a stage built with a
+-        stand-in must still answer `/health` rather than raise inside it."""
++        stand-in must still answer `/health` rather than raise inside it.
++
++        THE STAND-IN BRANCH DOES NOT SPELL ITS EXPLANATION `why`, and that is
++        the one place this differs from `onset_describe` and `yield_describe`.
++        On THIS surface `why` is the CALLER's reason for pausing (task 106
++        D.4, published beside `for_s`), so a stand-in answering under the
++        same key would answer "who paused my eyes?" with "a reader with no
++        describe()" -- a constant standing in for a caller's intent, which is
++        the exact fault D.4 was opened to fix one level down at `pause.why`.
++        It answers under `no_describe`, where it is unmistakably the stage's
++        own word and never a pauser's.
++        """
+         describe = getattr(self.pause, "describe", None)
+         if callable(describe):
+             return dict(describe())
+         return {"enabled": bool(getattr(self.pause, "enabled", False)),
+-                "why": "a reader with no describe()"}
++                "no_describe": "a reader with no describe()"}
+ 
+     def onset_describe(self) -> dict[str, Any]:
+         """The reader's own surface, or why there is none. Shaped like
+diff --git a/tests/rules/test_body_sfx.py b/tests/rules/test_body_sfx.py
+index cc89a33d..be2136b0 100644
+--- a/tests/rules/test_body_sfx.py
++++ b/tests/rules/test_body_sfx.py
+@@ -713,6 +713,104 @@ def test_one_barge_silences_one_utterance_and_not_the_next() -> None:
+     assert tap.snapshot()["ack_suppressed_clobbered"] == 0
+ 
+ 
++def test_a_suppressed_ack_leaves_a_ledger_row() -> None:
++    """**TASK 111 D.4: THE SINK THE TWO SUPPRESSION COUNTERS DID NOT HAVE.**
++
++    `ack_suppressed_speaking` and `ack_suppressed_clobbered` lived only in
++    memory and only on `/health`, so a restart zeroed them and they read
++    "untested" for a week while their triggers fired dozens of times. The row
++    that would have said so could not come from `_write_row`: that one is
++    called from `_send`, and a suppression sends no frame -- which is exactly
++    the hole.
++
++    Driven **both ways for each cause**: once against the state that must
++    produce the row, and once against an ack that chirps, which must produce
++    the `body.sfx` row and no suppression row at all.
++    """
++    # -- (a) `reply_was_audible`: the robot is speaking.
++    sink = Sink()
++    rows: list[dict] = []
++    tap = brain_sfx.sfx_tap(sink, ledger=rows.append)
++    tap.note_speech(True, "first token")
++    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_2})
++
++    assert sink.sfx(brain_sfx.ACK_BANK) == [], "the chirp landed on top of speech"
++    assert [r[bk.EVENT] for r in rows] == [bk.BODY_SFX_SUPPRESSED_EVENT], (
++        "the suppression left no row"
++    )
++    row = rows[0]
++    assert row[bk.SFX_SUPPRESSED] == bk.SFX_SUPPRESSED_SPEAKING
++    assert row["run_id"] == RUN_2, "the row names the utterance that was not acknowledged"
++    assert row["session_id"] == "reachy"
++    # The chirp that would have been sent, so the two event names join.
++    assert row["bank"] == brain_sfx.ACK_BANK
++    # Null and not absent: both causes read the same way in one query.
++    assert row["clobbered_run"] is None
++    snap = tap.snapshot()
++    assert (snap["suppressed_rows"], snap["rows"], snap["row_errors"]) == (1, 0, 0), (
++        "no frame was sent, so `rows` must not have moved"
++    )
++
++    # -- the must-NOT state, on the same tap: the speech ends and the next ack
++    # chirps. One `body.sfx` row, and no second suppression row.
++    tap.note_speech(False, "audio.end")
++    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_1})
++    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1
++    assert [r[bk.EVENT] for r in rows] == [
++        bk.BODY_SFX_SUPPRESSED_EVENT, bk.BODY_SFX_EVENT,
++    ], "an ack that chirped wrote a suppression row"
++    assert tap.snapshot()["suppressed_rows"] == 1
++
++    # -- (b) `clobbered_tts`: the person cut the previous reply off.
++    sink = Sink()
++    rows = []
++    tap = brain_sfx.sfx_tap(sink, ledger=rows.append)
++    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
++    assert [r[bk.EVENT] for r in rows] == [bk.BODY_SFX_EVENT]
++    tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
++                   "reason": "barge_in"})
++    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
++
++    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, "the clobbering utterance chirped"
++    assert [r[bk.EVENT] for r in rows] == [
++        bk.BODY_SFX_EVENT, bk.BODY_SFX_SUPPRESSED_EVENT,
++    ]
++    row = rows[-1]
++    assert row[bk.SFX_SUPPRESSED] == bk.SFX_SUPPRESSED_CLOBBERED
++    assert row["run_id"] == RUN_2
++    # The join from this silence to the barge that bought it.
++    assert row["clobbered_run"] == RUN_1
++    snap = tap.snapshot()
++    assert (snap["suppressed_rows"], snap["rows"]) == (1, 1)
++    # The counters and the rows are the same two facts, told apart the same way.
++    assert snap["ack_suppressed_clobbered"] == 1
++    assert snap["ack_suppressed_speaking"] == 0
++
++
++def test_a_ledger_that_raises_on_a_suppression_costs_a_counter_only() -> None:
++    """The failure mode of the new row is `row_errors`, never a lost chirp.
++
++    The same rule `_write_row` already keeps, driven on the new path: the sink
++    below raises on every call, and what must survive is the absence of the
++    chirp being a DECISION rather than a crash inside `_chirp`.
++    """
++    sink = Sink()
++
++    def angry(_row: dict) -> None:
++        raise RuntimeError("the store is down")
++
++    tap = brain_sfx.sfx_tap(sink, ledger=angry)
++    tap.note_speech(True, "first token")
++    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_2})
++
++    assert sink.kinds() == ["user_message_ack"], "the ack still went out"
++    snap = tap.snapshot()
++    assert (snap["row_errors"], snap["suppressed_rows"], snap["rows"]) == (1, 0, 0)
++    # And the in-memory counter the row was added FOR is untouched by the
++    # record's failure.
++    assert snap["ack_suppressed_speaking"] == 1
++
++
+ def test_the_health_counter_reads_chirps_against_utterances() -> None:
+     """**The ratio is the reading**, and the two silences are told apart.
+ 
+diff --git a/tests/rules/test_brain_started_row.py b/tests/rules/test_brain_started_row.py
+index e2dee370..2ce3b9ad 100644
+--- a/tests/rules/test_brain_started_row.py
++++ b/tests/rules/test_brain_started_row.py
+@@ -30,12 +30,17 @@ from functools import partial
+ import pytest
+ from brain.app import (
+     BRAIN_STARTED_EVENT,
++    LOCK_CHECK_MODELS_PROBE,
+     MODELS_LOCK_DISAGREE_EVENT,
+     MODELS_LOCK_REL,
++    SNAPSHOT_SOURCE_DISK,
++    SNAPSHOT_SOURCE_PROBE,
+     Config,
+     compare_lock_to_engine,
++    disk_snapshot,
+     engine_identity,
+     hf_repo_and_snapshot,
++    hf_repo_dir,
+     lock_tier_a,
+     start_rows,
+     tree_provenance,
+@@ -223,13 +228,207 @@ def test_unknown_is_a_value_and_never_equals_disagreement(lock, engine, why):
+     assert why in verdict["reason"]
+ 
+ 
+-def test_a_snapshot_the_engine_does_not_report_is_not_a_match():
+-    """Two `None` snapshots are equally unknown, not equal."""
++def test_two_unknown_snapshots_are_UNKNOWN_and_not_a_disagreement(tmp_path):
++    """**CORRECTED 2026-09-26, task 111 D.5. THIS ASSERTED `False`.**
++
++    "Two `None` snapshots are equally unknown, not equal" was the old
++    docstring, and the verdict it asserted was `False` -- a DISAGREEMENT, from
++    two sides that had each said nothing. That is the one thing this function's
++    own contract forbids ("we did not ask" must never be counted as "they
++    disagree", task 36 E.2's `?`, and the task-99 G.1 rule in boolean form),
++    and it is the shape that made the every-boot warning: 48 rows reading "same
++    repo ... different snapshot: the engine has None", which is the check
++    reporting its own blind spot as a finding.
++
++    `False` here also lost nothing worth keeping: the REPO comparison is
++    untouched and still answers `False` on a real divergence, which is what
++    task 36 K.1's fault actually was.
++
++    The lock has no `repo_dir` in this shape either, so the disk is asked
++    nothing it can answer and `disk_snapshot` stays `None`.
++    """
+     verdict = compare_lock_to_engine(
+         {"repo": "unsloth/Qwen3.8-27B-NVFP4", "snapshot": None},
+         _engine(root="unsloth/Qwen3.8-27B-NVFP4"),
+     )
++    assert verdict["agrees"] is None
++    assert verdict["agrees"] is not False
++    assert verdict["engine_snapshot_source"] is None
++    assert verdict["disk_snapshot"] is None
++    assert "no snapshot to compare" in verdict["reason"]
++
++
++# ----------------------------------------- task 111 D.5: the second source
++
++
++#: The cache directory the lock's column 1 points into, as it is on this host:
++#: `.../hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4`, which holds
++#: `refs/main` beside `snapshots/`.
++SERVED_REPO_DIR = (
++    "/home/ryan/.cache/huggingface/hub/"
++    "models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4"
++)
++OTHER_SNAPSHOT = "0123456789abcdef0123456789abcdef01234567"
++
++
++def _cache_dir(tmp_path, sha: str | None, *, repo: str = SERVED_REPO) -> str:
++    """A hub repo directory, with or without a readable `refs/main`."""
++    directory = tmp_path / "hub" / ("models--" + repo.replace("/", "--"))
++    (directory / "refs").mkdir(parents=True, exist_ok=True)
++    if sha is not None:
++        (directory / "refs" / "main").write_text(sha + "\n")
++    return str(directory)
++
++
++def test_the_repo_dir_is_parsed_out_of_the_lock_and_no_longer_thrown_away():
++    """`lock_tier_a` has always parsed these paths and kept only repo and
++    snapshot. The directory above `snapshots/` is where `refs/main` lives, and
++    it is on this host by the lock's own first column."""
++    lock = lock_tier_a(REPO / MODELS_LOCK_REL)
++    assert lock["repo_dir"] == SERVED_REPO_DIR
++    assert lock["repos"][0]["repo_dir"] == SERVED_REPO_DIR
++
++
++def test_the_repo_dir_of_a_path_that_is_not_cache_shaped_is_not_guessed_at():
++    assert hf_repo_dir(SERVED_ROOT + "/config.json") == (
++        "/root/.cache/huggingface/hub/"
++        "models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4"
++    )
++    # No `models--` segment: a directory invented here would hold some other
++    # model's `refs/`.
++    assert hf_repo_dir("/models/qwen/snapshots/abc/config.json") is None
++    assert hf_repo_dir("unsloth/Qwen3.8-27B-NVFP4") is None
++    assert hf_repo_dir(None) is None
++    assert hf_repo_dir("") is None
++
++
++def test_the_disk_read_never_raises_and_never_guesses(tmp_path):
++    """Every failure is `None`, which the verdict keeps distinct from `False`."""
++    assert disk_snapshot(_cache_dir(tmp_path, SERVED_SNAPSHOT)) == SERVED_SNAPSHOT
++    # absent `refs/main` -- under its OWN repo name, because the directory
++    # above is the same one and already holds the file.
++    assert disk_snapshot(_cache_dir(tmp_path, None, repo="org/no-refs-main")) is None
++    # absent directory
++    assert disk_snapshot(str(tmp_path / "not-here")) is None
++    # a branch name, a short sha, an empty file: not a resolved snapshot
++    for junk in ("main", SERVED_SNAPSHOT[:12], "", SERVED_SNAPSHOT.upper()):
++        directory = tmp_path / "junk" / junk.lower() / "refs"
++        directory.mkdir(parents=True, exist_ok=True)
++        (directory / "main").write_text(junk)
++        assert disk_snapshot(str(directory.parent)) is None, junk
++    assert disk_snapshot(None) is None
++    # a DIRECTORY where the file should be: still None, still no raise
++    hostile = tmp_path / "hostile" / "refs" / "main"
++    hostile.mkdir(parents=True)
++    assert disk_snapshot(str(tmp_path / "hostile")) is None
++
++
++def test_the_engine_reporting_no_snapshot_is_answered_by_the_disk(tmp_path):
++    """**THE LIVE BOOT, AND THIS TEST IS RED BEFORE THE CHANGE.**
++
++    `$MODEL_ID` in the launcher's argv means `/v1/models` `root` is a bare repo
++    id, so the probe's snapshot is `None` -- 48 boots of it. The repos match,
++    which is the only case in which this host's cache can answer for the
++    engine, and `refs/main` holds the sha the lock names.
++    """
++    lock = {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT,
++            "repo_dir": _cache_dir(tmp_path, SERVED_SNAPSHOT)}
++    verdict = compare_lock_to_engine(lock, _engine(root=SERVED_REPO))
++
++    assert verdict["agrees"] is True
++    assert verdict["engine_snapshot_source"] == SNAPSHOT_SOURCE_DISK
++    assert verdict["disk_snapshot"] == SERVED_SNAPSHOT
++    # **The probe's answer is not overwritten.** The row says the engine
++    # reported nothing AND says where the snapshot that agreed came from.
++    assert verdict["engine_snapshot"] is None
++    assert SNAPSHOT_SOURCE_DISK in verdict["reason"]
++
++
++def test_the_disk_answer_can_still_disagree(tmp_path):
++    """The direction the check exists for, through the new source: the box
++    holds two repos named `Qwen3.8-Flash-Next-NVFP4` differing only in the org,
++    so a snapshot-level check is worth most exactly here."""
++    lock = {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT,
++            "repo_dir": _cache_dir(tmp_path, OTHER_SNAPSHOT)}
++    verdict = compare_lock_to_engine(lock, _engine(root=SERVED_REPO))
++
++    assert verdict["agrees"] is False
++    assert verdict["engine_snapshot_source"] == SNAPSHOT_SOURCE_DISK
++    assert verdict["disk_snapshot"] == OTHER_SNAPSHOT
++    # Both values and the source, so the warning can be acted on.
++    assert SERVED_SNAPSHOT in verdict["reason"]
++    assert OTHER_SNAPSHOT in verdict["reason"]
++    assert SNAPSHOT_SOURCE_DISK in verdict["reason"]
++
++
++def test_an_unreadable_refs_main_is_unknown_and_not_a_disagreement(tmp_path):
++    lock = {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT,
++            "repo_dir": _cache_dir(tmp_path, None)}
++    verdict = compare_lock_to_engine(lock, _engine(root=SERVED_REPO))
++
++    assert verdict["agrees"] is None
++    assert verdict["agrees"] is not False
++    assert verdict["engine_snapshot_source"] is None
++    assert verdict["disk_snapshot"] is None
++
++
++def test_an_engine_that_DID_answer_a_path_is_not_second_guessed(tmp_path):
++    """`deploy/qwen38-flash-recreate.sh` is still the way back and it launches
++    on a resolved path, so this branch is live on that engine. The engine's own
++    word wins and the disk is not read at all -- `disk_snapshot` staying `None`
++    is the record that no file was opened."""
++    lock = {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT,
++            "repo_dir": _cache_dir(tmp_path, OTHER_SNAPSHOT)}
++    verdict = compare_lock_to_engine(lock, _engine())  # cache-shaped root
++
++    assert verdict["agrees"] is True
++    assert verdict["engine_snapshot_source"] == SNAPSHOT_SOURCE_PROBE
++    assert verdict["disk_snapshot"] is None
++
++
++def test_a_repo_mismatch_reads_no_file_at_all(tmp_path):
++    """The repo answers it. A `refs/main` under the LOCK's repo dir says
++    nothing about the repo the engine is serving, and reading it could only
++    manufacture an agreement."""
++    lock = {"repo": PINNED_REPO, "snapshot": PINNED_SNAPSHOT,
++            "repo_dir": _cache_dir(tmp_path, PINNED_SNAPSHOT, repo=PINNED_REPO)}
++    verdict = compare_lock_to_engine(lock, _engine(root=SERVED_REPO))
++
+     assert verdict["agrees"] is False
++    assert verdict["engine_snapshot_source"] is None
++    assert verdict["disk_snapshot"] is None
++    assert PINNED_REPO in verdict["reason"] and SERVED_REPO in verdict["reason"]
++
++
++def test_the_agreeing_boot_writes_no_warning_row_and_records_its_source(tmp_path):
++    """End to end through `start_rows`: the 48-warnings-a-boot case, gone, and
++    the qualifier in the DATA rather than in the prose."""
++    lock_path = tmp_path / "models.lock"
++    lock_path.write_text("\n".join(
++        "\t".join([
++            f"{_cache_dir(tmp_path, SERVED_SNAPSHOT)}/snapshots/{SERVED_SNAPSHOT}/{name}",
++            "-", "1", "req", "tier-a", name, "-",
++        ])
++        for name in ("config.json", "model.safetensors")
++    ) + "\n")
++    rows = _rows(lock_path, _engine(root=SERVED_REPO))
++
++    assert [row["event"] for row in rows] == [BRAIN_STARTED_EVENT]
++    assert rows[0]["agrees"] is True
++    assert rows[0]["engine_snapshot_source"] == SNAPSHOT_SOURCE_DISK
++    assert rows[0]["disk_snapshot"] == SERVED_SNAPSHOT
++    # The probe's own answer is still on the row, still None.
++    assert rows[0]["engine"]["snapshot"] is None
++
++
++def test_the_warning_row_names_which_check_spoke(tmp_path):
++    """Two checks share this event name from task 111 D.5 on, so every row
++    written after it says which. The 52 rows before it have the key absent and
++    every one of them is the probe's: it was the only writer."""
++    was = tmp_path / "models.lock"
++    was.write_text(LOCK_AS_IT_WAS)
++    rows = _rows(was, _engine())
++    assert rows[1]["check"] == LOCK_CHECK_MODELS_PROBE
+ 
+ 
+ # ----------------------------------------------------------------- the rows
+diff --git a/tests/rules/test_perception_part_d_sev.py b/tests/rules/test_perception_part_d_sev.py
+index a33b7b8b..4b62676a 100644
+--- a/tests/rules/test_perception_part_d_sev.py
++++ b/tests/rules/test_perception_part_d_sev.py
+@@ -939,6 +939,62 @@ def test_the_pause_state_is_on_health_beside_the_switch_it_replaces():
+     assert live["default"].startswith("ON")
+ 
+ 
++def test_the_health_surface_carries_the_callers_why_and_for_s(tmp_path):
++    """TASK 106 D.4's OTHER SINK, WHICH HAD NO TEST AT ALL.
++
++    The fix put the caller's two values on `describe()` as well as on the
++    row -- "who paused my eyes and how long did they ask for" is the first
++    question of anyone who finds the robot quiet, and `remaining_s` alone
++    answers neither. Nothing asserted it, so the row was guarded and the
++    health surface was a docstring's promise.
++
++    THE ARM IS THE LIVE 17:47:18.808Z SHAPE: `for_s=1800` is
++    indistinguishable from "no deadline given" in every other field on this
++    surface -- `until_wall - written_wall` and `remaining_s` read the same
++    for both -- so the second stage below differs from the first ONLY in
++    `for_s`, which is the whole reason the field has to be recorded at the
++    write.
++    """
++    from perception.sev import PAUSE_CHANNEL_WHY
++
++    _, bounded = _paused_row(tmp_path / "bounded", why="bench-109b",
++                             for_s=PAUSE_MAX_S)
++    block = bounded.describe()["pause"]
++    assert block["paused_now"] is True
++    assert block["why"] == "bench-109b"
++    assert block["for_s"] == pytest.approx(PAUSE_MAX_S)
++    assert block["why"] != PAUSE_CHANNEL_WHY, "the channel's rationale again"
++
++    _, capped = _paused_row(tmp_path / "capped", why="bench-109b")
++    other = capped.describe()["pause"]
++    assert other["why"] == "bench-109b"
++    assert other["for_s"] is None
++    # EVERY OTHER FIELD AGREES, which is the point: only `for_s` says whether
++    # the writer bounded its own window or merely took the channel's ceiling.
++    assert other["remaining_s"] == pytest.approx(block["remaining_s"])
++    assert other["reason"] == block["reason"]
++
++
++def test_a_stand_in_pause_reader_never_answers_under_the_callers_why_key():
++    """`why` ON THIS SURFACE IS THE PAUSER'S, ON BOTH BRANCHES OR NEITHER.
++
++    `pause_describe`'s fallback (a reader with no `describe()`, the shape a
++    test double takes) explained ITSELF under `why`, copied from
++    `onset_describe`, where nothing else claims that key. Here D.4 had just
++    given `why` to the caller, so `/health` could answer "what was this
++    window for?" with "a reader with no describe()" -- the shadowing fault
++    again, one surface over.
++    """
++    class _NoDescribe:
++        enabled = True
++
++    stage = _stage(pause=_NoDescribe())
++    block = stage.describe()["pause"]
++    assert "why" not in block, "the stage's own word under the pauser's key"
++    assert "no describe()" in block["no_describe"]
++    assert block["enabled"] is True
++
++
+ def test_the_default_path_is_beside_the_onset_channel(monkeypatch):
+     monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/1000")
+     assert default_pause_path() == "/run/user/1000/hexapod/sev-pause"
+diff --git a/tests/rules/test_tts_failure_is_one_reply.py b/tests/rules/test_tts_failure_is_one_reply.py
+index b7a76a60..6f0015fa 100644
+--- a/tests/rules/test_tts_failure_is_one_reply.py
++++ b/tests/rules/test_tts_failure_is_one_reply.py
+@@ -41,6 +41,7 @@ from brain.gateway_voice.session import DRIVEN_REPLY_STATE, VoiceSession
+ from brain.mind_loop.speech_outcome import SpeechOutcomeRecorder
+ from brain.store import Store
+ from brain.turn import SpeechProgress
++from brain.turn import why as why_module
+ 
+ REPLY_A = "The light moves across the sill. It only ever goes one way. I notice it."
+ REPLY_B = "The kettle is loud enough to hear from the hall. It stops on its own."
+@@ -91,7 +92,7 @@ def bind_recorder(monkeypatch, store) -> SpeechOutcomeRecorder:
+ 
+ 
+ @contextlib.asynccontextmanager
+-async def shell_socket(observer, store, tts, *, attach_observer: bool = True):
++async def shell_socket(observer, store, tts, *, attach_observer: bool = True, ledger=None):
+     """The shell's one socket, kept for the whole conversation.
+ 
+     `attach_observer=False` is the brain with no run watcher, which is the
+@@ -106,7 +107,7 @@ async def shell_socket(observer, store, tts, *, attach_observer: bool = True):
+         stt_engine=StubSttEngine(),
+         tts_engine=tts,
+         observers=None,
+-        ledger=store_marks_sink(store, writer="test"),
++        ledger=ledger if ledger is not None else store_marks_sink(store, writer="test"),
+     )
+     if attach_observer:
+         session._observer = observer
+@@ -337,3 +338,96 @@ async def test_a_v1_socket_still_drops_the_rest_of_a_failed_reply(store, monkeyp
+         assert socket.sends.errors() == ["tts_unavailable"]
+         assert len(tts.requests) == 0
+         assert socket.sends.count("audio.start") == 0
++
++
++# --------------------------------------------------------------- the sink (D.4)
++
++
++def dropped_rows(rows: list[dict]) -> list[dict]:
++    """`speech_dropped` only. A list ledger sees this socket's marks rows too."""
++    return [r for r in rows if r.get("event") == why_module.DROPPED_SPEECH_EVENT]
++
++
++@pytest.mark.asyncio
++async def test_a_reply_that_could_not_be_spoken_leaves_a_ledger_row(store, monkeypatch):
++    """**TASK 111 D.4: THE SINK `_tts_failed` AND `_tts_failures` DID NOT HAVE.**
++
++    Both were per-socket fields whose only readers were the two log lines in
++    `_open_tts` -- its own docstring said so, "read by nothing that decides
++    anything" -- and there is no `VoiceSession.health()` to put them on:
++    `/health`'s `voice` block is built from module-level singletons, because a
++    per-socket object is unreachable from `Brain`. So "how often could the robot
++    not speak, and on which replies" was not a query, while the trigger fired
++    dozens of times. A reply that cannot be spoken IS a dropped speech, so it
++    goes on the row that already carries every other way a reply goes unspoken.
++
++    Driven **both ways**: against two replies the engine refused, and then
++    against one it took, which must write no drop row at all.
++    """
++    bind_recorder(monkeypatch, store)
++    for run in ("rA", "rB", "rC"):
++        turn_for(store, run)
++    tts = StubTtsEngine(delay_s=0.001, open_fail=RuntimeError("connection refused"))
++    observer = RunObserver(hub=None, session_id="reachy")
++    observer.progress = SpeechProgress()
++    rows: list[dict] = []
++    async with shell_socket(observer, store, tts, ledger=rows.append) as socket:
++        # -- reply A: the backend is down.
++        await observer.on_frame({"type": "user_message_ack", "run_id": "rA"})
++        await observer.on_frame({"type": "assistant_delta", "run_id": "rA", "text": REPLY_A})
++        await socket.on_tts(dict(DRIVEN_TTS))
++
++        assert socket.sends.errors() == ["tts_unavailable"], "the client is told first"
++        dropped = dropped_rows(rows)
++        assert len(dropped) == 1, "the reply that could not be spoken left no row"
++        row = dropped[0]
++        assert row["why"] == why_module.DROP_TTS_UNAVAILABLE
++        # The word the client was given, so the frame and the row need no
++        # translating between them.
++        assert row["why"] == "tts_unavailable"
++        # **The run id, which is the whole point of a joinable row.** It comes
++        # from `_speech_run_id()`, whose last resort is the observer's own run --
++        # and on this path that IS the resort, because `_open_tts` runs before
++        # `_begin_reply` binds `_turn_run_id`.
++        assert row["run_id"] == "rA"
++        assert row["session_id"] == "reachy"
++        assert row["role"] == why_module.ROLE_SPEAKING
++        assert row["spoke"] is False, "no byte of this reply was ever synthesised"
++        assert row["tts_failures"] == 1
++        await observer.on_frame({"type": "run_state", "run_id": "rA", "state": "final"})
++
++        # -- reply B: still down. A second row, and the count has moved.
++        await observer.on_frame({"type": "user_message_ack", "run_id": "rB"})
++        await observer.on_frame({"type": "assistant_delta", "run_id": "rB", "text": REPLY_B})
++        await socket.on_tts(dict(DRIVEN_TTS))
++        dropped = dropped_rows(rows)
++        assert len(dropped) == 2, "the second failed reply left no row"
++        assert dropped[1]["run_id"] == "rB"
++        assert dropped[1]["tts_failures"] == 2, (
++            "the consecutive count is what tells one hiccup from an engine that is gone"
++        )
++        await observer.on_frame({"type": "run_state", "run_id": "rB", "state": "final"})
++
++        # -- reply C: the engine is back. THE STATE THAT MUST NOT WRITE A ROW.
++        tts.open_fail = None
++        await speak_one_reply(observer, socket, "rC", REPLY_C)
++        assert socket.sends.count("audio.start") == 1, "reply C was not spoken"
++        assert len(dropped_rows(rows)) == 2, "a reply that WAS spoken wrote a drop row"
++
++
++@pytest.mark.asyncio
++async def test_a_healthy_reply_writes_no_tts_failures_key_at_all(store, monkeypatch):
++    """ABSENT, not null, on every row whose drop had nothing to do with the TTS
++    engine -- the rule `gate` and `stamps` already keep on this row, so a row
++    written before this part reads exactly as it did.
++    """
++    bind_recorder(monkeypatch, store)
++    barge = why_module.build_dropped_speech_row(
++        why=why_module.DROP_BARGE, role=why_module.ROLE_QUEUED,
++        run_id="rZ", session_id="reachy",
++    )
++    assert "tts_failures" not in barge
++    assert "tts_failures" in why_module.build_dropped_speech_row(
++        why=why_module.DROP_TTS_UNAVAILABLE, role=why_module.ROLE_SPEAKING,
++        run_id="rZ", session_id="reachy", tts_failures=0,
++    ), "a zero is a reading and must still land on the row"
+diff --git a/tests/test_engine_boot_verification.py b/tests/test_engine_boot_verification.py
+index aa54f9de..03811535 100644
+--- a/tests/test_engine_boot_verification.py
++++ b/tests/test_engine_boot_verification.py
+@@ -1,8 +1,44 @@
+ """Task 57 D: exact boot identity, not the metrics block-size heuristic."""
+ import json
++import pathlib
+ import subprocess
++from types import SimpleNamespace
+ 
+ import pytest
++from brain.app import (
++    ENGINE_BOOT_VERIFIED_EVENT,
++    LOCK_CHECK_BOOT_LOG,
++    MODELS_LOCK_DISAGREE_EVENT,
++    MODELS_LOCK_REL,
++    Brain,
++    lock_tier_a,
++)
++from brain.store import Store
++
++REPO = pathlib.Path(__file__).resolve().parents[1]
++
++#: THE REAL BOOT OF THE ENGINE THAT IS SERVING, and the three lines
++#: `parse_boot` actually matches, taken verbatim out of the recorded log rather
++#: than hand-written: the resolved `model='...'` path (`grep -n` line 40), the
++#: attention block (:170) and the startup line the parser refuses to work
++#: without (:259). Every fixture in this file before task 111 D.5 used a
++#: `models--a--b/snapshots/abc` stub, so nothing in the suite had ever driven
++#: this parser with a real one.
++#:
++#: SELECTED BY CONTENT, NOT BY INDEX, and that is not fussiness: the log carries
++#: bare carriage returns from the loader's progress bars, so
++#: `str.splitlines()` splits where `grep -n` does not and the same three numbers
++#: address three different lines depending on which reader you use. An index
++#: into this file is not a stable citation; the pattern is.
++BOOT_LOG = REPO / "bench" / "58" / "gx10-1" / "B-first-boot-20260921T191422Z.log"
++BOOT_ANCHORS = ("model='", "Setting attention block size", "Application startup complete")
++
++
++def real_boot_slice() -> str:
++    text = BOOT_LOG.read_text(encoding="utf-8", errors="replace")
++    lines = [ln for ln in text.split("\n") if any(a in ln for a in BOOT_ANCHORS)]
++    assert len(lines) == 3, f"the recorded boot no longer has one line each: {len(lines)}"
++    return "\n".join(lines) + "\n"
+ 
+ 
+ def test_boot_parse_requires_serve_block_and_snapshot():
+@@ -68,3 +104,132 @@ def test_old_boot_read_does_not_tail_before_time_filter():
+             "Setting attention block size to 1600 tokens\nApplication startup complete.", '')
+     result = read_boot('engine', run=run)
+     assert result['status'] == 'verified' and result['block'] == 1600
++
++
++# ------------------------------- task 111 D.5: the real boot, and the sink
++
++
++def test_the_parser_is_driven_once_against_the_engine_that_is_SERVING():
++    """**THE CHECK SEEN TO PASS ON LIVE INPUT, WHICH NOTHING HERE DID.**
++
++    This is the check that would have caught the task-58 cutover: it has a real
++    snapshot on both sides, because the container's own boot line carries the
++    resolved path even though `/v1/models` `root` does not. Driven against the
++    recorded boot of the engine that is serving and the lock in this tree, and
++    then with ONE character of the sha changed, which must flip it.
++    """
++    from brain.engine_boot import compare_boot, parse_boot
++
++    boot = parse_boot(real_boot_slice())
++    lock = lock_tier_a(REPO / MODELS_LOCK_REL)
++    assert lock["error"] is None
++    assert boot["repo"] == lock["repo"], "the recorded boot and the lock disagree"
++    assert boot["snapshot"] == lock["snapshot"]
++    assert boot["block"] == 1600
++
++    verdict = compare_boot({**boot, "status": "verified"}, boot["block"], lock)
++    assert verdict["lock_agrees"] is True
++    assert verdict["warnings"] == []
++
++    # One character of the sha, and the verdict must flip and NAME BOTH VALUES.
++    bent = lock["snapshot"][:-1] + ("a" if lock["snapshot"][-1] != "a" else "b")
++    got = compare_boot({**boot, "status": "verified"}, boot["block"],
++                       {**lock, "snapshot": bent})
++    assert got["lock_agrees"] is False
++    assert bent in got["warnings"][0] and boot["snapshot"] in got["warnings"][0]
++
++
++def test_a_lock_that_cannot_be_read_is_unknown_not_a_disagreement():
++    """**CHANGED 2026-09-26, task 111 D.5.** `lock_agrees` was `False` here.
++
++    `not lock.get('error') and ...` made an unreadable manifest and a wrong one
++    the same verdict, which is the one thing this module's three outcomes exist
++    to keep apart (task 99 G.1: "I could not find it" and "it is not running"
++    are different answers).
++    """
++    from brain.engine_boot import compare_boot
++
++    boot = dict(status='verified', block=1600, repo='local/model', snapshot='abc')
++    got = compare_boot(boot, 1600, {"error": "no line in the lock carries label 'tier-a'",
++                                    "repo": None, "snapshot": None})
++    assert got["lock_agrees"] is None
++    assert got["lock_agrees"] is not False
++    assert "could not be read" in got["warnings"][0]
++
++
++def _record(store, verdict, lock, pin):
++    """`Brain._record_engine_boot` reads `self.store` and nothing else, so the
++    sink is testable without building a brain, an engine or a docker."""
++    Brain._record_engine_boot(SimpleNamespace(store=store), verdict, lock=lock, pin=pin)
++    return [
++        r["json"] for r in store.query("ledger", where={"source": "gateway"}, order="id asc")
++    ]
++
++
++def test_the_boot_verdict_now_HAS_a_durable_sink(tmp_path):
++    """Until task 111 D.5 it had none: `json like '%lock_agrees%'` was 0 rows
++    across the whole store, and the verdict lived only on `/health`, which the
++    next restart replaces. One row per verification, agreeing or not, because
++    "has this check ever agreed" is the question a sink exists to answer.
++    """
++    from brain.engine_boot import compare_boot, parse_boot
++
++    boot = parse_boot(real_boot_slice())
++    lock = lock_tier_a(REPO / MODELS_LOCK_REL)
++    verdict = compare_boot({**boot, "status": "verified", "started_at": "2026-09-21T19:14:22Z",
++                            "container_id": "sha256:abc", "image_id": "sha256:def"},
++                           boot["block"], lock)
++    with Store.open(tmp_path / "hexapod.db") as store:
++        rows = _record(store, verdict, lock, boot["block"])
++        assert [r["event"] for r in rows] == [ENGINE_BOOT_VERIFIED_EVENT], (
++            "an AGREEING verification must still leave a row"
++        )
++        row = rows[0]
++        assert row["lock_agrees"] is True
++        assert row["block_agrees"] is True
++        assert row["boot_snapshot"] == lock["snapshot"]
++        assert row["lock_snapshot"] == lock["snapshot"]
++        assert row["prefix_block_pin"] == boot["block"]
++        assert row["status"] == "verified"
++        assert row["warnings"] == []
++
++
++def test_a_boot_disagreement_escalates_under_the_name_an_operator_greps(tmp_path):
++    from brain.engine_boot import compare_boot, parse_boot
++
++    boot = parse_boot(real_boot_slice())
++    lock = lock_tier_a(REPO / MODELS_LOCK_REL)
++    bent = {**lock, "snapshot": "0123456789abcdef0123456789abcdef01234567"}
++    verdict = compare_boot({**boot, "status": "verified"}, boot["block"], bent)
++    with Store.open(tmp_path / "hexapod.db") as store:
++        rows = _record(store, verdict, bent, boot["block"])
++        assert [r["event"] for r in rows] == [
++            ENGINE_BOOT_VERIFIED_EVENT, MODELS_LOCK_DISAGREE_EVENT,
++        ]
++        warning = rows[1]
++        # WHICH of the two checks spoke, so the count of this event stays
++        # readable now that it has two writers.
++        assert warning["check"] == LOCK_CHECK_BOOT_LOG
++        assert warning["engine_snapshot_source"] == LOCK_CHECK_BOOT_LOG
++        assert warning["severity"] == "warning"
++        assert warning["engine_snapshot"] == boot["snapshot"]
++        assert warning["lock_snapshot"] == bent["snapshot"]
++        assert bent["snapshot"] in warning["reason"]
++        assert boot["snapshot"] in warning["reason"]
++
++
++def test_an_unavailable_verification_records_that_and_escalates_nothing(tmp_path):
++    """`unavailable` is not a disagreement, and the row says which it is."""
++    from brain.engine_boot import compare_boot
++
++    lock = lock_tier_a(REPO / MODELS_LOCK_REL)
++    verdict = compare_boot({"status": "unavailable", "block": None, "repo": None,
++                            "snapshot": None, "reason": "TimeoutExpired: boot identity "
++                            "unavailable"}, 1600, lock)
++    with Store.open(tmp_path / "hexapod.db") as store:
++        rows = _record(store, verdict, lock, 1600)
++        assert [r["event"] for r in rows] == [ENGINE_BOOT_VERIFIED_EVENT]
++        assert rows[0]["lock_agrees"] is None
++        assert rows[0]["block_agrees"] is None
++        assert rows[0]["status"] == "unavailable"
++        assert rows[0]["unavailable_reason"].startswith("TimeoutExpired")
+diff --git a/tools/row_keys_lint.py b/tools/row_keys_lint.py
+index f6b2d1ff..c94aeba6 100644
+--- a/tools/row_keys_lint.py
++++ b/tools/row_keys_lint.py
+@@ -172,6 +172,15 @@ REGISTRY: dict[str, Reg] = {
+         "`body.touch`'s writer in `body/telemetry.py`. A reader joining the "
+         "gesture to the edges it was recognised from selects on both names"),
+ 
++    "brain/src/brain/body/sfx.py": Reg(
++        BRAIN_KEYS, (),
++        "task 111 D.4: the WRITER of `body.sfx` AND of `body.sfx_suppressed`, "
++        "the row the two ack-suppression counters did not have. Registered for "
++        "the event names alone, like `gesture.py` and `emotion.py`: its payload "
++        "keys are the tap's own and are not a declared surface. Registered the "
++        "day the second name arrived, because two names one character apart in "
++        "one file is exactly where a literal gets typed"),
++
+     "brain/src/brain/body/emotion.py": Reg(
+         BRAIN_KEYS, (),
+         "task 40 Part F: the WRITER of the `body.emotion` ledger row, the "

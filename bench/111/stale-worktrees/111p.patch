@@ -1,0 +1,97 @@
+diff --git a/perception/src/perception/sev.py b/perception/src/perception/sev.py
+index ad0f7765..b82fcd3d 100644
+--- a/perception/src/perception/sev.py
++++ b/perception/src/perception/sev.py
+@@ -3741,12 +3741,23 @@ class SevStage:
+     def pause_describe(self) -> dict[str, Any]:
+         """The pause reader's own surface, or why there is none. Shaped like
+         `onset_describe` and for the same reason: a stage built with a
+-        stand-in must still answer `/health` rather than raise inside it."""
++        stand-in must still answer `/health` rather than raise inside it.
++
++        THE STAND-IN BRANCH DOES NOT SPELL ITS EXPLANATION `why`, and that is
++        the one place this differs from `onset_describe` and `yield_describe`.
++        On THIS surface `why` is the CALLER's reason for pausing (task 106
++        D.4, published beside `for_s`), so a stand-in answering under the
++        same key would answer "who paused my eyes?" with "a reader with no
++        describe()" -- a constant standing in for a caller's intent, which is
++        the exact fault D.4 was opened to fix one level down at `pause.why`.
++        It answers under `no_describe`, where it is unmistakably the stage's
++        own word and never a pauser's.
++        """
+         describe = getattr(self.pause, "describe", None)
+         if callable(describe):
+             return dict(describe())
+         return {"enabled": bool(getattr(self.pause, "enabled", False)),
+-                "why": "a reader with no describe()"}
++                "no_describe": "a reader with no describe()"}
+ 
+     def onset_describe(self) -> dict[str, Any]:
+         """The reader's own surface, or why there is none. Shaped like
+diff --git a/tests/rules/test_perception_part_d_sev.py b/tests/rules/test_perception_part_d_sev.py
+index a33b7b8b..4b62676a 100644
+--- a/tests/rules/test_perception_part_d_sev.py
++++ b/tests/rules/test_perception_part_d_sev.py
+@@ -939,6 +939,62 @@ def test_the_pause_state_is_on_health_beside_the_switch_it_replaces():
+     assert live["default"].startswith("ON")
+ 
+ 
++def test_the_health_surface_carries_the_callers_why_and_for_s(tmp_path):
++    """TASK 106 D.4's OTHER SINK, WHICH HAD NO TEST AT ALL.
++
++    The fix put the caller's two values on `describe()` as well as on the
++    row -- "who paused my eyes and how long did they ask for" is the first
++    question of anyone who finds the robot quiet, and `remaining_s` alone
++    answers neither. Nothing asserted it, so the row was guarded and the
++    health surface was a docstring's promise.
++
++    THE ARM IS THE LIVE 17:47:18.808Z SHAPE: `for_s=1800` is
++    indistinguishable from "no deadline given" in every other field on this
++    surface -- `until_wall - written_wall` and `remaining_s` read the same
++    for both -- so the second stage below differs from the first ONLY in
++    `for_s`, which is the whole reason the field has to be recorded at the
++    write.
++    """
++    from perception.sev import PAUSE_CHANNEL_WHY
++
++    _, bounded = _paused_row(tmp_path / "bounded", why="bench-109b",
++                             for_s=PAUSE_MAX_S)
++    block = bounded.describe()["pause"]
++    assert block["paused_now"] is True
++    assert block["why"] == "bench-109b"
++    assert block["for_s"] == pytest.approx(PAUSE_MAX_S)
++    assert block["why"] != PAUSE_CHANNEL_WHY, "the channel's rationale again"
++
++    _, capped = _paused_row(tmp_path / "capped", why="bench-109b")
++    other = capped.describe()["pause"]
++    assert other["why"] == "bench-109b"
++    assert other["for_s"] is None
++    # EVERY OTHER FIELD AGREES, which is the point: only `for_s` says whether
++    # the writer bounded its own window or merely took the channel's ceiling.
++    assert other["remaining_s"] == pytest.approx(block["remaining_s"])
++    assert other["reason"] == block["reason"]
++
++
++def test_a_stand_in_pause_reader_never_answers_under_the_callers_why_key():
++    """`why` ON THIS SURFACE IS THE PAUSER'S, ON BOTH BRANCHES OR NEITHER.
++
++    `pause_describe`'s fallback (a reader with no `describe()`, the shape a
++    test double takes) explained ITSELF under `why`, copied from
++    `onset_describe`, where nothing else claims that key. Here D.4 had just
++    given `why` to the caller, so `/health` could answer "what was this
++    window for?" with "a reader with no describe()" -- the shadowing fault
++    again, one surface over.
++    """
++    class _NoDescribe:
++        enabled = True
++
++    stage = _stage(pause=_NoDescribe())
++    block = stage.describe()["pause"]
++    assert "why" not in block, "the stage's own word under the pauser's key"
++    assert "no describe()" in block["no_describe"]
++    assert block["enabled"] is True
++
++
+ def test_the_default_path_is_beside_the_onset_channel(monkeypatch):
+     monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/1000")
+     assert default_pause_path() == "/run/user/1000/hexapod/sev-pause"
