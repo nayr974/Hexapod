@@ -949,8 +949,11 @@ appended line would never take effect and BODY_TOUCH needs another route;
 gx10-1 establishes this first.
 THE FINDING ABOVE THE REST: THE TZINFO DEFECT WAS NEVER SILENT. brain.log
 carried the exception as a WARNING from 46 ms after the boot that landed
-B.5, 48 lines of it, swallowed by two `except Exception` handlers
-(app.py:2808-2813 and `reseal_history`, docstring "Never raises"); and the
+B.5, 48 lines of it, swallowed by THREE `except Exception` handlers
+(app.py:2808-2813; `reseal_history`, docstring "Never raises"; and
+app.py:2715's warm handler, which took 45 of the 48 lines and set readiness
+anyway; CORRECTED 2026-09-28 from "two" by the swallow-row agent's census, verified
+by gx10-1 at HEAD); and the
 `history_reseed` ledger row, written at 0.325 and 0.350 s after
 `brain_started` by the two boots before the landing (CORRECTED 2026-09-28 by
 gx10-1's own bounded re-derivation: "27 of 30 within 0.25 to 0.60 s" and
@@ -1352,6 +1355,46 @@ named, and the after-read compares against both. The counters over
 08:35:11.412Z to 09:56:15.876Z (1 h 21 m, 10 person.enter rows):
 rung_departures_dropped 0 and mint_withheld 0, real zeros over a stated
 window; reported as a rate when the window is worth quoting.
+
+## The swallow row BUILT, red then green, held for two scope rulings (2026-09-28 10:04Z record; gx10-1)
+
+One patch, 4 files, +594 (brain/app.py +116, brain/row_keys.py +114,
+tests/rules/test_row_keys.py +12, tests/rules/test_swallowed_exception.py
++352); `git apply --check` passes; nothing applied. 12 new tests through the
+REAL handlers with the guarded operation made to raise (the 2026-09-25 line
+itself); 442 passed across six targeted suites; row-keys lint clean on 21
+registered files; ruff clean; the four .pth sha256s identical before, after
+and after the worktree's removal. Seven keys as agreed; a test plants a
+KeyError carrying conversation-shaped text and asserts no value contains a
+word of it. Both design constraints driven RED: removing _record_swallow's
+own try/except makes an OSError propagate out of reseal_history (the
+instrument costing a turn); downgrading its log.error to debug fails "the
+failure to record is itself countable". The constant lives in
+brain/row_keys.py, the event in LINTED_EVENTS, a SURFACES entry naming the
+writer. SIX SITES, not two: app.py:2715 (the warm handler, a THIRD swallower
+of the 09-25 TypeError, 45 of the 48 lines, and it set readiness anyway) and
+app.py:4331 (the reseed row's write failure hidden at DEBUG, which the
+deployed brain does not emit, so the 5 s step-line clause would read ABSENT
+for "the reseed happened and its row could not be written": the hole at the
+point the new instrument depends on); plus realign_and_rewarm :3307, 
+_reseal_regions :3356, the deferred-warm resume :4214, and :4331's family.
+RULED: instrument :2715 and :4331 in this change, the other four named in
+results as known and uninstrumented; docs/contracts/store.md:152's gateway
+row list gains the swallowed_exception entry in the same change (a ledger
+event lands with its contract line, two sentences; the planning session
+reviews it in the diff); the "two handlers" claim corrected to three above
+and in CLAUDE.md. WORKTREE PROTOCOL GAP: with cwd in the worktree, `uv run
+python -c "import brain"` resolves brain to the LIVE tree's src, because the
+live venv's .pth files point there and UV_PROJECT_ENVIRONMENT makes that
+venv the one used; a worktree run can exercise live code and pass for the
+wrong reason. The agent set PYTHONPATH to the worktree's four src dirs and
+verified brain.__file__ resolved inside it before trusting a result. The
+existing guards protect the venv from the worktree; nothing protected the
+run from the venv (CLAUDE.md). The tzinfo fix is not in doubt (driven in the
+live tree against the failing input; six ERROR runs to zero on the robot);
+RULED: gx10-1 lists every worktree verdict of 2026-09-27/28 on its box and
+marks each as independently confirmed or not, in results 111; an
+unconfirmed load-bearing one is re-run with the PYTHONPATH guard.
 
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 

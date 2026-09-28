@@ -709,6 +709,13 @@ other worker's box; a brief names the box it is for.
   gx10-1, 2026-09-26; the guard stated as the reason it guarded, the
   unguarded case not run). The instrument is the sha256 of the four `.pth`
   files, read before and after every gate in the worktree.
+  Those two protect the VENV from the worktree; nothing protects the RUN
+  from the venv: with cwd inside the worktree, `uv run python -c "import
+  brain"` resolves to the LIVE tree's src through the venv's .pth files, so
+  a worktree test run can exercise live code and pass for the wrong reason
+  (found 2026-09-28 by the swallow-row agent, gx10-1). A worktree run sets
+  PYTHONPATH to the worktree's src dirs and asserts `<package>.__file__`
+  resolves inside the worktree before its first verdict is believed.
   The worktree rule is scoped to the box whose LIVE UNIT imports the
   package: on gx10-2 no unit imports brain/ or perception/ (hexapod-1hz runs
   a stdlib script from deploy/), so an edit there in the live tree publishes
@@ -820,8 +827,11 @@ other worker's box; a brief names the box it is for.
   And a publish's step line reads the BOOT'S OWN FIRST ROWS, because a
   swallowed exception is a WARNING nobody counts: the tzinfo defect logged
   48 WARNING lines in brain.log from 46 ms after the boot that landed it,
-  under two `except Exception` handlers (one docstring reading "Never
-  raises"), and the `history_reseed` ledger row, which the two boots before
+  under THREE `except Exception` handlers (one docstring reading "Never
+  raises"; the third, app.py:2715's warm handler, took 45 of the 48 lines
+  and set readiness anyway; corrected from "two" on 2026-09-28 by the
+  swallow-row agent's census of the file), and the `history_reseed` ledger
+  row, which the two boots before
   the landing wrote at 0.325 and 0.350 s after `brain_started` and the fixed
   boot at 0.738 s, was ABSENT for exactly ten consecutive boots between the
   landing and the fix, nine of them publishes whose step lines read the pid
