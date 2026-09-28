@@ -972,6 +972,53 @@ results 110); the void run stopped rather than load the box twice. Next:
 sentence-repeat columns with the pre-mute control, the recap lever named
 before it is touched, the receipt's verdict and the hash.
 
+## The swallow row NAMED, and the step-line read that matters (2026-09-28 05:23Z record; gx10-1's proposal, approved)
+
+Named against the store's census (40 gateway events; the only failure-shaped
+names are perception `camera_fault` 2,168 and becoming `comprehend_failed`
+1): event `swallowed_exception`, source `gateway`, one name with the site as
+a FIELD so one census finds every swallow. Fields: `site` (a stable slug;
+today `context.prefix_warm`, app.py:2808-2813, and `history.reseal`,
+:3891-3895), `exc_type` (class name only), `exc_sha8` (sha256 of repr(exc),
+8 hex, so 48 identical swallows collapse to one value), `since_start_s`
+(seconds after brain_started, so the first minute is a WHERE clause),
+`session_id` where known. NO MESSAGE TEXT: an exception's str() is a field
+we do not control and reseal_history sits on the history path, whose
+content is his conversation; the row is countable, the log keeps the
+message. Census: `SELECT json_extract(json,'$.site'),
+json_extract(json,'$.exc_type'), COUNT(*), MIN(ts), MAX(ts) FROM ledger WHERE
+source='gateway' AND json_extract(json,'$.event')='swallowed_exception' AND
+ts >= '<brain_started ts>' GROUP BY 1,2 ORDER BY 3 DESC`; against today it
+would have read context.prefix_warm|TypeError|45 and
+history.reseal|TypeError|3 from 46 ms after the landing boot. THE STEP-LINE
+READ, built first and exercised on the counter's own landing restart: (a)
+`history_reseed` presence AND lag (its ts minus the new child's
+brain_started ts; keys read at first hand: session_id, reason, turns,
+dropped, blocks_before, blocks_after, prefix_tokens_before,
+prefix_tokens_after, filler_words, scale, at, event, layout,
+promises_cut), because presence alone passes a late row; (b) the
+first-minute swallow count; (c) the previous boot's same two numbers beside
+them. Split from the fix's commit so the live fix is not held uncommitted
+another half hour; its own receipt and gated restart.
+
+## The long-reply hypothesis moves: the curiosity block, not task 110's recap (2026-09-28 05:23Z; gx10-1, nothing touched)
+
+Ryan pasted one reply into gx10-1's session (his conversation; kept out of
+every record, its SHAPE only): four `[EMOTION:...]` clauses, clause 1 asks
+him a question, clause 4 re-asks the same question reworded as "the one
+thing I'd still want to know is <clause 1's subject>". Exact-hash columns
+would find nothing there and report no repetition. Task 110's recap covers
+the PREVIOUS reply and cannot produce a within-reply restatement; the census
+shows `note_curiosity` is a gateway ledger event written during live turns,
+so an open question rendered into the prompt gives the model two reasons to
+ask the same thing in one breath. The agent now measures a structural proxy
+(does the last sentence ask about a noun the first already asked about),
+counts `note_curiosity` writes inside the live window, and checks whether a
+curiosity written in one turn reaches the NEXT turn's prompt in the same
+session (a same-session loop would be the strongest form and the clearest
+lever). Receipt v2 at 05:21Z: lint 0, test 0, test-orders running, 0
+anchored FAILED or ERROR.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
