@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 15:25Z: RULED the docs-only push exception (CLAUDE.md): a commit whose every path is under bench/ or docs/ (or CLAUDE.md) needs lint on the union plus a no-import grep, never the four gates, enforced as a CHECK in the push gate on the outgoing paths, driven against a planted brain/ path; after gx10-1 spent three receipts (2 h 15 m) trying to publish six inert files and asked for a rule rather than an exception for itself. Coordination window rejected. My message said "in CLAUDE.md" one commit early (anchor fault, nothing written); fixed here
+
 ## 2026-09-28 15:22Z: 113 B.6 on origin at e6056f16 (gx10-2; perception's swallowed_exception half; 3 x 6,787): seven sites not eight (frame_luma failed the criterion), sev._speech_busy named as above the cut and first for the next pass, the row_keys mirror test's five shared names guarded against excusal; census as a script. Lands with gx10-1's next perception restart. gx10-2 back to 16b
 
 ## 2026-09-28 14:45Z: perception-side swallow row: AST census 79 handlers, 74 swallow, 28 invisible in the deployed log (25 silent, 3 debug); first set of eight chosen by a stated criterion (decides a tick or stage, invisible in the log); design held to gx10-1's with the event name duplicated by contract and the equality test driven red; approved; results 113

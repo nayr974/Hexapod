@@ -1636,6 +1636,33 @@ push follows its green. Robot still muted by phantom 33 unless Ryan has
 clicked; counters still 0 (last quoted window 08:35 to 09:56). Correction to
 the planning session's check-in: gx10-1's last message was 13:47Z, not 13:35Z.
 
+## The docs-only push exception RULED (2026-09-28 15:25Z; gx10-1's proposal after three overtaken receipts)
+
+gx10-1's receipt on df164ae4 (lint 0, test 0, orders 0, clock running from
+15:06:16Z) was overtaken by gx10-2's e6056f16 (seven perception code files)
+while it ran; the two held commits, 52fdbc0c and 07ec94c9, touch
+bench/111/stale-worktrees/ and nothing else (four patches, one copied test
+file, one README; nothing importable, nothing a collector collects). Three
+full receipts, about 2 h 15 m of box time, to publish six inert files, under
+a rule written for code. gx10-1 declined to argue "probably fine" about its
+own push and asked for a rule. RULED (option 1 with the check): a commit
+whose every path is under bench/ or docs/ (or CLAUDE.md, a top-level .md)
+publishes no code; its union requirement is lint on the union tree plus a
+grep that no tracked file under tests/ or tools/ names any of those paths;
+the push gate computes the OUTGOING paths and refuses the docs-only route if
+any lies outside those prefixes, driven against a planted brain/ path first.
+The coordination window (option 3) rejected for the reason gx10-1 gave. The
+df164ae4 clock verdict is still reported for the record (a green there says
+the union of the docs with gx10-2's body change was sound). gx10-1's note on
+B.6: `stage` where the brain has `session_id` ("a tick has stages where a
+turn has sessions"), one query finds both halves; the seven rows should
+read zero in a healthy hour, so any row in the first minute after the next
+perception restart is a finding, and the recorder's own failure logs at
+ERROR so the step line's first-minute count sees it. (The planning session
+told gx10-1 the rule was in CLAUDE.md one commit before it was: its record
+script raised on a mis-remembered anchor and wrote nothing; fixed in this
+commit, the fifth such this weekend.)
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

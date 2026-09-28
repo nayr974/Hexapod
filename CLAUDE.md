@@ -1758,6 +1758,23 @@ other worker's box; a brief names the box it is for.
   (6,571 and 6,599 tested separately; 6,604 on the union, retaken after);
   the union's receipt precedes the push, and a rebase that changed any code
   path restarts it (task 113 B.0.1, gx10-1, self-reported).
+  The exception, RULED 2026-09-28 after three full receipts (about 2 h 15 m
+  of box time) were overtaken while trying to publish six inert files: a
+  commit whose EVERY path is under `bench/` or `docs/` (or is CLAUDE.md or
+  a top-level .md) publishes no code, and its union requirement is `make
+  lint` on the union tree (whose population, `git ls-files`, those files DO
+  enter) plus one grep showing no tracked file under tests/ or tools/ names
+  any of those paths (a bench file a test imports by path is a live
+  dependency, the rule above); test, test-orders and test-clock cannot reach
+  a file no module imports and no collector collects. The exception exists
+  only as a CHECK in the push gate: the gate computes the outgoing paths and
+  refuses the docs-only route if any path lies outside those prefixes, and
+  the check is driven against a planted `brain/` path before it is trusted.
+  The planning session's own pushes have always been this case. A
+  coordination window (each box holding pushes while the other's receipt
+  runs) was considered and rejected: both boxes pushed past their own checks
+  within four hours of each other that day, and a rule that depends on two
+  sessions remembering to wait is the weakest kind.
   And a byte-identical FILE is not a byte-identical TREE: a build is
   identified by its version string, never by a spot check of one module.
   On 2026-09-24 one quantization file was diffed identical between a
