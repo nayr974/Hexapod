@@ -1083,6 +1083,17 @@ other worker's box; a brief names the box it is for.
   exactly the code it was built to catch and could never fail a test; it
   raises `BaseException` (task 97 D.3). A guard is driven once through the
   handler it sits under, not only in isolation.
+  And a guard written on one path is checked against EVERY path that can
+  write the same row, because a fallback is where a guard goes to die: on
+  2026-09-28 room.py:1017's refusal to persist a `tr:` track key as an
+  entity ("a tombstone the minute it is written") had been correct and
+  bypassed for sixteen days by `_departed_rows()` eighty lines away in the
+  same file, whose `self._entity_rows.get(key) or fallback` found no entry
+  for a rung key BECAUSE the guard had skipped it and minted from the
+  fallback; 90 such rows, 0 of 90 ever given a pid (task 113 B.5, gx10-2,
+  found by a replay rule that went red only once R2 stopped masking it).
+  The writer census for a row type is every call that reaches the table,
+  not the one with the comment.
   And a default that selects a PIPELINE is a fixture, not a default: a
   test helper that builds a bare config exercises whichever branch the
   dataclass default names, whatever the robot runs. On 2026-09-24 task
