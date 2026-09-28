@@ -777,6 +777,69 @@ reported. BODY_TOUCH installed at its code default (off) until Ryan's word,
 asked in gx10-1's session at 04:2xZ (RYAN-DECISIONS entry 17). Owed:
 E.3's daemon bind now that the route set is known.
 
+## The tzinfo outage: every turn dead from the unmute until 04:12:54Z (2026-09-28 04:47Z record; gx10-1's account, counts re-derived)
+
+WHAT RAISED: `TypeError: tzinfo argument must be None or of a tzinfo
+subclass, not type 'str'`, traceback engine.py:3791 -> assembly.py:1083 ->
+:907 -> history.py:2202 -> :1254 -> :1306 -> :732 `line_day`. THE FAULT: two
+components agreeing on a name and disagreeing on a type. assembly.py:704
+declares `tz: str = DEFAULT_TZ`, a zone NAME ("America/Vancouver",
+blocks.py:50), because `render_now` and the Now block take the name and
+call `ZoneInfo` themselves; task 110 B.5's line 890 passed that string
+into `SessionHistory`, which declares `tz: datetime.tzinfo | None`
+(history.py:1024) and hands it to `fromtimestamp(epoch_s, tz or UTC)` in
+`line_stamp`, `line_day` and `day_label` (history.py:716-739). So
+`refresh_history` raised on EVERY turn before a word was assembled. No test
+saw it: every test builds `SessionHistory` directly with a real tzinfo and
+nothing exercised the assembler's own wiring. WHY LATENT THREE DAYS: B.5
+landed while the mic was muted (2026-09-25T18:19:17Z to
+2026-09-28T01:40:40.624Z); the first turns after the unmute were the first
+to run the line. THE WINDOW AND COUNTS: six runs 03:59:40.944Z to
+04:05:41.395Z, every run in the window ERROR, no FINAL, SILENT or ABORTED:
+`SELECT r.state, COUNT(*), MIN(r.ts), MAX(r.ts) FROM runs r JOIN (SELECT
+run_id, MAX(id) AS mx FROM runs WHERE ts >= '2026-09-28T00:00:00' AND ts <
+'2026-09-28T04:12:54' GROUP BY run_id) g ON r.id=g.mx GROUP BY r.state` ->
+ERROR|6. Four in `reachy` (his: r32c5558189b0, r39e5af76a98d,
+r7291a11cea1e, r4112a70a4c54), two in `reachy-iv` (the inner voice). Turns
+in the window 12 (`SELECT COUNT(*) FROM turns WHERE ts >= … AND ts < …`).
+gx10-1's two earlier figures reconciled: 12 was turns, 6 was all runs, 4 was
+runs in session reachy; one number, three windows. HOW FOUND: one call read
+turns, runs by latest state per run_id and room_now together (12 turns,
+every run ERROR, people 1: he was standing in front of it); the error
+column named the exception in the first read, and the two type
+declarations settled which side was wrong (`tz` is the NAME everywhere else
+in assembly.py, so the caller was wrong and history.py's contract right).
+THE FIX: `tz=self.tz` -> `tz=ZoneInfo(self.tz) if self.tz else None`, the
+import after `from typing import Any` (a first placement at line 67 made a
+SyntaxError, restored from a pre-edit copy, nothing restarted between), a
+comment block recording the incident; driven against the exact failing
+input first (old: TypeError, new: 2025-09-27), test_history_line_stamps.py
+and test_history.py green, ruff clean, brain restarted 04:12:54Z -> child
+2855486; since, 28 turns, 16 runs, 0 ERROR under his real turns. The
+whole-tree receipt ran AFTER the restart (unit receipt-tzinfo, own cgroup):
+lint 0 on 481 tracked files, test 0 in 6m46s, test-orders in flight at the
+time of this record; the commit follows its verdict, read from its log.
+The trade (restart on targeted tests, receipt after, tree dirty under a
+Restart=on-failure unit) was taken with Ryan in front of a mute robot and
+is recorded as a trade, not a precedent.
+
+## BODY_TOUCH ON by Ryan's word (2026-09-28 04:47Z record; gx10-1)
+
+Asked at the robot as on or off with the cost and the failure mode (the
+robot muting itself while looking like a robot that is not listening); he
+chose ON (04:4xZ). The way back written first:
+`/venvs/apps_venv/lib/python3.12/.env.before-BODY_TOUCH-20260928` (12,934
+bytes, sha256 63cd6722, matching the live file before the edit); then one
+appended line `BODY_TOUCH=1` with a dated comment naming his decision and
+both ways back. Verified by COUNTS only, never by printing the file, which
+carries the shell's token: 40 keys -> 41, `^BODY_TOUCH=` 0 -> 1, sha256
+63cd6722 -> de7a242f, 13,163 bytes. The env file is the route because the
+daemon starts the app with a bare environment and process env wins over the
+file (config.py:575). NOT LIVE until the app restarts; the in-flight check
+read SHUT (1 non-terminal run in 300 s, his last run row 3 s old) and gated
+before the ssh. The restart waits for quiet and touch is confirmed from the
+shell's own `snapshot()` on /status, never from the env file.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

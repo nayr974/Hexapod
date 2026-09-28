@@ -773,6 +773,20 @@ other worker's box; a brief names the box it is for.
   this slice" is what made the first an hour's find instead of a week's;
   the results file carries the same sentence in a list of untested
   rules, so the next slice knows what it is the first to exercise.
+  And a change landed while the microphone is MUTED is such a rule: task
+  110 B.5 (2026-09-25) passed a zone NAME into a component that declares
+  `tzinfo | None`, two modules agreeing on the word `tz` and disagreeing on
+  its type, and every test built the inner component directly with a real
+  tzinfo, so nothing offline ran the assembler's own wiring; the mic was
+  muted from 2026-09-25T18:19Z to 2026-09-28T01:40Z, the first turns after
+  the unmute were the first to run the line, and every run from 03:59:40Z
+  to 04:05:41Z was ERROR (six, four his) until Ryan said the robot was not
+  answering (task 111, gx10-1, fixed 04:12:54Z). Two rules: a test of a
+  component's caller drives the CALLER (the assembler with its default
+  config), because a shared parameter name is not a shared type; and an
+  unmute after a landing is a publish, whose step line reads the first
+  run's state after it, not merely that the mic is open. A restart's step
+  line already prints the knobs; an unmute's prints the first run.
 - A mutation harness is itself a check and is seen to fail first: on
   2026-09-25 a route-guard audit twice reported that nothing tested the
   console routes (its endpoint swap on the live app did nothing, since

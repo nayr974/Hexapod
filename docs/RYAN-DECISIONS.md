@@ -96,7 +96,11 @@ your return.
 **Asked 2026-09-28 04:2xZ, in the brain box's session while you were at its
 terminal.** Body 0.8.4 is on the robot with the head-tap code installed and
 OFF at its default. Turning it on is one env line and an app restart of
-about a minute, done by gx10-1. Your word goes here verbatim.
+about a minute, done by gx10-1.
+**Ryan, 2026-09-28 04:4xZ, at the robot to gx10-1:** ON.
+**Action:** the env line is written with its way back saved first; it takes
+effect at the next app restart, which waits for a pause in your conversation,
+and gx10-1 confirms touch from the running app, not the file.
 
 ## Answered
 
