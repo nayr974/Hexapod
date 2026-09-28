@@ -1135,6 +1135,57 @@ blank, the writer's source catches a false absence, and the two halves are
 one rule. The planning session's 0.8.5 ruling an hour earlier stood on the
 unread half.
 
+## BODY_TOUCH LIVE on 0.8.4 (2026-09-28 06:32Z record; gx10-1's step line; outage 06:29:34Z to about 06:29:42Z, eight seconds)
+
+The stop settled to null on the first poll this time, against the 04:52Z
+wedge on the same daemon and route; gx10-1 does not know why and did not
+invent a reason. Gate in the same call as the restart, exit 0, all four
+clauses printed: clause 1 zero non-terminal runs (0 of 11,726 all-time in
+window, bound test below=0 equal=1 above=1, typeof text, lengths 24 and 24);
+clause 2 zero engine-side ERROR since the serve line 2026-09-23T01:53:06.025Z,
+its breakdown naming the six tzinfo TypeErrors as not engine-side (the clause
+working on a case it was not written for); clause 3 Tier A 200 at
+127.0.0.1:18300 from 43 argv tokens; clause 4 STT 401 and TTS 401. Env by
+counts: active ^BODY_TOUCH=1$ 1, commented 0, active keys 41; way back
+.env.before-BODY_TOUCH-20260928 (sha256 63cd6722) or the one line
+BODY_TOUCH=0. Readings from the RUNNING shell, twice ten seconds apart:
+config.touch_enabled True; touch_out.poll_s 0.02; samples 701 -> 1192 (+491
+in 10.0 s, 49.1 Hz achieved against the 50 claimed); imu "ok" and pose
+"ok" (both channels reached); unsettled_samples, spikes, spikes_accel,
+spikes_pose, frames_sent, frames_dropped, read_errors all 0;
+press_outstanding false: "up and has seen nothing" as app.py:1107-1110
+describes it. frames_sent 0 is not called proven until a tap (a producer
+that senses but cannot send reads the same). NEXT, needs Ryan: a tap, read
+for press_outstanding, the spike counters, frames_sent and the mute state
+flipping and back; the console mute route is the way back. First real input
+to the gesture recogniser (live since task 39 Part E); a spike seen by the
+body with no mute movement is a brain-side finding.
+
+## OBJECT_CAP is a cap on rows standing in for a cap on time: RULED (2026-09-28 06:32Z; gx10-2's finding via gx10-1, decision asked of the planning session)
+
+gx10-1's read-only query refuted gx10-2's guess that the 200-row cap was
+weaker than it looked: 18 labels in 83 minutes shows the bound bites. Side
+by side: E.8's age cap 3,600 s; today's row-cap horizon about 4,970 s
+(200 / 2.4 rows a minute), so the age cap decides by 38 percent, but the
+row horizon is 200 / (rows per minute), not a constant: at about 3.3 a
+minute they cross and at 5.0 the ROW cap decides at about 40 minutes, under
+task 34's stated hour, silently, at a horizon nobody chose (the 60-second
+story's shape). The rows-per-minute is pre-B.3 behaviour and may move under
+the guard. gx10-2 did not touch `_located_objects` because the route has a
+second consumer, the Pi's own parser. RULED: `_located_objects` bounds its
+candidates by AGE, `last_seen` within ONE named constant shared with E.8's
+cap (3,600 s, task 34's hour as its lower bound, unmeasured, Ryan's to
+move), ordered last_seen desc, with the row cap raised to a safety bound far
+above any hour's rows (stated, with the rows-per-minute it assumes) so the
+horizon is the one constant and never emergent. For the Pi consumer this
+only ADDS answers (objects 40 to 60 minutes old that the row cap dropped),
+which is the promise task 34 made; nothing it answers today becomes
+not-found. gx10-2 builds it in a worktree with a test that constructs the
+crossing (rows per minute high enough that the row cap would have decided)
+and shows the hour deciding instead, red first; it lands after B.3/B.4 and
+E.8, and the constant's name and the query that reads today's rows-per-minute
+go into results 113 so the horizon can be re-read after the guard.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
