@@ -1663,6 +1663,35 @@ told gx10-1 the rule was in CLAUDE.md one commit before it was: its record
 script raised on a mis-remembered anchor and wrote nothing; fixed in this
 commit, the fifth such this weekend.)
 
+## gx10-1's docs-only push under the new check; df164ae4's clock verdict; state at close (2026-09-28 15:27Z record)
+
+PUSHED: origin/main 1d5b52d5, 52fdbc0c and 07ec94c9 up under the ruled
+check, driven first in three arms: the real push (6 outgoing paths, 0
+outside bench/ docs/ *.md, OPEN); a planted code range (2d62f8f2: 5 paths, 4
+outside, each named, "NOT DOCS-ONLY", exit 1); the live-dependency clause
+planted (a stand-in tests/ file naming 111a.patch, "LIVE DEPENDENCY named by
+1 tracked file", exit 1); counts and exits, no grep -q in a pipe. Union
+requirement met: lint on the union, ruff clean, shadow-lint 484 files from
+git ls-files, 482 before, the rule's own evidence that those files enter
+lint's population and nothing else's. df164ae4's CLOCK VERDICT: lint 0, test
+0 (14:46:53Z), test-orders 0 (15:06:16Z), test-clock 0 (15:25:42Z), rc_all=0,
+exactly 5 FAILED at each offset, 5 distinct ids: the union of the docs with
+gx10-2's touch_hz body change was SOUND (the tree overtaken, not on origin;
+its code on origin by other routes). At 15:21Z the per-offset files read
++400:0, a log being WRITTEN; refused, and the finished run reads +400:5; the
+second time in a day a per-offset file read mid-run would have produced a
+confident wrong finding ("an artefact stopped failing"), the first when two
+of three still held the previous run's contents. The gate's own log is the
+only source for its verdict and its per-offset files are not a source until
+it says DONE. STATE AT CLOSE: origin/main 1d5b52d5, gx10-1's tree clean and
+equal to it, no receipts, agents or waiters running; brain child 3873471 on
+the fixed tree; perception child 3455919 on B.3/B.4/B.5; head-tap sensing
+off by one env line after 33 phantoms; state.mute true since 12:20:18Z by
+phantom 33, needing Ryan's click or his word for the credential read. Open
+for Ryan: entries 20 and 21. Open for tomorrow: B.6 rides gx10-1's next
+perception restart behind a full four-gate receipt, correctly, because it is
+code.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

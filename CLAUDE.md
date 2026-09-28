@@ -2079,7 +2079,11 @@ other worker's box; a brief names the box it is for.
   past" at every offset, the same signature as an aged literal (the two R2
   replays, 2026-09-28, gx10-1 nearly hunting a stamp in a file with none);
   the verdict is trusted, the attribution is checked against the unshifted
-  run on the same tree. And the anchored `^FAILED ` count is the right
+  run on the same tree; and its per-offset files are not a source until the
+  gate's own log says DONE: mid-run they read +400:0 (a log being written)
+  and, on another run, the previous run's contents, each a confident wrong
+  "an artefact stopped failing" if quoted (gx10-1, 2026-09-28, twice, both
+  refused). And the anchored `^FAILED ` count is the right
   check for a test-orders log and the WRONG one for a test-clock log, whose
   expected state is five failures, not zero: on 2026-09-28 the grep read 3
   on a clean run (one artefact echoed once per offset by the Makefile's

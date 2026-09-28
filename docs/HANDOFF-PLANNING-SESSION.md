@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 15:27Z: gx10-1's two docs-only commits up at 1d5b52d5 under the ruled check, driven in three arms first; shadow-lint 482 -> 484 as the rule's own evidence. df164ae4's four gates all green (the docs-with-touch_hz union sound, though overtaken). A per-offset clock file read mid-run is not a source until DONE (CLAUDE.md). State at close: brain 3873471, perception 3455919 on B.3/B.4/B.5, tap off, robot muted by phantom 33 awaiting Ryan's click; entries 20 and 21 his; B.6 tomorrow's perception restart. Both boxes idle and clean
+
 ## 2026-09-28 15:25Z: RULED the docs-only push exception (CLAUDE.md): a commit whose every path is under bench/ or docs/ (or CLAUDE.md) needs lint on the union plus a no-import grep, never the four gates, enforced as a CHECK in the push gate on the outgoing paths, driven against a planted brain/ path; after gx10-1 spent three receipts (2 h 15 m) trying to publish six inert files and asked for a rule rather than an exception for itself. Coordination window rejected. My message said "in CLAUDE.md" one commit early (anchor fault, nothing written); fixed here
 
 ## 2026-09-28 15:22Z: 113 B.6 on origin at e6056f16 (gx10-2; perception's swallowed_exception half; 3 x 6,787): seven sites not eight (frame_luma failed the criterion), sev._speech_busy named as above the cut and first for the next pass, the row_keys mirror test's five shared names guarded against excusal; census as a script. Lands with gx10-1's next perception restart. gx10-2 back to 16b
