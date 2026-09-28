@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 03:42Z: two hours with the mic open in an empty house (gx10-1's read 03:41Z): both children up, NRestarts 0, gate OPEN, state.mute false as set at 01:40Z and not re-flipped; ledger max(ts) twelve seconds before the read (a live store), and since 01:40Z zero presence, turn, run and object rows (the object churn of yesterday's dark room is 0 tonight, a stiller room, not a fault). The unmute cost nothing. Holds unchanged: Ryan's permission rule; gx10-2's B.3/B.4/E.8
+
 ## 2026-09-28 02:03Z: 113 B.3 (the mint guard) built on gx10-2: may_mint keyword-only with no default, the mint refused not the clustering, a mint_withheld counter. 53 failures: 14 sites that never stated their opinion, and 39 person fixtures that stand like photographs and so are not persons under Ryan's rule. Ruled: the rigs default to a moving face with a named still-face helper for phantoms, one not-minted test per rig, the 14 sites from the product's own expression
 
 ## 2026-09-28 01:45Z: the Pi deploy STOPPED on gx10-1's classifier denial (scp of the 0.8.4 wheel; the denial names the outcome), nothing routed around, E.3 held with it; one earlier ssh failure was a wrong username, not a denial. Ryan's verbal grant settles whether, not whether that session may write; what he needs is a permission rule at gx10-1's terminal or `!`-prefixed commands there. Written into RYAN-DECISIONS entry 7. The mic stays open
