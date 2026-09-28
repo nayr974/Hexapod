@@ -1046,6 +1046,27 @@ correction is visible only for an object seen while the head was turned;
 entry 8 names what landed after the screenshots. Entries 6, 7, 13, 16's
 gallery bullet clean; 14 and 15 carry his words.
 
+## PART B RULED BY RYAN (2026-09-28 01:40Z; his words in docs/RYAN-DECISIONS.md's Answered section)
+
+1, the mint guard: "Yes." B.3, gx10-2: a pid is minted only for a track at
+unknown_stable or known; identifying tracks stay counted present and mint
+when they move; B.1 live makes the flag sound; the phantom and slow-person
+pair as the tests; perception. 2, the hold: "hold face evidence longer yes,
+but there is a tension with responsive action when somebody who was not
+present approaches the robot." B.4, gx10-2: PROV_TTL_S to 300 s; the
+lenient window a SEPARATE knob whose default is set from a harness table of
+look-alike strangers (cos 0.43 to 0.47 against the departed pid's evidence,
+5 to 290 s away, windows 1.5 to 300 s), the longest window that never joins
+a stranger; the constraint in his words: a genuinely new person is treated
+as new. 3, bank sooner: "no". 4, the wall picture: "yes, a record cover."
+So A.5's candidate pid is a phantom, a record cover with a face, and the
+guard is its fix. 11 E.8: "Last seen": the look tool aims at where the
+object was last seen instead of failing at 60 s, gx10-2, brain-side. E.9
+stays open. Also his: the mic unmuted by gx10-1 through the console route;
+the Pi permission granted verbally, gx10-1 attempting the head tap and the
+daemon bind under his word and stopping on any denial. 8, 9, 10: "Not
+yet." The hourly check-in resumes.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
