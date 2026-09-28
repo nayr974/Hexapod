@@ -1019,6 +1019,66 @@ session (a same-session loop would be the strongest form and the clearest
 lever). Receipt v2 at 05:21Z: lint 0, test 0, test-orders running, 0
 anchored FAILED or ERROR.
 
+## The long replies: the lever is task 109 arm T's emotion quota (2026-09-28 05:34Z record; gx10-1's measurement; nothing applied; Ryan asked, entry 19)
+
+A = 27 FINAL runs in session reachy since 04:12:54Z; B = his last 30 FINAL
+before 2026-09-25T18:19Z, both latest state per run_id. NOT distinguishable:
+within-reply exact repeats 1 of 27 against 0 of 30, across-reply 0 and 0, and
+at every near-repeat threshold that does not flag the control the two are
+alike (B holds the study's highest Jaccard, 0.600 against A's 0.222; overlap
+>= 0.3 fires on 2 of 30 pre-mute replies, the measuring-English floor);
+mean length (A 328 raw chars, B 344; completion tokens 53.9 against 71.4);
+TTS exonerated (13.3 spoken chars per audio second against 13.0; pause
+budget 0.85 percent against 1.55). WHAT MOVED: the distribution (B 15 of 30
+under 103 spoken chars; A none under 55, p25 132; median spoken_ms 13,505
+against 6,440), and DECISIVELY at matched length the `[EMOTION:*]` density:
+in the 150-500 tag-stripped-char band (274.7 against 286.0 mean) tags 3.93
+against 1.43 and replies with >= 4 tags 9 of 14 against 0 of 7, zero
+overlap, repeated in the 100-400 and 50-300 bands; `[LOOK:*]` 0 of 27
+against 16 of 30. MECHANISM: arm T (prompts/AGENTS.md, 68613ffc,
+2026-09-25T19:13:37Z) inserted at :50 "A reply starts with a tag" in front
+of the pre-existing "use `[EMOTION:*]` tags very often, multiple per reply,
+freely mid-sentence", and at :66 replaced the OMIT escape with `focused`; a
+mandatory opener plus a standing quota plus no way out subdivides every reply
+into more emotional takes, which reads aloud as making the point and making
+it again in another colour: not repetition, which is why every lexical
+instrument found nothing. Arm T's own commit predicted it ("the one recorded
+cost is a longer reply, median spoken 66 chars against 45-56, to be read on
+Ryan's own turns and put to him if it grows"): live 194 against 103, four
+times the bench's margin, the read unexecuted three days behind the mute.
+AGENTS.md:46 already forbids the shape ("one plain sentence ... then stop"),
+four lines from :50 and in contradiction. RECOMMENDED LEVER (held for Ryan,
+entry 19, because it trades emotive range, his first criterion for the
+voice): keep the opener mandate and the `focused` fallback, replace only
+:50's tail: "After that, add an `[EMOTION:*]` tag only where the mood
+genuinely shifts, mid-sentence if that is where it shifts. A tag marks a real
+change, not a quota: a short reply usually carries just the one it opened
+with." PUBLISH SEMANTICS: prompts/ is read ONCE at brain boot
+(`load_bootstrap` in `ContextAssembler.__init__`, assembly.py:763; the
+assembler built once at app.py:1708), not hot-reloaded and behind no knob; an
+edit is inert until a gated restart. THREE FINDINGS, none acted on: (1)
+AGENTS.md:102 tells the model "a few real open questions live in
+`CURIOSITIES.md`", a file that exists nowhere (bootstrap.py:24's ORDER has no
+such slot; self_block.py:28-30 leaves it out deliberately), the
+reader-with-no-writer fault in prompt form; RULED: that line comes out in the
+same landing whatever Ryan says on the quota. (2) The curiosity hypothesis is
+REFUTED four ways: no curiosity reaches any prompt (not in bootstrap's ORDER,
+not in blocks.py:883 SELF_LINES, recall.py:296-298 has vec, turns_fts and
+ledger_fts legs and no state leg); zero note_curiosity tool calls since
+04:12:54Z; all 167 `curiosity.%` rows are mind.residents', the 16 in the
+window one 0.31 s batch at 05:17:58Z (counted by prefix, never listed). (3)
+B.5's stamps cost about +1,063 prompt tokens mean (+1,429 at the floor) at
+the live region size; the live region's line count is still inferred (about
+200-290) not read; the query that closes it counts newlines in
+`region_text()` for one live turn. THE GAP the measurement could not see:
+the bookend re-ask Ryan pasted is SEMANTIC (r8fcbbbb6ccf6, 05:13:30.186Z,
+located by its tag sequence alone: eight tags, 802 raw chars, 44.56 s, A's
+maximum on every axis; first-to-last clause overlap 0.143; one question mark
+in all 27 replies); it fires 0 of 27 and 0 of 30 on every lexical proxy and
+needs his ear or a sentence-embedding measure against the same control, not
+run because the embedder would have loaded the box under the receipt. The
+density finding stands without it.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

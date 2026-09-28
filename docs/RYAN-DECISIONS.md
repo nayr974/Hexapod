@@ -127,7 +127,28 @@ app itself in twelve seconds, camera back, it saw you, and your next two turns
 answered. Down 19 min 53 s in all. The permission stands in that session for
 the next time; nothing further needed from you here.
 
-## Answered
+### 19. The long replies: cut the emotion-tag quota in the prompt?
+**Asked 2026-09-28 05:4xZ.** Measured against your turns from before the
+mute: replies are not repeating themselves and the voice is not slower; what
+changed is that the short reply is gone (half your old replies were under
+about 100 spoken characters, none now are under 55; median speech 13.5 s
+against 6.4 s) and, at matched length, each reply carries about four emotion
+tags where it carried one to two, with zero overlap between the two
+populations. Every emotion tag is a new emotional beat, so a reply in four
+beats makes its point and then makes it again in another colour, which is
+what you heard. The cause is Thursday's "reply starts with a tag" change
+(task 109 arm T), whose own commit predicted a longer reply and asked for
+this read on your turns; it grew four times more than the bench predicted.
+The prompt also still says "use emotion tags very often, multiple per
+reply", four lines from a paragraph that says one plain sentence then stop.
+**Recommended:** keep the mandatory opening tag (it fixed a real fault) and
+replace only the quota sentence with: a tag marks a real change of mood, not
+a quota; a short reply usually carries just the one it opened with. One
+clause, a restart of about two minutes. **The trade is yours because it is
+about how the robot sounds:** fewer tags means less emotive range per reply,
+which you have ranked first for the voice. Also in the same landing: the
+prompt tells the robot about a file `CURIOSITIES.md` that does not exist,
+which can only make it invent; that line comes out regardless.
 
 ## Answered
 

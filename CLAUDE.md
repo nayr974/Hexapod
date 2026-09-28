@@ -703,6 +703,18 @@ other worker's box; a brief names the box it is for.
   gx10-1, 2026-09-26; the guard stated as the reason it guarded, the
   unguarded case not run). The instrument is the sha256 of the four `.pth`
   files, read before and after every gate in the worktree.
+- `prompts/` is read ONCE at brain boot (`load_bootstrap` inside
+  `ContextAssembler.__init__`, the assembler built once in app.py), not
+  hot-reloaded and behind no knob, so a saved prompt edit is inert until a
+  gated restart and cannot be half-published by saving; and a prompt arm's
+  recorded cost is READ ON RYAN'S OWN TURNS when they resume, because a
+  bench predicts the direction and not the size: task 109 arm T's commit
+  said "a longer reply, median spoken 66 against 45-56, to be read on
+  Ryan's turns and put to him if it grows"; live it read 194 against 103,
+  four times the margin, three days behind the mute, and it reached him as
+  a robot that seemed to say everything twice (2026-09-28, gx10-1). A
+  landing whose cost is deferred to his turns names the read in the
+  unmute's step line, the same line that reads the first run.
 - A prompt landing is repair, green, commit; apply, green, commit; gated
   restart, with the prompt's patch held as a file under `bench/NN/`
   between, never applied to the live tree before the whole tree is
