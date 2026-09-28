@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 16:41Z: gx10-1 on B.6 (receipt-b6 on cfcf9ca1; e6056f16 had reached its tree at the 15:24 rebase, docs-only exception covered its commits not the tree, the receipt is owed for the restart). Ryan has NOT unmuted, read three ways at 16:40:14Z (state.mute true since 12:20:18Z; zero robot_action rows since; zero turns since): four hours twenty minutes muted by phantom 33; the prompt directive's after-read population is EMPTY, not small
+
 ## 2026-09-28 16:40Z: check-in, both boxes an hour quiet: gx10-1 given B.6's perception restart now (full receipt on the union, step line with the perception swallow census over the first minute, state.mute beside the gate) and a read of whether Ryan has unmuted (action rows, not the value); gx10-2 given B.7 (sev._speech_busy and any other ranked site meeting the criterion), push HELD until gx10-1's restart is done so the receipt is not overtaken
 
 ## 2026-09-28 15:27Z: gx10-1's two docs-only commits up at 1d5b52d5 under the ruled check, driven in three arms first; shadow-lint 482 -> 484 as the rule's own evidence. df164ae4's four gates all green (the docs-with-touch_hz union sound, though overtaken). A per-offset clock file read mid-run is not a source until DONE (CLAUDE.md). State at close: brain 3873471, perception 3455919 on B.3/B.4/B.5, tap off, robot muted by phantom 33 awaiting Ryan's click; entries 20 and 21 his; B.6 tomorrow's perception restart. Both boxes idle and clean
