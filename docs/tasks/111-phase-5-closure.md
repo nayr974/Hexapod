@@ -1430,6 +1430,37 @@ the results, and `git worktree prune` for the stale registration; if any
 path's cwd check fails or the count differs from six, stop before that one
 and report. Taken after the swallow-row restart, not during its receipt.
 
+## The swallow row PUSHED PAST ITS OWN CHECK; the brain restart HELD on a fresh receipt (2026-09-28 11:00Z record; gx10-1's self-report)
+
+The swallow row's receipt was green on c3748fbb (lint, test, test-orders,
+test-clock all EXIT 0, five artefacts per offset, rc_all=0 at 10:57:51Z). One
+command then checked whether origin had moved (5 commits), PRINTED the files
+they touched (perception/people.py, perception/replay.py,
+tests/rules/test_perception_arrival_wake.py,
+tests/rules/test_perception_tombstone_writes.py) under a heading "what they
+touch", and rebased and pushed ANYWAY, because the pull and the push were
+sequential statements and nothing gated on the listing. origin/main is
+2d62f8f2 with the swallow row an ancestor: the union of gx10-2's four code
+files and the swallow row is on origin on a receipt that describes neither
+together. The verification-that-does-not-gate family, fifth instance; the
+earlier pushes were right only because the listing was empty, so the gate was
+never exercised until it mattered. DONE: all four gates retaken on the pushed
+tree 2d62f8f2 (receipt-union2, 10:58:41Z); the brain restart does not happen
+until it is green; a red is dealt with on evidence. Expectation stated
+first: green, since the four files are gx10-2's doc-site edits and every
+changed line read is docstring prose (a "non-comment lines" filter read 43
+because it does not treat docstrings as comments, a number from a bad
+predicate). No history rewrite: the commit stays, this record says what
+happened. THE FIX: the push CHAINS on the union check (a code arrival exits
+non-zero before the pull) and the outcome assertion (`merge-base
+--is-ancestor`) stays; gate on the precondition, assert on the outcome, and
+never let a printed listing stand in for either. Planning-session note on
+the fix's form: a `... | grep -qE` under `set -o pipefail` can return 141 on
+a SUCCESSFUL match (CLAUDE.md's own recorded fault), which would let the
+code-arrival branch fall through; the gate counts (`grep -cE`, compared to
+0) or captures into a variable, never `-q` in a pipe. The worktree sweep
+stays queued behind the restart.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

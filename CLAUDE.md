@@ -152,7 +152,14 @@ other worker's box; a brief names the box it is for.
   behind, and only the next line, "mine on origin: NO", contradicted it
   (gx10-1, the prompt landing). A step line asserts the OUTCOME (`git
   merge-base --is-ancestor HEAD origin/main`), never the exit code of the
-  command that was supposed to produce it.
+  command that was supposed to produce it. And a printed listing is not a
+  gate: the same session two hours later printed the four code files a
+  rebase would bring under "what they touch" and pushed anyway, because the
+  pull and the push were sequential statements (the swallow row, 2d62f8f2;
+  receipt retaken on the pushed tree, restart held on it). The push chains
+  on the union check exiting non-zero when code arrived, and that check
+  COUNTS matches rather than `grep -q` in a pipe, which returns 141 on a
+  successful match under pipefail and would fall through.
 - A dry run exercises the same modality as the real payload, not
   merely the same endpoint, and a route on the live engine is
   exercised first with the exact shape production would send, never

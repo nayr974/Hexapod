@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 11:00Z: gx10-1 pushed the swallow row (2d62f8f2) past a printed listing of four code files a rebase brought in; the union is on origin on no joint receipt; all four gates retaken on 2d62f8f2 (receipt-union2), brain restart HELD on it; the wrong push stays in the log. CLAUDE.md: a printed listing is not a gate; the push chains on the union check, which counts rather than grep -q in a pipe
+
 ## 2026-09-28 10:48Z: CORRECTION to two entries below ("16b's seven-day clock has not started under the mute"): 16b's churn read is camera-driven, not turn-driven; its clock started at the 08:34:09Z perception restart and runs whenever someone is in the room; valid once presence max(ts) is seven days past that, reported with max(ts) beside it. The prompt's after-read is the one that needs Ryan's turns. gx10-2's own second correction; mine for carrying it
 
 ## 2026-09-28 10:47Z: gx10-2's queue closed except 16b: the census note (3230f372) and replay.py's four marked citations (3abb6460) on origin with receipts; its push failed loudly on a stale head where gx10-1's had lied, the pipe rule earning its keep both ways in one evening. 16b's after-read named ahead (residual column, two predictions, max(ts) beside). Its "muted since 05:18Z" corrected to it
