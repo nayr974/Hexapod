@@ -341,8 +341,11 @@ def test_a_live_run_writes_nothing_to_the_retired_row(monkeypatch):
     #: This asserted `id:Ryan` on every enter. After task 113 B.3 the mint waits
     #: for the track to move or be recognised, while admission still counts
     #: detections -- so the enter fires first and rules 5's ladder gives a face
-    #: with no pid its third rung, `tr:<track>`. Results 113 Part A measured the
-    #: pre-guard distribution (329 of 372 enters `anon:`, 34 `tr:`, 9 `id:`); the
+    #: with no pid its third rung, `tr:<track>`. The pre-guard distribution is
+    #: TASK 35 PART C's, not results 113 Part A's -- my own miscitation here on
+    #: 2026-09-28 sent gx10-1 looking for it in the wrong file (329 of 372 enters
+    #: `anon:`, 34 `tr:`, 9 `id:`, over the rows from the store's first
+    #: (2026-09-12T01:34:40.868Z) through 2026-09-13T10:37:17.983Z); the
     #: guard moves that towards `tr:`, and a consumer joining an enter to a pid
     #: must follow the `was_key` edge rather than read the enter's key.
     #:

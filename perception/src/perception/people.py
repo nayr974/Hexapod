@@ -780,10 +780,39 @@ class PeopleModel:
 
           * `arrival:<name>` -- task 32 D.2's greeting by name on return, and
             the whole of Part A. Note what the live rows already said before
-            this part: of 372 `person.enter` events on gx10-1 today, **329
-            are keyed `anon:<pid>` and 9 are keyed `id:<name>`**
+            this part: of **the 372 `person.enter` rows from the store's
+            first (2026-09-12T01:34:40.868Z) through 2026-09-13T10:37:17.983Z**
+            on gx10-1, **329 are keyed `anon:<pid>`, 34 `tr:<id>` and 9
+            `id:<name>`**
             (`SELECT ... FROM ledger WHERE json_extract(json,'$.event') =
-            'person.enter'`), because the deployed pipeline has a ledger and
+            'person.enter'`).
+
+            **THE WINDOW WAS WRITTEN AS "today" AND IS NOT** (gx10-1's rebuild,
+            2026-09-28). It is all-time as of the read: about 33 hours spanning
+            TWO days, ending 34 minutes before the commit that carried it. Four
+            plausible readings of "today" give 267, 325, 376 and 376 rows, and
+            the published 372 is none of them -- so the figure reproduces to the
+            row only at a cutoff nobody wrote down, and anyone re-deriving it as
+            written gets 267 and concludes it is broken. A window named by a
+            deictic word expires when its writer walks away; this one now carries
+            its stamps.
+
+            **AND 4 OF THE 9 `id:` ARE RESTART REHYDRATIONS**, not recognitions:
+            a restart re-enters a person already in `entities` under their
+            existing durable key, at the TOP of the ladder, because the tracker
+            never met them. 44 % of that cell, against 1.5 % of `anon:` and
+            **0 of 34 `tr:`** -- and that zero is the control, since a rehydrated
+            enter structurally cannot be on the bottom rung.
+
+            Which of the two numbers is right depends on the question, and both
+            are: the wake is REACHED by a rehydrated enter (`identity` is set, so
+            `_maybe_arrival_wake` runs), so **all 9 count for reachability** and
+            "one entry in forty" below stands. For "how often does a person climb
+            to `id:` on sight" the figure is **5 of 372**, and a reader who takes
+            the 9 as a recognition rate overstates it by 80 %.
+
+            The distribution is what it is because the deployed pipeline has a
+            ledger and
             mints a pid a second before the vote names anybody. So the wake
             was already firing on one entry in forty, and Part A's arithmetic
             fix could not reach the other thirty-nine. This is not a

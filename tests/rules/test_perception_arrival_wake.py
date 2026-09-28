@@ -155,9 +155,15 @@ def test_a_known_identity_returning_after_the_linger_wakes_exactly_once():
     # TRUTH RATHER THAN A WEAKENING. A person is admitted on DETECTIONS about
     # 0.9 s into a visit and named by section 2's vote at 2.0 s, so the room
     # says "somebody came in" under the anonymous key and then "it is Ryan".
-    # That is already what the box does with a ledger attached: of 372
-    # `person.enter` rows on gx10-1 today, 329 are keyed `anon:<pid>`, 34
-    # `tr:<id>` and 9 `id:<name>`. What must be true is that the pair arrives
+    # That is already what the box does with a ledger attached: of the 372
+    # `person.enter` rows from the store's first (2026-09-12T01:34:40.868Z)
+    # through 2026-09-13T10:37:17.983Z on gx10-1, 329 are keyed `anon:<pid>`,
+    # 34 `tr:<id>` and 9 `id:<name>`.
+    # (The window read "today" until 2026-09-28; it is all-time as of the read,
+    # ~33 h over two days, and "today" gives four different answers, none 372.
+    # 4 of the 9 `id:` are restart rehydrations -- see `people.py`'s note -- so
+    # 9 is the figure for wake REACHABILITY and 5 for recognition on sight.)
+    # What must be true is that the pair arrives
     # and that the wake is keyed on the name -- both asserted.
     enters = [(t, k) for _, t, k in room.events if t == "person.enter"]
     assert len(enters) == 1 and not enters[0][1].startswith("id:")
