@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 14:40Z: check-in: both boxes an hour quiet. gx10-1 nudged for the four worktrees' removal step line, the results 111 section with the DO NOT APPLY note, and 52fdbc0c's push. gx10-2 given the next task: the PERCEPTION-side swallow row, counterpart of gateway `swallowed_exception` (2d62f8f2), same seven keys, source perception, a census of perception's swallowing handlers first, tests through the real handlers red first, registered in row_keys and store.md; built on gx10-2, landed by gx10-1 with the next perception restart
+
 ## 2026-09-28 13:39Z: the four worktrees classified by file-against-HEAD comparison: all 32 DEAD, a strict subset of HEAD (58 older lines against 2,164 newer); the "untracked" test is in HEAD at aa457ea7, never at risk; applying the patches would destroy landed work (DO NOT APPLY note). Removal of the four RULED with --force now supported by the read; 396 MB
 
 ## 2026-09-28 13:34Z: THE HEAD TAP worked once (11:44:21Z, double_tap unmuted, writer brain.body) then fired 33 phantoms every 20 s from 12:05Z (pose channel 1,095 spikes against accel 16: the robot's own head motion reads as a knock); BODY_TOUCH OFF again at 12:20:22Z; THE ROBOT IS MUTED BY PHANTOM 33 and gx10-1's classifier refused the token read, so Ryan clears it with one console click (entry 21); the discriminator is his choice (entry 20, accel corroboration recommended). Worktrees: sevpause removed, four diffs preserved at 52fdbc0c, classification running
