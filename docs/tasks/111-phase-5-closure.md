@@ -961,7 +961,13 @@ gx10-1's own bounded re-derivation: "27 of 30 within 0.25 to 0.60 s" and
 boots wrote one at all, consistent with 30 minus the 10 broken minus 1), went
 ABSENT for exactly ten consecutive boots (2026-09-25T23:27:05.995Z, the
 B.5 landing, through 2026-09-27T09:05:34.757Z; 0.738 s on the fixed boot
-04:12:58.256Z), nine of them deliberate publishes whose
+04:12:58.256Z; CORRECTED 2026-09-28 11:5xZ by gx10-1: the exception fired on THREE
+of the ten, 16 WARNING stamps each on the 09-25T23:27, 09-26T01:45 and
+09-26T03:36 boots, 48 = 3 x 16 by the per-boot LEAD bound, last warning
+2026-09-26T04:04:50; the other seven wrote no row because there was nothing
+to seal, the mic muted and the seal path not entered; the absence is a fact,
+the cause is three boots, and the signal went away while the defect
+remained), nine of them deliberate publishes whose
 step lines read the child pid and the knobs. The harm was latent two days
 four hours; the signal was not latent one second. Corrections to gx10-1's
 own commit text, found by the results agent: the `tz: str` citation is the
@@ -1460,6 +1466,38 @@ a SUCCESSFUL match (CLAUDE.md's own recorded fault), which would let the
 code-arrival branch fall through; the gate counts (`grep -cE`, compared to
 0) or captures into a variable, never `-q` in a pipe. The worktree sweep
 stays queued behind the restart.
+
+## The swallow row LIVE (brain restarted 11:44:08Z, child 3873471); the reseed clause's fourth state; "ten boots" corrected to three (2026-09-28 12:18Z record; gx10-1)
+
+Restart on receipt-union2's green: child 3873471 with 3 fds on the store,
+knobs BRAIN_HISTORY_LINE_STAMPS 1 and BRAIN_RECAP_TAIL_LINES 2, first-minute
+WARNING/ERROR 0, swallow census empty at every site. The landing restart
+read history_reseed ABSENT with the new `history.reseed_row` counter showing
+no failed write: neither row present, a third case, and chasing it found the
+FOURTH: app.py:2872's caller returns before `_record_history_row` on "the
+region is already sealed" / "history is off" and on "there was nothing to
+seal", so a healthy boot with nothing unsealed writes no row at all, and the
+5 s clause reads it as a fault. Four states: ran and wrote (a lag); RAISED
+(context.* swallow rows); ran and the write failed (history.reseed_row); never
+entered (no row, no swallow row, healthy). As of this restart the clause can
+separate the last two: absent row plus no swallow row at any site = nothing
+to seal. THE COUNT, bounded per boot: 48 tzinfo WARNING stamps from
+~/.local/state/hexapod/log/brain.log (stamps only) fall 16 / 16 / 16 on the
+09-25T23:27, 09-26T01:45 and 09-26T03:36 boots and 0 on every other, last
+warning 2026-09-26T04:04:50; seven of the ten absent boots never raised it.
+The defect and its cost are unchanged (six runs 03:59 to 04:05Z); the blast
+radius in boots is three; the detection story is worse: the signal existed on
+three boots and nobody read it, then the code path stopped being reached
+while the defect remained until the mic reopened. This closes the doc agent's
+gap on why the warnings stop at 04:xx (the nothing-to-seal guard, asserted).
+Two process notes: brain.log is at ~/.local/state/hexapod/log/brain.log
+(found by reading app.py:5329, not by guessing harder; the sixth blank from a
+guessed path); the first count was per-minute greps that found 6 of 48 and
+would have given the right answer by luck. THE HEAD TAP WORKED: `body.touch`
+twice (21 ms and 22 ms holds), `body.gesture` double_tap at 11:44:21.609Z,
+`state.mute` false in the same millisecond, writer brain.body. RULED: the
+step-line clause is rewritten to the four states in CLAUDE.md; a stand-alone
+ABSENT is reported with the swallow census beside it, never as a fault alone.
 
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 

@@ -842,7 +842,12 @@ other worker's box; a brief names the box it is for.
   the landing wrote at 0.325 and 0.350 s after `brain_started` and the fixed
   boot at 0.738 s, was ABSENT for exactly ten consecutive boots between the
   landing and the fix, nine of them publishes whose step lines read the pid
-  and the knobs and not that (gx10-1, 2026-09-28, its own finding,
+  and the knobs and not that; CORRECTED the same day: the exception fired
+  on THREE of the ten (16 lines each, 2026-09-25T23:27 to 2026-09-26T04:04:50,
+  48 = 3 x 16 counted per boot by the LEAD bound) and the other seven wrote
+  no row because there was NOTHING TO SEAL (the mic muted, the seal path
+  never entered), so the absence was a fact and not a cause, and the signal
+  went away while the defect remained, which is worse (gx10-1, 2026-09-28, its own finding,
   re-derived by it with a per-boot bound; an earlier "27 of 30 within 0.6 s"
   was a doc agent's figure it could not reproduce, 19 of 30 wrote one at all).
   The read is BOUNDED by the next `brain_started` (`LEAD(ts) OVER (ORDER BY
@@ -850,7 +855,16 @@ other worker's box; a brief names the box it is for.
   precise lag of 68,844 s instead of ABSENT; and a reseed can legitimately
   arrive mid-session (one at 19,699 s into an 8-hour session), so the
   step line's clause is "a reseed within 5 s of brain_started" (about 7x
-  the largest healthy lag), never "before the next boot". The step line carries
+  the largest healthy lag), never "before the next boot". And that clause
+  has FOUR states, not two: the reseal ran and wrote (a lag); it RAISED
+  (a `context.*` swallow row); it ran and its row's write failed (a
+  `history.reseed_row` swallow row); or it was NEVER ENTERED because
+  nothing was unsealed (app.py:2872's two early returns: "the region is
+  already sealed", "there was nothing to seal"), a healthy boot with no row.
+  An absent row with no swallow row at any site is the fourth state, not a
+  fault, and a step line that reads ABSENT alone as a fault cries wolf on
+  every quiet boot (the swallow row's own landing restart, 11:44:08Z, read
+  exactly that). The step line carries
   the count of WARNING and ERROR lines in the new child's first minute
   (counts, never lines) and the boot's expected first rows by name against
   the previous boot's, and a handler that swallows to protect a turn writes

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 12:18Z: the swallow row LIVE (brain restarted 11:44:08Z, child 3873471; first-minute warnings 0). THE HEAD TAP WORKED: double_tap at 11:44:21.609Z unmuted the robot, writer brain.body (entry 17 delivered). Correction from gx10-1: the tzinfo exception fired on THREE of the ten row-less boots (48 = 3 x 16 per boot; last warning 09-26T04:04:50); the other seven had nothing to seal because the mic was muted; the reseed clause has FOUR states and a lone ABSENT is not a fault (CLAUDE.md and task 111 corrected). Six worktrees next
+
 ## 2026-09-28 11:00Z: gx10-1 pushed the swallow row (2d62f8f2) past a printed listing of four code files a rebase brought in; the union is on origin on no joint receipt; all four gates retaken on 2d62f8f2 (receipt-union2), brain restart HELD on it; the wrong push stays in the log. CLAUDE.md: a printed listing is not a gate; the push chains on the union check, which counts rather than grep -q in a pipe
 
 ## 2026-09-28 10:48Z: CORRECTION to two entries below ("16b's seven-day clock has not started under the mute"): 16b's churn read is camera-driven, not turn-driven; its clock started at the 08:34:09Z perception restart and runs whenever someone is in the room; valid once presence max(ts) is seven days past that, reported with max(ts) beside it. The prompt's after-read is the one that needs Ryan's turns. gx10-2's own second correction; mine for carrying it
