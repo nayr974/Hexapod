@@ -1391,6 +1391,39 @@ room_model.py citation near miss be filed as ITS fault (it asserted a file
 missing without checking which repo it lived in), which the record now says;
 gx10-2's check remains the reason nothing was edited.
 
+## PERCEPTION RESTARTED on 17535b0b at 08:34:09Z: B.3, B.4 and B.5 LIVE (2026-09-28 09:16Z record; gx10-1's step line, sent late and said so)
+
+Tree 17535b0b (7312a650 was the replays' tree; the pre-push rebase moved it,
+both of gx10-2's hashes ancestors). Gate in the same call as the restart:
+quiet_gate --window-seconds 900 exit 0, four clauses OPEN; `git status
+--porcelain` 0 dirty. perception.service: old MainPID 1264485 / child
+1264518; new MainPID 3455906 / CHILD 3455919, started 08:34:09; neither holds
+an fd on hexapod.db (perception writes through the socket), so the step line
+names wrapper and child explicitly. COUNTERS against the 08:07:39Z baseline:
+mint_withheld ABSENT -> PRESENT in persons.ledger, 0; rung_departures_dropped
+ABSENT -> PRESENT in room, 0; absorbs 49,158 -> 337 (a fresh process's
+reset, not a fall); retired_departures_dropped 0 -> 0 (the other counter,
+named in full). Both zeros are keys that exist and read 0, distinguishable
+from absence by the baseline: the instrument arrived, the quantity has not
+moved. FIRST person.enter of the boot 08:34:12.187Z with key prefix `id:`,
+the top of the ladder: a person already in the room is re-entered under the
+durable key rather than climbing from tr: (the rehydration seam, quantified
+with gx10-2: 4 of the 9 `id:` enters in task 35 C's population are restart
+rehydrations). BOOT'S FIRST ROWS: tick_summary 08:34:09.309Z (the DYING
+process's final write), tick_stopped .371Z, tick_started 08:34:11.352Z (the
+new child's first), objects.rehydrated .510Z, gist_call .961Z, person.enter
+12.187Z, retired_write_summary .195Z, person.identity_resolved 13.538Z,
+sev_call 17.187Z, wake_delivered 19.019Z x2; the previous boot's shape the
+same, nothing missing. First-minute WARNING/ERROR count for the new child
+(08:34:09 to 08:35:09, unit journal): 0. entities tr: 90 before, 90 after.
+THE TRAP: the first read said both counters still absent, because the newest
+tick_summary was the dying process's final write 2.0 s before the new
+child's tick_started; one message from reporting B.5 had not taken. The read
+is `ts > <new child's tick_started>` with tick_stopped as the marker, never
+"the newest row" (the sixth trap's shape, task 111). WHY LATE: told to tell
+gx10-2 directly, gx10-1 sent the readings there and not to the record; the
+rule it takes: a step line goes to the record first and to the actor second.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

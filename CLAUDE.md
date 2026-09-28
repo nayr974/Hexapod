@@ -1579,7 +1579,20 @@ other worker's box; a brief names the box it is for.
   own second, read as the old counters and the new ones absent, for a
   moment "the new code is not live"); a post-restart read starts from the
   new child's own first row, identified by pid or by the reset, never from
-  the second the restart was ordered (task 111, gx10-1).
+  the second the restart was ordered (task 111, gx10-1). Its second
+  payment, 2026-09-28 08:34Z: a post-restart counter read took "the newest
+  tick_summary", which was the dying process's final write 2.0 s before the
+  new child's tick_started, and read two arriving counters as still absent,
+  one message from reporting a publish had not taken; and the same hour a
+  per-boot reseed read with no upper bound borrowed the next boot's row.
+  A per-boot question is answered from rows bounded on BOTH sides by that
+  boot's own markers (tick_started or brain_started below, the next boot's
+  above), never from "the newest" or "the first after".
+  And a step line goes to the RECORD first and to the actor second: told to
+  tell the other box directly that a restart was done, gx10-1 sent the
+  readings there and never to the planning session, and the publish stood
+  unrecorded for half an hour (perception, 08:34:09Z, self-reported). The
+  direct message discharges the coordination, not the record.
   And a test factory that isolates three side effects and not the fourth
   writes into a live directory: `_stage()` in test_perception_part_d_sev.py
   left twelve one-byte `sev_<hex>.jpg` files in the running perception
