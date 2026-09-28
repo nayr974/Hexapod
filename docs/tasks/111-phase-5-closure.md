@@ -1608,6 +1608,34 @@ episode in one line: stopped by git, the ruling remade, 4,760 lines
 preserved, 58 surviving lines read, nothing ever at risk; a false alarm
 handled properly is cheap.
 
+## The four worktrees REMOVED at 13:39:50Z; the union gate fired for real and held two commits (2026-09-28 14:43Z record; gx10-1's step line)
+
+BEFORE: 111a 115M, 111m 115M, 111p 83M, e9v2 84M, total 396M; /dev/shm 810M
+used, 61G free; worktree list 6 registered (the repo, claude-kf/wt, the
+four). EACH with a cwd check in the same call as its own `git worktree
+remove --force`: 111a, 111m, 111p, e9v2 cwd clear, REMOVED, 4 of 4, count
+matching the named list. AFTER: no hexapod-* directories; /dev/shm 415M used
+(396M freed); worktree list 2 (the repo, claude-kf/wt, another session's,
+off the list). --force supported by the read of every discarded line; an
+hour earlier the same flag would have destroyed 32 unread files; the flag
+did not change, the evidence under it did. THE RECORD in 07ec94c9:
+bench/111/stale-worktrees/README.md leads with DO NOT APPLY and the sentence
+on what applying would strip, plus the method, the strict-subset result, the
+four landing commits, the untracked-versus-uncommitted collapse and its
+aa457ea7 check, and the DEAD-by-comparison bound; in the README so it is found
+by whoever opens the directory with a patch in hand (RULED: the README is the
+right home; this section points at it, no duplication). THE UNION GATE FIRED
+ON A REAL ARRIVAL for the first time and refused the push of 52fdbc0c and
+07ec94c9: "2 code path(s) arrived on origin: body/src/body/shell/config.py,
+tests/body/test_shell_wayback_and_config.py; UNION GATE SHUT: the receipt is
+void, not pushing" (gx10-2's touch_hz). Both earlier forms of the command
+would have pushed through; this one counts and exits and had been driven
+against a planted perception/ arrival first, so its SHUT is a verdict.
+Rebased onto db700a6f; four gates running on df164ae4 (receipt-final2); the
+push follows its green. Robot still muted by phantom 33 unless Ryan has
+clicked; counters still 0 (last quoted window 08:35 to 09:56). Correction to
+the planning session's check-in: gx10-1's last message was 13:47Z, not 13:35Z.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
