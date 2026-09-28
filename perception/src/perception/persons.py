@@ -124,6 +124,38 @@ ANON_THETA_PRE = ANON_THETA - ANON_THETA_PRE_OFFSET
 #: rules 5, "Hysteresis" (`persons.py:47-50`, `231-233`): a person matched
 #: within `1.5 s` is preferred at `theta - 0.05`, "so a boundary face doesn't
 #: flap between assign & mint". CARRY, again as an offset.
+#: TASK 113 B.4 (Ryan, 2026-09-28): **UNCHANGED AT 1.5 s, AND THAT IS A
+#: MEASURED ANSWER TO HIS TENSION, NOT AN OMISSION.**
+#:
+#: His words: "hold face evidence longer yes, but there is a tension with
+#: responsive action when somebody who was not present approaches the robot."
+#: The proposal was to lengthen this to match the hold. The look-alike table in
+#: `tests/rules/churn_sequences.py::stranger_table` says not to:
+#:
+#:     window   a different face at cos 0.43-0.47, arriving this long after
+#:              one left:      0.5 s   1.0 s   2.0 s   5 s   30 s   120 s  290 s
+#:       1.5 s                 JOINED  JOINED  new     new   new    new    new
+#:      10.0 s                 JOINED  JOINED  JOINED  JOINED new   new    new
+#:      60.0 s                 JOINED  JOINED  JOINED  JOINED JOINED new   new
+#:     300.0 s                 JOINED  JOINED  JOINED  JOINED JOINED JOINED JOINED
+#:
+#: A stranger "JOINED" inherits the departed person's pid: not minted, not
+#: greeted, no arrival wake. That is precisely the responsiveness he means, and
+#: the exposure is exactly the window's own length -- a window of W seconds joins
+#: any look-alike arriving within W seconds of a departure.
+#:
+#: **THE LENIENT BAR IS SYMMETRIC, which is why this cannot be tuned away.** It
+#: lowers theta to `theta - ANON_HYSTERESIS_OFFSET` for everything; it cannot
+#: tell "my face has drifted under this light" from "a different face at the same
+#: cosine". Drift tolerance and stranger-joining are ONE quantity, so buying W
+#: seconds of the first buys W seconds of the second. 1.5 s is the smallest
+#: exposure on offer and today's value; every longer one trades his
+#: responsiveness for drift tolerance he did not ask for.
+#:
+#: What the HOLD buys without this (`PROV_TTL_S` below): a returning face can
+#: rejoin at all, at the FULL theta. A look-alike at 0.43 to 0.47 is below theta
+#: 0.48, so the hold alone joins no stranger at any distance -- the table's
+#: 1.5 s row, every column past 2 s.
 ANON_HYSTERESIS_WINDOW_S = 1.5
 ANON_HYSTERESIS_OFFSET = 0.05
 
@@ -140,7 +172,21 @@ K_PROTOTYPES = 12
 #: key ... stays continuous across the mint boundary". CARRY.
 MINT_FRAMES = 8
 MINT_WINDOW_S = 5.0
-PROV_TTL_S = 10.0
+#: TASK 113 B.4 (Ryan, 2026-09-28: "hold face evidence longer yes"): **10.0 ->
+#: 300.0 s.** The visit's `Person.evidence` is what a returning face is matched
+#: against, and at 10 s a face out of view for longer could not rejoin AT ANY
+#: COSINE -- its evidence was gone and there was nothing to compare with. A.3
+#: measured the ceiling: 100 of 486 lost identities in the store's whole history
+#: are inside a 300 s hold.
+#:
+#: NOTHING NEW IS STORED ON DISK. This is the in-memory visit evidence, never
+#: persisted (`persons_store` saves banks, not evidence), so a longer hold costs
+#: memory for the length of a visit and no durable record of anybody.
+#:
+#: THE BAR IT REJOINS AT IS THETA, NOT THE LENIENT ONE. `ANON_HYSTERESIS_WINDOW_S`
+#: above decides that and is deliberately NOT lengthened to match: see its note
+#: for the look-alike table and why the two constants buy different things.
+PROV_TTL_S = 300.0
 
 #: rules 5, "Consolidate and decay" (`persons.py:61-66`, `386-415`): every
 #: `60 s`, merge persons with `>= 3` prototype pairs at cos `>= 0.6`; drop

@@ -2316,6 +2316,85 @@ in section 16 and the raw column is not.** A reader comparing raw keys after thi
 publish against the baseline filed before it would see a churn explosion that is
 entirely the new rung.
 
+## B.4: the hold, on Ryan's word — and the window he was right to worry about
+
+**Ryan, 2026-09-28: "Yes, hold face evidence longer, but there is a tension with
+responsive action when somebody who was not present approaches the robot."**
+
+The ruling landed as **two** constants, because the entry he answered had bundled
+them and his sentence is precisely the seam:
+
+| constant | was | now | why |
+| --- | --- | --- | --- |
+| `PROV_TTL_S` | 10.0 | **300.0** | the hold. A face's evidence outlives a five-minute absence. |
+| `ANON_HYSTERESIS_WINDOW_S` | 1.5 | **1.5 (unchanged)** | the lenient bar's exposure. Lengthening it is what he was worried about, and the table below prices it. |
+
+### The look-alike table, which SET the window rather than checking it
+
+`churn_sequences.stranger_joined` / `stranger_table` drive a departure and then a
+*different* face at cos 0.43 to 0.47 — inside the lenient band, below `ANON_THETA`
+0.48 — arriving `away_s` later. JOIN means the stranger inherited the departed
+person's pid: not minted, not greeted, no arrival wake. That is the
+responsiveness in Ryan's tension, measured.
+
+```
+win\away    0.5    1.0    5.0   30.0  120.0  290.0
+   1.5     JOIN   JOIN      .      .      .      .
+  10.0     JOIN   JOIN   JOIN      .      .      .
+  30.0     JOIN   JOIN   JOIN      .      .      .
+  60.0     JOIN   JOIN   JOIN   JOIN      .      .
+ 300.0     JOIN   JOIN   JOIN   JOIN   JOIN   JOIN
+```
+
+Three readings, and the third is the one that decided it:
+
+1. **The window is exactly its own exposure.** A stranger joins iff they arrive
+   inside it. Nothing about the hold changes that, which is why the two constants
+   could be ruled on separately at all.
+2. **At a 300 s window a look-alike arriving 290 s later inherits his pid.** That
+   is what "hold face evidence longer" costs if the hold is spent on the lenient
+   bar, and it is Ryan's tension made into a number.
+3. **The hold alone joins nobody, at any distance.** Outside the window the bar
+   is the full 0.48, and 0.43 to 0.47 is below it — driven at all three cosines at
+   away 290 s with the hold at 300 s: 2 pids every time. So the half of his
+   ruling that buys the return of a real face is **free**, and the half that
+   would buy drift tolerance is the half that buys strangers. They are one
+   quantity: a symmetric cosine bar cannot tell "my face drifted" from "a
+   different face at the same cosine."
+
+**Stated honestly, because the grid says so:** *no* window in the grid is free of
+joins once the look-alike can arrive sooner than the window is long — 1.5 s
+included (it joins at 0.5 s and 1.0 s). 1.5 s is not clean; it is the **shortest
+exposure on offer**, and the only candidate with no join anywhere past its own
+length. `longest_clean_window_s` returns 1.5 only for a grid whose arrivals all
+exceed it, and `None` for the grid above. A recommendation is reported with the
+population it was derived over, like any other.
+
+### What the tests now record
+
+Five tests in `tests/rules/test_person_churn_sequences.py`, both sides of the
+boundary driven in each:
+
+- both constants read from the module, so editing either fails a test whose
+  docstring carries this reasoning;
+- a stranger at 1.0 s joined, at 2.0 s a new person — a test that drove only the
+  safe side would pass on a window of any length;
+- the 290 s join at a 300 s window: the cost Ryan was offered;
+- the hold alone joining nobody at 0.43, 0.45 and 0.47;
+- the recommendation read through the deriving function, not typed.
+
+Three existing tests changed meaning under the new "today" and were re-pointed at
+what still holds:
+`test_eleven_phantoms_two_minutes_apart_produce_no_rows_and_no_banks` (its reason
+is `MINT_WINDOW_S` now, not the TTL — eleven phantoms two minutes apart no longer
+expire between visits, and still mint nothing);
+`test_the_hold_alone_restores_the_rejoin_but_not_the_lowered_bar` (today is the
+middle row; `prov_ttl_s=10.0` keeps the old behaviour on the record);
+`test_a_longer_evidence_lifetime_holds_a_twenty_second_gap_together` (300 s gives
+1 pid across a 20 s gap; 10.0 s swept explicitly for the old 2-pid split).
+
+`tests/rules/` is green: 0 anchored `FAILED`/`ERROR` lines.
+
 ## 15. gx10-2's two A.3 lines, and the mechanism behind the 0.43 (2026-09-26)
 
 Both arrived from gx10-2's A.2 harness against the real module. Recorded with

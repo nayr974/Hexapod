@@ -83,6 +83,11 @@ LIVE = {
     "MINT_WINDOW_S": P.MINT_WINDOW_S,
     "PROV_TTL_S": P.PROV_TTL_S,
     "ANON_WAKE_DWELL_S": P.ANON_WAKE_DWELL_S,
+    #: TASK 113 B.4: the two constants Ryan's ruling separated. The window is
+    #: read from the module like the rest so a test cannot hard-code 1.5 and go
+    #: on asserting it after the knob moves.
+    "ANON_HYSTERESIS_WINDOW_S": P.ANON_HYSTERESIS_WINDOW_S,
+    "ANON_HYSTERESIS_OFFSET": P.ANON_HYSTERESIS_OFFSET,
     "CONSOLIDATE_MIN_PAIRS": P.CONSOLIDATE_MIN_PAIRS,
     "IOU_MATCH": T.IOU_MATCH,
 }
@@ -970,6 +975,87 @@ def guard_price(*, moving: bool = False, ticks: int = 600,
 # anything left to match against and `ANON_HYSTERESIS_WINDOW_S` decides which
 # bar it is matched at. Option 2 is a PAIR of constants, and this is the sweep
 # that prices them together.
+
+
+# ------------------- B.4: THE LOOK-ALIKE STRANGER, which sizes the window
+#
+# RYAN'S TENSION, VERBATIM (2026-09-28): "hold face evidence longer yes, but
+# there is a tension with responsive action when somebody who was not present
+# approaches the robot."
+#
+# `PROV_TTL_S` decides whether a returning face has anything to match against;
+# `ANON_HYSTERESIS_WINDOW_S` decides WHICH BAR it is matched at (`theta - 0.05`
+# inside the window, the full `theta` outside it). A long hold with a long window
+# is generous to a returning face AND to a stranger who happens to look like one
+# -- and a stranger wrongly joined is not minted, not greeted, and fires no
+# arrival wake. That is the responsiveness he means.
+#
+# So the window is NOT set to match the hold. It is sized from this table: the
+# longest window at which no look-alike stranger is joined, at any distance
+# inside the hold.
+
+
+def stranger_joined(cos: float, away_s: float, *, window_s: float,
+                    prov_ttl_s: float = 300.0) -> dict[str, Any]:
+    """A DIFFERENT face arrives `away_s` after one left. Is it wrongly joined?
+
+    The departed person dwells and goes; after `away_s` a stranger arrives whose
+    embedding sits at `cos` against theirs. Correct behaviour is a SECOND pid --
+    a new person, minted, with their own arrival. Wrongly joined means the
+    stranger inherited the departed pid: no mint, no greeting, no arrival wake,
+    which is exactly the responsiveness cost in Ryan's tension.
+
+    Both constants are moved for the run and put back, and every row says which
+    values it ran at.
+    """
+    old_ttl, old_window = P.PROV_TTL_S, P.ANON_HYSTERESIS_WINDOW_S
+    try:
+        P.PROV_TTL_S = prov_ttl_s
+        P.ANON_HYSTERESIS_WINDOW_S = window_s
+        rig = Rig()
+        n = _dwell(rig, 40)
+        for _ in range(max(0, int(round(away_s / TICK_S)))):
+            rig.tick([])
+            n += 1
+        #: The stranger MOVES like anybody else (B.3) and is a different face.
+        n = _dwell(rig, 40, emb=drifted(A, cos), from_tick=n)
+        run = rig.finish()
+        pids = len(run.pids)
+        enters = [k for k, t in run.events if t == "person.enter"]
+    finally:
+        P.PROV_TTL_S, P.ANON_HYSTERESIS_WINDOW_S = old_ttl, old_window
+    return {
+        "cos": cos, "away_s": away_s, "hysteresis_window_s": window_s,
+        "prov_ttl_s": prov_ttl_s,
+        "pids": pids,
+        #: ONE pid across a departure and a different face is the stranger
+        #: wearing the departed person's identity.
+        "stranger_joined": pids < 2,
+        "enters": len(enters),
+    }
+
+
+def stranger_table(*, cosines=(0.43, 0.45, 0.47),
+                   aways=(5.0, 30.0, 120.0, 290.0),
+                   windows=(1.5, 10.0, 30.0, 60.0, 300.0),
+                   prov_ttl_s: float = 300.0) -> dict[str, Any]:
+    """The whole grid, and the longest window that never joins a stranger.
+
+    The recommendation is DERIVED from the rows, not chosen beside them: the
+    default is the largest window with zero joins anywhere in the table, so a
+    reader can see the row that would have stopped a longer one.
+    """
+    rows = [stranger_joined(c, a, window_s=w, prov_ttl_s=prov_ttl_s)
+            for w in windows for a in aways for c in cosines]
+    clean = [w for w in windows
+             if not any(r["stranger_joined"] for r in rows
+                        if r["hysteresis_window_s"] == w)]
+    return {
+        "rows": rows,
+        "windows_with_no_join": clean,
+        "longest_clean_window_s": max(clean) if clean else None,
+        "prov_ttl_s": prov_ttl_s,
+    }
 
 
 def rejoin_cos(away_s: float, *, prov_ttl_s: float | None = None,

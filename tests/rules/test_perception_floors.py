@@ -304,15 +304,27 @@ def test_eleven_phantoms_two_minutes_apart_produce_no_rows_and_no_banks():
     """The 07:17Z-07:37Z hour, synthesised: one detection every two minutes at
     one bearing, eleven times.
 
-    Two minutes is far past `PROV_TTL_S` (10 s), so every detection is a fresh
-    provisional cluster of ONE hit that is dropped before the next arrives.
-    Nothing ever reaches `MINT_FRAMES` within `MINT_WINDOW_S`, so nothing is
-    minted, nothing enters the room, and nothing is banked -- and `n_present`,
-    which `brain/turn/gates.py:481` reads to decide whether the robot is
-    alone, never leaves zero.
+    Nothing is minted, nothing enters the room, nothing is banked, and
+    `n_present` -- which `brain/turn/gates.py:481` reads to decide whether the
+    robot is alone -- never leaves zero.
+
+    **THE CONCLUSION IS UNCHANGED AND THE REASON MOVED TWICE.** It used to be
+    `PROV_TTL_S`: two minutes was far past the 10 s cluster horizon, so each
+    detection was a fresh cluster of one hit, dropped before the next arrived.
+    Task 113 B.4 took the hold to 300 s on Ryan's word, so the clusters now
+    SURVIVE the two-minute gaps and accumulate -- and it makes no difference,
+    because `MINT_FRAMES` counts hits inside `MINT_WINDOW_S` (5 s) and a
+    detection every two minutes never puts more than one there. B.3 adds a third
+    independent reason: a bearing that never moves is never minted at all.
+
+    Three guards, any one of which is sufficient, which is why this hour produced
+    nothing then and produces nothing now. The assertion below is on the FRAME
+    window, since that is the one now doing the work.
     """
     rig = Rig()
-    assert 120.0 > PROV_TTL_S
+    assert 120.0 > MINT_WINDOW_S, (
+        "the premise: a detection every two minutes puts one hit in the mint "
+        "window, whatever the cluster horizon is")
     for _ in range(11):
         rig.tick([still_face(WALL_X, emb=A)])          # one detection
         rig.run(120.0, [], dt=1.0)               # two minutes of an empty room

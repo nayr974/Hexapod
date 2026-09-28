@@ -202,16 +202,27 @@ def test_the_bank_floor_needs_the_dwell_AND_the_attention():
 
 def test_a_longer_evidence_lifetime_holds_a_twenty_second_gap_together():
     """`Person.evidence` dies at `PROV_TTL_S` and is never persisted, so a gap
-    longer than it re-mints. At today's 10 s a 20 s gap costs a second pid; at
-    30 s and beyond the same sequence is one pid and one key.
+    longer than it re-mints.
+
+    **RYAN RULED THE HOLD ON 2026-09-28 AND "TODAY" MOVED FROM THE FIRST ROW TO
+    THE LAST.** At the old 10 s a 20 s gap cost a second pid; the hold is now
+    300 s and the same sequence is ONE pid. Both are asserted, with the old value
+    swept explicitly so the thing the ruling changed is still on the record.
 
     The swept rows say which value they ran at, so no reader takes one for a
     measurement of today."""
+    #: TODAY, after B.4: the 20 s gap no longer splits.
     today = S.sweep_evidence_lifetime(S.LIVE["PROV_TTL_S"])
     assert today["today"] is True
-    assert today["pids"] == 2, "today's TTL no longer splits a 20 s gap"
-    assert today["people"] == 1, "the split is joined only by the was_key edge"
-    assert today["keys"] == 3, "two pids plus the tr: rung each visit now opens"
+    assert today["prov_ttl_s"] == 300.0, "the hold is not the ruled value"
+    assert today["pids"] == 1, "the 300 s hold let a 20 s gap split"
+
+    #: WHAT THE OLD 10 s DID, which is why he was asked.
+    before = S.sweep_evidence_lifetime(10.0)
+    assert before["today"] is False
+    assert before["pids"] == 2, "the old TTL no longer splits a 20 s gap"
+    assert before["people"] == 1, "the split is joined only by the was_key edge"
+    assert before["keys"] == 3, "two pids plus the tr: rung each visit now opens"
     for ttl in (30.0, 60.0, 300.0):
         row = S.sweep_evidence_lifetime(ttl)
         assert row["pids"] == 1, (ttl, row)
@@ -543,28 +554,46 @@ def test_the_hold_alone_restores_the_rejoin_but_not_the_lowered_bar():
     `PROV_TTL_S` decides whether there is anything left to match against;
     `ANON_HYSTERESIS_WINDOW_S` decides which BAR it is matched at. So:
 
-      * today, a face away 30 s cannot rejoin at any cosine -- its evidence
-        is gone;
+      * with a 10 s hold, a face away 30 s cannot rejoin at any cosine -- its
+        evidence is gone;
       * with the hold alone it rejoins, but at THETA, because `recent` is
         false after 1.5 s and the bar is the full one;
-      * with both, it rejoins at the lowered bar.
+      * with both lengthened, it rejoins at the lowered bar -- and joins
+        look-alike strangers for the same length of time, which is why the
+        window was not lengthened.
 
     The hold is not useless on its own -- it turns "never" into "at theta" --
     and it does not move the bar. Both halves matter and the test asserts both.
+    **RYAN RULED THE HOLD ON 2026-09-28 ("hold face evidence longer yes"), SO
+    "TODAY" IS NOW THE MIDDLE ROW.** `PROV_TTL_S` is 300 s and
+    `ANON_HYSTERESIS_WINDOW_S` is still 1.5 s, which is B.4's measured answer to
+    his tension -- see `stranger_table`. The three rows below are unchanged as
+    physics; which one is "today" moved.
     """
     away = 30.0
+
+    #: TODAY, after B.4: the face rejoins, at THETA. This was the "hold alone"
+    #: row before the ruling and it is the live configuration now.
     today = S.rejoin_cos(away)
     assert today["today"] is True
-    assert today["never_rejoins"] is True, today
+    assert today["never_rejoins"] is False, today
+    assert today["rejoin_at_cos"] == pytest.approx(S.LIVE["ANON_THETA"], abs=0.01)
 
-    hold = S.rejoin_cos(away, prov_ttl_s=300.0)
-    assert hold["never_rejoins"] is False
-    assert hold["rejoin_at_cos"] == pytest.approx(S.LIVE["ANON_THETA"], abs=0.01)
+    #: WHAT THE OLD 10 s HOLD DID, kept because it is the thing the ruling
+    #: changed: a face away longer than the hold could not rejoin at ANY cosine.
+    before = S.rejoin_cos(away, prov_ttl_s=10.0)
+    assert before["today"] is False
+    assert before["never_rejoins"] is True, before
 
+    #: THE PAIR, WHICH RYAN DID NOT GET AND B.4 EXPLAINS WHY. Lengthening the
+    #: window too lowers the bar to `theta - ANON_HYSTERESIS_OFFSET`, which is
+    #: what a drifted face needs -- and it joins look-alike STRANGERS for the
+    #: same 300 s, because the lenient bar cannot tell the two apart. Kept as a
+    #: measurement of the road not taken; `stranger_table` is the reason.
     pair = S.rejoin_cos(away, prov_ttl_s=300.0, window_s=300.0)
-    assert pair["rejoin_at_cos"] < hold["rejoin_at_cos"], (pair, hold)
+    assert pair["rejoin_at_cos"] < today["rejoin_at_cos"], (pair, today)
     assert pair["rejoin_at_cos"] == pytest.approx(
-        S.LIVE["ANON_THETA"] - 0.05, abs=0.01)
+        S.LIVE["ANON_THETA"] - S.LIVE["ANON_HYSTERESIS_OFFSET"], abs=0.01)
 
 
 def test_a_face_back_within_the_hysteresis_window_gets_the_lowered_bar_today():
@@ -576,3 +605,76 @@ def test_a_face_back_within_the_hysteresis_window_gets_the_lowered_bar_today():
     assert quick["rejoin_at_cos"] == pytest.approx(S.LIVE["ANON_THETA"], abs=0.01)
     assert S.drift_split(0.43)["pids"] == 1, (
         "the in-frame drift no longer gets the lowered bar")
+
+
+# ---------------- B.4: the look-alike stranger, which sized the window
+
+def test_the_hold_is_the_ruled_value_and_the_window_is_not_lengthened():
+    """**RYAN'S RULING, AS TWO CONSTANTS** (2026-09-28): "hold face evidence
+    longer yes, but there is a tension with responsive action when somebody who
+    was not present approaches the robot."
+
+    The hold went to 300 s. The window did NOT go with it, and that is B.4's
+    measured answer to the tension rather than a thing left undone -- the table
+    below is why. Both values are read from the module, so this test fails if
+    either is edited without the reasoning beside it being revisited.
+    """
+    assert S.LIVE["PROV_TTL_S"] == 300.0
+    assert S.LIVE["ANON_HYSTERESIS_WINDOW_S"] == 1.5
+
+
+def test_a_look_alike_stranger_is_joined_for_exactly_the_windows_length():
+    """**THE MEASUREMENT THAT SET THE WINDOW.** A different face arriving after
+    one left is joined to the departed pid for as long as the lenient bar is in
+    force -- and a joined stranger is not minted, not greeted and fires no
+    arrival wake, which is the responsiveness in Ryan's tension.
+
+    The exposure is the window's own length, so this drives both sides of the
+    boundary at today's 1.5 s: a stranger at 1.0 s is joined, one at 2.0 s is a
+    new person. A test that only drove the safe side would pass on a window of
+    any length.
+    """
+    inside = S.stranger_joined(0.45, 1.0, window_s=1.5)
+    assert inside["stranger_joined"] is True, inside
+    assert inside["pids"] == 1
+
+    outside = S.stranger_joined(0.45, 2.0, window_s=1.5)
+    assert outside["stranger_joined"] is False, outside
+    assert outside["pids"] == 2, "the stranger did not get their own identity"
+
+
+def test_lengthening_the_window_to_the_hold_joins_a_stranger_five_minutes_later():
+    """The proposal Ryan was offered, priced: with the window at 300 s a
+    look-alike arriving FOUR AND A HALF MINUTES after he left inherits his pid.
+    That is the cost he would have paid for drift tolerance, and it is why the
+    window stayed where it was."""
+    row = S.stranger_joined(0.45, 290.0, window_s=300.0)
+    assert row["stranger_joined"] is True, row
+    assert row["pids"] == 1
+
+    #: ...and at today's window the same stranger is a new person.
+    assert S.stranger_joined(0.45, 290.0, window_s=1.5)["pids"] == 2
+
+
+def test_the_hold_alone_joins_no_stranger_at_any_distance():
+    """The half of the ruling that is free. Outside the window the bar is the
+    full `ANON_THETA` 0.48, and a look-alike at 0.43 to 0.47 is below it -- so
+    the 300 s hold buys the return without buying a single wrong join. Driven at
+    every cosine the lenient band covers, at the far end of the hold."""
+    for cos in (0.43, 0.45, 0.47):
+        row = S.stranger_joined(cos, 290.0, window_s=1.5, prov_ttl_s=300.0)
+        assert row["stranger_joined"] is False, row
+        assert row["pids"] == 2, (cos, row)
+
+
+def test_the_window_recommendation_is_derived_from_the_table_not_chosen():
+    """The default is the longest window with no join anywhere in the grid, and
+    the grid says 1.5 s -- today's value. Asserted through the function that
+    derives it, so the recommendation cannot drift from the rows behind it."""
+    t = S.stranger_table(aways=(5.0, 30.0, 120.0, 290.0))
+    assert t["longest_clean_window_s"] == 1.5, t["windows_with_no_join"]
+    assert t["windows_with_no_join"] == [1.5]
+    #: Every window longer than 1.5 s joins somebody in this grid.
+    for w in (10.0, 30.0, 60.0, 300.0):
+        assert any(r["stranger_joined"] for r in t["rows"]
+                   if r["hysteresis_window_s"] == w), w
