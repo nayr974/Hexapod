@@ -22,7 +22,9 @@ proves nothing about a motor.
 from __future__ import annotations
 
 import json
+import logging
 import pathlib
+import time
 
 import jsonschema
 import pytest
@@ -30,6 +32,7 @@ from brain.body import v2
 from brain.body.look import (
     LOOK_AT_PERSONS,
     LOOK_HOLD_MS,
+    LOOK_MAX_AGE_S,
     LOOK_MIN_BEARING_CONF,
     LookAtTap,
     look_at_for,
@@ -43,7 +46,20 @@ V2_SCHEMA = json.loads(
 )
 
 PID = "450ed9"
-NOW = "2026-09-12T21:22:48.784Z"
+#: **DERIVED FROM THE CLOCK, NOT WRITTEN DOWN** (task 112 C.10's rule, and E.8
+#: is the reader that armed it). This was the literal `2026-09-12T21:22:48.784Z`
+#: -- the stamp these rows really carried when they were transcribed off a
+#: read-only copy -- and it was harmless for sixteen days because nothing in
+#: this file read an AGE. E.8's cap reads one, so on the day it landed every
+#: row in the fixture was sixteen days old and eight tests that have nothing to
+#: do with ages went red at once.
+#:
+#: A stamp an expiry, a window or a cap is read against is derived from `now`
+#: minus a stated interval. Here the interval is zero: these rows are the ones
+#: the robot is looking at NOW, and a test that wants them older says so with
+#: `_restamp`.
+NOW_T = time.time()
+NOW = pv._iso(NOW_T)
 
 
 @pytest.fixture()
@@ -466,3 +482,145 @@ def test_the_call_site_does_no_geometry_of_its_own():
     consts = {n.value for n in ast.walk(body)
               if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     assert "azimuth_rad" not in consts, "look_at_for reaches for the raw bearing"
+
+
+# =====================================================================
+# 5. E.8: "Last seen" -- the age said, and the age capped
+#
+# Ryan, 2026-09-28, asked what `[LOOK:]` should mean: **"Last seen."**
+#
+# THE BRIEF'S PREMISE WAS WRONG AND IS WORTH THE PARAGRAPH. It said the look
+# "fails when it has not been seen in 60 s". It does not, and never has:
+# `object_bearing:1595` is `matches = fresh or matches`, `_located_objects` is
+# called with no `forget_th` by any caller, and `bearing_conf` is deliberately
+# the UNDECAYED confidence (`perception_views.py:1361-1369`) precisely so the
+# Pi's 0.25 floor does not refuse an answer from memory.
+# `test_console_perception_views.py::
+# test_when_every_instance_has_decayed_the_durable_row_still_answers` has
+# asserted exactly that since task 36, and it PREDATES the report that claimed
+# the failure. The 60 s figure was a worker report relayed into a handoff and
+# then read as a measurement (planning confirms no query underlies it).
+#
+# So what Ryan's word changes is not "start answering" but two things nobody
+# had done: SAY the age, and CAP it. An uncapped "last seen" aims the head at
+# where a desk stood last week.
+# =====================================================================
+
+
+def _restamp(store, key: str, *, age_s: float, now: float) -> None:
+    """Move one row's `last_seen` to `age_s` before `now`.
+
+    The row's own shape is untouched -- this rewrites the one column the age is
+    read from, so a test can place an object in time without inventing a
+    second row shape. `_iso` matches the store's `T`-separated spelling, which
+    is the one the three cutoff traps in CLAUDE.md are about.
+    """
+    row = dict(store.get("entities", key))
+    for column in ("id", "key", "ts", "updated_at", "writer"):
+        row.pop(column, None)
+    row["last_seen"] = pv._iso(now - age_s)
+    store.set("entities", key, row, writer="perception.objects")
+
+
+def test_an_object_seen_ten_minutes_ago_still_aims_and_the_line_says_its_age(
+    store, caplog,
+):
+    """Task 34's decision, kept, and now VISIBLE. Ten minutes is far past the
+    60 s decay horizon, so this is an answer from memory -- and it aims, which
+    is what "Last seen" means."""
+    now = 1_800_000_000.0
+    _restamp(store, "obj:desk:9", age_s=600.0, now=now)
+    with caplog.at_level(logging.INFO, logger="brain.body.look"):
+        frame = look_at_for(store, "desk", now=now)
+    assert frame is not None, "a ten-minute-old desk must still be aimed at"
+    line = "\n".join(r.getMessage() for r in caplog.records)
+    assert "600" in line, ("the age is not on the LOOK line, so a reader cannot "
+                           "tell sight from memory: " + line)
+
+
+def test_an_object_older_than_the_cap_is_not_aimed_at(store):
+    """The other half of Ryan's answer, which he did not have to say: a desk
+    two hours gone is not where the head should go."""
+    now = 1_800_000_000.0
+    _restamp(store, "obj:desk:9", age_s=7200.0, now=now)
+    assert look_at_for(store, "desk", now=now) is None
+
+
+def test_the_refusal_says_the_age_and_the_cap_and_not_merely_nothing(store, caplog):
+    """A refusal that reads "resolved to nothing" is indistinguishable from a
+    ref the route cannot answer at all, which is the difference between "your
+    desk is too old" and "I have never seen a desk". The line carries both
+    numbers, so the next reader does not have to guess which happened."""
+    now = 1_800_000_000.0
+    _restamp(store, "obj:desk:9", age_s=7200.0, now=now)
+    with caplog.at_level(logging.INFO, logger="brain.body.look"):
+        assert look_at_for(store, "desk", now=now) is None
+    line = "\n".join(r.getMessage() for r in caplog.records)
+    assert "7200" in line, line
+    assert str(int(LOOK_MAX_AGE_S)) in line, line
+
+
+def test_the_cap_is_driven_on_both_sides_of_its_own_boundary(store):
+    """A cap tested only well inside or well outside passes at any value."""
+    now = 1_800_000_000.0
+    _restamp(store, "obj:desk:9", age_s=LOOK_MAX_AGE_S, now=now)
+    assert look_at_for(store, "desk", now=now) is not None, "at the cap it aims"
+    _restamp(store, "obj:desk:9", age_s=LOOK_MAX_AGE_S + 1.0, now=now)
+    assert look_at_for(store, "desk", now=now) is None, "one second past, it does not"
+
+
+def test_the_cap_is_an_hour_because_task_34_wrote_an_hour(store):
+    """**THE CONSTANT'S REASON, ASSERTED.** 3600 s is not a round guess: task
+    34's decision, quoted in `perception_views.object_bearing` and in the
+    passing durable-row test, is "what a `[LOOK:desk]` an hour later has to
+    work from". That is the only age this repository has ever written down as
+    one a look must still satisfy, so it bounds the cap FROM BELOW -- a cap
+    under an hour silently reverses a decision a green test asserts.
+
+    An hour is therefore the smallest cap that breaks no promise already made,
+    which is why it is the number. It is NOT measured against Ryan's room, and
+    the constant's own comment says so; he can move it.
+    """
+    assert LOOK_MAX_AGE_S == 3600.0
+    now = 1_800_000_000.0
+    _restamp(store, "obj:desk:9", age_s=3599.0, now=now)
+    assert look_at_for(store, "desk", now=now) is not None, (
+        "an hour later must still work from it -- task 34's own sentence")
+
+
+def test_a_fresh_object_is_unaffected_and_its_age_is_on_the_line(store, caplog):
+    """The cap must not change the case it was never about."""
+    now = 1_800_000_000.0
+    _restamp(store, "obj:shelf:156", age_s=0.0, now=now)
+    with caplog.at_level(logging.INFO, logger="brain.body.look"):
+        assert look_at_for(store, "shelf", now=now) is not None
+    assert "0.0" in "\n".join(r.getMessage() for r in caplog.records)
+
+
+def test_the_two_hundred_row_candidate_cap_is_a_bound_on_what_can_be_aimed_at(
+    store,
+):
+    """**A BOUND NOBODY HAS SHOWN TO BITE, proved to exist rather than
+    asserted about Ryan's room.** `_located_objects` reads `entities` with
+    `order="last_seen desc"` and `limit=OBJECT_CAP` (200), so an object falls
+    out of the candidate list once 200 DISTINCT objects have been seen more
+    recently -- whatever its age and whatever the cap above says.
+
+    This was the leading candidate for the 60 s story and it is the weaker one
+    it looks: perception UPDATES `last_seen` on an existing row rather than
+    inserting one per sighting, so a room with a handful of objects never fills
+    200 slots. Driven here because a bound in the code is a bound whether or
+    not today's room reaches it -- and this box does not read the live store,
+    so what the room does is gx10-1's query, not this test's claim.
+    """
+    now = 1_800_000_000.0
+    _restamp(store, "obj:desk:9", age_s=10.0, now=now)
+    assert look_at_for(store, "desk", now=now) is not None, "the control"
+    for i in range(pv.OBJECT_CAP):
+        store.set("entities", f"obj:crowd:{i}", {
+            "kind": "object", "label": f"crowd{i}", "yaw": 0.1,
+            "frame": "head_camera", "last_seen": pv._iso(now - 1.0),
+            "confidence": 0.9, "source": "head",
+        }, writer="perception.objects")
+    assert look_at_for(store, "desk", now=now) is None, (
+        "200 fresher objects pushed the desk out of the candidate list")

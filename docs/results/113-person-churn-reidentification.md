@@ -2395,6 +2395,161 @@ middle row; `prov_ttl_s=10.0` keeps the old behaviour on the record);
 
 `tests/rules/` is green: 0 anchored `FAILED`/`ERROR` lines.
 
+## E.8: "Last seen" — and a premise refuted by a test that predates it
+
+**Ryan, 2026-09-28, asked what `[LOOK:]` should mean: "Last seen."**
+
+### The brief's premise had no measurement behind it
+
+E.8 was written as "the look tool aims at where the object was last seen
+**instead of failing when it has not been seen in 60 s**". It does not fail, and
+never has. Three lines of the route say so:
+
+| | |
+| --- | --- |
+| `perception_views.py:1595` | `matches = fresh or matches` — a class whose every instance has decayed still answers |
+| `_located_objects` callers | **zero** pass `forget_th`, so the 0.10 threshold filters nothing on this path |
+| `perception_views.py:1361-1369` | `bearing_conf` is the **undecayed** confidence, deliberately, "so the Pi's 0.25 floor does not refuse every memory answer" |
+
+And the behaviour is not merely implied by the code, it is **asserted by a
+passing test that predates the report claiming it was broken**:
+
+> `tests/contract/test_console_perception_views.py::`
+> `test_when_every_instance_has_decayed_the_durable_row_still_answers`
+
+which has held since task 36 C.2 and reads, in its own docstring, "a class whose
+every instance the model would have forgotten still answers from the table --
+what a `[LOOK:desk]` an hour later has to work from -- with `located` false
+saying, in the document, that this is memory and not sight". It pins
+`bearing_conf` at 0.775, the stored number. Run on 2026-09-28: 1 passed.
+
+**The ~54 s figure was a worker report relayed into the handoff and then read as
+a measurement.** The planning session confirms no query underlies it: "the 60 s
+premise came from a worker report relayed into the handoff, not from a query I
+hold". This is C.16's stale-claim family arriving through the channel treated as
+authoritative — the same shape as the `person.arrive` census fault, except the
+refutation was sitting in the test suite the whole time. **The check is the one
+the repo already has: before a brief says a path fails, the test named after
+that path is run.**
+
+Two more things the read found, both of which shrink E.8:
+
+- **`last_bearing_age_s` is already served on every answer** the route can give,
+  so "the age in the tool's reply" needed no change.
+- **There is no LLM-facing look tool at all.** `tools/registry.py` has none, and
+  `tools/camera.py`'s "look" is the *describe* ("look closely at this"), not an
+  aim. The aiming path is the `[LOOK:<ref>]` tag in the reply text, resolved by
+  `brain/body/look.py`. So "the tool's reply" has no referent, and the one
+  surface actually missing the age was the log line.
+
+### What E.8 therefore is: the age said, and the age capped
+
+**`LOOK_MAX_AGE_S = 3600.0`, in `look.py`, not in `object_bearing`.** The route
+is a *second consumer's* surface — the Pi's parser reads it and task 111 D.1/D.6
+say its `yaw_deg` frame is not ours to move — and it already reports both the
+age and `located`. Capping there would change the Pi's behaviour to fix the
+brain's. The aim is the brain's decision, so the cap is where the aim is.
+
+**The number is the repository's, not a chosen one.** Task 34's decision, quoted
+in the route and asserted by the test above, is *"what a `[LOOK:desk]` an hour
+later has to work from"*. That is the only age this repo has ever written down as
+one a look must still satisfy, so it bounds the cap **from below**: any cap under
+an hour silently reverses a decision a green test holds. An hour is the smallest
+cap that breaks no promise already made — which is why it is the number, rather
+than a round figure that felt right. The constant's own comment records that it
+is **not measured** against Ryan's room (nothing here has read how long his
+furniture stays put, and this box does not read the live store) and that he can
+move it.
+
+**The refusal is loud.** It does not fall through to "resolved to nothing",
+because that line is indistinguishable from a ref the route cannot answer at
+all, and "your desk is too old" and "I have never seen a desk" are different
+sentences. The log carries the age and the cap:
+
+```
+look_at: 'desk' resolved at 32.7 deg in head_camera but it was last seen
+7200.0 s ago, past the 3600.0 s cap; no frame sent
+```
+
+and the success line now carries the age and `located` beside the frame:
+
+```
+look_at: 'desk' -> 32.7 deg in head_camera (last seen 600.0 s ago,
+located False, head None, pose age None)
+```
+
+A row with **no** stamp cannot be aged and keeps the benefit of the doubt, which
+is the rule `_persistence_now` already applies to an unstamped row
+(`perception_views.py:1315-1316`); a second spelling of that judgement here is
+the thing that would be worth arguing with.
+
+### Seven tests, five of them seen red for their own reason
+
+Run with the constant and the `now` seam in but the cap NOT implemented, so each
+red is a statement about behaviour rather than a collection error:
+
+| test | the red it was seen to give |
+| --- | --- |
+| a ten-minute-old object still aims, age on the line | `the age is not on the LOOK line: look_at: 'desk' -> 32.7 deg in head_camera (head None, pose age None)` |
+| an object 2 h old is not aimed at | `assert {'type': 'look_at', ...} is None` — **the premise inverted: it aimed** |
+| the refusal says the age and the cap | the line said neither |
+| both sides of the boundary | `one second past, it does not` |
+| a fresh object's age is on the line | `assert '0.0' in "look_at: 'shelf' -> 37.8 deg in head_camera (...)"` |
+
+Two could not be driven red and are named as weaker rather than counted:
+`test_the_cap_is_an_hour_because_task_34_wrote_an_hour` is a regression guard on
+the constant's value and task 34's promise, both of which hold trivially before
+the cap exists; and the 200-row test below passed on the first run, which is the
+finding rather than a gap.
+
+### The 200-row candidate cap: a bound proved to exist, not claimed to bite
+
+`_located_objects` reads `entities` with `order="last_seen desc"` and
+`limit=OBJECT_CAP` (200), so an object leaves the candidate list once 200
+**distinct** objects have been seen more recently — whatever its age and whatever
+`LOOK_MAX_AGE_S` says. This was the leading candidate for the 60 s story, and
+driving it deterministically (201 fresher objects, the desk aimed at before and
+`None` after) shows the bound is real in code.
+
+It is also **weaker than it looks**, and the results file says so rather than
+leaving a scary number standing: perception *updates* `last_seen` on an existing
+row rather than inserting one per sighting, so a room with a handful of objects
+never fills 200 slots. Whether it reaches 200 in Ryan's room is a read of the
+live store, which **gx10-2 does not do** — that one read-only query is gx10-1's,
+and E.8 did not wait on it.
+
+### What the cap does NOT do, named
+
+A cap refusal lands in `LookAtTap.unresolved` beside a `bearing_conf` floor
+refusal. The **log** distinguishes them; the **counters** do not. Separating them
+would mean `look_at_for` returning a reason rather than `None | frame`, which is
+a wider change than this item, and the floor has lived without one since task 38.
+Recorded as a known limit rather than built unasked — if the cap's rate ever
+needs pricing the way B.3's `mint_withheld` is priced, that is the change to make.
+
+### The fixture that armed, which is C.10's trap firing for real
+
+The moment the cap read an age, **eight tests with nothing to do with ages went
+red at once**. `tests/rules/test_body_look_at.py` carried
+`NOW = "2026-09-12T21:22:48.784Z"` — the stamp those rows really had when they
+were transcribed off a read-only copy — and it was harmless for sixteen days
+because nothing in the file read an age. The cap is the reader that armed it.
+
+This is exactly task 112 C.10's rule paying out, from the other direction: there,
+a hard-coded stamp crossed a TTL on the calendar; here, a *new reader* turned a
+dormant literal into a sixteen-day-old row. `NOW` is now derived —
+`NOW_T = time.time()`, `NOW = pv._iso(NOW_T)` — with the interval stated (zero:
+these are the rows the robot is looking at now) and `_restamp(store, key,
+age_s=..., now=...)` for a test that wants a row older. **A stamp an expiry, a
+window or a cap reads is derived from `now` minus a stated interval**, and the
+instrument that finds the rest of them is `make test-clock`, not a grep.
+
+### Receipt
+
+`make lint` clean (481 tracked files). `make test` **6743 passed**, 25 skipped,
+1 xfailed — 6736 before E.8, so the seven new tests are the whole difference and
+nothing else moved.
+
 ## 15. gx10-2's two A.3 lines, and the mechanism behind the 0.43 (2026-09-26)
 
 Both arrived from gx10-2's A.2 harness against the real module. Recorded with
@@ -2667,6 +2822,72 @@ and `expired` beginning to count what its cutoff had always dropped (§15, retra
 and corrected). The rule earned each time: **when a writer or a key changes, the
 metric's own definition changed with it, and the pre-change number is a different
 measurement wearing the same name.**
+
+
+### 16b. THE AFTER-READ PLAN, written before the after-read (2026-09-28, gx10-2)
+
+16a names the comparable column. This is the rest of what a reader needs in a
+week, in one place, so nobody has to reconstruct it from the traffic: **the
+command, the base, the gate that says the read is valid yet, and what each of
+B.3 and B.4 predicts.**
+
+**The command**, on the box that holds the store (gx10-1; gx10-2 does not read
+it), the store opened read-only by the tool itself:
+
+    python3 tools/churn_metric.py \
+        --db /home/ryan/.local/share/hexapod/hexapod.db \
+        --days 7 --base-rate 0.1940
+
+All three arguments are required by the tool on purpose — "a default window is a
+number nobody chose" — so the after-read is run with the same `--days 7` and the
+same `--base-rate 0.1940` as section 16, or it is not a comparison.
+
+**The base it stands against** (section 16's table, GAP_S 30, window arm):
+
+| column | baseline | what it does under B.3 |
+| --- | --- | --- |
+| visits | 387 | unchanged in kind |
+| multi-key (raw) | **75** (0.1938) | **RISES MECHANICALLY** — every visit gains a `tr:` rung |
+| **residual** | **73** | **the comparable one** |
+| all-time residual | 197 of 1,187 | the control, same treatment |
+
+**The gate: two conditions from 16a, both to be stated in the after-read or it
+does not count.**
+
+1. `max(ts)` of the presence rows must have moved **at least seven days past the
+   landing** (the landing being the perception restart on `5fffb4a4`). The
+   tool anchors its window on the data, not the clock (`churn_metric.py:247`),
+   so a read taken sooner compares a period partly against itself.
+2. The run is reported **with `max(ts)` beside it**, because with an empty room
+   the output is byte-identical run after run — the tool cannot tell "the churn
+   did not change" from "there is no new data". At the baseline that stamp was
+   2026-09-25T18:23:33.256Z, 30 hours stale, because nobody had been in the room.
+
+**Two predictions, pre-registered, and they move DIFFERENT columns — which is the
+whole reason to write them down before the read:**
+
+- **B.3 (the mint guard)** raises the raw multi-key count and should leave the
+  residual roughly flat. It adds a keying step, not churn. If the *residual*
+  rises, that is B.3 doing harm and not an artefact.
+- **B.4 (the hold, `PROV_TTL_S` 10 → 300 s)** should lower the **residual** at
+  **every** GAP_S in the table. Every arm's gap (10, 20, 30, 60 s) is far inside
+  the new 300 s hold, so a face returning after any of them now rejoins its own
+  evidence instead of arriving as a new provisional. This is a real behaviour
+  change being measured, not an instrument arriving — which is exactly why it
+  must be distinguished from B.3's artefact in advance.
+
+So the after-read has a shape it can fail: **raw up, residual down at every
+GAP_S.** Raw up with the residual up too means B.3 cost something. Residual
+unchanged at every GAP_S means the hold bought nothing Ryan can see, whatever the
+stranger grid predicted offline. Neither outcome is available to be argued into
+the other once the number is in hand, because both are written here first.
+
+**What this plan does NOT cover, named:** the metric counts keys per visit and
+cannot see a look-alike *joined* to a departed person — that failure produces
+**one** key for two people and reads as a success. B.4's stranger grid is the
+only instrument for it, and it is offline. A join in Ryan's room would show up as
+a person greeted by the wrong name, not as a number in this table.
+
 
 
 ## The lint that followed C.2's bug, and what it does not hold

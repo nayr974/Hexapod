@@ -98,6 +98,24 @@ LOOK_MIN_BEARING_CONF = 0.25
 #: re-derived: the number is Part D's to change against the real motion code.
 LOOK_HOLD_MS = 2500
 
+#: TASK 113 E.8, Ryan 2026-09-28 asked what `[LOOK:]` should mean: **"Last
+#: seen."** So a bearing from memory aims the head -- which the route has
+#: always answered and nothing here refused -- and this is the age past which
+#: it stops.
+#:
+#: **3600 s is the repository's number, not a chosen one.** Task 34's decision,
+#: quoted in `perception_views.object_bearing` and asserted by a passing test,
+#: is "what a `[LOOK:desk]` an hour later has to work from". That is the only
+#: age this repo has ever written down as one a look must still satisfy, so it
+#: bounds this cap FROM BELOW: any cap under an hour silently reverses a
+#: decision a green test holds. An hour is therefore the smallest cap that
+#: breaks no promise already made.
+#:
+#: **It is NOT measured against Ryan's room** -- nothing here has read how long
+#: his furniture stays put, and gx10-2 does not read the live store. It is a
+#: floor with a reason, and he can move it.
+LOOK_MAX_AGE_S = 3600.0
+
 #: Task 35 Part H's person branch, off here as well as behind its own flag.
 #: See the module docstring; flipping this is task 38 Part D.4's decision.
 LOOK_AT_PERSONS = False
@@ -117,6 +135,8 @@ def look_at_for(
     persons: bool = LOOK_AT_PERSONS,
     min_conf: float = LOOK_MIN_BEARING_CONF,
     hold_ms: int = LOOK_HOLD_MS,
+    max_age_s: float = LOOK_MAX_AGE_S,
+    now: float | None = None,
     ts: str | None = None,
 ) -> Frame | None:
     """One resolved `look_at`, or None when the brain has no answer.
@@ -143,7 +163,8 @@ def look_at_for(
     from ..console import perception_views
 
     try:
-        answer = perception_views.object_bearing(store, token, persons=persons)
+        answer = perception_views.object_bearing(store, token, persons=persons,
+                                                 now=now)
     except Exception:  # noqa: BLE001 - a bearing is never worth a turn
         log.warning("look_at: the object_bearing route raised for %r", token,
                     exc_info=True)
@@ -198,11 +219,37 @@ def look_at_for(
     kind = answer.get("kind") or "object"
     if kind not in v2.LOOK_KINDS:
         kind = "raw"
+    # TASK 113 E.8. The age, read once and used twice: to refuse, and to say so.
+    # `last_bearing_age_s` is the row's own `last_seen` against `now` -- the
+    # route has served it on every answer since task 35 H and nothing read it.
+    age = answer.get("last_bearing_age_s")
+    try:
+        age_s = float(age) if age is not None else None
+    except (TypeError, ValueError):
+        age_s = None
+    # A row with no stamp cannot be aged and keeps the benefit of the doubt,
+    # which is the rule `_persistence_now` already applies to an unstamped row
+    # (`perception_views.py:1315-1316`); a second spelling of that judgement
+    # here would be the thing to argue with, not the silence.
+    if age_s is not None and age_s > max_age_s:
+        # NOT "resolved to nothing". A refusal that says only that is
+        # indistinguishable from a ref the route cannot answer at all, and the
+        # difference between "your desk is too old" and "I have never seen a
+        # desk" is the whole of what the next reader needs.
+        log.info(
+            "look_at: %r resolved at %.1f deg in %s but it was last seen %s s "
+            "ago, past the %s s cap; no frame sent",
+            token, float(yaw), frame, age_s, max_age_s,
+        )
+        return None
     # The frame is on the line so the first `[LOOK:` turns after a pose arrives
     # are readable from the log alone, without going to the store to find out
-    # which branch answered.
-    log.info("look_at: %r -> %.1f deg in %s (head %s, pose age %s)",
-             token, float(yaw), frame,
+    # which branch answered -- and since E.8 the AGE is too, because "aimed at
+    # where it was last seen" and "aimed at what it can see" are the same line
+    # otherwise. `located` is the route's own word for which one this was.
+    log.info("look_at: %r -> %.1f deg in %s (last seen %s s ago, located %s, "
+             "head %s, pose age %s)",
+             token, float(yaw), frame, age_s, answer.get("located"),
              answer.get("head_yaw_deg"), answer.get("pose_age_s"))
     return v2.build_look_at(
         yaw_deg=float(yaw),
@@ -332,6 +379,7 @@ def look_at_tap(
 __all__ = [
     "LOOK_AT_PERSONS",
     "LOOK_HOLD_MS",
+    "LOOK_MAX_AGE_S",
     "LOOK_LABEL",
     "LOOK_MIN_BEARING_CONF",
     "MAX_LIVE_RUNS",
